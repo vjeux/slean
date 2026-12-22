@@ -1054,6 +1054,7 @@ impl<'a> SocketRef<'a> {
 /// `Std.Internal.UV.TCP.Socket.new : IO Socket`
 #[abi(frame)]
 pub fn lean_uv_tcp_new() -> Owned {
+    crate::observe::outside();
     // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).
     unsafe { Owned::from_raw(tcp_new_raw()) }
 }
@@ -1064,6 +1065,7 @@ pub fn lean_uv_tcp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
+    crate::observe::outside();
     SocketRef::of(socket).connect(addr)
 }
 
@@ -1073,30 +1075,35 @@ pub fn lean_uv_tcp_send(socket: Borrowed<'_>, data: Owned) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
+    crate::observe::outside();
     SocketRef::of(socket).send(data)
 }
 
 /// `Std.Internal.UV.TCP.Socket.recv? (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (Option ByteArray)))`
 #[abi(frame)]
 pub fn lean_uv_tcp_recv(socket: Borrowed<'_>, size: u64) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).recv(size)
 }
 
 /// `Std.Internal.UV.TCP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Bool))`
 #[abi(frame)]
 pub fn lean_uv_tcp_wait_readable(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).wait_readable()
 }
 
 /// `Std.Internal.UV.TCP.Socket.cancelRecv (socket : @& Socket) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_tcp_cancel_recv(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).cancel_recv()
 }
 
 /// `Std.Internal.UV.TCP.Socket.bind (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_tcp_bind(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).bind(addr)
 }
 
@@ -1106,59 +1113,69 @@ pub fn lean_uv_tcp_listen(socket: Borrowed<'_>, backlog: i32) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
+    crate::observe::outside();
     SocketRef::of(socket).listen(backlog)
 }
 
 /// `Std.Internal.UV.TCP.Socket.accept (socket : @& Socket) : IO (IO.Promise (Except IO.Error Socket))`
 #[abi(frame)]
 pub fn lean_uv_tcp_accept(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).accept()
 }
 
 /// `Std.Internal.UV.TCP.Socket.tryAccept (socket : @& Socket) : IO (Except IO.Error (Option Socket))`
 #[abi(frame)]
 pub fn lean_uv_tcp_try_accept(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).try_accept()
 }
 
 /// `Std.Internal.UV.TCP.Socket.waitAcceptable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_tcp_wait_acceptable(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).wait_acceptable()
 }
 
 /// `Std.Internal.UV.TCP.Socket.cancelAccept (socket : @& Socket) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_tcp_cancel_accept(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).cancel_accept()
 }
 
 /// `Std.Internal.UV.TCP.Socket.shutdown (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_tcp_shutdown(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).shutdown()
 }
 
 /// `Std.Internal.UV.TCP.Socket.getPeerName (socket : @& Socket) : IO SocketAddress`
 #[abi(frame)]
 pub fn lean_uv_tcp_getpeername(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).getpeername()
 }
 
 /// `Std.Internal.UV.TCP.Socket.getSockName (socket : @& Socket) : IO SocketAddress`
 #[abi(frame)]
 pub fn lean_uv_tcp_getsockname(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).getsockname()
 }
 
 /// `Std.Internal.UV.TCP.Socket.noDelay (socket : @& Socket) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_tcp_nodelay(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).nodelay()
 }
 
 /// `Std.Internal.UV.TCP.Socket.keepAlive (socket : @& Socket) (enable : Int8) (delay : UInt32) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_tcp_keepalive(socket: Borrowed<'_>, enable: u8, delay: u32) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).keepalive(enable, delay)
 }

@@ -142,6 +142,7 @@ fn win_child_kill(pid: Pid) -> Result<(), c_int> {
 /// signal killed).
 #[abi(frame)]
 pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     #[cfg(unix)]
     let code =
         crate::os::wait_child(pid_of(child), true).and_then(|s| s.map(exit_code).ok_or(libc::EIO));
@@ -156,6 +157,7 @@ pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
 /// `IO.Process.Child.tryWait`: `some` exit code once the child has exited, else `none`.
 #[abi(frame)]
 pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     #[cfg(unix)]
     let code = crate::os::wait_child(pid_of(child), false).map(|s| s.map(exit_code));
     #[cfg(windows)]
@@ -174,6 +176,7 @@ pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
     if let Some(e) = crate::io::refused() {
         return e;
     }
+    crate::observe::outside();
     #[cfg(unix)]
     let r = crate::os::signal_child(pid_of(child), libc::SIGKILL, child.ctor_u8(3 * 8 + 4) != 0);
     #[cfg(windows)]
@@ -186,12 +189,14 @@ pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Ow
 
 #[abi(frame)]
 pub fn lean_io_process_child_pid(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> u32 {
+    crate::observe::outside();
     pid_of(child) as u32
 }
 
 /// `takeStdin : Child cfg → IO (cfg.stdin.toHandleType × Child {cfg with stdin := .null})`
 #[abi(frame)]
 pub fn lean_io_process_child_take_stdin(_cfg: Borrowed<'_>, child: Owned) -> Owned {
+    crate::observe::outside();
     let c = child.borrow();
     // the same layout: three handles (the first none now), the pid, the `setsid` flag
     let mut scalars = c.ctor_u32(3 * 8).to_ne_bytes().to_vec();

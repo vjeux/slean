@@ -387,18 +387,21 @@ fn io_of(r: Result<Owned, c_int>) -> Owned {
 /// `Std.Internal.UV.Signal.mk (signum : Int32) (repeating : Bool) : IO Signal`
 #[abi(frame)]
 pub fn lean_uv_signal_mk(signum: u32, repeating: u8) -> Owned {
+    crate::observe::outside();
     io_of(SignalRef::make(signum, repeating != 0))
 }
 
 /// `Std.Internal.UV.Signal.next (signal : @& Signal) : IO (IO.Promise Int)`
 #[abi(frame)]
 pub fn lean_uv_signal_next(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     io_of(SignalRef::of(obj).next())
 }
 
 /// `Std.Internal.UV.Signal.stop (signal : @& Signal) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_signal_stop(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SignalRef::of(obj).stop();
     Owned::io_unit()
 }
@@ -406,6 +409,7 @@ pub fn lean_uv_signal_stop(obj: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.Signal.cancel (signal : @& Signal) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_signal_cancel(obj: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SignalRef::of(obj).cancel();
     Owned::io_unit()
 }

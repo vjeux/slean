@@ -2401,7 +2401,7 @@ pub fn wrap_async_as_snapshot_wrapped(
     let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
     let isolate = crate::core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
     let (out, st) = crate::elab::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
-        let tid = slean_rt::io::lean_io_get_tid();
+        let tid = slean_rt::io::thread_id();
         m.state().update(|s| {
             let msgs = crate::data::vocab::message::mark_all_reported(s.messages().clone());
             s.with_messages(msgs)

@@ -25,7 +25,8 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] [--lake] <file or d
       --lake-worker` (spec 044), each compared with its run without a snapshot. In a file with
       `-- reads: body of <name>` lines, the recording of the command after each must hold a read
       of that constant's proof or value (or of every constant whole); after `-- reads: no body
-      of <name>`, it must hold none. --keep leaves the scratch directory. BIN defaults to
+      of <name>`, it must hold none; after `-- reads: outside`, it must say that the command
+      reached outside Lean, and after `-- reads: nothing outside` that it did not. --keep leaves the scratch directory. BIN defaults to
       target/slean-toolchain/bin/lean.
       --lake: `lake build` after an edit instead (spec 043 FR17), over the workspace scenarios
       given (default tests/incr-lake): their files after `-- incr-lake: <path>` lines, their
@@ -171,42 +172,68 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 struct ReadClaim {
     /// Where that command starts.
     pos: usize,
-    /// The constant whose body it reads, or not.
-    name: String,
+    /// What it reads, or not.
+    of: Claimed,
     reads: bool,
+}
+
+/// What a [`ReadClaim`] is about.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Claimed {
+    /// The body of this constant.
+    Body(String),
+    /// Anything outside Lean.
+    Outside,
+}
+
+impl Claimed {
+    /// Whether the recorded read `r` (`["<read>", "<fingerprint>"(, "<its constant's or extension's
+    /// name>")]`) is one of it.
+    fn is_read(&self, r: &serde_json::Value) -> bool {
+        let read = r[0].as_str().unwrap_or("");
+        match self {
+            Claimed::Body(name) => {
+                read.ends_with("part: Body }")
+                    && (read.starts_with("Consts ") || r[2].as_str() == Some(name.as_str()))
+            }
+            Claimed::Outside => read == "Volatile" || read.starts_with("IoFile "),
+        }
+    }
 }
 
 /// The `-- reads:` lines of a scenario file, each with the first line after it that is neither
 /// blank nor a comment.
 fn read_claims(text: &str) -> Result<Vec<ReadClaim>, String> {
     let mut out = Vec::new();
-    let mut pending: Option<(String, bool)> = None;
+    let mut pending: Option<(Claimed, bool)> = None;
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         if let Some(claim) = line.trim_end().strip_prefix("-- reads: ") {
-            let of = |p: &str| claim.strip_prefix(p).map(str::to_string);
-            let claimed = match (of("body of "), of("no body of ")) {
-                (Some(n), _) => (n, true),
-                (_, Some(n)) => (n, false),
-                _ => return Err(format!("a claim is `[no ]body of <name>`, not `{claim}`")),
+            let body = |p: &str| claim.strip_prefix(p).map(|n| Claimed::Body(n.to_string()));
+            let claimed = match (claim, body("body of "), body("no body of ")) {
+                ("outside", ..) => (Claimed::Outside, true),
+                ("nothing outside", ..) => (Claimed::Outside, false),
+                (_, Some(b), _) => (b, true),
+                (_, _, Some(b)) => (b, false),
+                _ => {
+                    return Err(format!(
+                        "a claim is `[no ]body of <name>` or `[nothing ]outside`, not `{claim}`"
+                    ));
+                }
             };
             if pending.replace(claimed).is_some() {
                 return Err(format!("a claim before `{claim}` has no command"));
             }
         } else if !line.trim().is_empty()
             && !line.starts_with("--")
-            && let Some((name, reads)) = pending.take()
+            && let Some((of, reads)) = pending.take()
         {
-            out.push(ReadClaim {
-                pos: at,
-                name,
-                reads,
-            });
+            out.push(ReadClaim { pos: at, of, reads });
         }
         at += line.len();
     }
     match pending {
-        Some((name, _)) => Err(format!("the claim about `{name}` has no command")),
+        Some((of, _)) => Err(format!("the claim about {of:?} has no command")),
         None => Ok(out),
     }
 }
@@ -245,17 +272,14 @@ fn reads_pass(bin: &Path, dir: &Path, text: &str, claims: &[ReadClaim]) -> Resul
         let Some(reads) = recordings.get(&c.pos).and_then(|r| r.as_array()) else {
             return Err(format!("no recording of the command at line {line}"));
         };
-        // `["<read>", "<fingerprint>"(, "<its constant's or extension's name>")]`
-        let body = |r: &serde_json::Value| {
-            let read = r[0].as_str().unwrap_or("");
-            read.ends_with("part: Body }")
-                && (read.starts_with("Consts ") || r[2].as_str() == Some(c.name.as_str()))
-        };
-        if reads.iter().any(body) != c.reads {
+        if reads.iter().any(|r| c.of.is_read(r)) != c.reads {
+            let what = match &c.of {
+                Claimed::Body(n) => format!("the body of `{n}`"),
+                Claimed::Outside => "anything outside".to_string(),
+            };
             wrong.push(format!(
-                "line {line}: its recording holds {} read of the body of `{}`",
+                "line {line}: its recording holds {} read of {what}",
                 if c.reads { "no" } else { "a" },
-                c.name
             ));
         }
     }
@@ -480,7 +504,7 @@ mod tests {
         let text = "def a := 1\n-- reads: body of t\n-- why\n\n#print a\n-- reads: no body of A.t\n#check a\n";
         let claim = |pos, name: &str, reads| ReadClaim {
             pos,
-            name: name.into(),
+            of: Claimed::Body(name.into()),
             reads,
         };
         assert_eq!(
@@ -491,6 +515,10 @@ mod tests {
         assert_eq!(read_claims("def a := 1\n"), Ok(vec![]));
         assert!(read_claims("-- reads: everything\n#print a\n").is_err());
         assert!(read_claims("-- reads: body of t\n").is_err());
+        let outside = "-- reads: outside\n#a\n-- reads: nothing outside\n#b\n";
+        let claims = read_claims(outside).unwrap();
+        assert!(claims.iter().all(|c| c.of == Claimed::Outside));
+        assert_eq!((claims[0].reads, claims[1].reads), (true, false));
     }
 
     /// spec 043 FR1: a scenario file's versions, each with what its marker asks.

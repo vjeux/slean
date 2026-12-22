@@ -114,6 +114,7 @@ unsafe impl<T> Send for SendPtr<T> {}
 /// `Std.Internal.IO.Async.DNS.getAddrInfo (host service : @& String) (family : UInt8) : IO (IO.Promise (Except IO.Error (Array IPAddr)))`
 #[abi(frame)]
 pub fn lean_uv_dns_get_info(name: Borrowed<'_>, service: Borrowed<'_>, family: u8) -> Owned {
+    crate::observe::outside();
     let name = name.str_bytes().expect("a String");
     let service = service.str_bytes().expect("a String");
     if !is_safe_ascii(name) {
@@ -201,6 +202,7 @@ fn get_info(host: Vec<u8>, serv: Vec<u8>, family: u8) -> Owned {
 /// `Std.Internal.IO.Async.DNS.getNameInfo (host : @& SocketAddress) : IO (IO.Promise (Except IO.Error (String × String)))`
 #[abi(frame)]
 pub fn lean_uv_dns_get_name(addr: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     Owned::io_ok(get_name(addr))
 }
 

@@ -682,6 +682,7 @@ impl<'a> SocketRef<'a> {
 /// `Std.Internal.UV.UDP.Socket.new : IO Socket`
 #[abi(frame)]
 pub fn lean_uv_udp_new() -> Owned {
+    crate::observe::outside();
     // SAFETY: the raw entry's contract: none beyond the runtime's (Lean's `IO` ABI).
     unsafe { Owned::from_raw(udp_new_raw()) }
 }
@@ -689,12 +690,14 @@ pub fn lean_uv_udp_new() -> Owned {
 /// `Std.Internal.UV.UDP.Socket.bind (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_bind(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).bind(addr)
 }
 
 /// `Std.Internal.UV.UDP.Socket.connect (socket : @& Socket) (addr : @& SocketAddress) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_connect(socket: Borrowed<'_>, addr: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).connect(addr)
 }
 
@@ -704,60 +707,70 @@ pub fn lean_uv_udp_send(socket: Borrowed<'_>, data: Owned, opt_addr: Borrowed<'_
     if let Some(e) = crate::io::refused() {
         return e;
     }
+    crate::observe::outside();
     SocketRef::of(socket).send(data, opt_addr)
 }
 
 /// `Std.Internal.UV.UDP.Socket.recv (socket : @& Socket) (size : UInt64) : IO (IO.Promise (Except IO.Error (ByteArray × Option SocketAddress)))`
 #[abi(frame)]
 pub fn lean_uv_udp_recv(socket: Borrowed<'_>, size: u64) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).recv(size)
 }
 
 /// `Std.Internal.UV.UDP.Socket.waitReadable (socket : @& Socket) : IO (IO.Promise (Except IO.Error Unit))`
 #[abi(frame)]
 pub fn lean_uv_udp_wait_readable(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).wait_readable()
 }
 
 /// `Std.Internal.UV.UDP.Socket.cancelRecv (socket : @& Socket) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_cancel_recv(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).cancel_recv()
 }
 
 /// `Std.Internal.UV.UDP.Socket.getPeerName (socket : @& Socket) : IO SocketAddress`
 #[abi(frame)]
 pub fn lean_uv_udp_getpeername(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).getpeername()
 }
 
 /// `Std.Internal.UV.UDP.Socket.getSockName (socket : @& Socket) : IO SocketAddress`
 #[abi(frame)]
 pub fn lean_uv_udp_getsockname(socket: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).getsockname()
 }
 
 /// `Std.Internal.UV.UDP.Socket.setBroadcast (socket : @& Socket) (on : Bool) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_set_broadcast(socket: Borrowed<'_>, enable: u8) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).set_broadcast(enable)
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMulticastLoop (socket : @& Socket) (on : Bool) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_set_multicast_loop(socket: Borrowed<'_>, enable: u8) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).set_multicast_loop(enable)
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMulticastTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_set_multicast_ttl(socket: Borrowed<'_>, ttl: u32) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).set_multicast_ttl(ttl)
 }
 
 /// `Std.Internal.UV.UDP.Socket.setTTL (socket : @& Socket) (ttl : UInt32) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_set_ttl(socket: Borrowed<'_>, ttl: u32) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).set_ttl(ttl)
 }
 
@@ -769,11 +782,13 @@ pub fn lean_uv_udp_set_membership(
     interface: Borrowed<'_>,
     membership: u8,
 ) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).set_membership(multicast, interface, membership)
 }
 
 /// `Std.Internal.UV.UDP.Socket.setMulticastInterface (socket : @& Socket) (interfaceAddr : @& IPAddr) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_udp_set_multicast_interface(socket: Borrowed<'_>, interface: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     SocketRef::of(socket).set_multicast_interface(interface)
 }

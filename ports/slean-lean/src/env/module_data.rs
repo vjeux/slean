@@ -410,6 +410,7 @@ pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
+    slean_rt::observe::outside();
     #[allow(unreachable_code)]
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {
@@ -424,6 +425,7 @@ pub fn save_module_data_parts(
 pub fn read_module_data_parts(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    slean_rt::observe::outside();
     let mut dep_regions: LArray<CompactedRegion> = LArray::new();
     let mut result = LArray::new();
     for fname in fnames.iter() {
@@ -436,11 +438,13 @@ pub fn read_module_data_parts(
 /// `saveModuleData fname mod data`.
 #[lean_obj::lean_export("Lean.saveModuleData", io, boxed, types(ret = "()"))]
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
+    slean_rt::observe::outside();
     region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
 }
 /// `readModuleData fname`.
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
+    slean_rt::observe::outside();
     region::read(fname, &LArray::new())
 }
 
@@ -1731,6 +1735,7 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
+    slean_rt::observe::outside();
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
@@ -2628,6 +2633,7 @@ pub fn import_modules(
     level: OLeanLevel,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
+    slean_rt::observe::outside();
     // spec 044 FR22: what earlier imports saw of the files is checked again
     crate::env::fs_view::begin_import();
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions

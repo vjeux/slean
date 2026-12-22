@@ -800,6 +800,9 @@ pub fn lean_io_prim_handle_mk(filename: Borrowed<'_>, mode: u8) -> Owned {
     if mode == 0 || mode == 3 {
         crate::observe::open_read(name);
     }
+    if mode != 0 {
+        crate::observe::outside();
+    }
     // `open` with `O_CLOEXEC` (std's), the flags of each mode: read; write, created or truncated;
     // write, created new; read and write; append, created
     let mut opts = std::fs::OpenOptions::new();
@@ -1122,11 +1125,13 @@ fn io_unit_of(r: Result<(), c_int>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
+    crate::observe::outside();
     io_unit_of(Stream::of(h).lock(exclusive != 0, true).map(|_| ()))
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
+    crate::observe::outside();
     match Stream::of(h).lock(exclusive != 0, false) {
         Ok(got) => Owned::io_ok(Owned::boxed(got as usize)),
         Err(e) => Owned::io_os_error(e, None),
@@ -1135,21 +1140,25 @@ pub fn lean_io_prim_handle_try_lock(h: Borrowed<'_>, exclusive: u8) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_unlock(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     io_unit_of(Stream::of(h).unlock())
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_is_tty(h: Borrowed<'_>) -> u8 {
+    crate::observe::outside();
     Stream::of(h).is_tty() as u8
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_flush(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     io_unit_of(Stream::of(h).flush())
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_rewind(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     io_unit_of(Stream::of(h).rewind())
 }
 
@@ -1158,6 +1167,7 @@ pub fn lean_io_prim_handle_truncate(h: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     io_unit_of(Stream::of(h).truncate())
 }
 
@@ -1167,6 +1177,7 @@ const READ_CHUNK: usize = 64 * 1024;
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
+    crate::observe::outside();
     match Stream::of(h).read(nbytes) {
         Ok(bytes) => Owned::io_ok(bytes),
         Err(e) => Owned::io_os_error(e, None),
@@ -1178,11 +1189,13 @@ pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     io_unit_of(Stream::of(h).write(buf.byte_array_bytes().expect("a ByteArray")))
 }
 
 #[abi(frame)]
 pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     match Stream::of(h).get_line() {
         Ok(line) => Owned::io_ok(Owned::string(&line)),
         Err(e) => Owned::io_os_error(e, None),
@@ -1194,6 +1207,7 @@ pub fn lean_io_prim_handle_put_str(h: Borrowed<'_>, s: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     io_unit_of(Stream::of(h).write(s.str_bytes().expect("a String")))
 }
 
@@ -1238,16 +1252,19 @@ fn steady_now() -> std::time::Duration {
 
 #[abi(frame)]
 pub fn lean_io_mono_ms_now() -> Owned {
+    crate::observe::outside();
     Owned::nat(steady_now().as_millis() as u64)
 }
 
 #[abi(frame)]
 pub fn lean_io_mono_nanos_now() -> Owned {
+    crate::observe::outside();
     Owned::nat(steady_now().as_nanos() as u64)
 }
 
 #[abi(frame)]
 pub fn lean_get_current_time() -> Owned {
+    crate::observe::outside();
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
     // `Std.Time.Timestamp`'s seconds and nanoseconds, both negative before 1970; whole microseconds
     // (libc++'s system clock)
@@ -1263,6 +1280,7 @@ pub fn lean_get_current_time() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_get_random_bytes(nbytes: usize) -> Owned {
+    crate::observe::outside();
     // spec 031 FR106: random bytes after initialization are an input no plan observes
     // (`IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`, which
     // reports itself).
@@ -1290,6 +1308,7 @@ pub fn lean_io_set_heartbeats(count: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let name = var.str_bytes().expect("a String");
     // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
     if name.contains(&0) {
@@ -1414,6 +1433,7 @@ pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
 /// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`
 #[abi(frame)]
 pub fn lean_io_timeit(msg: Borrowed<'_>, f: Owned) -> Owned {
+    crate::observe::outside();
     let start = steady_now();
     let r = f.apply_unit();
     let diff = (steady_now() - start).as_secs_f64();
@@ -1495,6 +1515,7 @@ pub fn tool_named<'a>(program: &std::ffi::OsStr, tools: &[&'a str]) -> Option<&'
 
 #[abi(frame)]
 pub fn lean_io_app_path() -> Owned {
+    crate::observe::outside();
     let exe = std::env::current_exe();
     // Darwin names the path the program was started through; Linux's is resolved
     #[cfg(target_vendor = "apple")]
@@ -1520,6 +1541,7 @@ pub fn lean_io_app_path() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_current_dir() -> Owned {
+    crate::observe::outside();
     // spec 031 FR105: a lake worker's run asked where it runs.
     crate::observe::current_dir();
     // spec 044 FR8: the bound session's own directory, once it set one
@@ -1588,6 +1610,7 @@ fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
 /// decodes the module holding the part, in every process). The file system's answer, else whether
 /// slean serves the path ([`VirtualFile`]); a path holding a NUL byte has no metadata.
 pub fn path_exists(path: &[u8]) -> bool {
+    crate::observe::outside();
     if path.contains(&0) {
         return false;
     }
@@ -1641,6 +1664,7 @@ fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {
 
 #[abi(frame)]
 pub fn lean_io_realpath(filename: Owned) -> Owned {
+    crate::observe::outside();
     let name = filename.borrow();
     let path = match fs_path(name) {
         Ok(path) => path,
@@ -1825,11 +1849,13 @@ fn stat_common(filename: Borrowed<'_>, follow: bool) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_metadata(filename: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     stat_common(filename, true)
 }
 
 #[abi(frame)]
 pub fn lean_io_symlink_metadata(filename: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     stat_common(filename, false)
 }
 
@@ -1838,6 +1864,7 @@ pub fn lean_io_create_dir(p: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     let path = match fs_path(p) {
         Ok(path) => path,
         Err(e) => return e,
@@ -1856,6 +1883,7 @@ pub fn lean_io_remove_dir(p: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     let path = match fs_path(p) {
         Ok(path) => path,
         Err(e) => return e,
@@ -1873,6 +1901,7 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     let (f, t) = match (fs_path(from), fs_path(to)) {
         (Ok(f), Ok(t)) => (f, t),
         (Err(e), _) | (_, Err(e)) => return e,
@@ -1966,6 +1995,7 @@ pub fn lean_io_hard_link(orig: Borrowed<'_>, link: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     let (o, l) = match (fs_path(orig), fs_path(link)) {
         (Ok(o), Ok(l)) => (o, l),
         (Err(e), _) | (_, Err(e)) => return e,
@@ -2030,6 +2060,7 @@ pub fn lean_io_create_tempfile() -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     mutated("temp", b"", true);
     #[cfg(unix)]
     {
@@ -2085,6 +2116,7 @@ pub fn lean_io_create_tempdir() -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     mutated("temp", b"", true);
     #[cfg(unix)]
     {
@@ -2116,6 +2148,7 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
@@ -2138,6 +2171,7 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
     if let Some(e) = refused() {
         return e;
     }
+    crate::observe::outside();
     let p = match fs_path(filename) {
         Ok(p) => p,
         Err(e) => return e,
@@ -2167,6 +2201,7 @@ pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_process_get_current_dir() -> Owned {
+    crate::observe::outside();
     // `getcwd` on Unix (std's `current_dir`); spec 044 FR8: the bound session's own directory, once
     // it set one
     match crate::session::current_dir().map_or_else(std::env::current_dir, Ok) {
@@ -2177,6 +2212,7 @@ pub fn lean_io_process_get_current_dir() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     // an embedded NUL ends the path, as `chdir` of the string's C string in Lean's runtime
     let bytes = path.str_bytes().expect("a String");
     let bytes = bytes.split(|&b| b == 0).next().unwrap_or_default();
@@ -2196,11 +2232,20 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_process_get_pid() -> u32 {
+    crate::observe::outside();
     std::process::id()
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
+    crate::observe::outside();
+    thread_id()
+}
+
+/// This thread's id, for slean's own code: Lean's elaborator keeps it beside each asynchronous
+/// step's trace, which shows it in a profile only, so that no command depends on it (spec 043
+/// FR3), as one whose own code asks for it does ([`lean_io_get_tid`]).
+pub fn thread_id() -> u64 {
     // the kernel's thread id: `gettid` on Linux, `pthread_threadid_np` on Darwin,
     // `GetCurrentThreadId` on Windows (as Lean's io.cpp)
     // SAFETY: thread-id queries take no borrowed pointers (Darwin writes the local `tid`).
@@ -2225,12 +2270,14 @@ pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
 /// `Std.Time.Database.Windows.getNextTransition`
 #[abi(frame)]
 pub fn lean_windows_get_next_transition(_tz: Borrowed<'_>, _tm: u64, _default_time: u8) -> Owned {
+    crate::observe::outside();
     Owned::io_invalid_argument("failed to get timezone, its windows only.")
 }
 
 /// `Std.Time.Database.Windows.getLocalTimeZoneIdentifierAt`
 #[abi(frame)]
 pub fn lean_get_windows_local_timezone_id_at(_tm: u64) -> Owned {
+    crate::observe::outside();
     Owned::io_invalid_argument("timezone retrieval is Windows-only")
 }
 
@@ -2281,6 +2328,7 @@ mod init_for_tests {
 /// collected (as in Lean's release builds, without `LEAN_RUNTIME_STATS`).
 #[abi(frame)]
 pub fn lean_io_allocprof(msg: Borrowed<'_>, f: Owned) -> Owned {
+    crate::observe::outside();
     let res = f.apply_unit();
     let mut out = c_text(msg).to_vec();
     out.extend_from_slice(

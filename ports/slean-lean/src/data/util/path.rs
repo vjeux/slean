@@ -337,6 +337,7 @@ pub fn find_root_with_ext(
     ext: &LString,
     m: &Name,
 ) -> Result<LOption<FilePath>, IoError> {
+    slean_rt::observe::outside();
     Ok(LOption::from_option(find_root(&sp, ext.as_str(), m)))
 }
 fn find_with(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<String> {
@@ -350,6 +351,7 @@ pub fn find_with_ext(
     ext: &LString,
     m: Name,
 ) -> Result<LOption<FilePath>, IoError> {
+    slean_rt::observe::outside();
     match find_root(&sp, ext.as_str(), &m) {
         None => Ok(LOption::none()),
         Some(root) => Ok(LOption::some(mod_to_file_path(&root, m, ext))),
@@ -362,6 +364,7 @@ pub fn find_module_with_ext(
     ext: &LString,
     m: Name,
 ) -> Result<LOption<FilePath>, IoError> {
+    slean_rt::observe::outside();
     let r = find_with_ext(sp, ext, m)?;
     Ok(match r.get() {
         Some(p) if slean_init::system::init::system::io::path_exists(p) => LOption::some(p.clone()),
@@ -711,6 +714,7 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 /// path is the one it was resolved against.
 #[lean_obj::lean_export("Lean.findOLean", io, boxed)]
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
+    slean_rt::observe::outside();
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
     // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with
@@ -765,6 +769,7 @@ pub fn find_all_with_ext(
     sp: &List<FilePath>,
     ext: LString,
 ) -> Result<lean_obj::LArray<FilePath>, IoError> {
+    slean_rt::observe::outside();
     use lean_obj::Value as _;
     let native = ext.as_str() == "olean";
     let mut paths = Vec::new();

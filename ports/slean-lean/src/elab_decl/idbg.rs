@@ -1466,6 +1466,7 @@ pub fn idbg_client_loop_impl(
     imports: LArray<lean_types::lean::setup::Import>,
     apply: Obj,
 ) -> core::result::Result<(), IoErr> {
+    slean_rt::observe::outside();
     use lean_types::lean_std::net::addr::{
         SocketAddress, SocketAddressApi as _, SocketAddressV4, SocketAddressV4Api as _,
     };

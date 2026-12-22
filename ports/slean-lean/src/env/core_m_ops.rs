@@ -1058,7 +1058,7 @@ fn wans_lam_1(m: &mut CoreM<'_>, act: &Obj, a: Obj, msg: &Obj) -> Result<Obj, Ex
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     use lean_types::lean::util::trace::TraceState;
     use lean_types::prelude::*;
-    let tid = slean_rt::io::lean_io_get_tid();
+    let tid = slean_rt::io::thread_id();
     m.state().update(|s| {
         let msgs = crate::data::vocab::message::mark_all_reported(s.messages().clone());
         s.with_messages(msgs)

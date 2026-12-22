@@ -234,6 +234,7 @@ fn run(ev: &EventLoop) {
 /// `Std.Internal.UV.Loop.configure (options : @& Loop.Options) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     // `Loop.Options`' two `Bool`s: `accumulateIdleTime` and `blockSigProfSignal`
     let _accum = options.ctor_u8(0) != 0;
     let block = options.ctor_u8(1) != 0;
@@ -250,6 +251,7 @@ pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work other than the waker.
 #[abi(frame)]
 pub fn lean_uv_event_loop_alive() -> u8 {
+    crate::observe::outside();
     let g = Guard::new();
     let waker = global().waker.get() as *mut super::ev::Handle;
     let lp = g.lp();

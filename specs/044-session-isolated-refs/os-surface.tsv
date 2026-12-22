@@ -71,9 +71,9 @@ engines/slean-rt-core/src/io.rs	lean_io_create_tempdir	std::fs::create_dir	proce
 engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	std::fs::OpenOptions::new	process	a new file or directory in the temporary directory, by absolute path
 engines/slean-rt-core/src/io.rs	lean_io_create_tempfile	std::fs::remove_file	process	a new file or directory in the temporary directory, by absolute path
 engines/slean-rt-core/src/io.rs	lean_io_current_dir	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::SYS_gettid	process	threads are the process's: the calling thread's own
-engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::pthread_threadid_np	process	threads are the process's: the calling thread's own
-engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::syscall	process	threads are the process's: the calling thread's own
+engines/slean-rt-core/src/io.rs	thread_id	libc::SYS_gettid	process	threads are the process's: the calling thread's own
+engines/slean-rt-core/src/io.rs	thread_id	libc::pthread_threadid_np	process	threads are the process's: the calling thread's own
+engines/slean-rt-core/src/io.rs	thread_id	libc::syscall	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/io.rs	lean_io_getenv	std::env::var_os	session	env: checks session::env_var first, falls through to process env when unbound or not overridden
 engines/slean-rt-core/src/io.rs	lean_io_hard_link	std::fs::hard_link	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_io_prim_handle_mk	std::fs::OpenOptions::new	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)

@@ -240,6 +240,7 @@ pub fn lean_profileit(category: Borrowed<'_>, opts: Borrowed<'_>, f: Owned, decl
     let Some(threshold) = profiler_threshold(opts) else {
         return f.apply_unit();
     };
+    crate::observe::outside();
     let mut task = TimeTask {
         category: String::from_utf8_lossy(category.str_bytes().expect("a String")).into_owned(),
         start: Instant::now(),
@@ -257,6 +258,7 @@ pub fn lean_profileit(category: Borrowed<'_>, opts: Borrowed<'_>, f: Owned, decl
 #[cfg(feature = "lean-lib")]
 #[abi(frame)]
 pub fn lean_display_cumulative_profiling_times() {
+    crate::observe::outside();
     let p = PROFILING.get();
     let times = p.times.lock().unwrap_or_else(|e| e.into_inner());
     if !times.is_empty() {

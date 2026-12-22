@@ -263,6 +263,7 @@ fn set_thread_stack_size(sz: usize) {
 /// `setThreadStackSize (sz : USize) : BaseIO Unit`
 #[abi(frame)]
 pub fn lean_internal_set_thread_stack_size(sz: usize) {
+    crate::observe::outside();
     set_thread_stack_size(sz);
 }
 
@@ -414,10 +415,12 @@ static MAX_MEMORY: AtomicUsize = AtomicUsize::new(0);
 
 #[abi(frame)]
 pub fn lean_internal_set_max_heartbeat(max: usize) {
+    crate::observe::outside();
     MAX_HEARTBEAT.store(max, Ordering::Relaxed);
 }
 #[abi(frame)]
 pub fn lean_internal_set_max_memory(max: usize) {
+    crate::observe::outside();
     MAX_MEMORY.store(max, Ordering::Relaxed);
 }
 #[abi(frame)]

@@ -243,23 +243,41 @@ pub fn current_dir() {
     });
 }
 
-/// spec 043 FR3: called, armed or not, with each file or directory Lean code opens for reading
-/// (`IO.FS.Handle.mk`, `System.FilePath.readDir`) and, with `None`, each process it spawns:
-/// slean-lean records it as a read of the command being elaborated, whose result then depends on
-/// more than its text and imports (`include_str`'s file, an `input_dir` a `#eval` lists). Set once
-/// at startup.
-static EFFECT_HOOK: slean_base::sync::OnceLock<fn(Option<&[u8]>)> =
-    slean_base::sync::OnceLock::new();
+/// What Lean code reached outside Lean ([`set_effect_hook`]).
+#[derive(Clone, Copy, Debug)]
+pub enum Effect<'a> {
+    /// A file or directory opened for reading, or listed.
+    Read(&'a [u8]),
+    /// A process spawned.
+    Spawn,
+    /// Anything else ([`outside`]).
+    Other,
+}
 
-/// Sets the hook called with each file or directory Lean code reads and each process it spawns.
-pub fn set_effect_hook(hook: fn(Option<&[u8]>)) {
+/// spec 043 FR3: called, armed or not, whenever Lean code reaches anything outside Lean: slean-lean
+/// records it as a read of the command being elaborated, whose result, or what it leaves outside,
+/// then depends on more than its text and imports (`include_str`'s file, an `input_dir` a `#eval`
+/// lists, the clock it prints, the file it writes). Set once at startup.
+static EFFECT_HOOK: slean_base::sync::OnceLock<fn(Effect<'_>)> = slean_base::sync::OnceLock::new();
+
+/// Sets the hook called with each [`Effect`] of Lean code.
+pub fn set_effect_hook(hook: fn(Effect<'_>)) {
     let _ = EFFECT_HOOK.set(hook);
 }
 
-fn effect(path: Option<&[u8]>) {
+fn effect(e: Effect<'_>) {
     if let Some(hook) = EFFECT_HOOK.get() {
-        hook(path);
+        hook(e);
     }
+}
+
+/// spec 043 FR3: Lean code reaches outside Lean otherwise than by reading a file or directory
+/// ([`open_read`]) or spawning a process ([`spawn`]): the rest of the file system, an open file,
+/// the environment, the clock, randomness, another process, the network, standard error. Every
+/// function of the runtime that asks the system for something, or changes something in it, calls
+/// it first; Lean's own references, tasks and heartbeats are not outside.
+pub fn outside() {
+    effect(Effect::Other);
 }
 
 /// A value Lean code got (`what`: a real path, an environment variable's value): an observation
@@ -288,7 +306,7 @@ pub fn value(what: &str, v: &[u8]) {
 /// A file opened for reading, or a directory listed (`path` as Lean code gave it): a read
 /// recorded when it lies in the workspace and is not one of the run's inputs.
 pub fn open_read(path: &[u8]) {
-    effect(Some(path));
+    effect(Effect::Read(path));
     with_state(|st| {
         let s = lock(&st.scope);
         let Some(sc) = s.as_ref() else {
@@ -316,7 +334,7 @@ pub fn open_read(path: &[u8]) {
 
 /// A process was spawned.
 pub fn spawn(cmd: &[u8]) {
-    effect(None);
+    effect(Effect::Spawn);
     with_state(|st| {
         if lock(&st.scope).is_some() {
             note(

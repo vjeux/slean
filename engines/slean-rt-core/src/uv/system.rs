@@ -31,12 +31,14 @@ fn ok_unit(r: Result<(), i32>) -> Owned {
 /// `Std.Internal.UV.System.getProcessTitle : IO String`
 #[abi(frame)]
 pub fn lean_uv_get_process_title() -> Owned {
+    crate::observe::outside();
     ok_string(sys::get_process_title())
 }
 
 /// `Std.Internal.UV.System.setProcessTitle : @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_set_process_title(title: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     match title.c_str() {
         Some(t) => ok_unit(sys::set_process_title(t)),
         None => Owned::io_embedded_nul(title),
@@ -46,6 +48,7 @@ pub fn lean_uv_set_process_title(title: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.uptime : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_uptime() -> Owned {
+    crate::observe::outside();
     match sys::uptime() {
         Ok(u) => ok_u64(u as u64),
         Err(e) => Owned::io_uv_error(e, None),
@@ -55,18 +58,21 @@ pub fn lean_uv_uptime() -> Owned {
 /// `Std.Internal.UV.System.osGetPid : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_os_getpid() -> Owned {
+    crate::observe::outside();
     ok_u64(u64::from(std::process::id()))
 }
 
 /// `Std.Internal.UV.System.osGetPpid : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_os_getppid() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::getppid())
 }
 
 /// `Std.Internal.UV.System.cpuInfo : IO (Array CPUInfo)`
 #[abi(frame)]
 pub fn lean_uv_cpu_info() -> Owned {
+    crate::observe::outside();
     let infos = match sys::cpu_info() {
         Ok(i) => i,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -94,12 +100,14 @@ pub fn lean_uv_cpu_info() -> Owned {
 /// `Std.Internal.UV.System.cwd : IO String`
 #[abi(frame)]
 pub fn lean_uv_cwd() -> Owned {
+    crate::observe::outside();
     ok_string(sys::cwd())
 }
 
 /// `Std.Internal.UV.System.chdir : @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_chdir(path: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let Some(p) = path.c_str() else {
         return Owned::io_embedded_nul(path);
     };
@@ -112,18 +120,21 @@ pub fn lean_uv_chdir(path: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osHomedir : IO String`
 #[abi(frame)]
 pub fn lean_uv_os_homedir() -> Owned {
+    crate::observe::outside();
     ok_string(sys::homedir())
 }
 
 /// `Std.Internal.UV.System.osTmpdir : IO String`
 #[abi(frame)]
 pub fn lean_uv_os_tmpdir() -> Owned {
+    crate::observe::outside();
     ok_string(Ok(sys::tmpdir()))
 }
 
 /// `Std.Internal.UV.System.osGetPasswd : IO PasswdInfo`
 #[abi(frame)]
 pub fn lean_uv_os_get_passwd() -> Owned {
+    crate::observe::outside();
     let p = match sys::get_passwd() {
         Ok(p) => p,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -170,12 +181,14 @@ fn get_group(gid: sys::Gid) -> Owned {
 /// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)`
 #[abi(frame)]
 pub fn lean_uv_os_get_group(gid: u64) -> Owned {
+    crate::observe::outside();
     get_group(gid as sys::Gid)
 }
 
 /// `Std.Internal.UV.System.osEnviron : IO (Array (String × String))`
 #[abi(frame)]
 pub fn lean_uv_os_environ() -> Owned {
+    crate::observe::outside();
     let pairs = session_environ(sys::environ_items())
         .into_iter()
         .map(|(k, v)| Owned::ctor(0, vec![Owned::string(&k), Owned::string(&v)], &[]))
@@ -199,6 +212,7 @@ fn session_environ(mut items: Vec<(Vec<u8>, Vec<u8>)>) -> Vec<(Vec<u8>, Vec<u8>)
 /// `Std.Internal.UV.System.osGetenv : @& String → IO (Option String)`
 #[abi(frame)]
 pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let Some(n) = name.c_str() else {
         return Owned::io_ok(Owned::none());
     };
@@ -212,6 +226,7 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osSetenv : @& String → @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     let Some(n) = name.c_str() else {
         return Owned::io_embedded_nul(name);
     };
@@ -229,6 +244,7 @@ pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osUnsetenv : @& String → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_unsetenv(name: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     match name.c_str() {
         Some(n) => {
             if let Ok(ns) = n.to_str()
@@ -245,12 +261,14 @@ pub fn lean_uv_os_unsetenv(name: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.System.osGetHostname : IO String`
 #[abi(frame)]
 pub fn lean_uv_os_gethostname() -> Owned {
+    crate::observe::outside();
     ok_string(sys::gethostname())
 }
 
 /// `Std.Internal.UV.System.osGetPriority : UInt64 → IO Int64`
 #[abi(frame)]
 pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
+    crate::observe::outside();
     match sys::getpriority(pid as i32) {
         Ok(p) => ok_u64(p as i64 as u64),
         Err(e) => Owned::io_uv_error(e, None),
@@ -260,6 +278,7 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
 /// `Std.Internal.UV.System.osSetPriority : UInt64 → Int64 → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
+    crate::observe::outside();
     if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
         return Owned::io_uv_error(UV_EINVAL, None);
     }
@@ -269,6 +288,7 @@ pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
 /// `Std.Internal.UV.System.osUname : IO UnameInfo`
 #[abi(frame)]
 pub fn lean_uv_os_uname() -> Owned {
+    crate::observe::outside();
     let u = match sys::uname() {
         Ok(u) => u,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -283,6 +303,7 @@ pub fn lean_uv_os_uname() -> Owned {
 /// `Std.Internal.UV.System.hrtime : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_hrtime() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::hrtime())
 }
 
@@ -290,6 +311,7 @@ pub fn lean_uv_hrtime() -> Owned {
 /// bytes are produced right away (libuv produces them on its thread pool).
 #[abi(frame)]
 pub fn lean_uv_random(size: u64) -> Owned {
+    crate::observe::outside();
     // libuv rejects larger requests with `UV_E2BIG`
     if size > 0x7FFF_FFFF {
         return Owned::io_uv_error(UV_E2BIG, None);
@@ -307,6 +329,7 @@ pub fn lean_uv_random(size: u64) -> Owned {
 /// `Std.Internal.UV.System.getrusage : IO RUsage`
 #[abi(frame)]
 pub fn lean_uv_getrusage() -> Owned {
+    crate::observe::outside();
     let fields = match sys::getrusage() {
         Ok(u) => u,
         Err(e) => return Owned::io_uv_error(e, None),
@@ -319,30 +342,35 @@ pub fn lean_uv_getrusage() -> Owned {
 /// `Std.Internal.UV.System.exePath : IO String`
 #[abi(frame)]
 pub fn lean_uv_exepath() -> Owned {
+    crate::observe::outside();
     ok_string(sys::exepath())
 }
 
 /// `Std.Internal.UV.System.freeMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_free_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_free_memory())
 }
 
 /// `Std.Internal.UV.System.totalMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_total_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_total_memory())
 }
 
 /// `Std.Internal.UV.System.constrainedMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_constrained_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_constrained_memory())
 }
 
 /// `Std.Internal.UV.System.availableMemory : IO UInt64`
 #[abi(frame)]
 pub fn lean_uv_get_available_memory() -> Owned {
+    crate::observe::outside();
     ok_u64(sys::get_available_memory())
 }
 

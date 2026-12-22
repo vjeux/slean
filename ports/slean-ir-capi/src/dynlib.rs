@@ -124,6 +124,7 @@ fn own_library_package(file: &str) -> Option<String> {
 /// the handle is the process's.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_object {
+    slean_rt::observe::outside();
     // Both dynlibs and plugins are loaded with RTLD_GLOBAL, so the interpreter finds plugin
     // definitions that are also imported.
     // SAFETY: `path` is a borrowed Lean string, its C string valid while it lives; a null file
@@ -206,6 +207,7 @@ pub unsafe extern "C" fn lean_dynlib_symbol_run_as_init(
     _dynlib: *mut lean_object,
     sym: *mut lean_object,
 ) -> *mut lean_object {
+    slean_rt::observe::outside();
     // SAFETY: `sym` is a borrowed external object of the symbol class whose data is the address
     // of a module initializer (`Symbol.runAsInit`'s contract), of type
     // `lean_object* (uint8_t builtin)`.

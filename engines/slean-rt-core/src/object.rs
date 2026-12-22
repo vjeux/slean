@@ -171,6 +171,7 @@ pub extern "C-unwind" fn lean_set_exit_on_panic(flag: bool) {
 /// `setExitOnPanic (exit : Bool) : BaseIO Unit`
 #[abi(frame)]
 pub fn lean_internal_set_exit_on_panic(exit: u8) {
+    crate::observe::outside();
     EXIT_ON_PANIC.store(exit != 0, Ordering::Relaxed);
 }
 
@@ -245,6 +246,7 @@ fn print_backtrace(force_stderr: bool) {
 
 fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
+        crate::observe::outside();
         panic_eprintln(msg, force_stderr);
         let bt = std::env::var_os("LEAN_BACKTRACE");
         if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
@@ -1063,6 +1065,7 @@ pub fn lean_max_small_nat(_unit: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_dbg_trace(s: Owned, f: Owned) -> Owned {
+    crate::observe::outside();
     crate::io::eprintln(s);
     f.apply_unit()
 }
@@ -1075,6 +1078,7 @@ pub fn lean_dbg_sleep(ms: u32, f: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_dbg_trace_if_shared(s: Borrowed<'_>, a: Owned) -> Owned {
+    crate::observe::outside();
     if a.is_shared() {
         let mut msg = b"shared RC ".to_vec();
         msg.extend_from_slice(crate::io::c_text(s));
@@ -1085,6 +1089,7 @@ pub fn lean_dbg_trace_if_shared(s: Borrowed<'_>, a: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_dbg_stack_trace(f: Owned) -> Owned {
+    crate::observe::outside();
     print_backtrace(false);
     f.apply_unit()
 }

@@ -35,6 +35,7 @@ use lean_types::lean::language::lean::types::{
 use lean_types::prelude::*;
 use slean_base::sync::Mutex;
 use slean_record::{CollectedCommand, ConstPart, Read, Recording};
+use slean_rt::observe::Effect;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -79,25 +80,29 @@ pub fn begin_recording() {
     slean_record::collect_commands(true);
 }
 
-/// spec 043 FR3: a file or directory the command being elaborated read through I/O (`Some`), or a
-/// process it spawned (`None`, which may read anything): a read of the command's recording that
-/// its text and imports do not determine ([`external_read`]).
-fn record_effect(path: Option<&[u8]>) {
+/// spec 043 FR3: a file or directory the command being elaborated read through I/O, a process it
+/// spawned or anything else it reached outside Lean: a read of the command's recording that its
+/// text and imports do not determine ([`external_read`]).
+fn record_effect(e: Effect<'_>) {
     if !slean_record::recording_enabled() && !slean_record::import_reads::on() {
         return;
     }
-    // spec 043 FR13: a file is recorded by what the run saw of it.
-    if let Some(p) = path {
-        slean_record::import_reads::record_file(p);
-    }
-    match path {
-        Some(p) => slean_record::record(
-            Read::IoFile {
-                path: slean_base::hash::murmur64a(p, 0) as slean_record::Fp,
-            },
-            0,
-        ),
-        None => slean_record::record(Read::Volatile, 0),
+    match e {
+        Effect::Read(p) => {
+            // spec 043 FR13: a file is recorded by what the run saw of it.
+            slean_record::import_reads::record_file(p);
+            slean_record::record(
+                Read::IoFile {
+                    path: slean_base::hash::murmur64a(p, 0) as slean_record::Fp,
+                },
+                0,
+            );
+        }
+        Effect::Spawn => slean_record::record(Read::Volatile, 0),
+        // What a run reaches outside its commands (its options' environment variables, the clock
+        // its profile reads) is no command's.
+        Effect::Other if slean_record::active() => slean_record::record(Read::Volatile, 0),
+        Effect::Other => {}
     }
 }
 
@@ -308,7 +313,9 @@ pub fn external_read() -> Option<&'static str> {
     recs.values().find_map(|r| {
         r.reads.iter().find_map(|(read, _)| match read {
             Read::IoFile { .. } => Some("a command read a file through I/O"),
-            Read::Volatile => Some("a command spawned a process or read the clock"),
+            Read::Volatile => {
+                Some("a command reached outside Lean (a process, the clock, a file written)")
+            }
             _ => None,
         })
     })

@@ -263,6 +263,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     prev: lean_obj_arg,
     allow_closures: u8,
 ) -> lean_obj_res {
+    slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         let allow = allow_closures != 0;
@@ -452,6 +453,7 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
 ) -> lean_obj_res {
+    slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
