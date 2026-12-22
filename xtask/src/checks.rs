@@ -86,6 +86,13 @@ pub(crate) const TABLE: Table = &[
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
         Every(1, 3),
     ),
+    ("oracle calls Init,Std --slean {lean}", Every(1, 15)),
+    ("oracle calls Init,Std,Lean --slean {lean}", Every(8, 30)),
+    (
+        "oracle calls Init,Std,Lean --slean {lean} --slean-env SLEAN_JIT=1 \
+         --slean-env SLEAN_TUNE=jit-threshold=1",
+        Every(8, 30),
+    ),
     (
         "oracle edits --strict --no-latest --slean {lean}",
         Every(1, 5),

@@ -26,9 +26,11 @@ struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
     /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
     /// build directories of a Lake project (files, and the declarations of differing .oleans); or
-    /// `library` to compare the core library of a slean toolchain with stock Lean's.
+    /// `library` to compare the core library of a slean toolchain with stock Lean's; or `calls
+    /// [<module>,…]` to call the core library's functions (those of `Init` and `Std`, or below the
+    /// modules) on edge values, on both sides.
     corpus: String,
-    /// The files of `diff` and `diff-builds`.
+    /// The files of `diff` and `diff-builds`, the modules of `calls`.
     files: Vec<PathBuf>,
     /// Only these modes: kernel, elab, decls, oleans (all by default).
     #[arg(long)]
@@ -153,12 +155,12 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz` and `elab-fuzz` (default deterministic seed; printed on failure);
-    /// `kernel-fuzz`: the first case (default: 1).
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz`, `elab-fuzz` and `calls` (default deterministic seed; printed on
+    /// failure); `kernel-fuzz`: the first case (default: 1).
     #[arg(long)]
     seed: Option<u64>,
-    /// Number of random programs to generate for `ir-fuzz` (default: 20), or of cases of each family for
-    /// `kernel-fuzz` (default: 1000).
+    /// Number of random programs to generate for `ir-fuzz` (default: 20), of cases of each family for
+    /// `kernel-fuzz` (default: 1000), or of calls a function gets from `calls` for each type (default: 60).
     #[arg(long)]
     cases: Option<usize>,
     /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
@@ -200,6 +202,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
     (
         "library",
         "slean's own core library against stock Lean's: every constant's name, statement and definition",
+    ),
+    (
+        "calls",
+        "The core library's functions called on edge values: every answer must be stock Lean's",
     ),
     (
         "soundness-corpus",
@@ -420,7 +426,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the exports differ".into())
         };
     }
-    if !a.files.is_empty() && a.corpus != "diff-builds" {
+    if !a.files.is_empty() && a.corpus != "diff-builds" && a.corpus != "calls" {
         return Err(format!("unexpected arguments: {:?}", a.files));
     }
     let work = work_dir(a.work_dir.clone());
@@ -448,6 +454,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         a.allow_other_reference,
         &work.join("logs"),
     )?;
+    let env = a
+        .slean_env
+        .iter()
+        .map(|kv| {
+            kv.split_once('=')
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
     // spec 040 FR97.
     if a.corpus == "library" {
         let bin = match &a.slean {
@@ -461,10 +476,43 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         crate::library_src::built_by_its_lean(
             toolchain.ok_or_else(|| format!("{}: no toolchain's `bin/lean`", bin.display()))?,
         )?;
-        let slean = Slean::new(&bin)?;
+        let slean = Slean::with_env(&bin, env)?;
         println!(
             "{}",
             slean_oracle::library::check(&reference, &slean, &work, a.rerun)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR103.
+    if a.corpus == "calls" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::calls::Options {
+            modules: match a.files.first() {
+                Some(m) => m.display().to_string(),
+                None => "Init,Std".into(),
+            },
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            types: vec!["Nat".into(), "String".into()],
+            calls: a.cases.unwrap_or(60),
+            seed: a.seed.unwrap_or(0),
+            // (a process takes up to 2 GB)
+            jobs: (a.jobs).unwrap_or_else(|| slean_oracle::machine::cpus().min(100)),
+            rerun: a.rerun,
+            whole: a.filter.is_empty()
+                && a.cases.is_none()
+                && a.seed.is_none()
+                && a.slean_env.is_empty(),
+        };
+        let slean = Slean::with_env(&bin, env)?;
+        println!(
+            "{}",
+            slean_oracle::calls::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }
@@ -534,15 +582,6 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => build_slean(&[])?,
         })
     };
-    let env = a
-        .slean_env
-        .iter()
-        .map(|kv| {
-            kv.split_once('=')
-                .map(|(k, v)| (k.to_string(), v.to_string()))
-                .ok_or_else(|| format!("--slean-env {kv:?}: expected KEY=VALUE"))
-        })
-        .collect::<Result<Vec<_>, _>>()?;
     let jobs = a.jobs.unwrap_or_else(|| {
         let n = std::thread::available_parallelism()
             .map(|n| n.get())
