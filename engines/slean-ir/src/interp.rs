@@ -16,6 +16,7 @@
 //! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
+use slean_base::session_cache::Fresh as _;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
@@ -1766,6 +1767,58 @@ struct State {
     slots: SlotTable,
     /// What [`Env::closed_over`] said of the functions closed over so far.
     closed: FxMap<FnId, FnId>,
+    stubs: StubCodes,
+}
+
+/// spec 015 FR85: the functions of the stub closures called lately, by the declaration that such a
+/// closure holds: finding one ([`Env::stub_code`]) takes a thousand instructions, more than most
+/// callbacks. Each is found again for as long as the interpreter lives, its environment's answer staying
+/// the same; a reference to the declaration keeps another object from taking its address.
+///
+/// spec 003 FR17: an imported declaration can lie in a region, which `Environment.freeRegions` unmaps
+/// whoever refers to it. So all of them are forgotten once [`regions_generation`] moved, none
+/// released, nor its function, which refers to it too: another object may lie at its address, or none.
+///
+/// [`regions_generation`]: crate::code::regions_generation
+struct StubCodes {
+    generation: u64,
+    codes: [Option<(Obj, Arc<Code>)>; 16],
+}
+
+impl StubCodes {
+    fn new() -> StubCodes {
+        StubCodes {
+            generation: crate::code::regions_generation(),
+            codes: Default::default(),
+        }
+    }
+
+    /// The function of the declaration `d`, where it is kept.
+    fn get(&mut self, d: Obj) -> Option<&Arc<Code>> {
+        match self.at(d) {
+            Some((o, code)) if *o == d => Some(code),
+            _ => None,
+        }
+    }
+
+    /// Where the function of the declaration `d` is kept, if it is: another's may be there.
+    fn at(&mut self, d: Obj) -> &mut Option<(Obj, Arc<Code>)> {
+        &mut self.current()[d as usize >> 4 & 15]
+    }
+
+    /// The declarations it holds a reference to, given up.
+    fn take(&mut self) -> impl Iterator<Item = Obj> {
+        let codes = std::mem::take(self.current());
+        codes.into_iter().flatten().map(|(d, _)| d)
+    }
+
+    /// All it keeps, forgotten first if regions were released since.
+    fn current(&mut self) -> &mut [Option<(Obj, Arc<Code>)>; 16] {
+        if self.generation != crate::code::regions_generation() {
+            std::mem::forget(std::mem::replace(self, StubCodes::new()));
+        }
+        &mut self.codes
+    }
 }
 
 /// Slots by function id, in pages of 256: ids are global, so an interpreter touches a sparse set
@@ -1830,28 +1883,25 @@ pub struct Interp {
 thread_local! {
     static CURRENT: Cell<*const Interp> = const { Cell::new(std::ptr::null()) };
     static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
-    /// This thread's last top-level interpreter (see [`with_interpreter`]), over an environment
-    /// that holds references to the objects it reads ([`Env::owned`]), so they stay alive and
-    /// their identity unique while it waits. `ManuallyDrop`: no thread-exit destructor, which
-    /// could run after the Lean runtime finalized; a thread finalizer ([`drop_cached`]) drops it
-    /// at the end of the thread's Lean code, and the main thread's is left to the process. With the
-    /// count of regions freed when it was kept ([`take_cached`]).
-    static CACHED: RefCell<ManuallyDrop<Option<(u64, Box<Interp>)>>> =
-        const { RefCell::new(ManuallyDrop::new(None)) };
     /// Whether [`drop_cached`] is registered as this thread's finalizer.
     static CACHED_FINALIZER: Cell<bool> = const { Cell::new(false) };
 }
 
-/// This thread's cached interpreter, out of its cell. spec 003 FR17: one kept before a region was
-/// freed is forgotten: its objects may lie there, and a release would read them.
+slean_base::session_cache! {
+    /// This thread's last top-level interpreter (see [`with_interpreter`]), over an environment
+    /// that holds references to the objects it reads ([`Env::owned`]), so they stay alive and
+    /// their identity unique while it waits: the bound session's (spec 003 FR22), dropped when the thread
+    /// runs another's work. `ManuallyDrop`: no thread-exit destructor, which could run after the Lean
+    /// runtime finalized; a thread finalizer ([`drop_cached`]) drops it at the end of the thread's Lean
+    /// code, and the main thread's is left to the process.
+    static CACHED: ManuallyDrop<RefCell<Option<Box<Interp>>>> =
+        ManuallyDrop::new(RefCell::new(None));
+}
+
+/// This thread's cached interpreter, out of its cell.
 fn take_cached() -> Option<Box<Interp>> {
-    let kept = CACHED.try_with(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()));
-    let (freed, interp) = kept.ok().flatten()?;
-    if freed != crate::code::regions_generation() {
-        std::mem::forget(interp);
-        return None;
-    }
-    Some(interp)
+    let kept = CACHED.try_with_fresh(|c| c.try_borrow_mut().ok().and_then(|mut c| c.take()));
+    kept.ok().flatten()
 }
 
 /// Drops this thread's cached interpreter: a thread finalizer, run at the end of the thread's Lean
@@ -1973,7 +2023,7 @@ fn enter<R>(
             f(&cached)
         };
         // Not kept when `f` unwinds: its frames may be half-popped.
-        CACHED.with(|c| **c.borrow_mut() = Some((crate::code::regions_generation(), cached)));
+        CACHED.with_fresh(|c| *c.borrow_mut() = Some(cached));
         if !CACHED_FINALIZER.with(|r| r.replace(true)) {
             abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
         }
@@ -2229,6 +2279,7 @@ impl Interp {
                 frames: Vec::new(),
                 slots: SlotTable::default(),
                 closed: FxMap::default(),
+                stubs: StubCodes::new(),
             }),
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
@@ -2727,6 +2778,7 @@ impl Interp {
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
                     let (code, native) = self.slot(self.closed_over(*f)?)?;
+                    let native = native.or_else(|| self.jit_native(code));
                     let mut buf = ArgBuf::new(ys.len());
                     let args = buf.slice();
                     for (i, a) in ys.iter().enumerate() {
@@ -2892,6 +2944,8 @@ impl Interp {
         let (code, native) = (self.closed_over(f))
             .and_then(|f| self.slot(f))
             .unwrap_or_else(|e| reraise(e));
+        // (compiled since its slot was made, maybe: as for a call, [`Interp::invoke`])
+        let native = native.or_else(|| self.jit_native(code));
         // SAFETY: closures of the declared arity over owned arguments.
         unsafe {
             match native {
@@ -3211,8 +3265,7 @@ impl Interp {
             all.extend_from_slice(&args[..take]);
             // The context and declaration arguments are released when the call ends, as the stub
             // releases them.
-            let code = self.env.stub_code(all[2]);
-            let r = self.run_stub(&code, &all[3..]);
+            let r = self.run_stub(all[2], |_| arity, all.as_mut_ptr());
             for o in &all[..3] {
                 abi::lean_dec(*o);
             }
@@ -3235,13 +3288,60 @@ impl Interp {
         }
     }
 
-    /// Runs the code of a stub closure with its owned boxed arguments (`stub_m`).
-    fn run_stub(&self, code: &Code, args: &[Obj]) -> IResult<Obj> {
-        let bp = self.st().stack.len();
-        for a in args {
-            self.st().stack.push(*a as u64);
+    /// [`Env::stub_code`], kept ([`StubCodes`]).
+    ///
+    /// # Safety
+    /// As [`Env::stub_code`]'s.
+    unsafe fn stub_code(&self, d: Obj) -> Arc<Code> {
+        if let Some(code) = self.st().stubs.get(d) {
+            return code.clone();
         }
-        Ok(self.invoke(code, bp)? as Obj)
+        // SAFETY: the caller's; the table holds a reference of its own.
+        unsafe {
+            let code = self.env.stub_code(d);
+            abi::lean_inc(d);
+            let before = self.st().stubs.at(d).replace((d, code.clone()));
+            if let Some((o, _)) = before {
+                abi::lean_dec(o);
+            }
+            code
+        }
+    }
+
+    /// Runs the function of a stub closure (`stub_m`): the closure's arguments, `all`, are its
+    /// environment's two, its declaration `d`, and the function's own, owned; `arity` says how many
+    /// there are, given the function.
+    ///
+    /// spec 015 FR85: a function compiled since the closure was made is entered at once.
+    ///
+    /// # Safety
+    /// `all` holds as many live objects as `arity` says, `d` the third of them.
+    unsafe fn run_stub(
+        &self,
+        d: Obj,
+        arity: impl FnOnce(&Code) -> usize,
+        all: *mut Obj,
+    ) -> IResult<Obj> {
+        // SAFETY: the caller's; compiled code without a boxed wrapper takes and returns objects.
+        unsafe {
+            let args = |n: usize| std::slice::from_raw_parts_mut(all.add(3), n - 3);
+            if let Some(code) = self.st().stubs.get(d)
+                && let Some(n) = self.jit_native(code)
+                && !n.boxed
+            {
+                let (f, args) = (code.id, args(arity(code)));
+                self.push_frame(f);
+                let r = curry(n.addr, args);
+                self.pop_frame();
+                return Ok(r);
+            }
+            let code = self.stub_code(d);
+            let bp = self.st().stack.len();
+            for a in args(arity(&code)) {
+                self.st().stack.push(*a as u64);
+            }
+            Ok(self.invoke(&code, bp)? as Obj)
+        }
     }
 
     /// Runs `main` with the command-line arguments (`run_main`).
@@ -3283,6 +3383,10 @@ impl Interp {
 
 impl Drop for Interp {
     fn drop(&mut self) {
+        for d in self.st.get_mut().stubs.take() {
+            // SAFETY: the table's own reference.
+            unsafe { abi::lean_dec(d) };
+        }
         for s in self.st.get_mut().slots.iter() {
             if let Some(v) = s.constant
                 && !s.code.ret.is_scalar()
@@ -3513,7 +3617,7 @@ fn env_from_closure(a: Obj, b: Obj) -> Arc<dyn Env> {
 /// The entry of every stub closure: `args` holds the closure context, the declaration (see
 /// [`Env::closure_decl`]), then the function's arguments, all owned; `n` is their total number
 /// when the stub knows it statically (`stub_m_aux`).
-unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
+unsafe fn stub_entry(args: *mut Obj, n: Option<usize>) -> Obj {
     // spec 015 FR31: a stub closure can be the process's first evaluation, before any initializer
     // or C entry point bound the runtime (an OnceLock check).
     abi::load_process().expect("the Lean runtime symbols of this process");
@@ -3533,12 +3637,10 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
         let (a, b, d) = (*args, *args.add(1), *args.add(2));
         let _release = Release([a, b, d]);
         let run = |interp: &Interp| {
-            let code = interp.env.stub_code(d);
-            let n = n.unwrap_or(3 + code.params.len());
-            let all = std::slice::from_raw_parts(args, n);
+            let arity = |code: &Code| n.unwrap_or(3 + code.params.len());
             // Compiled code called the stub: its error cannot return through that code.
             interp
-                .run_stub(&code, &all[3..])
+                .run_stub(d, arity, args)
                 .unwrap_or_else(|e| reraise(e))
         };
         let cur = CURRENT.with(|c| c.get());
@@ -3546,6 +3648,10 @@ unsafe fn stub_entry(args: *const Obj, n: Option<usize>) -> Obj {
         // environment while the session lives, else one of the caller's that holds the
         // declaration (a closure a shared state kept past the session that made it).
         if abi::lean_is_scalar(a) && abi::lean_unbox(b) == 1 {
+            // (the environment that runs already: no number is given twice)
+            if !cur.is_null() && (*cur).stub_env.get().1 == abi::lean_unbox(a) as u64 {
+                return run(&*cur);
+            }
             let env: Option<Arc<dyn Env>> = match stub_env(abi::lean_unbox(a) as u64) {
                 Some(e) => {
                     if !cur.is_null() && (*cur).env.identity() == e.identity() {
@@ -3625,9 +3731,9 @@ macro_rules! stubs {
         $(
             #[unsafe(no_mangle)]
             pub unsafe extern "C-unwind" fn $name($($a: Obj),*) -> Obj {
-                let args = [$($a),*];
+                let mut args = [$($a),*];
                 // SAFETY: called by `lean_apply_*` with a stub closure's arguments.
-                unsafe { stub_entry(args.as_ptr(), Some(args.len())) }
+                unsafe { stub_entry(args.as_mut_ptr(), Some(args.len())) }
             }
         )*
     };
@@ -3777,6 +3883,35 @@ mod env_factory_tests {
         super::set_lean_env_factory_init(setup);
         super::ensure_lean_env_factory();
         assert!(super::lean_env_factory_set());
+    }
+}
+
+#[cfg(test)]
+mod stub_codes_tests {
+    use super::*;
+
+    /// spec 003 FR17, spec 015 FR85: the function kept for a stub closure's declaration is that declaration's
+    /// alone, until regions are released: the declaration may have lain in one, and another object lies
+    /// at its address then, or none. Neither the reference to it is given up nor the one to the function.
+    #[test]
+    fn a_stubs_function_is_forgotten_once_regions_are_released() {
+        let _regions = crate::code::regions_test_lock();
+        let d = crate::types::Decl::Extern {
+            name: Name::from_dotted("Stubs.f"),
+            params: Vec::new(),
+            ty: crate::types::IrType::Object,
+            ext: Vec::new(),
+        };
+        let code = Arc::new(crate::code::compile(&d).unwrap());
+        // (addresses with one place in the table; nothing reads what is there)
+        let (d, other) = (0x1000 as Obj, 0x2000 as Obj);
+        let mut kept = StubCodes::new();
+        *kept.at(d) = Some((d, code.clone()));
+        assert!(kept.get(d).is_some() && kept.get(other).is_none());
+        crate::code::note_regions_released();
+        assert_eq!(kept.take().count(), 0);
+        assert!(kept.get(d).is_none());
+        assert_eq!(Arc::strong_count(&code), 2, "the function's is forgotten");
     }
 }
 
