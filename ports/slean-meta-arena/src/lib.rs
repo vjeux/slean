@@ -2669,17 +2669,10 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
-    /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
-    /// this question (false on normal runs: single predicted branch, zero tracing overhead).
-    fn defeq_tracing(_chk: &Checker<'_, Self>) -> bool {
-        false
+    /// What the question prints, while one of the engine's trace classes is on ([`crate::trace`]).
+    fn recorder<'c>(_chk: &'c mut Checker<'_, Self>) -> Option<&'c mut crate::trace::Recorder> {
+        None
     }
-
-    /// Appends a [`crate::trace::DefEqTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
-    fn defeq_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::DefEqTraceEvent) {}
-
-    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
-    fn level_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::level::LevelTraceEvent) {}
 }
 
 /// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's

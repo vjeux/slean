@@ -705,7 +705,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         chk.ctx.mctx_mut().open_locals.push(c);
     }
     let insts = C::local_instances(chk).len();
-    let r = crate::trace::with_binders(chk, &fvars, |chk| {
+    let r = (|| {
         // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
         // takes the generator's names) before the next.
         for (i, &x) in fvars.iter().enumerate() {
@@ -718,7 +718,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let e1 = instantiate_rev(chk, e1, &fvars);
         let e2 = instantiate_rev(chk, e2, &fvars);
         is_expr_def_eq_aux(chk, e1, e2)
-    });
+    })();
     C::local_instances(chk).truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
@@ -1233,7 +1233,7 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
 fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     if let Some(m) = get_stuck_mvar(chk, e)? {
         crate::trace(|| format!("stuck on {}", chk.pp(m)));
-        if C::defeq_tracing(chk) {
+        if crate::trace::on(chk, Class::StuckMVar) {
             let ty = crate::infer::infer_type(chk, m)?;
             message(chk, Class::StuckMVar, || {
                 msg!["found stuck MVar ", m, " : ", ty]
@@ -1315,7 +1315,7 @@ fn try_hint_candidate<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
-    let what = || msg!["hint ", c, " at ", t, " =?= ", s];
+    let what = |_: &_| msg!["hint ", c, " at ", t, " =?= ", s];
     node_after(chk, Class::Hint, what, |chk| {
         check_point(chk, |chk| hint_applies(chk, c, t, s))
     })

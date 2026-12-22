@@ -1991,10 +1991,7 @@ fn native_stop(
         return None;
     }
     Some(Box::new(NativeEffects {
-        trace: Vec::new(),
-        trace_mvars: Vec::new(),
-        trace_mvar_names: Vec::new(),
-        trace_lmvars: Vec::new(),
+        printout: None,
         diag_unfolds: Vec::new(),
         diag_instances: Vec::new(),
         synth_pending_failures: std::mem::take(&mut *chk.ctx.diag_synth_pending.borrow_mut()),

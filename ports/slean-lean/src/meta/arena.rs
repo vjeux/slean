@@ -769,15 +769,8 @@ struct MetaCtx<'a> {
     pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
     /// Definitions whose body is hidden from this module (`recordUnfoldAxiom`).
     pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
-    /// Chronological `trace.Meta.{isDefEq,isLevelDefEq,synthInstance,synthPending}*` buffer when
-    /// tracing is on (spec 023 FR36, FR79). `None` when tracing is off.
-    pub(crate) defeq_trace: Option<Vec<slean_meta_arena::trace::ArenaTraceEvent>>,
-    /// Whether the question records the `isDefEq` and `isLevelDefEq` events.
-    pub(crate) defeq_tracing: bool,
-    /// Whether the question records the `synthInstance` and `synthPending` events.
-    pub(crate) synth_tracing: bool,
-    /// Whether `trace.Meta.whnf` is on.
-    whnf_tracing: bool,
+    /// What the question prints, where a trace class of the engine's is on ([`arena_trace`]).
+    recorder: Option<Box<slean_meta_arena::trace::Recorder>>,
     /// Whether `diagnostics` is enabled for this question.
     pub(crate) diag_on: bool,
     /// Instances a type class search tried when `diag_on` is true (`recordInstance`).
@@ -1738,26 +1731,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             .collect()
     }
 
-    fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
-        chk.ctx.defeq_tracing
-    }
-
-    fn defeq_trace_push(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::trace::DefEqTraceEvent,
-    ) {
-        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt.push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
-        }
-    }
-
-    fn level_trace_push(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        ev: slean_meta_arena::level::LevelTraceEvent,
-    ) {
-        if let Some(dt) = chk.ctx.defeq_trace.as_mut() {
-            dt.push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
-        }
+    fn recorder<'c>(
+        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
+    ) -> Option<&'c mut slean_meta_arena::trace::Recorder> {
+        chk.ctx.recorder.as_deref_mut()
     }
 }
 
@@ -2142,17 +2119,6 @@ impl MetaCtx<'_> {
         self.heartbeats_past(self.max_heartbeats)
     }
 
-    /// Records the question's trace events of the kinds asked for
-    /// ([`synth_shadow::arena_trace_flags`]).
-    fn trace_events(&mut self, on: synth_shadow::TraceFlags) {
-        if on.any() {
-            self.defeq_trace = Some(Vec::new());
-            self.synth_tracing = on.synth;
-            self.defeq_tracing = on.defeq;
-            self.whnf_tracing = on.whnf;
-        }
-    }
-
     /// How the free variable `k` is declared where the engine works: in the question's local context
     /// (looked up once), or in that of a metavariable whose instance is searched for.
     fn declared_as(&mut self, k: u32) -> Declared {
@@ -2194,7 +2160,13 @@ impl MetaCtx<'_> {
     /// Whether the question does each reduction Lean's does, for `diagnostics` to count it or for
     /// `trace.Meta.whnf` to print it.
     pub(super) fn every_step(&self) -> bool {
-        self.diag_on || self.whnf_tracing
+        self.diag_on || self.prints_whnf()
+    }
+
+    /// Whether `trace.Meta.whnf` is on.
+    fn prints_whnf(&self) -> bool {
+        let whnf = slean_meta_arena::trace::Class::Whnf;
+        self.recorder.as_ref().is_some_and(|r| r.on(whnf))
     }
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
@@ -4006,9 +3978,7 @@ fn reduce_at_telescope(
 ) -> slean_kernel::R<Matched> {
     let hs = slean_meta_arena::infer::matcher_alternatives(chk, aux, num_alts)?;
     let app = chk.st.mk_apps(aux, &hs);
-    let r = slean_meta_arena::trace::with_binders(chk, &hs, |chk| {
-        MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))
-    })?;
+    let r = MetaCtx::with_transparency(chk, t, at_matcher, |chk| chk.whnf(app))?;
     let mut args = Vec::new();
     let f = chk.st.app_spine(r, &mut args);
     let Some(j) = hs.iter().position(|&h| h == f) else {
@@ -4680,8 +4650,7 @@ pub fn is_def_eq_native(
     } else {
         Class::DefEq
     };
-    let arena_tr = synth_shadow::arena_trace_flags(m).any();
-    if !arena_tr {
+    if arena_trace::classes_on(m).is_none() {
         // O(1) trivial fast paths: identical terms (`expr_eqv`), `Sort`, `Lit`, `BVar`.
         if t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(&t, &s) {
             return Ok(true);
@@ -4946,8 +4915,8 @@ pub fn rewrite(
     let (wb, r) = *r;
     // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches
     // (the telescope's metavariables named as their binders), or the exception that stopped one.
-    if let Some(eff) = left.eff.as_mut() {
-        eff.trace_mvar_names = r
+    if let Some(p) = left.eff.as_mut().and_then(|e| e.printout.as_mut()) {
+        p.mvar_names = r
             .mvars
             .iter()
             .zip(&r.binder_names)
@@ -5602,11 +5571,7 @@ thread_local! {
 }
 
 struct NativeEffects {
-    trace: Vec<synth_shadow::EncodedArenaTrace>,
-    trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64, Expr)>,
-    /// The user names of metavariables the traces name (a rewrite's telescope).
-    trace_mvar_names: Vec<(lean_types::lean::expr::MVarId, Name)>,
-    trace_lmvars: Vec<lean_types::lean::level::LevelMVarId>,
+    printout: Option<Box<arena_trace::Printout>>,
     diag_unfolds: Vec<(Name, u64)>,
     diag_instances: Vec<Name>,
     synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
@@ -5660,14 +5625,8 @@ fn flush_native_effects(
     for n in eff.exponent_warnings {
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat_of(&n), true)?;
     }
-    if !eff.trace.is_empty() {
-        synth_shadow::replay_arena_trace_with_mvars(
-            m,
-            &eff.trace,
-            eff.trace_mvars,
-            eff.trace_lmvars,
-            &eff.trace_mvar_names,
-        )?;
+    if let Some(p) = eff.printout {
+        arena_trace::print(m, *p)?;
     }
     for (n, count) in eff.diag_unfolds {
         for _ in 0..count {
@@ -5746,7 +5705,7 @@ type Unfolds = Option<rustc_hash::FxHashMap<NameId, u64>>;
 
 /// Starts a native question: the unfoldings it counts are its own ([`finish_native`]).
 fn begin_native(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Unfolds {
-    chk.whnf_traced = chk.ctx.whnf_tracing;
+    chk.whnf_traced = chk.ctx.prints_whnf();
     let every_step = chk.ctx.every_step();
     every_step
         .then(|| chk.unfolds.replace(Default::default()))
@@ -5792,7 +5751,7 @@ fn stash_native_effects(
         .custom_can_unfold
         .as_ref()
         .and_then(|cu| cu.error.borrow_mut().take());
-    let has_trace = chk.ctx.defeq_trace.as_ref().is_some_and(|v| !v.is_empty());
+    let printout = arena_trace::take(chk);
     let has_diag = chk.ctx.diag_on
         && (unfolds_map.as_ref().is_some_and(|m| !m.is_empty())
             || !chk.ctx.diag_instances.borrow().is_empty()
@@ -5806,38 +5765,12 @@ fn stash_native_effects(
         || search_error.is_some()
         || custom_unfold_err.is_some()
         || thrown.is_some()
-        || has_trace
+        || printout.is_some()
         || has_diag
         || has_axioms
         || has_zd
         || has_exp_warn
     {
-        let trace_evs = chk.ctx.defeq_trace.take().unwrap_or_default();
-        let trace = if trace_evs.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_arena_trace(chk, &trace_evs)
-        };
-        let trace_mvars = if trace.is_empty() {
-            Vec::new()
-        } else {
-            synth_shadow::encode_trace_mvars(chk)
-        };
-        let trace_lmvars = if trace.is_empty() {
-            Vec::new()
-        } else {
-            chk.ctx
-                .arena
-                .all_lmvars()
-                .iter()
-                .filter_map(|d| match chk.st.level_view(d.level) {
-                    TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                        chk.ctx.name_obj(&chk.st, n),
-                    )),
-                    _ => None,
-                })
-                .collect()
-        };
         let diag_unfolds = unfolds_map
             .map(|map| {
                 map.into_iter()
@@ -5863,10 +5796,7 @@ fn stash_native_effects(
         let exponent_warnings = std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut());
         NATIVE_EFFECTS.with(|e| {
             *e.borrow_mut() = Some(NativeEffects {
-                trace,
-                trace_mvars,
-                trace_mvar_names: Vec::new(),
-                trace_lmvars,
+                printout,
                 diag_unfolds,
                 diag_instances,
                 synth_pending_failures,
@@ -6792,10 +6722,7 @@ fn new_meta_ctx<'a>(
         ignore_transparency: false,
         meta_tiers: None,
         unfold_axioms: RefCell::new(Vec::new()),
-        defeq_trace: None,
-        defeq_tracing: false,
-        synth_tracing: false,
-        whnf_tracing: false,
+        recorder: arena_trace::recorder(m),
         diag_on: m.inner().is_diagnostics_enabled(),
         diag_instances: RefCell::new(Vec::new()),
         diag_synth_pending: RefCell::new(Vec::new()),
@@ -6900,7 +6827,6 @@ fn shadow_at(
         // `diagnostics`, every question follows the `funInfo` cache, whose hits count no unfolding
         // (spec 027 FR43).
         let infer = class.infer_family();
-        ctx.trace_events(synth_shadow::arena_trace_flags(m));
         let fun_info = infer || ctx.every_step();
         ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, infer, fun_info));
         {
@@ -7369,9 +7295,7 @@ fn in_realization<'c, T>(
         hints = Some(crate::meta::unification_hint::recorded_hints_tree(&env)),
         hint_tree = None,
         meta_tiers = None,
-        defeq_trace = None,
-        synth_tracing = false,
-        whnf_tracing = false,
+        recorder = None,
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,
@@ -7682,7 +7606,7 @@ fn shadow_question(
     // Fast path: hash-consing already proved `input` and `other` are structurally identical,
     // so `isDefEq` is unconditionally `true` with no assignments — skip `dec.collect` and
     // context setup entirely.
-    if id == rid && matches!(want, Want::Native(_)) && chk.ctx.defeq_trace.is_none() {
+    if id == rid && matches!(want, Want::Native(_)) && chk.ctx.recorder.is_none() {
         return Outcome::Native {
             decode_ns: t0.map_or(0, |s| s.elapsed().as_nanos() as u64),
             native_ns: 0,
@@ -9973,6 +9897,8 @@ fn binder_info_of(b: u8) -> TBinderInfo {
 /// The first metavariable decoded unassigned whose value after the call differs between Meta
 /// (`after`) and the shadow, rendered.
 
+#[path = "arena_trace.rs"]
+pub(crate) mod arena_trace;
 #[path = "synth_shadow.rs"]
 pub(crate) mod synth_shadow;
 

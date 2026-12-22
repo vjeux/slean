@@ -13,44 +13,6 @@ use slean_term::{
     ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, Terms as _, TermsMut as _,
 };
 
-/// One trace event emitted by `run_level_def_eq` when `trace.Meta.isLevelDefEq*` is enabled
-/// (spec 023 FR79), replayed into Lean's `TraceState` by `slean-lean::meta::level_def_eq`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum LevelTraceEvent {
-    /// Entry into `withTraceNode `Meta.isLevelDefEq "{lhs} =?= {rhs}"` (after stripping outer
-    /// `succ`s).
-    Enter {
-        /// Left-hand universe level before instantiation/normalization.
-        lhs: LevelId,
-        /// Right-hand universe level before instantiation/normalization.
-        rhs: LevelId,
-    },
-    /// Matching exit of the innermost open `Enter` node (`Some(b)` for a boolean result, `None` on
-    /// a stuck exception).
-    Exit {
-        /// Result of the `isLevelDefEqAuxImpl` step, or `None` if it threw `isDefEqStuck`.
-        ok: Option<bool>,
-    },
-    /// `trace[Meta.isLevelDefEq.step] "{prefix}{lhs} := {rhs}"`.
-    Step {
-        /// Prefix matching Lean's exact trace text (`""`, `"decAux?, "`, `"solveSelfMax: "`,
-        /// `"tryApproxSelfMax "`, `"tryApproxMaxMax "`).
-        prefix: &'static str,
-        /// Level metavariable being assigned.
-        lhs: LevelId,
-        /// Assigned value.
-        rhs: LevelId,
-    },
-    /// `trace[Meta.isLevelDefEq.stuck] "{lhs} =?= {rhs}"` (both postponed and stuck-exception
-    /// constraints).
-    Stuck {
-        /// Left-hand universe level.
-        lhs: LevelId,
-        /// Right-hand universe level.
-        rhs: LevelId,
-    },
-}
-
 /// Whether `l`, its assigned universe metavariables instantiated, has a `max` or an `imax`.
 pub(crate) fn has_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     let mut l = crate::inst_level(chk, l);
@@ -136,7 +98,6 @@ fn dec_level_aux<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     v: LevelId,
     can_assign_mvars: bool,
-    mut trace: Option<&mut Vec<LevelTraceEvent>>,
 ) -> R<Option<LevelId>> {
     let v = inst_level(chk, v);
     match chk.st.level_view(v) {
@@ -149,23 +110,19 @@ fn dec_level_aux<C: ArenaCtx>(
             }
             let u = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
             let succ_u = chk.st.intern_level(LevelView::Succ(u));
-            if let Some(tr) = trace.as_deref_mut() {
-                tr.push(LevelTraceEvent::Step {
-                    prefix: "decAux?, ",
-                    lhs: v,
-                    rhs: succ_u,
-                });
-            }
+            trace::message(chk, Class::LevelStep, || {
+                msg!["decAux?, ", v, " := ", succ_u]
+            });
             chk.ctx.mctx_mut().assign_level(v, succ_u);
             Ok(Some(u))
         }
         // `decAux?`: both sides decremented with `canAssignMVars := false` (`mkLevelMax'`);
         // `imax u v` is `max u v` once `v` decrements.
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
-            let Some(a) = dec_level_aux(chk, a, false, trace.as_deref_mut())? else {
+            let Some(a) = dec_level_aux(chk, a, false)? else {
                 return Ok(None);
             };
-            let Some(b) = dec_level_aux(chk, b, false, trace)? else {
+            let Some(b) = dec_level_aux(chk, b, false)? else {
                 return Ok(None);
             };
             Ok(Some(mk_level_max_prime(chk, a, b)))
@@ -175,16 +132,8 @@ fn dec_level_aux<C: ArenaCtx>(
 
 /// `decLevel? v` (Lean/Meta/DecLevel.lean): rolls back `mctx` when `decAux?` returns `none`.
 pub(crate) fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
-    dec_level_traced(chk, v, None)
-}
-
-fn dec_level_traced<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    v: LevelId,
-    trace: Option<&mut Vec<LevelTraceEvent>>,
-) -> R<Option<LevelId>> {
     let cp = chk.ctx.mctx().checkpoint();
-    match dec_level_aux(chk, v, true, trace)? {
+    match dec_level_aux(chk, v, true)? {
         Some(u) => Ok(Some(u)),
         None => {
             chk.ctx.mctx_mut().rollback(cp);
@@ -476,31 +425,17 @@ fn mk_max_args_diff<C: ArenaCtx>(
 
 /// `solveSelfMax mvar v`: solves `?m =?= max ?m v` by assigning `?m := max ?n (v \ {?m})`
 /// (Lean/Meta/LevelDefEq.lean).
-fn solve_self_max<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    mvar: LevelId,
-    v: LevelId,
-    trace: Option<&mut Vec<LevelTraceEvent>>,
-) {
+fn solve_self_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: LevelId, v: LevelId) {
     let n = chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st);
     let v_prime = mk_max_args_diff(chk, mvar, v, n);
-    if let Some(tr) = trace {
-        tr.push(LevelTraceEvent::Step {
-            prefix: "solveSelfMax: ",
-            lhs: mvar,
-            rhs: v_prime,
-        });
-    }
+    trace::message(chk, Class::LevelStep, || {
+        msg!["solveSelfMax: ", mvar, " := ", v_prime]
+    });
     chk.ctx.mctx_mut().assign_level(mvar, v_prime);
 }
 
 /// `tryApproxSelfMax u v`: solves `u =?= max u ?m` as `?m := u` (Lean/Meta/LevelDefEq.lean).
-fn try_approx_self_max<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-    trace: Option<&mut Vec<LevelTraceEvent>>,
-) -> bool {
+fn try_approx_self_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
     let LevelView::Max(a, b) = chk.st.level_view(v) else {
         return false;
     };
@@ -512,13 +447,9 @@ fn try_approx_self_max<C: ArenaCtx>(
         return false;
     };
     if u == v_other {
-        if let Some(tr) = trace {
-            tr.push(LevelTraceEvent::Step {
-                prefix: "tryApproxSelfMax ",
-                lhs: mvar,
-                rhs: u,
-            });
-        }
+        trace::message(chk, Class::LevelStep, || {
+            msg!["tryApproxSelfMax ", mvar, " := ", u]
+        });
         chk.ctx.mctx_mut().assign_level(mvar, u);
         true
     } else {
@@ -527,12 +458,7 @@ fn try_approx_self_max<C: ArenaCtx>(
 }
 
 /// `tryApproxMaxMax u v`: solves `max u1 u2 =?= max u1 ?m` as `?m := u2` (Lean/Meta/LevelDefEq.lean).
-fn try_approx_max_max<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-    trace: Option<&mut Vec<LevelTraceEvent>>,
-) -> bool {
+fn try_approx_max_max<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> bool {
     let (LevelView::Max(u1, u2), LevelView::Max(a, b)) =
         (chk.st.level_view(u), chk.st.level_view(v))
     else {
@@ -546,23 +472,15 @@ fn try_approx_max_max<C: ArenaCtx>(
         return false;
     };
     if u1 == v_other {
-        if let Some(tr) = trace {
-            tr.push(LevelTraceEvent::Step {
-                prefix: "tryApproxMaxMax ",
-                lhs: mvar,
-                rhs: u2,
-            });
-        }
+        trace::message(chk, Class::LevelStep, || {
+            msg!["tryApproxMaxMax ", mvar, " := ", u2]
+        });
         chk.ctx.mctx_mut().assign_level(mvar, u2);
         true
     } else if u2 == v_other {
-        if let Some(tr) = trace {
-            tr.push(LevelTraceEvent::Step {
-                prefix: "tryApproxMaxMax ",
-                lhs: mvar,
-                rhs: u1,
-            });
-        }
+        trace::message(chk, Class::LevelStep, || {
+            msg!["tryApproxMaxMax ", mvar, " := ", u1]
+        });
         chk.ctx.mctx_mut().assign_level(mvar, u1);
         true
     } else {
@@ -571,12 +489,7 @@ fn try_approx_max_max<C: ArenaCtx>(
 }
 
 /// `solve u v`
-fn solve<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    u: LevelId,
-    v: LevelId,
-    mut trace: Option<&mut Vec<LevelTraceEvent>>,
-) -> R<LB> {
+fn solve<C: ArenaCtx>(chk: &mut Checker<'_, C>, u: LevelId, v: LevelId) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
         (LevelView::MVar(_), _) => {
             crate::ensure_level_mvar(chk, u);
@@ -586,30 +499,18 @@ fn solve<C: ArenaCtx>(
             if is_mvar(chk, v) {
                 crate::ensure_level_mvar(chk, v);
                 if chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
-                    if let Some(tr) = trace {
-                        tr.push(LevelTraceEvent::Step {
-                            prefix: "",
-                            lhs: v,
-                            rhs: u,
-                        });
-                    }
+                    trace::message(chk, Class::LevelStep, || msg![v, " := ", u]);
                     chk.ctx.mctx_mut().assign_level(v, u);
                     return Ok(LB::True);
                 }
             }
             if !occurs(chk, u, v) {
-                if let Some(tr) = trace {
-                    tr.push(LevelTraceEvent::Step {
-                        prefix: "",
-                        lhs: u,
-                        rhs: v,
-                    });
-                }
+                trace::message(chk, Class::LevelStep, || msg![u, " := ", v]);
                 chk.ctx.mctx_mut().assign_level(u, v);
                 return Ok(LB::True);
             }
             if matches!(chk.st.level_view(v), LevelView::Max(..)) && !strict_occurs_max(chk, u, v) {
-                solve_self_max(chk, u, v, trace);
+                solve_self_max(chk, u, v);
                 return Ok(LB::True);
             }
             Ok(LB::Undef)
@@ -618,9 +519,7 @@ fn solve<C: ArenaCtx>(
         (LevelView::Zero, LevelView::Max(v1, v2)) => {
             let z = chk.st.intern_level(LevelView::Zero);
             Ok(
-                if is_level_def_eq_inner(chk, z, v1, trace.as_deref_mut())?
-                    && is_level_def_eq_inner(chk, z, v2, trace)?
-                {
+                if is_level_def_eq(chk, z, v1)? && is_level_def_eq(chk, z, v2)? {
                     LB::True
                 } else {
                     LB::False
@@ -629,7 +528,7 @@ fn solve<C: ArenaCtx>(
         }
         (LevelView::Zero, LevelView::IMax(_, v2)) => {
             let z = chk.st.intern_level(LevelView::Zero);
-            Ok(if is_level_def_eq_inner(chk, z, v2, trace)? {
+            Ok(if is_level_def_eq(chk, z, v2)? {
                 LB::True
             } else {
                 LB::False
@@ -643,8 +542,8 @@ fn solve<C: ArenaCtx>(
             if is_mvar(chk, u1) && occurs(chk, u1, v) {
                 return Ok(LB::Undef);
             }
-            match dec_level_traced(chk, v, trace.as_deref_mut())? {
-                Some(v) => Ok(if is_level_def_eq_inner(chk, u1, v, trace)? {
+            match dec_level(chk, v)? {
+                Some(v) => Ok(if is_level_def_eq(chk, u1, v)? {
                     LB::True
                 } else {
                     LB::False
@@ -654,9 +553,7 @@ fn solve<C: ArenaCtx>(
         }
         _ => {
             if chk.ctx.config().univ_approx() {
-                if try_approx_self_max(chk, u, v, trace.as_deref_mut())
-                    || try_approx_max_max(chk, u, v, trace)
-                {
+                if try_approx_self_max(chk, u, v) || try_approx_max_max(chk, u, v) {
                     return Ok(LB::True);
                 }
             }
@@ -665,28 +562,11 @@ fn solve<C: ArenaCtx>(
     }
 }
 
-/// `isLevelDefEqAux lhs rhs`
-pub(crate) fn is_level_def_eq<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    lhs: LevelId,
-    rhs: LevelId,
-) -> R<bool> {
-    if C::defeq_tracing(chk) {
-        let mut buf = Vec::new();
-        let r = is_level_def_eq_inner(chk, lhs, rhs, Some(&mut buf));
-        for ev in buf {
-            C::level_trace_push(chk, ev);
-        }
-        return r;
-    }
-    is_level_def_eq_inner(chk, lhs, rhs, None)
-}
-
-fn is_level_def_eq_inner<C: ArenaCtx>(
+/// `isLevelDefEqAux lhs rhs` (`isLevelDefEqAuxImpl`)
+pub fn is_level_def_eq<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mut lhs: LevelId,
     mut rhs: LevelId,
-    mut trace: Option<&mut Vec<LevelTraceEvent>>,
 ) -> R<bool> {
     while let (LevelView::Succ(a), LevelView::Succ(b)) =
         (chk.st.level_view(lhs), chk.st.level_view(rhs))
@@ -694,23 +574,16 @@ fn is_level_def_eq_inner<C: ArenaCtx>(
         lhs = a;
         rhs = b;
     }
-    if let Some(tr) = trace.as_deref_mut() {
-        tr.push(LevelTraceEvent::Enter { lhs, rhs });
-    }
-    let res = is_level_def_eq_body(chk, lhs, rhs, trace.as_deref_mut());
-    if let Some(tr) = trace {
-        tr.push(LevelTraceEvent::Exit {
-            ok: res.as_ref().ok().copied(),
-        });
-    }
-    res
+    let what = |_: &mut Checker<'_, C>| msg![lhs, " =?= ", rhs];
+    trace::node(chk, Class::Level, what, |chk| {
+        is_level_def_eq_body(chk, lhs, rhs)
+    })
 }
 
 fn is_level_def_eq_body<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     lhs: LevelId,
     rhs: LevelId,
-    mut trace: Option<&mut Vec<LevelTraceEvent>>,
 ) -> R<bool> {
     if level_offset(chk, lhs) == level_offset(chk, rhs) {
         return Ok(offset(chk, lhs) == offset(chk, rhs));
@@ -720,30 +593,26 @@ fn is_level_def_eq_body<C: ArenaCtx>(
     let rhs2 = inst_level(chk, rhs);
     let rhs2 = normalize(chk, rhs2);
     if lhs != lhs2 || rhs != rhs2 {
-        return is_level_def_eq_inner(chk, lhs2, rhs2, trace);
+        return is_level_def_eq(chk, lhs2, rhs2);
     }
-    match solve(chk, lhs, rhs, trace.as_deref_mut())? {
+    match solve(chk, lhs, rhs)? {
         LB::True => return Ok(true),
         LB::False => return Ok(false),
         LB::Undef => {}
     }
-    match solve(chk, rhs, lhs, trace.as_deref_mut())? {
+    match solve(chk, rhs, lhs)? {
         LB::True => return Ok(true),
         LB::False => return Ok(false),
         LB::Undef => {}
     }
     if !(has_assignable(chk, lhs) || has_assignable(chk, rhs)) {
         if chk.ctx.config().is_def_eq_stuck_ex && (is_mvar(chk, lhs) || is_mvar(chk, rhs)) {
-            if let Some(tr) = trace {
-                tr.push(LevelTraceEvent::Stuck { lhs, rhs });
-            }
+            trace::message(chk, Class::LevelStuck, || msg![lhs, " =?= ", rhs]);
             return crate::throw_stuck();
         }
         return Ok(false);
     }
-    if let Some(tr) = trace {
-        tr.push(LevelTraceEvent::Stuck { lhs, rhs });
-    }
+    trace::message(chk, Class::LevelStuck, || msg![lhs, " =?= ", rhs]);
     chk.ctx.mctx_mut().postpone_level(lhs, rhs);
     Ok(true)
 }
@@ -828,6 +697,8 @@ pub struct LevelOnlyCtx {
     pub mctx: MCtx,
     cfg: Config,
     local_insts: Vec<(NameId, ExprId)>,
+    /// What it prints ([`ArenaCtx::recorder`]).
+    pub recorder: Option<trace::Recorder>,
 }
 
 impl ReduceCtx for LevelOnlyCtx {
@@ -835,6 +706,9 @@ impl ReduceCtx for LevelOnlyCtx {
 }
 
 impl ArenaCtx for LevelOnlyCtx {
+    fn recorder<'c>(chk: &'c mut Checker<'_, Self>) -> Option<&'c mut trace::Recorder> {
+        chk.ctx.recorder.as_mut()
+    }
     fn mctx(&self) -> &MCtx {
         &self.mctx
     }
@@ -923,6 +797,7 @@ pub fn new_level_checker<'a>(
         LevelOnlyCtx {
             mctx: MCtx::default(),
             local_insts: Vec::new(),
+            recorder: None,
             cfg: Config {
                 transparency: Transparency::Default,
                 beta: true,
@@ -952,17 +827,6 @@ pub fn new_level_checker<'a>(
         },
         seed,
     )
-}
-
-/// Runs `isLevelDefEqAuxImpl lhs rhs` on `chk`, optionally recording [`LevelTraceEvent`]s when
-/// `trace.Meta.isLevelDefEq*` is enabled (spec 023 FR79).
-pub fn is_level_def_eq_traced<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    lhs: LevelId,
-    rhs: LevelId,
-    trace: Option<&mut Vec<LevelTraceEvent>>,
-) -> R<bool> {
-    is_level_def_eq_inner(chk, lhs, rhs, trace)
 }
 
 /// `Meta.processPostponed mayPostpone (exceptionOnFailure := false)` (Lean/Meta/Basic.lean):
@@ -1508,7 +1372,7 @@ mod tests {
     /// for `trace.Meta.isLevelDefEq*` replay when tracing is enabled, and solves directly via the
     /// arena `MCtx` without the old Obj `LevelDefEq` engine.
     #[test]
-    fn level_def_eq_trace_records_enter_step_stuck_and_exit() {
+    fn a_level_question_records_its_node_and_steps() {
         let store = Store::new().freeze();
         let env = Env::new();
         let mut chk = new_level_checker(store.local(), None, &env, false, false);
@@ -1539,24 +1403,28 @@ mod tests {
             std::iter::empty(),
         );
         chk.ctx.mctx.ngen = NameGen { prefix, idx: 1 };
-        // 1. Postponed constraint records Enter -> Stuck -> Exit(Some(true)).
-        let mut tr = Vec::new();
-        let ok = is_level_def_eq_traced(&mut chk, lp, max_uv, Some(&mut tr)).unwrap();
+        // 1. A postponed constraint: its node, `stuck` in it, and that it held.
+        use trace::{Classes, Event, Outcome, Recorder};
+        chk.ctx.recorder = Some(Recorder::new(Classes::of(|_| true)));
+        let ok = is_level_def_eq(&mut chk, lp, max_uv).unwrap();
         assert!(ok);
         assert_eq!(chk.ctx.mctx.num_postponed(), 1);
+        let printed = |chk: &mut Checker<'_, LevelOnlyCtx>| {
+            std::mem::take(&mut chk.ctx.recorder.as_mut().unwrap().events)
+        };
         assert!(matches!(
-            tr.as_slice(),
+            printed(&mut chk).as_slice(),
             [
-                LevelTraceEvent::Enter { .. },
-                LevelTraceEvent::Stuck { .. },
-                LevelTraceEvent::Exit { ok: Some(true) }
+                Event::Open(Class::Level, Some(_)),
+                Event::Line(Class::LevelStuck, _),
+                Event::Close(Outcome::Ok, None)
             ]
         ));
-        // 2. Solving `succ p =?= ?u` records Enter -> Step -> Exit(Some(true)).
-        tr.clear();
-        let ok = is_level_def_eq_traced(&mut chk, lp1, lu, Some(&mut tr)).unwrap();
+        // 2. `succ p =?= ?u`, solved: its node with a `step`.
+        let ok = is_level_def_eq(&mut chk, lp1, lu).unwrap();
         assert!(ok);
         assert_eq!(chk.ctx.mctx.level_value(lu), Some(lp1));
-        assert!(tr.iter().any(|e| matches!(e, LevelTraceEvent::Step { .. })));
+        let step = |e: &Event| matches!(e, Event::Line(Class::LevelStep, _));
+        assert!(printed(&mut chk).iter().any(step));
     }
 }

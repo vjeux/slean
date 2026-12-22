@@ -1,17 +1,17 @@
-//! Opt-in trace event recording for native `SynthInstance`, `isDefEq`, and `isLevelDefEq`
-//! (spec 023 FR36, FR79). Zero cost when tracing is disabled: callers guard every push behind a
-//! single predicted `false` check (`ArenaCtx::defeq_tracing` / `SynthHost::tracing`).
+//! What the engine prints (spec 023 FR36, FR79): the lines and nodes of Lean's trace classes, recorded where
+//! Lean's code prints them, in its order and with its text, for the caller to add to Meta's trace state. With
+//! none of the classes on, a place that prints costs one test ([`ArenaCtx::recorder`]).
 
-use crate::level::LevelTraceEvent;
-use crate::synth::{SynthTraceEvent, SynthTraceOutcome};
-use crate::{ArenaCtx, Checker, Transparency};
+use crate::synth::TC_FVAR;
+use crate::{ArenaCtx, Checker, FxHashMap, Transparency};
 use slean_kernel::R;
-use slean_term::{ExprId, ExprView, NameId, Terms as _};
+use slean_kernel::error::LocalDecl;
+use slean_term::{ExprId, ExprView, FVarId, LevelId, NameId, Terms as _, TermsMut as _};
 use std::borrow::Cow;
 
 macro_rules! classes {
     ($($class:ident = $name:literal;)*) => {
-        /// A trace class of the unifier's.
+        /// A trace class the engine prints lines of.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Class {
             $(#[doc = concat!("`", $name, "`")] $class,)*
@@ -52,9 +52,42 @@ classes! {
     LevelStep = "Meta.isLevelDefEq.step";
     LevelStuck = "Meta.isLevelDefEq.stuck";
     Whnf = "Meta.whnf";
+    Synth = "Meta.synthInstance";
+    SynthInstances = "Meta.synthInstance.instances";
+    SynthApply = "Meta.synthInstance.apply";
+    SynthTryResolve = "Meta.synthInstance.tryResolve";
+    SynthAnswer = "Meta.synthInstance.answer";
+    SynthNewAnswer = "Meta.synthInstance.newAnswer";
+    SynthUnusedArgs = "Meta.synthInstance.unusedArgs";
+    SynthResume = "Meta.synthInstance.resume";
+    SynthCache = "Meta.synthInstance.cache";
+    SynthPending = "Meta.synthPending";
 }
 
-/// A piece of a trace message.
+/// The classes that are on.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Classes(u64);
+
+const _: () = assert!(Class::NAMES.len() <= 64);
+
+impl Classes {
+    /// The classes `on` answers `true` for, asked by their names' indices ([`Class::NAMES`]).
+    pub fn of(mut on: impl FnMut(usize) -> bool) -> Classes {
+        Classes((0..Class::NAMES.len()).fold(0, |s, i| s | (on(i) as u64) << i))
+    }
+
+    /// Whether `class` is on.
+    pub fn has(self, class: Class) -> bool {
+        self.0 >> class as usize & 1 != 0
+    }
+
+    /// Whether one is on.
+    pub fn any(self) -> bool {
+        self.0 != 0
+    }
+}
+
+/// A piece of a message.
 #[derive(Clone, Debug)]
 pub enum Part {
     /// Text.
@@ -63,12 +96,31 @@ pub enum Part {
     Term(ExprId),
     /// `indentExpr e`: a term on lines of its own.
     Indented(ExprId),
-    /// An array of terms.
+    /// A list of terms.
     Terms(Vec<ExprId>),
+    /// An array of terms, `#[..]`.
+    Array(Vec<ExprId>),
+    /// A universe level.
+    Level(LevelId),
     /// A declaration.
     Name(NameId),
+    /// `Format.line`
+    Line,
     /// The transparency, printed under `trace.Meta.isDefEq.printTransparency`.
     Transparency(Transparency),
+}
+
+impl Part {
+    /// Its terms.
+    fn terms(&mut self) -> &mut [ExprId] {
+        match self {
+            Part::Term(e) | Part::Indented(e) => std::slice::from_mut(e),
+            Part::Terms(es) | Part::Array(es) => es,
+            Part::Text(_) | Part::Level(_) | Part::Name(_) | Part::Line | Part::Transparency(_) => {
+                &mut []
+            }
+        }
+    }
 }
 
 impl From<&'static str> for Part {
@@ -91,6 +143,11 @@ impl From<&[ExprId]> for Part {
         Part::Terms(es.to_vec())
     }
 }
+impl From<LevelId> for Part {
+    fn from(l: LevelId) -> Self {
+        Part::Level(l)
+    }
+}
 impl From<NameId> for Part {
     fn from(n: NameId) -> Self {
         Part::Name(n)
@@ -111,58 +168,157 @@ macro_rules! msg {
 }
 pub(crate) use msg;
 
-/// What the unifier printed, recorded when `trace.Meta.isDefEq*` or `trace.Meta.check` is enabled
-/// (spec 023 FR79).
+/// A message as it was when it was made: its terms' assigned metavariables instantiated.
 #[derive(Clone, Debug)]
-pub enum DefEqTraceEvent {
-    /// `trace[class] msg`.
-    Message {
-        /// The trace class.
-        class: Class,
-        /// The message.
-        msg: Message,
-    },
-    /// ``withTraceNodeBefore class (fun _ => return msg)``, or ``withTraceNode class``, whose
-    /// message the node's end brings.
-    Open {
-        /// The trace class.
-        class: Class,
-        /// The message, made before the body.
-        msg: Option<Message>,
-    },
-    /// The end of the innermost node ([`Self::Open`], [`Self::Check`]) still open.
-    Close {
-        /// The body's answer, or that it threw.
-        outcome: SynthTraceOutcome,
-        /// The message made after the body.
-        msg: Option<Message>,
-    },
-    /// `Meta.check e transparency`'s ``withTraceNode `Meta.check``.
-    Check {
-        /// The checked term.
-        e: ExprId,
-        /// The transparency it is checked at.
-        transparency: Transparency,
-    },
-    /// Local binders opened by `isDefEqBinding` (so inner traces print their user names).
-    BindingEnter {
-        /// `(local_fvar_id, binder_name, domain_type)`.
-        binders: Vec<(u32, NameId, ExprId)>,
-    },
-    /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
-    BindingExit,
+pub struct Line {
+    /// Its pieces.
+    pub parts: Message,
+    /// The engine's variables it prints among, by their numbers ([`Recorder::locals`]): those of the
+    /// binders open where it was made, and those it names.
+    pub locals: Vec<u32>,
 }
 
-/// `msg` with its terms' assigned metavariables instantiated: as it prints now.
-fn as_of_now<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut msg: Message) -> Message {
-    for p in &mut msg {
-        match p {
-            Part::Term(e) | Part::Indented(e) => *e = crate::inst(chk, *e),
-            Part::Terms(es) => es.iter_mut().for_each(|e| *e = crate::inst(chk, *e)),
-            Part::Text(_) | Part::Name(_) | Part::Transparency(_) => {}
+/// How a node's body ended: ✅️, ❌️ or 💥️ (`ExceptToTraceResult`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    /// It succeeded.
+    Ok,
+    /// It answered `false` or `none`.
+    Fail,
+    /// It threw.
+    Threw,
+}
+
+/// What a node's body answers.
+pub trait Answer {
+    /// Whether the node succeeded (`ExceptToTraceResult`): `false` for `false` and `none`.
+    fn holds(&self) -> bool {
+        true
+    }
+}
+impl Answer for bool {
+    fn holds(&self) -> bool {
+        *self
+    }
+}
+impl<T> Answer for Option<T> {
+    fn holds(&self) -> bool {
+        self.is_some()
+    }
+}
+impl Answer for () {}
+
+impl Outcome {
+    fn of<T: Answer>(r: &R<T>) -> Outcome {
+        match r {
+            Ok(v) if v.holds() => Outcome::Ok,
+            Ok(_) => Outcome::Fail,
+            Err(_) => Outcome::Threw,
         }
     }
-    msg
+}
+
+/// What was printed.
+#[derive(Clone, Debug)]
+pub enum Event {
+    /// `trace[class] line`.
+    Line(Class, Line),
+    /// The start of a node: ``withTraceNodeBefore class (fun _ => return line)``, or
+    /// ``withTraceNode class``, whose message its end brings.
+    Open(Class, Option<Line>),
+    /// The end of the innermost open node.
+    Close(Outcome, Option<Line>),
+    /// `Meta.check e transparency`'s ``withTraceNode `Meta.check``, open until its [`Event::Close`].
+    Check(ExprId, Transparency),
+}
+
+/// What a question prints ([`ArenaCtx::recorder`]).
+#[derive(Clone, Debug, Default)]
+pub struct Recorder {
+    on: Classes,
+    /// The lines and nodes, in order.
+    pub events: Vec<Event>,
+    /// The engine's variables the lines print among, as they were declared then.
+    pub locals: FxHashMap<u32, LocalDecl>,
+}
+
+impl Recorder {
+    /// A recorder of the classes `on`.
+    pub fn new(on: Classes) -> Recorder {
+        Recorder {
+            on,
+            ..Default::default()
+        }
+    }
+
+    /// Whether `class` is on.
+    pub fn on(&self, class: Class) -> bool {
+        self.on.has(class)
+    }
+}
+
+/// Whether `class` is on.
+pub(crate) fn on<C: ArenaCtx>(chk: &mut Checker<'_, C>, class: Class) -> bool {
+    C::recorder(chk).is_some_and(|r| r.on(class))
+}
+
+fn push<C: ArenaCtx>(chk: &mut Checker<'_, C>, ev: Event) {
+    if let Some(r) = C::recorder(chk) {
+        r.events.push(ev);
+    }
+}
+
+/// `parts` as they print now.
+pub(crate) fn line<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut parts: Message) -> Line {
+    let mut todo = Vec::new();
+    for e in parts.iter_mut().flat_map(Part::terms) {
+        *e = crate::inst(chk, *e);
+        todo.push(*e);
+    }
+    let engines = |i: u32| i & crate::ctx::FOREIGN_FVAR == 0 && i & TC_FVAR == 0;
+    let mut locals: Vec<u32> = chk.ctx.mctx().open_locals().to_vec();
+    locals.retain(|&i| engines(i));
+    for &i in &locals {
+        todo.push(chk.st.mk_fvar(FVarId(i)));
+    }
+    // The variables the terms name, and those their declarations name.
+    let mut seen = rustc_hash::FxHashSet::default();
+    while let Some(x) = todo.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::FVar(FVarId(i)) if engines(i) => {
+                let known = C::recorder(chk).and_then(|r| r.locals.get(&i).copied());
+                let d = match known {
+                    Some(d) => d,
+                    None => {
+                        let Some(mut d) = chk.local_decl(x) else {
+                            continue;
+                        };
+                        d.ty = crate::inst(chk, d.ty);
+                        d.value = d.value.map(|v| crate::inst(chk, v));
+                        if let Some(r) = C::recorder(chk) {
+                            r.locals.insert(i, d);
+                        }
+                        d
+                    }
+                };
+                todo.push(d.ty);
+                todo.extend(d.value);
+                locals.push(i);
+            }
+            ExprView::App(f, a) => todo.extend([f, a]),
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
+            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => todo.push(b),
+            _ => {}
+        }
+    }
+    // In the order the engine opened them.
+    locals.sort_unstable();
+    locals.dedup();
+    Line { parts, locals }
 }
 
 /// `trace[class] msg`.
@@ -171,108 +327,78 @@ pub(crate) fn message<C: ArenaCtx>(
     class: Class,
     msg: impl FnOnce() -> Message,
 ) {
-    if C::defeq_tracing(chk) {
-        let msg = as_of_now(chk, msg());
-        C::defeq_trace_push(chk, DefEqTraceEvent::Message { class, msg });
+    if on(chk, class) {
+        let line = line(chk, msg());
+        push(chk, Event::Line(class, line));
     }
+}
+
+/// ``withTraceNodeBefore class (fun _ => return msg) k``.
+pub(crate) fn node<C: ArenaCtx, T: Answer>(
+    chk: &mut Checker<'_, C>,
+    class: Class,
+    msg: impl FnOnce(&mut Checker<'_, C>) -> Message,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    if !on(chk, class) {
+        return k(chk);
+    }
+    let msg = msg(chk);
+    let msg = line(chk, msg);
+    push(chk, Event::Open(class, Some(msg)));
+    let r = k(chk);
+    push(chk, Event::Close(Outcome::of(&r), None));
+    r
+}
+
+/// ``withTraceNode class (fun r => return msg r) k``: the message is made after `k`.
+pub(crate) fn node_after<C: ArenaCtx, T: Answer>(
+    chk: &mut Checker<'_, C>,
+    class: Class,
+    msg: impl FnOnce(&R<T>) -> Message,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    if !on(chk, class) {
+        return k(chk);
+    }
+    open(chk, class);
+    let r = k(chk);
+    let msg = line(chk, msg(&r));
+    close(chk, &r, msg);
+    r
+}
+
+/// The start of a ``withTraceNode class`` whose end [`close`] records.
+pub(crate) fn open<C: ArenaCtx>(chk: &mut Checker<'_, C>, class: Class) {
+    push(chk, Event::Open(class, None));
+}
+
+/// The end of the innermost node, whose body answered `r`, with its message.
+pub(crate) fn close<C: ArenaCtx, T: Answer>(chk: &mut Checker<'_, C>, r: &R<T>, msg: Line) {
+    push(chk, Event::Close(Outcome::of(r), Some(msg)));
 }
 
 /// `trace[Meta.whnf] e`, a step of `whnfCore` ([`crate::ctx::ReduceCtx::trace_whnf_step`]).
 pub fn whnf_step<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) {
-    let msg = as_of_now(chk, msg![e]);
-    let class = Class::Whnf;
-    C::defeq_trace_push(chk, DefEqTraceEvent::Message { class, msg });
+    message(chk, Class::Whnf, || msg![e]);
 }
 
 /// ``withTraceNode `Meta.whnf (fun _ => return m!"Non-easy whnf: {e}")``, where `whnf` begins
 /// (`None`) and where it ends: its term, and whether it answered
 /// ([`crate::ctx::ReduceCtx::trace_whnf_node`]).
 pub fn whnf_node<C: ArenaCtx>(chk: &mut Checker<'_, C>, end: Option<(ExprId, bool)>) {
-    let class = Class::Whnf;
-    let ev = match end {
-        None => DefEqTraceEvent::Open { class, msg: None },
-        Some((e, ok)) => DefEqTraceEvent::Close {
-            outcome: if ok {
-                SynthTraceOutcome::Ok
+    match end {
+        None => open(chk, Class::Whnf),
+        Some((e, answered)) => {
+            let outcome = if answered {
+                Outcome::Ok
             } else {
-                SynthTraceOutcome::Stuck
-            },
-            msg: Some(as_of_now(chk, msg!["Non-easy whnf: ", e])),
-        },
-    };
-    C::defeq_trace_push(chk, ev);
-}
-
-/// Runs `k` with the variables `xs` declared to what it records, which prints them by their binders'
-/// names.
-pub fn with_binders<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    k: impl FnOnce(&mut Checker<'_, C>) -> T,
-) -> T {
-    if xs.is_empty() || !(C::defeq_tracing(chk) || chk.whnf_traced) {
-        return k(chk);
-    }
-    let binders = xs
-        .iter()
-        .filter_map(|&x| {
-            let ExprView::FVar(fv) = chk.st.expr_view(x) else {
-                return None;
+                Outcome::Threw
             };
-            let d = chk.local_decl(x)?;
-            Some((fv.0, d.name, crate::inst(chk, d.ty)))
-        })
-        .collect();
-    C::defeq_trace_push(chk, DefEqTraceEvent::BindingEnter { binders });
-    let r = k(chk);
-    C::defeq_trace_push(chk, DefEqTraceEvent::BindingExit);
-    r
-}
-
-/// How a traced body ended.
-fn outcome(r: &R<bool>) -> SynthTraceOutcome {
-    match r {
-        Ok(true) => SynthTraceOutcome::Ok,
-        Ok(false) => SynthTraceOutcome::Fail,
-        Err(_) => SynthTraceOutcome::Stuck,
+            let msg = line(chk, msg!["Non-easy whnf: ", e]);
+            push(chk, Event::Close(outcome, Some(msg)));
+        }
     }
-}
-
-/// ``withTraceNodeBefore class (fun _ => return msg) k``.
-pub(crate) fn node<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    class: Class,
-    msg: impl FnOnce(&mut Checker<'_, C>) -> Message,
-    k: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
-) -> R<bool> {
-    if !C::defeq_tracing(chk) {
-        return k(chk);
-    }
-    let msg = msg(chk);
-    let msg = Some(as_of_now(chk, msg));
-    C::defeq_trace_push(chk, DefEqTraceEvent::Open { class, msg });
-    let r = k(chk);
-    let outcome = outcome(&r);
-    C::defeq_trace_push(chk, DefEqTraceEvent::Close { outcome, msg: None });
-    r
-}
-
-/// ``withTraceNode class (fun _ => return msg) k``: the message is made after `k`.
-pub(crate) fn node_after<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    class: Class,
-    msg: impl FnOnce() -> Message,
-    k: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
-) -> R<bool> {
-    if !C::defeq_tracing(chk) {
-        return k(chk);
-    }
-    C::defeq_trace_push(chk, DefEqTraceEvent::Open { class, msg: None });
-    let r = k(chk);
-    let outcome = outcome(&r);
-    let msg = Some(as_of_now(chk, msg()));
-    C::defeq_trace_push(chk, DefEqTraceEvent::Close { outcome, msg });
-    r
 }
 
 /// `Meta.check e transparency`'s node around `k`.
@@ -282,25 +408,11 @@ pub(crate) fn check_node<C: ArenaCtx>(
     transparency: Transparency,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
-    if !C::defeq_tracing(chk) {
+    if !on(chk, Class::Check) {
         return k(chk);
     }
-    C::defeq_trace_push(chk, DefEqTraceEvent::Check { e, transparency });
+    push(chk, Event::Check(e, transparency));
     let r = k(chk);
-    let outcome = outcome(&r);
-    C::defeq_trace_push(chk, DefEqTraceEvent::Close { outcome, msg: None });
+    push(chk, Event::Close(Outcome::of(&r), None));
     r
-}
-
-/// Unified chronological trace event stream for native `SynthInstance` + `isDefEq` + `isLevelDefEq`
-/// so nested unifier and universe traces interleave in exact Lean order inside `tryResolve` /
-/// `apply` / `isDefEq`.
-#[derive(Clone, Debug)]
-pub enum ArenaTraceEvent {
-    /// Type class resolution event (`trace.Meta.synthInstance*`).
-    Synth(SynthTraceEvent),
-    /// Expression unification event (`trace.Meta.isDefEq*`).
-    DefEq(DefEqTraceEvent),
-    /// Universe level unification event (`trace.Meta.isLevelDefEq*`).
-    Level(LevelTraceEvent),
 }
