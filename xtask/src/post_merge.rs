@@ -34,7 +34,8 @@ pub const USAGE: &str =
       against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
       last check and does not now (`--no-executables` skips it), and runs the adversarial
       soundness corpus and the soundness fuzzers against stock Lean (`oracle soundness-corpus`,
-      `oracle soundness-fuzz`), the ownership checker on the IR slean lowers (`oracle ir-ownership`,
+      `oracle soundness-fuzz`), random declarations for the kernel, others every cycle (`oracle
+      kernel-fuzz`, spec 040 FR100), the ownership checker on the IR slean lowers (`oracle ir-ownership`,
       spec 048 FR3), the kernel on stock Lean's exports of `Init`, `Std` and Mathlib, and
       the scenarios of commands reused after an edit (`incr-check`, `lsp-replay`), failing on any red
       one (spec 004 FR68; `--no-soundness` skips them), every crate's tests, a
@@ -911,7 +912,8 @@ fn lake_line(
 
 /// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain
 /// (beside every crate's tests, [`crates_check`]): the adversarial soundness corpus, the
-/// differential soundness fuzzers against stock Lean, the ownership checker on the IR slean lowers
+/// differential soundness fuzzers against stock Lean, the kernel's (`oracle kernel-fuzz`) on cases of
+/// this commit's own, the ownership checker on the IR slean lowers
 /// (spec 048 FR3), the kernel on stock Lean's exports of `Init`,
 /// `Std` and Mathlib, and the commands reused after an edit ([`reuse_runs`]); its line, failing on
 /// any red part.
@@ -919,14 +921,25 @@ fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
     // The corpora take `target/slean-toolchain`, which a failed build leaves as it was.
     crate::tcb::toolchain(root, false)?;
-    let oracle = |corpus: &str| match xtask(root, &["oracle", corpus]) {
+    let ran = |r: Result<bool, String>| match r {
         Ok(true) => Ok("OK".into()),
         Ok(false) => Err("red, see above".into()),
         Err(e) => Err(e),
     };
+    let oracle = |corpus: &str| ran(xtask(root, &["oracle", corpus]));
+    // Other cases every cycle (spec 040 FR100): the first one's number is the commit's.
+    let first = u64::from_str_radix(head.get(..10).unwrap_or(head), 16).unwrap_or(1);
+    let kernel_fuzz = || {
+        let first = first.to_string();
+        xtask(
+            root,
+            &["oracle", "kernel-fuzz", "--seed", &first, "--cases", "4000"],
+        )
+    };
     let parts = [
         ("soundness-corpus", oracle("soundness-corpus")),
         ("soundness-fuzz", oracle("soundness-fuzz")),
+        ("kernel-fuzz", ran(kernel_fuzz())),
         ("ir-ownership", oracle("ir-ownership")),
         ("stock Lean's exports", crate::tcb::exports(root, true)),
         ("the commands an edit reuses", reuse_check(root)),
