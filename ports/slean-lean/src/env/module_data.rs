@@ -362,6 +362,7 @@ fn write_module_parts_unrecorded(
     let main = header.main_module().clone();
     if header.is_module() {
         let ext_entries = LOption::some(compute_ext_entries(env.clone())?);
+        let ir_data = write_ir.then(|| mk_ir_data(env.clone()));
         let mut parts = LArray::new();
         for level in [
             OLeanLevel::Exported,
@@ -370,13 +371,12 @@ fn write_module_parts_unrecorded(
         ] {
             let data = mk_module_data(env.clone(), level, &ext_entries)?;
             if level == OLeanLevel::Private {
-                crate::reuse::cross::note_exports(&data);
+                crate::reuse::cross::note_exports(&data, ir_data.as_ref());
             }
             parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
         }
         save_module_data_parts(&main, &parts)?;
-        if write_ir {
-            let ir_data = mk_ir_data(env.clone());
+        if let Some(ir_data) = ir_data {
             let default =
                 crate::lean_globals::lean::environment::INST_INHABITED_MODULE_DATA_DEFAULT
                     .get()
@@ -396,7 +396,7 @@ fn write_module_parts_unrecorded(
         Ok(Obj::boxed(0))
     } else {
         let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
-        crate::reuse::cross::note_exports(&data);
+        crate::reuse::cross::note_exports(&data, None);
         save_module_data(&fname, &main, &data)
     }
 }

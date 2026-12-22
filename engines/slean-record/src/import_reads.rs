@@ -552,6 +552,22 @@ pub fn sink(read: Read) {
     }
 }
 
+/// Whether some session sinks its reads (one relaxed load), whether or not this thread records.
+#[inline]
+pub fn any_sinks() -> bool {
+    SINKING.load(Ordering::Relaxed) != 0
+}
+
+/// Sinks a read of the code of an imported function the run is about to run, when the bound session
+/// sinks, under [`crate::unrecorded`] too: whatever a call reads for (an extension's entries
+/// written with the module, say), its result is the code's.
+#[inline]
+pub fn sink_code(read: Read) {
+    if any_sinks() {
+        sink_slow(read);
+    }
+}
+
 #[cold]
 fn sink_slow(read: Read) {
     let sid = slean_rt_core::session::bound_session_id();

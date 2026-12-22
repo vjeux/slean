@@ -886,6 +886,12 @@ pub struct Code {
     /// The same code compiled again with the thorough register allocator once its quickly compiled
     /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
     pub tier2: std::sync::OnceLock<JitCode>,
+    /// spec 043 FR13: the codes of the imported functions its body names that an edit may change,
+    /// once a recorded run entered its compiled code (slean-ir-capi's [`Env::enters`]): the same in
+    /// every environment that shares this code (spec 015 FR70).
+    ///
+    /// [`Env::enters`]: crate::interp::Env::enters
+    pub reaches: std::sync::OnceLock<Box<[std::sync::Arc<Code>]>>,
     body: std::sync::OnceLock<Body>,
     source: Option<BodySource>,
 }
@@ -941,13 +947,40 @@ impl Code {
     /// The body, compiled on first use; `None` for `extern` declarations. Compilation errors are
     /// thrown as interpreter errors.
     pub fn body(&self) -> Option<&Body> {
+        self.try_body().unwrap_or_else(|e| crate::interp::throw(e))
+    }
+
+    /// [`Code::body`], its compilation error returned.
+    fn try_body(&self) -> Result<Option<&Body>, String> {
         if self.is_extern {
-            return None;
+            return Ok(None);
         }
-        Some(self.body.get_or_init(|| {
-            let src = self.source.as_ref().expect("a body or its source");
-            src().unwrap_or_else(|e| crate::interp::throw(e))
-        }))
+        if let Some(b) = self.body.get() {
+            return Ok(Some(b));
+        }
+        let b = self.source.as_ref().expect("a body or its source")()?;
+        Ok(Some(self.body.get_or_init(|| b)))
+    }
+
+    /// The functions the body names: those it calls, partially applies or reads the value of, once
+    /// each; none for an `extern`. An error when the body cannot be compiled.
+    pub fn callees(&self) -> Result<FxSet<FnId>, String> {
+        fn block(b: &Block, out: &mut FxSet<FnId>) {
+            for op in &b.ops {
+                if let Op::Let(_, _, Ex::Fap(f, _) | Ex::Const(f) | Ex::Pap(f, _)) = op {
+                    out.insert(*f);
+                }
+            }
+            if let Term::Case(_, _, alts) = &b.term {
+                alts.iter().for_each(|(_, b)| block(b, out));
+            }
+        }
+        let mut out = FxSet::default();
+        if let Some(body) = self.try_body()? {
+            block(&body.entry, &mut out);
+            body.jps.iter().for_each(|j| block(&j.body, &mut out));
+        }
+        Ok(out)
     }
 
     /// A declaration whose body `source` compiles on first use. `params` and `ret` come from the
@@ -976,6 +1009,7 @@ impl Code {
             native: Default::default(),
             jit: std::sync::OnceLock::new(),
             tier2: std::sync::OnceLock::new(),
+            reaches: std::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: std::sync::OnceLock::new(),
             source: Some(source),
@@ -1282,6 +1316,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             native: Default::default(),
             jit: std::sync::OnceLock::new(),
             tier2: std::sync::OnceLock::new(),
+            reaches: std::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
             body: std::sync::OnceLock::new(),
             source: None,
@@ -1301,6 +1336,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 native: Default::default(),
                 jit: std::sync::OnceLock::new(),
                 tier2: std::sync::OnceLock::new(),
+                reaches: std::sync::OnceLock::new(),
                 calls: std::sync::atomic::AtomicU32::new(0),
                 body: std::sync::OnceLock::from(compiled),
                 source: None,

@@ -1,0 +1,39 @@
+The smallest edits that change only code an elaborator runs: `Adv.f`'s body, called once, and
+`Adv.h`'s, called two thousand times (often enough to be compiled just in time), one import below
+the elaborators, which three modules use, each importing the one before. None of them names either.
+
+--! file Adv/F.lean
+def Adv.f (n : Nat) : Nat := n + 10
+def Adv.h (n : Nat) : Nat := (n * 3 + 10) % 1009
+--! file Adv/Elab.lean
+import Adv.F
+import Lean.Elab.Term
+elab "adv_eval" : term => return Lean.mkNatLit (Adv.f 1)
+elab "adv_often" : term => return Lean.mkNatLit ((Array.range 2000).foldl (fun a _ => Adv.h a) 1)
+--! file Adv/U1.lean
+import Adv.Elab
+def Adv.u1 : Nat := adv_eval
+def Adv.v1 : Nat := adv_often
+--! file Adv/U2.lean
+import Adv.U1
+def Adv.u2 : Nat := adv_eval
+def Adv.v2 : Nat := adv_often
+--! file Adv/U3.lean
+import Adv.U2
+def Adv.u3 : Nat := adv_eval
+def Adv.v3 : Nat := adv_often
+--! file Main.lean
+import Adv.U3
+def main : IO Unit := IO.println s!"{[Adv.u1, Adv.u2, Adv.u3]} {[Adv.v1, Adv.v2, Adv.v3]}"
+--! probe
+#eval ([Adv.u1, Adv.u2, Adv.u3], [Adv.v1, Adv.v2, Adv.v3], Adv.h 1)
+example : Adv.u3 = Adv.f 1 := by decide
+--! step the function called once
+--! edit Adv/F.lean: n + 10 ==> n + 20
+--! step the one called often
+--! edit Adv/F.lean: n * 3 + 10 ==> n * 3 + 20
+--! step both back
+--! edit Adv/F.lean: n + 20 ==> n + 10
+--! edit Adv/F.lean: n * 3 + 20 ==> n * 3 + 10
+--! step the one called often again
+--! edit Adv/F.lean: n * 3 + 10 ==> n * 3 + 20

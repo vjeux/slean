@@ -378,12 +378,18 @@ pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl
 /// it, the code generator calls it), sunk as a read of `declMapExt` at that key of the imports'
 /// state.
 fn sink_decl_key(decl_name: &Name) {
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::sink(slean_record::Read::ExtKey {
+    if slean_record::import_reads::any_sinks() {
+        slean_record::import_reads::sink_code(slean_record::Read::ExtKey {
             ext: slean_record::keyed::ext_fp(decl_map_ext().name()),
             key: slean_record::keyed::name_fp(decl_name),
         });
     }
+}
+
+/// spec 043 FR13: the run calls the imported function `decl_name` without looking its declaration
+/// up, from compiled code: recorded as the interpreter's lookup of it is.
+pub fn note_interp_decl(decl_name: &Name) {
+    sink_decl_key(decl_name);
 }
 
 /// spec 031 FR99: records a read of `declMapExt` at the declaration `decl_name` only.

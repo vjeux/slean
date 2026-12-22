@@ -17,6 +17,8 @@ slean-lean = { path = "../slean-lean" }
 # How many times regions were released (spec 003 FR17), which empties slean-ir's caches keyed by
 # the addresses of persistent objects (`ByAddr`): registered into slean-ir by `install`.
 slean-rt = { path = "../../engines/slean-rt" }
+# What a build's run reads of its imports (spec 043 FR13): the functions its compiled code reaches.
+slean-record = { path = "../../engines/slean-record" }
 # The Init ports the entry points call directly (Lean.Name.mkStr, mkNum).
 slean-init = { path = "../slean-init" }
 

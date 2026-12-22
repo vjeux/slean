@@ -1,0 +1,41 @@
+An elaborator in a `module` file runs a function it takes by `meta import`, whose body importers
+cannot see. The body changes: the modules that use the elaborator import nothing that names the
+function, and their stored values must follow it.
+
+--! file Adv/F.lean
+module
+
+public section
+def Adv.f (n : Nat) : Nat := n + 10
+--! file Adv/Elab.lean
+module
+
+public meta import Lean.Elab.Term
+public meta import Adv.F
+public meta section
+elab "adv_eval" : term => return Lean.mkNatLit (Adv.f 1)
+--! file Adv/U1.lean
+module
+
+import Adv.Elab
+public section
+def Adv.u1 : Nat := adv_eval
+--! file Adv/U2.lean
+module
+
+public import Adv.U1
+import Adv.Elab
+public section
+@[expose] def Adv.u2 : Nat := adv_eval + adv_eval
+--! file Main.lean
+import Adv.U2
+def main : IO Unit := IO.println s!"{[Adv.u1, Adv.u2]}"
+--! probe
+#eval [Adv.u1, Adv.u2]
+#reduce Adv.u2
+--! step 20
+--! edit Adv/F.lean: n + 10 ==> n + 20
+--! step 10 again
+--! edit Adv/F.lean: n + 20 ==> n + 10
+--! step 20 again
+--! edit Adv/F.lean: n + 10 ==> n + 20

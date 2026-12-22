@@ -383,6 +383,17 @@ pub trait Env {
         false
     }
 
+    /// spec 043 FR13: whether what this run reads of its imports is recorded, so that
+    /// [`Env::enters`] is to be told of the compiled code it runs.
+    fn records_reads(&self) -> bool {
+        false
+    }
+
+    /// spec 043 FR13: the run enters `code`'s compiled code (compiled just in time, or an
+    /// ahead-of-time library's), which calls the functions it names, and those the ones they
+    /// name, without this environment looking any of them up.
+    fn enters(&self, _code: &Code) {}
+
     /// A copy of this environment holding references to the objects it reads, for an
     /// interpreter kept past the call that made it ([`with_interpreter`]) on the same thread;
     /// `None` when this one already keeps them alive (a registered environment).
@@ -1379,6 +1390,8 @@ const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
 struct Slot {
     code: Arc<Code>,
     native: Option<Native>,
+    /// Whether the environment was told that its native code is entered ([`Interp::note_entered`]).
+    entered: bool,
     /// The value of a nullary function, once computed (`m_constant_cache`).
     constant: Option<u64>,
 }
@@ -1437,6 +1450,8 @@ impl SlotTable {
 pub struct Interp {
     env: Arc<dyn Env>,
     prefer_native: bool,
+    /// [`Env::records_reads`].
+    records_reads: bool,
     st: UnsafeCell<State>,
     /// The session it was made in (spec 044 FR5: its constants may hold that session's `[init]`
     /// values), 0 for none.
@@ -1806,6 +1821,7 @@ impl Interp {
     pub fn new(env: Arc<dyn Env>) -> Interp {
         let prefer_native = env.start_interpreter();
         Interp {
+            records_reads: env.records_reads(),
             env,
             prefer_native,
             st: UnsafeCell::new(State {
@@ -1926,6 +1942,7 @@ impl Interp {
             Slot {
                 code,
                 native,
+                entered: false,
                 constant: None,
             },
         );
@@ -2367,7 +2384,7 @@ impl Interp {
         let (code, native) = self.slot(f).unwrap_or_else(|e| reraise(e));
         // SAFETY: closures of the declared arity over owned arguments.
         unsafe {
-            match native {
+            match self.closure_native(code, native) {
                 Some(n) => {
                     let cls = abi::lean_alloc_closure(
                         n.addr,
@@ -2431,6 +2448,7 @@ impl Interp {
         n: usize,
         arg: impl Fn(usize) -> u64,
     ) -> IResult<u64> {
+        self.note_entered(code, nat);
         // SAFETY: boxed-ABI call with arguments of the declared types.
         unsafe {
             let mut buf = ArgBuf::new(n);
@@ -2459,6 +2477,36 @@ impl Interp {
                 o as u64
             })
         }
+    }
+
+    /// spec 043 FR13: tells the environment of a recorded run that it enters `code`'s native code
+    /// `nat` ([`Env::enters`]), unless that is the toolchain's own, which no edit changes.
+    #[inline]
+    fn note_entered(&self, code: &Code, nat: Native) {
+        if !self.records_reads || abi::in_executable(nat.addr as usize) {
+            return;
+        }
+        if let Some(s) = self.st().slots.get_mut(code.id)
+            && std::ptr::eq(&*s.code, code)
+            && std::mem::replace(&mut s.entered, true)
+        {
+            return;
+        }
+        self.env.enters(code);
+    }
+
+    /// The native code of `code` that a closure over it may hold, given what its slot has, `nat`.
+    /// spec 043 FR13: in a recorded run, not code compiled just in time, which a closure's caller
+    /// would enter unnoted: the closure is one over the interpreter's stub, which enters that code
+    /// itself; and a closure over an ahead-of-time library's code, which has no other way in,
+    /// counts as entering it.
+    fn closure_native(&self, code: &Code, nat: Option<Native>) -> Option<Native> {
+        let nat = nat?;
+        if self.records_reads && jit_native(code).is_some_and(|j| j.addr == nat.addr) {
+            return None;
+        }
+        self.note_entered(code, nat);
+        Some(nat)
     }
 
     /// Counts a run of `code`, a call or a loop iteration, and compiles it with the interpreted
@@ -2490,6 +2538,16 @@ impl Interp {
                 {
                     s.native = Some(n);
                 }
+            }
+            // spec 043 FR13: compiled code of this module calls the imports' directly from now on,
+            // whoever enters it.
+            if self.records_reads {
+                let own: Vec<Arc<Code>> = known
+                    .into_values()
+                    .map(|(code, _)| code)
+                    .filter(|c| !c.is_imported() && c.jit_code().is_some())
+                    .collect();
+                own.iter().for_each(|c| self.env.enters(c));
             }
         }
     }
@@ -2550,6 +2608,8 @@ impl Interp {
         // session computes the constant from its body, as without native code.
         let native = native.filter(|n| !session_scoped_native(n.addr as usize));
         if let Some(n) = native {
+            // (its module's initializer computed it: spec 043 FR13)
+            self.note_entered(code, n);
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
             // SAFETY: the symbol is the variable holding the constant, of type `t`.
@@ -2607,7 +2667,7 @@ impl Interp {
                     abi::lean_inc(r);
                 }
                 r
-            } else if let Some(n) = native {
+            } else if let Some(n) = self.closure_native(code, native) {
                 // `lookup_symbol` always prefers the boxed version for compiled functions.
                 abi::lean_alloc_closure(n.addr, code.params.len() as u32, 0)
             } else {

@@ -130,8 +130,8 @@ pub const READS_FILE: &str = "reads";
 /// The exports file's name in the run's directory.
 pub const EXPORTS_FILE: &str = "exports";
 
-const READS_MAGIC: &[u8; 8] = b"SLNXRD01";
-const EXPORTS_MAGIC: &[u8; 8] = b"SLNXEX03";
+const READS_MAGIC: &[u8; 8] = b"SLNXRD02";
+const EXPORTS_MAGIC: &[u8; 8] = b"SLNXEX04";
 
 /// A `reads` file: the fingerprint of the text elaborated, and the reads.
 pub fn read_reads(path: &Path) -> Option<(Fp, ReadsList)> {
@@ -182,8 +182,13 @@ pub fn parses(ext_name: &str) -> bool {
 }
 
 impl ExportDigest {
-    /// The digest of `data` (a `ModuleData`, the private level's: everything the module holds).
-    pub fn of_module_data(data: &lean_types::lean::environment::ModuleData) -> ExportDigest {
+    /// The digest of `data` (a `ModuleData`, the private level's: everything the module holds), and
+    /// of `ir` for a module of the module system: its IR's data, where the bodies of its functions
+    /// are, which `data` leaves out of the ones it exports.
+    pub fn of_module_data(
+        data: &lean_types::lean::environment::ModuleData,
+        ir: Option<&lean_types::lean::environment::ModuleData>,
+    ) -> ExportDigest {
         use lean_types::lean::environment::ModuleDataApi as _;
         let mut walk = lean_obj::graph::Walk::new(DIGEST_BUDGET).in_memory();
         let mut unknown = 0u128;
@@ -230,7 +235,9 @@ impl ExportDigest {
         let mut exts: Vec<(Fp, Vec<(Fp, Fp)>)> = Vec::new();
         let mut parse_bytes: Vec<u8> = Vec::new();
         let mut ext_names = name_list;
-        for e in data.entries().iter() {
+        let ir_entries = ir.map(|ir| ir.entries().clone());
+        let all_entries = data.entries().iter();
+        for e in all_entries.chain(ir_entries.iter().flat_map(|es| es.iter())) {
             let ext_name = slean_init::core_data::init::data::to_string::name::name_to_string(
                 e.fst().clone(),
                 true,
@@ -276,7 +283,13 @@ impl ExportDigest {
                 }
             }
             ext_names.push((key, ext_name));
-            exts.push((key, es));
+            match exts.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, known)) => {
+                    known.append(&mut es);
+                    known.sort_unstable();
+                }
+                None => exts.push((key, es)),
+            }
         }
         exts.sort_unstable_by_key(|e| e.0);
         ext_names.sort();
@@ -400,13 +413,16 @@ fn decl_entry_key(ext: Fp, entry: &Obj) -> Option<Fp> {
         .then(|| keyed::name_fp(Decl::cast_ref(entry).to_signature().name()))
 }
 
-/// Saves the exports digest of the module being written (its private level's data) for
+/// Saves the exports digest of the module being written ([`ExportDigest::of_module_data`]) for
 /// [`finish`], when Lake asked for one.
-pub fn note_exports(data: &lean_types::lean::environment::ModuleData) {
+pub fn note_exports(
+    data: &lean_types::lean::environment::ModuleData,
+    ir: Option<&lean_types::lean::environment::ModuleData>,
+) {
     if dir().is_none() {
         return;
     }
-    let d = slean_record::unrecorded(|| ExportDigest::of_module_data(data));
+    let d = slean_record::unrecorded(|| ExportDigest::of_module_data(data, ir));
     *EXPORTS.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(d);
 }
 

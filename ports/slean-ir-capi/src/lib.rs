@@ -185,6 +185,13 @@ impl Default for FoundByImports {
 static FOUND_BY_IMPORTS: lean_obj::session::SessionLocal<FoundByImports> =
     lean_obj::session::SessionLocal::new();
 
+/// spec 043 FR13: the codes a recorded session entered compiled, or that those reach
+/// ([`Env::enters`]), by address: compiled code and an import's is never freed.
+#[derive(Default)]
+struct Entered(std::sync::Mutex<slean_ir::code::FxSet<usize>>);
+
+static ENTERED: lean_obj::session::SessionLocal<Entered> = lean_obj::session::SessionLocal::new();
+
 /// Interned function ids by the hash Lean caches in `Name` objects (its `hash` computed field).
 fn ids_by_lean_hash() -> &'static RwLock<FxMap<u64, Vec<FnId>>> {
     static C: OnceLock<RwLock<FxMap<u64, Vec<FnId>>>> = OnceLock::new();
@@ -753,6 +760,39 @@ impl<O: Objects> LeanEnv<O> {
         modules
     }
 
+    /// spec 043 FR13: the codes of the imported functions `code`'s body names, a function's for its
+    /// boxed version ([`Code::reaches`]). Not those of the toolchain's own modules (Init's, Std's and
+    /// Lean's, which no package holds): they change with the toolchain only. Nor those of the module
+    /// being elaborated: each is entered on its own once it is compiled.
+    fn reaches<'c>(&self, code: &'c Code) -> Result<&'c [Arc<Code>], String> {
+        use slean_lean::compiler_ir::compiler::mod_pkg_ext;
+        if let Some(codes) = code.reaches.get() {
+            return Ok(codes);
+        }
+        let mut codes: Vec<Arc<Code>> = Vec::new();
+        for f in code.callees()? {
+            let name = name_of(f);
+            let name = match name.last_str() {
+                Some("_boxed") => name.prefix(),
+                _ => name,
+            };
+            let Some((_, m)) = self.imported_module(&name) else {
+                continue;
+            };
+            let of_the_toolchain = interp::stock_library_module(&name_of(m.name))
+                && slean_record::unrecorded(|| {
+                    let idx = Nat::from_u64(m.idx);
+                    mod_pkg_ext::environment_get_module_package_by_idx_q(self.env(), &idx)
+                })
+                .get()
+                .is_none();
+            if !of_the_toolchain && let Some(c) = self.find(intern(&name), false) {
+                codes.push(c);
+            }
+        }
+        Ok(code.reaches.get_or_init(|| codes.into()))
+    }
+
     /// The code of `f` (or of `f._boxed`): an imported declaration's from what the first lookup
     /// in an environment of the same imports found ([`Found`], spec 015 FR36), a declaration of
     /// the current module's from this environment.
@@ -1028,6 +1068,39 @@ impl<O: Objects> Env for LeanEnv<O> {
                 .find(intern(&base), boxed)
                 .unwrap_or_else(|| decl_code(d, None, ALONE)),
             None => decl_code(d, None, HERE),
+        }
+    }
+
+    fn records_reads(&self) -> bool {
+        slean_record::import_reads::any_sinks()
+    }
+
+    fn enters(&self, code: &Code) {
+        // spec 043 FR13: every function `code` reaches is recorded as read, compiled now or not:
+        // those it names, those they name, and so on ([`LeanEnv::reaches`]).
+        let mut reached = Vec::new();
+        let mut follow = |code: &Code, reached: &mut Vec<Arc<Code>>| -> Result<(), String> {
+            let codes = self.reaches(code)?;
+            ENTERED.with(|entered| {
+                let mut entered = entered.0.lock().unwrap();
+                let new = |c: &&Arc<Code>| entered.insert(Arc::as_ptr(c) as usize);
+                reached.extend(codes.iter().filter(new).cloned());
+            });
+            Ok(())
+        };
+        let at = code as *const Code as usize;
+        if !ENTERED.with(|e| e.0.lock().unwrap().insert(at)) {
+            return;
+        }
+        let mut read = follow(code, &mut reached);
+        while read.is_ok()
+            && let Some(c) = reached.pop()
+        {
+            slean_lean::compiler_ir::compiler::ir::compiler_m::note_interp_decl(&name_obj(c.id));
+            read = follow(&c, &mut reached);
+        }
+        if let Err(e) = read {
+            slean_record::import_reads::poison(&format!("it ran compiled code: {e}"));
         }
     }
 

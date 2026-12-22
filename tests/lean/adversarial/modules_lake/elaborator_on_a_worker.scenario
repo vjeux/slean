@@ -1,0 +1,78 @@
+A function that an elaborator, a tactic and a macro call often enough to be compiled just in time
+(over two thousand times each) changes its body, while eight modules use them, built one after
+another by the same worker: every one of them must see the function its build imports, and none the
+code an earlier build compiled. The function sits one import below the elaborators, and its constant
+one import below it.
+
+--! file Adv/Const.lean
+def Adv.base : Nat := 10
+def Adv.primes : Array Nat := #[2, 3, 5, 7]
+--! file Adv/Fn.lean
+import Adv.Const
+namespace Adv
+def step (n : Nat) : Nat := (n * 3 + base) % 1000003
+def iter (k n : Nat) : Nat := match k with | 0 => n | k + 1 => iter k (step n)
+def weigh (xs : Array Nat) : Nat := xs.foldl (fun a x => (a * 31 + x) % 1000003) base
+end Adv
+--! file Adv/Tac.lean
+import Adv.Fn
+import Lean.Elab.Tactic
+open Lean Elab Term Tactic Meta
+elab "iterated " n:num : term => return mkNatLit (Adv.iter 2500 n.getNat)
+elab "weighed " n:num : term => return mkNatLit (Adv.weigh ((Array.range (2000 + n.getNat)).map Adv.step))
+elab "close_iter" : tactic => do
+  let v := Adv.iter 2500 1
+  let e := mkNatLit v
+  logInfo m!"iterated to {v}"
+  closeMainGoal `close_iter (mkApp2 (.const ``Eq.refl [1]) (.const ``Nat []) e)
+macro "doubled " n:num : term => do
+  let v := Adv.iter 2500 n.getNat
+  `($(quote v) + $(quote v))
+initialize iterations : IO.Ref Nat ← IO.mkRef 0
+elab "counted" : term => do
+  iterations.modify (· + 1)
+  return mkNatLit (← iterations.get)
+--! file Adv/U1.lean
+import Adv.Tac
+def Adv.u1 : Nat × Nat × Nat × Nat := (iterated 1, weighed 1, doubled 1, counted)
+example : (iterated 1 : Nat) = iterated 1 := by close_iter
+--! file Adv/U2.lean
+import Adv.Tac
+def Adv.u2 : Nat × Nat × Nat × Nat := (iterated 2, weighed 2, doubled 2, counted)
+#eval Adv.iter 2500 2
+--! file Adv/U3.lean
+import Adv.U1
+def Adv.u3 : Nat × Nat × Nat × Nat := (iterated 3, weighed 3, doubled 3, counted)
+--! file Adv/U4.lean
+import Adv.U2
+def Adv.u4 : Nat × Nat × Nat × Nat := (iterated 4, weighed 4, doubled 4, counted + counted)
+--! file Adv/U5.lean
+import Adv.U3
+import Adv.U4
+def Adv.u5 : Nat × Nat × Nat × Nat := (iterated 5, weighed 5, doubled 5, counted)
+--! file Adv/U6.lean
+import Adv.U5
+def Adv.u6 : Nat × Nat × Nat × Nat := (iterated 6, weighed 6, doubled 6, counted)
+--! file Main.lean
+import Adv.U6
+def main : IO Unit := IO.println s!"{[Adv.u1, Adv.u2, Adv.u3, Adv.u4, Adv.u5, Adv.u6]}"
+--! probe
+#eval [Adv.u1, Adv.u2, Adv.u3, Adv.u4, Adv.u5, Adv.u6]
+#eval (Adv.iter 2500 1, Adv.weigh #[1, 2, 3])
+example : Adv.u6.1 = iterated 6 := rfl
+example : (iterated 1 : Nat) = iterated 1 := by close_iter
+--! step the function's body
+--! edit Adv/Fn.lean: n * 3 + base ==> n * 5 + base
+--! step back
+--! edit Adv/Fn.lean: n * 5 + base ==> n * 3 + base
+--! step the constant it reads
+--! edit Adv/Const.lean: base : Nat := 10 ==> base : Nat := 20
+--! step the function again
+--! edit Adv/Fn.lean: n * 3 + base ==> n * 5 + base
+--! step the constant back
+--! edit Adv/Const.lean: base : Nat := 20 ==> base : Nat := 10
+--! step only one user
+--! edit Adv/U2.lean: iterated 2 ==> iterated 22
+--! step the function back, and one user
+--! edit Adv/Fn.lean: n * 5 + base ==> n * 3 + base
+--! edit Adv/U3.lean: weighed 3 ==> weighed 33
