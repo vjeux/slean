@@ -26,6 +26,8 @@ enum Fault {
     OneByte,
     /// What the channel had at another time: a file that is right in itself, of other sources.
     Old,
+    /// An index that is right in itself, but names another package's files for this one's.
+    Swapped,
     /// Its first half, said to be the whole.
     Half,
     /// Its first half of the length said, then the connection closed.
@@ -41,13 +43,14 @@ enum Fault {
 }
 
 /// Every fault, and whether a second try gets the right file when the server fails once only.
-const FAULTS: [Fault; 12] = [
+const FAULTS: [Fault; 13] = [
     Fault::Status(404),
     Fault::Status(503),
     Fault::Empty,
     Fault::Page,
     Fault::OneByte,
     Fault::Old,
+    Fault::Swapped,
     Fault::Half,
     Fault::Cut,
     Fault::Dropped,
@@ -73,10 +76,11 @@ fn file_of(name: &str) -> Option<File> {
     }
 }
 
-/// A channel's directory, and what it had at another time.
+/// A channel's directory, what it had at another time, and one whose index is [`Fault::Swapped`].
 pub(super) struct Channel {
     pub(super) now: PathBuf,
     pub(super) old: PathBuf,
+    pub(super) swapped: PathBuf,
 }
 
 /// The server: `now`'s files, but for its fault.
@@ -88,6 +92,7 @@ struct Server {
 struct State {
     now: BTreeMap<String, Vec<u8>>,
     old: BTreeMap<String, Vec<u8>>,
+    swapped: BTreeMap<String, Vec<u8>>,
     /// The file given wrong, how, and how many times (`usize::MAX`: always).
     fault: Mutex<Option<(File, Fault, usize)>>,
     /// How long it waits between two pieces of 2 KiB.
@@ -118,6 +123,7 @@ impl Server {
         let state = Arc::new(State {
             now: files_in(&channel.now)?,
             old: files_in(&channel.old)?,
+            swapped: files_in(&channel.swapped)?,
             fault: Mutex::new(fault),
             pace,
             sent: Mutex::new(BTreeMap::new()),
@@ -198,7 +204,9 @@ impl State {
             .and_then(|r| r.trim().trim_end_matches('-').parse().ok())
             .unwrap_or(0);
         // (An index of another time names files of its own, which are still there.)
-        let right = self.now.get(&name).or_else(|| self.old.get(&name));
+        let right = [&self.now, &self.old, &self.swapped]
+            .into_iter()
+            .find_map(|files| files.get(&name));
         let (Some(right), Some(file)) = (right, file_of(&name)) else {
             return write!(c, "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
         };
@@ -217,9 +225,14 @@ impl State {
                 let at = bytes.len() / 2;
                 bytes[at] ^= 1;
             }
-            Some(Fault::Old) => {
-                let old = self.old.iter().find(|(n, _)| file_of(n) == Some(file));
-                bytes = old.map(|(_, b)| b.clone()).unwrap_or_default();
+            Some(f @ (Fault::Old | Fault::Swapped)) => {
+                let from = if f == Fault::Old {
+                    &self.old
+                } else {
+                    &self.swapped
+                };
+                let other = from.iter().find(|(n, _)| file_of(n) == Some(file));
+                bytes = other.map(|(_, b)| b.clone()).unwrap_or_default();
             }
             Some(Fault::Half) => bytes.truncate(right.len() / 2),
             _ => {}
@@ -389,7 +402,45 @@ pub(super) fn old_channel(
     let pins =
         std::fs::read_to_string(&sidecar).map_err(|e| format!("{}: {e}", sidecar.display()))?;
     write(&sidecar, &pins.replace(&own, rev))?;
-    let mirror = scratch.join("mirror-old");
+    published(&scratch.join("mirror-old"), &project, &object, &lake_files)
+}
+
+/// The channel at `now` with an index that names the files of the package at `other`, another of the
+/// workspace's, for those of the dependency: the size and the digest are right, of the wrong
+/// package.
+pub(super) fn swapped_channel(
+    scratch: &Path,
+    toolchain: &Path,
+    now: &Path,
+    other: &Path,
+) -> Result<PathBuf, String> {
+    let project = "other@0";
+    let (object, lake_files) =
+        crate::cdn::build_project(other, toolchain, project, &scratch.join("out-other"))?;
+    let dir = published(&scratch.join("mirror-other"), project, &object, &lake_files)?;
+    let index = |dir: &Path| -> Result<slean_pack::cdn::Index, String> {
+        let at = dir.join("index.json");
+        let text = std::fs::read_to_string(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        slean_pack::cdn::Index::parse(&text)
+    };
+    let (right, mut index) = (index(now)?, index(&dir)?);
+    let (Some(entry), Some(of)) = (index.objects.first_mut(), right.objects.first()) else {
+        return Err("an index with no object".into());
+    };
+    entry.project = of.project.clone();
+    entry.packages = of.packages.clone();
+    let text = serde_json::to_string(&index).map_err(|e| e.to_string())?;
+    write(&dir.join("index.json"), &text)?;
+    Ok(dir)
+}
+
+/// The channel's directory in the mirror `mirror`, with `project` published into it.
+fn published(
+    mirror: &Path,
+    project: &str,
+    object: &Path,
+    lake_files: &Path,
+) -> Result<PathBuf, String> {
     crate::cdn::run(
         [
             "publish".to_string(),
@@ -402,10 +453,10 @@ pub(super) fn old_channel(
         ]
         .into_iter(),
     )?;
-    let mut tags = std::fs::read_dir(&mirror).map_err(|e| format!("{}: {e}", mirror.display()))?;
+    let mut tags = std::fs::read_dir(mirror).map_err(|e| format!("{}: {e}", mirror.display()))?;
     match tags.next() {
         Some(Ok(e)) => Ok(e.path()),
-        _ => Err("the old mirror has no channel".into()),
+        _ => Err(format!("{}: no channel", mirror.display())),
     }
 }
 
@@ -458,6 +509,7 @@ pub(super) fn wrong(s: &Setting<'_>) -> Result<Vec<String>, String> {
     let mut found = found.into_inner().unwrap();
     found.sort();
     found.extend(at_once(s, &stock)?);
+    found.extend(begun(s, &stock)?);
     Ok(found)
 }
 
@@ -494,8 +546,8 @@ fn one(
     };
     // A second try gets the file, but there is none after an answer that says there is no such file, nor
     // after an index that is one.
-    let again =
-        times == 1 && fault != Fault::Status(404) && !(file == File::Index && fault == Fault::Old);
+    let whole = file == File::Index && matches!(fault, Fault::Old | Fault::Swapped);
+    let again = times == 1 && fault != Fault::Status(404) && !whole;
     judge(
         "the first",
         &s.build(s.lake, &ws, Some(&url), &cache, pack)?,
@@ -613,6 +665,64 @@ fn at_once(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
                 "four builds at once: {sent} bytes sent of {name}, which has {bytes}"
             ));
         }
+    }
+    Ok(wrong)
+}
+
+/// Packages an earlier build began to compile, while nothing came from the channel. As long as one was never
+/// built, the next build asks the channel, which fills the others; when all were begun it goes on
+/// compiling, and says how to download one instead, which then does. After an edit in a package that the
+/// channel gave, nothing is said.
+fn begun(s: &Setting<'_>, stock: &Built) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    let server = Server::start(&s.channel, None, Duration::ZERO)?;
+    let url = server.url();
+    let cache = s.scratch.join("downloads/begun-cache");
+    for pack in [true, false] {
+        let some = s.workspace(&format!("begun-some-{pack}"))?;
+        let all = s.workspace(&format!("begun-{pack}"))?;
+        let mut run = |ws: &Path, what: &str, args: &[&str], compiled: bool, told: bool| {
+            let env = if pack { "1" } else { "0" };
+            if !args.is_empty() {
+                let env = [("SLEAN_CDN", url.as_str()), ("SLEAN_PACK", env)];
+                let o = run_in(ws, s.lake, args, &env)?;
+                if o.code != 0 {
+                    return Err(format!("lake {}: {}{}", args.join(" "), o.out, o.err));
+                }
+            }
+            let b = s.build(s.lake, ws, Some(&url), &cache, pack)?;
+            // (an edited package has a warning of Lake's too)
+            let right = stock.probe.iter().all(|l| b.probe.contains(l));
+            let says = b
+                .log
+                .contains("compiling dep, as an earlier build began to");
+            if b.code != 0 || !right || b.from_channel() == compiled || says != told {
+                wrong.push(format!(
+                    "{what} (packs: {pack}): exit {}, `lean` reads {:?}, told of `lake clean`: {says}\n{}{}",
+                    b.code, b.probe, b.out, b.log
+                ));
+            }
+            Ok(())
+        };
+        let begin = ["build", "--no-cdn", "Dep.Basic", "Extra"];
+        run(
+            &some,
+            "one of two packages begun",
+            &begin[..3],
+            false,
+            false,
+        )?;
+        run(&all, "both packages begun", &begin, true, true)?;
+        run(
+            &all,
+            "the same, one cleaned",
+            &["clean", "dep"],
+            false,
+            false,
+        )?;
+        let own = all.join(".lake/packages/dep/Dep/Basic.lean");
+        write(&own, &(super::dep_basic(3) + "\n-- an edit\n"))?;
+        run(&all, "a package edited", &[], true, false)?;
     }
     Ok(wrong)
 }
