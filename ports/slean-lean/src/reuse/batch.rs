@@ -90,13 +90,11 @@ pub fn begin_recording() {
 /// spawned or anything else it reached outside Lean: a read of the command's recording that its
 /// text and imports do not determine, so that it is elaborated again when it stands after the edit.
 fn record_effect(e: Effect<'_>) {
-    if !slean_record::recording_enabled() && !slean_record::import_reads::on() {
+    if !slean_record::recording_enabled() {
         return;
     }
     match e {
         Effect::Read(p) => {
-            // spec 043 FR13: a file is recorded by what the run saw of it.
-            slean_record::import_reads::record_file(p);
             slean_record::record(
                 Read::IoFile {
                     path: slean_base::hash::murmur64a(p, 0) as slean_record::Fp,

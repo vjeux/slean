@@ -86,10 +86,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).",
     ),
     e(
-        "SLEAN_INTERNAL_IMPORT_READS",
-        "Set, a module's `lean` leaves in the module's cache directory what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13).",
-    ),
-    e(
         "SLEAN_INTERNAL_C_IN_SLEAN",
         "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).",
     ),
