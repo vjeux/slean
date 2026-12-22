@@ -276,6 +276,9 @@ pub struct SeenModule {
     /// spec 044 FR45: whether the environment's code runs this module's compiled code, which this process
     /// hides from other code ([`crate::abi::shows_only_here`]).
     pub shown: bool,
+    /// spec 015 FR92: whether its bodies' names are its own scope's, as two modules of the
+    /// environment have a name.
+    pub own_names: bool,
 }
 
 /// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
@@ -441,7 +444,9 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             key.clear();
             let mut shared = m.version.is_some();
             if let Some((a, b)) = m.version {
-                let runs = u64::from(m.library) << 32 | u64::from(m.shown) << 63;
+                let runs = u64::from(m.library) << 32
+                    | u64::from(m.shown) << 63
+                    | u64::from(m.own_names) << 62;
                 let name = u64::from(m.name) | runs;
                 key.extend([name, a as u64, b as u64]);
             }
@@ -521,6 +526,7 @@ mod worlds_tests {
             taken: Vec::new(),
             library: 0,
             shown: false,
+            own_names: false,
         }
     }
 
@@ -807,8 +813,8 @@ pub enum Scope {
     Env,
     /// spec 015 FR74: those Lean's own library declares (`Init`, `Std`, `Lean`).
     Library,
-    /// spec 015 FR73: the one of that name which the module of this name declares: the boxed version of a
-    /// function, that a closure is over, where the environment gives the name to another module's function.
+    /// spec 015 FR92: those the module of this name saw when it was compiled, where two modules
+    /// of the environment have a name.
     Module(FnId),
 }
 
@@ -1003,6 +1009,20 @@ impl Ty {
     pub fn is_scalar(self) -> bool {
         self != Ty::Obj
     }
+
+    /// An IR type of this slot type.
+    pub(crate) fn ir_type(self) -> IrType {
+        match self {
+            Ty::Float => IrType::Float,
+            Ty::Float32 => IrType::Float32,
+            Ty::U8 => IrType::UInt8,
+            Ty::U16 => IrType::UInt16,
+            Ty::U32 => IrType::UInt32,
+            Ty::U64 => IrType::UInt64,
+            Ty::USize => IrType::USize,
+            Ty::Obj => IrType::TObject,
+        }
+    }
 }
 
 /// The slot type of IR type `t`.
@@ -1035,6 +1055,8 @@ pub struct ParamInfo {
     pub borrow: bool,
     /// The IR type is `struct` or `union` ([`UNSUPPORTED_TYPE`] when native code is called).
     pub unsupported: bool,
+    /// The IR type is `void`: compiled code does not take it.
+    pub void: bool,
 }
 
 /// An expression whose value is stored into a slot.
@@ -1063,6 +1085,8 @@ pub enum Ex {
     /// Byte offset from the start of the object fields.
     SProj(u32, u32),
     Fap(FnId, Box<[A]>),
+    /// A call of a function named `g._boxed` with objects alone ([`crate::boxed::called_as_boxed`]).
+    FapBoxed(FnId, Box<[A]>),
     /// A nullary function ("constant").
     Const(FnId),
     Pap(FnId, Box<[A]>),
@@ -1184,8 +1208,23 @@ pub struct Code {
     /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
     pub tier2: slean_base::sync::OnceLock<JitCode>,
     body: slean_base::sync::OnceLock<Body>,
-    source: Option<BodySource>,
+    pub(crate) source: Option<BodySource>,
+    /// spec 015 FR92: the boxed version that slean made of it ([`Code::boxed`]).
+    pub(crate) boxed: slean_base::sync::OnceLock<Option<std::sync::Arc<Code>>>,
+    /// Whether it is a function's boxed version ([`Code::is_the_boxed_version_of`]).
+    pub(crate) boxes: slean_base::sync::OnceLock<bool>,
 }
+
+/// spec 015 FR92: the error of whoever has to run the function `f` of the module `m`, which has two of that name.
+pub fn two_of(f: &str, m: &str) -> String {
+    format!("cannot tell which function `{f}` is: the module `{m}` has two of that name. {RENAME}")
+}
+
+/// What the user can do about two functions of one name.
+pub const RENAME: &str = "Lean's compiler makes such names too: rename the function that has one";
+
+/// [`Code::native`] of a function that has no native code.
+pub(crate) const NO_NATIVE: u64 = 1;
 
 /// A number not given before ([`Code::number`]).
 pub(crate) fn new_number() -> u64 {
@@ -1205,7 +1244,10 @@ impl Code {
             return true;
         }
         match (self.world, other.world) {
-            (HERE, HERE) => self.origin > PACK_ORIGIN && self.origin == other.origin,
+            // (a function's boxed version that slean made has its origin)
+            (HERE, HERE) => {
+                self.origin > PACK_ORIGIN && self.origin == other.origin && self.id == other.id
+            }
             _ => self.id == other.id && self.has_all_of(other.world),
         }
     }
@@ -1263,7 +1305,7 @@ pub struct JitCode {
 }
 
 /// Compiles a body on demand.
-pub type BodySource = Box<dyn Fn() -> Result<Body, String> + Send + Sync>;
+pub type BodySource = std::sync::Arc<dyn Fn() -> Result<Body, String> + Send + Sync>;
 
 /// spec 015 FR64: the [`Code::origin`] of an imported declaration's code decoded from its module's
 /// pack row, which has no `Decl` object (odd: no object's address).
@@ -1328,6 +1370,8 @@ impl Code {
             calls: std::sync::atomic::AtomicU32::new(0),
             body: slean_base::sync::OnceLock::new(),
             source: Some(source),
+            boxed: Default::default(),
+            boxes: Default::default(),
         })
     }
 }
@@ -1345,6 +1389,7 @@ fn param_infos(ps: &[Param]) -> Result<Box<[ParamInfo]>, String> {
                 ty,
                 borrow: p.borrow,
                 unsupported,
+                void: p.ty == IrType::Void,
             })
         })
         .collect()
@@ -1358,6 +1403,8 @@ struct Compiler<'a> {
     jps: Vec<Option<JoinPoint>>,
     scope: FxMap<JoinPointId, u32>,
     decl: &'a Name,
+    /// [`crate::boxed::called_as_boxed`]
+    as_boxed: FxSet<VarId>,
 }
 
 impl Compiler<'_> {
@@ -1518,6 +1565,9 @@ impl Compiler<'_> {
                         return Ok(self.throwing(ops, saved, INVALID.to_string()));
                     }
                     match self.expr(e, t) {
+                        Ok(Ex::Fap(f, args)) if self.as_boxed.contains(x) => {
+                            Op::Let(self.slot(*x)?, t, Ex::FapBoxed(f, args))
+                        }
                         Ok(ex) => Op::Let(self.slot(*x)?, t, ex),
                         Err(msg) if raised_when_run(&msg) => {
                             return Ok(self.throwing(ops, saved, msg));
@@ -1646,6 +1696,8 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
             calls: std::sync::atomic::AtomicU32::new(0),
             body: slean_base::sync::OnceLock::new(),
             source: None,
+            boxed: Default::default(),
+            boxes: Default::default(),
         }),
         Decl::Fdecl { body, info, .. } => {
             let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
@@ -1670,6 +1722,8 @@ pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
                 calls: std::sync::atomic::AtomicU32::new(0),
                 body: slean_base::sync::OnceLock::from(compiled),
                 source: None,
+                boxed: Default::default(),
+                boxes: Default::default(),
             })
         }
     }
@@ -1696,6 +1750,7 @@ pub fn compile_body(d: &Decl, scope: Scope) -> Result<Body, String> {
         jps: Vec::new(),
         scope: FxMap::default(),
         decl: name,
+        as_boxed: crate::boxed::called_as_boxed(d),
     };
     for p in ps {
         c.slot(p.x)?;
@@ -1745,17 +1800,12 @@ mod intern_tests {
         use super::{Scope, intern_beside, intern_in, scoped};
         let n = Name::from_dotted("Slean.Test.scope.f");
         let own = intern(&n);
-        let module = |m: &str| Scope::Module(intern(&Name::from_dotted(m)));
-        let scopes = [
-            Scope::Library,
-            module("Slean.Test.A"),
-            module("Slean.Test.B"),
-        ];
+        let scopes = [Scope::Library];
         let used = scopes.map(|s| intern_in(s, &n));
         let mut ids: Vec<_> = used.into_iter().chain([own]).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 4, "one id for each");
+        assert_eq!(ids.len(), 2, "one id for each");
         assert_eq!(intern_in(Scope::Env, &n), own);
         assert_eq!((intern(&n), scoped(own)), (own, None));
         let boxed = n.str("_boxed");

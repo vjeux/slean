@@ -49,8 +49,23 @@ fn mk_boxed_name(n: &Name) -> Name {
 
 /// `Lean.Compiler.LCNF.requiresBoxedVersion`.
 pub fn requires_boxed_version(m: &mut CompilerM<'_>, sig: &Signature) -> bool {
+    requires_boxed_version_in(m.inner().env(), sig)
+}
+
+/// spec 015 FR92: whether the compiler makes a closure over the boxed version of `f`, for one over `f`, by the
+/// signature that it finds of the name.
+pub fn has_a_boxed_version(env: &lean_types::lean::environment::LeanEnvironment, f: &Name) -> bool {
+    use crate::compiler::lcnf::phase_ext::impure_signature_in;
+    let sig = impure_signature_in(env.clone(), f.clone());
+    let sig = sig.get();
+    sig.is_some_and(|sig| requires_boxed_version_in(env.clone(), sig))
+}
+
+fn requires_boxed_version_in(
+    env: lean_types::lean::environment::LeanEnvironment,
+    sig: &Signature,
+) -> bool {
     let ps = sig.params();
-    let env = m.inner().env();
     let max = crate::lean_globals::lean::runtime::CLOSURE_MAX_ARGS
         .get()
         .to_u64()

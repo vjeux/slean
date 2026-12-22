@@ -285,15 +285,22 @@ pub trait Env {
         self.code(intern_beside(f, &name_of(f).str("_boxed")))
     }
 
-    /// Why it gives no function `f`, where that is more than that none has the name.
-    fn why_missing(&self, _f: FnId) -> Option<String> {
-        None
-    }
-
     /// spec 015 FR73: the function that a closure over the name `f` runs: another one than a call of `f`
     /// where `f` is `g._boxed`, which closures over `g` run, and a declaration of another module too.
     fn closed_over(&self, f: FnId) -> Result<FnId, String> {
         Ok(f)
+    }
+
+    /// spec 015 FR92: why there is no function `f` to call, where that is another reason than that nobody declares
+    /// one.
+    fn why_missing(&self, _f: FnId) -> Option<String> {
+        None
+    }
+
+    /// spec 015 FR92: whether several modules the calling module saw have a function of the name
+    /// `f`, so that no fallback may choose one of them.
+    fn unclear(&self, _f: FnId) -> bool {
+        false
     }
     /// spec 015 FR60: the body of `f` in its module's IR, when [`Env::code`] found an `extern`
     /// this process has no native code for: a module file's import loads its imports' `.olean`
@@ -1051,7 +1058,7 @@ unsafe impl Sync for Native {}
 fn looked_up_native(code: &Code) -> Option<Option<Native>> {
     match code.native.load(std::sync::atomic::Ordering::Acquire) {
         0 => None,
-        1 => Some(None),
+        crate::code::NO_NATIVE => Some(None),
         v => Some(Some(Native {
             addr: (v >> 1) as usize as *mut c_void,
             boxed: v & 1 == 1,
@@ -1071,7 +1078,9 @@ fn note_native(
     code: &Arc<Code>,
     n: Option<Native>,
 ) {
-    let v = n.map_or(1, |n| ((n.addr as usize as u64) << 1) | u64::from(n.boxed));
+    let v = n.map_or(crate::code::NO_NATIVE, |n| {
+        ((n.addr as usize as u64) << 1) | u64::from(n.boxed)
+    });
     code.native.store(v, std::sync::atomic::Ordering::Release);
     drop(lookups);
 }
@@ -2494,7 +2503,14 @@ impl Interp {
         if let Some(s) = self.st().slots.get(f) {
             return Ok((unsafe { &*Arc::as_ptr(&s.code) }, s.native));
         }
-        let Some(code) = self.env.code(f).or_else(|| self.boxed_via_base(f)) else {
+        // (spec 015 FR92: a boxed version that slean made is no function that a call names)
+        let boxed = || {
+            (!self.env.unclear(f)).then(|| {
+                self.boxed_via_base(f)
+                    .filter(|c| c.name.boxed_of().is_none())
+            })?
+        };
+        let Some(code) = self.env.code(f).or_else(boxed) else {
             return Err(self.env.why_missing(f).map_or_else(|| unknown(f), fail));
         };
         let native = match self.is_away(&code) {
@@ -2872,6 +2888,15 @@ impl Interp {
                     }
                 }
                 Ex::Fap(f, ys) => self.call(*f, ys, bp)?,
+                Ex::FapBoxed(f, ys) => {
+                    let (code, _) = self.slot(*f)?;
+                    let numbers = code.params.iter().any(|p| p.ty.is_scalar());
+                    let boxed = || intern_beside(*f, &name_of(*f).boxed());
+                    match numbers || code.ret.is_scalar() {
+                        true => self.call(boxed(), ys, bp)?,
+                        false => self.call(*f, ys, bp)?,
+                    }
+                }
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
                     let (code, native) = self.slot(self.closed_over(*f)?)?;
@@ -4653,7 +4678,7 @@ mod scoped_names_tests {
                 max_var: 2,
             },
         };
-        let source: BodySource = Box::new(move || compile_body(&d, scope));
+        let source: BodySource = Arc::new(move || compile_body(&d, scope));
         let c = Code::lazy(
             name(n),
             &params,
@@ -4732,7 +4757,7 @@ mod scoped_names_tests {
         }
     }
 
-    /// spec 015 FR74: a body of a library's (Lean's own, or a precompiled one's module) calls
+    /// spec 015 FR74: a body of Lean's own library calls
     /// the library's function under a name a module of the user's has declared too, and none when the
     /// environment gives the name the user's: a module's `Std.Http.Status.reasonPhrase._closed_4` ran
     /// in the library's `reasonPhrase`, and `native_decide` proved what it then answered. The user's
@@ -4742,7 +4767,7 @@ mod scoped_names_tests {
         let x = abi::lean_box(41) as u64;
         let answer =
             |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
-        for scope in [Scope::Library, Scope::Module(intern(&name("L")))] {
+        for scope in [Scope::Library] {
             let i = Interp::new(Arc::new(Taken { scope, both: true }));
             assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
             assert_eq!(answer(&i, "L.help").unwrap(), abi::lean_box(7));

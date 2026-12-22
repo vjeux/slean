@@ -1405,10 +1405,14 @@ pub(crate) fn run_frontend_with_c(
         lean_types::externs::init::system::io::forget(compactor);
         Ok(())
     };
+    // (spec 015 FR92: a process knows of the names that two functions have in an environment it made)
+    let two_of_a_name = !crate::env::environment::names_taken(&env).is_empty()
+        || crate::compiler_ir::compiler::ir::compiler_m::declares_again(&env);
     // save full incremental snapshot for next invocation (spec 043: not after a splice whose
     // commands the edit moved)
     if let Some(incr_file) = incr_save_file_name_q.get()
         && crate::reuse::batch::save_allowed()
+        && !two_of_a_name
     {
         // Per-command `CancelToken`s are left unresolved on success; fire them all before save.
         resolve_cancel_tokens_for_save(&crate::elab::language::basic::to_snapshot_tree(
@@ -1421,7 +1425,9 @@ pub(crate) fn run_frontend_with_c(
         save_snap(incr_file, snap.clone(), recordings)?;
     }
     // save header-only snapshot (skips elaborated command bodies)
-    if let Some(incr_file) = incr_header_save_file_name_q.get() {
+    if let Some(incr_file) = incr_header_save_file_name_q.get()
+        && !two_of_a_name
+    {
         save_snap(
             incr_file,
             crate::elab::language::lean::main::truncate_to_header(snap.clone()),

@@ -231,7 +231,10 @@ impl Unit {
             let jobs =
                 crate::build::job_monad::collect_array(&LArray::from_vec(jobs), name.clone());
             let (name, modules) = (lean_obj::Shared::new(name), lean_obj::Shared::new(modules));
-            let library = lean_lib::shared_lib_file(self.lib().clone());
+            let library = match self {
+                Unit::Library(lib) => lean_lib::shared_lib_file(lib.clone()),
+                Unit::Module(m) => md::module_dynlib_file(m.clone()),
+            };
             let library = PathBuf::from(library.to_string().as_str());
             // (a shared library runs its initializers itself)
             let plugin = self

@@ -15,6 +15,7 @@ mod names_of_lake;
 mod native_reads;
 mod one_ends;
 mod one_limit;
+mod one_name;
 mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
@@ -7225,6 +7226,20 @@ fn step_116(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 117 of [`run`].
+fn step_117(check: &Check) -> Result<(), String> {
+    // 117. A name that Lean's compiler gave a function of its own is no other's: see [`one_name`].
+    let native_env = check.native_env();
+    let wrong = one_name::wrong(&check.scratch.join("one-name"), &check.lake, native_env[0])?;
+    check.step(
+        117,
+        "a name that two functions have is taken for neither (spec 015 FR92)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7308,7 +7323,7 @@ fn step_110_too(check: &Check) -> Result<(), String> {
     let boxed_wrong = a_boxed_name_of_another_module(&scratch.join("boxed"), &lake, native_env[0])?;
     step(
         110,
-        "a function passed on is its own module's, whatever other modules declare (spec 015 FR73)",
+        "a function passed on is its own module's, whatever other modules declare (spec 015 FR92)",
         boxed_wrong.is_empty(),
         boxed_wrong.join("\n"),
     );
@@ -7691,6 +7706,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (106, step_106),
     (115, step_115),
     (116, step_116),
+    (117, step_117),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
@@ -9133,7 +9149,7 @@ def main : IO Unit := runSafe
     })
 }
 
-/// Step 110 (spec 015 FR73): `A` passes its function `A.g` on as a value, which the compiler does through
+/// Step 110 (spec 015 FR92): `A` passes its function `A.g` on as a value, which the compiler does through
 /// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
 /// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
 /// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
@@ -9183,7 +9199,8 @@ def own : Nat → Nat → Nat
 #eval A.m 3
 #eval app A.g._boxed [5]
 ";
-    let either = "error: (interpreter) a closure over 'A.g._boxed', which is a function of T and the boxed version of 'A.g'";
+    let either = "error: cannot tell which function `A.g._boxed` is in a closure: the boxed version of `A.g`, or the \
+         function that a program declares under that name.";
     // What `T` declares, the file, what it prints, and its errors.
     let one =
         |f: &str, ty: &str| format!("@[noinline] def {f}._boxed (n : {ty}) : {ty} := n + 77\n");
@@ -9243,15 +9260,16 @@ def own : Nat → Nat → Nat
 ///   the file sets later.
 /// - `twice`: of a library, which call one of two functions that two others export under one name, and
 ///   constants: one that such a call computed, and one computed as the library was loaded.
-/// - `apart`: of a module, which call the math library's `sin` and a function of another library, while a module
-///   beside it in the library exports functions under the names of both.
+/// - `apart`: of a module, which call the math library's `sin` and a function of another library, one of them
+///   through a function named as the boxed version of a third, which has none, while a module beside it in the library exports
+///   functions under the names of both.
 /// - `made of two calls` and `made of a wider call`: of a module that is made of its C, which call a function of
 ///   the C library that only the C compiler names (gcc `sincos` for a sine and a cosine, and any `roundf` for a
 ///   `round` of a `Float32`), while a module beside it in the library exports one under that name.
 ///
 /// Red first: a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
 /// `(605, 600, …)` with the module in no library; `(1, 9, 5)`; `(11, 15, 11, 11, 111)` for `twice`;
-/// `(1.000000, 1.000000, 3.000000)` and `(10, 10, 11)` for `apart`; and `(1.000000, 0.000000, 0.000000)` and
+/// `(1.000000, 1.000000, 3.000000)` and `(10, 10, 11, 11)` for `apart`, whose last one stayed 11; and `(1.000000, 0.000000, 0.000000)` and
 /// `(9.500000, 9.500000)` for the last two. (`hidden` was right, and has to stay so.)
 fn functions_run_their_own_code(
     scratch: &Path,
@@ -9486,17 +9504,20 @@ def M.atLoad : UInt32 := unsafe unsafeBaseIO M.held.get
 @[noinline] def U.through (x : Float) : Float := U.sin x + 2
 @[noinline] def U.f (n : Nat) : Nat := Dep.f n
 def U.k : Nat := Dep.f 4
+@[noinline] def U.g (n : Nat) : Nat × Nat := (n, n)
+@[noinline] def U.g._boxed (n : Nat) : Nat := Dep.f n + 1
+@[noinline] def U.behind (n : Nat) : Nat := U.g._boxed n
 ",
                 ),
                 (
                     "Check.lean",
                     "import E\nimport U
 #eval (E.sin 0, U.sin 0, U.through 0)
-#eval (E.f 3, U.f 3, U.k)
+#eval (E.f 3, U.f 3, U.k, U.behind 3)
 ",
                 ),
             ],
-            "(1.000000, 0.000000, 2.000000)\n(10, 6, 8)\n",
+            "(1.000000, 0.000000, 2.000000)\n(10, 6, 8, 7)\n",
         ),
         (
             "made of two calls",

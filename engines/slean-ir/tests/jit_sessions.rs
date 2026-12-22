@@ -585,6 +585,7 @@ fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
         taken: Vec::new(),
         library: 0,
         shown: false,
+        own_names: false,
     }
 }
 
