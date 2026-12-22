@@ -34,6 +34,7 @@ const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
+const REFUSAL_KINDS: &str = "fast_kernel_refusal_kinds.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 
@@ -1253,6 +1254,20 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
             "{name}: {text}"
         );
     }
+}
+
+/// spec 014 FR31: a declaration is rejected with the exception Lean's kernel throws, of its kind, for
+/// a name the environment has and a constant it lacks too (`alreadyDeclared`, `unknownConstant`:
+/// each was `other` with the message, so a program that matches on the exception took another case),
+/// and an inductive block's names are refused among its other checks, where Lean's kernel looks at
+/// them: Lean's output.
+#[test]
+fn a_refusal_is_the_kind_of_exception_lean_throws() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert_eq!(run(&lean, REFUSAL_KINDS, &[]), expected(REFUSAL_KINDS));
 }
 
 /// spec 014 FR31: the exceptions Lean's kernel throws on the terms it checks carry its terms and

@@ -6,7 +6,7 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::error::{R, reject};
+use crate::error::{Detail, R, reject, reject_as};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
@@ -15,7 +15,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     pub(super) fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
         self.ensure_const(c)?;
         let Some(d) = self.decl(c) else {
-            return reject(format!("unknown constant '{}'", self.name_str(c)));
+            return self.unknown_constant(c);
         };
         let nls = self.st.levels(ls).len();
         if d.cval().level_params.len() != nls {
@@ -87,6 +87,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(if nat { self.w.nat } else { self.w.string })
     }
 
+    /// spec 014 FR31: Lean's `unknownConstant`, which holds the environment (with the declaration, in
+    /// a value checked with it visible) and the name.
+    #[cold]
+    #[inline(never)]
+    fn unknown_constant<T>(&self, c: NameId) -> R<T> {
+        reject_as(
+            format!("unknown constant '{}'", self.name_str(c)),
+            Detail::UnknownConstant(c),
+            !self.block_defs.is_empty(),
+        )
+    }
+
     /// The type of constant `c` at levels `ls`.
     pub(super) fn const_type(&mut self, c: NameId, ls: LevelsId) -> R<V> {
         if let Some(&t) = self.const_ty.get(&(c, ls)) {
@@ -94,7 +106,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.ensure_const(c)?;
         let Some(d) = self.decl(c) else {
-            return reject(format!("unknown constant '{}'", self.name_str(c)));
+            return self.unknown_constant(c);
         };
         let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
         let t = self.eval(d.cval().ty, EnvId::EMPTY, sub)?;

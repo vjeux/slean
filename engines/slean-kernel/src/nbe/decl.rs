@@ -51,6 +51,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.eager = false;
     }
 
+    /// spec 014 FR31: Lean's `alreadyDeclared`.
+    #[cold]
+    #[inline(never)]
+    fn already_declared<T>(&self, n: NameId) -> R<T> {
+        reject_as(
+            format!("constant has already been declared '{}'", self.name_str(n)),
+            Detail::AlreadyDeclared(n),
+            false,
+        )
+    }
+
     #[allow(clippy::indexing_slicing)] // `i` is a position in the list it slices
     fn check_header(&mut self, cv: &ConstantVal) -> R<LevelId> {
         // A constant the loader holds is declared already, though the check holds its own copy
@@ -60,12 +71,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && let Some(loading) = self.loading
         {
             match loading.loader().load(cv.name, &mut self.st) {
-                Ok(Some(_)) => {
-                    return reject(format!(
-                        "constant has already been declared '{}'",
-                        self.name_str(cv.name)
-                    ));
-                }
+                Ok(Some(_)) => return self.already_declared(cv.name),
                 Ok(None) => {}
                 Err(m) => {
                     return crate::error::decline(format!(
@@ -76,10 +82,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
         }
         if self.decl(cv.name).is_some() {
-            return reject(format!(
-                "constant has already been declared '{}'",
-                self.name_str(cv.name)
-            ));
+            return self.already_declared(cv.name);
         }
         for (i, p) in cv.level_params.iter().enumerate() {
             if cv.level_params[..i].contains(p) {
