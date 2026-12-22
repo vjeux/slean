@@ -41,6 +41,8 @@ crate::static_name! {
     TR_NEW_ANSWER = "Meta.synthInstance.newAnswer";
     TR_UNUSED_ARGS = "Meta.synthInstance.unusedArgs";
     TR_RESUME = "Meta.synthInstance.resume";
+    TR_CACHE = "Meta.synthInstance.cache";
+    TR_SYNTH_PENDING = "Meta.synthPending";
     TR_IS_DEF_EQ = "Meta.isDefEq";
     TR_IS_DEF_EQ_ON_FAILURE = "Meta.isDefEq.onFailure";
     TR_IS_DEF_EQ_DELTA = "Meta.isDefEq.delta";
@@ -57,6 +59,7 @@ crate::static_name! {
     TR_IS_DEF_EQ_FO_APPROX = "Meta.isDefEq.foApprox";
     TR_IS_DEF_EQ_CONST_APPROX = "Meta.isDefEq.constApprox";
     TR_IS_DEF_EQ_HINT = "Meta.isDefEq.hint";
+    TR_CHECK = "Meta.check";
     TR_IS_LEVEL_DEF_EQ = "Meta.isLevelDefEq";
     TR_IS_LEVEL_DEF_EQ_STEP = "Meta.isLevelDefEq.step";
     TR_IS_LEVEL_DEF_EQ_STUCK = "Meta.isLevelDefEq.stuck";
@@ -942,39 +945,7 @@ pub(crate) fn native_main(
         let marker = super::top_synth_marker();
         marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().raw().contains(&k)))
     };
-    let (synth_tracing, defeq_tracing) = {
-        use crate::core::rt::trace::is_tracing_enabled_for;
-        use lean_types::lean::data::options::OptionsApi as _;
-        if !m.inner().options().has_trace() {
-            (false, false)
-        } else {
-            let synth_tr = is_tracing_enabled_for(m.inner(), TR_SYNTH.get())
-                || is_tracing_enabled_for(m.inner(), TR_INSTANCES.get())
-                || is_tracing_enabled_for(m.inner(), TR_APPLY.get())
-                || is_tracing_enabled_for(m.inner(), TR_TRY_RESOLVE.get())
-                || is_tracing_enabled_for(m.inner(), TR_ANSWER.get())
-                || is_tracing_enabled_for(m.inner(), TR_NEW_ANSWER.get())
-                || is_tracing_enabled_for(m.inner(), TR_UNUSED_ARGS.get())
-                || is_tracing_enabled_for(m.inner(), TR_RESUME.get());
-            let defeq_tr = is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_ON_FAILURE.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_DELTA.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_L.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_R.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_LR.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_ASSIGN.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_TRANSPARENCY.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK_MVAR.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_FO_APPROX.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_CONST_APPROX.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_HINT.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STEP.get())
-                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STUCK.get());
-            (synth_tr, defeq_tr)
-        }
-    };
+    let (synth_tracing, defeq_tracing) = arena_trace_flags(m);
     let diag_on = m.inner().is_diagnostics_enabled();
     let ngen_after = m.inner().with_state(|s| s.ngen().idx().clone());
     let globals = crate::meta::imports::get_global_instances_index(m.inner_mut())?;
@@ -2641,6 +2612,7 @@ impl<T> Missed<T> {
 // Unified `trace.Meta.{synthInstance,isDefEq,isLevelDefEq}*` encoding and replay into `MetaM`
 // (spec 023 FR36, FR79).
 
+/// Whether a native question in `m` records its searches' trace, and its unifications' and checks'.
 pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
     if !m.inner().options().has_trace() {
         return (false, false);
@@ -2655,6 +2627,8 @@ pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
         TR_NEW_ANSWER.get(),
         TR_UNUSED_ARGS.get(),
         TR_RESUME.get(),
+        TR_CACHE.get(),
+        TR_SYNTH_PENDING.get(),
     ]
     .into_iter()
     .any(|cls| crate::core::rt::trace::is_tracing_enabled_for(c, cls));
@@ -2675,6 +2649,7 @@ pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
         TR_IS_DEF_EQ_FO_APPROX.get(),
         TR_IS_DEF_EQ_CONST_APPROX.get(),
         TR_IS_DEF_EQ_HINT.get(),
+        TR_CHECK.get(),
         TR_IS_LEVEL_DEF_EQ.get(),
         TR_IS_LEVEL_DEF_EQ_STEP.get(),
         TR_IS_LEVEL_DEF_EQ_STUCK.get(),
@@ -2736,6 +2711,13 @@ pub(super) enum EncodedArenaTrace {
     },
     NestedEnter {
         ty: Expr,
+    },
+    NestedCache {
+        ty: Expr,
+        cached: bool,
+    },
+    Pending {
+        mvar: Option<Expr>,
     },
     NestedResult {
         val: Option<Expr>,
@@ -2845,6 +2827,11 @@ pub(super) enum EncodedArenaTrace {
         binders: Vec<(u32, Name, Expr)>,
     },
     BindingExit,
+    CheckEnter,
+    CheckExit {
+        e: Expr,
+        ok: bool,
+    },
     // --- isLevelDefEq ---
     LevelEnter {
         lhs: lean_types::lean::level::Level,
@@ -3060,6 +3047,13 @@ pub(super) fn encode_arena_trace(
                 E::NestedEnter { ty } => EncodedArenaTrace::NestedEnter {
                     ty: encode_trace_expr(chk, *ty, &mut memo),
                 },
+                E::NestedCache { ty, cached } => EncodedArenaTrace::NestedCache {
+                    ty: encode_trace_expr(chk, *ty, &mut memo),
+                    cached: *cached,
+                },
+                E::Pending { mvar } => EncodedArenaTrace::Pending {
+                    mvar: mvar.map(|m| encode_trace_expr(chk, m, &mut memo)),
+                },
                 E::NestedResult { val, cached } => EncodedArenaTrace::NestedResult {
                     val: val.map(|v| encode_trace_expr(chk, v, &mut memo)),
                     cached: *cached,
@@ -3187,6 +3181,11 @@ pub(super) fn encode_arena_trace(
                         .collect(),
                 },
                 D::BindingExit => EncodedArenaTrace::BindingExit,
+                D::CheckEnter => EncodedArenaTrace::CheckEnter,
+                D::CheckExit { e, ok } => EncodedArenaTrace::CheckExit {
+                    e: encode_trace_expr(chk, *e, &mut memo),
+                    ok: *ok,
+                },
             },
             A::Level(ev) => match ev {
                 L::Enter { lhs, rhs } => EncodedArenaTrace::LevelEnter {
@@ -3298,6 +3297,35 @@ pub(super) fn trace_mctx(
         }
     }
     trace_mctx
+}
+
+/// `evs` without the failed check it ends with, which Meta's own `check` traces again as it finds the
+/// message.
+pub(super) fn drop_failed_check(evs: &mut Vec<EncodedArenaTrace>) {
+    let start = (0..evs.len()).find(|&i| {
+        matches!(evs[i], EncodedArenaTrace::CheckEnter) && check_end(evs, i + 1) + 1 == evs.len()
+    });
+    if let Some(i) = start {
+        evs.truncate(i);
+    }
+}
+
+/// Where the [`EncodedArenaTrace::CheckExit`] of the check entered before `from` is.
+fn check_end(evs: &[EncodedArenaTrace], from: usize) -> usize {
+    let mut open = 0;
+    let end = evs[from..].iter().position(|ev| match ev {
+        EncodedArenaTrace::CheckEnter => {
+            open += 1;
+            false
+        }
+        EncodedArenaTrace::CheckExit { .. } if open == 0 => true,
+        EncodedArenaTrace::CheckExit { .. } => {
+            open -= 1;
+            false
+        }
+        _ => false,
+    });
+    end.map_or(evs.len(), |i| from + i)
 }
 
 pub(super) fn replay_arena_trace(
@@ -3580,6 +3608,24 @@ pub(super) fn replay_arena_trace(
                     true,
                     "",
                 );
+            }
+            EncodedArenaTrace::NestedCache { ty, cached } => {
+                let ty = ty.clone();
+                let what = if *cached { "cached: " } else { "new: " };
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_CACHE.get()) {
+                    add_trace(m, TR_CACHE.get(), m!(what, ty))?;
+                }
+            }
+            EncodedArenaTrace::Pending { mvar } => {
+                let msg = match mvar.clone() {
+                    Some(mvar) => m!("synthPending ", mvar),
+                    None => m!("too many nested synthPending invocations"),
+                };
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_SYNTH_PENDING.get()) {
+                    add_trace(m, TR_SYNTH_PENDING.get(), msg)?;
+                }
             }
             EncodedArenaTrace::NestedResult { val, cached } => {
                 let (val, cached) = (val.clone(), *cached);
@@ -3929,6 +3975,34 @@ pub(super) fn replay_arena_trace(
                     Ok(())
                 })?;
             }
+            EncodedArenaTrace::CheckEnter => {
+                *idx += 1;
+                let end = check_end(evs, *idx);
+                let Some(EncodedArenaTrace::CheckExit { e, ok }) = evs.get(end) else {
+                    return Ok(());
+                };
+                if *ok {
+                    with_trace_node(
+                        m,
+                        TR_CHECK.get(),
+                        default_trace_result,
+                        |_, _| Ok(m!(e.clone())),
+                        |m| replay_arena_trace(m, evs, idx),
+                        true,
+                        "",
+                    )?;
+                } else {
+                    // Meta's own `check` traces itself, with the message of its exception.
+                    let all = lean_types::init::meta_types::TransparencyMode::All;
+                    let r = crate::meta::check::check(m, e, all);
+                    if let Err(ex) = r
+                        && !crate::meta::meta_basic::caught(&ex)
+                    {
+                        return Err(ex);
+                    }
+                }
+                *idx = end + 1;
+            }
             EncodedArenaTrace::HintSucceeded { name } => {
                 let name = name.clone();
                 *idx += 1;
@@ -4011,6 +4085,7 @@ pub(super) fn replay_arena_trace(
             | EncodedArenaTrace::CheckTypesExit { .. }
             | EncodedArenaTrace::HintCandExit { .. }
             | EncodedArenaTrace::BindingExit
+            | EncodedArenaTrace::CheckExit { .. }
             | EncodedArenaTrace::LevelExit { .. } => break,
         }
     }

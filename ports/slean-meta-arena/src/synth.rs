@@ -228,6 +228,18 @@ pub enum SynthTraceEvent {
         /// Instantiated goal type.
         ty: ExprId,
     },
+    /// `trace[Meta.synthInstance.cache] "cached: {ty}"` or `"new: {ty}"` inside a nested `synthInstance?` call.
+    NestedCache {
+        /// The query's type.
+        ty: ExprId,
+        /// Whether the cache had its answer.
+        cached: bool,
+    },
+    /// `trace[Meta.synthPending]`: `"synthPending {mvar}"`, or `"too many nested synthPending invocations"`.
+    Pending {
+        /// The pending metavariable, unless its search would be nested too deep.
+        mvar: Option<ExprId>,
+    },
     /// `trace[Meta.synthInstance] "result {val}"` inside a nested `synthInstance?` call.
     NestedResult {
         /// Synthesized instance (or `None` when not found).
@@ -2285,6 +2297,9 @@ fn synth_instance_recorded<C: SynthHost>(
     // A kept answer brings what it rests on (`serve` merges the entry's dependencies).
     if cached && let Some((r, deps)) = C::nested_cache(chk, tier).get(&nkey).cloned() {
         C::merge_deps(chk, &deps);
+        if tracing {
+            C::trace_push(chk, SynthTraceEvent::NestedCache { ty, cached: true });
+        }
         let out = apply_cached_abstract_result(chk, ty, r)?;
         if tracing {
             C::trace_push(
@@ -2305,6 +2320,9 @@ fn synth_instance_recorded<C: SynthHost>(
         if cached {
             C::nested_insert(chk, tier, nkey, (r.clone(), deps));
         }
+        if tracing {
+            C::trace_push(chk, SynthTraceEvent::NestedCache { ty, cached: true });
+        }
         let out = apply_cached_abstract_result(chk, ty, r)?;
         if tracing {
             C::trace_push(
@@ -2316,6 +2334,9 @@ fn synth_instance_recorded<C: SynthHost>(
             );
         }
         return Ok(out);
+    }
+    if tracing {
+        C::trace_push(chk, SynthTraceEvent::NestedCache { ty, cached: false });
     }
     // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after. The
     // context so far is frozen meanwhile ([`MCtx::freeze`]): the search's snapshots copy only what
@@ -2418,7 +2439,12 @@ fn synth_mvar<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId, pending: bool) 
             .note_recorded_read(crate::RecordedRead::MaxSynthPendingDepth);
         chk.ctx.note_unkeyed(crate::ctx::UnkeyedReads::OPTION);
         let outer = chk.ctx.config();
-        if outer.synth_pending_depth > outer.max_synth_pending_depth {
+        let too_deep = outer.synth_pending_depth > outer.max_synth_pending_depth;
+        if C::tracing(chk) {
+            let mvar = (!too_deep).then_some(m);
+            C::trace_push(chk, SynthTraceEvent::Pending { mvar });
+        }
+        if too_deep {
             // `recordSynthPendingFailure`: only an error message's detail.
             return Ok(false);
         }

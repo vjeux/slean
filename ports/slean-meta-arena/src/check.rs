@@ -9,6 +9,7 @@
 use crate::defeq::is_def_eq;
 use crate::funinfo::is_prop_type;
 use crate::infer::{get_level, infer_type};
+use crate::trace::DefEqTraceEvent;
 use crate::{ArenaCtx, Checker, FxHashSet, Transparency};
 use slean_kernel::R;
 use slean_term::{ExprId, ExprView, Terms as _};
@@ -17,6 +18,23 @@ use slean_term::{ExprId, ExprView, Terms as _};
 /// `isDefEq`/universe-constraint side effects in `mctx`), `Ok(false)` on a type error (where Meta
 /// throws a `Kernel`/`Meta` type-check error), or `Err` on stuck/decline.
 pub fn check<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    transparency: Transparency,
+) -> R<bool> {
+    if !C::defeq_tracing(chk) {
+        return check_at(chk, e, transparency);
+    }
+    C::defeq_trace_push(chk, DefEqTraceEvent::CheckEnter);
+    let r = check_at(chk, e, transparency);
+    let e = crate::inst(chk, e);
+    let ok = matches!(r, Ok(true));
+    C::defeq_trace_push(chk, DefEqTraceEvent::CheckExit { e, ok });
+    r
+}
+
+/// `withTransparency transparency (checkAux e)`
+fn check_at<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     transparency: Transparency,

@@ -4915,6 +4915,9 @@ pub fn rewrite(
     // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches
     // (the telescope's metavariables named as their binders), or the exception that stopped one.
     if let Some(eff) = left.eff.as_mut() {
+        if let RewriteOutcome::MotiveNotTypeCorrect(_) = &r.result {
+            synth_shadow::drop_failed_check(&mut eff.trace);
+        }
         eff.trace_mvar_names = r
             .mvars
             .iter()
