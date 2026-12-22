@@ -179,11 +179,30 @@ pub use slean_olean::equiv::alpha_ids;
 /// spec 001 FR1, DEC-9: two message texts compare equal up to [`alpha_ids`].
 pub use slean_olean::equiv::same_up_to_ids as same_messages;
 
+/// `text` without the native stacks panics print after their messages (`backtrace:`, then a line for
+/// each frame, ending in its address): no two builds have the same.
+fn without_backtraces(text: &str) -> String {
+    let frame = |l: &&str| {
+        *l == "(stack trace unavailable)" || (l.contains(" [0x") && l.trim_end().ends_with(']'))
+    };
+    let mut lines = text.split('\n').peekable();
+    let mut out = Vec::new();
+    while let Some(l) = lines.next() {
+        if l.trim_end() == "backtrace:" && lines.peek().is_some_and(frame) {
+            while lines.next_if(frame).is_some() {}
+        } else {
+            out.push(l);
+        }
+    }
+    out.join("\n")
+}
+
 /// Equality of two outputs up to a carriage return at the end of a line, like
-/// `diff --strip-trailing-cr`, and up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9).
+/// `diff --strip-trailing-cr`, up to the generated IDs' numbers ([`alpha_ids`], spec 001 DEC-9), and
+/// but for the stacks of panics (spec 040 FR102).
 pub fn same_output(a: &str, b: &str) -> bool {
     let strip = |s: &str| -> Vec<String> {
-        alpha_ids(s)
+        alpha_ids(&without_backtraces(s))
             .split('\n')
             .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
             .collect()
@@ -195,7 +214,8 @@ pub fn same_output(a: &str, b: &str) -> bool {
 /// at most `max_lines` lines long, each side's generated IDs renumbered first ([`alpha_ids`], spec 001
 /// DEC-9: only real differences are shown).
 pub fn line_diff(a: &str, b: &str, max_lines: usize) -> String {
-    let (a, b) = (alpha_ids(a), alpha_ids(b));
+    let texts = [a, b].map(|t| alpha_ids(&without_backtraces(t)));
+    let [a, b] = &texts;
     let la: Vec<&str> = a.lines().collect();
     let lb: Vec<&str> = b.lines().collect();
     // Trim the common prefix and suffix, then run an LCS on what is left (outputs that
@@ -687,6 +707,23 @@ fn messages(lines: &[&str]) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR102: a panic's stack is left out of a comparison, its message is not.
+    #[test]
+    fn a_panics_stack_is_not_compared() {
+        let reference = "a\nPANIC at f M:1:2: no\nbacktrace:\n/lib/libleanshared.so(f+0x6e) [0x7f3e]\n\
+                         /lib/libleanshared.so(+0x9a) [0x7f49]\nb";
+        let slean = "a\nPANIC at f M:1:2: no\nbacktrace:\n(stack trace unavailable)\nb";
+        assert!(same_output(reference, slean));
+        assert!(!line_diff(reference, slean, 9).contains("0x7f"));
+        assert!(!same_output(reference, &slean.replace(": no", ": yes")));
+        let none = "a\nPANIC at f M:1:2: no\nb";
+        assert!(same_output(reference, none), "a side that prints no stack");
+        for (a, b) in [(reference, "a\nb"), ("a\nb", slean)] {
+            assert!(!same_output(a, b), "one side alone panics");
+        }
+        assert!(!same_output("backtrace:\nx", "backtrace:\ny"), "no stack");
+    }
 
     /// spec 001 FR1, DEC-9: generated IDs compare up to their numbering: `?m.43` against `?m.44`
     /// passes, while two IDs merged into one or one split into two still fail (positive
