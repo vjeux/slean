@@ -881,6 +881,12 @@ pub fn stock_defines(name: &str) -> bool {
     stock_names().binary_search(&name).is_ok()
 }
 
+/// Whether the addresses `p` and `q` are in one object, a library or the executable.
+pub fn in_one_object(p: *const c_void, q: *const c_void) -> bool {
+    let base = |p| object_of(p).map(|(_, base)| base);
+    base(p).is_some_and(|b| base(q) == Some(b))
+}
+
 /// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
 /// Lean code links (the executable is the user's there, and what it defines counts).
 fn is_own(p: *const c_void) -> bool {

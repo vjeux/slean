@@ -327,6 +327,16 @@ pub trait Env {
     fn native_module(&self, _f: &Name) -> Option<crate::probe::NativeModule> {
         None
     }
+    /// spec 015 FR83: whether `p`, what this process has under a symbol of the constant `f`, is its variable:
+    /// it is in the library that has its module's initializer, which computed it. Anything else that has
+    /// the name can be a function. `None` where that is unknown, as for the module being elaborated.
+    fn is_variable(&self, f: &Name, p: *const c_void) -> Option<bool> {
+        let m = self.native_module(f)?;
+        Some(abi::in_one_object(
+            abi::lookup_initializer(&m.init_symbol),
+            p,
+        ))
+    }
     /// `getRegularInitFnNameFor?`.
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
     /// `getSorryDep`.
@@ -1935,6 +1945,41 @@ unsafe fn unbox_t(o: Obj, t: Ty) -> u64 {
     }
 }
 
+/// The value, as slot bits, of the native variable of type `t` at `p`.
+///
+/// # Safety
+/// `p` is the address of a variable of type `t`.
+unsafe fn variable(p: *mut c_void, t: Ty) -> u64 {
+    // SAFETY: the caller's contract.
+    unsafe {
+        match t {
+            Ty::Float | Ty::U64 => *(p as *const u64),
+            Ty::Float32 | Ty::U32 => *(p as *const u32) as u64,
+            Ty::U8 => *(p as *const u8) as u64,
+            Ty::U16 => *(p as *const u16) as u64,
+            Ty::USize | Ty::Obj => *(p as *const usize) as u64,
+        }
+    }
+}
+
+/// Sets the native variable of type `t` at `p` to what `o` boxes.
+///
+/// # Safety
+/// `p` is the address of a variable of type `t`, and `o` a boxed value of that type.
+unsafe fn set_variable(p: *mut c_void, t: Ty, o: Obj) {
+    // SAFETY: the caller's contract.
+    unsafe {
+        let v = unbox_t(o, t);
+        match t {
+            Ty::Float | Ty::U64 => *(p as *mut u64) = v,
+            Ty::Float32 | Ty::U32 => *(p as *mut u32) = v as u32,
+            Ty::U8 => *(p as *mut u8) = v as u8,
+            Ty::U16 => *(p as *mut u16) = v as u16,
+            Ty::USize | Ty::Obj => *(p as *mut usize) = v as usize,
+        }
+    }
+}
+
 /// Arguments of a call: up to 16 inline (the closure ABI's limit for separate arguments), more on
 /// the heap.
 struct ArgBuf {
@@ -2242,7 +2287,22 @@ impl Interp {
                     mangled = e;
                 }
                 let p = lookup(&mangled);
-                r = entry(code, None, p);
+                // spec 015 FR83: a constant's variable, whatever its type: its module's initializer
+                // computed it, and [`Self::load`] reads it by its type. (Of Lean's library, slean's own
+                // program has the `[init]` ones.)
+                let is_variable = || match code.scope {
+                    Scope::Library => self.env.has_init_attr(&code.name).then_some(true),
+                    _ => self.env.is_variable(&code.name, p),
+                };
+                let is_variable = (code.params.is_empty() && !p.is_null()).then(is_variable);
+                r = match is_variable.flatten() {
+                    Some(true) => Some(Native {
+                        addr: p,
+                        boxed: false,
+                    }),
+                    Some(false) => None,
+                    None => entry(code, None, p),
+                };
                 if r.is_none() {
                     // An extern's own symbol is its boxed wrapper's, the one Lean compiles.
                     missed = Some(match boxed {
@@ -2846,18 +2906,7 @@ impl Interp {
         // session computes the constant from its body, as without native code.
         let native = native.filter(|n| !session_scoped_native(n.addr as usize));
         // SAFETY: a symbol of a constant is the variable holding it, of type `t`.
-        let variable = |p: *mut c_void| unsafe {
-            match t {
-                Ty::Float => (*(p as *const f64)).to_bits(),
-                Ty::Float32 => (*(p as *const f32)).to_bits() as u64,
-                Ty::U8 => *(p as *const u8) as u64,
-                Ty::U16 => *(p as *const u16) as u64,
-                Ty::U32 => *(p as *const u32) as u64,
-                Ty::U64 => *(p as *const u64),
-                Ty::USize => *(p as *const usize) as u64,
-                Ty::Obj => *(p as *const Obj) as u64,
-            }
-        };
+        let variable = |p: *mut c_void| unsafe { variable(p, t) };
         if let Some(n) = native {
             // All native code has been initialized (see `evalConst`). Constants have no boxed
             // wrappers: read the global variable.
@@ -3125,7 +3174,7 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
             let r = interp.call_boxed(init_decl, &mut args)?;
             Ok(if abi::lean_io_result_is_ok(r) {
                 let o = abi::lean_io_result_get_value(r);
-                let (_, native) = interp.slot(decl)?;
+                let (code, native) = interp.slot(decl)?;
                 let session = abi::session_id();
                 // spec 015 FR4, spec 044 OQ1: an ahead-of-time library's variable is every
                 // session's: a session keeps its value in the map, as without native code
@@ -3142,7 +3191,7 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                 }
                 abi::lean_dec_ref(r);
                 match native {
-                    Some(n) => *(n.addr as *mut Obj) = o,
+                    Some(n) => set_variable(n.addr, code.ret, o),
                     None => {
                         init_globals()
                             .write()
