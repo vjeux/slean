@@ -2072,6 +2072,18 @@ impl Jit {
     /// Defines `func` (signature `sig`) with the body of `d`.
     fn define_as(&mut self, d: &Decl, func: FuncId, sig: ir::Signature) -> Result<(), String> {
         // spec 048 FR5: the last change to a function's code: what the checks saw is what is lowered.
+        // EXPERIMENT
+        let unpacked = (self.executable()
+            && std::env::var_os("SLEAN_LOOPS").is_some()
+            && self.stack_ctors.is_empty()
+            && self.alloc_charges.is_empty()
+            && self.mv_returns.is_none())
+        .then(|| crate::opt::loops::unpack(d))
+        .flatten();
+        if let Some((_, n)) = &unpacked {
+            slean_base::logln!("jit", "loops: {}: {n} cells", d.name());
+        }
+        let d = unpacked.as_ref().map_or(d, |u| &u.0);
         let reused = self.reuse_cells(d);
         let d = reused.as_ref().map_or(d, Reused::decl);
         let Decl::Fdecl {
