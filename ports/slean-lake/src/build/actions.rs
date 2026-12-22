@@ -23,7 +23,7 @@ fn s(p: &FilePath) -> String {
 
 /// `{cmd, args, env}` with the other `SpawnArgs` fields at their defaults (inherited standard
 /// streams and environment, no working directory, no new session).
-fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
+pub(crate) fn spawn(cmd: &str, args: Vec<String>, env: Vec<(&str, String)>) -> SpawnArgs {
     let cfg = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
     let args = LArray::from_vec(args.iter().map(|a| LString::new(a)).collect());
     let env = env

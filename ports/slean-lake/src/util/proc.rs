@@ -18,6 +18,10 @@ pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();
     for kv in args.env().iter() {
         let k = kv.fst().as_str();
+        // spec 031 FR46: what slean tells its own `lean` runs is no part of Lake's log.
+        if slean_base::env::INTERNAL_VARS.iter().any(|v| v.name == k) {
+            continue;
+        }
         if k == "PATH" {
             env.push_str("PATH ");
         } else {
@@ -308,4 +312,23 @@ pub fn log_output_lam_0(stderr: Obj, log: Obj, pure: Obj, _u: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.logOutput._redArg._lam_1")]
 pub fn log_output_lam_1(k: Obj, u: Obj) -> Obj {
     lo_app(&k, vec![u])
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 031 FR46: a verbose build's command lines are stock Lake's: they leave out the variables
+    /// slean gives its own `lean` runs.
+    #[test]
+    fn a_logged_command_names_no_internal_variable() {
+        let args = crate::build::actions::spawn(
+            "lean",
+            vec!["A.lean".into()],
+            vec![
+                ("LEAN_PATH", "/lib".into()),
+                ("SLEAN_INTERNAL_IMPORT_READS", "1".into()),
+                ("SLEAN_INTERNAL_OBSERVE", "/ws".into()),
+            ],
+        );
+        assert_eq!(super::cmd_log(&args), ".> LEAN_PATH=/lib lean A.lean");
+    }
 }

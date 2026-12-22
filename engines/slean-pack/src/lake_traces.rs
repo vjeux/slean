@@ -274,10 +274,10 @@ fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
 /// `LakeTraces` slot (`spec 031 FR105`, `spec 017 FR60`).
 ///
 /// Lake's path-independence scan (`path_free::shareable`) scans `&bytes[..module_payload_end(&bytes)]`
-/// so Lake's own build trace (whose `cmd_log` holds `LEAN_PATH` / `SLEAN_INTERNAL_OBSERVE` naming
-/// the workspace) stored in the `LakeTraces` slot — plus any un-truncated stale tail past it — is
-/// excluded just as stock Lake's separate `<Mod>.trace` file is, while every compiled section and
-/// `SectionKind::Ilean` are still scanned in full.
+/// so Lake's own build trace (whose `cmd_log` holds a `LEAN_PATH` naming the workspace) stored in
+/// the `LakeTraces` slot — plus any un-truncated stale tail past it — is excluded just as stock
+/// Lake's separate `<Mod>.trace` file is, while every compiled section and `SectionKind::Ilean` are
+/// still scanned in full.
 pub fn module_payload_end(bytes: &[u8]) -> usize {
     if bytes.len() < HEADER_LEN
         || bytes[..8] != PACK_MAGIC
