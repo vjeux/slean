@@ -253,6 +253,10 @@ fn run() {
                 println!("rejected: declaration #{} {e}", e.decl);
                 std::process::exit(1);
             }
+            crate::Failure::Malformed => {
+                println!("rejected: malformed export: {}", e.error.msg);
+                std::process::exit(1);
+            }
             crate::Failure::Decline => {
                 println!("declined: declaration #{} {e}", e.decl);
                 // spec 040 FR3: a feature slean does not support, marked as such.

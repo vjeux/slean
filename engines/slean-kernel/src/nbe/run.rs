@@ -196,7 +196,7 @@ impl<'a> Run<'a> {
         if self.after_wrong(k) {
             return;
         }
-        if error.failure == Failure::Reject && !self.opts.keep_going {
+        if error.failure != Failure::Decline && !self.opts.keep_going {
             self.wrong.fetch_min(k, Relaxed);
         }
         lock(&self.errors).push(CheckError {
@@ -388,7 +388,7 @@ fn run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L + Sync>
         });
     }
     let first = (errors.iter())
-        .find(|e| e.error.failure == Failure::Reject)
+        .find(|e| e.error.failure != Failure::Decline)
         .or(errors.first());
     let result = first.map_or(Ok(()), |e| Err(e.clone()));
     if recheck() {
@@ -436,7 +436,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
         Ok(i)
             if errors
                 .get(i)
-                .is_some_and(|e| e.error.failure == Failure::Reject) =>
+                .is_some_and(|e| e.error.failure != Failure::Decline) =>
         {
             Said::Reject
         }
@@ -457,7 +457,7 @@ fn recheck_run<const OVERLAY: bool, const FLAT: bool, L: EnvLoader, F: Fn() -> L
             w.set_stack_room(crate::limits::STACK_SIZE);
             let (again, why) = match w.check(run.decls, k) {
                 Ok(()) => (Said::Accept, String::new()),
-                Err(e) if e.failure == Failure::Reject => (Said::Reject, format!(" ({})", e.msg)),
+                Err(e) if e.failure != Failure::Decline => (Said::Reject, format!(" ({})", e.msg)),
                 Err(e) => (Said::Nothing, format!(" ({})", e.msg)),
             };
             let name = run.name(k);
