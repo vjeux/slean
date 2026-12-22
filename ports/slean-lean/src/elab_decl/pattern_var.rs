@@ -270,14 +270,17 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
             Ok(ctx.update_new_args(|a| a.push(TSyntax::mk(stx))))
         }
         _ => {
+            // (the monad's default is `pure default` here)
             let msg = unreachable_msg(
                 "Lean.Elab.PatternVar",
                 "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.pushNewArg",
                 364,
                 11,
             );
-            let _ = ctx;
-            panic_meta_msg(msg)
+            Ok(crate::elab_decl::util::panic_with(
+                msg,
+                <Context as lean_types::derive::Inhabited>::default_value(),
+            ))
         }
     }
 }

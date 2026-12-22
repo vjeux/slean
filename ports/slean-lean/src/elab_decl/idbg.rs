@@ -1090,32 +1090,6 @@ fn user_error(msg: &str) -> IoErr {
     IoErr::user_error(LString::new(msg))
 }
 
-/// `String.toNat? s` (digits with single `_` separators between them).
-fn string_to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let ten = Nat::from_u64(10);
-    let mut n = Nat::from_u64(0);
-    for c in s.chars().filter(|c| *c != '_') {
-        n = n.mul(&ten).add(&Nat::from_u64(c as u64 - '0' as u64));
-    }
-    Some(n)
-}
-
 /// `sendMsg client msg`: the message's byte length and a newline, then its bytes.
 #[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg", io, boxed)]
 pub fn send_msg(
@@ -1163,7 +1137,9 @@ pub fn recv_msg(
     else {
         return Err(user_error("idbg: invalid header"));
     };
-    let Some(len) = string_to_nat_q(len_str.as_str()) else {
+    let Some(len) =
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(len_str.as_str())
+    else {
         return Err(user_error("idbg: invalid length"));
     };
     let mut payload: Vec<u8> = Vec::new();

@@ -14,6 +14,8 @@ use super::local_context::{
 };
 use super::metavar_context::add_expr_mvar_decl;
 use crate::data::data::persistent_array as pa;
+use crate::data::vocab::expr::fvar_id_bang;
+use crate::data::vocab::expr::mvar_id_bang;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{Name, NameApi, NameView, Result as EResult, ResultApi};
@@ -1097,18 +1099,6 @@ impl Mk<'_> {
 static X: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("x")));
 
-fn fvar_id_bang(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => crate::data::vocab::expr::fvar_id_bang(e),
-    }
-}
-fn mvar_id_bang(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => crate::data::vocab::expr::mvar_id_bang(e),
-    }
-}
 /// `getLocalDeclWithSmallestIdx lctx xs`.
 fn smallest_idx_decl(lctx: &LocalContext, xs: &[Expr]) -> LocalDecl {
     let mut d = get_fvar(lctx, &xs[0]);

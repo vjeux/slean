@@ -336,6 +336,9 @@ impl Closure {
         Closure::from_boxed_in(class(), captures, arity, f)
     }
 
+    /// How many captures and arguments a closure made here has at most, both together.
+    pub const MAX: usize = 15;
+
     /// The Lean closure over the boxed function and `captures`: its fixed arguments are the
     /// external object owning `f`, then the captures (each taking over one owned reference), so
     /// `lean_mark_mt` and `lean_mark_persistent` reach the captures as they do a pap's (spec 003

@@ -363,20 +363,30 @@ pub(crate) mod raw_ops {
 }
 
 /// The algorithms on raw maps, for ports of generic declarations over `Std.HashMap`, whose keys
-/// hash and compare through the instances they receive ([`crate::containers::key::Instances`]).
+/// hash and compare through the instances they receive ([`crate::containers::key::Instances`]),
+/// and for `Std.HashMap.Raw`, which can have no buckets: then it has no entry and takes none.
 pub mod raw {
     use super::*;
 
     /// The stored key equal to `k` and its value.
     pub fn find_entry<'a>(ops: &impl KeyOps, m: &'a Obj, k: &Obj) -> Option<(&'a Obj, &'a Obj)> {
+        if buckets_of(m).is_empty() {
+            return None;
+        }
         find_entry_with(ops, m, k)
     }
     /// `insert` (`replace_existing`) or `insertIfNew`.
     pub fn insert(ops: &impl KeyOps, m: Obj, k: Obj, v: Obj, replace_existing: bool) -> Obj {
+        if buckets_of(&m).is_empty() {
+            return m;
+        }
         insert_with(ops, m, k, v, replace_existing)
     }
     /// `erase`.
     pub fn erase(ops: &impl KeyOps, m: Obj, k: &Obj) -> Obj {
+        if buckets_of(&m).is_empty() {
+            return m;
+        }
         erase_with(ops, m, k)
     }
     /// `fold`: bucket by bucket, each from its head.

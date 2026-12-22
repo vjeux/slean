@@ -822,12 +822,20 @@ fn is_ascii_ws(c: char) -> bool {
     c.is_ascii_whitespace()
 }
 
+/// `throwError m!"not an {what}: {stx}"`.
+fn throw_not_a<T>(m: &mut FormatterM<'_>, what: &str, stx: &Syntax) -> FResult<T> {
+    use crate::core::rt::message::{of_str, of_syntax};
+    let msg = MessageData::compose(of_str(&format!("not an {what}: ")), of_syntax(stx));
+    let msg = MessageData::compose(msg, of_str(""));
+    crate::core::rt::monad_env::throw_error(m.inner_mut(), msg)
+}
+
 /// `identNoAntiquot.formatter`.
 pub fn ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     check_kind(m, IDENT_KIND.get())?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
-        return crate::pp::entries::ident_no_antiquot_formatter(m);
+        return throw_not_a(m, "ident", &stx);
     };
     let (info, id) = (
         info.clone(),
@@ -860,7 +868,7 @@ pub fn raw_ident_no_antiquot_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     check_kind(m, IDENT_KIND.get())?;
     let stx = get_cur(m);
     let SyntaxView::Ident { info, val, .. } = stx.view() else {
-        return crate::pp::entries::raw_ident_no_antiquot_formatter(m);
+        return throw_not_a(m, "ident", &stx);
     };
     let (info, s) = (
         info.clone(),
@@ -884,7 +892,7 @@ pub fn visit_atom(m: &mut FormatterM<'_>, k: Name) -> FResult<Obj> {
         _ => stx.clone(),
     };
     let SyntaxView::Atom { info, val } = atom.view() else {
-        return crate::pp::entries::visit_atom(m, k);
+        return throw_not_a(m, "atom", &stx);
     };
     push_token(m, info.clone(), val.clone(), false)?;
     go_left(m);

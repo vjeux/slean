@@ -1229,38 +1229,6 @@ fn dotted(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-/// `evalConstCheck α typeName constName` in `TermElabM` (MonadEnv's): an abort for a declaration
-/// with a compile error, else `Environment.evalConstCheck`'s value or its error thrown.
-pub(crate) fn eval_const_check_term(
-    t: &mut TermM<'_>,
-    type_name: Name,
-    const_name: Name,
-) -> R<Obj> {
-    use lean_types::init::prelude::{Except, ExceptView};
-    use lean_types::lean::core_m::StateApi as _;
-    let env = t.inner().inner().with_state(|s| s.env().clone());
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
-        env.clone(),
-        const_name.clone(),
-    ) {
-        return Err(crate::elab::exception::abort_command_exception());
-    }
-    let opts = crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().ctx());
-    let r = Except::<LString, Obj>::from_obj(crate::env::environment::eval_const_check(
-        env, &opts, type_name, const_name,
-    ));
-    let err = match r.view() {
-        ExceptView::Ok { a0 } => return Ok(a0.clone()),
-        ExceptView::Error { a0 } => a0.clone(),
-        _ => unreachable!(),
-    };
-    crate::doc::log::throw_error::<_, ()>(
-        t,
-        crate::data::vocab::message_format::string_to_message_data_port(err),
-    )?;
-    unreachable!("throwError returned")
-}
-
 /// `namedParserHasAtomPrefixUnsafe atoms parserName`: whether the named parser starts with the
 /// atoms (false when it cannot be evaluated).
 pub fn named_parser_has_atom_prefix_unsafe(
@@ -1269,7 +1237,8 @@ pub fn named_parser_has_atom_prefix_unsafe(
     parser_name: Name,
 ) -> R<bool> {
     let r = (|| -> R<bool> {
-        let p = eval_const_check_term(t, PARSER_TY.get().clone(), parser_name)?;
+        let p =
+            crate::core::rt::monad_env::eval_const_check(t, PARSER_TY.get().clone(), &parser_name)?;
         parser_has_atom_prefix(
             t,
             atoms,
@@ -1295,7 +1264,7 @@ pub fn parser_descr_name_has_atoms_unsafe(
     p: Name,
 ) -> R<bool> {
     let r = (|| -> R<bool> {
-        let d = eval_const_check_term(t, PARSER_DESCR_TY.get().clone(), p)?;
+        let d = crate::core::rt::monad_env::eval_const_check(t, PARSER_DESCR_TY.get().clone(), &p)?;
         parser_descr_has_atoms(
             t,
             atoms,
@@ -1311,14 +1280,6 @@ pub fn parser_descr_name_has_atoms_unsafe(
         }
         r => r,
     }
-}
-
-/// `throwError msg` in `CoreM` (its message context the environment and options).
-pub(crate) fn core_throw_error(
-    core: &mut lean_types::monad::CoreM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> R<Obj> {
-    crate::doc::log::throw_error(core, msg)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

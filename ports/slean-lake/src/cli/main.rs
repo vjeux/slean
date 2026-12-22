@@ -659,7 +659,7 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
         }
         "--max-revs" => {
             let n = take_opt_arg(c, "--max-revs", "number of revisions")?;
-            match string_to_nat_q(n.as_str()) {
+            match slean_init::core_data::init::data::string::slice::str_to_nat_q(n.as_str()) {
                 Some(n) => c.set_field(lo::MAX_REVS, n.into_obj()),
                 None => return error("argument to `--max-revs` should be a natural number"),
             }
@@ -2102,40 +2102,6 @@ fn with_extension(p: &str, ext: &str) -> String {
         None => f,
         Some(dir) => crate::config::module::join(&dir, &f),
     }
-}
-
-/// `String.toNat?`: decimal digits, `_` allowed between two of them.
-fn string_to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for ch in s.chars() {
-        if ch == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if ch.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    // Little-endian 64-bit limbs, multiplied by 10 and added to digit by digit.
-    let mut limbs: Vec<u64> = vec![0];
-    for d in s.bytes().filter(u8::is_ascii_digit) {
-        let mut carry = u128::from(d - b'0');
-        for l in limbs.iter_mut() {
-            let v = u128::from(*l) * 10 + carry;
-            *l = v as u64;
-            carry = v >> 64;
-        }
-        if carry != 0 {
-            limbs.push(carry as u64);
-        }
-    }
-    Some(Nat::from_limbs(&limbs))
 }
 
 // ----- `lake self-check`

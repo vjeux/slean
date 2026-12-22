@@ -1028,6 +1028,19 @@ pub fn abstract_proof(
     monad_bind(&monad, step1, cont1)
 }
 
+/// `assert! us.length == cinfo.levelParams.length` of `instantiateStructDefaultValueFn?` that fails:
+/// its report, and the function's default in every monad, `none`.
+pub fn default_value_levels_differ() -> lean_types::Option<Expr> {
+    crate::data::panic::panic_with_pos(
+        lean_types::Option::none(),
+        "Lean.Meta.Structure",
+        "Lean.Meta.instantiateStructDefaultValueFn?",
+        202,
+        2,
+        "assertion violation: us.length == cinfo.levelParams.length\n  ",
+    )
+}
+
 /// `instantiateStructDefaultValueFn?.go? usedFields e`: each leading lambda's field value from
 /// the Lean `fieldVal?` (in `n`), kept only when its type is defeq to the binder's (lifted);
 /// the body, without an outer `id _ a`, with the fields used.
@@ -1171,12 +1184,7 @@ pub fn instantiate_struct_default_value_fn_q(
                     .iter()
                     .count();
                 if us.iter().count() != n_params {
-                    let _: Nat = lean_types::externs::init::prelude::panic_core(
-                        &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-                        lean_obj::LString::new(
-                            "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
-                        ),
-                    );
+                    return Ok(default_value_levels_differ().into_obj());
                 }
                 let mut val = crate::env::core_m_ops::instantiate_value_level_params(
                     m.core_mut(),

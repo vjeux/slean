@@ -653,10 +653,11 @@ pub fn push_main(
         let data = header.to_def_view_elab_header_data();
         let termination =
             crate::elab::mutual_def::decl_val_to_termination_hint(m, view.value().clone())?;
-        let main_val = main_vals
-            .get(i)
-            .cloned()
-            .expect("pushMain: a value per header");
+        let main_val = crate::elab_decl::util::get_bang(
+            main_vals,
+            i,
+            crate::meta::meta_tactic::calls::default_expr,
+        );
         let termination =
             crate::elab::pre_definition::termination_hint::termination_hints_remember_extra_params(
                 data.num_params(),
