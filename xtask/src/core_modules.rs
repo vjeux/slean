@@ -98,10 +98,9 @@ pub fn check_with(
 fn compare_modules(olean: &Path, slean: &Path, name: &str) -> Result<usize, String> {
     let x = slean_olean::image::Image::open_module(olean).map_err(|e| e.to_string())?;
     let y = slean_image(slean, name)?;
-    slean_olean::equiv::equivalent(&x, &y)
+    slean_oracle::olean_store::same_module(&x, &y)
         .map(|e| e.proofs_differ.len())
         .map_err(|e| {
-            let e = e.to_string();
             // spec 040 FR63: which names, when the names are what differs.
             match module_names(&x).zip(module_names(&y)) {
                 Some((a, b)) if e.contains("names") => format!("{e}: {}", name_difference(&a, &b)),
@@ -446,9 +445,7 @@ pub(crate) fn compare_libraries(a: &Path, b: &Path) -> Result<Comparison, String
 /// proofs (`slean_olean::equiv`, spec 001 DEC-7); `Err` names the first difference.
 fn equivalent(a: &Path, b: &Path, module: &str) -> Result<(), String> {
     let (x, y) = (slean_image(a, module)?, slean_image(b, module)?);
-    slean_olean::equiv::equivalent(&x, &y)
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    slean_oracle::olean_store::same_module(&x, &y).map(|_| ())
 }
 
 /// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and

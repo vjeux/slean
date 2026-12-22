@@ -160,7 +160,7 @@ fn compare(reference: &Path, slean: &Path) -> Result<(Vec<String>, Vec<String>),
         let (Ok(x), Ok(y)) = (open(reference), open(slean)) else {
             continue;
         };
-        match slean_olean::equiv::equivalent(&x, &y) {
+        match slean_oracle::olean_store::same_module(&x, &y) {
             Ok(e) => {
                 diffs.retain(|l| module_of(l).as_deref() != Some(olean.as_str()));
                 notes.push(format!(

@@ -1,0 +1,16 @@
+-- spec 040 FR63, spec 001 DEC-9: a join point whose parameters stock Lean 4.36.0 (stock.olean) and
+-- slean (slean.olean) order differently in the IR: `lean -o <side>.olean IrOrder.lean` with each.
+def f (n a b c : Nat) : StateM Nat Nat := do
+  let mut x0 := c
+  let mut x1 := a + b
+  let mut x2 := b
+  if n > 5 then
+    x1 := x2 + x0
+  else if n = 3 then
+    x0 := x1 * x2
+  if n > 3 then
+    x2 := x0 + x2
+  else if n = 2 then
+    x2 := x0 * x1
+  modify (· + x2)
+  return x0 * 1 + x1 * 10 + x2 * 100

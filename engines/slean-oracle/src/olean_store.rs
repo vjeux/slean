@@ -135,7 +135,17 @@ fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool
     }
 }
 
-/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
+/// Whether two modules are the same but for theorem proofs (`slean_olean::equiv`), their compiled
+/// declarations up to spec 001 DEC-9's renumbering, the IR ones ([`ir_same`]) too. `Err` names the
+/// first difference.
+pub fn same_module(
+    reference: &slean_olean::image::Image,
+    slean: &slean_olean::image::Image,
+) -> Result<slean_olean::equiv::Equivalence, String> {
+    slean_olean::equiv::equivalent_with(reference, slean, &ir_same).map_err(|e| e.to_string())
+}
+
+/// Opens both sides' modules from their kept parts and checks them ([`same_module`]).
 pub fn equivalent_parts(
     reference: &[(&str, PathBuf)],
     slean: &[(&str, PathBuf)],
@@ -159,9 +169,7 @@ pub fn equivalent_parts(
     };
     let verdict = open("reference", reference).and_then(|a| {
         let b = open("slean", slean)?;
-        slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        same_module(&a, &b).map(|_| ())
     });
     let _ = std::fs::remove_dir_all(&tmp);
     verdict
@@ -183,6 +191,25 @@ mod tests {
             .iter()
             .map(|(p, h)| (p.to_string(), h.to_string()))
             .collect()
+    }
+
+    /// spec 040 FR63, spec 001 DEC-9: two compilations of a file whose IR orders a join point's
+    /// parameters differently (tests/data/ir_order: stock Lean's and slean's) are the same module,
+    /// where their IR compared byte for byte differs; another module's IR is not (positive
+    /// control).
+    #[test]
+    fn modules_whose_ir_orders_join_points_differently_are_the_same() {
+        let open = |p: &str| {
+            let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+            slean_olean::image::Image::open_module(&root.join(p)).unwrap()
+        };
+        let stock = open("tests/data/ir_order/stock.olean");
+        let slean = open("tests/data/ir_order/slean.olean");
+        let bytes = slean_olean::equiv::equivalent(&stock, &slean).unwrap_err();
+        assert!(bytes.to_string().contains("Lean.IR.declMapExt"), "{bytes}");
+        same_module(&stock, &slean).unwrap();
+        let other = open("../slean-olean/tests/data/equiv/uniq.olean");
+        assert!(!ir_same(&stock, &other));
     }
 
     /// spec 040 FR58: an `.olean` part whose bytes differ is no difference when the module opens

@@ -74,7 +74,7 @@ pub fn accept_equivalent(
         };
         let verdict = open(rt).and_then(|a| {
             let b = open(st)?;
-            slean_olean::equiv::equivalent(&a, &b).map_err(|e| e.to_string())
+            slean_oracle::olean_store::same_module(&a, &b)
         });
         match verdict {
             Ok(e) => {
