@@ -99,6 +99,7 @@ mod soundness_corpus;
 mod soundness_packages;
 mod specs;
 mod stage5_ratchet;
+mod stale_native;
 mod startup;
 mod stdlib;
 mod stock_lean;
@@ -172,6 +173,7 @@ fn usage() -> String {
         cdn_consumer_check::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
+        stale_native::USAGE,
         lake_smoke::USAGE,
         session_stress::USAGE,
         lake_plan_check::USAGE,
@@ -275,6 +277,7 @@ fn main() {
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("stale-native-check") => stale_native::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
         Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),

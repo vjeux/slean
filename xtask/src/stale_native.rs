@@ -1,0 +1,408 @@
+//! `cargo xtask stale-native-check` (spec 015 FR4, FR8): the ahead-of-time code a package's
+//! modules had before an edit never runs after it. Each scenario edits the files of a workspace
+//! slean's `lake` builds and of a copy stock Lake builds: what a build stores, and what `lean`
+//! evaluates after it, must be stock's. The check holds the lock of slean's library
+//! (`.lake/build/slean/aot.lock`), so that `lake` starts no update of it (spec 015 FR37) and the
+//! scenario says when it is built: an edit after that leaves the library old, as it is for a user
+//! until the update their `lake build` started has linked it again.
+
+use crate::util::{Args, par_map, reference_sysroot};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub const USAGE: &str = "  stale-native-check --toolchain DIR [--stock DIR] [--keep]
+      Edits modules whose code `lake build` and `lean` run (an `elab`, what `#eval` calls) while
+      the package's ahead-of-time library is from before the edit, and holds both to stock Lake
+      (spec 015 FR4, FR8), with `.slean` and with `.olean` files. DIR is a slean toolchain;
+      --keep leaves the workspaces.
+";
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args = Args::parse(args, &["toolchain", "stock"])?;
+    args.check(&["toolchain", "stock", "keep"])?;
+    let slean = PathBuf::from(args.value("toolchain").ok_or(USAGE)?);
+    let stock = match args.value("stock") {
+        Some(dir) => PathBuf::from(dir),
+        None => reference_sysroot()?,
+    };
+    let scratch = std::env::temp_dir().join(format!("slean-stale-native-{}", std::process::id()));
+    let failures = check(&slean, &stock, &scratch);
+    if args.has("keep") {
+        println!("workspaces: {}", scratch.display());
+    } else {
+        let _ = std::fs::remove_dir_all(&scratch);
+    }
+    if failures.is_empty() {
+        println!("stale-native-check: ok");
+        return Ok(());
+    }
+    Err(format!("stale-native-check:\n{}", failures.join("\n\n")))
+}
+
+/// A step of a scenario.
+enum Step {
+    /// Writes a file of the workspace.
+    Write(&'static str, String),
+    /// `lake build`: stock's exit code.
+    Build,
+    /// slean's library brought up to date with the modules as they are built (`lean build
+    /// --aot-update`); `overlay`: into an overlay on the library there was (spec 015 FR7).
+    Update { overlay: bool },
+    /// `lake env lean ARGS`, in a process of its own and through the session server: stock's exit
+    /// code and output. When slean's build stored `.olean` files, stock's `lean` reads what they
+    /// hold too. `loads`: the library is current, and loaded.
+    Lean {
+        args: &'static [&'static str],
+        loads: bool,
+    },
+}
+use Step::{Build, Lean, Update, Write};
+
+const PROBE: Step = Lean {
+    args: &["Probe.lean"],
+    loads: false,
+};
+
+/// `Co.M2`: an elaborator that runs `f2`, which reads `v2`.
+fn m2(v2: u32) -> Step {
+    let text = format!(
+        "import Lean\nopen Lean Elab Term\ndef v2 : Nat := {v2}\ndef f2 (n : Nat) : Nat := n * 2 + v2\n\
+         elab \"theval\" : term => return mkNatLit (f2 2)\n"
+    );
+    Write("Co/M2.lean", text)
+}
+
+fn m6(v6: u32) -> Step {
+    let text = format!("import Co.M2\ndef v6 : Nat := {v6}\ndef f6 (n : Nat) : Nat := f2 n + v6\n");
+    Write("Co/M6.lean", text)
+}
+
+/// `Co.M7` stores what `Co.M2`'s elaborator gives, and imports a dependency, whose files are
+/// `.olean`s. The library is built.
+fn elaborator(edits: Vec<Step>) -> Vec<Step> {
+    let m7 = "import Dep\nimport Co.M6\ndef w : Nat := theval\n";
+    let probe = "import Co.M7\n#print w\n#eval [v2, f2 2, v6, f6 2, theval]\n";
+    let mut steps = vec![
+        m2(10),
+        m6(1),
+        Write("Co/M7.lean", m7.into()),
+        Write("Probe.lean", probe.into()),
+        Build,
+        Update { overlay: false },
+        Lean {
+            args: &["Probe.lean"],
+            loads: true,
+        },
+    ];
+    steps.extend(edits);
+    steps
+}
+
+/// `Co.D` is imported privately under a `meta import`: for its IR alone.
+fn ir_alone() -> Vec<Step> {
+    let d = |k: u32| {
+        let text = format!("module\npublic def d (n : Nat) : Nat := n + {k}\n");
+        Write("Co/D.lean", text)
+    };
+    let b = "module\nimport Co.D\npublic def b (n : Nat) : Nat := d n + 0\n";
+    let a = "module\npublic meta import Co.B\npublic meta def a (n : Nat) : Nat := b n\n";
+    let probe = "module\npublic meta import Co.A\n#eval a 41\n";
+    vec![
+        d(1),
+        Write("Co/B.lean", b.into()),
+        Write("Co/A.lean", a.into()),
+        Write("Probe.lean", probe.into()),
+        Build,
+        Update { overlay: false },
+        Lean {
+            args: &["Probe.lean"],
+            loads: true,
+        },
+        d(2),
+        Build,
+        PROBE,
+    ]
+}
+
+/// One process imports `Co.R`, changes `Co.F` and builds it, imports it again under `Co.S`, and
+/// evaluates in both environments, the first still with its own `f`, and `late`, which it had not
+/// run before. A module's `[init]` declarations run once in a process (`interpretedModInits`):
+/// both read the one `r` and `b`, set by the library's initializer, and `s`, first imported after
+/// the edit, is set by the new `f`.
+fn imports_twice() -> Vec<Step> {
+    let f = "def f (n : Nat) : Nat := n + 10\ndef late (n : Nat) : Nat := n + 20\n";
+    let r = "import Co.F\ninitialize r : IO.Ref Nat ← IO.mkRef 7\ninitialize b : Bool ← pure true\n\
+             def g (n : Nat) : Nat := f n * 2\n\
+             def readR : IO Nat := do r.modify (· + 1); if b then r.get else pure 0\n";
+    let s =
+        "import Co.R\ninitialize s : IO.Ref Nat ← IO.mkRef (f 0)\ndef readS : IO Nat := s.get\n";
+    let twice = r#"import Lean
+open Lean
+unsafe def look (env : Environment) (withS : Bool) : IO Unit := do
+  let f ← IO.ofExcept (env.evalConst (Nat → Nat) {} `f)
+  let g ← IO.ofExcept (env.evalConst (Nat → Nat) {} `g)
+  let r ← IO.ofExcept (env.evalConst (IO Nat) {} `readR)
+  let s ← if withS then IO.ofExcept (env.evalConst (IO Nat) {} `readS) else pure (pure 0)
+  IO.println s!"{f 1} {g 1} {← r} {← s}"
+unsafe def main : IO Unit := do
+  initSearchPath (← findSysroot)
+  let load (m : Name) : IO Environment := do
+    enableInitializersExecution
+    importModules #[{ module := m }] {} (loadExts := true)
+  let first ← load `Co.R
+  look first false
+  IO.FS.writeFile "Co/F.lean" "def f (n : Nat) : Nat := n + 110\ndef late (n : Nat) : Nat := n + 120\n"
+  discard <| IO.Process.run { cmd := "lake", args := #["build"] }
+  look (← load `Co.S) true
+  look first false
+  let late ← IO.ofExcept (first.evalConst (Nat → Nat) {} `late)
+  IO.println (late 1)
+"#;
+    vec![
+        Write("Co/F.lean", f.into()),
+        Write("Co/R.lean", r.into()),
+        Write("Co/S.lean", s.into()),
+        Write("Twice.lean", twice.into()),
+        Build,
+        Update { overlay: false },
+        Lean {
+            args: &["--run", "Twice.lean"],
+            loads: true,
+        },
+    ]
+}
+
+fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
+    let up = |overlay| Update { overlay };
+    vec![
+        (
+            "an elaborator edited twice",
+            elaborator(vec![m2(11), Build, PROBE, m2(12), Build, PROBE]),
+        ),
+        (
+            "edited after an overlay took its last version, then put back to the base's",
+            elaborator(vec![
+                m2(11),
+                m6(2),
+                Build,
+                up(true),
+                m2(12),
+                Build,
+                PROBE,
+                m2(10),
+                Build,
+                PROBE,
+            ]),
+        ),
+        (
+            "edited while an overlay holds another module",
+            elaborator(vec![m6(2), Build, up(true), m2(12), Build, PROBE]),
+        ),
+        ("a module imported for its IR alone", ir_alone()),
+        ("a process that imports twice", imports_twice()),
+    ]
+}
+
+/// Every scenario, with the workspace's modules in `.slean` files and in `.olean` files: what was
+/// not stock's.
+pub fn check(slean: &Path, stock: &Path, scratch: &Path) -> Vec<String> {
+    let all = scenarios();
+    let cases: Vec<(usize, bool)> = (0..all.len())
+        .flat_map(|i| [(i, true), (i, false)])
+        .collect();
+    let run = |&(i, packs): &(usize, bool)| {
+        let (name, steps) = &all[i];
+        let what = format!("{name} ({})", if packs { ".slean" } else { ".olean" });
+        let w = Workspace {
+            slean,
+            stock,
+            dir: scratch.join(format!("{i}{}", if packs { "s" } else { "o" })),
+            // (short: a socket's path has a limit)
+            runtime: std::env::temp_dir().join(format!("ssn-{}-{i}{packs}", std::process::id())),
+            packs,
+        };
+        let r = w.run(steps);
+        // Its socket gone, the session server ends when idle.
+        let _ = std::fs::remove_dir_all(&w.runtime);
+        println!("  {} {what}", if r.is_ok() { "ok  " } else { "FAIL" });
+        r.err().map(|e| format!("{what}: {e}"))
+    };
+    par_map(&cases, 4, run).into_iter().flatten().collect()
+}
+
+struct Workspace<'a> {
+    slean: &'a Path,
+    stock: &'a Path,
+    dir: PathBuf,
+    /// The session server's directory.
+    runtime: PathBuf,
+    /// slean's build writes `.slean` files, its default; else `.olean` files (`SLEAN_PACK=0`).
+    packs: bool,
+}
+
+/// An exit code, and the output with the workspace's directory left out.
+type Ran = (i32, String);
+
+impl Workspace<'_> {
+    fn ws(&self, slean: bool) -> PathBuf {
+        self.dir.join(if slean { "slean" } else { "stock" })
+    }
+
+    fn exec(
+        &self,
+        slean: bool,
+        dir: &Path,
+        args: &[&str],
+        env: &[(&str, &Path)],
+    ) -> Result<Ran, String> {
+        let bin = (if slean { self.slean } else { self.stock }).join("bin");
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let path =
+            std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&path)))
+                .map_err(|e| e.to_string())?;
+        let mut c = Command::new(bin.join(args[0]));
+        c.args(&args[1..]).current_dir(dir).env("PATH", path);
+        for v in ["LEAN_SYSROOT", "SLEAN_OFF", "SLEAN_PACK", "SLEAN_LOG"] {
+            c.env_remove(v);
+        }
+        if !self.packs {
+            c.env("SLEAN_PACK", "0");
+        }
+        // (Lake's artifact cache as it is by default, on for slean: with `.olean` files a build
+        // reads the workspace's modules there, spec 031 FR105)
+        c.env_remove("LAKE_ARTIFACT_CACHE").env("SLEAN_CDN", "0");
+        c.env(
+            "XDG_CACHE_HOME",
+            self.dir.join(if slean { "cache" } else { "stock-cache" }),
+        )
+        .env("XDG_RUNTIME_DIR", &self.runtime);
+        for (k, v) in env {
+            c.env(k, v);
+        }
+        let o = c.output().map_err(|e| format!("{}: {e}", args.join(" ")))?;
+        let text = [o.stdout, o.stderr]
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .concat();
+        Ok((
+            o.status.code().unwrap_or(-1),
+            text.replace(&*dir.to_string_lossy(), "<ws>"),
+        ))
+    }
+
+    fn run(&self, steps: &[Step]) -> Result<(), String> {
+        let io = |e: std::io::Error| e.to_string();
+        let lakefile = "name = \"co\"\ndefaultTargets = [\"Co\"]\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n\n\
+                        [[lean_lib]]\nname = \"Co\"\nglobs = [\"Co.+\"]\n";
+        let dep = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n";
+        let _ = std::fs::remove_dir_all(&self.dir);
+        std::fs::create_dir_all(&self.runtime).map_err(io)?;
+        for slean in [true, false] {
+            let ws = self.ws(slean);
+            for (path, text) in [
+                ("lakefile.toml", lakefile),
+                ("dep/lakefile.toml", dep),
+                ("dep/Dep.lean", "def dep : Nat := 1\n"),
+            ] {
+                write(&ws, path, text)?;
+            }
+            // The dependency's `.olean` files are stock Lean's, as `lake exe cache get` brings them.
+            let (code, out) = self.exec(false, &ws.join("dep"), &["lake", "build"], &[])?;
+            if code != 0 {
+                return Err(format!("the dependency's build failed:\n{out}"));
+            }
+        }
+        let library = self.ws(true).join(".lake/build/slean");
+        std::fs::create_dir_all(&library).map_err(io)?;
+        let lock = std::fs::File::create(library.join("aot.lock")).map_err(io)?;
+        lock.lock().map_err(io)?;
+        let log = self.dir.join("aot.log");
+        let mut last = String::from("at first");
+        for step in steps {
+            let differ = |what: &str, s: &Ran, t: &Ran| {
+                let log = std::fs::read_to_string(&log).unwrap_or_default();
+                Err(format!(
+                    "{what}, {last}: exit {}, stock's {}\nslean:\n{}\nstock:\n{}\n{log}",
+                    s.0, t.0, s.1, t.1
+                ))
+            };
+            match step {
+                Write(path, text) => {
+                    write(&self.ws(true), path, text)?;
+                    write(&self.ws(false), path, text)?;
+                    last = format!("after {path} was written:\n{text}");
+                }
+                Build => {
+                    let [s, t] =
+                        [true, false].map(|b| self.exec(b, &self.ws(b), &["lake", "build"], &[]));
+                    let (s, t) = (s?, t?);
+                    if s.0 != t.0 {
+                        return differ("lake build", &s, &t);
+                    }
+                }
+                Update { overlay } => {
+                    lock.unlock().map_err(io)?;
+                    let args = ["lean", "build", "--aot-update", "0", "-d", "."];
+                    let (code, out) = self.exec(true, &self.ws(true), &args, &[])?;
+                    lock.lock().map_err(io)?;
+                    let over = library.join(format!(
+                        "libco.overlay.slean{}",
+                        std::env::consts::DLL_SUFFIX
+                    ));
+                    if code != 0 || over.exists() != *overlay {
+                        return Err(format!(
+                            "the library's update: exit {code}, overlay {}\n{out}",
+                            over.exists()
+                        ));
+                    }
+                }
+                Lean { args, loads } => {
+                    let args = [&["lake", "env", "lean"], *args].concat();
+                    let t = self.exec(false, &self.ws(false), &args, &[])?;
+                    let _ = std::fs::remove_file(&log);
+                    let aot = PathBuf::from(format!("aot={}", log.display()));
+                    let alone: &[(&str, &Path)] = &[
+                        ("SLEAN_LOG", &aot),
+                        ("SLEAN_INTERNAL_NO_SESSION_SERVER", Path::new("1")),
+                    ];
+                    let s = self.exec(true, &self.ws(true), &args, alone)?;
+                    if s != t {
+                        return differ(&args.join(" "), &s, &t);
+                    }
+                    let logged = std::fs::read_to_string(&log).unwrap_or_default();
+                    if *loads && !logged.contains("slean: loaded ") {
+                        return Err(format!(
+                            "{}: the library was not used\n{logged}",
+                            args.join(" ")
+                        ));
+                    }
+                    if args.contains(&"--run") {
+                        continue;
+                    }
+                    // (the environment's first run starts its server, and runs by itself)
+                    let s = self.exec(true, &self.ws(true), &args, &[])?;
+                    if s != t {
+                        return differ(&format!("{}, served", args.join(" ")), &s, &t);
+                    }
+                    if !self.packs {
+                        let ws = self.ws(true);
+                        let lib = |p: &str| ws.join(p).join(".lake/build/lib/lean");
+                        let path = std::env::join_paths([lib("dep"), lib("")])
+                            .map_err(|e| e.to_string())?;
+                        let stored: &[(&str, &Path)] = &[("LEAN_PATH", Path::new(&path))];
+                        let s = self.exec(false, &ws, &args[2..], stored)?;
+                        if s != t {
+                            return differ("what the build stored, read by stock Lean", &s, &t);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+fn write(ws: &Path, path: &str, text: &str) -> Result<(), String> {
+    let p = ws.join(path);
+    std::fs::create_dir_all(p.parent().unwrap_or(ws)).map_err(|e| e.to_string())?;
+    std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
+}
