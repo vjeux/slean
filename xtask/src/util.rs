@@ -567,3 +567,29 @@ pub fn strip_crate_root(p: &str) -> Option<&str> {
         .iter()
         .find_map(|r| p.strip_prefix(r).and_then(|x| x.strip_prefix('/')))
 }
+
+/// `from` copied to `to` (files, directories and symbolic links).
+pub fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
+    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        let t = e.file_type().map_err(|e| e.to_string())?;
+        if t.is_dir() {
+            copy_tree(&src, &dst)?;
+        } else if t.is_symlink() {
+            let target = std::fs::read_link(&src).map_err(|e| e.to_string())?;
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&target, &dst)
+                .map_err(|e| format!("{}: {e}", dst.display()))?;
+            #[cfg(not(unix))]
+            std::fs::copy(&src, &dst)
+                .map_err(|e| format!("{}: {e}", dst.display()))
+                .map(|_| ())?;
+            let _ = target;
+        } else {
+            std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        }
+    }
+    Ok(())
+}
