@@ -5832,7 +5832,8 @@ mod tests {
 
     #[test]
     fn publish_plans_its_github_calls() {
-        let t = tag1();
+        let name = format!("v{LEAN_VERSION}-slean.1.0.0");
+        let t = Tag::parse(&name).unwrap();
         let all = [
             Action::CreateDraft {
                 target: "c".into(),
@@ -5847,10 +5848,7 @@ mod tests {
         ];
         for a in &all {
             let argv = gh_argv(a, DEFAULT_REPO, &t);
-            assert_eq!(
-                &argv[..3],
-                ["release", argv[1].as_str(), "v4.36.0-slean.1.0.0"]
-            );
+            assert_eq!(&argv[..3], ["release", argv[1].as_str(), name.as_str()]);
             assert!(["create", "upload", "edit"].contains(&argv[1].as_str()));
             assert!(argv.iter().any(|s| s == DEFAULT_REPO));
             assert!(
@@ -5871,7 +5869,7 @@ mod tests {
             [
                 "release",
                 "upload",
-                "v4.36.0-slean.1.0.0",
+                name.as_str(),
                 "/o/SHA256SUMS",
                 "--clobber",
                 "--repo",

@@ -1135,8 +1135,16 @@ mod tests {
             s.heads.insert(b.clone(), sha('a'));
             s.leans.insert(b, lean.to_string());
         }
-        s.heads.insert("lean-4.36.0".into(), sha('b'));
+        s.heads.insert(format!("lean-{LEAN_VERSION}"), sha('b'));
         s
+    }
+
+    /// A Lean version that isn't `main`'s, whichever this branch takes for that.
+    fn another() -> &'static str {
+        match LEAN_VERSION {
+            "4.35.0" => "4.34.1",
+            _ => "4.35.0",
+        }
     }
 
     /// spec 035 FR25: a cut starts each Lean version's run at its branch's head, main's Lean from
@@ -1154,22 +1162,23 @@ mod tests {
         assert_eq!(main.branch, "main");
         assert_eq!(main.commit, sha('a'));
         assert_eq!(main.tag, format!("v{LEAN_VERSION}-slean.1.7.0"));
-        let other = d.iter().find(|d| d.lean == "4.35.0").unwrap();
-        assert_eq!(other.branch, "lean-4.35.0");
+        let lean = another();
+        let other = d.iter().find(|d| d.lean == lean).unwrap();
+        assert_eq!(other.branch, format!("lean-{lean}"));
         let argv = dispatch_argv(other, "o/r", &all_platforms(), None).join(" ");
         assert_eq!(
             argv,
             format!(
-                "workflow run release.yml --repo o/r --ref lean-4.35.0 -f tag=v4.35.0-slean.1.7.0 -f lean_version=4.35.0 -f commit={} -f platforms=[\"linux\", \"linux_aarch64\", \"darwin_aarch64\", \"windows\", \"darwin\"]",
+                "workflow run release.yml --repo o/r --ref lean-{lean} -f tag=v{lean}-slean.1.7.0 -f lean_version={lean} -f commit={} -f platforms=[\"linux\", \"linux_aarch64\", \"darwin_aarch64\", \"windows\", \"darwin\"]",
                 sha('a')
             )
         );
         assert_eq!(branch_of("4.38.0-rc1"), "lean-4.38.0");
         let steps = local_build_steps(other, Platform::Linux, [1, 7, 0]);
-        assert!(
-            steps.contains("cargo xtask release build --tag v4.35.0-slean.1.7.0 --profile pgo")
-        );
-        assert!(steps.contains("slean-4.35.0-slean.1.7.0-linux.tar.zst"));
+        assert!(steps.contains(&format!(
+            "cargo xtask release build --tag v{lean}-slean.1.7.0 --profile pgo"
+        )));
+        assert!(steps.contains(&format!("slean-{lean}-slean.1.7.0-linux.tar.zst")));
         assert!(steps.contains("--local"));
     }
 
@@ -1180,7 +1189,8 @@ mod tests {
     #[test]
     fn a_cut_refuses_an_old_version_a_tag_or_a_branch_of_another_lean() {
         let s = state();
-        let leans = vec![LEAN_VERSION.to_string(), "4.35.0".to_string()];
+        let (lean, of_it) = (another(), format!("lean-{}", another()));
+        let leans = vec![LEAN_VERSION.to_string(), lean.to_string()];
         assert!(
             plan_cut(&s, [1, 6, 0], &leans)
                 .unwrap_err()
@@ -1192,7 +1202,7 @@ mod tests {
                 .contains("not newer")
         );
         let mut tagged = state();
-        tagged.tags.push("v4.35.0-slean.1.7.0".into());
+        tagged.tags.push(format!("v{lean}-slean.1.7.0"));
         assert!(
             plan_cut(&tagged, [1, 7, 0], &leans)
                 .unwrap_err()
@@ -1202,18 +1212,18 @@ mod tests {
         let rest = plan_cut(&tagged, [1, 7, 0], &[LEAN_VERSION.to_string()]).unwrap();
         assert_eq!(rest.len(), 1);
         let mut missing = state();
-        missing.heads.remove("lean-4.35.0");
+        missing.heads.remove(&of_it);
         assert!(
             plan_cut(&missing, [1, 7, 0], &leans)
                 .unwrap_err()
                 .contains("no branch")
         );
         let mut other = state();
-        other.leans.insert("lean-4.35.0".into(), "4.34.1".into());
+        other.leans.insert(of_it, "4.33.1".into());
         assert!(
             plan_cut(&other, [1, 7, 0], &leans)
                 .unwrap_err()
-                .contains("builds Lean v4.34.1")
+                .contains("builds Lean v4.33.1")
         );
         let mut short = state();
         short.heads.insert("main".into(), "abc123".into());

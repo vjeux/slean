@@ -1887,7 +1887,8 @@ mod tests {
                 base_url_for(on, &ch).as_deref(),
                 Some(
                     format!(
-                        "https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1.01234567"
+                        "https://github.com/{OFFICIAL_REPO}/releases/download/v{}-pk2.1.01234567",
+                        slean_base::lean_release::VERSION
                     )
                     .as_str()
                 ),

@@ -986,7 +986,7 @@ mod tests {
             channel: channel(),
             objects: vec![mathlib.clone(), lean.clone()],
         };
-        assert!(index.serves("611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"));
+        assert!(index.serves(GITHASH));
         assert!(!index.serves("0000000000000000000000000000000000000000"));
         assert_eq!(index.covering(&["Lean"]), Some(&lean));
         assert_eq!(index.covering(&["Lean", "Mathlib"]), Some(&mathlib));
