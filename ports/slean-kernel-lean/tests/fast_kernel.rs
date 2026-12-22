@@ -374,6 +374,7 @@ fn a_bool_true_with_levels_is_not_bool_true() {
 /// `--silent`. It replayed the export's constants one by one through `addDecl`, from the ported
 /// LeanExport reader's Lean objects: 1,795 s for the arena's 244 tests against 38 s now.
 #[test]
+#[ignore = "stock Lean 4.33.1's leanchecker has no --from-export"]
 fn leanchecker_checks_an_export_on_the_fast_kernel() {
     let Some(lean) = lean() else {
         eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
