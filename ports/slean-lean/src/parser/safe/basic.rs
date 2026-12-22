@@ -3035,7 +3035,7 @@ pub fn token_antiquot_fn(c: &ParserContext, s: ParserState) -> ParserState {
     if has_error(&s) {
         return restore(s, ini_sz, ini_pos);
     }
-    mk_node(s, name(&["token_antiquot"]), ini_sz - 1)
+    mk_node(s, name(&["token_antiquot"]), ini_sz.saturating_sub(1))
 }
 
 /// `tokenWithAntiquot p`: compiled Lean's lambda over `p.fn`.
@@ -3374,7 +3374,7 @@ pub fn trailing_loop(
             // Discard non-consuming parse errors and break the trailing loop instead, restoring `left`.
             // This is necessary for fallback parsers like `app` that pretend to be always applicable.
             return if state_pos(&s3) == ini_pos {
-                push_syntax(restore(s3, ini_sz - 1, ini_pos), left)
+                push_syntax(restore(s3, ini_sz.saturating_sub(1), ini_pos), left)
             } else {
                 s3
             };

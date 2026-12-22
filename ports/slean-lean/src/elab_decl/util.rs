@@ -10,7 +10,7 @@ pub(crate) use crate::core::rt::names::name_dotted as name_of;
 use crate::core::rt::trace::TraceM;
 use lean_obj::{HashEq, LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, SourceInfo, SourceInfoView, Syntax, SyntaxView};
-use lean_types::lean::exception::{Exception, ExceptionApi};
+use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 
