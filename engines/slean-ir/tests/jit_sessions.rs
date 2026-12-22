@@ -688,8 +688,9 @@ fn an_import_whose_compiled_code_ran_is_kept() {
 }
 
 /// The test's declarations as an environment registered for the process (`register_env`, its
-/// number `.0`): a stub closure made on it carries that number, and runs on it.
-struct Registered(AtomicUsize, Decls);
+/// number `.0`): a stub closure made on it carries that number, and runs on it. How often it was asked
+/// for the function of one is counted in `.2`.
+struct Registered(AtomicUsize, Decls, Arc<AtomicUsize>);
 
 impl Registered {
     /// `decls` registered: the environment, its number set.
@@ -700,6 +701,7 @@ impl Registered {
                 decls,
                 codes: imported(),
             },
+            Default::default(),
         ));
         let i = slean_ir::interp::register_env(env.clone());
         env.0.store(i, Ordering::Relaxed);
@@ -746,7 +748,12 @@ impl Env for Registered {
                 decls: self.1.decls.clone(),
                 codes: self.1.codes.clone(),
             },
+            self.2.clone(),
         )))
+    }
+    unsafe fn stub_code(&self, o: Obj) -> Arc<Code> {
+        self.2.fetch_add(1, Ordering::Relaxed);
+        self.code(abi::lean_unbox(o) as FnId).unwrap()
     }
 }
 
@@ -888,4 +895,32 @@ fn a_closure_over_compiled_code_is_saved_as_the_interpreters() {
     assert!(slean_ir::interp::is_stub_fn(function_of(stub)));
     assert_eq!((apply(stub), apply(made)), (7, 7));
     assert!(saved(stub).is_none());
+}
+
+/// spec 015 FR85: a closure over a function runs its compiled code, whoever makes the closure and
+/// whenever: the interpreter, which found no native code for the function at first; compiled code; and one
+/// made before the function was compiled, whose stub looks its function up once.
+#[test]
+fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
+    setup();
+    bind(0);
+    let (env, [f, mk]) = makes_closures("Late");
+    slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+        let make = |x: usize| i.call_values(intern(&mk), &[abi::lean_box(x) as u64]) as Obj;
+        let early = make(7);
+        assert!(slean_ir::interp::is_stub_fn(function_of(early)));
+        assert_eq!((apply(early), apply(early)), (7, 7));
+        let entry = entry_of(&env, &f);
+        let late = [make(8), i.pap(intern(&f), &mut [abi::lean_box(9)])];
+        assert_eq!(late.map(function_of), [entry; 2], "the interpreter's");
+        assert_eq!((apply(early), late.map(apply)), (7, [8, 9]));
+        assert_eq!(env.2.load(Ordering::Relaxed), 1, "looked up once");
+
+        // SAFETY: native code of a function taking and returning an object, kept for the process.
+        let native =
+            unsafe { std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(entry_of(&env, &mk)) };
+        let of_native = native(abi::lean_box(10));
+        assert_eq!(function_of(of_native), entry, "compiled code's");
+        assert_eq!(apply(of_native), 10);
+    });
 }
