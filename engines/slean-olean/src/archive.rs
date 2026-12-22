@@ -451,6 +451,21 @@ fn lease(file: &std::fs::File) -> Option<bool> {
     (refused == std::io::ErrorKind::WouldBlock).then_some(false)
 }
 
+/// Waits until nobody can write the file at `path`, once its writer is closed here: a child that another
+/// test's thread is just starting has all that this process had open or mapped, until it runs its program.
+#[cfg(all(test, target_os = "linux"))]
+fn until_closed(path: &Path) {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while lease(&std::fs::File::open(path).unwrap()) == Some(false) {
+        assert!(
+            std::time::Instant::now() < end,
+            "{}: still open",
+            path.display()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 /// An archived region: where its bytes are in the archive and where they go in memory.
 #[derive(Clone, Copy, Debug)]
 pub struct Entry {
@@ -1963,6 +1978,7 @@ mod ir_region_tests {
         std::thread::sleep(std::time::Duration::from_millis(1100));
         assert_eq!(told_now().0, Told::None, "mapped for writing");
         drop(map);
+        super::until_closed(&path);
         assert_eq!(told_now().0, Told::All);
         std::fs::remove_file(&path).unwrap();
     }
@@ -1987,6 +2003,7 @@ mod ir_region_tests {
         let stats = build(&dir).unwrap();
         assert_eq!((stats.regions, stats.skipped), (2 - told, told));
         drop(writer);
+        super::until_closed(&dir.join("A.olean"));
         assert_eq!(build(&dir).unwrap().regions, 2);
         std::fs::remove_dir_all(&dir).unwrap();
     }
