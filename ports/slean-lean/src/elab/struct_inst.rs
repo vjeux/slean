@@ -400,10 +400,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 text("` : "),
                 crate::data::vocab::message_format::of_expr_port(t2),
                 text("\ninferred value:"),
-                crate::data::vocab::message_inline::inline_expr_trailing(
-                    v2,
-                    lean_obj::Nat::from_u64(30),
-                ),
+                crate::data::vocab::message_inline::inline_expr_trailing(v2),
             ];
             parts
                 .into_iter()
@@ -3228,10 +3225,7 @@ fn synth_opt_param_fields_body(
                             "default value for `",
                             crate::data::vocab::message::message_of_name(n),
                             "`:",
-                            crate::data::vocab::message_inline::inline_expr(
-                                val,
-                                lean_obj::Nat::small(30)
-                            )
+                            crate::data::vocab::message_inline::inline_expr(val)
                         );
                         let deps_arr: Vec<Name> = slean_rt::containers::tree_map::raw::foldl(
                             deps.as_obj(),

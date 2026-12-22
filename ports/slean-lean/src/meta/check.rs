@@ -384,11 +384,9 @@ pub fn mk_has_type_lam_0(
                 let (g, e) = add_pp_explicit_to_expose_diff(m, given.clone(), expected.clone())?;
                 let (gt, et) = add_pp_explicit_to_expose_diff(m, gt, et)?;
                 let tr = match &trailing {
-                    None => {
-                        crate::data::vocab::message_inline::inline_expr_trailing(et, Nat::small(30))
-                    }
+                    None => crate::data::vocab::message_inline::inline_expr_trailing(et),
                     Some(t) => compose(
-                        crate::data::vocab::message_inline::inline_expr(et, Nat::small(30)),
+                        crate::data::vocab::message_inline::inline_expr(et),
                         t.clone(),
                     ),
                 };
@@ -397,10 +395,7 @@ pub fn mk_has_type_lam_0(
                     crate::data::vocab::message_format::indent_expr_port(g),
                 );
                 let msg = compose(msg, s2m("\nof sort"));
-                let msg = compose(
-                    msg,
-                    crate::data::vocab::message_inline::inline_expr(gt, Nat::small(30)),
-                );
+                let msg = compose(msg, crate::data::vocab::message_inline::inline_expr(gt));
                 let msg = compose(msg, s2m("but is expected to have type"));
                 let msg = compose(msg, crate::data::vocab::message_format::indent_expr_port(e));
                 let msg = compose(msg, s2m("\nof sort"));

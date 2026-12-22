@@ -787,10 +787,7 @@ fn visit_struct_body(
                 let mm = MessageData::compose(mm, text("` of type"));
                 let mm = MessageData::compose(
                     mm,
-                    crate::data::vocab::message_inline::inline_expr(
-                        field_ty,
-                        lean_obj::Nat::small(30),
-                    ),
+                    crate::data::vocab::message_inline::inline_expr(field_ty),
                 );
                 let mm = MessageData::compose(mm, text("is missing both `"));
                 let mm = MessageData::compose(

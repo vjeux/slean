@@ -11,7 +11,7 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::apply::{append_parent_tag, postprocess_app_mvars};
 use crate::tactic::meta::tactic::util::{check_not_assigned, throw_error, throw_tactic_ex};
 use crate::tactic::names;
-use lean_obj::{LeanStatic, Nat};
+use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
 use lean_types::init::prelude::Name;
@@ -150,7 +150,7 @@ fn throw_not_eq<T>(m: &mut MetaM<'_>, heq: &Expr, heq_type: &Expr) -> MetaResult
     };
     let msg = m!(
         "Invalid rewrite argument: Expected an equality or iff proof or definition name, but",
-        crate::data::vocab::message_inline::inline_expr(heq.clone(), Nat::small(30)),
+        crate::data::vocab::message_inline::inline_expr(heq.clone()),
         "is ",
         value_descr,
         indent_expr(heq_type)

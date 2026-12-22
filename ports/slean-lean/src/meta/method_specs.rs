@@ -121,7 +121,7 @@ pub fn get_method_specs_info(m: &mut MetaM<'_>, inst_name: &Name) -> R<MethodSpe
             "expected `",
             of_const_name(inst_name),
             "` to be a type class instance, but its type",
-            crate::data::vocab::message_inline::inline_expr(inst_ty.clone(), Nat::small(30)),
+            crate::data::vocab::message_inline::inline_expr(inst_ty.clone()),
             "does not look like a class."
         );
         return throw(m, msg);
