@@ -67,16 +67,8 @@ impl Environment {
     pub(crate) fn imports_identity(&self) -> Obj {
         use slean_rt::containers::const_map::ConstMapExt as _;
         KernelEnvironment::cast_ref(&self.0)
-<<<<<<< branch
-            .header()
-            .as_obj()
-||||||| base
-            .const2_mod_idx()
-            .as_obj()
-=======
             .constants_unrecorded()
             .imported_obj()
->>>>>>> main
             .clone()
     }
 

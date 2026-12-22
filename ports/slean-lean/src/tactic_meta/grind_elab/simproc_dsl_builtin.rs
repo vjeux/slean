@@ -212,17 +212,9 @@ pub fn elab_simproc_arith(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     if !stx_is_of_kind(stx, K_ARITH.get()) {
         return unsupported();
     }
-<<<<<<< branch
-    let d = elab_opt_discharger(t, with_clause(&arg(stx, 1)))?;
+    let d = elab_opt_discharger(t, with_clause(&arg(stx, 1))?)?;
     // `simpArith d` with its defaults: `lhsOnly := false`, `distrib := true`, `maxChar? := none`.
     Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1), Obj::boxed(0)).into_obj())
-||||||| base
-    let d = elab_opt_discharger(t, with_clause(&arg(stx, 1)))?;
-    Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1)).into_obj())
-=======
-    let d = elab_opt_discharger(t, with_clause(&arg(stx, 1))?)?;
-    Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1)).into_obj())
->>>>>>> main
 }
 
 /// `elabSimprocRewriteSet`: `rewrite set (with d)?`, the set's theorems as rewrite rules.

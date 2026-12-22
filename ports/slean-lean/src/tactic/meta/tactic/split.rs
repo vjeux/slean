@@ -1442,62 +1442,6 @@ pub mod exports {
         super::split_match(m, &mvar_id, &e)
     }
 
-<<<<<<< branch
-    #[lean_obj::lean_export("Lean.Meta.Split.applyMatchSplitter", boxed)]
-    pub fn apply_match_splitter(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        matcher_decl_name: Name,
-        us: LArray<lean_types::lean::level::Level>,
-        params: &LArray<Expr>,
-        discrs: LArray<Expr>,
-    ) -> MetaResult<List<MVarId>> {
-        let params = params.clone();
-        crate::tactic::init_ports();
-        let us: Vec<_> = us.iter().cloned().collect();
-        let params: Vec<_> = params.iter().cloned().collect();
-        let discrs: Vec<_> = discrs.iter().cloned().collect();
-        super::apply_match_splitter(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Split.refineMatch", boxed)]
-    pub fn refine_match(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        matcher_decl_name: Name,
-        us: LArray<lean_types::lean::level::Level>,
-        params: LArray<Expr>,
-        discrs: LArray<Expr>,
-    ) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        let us: Vec<_> = us.iter().cloned().collect();
-        let params: Vec<_> = params.iter().cloned().collect();
-        let discrs: Vec<_> = discrs.iter().cloned().collect();
-        super::refine_match(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.splitTarget?", boxed)]
-||||||| base
-    #[lean_obj::lean_export("Lean.Meta.Split.applyMatchSplitter", boxed)]
-    pub fn apply_match_splitter(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        matcher_decl_name: Name,
-        us: LArray<lean_types::lean::level::Level>,
-        params: &LArray<Expr>,
-        discrs: LArray<Expr>,
-    ) -> MetaResult<List<MVarId>> {
-        let params = params.clone();
-        crate::tactic::init_ports();
-        let us: Vec<_> = us.iter().cloned().collect();
-        let params: Vec<_> = params.iter().cloned().collect();
-        let discrs: Vec<_> = discrs.iter().cloned().collect();
-        super::apply_match_splitter(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.splitTarget?", boxed)]
-=======
->>>>>>> main
     pub fn split_target_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

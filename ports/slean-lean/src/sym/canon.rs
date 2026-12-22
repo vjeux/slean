@@ -233,16 +233,6 @@ fn mk_const0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
 }
 
-<<<<<<< branch
-/// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
-/// `Canon.State`'s two caches.
-const SYM_STATE_CANON: usize = 11;
-||||||| base
-/// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
-/// `Canon.State`'s two caches.
-const SYM_STATE_CANON: usize = 10;
-=======
->>>>>>> main
 /// `withCaching e k`: `k`'s result, cached by `e` (structurally) in the cache of the context.
 fn with_caching(
     s: &mut SymM<'_>,

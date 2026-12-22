@@ -251,16 +251,8 @@ fn with_options_ctx(
         .to_cold()
         .clone()
         .with_options(options)
-<<<<<<< branch
-        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags)
-||||||| base
-        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
-=======
         .with_max_rec_depth(max_rec_depth);
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
->>>>>>> main
+    lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 /// `opts.set name false`, a `Bool` option.

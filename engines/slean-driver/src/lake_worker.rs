@@ -83,15 +83,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
-<<<<<<< branch
-    // What `lean` sets up before its shell (the kernel's speculative checks among it).
-||||||| base
-    // spec 044 FR28: the imports' maps are built on threads kept for the process, which never forks
-    slean_olean_abi::import::keep_threads();
-    // What `lean` sets up before its shell (the kernel's speculative checks among it).
-=======
     // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
->>>>>>> main
     slean_frontend::set_up_shell();
     // spec 015 FR4, FR37: the packages' native code, as `lean` takes it (spec 044 OQ1: each
     // session runs a package module's `[init]` declarations itself and reads its package
@@ -460,18 +452,9 @@ pub fn prepare_in_process_sessions() {
         hold_init: slean_rt::session::hold_init,
     });
     slean_olean_abi::reader::share_regions();
-<<<<<<< branch
-    // spec 044 FR28: keep persistent import worker threads for the lifetime of the process (matching
-    // `lean --lake-worker`) instead of spawning and sweeping ephemeral thread heaps on every import.
-||||||| base
-    // spec 044 FR28: keep persistent import worker threads for the lifetime of the process (matching
-    // `lean --lake-worker`) instead of spawning and sweeping ephemeral thread heaps on every import.
-    slean_olean_abi::import::keep_threads();
-=======
     // spec 044 FR45: a module's run has what `lean` has of compiled code, none of Lake's
     let (exact, prefixes) = crate::symbols_of(crate::LEAN_HIDES);
     slean_ir::abi::hide_from_runs(exact, prefixes, slean_rt::session::shares_process);
->>>>>>> main
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
     // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
     // when moving between sessions.

@@ -929,16 +929,8 @@ impl PackMat {
                     extra.push(b.name(n)?);
                 }
                 let imports = b.value(p.imports)?;
-<<<<<<< branch
-                let entries = b.entries(p.entries, &self.path, self.pack.content_id)?;
-                let md = crate::env::module_data::setup_tries(&lean_types::compat::module_data_mk(
-||||||| base
-                let entries = b.entries(p.entries, &self.path, self.pack.content_id)?;
-                let md = lean_types::compat::module_data_mk(
-=======
                 let entries = b.entries(p.entries, &self.path, &self.pack)?;
-                let md = lean_types::compat::module_data_mk(
->>>>>>> main
+                let md = crate::env::module_data::setup_tries(&lean_types::compat::module_data_mk(
                     p.is_module,
                     LArray::from_obj(imports),
                     LArray::from_vec(const_names),

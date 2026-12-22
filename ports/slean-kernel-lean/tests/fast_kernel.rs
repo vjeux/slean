@@ -857,26 +857,10 @@ fn the_fast_kernel_declares_the_quotient_package() {
 fn the_fast_kernel_forgets_freed_regions() {
     let Some(lean) = lean() else { return };
     let checker = lean.with_file_name("leanchecker");
-<<<<<<< branch
-    if !checker.exists() {
-        eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
-        return;
-    }
-    let bin = checker.parent().expect("the toolchain's bin").to_path_buf();
-||||||| base
-    if !checker.exists() {
-        eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
-        return;
-    }
-    // Lean v4.36.0's leanchecker finds its library by running `lean --print-prefix`
-    // (`findSysroot`): the toolchain's `lean` goes first on PATH.
-    let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
-=======
     // Lean v4.36.0's leanchecker finds its library in `LEAN_SYSROOT` (stock Lean's here, for the
     // tests that compare with it), else by running `lean --print-prefix` (`findSysroot`): the
     // toolchain's `lean` goes first on PATH.
     let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
->>>>>>> main
     let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
         &std::env::var_os("PATH").unwrap_or_default(),
     )))
@@ -1199,28 +1183,12 @@ fn a_rejection_after_an_earlier_errors_sorry_is_left_out() {
 }
 
 /// spec 014 FR31: the exceptions Lean's kernel throws on the terms it checks carry its terms and
-<<<<<<< branch
-/// local context on `addDecl`, with speculative checks and without. This covers an argument of
-/// another type (closed, under a binder, under a `let`, a dependent function's type, a shadowed
-/// variable's `x✝`), an application of a non-function, a binder's and a `let`'s type that is not
-/// a type, a projection past the fields and a `let` value of another type. Each prints as stock
-/// Lean v4.37.0 prints it, and a program sees the exception's kind. Until this, those rejections
-/// printed only the header line (`(kernel) application type mismatch`).
-||||||| base
-/// local context on `addDecl`, with speculative checks and without. This covers an argument of
-/// another type (closed, under a binder, under a `let`, a dependent function's type, a shadowed
-/// variable's `x✝`), an application of a non-function, a binder's and a `let`'s type that is not
-/// a type, a projection past the fields and a `let` value of another type. Each prints as stock
-/// Lean v4.36.0 prints it, and a program sees the exception's kind. Until this, those rejections
-/// printed only the header line (`(kernel) application type mismatch`).
-=======
 /// local context on `addDecl`. This covers an argument of another type (closed, under a binder, under
 /// a `let`, a dependent function's type, a shadowed variable's `x✝`), an application of a
 /// non-function, a binder's and a `let`'s type that is not a type, a projection past the fields and a
-/// `let` value of another type. Each prints as stock Lean v4.36.0 prints it, and a program sees the
+/// `let` value of another type. Each prints as stock Lean v4.37.0 prints it, and a program sees the
 /// exception's kind. Until this, those rejections printed only the header line (`(kernel) application
 /// type mismatch`).
->>>>>>> main
 #[test]
 fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
     let Some(lean) = lean() else { return };

@@ -382,19 +382,10 @@ fn show_parser_name(c: &mut CommandM<'_>, firsts: &Obj, n: &Name) -> MetaResult<
     let env = env(c);
     // v4.37's `Environment.constants` is no longer an `SMap` (spec 036 FR4): `env.find?` without
     // realizing, which finds the same declarations.
-<<<<<<< branch
-    let found = crate::env::environment::find(&env, n, true);
-||||||| base
-    let found = {
-        let consts = crate::env::environment::constants(env.clone());
-        slean_rt::containers::SMapExt::find_prime(&consts, n).cloned()
-    };
-=======
     let found = {
         let kenv = env.checked().get();
         crate::env::environment::kernel_find(kenv, n, slean_record::ConstPart::Interface).cloned()
     };
->>>>>>> main
     let params: lean_types::List<Level> = match found.as_ref() {
         Some(ci) => lean_types::List::from_vec(
             crate::data::vocab::declaration::level_params(ci)

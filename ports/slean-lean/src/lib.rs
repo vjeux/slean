@@ -143,7 +143,6 @@ lean_obj::lean_ports! {
     module "Lean.Compiler.LCNF";
     module "Lean.Compiler.LCNF.Simp.Config";
     module "Lean.Compiler";
-<<<<<<< branch
     module "Lean.Elab.Tactic.Epr";
     module "Lean.Meta.Tactic.Epr";
     module "Lean.Meta.Tactic.BVDecide.EPR.PolarityVisitor";
@@ -153,8 +152,6 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Sym.Arith.Kronecker";
     module "Lean.Meta.Sym.ObjectPtr";
     module "Lean.Meta.Tactic.BVDecide.EPR";
-||||||| base
-=======
     module "Lean.Meta.Tactic.Simp.Arith";
     module "Lean.Meta.Tactic.Simp.Arith.Int.Simp";
     module "Lean.Meta.Tactic.Simp.Arith.Nat.Simp";
@@ -180,7 +177,6 @@ lean_obj::lean_ports! {
     module "Lean.Server.Completion.ImportCompletion";
     module "Lean.Server.Completion.SyntheticCompletion";
     module "Lean.Elab.DocString.Builtin.Parsing";
->>>>>>> main
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
     owns "Lean.Linter.CodeQuality.Basic";

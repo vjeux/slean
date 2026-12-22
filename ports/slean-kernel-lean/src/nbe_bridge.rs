@@ -2836,26 +2836,14 @@ pub(crate) struct Enc<'t, T: Terms> {
     /// The objects of the free variables a query's answer may hold, by the checker's variable
     /// ([`kernel_query`]).
     fvars: FxHashMap<u32, Expr>,
-<<<<<<< branch
-    /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
-    mdatas: Vec<Obj>,
-    /// The store's and the loaded constants' metadata objects ([`KvTable`]).
-    kvt: Option<&'t SharedKvTable>,
+    /// The metadata objects its terms may hold: the store's and the check's own ([`Dec::marker`]).
+    kvs: Option<(&'t SharedKvTable, &'t OwnKvTable)>,
     /// The types Lean's kernel stores for an inductive block's types and constructors, by name
     /// ([`stored_block_types`]): given back instead of the checker's terms.
     stored: Vec<(Name, Expr)>,
     /// The recursors Lean's kernel stores for the block ([`crate::stored_recursor`]): their types
     /// and rules' right-hand sides given back instead of the checker's terms.
     stored_recs: Vec<crate::stored_recursor::StoredRecursor>,
-||||||| base
-    /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
-    mdatas: Vec<Obj>,
-    /// The store's and the loaded constants' metadata objects ([`KvTable`]).
-    kvt: Option<&'t SharedKvTable>,
-=======
-    /// The metadata objects its terms may hold: the store's and the check's own ([`Dec::marker`]).
-    kvs: Option<(&'t SharedKvTable, &'t OwnKvTable)>,
->>>>>>> main
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2866,17 +2854,40 @@ impl<'t, T: Terms> Enc<'t, T> {
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
             fvars: FxHashMap::default(),
-<<<<<<< branch
-            mdatas: Vec::new(),
-            kvt: None,
+            kvs: None,
             stored: Vec::new(),
             stored_recs: Vec::new(),
-||||||| base
-            mdatas: Vec::new(),
-            kvt: None,
-=======
-            kvs: None,
->>>>>>> main
+        }
+    }
+
+    /// Has what Lean's kernel stores for the block `d` given back instead of the checker's terms, of
+    /// which `generated` are the block's constants; not for a block with nested occurrences.
+    fn stored_as_lean(&mut self, env: &Environment, d: &LDecl, generated: &[ConstantInfo]) {
+        let nested = |c: &ConstantInfo| matches!(c, ConstantInfo::Induct(v) if v.num_nested > 0);
+        if generated.iter().any(nested) {
+            return;
+        }
+        self.stored = stored_block_types(d);
+        // The motive's universe: the recursor's first level parameter when it has one more than the
+        // block (`get_rec_lparams`), else zero.
+        let rec_lps = generated.iter().find_map(|c| match c {
+            ConstantInfo::Rec(v) => Some(v.cval.level_params.clone()),
+            _ => None,
+        });
+        let Some(lps) = rec_lps else {
+            return;
+        };
+        let block_lps = match d.view() {
+            LDeclView::InductDecl { lparams, .. } => lparams.iter().count(),
+            _ => 0,
+        };
+        let elim_level = if lps.len() > block_lps {
+            Level::param(self.name(lps[0]))
+        } else {
+            Level::zero()
+        };
+        if let Some(recs) = crate::stored_recursor::stored_recursors(env, d, elim_level) {
+            self.stored_recs = recs;
         }
     }
 
@@ -3539,43 +3550,8 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             let outcome = match r {
                 Ok(generated) => {
                     let mut enc = Enc::new(st);
-<<<<<<< branch
-                    enc.mdatas = std::mem::take(&mut kvs);
-                    enc.kvt = Some(&known.kvt);
-                    let nested = generated
-                        .iter()
-                        .any(|c| matches!(c, ConstantInfo::Induct(v) if v.num_nested > 0));
-                    if !nested {
-                        enc.stored = stored_block_types(d);
-                        // The motive's universe: the recursor's first level parameter when it has
-                        // one more than the block (`get_rec_lparams`), else zero.
-                        let rec_lps = generated.iter().find_map(|c| match c {
-                            ConstantInfo::Rec(v) => Some(v.cval.level_params.clone()),
-                            _ => None,
-                        });
-                        let block_lps = match d.view() {
-                            LDeclView::InductDecl { lparams, .. } => lparams.iter().count(),
-                            _ => 0,
-                        };
-                        if let Some(lps) = rec_lps {
-                            let elim_level = if lps.len() > block_lps {
-                                Level::param(enc.name(lps[0]))
-                            } else {
-                                Level::zero()
-                            };
-                            if let Some(recs) =
-                                crate::stored_recursor::stored_recursors(env, d, elim_level)
-                            {
-                                enc.stored_recs = recs;
-                            }
-                        }
-                    }
-||||||| base
-                    enc.mdatas = std::mem::take(&mut kvs);
-                    enc.kvt = Some(&known.kvt);
-=======
                     enc.kvs = Some((&known.kvt, &own_kvs));
->>>>>>> main
+                    enc.stored_as_lean(env, d, &generated);
                     let mut out = env.clone();
                     let mut all = true;
                     for c in &generated {

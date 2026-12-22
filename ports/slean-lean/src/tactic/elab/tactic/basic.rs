@@ -235,28 +235,6 @@ pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     eval_tactic_impl(t, &stx)
 }
 
-<<<<<<< branch
-||||||| base
-/// `Term.withoutCheckDeprecated x` at `TacticM`: up to v4.36 the term context's
-/// `checkDeprecated := false`; v4.37 moved the switch to Core's context (`checkDeprecated := .none`).
-pub(crate) fn without_check_deprecated_tactic<R>(
-    t: &mut TacticM<'_>,
-    x: impl FnOnce(&mut TacticM<'_>) -> R,
-) -> R {
-    { with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x) }
-}
-
-=======
-/// `Term.withoutCheckDeprecated x` at `TacticM`: up to v4.36 the term context's
-/// `checkDeprecated := false`; v4.37 moved the switch to Core's context (`checkDeprecated := .none`).
-pub(crate) fn without_check_deprecated_tactic<R>(
-    t: &mut TacticM<'_>,
-    x: impl FnOnce(&mut TacticM<'_>) -> R,
-) -> R {
-    with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x)
-}
-
->>>>>>> main
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
 pub fn eval_tactic_at(
     t: &mut TacticM<'_>,
@@ -1664,16 +1642,8 @@ fn with_options_ctx(
         .to_cold()
         .clone()
         .with_options(options)
-<<<<<<< branch
-        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags)
-||||||| base
-        .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
-=======
         .with_max_rec_depth(max_rec_depth);
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
->>>>>>> main
+    lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags)
 }
 
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it

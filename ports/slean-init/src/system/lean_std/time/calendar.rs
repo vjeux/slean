@@ -145,20 +145,10 @@ pub fn wall_time_sub_duration(t: &WallTime, d: &Duration) -> WallTime {
     WallTime::from_obj(plus(t.as_obj(), &duration(d, true)))
 }
 
-<<<<<<< branch
-/// `PlainDate.ofEpochDay days` (Date/PlainDate.lean: Howard Hinnant's `civil_from_days`, its
-/// divisions `tdiv`): the year, month and day `days` after 1970-01-01.
-pub(crate) fn civil_from_days(days: i128) -> (i128, i128, i128) {
-||||||| base
-/// `PlainDate.ofEpochDay days` (Date/PlainDate.lean: Howard Hinnant's `civil_from_days`, its
-/// divisions `tdiv`): the year, month and day `days` after 1970-01-01.
-pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
-=======
 /// `PlainDate.ofEpochDay days` (Date/PlainDate.lean: Howard Hinnant's `civil_from_days`): the year,
 /// month and day `days` after 1970-01-01. Lean's `(if z ≥ 0 then z else z - 146096).tdiv 146097` is
 /// `z`'s `ediv`, and what the era leaves of `z` its `emod`.
 pub(crate) fn civil_from_days(days: &Exact) -> (Exact, i64, i64) {
->>>>>>> main
     let z = days + 719_468;
     let era = z.ediv(146_097);
     let doe = z.emod(146_097);
@@ -171,31 +161,6 @@ pub(crate) fn civil_from_days(days: &Exact) -> (Exact, i64, i64) {
 }
 
 /// `date` moved by `days` days: `ofEpochDay (date.toEpochDay + days)`.
-<<<<<<< branch
-fn date_plus(date: PlainDate, days: i64) -> PlainDate {
-    let c = date.as_obj().ctor().expect("a PlainDate");
-    let i = |k: usize| Int::cast_ref(c.field(k)).to_i64().unwrap_or(0);
-    let (y, m, d) = civil_from_days((super::format::to_epoch_day(i(0), i(1), i(2)) + days).into());
-    let int = super::date_time::int_obj;
-    PlainDate::from_obj(Obj::new_ctor(0, [int(y), int(m), int(d)], 0).finish())
-}
-
-/// An offset's value (days or weeks).
-fn val(n: &UnitVal) -> i64 {
-    Int::cast_ref(n.as_obj()).to_i64().unwrap_or(0)
-||||||| base
-fn date_plus(date: PlainDate, days: i64) -> PlainDate {
-    let c = date.as_obj().ctor().expect("a PlainDate");
-    let i = |k: usize| Int::cast_ref(c.field(k)).to_i64().unwrap_or(0);
-    let (y, m, d) = civil_from_days(super::format::to_epoch_day(i(0), i(1), i(2)) + days);
-    let int = |v: i64| Int::from_i64(v).into_obj();
-    PlainDate::from_obj(Obj::new_ctor(0, [int(y), int(m), int(d)], 0).finish())
-}
-
-/// An offset's value (days or weeks).
-fn val(n: &UnitVal) -> i64 {
-    Int::cast_ref(n.as_obj()).to_i64().unwrap_or(0)
-=======
 fn date_plus(date: &PlainDate, days: &Exact) -> PlainDate {
     let (y, m, d) = civil_from_days(&(epoch_day(date) + days));
     PlainDate::mk(
@@ -203,7 +168,6 @@ fn date_plus(date: &PlainDate, days: &Exact) -> PlainDate {
         Int::from_i64(m).into_obj(),
         Int::from_i64(d).into_obj(),
     )
->>>>>>> main
 }
 
 /// `Std.Time.PlainDate.addDays date days`.
@@ -603,19 +567,8 @@ mod tests {
         assert_eq!(civil(-1), (1969.into(), 12, 31));
         assert_eq!(civil(11_016), (2000.into(), 2, 29));
         for days in [-800_000i64, -1, 0, 59, 365, 11_016, 20_000, 800_000] {
-<<<<<<< branch
-            let (y, m, d) = civil_from_days(days.into());
-            assert_eq!(
-                super::super::format::to_epoch_day(y as i64, m as i64, d as i64),
-                days
-            );
-||||||| base
-            let (y, m, d) = civil_from_days(days);
-            assert_eq!(super::super::format::to_epoch_day(y, m, d), days);
-=======
             let (y, m, d) = civil(days);
             assert!(super::super::format::to_epoch_day(&y, m, d) == days);
->>>>>>> main
         }
         let date = |y: i64, m: i64, d: i64| {
             let int = |v: i64| Int::from_i64(v).into_obj();

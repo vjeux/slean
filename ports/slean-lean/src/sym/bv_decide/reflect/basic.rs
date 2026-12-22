@@ -984,26 +984,6 @@ pub fn modify_theory_state(
     });
 }
 
-<<<<<<< branch
-/// `ReifyM.getHyps`: the hypotheses being reflected.
-pub fn get_hyps(
-    m: &mut ReifyM<'_>,
-) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp> {
-    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
-    m.ctx().hypotheses().clone()
-}
-
-||||||| base
-/// `ReifyM.getHyps`: the hypotheses being reflected.
-pub fn get_hyps(
-    m: &mut ReifyM<'_>,
-) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
-    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
-    m.ctx().hypotheses().clone()
-}
-
-=======
->>>>>>> main
 /// `ReifyM.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`
 /// (src/Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean), its export: both proofs when either is
 /// present, the missing one `mkFRefl fst` or `mkSRefl snd`; none when both are missing. (Written

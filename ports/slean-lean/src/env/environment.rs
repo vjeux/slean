@@ -1909,41 +1909,25 @@ pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {
 /// module index of `constants.map₁` and `importedExtraConsts` (`findConstModIdxCached?`,
 /// `findExtraModIdxCached?`), the latter first for a name that looks like the code generator's.
 pub(crate) fn module_idx_for(env: &LeanEnvironment, n: &Name) -> Option<Nat> {
-<<<<<<< branch
-    // spec 043 FR13: which module holds `n`, whether any does, is a read of the imports.
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(keyed::name_fp(n), ConstPart::Exists);
-    }
-    {
-        use lean_types::lean::environment::KernelEnvironmentApi as _;
-        use slean_rt::containers::const_trie::find_mod_idx;
-        let k = base_get(env);
-        let (consts, extra) = (
-            k.constants().imported_obj(),
-            k.imported_extra_consts().as_obj(),
-        );
-        let (first, second) = if slean_rt::containers::const_map::looks_like_codegen_name(n) {
-            (extra, consts)
-        } else {
-            (consts, extra)
-        };
-        match find_mod_idx(first, n) {
-            0 => match find_mod_idx(second, n) {
-                0 => None,
-                i => Some(Nat::from_u64(i as u64 - 1)),
-            },
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    use slean_rt::containers::const_trie::find_mod_idx;
+    let k = base_get(env);
+    let (consts, extra) = (
+        k.constants_unrecorded().imported_obj(),
+        k.imported_extra_consts().as_obj(),
+    );
+    let (first, second) = if slean_rt::containers::const_map::looks_like_codegen_name(n) {
+        (extra, consts)
+    } else {
+        (consts, extra)
+    };
+    match find_mod_idx(first, n) {
+        0 => match find_mod_idx(second, n) {
+            0 => None,
             i => Some(Nat::from_u64(i as u64 - 1)),
-        }
+        },
+        i => Some(Nat::from_u64(i as u64 - 1)),
     }
-||||||| base
-    // spec 043 FR13: which module holds `n`, whether any does, is a read of the imports.
-    if slean_record::import_reads::on() {
-        slean_record::import_reads::record_imported(keyed::name_fp(n), ConstPart::Exists);
-    }
-    base_get(env).const2_mod_idx().get(n).cloned()
-=======
-    base_get(env).const2_mod_idx().get(n).cloned()
->>>>>>> main
 }
 /// `Environment.getModuleIdxFor? env declName`.
 #[lean_obj::lean_export("Lean.Environment.getModuleIdxFor?", boxed)]

@@ -104,7 +104,6 @@ pub fn int_to_expr(i: &Int) -> Expr {
     apps(neg_fn, [konst(INT.get()), konst(INT_INST_NEG.get()), n])
 }
 
-<<<<<<< branch
 name! {
     INT_OF_NAT = "Int.ofNat",
     INT_NEG_SUCC = "Int.negSucc",
@@ -122,35 +121,8 @@ pub fn mk_int_lit_k(k: &Int) -> Expr {
     }
 }
 
-/// The export of `mkIntLitK k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIntLitK", boxed)]
-pub fn entry_mk_int_lit_k(k: &Int) -> Expr {
-    mk_int_lit_k(k)
-}
 
 /// A coefficient: `mkIntLitK k`.
-||||||| base
-name! {
-    INT_OF_NAT = "Int.ofNat",
-    INT_NEG_SUCC = "Int.negSucc",
-}
-
-/// `mkIntLitK k` (v4.37): `Int.ofNat n` or `Int.negSucc n` on a raw literal, which the kernel
-/// evaluates without unfolding `OfNat.ofNat` and `Neg.neg` when it checks certificates.
-pub fn mk_int_lit_k(k: &Int) -> Expr {
-    let raw = crate::data::vocab::expr::mk_raw_nat_lit;
-    if *k >= Int::from_i64(0) {
-        apps(konst(INT_OF_NAT.get()), [raw(k.to_nat())])
-    } else {
-        let n = k.neg().to_nat().sub(&Nat::small(1));
-        apps(konst(INT_NEG_SUCC.get()), [raw(n)])
-    }
-}
-
-/// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.
-=======
-/// A coefficient: `toExpr k` before v4.37, `mkIntLitK k` from it.
->>>>>>> main
 fn coeff_expr(k: &Int) -> Expr {
     mk_int_lit_k(k)
 }

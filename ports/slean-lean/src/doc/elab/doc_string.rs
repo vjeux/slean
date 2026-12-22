@@ -4600,33 +4600,8 @@ pub(crate) fn mvar_id_assign_term(
     crate::meta::imports::mvar_id_assign(t.inner_mut(), mvar_id, val)
 }
 
-<<<<<<< branch
-/// `consts.find? n` of the environment's constant map (`ConstMap.find?`).
-pub(crate) fn smap_find_const(
-    consts: &Obj,
-    n: &Name,
-) -> LOption<lean_types::lean::declaration::ConstantInfo> {
-    use slean_rt::containers::const_map::ConstMapExt as _;
-    let m = lean_types::lean::const_map::ConstMap::cast_ref(consts);
-    LOption::from_option(m.find(n).cloned())
-}
-
-||||||| base
 /// `consts.find? n` of the environment's constant map (`map₂` first: v4.36's `SMap.find?` in stage 2,
 /// v4.37's `ConstMap.find?`).
-pub(crate) fn smap_find_const(
-    consts: &Obj,
-    n: &Name,
-) -> LOption<lean_types::lean::declaration::ConstantInfo> {
-    use slean_rt::containers::const_map::ConstMapExt as _;
-    let m = lean_types::compat::KernelConstants::cast_ref(consts);
-    LOption::from_option(m.find(n).cloned())
-}
-
-=======
-/// `consts.find? n` of the environment's constant map (`map₂` first: v4.36's `SMap.find?` in stage 2,
-/// v4.37's `ConstMap.find?`).
->>>>>>> main
 /// `consts.toList` of the environment's constant map (its `fold`, each entry consed onto the list:
 /// `ConstMap.toList`, imported constants first in their tries' order).
 pub(crate) fn smap_const_list(

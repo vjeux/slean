@@ -126,15 +126,10 @@ impl LctxNameIndex {
         &self,
         given: &MacroScopesView,
         given_name: Name,
-        skip_aux: bool,
         match_aux_rec: &impl Fn(&LocalDecl, Name, &MacroScopesView) -> bool,
     ) -> Option<LocalDecl> {
         let key = NameKey(given_name);
-        if skip_aux
-            || (self.aux_full.is_empty()
-                && self.aux_no_full.is_empty()
-                && self.aux_exact.is_empty())
-        {
+        if self.aux_full.is_empty() && self.aux_no_full.is_empty() && self.aux_exact.is_empty() {
             return self.non_aux.get(&key).map(|(_, d)| d.clone());
         }
         let mut best: Option<(u32, &LocalDecl)> = self.non_aux.get(&key).map(|(r, d)| (*r, d));
@@ -269,38 +264,15 @@ pub(crate) enum LocalNameStep {
 /// the `auxDeclToFullName` map), exactly by user name second.
 pub(crate) fn local_name_step(
     lctx: &LocalContext,
-<<<<<<< branch
     aux: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>,
     curr_ns: &Name,
     view: &MacroScopesView,
 ) -> LocalNameStep {
-    use slean_rt::containers::tree_map::TreeMapExt as _;
-    let decls = lctx.decls().clone();
-||||||| base
-    n: Name,
-) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
-    use slean_rt::containers::tree_map::TreeMapExt as _;
-    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
-        lctx.aux_decl_to_full_name(),
-    )
-    .clone();
-    let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
-    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
-    let decls = lctx.decls().clone();
-=======
-    n: Name,
-) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
     let decls = lctx.decls();
     if decls.size().to_u64() == Some(0) {
-        return Ok(LOption::none());
+        return LocalNameStep::NotFound;
     }
-    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
-        lctx.aux_decl_to_full_name(),
-    );
-    let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
-    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
     let index = lctx_name_index(decls, aux);
->>>>>>> main
     // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
     let match_aux_rec = |d: &LocalDecl, full: Name, given: &MacroScopesView| -> bool {
         let full_view = slean_init::core_data::init::prelude::extract_macro_scopes(full);
@@ -329,77 +301,10 @@ pub(crate) fn local_name_step(
             .is_some()
         }
     };
-<<<<<<< branch
-    // `findLocalDecl? givenNameView`: `lctx.decls.findSomeRev?`, walking the declarations in place
-    // (a lookup and a clone per index made a 2000-binder signature 3x slower than Lean).
     let find_local_decl = |given: &MacroScopesView| {
-||||||| base
-    // `findLocalDecl? givenNameView skipAuxDecl`: `lctx.decls.findSomeRev?`, walking the
-    // declarations in place (a lookup and a clone per index made a 2000-binder signature 3x
-    // slower than Lean).
-    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
-=======
-    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
->>>>>>> main
         let given_name =
             slean_init::core_data::init::prelude::macro_scopes_view_review(given.clone());
-<<<<<<< branch
-        let found = crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
-            let d: &LocalDecl = o.get()?;
-            let hit = if ld::is_aux_decl(d) {
-                let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
-                match aux
-                    .get(slean_rt::containers::name::quick_cmp, &fvar)
-                    .cloned()
-                {
-                    Some(full) => match_aux_rec(d, full, given),
-                    None => ld::user_name(d) == given_name,
-                }
-            } else {
-                ld::user_name(d) == given_name
-            };
-            hit.then(|| d.clone())
-        });
-        if found.is_some() {
-            return found;
-        }
-        // Auxiliary declarations again, matched exactly by the given name.
-        crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
-            let d: &LocalDecl = o.get()?;
-            (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
-        })
-||||||| base
-        let found = crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
-            let d: &LocalDecl = o.get()?;
-            let hit = if ld::is_aux_decl(d) {
-                if skip_aux {
-                    false
-                } else {
-                    let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
-                    match aux
-                        .get(slean_rt::containers::name::quick_cmp, &fvar)
-                        .cloned()
-                    {
-                        Some(full) => match_aux_rec(d, full, given),
-                        None => ld::user_name(d) == given_name,
-                    }
-                }
-            } else {
-                ld::user_name(d) == given_name
-            };
-            hit.then(|| d.clone())
-        });
-        if found.is_some() || skip_aux {
-            return found;
-        }
-        // Auxiliary declarations again, matched exactly by the given name.
-        crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
-            let d: &LocalDecl = o.get()?;
-            (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
-        })
-=======
-        index.find_local_decl(given, given_name, skip_aux, &match_aux_rec)
->>>>>>> main
+        index.find_local_decl(given, given_name, &match_aux_rec)
     };
     let mut cur = view.name().clone();
     let mut projs: Vec<LString> = Vec::new();
@@ -440,11 +345,10 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
 ) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
     let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
         lctx.aux_decl_to_full_name(),
-    )
-    .clone();
+    );
     let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
     let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
-    match local_name_step(lctx, &aux, &curr_ns, &view) {
+    match local_name_step(lctx, aux, &curr_ns, &view) {
         LocalNameStep::Found(e, projs) => Ok(LOption::some(Prod::new(e, List::from_vec(projs)))),
         LocalNameStep::NotFound => Ok(LOption::none()),
         LocalNameStep::AuxCheck(d, projs) => {

@@ -970,25 +970,13 @@ fn run_init_attr_for_mod_inits(
     // `lean --lake-worker`) can import it so first and at compile time later: that import runs the
     // initializers the first did not ([`RUNTIME_ONLY`], [`INITS_RUN`]), and none twice.
     if !note_module_inits(&module, init_runtime) {
-<<<<<<< branch
+        // (its initializers ran before: whether it has any was found then)
         return Ok((true, Ran::Something));
-||||||| base
-        // (its initializers ran before: whether it has any was found then)
-        return Ok(Ran::Something);
-    }
-    fn lock(
-        m: &std::sync::Mutex<std::collections::BTreeSet<String>>,
-    ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
-        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
-=======
-        // (its initializers ran before: whether it has any was found then)
-        return Ok(Ran::Something);
     }
     fn lock(
         m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
     ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
->>>>>>> main
     }
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
     let module_entries = |attr: &ParametricAttribute<Name>| -> Vec<Prod<Name, Name>> {
@@ -1055,11 +1043,7 @@ fn run_init_attr_for_mod_inits(
         {
             continue;
         }
-        if inits_run
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(dotted(decl))
-        {
+        if lock(&inits_run).insert(dotted(decl)) {
             run_init_entry(&env, opts, decl, init_decl)?;
         }
     }

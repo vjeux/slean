@@ -90,22 +90,6 @@ mod linked {
 #[cfg(slean_linked)]
 pub fn main() -> ! {
     slean_base::panic::install_hook();
-<<<<<<< branch
-    // The oracle's convention (as `slean`'s and `lake`'s): with `SLEAN_INTERNAL_TRACE` naming a file, every
-    // invocation appends its arguments to it.
-    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE")
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(trace)
-    {
-        use std::io::Write;
-        let line: Vec<String> = std::env::args_os()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        let _ = writeln!(f, "{}", line.join(" "));
-    }
-||||||| base
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
@@ -123,11 +107,6 @@ pub fn main() -> ! {
             .collect();
         let _ = writeln!(f, "{}", line.join(" "));
     }
-=======
-    // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
-    // any of Lean's initializers runs.
-    slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
->>>>>>> main
     std::process::exit(linked::run());
 }
 

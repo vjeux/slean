@@ -18,126 +18,19 @@ use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
 use lean_types::lean::meta::sym::sym_m::{CanonState, SymState, SymStateApi as _};
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::SymM;
-<<<<<<< branch
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_rt::containers::HashMapExt as _;
-use smallvec::SmallVec;
-use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
-
-/// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`;
-/// slot 5 on Lean v4.37.0, after `proof_inst_info_f_var` and `let_value`).
-pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 5;
-
-// -----------------------------------------------------------------------------
-// AlphaShareCommon flat-arena store (ManagedClass, zero TLS pools: spec 003 FR22)
-// -----------------------------------------------------------------------------
-
-fn alpha_class() -> ManagedClass<AlphaShareSlot> {
-    static CLASS: OnceLock<ManagedClass<AlphaShareSlot>> = OnceLock::new();
-    *CLASS.get_or_init(ManagedClass::<AlphaShareSlot>::of)
-}
-
-#[derive(Clone, Default)]
-struct AlphaShareSlot {
-    /// Addresses of every expression currently stored as a canonical representative in `buckets`.
-    /// Every address is kept alive by the `Expr` owned inside `buckets`.
-    by_addr: FxHashSet<usize>,
-    /// `alpha_hash(e)` -> canonical representatives with that hash.
-    buckets: FxHashMap<u64, SmallVec<[Expr; 2]>>,
-}
-
-impl AlphaShareSlot {
-    #[inline]
-    fn find(&self, e: &Expr) -> Option<Expr> {
-        let addr = e.as_obj().addr();
-        if self.by_addr.contains(&addr) {
-            return Some(e.clone());
-        }
-        let h = alpha_hash(e);
-        let bucket = self.buckets.get(&h)?;
-        for prev in bucket {
-            if alpha_eq(e, prev) {
-                return Some(prev.clone());
-            }
-        }
-        None
-    }
-
-    #[inline]
-    fn contains_exact(&self, e: &Expr) -> bool {
-        if self.by_addr.contains(&e.as_obj().addr()) {
-            return true;
-        }
-        self.find(e).is_some_and(|prev| is_same_expr(&prev, e))
-    }
-||||||| base
-use rustc_hash::{FxHashMap, FxHashSet};
-use slean_rt::containers::HashMapExt as _;
-use smallvec::SmallVec;
-use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
-
-/// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`).
-pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 4;
-
-// -----------------------------------------------------------------------------
-// AlphaShareCommon flat-arena store (ManagedClass, zero TLS pools: spec 003 FR22)
-// -----------------------------------------------------------------------------
-
-fn alpha_class() -> ManagedClass<AlphaShareSlot> {
-    static CLASS: OnceLock<ManagedClass<AlphaShareSlot>> = OnceLock::new();
-    *CLASS.get_or_init(ManagedClass::<AlphaShareSlot>::of)
-}
-
-#[derive(Clone, Default)]
-struct AlphaShareSlot {
-    /// Addresses of every expression currently stored as a canonical representative in `buckets`.
-    /// Every address is kept alive by the `Expr` owned inside `buckets`.
-    by_addr: FxHashSet<usize>,
-    /// `alpha_hash(e)` -> canonical representatives with that hash.
-    buckets: FxHashMap<u64, SmallVec<[Expr; 2]>>,
-}
-
-impl AlphaShareSlot {
-    #[inline]
-    fn find(&self, e: &Expr) -> Option<Expr> {
-        let addr = e.as_obj().addr();
-        if self.by_addr.contains(&addr) {
-            return Some(e.clone());
-        }
-        let h = alpha_hash(e);
-        let bucket = self.buckets.get(&h)?;
-        for prev in bucket {
-            if alpha_eq(e, prev) {
-                return Some(prev.clone());
-            }
-        }
-        None
-    }
-
-    #[inline]
-    fn contains_exact(&self, e: &Expr) -> bool {
-        if self.by_addr.contains(&e.as_obj().addr()) {
-            return true;
-        }
-        self.find(e).is_some_and(|prev| is_same_expr(&prev, e))
-    }
-=======
 use lean_types::prelude::*;
 use lean_types::{Boxed, Prod};
 use rustc_hash::FxHashMap;
 use slean_rt::containers::key::KeyOps;
 use slean_rt::containers::phash_map::raw;
 use slean_rt::containers::{HashMapExt as _, PersistentHashMapExt as _, PersistentHashSetExt as _};
->>>>>>> main
 
 /// The fields of `Sym.State` this module changes in place.
 mod field {
-    pub const INFER_TYPE: usize = 4;
-    pub const GET_LEVEL: usize = 5;
-    pub const DEF_EQ_I: usize = 7;
-    pub const CANON: usize = 10;
+    pub const INFER_TYPE: usize = 5;
+    pub const GET_LEVEL: usize = 6;
+    pub const DEF_EQ_I: usize = 8;
+    pub const CANON: usize = 11;
 }
 
 // ----- The hash-consed terms: a `PHashSet AlphaKey`, whose keys are their terms -----

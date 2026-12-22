@@ -28,72 +28,8 @@ lean_obj::import! {
     fn timestamp_now() -> Result<Timestamp, Error> = "lean_get_current_time";
 }
 
-<<<<<<< branch
-const NANOS: i128 = 1_000_000_000;
-
-/// An `Int` as an `i128` (0 past 128 bits).
-pub(crate) fn int_of(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-/// An `i128` as an `Int`.
-pub(crate) fn int_obj(v: i128) -> Obj {
-    if let Ok(v) = i64::try_from(v) {
-        return Int::from_i64(v).into_obj();
-    }
-    // beyond 64 bits: in base 2^62
-    let base = 1i128 << 62;
-    Int::cast_ref(&int_obj(v.div_euclid(base)))
-        .mul(&Int::from_i64(base as i64))
-        .add(&Int::from_i64(v.rem_euclid(base) as i64))
-        .into_obj()
-}
-
-/// A `Duration` (a timestamp's or a wall time's value: `second`, `nano`) in nanoseconds.
-fn duration_nanos(d: &Obj) -> i128 {
-    let c = d.ctor().expect("a Duration");
-    int_of(c.field(0)) * NANOS + int_of(c.field(1))
-}
-
-/// A `Duration`'s `second`.
-fn duration_seconds(d: &Obj) -> i128 {
-    int_of(d.ctor().expect("a Duration").field(0))
-||||||| base
-const NANOS: i128 = 1_000_000_000;
-
-fn int_of(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-fn int_obj(v: i128) -> Obj {
-    if let Ok(v) = i64::try_from(v) {
-        return Int::from_i64(v).into_obj();
-    }
-    // beyond 64 bits: in base 2^62
-    let base = 1i128 << 62;
-    Int::cast_ref(&int_obj(v.div_euclid(base)))
-        .mul(&Int::from_i64(base as i64))
-        .add(&Int::from_i64(v.rem_euclid(base) as i64))
-        .into_obj()
-}
-
-/// A `Duration` (a timestamp's or a wall time's value: `second`, `nano`) in nanoseconds.
-fn duration_nanos(d: &Obj) -> i128 {
-    let c = d.ctor().expect("a Duration");
-    int_of(c.field(0)) * NANOS + int_of(c.field(1))
-}
-
-/// A `Duration`'s `second`.
-fn duration_seconds(d: &Obj) -> i128 {
-    int_of(d.ctor().expect("a Duration").field(0))
-=======
 fn int(v: i64) -> Obj {
     Int::from_i64(v).into_obj()
->>>>>>> main
 }
 
 /// A `Duration`'s `second` (`d`: a duration, or the timestamp that is one).
@@ -118,13 +54,6 @@ pub(crate) fn plain_time_to_nanos(time: &PlainTime) -> i64 {
     (minutes * 60 + bounded(time.second())) * BILLION + bounded(time.nanosecond())
 }
 
-<<<<<<< branch
-pub(crate) fn is_leap(year: i128) -> bool {
-    year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0)
-||||||| base
-fn is_leap(year: i128) -> bool {
-    year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0)
-=======
 /// `PlainDate.toEpochDay date`.
 pub(crate) fn epoch_day(date: &PlainDate) -> Exact {
     to_epoch_day(
@@ -132,149 +61,15 @@ pub(crate) fn epoch_day(date: &PlainDate) -> Exact {
         bounded(date.month()),
         bounded(date.day()),
     )
->>>>>>> main
 }
 
-<<<<<<< branch
 /// `PlainDateTime.ofWallTime stamp` (Lean v4.37.0, DateTime/PlainDateTime.lean), at the wall time's
 /// nanosecond `nanos`: the date `PlainDate.ofEpochDay` of its day (`/` floors, so a wall time
 /// before 1970 falls on the day before) and the time `PlainTime.ofNanoseconds nanos`.
-pub(crate) fn plain_date_time_of_wall(nanos: i128) -> PlainDateTime {
-    let (year, month, day) = super::calendar::civil_from_days(nanos.div_euclid(86_400 * NANOS));
-    let date = PlainDate::mk(
-        Int::cast_ref(&int_obj(year)).clone(),
-        int_obj(month),
-        int_obj(day),
-    );
-    PlainDateTime::mk(date, plain_time_of_nanos(nanos))
-||||||| base
-/// `PlainDateTime.ofWallTime stamp` (at the wall time's nanosecond `nanos`), as Lean computes it
-/// (days from 2000-03-01 split into 400-, 100- and 4-year cycles).
-pub(crate) fn plain_date_time_of_wall(nanos: i128) -> PlainDateTime {
-    const LEAP_YEAR_EPOCH: i128 = 11017;
-    const DAYS_PER_400Y: i128 = 365 * 400 + 97;
-    const DAYS_PER_100Y: i128 = 365 * 100 + 24;
-    const DAYS_PER_4Y: i128 = 365 * 4 + 1;
-    // `nanos.toSeconds` and `Bounded.LE.byMod`: `tdiv`, `tmod`
-    let mut secs = nanos / NANOS;
-    if nanos % NANOS < 0 {
-        secs -= 1;
-    }
-    // `secs.toDays` (`tdiv`) and the seconds of the day (`tmod`)
-    let raw_days = secs / 86_400 - LEAP_YEAR_EPOCH;
-    let rem = secs % 86_400;
-    let (rem_secs, days) = if rem <= -1 {
-        (rem + 86_400, raw_days - 1)
-    } else {
-        (rem, raw_days)
-    };
-    // Int's `/` and `%`: `ediv`, `emod`
-    let q400 = days.div_euclid(DAYS_PER_400Y);
-    let mut rem_days = days.rem_euclid(DAYS_PER_400Y);
-    let mut c100 = rem_days / DAYS_PER_100Y;
-    if c100 == 4 {
-        c100 -= 1;
-    }
-    rem_days -= c100 * DAYS_PER_100Y;
-    let mut q4 = rem_days / DAYS_PER_4Y;
-    if q4 == 25 {
-        q4 -= 1;
-    }
-    rem_days -= q4 * DAYS_PER_4Y;
-    let mut rem_years = rem_days / 365;
-    if rem_years == 4 {
-        rem_years -= 1;
-    }
-    rem_days -= rem_years * 365;
-    let mut year = 2000 + rem_years + 4 * q4 + 100 * c100 + 400 * q400;
-    // months from March
-    let mut mon = 0;
-    for len in [31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 29] {
-        mon += 1;
-        if rem_days < len {
-            break;
-        }
-        rem_days -= len;
-    }
-    let mday = rem_days.max(0) % 31;
-    let month = if mon > 10 {
-        year += 1;
-        mon - 10
-    } else {
-        mon + 2
-    };
-    // `PlainDate.ofYearMonthDayClip`
-    let day = (mday + 1).min(month_days(is_leap(year), month));
-    let date = PlainDate::mk(
-        Int::cast_ref(&int_obj(year)).clone(),
-        int_obj(month),
-        int_obj(day),
-    );
-    let time = PlainTime::mk(
-        int_obj(rem_secs.div_euclid(3600)),
-        int_obj(rem_secs.div_euclid(60).rem_euclid(60)),
-        int_obj(rem_secs.rem_euclid(60)),
-        int_obj(nanos.rem_euclid(NANOS)),
-    );
-    PlainDateTime::mk(date, time)
-=======
-/// `PlainDateTime.ofWallTime stamp` (at the wall time's nanosecond `nanos`), as Lean computes it
-/// (days from 2000-03-01 split into 400-, 100- and 4-year cycles).
 pub(crate) fn plain_date_time_of_wall(nanos: &Exact) -> PlainDateTime {
-    const LEAP_YEAR_EPOCH: i64 = 11017;
-    const DAYS_PER_400Y: i64 = 365 * 400 + 97;
-    const DAYS_PER_100Y: i64 = 365 * 100 + 24;
-    const DAYS_PER_4Y: i64 = 365 * 4 + 1;
-    // Lean's `tdiv` and `tmod`, a negative remainder made positive with one second (one day) less:
-    // `ediv` and `emod`
-    let secs = nanos.ediv(BILLION);
-    let days = secs.ediv(86_400) - LEAP_YEAR_EPOCH;
-    let rem_secs = secs.emod(86_400);
-    let q400 = days.ediv(DAYS_PER_400Y);
-    let mut rem_days = days.emod(DAYS_PER_400Y);
-    let mut c100 = rem_days / DAYS_PER_100Y;
-    if c100 == 4 {
-        c100 -= 1;
-    }
-    rem_days -= c100 * DAYS_PER_100Y;
-    let mut q4 = rem_days / DAYS_PER_4Y;
-    if q4 == 25 {
-        q4 -= 1;
-    }
-    rem_days -= q4 * DAYS_PER_4Y;
-    let mut rem_years = rem_days / 365;
-    if rem_years == 4 {
-        rem_years -= 1;
-    }
-    rem_days -= rem_years * 365;
-    let mut year = q400 * 400 + (2000 + rem_years + 4 * q4 + 100 * c100);
-    // months from March
-    let mut mon = 0;
-    for len in [31, 30, 31, 30, 31, 31, 30, 31, 30, 31, 31, 29] {
-        mon += 1;
-        if rem_days < len {
-            break;
-        }
-        rem_days -= len;
-    }
-    let mday = rem_days.max(0) % 31;
-    let month = if mon > 10 {
-        year = year + 1;
-        mon - 10
-    } else {
-        mon + 2
-    };
-    // `PlainDate.ofYearMonthDayClip`
-    let day = (mday + 1).min(days_in_month(is_leap(&year), month));
+    let (year, month, day) = super::calendar::civil_from_days(&nanos.ediv(86_400 * BILLION));
     let date = PlainDate::mk(year.to_int(), int(month), int(day));
-    let time = PlainTime::mk(
-        int(rem_secs / 3600),
-        int(rem_secs / 60 % 60),
-        int(rem_secs % 60),
-        int(nanos.emod(BILLION)),
-    );
-    PlainDateTime::mk(date, time)
->>>>>>> main
+    PlainDateTime::mk(date, plain_time_of_nanos(nanos))
 }
 
 /// `PlainDateTime.toWallTime dt`, in nanoseconds.

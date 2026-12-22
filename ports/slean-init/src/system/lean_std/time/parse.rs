@@ -133,16 +133,8 @@ fn many_chars(s: &str, mut i: usize, p: impl Fn(&str, usize) -> R<char>) -> R<St
     }
 }
 
-<<<<<<< branch
 /// The number a run of digits spells (`String.toNat!`, and `parseNum`'s `10 * acc + digit`).
-fn to_nat(digits: &str) -> Nat {
-||||||| base
-/// `String.toNat!` of a run of digits (`0` for none: the panic's default).
-fn to_nat(digits: &str) -> Nat {
-=======
-/// `String.toNat!` of a run of digits (`0` for none: the panic's default).
 pub(super) fn to_nat(digits: &str) -> Nat {
->>>>>>> main
     let mut n = Nat::from_u64(0);
     let ten = Nat::from_u64(10);
     for b in digits.bytes() {
@@ -567,7 +559,7 @@ fn is_numeric(m: &Obj) -> bool {
 fn fixed_digits(m: &Obj) -> Option<usize> {
     let c = m.ctor().expect("a Modifier");
     let covering = |digits: usize, p: usize| (p >= digits).then_some(p);
-    let number = || nat(c.field(0));
+    let number = || width(Nat::cast_ref(c.field(0)));
     let inl = || number_or_text(c.field(0)).ok();
     match c.tag() {
         1 | 2 | 9 => match year_fmt(c.field(0)) {
@@ -578,7 +570,7 @@ fn fixed_digits(m: &Obj) -> Option<usize> {
         // S: `nano`, or `truncated n`
         25 => match c.field(0).unbox() {
             Some(0) => Some(9),
-            _ => Some(nat(field(c.field(0), 0))),
+            _ => Some(width(Nat::cast_ref(field(c.field(0), 0)))),
         },
         7 | 8 | 13 | 14 => inl().and_then(|p| covering(1, p)),
         11 | 15 => covering(1, number()),
@@ -642,15 +634,10 @@ fn parse_year(s: &str, i: usize, fmt: &YearFmt, signed: bool, reserve: Option<us
 fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize) -> R<Obj> {
     let c = m.ctor().expect("a Modifier");
     let text = || c.u8(0);
-<<<<<<< branch
-    let number = |lo: u64, hi: u64| bounded(parse_field(s, i, m, nat(c.field(0)), reserve), lo, hi);
-||||||| base
-    let padding = || nat(c.field(0));
-    let flex = |lo: u64, hi: u64| bounded(parse_flexible_num_r(s, i, padding()), lo, hi);
-=======
-    let padding = || width(Nat::cast_ref(c.field(0)));
-    let flex = |lo: usize, hi: usize| bounded(parse_flexible_num_r(s, i, padding()), lo, hi);
->>>>>>> main
+    let number = |lo: usize, hi: usize| {
+        let p = width(Nat::cast_ref(c.field(0)));
+        bounded(parse_field(s, i, m, p, reserve), lo, hi)
+    };
     let sy = &cfg.symbols;
     let name = |names: Vec<String>| parse_name(s, i, &names);
     // an enumeration's index as its tag (`weekdayOfIndex` from Monday, `markerOfIndex`,
@@ -689,32 +676,11 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
         // e, c
         13 | 14 => match number_or_text(c.field(0)) {
             Ok(p) => {
-<<<<<<< branch
-                let (j, n) = parse_field(s, i, m, p, reserve)?;
-                let n = n.to_u64().map_or(0, |n| n as i64);
-                if !(1..=7).contains(&n) {
-                    return fail(j, "need a natural number in the interval of 1 to 7");
-                }
-                let abs = (n - 1 + cfg.first_day() - 1).rem_euclid(7) + 1;
-                // `Bounded.LE.ofNatWrapping abs` into 1 … 7, then the weekday of that ordinal
-                Ok((j, Obj::boxed(((abs - 1).rem_euclid(7)) as usize)))
-||||||| base
-                let (j, n) = parse_flexible_num_r(s, i, p)?;
-                let n = n.to_u64().unwrap_or(0) as i64;
-                if !(1..=7).contains(&n) {
-                    return fail(j, "need a natural number in the interval of 1 to 7");
-                }
-                let first = i64::from(cfg.first_day_of_week) + 1;
-                let abs = (n - 1 + first - 1).rem_euclid(7) + 1;
-                // `Bounded.LE.ofNatWrapping abs` into 1 … 7, then the weekday of that ordinal
-                Ok((j, Obj::boxed(((abs - 1).rem_euclid(7)) as usize)))
-=======
                 // (the same bounds and message as `parseNatToBounded`'s)
-                let (j, n) = bounded(parse_flexible_num_r(s, i, p), 1, 7)?;
-                // the `n`-th day of a week from `first_day_of_week`, both counted from Monday's 0
-                let day = exact::bounded(&n) - 1 + i64::from(cfg.first_day_of_week);
+                let (j, n) = bounded(parse_field(s, i, m, p, reserve), 1, 7)?;
+                // the `n`-th day of a week from its first one, both counted from Monday's 0
+                let day = exact::bounded(&n) - 1 + cfg.first_day() - 1;
                 Ok((j, Obj::boxed(day.rem_euclid(7) as usize)))
->>>>>>> main
             }
             Err(t) => tag(name(sy.weekdays(t))),
         },
@@ -748,7 +714,8 @@ fn parse_with_r(cfg: &Config, reserve: Option<usize>, m: &Obj, s: &str, i: usize
         }
         // A, N: offsets
         26 | 28 => {
-            parse_field(s, i, m, nat(c.field(0)), reserve).map(|(j, n)| (j, n.to_int().into_obj()))
+            let p = width(Nat::cast_ref(c.field(0)));
+            parse_field(s, i, m, p, reserve).map(|(j, n)| (j, n.to_int().into_obj()))
         }
         // n
         27 => number(0, 999_999_999),
@@ -848,36 +815,16 @@ fn run_lean(p: &Obj, it: &It) -> R<Obj> {
 }
 
 /// `parseNum size` (private).
-<<<<<<< branch
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum")]
 pub fn parse_num(size: Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
-||||||| base
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum", boxed)]
-pub fn parse_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
-=======
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum", boxed)]
-pub fn parse_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_num_r(it.fst().as_str(), offset(&it), width(size));
->>>>>>> main
+    let r = parse_num_r(it.fst().as_str(), offset(&it), width(&size));
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
 /// `parseFlexibleNum size` (private).
-<<<<<<< branch
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum")]
 pub fn parse_flexible_num(size: Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
-||||||| base
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum", boxed)]
-pub fn parse_flexible_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), nat(size.as_obj()));
-=======
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum", boxed)]
-pub fn parse_flexible_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
-    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), width(size));
->>>>>>> main
+    let r = parse_flexible_num_r(it.fst().as_str(), offset(&it), width(&size));
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
@@ -928,7 +875,7 @@ pub fn exactly_chars_go(
 
 /// `reserve` as a Rust option (a digit count past `usize` reserves every digit).
 fn reserve_of(reserve: &LOption<Nat>) -> Option<usize> {
-    reserve.get().map(|n| nat(n.as_obj()))
+    reserve.get().map(width)
 }
 
 /// `parseWith config reserve modifier` (private), run on `it`.
@@ -1025,586 +972,13 @@ pub fn parse_builder(
     }
 }
 
-<<<<<<< branch
-// ----- `GenericFormat.parse` (private `parser`, `DateBuilder.insert` and `DateBuilder.build`)
-
-use super::date_time::{int_obj, int_of};
-use lean_types::lean_std::time::date_time::DateTime;
-use lean_types::lean_std::time::zoned::time_zone::{TimeZone, TimeZoneApi as _};
-
-/// The values a format's modifiers parsed (`DateBuilder`): each modifier's last value by its
-/// constructor's tag, the short zone names (`z` and `v`) apart as the abbreviation.
-struct DateBuilder {
-    slots: Vec<Option<Obj>>,
-    zabbrev: Option<Obj>,
-}
-
-impl DateBuilder {
-    fn new() -> DateBuilder {
-        DateBuilder {
-            slots: vec![None; 36],
-            zabbrev: None,
-        }
-    }
-
-    /// `DateBuilder.insert date modifier data`.
-    fn insert(&mut self, modifier: &Obj, data: Obj) {
-        let c = modifier.ctor().expect("a Modifier");
-        // `z` (tag 30) and `v` (31) of `ZoneName.short` (0) are the abbreviation
-        if matches!(c.tag(), 30 | 31) && c.u8(0) == 0 {
-            self.zabbrev = Some(data);
-        } else {
-            self.slots[usize::from(c.tag())] = Some(data);
-        }
-    }
-
-    fn get(&self, tag: usize) -> Option<&Obj> {
-        self.slots[tag].as_ref()
-    }
-
-    fn int(&self, tag: usize) -> Option<i128> {
-        self.get(tag).map(int_of)
-    }
-
-    /// `DateBuilder.build builder aw dateformat` (`aw`: `.only tz` when given, else `.any`): the
-    /// zone from the offset modifiers, else from an offset-only zone id; the date from the
-    /// calendar year (`u`, else `y` by its era) with the month and day, else the day of the year,
-    /// else the week fields of the week-based year `Y`, which also places a month and day when
-    /// there is no calendar year; the hour from a 12-hour clock and its marker, `H` or `k`; the
-    /// time from `N` or `A` when given. `None` when the fields name no date.
-    fn build(&self, aw: Option<&TimeZone>, cfg: &Config) -> Option<DateTime> {
-        use super::date_time::{of_plain_date_time, plain_time_of_nanos};
-        use lean_types::lean_std::time::date::plain_date::{PlainDate, PlainDateApi as _};
-        use lean_types::lean_std::time::date_time::plain_date_time::{
-            PlainDateTime, PlainDateTimeApi as _,
-        };
-        use lean_types::lean_std::time::time::plain_time::{PlainTime, PlainTimeApi as _};
-        use lean_types::lean_std::time::zoned::time_zone::Offset;
-        // O, X, x, Z, else the offset of the first of V, v, z and the abbreviation
-        let offset = [32, 33, 34, 35]
-            .iter()
-            .find_map(|&t| self.int(t))
-            .or_else(|| {
-                [29, 31, 30]
-                    .iter()
-                    .find_map(|&t| self.get(t))
-                    .or(self.zabbrev.as_ref())
-                    .and_then(|id| offset_of_zone_id(LString::cast_ref(id).as_str()))
-            })
-            .unwrap_or(0);
-        let iso = || super::zoned::offset_to_iso_string(Offset::from_obj(int_obj(offset)), true);
-        // V, v, z
-        let name = [29, 31, 30]
-            .iter()
-            .find_map(|&t| self.get(t))
-            .map_or_else(iso, |s| LString::cast_ref(s).clone());
-        let abbreviation = self
-            .zabbrev
-            .as_ref()
-            .map_or_else(iso, |s| LString::cast_ref(s).clone());
-        let tz = TimeZone::mk(Offset::from_obj(int_obj(offset)), name, abbreviation, false);
-        // u, else y by its era (G, `bce` 0: `convertYearAndEra`'s `1 - y`)
-        let ce = self.get(0).is_none_or(|e| e.unbox() != Some(0));
-        let calendar_year = self
-            .int(1)
-            .or_else(|| self.int(2).map(|y| if ce { y } else { 1 - y }));
-        // Y
-        let based_year = self.int(9);
-        // M, L; d
-        let month = self.int(4).or_else(|| self.int(5));
-        let day = self.int(6);
-        let date = if month.is_some() || day.is_some() {
-            let (m, d) = (month.unwrap_or(1), day.unwrap_or(1));
-            match (calendar_year, based_year) {
-                (None, Some(y)) => of_week_year_month_day(cfg, y, m, d),
-                (y, _) => of_year_month_day(y.unwrap_or(0), m, d),
-            }
-        } else if let Some(sigma) = self.get(3) {
-            // D: the ordinal `Sigma.mk _ ordinal`
-            of_year_ordinal(calendar_year.unwrap_or(0), int_of(field(sigma, 1)))
-        } else {
-            match (calendar_year, based_year) {
-                (None, Some(y)) => {
-                    // e, c, E, else the first day of the week, as an ordinal
-                    let weekday = [13, 14, 12]
-                        .iter()
-                        .find_map(|&t| self.get(t))
-                        .map_or(cfg.first_day(), |w| w.unbox().unwrap_or(0) as i64 + 1);
-                    of_week_date(cfg, y, self.int(10).unwrap_or(1), weekday)
-                }
-                (y, _) => of_year_month_day(y.unwrap_or(0), 1, 1),
-            }
-        };
-        // the hour of the half day: h mod 12, else K
-        let half_day_hour = self
-            .int(19)
-            .map(|h| h.rem_euclid(12))
-            .or_else(|| self.int(20));
-        // a, then b (`markerOfDayPeriod`: am, pm, noon, midnight), then B
-        // (`markerOfExtendedDayPeriod`: midnight, night, morning, noon, …, the night by the
-        // hour): 0 for am, 1 for pm
-        let marker = self
-            .get(16)
-            .map(|a| a.unbox().unwrap_or(0))
-            .or_else(|| {
-                self.get(17)
-                    .map(|b| usize::from(matches!(b.unbox(), Some(1 | 2))))
-            })
-            .or_else(|| {
-                self.get(18).map(|b| match b.unbox() {
-                    Some(0 | 2) => 0,
-                    Some(1) => usize::from(half_day_hour.unwrap_or(0) >= 6),
-                    _ => 1,
-                })
-            });
-        // `HourMarker.toAbsolute` of h, else K on the marker's half of the day
-        let of_half_day = |m: usize| {
-            self.int(19)
-                .map(|h| match (m, h) {
-                    (0, 12) => 0,
-                    (0, h) => h,
-                    (_, 12) => 12,
-                    (_, h) => (h + 12).rem_euclid(24),
-                })
-                .or_else(|| self.int(20).map(|k| if m == 0 { k } else { k + 12 }))
-        };
-        // H, else k mod 24
-        let of_day = self
-            .int(22)
-            .or_else(|| self.int(21).map(|k| k.rem_euclid(24)));
-        // without a marker, h and K are AM hours
-        let hour = marker
-            .and_then(of_half_day)
-            .or(of_day)
-            .or_else(|| of_half_day(0))
-            .unwrap_or(0);
-        let minute = self.int(23).unwrap_or(0);
-        let second = self.int(24).unwrap_or(0);
-        let nano = self.int(27).or_else(|| self.int(25)).unwrap_or(0);
-        let time = match (self.int(28), self.int(26)) {
-            (Some(n), _) => plain_time_of_nanos(n),
-            (None, Some(ms)) => plain_time_of_nanos(ms * 1_000_000),
-            (None, None) => PlainTime::mk(
-                int_obj(hour),
-                int_obj(minute),
-                int_obj(second),
-                int_obj(nano),
-            ),
-        };
-        let (y, m, d) = date?;
-        let date = PlainDate::mk(Int::cast_ref(&int_obj(y)).clone(), int_obj(m), int_obj(d));
-        let zone = aw.cloned().unwrap_or(tz);
-        let rules = super::date_time::zone_rules_of_time_zone(&zone);
-        Some(of_plain_date_time(PlainDateTime::mk(date, time), rules))
-    }
-}
-
-/// `offsetOfZoneId? id`: the offset of a `±hh:mm[:ss]` or `GMT±hh:mm[:ss]` zone id, the name of
-/// an offset-only zone.
-fn offset_of_zone_id(id: &str) -> Option<i128> {
-    let (i, _) = optional(id, 0, |s, i| pstring(s, i, "GMT")).ok()?;
-    let (j, offset) = parse_offset(id, i, Reason::Yes, Reason::Optional, true).ok()?;
-    (j == id.len()).then(|| int_of(&offset))
-}
-
-/// `PlainDate.ofYearMonthDay? year month day`: the date, when `day` fits the month.
-fn of_year_month_day(y: i128, m: i128, d: i128) -> Option<(i128, i128, i128)> {
-    use super::date_time::{is_leap, month_days};
-    (d <= month_days(is_leap(y), m)).then_some((y, m, d))
-}
-
-/// `PlainDate.ofYearOrdinal year <$> Bounded.ofInt? ordinal`: day `ordinal` of `year`, when the
-/// year has it.
-fn of_year_ordinal(y: i128, ordinal: i128) -> Option<(i128, i128, i128)> {
-    use super::date_time::{is_leap, month_days};
-    let leap = is_leap(y);
-    if !(1..=365 + i128::from(leap)).contains(&ordinal) {
-        return None;
-    }
-    let mut rest = ordinal;
-    (1..=12).find_map(|m| {
-        let days = month_days(leap, m);
-        if rest <= days {
-            Some((y, m, rest))
-        } else {
-            rest -= days;
-            None
-        }
-    })
-}
-
-/// `PlainDate.weekYear` of a date, for the configuration's week (years as the formatter takes
-/// them, `i64`).
-fn week_year_of(cfg: &Config, (y, m, d): (i128, i128, i128)) -> i128 {
-    super::format::week_year(y as i64, m as i64, d as i64, cfg.first_day(), cfg.min_days).into()
-}
-
-/// `ofWeekDate dateformat year week weekday` (`weekday` an ordinal): the day `weekday` of week
-/// `week` of the week-based year `year`, when that week belongs to the year.
-fn of_week_date(cfg: &Config, year: i128, week: i128, weekday: i64) -> Option<(i128, i128, i128)> {
-    let start = super::format::start_of_week_based_year(year as i64, cfg.first_day(), cfg.min_days);
-    let day_of_week = (weekday - cfg.first_day()).rem_euclid(7);
-    let date =
-        super::calendar::civil_from_days((start + (week as i64 - 1) * 7 + day_of_week).into());
-    (week_year_of(cfg, date) == year).then_some(date)
-}
-
-/// `ofWeekYearMonthDay dateformat year month day`: `month` and `day` in `year`, the year before or
-/// the year after, the first whose week-based year is `year`.
-fn of_week_year_month_day(
-    cfg: &Config,
-    year: i128,
-    m: i128,
-    d: i128,
-) -> Option<(i128, i128, i128)> {
-    [year, year - 1, year + 1].into_iter().find_map(|y| {
-        let date = of_year_month_day(y, m, d)?;
-        (week_year_of(cfg, date) == year).then_some(date)
-    })
-}
-||||||| base
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn int(o: &Obj) -> i64 {
-        Int::cast_ref(o).to_i64().unwrap()
-    }
-
-    /// spec 002 FR29: offsets parse as Std.Time's `parseOffset` reads them (one or two hour digits,
-    /// the colon only where asked, the parts' bounds), with its errors at the position Lean gives.
-    #[test]
-    fn offsets_parse_as_lean_parses_them() {
-        let ok = |s: &str, m, sec, colon| {
-            let (j, v) = parse_offset(s, 0, m, sec, colon).unwrap();
-            (j, int(&v))
-        };
-        assert_eq!(
-            ok("+05:30", Reason::Yes, Reason::Optional, true),
-            (6, 19800)
-        );
-        assert_eq!(ok("+5:30", Reason::Yes, Reason::Optional, true), (5, 19800));
-        assert_eq!(ok("-08", Reason::Optional, Reason::No, false), (3, -28800));
-        assert_eq!(ok("+0130", Reason::Yes, Reason::No, false), (5, 5400));
-        assert_eq!(
-            parse_offset("+24", 0, Reason::Optional, Reason::No, true).unwrap_err(),
-            (
-                3,
-                PErr::Other("invalid hour offset: 24. Must be between 0 and 23.".into())
-            )
-        );
-        assert_eq!(
-            parse_offset("x", 0, Reason::Yes, Reason::No, true).unwrap_err(),
-            (0, PErr::Other("expected: '-'".into()))
-        );
-    }
-
-    /// spec 002 FR29: symbols are tried in order, each only after the one before failed without
-    /// consuming, and a miss reports the last symbol (`expected: Dec` for a month).
-    #[test]
-    fn symbols_report_the_last_alternative() {
-        let months: Vec<(String, Obj)> = [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ]
-        .iter()
-        .enumerate()
-        .map(|(i, m)| (m.to_string(), Obj::boxed(i)))
-        .collect();
-        let (j, v) = from_symbols("May 5", 0, &months).unwrap();
-        assert_eq!((j, v.unbox()), (3, Some(4)));
-        assert_eq!(
-            from_symbols("Xyz", 0, &months).unwrap_err(),
-            (0, PErr::Other("expected: Dec".into()))
-        );
-    }
-
-    /// spec 002 FR29: numbers: exact widths, at-least widths, fractions padded to nanoseconds, and
-    /// the bounded check's message at the position after the number.
-    #[test]
-    fn numbers_parse_with_lean_widths_and_bounds() {
-        let n = |r: R<Nat>| r.map(|(j, v)| (j, v.to_u64().unwrap()));
-        assert_eq!(n(parse_num_r("2024-", 0, 4)), Ok((4, 2024)));
-        assert_eq!(
-            n(parse_num_r("24-", 0, 4)),
-            Err((2, PErr::Other("condition not satisfied".into())))
-        );
-        assert_eq!(n(parse_flexible_num_r("123x", 0, 1)), Ok((3, 123)));
-        assert_eq!(n(parse_fraction_num("123", 0, 3, 9)), Ok((3, 123_000_000)));
-        assert_eq!(n(parse_num_r("12345678", 0, 9)), Err((8, PErr::Eof)));
-        assert_eq!(
-            bounded(parse_flexible_num_r("13", 0, 1), 1, 12).map(|(j, v)| (j, int(&v))),
-            Err((
-                2,
-                PErr::Other("need a natural number in the interval of 1 to 12".into())
-            ))
-        );
-        let (j, v) = parse_signed_r("-0044", 0, |s, i| parse_num_r(s, i, 4)).unwrap();
-        assert_eq!((j, int(&v)), (5, -44));
-    }
-}
-
-// ----- `GenericFormat.parse` (private `parser`, `DateBuilder.insert` and `DateBuilder.build`)
-
-use lean_types::lean_std::time::date_time::DateTime;
-use lean_types::lean_std::time::zoned::time_zone::{TimeZone, TimeZoneApi as _};
-
-/// The values a format's modifiers parsed (`DateBuilder`): each modifier's last value by its
-/// constructor's tag, a short zone name (`z`) apart as the abbreviation.
-struct DateBuilder {
-    slots: Vec<Option<Obj>>,
-    zabbrev: Option<Obj>,
-}
-
-impl DateBuilder {
-    fn new() -> DateBuilder {
-        DateBuilder {
-            slots: vec![None; 36],
-            zabbrev: None,
-        }
-    }
-
-    /// `DateBuilder.insert date modifier data`.
-    fn insert(&mut self, modifier: &Obj, data: Obj) {
-        let c = modifier.ctor().expect("a Modifier");
-        // `z` (tag 30) of `ZoneName.short` (0) is the abbreviation
-        if c.tag() == 30 && c.u8(0) == 0 {
-            self.zabbrev = Some(data);
-        } else {
-            self.slots[usize::from(c.tag())] = Some(data);
-        }
-    }
-
-    fn get(&self, tag: usize) -> Option<&Obj> {
-        self.slots[tag].as_ref()
-    }
-
-    fn int(&self, tag: usize) -> Option<i128> {
-        self.get(tag).map(int128)
-    }
-
-    /// `DateBuilder.build builder aw` (`aw`: `.only tz` when given, else `.any`): the zone from the
-    /// offset and name modifiers, the year from `u`, `y` and its era, or `Y`, the hour from a
-    /// 12-hour clock with its marker or from `H` or `k`, the time from `N` or `A` when given;
-    /// `None` when the day does not fit the month.
-    fn build(&self, aw: Option<&TimeZone>) -> Option<DateTime> {
-        use super::date_time::{month_days, of_plain_date_time, plain_time_of_nanos};
-        use lean_types::lean_std::time::date::plain_date::{PlainDate, PlainDateApi as _};
-        use lean_types::lean_std::time::date_time::plain_date_time::{
-            PlainDateTime, PlainDateTimeApi as _,
-        };
-        use lean_types::lean_std::time::time::plain_time::{PlainTime, PlainTimeApi as _};
-        use lean_types::lean_std::time::zoned::time_zone::Offset;
-        // O, X, x, Z
-        let offset = [32, 33, 34, 35]
-            .iter()
-            .find_map(|&t| self.int(t))
-            .unwrap_or(0);
-        let iso = || super::zoned::offset_to_iso_string(Offset::from_obj(int_obj(offset)), true);
-        // V, v, z
-        let name = [29, 31, 30]
-            .iter()
-            .find_map(|&t| self.get(t))
-            .map_or_else(iso, |s| LString::cast_ref(s).clone());
-        let abbreviation = self
-            .zabbrev
-            .as_ref()
-            .map_or_else(iso, |s| LString::cast_ref(s).clone());
-        let tz = TimeZone::mk(Offset::from_obj(int_obj(offset)), name, abbreviation, false);
-        // M, L; d; G (`bce` is 0)
-        let month = self.int(4).or_else(|| self.int(5)).unwrap_or(0);
-        let day = self.int(6).unwrap_or(0);
-        let ce = self.get(0).is_none_or(|e| e.unbox() != Some(0));
-        // u, then y by its era, then Y
-        let year = self
-            .int(1)
-            .or_else(|| self.int(2).map(|y| if ce { y } else { -(y + 1) }))
-            .or_else(|| self.int(9))
-            .unwrap_or(0);
-        // a, then b (am, pm, noon, midnight), then B (midnight, night, morning, noon, …):
-        // 0 for am, 1 for pm
-        let marker = self
-            .get(16)
-            .map(|a| a.unbox().unwrap_or(0))
-            .or_else(|| {
-                self.get(17)
-                    .map(|b| usize::from(matches!(b.unbox(), Some(1 | 2))))
-            })
-            .or_else(|| {
-                self.get(18)
-                    .map(|b| usize::from(!matches!(b.unbox(), Some(0..=2))))
-            });
-        // `HourMarker.toAbsolute`
-        let absolute = |m: usize, t: i128| match (m, t) {
-            (0, 12) => 0,
-            (0, t) => t,
-            (_, 12) => 12,
-            (_, t) => (t + 12).rem_euclid(24),
-        };
-        let hour = marker
-            .and_then(|m| {
-                self.int(19)
-                    .map(|h| absolute(m, h))
-                    .or_else(|| self.int(20).map(|k| absolute(m, k + 1)))
-            })
-            .or_else(|| self.int(22))
-            .or_else(|| self.int(21).map(|k| k - 1))
-            .unwrap_or(0);
-        let minute = self.int(23).unwrap_or(0);
-        let second = self.int(24).unwrap_or(0);
-        let nano = self.int(27).or_else(|| self.int(25)).unwrap_or(0);
-        let time = match (self.int(28), self.int(26)) {
-            (Some(n), _) => plain_time_of_nanos(n),
-            (None, Some(ms)) => plain_time_of_nanos(ms * 1_000_000),
-            (None, None) => PlainTime::mk(
-                int_obj(hour),
-                int_obj(minute),
-                int_obj(second),
-                int_obj(nano),
-            ),
-        };
-        let leap =
-            year.rem_euclid(4) == 0 && (year.rem_euclid(100) != 0 || year.rem_euclid(400) == 0);
-        if day > month_days(leap, month) {
-            return None;
-        }
-        let date = PlainDate::mk(
-            Int::cast_ref(&int_obj(year)).clone(),
-            int_obj(month),
-            int_obj(day),
-        );
-        let zone = aw.cloned().unwrap_or(tz);
-        let rules = super::date_time::zone_rules_of_time_zone(&zone);
-        Some(of_plain_date_time(PlainDateTime::mk(date, time), rules))
-    }
-}
-
-fn int128(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-fn int_obj(v: i128) -> Obj {
-    if let Ok(v) = i64::try_from(v) {
-        return Int::from_i64(v).into_obj();
-    }
-    // beyond 64 bits: in base 2^62
-    let base = 1i128 << 62;
-    Int::cast_ref(&int_obj(v.div_euclid(base)))
-        .mul(&Int::from_i64(base as i64))
-        .add(&Int::from_i64(v.rem_euclid(base) as i64))
-        .into_obj()
-}
-=======
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn int(o: &Obj) -> i64 {
-        Int::cast_ref(o).to_i64().unwrap()
-    }
-
-    /// spec 002 FR29: offsets parse as Std.Time's `parseOffset` reads them (one or two hour digits,
-    /// the colon only where asked, the parts' bounds), with its errors at the position Lean gives.
-    #[test]
-    fn offsets_parse_as_lean_parses_them() {
-        let ok = |s: &str, m, sec, colon| {
-            let (j, v) = parse_offset(s, 0, m, sec, colon).unwrap();
-            (j, int(&v))
-        };
-        assert_eq!(
-            ok("+05:30", Reason::Yes, Reason::Optional, true),
-            (6, 19800)
-        );
-        assert_eq!(ok("+5:30", Reason::Yes, Reason::Optional, true), (5, 19800));
-        assert_eq!(ok("-08", Reason::Optional, Reason::No, false), (3, -28800));
-        assert_eq!(ok("+0130", Reason::Yes, Reason::No, false), (5, 5400));
-        assert_eq!(
-            parse_offset("+24", 0, Reason::Optional, Reason::No, true).unwrap_err(),
-            (
-                3,
-                PErr::Other("invalid hour offset: 24. Must be between 0 and 23.".into())
-            )
-        );
-        assert_eq!(
-            parse_offset("x", 0, Reason::Yes, Reason::No, true).unwrap_err(),
-            (0, PErr::Other("expected: '-'".into()))
-        );
-    }
-
-    /// spec 002 FR29: symbols are tried in order, each only after the one before failed without
-    /// consuming, and a miss reports the last symbol (`expected: Dec` for a month).
-    #[test]
-    fn symbols_report_the_last_alternative() {
-        let months: Vec<(String, Obj)> = [
-            "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-        ]
-        .iter()
-        .enumerate()
-        .map(|(i, m)| (m.to_string(), Obj::boxed(i)))
-        .collect();
-        let (j, v) = from_symbols("May 5", 0, &months).unwrap();
-        assert_eq!((j, v.unbox()), (3, Some(4)));
-        assert_eq!(
-            from_symbols("Xyz", 0, &months).unwrap_err(),
-            (0, PErr::Other("expected: Dec".into()))
-        );
-    }
-
-    /// spec 002 FR29: numbers: exact widths, at-least widths, fractions padded to nanoseconds, and
-    /// the bounded check's message at the position after the number.
-    #[test]
-    fn numbers_parse_with_lean_widths_and_bounds() {
-        let n = |r: R<Nat>| r.map(|(j, v)| (j, v.to_u64().unwrap()));
-        assert_eq!(n(parse_num_r("2024-", 0, 4)), Ok((4, 2024)));
-        assert_eq!(
-            n(parse_num_r("24-", 0, 4)),
-            Err((2, PErr::Other("condition not satisfied".into())))
-        );
-        assert_eq!(n(parse_flexible_num_r("123x", 0, 1)), Ok((3, 123)));
-        assert_eq!(n(parse_fraction_num("123", 0, 3, 9)), Ok((3, 123_000_000)));
-        assert_eq!(n(parse_num_r("12345678", 0, 9)), Err((8, PErr::Eof)));
-        assert_eq!(
-            bounded(parse_flexible_num_r("13", 0, 1), 1, 12).map(|(j, v)| (j, int(&v))),
-            Err((
-                2,
-                PErr::Other("need a natural number in the interval of 1 to 12".into())
-            ))
-        );
-        let (j, v) = parse_signed_r("-0044", 0, |s, i| parse_num_r(s, i, 4)).unwrap();
-        assert_eq!((j, int(&v)), (5, -44));
-    }
-}
 
 // ----- `Formats.iso8601.parse` (private `parser` and `DateBuilder.build`)
->>>>>>> main
 
-<<<<<<< branch
-/// `GenericFormat.parse format input` (`aw`: the format's awareness, `.only tz` or `.any`), run:
-/// each literal matched, each modifier parsed into the date builder with the digits the rest of
-/// the format reserves, the date built ("could not parse the date" when the fields name none),
-/// then the end of the input; an error is `offset <byte>: <message>`.
-pub(crate) fn generic_parse(
-    format: &Obj,
-    aw: Option<&TimeZone>,
-    input: &str,
-) -> Result<DateTime, String> {
-||||||| base
-/// `GenericFormat.parse format input` (`aw`: the format's awareness, `.only tz` or `.any`), run:
-/// each literal matched, each modifier parsed into the date builder, the date built ("could not
-/// parse the date" when it is invalid), then the end of the input; an error is
-/// `offset <byte>: <message>`.
-pub(crate) fn generic_parse(
-    format: &Obj,
-    aw: Option<&TimeZone>,
-    input: &str,
-) -> Result<DateTime, String> {
-=======
 /// `Formats.iso8601.parse input` (`format`: that format, `uuuu-MM-dd'T'HH:mm:ssXXX`), run: each
 /// literal matched, each modifier parsed, the date built ("could not parse the date" when its month
 /// has no such day), then the end of the input; an error is `offset <byte>: <message>`.
 pub(crate) fn iso8601_parse(format: &Obj, input: &str) -> Result<DateTime, String> {
->>>>>>> main
     let cfg = config(field(format, 0));
     let run = || -> R<DateTime> {
         let mut values = Vec::new();
@@ -1615,31 +989,17 @@ pub(crate) fn iso8601_parse(format: &Obj, input: &str) -> Result<DateTime, Strin
             if part.tag() == 0 {
                 (i, ()) = pstring(input, i, LString::cast_ref(part.field(0)).as_str())?;
             } else {
-<<<<<<< branch
                 let reserve = reserved_digits(cell.field(1));
                 let (j, v) = parse_with_r(&cfg, reserve, part.field(0), input, i)?;
-                builder.insert(part.field(0), v);
-||||||| base
-                let (j, v) = parse_with_r(&cfg, part.field(0), input, i)?;
-                builder.insert(part.field(0), v);
-=======
-                let (j, v) = parse_with_r(&cfg, part.field(0), input, i)?;
                 values.push(v);
->>>>>>> main
                 i = j;
             }
             parts = cell.field(1);
         }
-<<<<<<< branch
-        let Some(date) = builder.build(aw, &cfg) else {
-||||||| base
-        let Some(date) = builder.build(aw) else {
-=======
         let [year, month, day, hour, minute, second, offset] =
             values.try_into().expect("the format's seven modifiers");
         let leap = is_leap(&Exact::of(&year));
         if exact::bounded(&day) > days_in_month(leap, exact::bounded(&month)) {
->>>>>>> main
             return fail(i, "could not parse the date");
         }
         let date = PlainDate::mk(Int::from_obj(year), month, day);
@@ -1667,7 +1027,6 @@ pub(crate) fn iso8601_parse(format: &Obj, input: &str) -> Result<DateTime, Strin
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lean_types::lean_std::time::date_time::DateTimeApi as _;
 
     fn int(o: &Obj) -> i64 {
         Int::cast_ref(o).to_i64().unwrap()
@@ -1699,14 +1058,11 @@ mod tests {
             parse_offset("x", 0, Reason::Yes, Reason::No, true).unwrap_err(),
             (0, PErr::Other("expected: '-'".into()))
         );
-        // v4.37: `GMT` alone is UTC, and an offset id names its offset
+        // v4.37: `GMT` alone is UTC
         assert_eq!(
             parse_gmt_offset("GMT", 0, Reason::Optional).map(|(j, v)| (j, int(&v))),
             Ok((3, 0))
         );
-        assert_eq!(offset_of_zone_id("GMT+01:30:15"), Some(5415));
-        assert_eq!(offset_of_zone_id("-08:00"), Some(-28800));
-        assert_eq!(offset_of_zone_id("Europe/Paris"), None);
     }
 
     /// spec 002 FR29: names are tried in order, each only after the one before failed without
@@ -1768,186 +1124,6 @@ mod tests {
         );
     }
 
-    /// Modifier `tag` with a `Number` presentation of `padding` (a `Year`'s nullary presentations
-    /// are boxed the same way: any 0, two digits 1, four digits 2).
-    fn number(tag: u8, padding: usize) -> Obj {
-        Obj::new_ctor(tag, [Obj::boxed(padding)], 0).finish()
-    }
-
-    /// Modifier `tag` with a `Number ⊕ Text` presentation, `inl` of `padding`.
-    fn number_sum(tag: u8, padding: usize) -> Obj {
-        let inl = Obj::new_ctor(0, [Obj::boxed(padding)], 0).finish();
-        Obj::new_ctor(tag, [inl], 0).finish()
-    }
-
-    /// Modifier `tag` with an enumeration's presentation `v` (`Text`, `ZoneId`, `OffsetO`, …).
-    fn scalar(tag: u8, v: u8) -> Obj {
-        Obj::new_ctor(tag, [], 1).u8(0, v).finish()
-    }
-
-    /// `GenericFormat.parse` of `input` with the `FormatString` of `parts` (a literal for a `&str`
-    /// part), `DateFormat.enUS`'s week and its extended day periods: the date and zone as
-    /// `toLeanDateTimeWithZoneString` and the zone's name.
-    fn parsed(parts: Vec<Result<Obj, &str>>, input: &str) -> Result<(String, String), String> {
-        let string = parts.into_iter().rev().fold(Obj::boxed(0), |rest, p| {
-            let part = match p {
-                Ok(m) => Obj::new_ctor(1, [m], 0).finish(),
-                Err(s) => Obj::new_ctor(0, [LString::new(s).into_obj()], 0).finish(),
-            };
-            Obj::new_ctor(1, [part, rest], 0).finish()
-        });
-        let periods = [
-            "midnight",
-            "at night",
-            "in the morning",
-            "noon",
-            "in the afternoon",
-            "in the evening",
-        ];
-        let symbols = Obj::new_ctor(
-            0,
-            std::array::from_fn::<Obj, 25, _>(|k| {
-                if k == 22 {
-                    periods
-                        .iter()
-                        .map(|s| LString::new(s))
-                        .collect::<LArray<LString>>()
-                        .into_obj()
-                } else {
-                    Obj::boxed(0)
-                }
-            }),
-            0,
-        )
-        .finish();
-        // `firstDayOfWeek` Sunday (tag 6), `minimalDaysInFirstWeek` 1
-        let dateformat = Obj::new_ctor(0, [Obj::boxed(1), symbols], 1)
-            .u8(0, 6)
-            .finish();
-        let config = Obj::new_ctor(0, [dateformat], 1).u8(0, 0).finish();
-        let format = Obj::new_ctor(0, [config, string], 0).finish();
-        let date = generic_parse(&format, None, input)?;
-        Ok((
-            super::super::format::to_lean_date_time_with_zone_string(date.clone())
-                .as_str()
-                .to_string(),
-            date.timezone().name().as_str().to_string(),
-        ))
-    }
-
-    /// spec 036 FR5: `GenericFormat.parse` at Lean v4.37, each answer stock Lean v4.37.0's
-    /// (tests/lean/compat/v4_37/std_time_format_basic.lean): adjacent numeric fields split a run of
-    /// digits, a signed four-letter year reads past four digits, the week-based year places the week
-    /// fields and a month and day, a day of the year, the night's marker by the hour, `k` 24 as
-    /// midnight, and the offset of an offset-only zone id.
-    #[test]
-    fn dates_parse_as_lean_v4_37_parses_them() {
-        let date = |s: &str| Ok((format!("{s}T00:00:00.000000000Z"), "+00:00".to_string()));
-        let ymd = || vec![Ok(number_sum(4, 2)), Err("-"), Ok(number(6, 2))];
-        let u_md = |input: &str| {
-            parsed(
-                vec![Ok(number(1, 0)), Ok(number_sum(4, 2)), Ok(number(6, 2))],
-                input,
-            )
-        };
-        assert_eq!(u_md("20261214"), date("2026-12-14"));
-        assert_eq!(u_md("123451214"), date("+12345-12-14"));
-        assert_eq!(
-            u_md("1214"),
-            Err("offset 3: need a natural number in the interval of 1 to 12".into())
-        );
-        let four = |tag: u8, input: &str| {
-            let mut parts = vec![Ok(number(tag, 2)), Err("-")];
-            parts.extend(ymd());
-            parsed(parts, input)
-        };
-        assert_eq!(four(1, "+12345-01-02"), date("+12345-01-02"));
-        assert_eq!(four(1, "-0044-03-15"), date("-0044-03-15"));
-        assert_eq!(
-            four(2, "-1234-01-01"),
-            Err("offset 0: condition not satisfied".into())
-        );
-        assert_eq!(four(9, "2025-12-31"), date("2024-12-31"));
-        let week = |input: &str, weekday: bool| {
-            let mut parts = vec![Ok(number(9, 2)), Err("-W"), Ok(number(10, 2))];
-            if weekday {
-                parts.extend([Err("-"), Ok(number_sum(13, 1))]);
-            }
-            parsed(parts, input)
-        };
-        assert_eq!(week("2026-W51-2", true), date("2026-12-14"));
-        assert_eq!(week("2026-W01", false), date("2025-12-28"));
-        assert_eq!(
-            week("2026-W53", false),
-            Err("offset 8: could not parse the date".into())
-        );
-        let ordinal =
-            |input: &str| parsed(vec![Ok(number(1, 2)), Err("-"), Ok(number(3, 3))], input);
-        assert_eq!(ordinal("2024-366"), date("2024-12-31"));
-        assert_eq!(
-            ordinal("2023-366"),
-            Err("offset 8: could not parse the date".into())
-        );
-        let time = |s: &str| {
-            Ok((
-                format!("0000-01-01T{s}:00.000000000Z"),
-                "+00:00".to_string(),
-            ))
-        };
-        let night = |input: &str| {
-            parsed(
-                vec![
-                    Ok(number(19, 2)),
-                    Err(":"),
-                    Ok(number(23, 2)),
-                    Err(" "),
-                    Ok(scalar(18, 0)),
-                ],
-                input,
-            )
-        };
-        assert_eq!(night("10:00 at night"), time("22:00"));
-        assert_eq!(night("02:00 at night"), time("02:00"));
-        assert_eq!(
-            parsed(
-                vec![Ok(number(21, 2)), Err(":"), Ok(number(23, 2))],
-                "24:00"
-            ),
-            time("00:00")
-        );
-        let zoned = |zone: Obj, input: &str| {
-            let mut parts = vec![Ok(number(1, 2)), Err("-")];
-            parts.extend(ymd());
-            parts.extend([Err(" "), Ok(zone)]);
-            parsed(parts, input)
-        };
-        let at = |offset: &str, name: &str| {
-            Ok((
-                format!("2026-01-01T00:00:00.000000000{offset}"),
-                name.to_string(),
-            ))
-        };
-        assert_eq!(
-            zoned(scalar(29, 2), "2026-01-01 GMT+05:30"),
-            at("+05:30", "GMT+05:30")
-        );
-        assert_eq!(
-            zoned(scalar(29, 2), "2026-01-01 Greenwich Mean Time"),
-            at("Z", "Greenwich Mean Time")
-        );
-        assert_eq!(
-            zoned(scalar(30, 0), "2026-01-01 -08:00"),
-            at("-08:00", "-08:00")
-        );
-        assert_eq!(
-            zoned(scalar(32, 0), "2026-01-01 GMT+1:30:15"),
-            at("+01:30:15", "+01:30:15")
-        );
-        assert_eq!(
-            zoned(scalar(34, 2), "2026-01-01 +01:30:15"),
-            at("+01:30:15", "+01:30:15")
-        );
-    }
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

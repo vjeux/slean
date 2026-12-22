@@ -1,22 +1,8 @@
-<<<<<<< branch
-//! Port of Lean v4.37.0's `getConstInfo`/`getAsyncConstInfo` (`src/Lean/MonadEnv.lean`) and the
-//! unknown-constant error they throw (`throwUnknownConstant`, `mkUnknownIdentifierMessage`,
-//! `src/Lean/Exception.lean`; Copyright Microsoft Corporation, Apache 2.0), generic over every
-//! monad lifting `MonadEnv` from `CoreM` ([`TraceM`]): one Rust implementation for the ports that
-//! call compiled specializations of them.
-||||||| base
-//! Port of Lean v4.36.0's `getConstInfo`/`getAsyncConstInfo` (`src/Lean/MonadEnv.lean`) and the
-//! unknown-constant error they throw (`throwUnknownConstant`, `mkUnknownIdentifierMessage`,
-//! `src/Lean/Exception.lean`; Copyright Microsoft Corporation, Apache 2.0), generic over every
-//! monad lifting `MonadEnv` from `CoreM` ([`TraceM`]): one Rust implementation for the ports that
-//! call compiled specializations of them.
-=======
-//! Port of Lean v4.36.0's `throwError`/`throwErrorAt` (`src/Lean/Exception.lean`),
+//! Port of Lean v4.37.0's `throwError`/`throwErrorAt` (`src/Lean/Exception.lean`),
 //! `getConstInfo`/`getAsyncConstInfo` (`src/Lean/MonadEnv.lean`) and the unknown-constant error
 //! they throw (`throwUnknownConstant`, `mkUnknownIdentifierMessage`, `src/Lean/Exception.lean`;
 //! Copyright Microsoft Corporation, Apache 2.0): one Rust implementation for the ports that call
 //! compiled specializations of them.
->>>>>>> main
 //!
 //! Generic over every monad ([`LogM`]): the handle's type decides the `AddErrorMessageContext`
 //! instance, as Lean's instance resolution does. `TermElabM` and `CommandElabM` add the macro

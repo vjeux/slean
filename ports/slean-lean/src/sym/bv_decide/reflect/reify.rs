@@ -2465,25 +2465,6 @@ fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>
     {
         let (e, mask, pattern) = (e.clone(), mask.clone(), fun_pattern.clone());
         super::basic::modify_theory_state(m.inner_mut(), move |ts| {
-<<<<<<< branch
-            let fs = ts.fun_state().clone();
-            let atoms = fs.atoms().clone().push(FunAtom::mk(e, is_bool_atom));
-            let masks = fs.masks().clone().push(mask);
-            let patterns = fs.patterns().clone().push(pattern);
-            ts.with_fun_state(
-                fs.with_atoms(atoms)
-                    .with_masks(masks)
-                    .with_patterns(patterns),
-||||||| base
-            let fs = ts.fun_state().clone();
-            let atoms = fs.atoms().clone().push(FunAtom::mk(e, is_bool_atom));
-            let masks = fs.masks().clone().push(mask);
-            let patterns = fs.patterns().clone().push(pattern);
-            lean_types::lean::meta::tactic::bv_decide::reflect::basic::TheoryState::mk(
-                fs.with_atoms(atoms)
-                    .with_masks(masks)
-                    .with_patterns(patterns),
-=======
             // The function state taken out of the theory state (which is it), each column
             // pushed in place.
             lean_types::lean::meta::tactic::bv_decide::reflect::basic::TheoryState::mk(
@@ -2491,7 +2472,6 @@ fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>
                     .update_atoms(|a| a.push(FunAtom::mk(e, is_bool_atom)))
                     .update_masks(|a| a.push(mask))
                     .update_patterns(|a| a.push(pattern)),
->>>>>>> main
             )
         });
     }

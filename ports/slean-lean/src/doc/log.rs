@@ -1,22 +1,8 @@
-<<<<<<< branch
-//! Port of Lean v4.37.0's `throwError` and `throwErrorAt` (`src/Lean/Exception.lean`, Copyright
-//! Microsoft Corporation, Apache 2.0) through each monad's `AddErrorMessageContext`, at the monads
-//! the docstring elaborator throws from (`DocM`, `TermElabM`, `MetaM`, `CoreM`), with the
-//! unknown-constant and nested-error messages; logging and `getConstInfo` are runtime's one Rust
-//! implementation (`crate::core::rt::log`, `crate::core::rt::monad_env`), re-exported here.
-||||||| base
-//! Port of Lean v4.36.0's `throwError` and `throwErrorAt` (`src/Lean/Exception.lean`, Copyright
-//! Microsoft Corporation, Apache 2.0) through each monad's `AddErrorMessageContext`, at the monads
-//! the docstring elaborator throws from (`DocM`, `TermElabM`, `MetaM`, `CoreM`), with the
-//! unknown-constant and nested-error messages; logging and `getConstInfo` are runtime's one Rust
-//! implementation (`crate::core::rt::log`, `crate::core::rt::monad_env`), re-exported here.
-=======
 //! The docstring elaborator's messages: `nestedExceptionToMessageData` and
-//! `throwErrorWithNestedErrors` (Lean v4.36.0's `src/Lean/Elab/Util.lean`, Copyright Microsoft
+//! `throwErrorWithNestedErrors` (Lean v4.37.0's `src/Lean/Elab/Util.lean`, Copyright Microsoft
 //! Corporation, Apache 2.0). `throwError`, `getConstInfo` and logging at its monads (`DocM`,
 //! `TermElabM`, `MetaM`, `CoreM`) are runtime's one Rust implementation (`crate::core::rt::monad_env`,
 //! `crate::core::rt::log`), re-exported here.
->>>>>>> main
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
 use crate::core::rt::trace::TraceM;

@@ -1559,18 +1559,6 @@ pub fn do_mk_spec_ext_mk_initial(initial: lean_obj::Obj) -> lean_obj::Obj {
 
 pub mod exports {
     use super::*;
-<<<<<<< branch
-    pub use super::{
-        do_mk_spec_ext_export, do_mk_spec_ext_finalize, do_mk_spec_ext_mk_initial,
-        do_mk_spec_ext_of_olean_entry, mk_spec_ext_export, mk_spec_ext_finalize,
-        mk_spec_ext_mk_initial, mk_spec_ext_of_olean_entry,
-    };
-||||||| base
-    pub use super::{
-        do_mk_spec_ext_export, do_mk_spec_ext_finalize, mk_spec_ext_export, mk_spec_ext_finalize,
-    };
-=======
->>>>>>> main
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecTheorems.insert")]
     pub fn do_spec_theorems_insert(

@@ -746,17 +746,9 @@ fn with_options_meta<T>(
         .to_cold()
         .clone()
         .with_options(options)
-<<<<<<< branch
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let ctx =
         lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags);
-||||||| base
-        .with_max_rec_depth(Nat::small(max_rec_depth));
-    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
-=======
-        .with_max_rec_depth(max_rec_depth);
-    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
->>>>>>> main
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
 }
@@ -801,17 +793,9 @@ pub(crate) fn with_options_compiler<T>(
         .to_cold()
         .clone()
         .with_options(options)
-<<<<<<< branch
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let ctx =
         lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags);
-||||||| base
-        .with_max_rec_depth(Nat::small(max_rec_depth));
-    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
-=======
-        .with_max_rec_depth(max_rec_depth);
-    let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
->>>>>>> main
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
 }

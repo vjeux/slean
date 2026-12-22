@@ -1497,19 +1497,9 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             }
             r!(Ok(rfl()))
         }
-<<<<<<< branch
-        ("BitVec.append", 4) => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
-        ("BitVec.shiftLeft", 3) => r!(eval_bv_shift_left(d, cfg, &bvt(&x[0]), &x[1], &x[2])),
-        ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(
-||||||| base
-        ("BitVec.append", 4) => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
-        ("BitVec.shiftLeft", 3) => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
-        ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(
-=======
         (4, "BitVec.append") => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
-        (3, "BitVec.shiftLeft") => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
+        (3, "BitVec.shiftLeft") => r!(eval_bv_shift_left(d, cfg, &bvt(&x[0]), &x[1], &x[2])),
         (3, "BitVec.ushiftRight") => r!(bv_nat_bv(
->>>>>>> main
             d,
             cfg,
             &bvt(&x[0]),
@@ -1681,17 +1671,9 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Nat(v)))
         }
-<<<<<<< branch
-        ("USize.toNat", 1) => r!(eval_usize_to_nat(d, &x[0])),
-        ("UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat", 1) => {
-            let ty = match head.as_str() {
-||||||| base
-        ("UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat", 1) => {
-            let ty = match head.as_str() {
-=======
+        (1, "USize.toNat") => r!(eval_usize_to_nat(d, &x[0])),
         (1, "UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat") => {
             let ty = match head {
->>>>>>> main
                 "UInt8.toNat" => U8,
                 "UInt16.toNat" => U16,
                 "UInt32.toNat" => U32,

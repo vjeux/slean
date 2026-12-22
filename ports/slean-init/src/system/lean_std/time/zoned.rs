@@ -13,70 +13,22 @@ use lean_types::lean_std::time::zoned::zone_rules::{
 };
 use lean_types::{Option, OptionApi as _};
 
-<<<<<<< branch
-fn int(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-/// `Std.Time.TimeZone.Offset.toIsoString offset colon` (Lean v4.37.0): `±HH:MM`, then `:SS` when the
-/// seconds are not zero, the parts separated by colons only when `colon` is set.
-pub(crate) fn iso_offset(seconds: i128, colon: bool) -> String {
-    let (sign, t) = if seconds >= 0 {
-        ("+", seconds)
-    } else {
-        ("-", -seconds)
-    };
-    let pad = |v: i128| {
-        if v < 10 {
-            format!("0{v}")
-        } else {
-            v.to_string()
-        }
-    };
-    let sep = if colon { ":" } else { "" };
-    let hour_minute = format!("{sign}{}{sep}{}", pad(t / 3600), pad(t % 3600 / 60));
-    if t % 60 == 0 {
-        hour_minute
-    } else {
-        format!("{hour_minute}{sep}{}", pad(t % 60))
-    }
-||||||| base
-fn int(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-/// `Std.Time.TimeZone.Offset.toIsoString offset true`: `±HH:MM`.
-fn iso_offset(seconds: i128) -> String {
-    let (sign, t) = if seconds >= 0 {
-        ("+", seconds)
-    } else {
-        ("-", -seconds)
-    };
-    let hour = t.div_euclid(3600);
-    let minute = (t % 3600).div_euclid(60);
-    let pad = |v: i128| {
-        if v < 10 {
-            format!("0{v}")
-        } else {
-            v.to_string()
-        }
-    };
-    format!("{sign}{}:{}", pad(hour), pad(minute))
-=======
-/// `Std.Time.TimeZone.Offset.toIsoString offset true`: `±HH:MM`, the hours of the whole offset.
-fn iso_offset(seconds: &Exact) -> String {
+/// `Std.Time.TimeZone.Offset.toIsoString offset colon` (Lean v4.37.0): `±HH:MM`, the hours of the
+/// whole offset, then `:SS` when the seconds are not zero, the parts separated by colons only when
+/// `colon` is set.
+pub(crate) fn iso_offset(seconds: &Exact, colon: bool) -> String {
     let (neg, t) = seconds.sign_and_magnitude();
     let sign = if neg { "-" } else { "+" };
-    format!(
-        "{sign}{:0>2}:{:02}",
+    let sep = if colon { ":" } else { "" };
+    let hour_minute = format!(
+        "{sign}{:0>2}{sep}{:02}",
         t.ediv(3600).to_string(),
         t.emod(3600) / 60
-    )
->>>>>>> main
+    );
+    match t.emod(60) {
+        0 => hour_minute,
+        s => format!("{hour_minute}{sep}{s:02}"),
+    }
 }
 
 /// `transitionUtcSeconds rule year wallOffset` (private): the UTC second of `rule`'s transition in
@@ -103,13 +55,7 @@ pub fn fixed_offset_zone(
     identifier: Option<LString>,
     abbreviation: Option<LString>,
 ) -> ZoneRules {
-<<<<<<< branch
-    let iso = || LString::new(&iso_offset(int(second.as_obj()), true));
-||||||| base
-    let iso = || LString::new(&iso_offset(int(second.as_obj())));
-=======
-    let iso = || LString::new(&iso_offset(&Exact::of(second.as_obj())));
->>>>>>> main
+    let iso = || LString::new(&iso_offset(&Exact::of(second.as_obj()), true));
     let abbreviation = abbreviation.get().cloned().unwrap_or_else(iso);
     let identifier = identifier.get().cloned().unwrap_or_else(iso);
     let ltt = LocalTimeType::mk(
@@ -153,26 +99,14 @@ mod tests {
             .as_str()
             .to_string()
         };
-        let iso_offset = |s: i64| super::iso_offset(&s.into());
+        let iso_offset = |s: i64| super::iso_offset(&s.into(), true);
         assert_eq!(iso(-(9 * 3600 + 30 * 60), false), "-0930");
         assert_eq!(iso(14 * 3600, true), "+14:00");
-<<<<<<< branch
         assert_eq!(iso(-(5400 + 15), false), "-013015");
-        assert_eq!(super::iso_offset(0, true), "+00:00");
-        assert_eq!(super::iso_offset(-8 * 3600, true), "-08:00");
-        assert_eq!(super::iso_offset(5 * 3600 + 45 * 60, true), "+05:45");
-        assert_eq!(super::iso_offset(-(3600 + 1), true), "-01:00:01");
-||||||| base
-        assert_eq!(super::iso_offset(0), "+00:00");
-        assert_eq!(super::iso_offset(-8 * 3600), "-08:00");
-        assert_eq!(super::iso_offset(5 * 3600 + 45 * 60), "+05:45");
-        assert_eq!(super::iso_offset(-(3600 + 1)), "-01:00");
-=======
         assert_eq!(iso_offset(0), "+00:00");
         assert_eq!(iso_offset(-8 * 3600), "-08:00");
         assert_eq!(iso_offset(5 * 3600 + 45 * 60), "+05:45");
-        assert_eq!(iso_offset(-(3600 + 1)), "-01:00");
->>>>>>> main
+        assert_eq!(iso_offset(-(3600 + 1)), "-01:00:01");
     }
 }
 
@@ -180,15 +114,7 @@ mod tests {
 /// colons.
 #[lean_obj::lean_export("Std.Time.TimeZone.Offset.toIsoString", boxed)]
 pub fn offset_to_iso_string(offset: Offset, colon: bool) -> LString {
-<<<<<<< branch
-    LString::new(&iso_offset(int(offset.as_obj()), colon))
-||||||| base
-    let s = iso_offset(int(offset.as_obj()));
-    LString::new(&if colon { s } else { s.replacen(':', "", 1) })
-=======
-    let s = iso_offset(&Exact::of(offset.as_obj()));
-    LString::new(&if colon { s } else { s.replacen(':', "", 1) })
->>>>>>> main
+    LString::new(&iso_offset(&Exact::of(offset.as_obj()), colon))
 }
 
 /// `Std.Time.TimeZone.TransitionSpec.toEpochDay spec year`: the epoch day of the spec's

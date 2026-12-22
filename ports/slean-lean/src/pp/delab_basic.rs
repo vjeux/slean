@@ -1386,16 +1386,8 @@ fn core_ctx_with_options(
         .to_cold()
         .clone()
         .with_options(options)
-<<<<<<< branch
-        .with_max_rec_depth(Nat::small(max_rec_depth));
-    lean_types::lean::core_m::ContextApi::with_option_flags(
-||||||| base
-        .with_max_rec_depth(Nat::small(max_rec_depth));
-    lean_types::compat::core_ctx_with_option_flags(
-=======
         .with_max_rec_depth(max_rec_depth);
-    lean_types::compat::core_ctx_with_option_flags(
->>>>>>> main
+    lean_types::lean::core_m::ContextApi::with_option_flags(
         crate::core::rt::core_m::copy_of(ctx).with_to_cold(cold),
         flags,
     )

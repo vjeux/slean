@@ -204,23 +204,11 @@ pub struct Diagnostics {
     ctor = "_private.Lean.Environment.0.Lean.Kernel.Environment.mk"
 )]
 pub struct KernelEnvironment {
-<<<<<<< branch
-    constants: crate::lean::const_map::ConstMap,
-||||||| base
-    constants: crate::lean::data::s_map::SMap<
-        crate::init::prelude::Name,
-        crate::lean::declaration::ConstantInfo,
-    >,
-=======
     /// Every constant, its proof or value among it: whoever reads one records the read (spec 031
     /// FR88, spec 043 FR5: slean-lean's `kernel_find` and `constants_up_to`, the kernel's loader),
     /// or has no recording to keep.
     #[lean("constants")]
-    constants_unrecorded: crate::lean::data::s_map::SMap<
-        crate::init::prelude::Name,
-        crate::lean::declaration::ConstantInfo,
-    >,
->>>>>>> main
+    constants_unrecorded: crate::lean::const_map::ConstMap,
     quot_init: bool,
     diagnostics: Diagnostics,
     imported_extra_consts: crate::lean::const_trie::ImportedConsts<lean_obj::Obj>,

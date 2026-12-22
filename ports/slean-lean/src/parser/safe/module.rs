@@ -254,58 +254,20 @@ pub fn parse_command(
                 }
             }
         }
-<<<<<<< branch
-    }
-    // `if let some startPos := mps.leadingStartPos? then (stx, _) := setLeadingStart stx startPos`:
-    // the header was empty, so the first token's leading whitespace is anchored at the start of the
-    // region.
-    let stx = match mps.leading_start_pos_q().get() {
-        Some(start) => set_leading_start(stx, start.clone()).0,
-        None => stx,
-    };
-    // `{ pos, recovering, leadingStartPos? := none }`
-    (
-        stx,
-        ModuleParserState::mk(p, recovering, LOption::none()),
-        messages,
-    )
-}
-
-/// The kind name of a module node, for callers outside.
-pub fn module_kind() -> Name {
-    b::name(&["Lean", "Parser", "Module", "module"])
-||||||| base
-    }
-    // An empty header leaves the first token's leading whitespace to the first command (v4.37:
-    // anchored at `leadingStartPos?`; up to v4.36 at the start of the file, `hasLeading`).
-    let stx = match lean_types::compat::module_parser_state_leading_start(mps) {
-        Some(start) => set_leading_start(stx, start).0,
-        None => stx,
-    };
-    (
-        stx,
-        lean_types::compat::module_parser_state_mk(p, recovering, None),
-        messages,
-    )
-}
-
-/// The kind name of a module node, for callers outside.
-pub fn module_kind() -> Name {
-    b::name(&["Lean", "Parser", "Module", "module"])
-=======
-        // An empty header leaves the first token's leading whitespace to the first command (v4.37:
-        // anchored at `leadingStartPos?`; up to v4.36 at the start of the file, `hasLeading`).
-        let stx = match lean_types::compat::module_parser_state_leading_start(mps) {
-            Some(start) => set_leading_start(stx, start).0,
+        // `if let some startPos := mps.leadingStartPos? then (stx, _) := setLeadingStart stx startPos`:
+        // the header was empty, so the first token's leading whitespace is anchored at the start of
+        // the region.
+        let stx = match mps.leading_start_pos_q().get() {
+            Some(start) => set_leading_start(stx, start.clone()).0,
             None => stx,
         };
+        // `{ pos, recovering, leadingStartPos? := none }`
         (
             stx,
-            lean_types::compat::module_parser_state_mk(p, recovering, None),
+            ModuleParserState::mk(p, recovering, LOption::none()),
             messages,
         )
     })
->>>>>>> main
 }
 
 /// `mkError ref msg` of `parseHeader`: an error spanning `ref`.

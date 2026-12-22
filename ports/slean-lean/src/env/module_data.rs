@@ -392,15 +392,7 @@ fn write_module_parts(
         Ok(Obj::boxed(0))
     } else {
         let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
-<<<<<<< branch
-        crate::reuse::cross::note_exports(&data);
-        save_module_data(&fname, &main, &setup_tries(&data))
-||||||| base
-        crate::reuse::cross::note_exports(&data);
-        save_module_data(&fname, &main, &data)
-=======
-        save_module_data_own(&fname, &main, &data)
->>>>>>> main
+        save_module_data_own(&fname, &main, &setup_tries(&data))
     }
 }
 
@@ -434,17 +426,8 @@ pub(crate) fn setup_tries(data: &ModuleData) -> ModuleData {
 )]
 pub fn save_module_data_parts(
     m: &Name,
-    parts: impl std::borrow::Borrow<LArray<Prod<FilePath, ModuleData>>>,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
-<<<<<<< branch
-    let parts: Vec<(FilePath, ModuleData)> = parts
-        .borrow()
-        .iter()
-        .map(|p| (p.fst().clone(), setup_tries(p.snd())))
-        .collect();
-||||||| base
-    #[allow(unreachable_code)]
-=======
     slean_rt::observe::outside();
     save_module_data_parts_own(m, parts)
 }
@@ -454,12 +437,10 @@ pub(crate) fn save_module_data_parts_own(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
-    #[allow(unreachable_code)]
->>>>>>> main
     let mut cs: LOption<Obj> = LOption::none();
-    for (fname, data) in &parts {
-        // `unsafe CompactedRegion.save fname mod data #[] cs`
-        let c = region::save(fname, m, data, &LArray::new(), cs, 0)?;
+    for p in parts.iter() {
+        // `unsafe CompactedRegion.save fname mod data.setupTries #[] cs`
+        let c = region::save(p.fst(), m, &setup_tries(p.snd()), &LArray::new(), cs, 0)?;
         cs = LOption::some(c);
     }
     Ok(Obj::boxed(0))
@@ -2679,231 +2660,7 @@ fn extendable(base: &LeanEnvironment, parts: &ImportParts, is_module: bool) -> O
     if local(private) || local(public) {
         return declined(format_args!("local constants"));
     }
-<<<<<<< branch
     Some(())
-||||||| base
-    let mut private_map = private.constants().map1().clone();
-    let mut public_map = public.constants().map1().clone();
-    let mut const2mod = private.const2_mod_idx().clone();
-    // Each map as the cold import builds it, entry for entry and bucket for bucket (a fold over
-    // one, `exact?`'s, visits its entries in that order): `base`'s has as many buckets as the cold
-    // import gives a map of all the constants (`(n * 4 / 3).next_power_of_two()`), so that no
-    // insert resizes it, and an insert puts its entry first in its bucket, as the cold map holds
-    // each module's entries before the earlier modules'.
-    let count = |ds: &mut dyn Iterator<Item = &ModuleData>| -> usize {
-        ds.map(|d| d.const_names().len()).sum()
-    };
-    let num_private = count(&mut parts.module_data.iter());
-    let num_extra: usize = parts
-        .ir_data
-        .iter()
-        .map(|d| d.extra_const_names().len())
-        .sum();
-    let num_public = count(&mut parts.public_data.iter());
-    let buckets = |n: usize| (n * 4 / 3).next_power_of_two();
-    let same =
-        |m: &Obj, n: usize| slean_rt::containers::hash_map::raw::num_buckets(m) == buckets(n);
-    if !same(private_map.as_obj(), num_private)
-        || !same(const2mod.as_obj(), num_private + num_extra)
-        || (is_module && !same(public_map.as_obj(), num_public))
-    {
-        // A map of the whole import has more buckets than the base's (a base made for a smaller
-        // import, its maps sized for it): inserting into the base's would lay entries out in
-        // other buckets than the cold import's, so its maps are built as the cold import builds
-        // them, the rest still extended (1,085 of 1,155 extensions on the Mathlib.Order cone
-        // were declined for this, each importing cold)
-        slean_base::logln!(
-            "env-loader",
-            "extend: the constant maps are built for {num_private} constants"
-        );
-        return Some(Extended::Rebuild);
-    }
-    for (j, (d, ir)) in parts
-        .module_data
-        .iter()
-        .zip(&parts.ir_data)
-        .enumerate()
-        .skip(nb)
-    {
-        let idx = Nat::small(j);
-        for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-            // a constant an earlier module defines too, settled as the cold import settles it
-            // (`finalizeImport`, slean-olean-abi's `resolve`): replaced by this copy when it
-            // subsumes the first (`subsumesInfo`, reading the map as it stands), kept when the
-            // first subsumes it, else the import's error, which the cold import reports (a
-            // realized `congr_simp` or `_simp_N` lemma two modules hold was 40 declines a build)
-            match private_map.get(n).cloned() {
-                Some(prev) => {
-                    if subsumes_info(&private_map, c.clone(), &prev) {
-                        private_map = private_map.insert(n.clone(), c.clone());
-                    } else if !subsumes_info(&private_map, prev, c) {
-                        return declined(format_args!("{} defined twice", name_string(n)));
-                    }
-                }
-                None => private_map = private_map.insert(n.clone(), c.clone()),
-            }
-            const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
-        }
-        for n in ir.extra_const_names().iter() {
-            const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
-        }
-    }
-    if is_module {
-        let exported = |m: &&ImportedModule| m.to_effective_import().to_import().is_exported();
-        for d in parts.modules[nb..]
-            .iter()
-            .filter(exported)
-            .filter_map(public_module)
-        {
-            for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-                // (the cold import's rule, without its error: the private map has it)
-                match public_map.get(n).cloned() {
-                    Some(prev) => {
-                        if subsumes_info(&public_map, c.clone(), &prev) {
-                            public_map = public_map.insert(n.clone(), c.clone());
-                        }
-                    }
-                    None => public_map = public_map.insert(n.clone(), c.clone()),
-                }
-            }
-        }
-    }
-    Some(Extended::Maps((const2mod, private_map, public_map)))
-}
-
-/// What [`extended_const_maps`] makes of a base's constant maps.
-enum Extended {
-    /// The base's maps with the other modules' constants.
-    Maps(ConstMaps),
-    /// The maps to build as the cold import builds them ([`cold_const_maps`]).
-    Rebuild,
-=======
-    let mut private_map = private.constants_unrecorded().map1().clone();
-    let mut public_map = public.constants_unrecorded().map1().clone();
-    let mut const2mod = private.const2_mod_idx().clone();
-    // Each map as the cold import builds it, entry for entry and bucket for bucket (a fold over
-    // one, `exact?`'s, visits its entries in that order): `base`'s has as many buckets as the cold
-    // import gives a map of all the constants (`(n * 4 / 3).next_power_of_two()`), so that no
-    // insert resizes it, and an insert puts its entry first in its bucket, as the cold map holds
-    // each module's entries before the earlier modules'.
-    let count = |ds: &mut dyn Iterator<Item = &ModuleData>| -> usize {
-        ds.map(|d| d.const_names().len()).sum()
-    };
-    let num_private = count(&mut parts.module_data.iter());
-    let num_extra: usize = parts
-        .ir_data
-        .iter()
-        .map(|d| d.extra_const_names().len())
-        .sum();
-    let num_public = count(&mut parts.public_data.iter());
-    let buckets = |n: usize| (n * 4 / 3).next_power_of_two();
-    let same =
-        |m: &Obj, n: usize| slean_rt::containers::hash_map::raw::num_buckets(m) == buckets(n);
-    if !same(private_map.as_obj(), num_private)
-        || !same(const2mod.as_obj(), num_private + num_extra)
-        || (is_module && !same(public_map.as_obj(), num_public))
-    {
-        // A map of the whole import has more buckets than the base's (a base made for a smaller
-        // import, its maps sized for it): inserting into the base's would lay entries out in
-        // other buckets than the cold import's, so its maps are built as the cold import builds
-        // them, the rest still extended (1,085 of 1,155 extensions on the Mathlib.Order cone
-        // were declined for this, each importing cold)
-        slean_base::logln!(
-            "env-loader",
-            "extend: the constant maps are built for {num_private} constants"
-        );
-        return Some(Extended::Rebuild);
-    }
-    let mut taken = slean_olean_abi::import::taken_in(const2mod.as_obj().addr())
-        .map_or_else(Vec::new, |t| t.to_vec());
-    // `n`, module `j`'s at `at` among its constants or its IR's names, is another module's
-    // ([`slean_olean_abi::import::Taken`]): `const2ModIdx` had it before
-    let mut take = |const2mod: &HashMap<Name, Nat>, n: &Name, j: usize, ir: bool, at: usize| {
-        let by = const2mod.get(n).and_then(|i| i.to_u64())? as usize;
-        let constant_there = || {
-            let there = parts.module_data.get(by).map(|d| d.const_names());
-            there.is_some_and(|names| names.iter().any(|m| m == n))
-        };
-        if by != j && (ir || !constant_there()) {
-            taken.push(slean_olean_abi::import::Taken {
-                module: j as u32,
-                ir,
-                at: at as u32,
-                by: by as u32,
-            });
-        }
-        Some(())
-    };
-    for (j, (d, ir)) in parts
-        .module_data
-        .iter()
-        .zip(&parts.ir_data)
-        .enumerate()
-        .skip(nb)
-    {
-        let idx = Nat::small(j);
-        let mut names = const2mod.size();
-        for (at, (n, c)) in d.const_names().iter().zip(d.constants().iter()).enumerate() {
-            // a constant an earlier module defines too, settled as the cold import settles it
-            // (`finalizeImport`, slean-olean-abi's `resolve`): replaced by this copy when it
-            // subsumes the first (`subsumesInfo`, reading the map as it stands), kept when the
-            // first subsumes it, else the import's error, which the cold import reports (a
-            // realized `congr_simp` or `_simp_N` lemma two modules hold was 40 declines a build)
-            match private_map.get(n).cloned() {
-                Some(prev) => {
-                    if subsumes_info(&private_map, c.clone(), &prev) {
-                        private_map = private_map.insert(n.clone(), c.clone());
-                    } else if !subsumes_info(&private_map, prev, c) {
-                        return declined(format_args!("{} defined twice", name_string(n)));
-                    }
-                }
-                None => private_map = private_map.insert(n.clone(), c.clone()),
-            }
-            const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
-            if const2mod.size() == names {
-                take(&const2mod, n, j, false, at);
-            }
-            names = const2mod.size();
-        }
-        for (at, n) in ir.extra_const_names().iter().enumerate() {
-            const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
-            if const2mod.size() == names {
-                take(&const2mod, n, j, true, at);
-            }
-            names = const2mod.size();
-        }
-    }
-    slean_olean_abi::import::note_taken(const2mod.as_obj().addr(), taken);
-    if is_module {
-        let exported = |m: &&ImportedModule| m.to_effective_import().to_import().is_exported();
-        for d in parts.modules[nb..]
-            .iter()
-            .filter(exported)
-            .filter_map(public_module)
-        {
-            for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-                // (the cold import's rule, without its error: the private map has it)
-                match public_map.get(n).cloned() {
-                    Some(prev) => {
-                        if subsumes_info(&public_map, c.clone(), &prev) {
-                            public_map = public_map.insert(n.clone(), c.clone());
-                        }
-                    }
-                    None => public_map = public_map.insert(n.clone(), c.clone()),
-                }
-            }
-        }
-    }
-    Some(Extended::Maps((const2mod, private_map, public_map)))
-}
-
-/// What [`extended_const_maps`] makes of a base's constant maps.
-enum Extended {
-    /// The base's maps with the other modules' constants.
-    Maps(ConstMaps),
-    /// The maps to build as the cold import builds them ([`cold_const_maps`]).
-    Rebuild,
->>>>>>> main
 }
 
 /// The rest of `finalizeImport`, from the import's parts and constant maps: the extensions' initial

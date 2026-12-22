@@ -533,19 +533,9 @@ pub fn facts(
     // with this one, and is not walked through them again (most of the walk's objects otherwise).
     let mut shared = Vec::new();
     for kenv in [env.base().private(), env.base().public()] {
-<<<<<<< branch
-        seen.insert(kenv.constants().as_obj().addr());
-        seen.insert(kenv.imported_extra_consts().as_obj().addr());
-        seen.insert(kenv.header().as_obj().addr());
-||||||| base
-        seen.insert(kenv.constants().as_obj().addr());
-        seen.insert(kenv.const2_mod_idx().as_obj().addr());
-        seen.insert(kenv.header().as_obj().addr());
-=======
         shared.push(kenv.constants_unrecorded().as_obj().addr());
-        shared.push(kenv.const2_mod_idx().as_obj().addr());
+        shared.push(kenv.imported_extra_consts().as_obj().addr());
         shared.push(kenv.header().as_obj().addr());
->>>>>>> main
     }
     let states: Vec<Obj> = env.base().private().extensions().iter().cloned().collect();
     let found = slots_to_refresh(
