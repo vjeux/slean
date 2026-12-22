@@ -652,7 +652,7 @@ pub fn eval_norm_cast0(
 ) -> crate::tactic::runtime::TacticResult<()> {
     use crate::tactic::syntax;
     use lean_types::lean::elab::tactic::location::LocationView;
-    if !syntax::is_of_kind(stx, K_NORM_CAST0.get()) || syntax::num_args(stx) != 3 {
+    if !syntax::is_of_kind(stx, K_NORM_CAST0.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
     let loc_opt = syntax::arg(stx, 2);
@@ -904,7 +904,6 @@ pub mod exports {
         super::elab_add_elim(c, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.prove", boxed)]
     pub fn prove(
         sm: &mut lean_types::monad::MetaSimpM<'_>,
         e: Expr,
@@ -912,7 +911,6 @@ pub mod exports {
         crate::tactic::init_ports();
         Ok(lean_types::Option::from_option(super::prove(sm, &e)?))
     }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.upwardAndElim", boxed)]
     pub fn upward_and_elim(
         sm: &mut lean_types::monad::MetaSimpM<'_>,
         up: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
@@ -921,7 +919,6 @@ pub mod exports {
         crate::tactic::init_ports();
         super::upward_and_elim(sm, up, &e)
     }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.derive", boxed)]
     pub fn derive(
         m: &mut MetaM<'_>,
         e: Expr,
@@ -929,23 +926,6 @@ pub mod exports {
     ) -> MetaResult<SimpResult> {
         crate::tactic::init_ports();
         super::derive(m, &e, &config)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.normCastTarget", boxed)]
-    pub fn norm_cast_target(
-        t: &mut lean_types::monad::TacticM<'_>,
-        cfg: lean_types::init::meta_types::NormCastConfig,
-    ) -> crate::tactic::runtime::TacticResult<()> {
-        crate::tactic::init_ports();
-        super::norm_cast_target(t, &cfg)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.normCastHyp", boxed)]
-    pub fn norm_cast_hyp(
-        t: &mut lean_types::monad::TacticM<'_>,
-        cfg: lean_types::init::meta_types::NormCastConfig,
-        fvar_id: lean_types::lean::expr::FVarId,
-    ) -> crate::tactic::runtime::TacticResult<()> {
-        crate::tactic::init_ports();
-        super::norm_cast_hyp(t, &cfg, &fvar_id)
     }
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.normCast0",
@@ -993,7 +973,6 @@ pub mod exports {
         super::eval_push_cast(t, &stx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.proveEqUsing", boxed)]
     pub fn prove_eq_using(
         m: &mut MetaM<'_>,
         s: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
@@ -1006,7 +985,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.proveEqUsingDown", boxed)]
     pub fn prove_eq_using_down(
         m: &mut MetaM<'_>,
         a: Expr,
@@ -1016,33 +994,6 @@ pub mod exports {
         Ok(lean_types::Option::from_option(super::prove_eq_using_down(
             m, &a, &b,
         )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.mkCoe", boxed)]
-    pub fn mk_coe(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_coe(m, &e, &ty)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.isCoeOf?", boxed, red_arg(x0 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn is_coe_of_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<lean_types::Option<Expr>> {
-        crate::tactic::init_ports();
-        Ok(match super::is_coe_of(m, e)? {
-            Some(x) => lean_types::Option::some(x),
-            None => lean_types::Option::none(),
-        })
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.splittingProcedure", boxed)]
-    pub fn splitting_procedure(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
-        crate::tactic::init_ports();
-        super::splitting_procedure(m, &e)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.NormCast.numeralToCoe", boxed)]
-    pub fn numeral_to_coe(m: &mut MetaM<'_>, e: Expr) -> MetaResult<SimpResult> {
-        crate::tactic::init_ports();
-        super::numeral_to_coe(m, &e)
     }
 }
 

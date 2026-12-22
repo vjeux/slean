@@ -1,0 +1,317 @@
+axiom, unknown type: typeExpected [], its environment has []
+  (kernel) type expected
+    nowhere
+definition, unknown type: typeExpected [], its environment has []
+  (kernel) type expected
+    nowhere
+unsafe definition, unknown type: typeExpected [], its environment has []
+  (kernel) type expected
+    nowhere
+theorem, unknown type: typeExpected [], its environment has []
+  (kernel) type expected
+    nowhere
+opaque, unknown type: typeExpected [], its environment has []
+  (kernel) type expected
+    nowhere
+axiom, unknown value: accepted
+definition, unknown value: declTypeMismatch, its environment has []
+  (kernel) declaration type mismatch, 'd' has type
+    Lean.Expr
+  but it is expected to have type
+    Nat
+unsafe definition, unknown value: declTypeMismatch, its environment has [d]
+  (kernel) declaration type mismatch, 'd' has type
+    Lean.Expr
+  but it is expected to have type
+    Nat
+theorem, unknown value: thmTypeIsNotProp, its environment has []
+  (kernel) type of theorem 'd' is not a proposition
+    Nat
+opaque, unknown value: declTypeMismatch, its environment has []
+  (kernel) declaration type mismatch
+axiom, taken name: alreadyDeclared, its environment has [Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+definition, taken name: alreadyDeclared, its environment has [Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+unsafe definition, taken name: alreadyDeclared, its environment has [Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+theorem, taken name: alreadyDeclared, its environment has [Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+opaque, taken name: alreadyDeclared, its environment has [Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+axiom, loose variable in the type: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+definition, loose variable in the type: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+unsafe definition, loose variable in the type: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+theorem, loose variable in the type: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+opaque, loose variable in the type: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+axiom, loose variable in the value: accepted
+definition, loose variable in the value: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+unsafe definition, loose variable in the value: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+theorem, loose variable in the value: thmTypeIsNotProp, its environment has []
+  (kernel) type of theorem 'd' is not a proposition
+    Nat
+opaque, loose variable in the value: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+axiom, metavariable: accepted
+definition, metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+unsafe definition, metavariable: declHasMVars, its environment has [d]
+  (kernel) declaration has metavariables 'd'
+theorem, metavariable: thmTypeIsNotProp, its environment has []
+  (kernel) type of theorem 'd' is not a proposition
+    Nat
+opaque, metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+axiom, universe metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+definition, universe metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+unsafe definition, universe metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+theorem, universe metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+opaque, universe metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'd'
+axiom, free variable: accepted
+definition, free variable: declHasFVars, its environment has []
+  (kernel) declaration has free variables 'd', expression: 
+    x
+unsafe definition, free variable: declHasFVars, its environment has [d]
+  (kernel) declaration has free variables 'd', expression: 
+    x
+theorem, free variable: thmTypeIsNotProp, its environment has []
+  (kernel) type of theorem 'd' is not a proposition
+    Nat
+opaque, free variable: declHasFVars, its environment has []
+  (kernel) declaration has free variables 'd', expression: 
+    x
+block, empty: other
+  (kernel) invalid empty mutual definition
+block, safe: other
+  (kernel) invalid mutual definition, declaration is not tagged as unsafe/partial
+block, other safety: other
+  (kernel) invalid mutual definition, declarations must have the same safety annotation
+block, a wrong type before another safety: typeExpected [], its environment has []
+  (kernel) type expected
+    true
+block, other universes: other
+  (kernel) invalid mutual definition, declarations must have the same universe level parameters
+block, one universe twice: other
+  (kernel) failed to add declaration to environment, duplicate universe level parameter: 'u'
+block, one name twice: other
+  (kernel) invalid mutual definition, duplicate declaration name 'a'
+block, a taken name before one twice: alreadyDeclared, its environment has [Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+block, a type that names one before: unknownConstant, its environment has []
+  (kernel) unknown constant 'a'
+block, a type that names itself: unknownConstant, its environment has []
+  (kernel) unknown constant 'a'
+block, a value of another type: declTypeMismatch, its environment has [a, b, c]
+  (kernel) declaration type mismatch
+block, an ill-typed value: funExpected [], its environment has [a, b]
+  (kernel) function expected
+    a b
+inductive, no type: other
+  (kernel) invalid empty (mutual) inductive datatype declaration, it must contain at least one inductive type.
+inductive, taken name: alreadyDeclared, its environment has [Nat, Nat.rec]
+  (kernel) constant has already been declared 'Nat'
+inductive, taken constructor: alreadyDeclared, its environment has [T, Nat.add]
+  (kernel) constant has already been declared 'Nat.add'
+inductive, one constructor twice: other
+  (kernel) duplicate constructor name 'T.a'
+inductive, one type twice: alreadyDeclared, its environment has [T, T]
+  (kernel) constant has already been declared 'T'
+inductive, unknown constant: typeExpected [x], its environment has [T]
+  (kernel) type expected
+    nowhere
+inductive, metavariable: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'T.a'
+inductive, metavariable in the type: declHasMVars, its environment has []
+  (kernel) declaration has metavariables 'T'
+inductive, free variable: declHasFVars, its environment has []
+  (kernel) declaration has free variables 'T.a', expression: 
+    x → T
+inductive, loose variable: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+inductive, loose variable in the type: other
+  (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+inductive, loose variable past the parameters: accepted
+inductive, two fields of one name: appTypeMismatch [n, n, h, n, n], its environment has [T]
+  (kernel) application type mismatch
+    id n✝
+  argument has type
+    Nat
+  but function has type
+    Bool → Bool
+inductive, parameters and indices: typeExpected [α, i, α, n, α, x, n, α], its environment has [T]
+  (kernel) type expected
+    0
+quotients, no `Eq`: unknownConstant, its environment has []
+  (kernel) unknown constant 'Eq'
+quotients, `Eq` an axiom: other
+  (kernel) failed to initialize quot module, environment does not have 'Eq' type
+quotients, two universes: other
+  (kernel) failed to initialize quot module, unexpected number of universe params at 'Eq' type
+quotients, no constructor: other
+  (kernel) failed to initialize quot module, unexpected number of constructors for 'Eq' type
+quotients, explicit types: accepted
+quotients, another type: other
+  (kernel) failed to initialize quot module, 'Eq' has an expected type
+quotients, another constructor: other
+  (kernel) failed to initialize quot module, unexpected type for 'Eq' type constructor
+quotients, a name taken: alreadyDeclared, its environment has [Quot.lift]
+  (kernel) constant has already been declared 'Quot.lift'
+quotients, two names taken: alreadyDeclared, its environment has [Quot.mk, Quot.ind]
+  (kernel) constant has already been declared 'Quot.mk'
+quotients, as Lean's: accepted
+?m and ?m:
+  whnf ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  whnf ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  equal true
+?m and ?n:
+  whnf ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  whnf ?n
+  check other: (kernel) kernel type checker does not support meta variables
+  equal other: (kernel) 'unreachable' code was reached
+?m and Nat:
+  whnf ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  whnf Nat
+  check Type
+  equal other: (kernel) kernel type checker does not support meta variables
+Nat and ?m:
+  whnf Nat
+  check Type
+  whnf ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  equal false
+Nat.succ ?m and (fun (x : Nat) => Nat.succ x) ?m:
+  whnf Nat.succ ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  whnf Nat.succ ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  equal true
+Nat.succ ?m and Nat.succ ?n:
+  whnf Nat.succ ?m
+  check other: (kernel) kernel type checker does not support meta variables
+  whnf Nat.succ ?n
+  check other: (kernel) kernel type checker does not support meta variables
+  equal other: (kernel) 'unreachable' code was reached
+?m 1 and ?m 2:
+  whnf ?m 1
+  check other: (kernel) kernel type checker does not support meta variables
+  whnf ?m 2
+  check other: (kernel) kernel type checker does not support meta variables
+  equal other: (kernel) kernel type checker does not support meta variables
+Sort.{?l} and Sort.{max ?l 0}:
+  whnf Sort.{?l}
+  check Type.{?l}
+  whnf Sort.{max ?l 0}
+  check Type.{max ?l 0}
+  equal true
+Sort.{?l} and Sort.{?k}:
+  whnf Sort.{?l}
+  check Type.{?l}
+  whnf Sort.{?k}
+  check Type.{?k}
+  equal false
+id.{?l} and id.{?k}:
+  whnf fun {α : Sort.{?l}} (a : α) => a
+  check forall {α : Sort.{?l}}, α -> α
+  whnf fun {α : Sort.{?k}} (a : α) => a
+  check forall {α : Sort.{?k}}, α -> α
+  equal false
+id.{?l} Nat ?m and id.{succ ?l} Nat ?m:
+  whnf ?m
+  check appTypeMismatch []: (kernel) application type mismatch /   id / argument has type /   Type / but function has type /   {α : Sort l} → α → α
+  whnf ?m
+  check appTypeMismatch []: (kernel) application type mismatch /   id / argument has type /   Type / but function has type /   {α : Type l} → α → α
+  equal true
+#0 and #0:
+  whnf #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  whnf #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal true
+#0 and #1:
+  whnf #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  whnf #1
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+Nat.succ #0 and (fun (x : Nat) => Nat.succ x) #0:
+  whnf Nat.succ #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  whnf Nat.succ #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal true
+(fun (x : Nat) (y : Nat) => x) #0 and fun (y : Nat) => #0:
+  whnf fun (y : Nat) => #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  whnf fun (y : Nat) => #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal true
+fun (y : Nat) => #0 and fun (y : Nat) => #1:
+  whnf fun (y : Nat) => #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  whnf fun (y : Nat) => #1
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+Nat.succ (1 #0) and Nat:
+  whnf Nat.succ (1 #0)
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  whnf Nat
+  check Type
+  equal other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+nowhere and Nat:
+  whnf Lean.Expr.const (Lean.Name.mkStr1 "nowhere") (List.nil.{0} Lean.Level)
+  check Lean.Expr
+  whnf Nat
+  check Type
+  equal false
+fun (x : Nat) => x 1 and fun (y : Nat) => y 2:
+  whnf fun (x : Nat) => x 1
+  check funExpected [x]: (kernel) function expected /   @x 1
+  whnf fun (y : Nat) => y 2
+  check funExpected [y]: (kernel) function expected /   @y 2
+  equal funExpected [y]: (kernel) function expected /   @y 1
+fun (x : Nat) (y : Nat) => x.6 and fun (u : Nat) (v : Nat) => u.7:
+  whnf fun (x : Nat) (y : Nat) => x.6
+  check invalidProj [x, y]: (kernel) invalid projection /   x.6
+  whnf fun (u : Nat) (v : Nat) => u.7
+  check invalidProj [u, v]: (kernel) invalid projection /   u.7
+  equal invalidProj [u, v]: (kernel) invalid projection /   u.6
+fun (y : Nat) => let z : Bool.true := 2; z and 2:
+  whnf fun (y : Nat) => let z : Bool.true := 2; z
+  check typeExpected [y]: (kernel) type expected /   true
+  whnf 2
+  check Nat
+  equal typeExpected [y]: (kernel) type expected /   true
+g 2 and h 2:
+  whnf g 2
+  check f #0
+  whnf h 2
+  check ?m
+  equal other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+z and Nat.succ #1:
+  whnf Nat.succ #1
+  check Nat
+  whnf Nat.succ #1
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal true
+z and Nat.succ #0:
+  whnf Nat.succ #1
+  check Nat
+  whnf Nat.succ #0
+  check other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it
+  equal other: (kernel) type checker does not support loose bound variables, replace them with free variables before invoking it

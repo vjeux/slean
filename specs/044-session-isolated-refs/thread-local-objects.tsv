@@ -1,0 +1,9 @@
+# spec 003 FR22, spec 044 FR3: the thread-locals that held Lean objects past the call that made them,
+# outside `slean_rt::session_cache!`, when `global-state --thread-locals` began checking for them
+# (Dec 20). A thread running another session's work keeps such a thread-local's objects: arena's
+# PERSIST (`RefCell<Vec<Box<Persist>>>`, classed `immutable`) kept other sessions' arenas. Each line is
+# one to move to `slean_rt::session_cache!`, or to class `thread` when the call that sets it clears it.
+# The list only shrinks: a new holder fails the check, and so does a line that lists none. None is
+# left (Dec 20: 18 moved to session caches, PERSIST too; the session switch releases the IdMemos and
+# the pack readers, which the check reads from `session::reset`).
+# crate<TAB>path<TAB>name<TAB>the type through which it holds them<TAB>its class

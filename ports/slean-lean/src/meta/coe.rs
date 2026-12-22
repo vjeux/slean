@@ -287,16 +287,6 @@ pub fn is_type_app_q(m: &mut MetaM<'_>, ty: &Expr) -> R<Option<(Expr, Expr)>> {
     }
 }
 
-/// `isMonadApp type`.
-pub fn is_monad_app(m: &mut MetaM<'_>, ty: &Expr) -> R<bool> {
-    let Some((mo, _)) = is_type_app_q(m, ty)? else {
-        return Ok(false);
-    };
-    Ok(crate::meta::app_builder::exports::is_monad_q(m, mo)?
-        .get()
-        .is_some())
-}
-
 /// `try x catch _ => h` in `MetaM` (`Core.tryCatch`: runtime exceptions and interrupts pass).
 fn try_catch<T>(
     m: &mut MetaM<'_>,
@@ -513,19 +503,6 @@ pub fn is_coe_decl(env: lean_types::lean::environment::LeanEnvironment, decl_nam
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("Lean.Meta.expandCoe", boxed)]
-    pub fn expand_coe(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Prod<Expr, List<Name>>> {
-        let (r, names) = super::expand_coe_ported(m, e)?;
-        Ok(lean_types::Prod::new(r, names))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.isCoeDecl", boxed)]
-    pub fn is_coe_decl(
-        env: lean_types::lean::environment::LeanEnvironment,
-        decl_name: Name,
-    ) -> bool {
-        super::is_coe_decl(env, decl_name)
-    }
     use super::*;
     use lean_types::Prod;
 
@@ -545,18 +522,6 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.Meta.coerceSimpleRecordingNames?", boxed)]
-    pub fn coerce_simple_recording_names_q(
-        m: &mut MetaM<'_>,
-        expr: Expr,
-        expected_type: Expr,
-    ) -> R<LeanLOption<Prod<Expr, List<Name>>>> {
-        Ok(named(super::coerce_simple_recording_names_q(
-            m,
-            &expr,
-            &expected_type,
-        )?))
-    }
     #[lean_obj::lean_export("Lean.Meta.coerceSimple?", boxed)]
     pub fn coerce_simple_q(
         m: &mut MetaM<'_>,
@@ -571,35 +536,16 @@ pub mod exports {
             super::coerce_to_function_q(m, &expr)?,
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.coerceToSort?", boxed)]
     pub fn coerce_to_sort_q(m: &mut MetaM<'_>, expr: Expr) -> R<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::coerce_to_sort_q(
             m, &expr,
         )?))
     }
-    #[lean_obj::lean_export("Lean.Meta.isTypeApp?", boxed)]
     pub fn is_type_app_q(m: &mut MetaM<'_>, ty: Expr) -> R<lean_types::Option<Prod<Expr, Expr>>> {
         Ok(lean_types::Option::from_option(
             super::is_type_app_q(m, &ty)?.map(|(a, b)| Prod::new(a, b)),
         ))
     }
-    #[lean_obj::lean_export("Lean.Meta.isMonadApp", boxed)]
-    pub fn is_monad_app(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
-        super::is_monad_app(m, &ty)
-    }
-    #[lean_obj::lean_export("Lean.Meta.coerceMonadLift?", boxed)]
-    pub fn coerce_monad_lift_q(
-        m: &mut MetaM<'_>,
-        e: Expr,
-        expected_type: Expr,
-    ) -> R<lean_types::Option<Expr>> {
-        Ok(lean_types::Option::from_option(super::coerce_monad_lift_q(
-            m,
-            &e,
-            &expected_type,
-        )?))
-    }
-    #[lean_obj::lean_export("Lean.Meta.coerceCollectingNames?", boxed)]
     pub fn coerce_collecting_names_q(
         m: &mut MetaM<'_>,
         expr: Expr,

@@ -389,6 +389,11 @@ fn mvar_id_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
     slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
 }
 
+/// `(← read).sectionFVars.find? n`: the section variable named `n`.
+pub(crate) fn section_fvar(m: &TermM<'_>, n: &Name) -> Option<Expr> {
+    tree_get(m.ctx().section_f_vars(), n.as_obj(), mvar_id_cmp).map(|e| Expr::cast_ref(e).clone())
+}
+
 /// `getSyntheticMVarDecl? mvarId`.
 #[lean_obj::lean_export("Lean.Elab.Term.getSyntheticMVarDecl?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn get_synthetic_mvar_decl_q(
@@ -511,8 +516,7 @@ pub fn ensure_type(m: &mut TermM<'_>, e: Expr) -> TermResult<Expr> {
         ),
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(")")),
     );
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `elabType stx`: `stx` elaborated as a type.
@@ -570,8 +574,7 @@ pub fn with_expected_type(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "expected type must be known",
         ));
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let r = Closure::cast_ref(&x)
         .call(m, vec![expected_type.into_obj()])
@@ -690,8 +693,7 @@ pub fn throw_error_if_errors(m: &mut TermM<'_>) -> TermResult<()> {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "Error(s)",
         ));
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     Ok(())
 }
@@ -1474,6 +1476,42 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// supports `stx` (each recorded in the info tree); errors become `sorry` when allowed, a
 /// postponement restores `s` and postpones `stx`, and an unsupported-syntax signal restores `s`
 /// and tries the next one.
+/// Direct Rust entry signature of a built-in `TermElab` registered via `#[builtin_term_elab]`.
+pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
+
+static DIRECT_TERM_ELABS: crate::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
+    crate::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
+        rustc_hash::FxBuildHasher,
+    ));
+static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+std::thread_local! {
+    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, rustc_hash::FxHashMap<usize, DirectTermElab>)> =
+        std::cell::RefCell::new((0, rustc_hash::FxHashMap::default()));
+}
+
+/// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so
+/// `elab_using_elab_fns_aux` can call it directly without packing monad args through `Closure::call`.
+pub(crate) fn register_direct_term_elab(closure_addr: usize, f: DirectTermElab) {
+    let mut map = DIRECT_TERM_ELABS.write().unwrap_or_else(|e| e.into_inner());
+    map.insert(closure_addr, f);
+    DIRECT_TERM_ELABS_GEN.fetch_add(1, std::sync::atomic::Ordering::Release);
+}
+
+#[inline]
+fn lookup_direct_term_elab(closure_addr: usize) -> Option<DirectTermElab> {
+    let ver = DIRECT_TERM_ELABS_GEN.load(std::sync::atomic::Ordering::Acquire);
+    TLS_DIRECT_TERM_ELABS.with(|cell| {
+        let mut guard = cell.borrow_mut();
+        if guard.0 != ver {
+            let map = DIRECT_TERM_ELABS.read().unwrap_or_else(|e| e.into_inner());
+            guard.1 = map.clone();
+            guard.0 = ver;
+        }
+        guard.1.get(&closure_addr).copied()
+    })
+}
+
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabUsingElabFnsAux",
     boxed
@@ -1491,14 +1529,19 @@ pub fn elab_using_elab_fns_aux(
     for elab_fn in elab_fns.iter() {
         let decl_name = elab_fn.to_o_lean_entry().decl_name().clone();
         let value = elab_fn.value().clone();
+        let direct = lookup_direct_term_elab(value.addr());
         let r = with_term_info_context_r(m, decl_name, stx.clone(), expected_type_q.clone(), |m| {
-            let r = Closure::cast_ref(&value)
-                .call(
-                    m,
-                    vec![stx.clone().into_obj(), expected_type_q.clone().into_obj()],
-                )
-                .map(Expr::from_obj)
-                .map_err(Exception::from_obj);
+            let r = if let Some(f) = direct {
+                f(m, stx.clone(), expected_type_q.clone())
+            } else {
+                Closure::cast_ref(&value)
+                    .call(
+                        m,
+                        vec![stx.clone().into_obj(), expected_type_q.clone().into_obj()],
+                    )
+                    .map(Expr::from_obj)
+                    .map_err(Exception::from_obj)
+            };
             let ex = match r {
                 Ok(e) => return Ok(e),
                 Err(ex) => ex,
@@ -1554,8 +1597,7 @@ pub fn elab_using_elab_fns_aux(
         )),
         crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(stx)),
     );
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `elabUsingElabFns stx expectedType? catchExPostpone`: `stx` elaborated by the elaborators
@@ -1570,6 +1612,7 @@ pub fn elab_using_elab_fns(
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
 ) -> TermResult<Expr> {
+<<<<<<< branch
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     elab_using_elab_fns_with_kind(m, stx, &k, expected_type_q, catch_ex_postpone)
 }
@@ -1581,14 +1624,25 @@ pub(crate) fn elab_using_elab_fns_with_kind(
     expected_type_q: LOption<Expr>,
     catch_ex_postpone: bool,
 ) -> TermResult<Expr> {
+||||||| base
+=======
+    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    elab_using_elab_fns_with_kind(m, stx, &k, expected_type_q, catch_ex_postpone)
+}
+
+pub(crate) fn elab_using_elab_fns_with_kind(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    k: &Name,
+    expected_type_q: LOption<Expr>,
+    catch_ex_postpone: bool,
+) -> TermResult<Expr> {
+>>>>>>> main
     use lean_types::lean::core_m::StateApi as _;
     let s = crate::elab::term::term_elab_m::save_state(m)?;
-    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
     let env = m.inner().inner().with_state(|st| st.env().clone());
-    let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE
-        .get()
-        .clone();
-    let elab_fns = crate::env::keyed_decls_attribute::get_entries(&attr, env, &k);
+    let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
+    let elab_fns = crate::env::keyed_decls_attribute::get_entries(attr, env, k);
     if elab_fns.is_nil() {
         let msg = MessageData::compose(
             MessageData::compose(
@@ -1596,7 +1650,7 @@ pub(crate) fn elab_using_elab_fns_with_kind(
                     crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                         "elaboration function for `",
                     )),
-                    crate::data::vocab::message::message_of_name(k),
+                    crate::data::vocab::message::message_of_name(k.clone()),
                 ),
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                     "` has not been implemented",
@@ -1606,8 +1660,7 @@ pub(crate) fn elab_using_elab_fns_with_kind(
                 stx,
             )),
         );
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     elab_using_elab_fns_aux(m, s, stx, expected_type_q, catch_ex_postpone, elab_fns)
 }
@@ -1908,8 +1961,7 @@ pub fn mk_const(
             ),
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("`")),
         );
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     let missing = lean_obj::Nat::from_u64((n_params - n_explicit) as u64);
     let us = crate::meta::meta_basic::exports::mk_fresh_level_mvars(m.inner_mut(), missing)?;
@@ -2043,10 +2095,9 @@ pub fn resolve_name(
         })
         .collect();
     // A section variable a quotation captured shadows the global declarations.
-    let section_fvars = m.ctx().section_f_vars().clone();
     for p in &pre {
-        if let Some(e) = tree_get(&section_fvars, p.fst().as_obj(), mvar_id_cmp) {
-            return process_local(m, Expr::cast_ref(e).clone(), p.snd().clone());
+        if let Some(e) = section_fvar(m, p.fst()) {
+            return process_local(m, e, p.snd().clone());
         }
     }
     let candidates = if pre.is_empty() {
@@ -2099,8 +2150,7 @@ pub fn resolve_id_q(
             let msg = crate::data::vocab::message_format::string_to_message_data_port(
                 LString::new("identifier expected"),
             );
-            return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, msg);
         };
         let (val, preresolved) = (val.clone(), preresolved.clone());
         let stx2 = stx.clone();
@@ -2155,8 +2205,7 @@ pub fn resolve_id_q(
                     ),
                     crate::data::vocab::message::message_of_list(msgs),
                 );
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                    .map(|_| unreachable!("throwError returns no value"))
+                crate::core::rt::monad_env::throw_error(m, msg)
             }
         }
     })
@@ -2194,8 +2243,7 @@ pub fn resolve_name_prime(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(LString::new(
             "identifier expected",
         ));
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     let (n, preresolved) = (val.clone(), preresolved.clone());
     let r = resolve_name(
@@ -2574,8 +2622,7 @@ pub fn try_postpone_if_has_mvars(
                 ),
                 crate::data::vocab::message::indent_d(ty),
             );
-            crate::elab::term::term_elab_m::throw_error_spec(m, m2)
-                .map(|_| unreachable!("throwError returns no value"))
+            crate::core::rt::monad_env::throw_error(m, m2)
         }
     }
 }
@@ -2978,8 +3025,7 @@ pub fn synthesize_inst_mvar_core(
         max_result_size_q,
     )?;
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> TermResult<bool> {
-        crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-        unreachable!("throwError returns no value")
+        return crate::core::rt::monad_env::throw_error(m, msg);
     };
     match result.view() {
         LOptionView::Some { a0: val } => {
@@ -3508,14 +3554,13 @@ pub fn add_auto_bound_implicits_go(
                         "`",
                     )),
                 ];
-                crate::elab::term::term_elab_m::throw_error_spec(
+                return crate::core::rt::monad_env::throw_error(
                     m,
                     parts
                         .into_iter()
                         .reduce(MessageData::compose)
                         .expect("nonempty"),
-                )?;
-                unreachable!("throwError returns no value");
+                );
             }
         }
     }
@@ -4511,13 +4556,12 @@ pub fn mk_coe(
                             Ok(a0.fst().clone())
                         }
                         LOptionView::None => {
-                            crate::elab::term::term_elab_m::throw_error_spec(
+                            return crate::core::rt::monad_env::throw_error(
                                 m,
                                 crate::data::vocab::message_format::string_to_message_data_port(
                                     LString::new("failed"),
                                 ),
-                            )?;
-                            unreachable!("throwError returns no value")
+                            );
                         }
                         _ => {
                             use lean_types::lean::elab::term::term_elab_m::{
@@ -4583,8 +4627,7 @@ pub fn mk_coe(
                             ],
                         )
                         .map_err(Exception::from_obj)?;
-                    crate::elab::term::term_elab_m::throw_error_spec(m, MessageData::from_obj(r))?;
-                    unreachable!("throwError returns no value");
+                    return crate::core::rt::monad_env::throw_error(m, MessageData::from_obj(r));
                 }
                 let ety =
                     crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
@@ -4843,8 +4886,7 @@ fn run_attribute(
             ExceptView::Error { a0 } => {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
                 let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
-                crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-                unreachable!("throwError returns no value")
+                return crate::core::rt::monad_env::throw_error(m, msg);
             }
             ExceptView::Ok { a0 } => a0.clone(),
         };
@@ -5112,6 +5154,7 @@ pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResu
     Ok(Obj::boxed(0))
 }
 
+<<<<<<< branch
 /// `withDeprecationContextForSyntax stx x`: `x`, which elaborates `stx` or its macro expansion;
 /// when `stx`'s kind is deprecated, `x` reports deprecations only in syntax written by the user
 /// (`stx` is reported as a whole, so what its expansion refers to is not reported as well).
@@ -5289,6 +5332,12 @@ pub fn entry_expand_macros_reporting_deprecated(
     })
 }
 
+||||||| base
+=======
+static ELABORATOR_STR: lean_obj::LeanLazy<LString> =
+    lean_obj::LeanLazy::new(|| LString::new("elaborator"));
+
+>>>>>>> main
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
@@ -5316,46 +5365,18 @@ pub fn elab_term_aux(
         }
         with_fresh_macro_scope_r(m, |m| {
             with_inc_rec_depth(m, |m| {
-                let cls = ELAB_STEP.get();
-                // built only when a trace option is set: the node reads it only then
                 let has_trace = {
                     use crate::core::rt::core_m::CoreOps as _;
                     crate::core::rt::trace::TraceM::trace_core(m)
                         .options()
                         .has_trace()
                 };
-                let tag = has_trace.then(|| {
-                    slean_init::core_data::init::data::to_string::name::name_to_string(
-                        slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
-                        true,
-                    )
-                });
-                let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
-                let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
-                    let et = match et_msg.get() {
-                        Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
-                        None => crate::data::vocab::message_format::string_to_message_data_port(
-                            LString::new("<not-available>"),
-                        ),
-                    };
-                    let t = |s: &str| {
-                        crate::data::vocab::message_format::string_to_message_data_port(
-                            LString::new(s),
-                        )
-                    };
-                    Ok(MessageData::compose(
-                        MessageData::compose(
-                            MessageData::compose(t("expected type: "), et),
-                            t(", term\n"),
-                        ),
-                        crate::data::vocab::message_format::of_syntax(stx_msg),
-                    ))
-                };
                 let body = |m: &mut TermM<'_>| -> TermResult<Expr> {
                     crate::env::core_m_ops::check_system(
                         m.inner_mut().inner_mut(),
-                        LString::new("elaborator"),
+                        ELABORATOR_STR.get().clone(),
                     )?;
+<<<<<<< branch
                     let result = match expand_macro_reporting_deprecated_q(m, &stx)? {
                         Some((decl, stx_new)) => {
                             let caps = vec![
@@ -5417,6 +5438,184 @@ pub fn elab_term_aux(
                                 false,
                             )?
                         }
+||||||| base
+                    if m.ctx().check_deprecated() {
+                        let ms = m.ctx().macro_stack().clone();
+                        let env = m.inner().inner().with_state(|s| s.env().clone());
+                        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
+                            env,
+                            &stx,
+                            &ms,
+                            |r, msg| {
+                                crate::core::rt::log::log_lint_if(
+                                    m,
+                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
+                                        .get(),
+                                    r,
+                                    msg,
+                                )
+                            },
+                        )?;
+                    }
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    let act = Closure::from_fn_with(
+                        vec![env.into_obj(), stx.clone().into_obj()],
+                        2,
+                        |caps, a| {
+                            use lean_types::init::prelude::{Context, State};
+                            crate::elab::util::expand_macro_impl_q(
+                                Value::from_obj(caps[0].clone()),
+                                Syntax::from_obj(caps[1].clone()),
+                                &Context::from_obj(a[0].clone()),
+                                State::from_obj(a[1].clone()),
+                            )
+                            .into_obj()
+                        },
+                    );
+                    let expanded = crate::elab::util::lift_macro_m(m, &act.into_obj())?;
+                    type Expansion = lean_types::Prod<
+                        Name,
+                        lean_types::init::prelude::Except<
+                            lean_types::init::prelude::Exception,
+                            Syntax,
+                        >,
+                    >;
+                    let result = match LOption::<Expansion>::from_obj(expanded).get().cloned() {
+                        Some(p) => {
+                            use lean_types::ProdApi as _;
+                            let (decl, stx_new_q) = (p.fst().clone(), p.snd().clone());
+                            // `liftMacroM <| liftExcept stxNew?`
+                            let act =
+                                Closure::from_fn_with(vec![stx_new_q.into_obj()], 2, |caps, a| {
+                                    use lean_types::init::prelude::{
+                                        ExceptView, ResultApi as _, State,
+                                    };
+                                    let st = State::from_obj(a[1].clone());
+                                    let stx_new_q = lean_types::init::prelude::Except::<
+                                        lean_types::init::prelude::Exception,
+                                        Syntax,
+                                    >::cast_ref(
+                                        &caps[0]
+                                    );
+                                    match stx_new_q.view() {
+                                        ExceptView::Ok { a0 } => {
+                                            lean_types::init::prelude::Result::<
+                                                lean_types::init::prelude::Exception,
+                                                State,
+                                                Syntax,
+                                            >::ok(
+                                                a0.clone(), st
+                                            )
+                                            .into_obj()
+                                        }
+                                        ExceptView::Error { a0 } => {
+                                            lean_types::init::prelude::Result::<
+                                                lean_types::init::prelude::Exception,
+                                                State,
+                                                Syntax,
+                                            >::error(
+                                                a0.clone(), st
+                                            )
+                                            .into_obj()
+                                        }
+                                        _ => unreachable!("Except has two constructors"),
+                                    }
+                                });
+                            let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(
+                                m,
+                                &act.into_obj(),
+                            )?);
+                            let caps = vec![
+                                stx.clone().into_obj(),
+                                stx_new.into_obj(),
+                                expected_type_q.clone().into_obj(),
+                            ];
+                            let inner =
+                                Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                                    caps,
+                                    0,
+                                    move |m, caps, _| {
+                                        let (s_before, s_new) = (
+                                            Syntax::from_obj(caps[0].clone()),
+                                            Syntax::from_obj(caps[1].clone()),
+                                        );
+                                        let x = Closure::from_monadic_fn_with::<
+                                            lean_types::monad::TermFamily,
+                                        >(
+                                            vec![caps[1].clone(), caps[2].clone()],
+                                            0,
+                                            move |m, caps, _| {
+                                                let s_new2 = Syntax::from_obj(caps[0].clone());
+                                                with_ref(m, &s_new2.clone(), |m| {
+                                                    elab_term_aux(
+                                                        m,
+                                                        LOption::<Expr>::from_obj(caps[1].clone()),
+                                                        catch_ex_postpone,
+                                                        implicit_lambda,
+                                                        s_new2.clone(),
+                                                    )
+                                                })
+                                                .map(Value::into_obj)
+                                                .map_err(|e| e.into_obj())
+                                            },
+                                        );
+                                        with_macro_expansion(m, s_before, s_new, x.into_obj())
+                                            .map_err(|e| e.into_obj())
+                                    },
+                                );
+                            with_term_info_context_prime(
+                                m,
+                                decl,
+                                stx.clone(),
+                                inner.into_obj(),
+                                expected_type_q.clone(),
+                                LOption::none(),
+                                false,
+                                false,
+                            )?
+                        }
+=======
+                    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    if m.ctx().check_deprecated() {
+                        let ms = m.ctx().macro_stack().clone();
+                        crate::elab::deprecated_syntax::check_deprecated_syntax_with_kind(
+                            env.clone(),
+                            &stx,
+                            &kind,
+                            &ms,
+                            |r, msg| {
+                                crate::core::rt::log::log_lint_if(
+                                    m,
+                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
+                                        .get(),
+                                    r,
+                                    msg,
+                                )
+                            },
+                        )?;
+                    }
+                    let result = match crate::elab::util::expand_macro_r(m, env, &stx, &kind)? {
+                        Some((decl, stx_new)) => with_term_info_context_r(
+                            m,
+                            decl,
+                            stx.clone(),
+                            expected_type_q.clone(),
+                            |m| {
+                                with_macro_expansion_r(m, stx.clone(), stx_new.clone(), |m| {
+                                    with_ref(m, &stx_new, |m| {
+                                        elab_term_aux(
+                                            m,
+                                            expected_type_q.clone(),
+                                            catch_ex_postpone,
+                                            implicit_lambda,
+                                            stx_new.clone(),
+                                        )
+                                    })
+                                })
+                            },
+                        )?,
+>>>>>>> main
                         None => {
                             report_deprecated_syntax(m, &stx)?;
                             let stx2 = stx.clone();
@@ -5466,26 +5665,111 @@ pub fn elab_term_aux(
                                                 )?
                                             }
                                         }
+<<<<<<< branch
                                         _ => elab_using_elab_fns(
+||||||| base
+                                    } else {
+                                        elab_using_elab_fns(
+=======
+                                    } else {
+                                        elab_using_elab_fns_with_kind(
+>>>>>>> main
                                             m,
                                             stx.clone(),
+                                            &kind,
                                             expected_type_q.clone(),
                                             catch_ex_postpone,
+<<<<<<< branch
                                         )?,
                                     })
                                 },
                             )?
+||||||| base
+                                        )?
+                                    }
+                                }
+                                _ => elab_using_elab_fns(
+                                    m,
+                                    stx.clone(),
+                                    expected_type_q.clone(),
+                                    catch_ex_postpone,
+                                )?,
+                            }
+=======
+                                        )?
+                                    }
+                                }
+                                #[cfg(feature = "elab-shadow")]
+                                _ => crate::elab::elab_shadow::shadow_elab_term(
+                                    m,
+                                    &stx,
+                                    &kind,
+                                    &expected_type_q,
+                                    catch_ex_postpone,
+                                )?,
+                                #[cfg(not(feature = "elab-shadow"))]
+                                _ => {
+                                    if let Some(e) = crate::elab::arena_elab::try_elab_term(
+                                        m,
+                                        &stx,
+                                        &kind,
+                                        &expected_type_q,
+                                    )? {
+                                        e
+                                    } else {
+                                        elab_using_elab_fns_with_kind(
+                                            m,
+                                            stx.clone(),
+                                            &kind,
+                                            expected_type_q.clone(),
+                                            catch_ex_postpone,
+                                        )?
+                                    }
+                                }
+                            }
+>>>>>>> main
                         }
                     };
-                    let rcls = ELAB_STEP_RESULT.get();
-                    if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), rcls) {
-                        crate::core::rt::trace::add_trace(
-                            m,
-                            rcls,
-                            crate::data::vocab::message_format::of_expr_port(result.clone()),
-                        )?;
+                    if has_trace {
+                        let rcls = ELAB_STEP_RESULT.get();
+                        if crate::core::rt::trace::is_tracing_enabled_for(m.inner().inner(), rcls) {
+                            crate::core::rt::trace::add_trace(
+                                m,
+                                rcls,
+                                crate::data::vocab::message_format::of_expr_port(result.clone()),
+                            )?;
+                        }
                     }
                     Ok(result)
+                };
+                if !has_trace {
+                    return body(m);
+                }
+                let cls = ELAB_STEP.get();
+                let tag = slean_init::core_data::init::data::to_string::name::name_to_string(
+                    slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
+                    true,
+                );
+                let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
+                let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
+                    let et = match et_msg.get() {
+                        Some(e) => crate::data::vocab::message_format::of_expr_port(e.clone()),
+                        None => crate::data::vocab::message_format::string_to_message_data_port(
+                            LString::new("<not-available>"),
+                        ),
+                    };
+                    let t = |s: &str| {
+                        crate::data::vocab::message_format::string_to_message_data_port(
+                            LString::new(s),
+                        )
+                    };
+                    Ok(MessageData::compose(
+                        MessageData::compose(
+                            MessageData::compose(t("expected type: "), et),
+                            t(", term\n"),
+                        ),
+                        crate::data::vocab::message_format::of_syntax(stx_msg),
+                    ))
                 };
                 crate::core::rt::trace::with_trace_node(
                     m,
@@ -5494,7 +5778,7 @@ pub fn elab_term_aux(
                     msg,
                     body,
                     true,
-                    tag.as_ref().map_or("", |t| t.as_str()),
+                    tag.as_str(),
                 )
             })
         })
@@ -6189,6 +6473,7 @@ pub fn for_each_expr_with_exposed_level_mvars_visit_level_export(
     for_each_expr_with_exposed_level_mvars_visit_level(m, u, &e, &f)
 }
 
+<<<<<<< branch
 /// `throwError msg` in `TermElabM` (`Lean.throwError` through
 /// `instAddErrorMessageContextTermElabM`): the reference improved by the macro stack
 /// (`getBetterRef`), the message given the full context (`addMessageContextFull`) and the macro
@@ -6237,6 +6522,58 @@ pub fn get_const_val(
         }
     }
 }
+||||||| base
+/// `throwError msg` in `TermElabM` (`Lean.throwError` through
+/// `instAddErrorMessageContextTermElabM`): the reference improved by the macro stack
+/// (`getBetterRef`), the message given the full context (`addMessageContextFull`) and the macro
+/// stack (`addMacroStack`).
+pub fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> TermResult<T> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r = m.inner().inner().ctx().r#ref().clone();
+    let (r, msg) = add_error_context(m, r, msg)?;
+    Err(Exception::error(r, msg))
+}
+
+/// `throwError msg` in `TermElabM`: [`throw_error`], the `instAddErrorMessageContextTermElabM` path
+/// compiled Lean's specialization (`throwError._at_.….elabTermAux.spec_0.spec_3.spec_9`) takes.
+pub fn term_throw_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<lean_obj::Obj> {
+    throw_error(m, msg)
+}
+
+/// TermElabM's `AddErrorMessageContext.add ref msg`: the better reference given the macro stack,
+/// the message in its full context, then the macro stack (under `pp.macroStack`).
+pub fn add_error_context(
+    m: &mut TermM<'_>,
+    r: Syntax,
+    msg: MessageData,
+) -> TermResult<(Syntax, MessageData)> {
+    let macro_stack = m.ctx().macro_stack().clone();
+    let r = crate::elab::util::get_better_ref(&r, &macro_stack);
+    let msg = add_message_context_full(m.inner_mut(), msg);
+    // `addMacroStack` reads `getOptions`.
+    let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
+    let msg = crate::elab::util::add_macro_stack_msg(&opts, msg, &macro_stack);
+    Ok((r, msg))
+}
+
+/// `getConstVal constName` in `TermElabM` (Lean/MonadEnv.lean): the environment's constant value,
+/// else the unknown-constant error (slean_core's `throwUnknownConstant` with TermElabM's error
+/// context).
+pub fn get_const_val(
+    m: &mut TermM<'_>,
+    n: Name,
+) -> TermResult<lean_types::lean::declaration::ConstantVal> {
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    match crate::env::environment::find_const_val_q(env, n.clone(), false).get() {
+        Some(v) => Ok(v.clone()),
+        None => {
+            crate::core::rt::monad_env::throw_unknown_constant_with(m, n, &mut add_error_context)
+        }
+    }
+}
+=======
+pub use crate::core::rt::monad_env::{get_const_val, throw_error};
+>>>>>>> main
 
 /// `Lean.throwError` specialized in `ElimApp.mkElimApp` (`TermElabM`): [`throw_error`].
 /// Over any view of the message (spec 016: hand-written callers hold a `MessageData`, the
@@ -6330,12 +6667,12 @@ pub(crate) fn term_panic<T>(msg: LString) -> TermResult<T> {
 /// `withMacroExpansion beforeStx afterStx x` in `TermElabM`: `x` with the expansion on the macro
 /// stack, the trees it adds under a macro expansion info node (`withMacroExpansionInfo`, its
 /// local context read after `x`).
-pub fn with_macro_expansion(
+pub(crate) fn with_macro_expansion_r<T: Value>(
     m: &mut TermM<'_>,
     before: Syntax,
     after: Syntax,
-    x: Obj,
-) -> TermResult<Obj> {
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<T>,
+) -> TermResult<T> {
     use lean_types::lean::elab::info_tree::types::{
         Info, InfoApi as _, InfoTree, InfoTreeApi as _, MacroExpansionInfo,
         MacroExpansionInfoApi as _,
@@ -6348,7 +6685,7 @@ pub fn with_macro_expansion(
             let ctx = m.ctx().clone();
             let stack = List::cons(MacroStackElem::mk(b, a), ctx.macro_stack().clone());
             let ctx = ctx.with_macro_stack(stack);
-            m.with_ctx(&ctx, |m| run(m, &x))
+            m.with_ctx(&ctx, x)
         },
         |m, trees| {
             let lctx = m.inner().ctx().lctx().clone();
@@ -6356,6 +6693,15 @@ pub fn with_macro_expansion(
             Ok(InfoTree::node(info, trees))
         },
     )
+}
+
+pub fn with_macro_expansion(
+    m: &mut TermM<'_>,
+    before: Syntax,
+    after: Syntax,
+    x: Obj,
+) -> TermResult<Obj> {
+    with_macro_expansion_r(m, before, after, |m| run(m, &x))
 }
 
 /// `withExporting x isExporting` in `TermElabM` (Lean/Environment.lean): `x` with the environment's
@@ -6448,7 +6794,7 @@ impl crate::elab::util::MacroLiftM for TermM<'_> {
             .update(|s| s.with_next_macro_scope(n));
     }
     fn macro_error_at(&mut self, r: Syntax, msg: MessageData) -> Exception {
-        match with_ref(self, &r, |m| throw_error::<()>(m, msg)) {
+        match with_ref(self, &r, |m| throw_error::<_, ()>(m, msg)) {
             Err(e) => e,
             Ok(()) => unreachable!("throwError returns no value"),
         }
@@ -7458,8 +7804,9 @@ pub fn inst_add_error_message_context_term_elab_m() -> Obj {
     .into_obj()
 }
 
-/// `instAddErrorMessageContextTermElabM`'s `add ref msg` (`_lam_0`): [`add_error_context`]; the
-/// captured dictionaries are TermElabM's own instances, which it uses directly.
+/// `instAddErrorMessageContextTermElabM`'s `add ref msg` (`_lam_0`): the handle's own
+/// ([`LogM::add_error_message_context`](crate::core::rt::log::LogM)); the captured dictionaries are
+/// TermElabM's own instances, which it uses directly.
 #[lean_obj::lean_export(
     "Lean.Elab.Term.instAddErrorMessageContextTermElabM._lam_0",
     via = "Lean.Elab.Term.TermElabM",
@@ -7473,8 +7820,10 @@ pub fn inst_add_error_message_context_add(
     r: &Obj,
     msg: Obj,
 ) -> TermResult<lean_types::Prod<Syntax, MessageData>> {
+    use crate::core::rt::log::LogM as _;
     use lean_types::ProdApi as _;
-    let (r, msg) = add_error_context(m, Syntax::from_obj(r.clone()), MessageData::from_obj(msg))?;
+    let (r, msg) =
+        m.add_error_message_context(Syntax::from_obj(r.clone()), MessageData::from_obj(msg))?;
     Ok(lean_types::Prod::new(r, msg))
 }
 
@@ -7544,8 +7893,9 @@ pub fn with_restore_or_save_full<A: Clone>(
         if let Some(snap) = tac_snap.get() {
             match snap.old_q().get() {
                 None => {
+                    // Lean declares `TermElabM`'s `AddErrorMessageContext` after this function.
                     return throw_error(
-                        m,
+                        m.inner_mut(),
                         crate::data::vocab::message_format::string_to_message_data_port(
                             LString::new(
                                 "withRestoreOrSaveFull: expected old snapshot in `tacSnap?`",

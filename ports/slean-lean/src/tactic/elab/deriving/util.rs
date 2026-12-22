@@ -58,36 +58,7 @@ fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
     t.inner_mut()
 }
 
-/// `getConstInfoInduct n`.
-pub fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    match crate::env::monad_env::is_inductive_core_q(m.env(), n.clone()).get() {
-        Some(val) => Ok(val.clone()),
-        None => crate::tactic::meta::tactic::util::throw_error(m, not_inductive_msg(n)),
-    }
-}
-
-/// `getConstInfoInduct`'s error: `` `n` is not an inductive type``.
-fn not_inductive_msg(n: &Name) -> lean_types::lean::message::MessageData {
-    crate::m!(
-        "`",
-        crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-        "` is not an inductive type"
-    )
-}
-
-/// `getConstInfoInduct n` at `CommandElabM` (`isInductiveCore?`, the environment's
-/// asynchronous constants included).
-pub fn get_const_info_induct_cmd(
-    c: &mut lean_types::monad::CommandM<'_>,
-    n: &Name,
-) -> Result<InductiveVal, lean_types::lean::exception::Exception> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let env = c.with_state(|s| s.env().clone());
-    match crate::env::monad_env::is_inductive_core_q(env, n.clone()).get() {
-        Some(val) => Ok(val.clone()),
-        None => crate::elab::syntax::throw_error_cmd(c, not_inductive_msg(n)),
-    }
-}
+pub use crate::core::rt::monad_env::get_const_info_induct;
 
 fn ind_type(v: &InductiveVal) -> Expr {
     v.to_constant_val().r#type().clone()
@@ -216,7 +187,7 @@ fn anonymous_ctor(m: &MetaM<'_>, val: Syntax) -> Syntax {
 
 /// `mkInstName className indName`: the default name of the derived instance.
 pub fn mk_inst_name(t: &mut TermM<'_>, class_name: &Name, ind_name: &Name) -> MetaResult<Name> {
-    let ind_val = get_const_info_induct(meta(t), ind_name)?;
+    let ind_val = get_const_info_induct(t, ind_name.clone())?;
     let arg_names = mk_induct_arg_names(meta(t), &ind_val)?;
     let binders = mk_implicit_binders(meta(t), &arg_names);
     let ind_type = mk_inductive_app(meta(t), &ind_val, &arg_names);
@@ -237,10 +208,10 @@ pub fn mk_context(
     type_name: &Name,
     supports_rec: bool,
 ) -> MetaResult<Context> {
-    let ind_val = get_const_info_induct(meta(t), type_name)?;
+    let ind_val = get_const_info_induct(t, type_name.clone())?;
     let mut type_infos = Vec::new();
     for n in ind_val.all().iter() {
-        type_infos.push(get_const_info_induct(meta(t), n)?);
+        type_infos.push(get_const_info_induct(t, n.clone())?);
     }
     let inst_name = mk_inst_name(t, class_name, type_name)?;
     let all_len = ind_val.all().iter().count();
@@ -521,21 +492,6 @@ pub fn explicit_binder_f() -> lean_types::lean::parser::types::Parser {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.withoutExposeFromCtors", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn without_expose_from_ctors(
-        c: &mut lean_types::monad::CommandM<'_>,
-        type_name: Name,
-        cont: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        use lean_obj::Value;
-        crate::tactic::init_ports();
-        let cont = lean_obj::closure::Closure::from_obj(cont);
-        super::cmd::without_expose_from_ctors(c, &type_name, move |c| {
-            cont.call(c, vec![])
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     fn arr<T: lean_obj::Value>(v: Vec<T>) -> LArray<T> {
         LArray::from_vec(v)
     }
@@ -608,12 +564,6 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstName", boxed)]
-    pub fn mk_inst_name(t: &mut TermM<'_>, class_name: Name, ind_name: Name) -> MetaResult<Name> {
-        crate::tactic::init_ports();
-        super::mk_inst_name(t, &class_name, &ind_name)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkContext", boxed)]
     pub fn mk_context(
         t: &mut TermM<'_>,
@@ -626,23 +576,6 @@ pub mod exports {
         super::mk_context(t, &class_name, fn_prefix.as_str(), &type_name, supports_rec)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkLocalInstanceLetDecls", boxed)]
-    pub fn mk_local_instance_let_decls(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        class_name: Name,
-        arg_names: LArray<Name>,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(stx(super::mk_local_instance_let_decls(
-            meta(t),
-            ctx,
-            &class_name,
-            &names(&arg_names),
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.mkLet", boxed)]
     pub fn mk_let(
         t: &mut TermM<'_>,
         let_decls: &LArray<lean_types::init::prelude::TSyntax>,
@@ -653,6 +586,7 @@ pub mod exports {
         Ok(tstx(super::mk_let(meta(t), &decls, raw(body))))
     }
 
+<<<<<<< branch
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
     pub fn mk_instance_cmds(
         t: &mut TermM<'_>,
@@ -680,6 +614,36 @@ pub mod exports {
         Ok(tstx(super::mk_discr(meta(t), &var_name)))
     }
 
+||||||| base
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkInstanceCmds", boxed)]
+    pub fn mk_instance_cmds(
+        t: &mut TermM<'_>,
+        ctx: Context,
+        class_name: Name,
+        type_names: &LArray<Name>,
+        use_anon_ctor: bool,
+    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
+        crate::tactic::init_ports();
+        Ok(stx(super::mk_instance_cmds(
+            meta(t),
+            &ctx,
+            &class_name,
+            &names(type_names),
+            use_anon_ctor,
+        )?))
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Deriving.mkDiscr", boxed, red_arg(x0, x5 borrowed, void), red_arg_boxed)]
+    pub fn mk_discr(
+        t: &mut TermM<'_>,
+        var_name: Name,
+    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
+        crate::tactic::init_ports();
+        Ok(tstx(super::mk_discr(meta(t), &var_name)))
+    }
+
+=======
+>>>>>>> main
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkHeader", boxed)]
     pub fn mk_header(
         t: &mut TermM<'_>,
@@ -775,10 +739,10 @@ pub(crate) mod cmd {
         use lean_types::lean::declaration::InductiveValApi;
         use lean_types::lean::elab::command::scope::ScopeApi;
         use lean_types::prelude::*;
-        let ind_val = super::get_const_info_induct_cmd(c, &type_name)?;
+        let ind_val = super::get_const_info_induct(c, type_name.clone())?;
         let mut type_infos = Vec::new();
         for n in ind_val.all().iter() {
-            type_infos.push(super::get_const_info_induct_cmd(c, n)?);
+            type_infos.push(super::get_const_info_induct(c, n.clone())?);
         }
         let private_ctors = type_infos.iter().any(|i| {
             i.ctors()
@@ -805,7 +769,7 @@ pub(crate) mod cmd {
                 }
             };
             if has_expose {
-                let e = crate::elab::command::throw_error_spec(
+                return crate::core::rt::monad_env::throw_error(
                     c,
                     crate::m!(
                         "cannot use `deriving ... @[expose]` with `",
@@ -815,10 +779,7 @@ pub(crate) mod cmd {
                         ),
                         "` as it has one or more private constructors"
                     ),
-                )
-                .err()
-                .expect("throwError throws");
-                return Err(e);
+                );
             }
         }
         // `withScope (fun sc => { sc with attrs := sc.attrs.filter (!· matches ...) }) cont`

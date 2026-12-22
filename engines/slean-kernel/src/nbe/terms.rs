@@ -23,17 +23,44 @@ pub enum Query {
     IsDefEq,
 }
 
+/// What a query's terms name that has no type (spec 014 FR29): Lean's kernel reduces around it, and
+/// refuses to infer the type of a term that needs one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stranger {
+    /// A free variable the context does not declare.
+    FreeVar,
+    /// A metavariable.
+    MetaVar,
+    /// A variable of no binder.
+    LooseVar,
+}
+
+impl Stranger {
+    /// What Lean's `infer_type_core` says of it (type_checker.cpp, v4.36.0).
+    pub(super) fn refusal(self) -> &'static str {
+        match self {
+            Stranger::FreeVar => "unknown free variable",
+            Stranger::MetaVar => "kernel type checker does not support meta variables",
+            Stranger::LooseVar => LOOSE_BVARS,
+        }
+    }
+}
+
+/// Lean's `infer_type_core`, of a term that holds a variable of no binder.
+pub(crate) const LOOSE_BVARS: &str = "type checker does not support loose bound variables, replace them with free variables before invoking it";
+
 /// The terms of a query, in a worker's overlay: the local context's declarations in order (each
 /// a free variable term, its type and, for a `let`, its value, over the declarations before it),
-/// the free variables its terms name that the context does not declare, and the query's terms
-/// over all of them.
+/// what its terms name that has no type, and the query's terms over all of them.
 #[derive(Default)]
 pub struct QueryTerms {
     /// `(the local's term, its type, its value)`.
     pub locals: Vec<(ExprId, ExprId, Option<ExprId>)>,
-    /// Free variable terms of no declaration: locals of unknown type, as Lean's kernel takes them
-    /// (reduced around, `unknown free variable` where their type is needed).
-    pub outside: Vec<ExprId>,
+    /// The free variable terms that stand for what has no type: free variables of no declaration and
+    /// metavariables.
+    pub outside: Vec<(ExprId, Stranger)>,
+    /// The free variable terms that stand for the variables of no binder, `#0`'s first.
+    pub loose: Vec<ExprId>,
     /// The terms the query is about.
     pub args: Vec<ExprId>,
 }
@@ -66,12 +93,20 @@ impl ReadBack {
             binders: Default::default(),
         }
     }
+
+    /// Forgets what it read back, at a new session: the terms go by the ids of its values.
+    pub(super) fn forget(&mut self) {
+        self.done.clear();
+        self.lets.clear();
+        self.binders.clear();
+    }
 }
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// The term value `v` stands for.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn term_of(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
         if let Some(&e) = rb.done.get(&v) {
             return Ok(e);
@@ -112,6 +147,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let x = self.term_of(V::of_field(n.c), rb)?;
                 self.st.mk_proj(NameId(n.a), n.b, x)
             }
+            Tag::MData => {
+                let x = self.term_of(V::of_field(n.c), rb)?;
+                self.st.mk_mdata(MDataId(n.a), x)
+            }
             Tag::App => {
                 let (h, _) = self.head(v);
                 let mut f = self.term_of(h, rb)?;
@@ -125,6 +164,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.closure_term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c), rb)?
             }
             Tag::PiTyped => self.lambda_type_term(v, rb)?,
+            Tag::LetTyped => {
+                let x = V::of_field(n.b);
+                let i = self.node(x).a;
+                let d = self.lctx[i as usize];
+                let ty = self.term_of(d.ty, rb)?;
+                let val = self.term_of(d.val, rb)?;
+                // The variable, whose term nothing else names, bound again.
+                let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
+                rb.locals.insert(i, fv);
+                let t = self.term_of(V::of_field(n.c), rb);
+                rb.locals.remove(&i);
+                let t = crate::expr::abstract_fvars(&mut self.st, t?, &[fv]);
+                self.st.mk_let(d.name, ty, val, t, false)
+            }
         };
         rb.done.insert(v, e);
         Ok(e)
@@ -132,6 +185,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The term `e` under environment `env` and substitution `sub`: its loose bound variables the
     /// environment's values read back, its universe parameters substituted.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn closure_term(&mut self, e: ExprId, env: EnvId, sub: Sub, rb: &mut ReadBack) -> R<ExprId> {
         let k = self.st.expr(e).loose_bvar_range();
         let mut subst: Vec<ExprId> = Vec::with_capacity(k as usize);
@@ -156,6 +210,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// A chain of them (the type of `fun a b c => …`) is read back under one local per binder and
     /// abstracted once: abstracting each binder's local over all of the type below it was
     /// quadratic in the chain (a fifth of an inductive block's check on Mathlib's first types).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened; `k <= fvs.len()`
     fn lambda_type_term(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
         // (binder name and info, domain read back, local, its term), outermost first.
         let mut levels: smallvec::SmallVec<[(NameId, BinderInfo, ExprId, V, ExprId); 8]> =
@@ -163,24 +218,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut cur = v;
         let body = loop {
             let n = self.node(cur);
-            let (x, bi) = (
+            let (name, bi) = (
                 self.st.binder_name(ExprId(n.a)),
                 self.st.binder_info(ExprId(n.a)),
             );
-            let dom = match self.dom(cur).and_then(|d| Ok((d, self.term_of(d, rb)?))) {
+            let dom = match self.term_of(V::of_field(n.d), rb) {
                 Ok(d) => d,
                 Err(err) => break Err(err),
             };
-            let local = self.open_local(dom.0, V::NONE);
-            let i = self.node(local).a;
+            // The variable the type is bound over, whose term nothing else names; a binder the type
+            // does not name has none.
+            let i = match V::of_field(n.b) {
+                x if x.is_none() => self.lctx.len() as u32,
+                x => self.node(x).a,
+            };
             let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
-            rb.locals.insert(i, fv);
-            levels.push((x, bi, dom.1, local, fv));
-            match self.inst(cur, local) {
-                Ok(b) if self.node(b).tag == Tag::PiTyped && !rb.done.contains_key(&b) => cur = b,
-                Ok(b) => break self.term_of(b, rb),
-                Err(err) => break Err(err),
+            if !V::of_field(n.b).is_none() {
+                rb.locals.insert(i, fv);
             }
+            levels.push((name, bi, dom, V::of_field(n.b), fv));
+            let t = V::of_field(n.c);
+            if self.tag(t) == Tag::PiTyped && !rb.done.contains_key(&t) {
+                cur = t;
+                continue;
+            }
+            break self.term_of(t, rb);
         };
         let fvs: smallvec::SmallVec<[ExprId; 8]> = levels.iter().map(|l| l.4).collect();
         // spec 014 FR29: a `let` variable the type names that reads one of these binders' locals
@@ -194,9 +256,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Ok(_) => self.lets_reading(&fvs, rb),
             Err(_) => Ok(Vec::new()),
         };
-        for &(_, _, _, local, _) in levels.iter().rev() {
-            rb.locals.remove(&self.node(local).a);
-            self.close(local);
+        for &(_, _, _, x, _) in levels.iter().rev() {
+            if !x.is_none() {
+                rb.locals.remove(&self.node(x).a);
+            }
         }
         let body = body?;
         let inner = inner?;
@@ -239,6 +302,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// themselves or through another such `let`, each with the innermost binder whose local it
     /// reads: the last first (a `let` names only `let`s opened before it, of smaller indices, so
     /// binding them in this order nests each inside those it names).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn lets_reading(&mut self, fvs: &[ExprId], rb: &mut ReadBack) -> R<Vec<(u32, usize)>> {
         let mut level: FxHashMap<u32, usize> = FxHashMap::default();
         if rb.lets.is_empty() {
@@ -302,9 +366,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     fn answer_in(&mut self, q: Query, args: &[ExprId], env: EnvId) -> R<QueryAnswer> {
-        match q {
-            Query::Whnf => {
-                let v = self.eval(args[0], env, Sub::ID)?;
+        // A question's terms, as many as it asks of: any other count is no question the kernel
+        // answers (spec 014 FR29), refused, never read past.
+        match (q, args) {
+            (Query::Whnf, &[a]) => {
+                let v = self.eval(a, env, Sub::ID)?;
                 let w = self.whnf(v)?;
                 // The `let` variables a check opened that the form names, bound around it, as
                 // `Kernel.check`'s answer binds them: never a free variable outside the query's
@@ -315,9 +381,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 })?;
                 Ok(QueryAnswer::Term(t))
             }
-            Query::Check => {
+            (Query::Check, &[a]) => {
                 // spec 014 DEC-21: the term's value is checked.
-                let v = self.eval(args[0], env, Sub::ID)?;
+                let v = self.eval(a, env, Sub::ID)?;
                 let t = self.check_v(v)?;
                 let t = self.with_read_back(|k, rb| {
                     let t = k.term_of(t, rb)?;
@@ -325,11 +391,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 })?;
                 Ok(QueryAnswer::Term(t))
             }
-            Query::IsDefEq => {
-                let a = self.eval(args[0], env, Sub::ID)?;
-                let b = self.eval(args[1], env, Sub::ID)?;
+            (Query::IsDefEq, &[a, b]) => {
+                let a = self.eval(a, env, Sub::ID)?;
+                let b = self.eval(b, env, Sub::ID)?;
                 Ok(QueryAnswer::Bool(self.def_eq(a, b)?))
             }
+            _ => reject("a kernel question with the wrong number of terms"),
         }
     }
 
@@ -348,6 +415,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// it names; else (or where a term cannot be read back) the message alone.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn query_reject<T>(
         &mut self,
         msg: &str,
@@ -360,7 +428,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let detail = make(k, rb)?;
             // Lean's kernel throws its whole local context: every variable the check opened is in
             // it (one its terms do not name still shadows another of its name: `x✝`).
-            for &x in &k.scope {
+            for &x in k.lctx.opened() {
                 let i = k.node(x).a;
                 if rb.locals.contains_key(&i) {
                     // A query's own variable: its context holds it already.
@@ -392,6 +460,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// The local context of an exception: the variables of the binders and `let`s its terms name
     /// (and the ones their types and values name), in the order the check opened them.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn exception_lctx(&mut self, rb: &mut ReadBack) -> R<Vec<(u32, crate::error::LocalDecl)>> {
         let mut decls: std::collections::BTreeMap<u32, crate::error::LocalDecl> =
             Default::default();
@@ -443,10 +512,76 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
+    /// The query `q` on `terms`, its locals opened for it.
+    pub(super) fn query_terms(&mut self, q: Query, terms: &QueryTerms) -> R<QueryAnswer> {
+        let mut opened: Vec<V> = Vec::with_capacity(terms.locals.len());
+        let r = self.query_open(q, terms, &mut opened);
+        for x in opened.into_iter().rev() {
+            self.close(x);
+        }
+        self.strangers.clear();
+        // The variables of no binder, back in their places.
+        let loose: Vec<ExprId> = terms.loose.iter().rev().copied().collect();
+        let mut back = |e: ExprId| crate::expr::abstract_fvars(&mut self.st, e, &loose);
+        match r {
+            Ok(QueryAnswer::Term(e)) => Ok(QueryAnswer::Term(back(e))),
+            Err(mut e) => {
+                if let Some(rej) = e.detail.as_mut() {
+                    rej.map_terms(&mut back);
+                }
+                Err(e)
+            }
+            r => r,
+        }
+    }
+
+    /// [`Vk::query_terms`], the locals it opens in `opened`.
+    fn query_open(&mut self, q: Query, terms: &QueryTerms, opened: &mut Vec<V>) -> R<QueryAnswer> {
+        let mut env = EnvId::EMPTY;
+        let mut fvars: Vec<ExprId> = Vec::with_capacity(terms.locals.len());
+        let mut locals: FxHashMap<u32, ExprId> = FxHashMap::default();
+        // What has no type first, the variables of no binder outermost.
+        let loose = terms.loose.iter().rev();
+        let loose = loose.map(|&fv| (fv, Stranger::LooseVar));
+        for (fv, kind) in loose.chain(terms.outside.iter().copied()) {
+            let x = self.open_local(V::NONE, V::NONE);
+            opened.push(x);
+            self.strangers.push((x, kind));
+            locals.insert(self.node(x).a, fv);
+            env = self.push(env, x)?;
+            fvars.push(fv);
+        }
+        // A term of the query over the variables opened by then, those of no binder past the others.
+        let over = |k: &mut Self, e: ExprId, fvars: &[ExprId]| {
+            let past = fvars.len() - terms.loose.len();
+            let e = crate::expr::lift_loose_bvars(&mut k.st, e, 0, past as u32);
+            crate::expr::abstract_fvars(&mut k.st, e, fvars)
+        };
+        for &(fv, ty, val) in &terms.locals {
+            let ty = over(self, ty, &fvars);
+            let ty = self.eval(ty, env, Sub::ID)?;
+            let val = match val {
+                Some(v) => {
+                    let v = over(self, v, &fvars);
+                    self.eval(v, env, Sub::ID)?
+                }
+                None => V::NONE,
+            };
+            let x = self.open_local(ty, val);
+            opened.push(x);
+            locals.insert(self.node(x).a, fv);
+            env = self.push(env, x)?;
+            fvars.push(fv);
+        }
+        let args: Vec<ExprId> = terms.args.iter().map(|&a| over(self, a, &fvars)).collect();
+        self.answer(q, &args, env, locals)
+    }
+
     /// `t` with the `let` variables it names bound around it, as Lean's kernel gives back the
     /// type of a `let` (`infer_let`'s `mk_pi(fvars, r, true)`, src/kernel/type_checker.cpp): the
     /// innermost first, each `let` kept only when what it binds names its variable, its type and
     /// value read back (and the `let` variables they name bound in turn).
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn with_lets(&mut self, mut t: ExprId, rb: &mut ReadBack) -> R<ExprId> {
         while let Some(i) = rb.lets.pop_last() {
             let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
@@ -465,7 +600,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
 /// The free variable indices the terms read back for a lambda's body or a `let` use for its
 /// local, above any query's context.
-const LOCAL_FVAR_BASE: u32 = 1 << 30;
+pub(super) const LOCAL_FVAR_BASE: u32 = 1 << 30;
 
 /// The type of an application's function where an argument does not fit it, for its exception:
 /// a value, or a `Pi` term in an environment and substitution.
@@ -480,12 +615,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The name and binder info of the binder `binder` (a `Lam` or `Pi` term) whose variable is the
     /// local `x`, kept in its declaration for the local context of an exception (spec 014 FR31).
     #[inline]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
         let (name, bi) = (self.st.binder_name(binder), self.st.binder_info(binder));
         let i = self.node(x).a as usize;
-        let d = &mut self.lctx[i];
-        d.name = name;
-        d.bi = bi;
+        self.lctx.name(i, name, bi);
     }
 
     /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's

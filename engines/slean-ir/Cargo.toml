@@ -45,3 +45,6 @@ memcheck = []
 [[bin]]
 name = "leanc"
 path = "src/leanc/main.rs"
+
+[dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }

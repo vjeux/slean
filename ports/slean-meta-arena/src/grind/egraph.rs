@@ -10,6 +10,8 @@
 //! - Equivalence-class root updates (`update_roots`), proof-forest inversion (`invert_trans`),
 //!   modification-time propagation (`update_mt`), and parent-set maintenance run purely on `u32`
 //!   [`NodeId`] indices.
+//! - Every change goes through a method of [`EGraphCore`], which notes it in the [`ChangeLog`] once the
+//!   goal's Lean fields were filled: filling them again costs what changed since.
 
 use crate::grind::NodeId;
 use rustc_hash::FxHashMap;
@@ -37,6 +39,17 @@ pub mod node_flag {
     pub const IS_CONGR_RELEVANT: u16 = 1 << 7;
     /// Node carries a proof edge (`ENode.proof?.isSome`).
     pub const HAS_PROOF: u16 = 1 << 8;
+    /// `GoalState.parents` has an entry for the term, an empty one perhaps.
+    pub const HAS_PARENTS: u16 = 1 << 9;
+    /// The homomorphism solver visited the term (`Homo.State.internalized`).
+    pub const HOM: u16 = 1 << 10;
+    /// Not a term of the goal's: only what a field of one names (`ENode.root` of a goal a program
+    /// changed). It has no `ENode`, and [`super::EGraphCore::find`] doesn't find it.
+    pub const ABSENT: u16 = 1 << 11;
+    /// Has an `ENode`, but isn't in `GoalState.exprs`: a program gave it one (`setENode`).
+    pub const UNLISTED: u16 = 1 << 14;
+    /// The node is in [`super::ChangeLog::nodes`].
+    pub(super) const LOGGED: u16 = 1 << 12;
 }
 
 /// Pre-classified congruence shape of an expression, computed once at internalization so
@@ -78,6 +91,10 @@ pub enum CongrArg {
 pub struct ENodeData {
     /// Stable address of the canonicalized `Expr` object (used for `hashPtrExpr` and `ptr_eq`).
     pub addr: usize,
+    /// `ENode.idx`: the goal's `nextIdx` when the node was made.
+    pub idx: u64,
+    /// E-matching generation (`ENode.generation`).
+    pub generation: u64,
     /// Low 32-bit `Expr.hash` cached on the `Expr` (used for fast `ParentSet` dedup).
     pub expr_hash: u32,
     /// Next element in this equivalence class's circular linked list.
@@ -90,8 +107,6 @@ pub struct ENodeData {
     pub target: NodeId,
     /// Number of nodes in this equivalence class (meaningful at `root`).
     pub size: u32,
-    /// E-matching generation (`ENode.generation`).
-    pub generation: u32,
     /// Global modification time (`ENode.mt`).
     pub mt: u32,
     /// Bitfield from [`node_flag`].
@@ -122,21 +137,58 @@ impl ENodeData {
     }
 }
 
+/// What changed in an [`EGraphCore`] since the Lean fields that show it were filled, and what of them
+/// a later fill needs to know.
+#[derive(Clone, Debug, Default)]
+struct ChangeLog {
+    /// How many nodes the fields know. The later ones are new.
+    known: usize,
+    /// The known nodes whose `ENode` changed, each once.
+    nodes: Vec<NodeId>,
+    /// The nodes whose parents changed: how many of the first ones each had then and still has.
+    parents: FxHashMap<NodeId, usize>,
+    /// The same for the terms without a node, by address.
+    unint_parents: FxHashMap<usize, usize>,
+    /// The nodes that entered or left the congruence table: the hash each is in it with now.
+    congr: FxHashMap<NodeId, Option<u64>>,
+    /// The nodes in the Lean field's table, with the hash each entered it with.
+    congr_known: FxHashMap<NodeId, u64>,
+}
+
+/// What a fill of the Lean fields has to write ([`EGraphCore::take_changes`]).
+pub struct Changes {
+    /// How many nodes the fields know. The later ones are new.
+    pub known: usize,
+    /// The known nodes whose `ENode` changed.
+    pub nodes: Vec<NodeId>,
+    /// The nodes whose parents changed, each with how many of the first ones its field has already.
+    pub parents: Vec<(NodeId, usize)>,
+    /// The same for the terms without a node, by address.
+    pub unint_parents: Vec<(usize, usize)>,
+    /// The nodes that entered, left or moved in the congruence table: the hash each is in the field's
+    /// with, and the one it has now.
+    pub congr: Vec<(NodeId, Option<u64>, Option<u64>)>,
+}
+
 /// Flat-arena E-graph core (zero `Obj`, `#![forbid(unsafe_code)]`, spec 027 FR26).
 #[derive(Clone, Debug, Default)]
 pub struct EGraphCore {
     /// Dense node table indexed by `NodeId.0`.
-    pub nodes: Vec<ENodeData>,
+    nodes: Vec<ENodeData>,
     /// Lookup from `Expr` address to [`NodeId`].
-    pub by_addr: FxHashMap<usize, NodeId>,
+    by_addr: FxHashMap<usize, NodeId>,
     /// Flat append-only slab of congruence spine arguments.
-    pub congr_args: Vec<CongrArg>,
+    congr_args: Vec<CongrArg>,
     /// Parents per root [`NodeId`], indexed directly by `NodeId.0`.
-    pub parents: Vec<SmallVec<[NodeId; 4]>>,
+    parents: Vec<SmallVec<[NodeId; 4]>>,
     /// Parents registered for a child address before that child received a [`NodeId`].
-    pub unint_parents: FxHashMap<usize, SmallVec<[NodeId; 4]>>,
+    unint_parents: FxHashMap<usize, SmallVec<[NodeId; 4]>>,
     /// Congruence hash table: `congr_hash(id) ->` congruent-root [`NodeId`]s with that hash.
-    pub congr_table: FxHashMap<u64, SmallVec<[NodeId; 2]>>,
+    congr_table: FxHashMap<u64, SmallVec<[NodeId; 2]>>,
+    /// `GoalState.nextIdx`.
+    next_idx: u64,
+    /// What changed since the Lean fields were filled; `None` until they first are.
+    log: Option<Box<ChangeLog>>,
 }
 
 impl EGraphCore {
@@ -149,6 +201,13 @@ impl EGraphCore {
     #[inline(always)]
     pub fn len(&self) -> usize {
         self.nodes.len()
+    }
+
+    /// The nodes of `GoalState.exprs`, in its order.
+    pub fn listed(&self) -> impl Iterator<Item = NodeId> {
+        const NOT: u16 = node_flag::ABSENT | node_flag::UNLISTED;
+        let nodes = (0..).map(NodeId).zip(self.nodes.iter());
+        nodes.filter(|(_, n)| n.flags & NOT == 0).map(|(id, _)| id)
     }
 
     /// Whether no E-nodes have been internalized yet.
@@ -169,10 +228,136 @@ impl EGraphCore {
         &self.nodes[id.0 as usize]
     }
 
-    /// Mutably borrows node `id`.
+    /// Mutably borrows node `id`, noted as changed.
     #[inline(always)]
     pub fn node_mut(&mut self, id: NodeId) -> &mut ENodeData {
+        if self.log.is_some() {
+            self.log_node(id);
+        }
         &mut self.nodes[id.0 as usize]
+    }
+
+    /// Notes that the `ENode` of `id` changed.
+    #[cold]
+    #[inline(never)]
+    fn log_node(&mut self, id: NodeId) {
+        let n = &mut self.nodes[id.0 as usize];
+        if let Some(log) = &mut self.log
+            && (id.0 as usize) < log.known
+            && !n.has_flag(node_flag::LOGGED)
+        {
+            n.set_flag(node_flag::LOGGED, true);
+            log.nodes.push(id);
+        }
+    }
+
+    /// Notes that the parents of `id` changed after the first `kept` ones, and whether
+    /// `GoalState.parents` has an entry for it.
+    #[inline(always)]
+    fn note_parents(&mut self, id: NodeId, kept: usize, entry: bool) {
+        let n = &mut self.nodes[id.0 as usize];
+        n.set_flag(node_flag::HAS_PARENTS, entry);
+        if let Some(log) = &mut self.log {
+            let k = log.parents.entry(id).or_insert(kept);
+            *k = kept.min(*k);
+        }
+    }
+
+    /// Notes that the parents of the term at `addr`, which has no node, changed after the first `kept`.
+    #[inline(always)]
+    fn note_unint_parents(&mut self, addr: usize, kept: usize) {
+        if let Some(log) = &mut self.log {
+            let k = log.unint_parents.entry(addr).or_insert(kept);
+            *k = kept.min(*k);
+        }
+    }
+
+    /// Notes that `id` is in the congruence table under `hash`, or no longer in it.
+    #[inline(always)]
+    fn note_congr(&mut self, id: NodeId, hash: Option<u64>) {
+        if let Some(log) = &mut self.log {
+            log.congr.insert(id, hash);
+        }
+    }
+
+    /// Whether anything changed since the Lean fields were filled.
+    pub fn is_changed(&self) -> bool {
+        match &self.log {
+            None => true,
+            Some(l) => {
+                l.known != self.nodes.len()
+                    || !l.nodes.is_empty()
+                    || !l.parents.is_empty()
+                    || !l.unint_parents.is_empty()
+                    || !l.congr.is_empty()
+            }
+        }
+    }
+
+    /// Takes what changed since the Lean fields were filled, everything if they never were: the caller
+    /// fills them.
+    pub fn take_changes(&mut self) -> Changes {
+        let mut log = match self.log.take() {
+            Some(log) => log,
+            None => {
+                let ids = (0..self.nodes.len() as u32).map(NodeId);
+                let has = |id: &NodeId| self.node(*id).has_flag(node_flag::HAS_PARENTS);
+                let table = self.congr_entries();
+                Box::new(ChangeLog {
+                    parents: ids.filter(has).map(|id| (id, 0)).collect(),
+                    unint_parents: self.unint_parents.keys().map(|&a| (a, 0)).collect(),
+                    congr: table.map(|(h, id)| (id, Some(h))).collect(),
+                    ..ChangeLog::default()
+                })
+            }
+        };
+        let nodes = std::mem::take(&mut log.nodes);
+        for id in &nodes {
+            self.nodes[id.0 as usize].set_flag(node_flag::LOGGED, false);
+        }
+        let mut congr: Vec<(NodeId, Option<u64>, Option<u64>)> = Vec::new();
+        for (id, now) in log.congr.drain() {
+            let known = match now {
+                Some(h) => log.congr_known.insert(id, h),
+                None => log.congr_known.remove(&id),
+            };
+            if known != now {
+                congr.push((id, known, now));
+            }
+        }
+        congr.sort_unstable_by_key(|&(id, ..)| id.0);
+        let mut parents: Vec<_> = log.parents.drain().collect();
+        parents.sort_unstable_by_key(|&(id, _)| id.0);
+        let changes = Changes {
+            known: std::mem::replace(&mut log.known, self.nodes.len()),
+            nodes,
+            parents,
+            unint_parents: log.unint_parents.drain().collect(),
+            congr,
+        };
+        self.log = Some(log);
+        changes
+    }
+
+    /// The parents recorded for `id`, the first one first.
+    #[inline(always)]
+    pub fn parents_of(&self, id: NodeId) -> &[NodeId] {
+        &self.parents[id.0 as usize]
+    }
+
+    /// The parents recorded for the term at `addr`, which has no node; `None` without an entry.
+    pub fn unint_parents_of(&self, addr: usize) -> Option<&[NodeId]> {
+        self.unint_parents.get(&addr).map(|v| v.as_slice())
+    }
+
+    /// `GoalState.nextIdx`.
+    pub fn next_idx(&self) -> u64 {
+        self.next_idx
+    }
+
+    /// Sets `GoalState.nextIdx`.
+    pub fn set_next_idx(&mut self, idx: u64) {
+        self.next_idx = idx;
     }
 
     /// Returns the root [`NodeId`] of `id`.
@@ -245,7 +430,7 @@ impl EGraphCore {
         &mut self,
         addr: usize,
         expr_hash: u32,
-        generation: u32,
+        generation: u64,
         gmt: u32,
         flags: u16,
         congr_kind: CongrKind,
@@ -261,6 +446,7 @@ impl EGraphCore {
         self.congr_args.extend_from_slice(congr_args);
         self.nodes.push(ENodeData {
             addr,
+            idx: self.next_idx,
             expr_hash,
             next: id,
             root: id,
@@ -274,10 +460,83 @@ impl EGraphCore {
             congr_len,
             congr_off,
         });
-        let pre_parents = self.unint_parents.remove(&addr).unwrap_or_default();
-        self.parents.push(pre_parents);
+        self.next_idx += 1;
         self.by_addr.insert(addr, id);
+        // An entry the term has in the parents is the node's now.
+        let noted = self
+            .log
+            .as_mut()
+            .and_then(|l| l.unint_parents.remove(&addr));
+        match self.unint_parents.remove(&addr) {
+            Some(ps) => {
+                let kept = noted.unwrap_or(ps.len());
+                self.parents.push(ps);
+                self.note_parents(id, kept, true);
+            }
+            None => {
+                self.parents.push(SmallVec::new());
+                if noted.is_some() {
+                    self.note_parents(id, 0, false);
+                }
+            }
+        }
         id
+    }
+
+    /// A node for the term at `addr`, which a field of a node names and which has none of its own
+    /// ([`node_flag::ABSENT`]).
+    pub fn absent_node(&mut self, addr: usize) -> NodeId {
+        let id = NodeId(self.nodes.len() as u32);
+        self.nodes.push(ENodeData {
+            addr,
+            idx: 0,
+            generation: 0,
+            expr_hash: 0,
+            next: id,
+            root: id,
+            congr: id,
+            target: NodeId::NONE,
+            size: 1,
+            mt: 0,
+            flags: node_flag::ABSENT,
+            congr_kind: CongrKind::Other,
+            congr_len: 0,
+            congr_off: 0,
+        });
+        self.parents.push(SmallVec::new());
+        id
+    }
+
+    /// Makes every field that names the node `absent` ([`node_flag::ABSENT`]) name `id`, the node its
+    /// term got.
+    pub fn rename(&mut self, absent: NodeId, id: NodeId) {
+        for i in 0..self.nodes.len() as u32 {
+            let n = self.nodes[i as usize];
+            if [n.next, n.root, n.congr, n.target].contains(&absent) {
+                let n = self.node_mut(NodeId(i));
+                for field in [&mut n.next, &mut n.root, &mut n.congr, &mut n.target] {
+                    if *field == absent {
+                        *field = id;
+                    }
+                }
+            }
+        }
+    }
+
+    /// Notes that the homomorphism solver visited `id`, which no `ENode` shows.
+    pub fn set_hom(&mut self, id: NodeId) {
+        self.nodes[id.0 as usize].set_flag(node_flag::HOM, true);
+    }
+
+    /// The hash under which the Lean field's congruence table has `id`.
+    pub fn congr_hash_filled(&self, id: NodeId) -> Option<u64> {
+        self.log.as_ref()?.congr_known.get(&id).copied()
+    }
+
+    /// The congruence table's entries, each under the hash it entered with.
+    pub fn congr_entries(&self) -> impl Iterator<Item = (u64, NodeId)> {
+        let buckets = self.congr_table.iter();
+        buckets.flat_map(|(&h, ids)| ids.iter().map(move |&id| (h, id)))
     }
 
     /// Returns the congruence argument slice for `id`.
@@ -453,10 +712,22 @@ impl EGraphCore {
                 .position(|&entry| self.is_congruent_nodes(id, entry))
         });
         let bucket = self.congr_table.entry(h).or_default();
-        match replace_idx {
-            Some(i) => bucket[i] = id,
-            None => bucket.push(id),
+        let old = match replace_idx {
+            Some(i) => Some(std::mem::replace(&mut bucket[i], id)),
+            None => {
+                bucket.push(id);
+                None
+            }
+        };
+        if let Some(old) = old {
+            self.note_congr(old, None);
         }
+        self.note_congr(id, Some(h));
+    }
+
+    /// Whether the table has an entry congruent to `id`, and `id` itself is that entry.
+    pub fn in_congr_table(&self, id: NodeId) -> bool {
+        self.congr_find_node(id) == Some(id)
     }
 
     /// Erases any entry congruent to `id` from `congr_table` (matching `PersistentHashMap.erase`).
@@ -470,10 +741,11 @@ impl EGraphCore {
         if let Some(i) = remove_idx
             && let Some(bucket) = self.congr_table.get_mut(&h)
         {
-            bucket.swap_remove(i);
+            let gone = bucket.swap_remove(i);
             if bucket.is_empty() {
                 self.congr_table.remove(&h);
             }
+            self.note_congr(gone, None);
         }
     }
 
@@ -507,12 +779,12 @@ impl EGraphCore {
             let dst = chain[i];
             let prev_flipped = self.nodes[prev.0 as usize].has_flag(node_flag::FLIPPED);
             let prev_has_proof = self.nodes[prev.0 as usize].has_flag(node_flag::HAS_PROOF);
-            let n = &mut self.nodes[dst.0 as usize];
+            let n = self.node_mut(dst);
             n.target = prev;
             n.set_flag(node_flag::FLIPPED, !prev_flipped);
             n.set_flag(node_flag::HAS_PROOF, prev_has_proof);
         }
-        let first = &mut self.nodes[chain[0].0 as usize];
+        let first = self.node_mut(chain[0]);
         first.target = NodeId::NONE;
         first.set_flag(node_flag::FLIPPED, false);
         first.set_flag(node_flag::HAS_PROOF, false);
@@ -534,22 +806,25 @@ impl EGraphCore {
     }
 
     /// `updateRoots lhs rootNew`: sets `root = root_new` on every node in `lhs`'s circular `next`
-    /// ring. When `is_false_root` is true, collects every `IS_EQ3` non-congr-root node in the class
-    /// into `false_eq_candidates` so the caller can perform Lean's false-equality congr-table swap.
-    pub fn update_roots(
-        &mut self,
-        lhs: NodeId,
-        root_new: NodeId,
-        is_false_root: bool,
-        false_eq_candidates: &mut SmallVec<[NodeId; 4]>,
-    ) {
+    /// ring. When `false_addr` is the new root's address, an equality that enters the class and is
+    /// not the root of its congruence class takes its place there, unless that is `False`
+    /// (Lean's swap, made on the way as Lean makes it).
+    pub fn update_roots(&mut self, lhs: NodeId, root_new: NodeId, false_addr: usize) {
+        let is_false_root = self.node(root_new).addr == false_addr;
         let mut curr = lhs;
         loop {
-            let n = &mut self.nodes[curr.0 as usize];
+            let n = self.node_mut(curr);
             n.root = root_new;
             let next = n.next;
-            if is_false_root && n.has_flag(node_flag::IS_EQ3) && n.congr != curr {
-                false_eq_candidates.push(curr);
+            if is_false_root
+                && n.has_flag(node_flag::IS_EQ3)
+                && n.congr != curr
+                && let Some(e) = self.congr_find_node(curr)
+                && self.node(e).addr != false_addr
+            {
+                self.congr_insert(curr);
+                self.node_mut(curr).congr = curr;
+                self.node_mut(e).congr = curr;
             }
             if next == lhs {
                 break;
@@ -559,17 +834,27 @@ impl EGraphCore {
     }
 
     /// Splices `lhs_root`'s circular `next` ring into `rhs_root`'s and updates `rhs_root`'s
-    /// `size`, `has_lambdas`, and `heq_proofs`.
-    pub fn merge_classes(&mut self, lhs_root: NodeId, rhs_root: NodeId, is_heq: bool) {
+    /// `size`, `has_lambdas`, and `heq_proofs`. Its `congr` becomes `rhs_congr`, what it was before the
+    /// parents of `lhs_root` went into the congruence table again: `addEqStep.go` writes the root's
+    /// node back as it read it then, and with it takes back a congruence found for the root itself
+    /// (`¬x` in the class of `x`).
+    pub fn merge_classes(
+        &mut self,
+        lhs_root: NodeId,
+        rhs_root: NodeId,
+        rhs_congr: NodeId,
+        is_heq: bool,
+    ) {
         let lhs_next = self.nodes[lhs_root.0 as usize].next;
         let rhs_next = self.nodes[rhs_root.0 as usize].next;
         let lhs_size = self.nodes[lhs_root.0 as usize].size;
         let lhs_has_lam = self.nodes[lhs_root.0 as usize].has_flag(node_flag::HAS_LAMBDAS);
         let lhs_heq = self.nodes[lhs_root.0 as usize].has_flag(node_flag::HEQ_PROOFS);
 
-        self.nodes[lhs_root.0 as usize].next = rhs_next;
-        let r = &mut self.nodes[rhs_root.0 as usize];
+        self.node_mut(lhs_root).next = rhs_next;
+        let r = self.node_mut(rhs_root);
         r.next = lhs_next;
+        r.congr = rhs_congr;
         r.size = r.size.saturating_add(lhs_size);
         if lhs_has_lam {
             r.set_flag(node_flag::HAS_LAMBDAS, true);
@@ -587,9 +872,8 @@ impl EGraphCore {
             let ps_len = self.parents[cur.0 as usize].len();
             for i in 0..ps_len {
                 let p = self.parents[cur.0 as usize][i];
-                let pn = &mut self.nodes[p.0 as usize];
-                if pn.mt < gmt {
-                    pn.mt = gmt;
+                if self.node(p).mt < gmt {
+                    self.node_mut(p).mt = gmt;
                     stack.push(p);
                 }
             }
@@ -630,6 +914,8 @@ impl EGraphCore {
                 }
             }
             ps.push(parent);
+            let kept = ps.len() - 1;
+            self.note_parents(root, kept, true);
         } else {
             let ps = self.unint_parents.entry(child_addr).or_default();
             for &existing in ps.iter() {
@@ -640,13 +926,46 @@ impl EGraphCore {
                 }
             }
             ps.push(parent);
+            let kept = ps.len() - 1;
+            self.note_unint_parents(child_addr, kept);
         }
     }
 
-    /// Clears the parent list of `root` (`resetParentsOf`).
+    /// Removes the entry of `root` from the parents (`resetParentsOf`).
     #[inline]
     pub fn reset_parents_of(&mut self, root: NodeId) {
         self.parents[root.0 as usize].clear();
+        self.note_parents(root, 0, false);
+    }
+
+    /// Removes the entry of the term at `addr`, which has no node, from the parents.
+    pub fn reset_unint_parents_of(&mut self, addr: usize) {
+        if self.unint_parents.remove(&addr).is_some() {
+            self.note_unint_parents(addr, 0);
+        }
+    }
+
+    /// Gives `id` the entry `parents` (the first one first) in the parents.
+    pub fn set_parents(&mut self, id: NodeId, parents: &[NodeId]) {
+        self.parents[id.0 as usize] = SmallVec::from_slice(parents);
+        self.note_parents(id, 0, true);
+    }
+
+    /// Gives the term at `addr`, which has no node, the entry `parents` in the parents.
+    pub fn set_unint_parents(&mut self, addr: usize, parents: &[NodeId]) {
+        self.unint_parents
+            .insert(addr, SmallVec::from_slice(parents));
+        self.note_unint_parents(addr, 0);
+    }
+
+    /// Records how `id` is congruent to others, for a node a program gave another `ENode.funCC`.
+    pub fn set_congr(&mut self, id: NodeId, kind: CongrKind, args: &[CongrArg]) {
+        let off = self.congr_args.len() as u32;
+        self.congr_args.extend_from_slice(args);
+        let n = &mut self.nodes[id.0 as usize];
+        n.congr_kind = kind;
+        n.congr_off = off;
+        n.congr_len = args.len() as u16;
     }
 
     /// Copies all `parents` into `dst_root`'s parent list (`copyParentsTo`), deduplicating via
@@ -657,6 +976,7 @@ impl EGraphCore {
         dst_root: NodeId,
         mut eqv: impl FnMut(NodeId, NodeId) -> bool,
     ) {
+        let kept = self.parents[dst_root.0 as usize].len();
         for &p in parents {
             let ph = self.nodes[p.0 as usize].expr_hash;
             let ps = &mut self.parents[dst_root.0 as usize];
@@ -673,6 +993,7 @@ impl EGraphCore {
                 ps.push(p);
             }
         }
+        self.note_parents(dst_root, kept, true);
     }
 }
 
@@ -689,14 +1010,13 @@ mod tests {
         let c = eg.mk_node(0x3000, 3, 0, 0, 0, CongrKind::Other, &[]);
         assert!(!eg.is_eqv_addrs(0x1000, 0x2000));
 
-        let mut cand = SmallVec::new();
-        eg.update_roots(a, b, false, &mut cand);
-        eg.merge_classes(a, b, false);
+        eg.update_roots(a, b, 0);
+        eg.merge_classes(a, b, b, false);
         assert!(eg.is_eqv_addrs(0x1000, 0x2000));
         assert_eq!(eg.node(b).size, 2);
 
-        eg.update_roots(c, b, false, &mut cand);
-        eg.merge_classes(c, b, true);
+        eg.update_roots(c, b, 0);
+        eg.merge_classes(c, b, b, true);
         assert_eq!(eg.node(b).size, 3);
         assert!(eg.node(b).has_flag(node_flag::HEQ_PROOFS));
 
@@ -770,9 +1090,8 @@ mod tests {
         let mut ps = Vec::new();
         eg.remove_parents(a, &mut ps);
         assert_eq!(ps, vec![fa]);
-        let mut cand = SmallVec::new();
-        eg.update_roots(a, b, false, &mut cand);
-        eg.merge_classes(a, b, false);
+        eg.update_roots(a, b, 0);
+        eg.merge_classes(a, b, b, false);
         assert_eq!(eg.congr_find_node(fa), Some(fb));
 
         // Symmetric `Eq a b` vs `Eq b a` query (non-internalized).

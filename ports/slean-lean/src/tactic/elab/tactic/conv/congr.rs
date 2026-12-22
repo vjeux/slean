@@ -43,6 +43,10 @@ static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
 static KIND_EXT: LeanStatic<Name> = LeanStatic::new();
 static KIND_ENTER_ARG: LeanStatic<Name> = LeanStatic::new();
 
+crate::name! {
+    K_NUM = "num",
+}
+
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_IMPLIES_CONGR.set(names::simple("implies_congr"));
@@ -662,17 +666,22 @@ pub fn eval_arg(
     }
 }
 
-/// `elabArg`: `arg @? -? i`.
+/// `elabArg`: `arg $[@%$tk?]? $[-%$neg?]? $i:num`.
 pub fn elab_arg(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     // `arg argArg`, `argArg := "@"? "-"? num`.
     let a = syntax::arg(stx, 1);
-    if !syntax::is_node_of(stx, KIND_ARG.get(), 2) || !syntax::is_node_of(&a, KIND_ARG_ARG.get(), 3)
-    {
+    let i = syntax::arg(&a, 2);
+    let (true, Some(tk), Some(neg)) = (
+        syntax::is_of_kind(stx, KIND_ARG.get())
+            && syntax::is_of_kind(&a, KIND_ARG_ARG.get())
+            && syntax::is_of_kind(&i, K_NUM.get()),
+        syntax::match_optional(&syntax::arg(&a, 0), 1),
+        syntax::match_optional(&syntax::arg(&a, 1), 1),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let tk = syntax::get_optional(&syntax::arg(&a, 0));
-    let neg = syntax::get_optional(&syntax::arg(&a, 1));
-    let n = calls::syntax_to_nat(&syntax::arg(&a, 2)) as i64;
+    };
+    // (a larger one is out of bounds too)
+    let n = i64::try_from(calls::syntax_to_nat(&i).saturating_usize()).unwrap_or(i64::MAX);
     let i = if neg.is_some() { -n } else { n };
     eval_arg(t, "arg", i, tk.is_some())
 }
@@ -927,7 +936,7 @@ pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         let ea = enter_arg.clone();
         with_tactic_info_context(t, &info_stx, move |t| {
             with_ref(t, &ea.clone(), move |t| {
-                if !syntax::is_of_kind(&ea, KIND_ENTER_ARG.get()) || syntax::num_args(&ea) != 1 {
+                if !syntax::is_of_kind(&ea, KIND_ENTER_ARG.get()) {
                     return Ok(());
                 }
                 let a = syntax::arg(&ea, 0);
@@ -949,23 +958,6 @@ pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 pub mod exports {
     use super::*;
-
-    /// `evalArg tacticName i explicit` (user code that inlines `evalLhs`/`evalRhs` calls it).
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.evalArg", boxed, red_arg(x0, x1, x2, x4 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn eval_arg(
-        t: &mut TacticM<'_>,
-        tactic_name: lean_obj::LString,
-        i: lean_obj::Int,
-        explicit: bool,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        let i = i.to_i64().unwrap_or(if i < lean_obj::Int::from_i64(0) {
-            i64::MIN
-        } else {
-            i64::MAX
-        });
-        super::eval_arg(t, tactic_name.as_str(), i, explicit)
-    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.Conv.skip",
@@ -1023,25 +1015,5 @@ pub mod exports {
     pub fn elab_arg(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::elab_arg(t, &stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.congrFunN", boxed)]
-    pub fn congr_fun_n(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::congr_fun_n(m, &g)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Conv.extLetBodyCongr?", boxed)]
-    pub fn ext_let_body_congr_q(
-        m: &mut MetaM<'_>,
-        g: MVarId,
-        lhs: Expr,
-        rhs: Expr,
-    ) -> MetaResult<lean_types::Option<MVarId>> {
-        crate::tactic::init_ports();
-        Ok(match super::ext_let_body_congr_q(m, &g, &lhs, &rhs)? {
-            Some(g) => lean_types::Option::some(g),
-            None => lean_types::Option::none(),
-        })
     }
 }

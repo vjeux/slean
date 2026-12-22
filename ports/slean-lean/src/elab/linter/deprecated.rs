@@ -9,6 +9,7 @@
 
 use crate::core::rt::log::log_warning;
 use crate::core::rt::names::name;
+use crate::elab::print::cat;
 use lean_obj::{LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::exception::Exception;
@@ -59,12 +60,6 @@ pub fn is_deprecation_warning(msg: &MessageData) -> bool {
 /// `toMessageData s` for a string (`stringToMessageData`).
 fn s(text: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(text))
-}
-
-fn cat(parts: Vec<MessageData>) -> MessageData {
-    let mut it = parts.into_iter();
-    let first = it.next().unwrap_or_else(|| s(""));
-    it.fold(first, MessageData::compose)
 }
 
 fn of_const_name(n: &Name, full: bool) -> MessageData {

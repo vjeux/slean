@@ -91,6 +91,19 @@ impl JsonRt for Rt {
     fn string_to_name(s: &LString) -> lean_types::init::prelude::Name {
         slean_init::core_data::init::meta::defs::string_to_name(s.clone())
     }
+    fn pos_to_string(p: &lean_obj::Nat) -> LString {
+        crate::data::vocab::sub_expr::to_string(p)
+    }
+    fn pos_from_string(s: &LString) -> Result<lean_obj::Nat, LString> {
+        let r = crate::data::vocab::sub_expr::from_string_q(s.clone());
+        match lean_types::init::prelude::Except::<LString, lean_obj::Nat>::from_obj(r.into_obj())
+            .view()
+        {
+            ExceptView::Ok { a0 } => Ok(a0.clone()),
+            ExceptView::Error { a0 } => Err(a0.clone()),
+            _ => unreachable!(),
+        }
+    }
     fn name_map_of_pairs(
         pairs: Vec<(lean_types::init::prelude::Name, lean_obj::Obj)>,
     ) -> lean_obj::Obj {
@@ -190,8 +203,8 @@ impl lean_types::derive::ReprRt for Rt {
     fn name_repr(n: &Name, prec: u64) -> lean_types::init::data::format::basic::Format {
         slean_init::core_data::init::meta::defs::name_repr_prec(n.clone(), &Nat::from_u64(prec))
     }
-    fn inst(decl: &'static str) -> lean_obj::Obj {
-        repr_inst(decl)
+    fn inst(decl: lean_types::derive::ReprInst) -> lean_obj::Obj {
+        slean_init::derive_rt::repr_inst(decl)
     }
 }
 
@@ -204,12 +217,5 @@ impl slean_rt::containers::key::KeyOps for StrOps {
     }
     fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         LString::cast_ref(a).as_str() == LString::cast_ref(b).as_str()
-    }
-}
-
-/// spec 002 FR17: the instance objects this crate's derived `Repr`s take for fields (`ReprRt::inst`).
-pub fn repr_inst(decl: &str) -> lean_obj::Obj {
-    match decl {
-        _ => panic!("no instance object {decl} (abi-gen --safe)"),
     }
 }

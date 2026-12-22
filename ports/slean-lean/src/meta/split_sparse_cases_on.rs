@@ -140,7 +140,7 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
             let major = xs
                 .get(usize_of(info.major_pos()))
                 .cloned()
-                .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
             let Some(ctor_info) =
                 crate::meta::dec_level::exports::is_constructor_app_prime_q(m, major.clone())?
                     .get()
@@ -225,7 +225,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                 let major = xs
                     .get(usize_of(info.major_pos()))
                     .cloned()
-                    .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                    .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
                 let ExprView::Fvar { fvar_id } = major.view() else {
                     return throw(
                         m,
@@ -306,25 +306,11 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.SplitSparseCasesOn.0.Lean.Meta.rewriteGoalUsingEq",
-        boxed
-    )]
-    pub fn rewrite_goal_using_eq(
-        m: &mut MetaM<'_>,
-        goal: MVarId,
-        eq: Expr,
-        symm: bool,
-    ) -> R<MVarId> {
-        super::rewrite_goal_using_eq(m, &goal, &eq, symm)
-    }
-    #[lean_obj::lean_export("Lean.Meta.reduceSparseCasesOn", boxed)]
     pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::reduce_sparse_cases_on(
             m, &mvar_id,
         )?))
     }
-    #[lean_obj::lean_export("Lean.Meta.splitSparseCasesOn", boxed)]
     pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::split_sparse_cases_on(m, &mvar_id)?))
     }

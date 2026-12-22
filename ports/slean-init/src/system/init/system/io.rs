@@ -8,9 +8,19 @@ use lean_types::init::data::to_string::basic::{ToString, ToStringApi as _};
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::{
+<<<<<<< branch
     BinOutput, BinOutputApi as _, Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _,
     FileType, MetadataApi as _, Output, OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio,
     StdioConfig, StdioConfigApi as _, Stream, StreamApi as _,
+||||||| base
+    Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _, Output,
+    OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _, Stream,
+    StreamApi as _,
+=======
+    Buffer, BufferApi as _, Child, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _,
+    Output, OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
+    Stream, StreamApi as _,
+>>>>>>> main
 };
 use lean_types::init::system::io_error::{Error, ErrorView};
 use lean_types::init::system::st::Ref;
@@ -219,7 +229,8 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let size = lean_types::externs::init::system::io::metadata(fname)?.byte_size() as usize;
+    let md = slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(fname));
+    let size = md?.byte_size() as usize;
     let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
         lean_types::externs::init::system::io::handle_read(&h, size)?
@@ -258,12 +269,15 @@ pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    lean_types::externs::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
+    slean_rt_core::observe::own(|| {
+        lean_types::externs::init::system::io::metadata(p)
+            .is_ok_and(|m| m.r#type() == FileType::Dir)
+    })
 }
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be
 /// read, asked without its size (slean-rt's `path_exists`: a module part slean serves from a
-/// `.slean`, spec 017 FR45, is not decoded for it).
+/// `.slean`, spec 017 FR45, is not decoded for it; `path_exists_on_disk` serves none).
 #[lean_obj::lean_export("System.FilePath.pathExists", world, boxed)]
 pub fn path_exists(p: &FilePath) -> bool {
     slean_rt_core::io::path_exists(p.to_string().as_bytes())
@@ -495,6 +509,7 @@ pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
 /// `Task.Priority.dedicated`.
 const PRIORITY_DEDICATED: u64 = 9;
 
+<<<<<<< branch
 /// The value of a task of `IO.asTask`: its result, or its error rethrown.
 fn task_result(t: &Task<Except<Error, Obj>>) -> IoResult<Obj> {
     match t.get().view() {
@@ -521,10 +536,34 @@ fn dedicated_task(
 /// error); write and read errors are thrown once the child has exited, in that order.
 #[lean_obj::lean_export("IO.Process.binOutput", io, boxed)]
 pub fn bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<BinOutput> {
+||||||| base
+/// `IO.Process.output args input?`: the process run to completion with its standard output and
+/// error captured (piped), its standard input `input?` (or null).
+#[lean_obj::lean_export("IO.Process.output", io, boxed)]
+pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
+=======
+/// `IO.Process.output args input?`: the process run to completion with its standard output and
+/// error captured (piped), its standard input `input?` (or null).
+#[lean_obj::lean_export("IO.Process.output", io, boxed)]
+pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
+    output_of(spawn_for_output(args, input)?)
+}
+
+/// [`output`]'s process, started, its standard input written.
+pub fn spawn_for_output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Child> {
+>>>>>>> main
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
+<<<<<<< branch
     // The configuration of the child once its standard input is taken (or null).
     let cfg = piped(Stdio::Null);
     let (child, written) = match input.get() {
+||||||| base
+    // the configuration of the child once its standard input is taken (or null)
+    let cfg = piped(Stdio::Null);
+    let child = match input.get() {
+=======
+    Ok(match input.get() {
+>>>>>>> main
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
             let spawned = lean_types::externs::init::system::io::spawn(args)?;
@@ -549,6 +588,7 @@ pub fn bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<BinOutp
             });
             (child, Some(written))
         }
+<<<<<<< branch
         None => (
             lean_types::externs::init::system::io::spawn(
                 args.with_to_stdio_config(piped(Stdio::Null)),
@@ -558,6 +598,37 @@ pub fn bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<BinOutp
     };
     let stdout = dedicated_task(vec![child.stdout().clone()], |caps| {
         read_bin_to_end(&caps[0]).map(Value::into_obj)
+||||||| base
+        None => lean_types::externs::init::system::io::spawn(
+            args.with_to_stdio_config(piped(Stdio::Null)),
+        )?,
+    };
+    // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
+    let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
+        est_out(
+            handle_read_to_end(&caps[0])
+                .map(Value::into_obj)
+                .map_err(Value::into_obj),
+        )
+=======
+        None => lean_types::externs::init::system::io::spawn(
+            args.with_to_stdio_config(piped(Stdio::Null)),
+        )?,
+    })
+}
+
+/// What [`output`]'s process `child` ([`spawn_for_output`]) wrote, once it ended.
+pub fn output_of(child: Child) -> IoResult<Output> {
+    // the configuration of the child once its standard input is taken (or null)
+    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
+    // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
+    let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
+        est_out(
+            handle_read_to_end(&caps[0])
+                .map(Value::into_obj)
+                .map_err(Value::into_obj),
+        )
+>>>>>>> main
     });
     // `child.stderr.readBinToEnd.toBaseIO`: its error is thrown after the others.
     let stderr = read_bin_to_end(child.stderr());

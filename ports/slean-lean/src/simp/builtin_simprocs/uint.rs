@@ -1081,19 +1081,6 @@ pub mod exports {
     }
 }
 
-/// `Lean.commandDeclare_uint_simprocs_`: the syntax of `declare_uint_simprocs typeName`.
-#[lean_obj::lean_export(
-    "Lean.commandDeclare_uint_simprocs_",
-    module = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.UInt"
-)]
-pub fn command_declare_uint_simprocs() -> lean_types::init::prelude::ParserDescr {
-    static S: lean_obj::LeanLazy<lean_types::init::prelude::ParserDescr> =
-        lean_obj::LeanLazy::new(|| {
-            super::declare_simprocs_syntax("commandDeclare_uint_simprocs_", "declare_uint_simprocs")
-        });
-    S.get().clone()
-}
-
 // --- the simprocs `declare_uint_simprocs` declares under hygienic names -----------------------
 
 crate::static_name! {

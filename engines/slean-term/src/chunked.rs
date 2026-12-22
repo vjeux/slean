@@ -44,14 +44,14 @@ pub(crate) struct Chunked<T: Copy> {
     /// block, without reading their chunk's pointer.
     flat: AtomicUsize,
     /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
-    unmapped: std::sync::Mutex<Vec<usize>>,
+    unmapped: slean_base::sync::Mutex<Vec<usize>>,
     /// The block's entries a file takes over once written ([`Chunked::attach_file`]): the first,
     /// and one past the last, whole pages (`0..0`: none).
     backed: (AtomicUsize, AtomicUsize),
     /// The entries from `backed.0` below this are the file's ([`Chunked::move_to_file`]).
     moved: AtomicUsize,
     /// The file, its lock taken by each move.
-    file: std::sync::Mutex<Option<std::fs::File>>,
+    file: slean_base::sync::Mutex<Option<std::fs::File>>,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -201,10 +201,10 @@ impl<T: Copy> Chunked<T> {
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
-            unmapped: std::sync::Mutex::new(Vec::new()),
+            unmapped: slean_base::sync::Mutex::new(Vec::new()),
             backed: (AtomicUsize::new(0), AtomicUsize::new(0)),
             moved: AtomicUsize::new(0),
-            file: std::sync::Mutex::new(None),
+            file: slean_base::sync::Mutex::new(None),
         }
     }
 
@@ -330,6 +330,31 @@ impl<T: Copy> Chunked<T> {
         let _ = base;
     }
 
+    /// spec 014 FR26: drops from memory the pages of the reserved block that hold only entries
+    /// of `range`, which nothing reads or writes again (the caller's): they read zeroes after.
+    /// Pages that hold other entries stay.
+    pub(crate) fn discard(&self, range: std::ops::Range<u32>) {
+        let base = self.region.load(Ordering::Acquire);
+        let k = self.region_chunks.load(Ordering::Acquire);
+        let size = std::mem::size_of::<T>();
+        let per_page = (page_size() / size).max(1);
+        let lo = (range.start as usize).div_ceil(per_page) * per_page;
+        let hi = ((range.end as usize) / per_page * per_page).min(k * CHUNK);
+        if base.is_null() || lo >= hi {
+            return;
+        }
+        #[cfg(target_os = "linux")]
+        // SAFETY: `lo..hi` is a whole number of pages inside the block (a private anonymous
+        // mapping, or the file's shared one past `backed.0`), holding only entries nothing reads
+        // or writes again: dropping them changes no mapping, and they read zeroes (or the file's
+        // bytes) if read.
+        unsafe {
+            libc::madvise(base.add(lo).cast(), (hi - lo) * size, libc::MADV_DONTNEED);
+        }
+        #[cfg(not(target_os = "linux"))]
+        let _ = base;
+    }
+
     /// The bytes of a chunk.
     fn chunk_bytes() -> usize {
         CHUNK * std::mem::size_of::<T>()
@@ -421,6 +446,16 @@ impl<T: Copy> Chunked<T> {
             .enumerate()
             .all(|(i, c)| c.load(Ordering::Acquire) == base.wrapping_add(i * CHUNK))
             .then_some((base.cast_const(), k * CHUNK))
+    }
+
+    /// spec 014 FR26: the entries below `len` as one slice, when the reserved block holds them all
+    /// ([`Chunked::contiguous`]), for a caller that writes none of them while it reads.
+    pub(crate) fn as_slice(&self, len: u32) -> Option<&[T]> {
+        let (base, _) = self.contiguous(len)?;
+        // SAFETY: the block holds the entries below `len` (`contiguous`), all initialized (zeroed,
+        // a valid `T`, where never written) and live as long as `self`; the caller writes none
+        // of them while it holds the slice.
+        Some(unsafe { std::slice::from_raw_parts(base, len as usize) })
     }
 
     /// Whether `p` is a chunk inside the reserved block.

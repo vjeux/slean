@@ -6,11 +6,12 @@
 //! (`d_simp::eval_ground`); `EvalM`'s `EvalStepConfig` is a plain argument. Safe code over
 //! lean-types handles; its C entry (`evalGround`) is generated (by its `#[lean_export]` attributes).
 
+use crate::data::names::lean_constant_text;
 use crate::name;
 use crate::sym::d_simp::eval_ground::{
     BinOp, Ty, Val, beq, bin_op, complement, get_val, neg, pow_nat, to_expr, ty_of, type_expr,
 };
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{SpineRef, app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::lit_values::{
     get_bitvec_value, get_bool_value, get_char_value, get_fin_value, get_int_value, get_nat_value,
@@ -35,7 +36,6 @@ name! {
     EQ_FALSE = "eq_false",
     STRING = "String",
     CHAR = "Char",
-    NAT = "Nat",
     INT = "Int",
     BITVEC = "BitVec",
     FIN = "Fin",
@@ -1078,7 +1078,6 @@ fn eval_fin_lit(d: &mut SimpM<'_>, e: &Expr, alpha: &Expr, v: &Expr) -> Res<SRes
     Ok(done(e2.clone(), refl(type_expr(&val), &e2)))
 }
 
-/// `evalGroundCore e`: one operation of a builtin type on literals, evaluated.
 /// `evalBitVecCast m a` (`BitVec.cast`): `a` at width `m`.
 fn eval_bit_vec_cast(d: &mut SimpM<'_>, cfg: &Cfg, m: &Expr, a: &Expr) -> Res<SResult> {
     let Some((_, a)) = bvlit(a) else {
@@ -1402,206 +1401,60 @@ fn eval_not(d: &mut SimpM<'_>, a: &Expr) -> Res<SResult> {
     Ok(rfl())
 }
 
-/// Zero-allocation fast pre-filter for [`eval_ground_core`]: returns `true` iff `e` is an
-/// application whose head constant and arity match one of `eval_ground_core`'s supported arms.
-#[inline]
-pub(crate) fn is_eval_ground_candidate(e: &Expr) -> bool {
-    use lean_types::init::prelude::NameView;
-    if !matches!(e.view(), ExprView::App { .. }) {
-        return false;
-    }
-    let mut f = e;
-    let mut k = 0usize;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        f = r#fn;
-        k += 1;
-    }
-    let ExprView::Const { decl_name, .. } = f.view() else {
-        return false;
-    };
-    let NameView::Str { pre, str: leaf } = decl_name.view() else {
-        return false;
-    };
-    let leaf = leaf.as_str();
-    match pre.view() {
-        NameView::Anonymous => matches!((leaf, k), ("Eq", 3) | ("Not", 1) | ("bne", 4)),
-        NameView::Str {
-            pre: p2,
-            str: parent,
-        } if matches!(p2.view(), NameView::Anonymous) => matches!(
-            (parent.as_str(), leaf, k),
-            ("HAdd", "hAdd", 6)
-                | ("HSub", "hSub", 6)
-                | ("HMul", "hMul", 6)
-                | ("HDiv", "hDiv", 6)
-                | ("HMod", "hMod", 6)
-                | ("HPow", "hPow", 6)
-                | ("HAnd", "hAnd", 6)
-                | ("HXor", "hXor", 6)
-                | ("HOr", "hOr", 6)
-                | ("HShiftLeft", "hShiftLeft", 6)
-                | ("HShiftRight", "hShiftRight", 6)
-                | ("HAppend", "hAppend", 6)
-                | ("Inv", "inv", 3)
-                | ("Neg", "neg", 3)
-                | ("Complement", "complement", 3)
-                | ("LE", "le", 4)
-                | ("LT", "lt", 4)
-                | ("Dvd", "dvd", 4)
-                | ("BEq", "beq", 4)
-                | ("GetElem", "getElem", 8)
-                | ("OfNat", "ofNat", 3)
-                | ("ToString", "toString", 3)
-                | ("Nat", "gcd", 2)
-                | ("Nat", "succ" | "log2", 1)
-                | (
-                    "Int",
-                    "gcd" | "tdiv" | "fdiv" | "tmod" | "fmod" | "bdiv" | "bmod",
-                    2
-                )
-                | ("Int", "toNat" | "natAbs", 1)
-                | ("Bool", "and" | "or", 2)
-                | ("Bool", "not", 1)
-                | (
-                    "BitVec",
-                    "append" | "sshiftRight'" | "setWidth'" | "cast" | "extractLsb'",
-                    4
-                )
-                | (
-                    "BitVec",
-                    "shiftLeft"
-                        | "ushiftRight"
-                        | "sshiftRight"
-                        | "rotateLeft"
-                        | "rotateRight"
-                        | "udiv"
-                        | "umod"
-                        | "sdiv"
-                        | "smod"
-                        | "srem"
-                        | "smtUDiv"
-                        | "smtSDiv"
-                        | "ult"
-                        | "ule"
-                        | "slt"
-                        | "sle"
-                        | "getLsbD"
-                        | "getMsbD"
-                        | "setWidth"
-                        | "zeroExtend"
-                        | "signExtend"
-                        | "shiftLeftZeroExtend"
-                        | "replicate",
-                    3
-                )
-                | (
-                    "BitVec",
-                    "abs"
-                        | "clz"
-                        | "cpop"
-                        | "toNat"
-                        | "ofNat"
-                        | "ofNatClamp"
-                        | "toInt"
-                        | "ofInt"
-                        | "toFin"
-                        | "ofFin",
-                    2
-                )
-                | ("BitVec", "allOnes", 1)
-                | (
-                    "Int8" | "Int16" | "Int32" | "Int64" | "UInt8" | "UInt16" | "UInt32" | "UInt64",
-                    "toBitVec",
-                    1
-                )
-                | ("UInt8" | "UInt16" | "UInt32" | "UInt64", "toNat", 1)
-                | ("Fin", "last", 1)
-                | ("Fin", "succ" | "castSucc" | "rev" | "val", 2)
-                | (
-                    "Fin",
-                    "pred" | "castAdd" | "addNat" | "natAdd" | "mk" | "ofNat",
-                    3
-                )
-                | ("Fin", "castLT" | "castLE" | "subNat", 4)
-                | (
-                    "Char",
-                    "ofNat"
-                        | "toNat"
-                        | "val"
-                        | "toLower"
-                        | "toUpper"
-                        | "isWhitespace"
-                        | "isUpper"
-                        | "isLower"
-                        | "isAlpha"
-                        | "isDigit"
-                        | "isAlphanum",
-                    1
-                )
-                | ("String", "push", 2)
-                | ("String", "singleton", 1)
-        ),
-        _ => false,
-    }
-}
-
+/// `evalGroundCore e` (its `match_expr`: the term's spine without metadata, [`SpineRef`]), by the
+/// number of arguments and the function's name in one match.
 pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
-    if !is_eval_ground_candidate(&e) {
-        return Ok(rfl());
-    }
-    let (f, args) = spine(&e);
-    let ExprView::Const { decl_name, .. } = f.view() else {
+    let spine = SpineRef::of(&e);
+    let Some((name, x)) = spine.const_app() else {
         return Ok(rfl());
     };
-    let Some(head) = name_string(decl_name) else {
+    let mut buf = [0; 32];
+    let Some(head) = dotted(name, &mut buf) else {
         return Ok(rfl());
     };
-    let k = args.len();
-    let x = &args;
     let bvt = mk_bit_vec_type;
-    let nat_ty = c0(NAT.get());
     macro_rules! r {
         ($e:expr) => {
             return $e
         };
     }
-    match (head.as_str(), k) {
-        ("HAdd.hAdd", 6) => r!(eval_add(d, cfg, &x[0], &x[4], &x[5])),
-        ("HSub.hSub", 6) => r!(eval_sub(d, cfg, &x[0], &x[4], &x[5])),
-        ("HMul.hMul", 6) => r!(eval_mul(d, cfg, &x[0], &x[4], &x[5])),
-        ("HDiv.hDiv", 6) => r!(eval_div(d, cfg, &e, &x[0], &x[4], &x[5])),
-        ("HMod.hMod", 6) => r!(eval_mod(d, cfg, &x[0], &x[4], &x[5])),
-        ("HPow.hPow", 6) => r!(eval_pow(d, cfg, &x[0], &x[1], &x[4], &x[5])),
-        ("HAnd.hAnd", 6) => r!(eval_and(d, cfg, &x[0], &x[4], &x[5])),
-        ("HXor.hXor", 6) => r!(eval_xor(d, cfg, &x[0], &x[4], &x[5])),
-        ("HOr.hOr", 6) => r!(eval_or(d, cfg, &x[0], &x[4], &x[5])),
-        ("HShiftLeft.hShiftLeft", 6) => r!(eval_shift(d, cfg, true, &x[0], &x[1], &x[4], &x[5])),
-        ("HShiftRight.hShiftRight", 6) => r!(eval_shift(d, cfg, false, &x[0], &x[1], &x[4], &x[5])),
-        ("Inv.inv", 3) => r!(eval_inv(d, cfg, &x[0], &x[2])),
-        ("Neg.neg", 3) => {
+    match (x.len(), head) {
+        (6, "HAdd.hAdd") => r!(eval_add(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HSub.hSub") => r!(eval_sub(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HMul.hMul") => r!(eval_mul(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HDiv.hDiv") => r!(eval_div(d, cfg, &e, &x[0], &x[4], &x[5])),
+        (6, "HMod.hMod") => r!(eval_mod(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HPow.hPow") => r!(eval_pow(d, cfg, &x[0], &x[1], &x[4], &x[5])),
+        (6, "HAnd.hAnd") => r!(eval_and(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HXor.hXor") => r!(eval_xor(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HOr.hOr") => r!(eval_or(d, cfg, &x[0], &x[4], &x[5])),
+        (6, "HShiftLeft.hShiftLeft") => r!(eval_shift(d, cfg, true, &x[0], &x[1], &x[4], &x[5])),
+        (6, "HShiftRight.hShiftRight") => r!(eval_shift(d, cfg, false, &x[0], &x[1], &x[4], &x[5])),
+        (3, "Inv.inv") => r!(eval_inv(d, cfg, &x[0], &x[2])),
+        (3, "Neg.neg") => {
             let res = eval_neg(d, cfg, &x[0], &x[2])?;
             r!(Ok(skip_if_unchanged(&e, res)))
         }
-        ("Complement.complement", 3) => r!(eval_complement(d, cfg, &x[0], &x[2])),
-        ("Nat.gcd", 2) => {
+        (3, "Complement.complement") => r!(eval_complement(d, cfg, &x[0], &x[2])),
+        (2, "Nat.gcd") => {
             let (Some(a), Some(b)) = (get_nat_value(&x[0]), get_nat_value(&x[1])) else {
                 r!(Ok(rfl()))
             };
             r!(step_val(d, &Val::Nat(a.gcd(&b))))
         }
-        ("Nat.succ", 1) => {
+        (1, "Nat.succ") => {
             let Some(a) = get_nat_value(&x[0]) else {
                 r!(Ok(rfl()))
             };
             r!(step_val(d, &Val::Nat(a.add(&Nat::small(1)))))
         }
-        ("Nat.log2", 1) => r!(eval_log2(d, cfg, &x[0])),
-        ("Int.gcd", 2) => r!(eval_int_gcd(d, &x[0], &x[1])),
-        ("Int.tdiv" | "Int.fdiv" | "Int.tmod" | "Int.fmod", 2) => {
+        (1, "Nat.log2") => r!(eval_log2(d, cfg, &x[0])),
+        (2, "Int.gcd") => r!(eval_int_gcd(d, &x[0], &x[1])),
+        (2, "Int.tdiv" | "Int.fdiv" | "Int.tmod" | "Int.fmod") => {
             let (Some(a), Some(b)) = (get_int_value(&x[0]), get_int_value(&x[1])) else {
                 r!(Ok(rfl()))
             };
-            let v = match head.as_str() {
+            let v = match head {
                 "Int.tdiv" => a.div(&b),
                 "Int.fdiv" => slean_init::arith::init::data::int::div_mod::basic::fdiv(&a, &b),
                 "Int.tmod" => a.modulo(&b),
@@ -1609,19 +1462,19 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Int(v)))
         }
-        ("Int.bdiv", 2) => r!(eval_int_bdiv(d, &x[0], &x[1])),
-        ("Int.bmod", 2) => r!(eval_int_bmod(d, &x[0], &x[1])),
-        ("LE.le", 4) => r!(eval_order(d, &x[0], &x[2], &x[3], false)),
-        ("LT.lt", 4) => r!(eval_order(d, &x[0], &x[2], &x[3], true)),
-        ("Dvd.dvd", 4) => r!(eval_dvd(d, &x[0], &x[2], &x[3])),
-        ("Eq", 3) => r!(eval_eq(d, &x[0], &x[1], &x[2])),
-        ("BEq.beq", 4) => r!(eval_beq(d, &x[0], &x[2], &x[3], false)),
-        ("bne", 4) => r!(eval_beq(d, &x[0], &x[2], &x[3], true)),
-        ("Not", 1) => r!(eval_not(d, &x[0])),
-        ("Bool.and", 2) => r!(eval_bin_bool(d, |a, b| a && b, &x[0], &x[1])),
-        ("Bool.or", 2) => r!(eval_bin_bool(d, |a, b| a || b, &x[0], &x[1])),
-        ("Bool.not", 1) => r!(eval_unary_bool(d, |a| !a, &x[0])),
-        ("HAppend.hAppend", 6) => {
+        (2, "Int.bdiv") => r!(eval_int_bdiv(d, &x[0], &x[1])),
+        (2, "Int.bmod") => r!(eval_int_bmod(d, &x[0], &x[1])),
+        (4, "LE.le") => r!(eval_order(d, &x[0], &x[2], &x[3], false)),
+        (4, "LT.lt") => r!(eval_order(d, &x[0], &x[2], &x[3], true)),
+        (4, "Dvd.dvd") => r!(eval_dvd(d, &x[0], &x[2], &x[3])),
+        (3, "Eq") => r!(eval_eq(d, &x[0], &x[1], &x[2])),
+        (4, "BEq.beq") => r!(eval_beq(d, &x[0], &x[2], &x[3], false)),
+        (4, "bne") => r!(eval_beq(d, &x[0], &x[2], &x[3], true)),
+        (1, "Not") => r!(eval_not(d, &x[0])),
+        (2, "Bool.and") => r!(eval_bin_bool(d, |a, b| a && b, &x[0], &x[1])),
+        (2, "Bool.or") => r!(eval_bin_bool(d, |a, b| a || b, &x[0], &x[1])),
+        (1, "Bool.not") => r!(eval_unary_bool(d, |a| !a, &x[0])),
+        (6, "HAppend.hAppend") => {
             if ty_of(&x[0]) == Some(BitVec) {
                 r!(eval_bv_append(d, cfg, &x[4], &x[5]));
             }
@@ -1638,15 +1491,25 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             }
             r!(Ok(rfl()))
         }
-        ("GetElem.getElem", 8) => {
+        (8, "GetElem.getElem") => {
             if ty_of(&x[0]) == Some(BitVec) {
                 r!(bv_bool(d, &x[5], &x[6], bv::get_lsb_d));
             }
             r!(Ok(rfl()))
         }
+<<<<<<< branch
         ("BitVec.append", 4) => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
         ("BitVec.shiftLeft", 3) => r!(eval_bv_shift_left(d, cfg, &bvt(&x[0]), &x[1], &x[2])),
         ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(
+||||||| base
+        ("BitVec.append", 4) => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
+        ("BitVec.shiftLeft", 3) => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
+        ("BitVec.ushiftRight", 3) => r!(bv_nat_bv(
+=======
+        (4, "BitVec.append") => r!(eval_bv_append(d, cfg, &x[2], &x[3])),
+        (3, "BitVec.shiftLeft") => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::shift_left)),
+        (3, "BitVec.ushiftRight") => r!(bv_nat_bv(
+>>>>>>> main
             d,
             cfg,
             &bvt(&x[0]),
@@ -1654,13 +1517,13 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             &x[2],
             bv::ushift_right
         )),
-        ("BitVec.sshiftRight", 3) => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], |n, a, i| {
+        (3, "BitVec.sshiftRight") => r!(bv_nat_bv(d, cfg, &bvt(&x[0]), &x[1], &x[2], |n, a, i| {
             bv::sshift_right(n, a.clone(), i)
         })),
-        ("BitVec.sshiftRight'", 4) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[2], &x[3], |n, a, b| {
+        (4, "BitVec.sshiftRight'") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[2], &x[3], |n, a, b| {
             bv::sshift_right_prime(n, n, a.clone(), b)
         })),
-        ("BitVec.rotateLeft", 3) => r!(bv_nat_bv(
+        (3, "BitVec.rotateLeft") => r!(bv_nat_bv(
             d,
             cfg,
             &bvt(&x[0]),
@@ -1668,7 +1531,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             &x[2],
             bv::rotate_left
         )),
-        ("BitVec.rotateRight", 3) => r!(bv_nat_bv(
+        (3, "BitVec.rotateRight") => r!(bv_nat_bv(
             d,
             cfg,
             &bvt(&x[0]),
@@ -1676,138 +1539,138 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             &x[2],
             bv::rotate_right
         )),
-        ("BitVec.udiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::udiv)),
-        ("BitVec.umod", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::umod)),
-        ("BitVec.sdiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::sdiv)),
-        ("BitVec.smod", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smod)),
-        ("BitVec.srem", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::srem)),
-        ("BitVec.smtUDiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_u_div)),
-        ("BitVec.smtSDiv", 3) => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_s_div)),
-        ("BitVec.abs", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], bv::abs)),
-        ("BitVec.clz", 2) => r!(bv_unary(
+        (3, "BitVec.udiv") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::udiv)),
+        (3, "BitVec.umod") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::umod)),
+        (3, "BitVec.sdiv") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::sdiv)),
+        (3, "BitVec.smod") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smod)),
+        (3, "BitVec.srem") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::srem)),
+        (3, "BitVec.smtUDiv") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_u_div)),
+        (3, "BitVec.smtSDiv") => r!(bv_bin(d, cfg, &bvt(&x[0]), &x[1], &x[2], bv::smt_s_div)),
+        (2, "BitVec.abs") => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], bv::abs)),
+        (2, "BitVec.clz") => r!(bv_unary(
             d,
             cfg,
             &bvt(&x[0]),
             &x[1],
             crate::sym::d_simp::eval_ground::bv_clz
         )),
-        ("BitVec.cpop", 2) => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], |n, a| bv::cpop(
+        (2, "BitVec.cpop") => r!(bv_unary(d, cfg, &bvt(&x[0]), &x[1], |n, a| bv::cpop(
             n.clone(),
             a
         ))),
-        ("BitVec.ult", 3) => r!(bv_pred(d, &x[1], &x[2], bv::ult)),
-        ("BitVec.ule", 3) => r!(bv_pred(d, &x[1], &x[2], bv::ule)),
-        ("BitVec.slt", 3) => r!(bv_pred(d, &x[1], &x[2], |n, a, b| bv::slt(
+        (3, "BitVec.ult") => r!(bv_pred(d, &x[1], &x[2], bv::ult)),
+        (3, "BitVec.ule") => r!(bv_pred(d, &x[1], &x[2], bv::ule)),
+        (3, "BitVec.slt") => r!(bv_pred(d, &x[1], &x[2], |n, a, b| bv::slt(
             n,
             a.clone(),
             b.clone()
         ))),
-        ("BitVec.sle", 3) => r!(bv_pred(d, &x[1], &x[2], |n, a, b| bv::sle(
+        (3, "BitVec.sle") => r!(bv_pred(d, &x[1], &x[2], |n, a, b| bv::sle(
             n,
             a.clone(),
             b.clone()
         ))),
-        ("BitVec.getLsbD", 3) => r!(bv_bool(d, &x[1], &x[2], bv::get_lsb_d)),
-        ("BitVec.getMsbD", 3) => r!(bv_bool(d, &x[1], &x[2], bv::get_msb_d)),
-        ("BitVec.setWidth", 3) => r!(bv_extend(d, cfg, &x[1], &x[2], bv::set_width)),
-        ("BitVec.zeroExtend", 3) => r!(bv_extend(d, cfg, &x[1], &x[2], bv::zero_extend)),
-        ("BitVec.signExtend", 3) => r!(bv_extend(d, cfg, &x[1], &x[2], |w, v, a| bv::sign_extend(
+        (3, "BitVec.getLsbD") => r!(bv_bool(d, &x[1], &x[2], bv::get_lsb_d)),
+        (3, "BitVec.getMsbD") => r!(bv_bool(d, &x[1], &x[2], bv::get_msb_d)),
+        (3, "BitVec.setWidth") => r!(bv_extend(d, cfg, &x[1], &x[2], bv::set_width)),
+        (3, "BitVec.zeroExtend") => r!(bv_extend(d, cfg, &x[1], &x[2], bv::zero_extend)),
+        (3, "BitVec.signExtend") => r!(bv_extend(d, cfg, &x[1], &x[2], |w, v, a| bv::sign_extend(
             w,
             v,
             a.clone()
         ))),
-        ("BitVec.setWidth'", 4) => r!(bv_extend(d, cfg, &x[1], &x[3], bv::set_width)),
-        ("BitVec.cast", 4) => r!(eval_bit_vec_cast(d, cfg, &x[1], &x[3])),
-        ("BitVec.shiftLeftZeroExtend", 3) => {
+        (4, "BitVec.setWidth'") => r!(bv_extend(d, cfg, &x[1], &x[3], bv::set_width)),
+        (4, "BitVec.cast") => r!(eval_bit_vec_cast(d, cfg, &x[1], &x[3])),
+        (3, "BitVec.shiftLeftZeroExtend") => {
             r!(eval_bit_vec_shift_left_zero_extend(d, cfg, &x[1], &x[2]))
         }
-        ("BitVec.extractLsb'", 4) => {
+        (4, "BitVec.extractLsb'") => {
             r!(eval_bit_vec_extract_lsb_prime(d, cfg, &x[1], &x[2], &x[3]))
         }
-        ("BitVec.replicate", 3) => r!(eval_bit_vec_replicate(d, cfg, &x[1], &x[2])),
-        ("BitVec.allOnes", 1) => r!(eval_bit_vec_all_ones(d, cfg, &x[0])),
-        ("BitVec.toNat", 2) => r!(eval_bit_vec_to_nat(d, &x[1])),
-        ("BitVec.ofNat", 2) => r!(eval_bv_of_nat(d, cfg, &x[0], &x[1])),
-        ("BitVec.ofNatClamp", 2) => r!(eval_bit_vec_of_nat_clamp(d, cfg, &x[0], &x[1])),
-        ("BitVec.toInt", 2) => r!(eval_bit_vec_to_int(d, &x[1])),
-        ("BitVec.ofInt", 2) => r!(eval_bit_vec_of_int(d, cfg, &x[0], &x[1])),
-        ("BitVec.toFin", 2) => r!(eval_bit_vec_to_fin(d, &x[1])),
-        ("BitVec.ofFin", 2) => r!(eval_bit_vec_of_fin(d, cfg, &x[0], &x[1])),
-        ("Int8.toBitVec", 1) => r!(eval_int8_to_bit_vec(d, cfg, &x[0])),
-        ("Int16.toBitVec", 1) => r!(eval_int16_to_bit_vec(d, cfg, &x[0])),
-        ("Int32.toBitVec", 1) => r!(eval_int32_to_bit_vec(d, cfg, &x[0])),
-        ("Int64.toBitVec", 1) => r!(eval_int64_to_bit_vec(d, cfg, &x[0])),
-        ("UInt8.toBitVec", 1) => r!(eval_uint8_to_bit_vec(d, cfg, &x[0])),
-        ("UInt16.toBitVec", 1) => r!(eval_uint16_to_bit_vec(d, cfg, &x[0])),
-        ("UInt32.toBitVec", 1) => r!(eval_uint32_to_bit_vec(d, cfg, &x[0])),
-        ("UInt64.toBitVec", 1) => r!(eval_uint64_to_bit_vec(d, cfg, &x[0])),
-        ("Fin.succ", 2) => r!(eval_fin_unary(
+        (3, "BitVec.replicate") => r!(eval_bit_vec_replicate(d, cfg, &x[1], &x[2])),
+        (1, "BitVec.allOnes") => r!(eval_bit_vec_all_ones(d, cfg, &x[0])),
+        (2, "BitVec.toNat") => r!(eval_bit_vec_to_nat(d, &x[1])),
+        (2, "BitVec.ofNat") => r!(eval_bv_of_nat(d, cfg, &x[0], &x[1])),
+        (2, "BitVec.ofNatClamp") => r!(eval_bit_vec_of_nat_clamp(d, cfg, &x[0], &x[1])),
+        (2, "BitVec.toInt") => r!(eval_bit_vec_to_int(d, &x[1])),
+        (2, "BitVec.ofInt") => r!(eval_bit_vec_of_int(d, cfg, &x[0], &x[1])),
+        (2, "BitVec.toFin") => r!(eval_bit_vec_to_fin(d, &x[1])),
+        (2, "BitVec.ofFin") => r!(eval_bit_vec_of_fin(d, cfg, &x[0], &x[1])),
+        (1, "Int8.toBitVec") => r!(eval_int8_to_bit_vec(d, cfg, &x[0])),
+        (1, "Int16.toBitVec") => r!(eval_int16_to_bit_vec(d, cfg, &x[0])),
+        (1, "Int32.toBitVec") => r!(eval_int32_to_bit_vec(d, cfg, &x[0])),
+        (1, "Int64.toBitVec") => r!(eval_int64_to_bit_vec(d, cfg, &x[0])),
+        (1, "UInt8.toBitVec") => r!(eval_uint8_to_bit_vec(d, cfg, &x[0])),
+        (1, "UInt16.toBitVec") => r!(eval_uint16_to_bit_vec(d, cfg, &x[0])),
+        (1, "UInt32.toBitVec") => r!(eval_uint32_to_bit_vec(d, cfg, &x[0])),
+        (1, "UInt64.toBitVec") => r!(eval_uint64_to_bit_vec(d, cfg, &x[0])),
+        (2, "Fin.succ") => r!(eval_fin_unary(
             d,
             |n, v| (n.add(&Nat::small(1)), v.add(&Nat::small(1))),
             &x[1]
         )),
-        ("Fin.castSucc", 2) => r!(eval_fin_unary(
+        (2, "Fin.castSucc") => r!(eval_fin_unary(
             d,
             |n, v| (n.add(&Nat::small(1)), v.clone()),
             &x[1]
         )),
-        ("Fin.rev", 2) => r!(eval_fin_unary(
+        (2, "Fin.rev") => r!(eval_fin_unary(
             d,
             |n, v| (n.clone(), n.sub(&v.add(&Nat::small(1)))),
             &x[1]
         )),
-        ("Fin.last", 1) => r!(eval_fin_last(d, &x[0])),
-        ("Fin.val", 2) => r!(eval_fin_val(d, &x[1])),
-        ("Fin.pred", 3) => r!(eval_fin_predecessor(d, &x[1])),
-        ("Fin.castAdd", 3) => r!(eval_fin_cast_add(d, &x[1], &x[2])),
-        ("Fin.addNat", 3) => r!(eval_fin_add_nat(d, &x[1], &x[2])),
-        ("Fin.natAdd", 3) => r!(eval_fin_nat_add(d, &x[1], &x[2])),
-        ("Fin.castLT", 4) => r!(eval_fin_cast_lt(d, &x[0], &x[2])),
-        ("Fin.castLE", 4) => r!(eval_fin_cast_le(d, &x[1], &x[3])),
-        ("Fin.subNat", 4) => r!(eval_fin_sub_nat(d, &x[1], &x[2])),
-        ("Fin.mk", 3) => r!(eval_fin_of_nat(d, &x[0], &x[1])),
-        ("Fin.ofNat", 3) => r!(eval_fin_of_nat(d, &x[0], &x[2])),
-        ("OfNat.ofNat", 3) => r!(eval_fin_lit(d, &e, &x[0], &x[1])),
-        ("Char.ofNat", 1) => r!(eval_char_of_nat(d, &x[0])),
-        ("Char.toNat" | "Char.val" | "Char.toLower" | "Char.toUpper", 1) => {
+        (1, "Fin.last") => r!(eval_fin_last(d, &x[0])),
+        (2, "Fin.val") => r!(eval_fin_val(d, &x[1])),
+        (3, "Fin.pred") => r!(eval_fin_predecessor(d, &x[1])),
+        (3, "Fin.castAdd") => r!(eval_fin_cast_add(d, &x[1], &x[2])),
+        (3, "Fin.addNat") => r!(eval_fin_add_nat(d, &x[1], &x[2])),
+        (3, "Fin.natAdd") => r!(eval_fin_nat_add(d, &x[1], &x[2])),
+        (4, "Fin.castLT") => r!(eval_fin_cast_lt(d, &x[0], &x[2])),
+        (4, "Fin.castLE") => r!(eval_fin_cast_le(d, &x[1], &x[3])),
+        (4, "Fin.subNat") => r!(eval_fin_sub_nat(d, &x[1], &x[2])),
+        (3, "Fin.mk") => r!(eval_fin_of_nat(d, &x[0], &x[1])),
+        (3, "Fin.ofNat") => r!(eval_fin_of_nat(d, &x[0], &x[2])),
+        (3, "OfNat.ofNat") => r!(eval_fin_lit(d, &e, &x[0], &x[1])),
+        (1, "Char.ofNat") => r!(eval_char_of_nat(d, &x[0])),
+        (1, "Char.toNat" | "Char.val" | "Char.toLower" | "Char.toUpper") => {
             let Some(c) = get_char_value(&x[0]) else {
                 r!(Ok(rfl()))
             };
-            r!(match head.as_str() {
+            r!(match head {
                 "Char.toNat" => step_val(d, &Val::Nat(Nat::from_u64(c as u64))),
                 "Char.val" => step_val(d, &Val::U32(c)),
                 "Char.toLower" => step_expr(d, char_expr(char_lower(c)), c0(CHAR.get())),
                 _ => step_expr(d, char_expr(char_upper(c)), c0(CHAR.get())),
             })
         }
-        ("Char.isWhitespace", 1) => r!(eval_char_pred(
+        (1, "Char.isWhitespace") => r!(eval_char_pred(
             d,
             |c| c == 32 || c == 9 || c == 13 || c == 10,
             &x[0]
         )),
-        ("Char.isUpper", 1) => r!(eval_char_pred(d, char_is_upper, &x[0])),
-        ("Char.isLower", 1) => r!(eval_char_pred(d, char_is_lower, &x[0])),
-        ("Char.isAlpha", 1) => r!(eval_char_pred(
+        (1, "Char.isUpper") => r!(eval_char_pred(d, char_is_upper, &x[0])),
+        (1, "Char.isLower") => r!(eval_char_pred(d, char_is_lower, &x[0])),
+        (1, "Char.isAlpha") => r!(eval_char_pred(
             d,
             |c| char_is_upper(c) || char_is_lower(c),
             &x[0]
         )),
-        ("Char.isDigit", 1) => r!(eval_char_pred(d, char_is_digit, &x[0])),
-        ("Char.isAlphanum", 1) => r!(eval_char_pred(
+        (1, "Char.isDigit") => r!(eval_char_pred(d, char_is_digit, &x[0])),
+        (1, "Char.isAlphanum") => r!(eval_char_pred(
             d,
             |c| char_is_upper(c) || char_is_lower(c) || char_is_digit(c),
             &x[0]
         )),
-        ("ToString.toString", 3) => r!(eval_to_string(d, &x[0], &x[2])),
-        ("String.push", 2) => r!(eval_string_push(d, &x[0], &x[1])),
-        ("String.singleton", 1) => {
+        (3, "ToString.toString") => r!(eval_to_string(d, &x[0], &x[2])),
+        (2, "String.push") => r!(eval_string_push(d, &x[0], &x[1])),
+        (1, "String.singleton") => {
             let Some(c) = get_char_value(&x[0]) else {
                 r!(Ok(rfl()))
             };
             let s = crate::data::vocab::expr::mk_str_lit(LString::new(&char_string(c)));
             r!(step_expr(d, s, c0(STRING.get())))
         }
-        ("Int.toNat" | "Int.natAbs", 1) => {
+        (1, "Int.toNat" | "Int.natAbs") => {
             let Some(i) = get_int_value(&x[0]) else {
                 r!(Ok(rfl()))
             };
@@ -1818,9 +1681,17 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
             };
             r!(step_val(d, &Val::Nat(v)))
         }
+<<<<<<< branch
         ("USize.toNat", 1) => r!(eval_usize_to_nat(d, &x[0])),
         ("UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat", 1) => {
             let ty = match head.as_str() {
+||||||| base
+        ("UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat", 1) => {
+            let ty = match head.as_str() {
+=======
+        (1, "UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat") => {
+            let ty = match head {
+>>>>>>> main
                 "UInt8.toNat" => U8,
                 "UInt16.toNat" => U16,
                 "UInt32.toNat" => U32,
@@ -1840,7 +1711,6 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
         }
         _ => {}
     }
-    let _ = (nat_ty,);
     Ok(rfl())
 }
 
@@ -1989,24 +1859,32 @@ pub fn entry_eval_ground_core_red(
     .map(lean_obj::Value::into_obj)
 }
 
-/// The dotted string of a name of string components (`None` with a numeric one).
-fn name_string(n: &Name) -> Option<String> {
+/// `n` written with its dot, where it is one or two strings, neither with a dot of its own, short enough
+/// to be a function `evalGroundCore` knows.
+fn dotted<'b>(n: &Name, buf: &'b mut [u8; 32]) -> Option<&'b str> {
     use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { .. } => return None,
-        };
-        cur = next;
+    let NameView::Str { pre, str: last } = n.view() else {
+        return None;
+    };
+    let first = match pre.view() {
+        NameView::Anonymous => None,
+        NameView::Str { pre, str } if matches!(pre.view(), NameView::Anonymous) => Some(str),
+        _ => return None,
+    };
+    let mut len = 0;
+    let mut push = |part: &str| {
+        buf.get_mut(len..len + part.len())?
+            .copy_from_slice(part.as_bytes());
+        len += part.len();
+        Some(())
+    };
+    if let Some(first) = first {
+        push(first.as_str())?;
+        push(".")?;
     }
-    parts.reverse();
-    Some(parts.join("."))
+    push(last.as_str())?;
+    let s = std::str::from_utf8(&buf[..len]).ok()?;
+    (s.matches('.').count() == usize::from(first.is_some())).then_some(s)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

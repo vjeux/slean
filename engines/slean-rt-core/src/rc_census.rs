@@ -8,8 +8,8 @@
 use crate::lean::lean_object;
 use core::cell::Cell;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use slean_base::sync::Mutex;
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 static ON: AtomicBool = AtomicBool::new(false);
 
@@ -121,6 +121,7 @@ fn callers(_skip: usize) -> [usize; DEPTH] {
 fn callers(skip: usize) -> [usize; DEPTH] {
     let mut buf = [core::ptr::null_mut::<libc::c_void>(); 8];
     // SAFETY: `backtrace` writes at most `buf.len()` return addresses into `buf`.
+    // fits: an array of a few entries
     let n = unsafe { libc::backtrace(buf.as_mut_ptr(), buf.len() as libc::c_int) } as usize;
     // frame 0 is this function, 1 the census hook, 2 the instrumented function
     let mut out = [0usize; DEPTH];
@@ -219,6 +220,7 @@ pub(crate) fn marked(objs: &[usize]) {
     let site = {
         let mut s = SITES.lock().unwrap_or_else(|e| e.into_inner());
         let (ids, chains) = s.get_or_insert_with(Default::default);
+        // fits: the call chains of a diagnostic, a few thousand
         let next = chains.len() as u32;
         let id = *ids.entry(k).or_insert(next);
         if id == next {
@@ -464,7 +466,7 @@ impl Symbols {
     /// The process's symbols, loaded once (a census reporting at each request names its sites
     /// from them).
     pub(crate) fn shared() -> &'static Symbols {
-        static S: std::sync::OnceLock<Symbols> = std::sync::OnceLock::new();
+        static S: slean_base::sync::OnceLock<Symbols> = slean_base::sync::OnceLock::new();
         S.get_or_init(Symbols::load)
     }
 

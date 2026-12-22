@@ -2,11 +2,12 @@
 //! it ends (spec 010 FR31): this binary allocates from slean-rt-core's heap explicitly (its global
 //! allocator is the C library's) and reads the process's resident set. A binary of its own: it
 //! measures the whole process.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(all(target_os = "linux", not(feature = "memcheck")))]
 
 use slean_rt_core::alloc::{after_declaration, alloc_small, free_small, pool_reserve_segments};
 
 /// The process's resident memory in bytes (`/proc/self/statm`'s second field, in 4 KiB pages).
-#[cfg(target_os = "linux")]
 fn resident() -> usize {
     let s = std::fs::read_to_string("/proc/self/statm").expect("/proc/self/statm");
     let pages: usize = s
@@ -19,7 +20,6 @@ fn resident() -> usize {
 
 /// Allocates `mib` MiB of 64-byte blocks, each written so that its page is resident, then frees
 /// them all.
-#[cfg(target_os = "linux")]
 fn burst(mib: usize) {
     let n = mib * 1024 * 1024 / 64;
     let mut blocks: Vec<usize> = Vec::with_capacity(n);
@@ -40,7 +40,6 @@ fn burst(mib: usize) {
 /// spec 010 FR31: after a 256 MiB burst, `after_declaration` leaves at most the pool's reserve
 /// resident (64 MiB by default) instead of the burst; a small declaration, under the burst size,
 /// gives nothing back (positive control: its freed memory stays resident, ready for the next one).
-#[cfg(target_os = "linux")]
 #[test]
 fn a_bursts_memory_goes_back_after_its_declaration() {
     std::thread::spawn(|| {

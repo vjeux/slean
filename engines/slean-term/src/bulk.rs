@@ -96,6 +96,7 @@ impl Store {
             bound <= u64::from(LOCAL_BIT),
             "expression ids reach the local bit"
         );
+        self.data.bulk_binders.store(binders, Ordering::Relaxed);
         BulkExprs {
             store: self,
             bound,
@@ -661,7 +662,7 @@ impl Store {
         // inserts then read the buckets in order rather than the nodes (one shard's ids
         // are about a shard count apart, so each node read would miss the caches).
         let per = n.div_ceil(threads as u32).max(1);
-        let buckets: Vec<Vec<Vec<[u32; 3]>>> = std::thread::scope(|s| {
+        let buckets: Vec<Vec<Vec<[u32; 3]>>> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..threads as u32)
                 .map(|t| {
                     s.spawn(move || {
@@ -669,7 +670,7 @@ impl Store {
                         let start = t * per;
                         let end = (start + per).min(n);
                         for id in start..end {
-                            let h = exprs.get(id).hash();
+                            let h = exprs.get(id).hash_cold(|| data.cold(id));
                             b[shard_of(h)].push([id, h as u32, (h >> 32) as u32]);
                         }
                         b
@@ -681,7 +682,7 @@ impl Store {
                 .collect()
         });
         let buckets = &buckets;
-        let dup: Vec<Option<String>> = std::thread::scope(|s| {
+        let dup: Vec<Option<String>> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..threads)
                 .map(|t| {
                     s.spawn(move || {
@@ -689,7 +690,7 @@ impl Store {
                         while sh < nshards {
                             let mut table = shards[sh].lock();
                             let total: usize = buckets.iter().map(|b| b[sh].len()).sum();
-                            table.reserve(total, |&id| exprs.get(id).hash());
+                            table.reserve(total, |&id| exprs.get(id).hash_cold(|| data.cold(id)));
                             for b in buckets {
                                 for &[id, lo, hi] in &b[sh] {
                                     let hash = u64::from(lo) | (u64::from(hi) << 32);
@@ -710,7 +711,9 @@ impl Store {
                                             "expressions {other} and {id} are identical"
                                         ));
                                     }
-                                    table.insert_unique(hash, id, |&o| exprs.get(o).hash());
+                                    table.insert_unique(hash, id, |&o| {
+                                        exprs.get(o).hash_cold(|| data.cold(o))
+                                    });
                                 }
                             }
                             sh += threads;
@@ -755,7 +758,7 @@ pub(crate) fn build_leaf_index(
         return table;
     }
     let (n, threads) = (d.n, d.threads.max(1));
-    let parts: Vec<Vec<(u64, u32)>> = std::thread::scope(|s| {
+    let parts: Vec<Vec<(u64, u32)>> = slean_base::sync::scope(|s| {
         let hs: Vec<_> = (0..threads)
             .map(|t| {
                 s.spawn(move || {
@@ -931,7 +934,7 @@ mod tests {
                     s.reserve_exprs(n);
                 }
                 let (tx, rx) = std::sync::mpsc::channel::<(u32, u32)>();
-                std::thread::scope(|sc| {
+                slean_base::sync::scope(|sc| {
                     let (s, raws) = (&s, &raws);
                     sc.spawn(move || {
                         let mut lo = 0;
@@ -985,7 +988,7 @@ mod tests {
                     .map(|lo| (lo, (lo + step).min(n)))
                     .collect();
                 let next = std::sync::atomic::AtomicUsize::new(0);
-                std::thread::scope(|sc| {
+                slean_base::sync::scope(|sc| {
                     for _ in 0..3 {
                         let (s, ranges, next) = (&s, &ranges, &next);
                         sc.spawn(move || {
@@ -1076,7 +1079,7 @@ mod tests {
         let bulk = s.bulk_exprs(u64::from(n) + 1, true);
         let mid = n / 2;
         // Two writers, the upper half written first, on another thread.
-        let upper = std::thread::scope(|sc| {
+        let upper = slean_base::sync::scope(|sc| {
             sc.spawn(|| {
                 let w = bulk.writer();
                 for i in mid..n {

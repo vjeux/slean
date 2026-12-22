@@ -19,6 +19,7 @@
 //! toolchain alone.
 
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
@@ -154,13 +155,11 @@ fn lake_in(
     args: &[&str],
     env: &[(&str, &str)],
 ) -> Result<(i32, String, String), String> {
-    let mut c = Command::new(lake);
+    let mut c = users_command(lake);
     c.args(args)
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
-        .env_remove("SLEAN_DEBUG")
-        .env_remove("SLEAN_LOG")
         .stdin(Stdio::null());
     for (k, v) in env {
         c.env(k, v);
@@ -368,13 +367,12 @@ fn clone_git_deps(ws: &Path, from: &Path) -> Result<(), String> {
 /// The verdict line of `lake env true` under `SLEAN_DEBUG=lake-catalog-check` in `dir`: read as it
 /// comes; a fallback's process is stopped there (what follows is Lake's own load).
 fn verdict(lake: &Path, dir: &Path) -> Result<String, String> {
-    let mut child = Command::new(lake)
+    let mut child = users_command(lake)
         .args(["env", "true"])
         .current_dir(dir)
         .env("SLEAN_CDN", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("SLEAN_DEBUG", "lake-catalog-check")
-        .env_remove("SLEAN_LOG")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::piped())

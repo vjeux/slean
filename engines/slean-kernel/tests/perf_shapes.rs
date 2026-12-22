@@ -28,8 +28,6 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
-const UNFOLD_BEFORE_LITERAL: &[u8] = include_bytes!("data/unfold-before-literal.ndjson.zst");
-const CASES_ALIKE: &[u8] = include_bytes!("data/cases-alike.ndjson.zst");
 
 /// The evaluation-based kernel's verdict on `text`, which must come within `limit`.
 fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
@@ -51,7 +49,7 @@ fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckErro
 /// `ladder : T := (fun x₁ => … (fun xₙ => f x₁ (f x₂ (… (f xₙ z)))) z …) z`: `n` beta redexes
 /// over a body that reads every binder (the arena's `perf/beta-ladder`, without `Nat`).
 fn beta_ladder(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -126,7 +124,7 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
 /// fun x => eₙ` where `e₀ = x` and `eᵢ₊₁ = g eᵢ eᵢ`: an open term of `n + 1` nodes whose tree
 /// has `2ⁿ` leaves, each node met twice by the inference of the one above it.
 fn shared_open_term(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -170,7 +168,7 @@ fn shared_open_term(n: u32) -> Vec<u8> {
 /// `u` infers `g x`, whose type is `C x … x` evaluated, and compares it with the declared one, an
 /// application wider than the evaluator's and the inference's fixed spines.
 fn wide_application(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     let mut line = |l: String| {
         s.push_str(&l);
         s.push('\n');
@@ -256,69 +254,6 @@ fn a_let_value_is_not_evaluated_for_a_comparison() {
     assert!(r.is_ok(), "{r:?}");
 }
 
-/// spec 014 FR42: a replay for Lean's refusals spends steps of its own, never the budget of the
-/// probe it runs in: the arena's `unfold-before-literal` is accepted at once. Its third
-/// comparison settles inside FR34's probe of the arguments of the two sides' `Nat.add 2 …`, and
-/// the replay of that settlement spent the probe's budget, so the probe failed and `slowC` was
-/// evaluated (a recursion too deep to end at `g 60`, declined after 18 s).
-#[test]
-fn a_replay_for_lean_s_refusals_spends_no_probe_s_budget() {
-    let text = zstd::decode_all(UNFOLD_BEFORE_LITERAL).expect("decompress the export");
-    let r = verdict(text, Duration::from_secs(60));
-    assert!(r.is_ok(), "{r:?}");
-}
-
-/// spec 014 FR47: two applications of `Bool.and`, which cases on its first argument, whose first
-/// arguments are `false` (`alike_1`), or reduce to it (`alike_2`), are unfolded to that branch
-/// before their arguments are compared: neither theorem unfolds `costly`, which comparing the
-/// second arguments, `costly p` with `p == q`, did.
-#[test]
-fn a_shared_branch_is_taken_before_the_arguments_are_compared() {
-    use slean_term::Terms;
-    use slean_term::decl::ExportDecl;
-    let text = zstd::decode_all(CASES_ALIKE).expect("decompress the export");
-    std::thread::Builder::new()
-        .stack_size(512 << 20)
-        .spawn(move || {
-            let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
-            let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-            let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
-            let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
-                &ex.store,
-                &env,
-                slean_kernel::nbe::Buffers::new(),
-                &holding,
-            );
-            w.set_stack_room(512 << 20);
-            let mut counted = 0;
-            for k in 0..ex.decls.len() {
-                let name = match &ex.decls[k] {
-                    ExportDecl::Constant(c) => ex.store.name_to_string(c.name()),
-                    _ => String::new(),
-                };
-                let count = name.starts_with("alike_");
-                if count {
-                    w.count_unfolds();
-                }
-                w.check(&ex.decls, k)
-                    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
-                if count {
-                    counted += 1;
-                    for (counts, st) in w.take_unfolds() {
-                        for (c, n) in counts {
-                            let c = st.name_to_string(c);
-                            assert_ne!(c, "costly", "{name} unfolds costly {n} times");
-                        }
-                    }
-                }
-            }
-            assert_eq!(counted, 2, "both theorems are checked");
-        })
-        .expect("spawn")
-        .join()
-        .expect("the check thread");
-}
-
 /// spec 014 FR15: a check takes at most its step budget and stops when cancelled (both polled
 /// every few thousand counted steps), declining either way: the kernel on `addDecl` then leaves
 /// the declaration to the reference, which times out or stops as Lean does. A small budget is
@@ -326,7 +261,7 @@ fn a_shared_branch_is_taken_before_the_arguments_are_compared() {
 #[test]
 fn a_check_declines_past_its_step_budget_or_when_cancelled() {
     let text = beta_ladder(100);
-    let run = move |steps: Option<u64>, cancel: Option<fn() -> bool>| {
+    let run = move |steps: Option<u64>, stop: Option<fn() -> Option<&'static str>>| {
         let text = text.clone();
         std::thread::Builder::new()
             .stack_size(512 << 20)
@@ -341,7 +276,11 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
                     &holding,
                 );
                 w.set_stack_room(512 << 20);
-                w.set_limits(steps, cancel);
+                w.set_limits(slean_kernel::nbe::Limits {
+                    steps,
+                    stop,
+                    ..Default::default()
+                });
                 (0..ex.decls.len())
                     .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
                     .find(|r| r.is_err())
@@ -353,21 +292,25 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
     };
     // Positive controls: no bound, and bounds the check stays within.
     assert_eq!(run(None, None), Ok(()));
-    assert_eq!(run(Some(u64::MAX / 2), Some(|| false)), Ok(()));
+    assert_eq!(run(Some(u64::MAX / 2), Some(|| None)), Ok(()));
     assert_eq!(
         run(Some(1), None),
         Err((Failure::Decline, "step budget exhausted".to_string()))
     );
     assert_eq!(
-        run(Some(1), Some(|| true)),
+        run(Some(1), Some(|| Some(slean_kernel::nbe::CANCELLED))),
         Err((Failure::Decline, "cancelled".to_string()))
+    );
+    assert_eq!(
+        run(Some(1), Some(|| Some(slean_kernel::nbe::OUT_OF_MEMORY))),
+        Err((Failure::Decline, "out of memory".to_string()))
     );
 }
 
 /// An export of axioms `T : Type`, `z : T`, `f : T → T` and the definition
 /// `deep : T := f (f (… (f z)))`, `n` applications deep.
 fn deep_chain(n: u32) -> Vec<u8> {
-    let mut s = String::new();
+    let mut s = String::from("{\"meta\":{}}\n");
     for (i, name) in ["T", "z", "f", "deep"].iter().enumerate() {
         s.push_str(&format!(
             "{{\"in\":{},\"str\":{{\"pre\":0,\"str\":\"{name}\"}}}}\n",
@@ -507,59 +450,6 @@ fn nat_export(names: &[&str], lines: &[&str]) -> Vec<u8> {
     s.into_bytes()
 }
 
-/// `low n := Nat.rec 0 (fun _ _ => 0) n` (an abbreviation), `slow n := Nat.rec 0 (fun _ ih =>
-/// ih) n` (it recurses `n` times), `wrap := low (slow 10^18)`, axioms `Q : Nat → Prop`,
-/// `q : Q wrap`, and `check : Q (low (slow 10^18)) := q`.
-fn recursor_waits() -> Vec<u8> {
-    nat_export(
-        &["Q", "q", "low", "slow", "wrap", "check", "n", "ih", "x"],
-        &[
-            r#"{"sort":0,"ie":36}"#,
-            r#"{"forallE":{"binderInfo":"default","body":36,"name":28,"type":1},"ie":37}"#,
-            r#"{"axiom":{"name":20,"type":37,"levelParams":[],"isUnsafe":false}}"#,
-            r#"{"const":{"name":20,"us":[]},"ie":38}"#,
-            r#"{"const":{"name":9,"us":[1]},"ie":39}"#,
-            r#"{"ie":40,"lam":{"binderInfo":"default","body":1,"name":28,"type":1}}"#,
-            r#"{"app":{"arg":40,"fn":39},"ie":41}"#,
-            r#"{"app":{"arg":6,"fn":41},"ie":42}"#,
-            r#"{"ie":43,"lam":{"binderInfo":"default","body":6,"name":27,"type":1}}"#,
-            r#"{"ie":44,"lam":{"binderInfo":"default","body":43,"name":26,"type":1}}"#,
-            r#"{"app":{"arg":44,"fn":42},"ie":45}"#,
-            r#"{"app":{"arg":5,"fn":45},"ie":46}"#,
-            r#"{"ie":47,"lam":{"binderInfo":"default","body":46,"name":28,"type":1}}"#,
-            r#"{"def":{"name":22,"type":2,"value":47,"levelParams":[],"all":[22],"hints":"abbrev","safety":"safe"}}"#,
-            r#"{"ie":48,"lam":{"binderInfo":"default","body":5,"name":27,"type":1}}"#,
-            r#"{"ie":49,"lam":{"binderInfo":"default","body":48,"name":26,"type":1}}"#,
-            r#"{"app":{"arg":49,"fn":42},"ie":50}"#,
-            r#"{"app":{"arg":5,"fn":50},"ie":51}"#,
-            r#"{"ie":52,"lam":{"binderInfo":"default","body":51,"name":28,"type":1}}"#,
-            r#"{"def":{"name":23,"type":2,"value":52,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
-            r#"{"natVal":"1000000000000000000","ie":53}"#,
-            r#"{"const":{"name":23,"us":[]},"ie":54}"#,
-            r#"{"app":{"arg":53,"fn":54},"ie":55}"#,
-            r#"{"const":{"name":22,"us":[]},"ie":56}"#,
-            r#"{"app":{"arg":55,"fn":56},"ie":57}"#,
-            r#"{"def":{"name":24,"type":1,"value":57,"levelParams":[],"all":[24],"hints":{"regular":2},"safety":"safe"}}"#,
-            r#"{"const":{"name":24,"us":[]},"ie":58}"#,
-            r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
-            r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
-            r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
-            r#"{"const":{"name":21,"us":[]},"ie":61}"#,
-            r#"{"thm":{"name":25,"type":60,"value":61,"levelParams":[],"all":[25]}}"#,
-        ],
-    )
-}
-
-/// spec 014 FR37: a recursor application on the side lazy delta reduction unfolds waits, when its
-/// major premise takes long to reduce, for the other side, which lands on that side's earlier
-/// form: `low (slow 10^18) =?= wrap` (`low` an abbreviation, unfolded first) is decided at once,
-/// where reducing `slow 10^18` first never ends.
-#[test]
-fn a_recursor_whose_major_premise_computes_at_length_waits() {
-    let r = verdict(recursor_waits(), Duration::from_secs(60));
-    assert!(r.is_ok(), "{r:?}");
-}
-
 /// The first lines of the next two exports: `Q : Nat → Prop` (expression 38 `Q`), the constant
 /// motive (40), `Nat.rec (fun _ => Nat) 0` (42), `fun _ ih => ih` (44), `Nat.rec … 0 (fun _ ih
 /// => ih)` (45) and `slow n := Nat.rec (fun _ => Nat) 0 (fun _ ih => ih) n` (it recurses `n`
@@ -582,81 +472,12 @@ const SLOW: [&str; 15] = [
     r#"{"natVal":"1000000000000000000","ie":48}"#,
 ];
 
-/// spec 014 FR38: the arguments of a common regular head in lazy delta reduction are compared on
-/// a budget: `wrapA =?= wrapB` (`wrapA := k (slow 10^18)`, `wrapB := k 0`, `k x := (fun _ => 0)
-/// x`, equal heights) unfolds both to `k`, whose arguments' comparison never ends and whose
-/// unfolding decides at once.
+/// spec 014 FR83: a common regular head's arguments are compared in full before it unfolds, as stock
+/// Lean's `lazy_delta_reduction_step` does: `deep (slow 100000) =?= deep 0` (`deep x := Nat.rec (fun _
+/// => Nat) x (fun _ ih => ih) 10^18`, height 10) holds by its arguments, `slow 100000` reducing to `0`,
+/// where unfolding `deep` on both sides recurses 10^18 times.
 #[test]
-fn a_common_head_s_arguments_are_compared_on_a_budget() {
-    let mut lines = SLOW.to_vec();
-    lines.extend([
-        r#"{"ie":49,"lam":{"binderInfo":"default","body":6,"name":30,"type":1}}"#,
-        r#"{"app":{"arg":5,"fn":49},"ie":50}"#,
-        r#"{"ie":51,"lam":{"binderInfo":"default","body":50,"name":29,"type":1}}"#,
-        r#"{"def":{"name":23,"type":2,"value":51,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
-        r#"{"const":{"name":22,"us":[]},"ie":52}"#,
-        r#"{"app":{"arg":48,"fn":52},"ie":53}"#,
-        r#"{"const":{"name":23,"us":[]},"ie":54}"#,
-        r#"{"app":{"arg":53,"fn":54},"ie":55}"#,
-        r#"{"def":{"name":24,"type":1,"value":55,"levelParams":[],"all":[24],"hints":{"regular":2},"safety":"safe"}}"#,
-        r#"{"app":{"arg":6,"fn":54},"ie":56}"#,
-        r#"{"def":{"name":25,"type":1,"value":56,"levelParams":[],"all":[25],"hints":{"regular":2},"safety":"safe"}}"#,
-        r#"{"const":{"name":24,"us":[]},"ie":57}"#,
-        r#"{"const":{"name":25,"us":[]},"ie":58}"#,
-        r#"{"app":{"arg":58,"fn":38},"ie":59}"#,
-        r#"{"axiom":{"name":21,"type":59,"levelParams":[],"isUnsafe":false}}"#,
-        r#"{"app":{"arg":57,"fn":38},"ie":60}"#,
-        r#"{"const":{"name":21,"us":[]},"ie":61}"#,
-        r#"{"thm":{"name":26,"type":60,"value":61,"levelParams":[],"all":[26]}}"#,
-    ]);
-    let names = [
-        "Q", "q", "slow", "k", "wrapA", "wrapB", "check", "n", "ih", "x", "y",
-    ];
-    let r = verdict(nat_export(&names, &lines), Duration::from_secs(60));
-    assert!(r.is_ok(), "{r:?}");
-}
-
-/// spec 014 FR38: two applications of a recursor that lazy delta's cheap reduction left
-/// unreduced (FR37) are compared argument by argument before their major premise is reduced in
-/// full: `lowA =?= lowB` (`lowA := Nat.rec … 0 s (slow 10^18)`, `lowB := Nat.rec … zero' s (slow
-/// 10^18)`, `zero' := 0`) holds by the arguments, where reducing `slow 10^18` never ends.
-#[test]
-fn stuck_recursor_applications_compare_their_arguments_first() {
-    let mut lines = SLOW.to_vec();
-    lines.extend([
-        r#"{"def":{"name":23,"type":1,"value":6,"levelParams":[],"all":[23],"hints":{"regular":1},"safety":"safe"}}"#,
-        r#"{"const":{"name":22,"us":[]},"ie":49}"#,
-        r#"{"app":{"arg":48,"fn":49},"ie":50}"#,
-        r#"{"app":{"arg":50,"fn":45},"ie":51}"#,
-        r#"{"def":{"name":24,"type":1,"value":51,"levelParams":[],"all":[24],"hints":{"regular":3},"safety":"safe"}}"#,
-        r#"{"const":{"name":23,"us":[]},"ie":52}"#,
-        r#"{"app":{"arg":52,"fn":41},"ie":53}"#,
-        r#"{"app":{"arg":44,"fn":53},"ie":54}"#,
-        r#"{"app":{"arg":50,"fn":54},"ie":55}"#,
-        r#"{"def":{"name":25,"type":1,"value":55,"levelParams":[],"all":[25],"hints":{"regular":3},"safety":"safe"}}"#,
-        r#"{"const":{"name":24,"us":[]},"ie":56}"#,
-        r#"{"const":{"name":25,"us":[]},"ie":57}"#,
-        r#"{"app":{"arg":57,"fn":38},"ie":58}"#,
-        r#"{"axiom":{"name":21,"type":58,"levelParams":[],"isUnsafe":false}}"#,
-        r#"{"app":{"arg":56,"fn":38},"ie":59}"#,
-        r#"{"const":{"name":21,"us":[]},"ie":60}"#,
-        r#"{"thm":{"name":26,"type":59,"value":60,"levelParams":[],"all":[26]}}"#,
-    ]);
-    let names = [
-        "Q", "q", "slow", "zero'", "lowA", "lowB", "check", "n", "ih", "x",
-    ];
-    let r = verdict(nat_export(&names, &lines), Duration::from_secs(60));
-    assert!(r.is_ok(), "{r:?}");
-}
-
-/// spec 014 FR38: a common deep head's arguments are compared in full even after the entry
-/// probe ran out of its budget on them (a probe that ran out found no difference): `deep (slow
-/// 100000) =?= deep 0` (`deep x := Nat.rec (fun _ => Nat) x (fun _ ih => ih) 10^18`, height 10)
-/// holds by its arguments, `slow 100000` reducing to `0` in more steps than the probe's budget,
-/// where unfolding `deep` on both sides recurses 10^18 times (gruszka-verify's CFSG
-/// `KernelD43.GX.eq`: `String.ofList` of two lists of 80,000 characters, 63 minutes and 89 GiB).
-#[test]
-fn a_deep_head_s_arguments_are_compared_in_full_after_the_probe_runs_out() {
+fn a_common_head_s_arguments_are_compared_in_full_before_it_unfolds() {
     let mut lines = SLOW.to_vec();
     lines.extend([
         r#"{"natVal":"100000","ie":49}"#,

@@ -6,7 +6,8 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw, Syntax, SyntaxView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::position::{FileMap, FileMapApi as _, Position, PositionApi as _};
@@ -20,9 +21,8 @@ use lean_types::lean::server::completion::completion_utils::{
     ContextualizedCompletionInfo, ContextualizedCompletionInfoApi as _, HoverInfo,
     HoverInfoApi as _,
 };
-use lean_types::lean::syntax::{Range, RangeApi as _};
+use lean_types::lean::syntax::RangeApi as _;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod};
 
 fn name(parts: &[&str]) -> Name {
     crate::server::support::name(parts)
@@ -632,37 +632,6 @@ fn find_with_leading_token_q(
     go(p, None, None, stx).1
 }
 
-/// `foldWithLeadingToken.go f leadingToken? acc stx` over a Lean folding function
-/// (`α → Option Syntax → Syntax → α`).
-fn fold_with_leading_token_go(
-    f: &Closure,
-    leading: Option<Syntax>,
-    acc: Obj,
-    stx: &Syntax,
-) -> (Option<Syntax>, Obj) {
-    let acc = f.apply(vec![
-        acc,
-        LOption::from_option(leading.clone()).into_obj(),
-        stx.clone().into_obj(),
-    ]);
-    match stx.view() {
-        SyntaxView::Missing => (None, acc),
-        SyntaxView::Atom { .. } | SyntaxView::Ident { .. } => (Some(stx.clone()), acc),
-        SyntaxView::Node { args, .. } => {
-            let mut acc = acc;
-            let mut last: Option<Syntax> = None;
-            for a in args.iter() {
-                let (last2, acc2) =
-                    fold_with_leading_token_go(f, last.clone().or_else(|| leading.clone()), acc, a);
-                last = last2.or(last);
-                acc = acc2;
-            }
-            (last, acc)
-        }
-        _ => unreachable!(),
-    }
-}
-
 /// `isSyntheticStructFieldCompletion fileMap hoverPos cmdStx`.
 pub fn is_synthetic_struct_field_completion(
     file_map: &FileMap,
@@ -784,324 +753,11 @@ pub fn find_synthetic_completions(
 /// The compiled entries.
 pub mod exports {
 
-    fn lean_bool(o: Obj) -> bool {
-        o.unbox().expect("a Bool is a boxed scalar") != 0
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isCursorOnWhitespace",
-        boxed
-    )]
-    pub fn is_cursor_on_whitespace(file_map: &FileMap, hover_pos: &PosRaw) -> bool {
-        super::is_cursor_on_whitespace(file_map.source().as_str(), idx(hover_pos))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isCursorInProperWhitespace",
-        boxed
-    )]
-    pub fn is_cursor_in_proper_whitespace(file_map: &FileMap, hover_pos: &PosRaw) -> bool {
-        super::is_cursor_in_proper_whitespace(file_map.source().as_str(), idx(hover_pos))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt?.isBetter",
-        boxed
-    )]
-    pub fn closest_is_better(a: &Prod<ContextInfo, Info>, b: &Prod<ContextInfo, Info>) -> bool {
-        super::closest_is_better(a.snd(), b.snd())
-    }
-    /// `findBest?.isBetter gt a b`.
-    #[lean_obj::lean_export("_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?.isBetter", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
-    pub fn find_best_is_better(gt: Obj, a: LOption<Obj>, b: LOption<Obj>) -> bool {
-        let gt = Closure::from_obj(gt);
-        let gt = |x: &Obj, y: &Obj| lean_bool(gt.apply(vec![x.clone(), y.clone()]));
-        super::is_better(&gt, &a.get().cloned(), &b.get().cloned())
-    }
-    /// `findBest?.choose gt f ctx info cs childValues`.
-    #[lean_obj::lean_export("_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?.choose", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
-    pub fn find_best_choose(
-        gt: Obj,
-        f: Obj,
-        ctx: ContextInfo,
-        info: Info,
-        cs: PersistentArray<InfoTree>,
-        child_values: List<LOption<LOption<Obj>>>,
-    ) -> LOption<Obj> {
-        let gt = Closure::from_obj(gt);
-        let gt = |x: &Obj, y: &Obj| lean_bool(gt.apply(vec![x.clone(), y.clone()]));
-        let best_child = child_values
-            .iter()
-            .map(|v| v.get().and_then(|v| v.get().cloned()))
-            .fold(None, |acc: Option<Obj>, v| {
-                if super::is_better(&gt, &acc, &v) {
-                    acc
-                } else {
-                    v
-                }
-            });
-        let fv: LOption<Obj> = Value::from_obj(Closure::from_obj(f).apply(vec![
-            ctx.into_obj(),
-            info.into_obj(),
-            cs.into_obj(),
-        ]));
-        LOption::from_option(match fv.get().cloned() {
-            Some(v) => {
-                let v = Some(v);
-                if super::is_better(&gt, &v, &best_child) {
-                    v
-                } else {
-                    best_child
-                }
-            }
-            None => best_child,
-        })
-    }
-    /// `findBest? infoTree gt f`.
-    #[lean_obj::lean_export("_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findBest?", erased = [0], red_arg(x1, x2, x3))]
-    pub fn find_best_q(info_tree: InfoTree, gt: Obj, f: Obj) -> LOption<Obj> {
-        let gt = Closure::from_obj(gt);
-        let gt = |x: &Obj, y: &Obj| lean_bool(gt.apply(vec![x.clone(), y.clone()]));
-        let f = Closure::from_obj(f);
-        let f = |c: &ContextInfo, i: &Info, cs: &PersistentArray<InfoTree>| -> Option<Obj> {
-            let r: LOption<Obj> = Value::from_obj(f.apply(vec![
-                c.clone().into_obj(),
-                i.clone().into_obj(),
-                cs.clone().into_obj(),
-            ]));
-            r.get().cloned()
-        };
-        LOption::from_option(super::find_best_q(&info_tree, &gt, &f))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.countLeadingSpaces",
-        boxed
-    )]
-    pub fn count_leading_spaces(file_map: &FileMap, p: PosRaw) -> Nat {
-        Nat::from_u64(
-            TacticCompletion::new(file_map, &PosRaw::mk(Nat::small(0)))
-                .count_leading_spaces(idx(&p)),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.getTacticsNode?"
-    )]
-    pub fn get_tactics_node_q(stx: Syntax) -> LOption<Syntax> {
-        LOption::from_option(super::get_tactics_node(&stx))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.go",
-        boxed
-    )]
-    pub fn tactic_go(
-        file_map: FileMap,
-        hover_pos: &PosRaw,
-        hover_file_pos: &Position,
-        stx: Syntax,
-        depth: Nat,
-        leading: LOption<PosRaw>,
-    ) -> bool {
-        let tc = TacticCompletion::new(&file_map, hover_pos);
-        tc.go(
-            hover_file_pos,
-            &stx,
-            nat_u64(&depth),
-            leading.get().map(idx),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isAtExpectedTacticIndentation",
-        boxed
-    )]
-    pub fn is_at_expected_tactic_indentation(
-        file_map: FileMap,
-        hover_pos: &PosRaw,
-        leading: &LOption<PosRaw>,
-    ) -> bool {
-        TacticCompletion::new(&file_map, hover_pos)
-            .is_at_expected_tactic_indentation(leading.get().map(idx))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionAfterSemicolon",
-        boxed
-    )]
-    pub fn is_completion_after_semicolon(
-        file_map: &FileMap,
-        hover_pos: &PosRaw,
-        stx: Syntax,
-    ) -> bool {
-        TacticCompletion::new(file_map, hover_pos).is_completion_after_semicolon(&stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionInEmptyTacticBlock",
-        boxed
-    )]
-    pub fn is_completion_in_empty_tactic_block(
-        file_map: FileMap,
-        hover_pos: &PosRaw,
-        stx: Syntax,
-        leading: &LOption<PosRaw>,
-    ) -> bool {
-        TacticCompletion::new(&file_map, hover_pos)
-            .is_completion_in_empty_tactic_block(&stx, leading.get().map(idx))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isCompletionOnTacticBlockIndentation",
-        boxed
-    )]
-    pub fn is_completion_on_tactic_block_indentation(
-        file_map: FileMap,
-        hover_pos: &PosRaw,
-        hover_file_pos: &Position,
-        stx: Syntax,
-    ) -> bool {
-        TacticCompletion::new(&file_map, hover_pos)
-            .is_completion_on_tactic_block_indentation(hover_file_pos, &stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isEmpty",
-        boxed
-    )]
     pub fn is_empty(stx: &Syntax) -> bool {
         super::is_empty(stx)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion.isEmptyTacticBlock",
-        boxed
-    )]
-    pub fn is_empty_tactic_block(stx: Syntax) -> bool {
-        super::is_empty_tactic_block(&stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo?.go"
-    )]
-    pub fn find_outermost_context_info_go(i: InfoTree) -> LOption<ContextInfo> {
-        LOption::from_option(super::find_outermost_context_info_q(&i))
-    }
-    /// `foldWithLeadingToken f init stx` (`[Inhabited α]` unused: the fold has no partial cases).
-    #[lean_obj::lean_export("_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.foldWithLeadingToken", erased = [0], boxed, red_arg(x2, x3, x4))]
-    pub fn fold_with_leading_token(
-        _inh: &lean_types::init::prelude::Inhabited<Obj>,
-        f: Obj,
-        init: Obj,
-        stx: Syntax,
-    ) -> Obj {
-        fold_with_leading_token_go(&Closure::from_obj(f), None, init, &stx).1
-    }
-    #[lean_obj::lean_export("_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.foldWithLeadingToken.go", erased = [0], boxed, red_arg(x1, x3, x4, x5))]
-    pub fn fold_with_leading_token_go_export(
-        f: Obj,
-        _inh: &lean_types::init::prelude::Inhabited<Obj>,
-        leading: LOption<Syntax>,
-        acc: Obj,
-        stx: Syntax,
-    ) -> Prod<LOption<Syntax>, Obj> {
-        let (l, a) =
-            fold_with_leading_token_go(&Closure::from_obj(f), leading.get().cloned(), acc, &stx);
-        Prod::new(LOption::from_option(l), a)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findWithLeadingToken?"
-    )]
-    pub fn find_with_leading_token_q(p: Obj, stx: Syntax) -> LOption<Syntax> {
-        let p = Closure::from_obj(p);
-        let p = |l: Option<&Syntax>, s: &Syntax| {
-            lean_bool(p.apply(vec![
-                LOption::from_option(l.cloned()).into_obj(),
-                s.clone().into_obj(),
-            ]))
-        };
-        LOption::from_option(super::find_with_leading_token_q(&p, &stx))
-    }
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findClosestInfoWithLocalContextAt?"
-    )]
-    pub fn find_closest_info_with_local_context_at_q(
-        hover_pos: PosRaw,
-        info_tree: InfoTree,
-    ) -> LOption<Prod<ContextInfo, Info>> {
-        LOption::from_option(
-            super::find_closest_info_with_local_context_at_q(&hover_pos, &info_tree)
-                .map(|(c, i)| Prod::new(c, i)),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticIdentifierCompletion?"
-    )]
-    pub fn find_synthetic_identifier_completion_q(
-        hover_pos: PosRaw,
-        info_tree: InfoTree,
-    ) -> LOption<ContextualizedCompletionInfo> {
-        LOption::from_option(super::find_synthetic_identifier_completion_q(
-            &hover_pos, &info_tree,
-        ))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticTacticCompletion",
-        boxed
-    )]
-    pub fn is_synthetic_tactic_completion(
-        file_map: FileMap,
-        hover_pos: &PosRaw,
-        cmd_stx: Syntax,
-    ) -> bool {
-        super::is_synthetic_tactic_completion(&file_map, hover_pos, &cmd_stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findOutermostContextInfo?"
-    )]
-    pub fn find_outermost_context_info_q(i: InfoTree) -> LOption<ContextInfo> {
-        LOption::from_option(super::find_outermost_context_info_q(&i))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticTacticCompletion?",
-        boxed
-    )]
-    pub fn find_synthetic_tactic_completion_q(
-        file_map: FileMap,
-        hover_pos: &PosRaw,
-        cmd_stx: Syntax,
-        info_tree: InfoTree,
-    ) -> LOption<ContextualizedCompletionInfo> {
-        LOption::from_option(super::find_synthetic_tactic_completion_q(
-            &file_map, hover_pos, &cmd_stx, &info_tree,
-        ))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findExpectedTypeAt"
-    )]
-    pub fn find_expected_type_at(
-        info_tree: InfoTree,
-        hover_pos: PosRaw,
-    ) -> LOption<Prod<ContextInfo, Expr>> {
-        LOption::from_option(
-            super::find_expected_type_at(&info_tree, &hover_pos).map(|(c, e)| Prod::new(c, e)),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.isSyntheticStructFieldCompletion",
-        boxed
-    )]
-    pub fn is_synthetic_struct_field_completion(
-        file_map: FileMap,
-        hover_pos: PosRaw,
-        cmd_stx: Syntax,
-    ) -> bool {
-        super::is_synthetic_struct_field_completion(&file_map, &hover_pos, &cmd_stx)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.Completion.SyntheticCompletion.0.Lean.Server.Completion.findSyntheticFieldCompletion?"
-    )]
-    pub fn find_synthetic_field_completion_q(
-        file_map: FileMap,
-        hover_pos: PosRaw,
-        cmd_stx: Syntax,
-        info_tree: InfoTree,
-    ) -> LOption<ContextualizedCompletionInfo> {
-        LOption::from_option(super::find_synthetic_field_completion_q(
-            &file_map, &hover_pos, &cmd_stx, &info_tree,
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Server.Completion.findSyntheticCompletions")]
     pub fn find_synthetic_completions(
         file_map: FileMap,
         hover_pos: PosRaw,
@@ -1113,6 +769,3 @@ pub mod exports {
         ))
     }
 }
-
-#[allow(dead_code)]
-fn _unused(_: List<Name>, _: Range) {}

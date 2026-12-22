@@ -279,8 +279,7 @@ pub fn mk_def_view(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(
             lean_obj::LString::new("unexpected kind of definition"),
         );
-        crate::elab::command::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"))
+        crate::core::rt::monad_env::throw_error(m, msg)
     }
 }
 

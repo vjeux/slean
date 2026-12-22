@@ -30,9 +30,9 @@ pub trait EnvLoader {
 
     /// A token for constant `name`, one [`EnvLoader::load`] returned this session, that stays
     /// the same while it is the same constant: equal tokens mean the same constant, elaborated
-    /// once in an environment that holds everything it depends on, so what a computation found
-    /// from it in an earlier check still holds (spec 014 FR23). `None` (the default): the loader
-    /// cannot vouch for it, and nothing found from it is carried to a later check.
+    /// once in an environment that holds everything it depends on, so what an earlier check found
+    /// of its definition still holds (spec 014 FR63). `None` (the default): the loader cannot vouch
+    /// for it, and nothing found of it is carried to a later check.
     fn serial(&self, name: NameId) -> Option<u64> {
         let _ = name;
         None

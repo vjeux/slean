@@ -207,21 +207,9 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
     let mut map: std::collections::HashMap<u64, Vec<(Expr, Vec<ArgInfo>)>> =
         std::collections::HashMap::new();
     let mut candidates = slean_rt::containers::hash_map::raw::empty(8);
-    let exprs_vec: Vec<Expr> = g.with_state(|s| {
-        if let Some(v) = crate::grind::egraph_store::goal_exprs_vec(s) {
-            return v;
-        }
-        let exprs = lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
-            s.to_goal_state().exprs(),
-        );
-        let n_exprs = slean_rt::containers::persistent_array::PersistentArrayExt::size(exprs);
-        (0..n_exprs)
-            .filter_map(|idx| {
-                slean_rt::containers::persistent_array::PersistentArrayExt::get(exprs, idx).cloned()
-            })
-            .collect()
-    });
-    for e in exprs_vec {
+    let exprs: Vec<Expr> =
+        crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| eg.terms().cloned().collect());
+    for e in exprs {
         if !matches!(e.view(), ExprView::App { .. })
             || is_app_of_arity(&e, EQ.get(), 3)
             || is_app_of_arity(&e, HEQ.get(), 4)
@@ -341,7 +329,6 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
 }
 
 /// `mbtc ctx` with a Lean `MBTC.Context`.
-#[lean_obj::lean_export("Lean.Meta.Grind.mbtc", boxed)]
 pub fn mbtc(g: &mut GoalM<'_>, ctx: MbtcContext) -> Res<bool> {
     mbtc_with(g, &LeanCtx(ctx))
 }

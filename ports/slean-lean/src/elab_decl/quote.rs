@@ -71,12 +71,6 @@ impl Q {
         );
         Syntax::ident(self.info.clone(), raw_val, val, List::from_vec(preresolved))
     }
-
-    /// An identifier naming the global constant `decl` (`Preresolved.decl decl []`).
-    pub fn global_ident(&self, raw: &str, decl: Name) -> Syntax {
-        let val = name_of_dotted(raw);
-        self.ident(raw, val, vec![Preresolved::decl(decl, List::nil())])
-    }
 }
 
 /// `tk%$t`: the atom `val` carrying `SourceInfo.fromRef t (canonical := true)`.

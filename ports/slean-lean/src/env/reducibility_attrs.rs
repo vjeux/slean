@@ -6,7 +6,6 @@
 use crate::data::monad::Dict;
 use crate::env::environment::{add_entry, get_module_entries, get_module_idx_for_q};
 use crate::env::scoped_env_extension as scoped;
-use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Monad, Name};
 use lean_types::lean::data::s_map::SMap;
@@ -45,7 +44,6 @@ strings! {
 }
 
 /// `ReducibilityStatus.toAttrString s`.
-#[lean_obj::lean_export("Lean.ReducibilityStatus.toAttrString", boxed, repr(x0 = u8))]
 pub fn to_attr_string(s: ReducibilityStatus) -> LString {
     match s {
         ReducibilityStatus::Reducible => &S_REDUCIBLE,
@@ -140,17 +138,32 @@ pub fn imported_extra_statuses(env: &LeanEnvironment) -> Vec<(Name, Reducibility
 
 /// `getReducibilityStatusCore env declName`: a pure function of the environment object and the
 /// name, memoized per thread by their identities (slean-env's `IdMemo`, which holds both; the
-/// environment is never updated in place while held). Every unfolding attempt
-/// (`getUnfoldableConst?`'s `canUnfold`) and discrimination-tree key under `isDefEqStuckEx` reads
-/// it: an extension-state lookup, the module index, then a binary search of the module's entries.
+/// environment is never updated in place while held), for the reader whose lookup it was
+/// ([`slean_record::reader`]). Every unfolding attempt (`getUnfoldableConst?`'s `canUnfold`) and
+/// discrimination-tree key under `isDefEqStuckEx` reads it: an extension-state lookup, the module
+/// index, then a binary search of the module's entries.
 pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
+    use crate::env::environment::{IdMemo, id_memoized_read};
+    use std::cell::{Cell, RefCell};
     thread_local! {
-        static STATUS_MEMO: std::cell::RefCell<crate::env::environment::IdMemo<ReducibilityStatus>> =
-            const { std::cell::RefCell::new(crate::env::environment::IdMemo::new()) };
+        static STATUS_MEMO: RefCell<IdMemo<Cell<(u64, ReducibilityStatus)>>> =
+            const { RefCell::new(IdMemo::new()) };
     }
-    crate::env::environment::id_memoized(&STATUS_MEMO, env.obj(), n.obj(), || {
-        get_reducibility_status_core_uncached(env, n)
-    })
+    let reader = slean_record::reader();
+    let look = || (reader, get_reducibility_status_core_uncached(env, n));
+    let known = id_memoized_read(
+        &STATUS_MEMO,
+        env.obj(),
+        n.obj(),
+        || Cell::new(look()),
+        Cell::get,
+    );
+    if known.0 == reader {
+        return known.1;
+    }
+    let mine = look();
+    slean_rt::containers::id_memo::id_memo_peek(&STATUS_MEMO, env.obj(), n.obj(), |c| c.set(mine));
+    mine.1
 }
 fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     let extra = extra_ext();
@@ -164,13 +177,6 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
     let state_inst = || Inhabited::mk(CORE_DEFAULT.get().clone());
     match get_module_idx_for_q(env, n).get() {
         Some(idx) => {
-            // spec 043 FR13: a read of the key `n` of the imports' state.
-            crate::env::environment::sink_ext_key(
-                lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(
-                    core.to_env_extension().as_obj(),
-                ),
-                n,
-            );
             let es = slean_record::unrecorded(|| {
                 get_module_entries(state_inst(), core, env, idx, OLeanLevel::Exported)
             });
@@ -181,7 +187,7 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
         None => {
             let cmode = core.to_env_extension().async_mode().clone();
             // spec 031 FR99: a read of the key `n` only (the local state is a map by name).
-            if slean_record::wants_reads() {
+            if slean_record::active() {
                 let name = lean_types::compat::env_ext_name(core.to_env_extension());
                 slean_record::keyed::read(slean_record::keyed::ext_fp(&name), n);
             }
@@ -207,13 +213,7 @@ fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> Red
 pub fn get_reducibility_status_core_ex(env: LeanEnvironment, n: Name) -> ReducibilityStatus {
     get_reducibility_status_core(&env, &n)
 }
-/// `isImplicitReducibleCore env declName`.
-#[lean_obj::lean_export("Lean.isImplicitReducibleCore", boxed)]
-pub fn is_implicit_reducible_core(env: LeanEnvironment, n: Name) -> bool {
-    get_reducibility_status_core(&env, &n) == ReducibilityStatus::ImplicitReducible
-}
 /// `isInstanceReducibleCore env declName`.
-#[lean_obj::lean_export("Lean.isInstanceReducibleCore", boxed)]
 pub fn is_instance_reducible_core(env: LeanEnvironment, n: Name) -> bool {
     get_reducibility_status_core(&env, &n) == ReducibilityStatus::InstanceReducible
 }
@@ -239,9 +239,6 @@ fn set_status_global(env: LeanEnvironment, n: Name, s: ReducibilityStatus) -> Le
 
 // ----- Monad-generic forms -----
 
-fn status_obj(s: ReducibilityStatus) -> Obj {
-    Status::new(s).into_obj()
-}
 /// `return f (← getEnv)`: `f` gets `n` (the continuation's Lean value, spec 003 FR13).
 fn with_env(
     monad: &Monad<Obj>,
@@ -256,60 +253,14 @@ fn with_env(
         move |c, e| Dict::of(&c[0]).pure(f(Name::cast_ref(&c[1]), &LeanEnvironment::from_obj(e))),
     )
 }
-/// `getReducibilityStatus declName`.
-#[lean_obj::lean_export("Lean.getReducibilityStatus", erased = [0], red_arg(x1, x2, x3))]
-pub fn get_reducibility_status(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    with_env(&monad, &menv, n, |n, env| {
-        status_obj(get_reducibility_status_core(env, n))
-    })
-}
 fn status_is(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
     with_env(&monad, &menv, n, move |n, env| {
         Obj::boxed((get_reducibility_status_core(env, n) == s) as usize)
     })
 }
 /// `isReducible declName`.
-#[lean_obj::lean_export("Lean.isReducible", erased = [0], red_arg(x1, x2, x3))]
 pub fn is_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
     status_is(monad, menv, n, ReducibilityStatus::Reducible)
-}
-/// `isIrreducible declName`.
-#[lean_obj::lean_export("Lean.isIrreducible", erased = [0], red_arg(x1, x2, x3))]
-pub fn is_irreducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    status_is(monad, menv, n, ReducibilityStatus::Irreducible)
-}
-/// `isImplicitReducible declName`.
-#[lean_obj::lean_export("Lean.isImplicitReducible", erased = [0], red_arg(x1, x2, x3))]
-pub fn is_implicit_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    status_is(monad, menv, n, ReducibilityStatus::ImplicitReducible)
-}
-/// `isInstanceReducible declName`.
-#[lean_obj::lean_export("Lean.isInstanceReducible", erased = [0], red_arg(x1, x2, x3))]
-pub fn is_instance_reducible(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    status_is(monad, menv, n, ReducibilityStatus::InstanceReducible)
-}
-fn set_status(menv: &MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
-    // The name is the closure's capture (spec 003 FR13).
-    let f = Closure::from_fn_with(vec![n.into_obj()], 1, move |caps, mut args| {
-        let env = LeanEnvironment::from_obj(args.remove(0));
-        set_status_global(env, Name::cast_ref(&caps[0]).clone(), s).into_obj()
-    });
-    Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
-}
-/// `setReducibilityStatus declName s`.
-#[lean_obj::lean_export("Lean.setReducibilityStatus", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed, repr(x3 = u8))]
-pub fn set_reducibility_status(menv: MonadEnv<Obj>, n: Name, s: ReducibilityStatus) -> Obj {
-    set_status(&menv, n, s)
-}
-/// `setReducibleAttribute declName`.
-#[lean_obj::lean_export("Lean.setReducibleAttribute", erased = [0], red_arg(x1, x2))]
-pub fn set_reducible_attribute(menv: MonadEnv<Obj>, n: Name) -> Obj {
-    set_status(&menv, n, ReducibilityStatus::Reducible)
-}
-/// `setIrreducibleAttribute declName`.
-#[lean_obj::lean_export("Lean.setIrreducibleAttribute", erased = [0], red_arg(x1, x2))]
-pub fn set_irreducible_attribute(menv: MonadEnv<Obj>, n: Name) -> Obj {
-    set_status(&menv, n, ReducibilityStatus::Irreducible)
 }
 
 /// `setReducibilityStatusCore env declName status attrKind currNamespace` (private): a global
@@ -636,7 +587,6 @@ pub mod handler {
 
     /// `validate declName status attrKind`: under `withoutExporting`, unless
     /// `allowUnsafeReducibility` is set.
-    #[lean_obj::lean_export("_private.Lean.ReducibilityAttrs.0.Lean.validate", boxed, repr(x1 = u8, x2 = u8))]
     pub fn validate(
         m: &mut CoreM<'_>,
         decl_name: Name,

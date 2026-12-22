@@ -99,20 +99,12 @@ fn find_term_map_inv(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
 
 /// `mkProofForPath u v`: the proof of the shortest path from `u` to `v`, its last edges composed
 /// back to `u` with `mkTrans`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.mkProofForPath",
-    boxed
-)]
 pub fn mk_proof_for_path(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<Expr> {
     let p = get_proof(m, u, v)?;
     mk_proof_for_path_go(m, u, v, p)
 }
 
 /// `mkProofForPath.go p`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.mkProofForPath.go",
-    boxed
-)]
 pub fn mk_proof_for_path_go(m: &mut OrderM<'_>, u: &Nat, v: &Nat, p: ProofInfo) -> Res<Expr> {
     let mut p = p;
     loop {
@@ -126,10 +118,6 @@ pub fn mk_proof_for_path_go(m: &mut OrderM<'_>, u: &Nat, v: &Nat, p: ProofInfo) 
 }
 
 /// `setUnsat u v kuv huv kvu`: closes the goal with the negative cycle `u → v → u`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.setUnsat",
-    boxed
-)]
 pub fn set_unsat(
     m: &mut OrderM<'_>,
     u: &Nat,
@@ -159,7 +147,6 @@ fn parr_modify<T: Value>(
 }
 
 /// `setDist u v k`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.setDist", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn set_dist(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
     modify_struct_with(m, |s: Struct| {
         let t = parr_modify(targets(&s), &u, |es| {
@@ -174,7 +161,6 @@ pub fn set_dist(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
 }
 
 /// `setProof u v p`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.setProof", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
     modify_struct_with(m, |s: Struct| {
         let ps = parr_modify(super::order_m::proofs(&s), &u, |es| {
@@ -208,7 +194,6 @@ fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
 }
 
 /// `isShorter u v k`: no known path from `u` to `v`, or a longer one.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isShorter", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn is_shorter(m: &mut OrderM<'_>, u: &Nat, v: &Nat, k: &Weight) -> Res<bool> {
     Ok(match get_dist_q(m, u, v)?.get() {
         Some(k2) => weight_lt(k, k2),
@@ -217,10 +202,6 @@ pub fn is_shorter(m: &mut OrderM<'_>, u: &Nat, v: &Nat, k: &Weight) -> Res<bool>
 }
 
 /// `pushToPropagate p`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.pushToPropagate",
-    boxed
-)]
 pub fn push_to_propagate(m: &mut OrderM<'_>, p: ToPropagate) -> Res<()> {
     let p2 = p.clone();
     trace_order(m, CLS_PROPAGATE.get(), |m| to_propagate_pp(m, &p2))?;
@@ -265,7 +246,6 @@ fn adjust_proof(
 }
 
 /// `propagateEqTrue c e u v k k'`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.propagateEqTrue", boxed)]
 pub fn propagate_eq_true(
     m: &mut OrderM<'_>,
     c: Cnstr<Nat>,
@@ -285,7 +265,6 @@ pub fn propagate_eq_true(
 }
 
 /// `propagateSelfEqTrue c e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.propagateSelfEqTrue", boxed)]
 pub fn propagate_self_eq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
     let u = get_expr(m, c.u())?;
     let h =
@@ -296,7 +275,6 @@ pub fn propagate_self_eq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res
 }
 
 /// `propagateEqFalse c e u v k k'`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.propagateEqFalse", boxed)]
 pub fn propagate_eq_false(
     m: &mut OrderM<'_>,
     c: Cnstr<Nat>,
@@ -316,7 +294,6 @@ pub fn propagate_eq_false(
 }
 
 /// `propagateSelfEqFalse c e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.propagateSelfEqFalse", boxed)]
 pub fn propagate_self_eq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr) -> Res<()> {
     let u = get_expr(m, c.u())?;
     let h =
@@ -331,10 +308,6 @@ fn internalized_both(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
 }
 
 /// `propagatePending`: the queued truth values and equalities, in queue order.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagatePending",
-    boxed
-)]
 pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
     let todo: Vec<ToPropagate> = get_struct(m)?.propagate().iter().cloned().collect();
     modify_struct_with(m, |s: Struct| s.with_propagate(List::nil()));
@@ -413,7 +386,6 @@ pub fn propagate_pending(m: &mut OrderM<'_>) -> Res<()> {
 }
 
 /// `isAlreadyTrue e` (through the term map's original term).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isAlreadyTrue", boxed, red_arg(x0, x2 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn is_already_true(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
     let t = match find_term_map_inv(m.inner_mut(), &e)? {
         Some((e2, _)) => e2,
@@ -426,7 +398,6 @@ pub fn is_already_true(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `isAlreadyFalse e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.isAlreadyFalse", boxed, red_arg(x0, x2 borrowed, x6 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn is_already_false(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
     let t = match find_term_map_inv(m.inner_mut(), &e)? {
         Some((e2, _)) => e2,
@@ -439,10 +410,6 @@ pub fn is_already_false(m: &mut OrderM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `checkEqTrue u v k c e`: a path `u -(k)-> v` no longer than `c`'s weight makes `c` true.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.checkEqTrue",
-    boxed
-)]
 pub fn check_eq_true(
     m: &mut OrderM<'_>,
     u: Nat,
@@ -480,10 +447,6 @@ pub fn check_eq_true(
 
 /// `checkEqFalse u v k c e`: a path `u -(k)-> v` with `k + c`'s weight negative makes `c` (on
 /// `v`, `u`) false.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.checkEqFalse",
-    boxed
-)]
 pub fn check_eq_false(
     m: &mut OrderM<'_>,
     u: Nat,
@@ -536,10 +499,6 @@ fn cnstrs_of(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<Vec<(Cnstr<Nat>, Expr)
 }
 
 /// `checkEq u v k`: in a partial order, zero-weight paths both ways make `u = v`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.checkEq",
-    boxed
-)]
 pub fn check_eq(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
     if u == v {
         return Ok(());
@@ -581,10 +540,6 @@ pub fn check_eq(m: &mut OrderM<'_>, u: Nat, v: Nat, k: &Weight) -> Res<()> {
 }
 
 /// `checkToPropagate u v k`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.checkToPropagate",
-    boxed
-)]
 pub fn check_to_propagate(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
     for (c, e) in cnstrs_of(m, &u, &v)? {
         check_eq_true(m, u.clone(), v.clone(), k.clone(), c, e)?;
@@ -596,10 +551,6 @@ pub fn check_to_propagate(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<
 }
 
 /// `updateIfShorter u v k w`: records the path `u → … → w → v` of weight `k` when shorter.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.updateIfShorter",
-    boxed
-)]
 pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat) -> Res<()> {
     if is_shorter(m, &u, &v, &k)? {
         set_dist(m, u.clone(), v.clone(), k.clone())?;
@@ -610,6 +561,7 @@ pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat)
     Ok(())
 }
 
+<<<<<<< branch
 /// `addEdge.update`: the paths through the new edge `u -(k)-> v`. A new edge shortening the path
 /// from `i` to `j` also shortens the paths from `i` to `v` and from `u` to `j`, so only the sources
 /// of `u` and the targets of `v` whose distance improves are combined.
@@ -617,6 +569,17 @@ pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat)
     "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.addEdge.update",
     boxed
 )]
+||||||| base
+/// `addEdge.update`: the paths through the new edge `u -(k)-> v`.
+#[allow(unreachable_code)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.addEdge.update",
+    boxed
+)]
+=======
+/// `addEdge.update`: the paths through the new edge `u -(k)-> v`.
+#[allow(unreachable_code)]
+>>>>>>> main
 pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
     let mut ts = Vec::new();
     for (j, k2) in targets_of(m, &v)? {
@@ -649,7 +612,6 @@ pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
 }
 
 /// `addEdge u v k h`: the edge `u -(k)-> v` justified by `h`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Order.addEdge", boxed)]
 pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
     if crate::grind::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(());
@@ -689,10 +651,6 @@ pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<(
 }
 
 /// `assertIneqTrue c e he`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.assertIneqTrue",
-    boxed
-)]
 pub fn assert_ineq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -> Res<()> {
     let c2 = c.clone();
     trace_order(m, CLS_ASSERT.get(), |m| cnstr_pp(m, &c2))?;
@@ -713,10 +671,6 @@ pub fn assert_ineq_true(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) ->
 }
 
 /// `assertIneqFalse c e he`: `¬ (u ≤ v + k)` (resp. `<`) in a linear preorder, as the reverse edge.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.assertIneqFalse",
-    boxed
-)]
 pub fn assert_ineq_false(m: &mut OrderM<'_>, c: Cnstr<Nat>, e: Expr, he: Expr) -> Res<()> {
     if !is_linear_preorder(m)? {
         return Ok(());
@@ -822,7 +776,6 @@ fn int_to_expr(k: &Int) -> Expr {
 }
 
 /// `getStructIdOf? e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.getStructIdOf?", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_struct_id_of_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
     let s = get_prime(g)?;
     let map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.expr_to_struct_id());
@@ -832,10 +785,6 @@ pub fn get_struct_id_of_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
 }
 
 /// `propagateIneq e`: a decided inequality (or the original of an auxiliary one) asserted.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagateIneq",
-    boxed
-)]
 pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     match term_map(g)?.find(&ExprPtr::mk(e.clone())).cloned() {
         Some(entry) => propagate_ineq_go(g, e, entry.e().clone(), LOption::some(entry.h().clone())),
@@ -844,10 +793,6 @@ pub fn propagate_ineq(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateIneq.go e' he?`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagateIneq.go",
-    boxed
-)]
 pub fn propagate_ineq_go(g: &mut GoalM<'_>, e: Expr, e2: Expr, he: LOption<Expr>) -> Res<()> {
     let Some(struct_id) = get_struct_id_of_q(g, &e2)?.get().cloned() else {
         return Ok(());
@@ -918,10 +863,6 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 }
 
 /// `processNewEq.go a b h`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.processNewEq.go",
-    boxed
-)]
 pub fn process_new_eq_go(g: &mut GoalM<'_>, a: Expr, b: Expr, h: Expr) -> Res<()> {
     let Some(id1) = get_struct_id_of_q(g, &a)?.get().cloned() else {
         return Ok(());

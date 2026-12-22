@@ -1529,13 +1529,15 @@ pub fn match_frame_q(
     let retired = entry.clone().with_retired(true);
     let idx = entry.src_idx().to_small().unwrap_or(usize::MAX);
     v.state().update(|st| {
-        let db = st.frame_db().clone();
-        let entries = if idx < db.entries().len() {
-            db.entries().clone().set(idx, retired)
-        } else {
-            db.entries().clone()
-        };
-        st.with_frame_db(db.with_entries(entries))
+        st.update_frame_db(|db| {
+            db.update_entries(|entries| {
+                if idx < entries.len() {
+                    entries.set(idx, retired)
+                } else {
+                    entries
+                }
+            })
+        })
     });
     let mk_resource_ty =
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(fp.mk_resource_ty().clone());

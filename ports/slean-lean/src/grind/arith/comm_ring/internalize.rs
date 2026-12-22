@@ -140,6 +140,7 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
     LOption::none()
 }
 
+<<<<<<< branch
 /// The export of `getType?`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?",
@@ -149,6 +150,17 @@ pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
     get_type_q(e)
 }
 
+||||||| base
+/// The export of `getType?` (the term owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?"
+)]
+pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
+    get_type_q(&e)
+}
+
+=======
+>>>>>>> main
 /// `isForbiddenParent parent?` (private): a parent that is itself an operation the solver
 /// handles, or a division or modulus.
 #[lean_obj::lean_export(
@@ -165,11 +177,26 @@ pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     match_app(parent, HDIV.get(), 6).is_some() || match_app(parent, HMOD.get(), 6).is_some()
 }
 
+<<<<<<< branch
 /// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent",
     boxed
 )]
+||||||| base
+/// The export of `isForbiddenParent`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isForbiddenParent",
+    boxed
+)]
+pub fn entry_is_forbidden_parent(parent: LOption<Expr>) -> bool {
+    is_forbidden_parent(&parent)
+}
+
+/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
+=======
+/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
+>>>>>>> main
 pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
     let Some(parent) = parent.get() else {
         return false;
@@ -179,10 +206,6 @@ pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
 
 /// `toInt? e` (private): `k` when `e` is the numeral `denoteInt k` (`OfNat.ofNat _ n _`, or
 /// `-OfNat.ofNat _ n _` with `n ≠ 0` and the ring's `Neg` instance).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.toInt?",
-    boxed
-)]
 pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
     let e = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(goal(m)), e)?;
     if let Some(a) = match_app(&e, NEG.get(), 3) {
@@ -217,10 +240,6 @@ pub fn to_int_q(m: &mut RingM<'_>, e: Expr) -> Res<LOption<Int>> {
 }
 
 /// `isInvInst inst` (private): `inst` is the field's `Inv` instance.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isInvInst",
-    boxed
-)]
 pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
     if get_comm_ring(m)?.field_inst_q().get().is_none() {
         return Ok(false);
@@ -231,7 +250,6 @@ pub fn is_inv_inst(m: &mut RingM<'_>, inst: &Expr) -> Res<bool> {
 
 /// `pushInvFact expected proof` (private): a fact about a numeral inverse asserted without
 /// preprocessing (the normalizer would rewrite `k * k⁻¹ = 1` to `True`).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.pushInvFact", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> {
     let expected = pre(goal(m), expected)?;
     let h = mk_expected_prop_hint(proof, expected.clone());
@@ -240,10 +258,6 @@ pub fn push_inv_fact(m: &mut RingM<'_>, expected: Expr, proof: Expr) -> Res<()> 
 
 /// `processInv e inst a` (private): for `e = a⁻¹`, `a * a⁻¹ = 1` when `a` is a numeral, otherwise
 /// `if a = 0 then a⁻¹ = 0 else a * a⁻¹ = 1`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processInv",
-    boxed
-)]
 pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> {
     if !is_inv_inst(m, inst)? {
         return Ok(());
@@ -344,10 +358,6 @@ pub fn process_inv(m: &mut RingM<'_>, e: Expr, inst: &Expr, a: Expr) -> Res<()> 
 
 /// `processPowIdentityVars` (private): `x ^ p = x` for each new variable of a ring with
 /// `PowIdentity α p`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.processPowIdentityVars",
-    boxed
-)]
 pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     let pi_opt = get_comm_ring(m)?.pow_identity_inst_q().get().cloned();
     let Some(pi) = pi_opt else {
@@ -374,8 +384,20 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     for i in start.to_small().unwrap_or(size)..size {
         let x = vars.get(i).cloned().unwrap_or_else(|| {
             // not a Lean exception: `panic_m`'s default, after its message.
+<<<<<<< branch
             let _ = crate::grind::handles::panic_m::<()>("Error: index out of bounds");
             Expr::bvar(Nat::small(0))
+||||||| base
+            let _ = crate::grind::handles::panic_m::<()>(
+                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
+            );
+            Expr::bvar(Nat::small(0))
+=======
+            let _ = crate::grind::handles::panic_m::<()>(
+                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
+            );
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
+>>>>>>> main
         });
         let x2 = x.clone();
         let ps2 = ps.clone();
@@ -560,10 +582,6 @@ fn internalize_cast(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
 }
 
 /// `internalizeInv e` (private): `true` when `e` is a term `a⁻¹`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.internalizeInv",
-    boxed
-)]
 pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     let e2 = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(meta(g), e.clone())?;
     let Some(a) = match_app(&e2, INV.get(), 3) else {

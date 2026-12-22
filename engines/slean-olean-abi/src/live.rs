@@ -41,7 +41,8 @@ pub fn pack_ref_parts(w: u64) -> Option<(u16, u8, u32)> {
 /// spec 017 FR54: the reference a compactor writes for the persistent object at an address, when a
 /// pack's row built it and the region may refer to that pack (slean-lean's `pack_read`, during a
 /// snapshot's save): [`pack_ref`]'s word.
-static PACK_REF_HOOK: std::sync::OnceLock<fn(usize) -> Option<u64>> = std::sync::OnceLock::new();
+static PACK_REF_HOOK: slean_base::sync::OnceLock<fn(usize) -> Option<u64>> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook a compactor asks whether an object is a pack row's ([`PACK_REF_HOOK`]).
 pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
@@ -53,7 +54,8 @@ pub fn set_pack_ref_hook(hook: fn(usize) -> Option<u64>) {
 /// then holds the state to compute, not the state computed (forcing every lazy imported state of
 /// an `import Lean` header snapshot built 18.5 million objects). Any other thunk is forced, as
 /// Lean's compactor does.
-static LAZY_THUNK_HOOK: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceLock::new();
+static LAZY_THUNK_HOOK: slean_base::sync::OnceLock<fn(usize) -> bool> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook a compactor asks whether to keep a thunk unevaluated ([`LAZY_THUNK_HOOK`]).
 pub fn set_lazy_thunk_hook(hook: fn(usize) -> bool) {
@@ -68,8 +70,8 @@ pub type Replacements =
 
 /// spec 017 FR59: what an empty array stands for when it is written, if anything: the entries a
 /// pack-held module's import deferred (slean-lean's `pack_read`), by the array's address.
-static EMPTY_ARRAY_HOOK: std::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
-    std::sync::OnceLock::new();
+static EMPTY_ARRAY_HOOK: slean_base::sync::OnceLock<fn(usize) -> Option<lean_obj::Obj>> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook a compactor asks what an empty array it writes stands for ([`EMPTY_ARRAY_HOOK`]).
 pub fn set_empty_array_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
@@ -211,7 +213,7 @@ impl ObjGraph for LiveGraph<'_> {
                         Node::Thunk(self.child(lean_thunk_get(o)))
                     }
                 }
-                LeanTask => Node::Task(self.child(lean_task_get(o))),
+                LeanTask => Node::Task(self.child(slean_rt::task::task_value(o))),
                 LeanPromise => {
                     Node::Promise(self.child((*lean_to_promise(o)).m_result as *mut lean_object))
                 }

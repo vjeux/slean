@@ -4,9 +4,19 @@
 
 #![forbid(unsafe_code)]
 
+use super::macro_rules::attributes;
+use super::macro_rules::match_alt_parts;
 use crate::elab::macro_arg_util::command_quot;
+<<<<<<< branch
 use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name};
 use crate::elab::syntax::{expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+||||||| base
+use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
+use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux, throw_error_at_cmd};
+=======
+use crate::elab::quot::{Quot, arg, args, is_none, is_of_kind, matches_null, name, set_arg};
+use crate::elab::syntax::{check_rule_kind, expand_no_kind_macro_rules_aux};
+>>>>>>> main
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, Syntax, SyntaxApi};
@@ -46,41 +56,142 @@ fn s(t: &str) -> MessageData {
 
 /// `throwError msg` at `CommandElabM`.
 fn throw_error<T>(m: &mut CommandM<'_>, mm: MessageData) -> R<T> {
-    crate::elab::syntax::throw_error_cmd(m, mm)
-}
-
-/// `@[$attrs,*]` for an array of attribute instances: `mkAtom ","` separators.
-fn attributes(q: &Quot, attrs: Vec<Syntax>) -> Syntax {
-    let mut items = Vec::new();
-    for (i, a) in attrs.into_iter().enumerate() {
-        if i > 0 {
-            items.push(slean_init::core_data::init::prelude::mk_atom(LString::new(
-                ",",
-            )));
-        }
-        items.push(a);
-    }
-    q.node(
-        term("attributes"),
-        vec![q.atom("@["), q.null(items), q.atom("]")],
-    )
+    crate::elab::log::throw_error(m, mm)
 }
 
 fn opt(q: &Quot, x: Option<Syntax>) -> Syntax {
     q.null(x.into_iter().collect())
 }
 
+<<<<<<< branch
 /// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s
 /// `alts.mapM (checkRuleAltKind "elab_rules" k)`).
+||||||| base
+/// `(matchAltExpr| | $pats,* => $rhs)`: the comma-separated patterns and the right-hand side.
+fn match_alt_parts(alt: &Syntax) -> Option<(Syntax, Syntax)> {
+    let a1 = arg(alt, 1);
+    if is_of_kind(alt, &term("matchAlt")) && matches_null(&a1, 1) {
+        Some((arg(&a1, 0), arg(alt, 3)))
+    } else {
+        None
+    }
+}
+
+/// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s `mapM`).
+=======
+/// The alternatives of kind `k`, choice patterns narrowed to it (`elabElabRulesAux`'s `mapM`).
+>>>>>>> main
 fn check_alts(m: &mut CommandM<'_>, k: &Name, alts: &[Syntax]) -> R<Vec<Syntax>> {
     let mut out = Vec::with_capacity(alts.len());
     for alt in alts {
+<<<<<<< branch
         out.push(crate::elab::syntax::check_rule_alt_kind(
             m,
             "elab_rules",
             k,
             alt,
         )?);
+||||||| base
+        let Some((pats, rhs)) = match_alt_parts(alt) else {
+            return unsupported();
+        };
+        let pats_v = args(&pats);
+        let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
+        if !crate::data::vocab::syntax::is_quot(&pat) {
+            return unsupported();
+        }
+        let quoted = crate::data::vocab::syntax::get_quot_content(pat.clone());
+        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
+        if check_rule_kind(&k2, k) {
+            out.push(alt.clone());
+        } else if k2 == name(&["choice"]) {
+            let found = args(&quoted).into_iter().find(|qa| {
+                check_rule_kind(
+                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
+                    k,
+                )
+            });
+            match found {
+                None => {
+                    let mm = msg(vec![
+                        s("invalid elab_rules alternative, expected syntax node kind `"),
+                        crate::data::vocab::message::message_of_name(k.clone()),
+                        s("`"),
+                    ]);
+                    return throw_error_at_cmd(m, alt, mm);
+                }
+                Some(qd) => {
+                    let pat = set_arg(pat, 1, qd);
+                    let mut ps = pats_v.clone();
+                    if !ps.is_empty() {
+                        ps[0] = pat;
+                    }
+                    let q = command_quot(m);
+                    out.push(q.node(
+                        term("matchAlt"),
+                        vec![q.atom("|"), q.null(vec![q.null(ps)]), q.atom("=>"), rhs],
+                    ));
+                }
+            }
+        } else {
+            let mm = msg(vec![
+                s("invalid elab_rules alternative, unexpected syntax node kind `"),
+                crate::data::vocab::message::message_of_name(k2),
+                s("`"),
+            ]);
+            return throw_error_at_cmd(m, alt, mm);
+        }
+=======
+        let Some((pats, rhs)) = match_alt_parts(alt) else {
+            return unsupported();
+        };
+        let pats_v = args(&pats);
+        let pat = pats_v.first().cloned().unwrap_or_else(Syntax::missing);
+        if !crate::data::vocab::syntax::is_quot(&pat) {
+            return unsupported();
+        }
+        let quoted = crate::data::vocab::syntax::get_quot_content(pat.clone());
+        let k2 = slean_init::core_data::init::prelude::syntax_get_kind(quoted.clone());
+        if check_rule_kind(&k2, k) {
+            out.push(alt.clone());
+        } else if k2 == name(&["choice"]) {
+            let found = args(&quoted).into_iter().find(|qa| {
+                check_rule_kind(
+                    &slean_init::core_data::init::prelude::syntax_get_kind(qa.clone()),
+                    k,
+                )
+            });
+            match found {
+                None => {
+                    let mm = msg(vec![
+                        s("invalid elab_rules alternative, expected syntax node kind `"),
+                        crate::data::vocab::message::message_of_name(k.clone()),
+                        s("`"),
+                    ]);
+                    return crate::elab::log::throw_error_at(m, alt, mm);
+                }
+                Some(qd) => {
+                    let pat = set_arg(pat, 1, qd);
+                    let mut ps = pats_v.clone();
+                    if !ps.is_empty() {
+                        ps[0] = pat;
+                    }
+                    let q = command_quot(m);
+                    out.push(q.node(
+                        term("matchAlt"),
+                        vec![q.atom("|"), q.null(vec![q.null(ps)]), q.atom("=>"), rhs],
+                    ));
+                }
+            }
+        } else {
+            let mm = msg(vec![
+                s("invalid elab_rules alternative, unexpected syntax node kind `"),
+                crate::data::vocab::message::message_of_name(k2),
+                s("`"),
+            ]);
+            return crate::elab::log::throw_error_at(m, alt, mm);
+        }
+>>>>>>> main
     }
     Ok(out)
 }
@@ -262,7 +373,7 @@ pub fn elab_elab_rules_aux(
             crate::data::vocab::message::message_of_name(cat_name),
             s("` does not support expected type specification"),
         ]);
-        return throw_error_at_cmd(m, exp_id, mm);
+        return crate::elab::log::throw_error_at(m, exp_id, mm);
     }
     if is("term") {
         let attrs = mk_attrs(m, &["term_elab"]);

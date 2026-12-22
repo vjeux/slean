@@ -1961,6 +1961,32 @@ impl Emit {
             );
         }
         let env = env_of(m);
+<<<<<<< branch
+||||||| base
+        // v4.33: `main` initializes the runtime (`lean_initialize` when the program uses the `Lean`
+        // package); v4.34 on, each module's initializer does.
+        let uses_lean_api = uses_module_from(&env, LEAN.get());
+        let (init_decl, init_call) = if uses_lean_api {
+            ("void lean_initialize();", "  lean_initialize();")
+        } else {
+            (
+                "void lean_initialize_runtime_module();",
+                "  lean_initialize_runtime_module();",
+            )
+        };
+=======
+        // v4.33: `main` initializes the runtime (`lean_initialize` when the program uses the `Lean`
+        // package); v4.34 on, each module's initializer does.
+        let uses_lean_api = uses_module_from(&env, LEAN.get());
+        let (_init_decl, _init_call) = if uses_lean_api {
+            ("void lean_initialize();", "  lean_initialize();")
+        } else {
+            (
+                "void lean_initialize_runtime_module();",
+                "  lean_initialize_runtime_module();",
+            )
+        };
+>>>>>>> main
         self.emit_ln("char ** lean_setup_args(int argc, char ** argv);");
         for l in [
             "#if defined(WIN32) || defined(_WIN32)",
@@ -2098,7 +2124,6 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
 }
 
 /// `Lean.Compiler.LCNF.emitCForDecls`: the C code of `decls` and what they use.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.emitCForDecls", boxed)]
 pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>) -> Res<LString> {
     let names: Vec<Name> = decls.iter().cloned().collect();
     let (local_decls, other_module_decls) = collect_used_decls_rs(m, &names)?;
@@ -2159,7 +2184,6 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
 }
 
 /// `Lean.Compiler.LCNF.emitC`: the C code of the current module.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.emitC", boxed)]
 pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
     let decls = crate::compiler::lcnf::phase_ext::get_local_impure_decls(m)?;
     emit_c_for_decls(m, mod_name, &decls)

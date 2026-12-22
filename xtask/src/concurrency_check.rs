@@ -1,0 +1,358 @@
+//! `cargo xtask concurrency-check` (spec 010 FR58): no crate names a thread count of its own:
+//! every one comes from slean-base's `concurrency` (the process's one budget, its pool, and for
+//! memory-heavy work its memory's room), which work tells only how much it has. Refused outside
+//! slean-base: the processor count (`std::thread::available_parallelism`), a thread pool of a
+//! crate's own (rayon's `ThreadPoolBuilder`), a `const …_THREADS`, a cap or a clamp on the budget
+//! (`budget().min(…)`, `budget().clamp(…)`), and a literal count of helpers asked
+//! (`acquire_for_work(8, …)`). Pre-push runs it.
+//!
+//! Read from the crates' sources, comments left out, without their `tests/` and `benches/`
+//! directories (a test may start the threads it tests with). Allowed: slean-rt-core's task manager
+//! until its own pool takes its threads from the budget (the second phase); and slean-oracle,
+//! which measures the machine rather than spreading work.
+//!
+//! And (spec 044 FR38, FR10) no crate whose code a session can run uses std's own `Mutex`,
+//! `RwLock`, `OnceLock`, `LazyLock`, `Once` or `thread::scope`: slean-base's `sync` has them, noting
+//! who waits for them and what a scope lends. Nor does what a session runs use std's `eprintln!` or its
+//! backtraces, whose locks a thread that stops for good would keep: slean-base has both.
+
+use std::path::{Path, PathBuf};
+
+/// The files that may name what the check refuses.
+const ALLOWED_FILES: &[&str] = &["engines/slean-rt-core/src/task.rs"];
+
+/// The crates left out: slean-base (the budget itself) and the tools that measure the machine.
+const LEFT_OUT_CRATES: &[&str] = &["slean-base", "slean-oracle"];
+
+/// The files that may use std's locks: slean-base's own over them, and the allocator, whose
+/// settings are read as the process starts (noting a wait could allocate).
+const ALLOWED_STD_LOCKS: &[&str] = &[
+    "engines/slean-base/src/sync.rs",
+    "engines/slean-rt-core/src/alloc.rs",
+];
+
+/// The crates no session runs the code of: tools, and what runs in the Rust compiler.
+const NO_SESSION_CRATES: &[&str] = &[
+    "lean-abi",
+    "lean-obj-macros",
+    "slean-fuzz",
+    "slean-install",
+    "slean-oracle",
+];
+
+/// The crates whose code runs while a module is elaborated, and may write to standard error there.
+const SESSION_CRATES: &[&str] = &[
+    "slean-ir",
+    "slean-kernel",
+    "slean-kernel-lean",
+    "slean-lean",
+    "slean-meta-arena",
+    "slean-pack",
+    "slean-record",
+    "slean-rt-core",
+];
+
+/// Files and directories of [`SESSION_CRATES`] that are programs of their own.
+const PROGRAMS: &[&str] = &["main.rs", "corpus.rs", "kcheck", "leanc"];
+
+/// Each use in `text`'s code of what holds a lock inside std that nobody sees others wait for: its line
+/// and what to use instead.
+fn std_unseen(text: &str) -> Vec<(usize, &'static str)> {
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or("");
+        for (at, _) in code.match_indices("eprintln!(") {
+            if !code[..at].ends_with("slean_base::") {
+                out.push((i + 1, "std's eprintln!: use slean_base::eprintln!"));
+            }
+        }
+        if code.contains("Backtrace::force_capture") || code.contains("Backtrace::capture") {
+            let why = "std's backtrace: use slean_base::panic::backtrace";
+            out.push((i + 1, why));
+        }
+    }
+    out
+}
+
+/// Each use of std's locks and one-time initializers in `text`'s code: its line and its name.
+fn std_locks(text: &str) -> Vec<(usize, String)> {
+    const LOCKS: &[&str] = &[
+        "LazyLock",
+        "Mutex",
+        "Once",
+        "OnceLock",
+        "ReentrantLock",
+        "RwLock",
+    ];
+    let code: Vec<&str> = text
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect();
+    let code = code.join("\n");
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    let line = |at: usize| 1 + code[..at].matches('\n').count();
+    let mut out: Vec<(usize, String)> = code
+        .match_indices("std::thread::scope(")
+        .map(|(at, _)| (line(at), "scope".to_string()))
+        .collect();
+    for (at, path) in code.match_indices("std::sync::") {
+        let from = at + path.len();
+        let rest = &code[from..];
+        // one name, or the names of an import's group
+        let mut depth = 0;
+        let names = rest.char_indices().find(|&(_, c)| {
+            match c {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
+            depth == 0 && !in_name(c)
+        });
+        let end = names.map_or(rest.len(), |(end, _)| end);
+        let mut start = 0;
+        for (i, c) in rest[..end].char_indices().chain([(end, ' ')]) {
+            if !in_name(c) {
+                let name = &rest[start..i];
+                if LOCKS.contains(&name) {
+                    out.push((line(from + start), name.to_string()));
+                }
+                start = i + c.len_utf8();
+            }
+        }
+    }
+    out.sort();
+    out
+}
+
+/// Each refused use in `text`'s code (comments left out): its line and what to do instead.
+fn refused(text: &str) -> Vec<(usize, String)> {
+    // The code's characters but whitespace, each with its line: so that a chain rustfmt cut over
+    // lines (`budget()\n    .min(4)`) reads as one.
+    let mut code: Vec<(char, usize)> = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let line = match line.find("//") {
+            Some(c) => &line[..c],
+            None => line,
+        };
+        code.extend(
+            line.chars()
+                .filter(|c| !c.is_whitespace())
+                .map(|c| (c, i + 1)),
+        );
+    }
+    let s: String = code.iter().map(|&(c, _)| c).collect();
+    let line_at = |byte: usize| {
+        let k = s[..byte].chars().count();
+        code.get(k).map_or(0, |&(_, l)| l)
+    };
+    let mut out = Vec::new();
+    let mut find_all = |needle: &str, why: &str| {
+        let mut from = 0;
+        while let Some(at) = s[from..].find(needle) {
+            out.push((line_at(from + at), format!("{needle}: {why}")));
+            from += at + needle.len();
+        }
+    };
+    find_all(
+        "available_parallelism",
+        "use slean_base::concurrency::budget() (processors() for the machine's own count)",
+    );
+    find_all(
+        "ThreadPoolBuilder",
+        "use slean_base::concurrency::{par_map, spread, join} or start_pool()",
+    );
+    find_all(
+        "budget().min(",
+        "say how much work there is (par_map(n, f), capacity(items, bytes)), not a cap",
+    );
+    find_all(
+        "budget().clamp(",
+        "say how much work there is (par_map(n, f), capacity(items, bytes)), not a clamp",
+    );
+    // A literal count of helpers asked.
+    let mut from = 0;
+    while let Some(at) = s[from..].find("acquire_for_work(") {
+        let after = from + at + "acquire_for_work(".len();
+        if s[after..].starts_with(|c: char| c.is_ascii_digit()) {
+            out.push((
+                line_at(from + at),
+                "acquire_for_work(<literal>: pass the work's items (acquire_worker() for one thread)"
+                    .to_string(),
+            ));
+        }
+        from = after;
+    }
+    // `const …_THREADS:` (the code's whitespace is gone: `constFOO_THREADS:`).
+    let mut from = 0;
+    while let Some(at) = s[from..].find("const") {
+        let name: String = s[from + at + 5..]
+            .chars()
+            .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == '_')
+            .collect();
+        if name.ends_with("THREADS") && s[from + at + 5 + name.len()..].starts_with(':') {
+            out.push((
+                line_at(from + at),
+                format!("const {name}: a thread count of its own; say how much work there is"),
+            ));
+        }
+        from += at + 5;
+    }
+    out.sort();
+    out
+}
+
+pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
+    let n = check(&crate::util::repo_root())?;
+    eprintln!(
+        "concurrency-check: {n} files, every thread count from slean-base's budget, every lock its own"
+    );
+    Ok(())
+}
+
+/// The number of files read; an error naming each refused use.
+pub fn check(root: &Path) -> Result<usize, String> {
+    let mut errors = vec![];
+    let mut files = vec![];
+    for r in crate::util::crate_roots(root) {
+        collect(&r, NO_SESSION_CRATES, &mut files);
+    }
+    files.sort();
+    for f in &files {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if ALLOWED_STD_LOCKS.contains(&rel.as_str()) {
+            continue;
+        }
+        let text = std::fs::read_to_string(f).unwrap_or_default();
+        for (line, name) in std_locks(&text) {
+            errors.push(format!(
+                "{rel}:{line}: std's {name}: use slean_base::sync::{name} (spec 044 FR38, FR10)"
+            ));
+        }
+        let mut path = rel.split('/');
+        if path.any(|p| SESSION_CRATES.contains(&p)) && !path.any(|p| PROGRAMS.contains(&p)) {
+            for (line, why) in std_unseen(&text) {
+                errors.push(format!("{rel}:{line}: {why} (spec 044 FR10)"));
+            }
+        }
+    }
+    files.clear();
+    for r in crate::util::crate_roots(root) {
+        collect(&r, LEFT_OUT_CRATES, &mut files);
+    }
+    files.sort();
+    for f in &files {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if ALLOWED_FILES.contains(&rel.as_str()) {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for (line, why) in refused(&text) {
+            errors.push(format!("{rel}:{line}: {why}"));
+        }
+    }
+    if errors.is_empty() {
+        Ok(files.len())
+    } else {
+        Err(format!(
+            "concurrency-check (spec 010 FR58, spec 044 FR38): thread counts and locks outside slean-base:\n  {}",
+            errors.join("\n  ")
+        ))
+    }
+}
+
+/// Every `.rs` file under `dir`, but its `tests/`, `benches/` and `target/` directories and the
+/// crates `left_out`.
+fn collect(dir: &Path, left_out: &[&str], out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        let name = e.file_name().to_string_lossy().to_string();
+        if p.is_dir() {
+            if name == "tests" || name == "benches" || name == "target" || name.starts_with('.') {
+                continue;
+            }
+            if left_out.contains(&name.as_str()) {
+                continue;
+            }
+            collect(&p, left_out, out);
+        } else if name.ends_with(".rs") {
+            out.push(p);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 010 FR58: a thread count of a crate's own is refused in code, with what to do instead:
+    /// the processor count, a pool of its own, a `const …_THREADS`, a cap or a clamp on the budget
+    /// (a chain cut over lines included), a literal count of helpers; a comment naming them is
+    /// not, nor the work's own counts.
+    #[test]
+    fn threads_sized_outside_the_budget_are_refused() {
+        let text = "// available_parallelism in prose\n\
+                    let n = std::thread::available_parallelism();\n\
+                    let p = rayon::ThreadPoolBuilder::new(); // ok\n\
+                    const DECODE_THREADS: usize = 32;\n\
+                    let t = slean_base::concurrency::budget()\n    .min(4);\n\
+                    let u = budget().clamp(1, 8);\n\
+                    let p = acquire_for_work(64, 0);\n";
+        let r = refused(text);
+        let lines: Vec<usize> = r.iter().map(|(l, _)| *l).collect();
+        assert_eq!(lines, vec![2, 3, 4, 5, 7, 8], "{r:?}");
+        assert!(r[0].1.starts_with("available_parallelism"));
+        assert!(r[2].1.contains("DECODE_THREADS"));
+        let fine = "let n = slean_base::concurrency::budget();\n\
+                    let p = acquire_for_work(jobs.len() + 1, 0);\n\
+                    let v = par_map(chunks.len(), |k| k);\n\
+                    const COMPRESSOR_BYTES: u64 = 100 << 20;\n";
+        assert!(refused(fine).is_empty(), "{:?}", refused(fine));
+    }
+
+    /// spec 044 FR38: std's locks and one-time initializers are refused, named in full or
+    /// imported, on one line or several; what goes with them, slean-base's own and a comment are
+    /// not.
+    #[test]
+    fn std_s_locks_are_refused() {
+        let text = "use std::sync::Mutex; // yes\n\
+                    use std::sync::{Arc, MutexGuard, atomic::{AtomicBool, Ordering}, OnceLock};\n\
+                    use std::sync::{\n    Arc, Condvar,\n    RwLock,\n};\n\
+                    static A: Lazy = std::sync::LazyLock::new(|| Once);\n\
+                    let m = std::sync::Arc::new(slean_base::sync::Mutex::new(0));\n\
+                    use slean_base::sync::{Mutex, Once}; // std::sync::Mutex\n\
+                    use std::sync::{Barrier, Condvar, MutexGuard, OnceState};\n\
+                    std::thread::scope(|s| slean_base::sync::scope(|t| ()));\n";
+        let named: Vec<(usize, &str)> = vec![
+            (1, "Mutex"),
+            (2, "OnceLock"),
+            (5, "RwLock"),
+            (7, "LazyLock"),
+            (11, "scope"),
+        ];
+        let found = std_locks(text);
+        let found: Vec<(usize, &str)> = found.iter().map(|(l, n)| (*l, n.as_str())).collect();
+        assert_eq!(found, named);
+    }
+
+    /// spec 044 FR10: std's `eprintln!` and backtraces are refused, slean-base's and a comment are not.
+    #[test]
+    fn std_s_unseen_locks_are_refused() {
+        let text = "eprintln!(\"a\");\n\
+                    slean_base::eprintln!(\"b\"); // eprintln!(\n\
+                    let b = std::backtrace::Backtrace::force_capture();\n\
+                    let b = slean_base::panic::backtrace();\n";
+        let lines: Vec<usize> = std_unseen(text).iter().map(|(l, _)| *l).collect();
+        assert_eq!(lines, [1, 3]);
+    }
+
+    /// spec 010 FR58, spec 044 FR38: the workspace passes the check.
+    #[test]
+    fn the_workspace_sizes_its_threads_from_the_budget() {
+        check(&crate::util::repo_root()).unwrap();
+    }
+}

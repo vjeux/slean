@@ -6,9 +6,9 @@
 //! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
 //! any crate of the binary can define.
 
+use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 use std::ffi::{CString, c_void};
-use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 /// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else
@@ -30,8 +30,7 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let p = find_symbol(name.as_bytes());
     if p.is_null() {
-        eprintln!("slean: {name} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {name} is not linked"));
     }
     // SAFETY: a found symbol is a function of type `F` (the caller's contract).
     unsafe { std::mem::transmute_copy::<*mut c_void, F>(&p) }
@@ -317,17 +316,13 @@ pub fn eval_constant(module: &str, decl: &str) -> *mut lean_object {
 /// As [`eval_constant`], for a declaration of a scalar type: its value's bits.
 pub fn eval_constant_bits(module: &str, decl: &str) -> u64 {
     let Some(f) = CONSTANT_EVALUATOR.get() else {
-        eprintln!(
+        slean_base::panic::abort_with(&format!(
             "slean: init! of {module} computes {decl} with the interpreter, which this binary did not register (port::set_constant_evaluator)"
-        );
-        std::process::abort();
+        ));
     };
     match f(module, decl) {
         Ok(p) => p as u64,
-        Err(e) => {
-            eprintln!("slean: init! of {module}: {decl}: {e}");
-            std::process::abort();
-        }
+        Err(e) => slean_base::panic::abort_with(&format!("slean: init! of {module}: {decl}: {e}")),
     }
 }
 
@@ -582,6 +577,31 @@ static FRONTEND_HOOK: OnceLock<fn()> = OnceLock::new();
 /// `ensure_frontend`).
 pub fn set_frontend_hook(hook: fn()) {
     let _ = FRONTEND_HOOK.set(hook);
+}
+
+/// What a program that defers the `Lean` package ([`set_environment_hook`]) runs before it makes an
+/// environment of its own or reads every option's declaration.
+static ENVIRONMENT_HOOK: OnceLock<fn()> = OnceLock::new();
+
+/// spec 035 FR33: registers what initializes the rest of `Lean` before a program makes an empty
+/// environment or reads the options' declarations (which every module's registrations fill); `lake`
+/// registers none: its TOML configuration's empty environment needs none of its frontend.
+pub fn set_environment_hook(hook: fn()) {
+    let _ = ENVIRONMENT_HOOK.set(hook);
+}
+
+/// spec 035 FR33: a program is about to make an environment of its own or to read every option's
+/// declaration: runs the hook a program that deferred the `Lean` package registered, if any.
+pub fn environment_needed() {
+    if let Some(hook) = ENVIRONMENT_HOOK.get() {
+        hook();
+    }
+}
+
+/// spec 031 FR85: whether this program deferred Lean's frontend at startup ([`set_frontend_hook`]):
+/// what it does lazily (the language server's references) waits for its first use.
+pub fn frontend_deferred() -> bool {
+    FRONTEND_HOOK.get().is_some()
 }
 
 /// spec 031 FR85: Lean's frontend is about to be used (modules are imported into an environment:

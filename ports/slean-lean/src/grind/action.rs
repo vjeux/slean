@@ -95,6 +95,7 @@ pub fn close_with(m: &mut GrindM<'_>, mk: &Obj) -> Res<ActionResult> {
     }
 }
 
+<<<<<<< branch
 /// `concatTactic r mk`: `mk`'s tactic in front of a closed result's script when tracing.
 pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<ActionResult> {
     if tracing(m)? {
@@ -110,6 +111,26 @@ pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<Actio
 /// `recordIfNeeded s? goal r mkTac`: when `r` closed the goal with `seq`, `mkTac` joins the script
 /// only if `seq` cannot close `goal` from the saved state `s?` without it (an unnecessary step may
 /// fail to replay once non-chronological backtracking prunes the `cases` step that enabled it).
+||||||| base
+/// `concatTactic r mk`: `mk`'s tactic in front of a closed result's script when tracing.
+pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<ActionResult> {
+    if tracing(m)? {
+        if let ActionResultView::Closed { seq } = r.view() {
+            let seq = seq.clone();
+            let tac = call_mk(m, mk)?;
+            return Ok(ActionResult::closed(List::cons(tac, seq)));
+        }
+    }
+    Ok(r)
+}
+
+/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
+/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
+=======
+/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
+/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
+#[allow(dead_code)]
+>>>>>>> main
 fn record_if_needed(
     m: &mut GrindM<'_>,
     saved: &Option<SavedState>,
@@ -141,8 +162,14 @@ pub fn terminal_action(
     kna: &Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
+<<<<<<< branch
     let saved = save_state_if_tracing(m)?;
     let goal0 = goal.clone();
+||||||| base
+    let saved = None;
+    let goal0 = goal.clone();
+=======
+>>>>>>> main
     let (progress, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
             .call(g, Vec::new())
@@ -152,9 +179,16 @@ pub fn terminal_action(
     if progress {
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
+<<<<<<< branch
         } else if tracing(m)? {
             let r = call_k(m, kp, goal2)?;
             record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
+||||||| base
+        } else if false {
+            let r = call_k(m, kp, goal2)?;
+            record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
+=======
+>>>>>>> main
         } else {
             call_k(m, kp, goal2)
         }
@@ -212,7 +246,6 @@ pub fn check_seq_at(
 }
 
 /// `checkSeqAt`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.checkSeqAt", boxed)]
 pub fn entry_check_seq_at(
     m: &mut GrindM<'_>,
     saved: LOption<SavedState>,
@@ -234,27 +267,80 @@ pub fn solver_action(
     kp: &Obj,
 ) -> Res<ActionResult> {
     let saved = save_state_if_tracing(m)?;
-    let (result, goal2) = goal_m_run(m, goal.clone(), |g| {
+    let saved_goal = saved.is_some().then(|| goal.clone());
+    let (result, goal2) = goal_m_run(m, goal, |g| {
         let r = Closure::cast_ref(check)
             .call(g, Vec::new())
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
     match result {
+<<<<<<< branch
         CheckResult::None => call_k(m, kna, goal2),
         CheckResult::Progress | CheckResult::Propagated => {
+||||||| base
+        CheckResult::None => call_k(m, kna, goal2),
+        CheckResult::Progress => call_k(m, kp, goal2),
+        CheckResult::Propagated => {
+=======
+        CheckResult::None => {
+            drop(saved_goal);
+            call_k(m, kna, goal2)
+        }
+        CheckResult::Progress => {
+            drop(saved_goal);
+            call_k(m, kp, goal2)
+        }
+        CheckResult::Propagated => {
+>>>>>>> main
             let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_to_do)?;
             if inconsistent(&goal3) {
+                drop(saved_goal);
                 close_with(m, mk_tac)
+<<<<<<< branch
             } else if tracing(m)? {
                 // The progress may be used by later steps even if no fact was propagated.
+||||||| base
+            } else if tracing(m)? {
+=======
+            } else if let Some(orig_goal) = saved_goal {
+>>>>>>> main
                 let r = call_k(m, kp, goal3)?;
+<<<<<<< branch
                 record_if_needed(m, &saved, goal, r, |m| call_mk(m, mk_tac))
+||||||| base
+                if let ActionResultView::Closed { seq } = r.view() {
+                    let seq = seq.clone();
+                    if check_seq_at(m, &saved, goal, seq.clone())? {
+                        Ok(ActionResult::closed(seq))
+                    } else {
+                        let tac = call_mk(m, mk_tac)?;
+                        Ok(ActionResult::closed(List::cons(tac, seq)))
+                    }
+                } else {
+                    Ok(r)
+                }
+=======
+                if let ActionResultView::Closed { seq } = r.view() {
+                    let seq = seq.clone();
+                    if check_seq_at(m, &saved, orig_goal, seq.clone())? {
+                        Ok(ActionResult::closed(seq))
+                    } else {
+                        let tac = call_mk(m, mk_tac)?;
+                        Ok(ActionResult::closed(List::cons(tac, seq)))
+                    }
+                } else {
+                    Ok(r)
+                }
+>>>>>>> main
             } else {
                 call_k(m, kp, goal3)
             }
         }
-        CheckResult::Closed => close_with(m, mk_tac),
+        CheckResult::Closed => {
+            drop(saved_goal);
+            close_with(m, mk_tac)
+        }
     }
 }
 
@@ -278,19 +364,48 @@ fn mbtc_syntax(m: &mut GrindM<'_>) -> TSyntax {
 /// script only if the script does not close the goal without it.
 pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionResult> {
     let saved = save_state_if_tracing(m)?;
-    let (progress, goal2) = goal_m_run(m, goal.clone(), crate::grind::types_solvers::solvers_mbtc)?;
+    let saved_goal = saved.is_some().then(|| goal.clone());
+    let (progress, goal2) = goal_m_run(m, goal, crate::grind::types_solvers::solvers_mbtc)?;
     if !progress {
+        drop(saved_goal);
         return call_k(m, kna, goal2);
     }
-    if !tracing(m)? {
+    let Some(orig_goal) = saved_goal else {
         return call_k(m, kp, goal2);
-    }
+    };
     let r = call_k(m, kp, goal2)?;
+<<<<<<< branch
     record_if_needed(m, &saved, goal, r, |m| Ok(mbtc_syntax(m)))
+||||||| base
+    if let ActionResultView::Closed { seq } = r.view() {
+        let seq = seq.clone();
+        if check_seq_at(m, &saved, goal, seq.clone())? {
+            Ok(ActionResult::closed(seq))
+        } else {
+            let tac = mbtc_syntax(m);
+            Ok(ActionResult::closed(List::cons(tac, seq)))
+        }
+    } else {
+        Ok(r)
+    }
+=======
+    if let ActionResultView::Closed { seq } = r.view() {
+        let seq = seq.clone();
+        if check_seq_at(m, &saved, orig_goal, seq.clone())? {
+            Ok(ActionResult::closed(seq))
+        } else {
+            let tac = mbtc_syntax(m);
+            Ok(ActionResult::closed(List::cons(tac, seq)))
+        }
+    } else {
+        Ok(r)
+    }
+>>>>>>> main
 }
 
 // C entry signatures (the closures owned, as the compiled code passes them).
 
+<<<<<<< branch
 /// `saveStateIfTracing`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.Action.saveStateIfTracing", boxed, red_arg(x1 borrowed, x2 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_save_state_if_tracing(m: &mut GrindM<'_>) -> Res<LOption<SavedState>> {
@@ -322,8 +437,42 @@ pub fn entry_terminal_action(
     terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
 }
 
+||||||| base
+/// `saveStateIfTracing`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.saveStateIfTracing", boxed, red_arg(x1 borrowed, x2 borrowed, x6 borrowed, x8 borrowed, void), red_arg_boxed)]
+pub fn entry_save_state_if_tracing(m: &mut GrindM<'_>) -> Res<LOption<SavedState>> {
+    Ok(LOption::from_option(save_state_if_tracing(m)?))
+}
+
+/// `closeWith`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.closeWith", boxed)]
+pub fn entry_close_with(m: &mut GrindM<'_>, mk: Obj) -> Res<ActionResult> {
+    close_with(m, &mk)
+}
+
+/// `concatTactic`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.concatTactic", boxed)]
+pub fn entry_concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: Obj) -> Res<ActionResult> {
+    concat_tactic(m, r, &mk)
+}
+
+/// `terminalAction`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.terminalAction", boxed)]
+pub fn entry_terminal_action(
+    m: &mut GrindM<'_>,
+    check: Obj,
+    mk_tac: Obj,
+    goal: Goal,
+    kna: Obj,
+    kp: Obj,
+) -> Res<ActionResult> {
+    // v4.37's change is gated in `terminal_action` (`if_else_ge_4_37!`).
+    terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
+}
+
+=======
+>>>>>>> main
 /// `solverAction`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.solverAction", boxed)]
 pub fn entry_solver_action(
     m: &mut GrindM<'_>,
     check: Obj,
@@ -467,24 +616,17 @@ pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     Ok(r)
 }
 
-/// `mkGrindStep`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkGrindStep")]
-pub fn entry_mk_grind_step(t: TSyntax) -> Syntax {
-    mk_grind_step(&t)
-}
-
 /// `mkGrindSeq`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkGrindSeq")]
 pub fn entry_mk_grind_seq(s: List<TSyntax>) -> Syntax {
     mk_grind_seq(&s)
 }
 
 /// `mkGrindNext`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.mkGrindNext", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_grind_next(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) -> Res<TSyntax> {
     Ok(mk_grind_next(m, s))
 }
 
+<<<<<<< branch
 /// `mkGrindParen`'s C entry signature.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Action.0.Lean.Meta.Grind.Action.mkGrindParen", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_grind_paren(
@@ -500,6 +642,25 @@ pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<A
     group(m, goal, &kp)
 }
 
+||||||| base
+/// `mkGrindParen`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Action.0.Lean.Meta.Grind.Action.mkGrindParen", boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
+pub fn entry_mk_grind_paren(
+    m: &mut lean_types::monad::CoreM<'_>,
+    s: List<TSyntax>,
+) -> Res<TSyntax> {
+    Ok(mk_grind_paren(m, s))
+}
+
+/// `Action.group`'s C entry signature (`kna` unused).
+#[lean_obj::lean_export("Lean.Meta.Grind.Action.group", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
+    // v4.37's change is gated in `group` (`if_else_ge_4_37!`).
+    group(m, goal, &kp)
+}
+
+=======
+>>>>>>> main
 crate::name! {
     K_NEXT = "Lean.Parser.Tactic.Grind.next",
 }
@@ -579,34 +740,6 @@ pub fn ungroup(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     }
 }
 
-/// `TGrindStep.getTactic`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.TGrindStep.getTactic")]
-pub fn entry_grind_step_get_tactic(step: TSyntax) -> TSyntax {
-    grind_step_get_tactic(&Syntax::from_obj(step.into_obj()))
-}
-
-/// `Action.ungroup`'s C entry signature (`kna` unused).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.ungroup", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_ungroup(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
-    ungroup(m, goal, &kp)
-}
-
-/// `Action.skip goal kna kp`: `kp goal`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.skip", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_skip(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
-    call_k(m, &kp, goal)
-}
-
-/// `Action.done goal kna kp`: `.closed []` when the goal is inconsistent, else `kna goal`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.done", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_done(m: &mut GrindM<'_>, goal: Goal, kna: Obj, _kp: &Obj) -> Res<ActionResult> {
-    if inconsistent(&goal) {
-        Ok(ActionResult::closed(List::nil()))
-    } else {
-        call_k(m, &kna, goal)
-    }
-}
-
 /// `Action.notApplicable goal kna kp` (`Types.lean`): `kna goal`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Action.notApplicable", boxed, red_arg(x0, x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_not_applicable(
@@ -616,21 +749,6 @@ pub fn entry_not_applicable(
     _kp: &Obj,
 ) -> Res<ActionResult> {
     call_k(m, &kna, goal)
-}
-
-/// `Action.skipIfNA x goal kna kp`: `x goal kp kp`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.skipIfNA", boxed, red_arg(x0, x1, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_skip_if_na(
-    m: &mut GrindM<'_>,
-    x: Obj,
-    goal: Goal,
-    _kna: &Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    let r = Closure::cast_ref(&x)
-        .call(m, vec![goal.into_obj(), kp.clone(), kp])
-        .map_err(Exception::from_obj)?;
-    Ok(ActionResult::from_obj(r))
 }
 
 /// A Lean continuation `fun goal => body caps goal` in `GrindM` over the captured Lean values
@@ -657,7 +775,6 @@ fn run_action(m: &mut GrindM<'_>, x: &Obj, goal: Goal, kna: Obj, kp: Obj) -> Res
 }
 
 /// `Action.andThen x y goal kna kp`: `x goal kna fun goal' => y goal' kp kp`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.andThen", boxed)]
 pub fn entry_and_then(
     m: &mut GrindM<'_>,
     x: Obj,
@@ -673,7 +790,6 @@ pub fn entry_and_then(
 }
 
 /// `Action.orElse x y goal kna kp`: `x goal (fun goal => y goal kna kp) kp`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.orElse", boxed)]
 pub fn entry_or_else(
     m: &mut GrindM<'_>,
     x: Obj,
@@ -708,53 +824,33 @@ pub fn entry_and_also(
     run_action(m, &x, goal, k_na, k_p)
 }
 
-/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies; a heartbeat or
-/// recursion-depth exception (caught as `tryCatchRuntimeEx` does) is reported and leaves the goal
-/// stuck.
+/// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies. A heartbeat or
+/// recursion-depth exception (caught as `tryCatchRuntimeEx` does, by the innermost iteration it
+/// passes) is reported and leaves the goal that iteration began with stuck.
 pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
+    let began = goal.clone();
     let r = if n == Nat::small(0) {
-        call_k(m, &kp, goal.clone())
+        call_k(m, &kp, goal)
     } else {
-        let n1 = n.sub(&Nat::small(1));
-        let k = cont(vec![n1.into_obj(), x.clone(), kp.clone()], |m, c, g| {
-            action_loop(
-                m,
-                Nat::cast_ref(&c[0]).clone(),
-                c[1].clone(),
-                g,
-                c[2].clone(),
-            )
+        let rest = n.sub(&Nat::small(1)).into_obj();
+        let k = cont(vec![rest, x.clone(), kp.clone()], |m, c, g| {
+            let n = Nat::cast_ref(&c[0]).clone();
+            action_loop(m, n, c[1].clone(), g, c[2].clone())
         });
-        run_action(m, &x, goal.clone(), kp, k)
+        run_action(m, &x, goal, kp, k)
     };
     match r {
-        Ok(r) => Ok(r),
-        Err(ex) => {
+        Err(ex)
             if crate::env::core_m::is_max_heartbeat(ex.clone())
-                || crate::env::exception::is_max_rec_depth(ex.clone())
-            {
-                let msg = crate::env::exception::to_message_data(ex);
-                let sym = m.inner_mut().inner_mut();
-                crate::sym::sym_m::report_issue_if_verbose(sym, msg)?;
-                Ok(ActionResult::stuck(List::from_vec(vec![goal])))
-            } else {
-                Err(ex)
-            }
+                || crate::env::exception::is_max_rec_depth(ex.clone()) =>
+        {
+            let msg = crate::env::exception::to_message_data(ex);
+            let sym = m.inner_mut().inner_mut();
+            crate::sym::sym_m::report_issue_if_verbose(sym, msg)?;
+            Ok(ActionResult::stuck(List::from_vec(vec![began])))
         }
+        r => r,
     }
-}
-
-/// `Action.loop`'s C entry signature (`kna` unused).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.loop", boxed, red_arg(x0 borrowed, x1, x2, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_loop(
-    m: &mut GrindM<'_>,
-    n: &Nat,
-    x: Obj,
-    goal: Goal,
-    _kna: &Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    action_loop(m, n.clone(), x, goal, kp)
 }
 
 crate::name! {
@@ -783,7 +879,6 @@ pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> 
 }
 
 /// `Action.run`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.run", boxed)]
 pub fn entry_run(m: &mut GrindM<'_>, goal: Goal, a: Obj) -> Res<ActionResult> {
     let a = &a;
     action_run(m, goal, a)
@@ -863,13 +958,6 @@ pub fn saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
     Ok(())
 }
 
-/// `SavedState.restore`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.SavedState.restore", boxed, red_arg(x0, x3 borrowed, x7 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_saved_state_restore(m: &mut GrindM<'_>, b: SavedState) -> Res<()> {
-    let b = &b;
-    saved_state_restore(m, b)
-}
-
 /// `ActionResult.toMessageData r`: `closed [tactics]` or `stuck [goals]`.
 pub fn action_result_to_message_data(r: &ActionResult) -> lean_types::lean::message::MessageData {
     use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -912,46 +1000,7 @@ pub fn entry_action_result_to_message_data(
     action_result_to_message_data(r)
 }
 
-/// `Action.loopRef n x goal kna kp`: `x` repeated up to `n` times while it applies (`loop`
-/// without its runtime-exception handler).
-pub fn action_loop_ref(
-    m: &mut GrindM<'_>,
-    n: Nat,
-    x: Obj,
-    goal: Goal,
-    kp: Obj,
-) -> Res<ActionResult> {
-    if n == Nat::small(0) {
-        return call_k(m, &kp, goal);
-    }
-    let n1 = n.sub(&Nat::small(1));
-    let k = cont(vec![n1.into_obj(), x.clone(), kp.clone()], |m, c, g| {
-        action_loop_ref(
-            m,
-            Nat::cast_ref(&c[0]).clone(),
-            c[1].clone(),
-            g,
-            c[2].clone(),
-        )
-    });
-    run_action(m, &x, goal, kp, k)
-}
-
-/// `Action.loopRef`'s C entry signature (`kna` unused).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.loopRef", boxed, red_arg(x0 borrowed, x1, x2, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_loop_ref(
-    m: &mut GrindM<'_>,
-    n: &Nat,
-    x: Obj,
-    goal: Goal,
-    _kna: &Obj,
-    kp: Obj,
-) -> Res<ActionResult> {
-    action_loop_ref(m, n.clone(), x, goal, kp)
-}
-
 /// `evalTactic goal stx` (`Types.lean`): the `evalTactic` method on the goal.
-#[lean_obj::lean_export("Lean.Meta.Grind.evalTactic", boxed)]
 pub fn eval_tactic(m: &mut GrindM<'_>, goal: Goal, stx: TSyntax) -> Res<List<Goal>> {
     use lean_types::lean::meta::tactic::grind::types::MethodsApi;
     let f = m.ctx().eval_tactic().clone();
@@ -961,58 +1010,7 @@ pub fn eval_tactic(m: &mut GrindM<'_>, goal: Goal, stx: TSyntax) -> Res<List<Goa
     Ok(List::from_obj(r))
 }
 
-fn call_goal_m(g: &mut GoalM<'_>, x: &Obj) -> Res<Obj> {
-    Closure::cast_ref(x)
-        .call(g, vec![])
-        .map_err(Exception::from_obj)
-}
-
-/// `GoalM.runCore goal x` (`Types.lean`): `x` run with `goal` as its state (no local context
-/// switch).
-#[lean_obj::lean_export("Lean.Meta.Grind.GoalM.runCore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_goal_m_run_core(
-    m: &mut GrindM<'_>,
-    goal: Goal,
-    x: Obj,
-) -> Res<lean_types::Prod<Obj, Goal>> {
-    let (r, g) = StateLayer::run(goal, m.reborrow(), |sl| {
-        let mut g = sl.reborrow();
-        call_goal_m(&mut g, &x)
-    });
-    Ok(<lean_types::Prod<Obj, Goal> as lean_types::ProdApi<
-        Obj,
-        Goal,
-    >>::new(r?, g))
-}
-
-/// `GoalM.run goal x` (`Types.lean`): `x` run in `goal`'s local context with `goal` as its state.
-#[lean_obj::lean_export("Lean.Meta.Grind.GoalM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_goal_m_run(
-    m: &mut GrindM<'_>,
-    goal: Goal,
-    x: Obj,
-) -> Res<lean_types::Prod<Obj, Goal>> {
-    let (r, g) = goal_m_run(m, goal, |g| call_goal_m(g, &x))?;
-    Ok(<lean_types::Prod<Obj, Goal> as lean_types::ProdApi<
-        Obj,
-        Goal,
-    >>::new(r, g))
-}
-
-/// `GoalM.run' goal x` (`Types.lean`): the goal after running `x` in its local context.
-#[lean_obj::lean_export("Lean.Meta.Grind.GoalM.run'", boxed)]
-pub fn entry_goal_m_run_prime(m: &mut GrindM<'_>, goal: Goal, x: Obj) -> Res<Goal> {
-    Ok(goal_m_run(m, goal, |g| call_goal_m(g, &x))?.1)
-}
-
-/// `getMethodsRef` (`Types.lean`): GrindM's `Methods` reader as a `MethodsRef`.
-#[lean_obj::lean_export("Lean.Meta.Grind.getMethodsRef", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
-pub fn get_methods_ref(m: &mut GrindM<'_>) -> Res<Obj> {
-    Ok(m.ctx().clone().into_obj())
-}
-
 /// `getMethods` (`Types.lean`): GrindM's `Methods` reader.
-#[lean_obj::lean_export("Lean.Meta.Grind.getMethods", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_methods(
     m: &mut GrindM<'_>,
 ) -> Res<lean_types::lean::meta::tactic::grind::types::Methods> {
@@ -1100,17 +1098,6 @@ pub fn inst_or_else() -> Obj {
     V.get().clone()
 }
 
-/// `instToMessageDataActionResult` (`⟨ActionResult.toMessageData⟩`), built once.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instToMessageDataActionResult",
-    module = "Lean.Meta.Tactic.Grind.Action"
-)]
-pub fn inst_to_message_data_action_result() -> Obj {
-    static V: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| inst_imports::action_result_to_message_data().into_obj());
-    V.get().clone()
-}
-
 /// `instMonadBacktrackSavedStateGrindM`'s lambda (`Types.lean`): `fun s => s.restore`.
 #[lean_obj::lean_export(
     "Lean.Meta.Grind.instMonadBacktrackSavedStateGrindM._lam_0",
@@ -1157,32 +1144,8 @@ mod inhabited_paps {
     }
 }
 
-/// `instInhabitedAction` (`Types.lean`: `default := Action.notApplicable`, a one-field class),
-/// built once.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instInhabitedAction",
-    module = "Lean.Meta.Tactic.Grind.Types"
-)]
-pub fn inst_inhabited_action() -> Obj {
-    static V: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| inhabited_paps::not_applicable().into_obj());
-    V.get().clone()
-}
-
-/// `instToStringAnchorRef` (`Types.lean`: `⟨AnchorRef.toString⟩`), built once.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.instToStringAnchorRef",
-    module = "Lean.Meta.Tactic.Grind.Types"
-)]
-pub fn inst_to_string_anchor_ref() -> Obj {
-    static V: lean_obj::LeanLazy<Obj> =
-        lean_obj::LeanLazy::new(|| inhabited_paps::anchor_ref_to_string().into_obj());
-    V.get().clone()
-}
-
 /// `Action.checkTactic warnOnly goal _ kp`: a script that closes the goal is replayed from the
 /// saved state; one that fails is reported (a warning under `warnOnly`, else an error).
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.checkTactic", boxed, red_arg(x0, x1, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn check_tactic(
     m: &mut GrindM<'_>,
     warn_only: bool,

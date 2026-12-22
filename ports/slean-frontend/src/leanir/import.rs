@@ -58,7 +58,7 @@ fn profileit_io<T: Value>(
     opts: &Options,
     act: impl FnOnce() -> IoResult<T> + Send + 'static,
 ) -> IoResult<T> {
-    let act = std::sync::Mutex::new(Some(act));
+    let act = slean_base::sync::Mutex::new(Some(act));
     let c = Closure::from_fn(1, move |_| {
         let f = act
             .lock()
@@ -85,7 +85,7 @@ lean_obj::import! {
 
 /// `withImporting act`.
 fn with_importing<T: Value>(act: impl FnOnce() -> IoResult<T> + Send + 'static) -> IoResult<T> {
-    let act = std::sync::Mutex::new(Some(act));
+    let act = slean_base::sync::Mutex::new(Some(act));
     let c = Closure::from_fn(1, move |_| {
         let f = act
             .lock()

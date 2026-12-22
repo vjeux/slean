@@ -2,13 +2,12 @@
 //! answers every input as stock Lean v4.37.0's does: the same value (printed with
 //! `Json.compress`) or the same error text, its offset included. The inputs are the JSON suite's
 //! seeds, their deterministic mutations (`slean_fuzz::run::input`), and nestings deep enough to
-//! have overflowed a recursive parser's stack; stock Lean (`$LEAN_SYSROOT`, skipped without it)
+//! have overflowed a recursive parser's stack; stock Lean (spec 004 FR71)
 //! reads them all in one `lean --run`. `SLEAN_FUZZ_CASES=N` compares N mutations instead of the
 //! default.
 
 use lean_types::init::prelude::ExceptView;
 use slean_fuzz::{run, seeds};
-use std::path::PathBuf;
 
 /// Reads `<file>`'s inputs (each its byte length, a newline, then its bytes) and writes, for
 /// each, `ok <Json.compress j>` or `err <message>` the same way to stdout.
@@ -32,6 +31,7 @@ def main (args : List String) : IO Unit := do
     out.putStr s!"{r.utf8ByteSize}\n{r}"
 "#;
 
+<<<<<<< branch
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
         eprintln!(
@@ -56,6 +56,25 @@ fn sysroot() -> Option<PathBuf> {
     Some(root)
 }
 
+||||||| base
+fn sysroot() -> Option<PathBuf> {
+    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        return None;
+    };
+    let out = std::process::Command::new(root.join("bin/lean"))
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+        return None;
+    }
+    Some(root)
+}
+
+=======
+>>>>>>> main
 /// slean's answer to `s`, as the driver prints stock Lean's.
 fn slean(s: &str) -> String {
     let r = slean_lean::data::data::json_parse::parse(lean_obj::LString::new(s));
@@ -100,7 +119,9 @@ fn deep() -> Vec<String> {
 
 #[test]
 fn json_parse_matches_lean() {
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let seeds = seeds::json();
     let cases: usize = std::env::var("SLEAN_FUZZ_CASES")
         .ok()

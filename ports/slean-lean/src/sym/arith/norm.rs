@@ -8,6 +8,7 @@
 //! callers' monad, `SimpM` (`Sym.Simp`'s `simpArith` and `simpNatSub`). Safe code over
 //! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
 
+use crate::data::names::lean_constant_text;
 use crate::sym::arith::types::{get_arith_state, modify_arith_state};
 use crate::sym::sym_m::{lean_panic, share_common};
 use lean_obj::{LArray, Nat, Value};
@@ -246,9 +247,8 @@ pub fn mk_var(d: &mut NormM<'_>, e: &Expr) -> Nat {
     let x = Nat::from_u64(d.with_state(|s| s.vars().len()) as u64);
     let x2 = x.clone();
     d.state().update(|s| {
-        let vars = s.vars().clone().push(e.clone());
-        let m = VarMap::from_obj(s.var_map().clone()).insert(key, x2);
-        s.with_vars(vars).with_var_map(m.into_obj())
+        s.update_vars(|vars| vars.push(e.clone()))
+            .update_var_map(|m| VarMap::from_obj(m).insert(key, x2).into_obj())
     });
     x
 }
@@ -256,7 +256,11 @@ pub fn mk_var(d: &mut NormM<'_>, e: &Expr) -> Nat {
 /// `MonadGetVar NormM`'s `getVar x`.
 pub fn get_var(d: &mut NormM<'_>, x: &Nat) -> Expr {
     let vars = d.with_state(|s| s.vars().clone());
-    get_bang(&vars, x, || Expr::bvar(Nat::small(0)))
+    get_bang(
+        &vars,
+        x,
+        crate::data::vocab::expr_consts::inst_inhabited_expr,
+    )
 }
 
 /// `kind.isRing`.
@@ -405,7 +409,7 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    let n = name_str(decl_name)?;
+    let n = lean_constant_text(decl_name)?;
     let k = args.len();
     match (n.as_str(), k) {
         ("HAdd.hAdd" | "HSub.hSub" | "HMul.hMul" | "HDiv.hDiv", 6) => {
@@ -436,26 +440,6 @@ pub fn get_arith_type_q(e: &Expr) -> Option<Expr> {
         .then(|| args[0].clone()),
         _ => None,
     }
-}
-
-/// The dotted string of a name of string components.
-pub(crate) fn name_str(n: &Name) -> Option<String> {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Anonymous => break,
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { .. } => return None,
-        };
-        cur = next;
-    }
-    parts.reverse();
-    Some(parts.join("."))
 }
 
 /// `isFieldKind kind` (private).
@@ -1079,8 +1063,8 @@ pub fn poly_config(
             LOption::from_option(char_q),
             !kind_is_ring(&kind),
             kind_is_comm(&kind),
-            LOption::some(Nat::from_u64(max_terms as u64)),
-            LOption::some(Nat::from_u64(max_degree as u64)),
+            LOption::some(max_terms),
+            LOption::some(max_degree),
         ),
     )
 }
@@ -1898,7 +1882,7 @@ pub fn compact_vars(
     let get = |i: &Nat| {
         vars.get(idx(i))
             .cloned()
-            .unwrap_or_else(|| Expr::bvar(Nat::small(0)))
+            .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr)
     };
     qsort(&mut used, |i, j| {
         slean_leanobj::expr_lt::lt(&get(i), &get(j))

@@ -326,7 +326,7 @@ fn memo_get(mode: usize, a: &Expr, b: &Expr) -> Option<u64> {
 #[cold]
 #[inline(never)]
 fn memo_insert(mode: usize, a: &Expr, b: &Expr, cost: u64) {
-    static IDLE: std::sync::Once = std::sync::Once::new();
+    static IDLE: slean_base::sync::Once = slean_base::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_eq_memos));
     if let Ok(false) = MEMO_AT_THREAD_END.try_with(|c| c.replace(true)) {
         slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());
@@ -398,7 +398,7 @@ fn data_value_eq(a: &ObjRef, b: &ObjRef) -> bool {
 }
 
 /// C++ `kvmap == kvmap`: `list_ref` equality of `(Name × DataValue)` pairs.
-fn kvmap_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
+pub fn kvmap_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
     let (mut it1, mut it2) = (l1, l2);
     while !it1.is_scalar() && !it2.is_scalar() {
         if it1.ptr_eq(it2) {

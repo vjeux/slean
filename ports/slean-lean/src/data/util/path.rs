@@ -146,7 +146,7 @@ fn parse_search_path(s: &str) -> Vec<FilePath> {
 // Names.
 
 /// `Name.getRoot n`.
-fn get_root(n: &Name) -> Name {
+pub(crate) fn get_root(n: &Name) -> Name {
     let mut n = n.clone();
     loop {
         let p = match n.view() {
@@ -239,19 +239,94 @@ pub fn mod_to_file_path(base: &FilePath, m: Name, ext: &LString) -> FilePath {
     let p = mod_path(base.to_string().as_str(), &m);
     fp(&add_extension(&p, ext.as_str()))
 }
+fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
+    // spec 044 FR8: resolve relative/empty search-path entries against the session's cwd.
+    let base = crate::env::fs_view::resolve_path(std::path::Path::new(base_str));
+    let d_path = base.join(pkg);
+    if crate::env::fs_view::is_dir(&d_path) {
+        return true;
+    }
+    let f = add_extension(&d_path.to_string_lossy(), ext);
+    let f_path = std::path::Path::new(&f);
+    crate::env::fs_view::exists(f_path)
+        || match ext {
+            "slean" => crate::env::pack_read::package_holds_root(&base, pkg),
+            "olean" | "olean.server" | "olean.private" | "ir" | "ir.sig" => {
+                crate::env::pack_read::package_holds_root(&base, pkg)
+                    && crate::env::pack_read::part_holder(f_path).is_some()
+            }
+            _ => false,
+        }
+}
+
+/// The search-path entry holding a root package, found once an import (`fs_view`'s clock) and shared
+/// by the sessions with the same `LEAN_PATH`.
+struct RootCacheEntry {
+    checked_at: u64,
+    ext: String,
+    pkg: String,
+    sp: Vec<String>,
+    found: String,
+}
+
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
+    use slean_base::sync::{Arc, RwLock};
+    use std::hash::{Hash as _, Hasher as _};
+    static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u64, Arc<RootCacheEntry>>>> =
+        RwLock::new(None);
     let pkg = root_string(m);
+    let all_abs = sp
+        .iter()
+        .all(|p| std::path::Path::new(p.to_string().as_str()).is_absolute());
+    if all_abs
+        && !slean_pack::mem_store::is_enabled()
+        && let Some(e_since) = crate::env::fs_view::current_epoch()
+    {
+        let mut h = rustc_hash::FxHasher::default();
+        (ext, &pkg).hash(&mut h);
+        for p in sp.iter() {
+            (p.to_string().as_str(), 0u8).hash(&mut h);
+        }
+        let k = h.finish();
+        let held = ROOT_CACHE
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|m| m.get(&k).cloned());
+        if let Some(entry) = held
+            && entry.checked_at >= e_since
+            && entry.ext == ext
+            && entry.pkg == pkg
+            && entry.sp.len() == sp.iter().count()
+            && entry
+                .sp
+                .iter()
+                .zip(sp.iter())
+                .all(|(a, b)| a == b.to_string().as_str())
+        {
+            return Some(fp(&entry.found));
+        }
+        let sp: Vec<String> = sp
+            .iter()
+            .map(|p| p.to_string().as_str().to_owned())
+            .collect();
+        let found = sp.iter().find(|b| dir_holds_root(b, &pkg, ext))?.clone();
+        let entry = Arc::new(RootCacheEntry {
+            checked_at: e_since,
+            ext: ext.to_owned(),
+            pkg,
+            found: found.clone(),
+            sp,
+        });
+        ROOT_CACHE
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(Default::default)
+            .insert(k, entry);
+        return Some(fp(&found));
+    }
     sp.iter()
-        .find(|p| {
-            let d = join(p.to_string().as_str(), &pkg);
-            slean_init::system::init::system::io::is_dir(&fp(&d))
-                || slean_init::system::init::system::io::path_exists(&fp(&add_extension(&d, ext)))
-                || (ext == "slean"
-                    && crate::env::pack_read::package_holds_root(
-                        std::path::Path::new(p.to_string().as_str()),
-                        &pkg,
-                    ))
-        })
+        .find(|p| dir_holds_root(p.to_string().as_str(), &pkg, ext))
         .cloned()
 }
 /// `SearchPath.findRootWithExt sp ext mod`: the first entry with a directory or file for the
@@ -262,6 +337,7 @@ pub fn find_root_with_ext(
     ext: &LString,
     m: &Name,
 ) -> Result<LOption<FilePath>, IoError> {
+    slean_rt::observe::outside();
     Ok(LOption::from_option(find_root(&sp, ext.as_str(), m)))
 }
 fn find_with(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<String> {
@@ -275,6 +351,7 @@ pub fn find_with_ext(
     ext: &LString,
     m: Name,
 ) -> Result<LOption<FilePath>, IoError> {
+    slean_rt::observe::outside();
     match find_root(&sp, ext.as_str(), &m) {
         None => Ok(LOption::none()),
         Some(root) => Ok(LOption::some(mod_to_file_path(&root, m, ext))),
@@ -287,6 +364,7 @@ pub fn find_module_with_ext(
     ext: &LString,
     m: Name,
 ) -> Result<LOption<FilePath>, IoError> {
+    slean_rt::observe::outside();
     let r = find_with_ext(sp, ext, m)?;
     Ok(match r.get() {
         Some(p) if slean_init::system::init::system::io::path_exists(p) => LOption::some(p.clone()),
@@ -636,6 +714,13 @@ fn search_path_eq(a: &List<FilePath>, b: &List<FilePath>) -> bool {
 /// path is the one it was resolved against.
 #[lean_obj::lean_export("Lean.findOLean", io, boxed)]
 pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
+    slean_rt::observe::outside();
+    find_olean_own(m)
+}
+
+/// [`find_olean`], for slean's own code: Lean code that asks reaches outside itself (spec 043 FR3), and
+/// an import reads the toolchain's files or tells of itself ([`crate::env::module_data::import_modules`]).
+pub(crate) fn find_olean_own(m: Name) -> Result<FilePath, IoError> {
     let sp = List::<FilePath>::from_obj(search_path_ref().get());
     let ext = LString::new("olean");
     // spec 017 FR44: a package whose root module is only a `.slean` file or in a store (with
@@ -690,6 +775,7 @@ pub fn find_all_with_ext(
     sp: &List<FilePath>,
     ext: LString,
 ) -> Result<lean_obj::LArray<FilePath>, IoError> {
+    slean_rt::observe::outside();
     use lean_obj::Value as _;
     let native = ext.as_str() == "olean";
     let mut paths = Vec::new();

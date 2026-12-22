@@ -17,6 +17,7 @@ slean-rt-core = { path = "../slean-rt-core" }
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt-core = { path = "../slean-rt-core", features = ["abi"] }
+slean-test-env = { path = "../slean-test-env" }
 # lean-containers
 slean-base = { path = "../slean-base" }
 # The v4.37 hash mixer, byte-checked against v4.37's oleans (tests/v4_37_entries.rs).

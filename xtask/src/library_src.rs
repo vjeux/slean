@@ -375,6 +375,31 @@ fn toolchain_key(toolchain: &Path) -> Result<String, String> {
     ))
 }
 
+/// spec 040 FR97: that `toolchain`'s core library is its own compiler's: its `lean` built it from the
+/// sources ([`FROM_SOURCE`], which names that `lean`), or a `lean` of the same sources did (spec 004
+/// FR81: the build stamp says so), or it's a release, whose packing took it from such a toolchain. The
+/// core of a check's toolchain can be another compiler's (`--core-of-any-compiler`).
+pub(crate) fn built_by_its_lean(toolchain: &Path) -> Result<(), String> {
+    if toolchain.join(crate::release::MANIFEST).is_file() {
+        return Ok(());
+    }
+    let built = std::fs::read_to_string(toolchain.join("lib/lean").join(FROM_SOURCE)).ok();
+    if built.is_some_and(|k| toolchain_key(toolchain).is_ok_and(|key| key == k)) {
+        return Ok(());
+    }
+    let stamp =
+        std::fs::read_to_string(toolchain.join(crate::util::BUILD_STAMP)).unwrap_or_default();
+    let stamp: serde_json::Value = serde_json::from_str(&stamp).unwrap_or_default();
+    if stamp[crate::util::CORE_IS_ITS_OWN] == true {
+        return Ok(());
+    }
+    Err(format!(
+        "{}: its core library is another compiler's, or of unknown origin: build the toolchain with \
+         `cargo xtask slean`",
+        toolchain.display()
+    ))
+}
+
 /// The environment of the library build's `lake`: `PATH` (the toolchain's `bin` first) and `HOME`,
 /// nothing else of the caller's, but `SLEAN_LOG` when it is set: a log changes no output, and
 /// `SLEAN_LOG=cold-tail-trace=<file>` must reach every `lean` the build runs for the bootstrap
@@ -413,6 +438,52 @@ fn without_core_pack(lib: &Path) -> Result<(), String> {
         std::fs::remove_file(&core).map_err(|e| format!("{}: {e}", core.display()))?;
     }
     Ok(())
+}
+
+/// spec 004 FR31: the library another toolchain of the same sources built and installed (`from`,
+/// its `lib/lean`) installed in `to` (this toolchain's `lib/lean`): each module's `.slean` and
+/// `.ilean`, the static archives and the from-source marker, nothing of that toolchain's own (its
+/// libraries, a core pack). PGO's optimized toolchain takes the library its instrumented toolchain
+/// built from the same sources, which a strict-parity build makes byte for byte the same (Lean's
+/// own modules, FR48), in place of building it again: 22-24 min of each PGO release job
+/// (v4.36.0-slean.1.7.0's runs, Dec 20). The number of modules installed.
+pub(crate) fn install_from(from: &Path, to: &Path) -> Result<usize, String> {
+    let io = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    if !from.join(FROM_SOURCE).is_file() {
+        return Err(format!(
+            "spec 004 FR31: {} holds no library built from source",
+            from.display()
+        ));
+    }
+    without_core_pack(to)?;
+    let mut files = Vec::new();
+    crate::util::walk(from, &mut files);
+    files.sort();
+    let mut modules = 0;
+    for f in &files {
+        let rel = f.strip_prefix(from).map_err(|e| e.to_string())?;
+        let name = rel.to_string_lossy();
+        let module = rel.components().count() > 1 || {
+            let n = name.as_ref();
+            n != slean_pack::install::CORE && !STATIC_ARCHIVES.contains(&n) && n != FROM_SOURCE
+        };
+        let of_module = module && (name.ends_with(".slean") || name.ends_with(".ilean"));
+        if !(of_module || STATIC_ARCHIVES.contains(&name.as_ref()) || name == FROM_SOURCE) {
+            continue;
+        }
+        let dst = to.join(rel);
+        if let Some(parent) = dst.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;
+        }
+        let _ = std::fs::remove_file(&dst);
+        if std::fs::hard_link(f, &dst).is_err() {
+            std::fs::copy(f, &dst).map_err(|e| io(f, e))?;
+        }
+        if of_module && name.ends_with(".slean") {
+            modules += 1;
+        }
+    }
+    Ok(modules)
 }
 
 /// The file of a library build's directory naming the toolchain its last build ran with
@@ -576,6 +647,97 @@ pub(crate) fn build_and_install(
 
 #[cfg(test)]
 mod tests {
+    /// spec 040 FR97: a toolchain whose core library another `lean` built, or one of unknown origin,
+    /// is refused; one built from the sources by its own `lean`, or by one of the same sources, is not,
+    /// nor is a release.
+    #[test]
+    fn a_core_library_of_another_lean_is_refused() {
+        let tc = std::env::temp_dir().join(format!("slean-library-of-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tc);
+        for d in ["bin", "lib/lean"] {
+            std::fs::create_dir_all(tc.join(d)).unwrap();
+        }
+        let lean = tc
+            .join("bin")
+            .join(format!("lean{}", std::env::consts::EXE_SUFFIX));
+        let marker = tc.join("lib/lean").join(super::FROM_SOURCE);
+        std::fs::write(&lean, "a slean").unwrap();
+        let refused = super::built_by_its_lean(&tc).unwrap_err();
+        assert!(refused.contains("another compiler's"), "{refused}");
+        let stamp = tc.join(crate::util::BUILD_STAMP);
+        for (own, ok) in [(true, true), (false, false)] {
+            let field = crate::util::CORE_IS_ITS_OWN;
+            std::fs::write(&stamp, format!("{{\"{field}\": {own}}}")).unwrap();
+            assert_eq!(super::built_by_its_lean(&tc).is_ok(), ok);
+        }
+        std::fs::write(&marker, super::toolchain_key(&tc).unwrap()).unwrap();
+        assert_eq!(super::built_by_its_lean(&tc), Ok(()));
+        std::fs::write(&lean, "a later slean").unwrap();
+        assert!(super::built_by_its_lean(&tc).is_err());
+        std::fs::remove_file(&marker).unwrap();
+        std::fs::write(tc.join(crate::release::MANIFEST), "{}").unwrap();
+        assert_eq!(super::built_by_its_lean(&tc), Ok(()));
+        std::fs::remove_dir_all(&tc).unwrap();
+    }
+
+    /// spec 004 FR31: a toolchain takes the library another toolchain of the same sources built
+    /// from source: each module's `.slean` and `.ilean` (in directories or not), the static
+    /// archives and the from-source marker, none of that toolchain's own files (its libraries, a
+    /// core pack), and not the core pack a build without a library from source linked here; a
+    /// toolchain with no library from source gives none.
+    #[test]
+    fn a_toolchain_takes_the_library_another_built_from_the_same_sources() {
+        let d = std::env::temp_dir().join(format!("slean-library-from-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (from, to) = (d.join("gen/lib/lean"), d.join("opt/lib/lean"));
+        for f in [
+            "Init/Prelude.slean",
+            "Init/Prelude.ilean",
+            "Lean.slean",
+            "Lean.ilean",
+            "libInit.a",
+            "libStd.a",
+            super::FROM_SOURCE,
+            slean_pack::install::CORE,
+            "libleanshared.so",
+            "libleanrt.a",
+        ] {
+            let p = from.join(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, f).unwrap();
+        }
+        std::fs::create_dir_all(&to).unwrap();
+        std::fs::write(to.join(slean_pack::install::CORE), "a cached core").unwrap();
+        assert_eq!(super::install_from(&from, &to).unwrap(), 2);
+        let mut got = Vec::new();
+        crate::util::walk(&to, &mut got);
+        let mut got: Vec<String> = got
+            .iter()
+            .map(|p| {
+                p.strip_prefix(&to)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            })
+            .collect();
+        got.sort();
+        let mut want = vec![
+            "Init/Prelude.ilean",
+            "Init/Prelude.slean",
+            "Lean.ilean",
+            "Lean.slean",
+            "libInit.a",
+            "libStd.a",
+            super::FROM_SOURCE,
+        ];
+        want.sort();
+        assert_eq!(got, want);
+        let none = d.join("none");
+        std::fs::create_dir_all(&none).unwrap();
+        assert!(super::install_from(&none, &to).is_err());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 004 FR31: a library built from source drops the core pack a build without
     /// `--library-from-source` linked into the toolchain (it would be read in place of the modules
     /// installed), its link alone: the cache entry it was linked from stays.

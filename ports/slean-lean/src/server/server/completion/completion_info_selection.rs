@@ -6,7 +6,7 @@
 
 use crate::server::support;
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_obj::{LArray, LString, Nat, Shared, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::data::position::FileMap;
 use lean_types::lean::elab::info_tree::types::{
@@ -24,10 +24,6 @@ fn eq_with_info(a: &Syntax, b: &Syntax) -> bool {
 
 /// `Lean.Server.Completion.filterDuplicateCompletionInfos.eq i₁ i₂`: whether two completion infos
 /// are the same completion (syntax with its source info, and the identifiers).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.filterDuplicateCompletionInfos.eq",
-    boxed
-)]
 pub fn filter_duplicate_completion_infos_eq(a: CompletionInfo, b: CompletionInfo) -> bool {
     match (a.view(), b.view()) {
         (
@@ -89,10 +85,6 @@ pub fn filter_duplicate_completion_infos_eq(a: CompletionInfo, b: CompletionInfo
 
 /// `Lean.Server.Completion.filterDuplicateCompletionInfos infos`: the first of each group of
 /// equal completion infos.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.filterDuplicateCompletionInfos",
-    boxed
-)]
 pub fn filter_duplicate_completion_infos(
     infos: &LArray<ContextualizedCompletionInfo>,
 ) -> LArray<ContextualizedCompletionInfo> {
@@ -134,7 +126,6 @@ fn get_bang(o: lean_types::Option<PosRaw>) -> PosRaw {
 /// `Lean.Server.Completion.findCompletionInfosAt fileMap hoverPos cmdStx infoTree`: the
 /// completion infos on the hover position's line containing it (synthetic ones when there are
 /// none, then incomplete), duplicates removed.
-#[lean_obj::lean_export("Lean.Server.Completion.findCompletionInfosAt")]
 pub fn find_completion_infos_at(
     file_map: FileMap,
     hover_pos: PosRaw,
@@ -181,10 +172,6 @@ pub fn find_completion_infos_at(
 
 /// `Lean.Server.Completion.findCompletionInfosAt.go hoverLine ctx info best`: `best` with the
 /// node's completion info when it contains the hover position on its line.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.go",
-    boxed
-)]
 pub fn find_completion_infos_at_go(
     file_map: FileMap,
     hover_pos: &PosRaw,
@@ -227,10 +214,6 @@ pub fn find_completion_infos_at_go(
 
 /// `Lean.Server.Completion.findCompletionInfosAt.containsHoverPos i`: an option without a value
 /// or an `end` without a name counts its trailing whitespace.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.Completion.CompletionInfoSelection.0.Lean.Server.Completion.findCompletionInfosAt.containsHoverPos",
-    boxed
-)]
 pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: CompletionInfo) -> bool {
     match i.view() {
         CompletionInfoView::Option { stx }
@@ -258,11 +241,6 @@ pub fn find_completion_infos_at_contains_hover_pos(hover_pos: &PosRaw, i: Comple
         _ => {}
     }
     crate::elab::info_tree::util::occurs_in_or_on_boundary(&Info::of_completion_info(i), hover_pos)
-}
-
-#[allow(dead_code)]
-fn _unused(_: Obj) {
-    let _ = support::world;
 }
 
 /// `computePrioritizedCompletionPartitions items` (inlined into its caller by Lean's compiler):
@@ -324,7 +302,6 @@ fn compute_prioritized_completion_partitions(
 /// `Lean.Server.Completion.findPrioritizedCompletionPartitionsAt fileMap hoverPos cmdStx
 /// infoTree`: the completion infos (tagged with their index in `findCompletionInfosAt`'s
 /// result) in partitions of equal priority, highest first, and whether they are complete.
-#[lean_obj::lean_export("Lean.Server.Completion.findPrioritizedCompletionPartitionsAt")]
 pub fn find_prioritized_completion_partitions_at(
     file_map: FileMap,
     hover_pos: PosRaw,

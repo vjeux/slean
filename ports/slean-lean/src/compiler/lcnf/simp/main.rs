@@ -6,7 +6,6 @@ use super::*;
 use crate::compiler::lcnf::arena::simp::Config;
 
 /// `Lean.Compiler.LCNF.Decl.simp`: simplification steps until one changes nothing.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.simp", boxed)]
 pub fn decl_simp(
     m: &mut CompilerM<'_>,
     decl: Decl,

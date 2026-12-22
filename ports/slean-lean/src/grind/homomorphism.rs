@@ -21,7 +21,6 @@ use lean_types::{List, Prod};
 
 name! {
     EQ = "Eq",
-    HEQ_FORBIDDEN = "HEq",
     NAT = "Nat",
     HAND_HAND = "HAnd.hAnd",
     HMOD_HMOD = "HMod.hMod",
@@ -63,10 +62,61 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
 }
 
-/// `mkNatEqRefl a` (private).
+<<<<<<< branch
+||||||| base
+/// `mkNatDiv a b` (private).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatEqRefl"
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatDiv"
 )]
+pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
+    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
+        .get()
+        .clone();
+    app_n(
+        Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
+        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
+    )
+}
+
+/// `mkNatMod a b` (private).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatMod"
+)]
+pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
+    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_MOD
+        .get()
+        .clone();
+    app_n(
+        Expr::r#const(HMOD_HMOD.get().clone(), levels(3)),
+        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
+    )
+}
+
+=======
+/// `mkNatDiv a b` (private).
+pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
+    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
+        .get()
+        .clone();
+    app_n(
+        Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
+        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
+    )
+}
+
+/// `mkNatMod a b` (private).
+pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
+    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_MOD
+        .get()
+        .clone();
+    app_n(
+        Expr::r#const(HMOD_HMOD.get().clone(), levels(3)),
+        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
+    )
+}
+
+>>>>>>> main
+/// `mkNatEqRefl a` (private).
 pub fn mk_nat_eq_refl(a: Expr) -> Expr {
     let one = lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero());
     app_n(
@@ -101,9 +151,18 @@ fn simp_meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut lean_types::monad::MetaM<'
 }
 
 /// `andMaskSimproc e` (private): `x &&& c` with `c` a mask of ones (and zeros) as `%`/`/`/`*`.
+<<<<<<< branch
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.andMaskSimproc", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn and_mask_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let Some(args) = app_of(e, HAND_HAND.get(), 6) else {
+||||||| base
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.andMaskSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
+=======
+pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
+>>>>>>> main
         return Ok(rfl());
     };
     let (alpha, inst, a, b) = (&args[0], &args[3], &args[4], &args[5]);
@@ -179,9 +238,18 @@ pub fn and_mask_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 }
 
 /// `mulLargeCoeffSimproc e` (private): `(c * x) % m` with `c < m < 2c` as `(m - ((m - c) * x) % m) % m`.
+<<<<<<< branch
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mulLargeCoeffSimproc", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let Some(args) = app_of(e, HMOD_HMOD.get(), 6) else {
+||||||| base
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mulLargeCoeffSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let Some(args) = app_of(&e, HMOD_HMOD.get(), 6) else {
+=======
+pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    let Some(args) = app_of(&e, HMOD_HMOD.get(), 6) else {
+>>>>>>> main
         return Ok(rfl());
     };
     let (alpha, inst_mod, p, m_e) = (&args[0], &args[3], &args[4], &args[5]);
@@ -235,14 +303,6 @@ pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
-/// `maskOnesZeros?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.maskOnesZeros?",
-    boxed
-)]
-pub fn entry_mask_ones_zeros_q(c: &Nat) -> lean_types::Option<Prod<Nat, Nat>> {
-    lean_types::Option::from_option(mask_ones_zeros_q(c).map(|(n, k)| Prod::new(n, k)))
-}
 
 /// `Structural.isInstHAndNat e` (`NatInstTesters.lean`): `instHAndOfAndOp _ Nat.instAndOp`.
 pub fn structural_is_inst_h_and_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> bool {
@@ -277,7 +337,7 @@ crate::name! {
     CLS_HOM_PRED = "grind.hom.pred",
 }
 
-fn ext_id() -> usize {
+pub(crate) fn ext_id() -> usize {
     use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
     crate::lean_globals::lean::meta::tactic::grind::homomorphism::HOM_EXT
         .get()
@@ -323,14 +383,12 @@ fn init(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `getPreds` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getPreds", boxed, red_arg(x0 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_preds(g: &mut GoalM<'_>) -> Res<Obj> {
     init(g)?;
     Ok(get_state(g)?.preds().clone())
 }
 
 /// `getSourceTypes` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getSourceTypes", boxed, red_arg(x0 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn get_source_types(g: &mut GoalM<'_>) -> Res<TreeSet<Name>> {
     init(g)?;
     Ok(get_state(g)?.source_types().clone())
@@ -428,7 +486,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, _parent: &lean_types::Option<Expr
     if is_forbidden(&e) {
         return Ok(());
     }
-    if crate::grind::egraph_store::hom_mark_internalized(g, &e) == Some(false) {
+    if !crate::grind::egraph_store::hom_mark_internalized(g, &e) {
         return Ok(());
     }
     mark_source_term(g, &e)?;
@@ -555,30 +613,6 @@ pub fn entry_internalize(g: &mut GoalM<'_>, e: Expr, parent: &lean_types::Option
     internalize(g, e, parent)
 }
 
-/// `init`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.init", boxed, red_arg(x0 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_init(g: &mut GoalM<'_>) -> Res<()> {
-    init(g)
-}
-
-/// `markSourceTerm`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.markSourceTerm",
-    boxed
-)]
-pub fn entry_mark_source_term(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    mark_source_term(g, &e)
-}
-
-/// `firePreds`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.firePreds",
-    boxed
-)]
-pub fn entry_fire_preds(g: &mut GoalM<'_>, e: Expr, generation: Nat) -> Res<()> {
-    fire_preds(g, &e, &generation)
-}
-
 /// `mkHomoPredInstances e` (`Homo.lean`): the `[grind hom_pred]` theorems of `e`'s head, each
 /// applied to `e`'s trailing arguments (those that fail to elaborate skipped), with their types.
 pub fn mk_homo_pred_instances(
@@ -634,18 +668,6 @@ pub fn mk_homo_pred_instances(
         }
     }
     Ok(result)
-}
-
-/// `mkHomoPredInstances`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkHomoPredInstances", boxed)]
-pub fn entry_mk_homo_pred_instances(
-    m: &mut lean_types::monad::MetaM<'_>,
-    e: Expr,
-) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Expr>>> {
-    Ok(mk_homo_pred_instances(m, &e)?
-        .into_iter()
-        .map(|(a, b)| lean_types::Prod::new(a, b))
-        .collect())
 }
 
 crate::name! {
@@ -738,15 +760,6 @@ pub fn validate_homo_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: &N
     })
 }
 
-/// `validateHomoTheorem`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.validateHomoTheorem", boxed)]
-pub fn entry_validate_homo_theorem(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: Name,
-) -> Res<()> {
-    validate_homo_theorem(m, &decl_name)
-}
-
 /// `checkEqInjection? declName` (private, `Homo.lean`): for an `=`-injection rule (left-hand side
 /// `Eq τ _ _`), the head constant of its source type `τ` (else the not-headed-by-a-constant error).
 pub fn check_eq_injection_q(
@@ -793,20 +806,6 @@ pub fn check_eq_injection_q(
     })
 }
 
-/// `checkEqInjection?`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.checkEqInjection?",
-    boxed
-)]
-pub fn entry_check_eq_injection_q(
-    m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: Name,
-) -> Res<lean_types::Option<Name>> {
-    Ok(lean_types::Option::from_option(check_eq_injection_q(
-        m, &decl_name,
-    )?))
-}
-
 /// `ext.getState (← getEnv)` for one of `Homo.lean`'s simple scoped extensions, whose states'
 /// `Inhabited` instance is the empty tree (`NameSet` and `NameMap`).
 fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
@@ -828,7 +827,6 @@ fn homo_ext_state(m: &lean_types::monad::CoreM<'_>, ext: &Obj) -> Obj {
 }
 
 /// `getHomoTheorems` (`Homo.lean`, tactic-meta track): the `[grind hom]` rules.
-#[lean_obj::lean_export("Lean.Meta.Grind.getHomoTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_homo_theorems(
     m: &mut lean_types::monad::CoreM<'_>,
 ) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
@@ -840,7 +838,6 @@ pub fn get_homo_theorems(
 
 /// `getHomoSourceTypes` (`Homo.lean`, tactic-meta track): the head constants of the
 /// homomorphism source types.
-#[lean_obj::lean_export("Lean.Meta.Grind.getHomoSourceTypes", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_homo_source_types(m: &mut lean_types::monad::CoreM<'_>) -> Res<TreeSet<Name>> {
     Ok(TreeSet::from_obj(homo_ext_state(
         m,
@@ -850,7 +847,6 @@ pub fn get_homo_source_types(m: &mut lean_types::monad::CoreM<'_>) -> Res<TreeSe
 
 /// `getHomoPredTheorems` (`Homo.lean`, tactic-meta track): the `[grind hom_pred]` theorems by
 /// trigger symbol.
-#[lean_obj::lean_export("Lean.Meta.Grind.getHomoPredTheorems", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_homo_pred_theorems(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
     Ok(homo_ext_state(
         m,
@@ -861,7 +857,6 @@ pub fn get_homo_pred_theorems(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> 
 /// `addHomoPredAttr declName attrKind` (`Homo.lean`, tactic-meta track): validates and registers
 /// a `[grind hom_pred]` theorem under the head symbol of the application in its conclusion whose
 /// trailing arguments are exactly its explicit parameters.
-#[lean_obj::lean_export("Lean.Meta.Grind.addHomoPredAttr", boxed, repr(x1 = u8))]
 pub fn add_homo_pred_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -973,7 +968,6 @@ fn homo_validate(
 
 /// `addHomoAttr declName attrKind fallback` (`Homo.lean`, tactic-meta track): validates and
 /// registers a `[grind hom]` rule; a `fallback` rule is tried only when no other applies.
-#[lean_obj::lean_export("Lean.Meta.Grind.addHomoAttr", boxed, repr(x1 = u8))]
 pub fn add_homo_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -1021,14 +1015,6 @@ fn get_thms(g: &mut GoalM<'_>) -> Res<lean_types::lean::meta::sym::simp::theorem
     Ok(get_state(g)?.thms().clone())
 }
 
-/// `getThms`' C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getThms", boxed, red_arg(x0 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_get_thms(
-    g: &mut GoalM<'_>,
-) -> Res<lean_types::lean::meta::sym::simp::theorems::Theorems> {
-    get_thms(g)
-}
-
 lean_obj::import! {
     /// `mkRewriter`'s rewriter closure (`_lam_0`) over the goal, a hoisted `false`, the
     /// `evalGround` configuration and the theorems.
@@ -1058,31 +1044,6 @@ fn rw_homo_step(
         return Ok(r);
     }
     mul_large_coeff_simproc(d, e)
-}
-
-/// Returns `true` iff `thms` (both primary and fallback discrimination trees) has zero matching
-/// theorems for `e`.
-#[inline]
-fn thms_has_no_match(
-    thms: &lean_types::lean::meta::sym::simp::theorems::Theorems,
-    mctx: &lean_types::lean::metavar_context::MetavarContext,
-    e: &Expr,
-) -> bool {
-    use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
-    use lean_types::lean::meta::sym::simp::theorems::TheoremsApi as _;
-    use slean_rt::containers::PersistentHashMapExt as _;
-    if !thms.thms().root().is_empty()
-        && !crate::sym::simp::theorems::theorems_get_match_with_extra(thms, mctx, e).is_empty()
-    {
-        return false;
-    }
-    if !thms.fallback().root().is_empty()
-        && !crate::sym::simp::theorems::theorems_get_fallback_match_with_extra(thms, mctx, e)
-            .is_empty()
-    {
-        return false;
-    }
-    true
 }
 
 /// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>
@@ -1115,7 +1076,7 @@ pub fn mk_rewriter_lam_0(
         return Ok(r.into_obj());
     }
     let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
-    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or(false);
+    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e);
     Ok(SResult::rfl(contains, false).into_obj())
 }
 
@@ -1138,29 +1099,12 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
 /// `applyHomo? e` (private): the `[grind hom]` rules applied to `e` to a fixpoint with
 /// `Sym.simp` over the rewriter (the extension's persistent cache carried across runs);
 /// `(e', h)` when a rule applied.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.applyHomo?", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn apply_homo_q(g: &mut GoalM<'_>, e: Expr) -> Res<lean_types::Option<Prod<Expr, Expr>>> {
-    use crate::meta::basic::MetaOps as _;
     use lean_types::lean::meta::sym::simp::simp_m::{
         Config, ConfigApi as _, Methods, MethodsApi as _, ResultView, State as SState,
         StateApi as _,
     };
     use slean_rt::containers::PersistentHashMapExt as _;
-    // Fast path for already-internalized terms: when `e` is in `enode_map` and neither
-    // `evalGround` (which covers `andMaskSimproc`/`mulLargeCoeffSimproc` heads too) nor any
-    // `[grind hom]` theorem matches `e`, `pre(e)` is guaranteed to return `.rfl (done := true)`
-    // immediately without recursing into subterms. Skip allocating `Methods`, `Closure`, and
-    // `Simp.State` altogether.
-    let goal = crate::grind::handles::get_goal(g);
-    let in_egraph = crate::grind::egraph_store::goal_contains_expr(&goal, &e).unwrap_or(false);
-    if in_egraph && !crate::sym::simp::eval_ground::is_eval_ground_candidate(&e) {
-        let thms = get_thms(g)?;
-        let mctx = crate::grind::handles::meta(g).mctx();
-        if thms_has_no_match(&thms, &mctx, &e) {
-            return Ok(lean_types::Option::none());
-        }
-    }
-    drop(goal);
     let rw = mk_rewriter(g)?;
     let methods = Methods::mk(rw.clone(), rw);
     let persistent_cache = get_state(g)?.cache().clone();

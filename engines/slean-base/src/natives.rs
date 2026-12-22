@@ -3,7 +3,7 @@
 //! `Dynlib.load`) or a module initializer registered, for the facts kept about modules found
 //! without one (slean-lean's `run_init_attr_for_mod`).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 static GENERATION: AtomicU64 = AtomicU64::new(0);
 
@@ -16,6 +16,20 @@ pub fn initializers_generation() -> u64 {
 /// initializer may have one now.
 pub fn note_initializers_changed() {
     GENERATION.fetch_add(1, Ordering::AcqRel);
+}
+
+static FOREIGN: AtomicBool = AtomicBool::new(false);
+
+/// spec 043 FR20: a library with code that no one here compiled for this process is loaded, or about to
+/// be (a plugin, `Dynlib.load`, `precompileModules`, a package's ahead-of-time library). It may call C
+/// functions of its own, and it reads objects' fields without telling (slean-ir's `field_reads`).
+pub fn note_foreign_code() {
+    FOREIGN.store(true, Ordering::Release);
+}
+
+/// Whether such a library was loaded in this process.
+pub fn foreign_code() -> bool {
+    FOREIGN.load(Ordering::Acquire)
 }
 
 /// Keys known to hold while a generation stays the same (spec 044 FR18: the modules found

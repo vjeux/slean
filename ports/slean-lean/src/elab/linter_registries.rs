@@ -11,7 +11,7 @@ use crate::env::environment::{closure_rank, initializing_module, visible_order};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::environment::LeanEnvironment;
-use std::sync::Mutex;
+use slean_base::sync::Mutex;
 
 /// One of the three linter registries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

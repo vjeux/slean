@@ -447,7 +447,6 @@ fn split_core_body(
 
 /// `Action.splitCore`'s C entry signature (`kna` unused).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.splitCore", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
 pub fn entry_split_core(
     m: &mut GrindM<'_>,
     c: SplitInfo,

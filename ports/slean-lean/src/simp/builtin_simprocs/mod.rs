@@ -90,6 +90,7 @@ fn is_app_of_arity(e: &Expr, n: &Name, k: usize) -> bool {
 fn app_fn_arg(e: &Expr) -> Expr {
     crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(e))
 }
+<<<<<<< branch
 
 /// `checkShiftLeft a i (warning := (← Simp.getConfig).warnExponents)`
 /// (Lean/Util/SafeExponentiation.lean): whether `a <<< i` is safe to evaluate. It warns when it is
@@ -117,3 +118,24 @@ pub(crate) fn declare_simprocs_syntax(
     );
     ParserDescr::node(kind, Nat::small(1022), body)
 }
+||||||| base
+
+/// The syntax of a `macro "<sym>" typeName:ident : command` declaring a family of simprocs
+/// (spec 002 FR16: built here, not copied): `ParserDescr.node `Lean.<kind> 1022
+/// (.binary `andthen (.symbol "<sym>") (.const `ident))`.
+pub(crate) fn declare_simprocs_syntax(
+    kind: &str,
+    sym: &str,
+) -> lean_types::init::prelude::ParserDescr {
+    use lean_types::init::prelude::{Name, NameApi, ParserDescr, ParserDescrApi};
+    let n = |s: &str| Name::str(Name::anonymous(), lean_obj::LString::new(s));
+    let kind = Name::str(n("Lean"), lean_obj::LString::new(kind));
+    let body = ParserDescr::binary(
+        n("andthen"),
+        ParserDescr::symbol(lean_obj::LString::new(sym)),
+        ParserDescr::r#const(n("ident")),
+    );
+    ParserDescr::node(kind, Nat::small(1022), body)
+}
+=======
+>>>>>>> main

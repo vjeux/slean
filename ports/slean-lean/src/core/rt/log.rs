@@ -81,9 +81,10 @@ pub fn core_log_message_at(
     st.modify(|s| s.update_messages(|log| crate::data::vocab::message::add(msg, log)));
 }
 
-/// What `logAt` needs of a monad: its `MonadLog` (reference, file map and name, `logMessage`),
-/// `AddMessageContext` and `MonadOptions`. Every layer over `CoreM` ([`TraceM`]) lifts them
-/// from `CoreM` (and `addMessageContext` from its own layer); `CommandElabM` has its own.
+/// What `logAt` and `throwError` need of a monad: its `MonadLog` (reference, file map and name,
+/// `logMessage`), `AddMessageContext`, `AddErrorMessageContext`, `MonadOptions` and `MonadEnv`.
+/// Every layer over `CoreM` ([`TraceM`]) lifts them from `CoreM` (and the message contexts from its
+/// own layer); `CommandElabM` has its own.
 pub trait LogM<'a> {
     /// `getOptions`.
     fn log_options(&self) -> lean_types::lean::data::options::Options;
@@ -95,6 +96,12 @@ pub trait LogM<'a> {
     fn log_file_name(&self) -> LString;
     /// `addMessageContext msg`.
     fn log_add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
+    /// `AddErrorMessageContext.add ref msg`, the monad's own instance.
+    fn add_error_message_context(
+        &mut self,
+        r: Syntax,
+        msg: MessageData,
+    ) -> CoreResult<(Syntax, MessageData)>;
     /// `logMessage msg`.
     fn log_message(&mut self, msg: BaseMessage<MessageData>);
     /// `getEnv`.
@@ -103,7 +110,7 @@ pub trait LogM<'a> {
 
 impl<'a, T: TraceM<'a>> LogM<'a> for T {
     fn log_options(&self) -> lean_types::lean::data::options::Options {
-        self.trace_core().ctx().to_cold().options().clone()
+        crate::env::core_m_ops::checked_options(self.trace_core().ctx())
     }
     fn log_ref(&self) -> Syntax {
         self.trace_core().ctx().r#ref().clone()
@@ -116,6 +123,14 @@ impl<'a, T: TraceM<'a>> LogM<'a> for T {
     }
     fn log_add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData> {
         self.add_message_context(msg)
+    }
+    fn add_error_message_context(
+        &mut self,
+        r: Syntax,
+        msg: MessageData,
+    ) -> CoreResult<(Syntax, MessageData)> {
+        let msg = self.add_message_context(msg)?;
+        Ok(self.refine_error(r, msg))
     }
     fn log_message(&mut self, msg: BaseMessage<MessageData>) {
         core_log_message(self.trace_core_mut(), msg)
@@ -162,6 +177,19 @@ impl<'a> LogM<'a> for lean_types::monad::CommandM<'a> {
             super::imports::local_context_empty(),
             opts,
             msg,
+        ))
+    }
+    fn add_error_message_context(
+        &mut self,
+        r: Syntax,
+        msg: MessageData,
+    ) -> CoreResult<(Syntax, MessageData)> {
+        use lean_types::lean::elab::command::ContextApi as _;
+        let msg = self.log_add_message_context(msg)?;
+        let opts = self.log_options();
+        let stack = self.ctx().macro_stack();
+        Ok(crate::elab::util::add_macro_stack_to_error(
+            &opts, r, msg, stack,
         ))
     }
     fn log_message(&mut self, msg: BaseMessage<MessageData>) {

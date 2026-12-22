@@ -5,8 +5,13 @@
 //!
 //! Safe code over lean-types handles; entries from export!.
 
+<<<<<<< branch
 use crate::core::rt::message::indent_expr;
 use crate::data::vocab::expr::{consume_mdata, get_app_fn, is_raw_nat_lit};
+||||||| base
+use crate::core::rt::message::indent_expr;
+=======
+>>>>>>> main
 use crate::grind::goal_types::{goal_get_target_q, mark_as_inconsistent};
 use crate::grind::handles::{Res, config, get_goal, meta, sym};
 use crate::m;
@@ -33,84 +38,68 @@ name! {
     FALSE = "False",
 }
 
+<<<<<<< branch
 /// `isInterpreted e`: `True`, `False`, a string or raw natural literal, or a literal in the normal
 /// form `grind` treats as a value.
 #[lean_obj::lean_export("Lean.Meta.Grind.isInterpreted", boxed)]
 pub fn entry_is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     is_interpreted(m, &e)
+||||||| base
+/// `isInterpreted e`: `True`, `False` or a literal value.
+#[allow(unreachable_code)]
+#[lean_obj::lean_export("Lean.Meta.Grind.isInterpreted", boxed)]
+pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
+
+    if expr_is_true(&e) || expr_is_false(&e) {
+        return Ok(true);
+    }
+    crate::meta::lit_values::exports::is_lit_value(m, e)
+=======
+/// `isInterpreted e`: `True`, `False` or a literal value.
+#[allow(unreachable_code)]
+pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
+    // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
+
+    if expr_is_true(&e) || expr_is_false(&e) {
+        return Ok(true);
+    }
+    crate::meta::lit_values::exports::is_lit_value(m, e)
+>>>>>>> main
 }
 
 /// `ENode.isRoot n`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ENode.isRoot", boxed)]
 pub fn enode_is_root(n: &ENode) -> bool {
     n.self_().ptr_eq(n.root())
 }
 
 /// `ENode.isCongrRoot n`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ENode.isCongrRoot", boxed)]
 pub fn enode_is_congr_root(n: &ENode) -> bool {
     n.self_().ptr_eq(n.congr())
 }
 
-/// `ParentSet.insert ps p` (`List.insert`: `p` added unless an `Expr.eqv`-equal parent is there).
-#[lean_obj::lean_export("Lean.Meta.Grind.ParentSet.insert")]
-pub fn parent_set_insert(ps: ParentSet, p: Expr) -> ParentSet {
-    let l = ps.parents();
-    let ph = p.data() as u32;
-    for q in l.iter() {
-        if q.obj().ptr_eq(p.obj())
-            || (q.data() as u32 == ph && lean_glue::instances::lean_expr_eqv(q.obj(), p.obj()))
-        {
-            return ps;
-        }
-    }
-    ParentSet::mk(List::cons(p, l.clone()))
-}
-
-/// `ParentSet.isEmpty ps`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ParentSet.isEmpty", boxed)]
-pub fn parent_set_is_empty(ps: &ParentSet) -> bool {
-    ps.parents().is_nil()
-}
-
 /// `ParentSet.elems ps`.
-#[lean_obj::lean_export("Lean.Meta.Grind.ParentSet.elems", boxed)]
 pub fn parent_set_elems(ps: &ParentSet) -> List<Expr> {
     ps.parents().clone()
 }
 
 /// `isDebugEnabled`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isDebugEnabled", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn is_debug_enabled(m: &mut GrindM<'_>) -> Res<bool> {
     Ok(m.inner().ctx().debug())
 }
 
 /// `isEmatchDiagEnabled`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isEmatchDiagEnabled", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn is_ematch_diag_enabled(m: &mut GrindM<'_>) -> Res<bool> {
     Ok(m.inner().ctx().ematch_diag())
 }
 
 /// `getTarget? e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.getTarget?", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
 pub fn get_target_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Expr>> {
     Ok(g.with_state(|goal| goal_get_target_q(goal, e)))
 }
 
-/// `throwNonInternalizedExpr e`.
-pub fn throw_non_internalized_expr<T>(m: &mut MetaM<'_>, e: &Expr) -> Res<T> {
-    crate::meta::synth_instance::throw_error(
-        m,
-        m!(
-            "internal `grind` error, term has not been internalized",
-            indent_expr(e)
-        ),
-    )
-}
-
 /// `MVarId.assignFalseProof mvarId falseProof`: the goal closed by a proof of `False` (marked
 /// with an expected-type hint when the goal is `False`).
-#[lean_obj::lean_export("Lean.MVarId.assignFalseProof", boxed)]
 pub fn mvar_id_assign_false_proof(
     m: &mut MetaM<'_>,
     mvar_id: MVarId,
@@ -134,7 +123,6 @@ pub fn mvar_id_assign_false_proof(
 
 /// `closeGoal falseProof`: the goal marked inconsistent and closed by `falseProof` (unless
 /// already assigned).
-#[lean_obj::lean_export("Lean.Meta.Grind.closeGoal", boxed)]
 pub fn close_goal(g: &mut GoalM<'_>, false_proof: Expr) -> Res<()> {
     mark_as_inconsistent(g)?;
     let mvar_id = get_goal(g).mvar_id().clone();
@@ -145,7 +133,6 @@ pub fn close_goal(g: &mut GoalM<'_>, false_proof: Expr) -> Res<()> {
 }
 
 /// `internalizeLocalDecl localDecl`.
-#[lean_obj::lean_export("Lean.Meta.Grind.internalizeLocalDecl", boxed)]
 pub fn internalize_local_decl(g: &mut GoalM<'_>, local_decl: LocalDecl) -> Res<()> {
     let e = crate::data::vocab::local_context::to_expr(local_decl);
     let e = crate::sym::sym_m::share_common(sym(g), e)?;
@@ -154,7 +141,6 @@ pub fn internalize_local_decl(g: &mut GoalM<'_>, local_decl: LocalDecl) -> Res<(
 }
 
 /// `getExtTheorems type`: the extensionality theorems of `type` (cached per goal).
-#[lean_obj::lean_export("Lean.Meta.Grind.getExtTheorems", boxed)]
 pub fn get_ext_theorems(g: &mut GoalM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> {
     if !(config(g).ext() || config(g).ext_all()) {
         return Ok(LArray::new());
@@ -197,7 +183,6 @@ pub fn get_ext_theorems(g: &mut GoalM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
 }
 
 /// `propagateUp e`: the `propagateUp` method on `e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateUp", boxed)]
 pub fn propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let f = g.inner().ctx().propagate_up().clone();
     lean_obj::closure::Closure::cast_ref(&f)
@@ -207,7 +192,6 @@ pub fn propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `propagateDown e`: the `propagateDown` method on `e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.propagateDown", boxed)]
 pub fn propagate_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let f = g.inner().ctx().propagate_down().clone();
     lean_obj::closure::Closure::cast_ref(&f)
@@ -246,7 +230,6 @@ impl slean_rt::containers::key::KeyOps for CongrKeyOps {
 
 /// `mkHCongrWithArity f numArgs`: the congruence theorem for `numArgs`-ary applications of `f`
 /// (cached per run, for a constant from its declaration when possible).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkHCongrWithArity", boxed, red_arg(x0, x1, x4 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn mk_hcongr_with_arity(
     m: &mut GrindM<'_>,
     f: Expr,
@@ -369,40 +352,6 @@ pub fn goal_mk_aux_mvar(
     })
 }
 
-/// `Goal.admit goal`.
-pub fn goal_admit(
-    m: &mut MetaM<'_>,
-    goal: &lean_types::lean::meta::tactic::grind::types::Goal,
-) -> Res<()> {
-    crate::meta::tactic_util::exports::admit(m, goal.mvar_id().clone(), true).map(|_| ())
-}
-
-/// `SplitSource.toMessageData`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.SplitSource.toMessageData")]
-pub fn entry_split_source_to_message_data(
-    s: lean_types::lean::meta::tactic::grind::types::SplitSource,
-) -> lean_types::lean::message::MessageData {
-    split_source_to_message_data(&s)
-}
-
-/// `Goal.mkAuxMVar`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.mkAuxMVar", boxed)]
-pub fn entry_goal_mk_aux_mvar(
-    m: &mut MetaM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-) -> Res<MVarId> {
-    goal_mk_aux_mvar(m, &goal)
-}
-
-/// `Goal.admit`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.admit", boxed)]
-pub fn entry_goal_admit(
-    m: &mut MetaM<'_>,
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-) -> Res<()> {
-    goal_admit(m, &goal)
-}
-
 /// `Expr.isTrue e`: `e.cleanupAnnotations` is the constant `True`.
 pub(crate) fn expr_is_true(e: &Expr) -> bool {
     match e.view() {
@@ -423,43 +372,6 @@ pub(crate) fn expr_is_false(e: &Expr) -> bool {
         }
         _ => false,
     }
-}
-
-/// `withoutModifyingState x` (`Types.lean`): `x` with an empty `toProcess`, the goal restored
-/// afterwards (`try … finally`).
-pub fn without_modifying_state<R>(
-    g: &mut GoalM<'_>,
-    x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
-) -> Res<R> {
-    use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
-    let saved = get_goal(g);
-    crate::grind::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
-    });
-    let r = x(g);
-    g.state().update(move |_| saved);
-    r
-}
-
-/// `withoutModifyingState`'s C entry signature (`x` a Lean `GoalM α`).
-#[lean_obj::lean_export("Lean.Meta.Grind.withoutModifyingState", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_without_modifying_state(g: &mut GoalM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    without_modifying_state(g, move |g| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(g, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
-}
-
-/// `withCheapCasesOnly k` (`Types.lean`): `k` with `cheapCases := true` in the grind context.
-#[lean_obj::lean_export("Lean.Meta.Grind.withCheapCasesOnly", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_with_cheap_cases_only(m: &mut GrindM<'_>, k: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    use lean_types::lean::meta::tactic::grind::types::ContextApi;
-    let ctx = m.inner().ctx().clone().with_cheap_cases(true);
-    let mut m2 = m.map_inner(|gctx| gctx.rebind(&ctx));
-    lean_obj::closure::Closure::cast_ref(&k)
-        .call(&mut m2, vec![])
-        .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -508,17 +420,6 @@ pub fn methods_ref_pointed() -> lean_obj::Obj {
     lean_obj::Obj::boxed(0)
 }
 
-/// `MethodsRef.toMethods m` (private, `Types.lean`): `unsafe unsafeCast m`, the same object.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.MethodsRef.toMethods",
-    boxed
-)]
-pub fn methods_ref_to_methods(
-    m: &lean_obj::Obj,
-) -> lean_types::lean::meta::tactic::grind::types::Methods {
-    lean_types::lean::meta::tactic::grind::types::Methods::from_obj(m.clone())
-}
-
 /// `emptySC` (private, `Types.lean`): `ShareCommon.State.mk _` over `ShareCommon.objectFactory`
 /// (`State.mk` is implemented by `mkStateImpl`), built once.
 #[lean_obj::lean_export(
@@ -542,8 +443,6 @@ pub fn empty_sc() -> lean_obj::Obj {
 lean_obj::import! {
     pap fn congr_key_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCongrTheoremCacheKey___lam__0___boxed" / 2;
     pap fn congr_key_hash_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableCongrTheoremCacheKey___lam__0___boxed" / 1;
-    pap fn split_info_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_SplitInfo_beq___boxed" / 2;
-    pap fn split_info_hash_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_SplitInfo_hash___boxed" / 1;
 }
 
 /// `instBEqCongrTheoremCacheKey`'s `beq a b := isSameExpr a.f b.f && a.numArgs == b.numArgs`.
@@ -581,6 +480,7 @@ pub fn inst_hashable_congr_theorem_cache_key() -> lean_obj::Obj {
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(congr_key_hash_closure()));
     V.get().clone()
 }
+<<<<<<< branch
 
 /// `instBEqSplitInfo` (`beq := SplitInfo.beq`).
 #[lean_obj::lean_export(
@@ -871,3 +771,28 @@ pub fn is_interpreted(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
     }
     Ok(false)
 }
+||||||| base
+
+/// `instBEqSplitInfo` (`beq := SplitInfo.beq`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instBEqSplitInfo",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
+pub fn inst_beq_split_info() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_beq_closure()));
+    V.get().clone()
+}
+
+/// `instHashableSplitInfo` (`hash := SplitInfo.hash`).
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.instHashableSplitInfo",
+    module = "Lean.Meta.Tactic.Grind.Types"
+)]
+pub fn inst_hashable_split_info() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(split_info_hash_closure()));
+    V.get().clone()
+}
+=======
+>>>>>>> main

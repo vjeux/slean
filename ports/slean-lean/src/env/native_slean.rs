@@ -1,10 +1,10 @@
 //! spec 017 FR44, FR54 (DEC-9): modules read from `.slean` files, slean's packs: for each module,
-//! in the search-path directory `findOLean` resolved it to,
-//! - (a) a package pack of the directory (`lib/lean/core.slean`, a CDN install's), when it holds
-//!   the module;
-//! - (b) the module's own `<dir>/M.slean`, a module pack (`lean -o M.slean`), when its `.olean` does
-//!   not exist;
-//! - (c) its `.olean` files, as before.
+//! in the search-path directory `findOLean` resolved it to (`slean_pack::held::own_by`'s order),
+//! - (a) its `.olean` files, when they are there;
+//! - (b) the module's own `<dir>/M.slean`, a module pack (`lean -o M.slean`); none when that file
+//!   holds nothing (a build of the module that failed);
+//! - (c) a package pack of the directory (`lib/lean/core.slean`, a CDN install's), when it holds
+//!   the module.
 //!
 //! A module read from a pack is built from its rows ([`crate::env::pack_read`]): nothing is mapped
 //! from a region file and nothing is written beside the project's files. `SLEAN_PACK=0`
@@ -18,9 +18,9 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
+use slean_pack::held::Own;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 
@@ -28,21 +28,56 @@ type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 /// program linked against slean's `libleanshared`).
 pub fn install_pack_hooks() {
     slean_rt::io::set_virtual_file_hook(virtual_file);
+    slean_rt::io::set_virtual_bytes_hook(|path| Some(hash_file(path)?.0));
 }
 
 /// slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a module part file the
-/// file system lacks that a package pack holds (`pack_read::part_holder`, spec 017 FR45, FR54): a
-/// regular file of size 0 (the pack keeps no part file's bytes) with the pack's modification time.
+/// file system lacks that a pack holds now, the module's own or a package's
+/// (`slean_pack::adapter::held_part_pack`, spec 017 FR45, FR54): a regular file of size 0 (the pack
+/// keeps no part file's bytes) with the pack's modification time. So too of the `.hash` files Lake
+/// leaves beside the parts ([`hash_file`]).
 fn virtual_file(path: &[u8], _need_size: bool) -> Option<slean_rt::io::VirtualFile> {
-    let path = Path::new(std::str::from_utf8(path).ok()?);
-    let pack = crate::env::pack_read::part_holder(path)?;
-    let mtime = std::fs::metadata(&pack).ok()?.modified().ok()?;
-    let d = mtime.duration_since(std::time::UNIX_EPOCH).ok()?;
+    let (size, (mtime_sec, mtime_nsec)) = match hash_file(path) {
+        Some((text, mtime)) => (text.len() as u64, mtime),
+        None => {
+            let pack = slean_pack::adapter::held_part_pack(&absolute(path)?)?;
+            (0, modified(&pack)?)
+        }
+    };
     Some(slean_rt::io::VirtualFile {
-        size: 0,
-        mtime_sec: d.as_secs() as i64,
-        mtime_nsec: d.subsec_nanos(),
+        size,
+        mtime_sec,
+        mtime_nsec,
     })
+}
+
+/// The path a program gives a file, in the session's directory when it is relative. (Lake's records
+/// are found by the build directory their path goes through.)
+fn absolute(path: &[u8]) -> Option<PathBuf> {
+    let path = Path::new(std::str::from_utf8(path).ok()?);
+    std::path::absolute(crate::env::fs_view::resolve_path(path)).ok()
+}
+
+/// The modification time of `file`.
+fn modified(file: &Path) -> Option<(i64, u32)> {
+    let mtime = std::fs::metadata(file).ok()?.modified().ok()?;
+    Some(slean_pack::lake_traces::mtime_of(mtime))
+}
+
+/// spec 017 FR45: the text and the time of the `.hash` file at `path` that stock Lake would have left
+/// beside an artifact of a module it built, when a pack holds the module: a part's hash is in the
+/// pack (`slean_pack::adapter::held_hash_file`), another artifact's (the `.ilean`'s, a `.c`'s) among
+/// Lake's records. TorchLean names the proofs it keeps by its imports' `.olean.hash` files and leaves
+/// out those it does not find: with only the parts to be found, an edit of an import would have kept
+/// the proofs from before it.
+fn hash_file(path: &[u8]) -> Option<(Vec<u8>, (i64, u32))> {
+    let path = absolute(path.ends_with(b".hash").then_some(path)?)?;
+    let artifact = Path::new(path.to_str()?.strip_suffix(".hash")?);
+    if let Some((pack, hash)) = slean_pack::adapter::held_hash_file(artifact) {
+        return Some((format!("{hash:016x}").into_bytes(), modified(&pack)?));
+    }
+    let record = slean_pack::lake_traces::get_now(&path)?;
+    Some((record.data, record.mtime))
 }
 
 /// spec 017 FR54: the parts of module `m`, whose `.olean` `findOLean` resolved to `m_file`, from a
@@ -53,34 +88,14 @@ pub fn read_package_held(
     ir: bool,
     limit: usize,
 ) -> Option<Result<Parts, IoError>> {
-    // Nothing to do (no string built, no lookup) when no search-path directory has a package pack,
-    // as with a toolchain of `.olean` files: every module of every import comes here.
-    static ANY_PACK: OnceLock<bool> = OnceLock::new();
-    let any = *ANY_PACK.get_or_init(|| {
-        crate::data::util::path::search_path_dirs()
-            .iter()
-            .any(|d| !crate::env::pack_read::package_packs(Path::new(d)).is_empty())
-    });
-    if !any {
-        return None;
-    }
     let olean = m_file.to_string();
-    // `SLEAN_PACK=0`: the module's `.olean`, when it exists, wins over the pack.
-    if crate::env::module_data::olean_forced()
-        && crate::env::fs_view::exists(Path::new(olean.as_str()))
-    {
-        return None;
-    }
-    // spec 017 DEC-12: the module's own `.slean` beside the package pack (an installed package's
-    // module edited in place) overrides it
-    if crate::env::pack_read::is_pack_file(&Path::new(olean.as_str()).with_extension("slean")) {
+    // spec 017 DEC-12: a module whose own files are there is none of the package pack's
+    if crate::env::pack_read::own_files(Path::new(olean.as_str())) != Own::Unsaid {
         return None;
     }
     let dir = search_dir(m, olean.as_str())?;
     let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
-    if !ir {
-        slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()));
-    }
+    slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()), ir);
     Some(parts)
 }
 
@@ -132,9 +147,7 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
         return None;
     }
     note_held(&own);
-    if !ir {
-        slean_olean_abi::externs::note_olean_read(&olean);
-    }
+    slean_olean_abi::externs::note_olean_read(&olean, ir);
     Some(crate::env::pack_read::read_parts(&own, ir, limit))
 }
 
@@ -146,22 +159,19 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
 pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
     let olean = m_file.to_string();
     let olean = Path::new(olean.as_str());
-    if olean.exists() {
-        return m_file.clone();
-    }
-    let own = olean.with_extension("slean");
-    if crate::env::pack_read::is_pack_file(&own) {
-        return FilePath::mk(lean_obj::LString::new(&own.to_string_lossy()));
-    }
-    // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
-    if let Some(p) = crate::env::pack_read::holder_of(olean) {
-        return FilePath::mk(lean_obj::LString::new(&p.to_string_lossy()));
-    }
-    m_file.clone()
+    let pack = match crate::env::pack_read::own_files(olean) {
+        Own::Pack(own) => Some(own),
+        Own::Apart => None,
+        // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
+        Own::Unsaid => crate::env::pack_read::holder_of(olean),
+    };
+    pack.map_or_else(
+        || m_file.clone(),
+        |p| FilePath::mk(lean_obj::LString::new(&p.to_string_lossy())),
+    )
 }
 
-/// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
-/// in `.slean`): its path.
+/// The `.slean` or store `--setup` names for the module (its import artifacts' first path), if any.
 pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
     let p = first?.to_string();
     p.as_str()
@@ -169,16 +179,19 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
         .then(|| PathBuf::from(p.as_str()))
 }
 
+/// spec 015 FR4: notes that the import read module `m` from `first`, the first file its setup names.
+pub fn note_artifact(m: &Name, first: Option<&FilePath>) {
+    if let (Some(m), Some(f)) = (dotted(m), first) {
+        slean_olean_abi::externs::note_artifact_read(Path::new(f.to_string().as_str()), &m);
+    }
+}
+
 /// spec 017 FR44: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)
-/// from the `.slean` `--setup` names for it (a module pack, or a package pack holding it): as many
-/// as the import artifacts list (Lake writes the lists it writes for `.olean` files, each path the
-/// module's `.slean`: a plain import of a `module` reads no private part).
+/// from the `.slean` `--setup` names for it (its module pack or a package pack): as many as the
+/// import artifacts list (a plain import of a `module` reads no private part).
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let name = dotted(m).unwrap_or_default();
-    // spec 035 FR22: a package pack (a CDN install's) holding the module, which Lake names as the
-    // artifact of a module it holds: its header read once while the file is unchanged (a header
-    // names its package's pack for each part of each import it holds, Mathlib's 9,117 modules
-    // twice each; spec 044 FR22)
+    // spec 035 FR22, spec 044 FR22: a package pack, its header read once while it is unchanged
     if crate::env::pack_read::is_package_pack(slean) {
         let dir = slean.parent().unwrap_or(Path::new(""));
         return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {
@@ -219,10 +232,22 @@ pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Part
     }
 }
 
-/// spec 017 FR46: saves `data` (`saveModuleData path key data`'s region) in a `.slean` at `path`, a
-/// module pack of the one part (the REPL's pickles); written under a temporary name and renamed
-/// into place.
-pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoError> {
+/// spec 017 FR46: saves the value `data` (a REPL's pickle) in a `.slean` at `path`, a module pack of the
+/// one part: a module of no constants with one extension's entry, `data` (a pack holds modules, and
+/// refuses any other value's region); written under a temporary name and renamed into place.
+pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), IoError> {
+    use lean_obj::LArray;
+    use lean_types::ProdApi as _;
+    let entry = Prod::new(key.clone(), LArray::from_vec(vec![data]));
+    let none = || LArray::from_vec(vec![]);
+    let data = lean_types::compat::module_data_mk(
+        false,
+        LArray::from_vec(vec![]),
+        none(),
+        LArray::from_vec(vec![]),
+        none(),
+        LArray::from_vec(vec![entry]),
+    );
     let fail = |m: String| {
         crate::env::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
     };
@@ -230,7 +255,7 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     let olean = path.with_extension("olean");
     let fname = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
     let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
-        crate::env::module_data::save_module_data(&fname, key, data)
+        crate::env::module_data::save_module_data_own(&fname, key, &data)
     });
     saved?;
     let (_, bytes) = captured
@@ -247,72 +272,110 @@ pub fn save_object(path: &Path, key: &Name, data: &ModuleData) -> Result<(), IoE
     std::fs::rename(&tmp, path).map_err(|e| fail(e.to_string()))
 }
 
-/// spec 017 FR46: the one part a `.slean` module pack at `path` holds (what [`save_object`] wrote),
-/// read as `readModuleData` reads a file: built from the pack's rows, nothing written.
-pub fn read_object(path: &Path) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
+/// spec 017 FR46: the value [`save_object`] wrote at `path`, built from the pack's rows, nothing written,
+/// and the region that holds it.
+pub fn read_object(path: &Path) -> Result<(lean_obj::Obj, CompactedRegion), IoError> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
     let parts = crate::env::pack_read::read_parts(path, false, 1)?;
-    parts.iter().next().cloned().ok_or_else(|| {
+    let value = |part: &Prod<ModuleData, CompactedRegion>| {
+        let entry = part
+            .fst()
+            .entries()
+            .iter()
+            .next()?
+            .snd()
+            .iter()
+            .next()?
+            .clone();
+        Some((entry, part.snd().clone()))
+    };
+    parts.iter().next().and_then(value).ok_or_else(|| {
         crate::env::module_data::user_error(&format!(
-            "failed to read '{}': no module data",
+            "failed to read '{}': it holds no value",
             path.display()
         ))
     })
 }
 
-/// spec 017 FR48 tier 2: the proof-term cache entries of the modules this process elaborates, by
-/// main module (perf-meta's elaboration adds them as each theorem's proof is stored, from the
-/// commands' linter tasks; `lean -o M.slean` stores them in the module's `.slean`).
-fn proof_entries() -> &'static std::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>> {
-    static E: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>>> =
-        std::sync::OnceLock::new();
-    E.get_or_init(Default::default)
-}
+/// spec 017 FR48 tier 2: the proof-term cache entries of the module the bound session elaborates
+/// (perf-meta's elaboration adds them as each theorem's proof is stored, from the commands' linter
+/// tasks; `lean -o M.slean` stores them in the module's `.slean`). Each run's own (spec 044 FR3): runs
+/// of one process may elaborate two packages' modules of one name at once.
+static PROOF_ENTRIES: lean_obj::session::SessionLocal<
+    crate::sync::Mutex<Vec<([u8; 32], Vec<u8>)>>,
+> = lean_obj::session::SessionLocal::new();
 
-/// spec 017 FR48 tier 2: adds proof-term cache entries (a key and its blob) to those the module
-/// `main` (its dotted name) stores when written as a `.slean`.
-pub fn add_proof_entries(main: &str, entries: Vec<([u8; 32], Vec<u8>)>) {
-    proof_entries()
+/// spec 017 FR48 tier 2: adds proof-term cache entries (a key and its blob) to those the bound
+/// session's module stores when written as a `.slean`.
+pub fn add_proof_entries(entries: Vec<([u8; 32], Vec<u8>)>) {
+    PROOF_ENTRIES
+        .get()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .entry(main.to_owned())
-        .or_default()
         .extend(entries);
 }
 
-/// spec 017 FR62: the `.ilean` of each module this process elaborates and writes as a `.slean`, by
-/// the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores it in the module's
-/// `.slean`, not a file of its own): runs writing two packages' modules of one name at once each
-/// take their own (Lake's tests "identical providers", "similar providers").
-fn ileans() -> &'static std::sync::Mutex<HashMap<String, Vec<u8>>> {
-    static E: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Vec<u8>>>> =
-        std::sync::OnceLock::new();
+/// spec 017 FR69: set (to `1`) by Lake for a module's `lean -o M.slean -c M.c`, whose C then goes into
+/// the `.slean`, Lake writing the file for a target that asks for it. A run anyone else asks for
+/// writes the file `-c` names.
+pub const C_IN_SLEAN: &str = "SLEAN_INTERNAL_C_IN_SLEAN";
+
+/// Whether Lake asked for that ([`C_IN_SLEAN`]) in the bound session's run (spec 044 FR8: a session's
+/// own variable first, as a Lake worker runs several modules' `lean` in one process).
+pub(crate) fn c_in_slean() -> bool {
+    match slean_rt::session::env_var(C_IN_SLEAN) {
+        Some(v) => v.is_some_and(|v| !v.is_empty()),
+        None => std::env::var_os(C_IN_SLEAN).is_some_and(|v| !v.is_empty()),
+    }
+}
+
+/// Which text of its own a module written as a `.slean` keeps there ([`put_text`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum ModuleText {
+    /// spec 017 FR62: its `.ilean`'s JSON.
+    Ilean,
+    /// spec 017 FR69: its C.
+    C,
+}
+
+type ModuleTexts = HashMap<(String, ModuleText), Vec<u8>>;
+
+/// spec 017 FR62, FR69: the `.ilean` and the C of each module this process elaborates and writes as
+/// a `.slean`, by the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores the first
+/// in the module's `.slean`, not in a file of its own, and Lake's runs the second, [`C_IN_SLEAN`]):
+/// runs writing two packages' modules of one name at once each take their own (Lake's tests
+/// "identical providers", "similar providers").
+fn texts() -> &'static crate::sync::Mutex<ModuleTexts> {
+    static E: crate::sync::OnceLock<crate::sync::Mutex<ModuleTexts>> = crate::sync::OnceLock::new();
     E.get_or_init(Default::default)
 }
 
-/// spec 017 FR62: the `.ilean` (its JSON) the module written as the `.slean` at `stem` (its path
-/// less the extension) stores.
-pub(crate) fn put_ilean(stem: &str, json: Vec<u8>) {
-    ileans()
+/// The text `kind` the module written as the `.slean` at `stem` (its path less the extension)
+/// stores.
+pub(crate) fn put_text(stem: &str, kind: ModuleText, text: Vec<u8>) {
+    texts()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(stem.to_owned(), json);
+        .insert((stem.to_owned(), kind), text);
 }
 
-/// The `.ilean` put for the `.slean` at `stem`, taken (`write_module_slean`).
-pub(crate) fn take_ilean(stem: &str) -> Option<Vec<u8>> {
-    ileans()
+/// The text put for the `.slean` at `stem`, taken (`write_module_slean`).
+pub(crate) fn take_text(stem: &str, kind: ModuleText) -> Option<Vec<u8>> {
+    texts()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .remove(stem)
+        .remove(&(stem.to_owned(), kind))
 }
 
-/// The proof-term cache entries added for the module `main`, taken (`write_module_slean`).
-pub(crate) fn take_proof_entries(main: &str) -> Vec<([u8; 32], Vec<u8>)> {
-    proof_entries()
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .remove(main)
-        .unwrap_or_default()
+/// The proof-term cache entries added in the bound session, taken (`write_module_slean`).
+pub fn take_proof_entries() -> Vec<([u8; 32], Vec<u8>)> {
+    std::mem::take(
+        &mut *PROOF_ENTRIES
+            .get()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()),
+    )
 }
 
 /// The module packs this process read modules from.
@@ -329,8 +392,8 @@ struct ProofIndex {
     keys: HashMap<[u8; 32], u32>,
 }
 
-fn proof_index() -> &'static std::sync::Mutex<ProofIndex> {
-    static F: std::sync::OnceLock<std::sync::Mutex<ProofIndex>> = std::sync::OnceLock::new();
+fn proof_index() -> &'static crate::sync::Mutex<ProofIndex> {
+    static F: crate::sync::OnceLock<crate::sync::Mutex<ProofIndex>> = crate::sync::OnceLock::new();
     F.get_or_init(Default::default)
 }
 
@@ -386,7 +449,7 @@ pub(crate) fn components(m: &Name) -> Option<Vec<String>> {
     Some(parts)
 }
 
-/// A module name's components, unescaped, joined with `.`.
+/// A module name's key ([`slean_base::modname::join`] of its components: `Fc.Arxiv.«2607.27197»`).
 pub(crate) fn dotted(m: &Name) -> Option<String> {
-    components(m).map(|p| p.join("."))
+    components(m).map(|p| slean_base::modname::join(&p))
 }

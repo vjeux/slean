@@ -46,7 +46,8 @@ pub fn nat(n: usize) -> Nat {
     Nat::small(n)
 }
 
-/// A `Nat` that is an index or a size (Lean's `Nat`s here are always small).
+/// A `Nat` as a count of arguments or a position among them: one that fits no machine word is past
+/// them all.
 pub fn small(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
@@ -200,9 +201,9 @@ pub fn consume_mdata(e: &Expr) -> &Expr {
     e
 }
 
-/// `default : Expr` (`Expr.bvar 0`).
+/// `default : Expr`.
 pub fn default_expr() -> Expr {
-    Expr::bvar(Nat::small(0))
+    crate::data::vocab::expr_consts::inst_inhabited_expr()
 }
 
 /// `e.hasExprMVar`.
@@ -516,7 +517,7 @@ pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
 pub fn depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> R<bool> {
     // Directly on the state's metavariable context (the monad-generic entry ran a `MetaM` action
     // through the `Monad` dictionary per call).
-    crate::meta::expr_def_eq::expr_depends_on(m, e, fvar)
+    crate::meta::depends_on::expr_depends_on(m, e, fvar)
 }
 
 /// `(← getEnv).find? n`.

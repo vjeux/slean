@@ -596,10 +596,7 @@ fn core_with_exporting<T>(
 /// `unfoldDeclsFrom biggerEnv e`: the definitions and theorems of `e` missing from the current
 /// environment unfolded from `biggerEnv` (not exporting), under `withoutModifyingEnv`.
 pub fn unfold_decls_from(m: &mut CoreM<'_>, bigger_env: Environment, e: &Expr) -> CoreResult<Expr> {
-    let saved = m.env();
-    let r = unfold_decls_from_core(m, bigger_env, e);
-    m.modify_env(|_| saved);
-    r
+    crate::env::monad_env::without_modifying_env(m, |m| unfold_decls_from_core(m, bigger_env, e))
 }
 
 fn unfold_decls_from_core(
@@ -687,7 +684,6 @@ pub fn unfold_if_arg_is_app_of(
 pub mod exports {
 
     /// `Lean.Meta.unfoldDeclsFrom`.
-    #[lean_obj::lean_export("Lean.Meta.unfoldDeclsFrom", boxed)]
     pub fn unfold_decls_from(
         m: &mut CoreM<'_>,
         bigger_env: Environment,
@@ -696,7 +692,6 @@ pub mod exports {
         super::unfold_decls_from(m, bigger_env, &e)
     }
     /// `Lean.Meta.unfoldIfArgIsAppOf`.
-    #[lean_obj::lean_export("Lean.Meta.unfoldIfArgIsAppOf", boxed)]
     pub fn unfold_if_arg_is_app_of(
         m: &mut CoreM<'_>,
         fn_names: LArray<Name>,
@@ -704,14 +699,6 @@ pub mod exports {
         e: Expr,
     ) -> CoreResult<Expr> {
         super::unfold_if_arg_is_app_of(m, &fn_names, &num_section_vars, &e)
-    }
-    /// `unfoldIfArgIsAppOf.isInterestingArg`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Transform.0.Lean.Meta.unfoldIfArgIsAppOf.isInterestingArg",
-        boxed
-    )]
-    pub fn is_interesting_arg(fn_names: &LArray<Name>, num_section_vars: &Nat, a: Expr) -> bool {
-        super::is_interesting_arg(fn_names, num_section_vars, &a)
     }
     use super::*;
 
@@ -732,17 +719,14 @@ pub mod exports {
         super::zeta_reduce(m, &e, zeta_delta, zeta_have, beta)
     }
     /// `Lean.Meta.zetaDeltaFVars`.
-    #[lean_obj::lean_export("Lean.Meta.zetaDeltaFVars", boxed)]
     pub fn zeta_delta_fvars(m: &mut MetaM<'_>, e: Expr, fvars: LArray<FVarId>) -> MetaResult<Expr> {
         super::zeta_delta_fvars(m, &e, &fvars)
     }
     /// `Lean.Meta.eraseInaccessibleAnnotations`.
-    #[lean_obj::lean_export("Lean.Meta.eraseInaccessibleAnnotations", boxed)]
     pub fn erase_inaccessible_annotations(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
         super::erase_inaccessible_annotations(m, &e)
     }
     /// `Lean.Meta.erasePatternRefAnnotations`.
-    #[lean_obj::lean_export("Lean.Meta.erasePatternRefAnnotations", boxed)]
     pub fn erase_pattern_ref_annotations(m: &mut CoreM<'_>, e: Expr) -> CoreResult<Expr> {
         super::erase_pattern_ref_annotations(m, &e)
     }

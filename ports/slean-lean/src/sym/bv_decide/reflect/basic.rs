@@ -443,10 +443,8 @@ use lean_types::monad::LemmaM;
 
 /// `LemmaM.addLemma lemma`.
 pub fn lemma_add_lemma(m: &mut LemmaM<'_>, lemma: SatAtBVLogical) {
-    m.state().update(|s| {
-        let lemmas = s.lemmas().clone().push(lemma);
-        s.with_lemmas(lemmas)
-    });
+    m.state()
+        .update(|s| s.update_lemmas(|lemmas| lemmas.push(lemma)));
 }
 
 /// `LemmaM.resetLemmas`.
@@ -986,6 +984,7 @@ pub fn modify_theory_state(
     });
 }
 
+<<<<<<< branch
 /// `ReifyM.getHyps`: the hypotheses being reflected.
 pub fn get_hyps(
     m: &mut ReifyM<'_>,
@@ -994,6 +993,17 @@ pub fn get_hyps(
     m.ctx().hypotheses().clone()
 }
 
+||||||| base
+/// `ReifyM.getHyps`: the hypotheses being reflected.
+pub fn get_hyps(
+    m: &mut ReifyM<'_>,
+) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
+    m.ctx().hypotheses().clone()
+}
+
+=======
+>>>>>>> main
 /// `ReifyM.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`
 /// (src/Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean), its export: both proofs when either is
 /// present, the missing one `mkFRefl fst` or `mkSRefl snd`; none when both are missing. (Written

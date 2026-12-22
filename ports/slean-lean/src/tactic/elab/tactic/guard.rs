@@ -234,19 +234,17 @@ pub fn eval_guard_target(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     })
 }
 
-/// `evalGuardHyp`: `guard_hyp h : ty := val` (tactic and conv).
+/// `evalGuardHyp`: `guard_hyp $h $[$c $ty]? $[$eq $val]?` (tactic and conv).
 pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !(syntax::is_node_of(stx, KIND_GUARD_HYP.get(), 4)
-        || syntax::is_node_of(stx, KIND_GUARD_HYP_CONV.get(), 4))
-    {
+    let (true, Some(ty_group), Some(val_group)) = (
+        syntax::is_of_kind(stx, KIND_GUARD_HYP.get())
+            || syntax::is_of_kind(stx, KIND_GUARD_HYP_CONV.get()),
+        syntax::match_optional(&syntax::arg(stx, 2), 2),
+        syntax::match_optional(&syntax::arg(stx, 3), 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
-    let h = syntax::arg(stx, 1);
-    let ty_group = syntax::arg(stx, 2);
-    let val_group = syntax::arg(stx, 3);
-    let opt_pair = |g: &Syntax| -> Option<(Syntax, Syntax)> {
-        (syntax::num_args(g) == 2).then(|| (syntax::arg(g, 0), syntax::arg(g, 1)))
     };
+    let h = syntax::arg(stx, 1);
     with_main_context(t, |t| {
         let fvar_id = get_fvar_id(t, &h)?;
         let lctx = meta(t).lctx().clone();
@@ -268,7 +266,8 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             } => (r#type.clone(), (!nondep).then(|| value.clone())),
             _ => unreachable!(),
         };
-        if let Some((c, p)) = opt_pair(&ty_group) {
+        if let Some(g) = ty_group {
+            let (c, p) = (syntax::arg(&g, 0), syntax::arg(&g, 1));
             let Some(mk) = to_match_kind(&c, "colon") else {
                 return throw_unsupported_syntax();
             };
@@ -286,7 +285,7 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 return throw_error(meta(t), msg);
             }
         }
-        match (dval, opt_pair(&val_group)) {
+        match (dval, val_group) {
             (None, Some(_)) => {
                 let msg = m!("`", h.clone(), "` is not a let binding");
                 throw_error(meta(t), msg)
@@ -295,7 +294,8 @@ pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 let msg = m!("`", h.clone(), "` is a let binding");
                 throw_error(meta(t), msg)
             }
-            (Some(hval), Some((eq, val))) => {
+            (Some(hval), Some(g)) => {
+                let (eq, val) = (syntax::arg(&g, 0), syntax::arg(&g, 1));
                 let Some(mk) = to_match_kind(&eq, "colonEq") else {
                     return throw_unsupported_syntax();
                 };
@@ -350,8 +350,8 @@ pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> 
                 // `DefinitionSafety.safe`
                 let v = eval_expr(t.inner_mut(), bool_c, e.clone(), 1, false)?;
                 if v.unbox() != Some(1) {
-                    return crate::tactic::meta::tactic::util::throw_error(
-                        t.inner_mut(),
+                    return crate::core::rt::monad_env::throw_error(
+                        t,
                         m!(
                             "Expression",
                             crate::core::rt::message::indent_expr(&e),
@@ -399,8 +399,8 @@ pub fn eval_guard_expr_cmd(
                 return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
             };
             if !elab_and_eval_match_kind(t, mk, r, p)? {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    t.inner_mut(),
+                return crate::core::rt::monad_env::throw_error(
+                    t,
                     m!(
                         "Failed: `",
                         crate::core::rt::message::of_syntax(r),
@@ -422,88 +422,6 @@ pub fn eval_guard_expr_cmd(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
-
-    fn mk_of_lean(mk: &lean_types::lean::elab::tactic::guard::MatchKind) -> MatchKind {
-        use lean_types::lean::elab::tactic::guard::MatchKindView;
-        match mk.view() {
-            MatchKindView::Syntactic => MatchKind::Syntactic,
-            MatchKindView::DefEq { red } => MatchKind::DefEq(red),
-            _ => MatchKind::AlphaEq,
-        }
-    }
-
-    fn mk_to_lean(mk: MatchKind) -> lean_types::lean::elab::tactic::guard::MatchKind {
-        use lean_types::lean::elab::tactic::guard::{MatchKind as L, MatchKindApi};
-        match mk {
-            MatchKind::Syntactic => L::syntactic(),
-            MatchKind::DefEq(red) => L::def_eq(red),
-            MatchKind::AlphaEq => L::alpha_eq(),
-        }
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.MatchKind.isEq", boxed)]
-    pub fn match_kind_is_eq(
-        m: &mut MetaM<'_>,
-        a: Expr,
-        b: Expr,
-        mk: &lean_types::lean::elab::tactic::guard::MatchKind,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::match_kind_is_eq(m, mk_of_lean(mk), &a, &b)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.MatchKind.toStringDescr", boxed)]
-    pub fn match_kind_to_string_descr(
-        mk: &lean_types::lean::elab::tactic::guard::MatchKind,
-    ) -> lean_obj::LString {
-        crate::tactic::init_ports();
-        lean_obj::LString::new(super::match_kind_descr(mk_of_lean(mk)))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.colon.toMatchKind")]
-    pub fn colon_to_match_kind(
-        stx: lean_types::init::prelude::TSyntax,
-    ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(
-            super::to_match_kind(&Syntax::from_obj(stx.into_obj()), "colon").map(mk_to_lean),
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.colonEq.toMatchKind")]
-    pub fn colon_eq_to_match_kind(
-        stx: lean_types::init::prelude::TSyntax,
-    ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(
-            super::to_match_kind(&Syntax::from_obj(stx.into_obj()), "colonEq").map(mk_to_lean),
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.equal.toMatchKind")]
-    pub fn equal_to_match_kind(
-        stx: lean_types::init::prelude::TSyntax,
-    ) -> lean_types::Option<lean_types::lean::elab::tactic::guard::MatchKind> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(
-            super::to_match_kind(&Syntax::from_obj(stx.into_obj()), "equal").map(mk_to_lean),
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.GuardExpr.elabAndEvalMatchKind", boxed)]
-    pub fn elab_and_eval_match_kind(
-        t: &mut TermM<'_>,
-        mk: lean_types::lean::elab::tactic::guard::MatchKind,
-        a: lean_types::init::prelude::TSyntax,
-        b: lean_types::init::prelude::TSyntax,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        let (a, b) = (
-            Syntax::from_obj(a.into_obj()),
-            Syntax::from_obj(b.into_obj()),
-        );
-        super::elab_and_eval_match_kind(t, mk_of_lean(&mk), &a, &b)
-    }
 
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.guardCmd",

@@ -22,6 +22,9 @@ pub const PROCESS_WIDE: &[&str] = &[
     // panic of any session would then end
     "-e",
     "--exitOnPanic",
+    // spec 014 FR31: the memory of the process, whatever else it runs
+    "--memory",
+    "-Dmax_memory",
 ];
 
 /// spec 043 FR8: the snapshot options, which the session server declines: a snapshot's closures
@@ -38,9 +41,12 @@ const SNAPSHOTS: &[&str] = &["--incr-load", "--incr-save"];
 /// modules), or that cannot be read (the `lean` the build then runs says why).
 pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
     if let Some(a) = argv.iter().find(|a| {
-        PROCESS_WIDE
-            .iter()
-            .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
+        // `-M 4096`, `-M4096`, `-D max_memory=4096`
+        a.starts_with("-M")
+            || a.starts_with("max_memory=")
+            || PROCESS_WIDE
+                .iter()
+                .any(|o| *a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
     }) {
         return Some(format!("{a} changes the process"));
     }

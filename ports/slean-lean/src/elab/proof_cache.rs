@@ -1,6 +1,7 @@
-//! spec 017 FR48 (DEC-8): a machine-local, content-addressed cache of theorem proof terms, on by
-//! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
-//! or `--no-proof-cache` turns it off; `SLEAN_TUNE=proof-cache-max-gb` bounds it, least recently
+//! spec 017 FR48 (DEC-8): a machine-local, content-addressed cache of theorem proof terms, off
+//! unless asked for (`dir`: `SLEAN_PROOF_CACHE=1`, or `SLEAN_PROOF_CACHE=<dir>`; not with
+//! `--no-proof-cache`): a hit gives the proof an earlier elaboration found, and does nothing else
+//! that elaboration did (a tactic may read a file or a variable, or write one); `SLEAN_TUNE=proof-cache-max-gb` bounds it, least recently
 //! used entries first; a body elaborated in under `SLEAN_TUNE=proof-cache-min-ms` is not stored;
 //! `SLEAN_LOG=proof-cache` writes one line per theorem to standard error,
 //! `SLEAN_LOG=proof-cache=<file>` appends it to that file: spec 007).
@@ -34,6 +35,7 @@
 //! already elaborated ([`forced_so_far`]). A REPL command whose answer reads its info trees
 //! (`allTactics`, `rootGoals`, `infotree`) turns the hits off ([`hits_option`]).
 
+use crate::compiler::lcnf::arena::simp::NameKey;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap, KVMapApi};
@@ -46,9 +48,9 @@ use lean_types::lean::expr::{
 };
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::{List, ListApi, Prod, ProdApi};
+use slean_base::sync::OnceLock;
 use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -119,10 +121,11 @@ pub fn disable() {
     DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// The cache directory, when the cache is on (spec 017 DEC-8): on by default in
-/// `$XDG_CACHE_HOME/slean/proofs` (else `~/.cache/slean/proofs`), `SLEAN_PROOF_CACHE=<dir>`
-/// elsewhere; off with `SLEAN_PROOF_CACHE=0` (`off`, `false`, empty), `--no-proof-cache`, inside
-/// `lake check`, or with a directory this process cannot write.
+/// The cache directory, when the cache is on (spec 017 DEC-8): only when asked for, with
+/// `SLEAN_PROOF_CACHE=1` (`on`, `true`) in `$XDG_CACHE_HOME/slean/proofs` (else
+/// `~/.cache/slean/proofs`), or with `SLEAN_PROOF_CACHE=<dir>` there; off all the same with
+/// `--no-proof-cache`, inside `lake check`, or with a directory this process cannot write. Off,
+/// nothing is stored and nothing is served, an entry a module's pack holds included.
 pub fn dir() -> Option<&'static Path> {
     static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
     DIR.get_or_init(|| {
@@ -135,14 +138,11 @@ pub fn dir() -> Option<&'static Path> {
         if std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
             return None;
         }
-        let d = match std::env::var_os("SLEAN_PROOF_CACHE") {
-            Some(v) => {
-                if matches!(v.to_string_lossy().trim(), "" | "0" | "off" | "false") {
-                    return None;
-                }
-                PathBuf::from(v)
-            }
-            None => default_dir()?,
+        let v = std::env::var_os("SLEAN_PROOF_CACHE")?;
+        let d = match v.to_string_lossy().trim() {
+            "" | "0" | "off" | "false" => return None,
+            "1" | "on" | "true" => default_dir()?,
+            _ => PathBuf::from(v),
         };
         writable(&d).then_some(d)
     })
@@ -205,19 +205,25 @@ fn log(what: &str, decl: &Name, us: u128) {
     }
 }
 
+/// The text of a name, for messages.
 fn name_string(n: &Name) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+        .as_str()
+        .to_string()
+}
+
+/// A set of names, compared as Lean compares them (two names can have one text).
+type Names = std::collections::HashSet<NameKey>;
+
+fn name_key(n: &Name) -> NameKey {
+    NameKey(n.clone())
+}
+
+/// The text of an atom, which [`Shape::Atom`] holds as a name of one component.
+fn atom_text(n: &Name) -> LString {
     match n.view() {
-        NameView::Anonymous => String::new(),
-        NameView::Str { pre, str } => {
-            let p = name_string(pre);
-            if p.is_empty() {
-                str.as_str().to_string()
-            } else {
-                format!("{p}.{}", str.as_str())
-            }
-        }
-        NameView::Num { pre, i } => format!("{}.{}", name_string(pre), i),
-        _ => String::new(),
+        NameView::Str { str, .. } => str.clone(),
+        _ => LString::new(""),
     }
 }
 
@@ -250,31 +256,88 @@ const T_FOREIGN: u8 = 21;
 
 const MAGIC: &[u8] = b"slean-fr6-v7\n";
 
-/// spec 017 FR48: the imports, which a cached body may have read anything of: each imported
-/// module's file by its path, size, modification time and inode as this process read it (the
-/// cache is the machine's, DEC-8: a build and the language server read the same files), once a
-/// session. `None` when a file has no identity.
+/// spec 017 FR48: the imports, which a cached body may have read anything of, once a session:
+/// each imported module, in the header's order, by its content where the pack holding it records
+/// it (Lake's hashes of its part files, `slean_pack::held::contents`: a pack's merge or compaction
+/// rewrites its file and keeps them; a module's own pack first, as an import reads it); a pack that
+/// records none, or is no longer where it was read, by its path and content id; each other
+/// file by its path, size, modification time and inode as this process read it (the cache is the
+/// machine's, DEC-8: a build and the language server read the same files). Named by its file, every
+/// entry a full `lake build` of Mathlib stored named its imports' packs before the build merged
+/// them into its package pack, and no later build hit one (Dec 21). `None` when what a file was isn't
+/// known.
 fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u128> {
-    static MEMO: lean_obj::session::SessionLocal<std::sync::Mutex<Option<u128>>> =
+    static MEMO: lean_obj::session::SessionLocal<crate::sync::Mutex<Option<u128>>> =
         lean_obj::session::SessionLocal::new();
     if let Some(v) = *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) {
         return Some(v);
     }
+    use crate::elab::import::ReadFrom;
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
+    use slean_pack::held::{self, Contents};
     let header = crate::env::environment::header(env);
     let regions = header.regions();
-    let ids = crate::elab::import::module_files(env);
-    let mut h = blake3::Hasher::new();
-    for (r, id) in regions.iter().zip(&ids) {
-        let id = id.as_ref()?;
-        h.update(r.file_path().to_string().as_str().as_bytes());
-        h.update(&[0]);
-        for x in [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino] {
-            h.update(&x.to_le_bytes());
+    let read = crate::elab::import::module_files(env);
+    // Each file once (a pack's modules each have regions named after it): its contents, else what
+    // tells it from others.
+    let mut seen = rustc_hash::FxHashSet::default();
+    let mut content: rustc_hash::FxHashMap<String, Vec<u8>> = rustc_hash::FxHashMap::default();
+    let mut packages = Vec::new();
+    let mut files = Vec::new();
+    for (r, read) in regions.iter().zip(read) {
+        let read = read?;
+        let path = r.file_path().to_string().as_str().to_owned();
+        if !seen.insert((path.clone(), read)) {
+            continue;
         }
+        let told = match read {
+            ReadFrom::Pack(id) => match held::contents(std::path::Path::new(&path), id) {
+                Some(Contents::Module { name, hashes }) => {
+                    // (two versions of it, its data and its IR read from one each: both)
+                    content.entry(name).or_default().extend(hashes);
+                    continue;
+                }
+                Some(Contents::Package(map)) => {
+                    packages.push(map);
+                    continue;
+                }
+                None => id.to_vec(),
+            },
+            ReadFrom::File(id) => [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino]
+                .iter()
+                .flat_map(|x| x.to_le_bytes())
+                .collect(),
+        };
+        files.push((path, told));
+    }
+    let mut h = blake3::Hasher::new();
+    h.update(b"modules\0");
+    for n in header.module_names().iter() {
+        let name = crate::env::native_slean::dotted(n)?;
+        h.update(name.as_bytes());
+        h.update(&[0]);
+        let hashes = content
+            .get(&name)
+            .or_else(|| packages.iter().find_map(|m| m.get(&name)));
+        match hashes {
+            Some(b) => {
+                h.update(&[1]);
+                h.update(&(b.len() as u64).to_le_bytes());
+                h.update(b);
+            }
+            None => {
+                h.update(&[0]);
+            }
+        }
+    }
+    h.update(b"files\0");
+    for (path, told) in files {
+        h.update(path.as_bytes());
+        h.update(&[0]);
+        h.update(&told);
     }
     let v = u128::from_le_bytes(h.finalize().as_bytes()[..16].try_into().ok()?);
     *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(v);
@@ -1003,18 +1066,18 @@ fn entry_sources(
     env: &lean_types::lean::environment::LeanEnvironment,
     header_ty: &Expr,
     terms: &[&Expr],
-    own: &std::collections::HashSet<String>,
+    own: &Names,
 ) -> (Vec<Source>, Vec<Expr>) {
     let mut sources = vec![Source::Header];
     let mut roots = vec![header_ty.clone()];
     let mut names = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = Names::default();
     constants_of(header_ty, &mut names, &mut seen);
     for t in terms {
         constants_of(t, &mut names, &mut seen);
     }
     for n in names {
-        if own.contains(&name_string(&n)) {
+        if own.contains(&name_key(&n)) {
             continue;
         }
         if let Some((ty, val)) = source_terms(env, &n) {
@@ -1838,7 +1901,7 @@ static WRITTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 /// Whether this process looked at the directory's collection marker yet.
 static MARKER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// One collection at a time in this process.
-static COLLECTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static COLLECTING: crate::sync::Mutex<()> = crate::sync::Mutex::new(());
 
 /// After an entry of `len` bytes was written: once this process wrote a tenth of the bound since
 /// it last collected, it collects the directory (in the writing thread); the first time it
@@ -1877,11 +1940,14 @@ fn note_written(len: u64) {
 /// (by modification time: a write, or a hit at most [`USE_GRAIN`] after its last), until they hold
 /// nine tenths of it; also the temporary files of interrupted writes older than [`USE_GRAIN`]. An
 /// entry being read keeps working (its file is open); the next to ask for it elaborates again.
-/// `slean gc` (spec 007 FR9): the proof-term cache kept under its bound now.
+/// `slean gc` (spec 007 FR9): the proof-term cache kept under its bound now, where it is or where
+/// `SLEAN_PROOF_CACHE=1` would have it.
 pub fn gc() {
     let max = max_bytes();
-    if let Some(d) = dir().filter(|_| max > 0) {
-        collect(d, max);
+    if max > 0
+        && let Some(d) = dir().map(Path::to_path_buf).or_else(default_dir)
+    {
+        collect(&d, max);
     }
 }
 
@@ -1996,6 +2062,9 @@ pub struct Probe {
     body_key: Option<StxKey>,
     /// spec 017 FR48: the command is recorded: the entry holds its reads.
     recorded: bool,
+    /// The key a run that records nothing gives the body (by the text before the declaration),
+    /// which a recording language server reads too.
+    text_key: Option<Key>,
 }
 
 /// The last kernel pre-check's scratch-environment and check times (microseconds), for the log's
@@ -2222,18 +2291,30 @@ fn probe_or_miss(
         scope.extend_from_slice(text);
         scope.extend_from_slice(&imports.to_le_bytes());
         scope.extend_from_slice(&binary_fp().to_le_bytes());
-        if recorded {
-            scope.push(1);
-        } else {
-            scope.push(0);
-            let before = src.get(..usize::try_from(s).ok()?)?;
-            scope.extend_from_slice(blake3::hash(before).as_bytes());
-        }
-        scope
+        let mut by_text = scope.clone();
+        by_text.push(0);
+        let before = src.get(..usize::try_from(s).ok()?)?;
+        by_text.extend_from_slice(blake3::hash(before).as_bytes());
+        let mut by_reads = scope;
+        by_reads.push(1);
+        (by_reads, by_text)
     };
     // The whole declaration (its header, attributes and doc comment with the body): the
     // command's linters see all of it.
-    let key = key(&closed_ty, decl_stx, &scope)?;
+    let (by_reads, by_text) = scope;
+    // spec 017 FR48, spec 031 FR99: the language server records its commands from a file's opening,
+    // but the entries it reads are written by builds, which record nothing and key theirs by the
+    // text before the declaration: it takes such an entry too, its hit then depending on that text.
+    let text_key = if recorded && read_only() {
+        key(&closed_ty, decl_stx, &by_text)
+    } else {
+        None
+    };
+    let key = key(
+        &closed_ty,
+        decl_stx,
+        if recorded { &by_reads } else { &by_text },
+    )?;
     let env_before = {
         use crate::core::rt::CoreOps as _;
         m.inner_mut().inner_mut().env()
@@ -2252,6 +2333,7 @@ fn probe_or_miss(
         origin,
         body_key: stx_key(stx),
         recorded,
+        text_key,
     })
 }
 
@@ -2277,9 +2359,16 @@ impl Probe {
         use crate::core::rt::CoreOps as _;
         use lean_types::expr_data::ExprDataApi as _;
         let start = Instant::now();
-        let Some(mut entry) = lookup(dir()?, &self.key) else {
-            log("miss", &self.decl, start.elapsed().as_micros());
-            return None;
+        let dir = dir()?;
+        let (mut entry, by_text) = match lookup(dir, &self.key) {
+            Some(e) => (e, false),
+            None => match self.text_key.as_ref().and_then(|k| lookup(dir, k)) {
+                Some(e) => (e, true),
+                None => {
+                    log("miss", &self.decl, start.elapsed().as_micros());
+                    return None;
+                }
+            },
         };
         let t_lookup = start.elapsed().as_micros();
         // spec 017 FR48: everything the stored elaboration read must read the same now (an
@@ -2302,9 +2391,14 @@ impl Probe {
             }
             return None;
         }
-        // The hit depends on them as the elaboration did (spec 031 FR88).
+        // The hit depends on them as the elaboration did (spec 031 FR88); one keyed by the text
+        // before the declaration depends on that text, which no recording compares (an edit
+        // anywhere else declines the language server's fast path for this command).
         for &(r, fp) in &entry.reads {
             slean_record::record(r, fp);
+        }
+        if by_text {
+            slean_record::record(slean_record::Read::Source, 0);
         }
         if entry.body.loose_bvar_range() as usize > self.fvars.len() {
             log("reject-shape", &self.decl, start.elapsed().as_micros());
@@ -2399,7 +2493,7 @@ impl Probe {
             use crate::core::rt::CoreOps as _;
             let env = m.inner_mut().inner_mut().env();
             let mut names = Vec::new();
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = Names::default();
             constants_of(&val, &mut names, &mut seen);
             if let Some(n) = names
                 .iter()
@@ -2422,11 +2516,11 @@ impl Probe {
         // records a definition's body and a theorem's interface; the auxiliary theorems' terms
         // come from the stored elaboration, so no command of this file read what they name.
         {
-            let own: std::collections::HashSet<String> = entry
+            let own: Names = entry
                 .aux
                 .iter()
                 .filter_map(|a| match a {
-                    Aux::Thm { name, .. } => Some(name_string(name)),
+                    Aux::Thm { name, .. } => Some(name_key(name)),
                     _ => None,
                 })
                 .collect();
@@ -2450,9 +2544,9 @@ impl Probe {
             // A theorem whose type is not a proposition (only `addDecl` makes one; elaboration
             // refuses it) is not proof-irrelevant: the kernel may unfold it, so its proof is
             // read too.
-            if slean_record::wants_reads() {
+            if slean_record::active() {
                 for n in &names {
-                    if own.contains(&name_string(n)) {
+                    if own.contains(&name_key(n)) {
                         continue;
                     }
                     let core = m.inner_mut().inner_mut();
@@ -2531,12 +2625,12 @@ impl Probe {
             use lean_types::lean::extra_mod_uses::{ExtraModUse, ExtraModUseApi as _};
             let core = m.inner_mut().inner_mut();
             let now: Vec<Obj> = mod_uses(&core.env()).iter().cloned().collect();
-            let replayed: Vec<(String, bool, bool)> = now
+            let replayed: Vec<(NameKey, bool, bool)> = now
                 .iter()
                 .take(now.len().saturating_sub(mod_uses_at_start))
                 .map(|o| {
                     let u = ExtraModUse::from_obj(o.clone());
-                    (name_string(u.module()), u.is_exported(), u.is_meta())
+                    (name_key(u.module()), u.is_exported(), u.is_meta())
                 })
                 .collect();
             let local: Vec<(Name, bool, bool)> = entry
@@ -2553,7 +2647,7 @@ impl Probe {
             ] {
                 let mut done = replayed.clone();
                 for (module, exported, meta) in uses {
-                    let k = (name_string(module), *exported, *meta);
+                    let k = (name_key(module), *exported, *meta);
                     if let Some(i) = done.iter().position(|d| *d == k) {
                         done.swap_remove(i);
                         continue;
@@ -2741,7 +2835,7 @@ impl Probe {
             use crate::core::rt::CoreOps as _;
             let env = m.inner_mut().inner_mut().env();
             let mut names = Vec::new();
-            let mut seen = std::collections::HashSet::new();
+            let mut seen = Names::default();
             constants_of(val, &mut names, &mut seen);
             if names
                 .iter()
@@ -2792,16 +2886,16 @@ impl Probe {
         // What the elaboration realized (equation and congruence lemmas, in order), then the
         // theorems it added (auxiliary lemmas, in order), then the module uses it recorded.
         let mut aux: Vec<Aux> = Vec::new();
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = Names::default();
         for n in realized {
-            if !seen.insert(name_string(n)) {
+            if !seen.insert(name_key(n)) {
                 continue;
             }
             if !crate::env::resolve_name::is_reserved_name(env_after.clone(), n.clone()) {
                 log("skip-realize-unreserved", &self.decl, us);
                 return;
             }
-            if is_matcher_realization(n) {
+            if is_matcher_realization(&env_after, n) {
                 log("skip-realize-matcher", &self.decl, us);
                 return;
             }
@@ -2838,22 +2932,22 @@ impl Probe {
         };
         // The terms the proof may share objects with, and those objects (spec 017 DEC-8: a hit
         // shares them again). `roots` keeps them alive while the map's addresses are used.
+        let mut terms: Vec<&Expr> = vec![&body];
+        for a in &aux {
+            if let Aux::Thm { ty, val, .. } = a {
+                terms.push(ty);
+                terms.push(val);
+            }
+        }
         let (sources, roots) = {
             use crate::core::rt::CoreOps as _;
-            let own: std::collections::HashSet<String> = aux
+            let own: Names = aux
                 .iter()
                 .filter_map(|a| match a {
-                    Aux::Thm { name, .. } => Some(name_string(name)),
+                    Aux::Thm { name, .. } => Some(name_key(name)),
                     _ => None,
                 })
                 .collect();
-            let mut terms: Vec<&Expr> = vec![&body];
-            for a in &aux {
-                if let Aux::Thm { ty, val, .. } = a {
-                    terms.push(ty);
-                    terms.push(val);
-                }
-            }
             // The header's type with its metavariables instantiated: the objects the theorem's type
             // is made of (`instantiateMVars` gives the instantiation each assigned metavariable
             // holds, which the elaboration's terms share).
@@ -2865,16 +2959,7 @@ impl Probe {
             let env = m.inner_mut().inner_mut().env();
             slean_record::unrecorded(|| entry_sources(&env, &header, &terms, &own))
         };
-        let foreign = {
-            let mut terms: Vec<&Expr> = vec![&body];
-            for a in &aux {
-                if let Aux::Thm { ty, val, .. } = a {
-                    terms.push(ty);
-                    terms.push(val);
-                }
-            }
-            foreign_map(&roots, &terms)
-        };
+        let foreign = foreign_map(&roots, &terms);
         let encoded = encode_entry(
             &Entry {
                 aux,
@@ -2892,7 +2977,8 @@ impl Probe {
             log("skip-encode", &self.decl, us);
             return;
         };
-        // Written once the command's linters have run (`after_linters`).
+        // Written once the command's linters have run (`after_linters`), unless it printed.
+        slean_base::printed::note(self.key.0);
         let path = self.key.path(dir);
         if register(
             m,
@@ -2973,14 +3059,14 @@ fn named_constants(core: &mut lean_types::monad::CoreM<'_>, terms: &[&Expr]) -> 
     use lean_types::OptionApi as _;
     use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
     let mut names = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = Names::default();
     let mut structs = Vec::new();
     for t in terms {
         constants_of(t, &mut names, &mut seen);
         proj_structs_of(t, &mut structs);
     }
     for s in structs {
-        if seen.insert(name_string(&s)) {
+        if seen.insert(name_key(&s)) {
             names.push(s.clone());
         }
         let ctors: Vec<Name> = match crate::env::environment::find_q(core.env(), s, true).get() {
@@ -2991,7 +3077,7 @@ fn named_constants(core: &mut lean_types::monad::CoreM<'_>, terms: &[&Expr]) -> 
             None => Vec::new(),
         };
         for c in ctors {
-            if seen.insert(name_string(&c)) {
+            if seen.insert(name_key(&c)) {
                 names.push(c);
             }
         }
@@ -3025,7 +3111,7 @@ fn proj_structs_of(e: &Expr, out: &mut Vec<Name>) {
 fn missing_constants(
     core: &mut lean_types::monad::CoreM<'_>,
     names: &[Name],
-    own: &std::collections::HashSet<String>,
+    own: &Names,
     uncaught: &mut Option<Exception>,
 ) -> Option<Vec<String>> {
     use crate::core::rt::CoreOps as _;
@@ -3035,7 +3121,7 @@ fn missing_constants(
             continue;
         }
         let s = name_string(n);
-        if own.contains(&s) {
+        if own.contains(&name_key(n)) {
             continue;
         }
         if crate::env::resolve_name::is_reserved_name(core.env(), n.clone()) {
@@ -3080,7 +3166,7 @@ fn exception_summary(e: &lean_types::lean::environment::Exception) -> String {
 }
 
 /// The constants `e` names, each once, in the order met.
-fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::HashSet<String>) {
+fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut Names) {
     let mut stack = vec![e.clone()];
     let mut visited: FxHashMap<usize, ()> = FxHashMap::default();
     let mut keep: Vec<Expr> = Vec::new();
@@ -3091,7 +3177,7 @@ fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::Hash
         keep.push(e.clone());
         match e.view() {
             ExprView::Const { decl_name, .. } => {
-                if seen.insert(name_string(decl_name)) {
+                if seen.insert(name_key(decl_name)) {
                     out.push(decl_name.clone());
                 }
             }
@@ -3201,7 +3287,7 @@ fn scratch_kernel_env(
     let mut s = Scratch {
         env,
         kenv: env.base().private().clone(),
-        seen: std::collections::HashSet::new(),
+        seen: Names::default(),
     };
     for a in aux {
         if let Aux::Thm {
@@ -3217,7 +3303,7 @@ fn scratch_kernel_env(
                 s.need(name)?;
                 continue;
             }
-            s.seen.insert(name_string(name));
+            s.seen.insert(name_key(name));
             s.need_expr(ty)?;
             s.need_expr(val)?;
             if !s.has(name) {
@@ -3246,15 +3332,14 @@ struct Scratch<'a> {
     env: &'a lean_types::lean::environment::LeanEnvironment,
     kenv: lean_types::lean::environment::KernelEnvironment,
     // Names added or being added (a mutual block, a definition naming itself through another).
-    seen: std::collections::HashSet<String>,
+    seen: Names,
 }
 
 impl Scratch<'_> {
     fn has(&self, n: &Name) -> bool {
-        use lean_types::OptionApi as _;
-        crate::env::environment::kernel_find_q(self.kenv.clone(), n.clone())
-            .get()
-            .is_some()
+        use lean_types::lean::environment::KernelEnvironmentApi as _;
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        self.kenv.constants_unrecorded().contains(n)
     }
 
     fn add(&mut self, d: &Declaration) -> Result<(), String> {
@@ -3272,7 +3357,7 @@ impl Scratch<'_> {
 
     fn need_expr(&mut self, e: &Expr) -> Result<(), String> {
         let mut names = Vec::new();
-        let mut local = std::collections::HashSet::new();
+        let mut local = Names::default();
         constants_of(e, &mut names, &mut local);
         for n in names {
             self.need(&n)?;
@@ -3291,7 +3376,7 @@ impl Scratch<'_> {
         use lean_types::lean::environment::{
             AsyncConstApi as _, AsyncConstantInfoApi as _, ConstantKind,
         };
-        if self.has(n) || !self.seen.insert(name_string(n)) {
+        if self.has(n) || !self.seen.insert(name_key(n)) {
             return Ok(());
         }
         // A theorem or axiom of this file: its statement, without waiting for its proof.
@@ -3358,7 +3443,7 @@ impl Scratch<'_> {
         let mut needed = Vec::new();
         let mut header: Option<(List<Name>, Nat, bool)> = None;
         for t in all.iter() {
-            self.seen.insert(name_string(t));
+            self.seen.insert(name_key(t));
             let info = crate::env::environment::find_q(self.env.clone(), t.clone(), false);
             let Some(info) = info.get() else {
                 return Err(format!("reject-scratch-unknown({})", name_string(t)));
@@ -3377,7 +3462,7 @@ impl Scratch<'_> {
             needed.push(cv.r#type().clone());
             let mut ctors = Vec::new();
             for c in val.ctors().iter() {
-                self.seen.insert(name_string(c));
+                self.seen.insert(name_key(c));
                 let ci = crate::env::environment::find_q(self.env.clone(), c.clone(), false);
                 let Some(ci) = ci.get() else {
                     return Err(format!("reject-scratch-unknown({})", name_string(c)));
@@ -3395,7 +3480,8 @@ impl Scratch<'_> {
                 List::from_vec(ctors),
             ));
             // The recursor too: the kernel makes it, under this name.
-            self.seen.insert(format!("{}.rec", name_string(t)));
+            self.seen
+                .insert(name_key(&Name::str(t.clone(), LString::new("rec"))));
         }
         for e in &needed {
             self.need_expr(e)?;
@@ -3412,23 +3498,19 @@ impl Scratch<'_> {
     }
 }
 
-/// Whether `n` is a matcher's splitter or equation (`…match_i.splitter`, `…match_i.eq_j`): the
-/// split tactic realizes those itself, and a replay through the reserved-name action does not
-/// reproduce it (the splitter is a compiled definition), so a body that realized one is not
-/// stored.
-fn is_matcher_realization(n: &Name) -> bool {
-    let NameView::Str { pre, str } = n.view() else {
-        return false;
-    };
-    let last = str.as_str();
-    if last == "splitter" {
-        return true;
-    }
-    let NameView::Str { str: parent, .. } = pre.view() else {
-        return false;
-    };
-    parent.as_str().starts_with("match_")
-        && (last.starts_with("eq_") || last.starts_with("congr_eq_"))
+/// Whether `n` is a matcher's splitter or equation in `env` (`isMatchEqName?`,
+/// `isMatchCongrEqName?`): the split tactic realizes those itself, and a replay through the
+/// reserved-name action does not reproduce it (the splitter is a compiled definition), so a body
+/// that realized one is not stored.
+fn is_matcher_realization(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) -> bool {
+    use crate::meta_match::match_::match_eqs::private_entries as entries;
+    use lean_types::OptionApi as _;
+    entries::is_match_eq_name_q(env.clone(), n.clone())
+        .get()
+        .is_some()
+        || entries::is_match_congr_eq_name_q(env.clone(), n.clone())
+            .get()
+            .is_some()
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -3542,7 +3624,7 @@ fn stx_key(stx: &Syntax) -> Option<StxKey> {
     let r = crate::data::vocab::syntax::get_range_q(stx, false);
     let r = r.get()?;
     let tag = match stx.view() {
-        SyntaxView::Node { kind, .. } => name_string(kind),
+        SyntaxView::Node { kind, .. } => format!("node:{}", name_string(kind)),
         SyntaxView::Atom { val, .. } => format!("atom:{}", val.as_str()),
         SyntaxView::Ident { val, .. } => format!("ident:{}", name_string(val)),
         _ => return None,
@@ -3566,7 +3648,7 @@ fn ref_syntax(shape: &Shape, pos: u64, end: u64) -> Syntax {
     let info = SourceInfo::original(empty(pos), at(pos), empty(end), at(end));
     match shape {
         Shape::Ident(n) => Syntax::ident(info, empty(0), n.clone(), List::nil()),
-        Shape::Atom(n) => Syntax::atom(info, LString::new(&name_string(n))),
+        Shape::Atom(n) => Syntax::atom(info, atom_text(n)),
         Shape::Node(k) => Syntax::node(info, k.clone(), LArray::new()),
     }
 }
@@ -4066,7 +4148,7 @@ struct Pending {
     kind: PendingKind,
 }
 
-static PENDING: std::sync::Mutex<Vec<Pending>> = std::sync::Mutex::new(Vec::new());
+static PENDING: crate::sync::Mutex<Vec<Pending>> = crate::sync::Mutex::new(Vec::new());
 
 fn line_col(p: &lean_types::lean::data::position::Position) -> LineCol {
     use lean_types::lean::data::position::PositionApi as _;
@@ -4214,6 +4296,10 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
                 unstored("unstored-linter");
                 continue;
             }
+            if slean_base::printed::printed(key) {
+                unstored("unstored-printed");
+                continue;
+            }
             // The body's references, from the command's complete info trees.
             let refs = match collect_refs(m, body_key, origin) {
                 Ok(refs) => refs,
@@ -4239,13 +4325,7 @@ pub fn after_linters(m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax, mark
         }
     }
     if !written.is_empty() {
-        use lean_types::lean::elab::command::StateApi as _;
-        use lean_types::lean::environment::{
-            EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
-            VisibilityMapApi as _,
-        };
-        let main = m.with_state(|s| name_string(s.env().base().private().header().main_module()));
-        crate::env::native_slean::add_proof_entries(&main, written);
+        crate::env::native_slean::add_proof_entries(written);
     }
     if dropped {
         let log = log.with_unreported(PersistentArray::from_obj(kept.into_obj()));
@@ -4680,8 +4760,8 @@ impl lean_obj::external::ExternalValue for DeferredBody {
 }
 
 fn deferred_class() -> lean_obj::external::ExternalClass<DeferredBody> {
-    static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<DeferredBody>> =
-        std::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
+    static CLASS: crate::sync::LazyLock<lean_obj::external::ExternalClass<DeferredBody>> =
+        crate::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
     *CLASS
 }
 

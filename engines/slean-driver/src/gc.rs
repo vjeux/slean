@@ -7,7 +7,6 @@ use std::path::Path;
 /// The caches of the cache root `slean gc` reports, by directory name.
 const CACHES: &[&str] = &[
     "proofs",
-    "incr",
     "exact-index",
     "cdn",
     "plugin-shims",
@@ -71,12 +70,6 @@ pub fn main(args: &[String]) -> i32 {
         slean_lean::meta::exact_index::gc();
     }
     slean_pack::cdn::gc_cache(&root.join("cdn"), Path::new(""));
-    // Lake's snapshots of elaborations (spec 043 FR8): a module's directory as a whole.
-    slean_base::evict_lru(
-        &root.join("incr"),
-        slean_base::tune("incr-max-bytes").unwrap_or_else(|| slean_base::lru::budget("incr")),
-        &[],
-    );
     slean_base::evict_lru(
         &root.join("plugin-shims"),
         slean_base::tune("plugin-shims-max-bytes")

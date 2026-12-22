@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 /// The crates whose sources are not the binary's: they pass variables to what they run.
-const TOOL_CRATES: &[&str] = &["slean-oracle", "slean-base"];
+const TOOL_CRATES: &[&str] = &["slean-oracle", "slean-base", "slean-test-env"];
 
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();

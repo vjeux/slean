@@ -225,38 +225,6 @@ pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabChange", boxed)]
-    pub fn elab_change(
-        t: &mut TacticM<'_>,
-        e: Expr,
-        p: lean_types::init::prelude::TSyntax,
-        mk_defeq_error: lean_obj::Obj,
-    ) -> TacticResult<Expr> {
-        crate::tactic::init_ports();
-        let p = Syntax::from_obj(p.into_obj());
-        super::elab_change_with(t, &e, &p, vec![mk_defeq_error], |m, extra, a, b| {
-            Closure::from_obj(extra[0].clone())
-                .call(m, vec![a.clone().into_obj(), b.clone().into_obj()])
-                .map(MessageData::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.elabChangeDefaultError",
-        boxed,
-        red_arg(x0, x1, void),
-        red_arg_boxed
-    )]
-    pub fn elab_change_default_error(
-        _m: &mut lean_types::monad::MetaM<'_>,
-        p: Expr,
-        tgt: Expr,
-    ) -> crate::meta::imports::MetaResult<MessageData> {
-        crate::tactic::init_ports();
-        Ok(DefeqError::Change.message(&p, &tgt))
-    }
-
     /// `change` can be used to replace the main goal or its hypotheses with
     /// different, yet definitionally equal, goal or hypotheses.
     ///

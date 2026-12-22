@@ -1,0 +1,481 @@
+//! The Lean fields of a `grind` goal (spec 003 FR27, spec 027 FR26): filled from its store
+//! ([`EGraphSlot`]) for Lean's code, and the store made from them where Lean's code made or changed
+//! them.
+//!
+//! - [`fill`] writes what changed since the fields were last filled, as Lean's functions would have:
+//!   the same entries in each map, the newest in front in each list.
+//! - [`take_up`] compares the object in each field with the one the store left there. The store holds
+//!   a reference to each, so that no other object can have its address. One that isn't the same was
+//!   put there by Lean's code, which reuses the objects around it, the store's own field included, and
+//!   the store is made again from the fields ([`EGraphSlot::of_fields`]).
+//!
+//! What Lean's code puts in a field and a run of `grind` doesn't (a term in `exprs` that has no node)
+//! stays there: [`fill`] only adds, changes and removes entries of its own.
+
+use crate::grind::egraph_store::{Apps, EGraphSlot, HeadIndexKey, root_with, store_in, with_store};
+use crate::grind::goal_types::{GoalStateMut, em_field, gs_field};
+use crate::grind::internalize::HeadIndexOps;
+use crate::grind::types_ematch::PreInstanceOps;
+use lean_obj::{LArray, Nat, Obj, Value, states};
+use lean_types::List;
+use lean_types::lean::data::persistent_array::PersistentArray;
+use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+use lean_types::lean::expr::Expr;
+use lean_types::lean::head_index::HeadIndex;
+use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
+use lean_types::lean::meta::tactic::grind::homomorphism::State as HomState;
+use lean_types::lean::meta::tactic::grind::types::{
+    EMatchDiagSource, EMatchStateApi as _, ENode, ENodeApi as _, Goal, GoalApi as _, GoalState,
+    GoalStateApi, ParentSet, ParentSetApi as _, PreInstance, PreInstanceApi as _,
+};
+use lean_types::prelude::*;
+use rustc_hash::FxHashSet;
+use slean_meta_arena::grind::NodeId;
+use slean_meta_arena::grind::egraph::{EGraphCore, node_flag};
+use slean_rt::containers::key::{KeyOps, Static};
+use slean_rt::containers::phash_map::{foldl_obj, raw};
+use slean_rt::containers::{PersistentArrayExt as _, PersistentHashMapExt as _};
+
+/// What the goal's Lean fields hold, as the store left them.
+#[derive(Clone)]
+pub(crate) struct Filled {
+    /// The object in each field ([`fields_of`]).
+    fields: [Obj; FIELDS],
+    /// `Homo.State.internalized`, if the goal has that solver's state.
+    hom_field: Option<Obj>,
+    next_idx: u64,
+    /// How many of the store's `indices`, `instances` and `hom` are in them.
+    indices: usize,
+    instances: usize,
+    hom: usize,
+    /// The keys of `appMap` with an application that isn't in it.
+    apps: Vec<HeadIndex>,
+}
+
+const FIELDS: usize = 8;
+
+impl Filled {
+    /// Notes that `key` got its first application since the fields were filled.
+    pub(super) fn note_app(&mut self, key: HeadIndex) {
+        self.apps.push(key);
+    }
+
+    /// Every object it holds.
+    pub(super) fn objs(&self) -> impl Iterator<Item = &Obj> {
+        let keys = self.apps.iter().map(|k| k.as_obj());
+        self.fields.iter().chain(&self.hom_field).chain(keys)
+    }
+}
+
+/// The Lean fields the store stands for, but for the homomorphism solver's: `enodeMap`'s entries,
+/// `exprs`, `parents`, `congrTable`, `appMap`, `indicesFound`, `nextIdx` and `ematch.preInstances`.
+fn fields_of<'a>(gs: &'a GoalState, entries: &'a Obj) -> [&'a Obj; FIELDS] {
+    [
+        entries,
+        gs.exprs(),
+        gs.parents(),
+        gs.congr_table(),
+        gs.app_map(),
+        gs.indices_found(),
+        gs.next_idx().as_obj(),
+        gs.ematch().pre_instances(),
+    ]
+}
+
+/// The field `internalized` of `Homo.State`.
+pub(super) const INTERNALIZED: usize = 1;
+
+/// The structure `o` with its object field `i` changed by `f`.
+fn change(mut o: Obj, i: usize, f: impl FnOnce(Obj) -> Obj) -> Obj {
+    let v = f(o.make_mut().expect("a structure").take(i));
+    o.make_mut().expect("a structure").set(i, v);
+    o
+}
+
+/// `enodeMap`'s entries: Lean's field of its root.
+fn entries_of(enode_map: &Obj) -> &Obj {
+    enode_map.ctor().expect("enodeMap's root").field(0)
+}
+
+/// `Homo.State.internalized`.
+fn hom_field(gs: &GoalState) -> Option<&Obj> {
+    let s = gs.sstates().get(crate::grind::homomorphism::ext_id())?;
+    Some(HomState::cast_ref(s).internalized())
+}
+
+/// The congruence table's keys as the store has them: each a term's object, under the hash it entered
+/// with.
+struct CongrOps<'a>(&'a EGraphCore);
+
+impl KeyOps for CongrOps<'_> {
+    fn hash(&self, k: &Obj) -> u64 {
+        let id = self.0.find(k.addr());
+        id.and_then(|id| self.0.congr_hash_filled(id)).unwrap_or(0)
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        a.ptr_eq(b)
+    }
+}
+
+/// `goal`, its state changed by `f` (in place where nothing else holds it).
+fn edit(goal: Goal, f: impl FnOnce(&mut GoalStateMut)) -> Goal {
+    let mut o = goal.into_obj();
+    let mut m = o.make_mut().expect("a goal");
+    let mut gs = GoalStateMut::of(m.take(0));
+    f(&mut gs);
+    m.set(0, gs.into_obj());
+    drop(m);
+    Goal::from_obj(o)
+}
+
+/// `goal` with every Lean field as Lean's `grind` would have it.
+pub(crate) fn fill(goal: Goal) -> Goal {
+    match store_in(goal.to_goal_state().enode_map()) {
+        Some(s) if s.is_behind() => {}
+        _ => return goal,
+    }
+    edit(goal, |gs| {
+        let mut map = Obj::boxed(0);
+        gs.modify_field(gs_field::ENODE_MAP, enode_map, |m| {
+            std::mem::replace(&mut map, m)
+        });
+        let (map, ()) = with_store(map, |entries, s| s.fill_fields(gs, entries));
+        gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map);
+    })
+}
+
+/// `goal` with a store that says what its Lean fields do.
+pub(crate) fn take_up(goal: Goal) -> Goal {
+    let check = states::crosses_always();
+    let goal = if check { fill(goal) } else { goal };
+    let gs = goal.to_goal_state();
+    let kept = store_in(gs.enode_map()).filter(|s| s.holds(gs));
+    if kept.is_some() && !check {
+        return goal;
+    }
+    let made = EGraphSlot::of_fields(gs);
+    if let Some(kept) = kept {
+        super::goal_check::assert_same(kept, &made);
+    }
+    let map = root_with(entries_of(gs.enode_map()).clone(), made);
+    edit(goal, |gs| {
+        gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map)
+    })
+}
+
+fn enode_map(gs: &GoalState) -> &Obj {
+    gs.enode_map()
+}
+
+impl EGraphSlot {
+    /// Whether the Lean fields of `gs` are as the store left them.
+    pub(crate) fn holds(&self, gs: &GoalState) -> bool {
+        let Some(f) = &self.filled else {
+            return true;
+        };
+        let same = |a: Option<&Obj>, b: Option<&Obj>| match (a, b) {
+            (Some(a), Some(b)) => a.ptr_eq(b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+        let now = fields_of(gs, entries_of(gs.enode_map()));
+        now.iter().zip(&f.fields).all(|(a, b)| a.ptr_eq(b))
+            && same(hom_field(gs), f.hom_field.as_ref())
+    }
+
+    /// Whether the store has something that the Lean fields haven't.
+    fn is_behind(&self) -> bool {
+        self.filled.as_ref().is_none_or(|f| {
+            self.core.is_changed()
+                || f.next_idx != self.core.next_idx()
+                || f.indices != self.indices.len()
+                || f.instances != self.instances.len()
+                || f.hom != self.hom.len()
+                || !f.apps.is_empty()
+        })
+    }
+
+    /// The Lean fields of `gs`, and `enodeMap`'s `entries`, brought up to the store.
+    fn fill_fields(&mut self, gs: &mut GoalStateMut, entries: &mut Obj) {
+        // The store's own references to the fields go first: the maps then change in place.
+        let (indices, instances, hom, apps) = match self.filled.take() {
+            Some(f) => (f.indices, f.instances, f.hom, f.apps),
+            None => (0, 0, 0, self.apps_in_order()),
+        };
+        let changes = self.core.take_changes();
+        let expr = |id: NodeId| &self.exprs[id.0 as usize];
+        let has_node = |id: &NodeId| !self.core.node(*id).has_flag(node_flag::ABSENT);
+        let new = (changes.known as u32..self.exprs.len() as u32).map(NodeId);
+        let new: Vec<NodeId> = new.filter(has_node).collect();
+
+        let known = changes.nodes.iter().copied().filter(has_node);
+        let map = Obj::new_ctor(0, [std::mem::replace(entries, Obj::boxed(0))], 0).finish();
+        let mut map = PersistentHashMap::<ExprPtr, ENode>::from_obj(map);
+        for id in known.chain(new.iter().copied()) {
+            map = map.insert(ExprPtr::mk(expr(id).clone()), self.materialize_enode(id));
+        }
+        *entries = entries_of(map.as_obj()).clone();
+
+        gs.modify_field(gs_field::EXPRS, GoalStateApi::exprs, |v| {
+            let exprs = PersistentArray::<Expr>::from_obj(v);
+            let listed = |id: &&NodeId| !self.core.node(**id).has_flag(node_flag::UNLISTED);
+            let new = new.iter().filter(listed);
+            new.fold(exprs, |a, &id| a.push(expr(id).clone()))
+                .into_obj()
+        });
+        gs.modify_field(gs_field::PARENTS, GoalStateApi::parents, |v| {
+            let mut m = PersistentHashMap::<ExprPtr, ParentSet>::from_obj(v);
+            for &(id, kept) in &changes.parents {
+                let has = self.core.node(id).has_flag(node_flag::HAS_PARENTS);
+                let now = has.then(|| self.core.parents_of(id));
+                m = self.fill_parents(m, expr(id), kept, now);
+            }
+            for &(addr, kept) in &changes.unint_parents {
+                let now = self.core.unint_parents_of(addr);
+                m = self.fill_parents(m, &self.unint[&addr], kept, now);
+            }
+            m.into_obj()
+        });
+        gs.modify_field(gs_field::CONGR_TABLE, GoalStateApi::congr_table, |mut t| {
+            let ops = CongrOps(&self.core);
+            for &(id, known, _) in &changes.congr {
+                if let Some(h) = known {
+                    t = raw::erase_aux(&ops, t, h, expr(id).as_obj());
+                }
+            }
+            for &(id, _, now) in &changes.congr {
+                if let Some(h) = now {
+                    let k = expr(id).clone().into_obj();
+                    t = raw::insert_aux(&ops, t, h, 1, k, Obj::boxed(0));
+                }
+            }
+            t
+        });
+        let mut done = Vec::with_capacity(apps.len());
+        gs.modify_field(gs_field::APP_MAP, GoalStateApi::app_map, |mut m| {
+            let ops = HeadIndexOps;
+            for k in apps {
+                let key = HeadIndexKey::new(k.clone());
+                let a = &self.app_map[&key];
+                let h = ops.hash(k.as_obj());
+                let old = raw::find_entry_aux(&ops, &m, h, k.as_obj());
+                let old = old.map_or_else(List::nil, |(_, l)| List::cast_ref(l).clone());
+                let new = a.terms[a.filled as usize..].iter();
+                let list = new.fold(old, |l, t| List::cons(self.term(t).clone(), l));
+                m = raw::insert_aux(&ops, m, h, 1, k.into_obj(), list.into_obj());
+                done.push((key, a.terms.len() as u32));
+            }
+            m
+        });
+        gs.modify_field(gs_field::INDICES_FOUND, GoalStateApi::indices_found, |s| {
+            let new = self.indices[indices..].iter();
+            new.fold(s, |s, k| add_key(&HeadIndexOps, s, k.clone().into_obj()))
+        });
+        gs.modify_field(
+            gs_field::NEXT_IDX,
+            |s| s.next_idx().as_obj(),
+            |_| Nat::from_u64(self.core.next_idx()).into_obj(),
+        );
+        gs.modify_field(
+            gs_field::EMATCH,
+            |s| s.ematch().as_obj(),
+            |em| {
+                change(em, em_field::PRE_INSTANCES, |s| {
+                    let new = self.instances[instances..].iter();
+                    new.fold(s, |s, (proof, assignment)| {
+                        let i = PreInstance::mk(proof.clone(), assignment.clone());
+                        add_key(&PreInstanceOps, s, i.into_obj())
+                    })
+                })
+            },
+        );
+        if hom < self.hom.len() {
+            let id = crate::grind::homomorphism::ext_id();
+            gs.modify_field(
+                gs_field::SSTATES,
+                |s| s.sstates().as_obj(),
+                |a| {
+                    let mut a = LArray::<Obj>::from_obj(a);
+                    if id < a.len() {
+                        let mut m = a.make_mut();
+                        let solver = change(m.take(id), INTERNALIZED, |s| {
+                            let ops = Static::<ExprPtr>::OPS;
+                            let new = self.hom[hom..].iter().map(|t| self.term(t).clone());
+                            new.fold(s, |s, e| add_key(&ops, s, e.into_obj()))
+                        });
+                        m.set(id, solver);
+                    }
+                    a.into_obj()
+                },
+            );
+        }
+        for (key, filled) in done {
+            if let Some(a) = self.app_map.get_mut(&key) {
+                a.filled = filled;
+            }
+        }
+        self.note_filled(gs.get(), entries);
+    }
+
+    /// The entry of `e` in the parents `m`, brought up to `now`, whose first `kept` it has already.
+    fn fill_parents(
+        &self,
+        m: PersistentHashMap<ExprPtr, ParentSet>,
+        e: &Expr,
+        kept: usize,
+        now: Option<&[NodeId]>,
+    ) -> PersistentHashMap<ExprPtr, ParentSet> {
+        let k = ExprPtr::mk(e.clone());
+        let Some(now) = now else {
+            return m.erase(&k);
+        };
+        let (old, kept) = match m.find(&k) {
+            Some(ps) if kept > 0 => (ps.parents().clone(), kept),
+            _ => (List::nil(), 0),
+        };
+        if kept > 0 && kept == now.len() {
+            return m;
+        }
+        m.insert(k, self.parent_set(old, &now[kept..]))
+    }
+
+    /// The keys of `appMap` in the order they were met.
+    fn apps_in_order(&self) -> Vec<HeadIndex> {
+        let mut apps: Vec<(&HeadIndexKey, &Apps)> = self.app_map.iter().collect();
+        apps.sort_unstable_by_key(|(_, a)| a.nth);
+        apps.into_iter().map(|(k, _)| k.key.clone()).collect()
+    }
+
+    /// Notes that the Lean fields of `gs`, with `entries` in `enodeMap`, hold what the store does.
+    fn note_filled(&mut self, gs: &GoalState, entries: &Obj) {
+        self.filled = Some(Box::new(Filled {
+            fields: fields_of(gs, entries).map(Clone::clone),
+            hom_field: hom_field(gs).cloned(),
+            next_idx: self.core.next_idx(),
+            indices: self.indices.len(),
+            instances: self.instances.len(),
+            hom: self.hom.len(),
+            apps: Vec::new(),
+        }));
+    }
+
+    /// The store that says what the Lean fields of `gs` do.
+    pub(crate) fn of_fields(gs: &GoalState) -> EGraphSlot {
+        let mut s = EGraphSlot::default();
+        let map = PersistentHashMap::<ExprPtr, ENode>::cast_ref(gs.enode_map());
+        // The nodes in the order of `exprs`, then those of terms that aren't there (a program's).
+        let mut seen = FxHashSet::default();
+        let mut nodes: Vec<(Expr, ENode)> = Vec::new();
+        let mut add = |nodes: &mut Vec<(Expr, ENode)>, e: &Expr, n: Option<&ENode>| {
+            if let Some(n) = n
+                && seen.insert(e.as_obj().addr())
+            {
+                nodes.push((e.clone(), n.clone()));
+            }
+        };
+        let exprs = PersistentArray::<Expr>::cast_ref(gs.exprs());
+        exprs.foldl((), |(), e| {
+            add(&mut nodes, e, map.find(&ExprPtr::mk(e.clone())))
+        });
+        for (e, n) in &nodes {
+            let diag = EMatchDiagSource::other();
+            s.mk_node(e.clone(), false, false, 0, 0, n.fun_cc(), diag);
+        }
+        let mut others = Vec::new();
+        map.foldl((), |(), k, n| add(&mut others, k.expr(), Some(n)));
+        others.sort_by(|(_, a), (_, b)| a.idx().cmp(b.idx()));
+        for (e, n) in &others {
+            s.mk_unlisted_node(e.clone(), n);
+        }
+        nodes.append(&mut others);
+        for (i, (_, n)) in nodes.iter().enumerate() {
+            s.overwrite_from_enode(NodeId(i as u32), n);
+        }
+        foldl_obj(gs.parents(), (), |(), k: &ExprPtr, ps: &ParentSet| {
+            let mut ids: Vec<NodeId> = ps.parents().iter().map(|p| s.node_of(p)).collect();
+            ids.reverse();
+            let addr = k.expr().as_obj().addr();
+            match s.core.find(addr) {
+                Some(id) => s.core.set_parents(id, &ids),
+                None => {
+                    s.unint.insert(addr, k.expr().clone());
+                    s.core.set_unint_parents(addr, &ids);
+                }
+            }
+        });
+        foldl_obj(gs.congr_table(), (), |(), e: &Expr, _: &Obj| {
+            let id = s.node_of(e);
+            s.core.congr_insert(id);
+        });
+        foldl_obj(gs.app_map(), (), |(), k: &HeadIndex, l: &List<Expr>| {
+            let mut terms: Vec<&Expr> = l.iter().collect();
+            terms.reverse();
+            for e in terms {
+                s.add_app(k.clone(), e.clone());
+            }
+        });
+        for a in s.app_map.values_mut() {
+            a.filled = a.terms.len() as u32;
+        }
+        foldl_obj(gs.indices_found(), (), |(), k: &HeadIndex, _: &Obj| {
+            s.add_index(k.clone())
+        });
+        let instances = gs.ematch().pre_instances();
+        foldl_obj(instances, (), |(), i: &PreInstance, _: &Obj| {
+            s.add_known_instance(i.proof().clone(), i.assignment().clone())
+        });
+        if let Some(visited) = hom_field(gs) {
+            foldl_obj(visited, (), |(), e: &Expr, _: &Obj| s.hom_visit(e));
+        }
+        s.core
+            .set_next_idx(gs.next_idx().to_u64().unwrap_or(u64::MAX));
+        s.core.take_changes();
+        s.note_filled(gs, entries_of(gs.enode_map()));
+        s
+    }
+}
+
+/// `s.insert k` for a `PHashSet` of keys compared by `ops`.
+pub(crate) fn add_key(ops: &impl KeyOps, s: Obj, k: Obj) -> Obj {
+    let h = ops.hash(&k);
+    raw::insert_aux(ops, s, h, 1, k, Obj::boxed(0))
+}
+
+/// `grind`'s goals between slean's form and Lean's.
+struct GoalForm;
+
+impl states::StateForm for GoalForm {
+    type State = Goal;
+    fn fill(goal: Goal) -> Goal {
+        fill(goal)
+    }
+    fn take_up(goal: Goal) -> Goal {
+        take_up(goal)
+    }
+}
+
+/// Registers the goal, the states that hold goals, and how a goal is told in a closure's arguments, at
+/// start-up (spec 003 FR27).
+pub fn register_states() {
+    if slean_base::debug("grind-goal-fields") {
+        states::cross_always();
+    }
+    states::register_state::<GoalForm>();
+    states::register_holder::<lean_types::lean::elab::tactic::grind::basic::kinds::State>();
+    states::register_holder::<
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::kinds::PreProcessState,
+    >();
+    states::register_holder::<lean_types::lean::elab::tactic::vc_gen::context::kinds::State>();
+    states::set_kind_of(|o| if is_goal(o) { Goal::STATE } else { 0 });
+}
+
+/// Whether `o` is a goal: a pair of a goal's state, told by its number of fields and the store in its
+/// second one, and a name.
+fn is_goal(o: &Obj) -> bool {
+    let Some([state, _]) = o.ctor().filter(|c| c.tag() == 0).map(|c| c.fields()) else {
+        return false;
+    };
+    let state = state.ctor().map(|c| c.fields());
+    state.is_some_and(|gs| {
+        gs.len() == gs_field::COUNT && store_in(&gs[gs_field::ENODE_MAP]).is_some()
+    })
+}

@@ -74,9 +74,13 @@ pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
     }
 }
 
-/// `stx.isNodeOf k n`.
+/// A node of kind `k`, as a quotation pattern matches one (Lean v4.36.0's
+/// `src/Lean/Elab/Quotation.lean`): the kind decides, and the arity `n` only for a null node,
+/// whose kind says nothing of its shape (an optional's, a group's). A partial node the parser's
+/// error recovery leaves keeps its kind and lacks arguments, which read as `missing` (spec 023
+/// FR93). Not `Syntax.isNodeOf`, which Lean's elaborators do not call.
 pub fn is_node_of(stx: &Syntax, k: &Name, n: usize) -> bool {
-    is_of_kind(stx, k) && num_args(stx) == n
+    is_of_kind(stx, k) && (!calls::name_beq(k, NULL_KIND.get()) || num_args(stx) == n)
 }
 
 /// `stx.isNone`: an empty null node, or `missing`.
@@ -88,6 +92,30 @@ pub fn is_none(stx: &Syntax) -> bool {
         SyntaxView::Missing => true,
         _ => false,
     }
+}
+
+/// `$[ … ]?` of `n` parts, as a quotation pattern matches it (Lean v4.36.0's
+/// `src/Lean/Elab/Quotation.lean`): `Some(None)` when `stx.isNone` (an empty null node, or
+/// `missing`), `Some(Some(stx))` for a null node of the `n` parts, and `None`, which fails the
+/// pattern, for any other node: a partial group the parser's error recovery left (spec 023 FR93).
+pub fn match_optional(stx: &Syntax, n: usize) -> Option<Option<Syntax>> {
+    if is_none(stx) {
+        return Some(None);
+    }
+    matches_null(stx, n).then(|| Some(stx.clone()))
+}
+
+/// `$[$x:k]?`, as [`match_optional`]: the one part is a node of kind `k`.
+pub fn match_optional_kind(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
+    match match_optional(stx, 1)? {
+        Some(g) => is_of_kind(&arg(&g, 0), k).then(|| Some(arg(&g, 0))),
+        None => Some(None),
+    }
+}
+
+/// `stx.matchesNull n`: a null node of `n` arguments, which `missing` is not.
+pub fn matches_null(stx: &Syntax, n: usize) -> bool {
+    is_node_of(stx, NULL_KIND.get(), n)
 }
 
 /// `stx.getOptional?`: the one argument of a null node with one argument.

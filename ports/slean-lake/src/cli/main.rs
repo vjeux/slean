@@ -1299,7 +1299,8 @@ fn lake_init_cmd(c: &mut Cli) -> R<()> {
 
 /// spec 015 FR37: what starts a workspace's ahead-of-time library update in the background
 /// (slean-driver's `aot::auto_update`, which the driver's `lake` sets before Lake runs).
-static AOT_UPDATE: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
+static AOT_UPDATE: slean_base::sync::OnceLock<fn(&std::path::Path)> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets what starts a workspace's ahead-of-time library update in the background (spec 015 FR37).
 pub fn set_aot_update(f: fn(&std::path::Path)) {
@@ -1356,10 +1357,6 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
     let filling = cdn_fill(&opts, &ws);
-    // spec 031 FR112: a reused plan's changed sources' headers checked, now that Lean runs.
-    crate::plan::jobs::verify(&ws);
-    // spec 031 FR123: else the jobs another workspace with these dependencies recorded.
-    crate::plan::cdn_jobs::take(&ws);
     lake_build_loaded(c, &opts, &ws)?;
     drop(filling);
     aot_update(&workspace_dir(&ws));
@@ -3124,7 +3121,7 @@ fn put_core(
             art_dir.clone(),
             crate::config::artifact::rel_path(d),
         );
-        if !slean_init::system::init::system::io::path_exists(&art) {
+        if !crate::util::io::on_disk(&art) {
             logger_log(
                 lg,
                 ERROR,
@@ -3258,7 +3255,7 @@ fn lake_cache_stage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if !(overwrite || !slean_init::system::init::system::io::path_exists(&staging_path)) {
+            if !overwrite && crate::util::io::on_disk(&staging_path) {
                 continue;
             }
             match crate::util::io::copy_file(&cache_path, &staging_path) {
@@ -3331,7 +3328,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             let cache_path =
                 crate::util::file_path::join_relative_port(art_dir.clone(), rel.clone());
             let staging_path = crate::util::file_path::join_relative_port(staging_dir.clone(), rel);
-            if slean_init::system::init::system::io::path_exists(&cache_path) {
+            if crate::util::io::on_disk(&cache_path) {
                 if overwrite {
                     // Cache artifacts are read-only: the old artifact is deleted first.
                     io(lean_types::externs::init::system::io::remove_file(

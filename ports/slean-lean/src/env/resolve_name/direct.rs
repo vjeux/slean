@@ -5,27 +5,200 @@
 //! instance dictionaries (PLAN Phase 1 #5). `getEnv`, `getOptions`, `getCurrNamespace` and
 //! `getOpenDecls` read the `CoreM` state and context, as these monads' instances (lifted from
 //! `CoreM`) do; `MonadLCtx` is the local context the caller passes; `checkPrivateInPublic`'s
-//! warning goes through slean-core's log. The ones that throw take the monad's
-//! `AddErrorMessageContext.add` ([`AddErrorContext`]; `CoreM`'s and `MetaM`'s is slean-core's
-//! `monad_env::default_add`, `TermElabM`'s adds the macro stack).
+//! warning goes through slean-core's log. The ones that throw do so as the handle's monad does
+//! (`core::rt::monad_env::throw_error`).
 
 use crate::core::rt::core_m::CoreResult;
-pub use crate::core::rt::monad_env::AddErrorContext;
+use crate::core::rt::monad_env::throw_error_at;
 use crate::core::rt::trace::{MetaStack, TraceM};
 use crate::data::data::name::{components_rev, get_prefix, is_prefix_of};
 use crate::data::vocab::local_context as ld;
-use lean_obj::{LString, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{
     MacroScopesView, Name, NameView, PreresolvedView, Syntax, SyntaxView,
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+use lean_types::lean::data::persistent_array::PersistentArrayApi as _;
 use lean_types::lean::environment::LeanEnvironmentApi as _;
-use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::{LocalContext, LocalContextApi as _, LocalDecl};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use std::cell::RefCell;
+use std::hash::{Hash, Hasher};
+use std::rc::Rc;
+
+/// Wrapper hashing `Lean.Name` via its O(1) cached `lean_hash` and `lean_beq`.
+#[derive(Clone)]
+struct NameKey(Name);
+
+impl PartialEq for NameKey {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(
+            self.0.as_obj(),
+            other.0.as_obj(),
+        )
+    }
+}
+
+impl Eq for NameKey {}
+
+impl Hash for NameKey {
+    #[inline]
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(
+            <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(
+                self.0.as_obj(),
+            ),
+        );
+    }
+}
+
+/// Per-`LocalContext` reverse-priority index for [`resolve_local_name_in`] (spec 006 FR13): built
+/// once in a single reverse scan per distinct `(lctx.decls, lctx.auxDeclToFullName)` pair so
+/// resolving any identifier (especially global names in large `do`-blocks) is O(1) instead of
+/// scanning every `LocalDecl` twice per dotted prefix.
+struct LctxNameIndex {
+    decls_obj: Obj,
+    aux_obj: Obj,
+    /// Latest (smallest `rev_rank`) non-auxiliary declaration by `userName`.
+    non_aux: slean_meta_arena::FxHashMap<NameKey, (u32, LocalDecl)>,
+    /// Latest auxiliary declaration without an entry in `auxDeclToFullName`, by `userName`.
+    aux_no_full: slean_meta_arena::FxHashMap<NameKey, (u32, LocalDecl)>,
+    /// Latest auxiliary declaration (with or without `auxDeclToFullName`), by `userName` (Pass 2).
+    aux_exact: slean_meta_arena::FxHashMap<NameKey, (u32, LocalDecl)>,
+    /// Auxiliary declarations present in `auxDeclToFullName`, in reverse priority order.
+    aux_full: Vec<(u32, LocalDecl, Name)>,
+}
+
+impl LctxNameIndex {
+    fn build(
+        decls: &lean_types::lean::data::persistent_array::PersistentArray<LOption<LocalDecl>>,
+        aux: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>,
+    ) -> Self {
+        use slean_rt::containers::tree_map::TreeMapExt as _;
+        let mut non_aux = slean_meta_arena::FxHashMap::default();
+        let mut aux_no_full = slean_meta_arena::FxHashMap::default();
+        let mut aux_exact = slean_meta_arena::FxHashMap::default();
+        let mut aux_full = Vec::new();
+        let mut rev_rank = 0u32;
+        crate::data::data::persistent_array::find_map_rev_ref(decls, &mut |o| {
+            if let Some(d) = o.get() {
+                let rank = rev_rank;
+                rev_rank = rev_rank.saturating_add(1);
+                let uname = NameKey(ld::user_name(d));
+                if ld::is_aux_decl(d) {
+                    aux_exact
+                        .entry(uname.clone())
+                        .or_insert_with(|| (rank, d.clone()));
+                    let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
+                    match aux
+                        .get(slean_rt::containers::name::quick_cmp, &fvar)
+                        .cloned()
+                    {
+                        Some(full) => aux_full.push((rank, d.clone(), full)),
+                        None => {
+                            aux_no_full
+                                .entry(uname)
+                                .or_insert_with(|| (rank, d.clone()));
+                        }
+                    }
+                } else {
+                    non_aux.entry(uname).or_insert_with(|| (rank, d.clone()));
+                }
+            }
+            None::<()>
+        });
+        Self {
+            decls_obj: decls.as_obj().clone(),
+            aux_obj: aux.as_obj().clone(),
+            non_aux,
+            aux_no_full,
+            aux_exact,
+            aux_full,
+        }
+    }
+
+    #[inline]
+    fn find_local_decl(
+        &self,
+        given: &MacroScopesView,
+        given_name: Name,
+        skip_aux: bool,
+        match_aux_rec: &impl Fn(&LocalDecl, Name, &MacroScopesView) -> bool,
+    ) -> Option<LocalDecl> {
+        let key = NameKey(given_name);
+        if skip_aux
+            || (self.aux_full.is_empty()
+                && self.aux_no_full.is_empty()
+                && self.aux_exact.is_empty())
+        {
+            return self.non_aux.get(&key).map(|(_, d)| d.clone());
+        }
+        let mut best: Option<(u32, &LocalDecl)> = self.non_aux.get(&key).map(|(r, d)| (*r, d));
+        if let Some((r, d)) = self.aux_no_full.get(&key) {
+            if best.is_none_or(|(br, _)| *r < br) {
+                best = Some((*r, d));
+            }
+        }
+        for (r, d, full) in &self.aux_full {
+            if best.is_some_and(|(br, _)| *r >= br) {
+                break;
+            }
+            if match_aux_rec(d, full.clone(), given) {
+                best = Some((*r, d));
+                break;
+            }
+        }
+        if let Some((_, d)) = best {
+            return Some(d.clone());
+        }
+        // Pass 2: auxiliary declarations matched exactly by `given_name`.
+        self.aux_exact.get(&key).map(|(_, d)| d.clone())
+    }
+}
+
+use slean_base::session_cache::Fresh as _;
+slean_base::session_cache! {
+    /// 4-entry LRU cache of [`LctxNameIndex`] on this thread. Keeping `decls_obj`/`aux_obj` alive
+    /// guarantees pointer equality is ABA-safe, and returning `Rc` ensures full re-entrancy.
+    static LCTX_NAME_CACHE: RefCell<Vec<Rc<LctxNameIndex>>> = RefCell::new(Vec::with_capacity(4));
+}
+
+fn lctx_name_index(
+    decls: &lean_types::lean::data::persistent_array::PersistentArray<LOption<LocalDecl>>,
+    aux: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>,
+) -> Rc<LctxNameIndex> {
+    let decls_obj = decls.as_obj();
+    let aux_obj = aux.as_obj();
+    if let Some(hit) = LCTX_NAME_CACHE.with_fresh(|c| {
+        let mut cache = c.borrow_mut();
+        if let Some(pos) = cache
+            .iter()
+            .position(|e| e.decls_obj.ptr_eq(decls_obj) && e.aux_obj.ptr_eq(aux_obj))
+        {
+            if pos > 0 {
+                let entry = cache.remove(pos);
+                cache.insert(0, entry);
+            }
+            return Some(Rc::clone(&cache[0]));
+        }
+        None
+    }) {
+        return hit;
+    }
+    let idx = Rc::new(LctxNameIndex::build(decls, aux));
+    LCTX_NAME_CACHE.with_fresh(|c| {
+        let mut cache = c.borrow_mut();
+        if cache.len() >= 4 {
+            cache.pop();
+        }
+        cache.insert(0, Rc::clone(&idx));
+    });
+    idx
+}
 
 /// One resolution result: the declaration's name and the remaining components (field names).
 pub type Resolution = Prod<Name, List<LString>>;
@@ -96,12 +269,38 @@ pub(crate) enum LocalNameStep {
 /// the `auxDeclToFullName` map), exactly by user name second.
 pub(crate) fn local_name_step(
     lctx: &LocalContext,
+<<<<<<< branch
     aux: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>,
     curr_ns: &Name,
     view: &MacroScopesView,
 ) -> LocalNameStep {
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let decls = lctx.decls().clone();
+||||||| base
+    n: Name,
+) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
+    use slean_rt::containers::tree_map::TreeMapExt as _;
+    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
+        lctx.aux_decl_to_full_name(),
+    )
+    .clone();
+    let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
+    let decls = lctx.decls().clone();
+=======
+    n: Name,
+) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
+    let decls = lctx.decls();
+    if decls.size().to_u64() == Some(0) {
+        return Ok(LOption::none());
+    }
+    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
+        lctx.aux_decl_to_full_name(),
+    );
+    let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
+    let index = lctx_name_index(decls, aux);
+>>>>>>> main
     // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
     let match_aux_rec = |d: &LocalDecl, full: Name, given: &MacroScopesView| -> bool {
         let full_view = slean_init::core_data::init::prelude::extract_macro_scopes(full);
@@ -130,11 +329,21 @@ pub(crate) fn local_name_step(
             .is_some()
         }
     };
+<<<<<<< branch
     // `findLocalDecl? givenNameView`: `lctx.decls.findSomeRev?`, walking the declarations in place
     // (a lookup and a clone per index made a 2000-binder signature 3x slower than Lean).
     let find_local_decl = |given: &MacroScopesView| {
+||||||| base
+    // `findLocalDecl? givenNameView skipAuxDecl`: `lctx.decls.findSomeRev?`, walking the
+    // declarations in place (a lookup and a clone per index made a 2000-binder signature 3x
+    // slower than Lean).
+    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
+=======
+    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
+>>>>>>> main
         let given_name =
             slean_init::core_data::init::prelude::macro_scopes_view_review(given.clone());
+<<<<<<< branch
         let found = crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
             let d: &LocalDecl = o.get()?;
             let hit = if ld::is_aux_decl(d) {
@@ -159,6 +368,38 @@ pub(crate) fn local_name_step(
             let d: &LocalDecl = o.get()?;
             (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
         })
+||||||| base
+        let found = crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
+            let d: &LocalDecl = o.get()?;
+            let hit = if ld::is_aux_decl(d) {
+                if skip_aux {
+                    false
+                } else {
+                    let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
+                    match aux
+                        .get(slean_rt::containers::name::quick_cmp, &fvar)
+                        .cloned()
+                    {
+                        Some(full) => match_aux_rec(d, full, given),
+                        None => ld::user_name(d) == given_name,
+                    }
+                }
+            } else {
+                ld::user_name(d) == given_name
+            };
+            hit.then(|| d.clone())
+        });
+        if found.is_some() || skip_aux {
+            return found;
+        }
+        // Auxiliary declarations again, matched exactly by the given name.
+        crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
+            let d: &LocalDecl = o.get()?;
+            (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
+        })
+=======
+        index.find_local_decl(given, given_name, skip_aux, &match_aux_rec)
+>>>>>>> main
     };
     let mut cur = view.name().clone();
     let mut projs: Vec<LString> = Vec::new();
@@ -322,21 +563,6 @@ pub fn unresolve_name_global_q<'a, H: TraceM<'a>>(
     unresolve_name_core(h, n0, filter, Some(&view), root_namespace_append(&n1))
 }
 
-/// `unresolveNameGlobal n₀ fullNames allowHorizAliases filter`: `unresolveNameGlobal?`'s name,
-/// else `n₀`.
-pub fn unresolve_name_global<'a, H: TraceM<'a>>(
-    h: &mut H,
-    n0: &Name,
-    full_names: bool,
-    allow_horiz_aliases: bool,
-    filter: Filter<'_, H>,
-) -> CoreResult<Name> {
-    Ok(
-        unresolve_name_global_q(h, n0, full_names, allow_horiz_aliases, filter)?
-            .unwrap_or_else(|| n0.clone()),
-    )
-}
-
 /// `unresolveNameGlobalAvoidingLocals? n₀ fullNames` with `lctx` as the `MonadLCtx`:
 /// `unresolveNameGlobal?` keeping only names no local declaration takes
 /// (`Option.isNone <$> resolveLocalName n`).
@@ -412,18 +638,6 @@ fn with_ref_of<'a, H: TraceM<'a>>(h: &H, r: &Syntax) -> Syntax {
     slean_init::core_data::init::prelude::replace_ref(r, h.trace_core().ctx().r#ref())
 }
 
-/// `throwErrorAt r msg`: at `replaceRef r (← getRef)`, through `add`.
-fn throw_error_at<'a, H: TraceM<'a>, T>(
-    h: &mut H,
-    r: &Syntax,
-    msg: MessageData,
-    add: AddErrorContext<'_, H>,
-) -> CoreResult<T> {
-    let r = with_ref_of(h, r);
-    let (r, msg) = add(h, r, msg)?;
-    Err(Exception::error(r, msg))
-}
-
 /// `resolveNamespaceCore id allowEmpty` under `withRef r`: `ResolveName.resolveNamespace` over the
 /// environment, the current namespace and the open declarations; "unknown namespace" when empty
 /// unless `allowEmpty`.
@@ -432,7 +646,6 @@ fn resolve_namespace_core_at<'a, H: TraceM<'a>>(
     r: &Syntax,
     id: &Name,
     allow_empty: bool,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<List<Name>> {
     let core = h.trace_core();
     let env = core.with_state(|s| s.env().clone());
@@ -447,18 +660,14 @@ fn resolve_namespace_core_at<'a, H: TraceM<'a>>(
         let id =
             slean_init::core_data::init::data::to_string::name::name_to_string(id.clone(), true);
         let msg = text_msg(&format!("unknown namespace `{}`", id.as_str()));
-        return throw_error_at(h, r, msg, add);
+        return throw_error_at(h, r, msg);
     }
     Ok(nss)
 }
 
 /// `resolveNamespace id`: the identifier's preresolved namespaces, else `resolveNamespaceCore` of
 /// its name under `withRef id`; "expected identifier" for any other syntax.
-pub fn resolve_namespace<'a, H: TraceM<'a>>(
-    h: &mut H,
-    stx: &Syntax,
-    add: AddErrorContext<'_, H>,
-) -> CoreResult<List<Name>> {
+pub fn resolve_namespace<'a, H: TraceM<'a>>(h: &mut H, stx: &Syntax) -> CoreResult<List<Name>> {
     match stx.view() {
         SyntaxView::Ident {
             val, preresolved, ..
@@ -472,12 +681,12 @@ pub fn resolve_namespace<'a, H: TraceM<'a>>(
                 .collect();
             if pre.is_empty() {
                 let val = val.clone();
-                resolve_namespace_core_at(h, stx, &val, false, add)
+                resolve_namespace_core_at(h, stx, &val, false)
             } else {
                 Ok(List::from_vec(pre))
             }
         }
-        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+        _ => throw_error_at(h, stx, text_msg("expected identifier")),
     }
 }
 
@@ -485,11 +694,7 @@ pub fn resolve_namespace<'a, H: TraceM<'a>>(
 /// identifier's preresolved declarations without fields, else under `withRef stx` the
 /// interpretations of its name without fields (`resolveGlobalName`, then `filterFieldList`'s
 /// "unknown constant" when none is left); "expected identifier" for any other syntax.
-pub fn resolve_global_const<'a, H: TraceM<'a>>(
-    h: &mut H,
-    stx: &Syntax,
-    add: AddErrorContext<'_, H>,
-) -> CoreResult<List<Name>> {
+pub fn resolve_global_const<'a, H: TraceM<'a>>(h: &mut H, stx: &Syntax) -> CoreResult<List<Name>> {
     match stx.view() {
         SyntaxView::Ident {
             val, preresolved, ..
@@ -515,11 +720,11 @@ pub fn resolve_global_const<'a, H: TraceM<'a>>(
                 .map(|p| p.fst().clone())
                 .collect();
             if cs.is_empty() {
-                return crate::core::rt::monad_env::throw_unknown_constant_at_with(h, &r, val, add);
+                return crate::core::rt::monad_env::throw_unknown_constant_at(h, &r, val);
             }
             Ok(List::from_vec(cs))
         }
-        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+        _ => throw_error_at(h, stx, text_msg("expected identifier")),
     }
 }
 
@@ -529,7 +734,6 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
     h: &mut H,
     id: &Syntax,
     cs: &List<Name>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<Name> {
     let mut it = cs.iter();
     match (it.next(), it.next()) {
@@ -568,7 +772,7 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
                 s.as_str(),
                 items.join(", ")
             );
-            throw_error_at(h, id, text_msg(&text), add)
+            throw_error_at(h, id, text_msg(&text))
         }
     }
 }
@@ -578,10 +782,9 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
 pub fn resolve_global_const_no_overload<'a, H: TraceM<'a>>(
     h: &mut H,
     id: &Syntax,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<Name> {
-    let cs = resolve_global_const(h, id, &mut *add)?;
-    ensure_non_ambiguous(h, id, &cs, add)
+    let cs = resolve_global_const(h, id)?;
+    ensure_non_ambiguous(h, id, &cs)
 }
 
 /// `ensureReservedNameAvailable declName suffix`: "failed to declare …" (at the current reference)
@@ -590,13 +793,12 @@ pub fn ensure_reserved_name_available<'a, H: TraceM<'a>>(
     h: &mut H,
     decl_name: &Name,
     suffix: &str,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<()> {
     let reserved = Name::str(decl_name.clone(), LString::new(suffix));
     let env = h.trace_core().with_state(|s| s.env().clone());
     if crate::env::environment::contains(env, reserved.clone(), true) {
         let msg = super::reserved::reserved_name_not_available_msg(decl_name.clone(), reserved);
-        return crate::core::rt::monad_env::throw_error_with(h, msg, add);
+        return crate::core::rt::monad_env::throw_error(h, msg);
     }
     Ok(())
 }
@@ -607,7 +809,6 @@ pub fn filter_field_list<'a, H: TraceM<'a>>(
     h: &mut H,
     n: &Name,
     cs: &List<Resolution>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<List<Name>> {
     let kept: Vec<Name> = cs
         .iter()
@@ -615,7 +816,7 @@ pub fn filter_field_list<'a, H: TraceM<'a>>(
         .map(|p| p.fst().clone())
         .collect();
     if kept.is_empty() {
-        return crate::core::rt::monad_env::throw_unknown_constant_with(h, n.clone(), add);
+        return crate::core::rt::monad_env::throw_unknown_constant(h, n.clone());
     }
     Ok(List::from_vec(kept))
 }
@@ -626,14 +827,13 @@ pub fn ensure_no_overload<'a, H: TraceM<'a>>(
     h: &mut H,
     n: &Name,
     cs: &List<Name>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<Name> {
     let mut it = cs.iter();
     if let (Some(c), None) = (it.next(), it.next()) {
         return Ok(c.clone());
     }
     let msg = super::consts::ambiguous_identifier_msg(n.clone(), cs);
-    crate::core::rt::monad_env::throw_error_with(h, msg, add)
+    crate::core::rt::monad_env::throw_error(h, msg)
 }
 
 /// `preprocessSyntaxAndResolve stx k`: an identifier's preresolved declarations without fields,
@@ -643,7 +843,6 @@ pub fn preprocess_syntax_and_resolve<'a, H: TraceM<'a>>(
     h: &mut H,
     stx: &Syntax,
     k: &mut dyn FnMut(&mut H, &Syntax, Name) -> CoreResult<List<Name>>,
-    add: AddErrorContext<'_, H>,
 ) -> CoreResult<List<Name>> {
     match stx.view() {
         SyntaxView::Ident {
@@ -664,6 +863,6 @@ pub fn preprocess_syntax_and_resolve<'a, H: TraceM<'a>>(
             let r = with_ref_of(h, stx);
             k(h, &r, val.clone())
         }
-        _ => throw_error_at(h, stx, text_msg("expected identifier"), add),
+        _ => throw_error_at(h, stx, text_msg("expected identifier")),
     }
 }

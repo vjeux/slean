@@ -20,7 +20,7 @@ use lean_types::lean::meta::tactic::grind::types::{
 use lean_types::lean::meta::tactic::simp::types::{Stats, StatsApi};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{List, Option as LOption, Prod, ProdApi};
+use lean_types::{List, Option as LOption};
 
 name! {
     CLS_SPLIT = "split",
@@ -323,31 +323,11 @@ pub fn entry_result_to_error_message_data(
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
 /// `Result.hasFailed`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Result.hasFailed", boxed)]
 pub fn entry_result_has_failed(r: &GrindResult) -> bool {
     result_has_failed(r)
 }
 
 /// `Result.toMessageData`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Result.toMessageData", boxed)]
 pub fn entry_result_to_message_data(m: &mut MetaM<'_>, r: GrindResult) -> Res<MessageData> {
     result_to_message_data(m, &r)
-}
-
-/// `countersToMessageData`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.countersToMessageData",
-    boxed
-)]
-pub fn entry_counters_to_message_data(
-    _m: &mut MetaM<'_>,
-    header: LString,
-    cls: Name,
-    data: LArray<Prod<Name, Nat>>,
-) -> Res<MessageData> {
-    let data = data
-        .iter()
-        .map(|p| (p.fst().clone(), p.snd().clone()))
-        .collect();
-    Ok(counters_to_message_data(header.as_str(), &cls, data))
 }

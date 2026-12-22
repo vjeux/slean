@@ -67,7 +67,6 @@ name1!(uint8_name, "UInt8");
 name1!(uint16_name, "UInt16");
 name1!(uint32_name, "UInt32");
 name1!(uint64_name, "UInt64");
-name1!(usize_name, "USize");
 name1!(impl_name, "_impl");
 name2!(nat_dec_eq_name, "Nat", "decEq");
 name2!(nat_sub_name, "Nat", "sub");
@@ -929,7 +928,6 @@ fn arg_to_let_value(a: &Arg) -> LetValue {
 }
 
 /// `Lean.Compiler.LCNF.Decl.toMono`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.toMono", boxed)]
 pub fn decl_to_mono(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let mut s = ToMono {
         type_params: FxHashSet::default(),

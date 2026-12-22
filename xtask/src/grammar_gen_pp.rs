@@ -115,6 +115,19 @@ fn is_obj(ty: &str) -> bool {
     ty.trim_start_matches('&').rsplit("::").next() == Some("Obj")
 }
 
+/// The kind of the root node a printer's parser builds, read off the printer's own definition: what
+/// Lean registers it under (`parserNodeKind?`: Lean v4.36.0's `src/Lean/ParserCompiler.lean`).
+fn node_kind(t: &Term) -> Option<String> {
+    let Term::Call(f, args) = t else {
+        return None;
+    };
+    match (f.rsplit('.').nth(1)?, args.as_slice()) {
+        ("leadingNode" | "trailingNode" | "node", [Term::Name(k), ..]) => Some(k.join(".")),
+        ("withCache" | "withAntiquot", [_, p]) => node_kind(p),
+        _ => None,
+    }
+}
+
 impl Ctx<'_> {
     fn monad(&self) -> &'static str {
         kind_names(self.kind).0
@@ -708,8 +721,13 @@ pub fn emit_pp_module(
                     .or_else(|| lines.get(&unquote(&d.g.name)))
                     .copied()
                     .unwrap_or(1);
+                // The key is the kind of the node the parser builds: its own name, but for
+                // `tacticSeqIndentGt`, a `tacticSeq`, and `antiquotNestedExpr`.
+                let key = node_kind(&d.term)
+                    .filter(|k| *k != unquote(parser))
+                    .unwrap_or_else(|| parser.to_string());
                 format!(
-                    "#[lean_obj::{kind}({parser:?}, decl = {:?}, lean_src = \"{file}.lean:{line}\")]\n",
+                    "#[lean_obj::{kind}({key:?}, decl = {:?}, lean_src = \"{file}.lean:{line}\")]\n",
                     d.g.name
                 )
             }
@@ -1163,6 +1181,30 @@ mod tests {
             types: Vec::new(),
             borrowed: borrowed.to_vec(),
         }
+    }
+
+    /// spec 023 FR94: a printer is registered under the kind of the node its parser builds:
+    /// `tacticSeqIndentGt`'s builds a `tacticSeq` (`node`, under `withAntiquot`).
+    #[test]
+    fn a_printer_is_keyed_by_the_node_its_parser_builds() {
+        let call = |f: &str, args| Term::Call(format!("Lean.PrettyPrinter.Formatter.{f}"), args);
+        let name = |s: &str| Term::Name(s.split('.').map(String::from).collect());
+        let body = || Term::Ref("Lean.Parser.Tactic.tacticSeqBracketed.formatter".into());
+        let t = call(
+            "withAntiquot.formatter",
+            vec![
+                call("mkAntiquot.formatter", vec![]),
+                call(
+                    "node.formatter",
+                    vec![name("Lean.Parser.Tactic.tacticSeq"), body()],
+                ),
+            ],
+        );
+        assert_eq!(
+            node_kind(&t).as_deref(),
+            Some("Lean.Parser.Tactic.tacticSeq")
+        );
+        assert_eq!(node_kind(&body()), None);
     }
 
     /// spec 023 FR62: a formatter definition becomes a call of its head combinator with the

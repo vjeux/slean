@@ -926,7 +926,6 @@ pub fn mk_congr_simp_for_const_q(
 pub mod exports {
 
     /// `mkCongrSimpCore? f info kinds subsingletonInstImplicitRhs`.
-    #[lean_obj::lean_export("Lean.Meta.mkCongrSimpCore?", boxed)]
     pub fn mk_congr_simp_core_q(
         m: &mut MetaM<'_>,
         f: Expr,
@@ -997,7 +996,6 @@ pub mod exports {
     pub fn get_congr_simp_kinds(m: &mut MetaM<'_>, f: Expr, info: &FunInfo) -> MetaResult<Kinds> {
         Ok(kinds(super::get_congr_simp_kinds(m, &f, info)?))
     }
-    #[lean_obj::lean_export("Lean.Meta.getCongrSimpKindsForArgZero", boxed)]
     pub fn get_congr_simp_kinds_for_arg_zero(
         m: &mut MetaM<'_>,
         info: &FunInfo,

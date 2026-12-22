@@ -91,8 +91,6 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
     )
     .u8(0, u8::from(optional))
     .finish();
-    // spec 031 FR112: the plan keeps the jobs registered outside the root package.
-    crate::plan::jobs::saw_register(&job);
     let jobs = ctx.ctor().expect("a BuildContext").field(REGISTERED_JOBS);
     let arr = st_ref_take_r(jobs);
     let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
@@ -348,7 +346,6 @@ pub fn register_job_m(
         let j = s(js.get().clone());
         let push = Closure::from_fn(1, move |a| {
             let opaque = crate::build::job_basic::to_opaque(j.get().clone());
-            crate::plan::jobs::saw_register(&opaque);
             lean_obj::LArray::<Obj>::from_obj(a[0].clone())
                 .push(opaque)
                 .into_obj()
@@ -369,7 +366,7 @@ pub fn register_job_m(
 
 #[cfg(test)]
 mod tests {
-    /// spec 031 FR112: the ports reach the build's registered jobs at the field the vendored
+    /// spec 031 FR84: the ports reach the build's registered jobs at the field the vendored
     /// Lake's `BuildContext` gives them (its parents first, then its fields in order).
     #[test]
     fn the_registered_jobs_field_is_the_vendored_lake_s() {

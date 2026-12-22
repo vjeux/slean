@@ -187,71 +187,74 @@ pub fn parse_command(
     mps: &ModuleParserState,
     messages: MessageLog,
 ) -> (Syntax, ModuleParserState, MessageLog) {
-    let mut p = mps.pos().clone();
-    let mut recovering = mps.recovering();
-    let mut messages = messages;
-    let stx: Syntax;
-    loop {
-        if input_at_end(c, pos_usize(&p)) {
-            stx = mk_eoi(c, &p);
-            break;
-        }
-        let p0 = p.clone();
-        let tokens = crate::parser::safe::entries2::get_token_table(pmctx.env().clone());
+    crate::parser::safe::extension::with_cached_env(pmctx.env(), || {
+        let mut p = mps.pos().clone();
+        let mut recovering = mps.recovering();
+        let mut messages = messages;
+        let stx: Syntax;
+        let tokens = crate::parser::safe::extension::get_token_table(pmctx.env());
         let ctx = run_context(c, pmctx, tokens);
-        // `andthenFn whitespace topLevelCommandParserFn`
-        let s = b::whitespace(&ctx, initial_state(c, p.clone()));
-        let s = if has_error(&s) {
-            s
-        } else {
-            crate::parser::safe::extension::top_level_command_parser_fn(ctx.clone(), s)
-        };
-        for r in s.recovered_errors().iter() {
-            let r: &Prod<PosRaw, Prod<SyntaxStack, Error>> = r;
-            let m = mk_error_message(c, r.fst(), r.snd().fst(), r.snd().snd());
-            messages = crate::data::vocab::message::add(m, messages);
-        }
-        p = s.pos().clone();
-        if recovering
-            && state_stack_size(&s) != 0
-            && crate::data::vocab::syntax::is_antiquot(&stack_back(s.stx_stack()))
-        {
-            continue;
-        }
-        match s.error_msg().get() {
-            None => {
-                stx = stack_back(s.stx_stack());
-                recovering = false;
+        loop {
+            if input_at_end(c, pos_usize(&p)) {
+                stx = mk_eoi(c, &p);
                 break;
             }
-            Some(error_msg) => {
-                if p.byte_idx() == p0.byte_idx() {
-                    p = consume_input(c, pmctx, &p);
+            let p0 = p.clone();
+            // `andthenFn whitespace topLevelCommandParserFn`
+            let s = b::whitespace(&ctx, initial_state(c, p.clone()));
+            let s = if has_error(&s) {
+                s
+            } else {
+                crate::parser::safe::extension::top_level_command_parser_fn(ctx.clone(), s)
+            };
+            for r in s.recovered_errors().iter() {
+                let r: &Prod<PosRaw, Prod<SyntaxStack, Error>> = r;
+                let m = mk_error_message(c, r.fst(), r.snd().fst(), r.snd().snd());
+                messages = crate::data::vocab::message::add(m, messages);
+            }
+            p = s.pos().clone();
+            if recovering
+                && state_stack_size(&s) != 0
+                && crate::data::vocab::syntax::is_antiquot(&stack_back(s.stx_stack()))
+            {
+                continue;
+            }
+            match s.error_msg().get() {
+                None => {
+                    stx = stack_back(s.stx_stack());
+                    recovering = false;
+                    break;
                 }
-                // We ignore commands where `getPos?` is none. This happens only on commands that
-                // have a prefix comprised of optional elements. For example, unification hints
-                // start with `optional («scoped» <|> «local»)`. We claim a syntactically incorrect
-                // command containing no token or identifier is irrelevant for intellisense and
-                // should be ignored.
-                let ignore = state_stack_size(&s) == 0
-                    || slean_init::core_data::init::prelude::syntax_get_pos_q(
-                        &stack_back(s.stx_stack()),
-                        false,
-                    )
-                    .get()
-                    .is_none();
-                if !(recovering && ignore) {
-                    let m = mk_error_message(c, s.pos(), s.stx_stack(), error_msg);
-                    messages = crate::data::vocab::message::add(m, messages);
+                Some(error_msg) => {
+                    if p.byte_idx() == p0.byte_idx() {
+                        p = consume_input(c, pmctx, &p);
+                    }
+                    // We ignore commands where `getPos?` is none. This happens only on commands that
+                    // have a prefix comprised of optional elements. For example, unification hints
+                    // start with `optional («scoped» <|> «local»)`. We claim a syntactically incorrect
+                    // command containing no token or identifier is irrelevant for intellisense and
+                    // should be ignored.
+                    let ignore = state_stack_size(&s) == 0
+                        || slean_init::core_data::init::prelude::syntax_get_pos_q(
+                            &stack_back(s.stx_stack()),
+                            false,
+                        )
+                        .get()
+                        .is_none();
+                    if !(recovering && ignore) {
+                        let m = mk_error_message(c, s.pos(), s.stx_stack(), error_msg);
+                        messages = crate::data::vocab::message::add(m, messages);
+                    }
+                    recovering = true;
+                    if ignore {
+                        continue;
+                    }
+                    stx = stack_back(s.stx_stack());
+                    break;
                 }
-                recovering = true;
-                if ignore {
-                    continue;
-                }
-                stx = stack_back(s.stx_stack());
-                break;
             }
         }
+<<<<<<< branch
     }
     // `if let some startPos := mps.leadingStartPos? then (stx, _) := setLeadingStart stx startPos`:
     // the header was empty, so the first token's leading whitespace is anchored at the start of the
@@ -271,6 +274,38 @@ pub fn parse_command(
 /// The kind name of a module node, for callers outside.
 pub fn module_kind() -> Name {
     b::name(&["Lean", "Parser", "Module", "module"])
+||||||| base
+    }
+    // An empty header leaves the first token's leading whitespace to the first command (v4.37:
+    // anchored at `leadingStartPos?`; up to v4.36 at the start of the file, `hasLeading`).
+    let stx = match lean_types::compat::module_parser_state_leading_start(mps) {
+        Some(start) => set_leading_start(stx, start).0,
+        None => stx,
+    };
+    (
+        stx,
+        lean_types::compat::module_parser_state_mk(p, recovering, None),
+        messages,
+    )
+}
+
+/// The kind name of a module node, for callers outside.
+pub fn module_kind() -> Name {
+    b::name(&["Lean", "Parser", "Module", "module"])
+=======
+        // An empty header leaves the first token's leading whitespace to the first command (v4.37:
+        // anchored at `leadingStartPos?`; up to v4.36 at the start of the file, `hasLeading`).
+        let stx = match lean_types::compat::module_parser_state_leading_start(mps) {
+            Some(start) => set_leading_start(stx, start).0,
+            None => stx,
+        };
+        (
+            stx,
+            lean_types::compat::module_parser_state_mk(p, recovering, None),
+            messages,
+        )
+    })
+>>>>>>> main
 }
 
 /// `mkError ref msg` of `parseHeader`: an error spanning `ref`.
@@ -421,7 +456,6 @@ pub fn parse_header(
 /// `testParseModuleAux env inputCtx s msgs stxs` (src/Lean/Parser/Module.lean): the commands up to
 /// and including the terminal one, under `{ env, options := {} }`; with unreported messages at
 /// the end, each printed and `failed to parse file` thrown.
-#[lean_obj::lean_export("Lean.Parser.testParseModuleAux", io, boxed)]
 pub fn test_parse_module_aux(
     env: lean_types::lean::environment::LeanEnvironment,
     c: InputContext,

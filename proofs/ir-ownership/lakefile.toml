@@ -1,0 +1,22 @@
+name = "irownership"
+defaultTargets = ["Own", "irownership", "tie"]
+
+# The checks that are proved, and their proofs.
+[[lean_lib]]
+name = "Own"
+
+[[lean_lib]]
+name = "IrOwnership"
+
+[[lean_lib]]
+name = "Reading"
+
+# The first checker, not proved, which reads more: objects in a frame, results in registers.
+[[lean_exe]]
+name = "irownership"
+root = "Unproved"
+
+# slean's checks compared with the proved ones.
+[[lean_exe]]
+name = "tie"
+root = "Tie"

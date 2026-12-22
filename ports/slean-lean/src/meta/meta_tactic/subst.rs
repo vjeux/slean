@@ -566,11 +566,6 @@ pub fn subst_core_q(
     })
 }
 
-/// `trySubstVar mvarId hFVarId`.
-pub fn try_subst_var(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &FVarId) -> MetaResult<MVarId> {
-    Ok(subst_var_q(m, mvar_id, h)?.unwrap_or_else(|| mvar_id.clone()))
-}
-
 /// `trySubst mvarId hFVarId`.
 pub fn try_subst(m: &mut MetaM<'_>, mvar_id: &MVarId, h: &FVarId) -> MetaResult<MVarId> {
     Ok(subst_q(m, mvar_id, h)?.unwrap_or_else(|| mvar_id.clone()))
@@ -646,7 +641,6 @@ pub mod exports {
         .map(pair)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.heqToEq", boxed)]
     pub fn heq_to_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -657,12 +651,6 @@ pub mod exports {
         Ok(Prod::new(f, g))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.substVar", boxed)]
-    pub fn subst_var(m: &mut MetaM<'_>, mvar_id: MVarId, x: FVarId) -> MetaResult<MVarId> {
-        super::subst_var(m, &mvar_id, &x)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.substEq", boxed)]
     pub fn subst_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -677,7 +665,6 @@ pub mod exports {
         super::subst(m, &mvar_id, &h)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.introSubstEq", boxed)]
     pub fn intro_subst_eq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -686,7 +673,6 @@ pub mod exports {
         super::intro_subst_eq(m, &mvar_id, subst_lhs).map(pair)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.substVar?", boxed)]
     pub fn subst_var_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -700,36 +686,10 @@ pub mod exports {
         Ok(lopt(super::subst_q(m, &mvar_id, &h)?))
     }
 
-    #[lean_obj::lean_export("Lean.Meta.substCore?", boxed)]
-    pub fn subst_core_q(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        h: FVarId,
-        symm: bool,
-        fvar_subst: FVarSubst,
-        clear_h: bool,
-        try_to_skip: bool,
-    ) -> MetaResult<LOption<Prod<FVarSubst, MVarId>>> {
-        let r = super::subst_core_q(m, &mvar_id, &h, symm, fvar_subst, clear_h, try_to_skip)?;
-        Ok(lopt(r.map(pair)))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.trySubstVar", boxed)]
-    pub fn try_subst_var(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
-        super::try_subst_var(m, &mvar_id, &h)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.trySubst", boxed)]
     pub fn try_subst(m: &mut MetaM<'_>, mvar_id: MVarId, h: FVarId) -> MetaResult<MVarId> {
         super::try_subst(m, &mvar_id, &h)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.substSomeVar?", boxed)]
-    pub fn subst_some_var_q(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
-        Ok(lopt(super::subst_some_var_q(m, &mvar_id)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.substVars", boxed)]
     pub fn subst_vars(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<MVarId> {
         super::subst_vars(m, &mvar_id)
     }

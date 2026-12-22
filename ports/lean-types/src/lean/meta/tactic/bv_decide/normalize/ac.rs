@@ -5,7 +5,8 @@
 #[lean_obj::lean_struct(
     "Lean.Meta.Tactic.BVDecide.Normalize.Op",
     ctor = "Lean.Meta.Tactic.BVDecide.Normalize.Op.mul",
-    trivial
+    trivial,
+    inductive
 )]
 #[derive(LeanBEq, LeanRepr)]
 #[lean(no_red(Repr))]

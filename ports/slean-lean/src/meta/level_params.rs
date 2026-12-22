@@ -25,12 +25,6 @@ lean_obj::export! {
     native fn lean_expr_instantiate_level_params(e: &lean_types::lean::expr::Expr, ps: &lean_types::List<lean_types::init::prelude::Name>, us: &lean_types::List<lean_types::lean::level::Level>) -> lean_types::lean::expr::Expr = crate::meta::level_params::instantiate_borrowed;
 }
 
-/// v4.37's `lean_expr_instantiate_level_params e ps us` (`instantiateLevelParamsImpl`, its
-/// arguments borrowed; called with both lists non-empty): [`instantiate`].
-pub fn instantiate_borrowed(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
-    instantiate(e, ps.clone(), us.clone())
-}
-
 /// The substitution: `getParamSubst ps us`, or a Lean `Name → Option Level`.
 enum Subst<'a> {
     Lists(&'a List<Name>, &'a List<Level>),
@@ -164,8 +158,13 @@ impl Ilp<'_> {
     }
 }
 
-/// The hook's Rust side: `e.instantiateLevelParams ps us` (the lists non-empty).
+/// The hook's Rust side: `e.instantiateLevelParams ps us`, which is `e` itself when either list is
+/// empty: the walk simplifies the levels it meets (`max 1 (u+1)`), also where it replaces nothing
+/// (spec 023 FR99).
 pub fn instantiate(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
+    if ps.is_nil() || us.is_nil() {
+        return e.clone();
+    }
     thread_local! {
         /// One cache per thread, reused by every call (cleared after each); a nested call on the
         /// same thread finds it taken and uses its own.
@@ -195,15 +194,10 @@ pub fn instantiate_core(s: &lean_obj::closure::Closure, e: &Expr) -> Expr {
 /// (the first parameter of that name, while both lists last), so each runs [`instantiate`].
 pub mod exports {
 
-    /// `instantiateLevelParamsCore s e`: `e.replace replaceFn` with the Lean substitution `s`.
-    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsCore", boxed)]
-    pub fn instantiate_level_params_core(s: lean_obj::Obj, e: &Expr) -> Expr {
-        super::instantiate_core(&lean_obj::closure::Closure::from_obj(s), e)
-    }
-
     use super::*;
     use lean_obj::LArray;
 
+<<<<<<< branch
     /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
     /// The lists are borrowed (v4.37's IR); Rust callers pass them owned or borrowed.
     #[lean_obj::lean_export(
@@ -224,47 +218,34 @@ pub mod exports {
             return e.clone();
         }
         instantiate(e, ps.clone(), us.clone())
+||||||| base
+    /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
+    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
+    pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
+        if ps.iter().next().is_none() || us.iter().next().is_none() {
+            return e.clone();
+        }
+        instantiate(e, ps, us)
+=======
+    /// `e.instantiateLevelParams ps us`.
+    #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
+    pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
+        instantiate(e, ps, us)
+>>>>>>> main
     }
 
     /// `e.instantiateLevelParamsNoCache ps us`: Lean's version only skips the cache of shared
     /// nodes, which changes no result.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsNoCache")]
     pub fn instantiate_level_params_no_cache(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
-        if ps.iter().next().is_none() || us.iter().next().is_none() {
-            return e;
-        }
         instantiate(&e, ps, us)
     }
 
     /// `e.instantiateLevelParamsArray ps us`.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsArray", boxed)]
     pub fn instantiate_level_params_array(e: &Expr, ps: LArray<Name>, us: LArray<Level>) -> Expr {
-        if ps.is_empty() || us.is_empty() {
-            return e.clone();
-        }
         let ps = List::from_vec(ps.iter().cloned().collect());
         let us = List::from_vec(us.iter().cloned().collect());
         instantiate(e, ps, us)
-    }
-
-    /// `getParamSubstArray ps us p' i`: the level paired with the first parameter named `p'` at
-    /// index `i` or later, while both arrays last.
-    #[lean_obj::lean_export(
-        "_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray",
-        boxed
-    )]
-    pub fn get_param_subst_array(
-        ps: &LArray<Name>,
-        us: &LArray<Level>,
-        p: &Name,
-        i: lean_obj::Nat,
-    ) -> lean_types::Option<Level> {
-        let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
-        for j in start..ps.len().min(us.len()) {
-            if ps.get(j).expect("in range") == p {
-                return lean_types::Option::some(us.get(j).expect("in range").clone());
-            }
-        }
-        lean_types::Option::none()
     }
 }

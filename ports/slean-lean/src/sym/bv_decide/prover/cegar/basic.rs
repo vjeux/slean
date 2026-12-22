@@ -48,10 +48,7 @@ pub fn get_theory_state(d: &mut CegarM<'_>) -> TheoryState {
 
 /// `CegarM.pushNewHyp hyp`.
 pub fn push_new_hyp(d: &mut CegarM<'_>, hyp: CegarHyp) {
-    d.state().update(|s| {
-        let q = s.hyp_queue().clone().push(hyp);
-        s.with_hyp_queue(q)
-    });
+    d.state().update(|s| s.update_hyp_queue(|q| q.push(hyp)));
 }
 
 /// `CegarM.getUsedHyps`.

@@ -420,7 +420,9 @@ pub fn reorder_vars(g: &mut GoalM<'_>, force: bool) -> Res<()> {
     let (n2o, o2n2) = (new2old.clone(), o2n.clone());
     modify(g, move |s| {
         let vs = PersistentArray::<Expr>::cast_ref(s.vars()).clone();
-        let new_vars = reorder_var_map(&vs, &n2o, || Expr::bvar(Nat::small(0)));
+        let new_vars = reorder_var_map(&vs, &n2o, || {
+            crate::data::vocab::expr_consts::inst_inhabited_expr()
+        });
         let var_map = PersistentHashMap::<ExprPtr, Nat>::cast_ref(s.var_map()).clone();
         let new_var_map = map_expr_ptr_values(var_map.clone(), &o2n2);
         let nat_def = map_expr_ptr_values(

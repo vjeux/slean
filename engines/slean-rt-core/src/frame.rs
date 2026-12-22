@@ -41,6 +41,15 @@ impl FromC for Borrowed<'_> {
     }
 }
 
+/// A borrowed object or none: a `b_lean_obj_arg` the C caller may pass as null
+/// (`lean_decode_io_error`'s file name).
+impl FromC for Option<Borrowed<'_>> {
+    type C = b_lean_obj_arg;
+    unsafe fn from_c(c: b_lean_obj_arg) -> Self {
+        (!c.is_null()).then_some(Borrowed(c, PhantomData))
+    }
+}
+
 impl<'a> Borrowed<'a> {
     /// The value an external object of `T`'s class holds, or `None` for any other object.
     pub fn external<T: External>(self) -> Option<&'a T> {
@@ -62,6 +71,7 @@ impl<'a> Borrowed<'a> {
 
 /// An owned object: one reference, given to the C caller as a result ([`IntoC`]) or released
 /// when dropped.
+#[repr(transparent)]
 pub struct Owned(*mut lean_object);
 
 impl Owned {
@@ -190,7 +200,9 @@ pub fn external_class<T: External>() -> *mut lean_external_class {
 }
 
 /// `External::class` with the class registered on first use in `cell` (a static of the type's).
-pub fn class_once<T: External>(cell: &std::sync::OnceLock<usize>) -> *mut lean_external_class {
+pub fn class_once<T: External>(
+    cell: &slean_base::sync::OnceLock<usize>,
+) -> *mut lean_external_class {
     *cell.get_or_init(|| external_class::<T>() as usize) as *mut lean_external_class
 }
 
@@ -199,6 +211,12 @@ pub fn class_once<T: External>(cell: &std::sync::OnceLock<usize>) -> *mut lean_e
 pub trait AsObj: sealed::Sealed {
     #[doc(hidden)]
     fn obj(&self) -> *mut lean_object;
+
+    /// The object, borrowed while `self` is.
+    fn as_borrowed(&self) -> Borrowed<'_> {
+        // (a `Borrowed` or an `Owned`, the only implementors: a live object for as long as `self`)
+        Borrowed(self.obj(), PhantomData)
+    }
 }
 
 mod sealed {
@@ -226,6 +244,54 @@ impl Borrowed<'_> {
         // holds.
         unsafe { lean_inc(self.0) };
         Owned(self.0)
+    }
+
+    /// The object's size and its data's size in bytes (`lean_object_byte_size`,
+    /// `lean_object_data_byte_size`): by its layout's size function for an array, a scalar array,
+    /// a string or a closure, else its header's (0 for a scalar).
+    pub fn byte_size(self) -> (usize, usize) {
+        if lean_is_scalar(self.0) {
+            return (0, 0);
+        }
+        let o = self.0;
+        // SAFETY: a live heap object (the frame's contract): its tag picks the size functions of
+        // its layout, which read its header and size fields.
+        unsafe {
+            match lean_ptr_tag(o) {
+                LeanArray => (lean_array_byte_size(o), lean_array_data_byte_size(o)),
+                LeanScalarArray => (lean_sarray_byte_size(o), lean_sarray_data_byte_size(o)),
+                LeanString => (lean_string_byte_size(o), lean_string_data_byte_size(o)),
+                LeanClosure => (lean_closure_byte_size(o), lean_closure_data_byte_size(o)),
+                _ => ((*o).m_cs_sz as usize, (*o).m_cs_sz as usize),
+            }
+        }
+    }
+
+    /// Whether `self` and `other` are the same object (pointer equality).
+    pub fn same_object(self, other: Borrowed<'_>) -> bool {
+        core::ptr::eq(self.0, other.0)
+    }
+
+    /// A new reference to the object if it is a string (`None` for any other object).
+    pub fn to_owned_string(self) -> Option<OwnedString> {
+        self.str_bytes().map(|_| OwnedString(self.to_owned()))
+    }
+}
+
+/// An owned `String` object: what a Lean function taking a `String` gets from safe Rust (Init's
+/// `IO.Error` constructors, `crate::io`), a string by construction.
+#[repr(transparent)]
+pub struct OwnedString(Owned);
+
+impl OwnedString {
+    /// A new string of `bytes` (invalid UTF-8 replaced, as [`Owned::string`]).
+    pub fn new(bytes: &[u8]) -> OwnedString {
+        OwnedString(Owned::string(bytes))
+    }
+
+    /// The string as an object.
+    pub fn into_owned(self) -> Owned {
+        self.0
     }
 }
 
@@ -272,6 +338,7 @@ impl<'a> Borrowed<'a> {
         // header) live as long as it.
         unsafe {
             assert!(i < lean_ctor_num_objs(self.0) as usize, "no field {i}");
+            // fits: below the field count (checked above)
             Borrowed(lean_ctor_get(self.0, i as u32), PhantomData)
         }
     }
@@ -321,12 +388,12 @@ impl<'a> Borrowed<'a> {
     /// offset: past the object fields), checked to lie in the object.
     pub fn ctor_u8(self, offset: usize) -> u8 {
         self.ctor_tag().expect("a constructor object");
+        let size = self.byte_size().0;
         // SAFETY: a live constructor object (the frame's contract, its tag checked) read at an offset
         // past its object fields and within its allocation.
         unsafe {
             let objs =
                 lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
-            let size = crate::object::lean_object_byte_size(self.0);
             let end = offset.checked_add(core::mem::size_of::<lean_object>() + 1);
             assert!(
                 offset >= objs && end.is_some_and(|e| e <= size),
@@ -339,12 +406,12 @@ impl<'a> Borrowed<'a> {
     /// The `UInt32` scalar field at byte `offset` of a constructor object (as [`Self::ctor_u8`]).
     pub fn ctor_u32(self, offset: usize) -> u32 {
         self.ctor_tag().expect("a constructor object");
+        let size = self.byte_size().0;
         // SAFETY: a live constructor object (the frame's contract, its tag checked) read at an offset
         // past its object fields whose four bytes lie within its allocation.
         unsafe {
             let objs =
                 lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
-            let size = crate::object::lean_object_byte_size(self.0);
             let end = offset.checked_add(core::mem::size_of::<lean_object>() + 4);
             assert!(
                 offset >= objs && end.is_some_and(|e| e <= size),
@@ -441,6 +508,7 @@ impl Owned {
         // SAFETY: a fresh constructor of `n` object fields (checked above), each taking its value's
         // reference, and `scalars.len()` scalar bytes after them, each written.
         unsafe {
+            // fits: a constructor's counts (checked above)
             let o = lean_alloc_ctor(u32::from(tag), n as u32, scalars.len() as u32);
             for (i, v) in objs.into_iter().enumerate() {
                 lean_ctor_set(o, i as u32, v.into_raw());
@@ -497,16 +565,18 @@ impl Owned {
 
     /// An `IO` error with the user message `msg`.
     pub fn io_user_error(msg: &str) -> Owned {
-        Owned(crate::io::io_result_mk_error_str(msg))
+        Owned::io_error(crate::io::lean_mk_io_user_error(OwnedString::new(
+            msg.as_bytes(),
+        )))
     }
 
     /// An `IO` error decoded from the OS error `code` (an `errno`) about the file `name`, if any
     /// (`lean_decode_io_error`).
     pub fn io_os_error(code: i32, name: Option<&dyn AsObj>) -> Owned {
-        let name = name.map_or(core::ptr::null_mut(), |n| n.obj());
-        // SAFETY: the decoder borrows `name`, live for the call (null: none); a fresh result takes
-        // the error.
-        Owned(unsafe { lean_io_result_mk_error(crate::io::lean_decode_io_error(code, name)) })
+        Owned::io_error(crate::io::decode_io_error(
+            code,
+            name.map(|n| n.as_borrowed()),
+        ))
     }
 
     /// An `IO` error decoded from the libuv error `uv` (a negated `errno`) about the file `name`, if
@@ -517,9 +587,7 @@ impl Owned {
 
     /// The `IO.Error` value of the libuv error `uv` about the file `name`, if any.
     pub fn uv_error(uv: i32, name: Option<&dyn AsObj>) -> Owned {
-        let name = name.map_or(core::ptr::null_mut(), |n| n.obj());
-        // SAFETY: the decoder borrows `name`, live for the call (null: none).
-        Owned(unsafe { crate::io::lean_decode_uv_error(uv, name) })
+        crate::io::decode_uv_error(uv, name.map(|n| n.as_borrowed()))
     }
 
     /// An `IO` error result holding the error `e`.
@@ -530,13 +598,10 @@ impl Owned {
 
     /// An `IO` invalid-argument error (`EINVAL`) with the message `msg`.
     pub fn io_invalid_argument(msg: &str) -> Owned {
-        // SAFETY: the error takes the fresh message.
-        Owned::io_error(Owned(unsafe {
-            crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string(msg),
-            )
-        }))
+        Owned::io_error(crate::io::lean_mk_io_error_invalid_argument(
+            libc::EINVAL as u32,
+            OwnedString::new(msg.as_bytes()),
+        ))
     }
 
     /// An `IO` unsupported-operation error with the `errno` `code` and the message `msg`.
@@ -620,22 +685,28 @@ impl Owned {
 
     /// The `IO` error of a missing file `name` (`noFileOrDirectory`, `ENOENT`, no details).
     pub fn io_file_not_found(name: Borrowed<'_>) -> Owned {
-        // SAFETY: the error takes a new reference to the borrowed name and the fresh details.
-        Owned::io_error(Owned(unsafe {
-            lean_inc(name.0);
-            crate::io::lean_mk_io_error_no_file_or_directory(
-                name.0,
-                libc::ENOENT as u32,
-                crate::string::mk_string(""),
-            )
-        }))
+        Owned::io_error(crate::io::lean_mk_io_error_no_file_or_directory(
+            file_name(name),
+            libc::ENOENT as u32,
+            OwnedString::new(b""),
+        ))
     }
 
     /// The `IO` error of a file name holding a NUL byte.
     pub fn io_embedded_nul(name: Borrowed<'_>) -> Owned {
-        // SAFETY: the error takes a reference to the borrowed name (`embedded_nul_error`).
-        Owned(unsafe { crate::io::embedded_nul_error(name.0) })
+        Owned::io_error(crate::io::lean_mk_io_error_invalid_argument_file(
+            file_name(name),
+            libc::EINVAL as u32,
+            OwnedString::new(b"string contains NUL bytes"),
+        ))
     }
+}
+
+/// A file name the Lean signature declares a `String` (a new reference), the empty string for any
+/// other object.
+fn file_name(name: Borrowed<'_>) -> OwnedString {
+    name.to_owned_string()
+        .unwrap_or_else(|| OwnedString::new(b""))
 }
 
 /// The `errno` of an OS error of `std` (a Win32 error mapped to its `errno`, as Lean's runtime).

@@ -4,12 +4,14 @@
 //! `mkImpCached`, `mkIfCached`, `RefVec.ite`) build the same AIGs as stock Lean v4.37.0's: the same
 //! nodes in the same order (hash-consing hits, constant and duplicate folding, input order) and the
 //! same references, on random programs of builder calls over earlier results. Stock Lean
-//! (`$LEAN_SYSROOT`, skipped without it) runs every program in one `lean --run`;
+//! (spec 004 FR71) runs every program in one `lean --run`;
 //! `SLEAN_INIT_CASES=N` runs N programs.
 //!
 //! The AIG's cache map hashes and compares nodes through `Decl`'s derived instances, ported over
 //! the atoms' instances (lean-types' `derive_hand`, spec 002 FR17).
 
+use lean_obj::closure::Closure;
+use lean_obj::ffi::IntoBoxed as _;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
@@ -18,7 +20,6 @@ use lean_types::lean_std::sat::aig::basic::{
 };
 use lean_types::lean_std::sat::aig::r#if::{IfInput, IfInputApi};
 use slean_init::sat::lean_std::sat::aig::{cached, cached_gates, r#if};
-use std::path::PathBuf;
 
 /// Runs each input line's program with Lean's builders and prints the AIG's nodes and every
 /// reference the program made. Operands `k:i` are entry `k`'s reference (0: the constant false),
@@ -84,6 +85,7 @@ def main (args : List String) : IO Unit := do
     out.putStrLn ((run line).getD "bad")
 "#;
 
+<<<<<<< branch
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
         eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
@@ -100,6 +102,25 @@ fn sysroot() -> Option<PathBuf> {
     Some(root)
 }
 
+||||||| base
+fn sysroot() -> Option<PathBuf> {
+    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        return None;
+    };
+    let out = std::process::Command::new(root.join("bin/lean"))
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+        return None;
+    }
+    Some(root)
+}
+
+=======
+>>>>>>> main
 /// SplitMix64.
 struct Rng(u64);
 
@@ -191,7 +212,24 @@ fn nat_instances() -> (Hashable<Obj>, Obj) {
 }
 
 fn port(prog: &str) -> String {
+<<<<<<< branch
     let (hash, deq) = nat_instances();
+||||||| base
+    let hash = Hashable::<Obj>::from_obj(Obj::boxed(0));
+    let deq = Obj::boxed(0);
+=======
+    // `instHashableNat` and `instDecidableEqNat`, which the compiled builders are given.
+    let hash = Hashable::<Obj>::from_obj(
+        Closure::from_fn(1, |a| {
+            lean_types::derive::Hashable::hash(Nat::cast_ref(&a[0])).into_boxed()
+        })
+        .into_obj(),
+    );
+    let deq = Closure::from_fn(2, |a| {
+        Obj::boxed(usize::from(Nat::cast_ref(&a[0]) == Nat::cast_ref(&a[1])))
+    })
+    .into_obj();
+>>>>>>> main
     let mut aig = empty_aig();
     let mut refs: Vec<(u64, bool)> = vec![(0, false)];
     let operand = |refs: &[(u64, bool)], s: &str| {
@@ -272,7 +310,9 @@ fn port(prog: &str) -> String {
 
 #[test]
 fn aig_builder_ports_match_lean() {
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let cases: u64 = std::env::var("SLEAN_INIT_CASES")
         .ok()
         .and_then(|s| s.parse().ok())

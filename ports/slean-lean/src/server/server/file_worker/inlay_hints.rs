@@ -12,7 +12,6 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption};
 
 /// `Lean.Elab.InlayHintLinkLocation.toLspLocation text l` (IO).
-#[lean_obj::lean_export("Lean.Elab.InlayHintLinkLocation.toLspLocation", io, boxed)]
 pub fn inlay_hint_link_location_to_lsp_location(
     text: FileMap,
     l: ih::InlayHintLinkLocation,
@@ -40,7 +39,6 @@ fn markdown_tooltip(t: &LOption<LString>) -> LOption<lf::InlayHintTooltip> {
 }
 
 /// `Lean.Elab.InlayHintLabelPart.toLspInlayHintLabelPart text p` (IO).
-#[lean_obj::lean_export("Lean.Elab.InlayHintLabelPart.toLspInlayHintLabelPart", io, boxed)]
 pub fn inlay_hint_label_part_to_lsp_inlay_hint_label_part(
     text: FileMap,
     p: ih::InlayHintLabelPart,
@@ -58,7 +56,6 @@ pub fn inlay_hint_label_part_to_lsp_inlay_hint_label_part(
 }
 
 /// `Lean.Elab.InlayHintLabel.toLspInlayHintLabel text label` (IO).
-#[lean_obj::lean_export("Lean.Elab.InlayHintLabel.toLspInlayHintLabel", io, boxed)]
 pub fn inlay_hint_label_to_lsp_inlay_hint_label(
     text: FileMap,
     label: ih::InlayHintLabel,
@@ -80,7 +77,6 @@ pub fn inlay_hint_label_to_lsp_inlay_hint_label(
 }
 
 /// `Lean.Elab.InlayHintKind.toLspInlayHintKind k`.
-#[lean_obj::lean_export("Lean.Elab.InlayHintKind.toLspInlayHintKind", boxed, repr(x0 = u8), ret_repr = u8)]
 pub fn inlay_hint_kind_to_lsp_inlay_hint_kind(k: ih::InlayHintKind) -> lf::InlayHintKind {
     match k {
         ih::InlayHintKind::Type => lf::InlayHintKind::Type,
@@ -89,7 +85,6 @@ pub fn inlay_hint_kind_to_lsp_inlay_hint_kind(k: ih::InlayHintKind) -> lf::Inlay
 }
 
 /// `Lean.Elab.InlayHintTextEdit.toLspTextEdit text e`.
-#[lean_obj::lean_export("Lean.Elab.InlayHintTextEdit.toLspTextEdit")]
 pub fn inlay_hint_text_edit_to_lsp_text_edit(text: FileMap, e: ih::InlayHintTextEdit) -> TextEdit {
     TextEdit::mk(
         crate::data::data::lsp_utf16::utf8_range_to_lsp_range(text, e.range().clone()),
@@ -100,7 +95,6 @@ pub fn inlay_hint_text_edit_to_lsp_text_edit(text: FileMap, e: ih::InlayHintText
 }
 
 /// `Lean.Elab.InlayHintInfo.toLspInlayHint text i` (IO).
-#[lean_obj::lean_export("Lean.Elab.InlayHintInfo.toLspInlayHint", io, boxed)]
 pub fn inlay_hint_info_to_lsp_inlay_hint(
     text: FileMap,
     i: ih::InlayHintInfo,
@@ -320,7 +314,7 @@ pub mod hints {
     pub(crate) fn collect_new_inlay_hints(
         snaps: &[Snapshot],
     ) -> Result<Vec<InlayHintInfo>, RequestError> {
-        use std::sync::{Arc, Mutex};
+        use slean_base::sync::{Arc, Mutex};
         // The post-visitor is a Lean closure, so its accumulator is `Send`.
         let acc: Arc<Mutex<Vec<Shared<InlayHintInfo>>>> = Arc::new(Mutex::new(Vec::new()));
         for s in snaps {
@@ -421,11 +415,6 @@ pub mod hints {
 
     /// `handleInlayHintsDidChange.updateOldInlayHints p oldInlayHints`: the old hints moved by the
     /// edits, without the ones an edit touched.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayHintsDidChange.updateOldInlayHints",
-        io,
-        boxed
-    )]
     pub fn update_old_inlay_hints(
         p: &DidChangeTextDocumentParams,
         old_inlay_hints: &LArray<InlayHintInfo>,
@@ -471,11 +460,6 @@ pub mod hints {
 
     /// `handleInlayHintsDidChange.determineLastEditTimestamp? p oldInlayHints`: none when the edit
     /// only inserted inlay hints' texts.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.handleInlayHintsDidChange.determineLastEditTimestamp?",
-        io,
-        boxed
-    )]
     pub fn determine_last_edit_timestamp_q(
         p: &DidChangeTextDocumentParams,
         old_inlay_hints: &LArray<InlayHintInfo>,
@@ -561,26 +545,6 @@ pub mod consts {
     pub fn inlay_hint_state_init() -> InlayHintState {
         INIT.get().clone()
     }
-}
-
-/// `instTypeNameInlayHintState` (Lean/Server/FileWorker/InlayHints.lean, `deriving TypeName`): the
-/// type's name, `Lean.Server.FileWorker.InlayHintState`, built once (a `TypeName` is its name).
-static TYPE_NAME_INLAY_HINT_STATE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-    lean_obj::LeanLazy::new(|| {
-        slean_init::core_data::init::prelude::name_mk_str4(
-            lean_obj::LString::new("Lean"),
-            lean_obj::LString::new("Server"),
-            lean_obj::LString::new("FileWorker"),
-            lean_obj::LString::new("InlayHintState"),
-        )
-    });
-/// `instTypeNameInlayHintState`.
-#[lean_obj::lean_export(
-    "Lean.Server.FileWorker.instTypeNameInlayHintState",
-    module = "Lean.Server.FileWorker.InlayHints"
-)]
-pub fn inst_type_name_inlay_hint_state() -> lean_types::init::prelude::Name {
-    TYPE_NAME_INLAY_HINT_STATE.get().clone()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

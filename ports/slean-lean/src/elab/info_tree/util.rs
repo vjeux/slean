@@ -403,18 +403,6 @@ pub fn inst_ord_hoverable_info_prio_compare(a: &HoverableInfoPrio, b: &Hoverable
     ordering_repr(compare_prio(a, b))
 }
 
-/// `instMaxHoverableInfoPrio`'s `max` (its lambda), `maxOfLe` over `leOfOrd`.
-pub fn inst_max_hoverable_info_prio_max(
-    a: &HoverableInfoPrio,
-    b: &HoverableInfoPrio,
-) -> HoverableInfoPrio {
-    if compare_prio(a, b) == Ordering::Greater {
-        a.clone()
-    } else {
-        b.clone()
-    }
-}
-
 type Hover = (HoverableInfoPrio, InfoWithCtx);
 
 /// `InfoTree.hoverableInfoAtM? (m := Id) t hoverPos includeStop filter`: the innermost eligible

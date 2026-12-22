@@ -333,6 +333,7 @@ unsafe fn sendmsg(u: *mut Udp) {
                     .collect();
                 #[cfg(target_os = "linux")]
                 let n = loop {
+                    // fits: at most 20 messages (`take` above)
                     let n = libc::sendmmsg((*u).io.fd, hdrs.as_mut_ptr(), hdrs.len() as u32, 0);
                     if !(n == -1 && sock_errno() == libc::EINTR) {
                         break n;
@@ -371,6 +372,7 @@ unsafe fn sendmsg(u: *mut Udp) {
                     let rc = WSASendTo(
                         (*u).io.fd,
                         (*r).bufs.as_ptr(),
+                        // fits: the buffers of one datagram
                         (*r).bufs.len() as u32,
                         &mut bytes,
                         0,

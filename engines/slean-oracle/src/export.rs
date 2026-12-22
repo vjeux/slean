@@ -936,12 +936,28 @@ pub struct Comparison {
     pub only_right: Vec<String>,
     /// Declarations present in both, with an explanation of the first difference.
     pub different: Vec<(String, String)>,
+    /// Theorems present in both that differ in their proof alone.
+    pub other_proofs: Vec<String>,
 }
 
 impl Comparison {
     pub fn identical(&self) -> bool {
+        self.same_but_proofs() && self.other_proofs.is_empty()
+    }
+
+    /// Whether the two hold the same declarations, a theorem's proof aside (spec 001 FR2, DEC-7).
+    pub fn same_but_proofs(&self) -> bool {
         self.only_left.is_empty() && self.only_right.is_empty() && self.different.is_empty()
     }
+}
+
+/// Whether two declarations of one name are a theorem with two proofs.
+fn differ_in_proof_alone(a: &Export, da: &Decl, b: &Export, db: &Decl) -> bool {
+    da.kind == "thm"
+        && db.kind == "thm"
+        && da.level_params == db.level_params
+        && da.fields == db.fields
+        && a.eh(da.ty) == b.eh(db.ty)
 }
 
 /// The node-local part of an expression node (everything except its child expressions) is
@@ -1122,6 +1138,9 @@ pub fn compare(left: &Export, right: &Export, max_explained: usize) -> Compariso
         match right.decl(&da.name) {
             None => c.only_left.push(da.name.clone()),
             Some(db) if db.hash == da.hash => c.same += 1,
+            Some(db) if differ_in_proof_alone(left, da, right, db) => {
+                c.other_proofs.push(da.name.clone());
+            }
             Some(db) => {
                 let why = if c.different.len() < max_explained {
                     decl_difference(left, da, right, db)

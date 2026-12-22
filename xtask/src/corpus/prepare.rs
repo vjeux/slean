@@ -211,6 +211,7 @@ pub fn needs_mathlib_cache(ws: &Path) -> bool {
             .is_some_and(|a| a.iter().any(|p| p["name"].as_str() == Some("mathlib")))
 }
 
+<<<<<<< branch
 /// Mathlib's tag of the branch's release (the oracle's `mathlib` corpus revision), whose cache the
 /// release's builds can use.
 pub const MATHLIB_RELEASE: &str = slean_oracle::corpora::mathlib::REV;
@@ -227,6 +228,26 @@ pub fn reference_toolchain(reference: &Reference) -> String {
         .map(|v| format!("leanprover/lean4:v{}", v.trim()))
         .unwrap_or_else(|| super::manifest::TOOLCHAIN.to_string())
 }
+||||||| base
+/// Mathlib's v4.36.0 tag, the revision whose cache Lean v4.36.0 builds can use.
+pub const MATHLIB_V436: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
+
+/// The `lean-toolchain` line of the reference toolchain's version (`leanprover/lean4:v4.37.0-rc2`
+/// from `Lean (version 4.37.0-rc2, …)`), v4.36.0's when its version cannot be read (FR20: runs
+/// with another Lean version's reference and slean).
+pub fn reference_toolchain(reference: &Reference) -> String {
+    reference
+        .version
+        .split("version ")
+        .nth(1)
+        .and_then(|r| r.split([',', ')']).next())
+        .map(|v| format!("leanprover/lean4:v{}", v.trim()))
+        .unwrap_or_else(|| super::manifest::TOOLCHAIN.to_string())
+}
+=======
+/// Mathlib's commit for the branch's Lean, the revision whose cache its builds can use.
+pub use slean_base::lean_release::MATHLIB as MATHLIB_REV;
+>>>>>>> main
 
 /// The Mathlib revision a workspace's `lake-manifest.json` pins, if it depends on Mathlib.
 pub fn mathlib_pin(ws: &Path) -> Option<String> {
@@ -259,7 +280,13 @@ pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
     for p in pkgs.iter_mut() {
         let name = p["name"].as_str().unwrap_or("").to_string();
         if name == "mathlib" {
+<<<<<<< branch
             p["rev"] = serde_json::Value::String(MATHLIB_RELEASE.into());
+||||||| base
+            p["rev"] = serde_json::Value::String(MATHLIB_V436.into());
+=======
+            p["rev"] = serde_json::Value::String(MATHLIB_REV.into());
+>>>>>>> main
         } else if let Some(t) = theirs.iter().find(|t| t["name"].as_str() == Some(&name)) {
             p["rev"] = t["rev"].clone();
         }
@@ -385,12 +412,30 @@ pub fn prepare(
 ) -> Result<Prepared, String> {
     let src = fetch(pkg, cache, logs)?;
     let key = pkg.key();
+<<<<<<< branch
     // A workspace on another Mathlib is moved to the release's Mathlib (FR84): its cache matches
     // the toolchain both sides build with, where another revision's would rebuild Mathlib. A run
     // with another reference version (FR80) keeps the workspace's own Mathlib.
     let toolchain = reference_toolchain(reference);
+||||||| base
+    // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
+    // toolchain both sides build with, where another revision's would rebuild Mathlib. A run with
+    // another reference version (FR20) keeps the workspace's own Mathlib.
+    let toolchain = reference_toolchain(reference);
+=======
+    // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
+    // toolchain both sides build with, where another revision's would rebuild Mathlib. A run with
+    // another reference version (FR20) keeps the workspace's own Mathlib.
+    let toolchain = reference.name();
+>>>>>>> main
     let retarget = mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or("")))
+<<<<<<< branch
         .filter(|r| r != MATHLIB_RELEASE && toolchain == super::manifest::TOOLCHAIN);
+||||||| base
+        .filter(|r| r != MATHLIB_V436 && toolchain == super::manifest::TOOLCHAIN);
+=======
+        .filter(|r| r != MATHLIB_REV && toolchain == super::manifest::TOOLCHAIN);
+>>>>>>> main
     let base = cache.join("base").join(&key);
     let marker = cache.join("base").join(format!("{key}.prepared.json"));
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
@@ -403,7 +448,13 @@ pub fn prepare(
         .str(&pkg.env.join("\n"))
         .str(if pkg.from_source { "from-source" } else { "" });
     if let Some(r) = &retarget {
+<<<<<<< branch
         k.str("retarget-mathlib").str(r).str(MATHLIB_RELEASE);
+||||||| base
+        k.str("retarget-mathlib").str(r).str(MATHLIB_V436);
+=======
+        k.str("retarget-mathlib").str(r).str(MATHLIB_REV);
+>>>>>>> main
     }
     let want = k.finish().hex();
     if base.is_dir()
@@ -429,7 +480,13 @@ pub fn prepare(
         let mathlib = Package {
             name: "leanprover-community/mathlib4".into(),
             url: "https://github.com/leanprover-community/mathlib4".into(),
+<<<<<<< branch
             rev: MATHLIB_RELEASE.into(),
+||||||| base
+            rev: MATHLIB_V436.into(),
+=======
+            rev: MATHLIB_REV.into(),
+>>>>>>> main
             ..Default::default()
         };
         let reference_manifest = fetch(&mathlib, cache, logs)?.join("lake-manifest.json");
@@ -504,6 +561,9 @@ pub struct SideRun {
     pub log: NormalizedLog,
     /// Every file the build created, restamped or deleted, with its content hash.
     pub outputs: BTreeMap<String, String>,
+    /// The modules the package packs among the outputs hold (FR94).
+    #[serde(default)]
+    pub packs: Option<super::modules::Packs>,
     /// The no-op rebuild that followed a successful build (FR9).
     #[serde(default)]
     pub noop: Option<NoopRun>,
@@ -524,6 +584,18 @@ pub struct SideRun {
     pub stderr: PathBuf,
     /// Seconds since the epoch when it started.
     pub started_unix: u64,
+}
+
+impl SideRun {
+    /// What the build gave, as compared.
+    pub fn compared(&self) -> compare::Side<'_> {
+        compare::Side {
+            exit: self.exit,
+            log: &self.log,
+            outputs: &self.outputs,
+            packs: self.packs.as_ref(),
+        }
+    }
 }
 
 /// A no-op rebuild: `lake build` again in the built tree (FR9).
@@ -809,6 +881,8 @@ pub fn build_side(
     let o = process::run_split(&spec, &stdout, &stderr)?;
     let reps = replacements(&tc, &work, &prepared.base);
     let outputs = compare::outputs(base_listing, &work, &reps)?;
+    // Before the no-op rebuilds: what this build left.
+    let packs = Some(super::modules::read_packs(&work, &outputs));
     let text = format!(
         "{}\n{}",
         std::fs::read_to_string(&stdout).unwrap_or_default(),
@@ -891,6 +965,7 @@ pub fn build_side(
         usage: o.usage,
         log,
         outputs,
+        packs,
         noop,
         probes,
         tree: Some(tree),
@@ -1085,7 +1160,13 @@ mod retarget_tests {
         .unwrap();
         assert_eq!(mathlib_pin(&d).as_deref(), Some("old"));
         retarget_mathlib(&d, &d.join("ref.json")).unwrap();
+<<<<<<< branch
         assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_RELEASE));
+||||||| base
+        assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_V436));
+=======
+        assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_REV));
+>>>>>>> main
         let v: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(d.join("lake-manifest.json")).unwrap())
                 .unwrap();
@@ -1140,6 +1221,7 @@ mod cache_home_tests {
 }
 
 #[cfg(test)]
+<<<<<<< branch
 mod reference_toolchain_tests {
     /// spec 040 FR80: a run's Lean version is its reference's: `lean-toolchain` lines come from
     /// `lean --version`, and only a run of the branch's release moves workspaces to the
@@ -1173,6 +1255,37 @@ mod reference_toolchain_tests {
 }
 
 #[cfg(test)]
+||||||| base
+mod reference_toolchain_tests {
+    /// spec 040 FR80: a run's Lean version is its reference's: `lean-toolchain` lines come from
+    /// `lean --version`, and only a v4.36.0 run moves workspaces to Mathlib v4.36.0.
+    #[test]
+    fn runs_take_the_reference_toolchain_version() {
+        let r = |v: &str| slean_oracle::toolchain::Reference {
+            dir: std::path::PathBuf::from("/t"),
+            version: v.into(),
+            githash: String::new(),
+        };
+        assert_eq!(
+            super::reference_toolchain(&r(
+                "Lean (version 4.37.0-rc2, x86_64-unknown-linux-gnu, commit abc, Release)"
+            )),
+            "leanprover/lean4:v4.37.0-rc2"
+        );
+        assert_eq!(
+            super::reference_toolchain(&r("Lean (version 4.36.0, x86_64-unknown-linux-gnu)")),
+            crate::corpus::manifest::TOOLCHAIN
+        );
+        assert_eq!(
+            super::reference_toolchain(&r("garbage")),
+            crate::corpus::manifest::TOOLCHAIN
+        );
+    }
+}
+
+#[cfg(test)]
+=======
+>>>>>>> main
 mod page_cache_tests {
     /// spec 040 FR81: warming a toolchain copy reads every regular file under it once (nested
     /// directories included, symbolic links not followed).
@@ -1320,6 +1433,7 @@ mod reuse_tests {
             },
             log: NormalizedLog::default(),
             outputs: BTreeMap::new(),
+            packs: None,
             noop: None,
             probes: None,
             tree: None,

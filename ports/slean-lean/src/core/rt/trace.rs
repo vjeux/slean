@@ -5,14 +5,13 @@
 use super::core_m::{CoreM, CoreOps, CoreResult};
 use super::imports as lean;
 use super::message::{self, MessageData};
-use super::options::{get_bool, get_nat};
+use super::options::get_bool;
 use super::views::*;
 use lean_obj::except::LeanException;
 
 crate::static_name! {
     TRACE_PROFILER = "trace.profiler";
     TRACE_PROFILER_USE_HEARTBEATS = "trace.profiler.useHeartbeats";
-    TRACE_PROFILER_THRESHOLD = "trace.profiler.threshold";
 }
 
 /// What a traced monad adds to `CoreM`: its `addMessageContext`, and its `modifyEnv`.
@@ -21,6 +20,12 @@ pub trait TraceM<'a> {
     fn trace_core_mut(&mut self) -> &mut CoreM<'a>;
     /// `addMessageContext msg`.
     fn add_message_context(&mut self, msg: MessageData) -> CoreResult<MessageData>;
+    /// What the monad's `AddErrorMessageContext` does to an error beyond `addMessageContext`
+    /// (src/Lean/Exception.lean): nothing, except at `TermElabM` itself, whose own instance adds
+    /// the macro stack. The layers above `TermElabM` (`TacticM`, `DoElabM`, ..) have the default.
+    fn refine_error(&self, r: Syntax, msg: MessageData) -> (Syntax, MessageData) {
+        (r, msg)
+    }
     /// `modifyEnv f` (the monad's `MonadEnv`): `CoreM`'s, the environment updated and
     /// `Core.Cache` cleared; at and above `MetaM` also `Meta.Cache` cleared, as `MetaM`'s instance
     /// does (spec 023 FR29).
@@ -145,10 +150,22 @@ pub fn trace<'a>(
     Ok(())
 }
 
-/// The default `ExceptToTraceResult` instance: any value is a success.
-pub fn default_trace_result<T>(r: &Result<T, Exception>) -> TraceResultKind {
+/// `res.toTraceResult` by the `ExceptToTraceResult` instance Lean's instance resolution picks for
+/// the value's type: `ExceptToTraceResult ε Expr` for a term (a failure when it has a synthetic
+/// `sorry`: `elabTermAux`'s `Elab.step` nodes), `ExceptToTraceResult ε Bool` for a `Bool` (a
+/// failure when `false`), else the low-priority default (any value is a success).
+pub fn default_trace_result<T: 'static>(r: &Result<T, Exception>) -> TraceResultKind {
     match r {
-        Ok(_) => TraceResultKind::Success,
+        Ok(v) => {
+            let v: &dyn std::any::Any = v;
+            match (v.downcast_ref::<Expr>(), v.downcast_ref::<bool>()) {
+                (Some(e), _) if crate::data::util::sorry::has_synthetic_sorry(e) => {
+                    TraceResultKind::Failure
+                }
+                (_, Some(false)) => TraceResultKind::Failure,
+                _ => TraceResultKind::Success,
+            }
+        }
         Err(_) => TraceResultKind::Error, // not a Lean exception: classifying, not catching
     }
 }
@@ -176,15 +193,6 @@ pub fn now(opts: &Options) -> f64 {
         lean::get_num_heartbeats().to_small().unwrap_or(usize::MAX) as f64
     } else {
         lean::mono_nanos_now() as f64 / 1_000_000_000.0
-    }
-}
-
-pub fn threshold(opts: &Options) -> f64 {
-    let t = get_nat(opts, TRACE_PROFILER_THRESHOLD.get(), 10) as f64;
-    if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
-        t
-    } else {
-        t / 1000.0
     }
 }
 
@@ -237,7 +245,8 @@ fn trace_node_stop(
     s: TraceNodeStart,
 ) -> Option<(PersistentArray<TraceElem>, (f64, f64))> {
     let stop = now(&s.opts);
-    let above = s.profiler && stop - s.start > threshold(&s.opts);
+    let above = s.profiler
+        && stop - s.start > crate::data::util::trace::profiler_threshold_unit_adjusted(&s.opts);
     if !(s.cls_enabled || above) {
         let old = s.old;
         modify_traces(c, |t| lean::persistent_array_append(old, &t));
@@ -320,24 +329,6 @@ pub fn with_trace_node<'a, M: TraceM<'a>, T>(
     res
 }
 
-/// `addTraceNode oldTraces data ref msg` (private in Lean/Util/Trace.lean), for its specializations:
-/// the traces since `oldTraces` become the children of a `trace` node of `msg`, given the message
-/// context, and the node follows `oldTraces` at `ref`.
-pub fn add_trace_node<'a>(
-    m: &mut impl TraceM<'a>,
-    old: PersistentArray<TraceElem>,
-    data: TraceData,
-    r: Syntax,
-    msg: MessageData,
-) -> CoreResult<()> {
-    let msgs = trace_node_children(m.trace_core());
-    let node = m.add_message_context(MessageData::trace(data, msg, msgs))?;
-    modify_traces(m.trace_core_mut(), |_| {
-        lean::persistent_array_push(old, TraceElem::mk(r, node))
-    });
-    Ok(())
-}
-
 /// `withTraceNodeBefore cls msg k collapsed tag`: as [`with_trace_node`], but the message is built
 /// (with its message context) before `k` runs, and an exception building it propagates.
 pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
@@ -371,7 +362,7 @@ pub fn with_trace_node_before<'a, M: TraceM<'a>, T>(
 }
 
 /// `withTraceNode' cls k`: `k` returns its value and the node's message.
-pub fn with_trace_node_prime<'a, M: TraceM<'a>, T>(
+pub fn with_trace_node_prime<'a, M: TraceM<'a>, T: 'static>(
     m: &mut M,
     cls: &Name,
     k: impl FnOnce(&mut M) -> CoreResult<(T, MessageData)>,
@@ -452,7 +443,7 @@ impl<'a> MetaStack<'a> for lean_types::monad::MetaM<'a> {
 /// `MetaStack` and `TraceM` for a layer over a stack at or above `MetaM`: the inner stack's, as
 /// Lean lifts `MonadTrace` and `AddMessageContext` through `ReaderT` and `StateRefT`.
 macro_rules! lifted_layer {
-    ($([$($g:tt)*] $ty:ty;)*) => {$(
+    ($([$($g:tt)*] $ty:ty { $($own:item)* })*) => {$(
         impl<'a, $($g)*> MetaStack<'a> for $ty {
             fn meta_m(&self) -> &lean_types::monad::MetaM<'a> {
                 self.inner().meta_m()
@@ -477,19 +468,32 @@ macro_rules! lifted_layer {
             fn modify_env_m(&mut self, f: impl FnOnce(Environment) -> Environment) {
                 self.meta_m_mut().modify_env_m(f)
             }
+            $($own)*
         }
     )*};
 }
 
 lifted_layer! {
     ['b, C: lean_obj::Value, S: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::Layer<'b, C, S, I>;
+        lean_obj::monad::Layer<'b, C, S, I> {
+        /// `instAddErrorMessageContextTermElabM` (src/Lean/Elab/Term/TermElabM.lean) at the layer
+        /// of `TermElabM`'s own context, the default at any other.
+        fn refine_error(&self, r: Syntax, msg: MessageData) -> (Syntax, MessageData) {
+            use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
+            if std::any::TypeId::of::<C>() != std::any::TypeId::of::<Context>() {
+                return (r, msg);
+            }
+            let opts = crate::env::core_m_ops::checked_options(self.trace_core().ctx());
+            let stack = Context::cast_ref(self.ctx().as_obj()).macro_stack();
+            crate::elab::util::add_macro_stack_to_error(&opts, r, msg, stack)
+        }
+    }
     ['b, C: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::ReaderLayer<'b, C, I>;
+        lean_obj::monad::ReaderLayer<'b, C, I> {}
     ['b, S: lean_obj::Value, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::StateLayer<'b, S, I>;
+        lean_obj::monad::StateLayer<'b, S, I> {}
     [T: lean_obj::monad::ScalarArg, I: lean_obj::monad::MonadHandle + MetaStack<'a>]
-        lean_obj::monad::ScalarReaderLayer<T, I>;
+        lean_obj::monad::ScalarReaderLayer<T, I> {}
 }
 
 /// A `builtin_initialize registerTraceClass `<class> (inherited := …)` block's `initFn` body

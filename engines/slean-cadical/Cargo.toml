@@ -10,6 +10,7 @@ repository.workspace = true
 # The solver object is a Lean external object owning the `CaDiCaL::Solver` (Lean's binding,
 # `lean_cadical_solver_new`, ported in `binding`), adopted through lean-obj's FFI door.
 lean-obj = { path = "../lean-obj" }
+slean-base = { path = "../slean-base" }
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 cxx = "1"
 # CaDiCaL 3.0.1, the solver Lean v4.37.0 links, compiled from the crate's bundled source
@@ -27,6 +28,7 @@ windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Storage
 cxx-build = "1"
 
 [dev-dependencies]
+slean-test-env = { path = "../slean-test-env" }
 # The runtime's C entries (`lean_register_external_class`, ...), which the binary gets from
 # slean-rt's `abi` feature.
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core", features = ["abi"] }

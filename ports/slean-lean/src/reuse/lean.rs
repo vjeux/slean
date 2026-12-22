@@ -320,7 +320,10 @@ pub fn changes(
         (Some(a), Some(b)) if same(&a, &b) => {}
         _ => return Err("linter states changed".into()),
     }
-    let mut changed = Changed::default();
+    let mut changed = Changed {
+        foreign: slean_base::natives::foreign_code(),
+        ..Changed::default()
+    };
     let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
@@ -941,6 +944,21 @@ pub struct Report<'a> {
     shifting: bool,
 }
 
+/// The messages of the later commands of the tree `t` as printed now, and what printing them read
+/// (spec 043 FR5): a message may look what it shows up when it is printed (`MessageData.lazy`, a
+/// constant's signature, a term's notation), after its command's own recording ended.
+pub fn printed(t: &SnapshotTree, opts: &Options) -> Result<(String, Recording), String> {
+    use slean_rt::containers::tree_map::TreeMapExt as _;
+    let overrides =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj();
+    let mut report = Report::new(opts, false, &overrides);
+    let ((), read) = slean_record::recording(|| report.tree(t));
+    if report.exited {
+        return Err("a later message is past `maxErrors`".into());
+    }
+    Ok((report.out, read))
+}
+
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
         let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
@@ -1152,18 +1170,8 @@ pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
     )
 }
 
-/// A file's snapshot tree, through its instance.
-pub fn header_tree(snap: &HeaderParsedSnapshot) -> SnapshotTree {
-    crate::elab::language::basic::to_snapshot_tree(
-        Value::from_obj(
-            crate::elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
-        ),
-        snap.clone().into_obj(),
-    )
-}
-
 fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), false)
+    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }

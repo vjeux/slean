@@ -11,9 +11,12 @@
 //! minute, second and nanosecond, a `PlainDateTime` its date and time, a `DateTime` its timestamp
 //! and its date's thunk.
 
+use super::duration::{BILLION, of_nanos, to_nanos};
+use super::exact::Exact;
 use crate::core_data::init::data::format::basic::paren;
 use lean_obj::{Int, LString, Nat, Obj, Value as _};
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
+use lean_types::lean_std::time::date::plain_date::PlainDate;
 
 /// Nanoseconds in one unit of each offset, finest first: Nanosecond, Millisecond, Second, Minute,
 /// Hour, Day, Week.
@@ -26,8 +29,6 @@ const UNITS: [i64; 7] = [
     86_400_000_000_000,
     604_800_000_000_000,
 ];
-
-const BILLION: i64 = 1_000_000_000;
 
 /// Date/Basic.lean's `k`-th `HAdd` (or `HSub`) instance between offsets of two different units
 /// (declared by the left unit, finest first, then by the right one over the other six, finest
@@ -113,78 +114,9 @@ fn int(o: &Obj) -> &Int {
     Int::cast_ref(o)
 }
 
-/// `Duration.toNanoseconds d`: `second * 1000000000 + nano`.
-fn duration_nanos(d: &Obj) -> Int {
-    let c = d.ctor().expect("a Duration");
-    int(c.field(0))
-        .mul(&Int::from_i64(BILLION))
-        .add(int(c.field(1)))
-}
-
-/// `Duration.ofNanoseconds n`.
-fn duration_of_nanos(n: Int) -> Obj {
-    super::duration::of_nanoseconds_int(n).into_obj()
-}
-
 /// `x - y` of two durations (`Duration.sub`: `x + -y`, the sum of both sides' nanoseconds).
 fn duration_sub(x: &Obj, y: &Obj) -> Obj {
-    duration_of_nanos(duration_nanos(x).sub(&duration_nanos(y)))
-}
-
-/// `PlainTime.toNanoseconds t`: its hour, minute and second in nanoseconds, plus its nanosecond.
-fn plain_time_nanos(t: &Obj) -> Int {
-    let c = t.ctor().expect("a PlainTime");
-    let units = [3_600 * BILLION, 60 * BILLION, BILLION, 1];
-    (0..4).fold(Int::from_i64(0), |acc, i| {
-        acc.add(&int(c.field(i)).mul(&Int::from_i64(units[i])))
-    })
-}
-
-/// `PlainTime.ofNanoseconds n`: the seconds `n.ediv 1000000000`, then the hour of the day, the
-/// minute of the hour and the second of the minute (`emod`), and the nanoseconds `n % 1000000000`.
-fn plain_time_of_nanos(n: &Int) -> Obj {
-    let i = Int::from_i64;
-    let total = n.ediv(&i(BILLION));
-    let hours = total.ediv(&i(3_600)).emod(&i(24));
-    let minutes = total.emod(&i(3_600)).ediv(&i(60));
-    let seconds = total.emod(&i(60));
-    let nanos = n.emod(&i(BILLION));
-    Obj::new_ctor(
-        0,
-        [
-            hours.into_obj(),
-            minutes.into_obj(),
-            seconds.into_obj(),
-            nanos.into_obj(),
-        ],
-        0,
-    )
-    .finish()
-}
-
-/// `PlainDate.toEpochDay date` (Date/PlainDate.lean): days since 1970-01-01, by eras of 400 years
-/// (`tdiv`).
-fn plain_date_epoch_day(date: &Obj) -> Int {
-    let i = Int::from_i64;
-    let c = date.ctor().expect("a PlainDate");
-    let (year, m, d) = (int(c.field(0)), int(c.field(1)), int(c.field(2)));
-    let gt2 = m.cmp(&i(2)) == std::cmp::Ordering::Greater;
-    let y = if gt2 { year.clone() } else { year.sub(&i(1)) };
-    let era_base = if y.cmp(&i(0)) != std::cmp::Ordering::Less {
-        y.clone()
-    } else {
-        y.sub(&i(399))
-    };
-    let era = era_base.div(&i(400));
-    let yoe = y.sub(&era.mul(&i(400)));
-    let shifted = m.add(&i(if gt2 { -3 } else { 9 }));
-    let doy = i(153).mul(&shifted).add(&i(2)).div(&i(5)).add(d).sub(&i(1));
-    let doe = yoe
-        .mul(&i(365))
-        .add(&yoe.div(&i(4)))
-        .sub(&yoe.div(&i(100)))
-        .add(&doy);
-    era.mul(&i(146_097)).add(&doe).sub(&i(719_468))
+    of_nanos(&(to_nanos(x) - to_nanos(y))).into_obj()
 }
 
 const MAX_PREC: usize = 1024;
@@ -212,7 +144,7 @@ fn int_repr_prec(i: &Int, prec: &Obj) -> Format {
 /// `Repr.addAppParen (name ++ repr d.toNanoseconds) prec` (`Timestamp`'s and `WallTime`'s
 /// `reprPrec`).
 fn of_nanoseconds_repr(name: &str, d: &Obj, prec: &Obj) -> Format {
-    let digits = Format::text(LString::new(&duration_nanos(d).to_string()));
+    let digits = Format::text(LString::new(&to_nanos(d).to_string()));
     add_app_paren(
         Format::append(Format::text(LString::new(name)), digits),
         prec,
@@ -364,21 +296,29 @@ pub fn date_time_inst_hsub_duration_lam_0(x: &Obj, y: &Obj) -> Obj {
 /// (DateTime/PlainDateTime.lean): a date's wall time is its epoch day in seconds.
 #[lean_obj::lean_export("Std.Time.PlainDate.instHSubDuration._lam_0")]
 pub fn plain_date_inst_hsub_duration_lam_0(x: Obj, y: Obj) -> Obj {
-    let days = plain_date_epoch_day(&x).sub(&plain_date_epoch_day(&y));
-    duration_of_nanos(days.mul(&Int::from_i64(86_400 * BILLION)))
+    let day = |o: Obj| super::date_time::epoch_day(&PlainDate::from_obj(o));
+    of_nanos(&((day(x) - day(y)) * (86_400 * BILLION))).into_obj()
 }
 
 /// `instance : HMul Int Duration Duration`'s `hMul i d := Duration.ofNanoseconds
 /// (d.toNanoseconds * i)` (Duration.lean).
 #[lean_obj::lean_export("Std.Time.Duration.instHMulInt._lam_0", boxed)]
 pub fn duration_inst_hmul_int_lam_0(i: &Obj, d: &Obj) -> Obj {
-    duration_of_nanos(duration_nanos(d).mul(int(i)))
+    of_nanos(&(to_nanos(d) * Exact::of(i))).into_obj()
 }
 
 /// `instance : HMul Duration Int Duration`'s `hMul d i` (Duration.lean), as above.
 #[lean_obj::lean_export("Std.Time.Duration.instHMulInt_1._lam_0", boxed)]
 pub fn duration_inst_hmul_int_1_lam_0(d: &Obj, i: &Obj) -> Obj {
-    duration_of_nanos(duration_nanos(d).mul(int(i)))
+    of_nanos(&(to_nanos(d) * Exact::of(i))).into_obj()
+}
+
+/// The time `pt` moved by `nanos` nanoseconds, around the day (`PlainTime.ofNanoseconds`).
+fn plain_time_plus(pt: &Obj, nanos: &Exact) -> Obj {
+    use super::date_time::{plain_time_of_nanos, plain_time_to_nanos};
+    use lean_types::lean_std::time::time::plain_time::PlainTime;
+    let time = plain_time_to_nanos(&PlainTime::from_obj(pt.clone()));
+    plain_time_of_nanos(&(nanos + time)).into_obj()
 }
 
 /// `instance : HMul Nat Duration Duration`'s `hMul i d` (Lean v4.37, Duration.lean), as above.
@@ -410,14 +350,14 @@ pub fn duration_inst_hdiv_nat_lam_0(d: &Obj, i: Obj) -> Obj {
 /// (d.toNanoseconds + pt.toNanoseconds)` (Duration.lean).
 #[lean_obj::lean_export("Std.Time.Duration.instHAddPlainTime._lam_0", boxed)]
 pub fn duration_inst_hadd_plain_time_lam_0(pt: &Obj, d: &Obj) -> Obj {
-    plain_time_of_nanos(&duration_nanos(d).add(&plain_time_nanos(pt)))
+    plain_time_plus(pt, &to_nanos(d))
 }
 
 /// `instance : HSub PlainTime Duration PlainTime`'s `hSub pt d := PlainTime.ofNanoseconds
 /// (pt.toNanoseconds - d.toNanoseconds)` (Duration.lean).
 #[lean_obj::lean_export("Std.Time.Duration.instHSubPlainTime._lam_0", boxed)]
 pub fn duration_inst_hsub_plain_time_lam_0(pt: &Obj, d: &Obj) -> Obj {
-    plain_time_of_nanos(&plain_time_nanos(pt).sub(&duration_nanos(d)))
+    plain_time_plus(pt, &-&to_nanos(d))
 }
 
 /// `instance : Repr Timestamp`'s `reprPrec s := Repr.addAppParen ("Timestamp.ofNanoseconds " ++
@@ -438,7 +378,6 @@ pub fn inst_repr_wall_time_1_lam_0(s: Obj, prec: &Obj) -> Obj {
 /// toLeanDateString data ++ "\")")` (Format.lean).
 #[lean_obj::lean_export("Std.Time.PlainDate.instRepr._lam_0", boxed)]
 pub fn plain_date_inst_repr_lam_0(data: Obj, prec: &Obj) -> Obj {
-    use lean_types::lean_std::time::date::plain_date::PlainDate;
     let s = super::format::to_lean_date_string(PlainDate::from_obj(data));
     let text = Format::text(LString::new(&format!("date(\"{}\")", s.as_str())));
     add_app_paren(text, prec).into_obj()
@@ -728,7 +667,7 @@ pub fn inst_inhabited_date_time_private_1_lam_0(_unit: Obj) -> Obj {
 
 /// `Duration.toNanoseconds y` as a `Nanosecond.Offset` (a unit value is its `Int`).
 fn duration_nanos_offset(y: &Obj) -> lean_types::lean_std::time::internal::unit_val::UnitVal {
-    lean_types::lean_std::time::internal::unit_val::UnitVal::from_obj(duration_nanos(y).into_obj())
+    lean_types::lean_std::time::internal::unit_val::UnitVal::from_obj(to_nanos(y).into_obj())
 }
 
 /// `instance : HAdd DateTime Duration DateTime`'s `hAdd x y := x.addNanoseconds y.toNanoseconds`
@@ -767,12 +706,7 @@ pub fn plain_date_time_inst_hadd_duration_lam_0(x: Obj, y: &Obj) -> Obj {
 pub fn plain_date_time_inst_hsub_duration_lam_0(x: Obj, y: Obj) -> Obj {
     use lean_types::lean_std::time::date_time::plain_date_time::PlainDateTime;
     let wall = |o: Obj| super::date_time::plain_date_time_to_wall(&PlainDateTime::from_obj(o));
-    let d = wall(x) - wall(y);
-    let b = i128::from(BILLION);
-    let n = Int::from_i64((d / b) as i64)
-        .mul(&Int::from_i64(BILLION))
-        .add(&Int::from_i64((d % b) as i64));
-    duration_of_nanos(n)
+    of_nanos(&(wall(x) - wall(y))).into_obj()
 }
 
 /// `instance : ToString Duration` (Duration.lean): the sign, the seconds, the nanoseconds after a

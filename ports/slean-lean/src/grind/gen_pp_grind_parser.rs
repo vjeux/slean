@@ -150,7 +150,6 @@ pub fn command_grind_cnstr_not_value_parenthesizer(m: &mut ParenthesizerM<'_>) -
         PP_C17.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.grindPatternCnstr.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstr.parenthesizer", boxed)]
 pub fn command_grind_pattern_cnstr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { slean_lean::pp::parenthesizer::orelse_parenthesizer_with(m,
         &|m: &mut ParenthesizerM<'_>| -> Result<(), Exception> { command_grind_cnstr_is_value_parenthesizer(m) },
@@ -216,7 +215,6 @@ pub fn command_grind_cnstr_max_insts_parenthesizer(m: &mut ParenthesizerM<'_>) -
         PP_C30.get().clone()).map(drop) }
 
 /// `Lean.Parser.Command.grindPatternCnstr.formatter`
-#[lean_obj::lean_export("Lean.Parser.Command.grindPatternCnstr.formatter", boxed)]
 pub fn command_grind_pattern_cnstr_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { slean_lean::pp::formatter::orelse_formatter_with(m, &|m: &mut FormatterM<'_>| -> Result<(),
         Exception> { command_grind_cnstr_is_value_formatter(m) }, &|m: &mut FormatterM<'_>| -> Result<(),

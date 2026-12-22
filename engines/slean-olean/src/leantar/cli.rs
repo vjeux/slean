@@ -3,7 +3,6 @@
 
 use crate::leantar::ltar;
 use crate::leantar::ltar::UnpackError;
-use rayon::ThreadPoolBuilder;
 use rayon::prelude::*;
 use std::borrow::Cow;
 use std::ffi::OsString;
@@ -148,12 +147,32 @@ fn run(args: impl Iterator<Item = String>) {
             }
             "--jobs" => {
                 args.next();
+<<<<<<< branch
                 jobs = Some(
                     args.next()
                         .unwrap_or_else(|| help_err("--jobs missing argument"))
                         .parse::<usize>()
                         .unwrap(),
                 );
+||||||| base
+                let jobs = args
+                    .next()
+                    .unwrap_or_else(|| help_err("--jobs missing argument"))
+                    .parse::<usize>()
+                    .unwrap();
+                ThreadPoolBuilder::new()
+                    .num_threads(jobs)
+                    .build_global()
+                    .unwrap();
+=======
+                let jobs = args
+                    .next()
+                    .unwrap_or_else(|| help_err("--jobs missing argument"))
+                    .parse::<usize>()
+                    .unwrap();
+                // spec 010 FR58: the process's thread budget, which its pool takes.
+                slean_base::concurrency::set_budget(jobs);
+>>>>>>> main
             }
             "-d" | "-x" => {
                 do_decompress = true;
@@ -276,12 +295,60 @@ fn run(args: impl Iterator<Item = String>) {
         let pool = unpack_pool(jobs, args_vec.len());
         let mut error = AtomicBool::new(false);
         let fail = || error.store(true, std::sync::atomic::Ordering::Relaxed);
+<<<<<<< branch
         pool.install(|| {
             args_vec
                 .into_par_iter()
                 .for_each(|Arg { base, file, hash }| {
                     if verbose {
                         println!("unpacking {file}");
+||||||| base
+        args_vec
+            .into_par_iter()
+            .for_each(|Arg { base, file, hash }| {
+                if verbose {
+                    println!("unpacking {file}");
+                }
+                let mut basedirs = Cow::Borrowed(&basedirs);
+                for (i, basedir2) in base.iter().enumerate() {
+                    if let Some(basedir2) = basedir2 {
+                        let basedirs = basedirs.to_mut();
+                        if let Some(b) = basedirs.get_mut(i) {
+                            b.clone_from(basedir2)
+                        } else {
+                            assert_eq!(
+                                i,
+                                basedirs.len(),
+                                "{file}: missing basedir {}",
+                                basedirs.len()
+                            );
+                            basedirs.push(basedir2.clone())
+                        }
+=======
+        // spec 010 FR58: on the process's pool, of its thread budget (`--jobs`).
+        slean_base::concurrency::start_pool();
+        args_vec
+            .into_par_iter()
+            .for_each(|Arg { base, file, hash }| {
+                if verbose {
+                    println!("unpacking {file}");
+                }
+                let mut basedirs = Cow::Borrowed(&basedirs);
+                for (i, basedir2) in base.iter().enumerate() {
+                    if let Some(basedir2) = basedir2 {
+                        let basedirs = basedirs.to_mut();
+                        if let Some(b) = basedirs.get_mut(i) {
+                            b.clone_from(basedir2)
+                        } else {
+                            assert_eq!(
+                                i,
+                                basedirs.len(),
+                                "{file}: missing basedir {}",
+                                basedirs.len()
+                            );
+                            basedirs.push(basedir2.clone())
+                        }
+>>>>>>> main
                     }
                     let mut basedirs = Cow::Borrowed(&basedirs);
                     for (i, basedir2) in base.iter().enumerate() {

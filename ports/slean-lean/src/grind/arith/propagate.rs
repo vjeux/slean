@@ -218,10 +218,6 @@ pub fn propagate_nat_shift_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 
 /// `isSupportedSemiringQuick type` (private): a type with a solver of its own (`supportedSemiring`,
 /// whose list names `Int64` twice and not `UInt64`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isSupportedSemiringQuick",
-    boxed
-)]
 pub fn is_supported_semiring_quick(ty: &Expr) -> bool {
     let ExprView::Const { decl_name, .. } = app_fn(ty).view() else {
         return false;
@@ -357,6 +353,7 @@ pub fn propagate_mul(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
+<<<<<<< branch
 /// `isUnsupportedSemiring?`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isUnsupportedSemiring?",
@@ -424,6 +421,51 @@ pub fn entry_propagate_nat_bin_op_m(
     )
 }
 
+||||||| base
+/// `isUnsupportedSemiring?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isUnsupportedSemiring?",
+    boxed
+)]
+pub fn entry_is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOption<Expr>> {
+    is_unsupported_semiring_q(g, &ty)
+}
+
+/// `isOfNat?`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isOfNat?",
+    boxed
+)]
+pub fn entry_is_of_nat_q(m: &mut MetaM<'_>, a: Expr) -> Res<LOption<Nat>> {
+    is_of_nat_q(m, &a)
+}
+
+/// `propagateNatBinOp`'s C entry signature (`op` a Lean function on naturals).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateNatBinOp", boxed)]
+pub fn entry_propagate_nat_bin_op(
+    g: &mut GoalM<'_>,
+    decl_name: &Name,
+    congr_thm_name: Name,
+    op: lean_obj::Obj,
+    e: Expr,
+) -> Res<()> {
+    let congr_thm_name = &congr_thm_name;
+    use lean_obj::Value;
+    propagate_nat_bin_op(
+        g,
+        decl_name,
+        congr_thm_name,
+        move |a, b| {
+            let r = lean_obj::closure::Closure::cast_ref(&op)
+                .apply2(a.clone().into_obj(), b.clone().into_obj());
+            Nat::from_obj(r)
+        },
+        e,
+    )
+}
+
+=======
+>>>>>>> main
 type NameHashSet =
     lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>;
 

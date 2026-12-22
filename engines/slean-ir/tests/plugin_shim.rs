@@ -107,9 +107,11 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
 /// spec 015 FR13 with FR18: an ahead-of-time library calling a function of Lean's own libraries
 /// that this slean lacks natively (as it lacks those it ported to Rust and dropped from its
 /// binary: the library would not load) gets that function's shim, named by the library's note,
-/// which the loader loads and initializes first; with every function there, no shim and no note.
-/// (Iris's library, Dec 13: `l_Lean_Expr_getMVarDependencies` and
-/// `l_Lean_Meta_SynthInstance_tryResolve`, "undefined symbol", no ahead-of-time code at all.)
+/// which the loader loads and initializes first; with every function there, no shim and no note;
+/// and what the loading process lacks decides, not the note: a library noted without a shim gets
+/// one as it loads in a process that lacks a function. (Iris's library, Dec 13:
+/// `l_Lean_Expr_getMVarDependencies` and `l_Lean_Meta_SynthInstance_tryResolve`, "undefined
+/// symbol", no ahead-of-time code at all.)
 #[test]
 fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
     use slean_ir::fileenv::FileEnv;
@@ -190,6 +192,17 @@ fn an_aot_library_calling_functions_slean_lacks_gets_their_shim() {
         Ok(None)
     );
     assert!(!shim::library_note(&lib).exists(), "the note is removed");
+    // A library noted without a shim (a process that lacked nothing linked it) loads in a process
+    // that lacks a function: what this process lacks decides, and its shim is built then
+    // (bsd-further's library, Dec 20: `undefined symbol: l_System_SearchPath_toString`).
+    shim::load_library_shim(&lib, &search, &cache, &has, &KEY).expect("built, then loaded");
+    let note = std::fs::read_to_string(shim::library_note(&lib)).expect("the note names a shim");
+    let built = cache.join(format!("{}{}", note.trim(), std::env::consts::DLL_SUFFIX));
+    let (defined, _) = dynamic_symbols(&built);
+    assert!(
+        defined.contains(&gone),
+        "{gone}: defined by the shim built as the library loads"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -292,4 +305,123 @@ fn closure_calls_use_lean_apply_n_direct() {
     assert!(imported.contains("lean_apply_1"), "{imported:?}");
     assert!(!imported.contains("lean_apply_n"), "{imported:?}");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR18: a library whose missing functions are a user's module's, on `LEAN_PATH`, gets no
+/// shim, as it does not load in Lean's binary (`undefined symbol: initialize_A`). (They were
+/// compiled from that module's IR and kept under a name that did not say which: after an edit of
+/// the module the old code ran, and `native_decide` proved `False`.) What it also lacks of the
+/// toolchain's is compiled, the user's left missing.
+#[test]
+fn a_shim_takes_only_the_toolchains_modules() {
+    let sysroot = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-shim-user-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |f: &str, s: &str| std::fs::write(dir.join(f), s).unwrap();
+    write(
+        "A.lean",
+        "@[noinline] def limit (n : Nat) : Nat := n + 10\n",
+    );
+    write(
+        "B.lean",
+        "import A\n@[noinline] def viaB (n : Nat) : Nat := limit n + 0\n",
+    );
+    let run = |program: &std::path::Path, args: &[&str]| {
+        let out = std::process::Command::new(program)
+            .args(args)
+            .current_dir(&dir)
+            .env("LEAN_PATH", &dir)
+            .env("LEAN_SYSROOT", &sysroot)
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&out.stdout) + String::from_utf8_lossy(&out.stderr);
+        (out.status.success(), text.into_owned())
+    };
+    let bin = |p: &str| sysroot.join("bin").join(p);
+    for (program, args) in [
+        ("lean", vec!["-o", "A.olean", "-i", "A.ilean", "A.lean"]),
+        (
+            "lean",
+            vec!["-o", "B.olean", "-i", "B.ilean", "-c", "B.c", "B.lean"],
+        ),
+        (
+            "leanc",
+            vec!["-shared", "-fPIC", "-DLEAN_EXPORTING", "-o", "B.so", "B.c"],
+        ),
+    ] {
+        let (ok, text) = run(&bin(program), &args);
+        assert!(ok, "{program} {args:?}: {text}");
+    }
+    let slean_ir = std::path::Path::new(env!("CARGO_BIN_EXE_slean-ir"));
+    let undefined = shim::undefined_symbols(&dir.join("B.so")).unwrap();
+    assert!(undefined.contains(&"initialize_A".to_string()));
+    let (ok, text) = run(slean_ir, &["shim", "B.so", "--out", "out"]);
+    assert!(
+        !ok && text.contains("none of them the toolchain's"),
+        "{text}"
+    );
+    assert!(!dir.join("out").exists(), "nothing is kept");
+    // with a function of the toolchain's lacking too, that one alone is compiled
+    let search = [sysroot.join("lib").join("lean")];
+    abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let lacks = [
+        "initialize_A",
+        "l_limit",
+        "initialize_Init",
+        "l_List_reverse___redArg",
+    ];
+    let has = |s: &str| !lacks.contains(&s) && !abi::lookup_symbol(s).is_null();
+    let undefined: Vec<String> = lacks.iter().map(|s| s.to_string()).collect();
+    let (lib, _) = {
+        let name = shim::shim_name(&undefined, &search, &has, "T")
+            .unwrap()
+            .unwrap();
+        let objs = dir.join("objs");
+        (
+            shim::compile_objects(&undefined, "t", &search, &has, &name, &objs).unwrap(),
+            name,
+        )
+    };
+    let defined: HashSet<String> = lib.iter().flat_map(|o| object_symbols(o).0).collect();
+    assert!(defined.contains("l_List_reverse___redArg"));
+    assert!(!defined.contains("l_limit") && !defined.contains("initialize_A"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR18: a shim's name says which IR it was compiled from: the same symbols of a module
+/// whose IR changed are another shim, and the same IR elsewhere is the same one.
+#[test]
+fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
+    let lib = abi::toolchain_dir()
+        .expect("Lean v4.36.0 toolchain")
+        .join("lib/lean");
+    let root = std::env::temp_dir().join(format!("slean-shim-name-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let copy = |to: &str, edited: &str| {
+        let dir = root.join(to);
+        std::fs::create_dir_all(dir.join("Init")).unwrap();
+        for ext in ["ir", "ir.sig", "olean"] {
+            let file = std::path::Path::new("Init")
+                .join("Prelude")
+                .with_extension(ext);
+            let mut bytes = std::fs::read(lib.join(&file)).unwrap();
+            if ext == edited {
+                bytes.extend([0; 8]);
+            }
+            std::fs::write(dir.join(&file), bytes).unwrap();
+        }
+        dir
+    };
+    let name = |dir: std::path::PathBuf| {
+        let undefined = ["initialize_Init_Prelude".to_string()];
+        shim::shim_name(&undefined, &[dir], &|_| false, "T")
+            .unwrap()
+            .unwrap()
+    };
+    let one = name(copy("one", ""));
+    assert_eq!(one, name(copy("same", "")));
+    assert_ne!(one, name(copy("code", "ir")));
+    assert_ne!(one, name(copy("signatures", "ir.sig")));
+    let _ = std::fs::remove_dir_all(&root);
 }

@@ -1190,10 +1190,8 @@ fn push_hyp(
     crate::core::rt::trace::trace(m, TRACE_BV.get(), || {
         MessageData::compose(of_str("Learned hypothesis: "), of_expr(&t))
     })?;
-    m.state().update(|s| {
-        let hyps = s.hypotheses().clone().push(hyp);
-        s.with_hypotheses(hyps)
-    });
+    m.state()
+        .update(|s| s.update_hypotheses(|hyps| hyps.push(hyp)));
     Ok(())
 }
 

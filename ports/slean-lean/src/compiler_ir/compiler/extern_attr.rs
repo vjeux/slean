@@ -265,11 +265,6 @@ pub fn get_extern_name_for(env: LeanEnvironment, backend: &Name, fn_: Name) -> L
     }
 }
 
-/// The arguments of an `Array String`, borrowed as `&str`s (EmitC's helpers).
-pub fn str_args(args: &LArray<LString>) -> Vec<&str> {
-    args.iter().map(|a| a.as_str()).collect()
-}
-
 /// `` mkStr1 "all" `` as a fresh name (not the shared closed term).
 #[allow(dead_code)]
 fn fresh_all() -> Name {

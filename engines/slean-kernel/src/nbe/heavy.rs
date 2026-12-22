@@ -1,7 +1,8 @@
 //! spec 014 FR28: the memory the heavy declarations of a run hold together, at most.
 //!
-//! A worker of a run whose values, environments, overlay and caches pass [`HEAVY_FROM`] in the
-//! middle of a declaration's check is heavy: it registers what it holds with the run's gate, in
+//! A worker of a run whose values, environments, overlay and caches pass [`heavy_from`] of its
+//! session (twice a full session's bytes, at least [`HEAVY_FROM`]) in the middle of a
+//! declaration's check is heavy: it registers what it holds with the run's gate, in
 //! steps of [`HEAVY_STEP`]. When the run's heavy workers together pass the gate's budget and its
 //! declaration is not the oldest of theirs (so that one of them always runs), its check stops,
 //! its session gives its bytes back, and the declaration is deferred: checked again, with the
@@ -12,11 +13,27 @@
 //! up to 9 GiB a worker on the CFSG closure) a few at a time, rather than all at once past the
 //! machine's memory.
 
+use slean_base::sync::{Mutex, MutexGuard};
 use std::collections::BTreeSet;
-use std::sync::{Mutex, MutexGuard};
 
-/// The bytes from which a worker is heavy (a Mathlib check's workers stay under 200 MiB).
+/// The bytes from which a worker is heavy at the least (a Mathlib check's workers stay under
+/// 200 MiB).
 pub(crate) const HEAVY_FROM: usize = 128 << 20;
+
+/// About the bytes a session's value costs its worker, with its memo, spine, environments,
+/// indexes and caches (a Mathlib check's workers at -j 8 held 128 MiB at 273,000 values, Dec 20).
+pub(crate) const SESSION_VALUE_BYTES: usize = 512;
+
+/// The bytes from which a worker of sessions of `session` values is heavy (spec 014 FR28): twice
+/// what a full session of its holds, at least [`HEAVY_FROM`]. A worker whose session holds more
+/// than the threshold was heavy at every declaration that filled it, and its session was reset
+/// after each, whatever its size (FR17): sessions of 2^20 values on Mathlib at -j 8 ended at
+/// 273,000 values, 632 sessions where 144 would do.
+pub(crate) fn heavy_from(session: usize) -> usize {
+    session
+        .saturating_mul(2 * SESSION_VALUE_BYTES)
+        .max(HEAVY_FROM)
+}
 
 /// The growth a heavy worker registers at a time.
 pub(crate) const HEAVY_STEP: usize = 32 << 20;
@@ -64,13 +81,14 @@ pub(crate) fn take_deferred(
 }
 
 /// Whether a declaration whose check the gate deferred goes to the queue of deferred ones: it
-/// started on a session under half of [`HEAVY_FROM`] (`held` bytes). One that met an older
+/// started on a session under half of the heavy threshold of a worker of sessions of `session`
+/// values ([`heavy_from`]; `held` bytes). One that met an older
 /// session's bytes is checked again at once on a session of its own, deferred only if it then
 /// passes the gate by itself (spec 014 FR28: light declarations met sessions of 120 MiB, crossed
 /// the threshold and waited for a reservation of a 24th of the budget each, the CFSG check,
 /// gruszka-verify, Dec 17).
-pub(crate) fn defer_from(held: usize) -> bool {
-    held < HEAVY_FROM / 2
+pub(crate) fn defer_from(held: usize, session: usize) -> bool {
+    held < heavy_from(session) / 2
 }
 
 /// A worker's claim on its run's gate: the bytes it registered and its ticket (0: none).
@@ -121,7 +139,7 @@ impl HeavyGate {
 
     /// The gate of a run: a budget of `SLEAN_TUNE=nbe-heavy-budget-mib`, or of three quarters of
     /// the memory the machine and the process's cgroup have available when the run starts (the
-    /// light workers, under [`HEAVY_FROM`] each, and the margin take the rest); none when that is
+    /// light workers, under [`heavy_from`] of their sessions each, and the margin take the rest); none when that is
     /// not known.
     pub(crate) fn for_run() -> Option<HeavyGate> {
         let budget = match slean_base::tune::<usize>("nbe-heavy-budget-mib") {
@@ -153,9 +171,9 @@ impl HeavyGate {
 
     /// Takes room for the `bytes` a deferred declaration of `ticket` reached: when the heavy
     /// workers leave it, or hold nothing. Not past the budget for being older than them all: the
-    /// younger ones were to stop at their next growth, but a worker whose regions keep it flat
-    /// (FR30) does not grow, and three such declarations, each let in past the budget, held
-    /// 106 GiB of a 45 GiB budget for 20 minutes (a CFSG check at -j 88, gruszka-verify, Dec 15).
+    /// younger ones stop at their next growth, and a worker that no longer grows holds what it has.
+    /// Three declarations, each let in past the budget, held 106 GiB of a 45 GiB budget for 20
+    /// minutes (a CFSG check at -j 88, gruszka-verify, Dec 15).
     pub(crate) fn try_reserve(&self, ticket: u64, bytes: usize) -> bool {
         let mut st = self.lock();
         let room = st.used + bytes <= self.budget || st.heavy.is_empty();
@@ -261,10 +279,30 @@ mod tests {
     /// threshold or more is checked again at once on a session of its own, not queued.
     #[test]
     fn only_a_declaration_that_began_on_a_light_session_is_deferred() {
-        assert!(defer_from(0));
-        assert!(defer_from(HEAVY_FROM / 2 - 1));
-        assert!(!defer_from(HEAVY_FROM / 2));
-        assert!(!defer_from(120 << 20));
+        let s = 1 << 14;
+        assert!(defer_from(0, s));
+        assert!(defer_from(HEAVY_FROM / 2 - 1, s));
+        assert!(!defer_from(HEAVY_FROM / 2, s));
+        assert!(!defer_from(120 << 20, s));
+        // Half of a larger session's threshold.
+        assert!(defer_from(HEAVY_FROM / 2, 1 << 20));
+        assert!(!defer_from(heavy_from(1 << 20) / 2, 1 << 20));
+    }
+
+    /// spec 014 FR28: a worker is heavy past twice its full session's bytes, at least 128 MiB: a
+    /// session of 2^14 or 2^16 values keeps the floor, one of 2^18 or 2^20 values its own, so that
+    /// a full session of a worker of a run is not heavy whatever its size (FR17).
+    #[test]
+    fn a_full_session_is_not_heavy() {
+        assert_eq!(heavy_from(1 << 14), HEAVY_FROM);
+        assert_eq!(heavy_from(1 << 16), HEAVY_FROM);
+        assert_eq!(heavy_from(1 << 18), 256 << 20);
+        assert_eq!(heavy_from(1 << 20), 1 << 30);
+        for s in [1usize << 14, 1 << 16, 1 << 18, 1 << 20, 1 << 22] {
+            assert!(heavy_from(s) >= 2 * s * SESSION_VALUE_BYTES);
+            assert!(heavy_from(s) >= HEAVY_FROM);
+        }
+        assert_eq!(heavy_from(usize::MAX), usize::MAX, "no overflow");
     }
 
     /// spec 014 FR28: a deferred declaration waits for room, older than the heavy workers running
@@ -282,7 +320,7 @@ mod tests {
         gate.release(a, 80);
         let mut c = 0;
         assert!(gate.grow(&mut c, 90));
-        // b is older than c, which may stop growing (its regions keep it flat): b waits.
+        // b is older than c, which may stop growing: b waits.
         assert!(!gate.try_reserve(b, 40), "no room");
         assert_eq!(gate.held(), (90, 1));
         gate.release(c, 90);

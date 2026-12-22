@@ -62,9 +62,9 @@ pub fn generated_inputs() -> Vec<(String, String)> {
             "no-trailing-newline".into(),
             r##"{"cmd": "def x := 1"}"##.into(),
         ),
-        // spec 034 FR6: requests that the candidate checks in parallel (commands on an environment
-        // recorded before, tactics on a recorded proof state) between ones that depend on the
-        // request just before them or act on the world (`#eval`), all written at once.
+        // spec 034 FR16: commands on an environment recorded before and tactics on a recorded proof
+        // state, between ones that depend on the request just before them or act on the world
+        // (`#eval`), all written at once.
         (
             "pipelined-mixed".into(),
             q(&[
@@ -768,7 +768,7 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
     let exit = run_one(side, &nd, cmd, &nr, &no, timeout_s, RUN_ENV)?;
     let slean = ["env.pickle", "ps.pickle"]
         .iter()
-        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| b.starts_with(b"SLEANDB1")));
+        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| slean_pack::raw::is_pack(&b)));
     println!(
         "pickles: the candidate's env.pickle and ps.pickle: {}",
         if slean { ".slean" } else { "NOT .slean" }

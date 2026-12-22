@@ -114,7 +114,6 @@ lean_obj::global! {
 /// Parser.Tactic.ImpossibleConfig`): the shared configuration elaborator over lean-types'
 /// `ImpossibleConfigCfg` descriptor. The configuration is a one-`Bool` structure, so its object is
 /// the boxed `levels`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.elabImpossibleConfig", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn elab_impossible_config(
     t: &mut lean_types::monad::TacticM<'_>,
     cfg: lean_types::init::prelude::Syntax,
@@ -225,19 +224,6 @@ pub fn eval_impossible(
 pub mod exports {
     pub use super::elab_impossible_config;
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.mkImpossibleNegType",
-        boxed
-    )]
-    pub fn mk_impossible_neg_type(
-        m: &mut MetaM<'_>,
-        main_goal: MVarId,
-        goal_type: Expr,
-        levels: bool,
-    ) -> Res<Prod<Expr, LArray<Name>>> {
-        super::mk_impossible_neg_type(m, &main_goal, goal_type, levels)
-    }
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.impossible",

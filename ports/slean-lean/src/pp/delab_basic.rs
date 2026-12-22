@@ -1271,44 +1271,6 @@ pub fn with_binding_body_unused_name<T>(
     with_binding_body_prime(m, n, move |m, fvar| mk_annotated_ident(m, n2, fvar), d)
 }
 
-/// `withLetBody x`: a let declaration for the binder, then `x` on the body.
-pub fn with_let_body<T>(m: &mut DelabM<'_>, x: impl FnOnce(&mut DelabM<'_>) -> R<T>) -> R<T> {
-    use crate::meta::basic::MetaOps;
-    let e = get_expr(m);
-    let ExprView::LetE {
-        decl_name,
-        r#type,
-        value,
-        body,
-        nondep,
-    } = e.view()
-    else {
-        return x(m);
-    };
-    let (n, t, v, b, nd) = (
-        decl_name.clone(),
-        r#type.clone(),
-        value.clone(),
-        body.clone(),
-        nondep,
-    );
-    let fvar_id = m.inner_mut().mk_fresh_fvar_id();
-    let lctx = crate::meta::imports::local_context_mk_let_decl(
-        lctx(m),
-        fvar_id.clone(),
-        n,
-        t.clone(),
-        v,
-        nd,
-        0,
-    );
-    let fvar = Expr::fvar(fvar_id);
-    with_new_decl(m, lctx, fvar, t, |m, fvar| {
-        let b = slean_leanobj::instantiate::instantiate1(&b, &fvar);
-        descend(m, b, 2, x)
-    })
-}
-
 /// `Meta.withLetDecl n t v k (nondep)` for a DelabM continuation.
 pub fn with_let_decl<T>(
     m: &mut DelabM<'_>,
@@ -1418,15 +1380,22 @@ fn core_ctx_with_options(
     if crate::core::rt::imports::kernel_is_diagnostics_enabled(&core.env()) != diag {
         core.modify_env(|env| crate::core::rt::imports::kernel_enable_diag(env, diag));
     }
-    let (rec_name, rec_default) = crate::core::rt::imports::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &rec_name, rec_default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = core.ctx();
     let cold = ctx
         .to_cold()
         .clone()
         .with_options(options)
+<<<<<<< branch
         .with_max_rec_depth(Nat::small(max_rec_depth));
     lean_types::lean::core_m::ContextApi::with_option_flags(
+||||||| base
+        .with_max_rec_depth(Nat::small(max_rec_depth));
+    lean_types::compat::core_ctx_with_option_flags(
+=======
+        .with_max_rec_depth(max_rec_depth);
+    lean_types::compat::core_ctx_with_option_flags(
+>>>>>>> main
         crate::core::rt::core_m::copy_of(ctx).with_to_cold(cold),
         flags,
     )

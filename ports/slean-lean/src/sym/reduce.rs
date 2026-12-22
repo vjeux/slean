@@ -95,9 +95,33 @@ pub fn reduce_zeta_delta_q(
     if !unfold(fvar_id) {
         return Ok(LOption::none());
     }
+<<<<<<< branch
     // v4.37 takes the value through `getLetValueS?`, maximally shared.
     let Some(value) = crate::sym::sym_m::get_let_value_s_q(s, fvar_id)? else {
         return Ok(LOption::none());
+||||||| base
+    // v4.37 takes the value through `getLetValueS?`, maximally shared (spec 036 FR4).
+    let value = {
+        let decl =
+            crate::meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id.clone())?;
+        match decl.view() {
+            LocalDeclView::Ldecl { value, .. } => value.clone(),
+            _ => return Ok(LOption::none()),
+        }
+=======
+    // v4.37 takes the value through `getLetValueS?`, maximally shared (spec 036 FR4).
+    let value = {
+        let decl =
+            crate::meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id.clone())?;
+        match decl.view() {
+            LocalDeclView::Ldecl {
+                value,
+                nondep: false,
+                ..
+            } => value.clone(),
+            _ => return Ok(LOption::none()),
+        }
+>>>>>>> main
     };
     if matches!(e.view(), ExprView::App { .. }) {
         let args = LArray::from_vec(e.get_app_args());

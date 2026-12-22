@@ -2,7 +2,7 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.ActionResult")]
+#[lean_obj::lean_enum("Lean.Meta.Grind.ActionResult", carries)]
 #[derive(LeanInhabited)]
 #[lean(default = <ActionResult as ActionResultApi>::closed(<crate::List<crate::init::prelude::TSyntax> as crate::ListApi<_>>::nil()))]
 pub enum ActionResult {
@@ -177,7 +177,7 @@ pub struct ENode {
     ematch_diag_source: EMatchDiagSource,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.Goal")]
+#[lean_obj::lean_struct("Lean.Meta.Grind.Goal", state = 1)]
 #[derive(LeanInhabited)]
 #[lean(default = <Goal as GoalApi>::mk(<GoalState as crate::derive::Inhabited>::default_value(), <crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]
 pub struct Goal {
@@ -434,7 +434,8 @@ pub enum SplitSource {
     },
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.State")]
+// `carries`: the functions of `GrindM`, whose state this is, are given goals and answer them.
+#[lean_obj::lean_struct("Lean.Meta.Grind.State", carries)]
 pub struct GrindState {
     congr_thms: lean_obj::Obj,
     simp: crate::lean::meta::tactic::simp::types::State,

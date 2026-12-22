@@ -191,6 +191,7 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
             unification_hints: false,
             offset_cnstrs: true,
             config_univ_approx: true,
+            can_unfold_at_matcher: false,
             in_type_class_resolution: false,
             univ_approx: true,
             synth_pending_depth: 0,
@@ -234,5 +235,45 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
         if let Err(e) = elab_term(chk, &lit, Some(u), false) {
             assert!(!e.msg.contains("universe `max`"), "{}", e.msg);
         }
+    });
+}
+
+/// spec 027 FR20: `reduce_nat` evaluates a shift of any size (`1 <<< 2^25`, past the kernel's
+/// `LEAN_NAT_MAX_SIZE`) instead of unfolding it step by step, and a power whose exponent
+/// `checkExponent` allows.
+#[test]
+fn reduce_nat_shifts_and_powers() {
+    use slean_term::{ExprView, Terms as _};
+
+    with_host(|chk| {
+        let shl = konst(chk, "Nat.shiftLeft", &[]);
+        let pow = konst(chk, "Nat.pow", &[]);
+        let one = chk.st.mk_nat_small(1);
+        let two = chk.st.mk_nat_small(2);
+        let mid_exp = chk.st.mk_nat_small(1u64 << 25);
+
+        // `1 <<< (1 << 25)` reduces to a literal (4 MiB).
+        let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
+        let r_mid = slean_meta_arena::offset::reduce_nat(chk, e_shl_mid)
+            .unwrap()
+            .expect("1 <<< (1 << 25) reduces");
+        assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
+
+        // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
+        let past = chk.st.mk_nat_small(257);
+        let e_pow_past = chk.st.mk_apps(pow, &[two, past]);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_pow_past).unwrap(),
+            None
+        );
+
+        // `2 ^ 10` reduces accurately via binary exponentiation.
+        let ten = chk.st.mk_nat_small(10);
+        let e_pow10 = chk.st.mk_apps(pow, &[two, ten]);
+        let expected_1024 = chk.st.mk_nat_small(1024);
+        assert_eq!(
+            slean_meta_arena::offset::reduce_nat(chk, e_pow10).unwrap(),
+            Some(expected_1024)
+        );
     });
 }

@@ -317,6 +317,30 @@ fn alpha_equivalent_terms_hash_alike() {
     assert_ne!(b.expr(e1).hash(), b.expr(p).hash());
 }
 
+/// spec 014 FR76: `let`s that differ only in their bodies hash apart, the body being the one
+/// child a node keeps cold: a store holding many such `let`s probes no long chain to intern one.
+#[test]
+fn lets_differing_only_in_their_bodies_hash_apart() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let n = b.mk_name_from_dotted("Nat");
+    let c = b.mk_const(n, LevelsId::EMPTY);
+    let x = b.mk_name_from_dotted("x");
+    let v = b.mk_bvar(3);
+    let (body1, body2) = (b.mk_bvar(0), b.mk_bvar(1));
+    let l1 = b.mk_let(x, c, v, body1, false);
+    let l2 = b.mk_let(x, c, v, body2, false);
+    assert_ne!(l1, l2);
+    let (h1, h2) = (
+        b.expr(l1).hash_cold(|| b.cold(l1)),
+        b.expr(l2).hash_cold(|| b.cold(l2)),
+    );
+    assert_ne!(h1, h2);
+    // A binder's name and binder info stay out of its hash (alpha-equivalent terms).
+    let lam = b.mk_lam(x, c, v, BinderInfo::Default);
+    assert_eq!(b.expr(lam).hash_cold(|| b.cold(lam)), b.expr(lam).hash());
+}
+
 /// spec 017 FR52: a node's derived fields come from its structural fields alone
 /// ([`NameNode::build`], [`LevelNode::build`], [`ExprNode::build`] over a [`NodeEnv`], with the
 /// side tables' hashes from [`hash::lean_string_hash`], [`levels_hash_flags_with`] and

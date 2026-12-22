@@ -63,7 +63,7 @@ fn mk<C: SimpHost>(
 ) -> R<Option<AutoCongr>> {
     let open = chk.ctx.mctx().open_locals.len();
     let mut implicit: Vec<(usize, BinderInfo)> = Vec::new();
-    let r = (|| {
+    let r: R<_> = (|| {
         let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
         let fty = crate::infer::infer_type(chk, f)?;
         let lhss = bounded_telescope(chk, fty, kinds.len())?;
@@ -133,7 +133,11 @@ fn mk<C: SimpHost>(
         chk.lctx[x].bi = bi;
     }
     chk.ctx.mctx_mut().open_locals.truncate(open);
-    r
+    match r {
+        // `try … catch _ => return none`
+        Err(e) if crate::caught(chk, &e) => Ok(None),
+        r => r,
+    }
 }
 
 /// `forallBoundedTelescope type n (cleanupAnnotations := true)`: up to `n` variables, the type
@@ -313,6 +317,9 @@ fn cast_steps<C: SimpHost>(
             let (l, r) = (get(&s, l0), get(&s, r0));
             let eq = mk_eq(chk, l, r)?;
             let h = mk_subsingleton_elim(chk, l, r)?;
+            // `intro1` names the hypothesis afresh (a macro scope), which the substitution
+            // then eliminates.
+            C::simp_take_macro_scope(chk);
             let hn = chk.st.mk_name_str(NameId::ANONYMOUS, "h");
             let hv = open_binder(chk, hn, eq, BinderInfo::Default)?;
             let mut ctx = ctx;
@@ -539,18 +546,16 @@ fn mk_eq_rec_core<C: SimpHost>(
     };
     let u2 = get_level(chk, alpha)?;
     let mty = infer_whnf_d(chk, motive)?;
-    let ExprView::Pi(_, _, mut body, _) = chk.st.expr_view(mty) else {
-        return decline("simp: mkEqNDRec's motive");
+    let op = if dep { "Eq.rec" } else { "Eq.ndrec" };
+    let codomain = |t| match chk.st.expr_view(t) {
+        ExprView::Pi(_, _, b, _) => Some(b),
+        _ => None,
     };
-    if dep {
-        let ExprView::Pi(_, _, b2, _) = chk.st.expr_view(body) else {
-            return decline("simp: mkEqRec's motive");
-        };
-        body = b2;
-    }
-    let ExprView::Sort(u1) = chk.st.expr_view(body) else {
-        return decline("simp: mkEqNDRec's motive");
+    let body = codomain(mty).and_then(|b| if dep { codomain(b) } else { Some(b) });
+    let Some(ExprView::Sort(u1)) = body.map(|b| chk.st.expr_view(b)) else {
+        let e = crate::InferFailure::InvalidMotive(op, motive);
+        return crate::infer::fail(chk, e, "AppBuilder: invalid motive");
     };
-    let k = mk_const(chk, if dep { "Eq.rec" } else { "Eq.ndrec" }, &[u1, u2]);
+    let k = mk_const(chk, op, &[u1, u2]);
     Ok(chk.st.mk_apps(k, &[alpha, a, motive, h1, b, h2]))
 }

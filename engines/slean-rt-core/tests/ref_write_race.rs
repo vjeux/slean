@@ -34,7 +34,7 @@ unsafe fn read(r: *mut lean_object) -> u64 {
 fn a_write_is_never_lost_to_a_concurrent_read() {
     const WRITES: u64 = 200_000;
     // SAFETY: the cell is made here, marked multi-threaded before any thread shares it, and
-    // released once every thread is done with it.
+    // released once every thread is done with it (the threads' reads and writes are of that cell).
     unsafe {
         let r = lean_st_mk_ref(lean_box_uint64(0));
         lean_mark_mt(r);
@@ -47,8 +47,8 @@ fn a_write_is_never_lost_to_a_concurrent_read() {
                 std::thread::spawn(move || {
                     let cell = cell;
                     while !done.load(Ordering::Relaxed) {
-                        // SAFETY: the shared cell, alive until the readers are joined.
-                        unsafe { read(cell.0 as *mut lean_object) };
+                        // (the shared cell, alive until the readers are joined)
+                        read(cell.0 as *mut lean_object);
                         reads.fetch_add(1, Ordering::Relaxed);
                     }
                 })
@@ -90,7 +90,7 @@ fn modify_fills_the_slot_it_emptied() {
     const THREADS: u64 = 4;
     const ADDS: u64 = 20_000;
     // SAFETY: the cell is made here, marked multi-threaded before any thread shares it, and
-    // released once every thread is done with it.
+    // released once every thread is done with it (the threads' reads and writes are of that cell).
     unsafe {
         let r = lean_st_mk_ref(lean_box_uint64(0));
         lean_mark_mt(r);
@@ -101,15 +101,13 @@ fn modify_fills_the_slot_it_emptied() {
                 std::thread::spawn(move || {
                     let cell = cell;
                     for _ in 0..ADDS {
-                        // SAFETY: the shared cell, alive until the threads are joined; the
-                        // take and put are `ST.Ref.modify`'s.
-                        unsafe {
-                            let r = cell.0 as *mut lean_object;
-                            let v = slean_rt_core::object::lean_st_ref_take(r);
-                            let n = lean_unbox_uint64(v);
-                            lean_dec(v);
-                            lean_dec(lean_st_ref_put(r, lean_box_uint64(n + 1)));
-                        }
+                        // the shared cell, alive until the threads are joined; the take and put
+                        // are `ST.Ref.modify`'s
+                        let r = cell.0 as *mut lean_object;
+                        let v = slean_rt_core::object::lean_st_ref_take(r);
+                        let n = lean_unbox_uint64(v);
+                        lean_dec(v);
+                        lean_dec(lean_st_ref_put(r, lean_box_uint64(n + 1)));
                     }
                 })
             })
@@ -119,8 +117,8 @@ fn modify_fills_the_slot_it_emptied() {
             std::thread::spawn(move || {
                 let cell = cell;
                 while !done.load(Ordering::Relaxed) {
-                    // SAFETY: the shared cell, alive until the threads are joined.
-                    unsafe { read(cell.0 as *mut lean_object) };
+                    // (the shared cell, alive until the threads are joined)
+                    read(cell.0 as *mut lean_object);
                 }
             })
         };

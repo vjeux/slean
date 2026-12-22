@@ -591,51 +591,6 @@ pub mod exports {
         super::lib_search_find_decls(m, ty)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.getStarLemmas", boxed)]
-    pub fn get_star_lemmas(
-        m: &mut MetaM<'_>,
-    ) -> MetaResult<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>> {
-        crate::tactic::init_ports();
-        super::get_star_lemmas(m)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.isAbortSpeculation", boxed)]
-    pub fn is_abort_speculation(e: &Exception) -> bool {
-        crate::tactic::init_ports();
-        super::is_abort_speculation(e)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.librarySearchSymm", boxed)]
-    pub fn library_search_symm(
-        m: &mut MetaM<'_>,
-        search_fn: Obj,
-        goal: MVarId,
-    ) -> MetaResult<LArray<Candidate>> {
-        crate::tactic::init_ports();
-        super::library_search_symm(m, &search_fn, &goal).map(LArray::from_vec)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.mkLibrarySearchLemma", boxed, repr(x1 = u8))]
-    pub fn mk_library_search_lemma(m: &mut MetaM<'_>, lem: Name, md: DeclMod) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        super::mk_library_search_lemma(m, &lem, md)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.tryOnEach", boxed)]
-    pub fn try_on_each(
-        m: &mut MetaM<'_>,
-        act: Obj,
-        candidates: &LArray<Candidate>,
-        collect_all: bool,
-    ) -> MetaResult<lean_types::Option<LArray<Prod<List<MVarId>, MetavarContext>>>> {
-        crate::tactic::init_ports();
-        let cs: Vec<Candidate> = candidates.iter().cloned().collect();
-        let mut f = |m: &mut MetaM<'_>, c: &Candidate| {
-            call_meta(m, &act, vec![c.clone().into_obj()]).map(List::<MVarId>::from_obj)
-        };
-        super::try_on_each(m, &mut f, &cs, collect_all).map(results_obj)
-    }
-
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Meta.LibrarySearch.librarySearch", boxed)]
     pub fn library_search(
@@ -833,31 +788,6 @@ pub fn solve_by_elim(
 /// Entries for `grindDischarger`, `tryDischarger` and `solveByElim` (`ports.txt`).
 pub mod discharger_exports {
     use super::*;
-
-    fn opt(r: Option<List<MVarId>>) -> lean_types::Option<List<MVarId>> {
-        match r {
-            Some(l) => lean_types::Option::some(l),
-            None => lean_types::Option::none(),
-        }
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.grindDischarger", boxed)]
-    pub fn grind_discharger(
-        m: &mut MetaM<'_>,
-        g: MVarId,
-    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
-        crate::tactic::init_ports();
-        super::grind_discharger(m, &g).map(opt)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.LibrarySearch.tryDischarger", boxed)]
-    pub fn try_discharger(
-        m: &mut MetaM<'_>,
-        g: MVarId,
-    ) -> MetaResult<lean_types::Option<List<MVarId>>> {
-        crate::tactic::init_ports();
-        super::try_discharger(m, &g).map(opt)
-    }
 
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("Lean.Meta.LibrarySearch.solveByElim", boxed)]

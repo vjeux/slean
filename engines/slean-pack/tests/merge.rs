@@ -42,6 +42,97 @@ fn module_pack(lib: &Path, name: &str) -> Pack {
     Pack::open(Arc::new(bytes)).unwrap()
 }
 
+/// spec 017 FR68: a merge interns its packs on threads and writes the bytes one thread interning
+/// them in order writes (`package`, which interns them one after another): a term several modules
+/// share gets the ids of the first module holding it, whatever thread interned it first.
+#[test]
+fn a_merge_on_threads_writes_what_a_merge_in_order_writes() {
+    let lib = lib_lean();
+    let names = [
+        "Prelude",
+        "Coe",
+        "Notation",
+        "Core",
+        "SizeOf",
+        "Tactics",
+        "SimpLemmas",
+        "PropLemmas",
+        "Classical",
+        "ByCases",
+        "Control",
+        "Conv",
+        "Ext",
+        "GetElem",
+        "Guard",
+        "Hints",
+        "LetFun",
+        "Meta",
+        "NotationExtra",
+        "RCases",
+        "ShareCommon",
+        "SizeOfLemmas",
+        "Syntax",
+        "System",
+        "TacticsExtra",
+        "Dynamic",
+        "BinderPredicates",
+        "MacroTrace",
+        "MetaTypes",
+        "Omega",
+    ];
+    let packs: Vec<Pack> = names
+        .iter()
+        .map(|n| module_pack(&lib, &format!("Init.{n}")))
+        .collect();
+    let refs: Vec<&Pack> = packs.iter().collect();
+    let in_order = merge::package(&refs).unwrap();
+    for _ in 0..3 {
+        let on_threads =
+            merge::package_with_overrides(&packs, &merge::MergeOptions::default()).unwrap();
+        assert!(
+            on_threads == in_order,
+            "the merge on threads wrote other bytes"
+        );
+    }
+}
+
+/// spec 035 FR13: a pack's files are given one at a time, each once written: the files, in the
+/// order, that `module_files` collects, and an error of their receiver stops the writing there.
+#[test]
+fn a_pack_s_files_are_given_one_at_a_time() {
+    let lib = lib_lean();
+    let packs: Vec<Pack> = ["Init.Prelude", "Init.Coe", "Init.Notation"]
+        .iter()
+        .map(|n| module_pack(&lib, n))
+        .collect();
+    let refs: Vec<&Pack> = packs.iter().collect();
+    let pkg = Pack::open(Arc::new(merge::package(&refs).unwrap())).unwrap();
+    let want = adapter::module_files(&pkg).unwrap();
+    let mut got = Vec::new();
+    adapter::for_each_module_file(&pkg, |p, b| {
+        got.push((p.module, p.level, b));
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(got.len(), want.len());
+    for ((m, l, a), (p, b)) in got.iter().zip(&want) {
+        assert!(
+            (*m, *l) == (p.module, p.level) && a == b,
+            "module {m}'s part {l}"
+        );
+    }
+    let mut given = 0;
+    let stopped = adapter::for_each_module_file(&pkg, |_, _| {
+        given += 1;
+        match given {
+            2 => Err(adapter::Error::Write("full".into())),
+            _ => Ok(()),
+        }
+    });
+    assert!(matches!(stopped, Err(adapter::Error::Write(m)) if m == "full"));
+    assert_eq!(given, 2);
+}
+
 /// spec 017 FR53, FR52: a package pack of module packs gives back each module's own files, in
 /// order and byte for byte, whatever the modules' order, holds a term two modules share once,
 /// and indexes its modules, constants and IR declarations by name; its compact encoding rebuilds

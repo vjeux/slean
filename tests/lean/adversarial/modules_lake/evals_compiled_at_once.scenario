@@ -1,0 +1,29 @@
+`#eval`s in a row whose functions are given to a definition and called through it: each `#eval`'s
+`_eval` and its helpers have the names of the one before. With every function compiled at its first
+call, one kept by its name answers the next `#eval` too. Then the functions change.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Adv"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+--! file Adv/Evals.lean
+def run (α : Type) (f : α) : IO α := pure f
+def f (n : Nat) : Nat := n + 8
+def g (a b : Nat) : Nat := a * 100 + b
+#eval (fun h => h 1 : (Nat → Nat) → Nat) <$> run (Nat → Nat) f
+#eval (fun h => h 2 3 : (Nat → Nat → Nat) → Nat) <$> run (Nat → Nat → Nat) g
+#eval (fun h => h 4 5 : (Nat → Nat → Nat) → Nat) <$> run (Nat → Nat → Nat) g
+#eval run (List Nat) [f 1, g 1 2]
+#eval run String "abc"
+#eval run Nat 5
+--! probe
+import Adv.Evals
+#eval run (List Nat) [f 1, g 1 2]
+#eval run String "abc"
+#eval run Nat 5
+--! step the functions the `#eval`s are given
+--! edit Adv/Evals.lean: n + 8 ==> n + 9
+--! edit Adv/Evals.lean: a * 100 + b ==> a * 1000 + b

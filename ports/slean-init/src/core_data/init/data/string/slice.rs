@@ -1,17 +1,31 @@
-//! Init/Data/String/Slice.lean (Lean 4, Apache 2.0): `String.Slice.isNat`, `toNat!` and
-//! `trimAscii` (spec 002 FR29), on the slice's bytes.
+//! Init/Data/String/Slice.lean and the slices' positions of Init/Data/String/Basic.lean (Lean 4,
+//! Apache 2.0) (spec 002 FR29), on the slice's bytes. A slice's bounds and its positions are valid
+//! by construction (their proofs are erased), so nothing here checks more than memory safety needs.
 
 use crate::core_data::init::prelude::panic_message;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::data::string::defs::{Slice, SliceApi, SlicePos, StringPos};
 use lean_types::prelude::*;
 
-/// The slice's text (its positions are valid by construction).
+/// Where the slice starts and ends in its string's bytes.
+#[inline(always)]
+fn bounds(s: &Slice) -> (usize, usize) {
+    let at = |p: &StringPos| p.as_obj().unbox().unwrap_or(0);
+    (at(s.start_inclusive()), at(s.end_exclusive()))
+}
+
+/// The slice's text.
+#[inline]
 fn text(s: &Slice) -> &str {
-    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
-    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
-    let all = s.str().as_str();
-    &all[b.min(all.len())..e.min(all.len()).max(b.min(all.len()))]
+    let (b, e) = bounds(s);
+    s.str().as_str().get(b..e).unwrap_or_default()
+}
+
+/// The slice's bytes.
+#[inline]
+pub(super) fn bytes(s: &Slice) -> &[u8] {
+    let (b, e) = bounds(s);
+    s.str().as_bytes().get(b..e).unwrap_or_default()
 }
 
 /// `String.Slice.isNat s`: digits, with `_` only right after a digit, ending in a digit.
@@ -73,39 +87,66 @@ pub fn slice_trim_ascii(s: Slice) -> Slice {
     )
 }
 
-/// The slice's bytes and a position's offset in them (slice positions are their offsets).
-fn bytes(s: &Slice) -> &[u8] {
-    let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
-    let e = s.end_exclusive().as_obj().unbox().unwrap_or(0);
-    let all = s.str().as_bytes();
-    &all[b.min(all.len())..e.min(all.len()).max(b.min(all.len()))]
-}
-
+/// A position's offset in the slice (a position is its offset).
+#[inline(always)]
 fn offset(p: &lean_obj::Obj) -> usize {
     p.unbox().unwrap_or(usize::MAX)
 }
 
+#[inline(always)]
 fn pos(i: usize) -> lean_obj::Obj {
     Nat::small(i).into_obj()
 }
 
-/// The character starting at byte `i` of `b` (a valid position before the end): its first byte
-/// gives its length, and only those bytes are decoded. spec 002 FR29: decoding the rest of the
-/// slice for each character made walking a slice quadratic (`core::str::from_utf8` was 1.1% of
-/// Iris' `Algebra.CMRA` under its style linters, which walk every line). Not a character's
-/// start: `'A'`, as before.
-fn char_at(b: &[u8], i: usize) -> char {
-    let width = match b[i] {
-        x if x < 0x80 => 1,
-        x if x >= 0xF0 => 4,
-        x if x >= 0xE0 => 3,
-        x if x >= 0xC0 => 2,
-        _ => 1,
+/// The first byte of the character at position `p`, with the string's bytes and its index in them;
+/// `None` at the slice's end.
+#[inline(always)]
+fn lead<'a>(s: &'a Slice, p: &SlicePos) -> Option<(u8, &'a [u8], usize)> {
+    let (b, e) = bounds(s);
+    let i = b.saturating_add(offset(p.as_obj()));
+    if i >= e {
+        return None;
+    }
+    let all = s.str().as_bytes();
+    Some((*all.get(i)?, all, i))
+}
+
+/// The bytes of a character whose first byte is `c` (`UInt8.utf8ByteSize`).
+#[inline(always)]
+fn width(c: u8) -> usize {
+    match c {
+        0..0x80 => 1,
+        0x80..0xE0 => 2,
+        0xE0..0xF0 => 3,
+        0xF0.. => 4,
+    }
+}
+
+/// The character whose first byte is `c`, at index `i` of `all`. spec 002 FR29: only its own bytes
+/// are read: decoding the rest of the slice for each character made walking a slice quadratic
+/// (`core::str::from_utf8` was 1.1% of Iris' `Algebra.CMRA` under its style linters, which walk
+/// every line).
+#[inline(always)]
+fn character((c, all, i): (u8, &[u8], usize)) -> char {
+    if c < 0x80 {
+        c as char
+    } else {
+        multibyte(all, i)
+    }
+}
+
+/// The character of two to four bytes at index `i` of `all` (`'A'` where none starts).
+#[inline(never)]
+fn multibyte(all: &[u8], i: usize) -> char {
+    let c = u32::from(all[i]);
+    let next = |k: usize| u32::from(all.get(i + k).copied().unwrap_or(0) & 0x3F);
+    let code = match all[i] {
+        0xC0..0xE0 => (c & 0x1F) << 6 | next(1),
+        0xE0..0xF0 => (c & 0x0F) << 12 | next(1) << 6 | next(2),
+        0xF0.. => (c & 0x07) << 18 | next(1) << 12 | next(2) << 6 | next(3),
+        _ => return 'A',
     };
-    std::str::from_utf8(&b[i..(i + width).min(b.len())])
-        .ok()
-        .and_then(|t| t.chars().next())
-        .unwrap_or('A')
+    char::from_u32(code).unwrap_or('A')
 }
 
 /// `String.Pos.Raw.isValidForSlice s p`: `p` starts a character of `s` or is its end.
@@ -118,38 +159,49 @@ pub fn pos_raw_is_valid_for_slice(s: &Slice, p: &lean_types::init::prelude::PosR
     }
 }
 
+// The functions a loop over a slice's positions calls at each step are inlined into their C
+// entries: called, they took their arguments through the stack.
+
 /// `String.Slice.Pos.get? pos`: the character at `pos`, `none` at the end.
 #[lean_obj::lean_export("String.Slice.Pos.get?", boxed)]
+#[inline(always)]
 pub fn slice_pos_get_q(s: &Slice, p: &SlicePos) -> lean_types::Option<lean_types::Boxed<u32>> {
-    let b = bytes(s);
-    let i = offset(p.as_obj());
-    if i >= b.len() {
-        return lean_types::Option::none();
+    match lead(s, p) {
+        Some(at) => lean_types::Option::some(lean_types::Boxed::new(character(at) as u32)),
+        None => lean_types::Option::none(),
     }
-    lean_types::Option::some(lean_types::Boxed::new(char_at(b, i) as u32))
 }
 
-/// `pos.next` (a position before the end): the position after its character.
-fn next_off(b: &[u8], i: usize) -> usize {
-    i + char_at(b, i).len_utf8()
+/// The position after the character at `p`, whose first byte is `c`.
+#[inline(always)]
+fn after(p: &SlicePos, c: u8) -> SlicePos {
+    SlicePos::from_obj(pos(offset(p.as_obj()) + width(c)))
 }
 
+<<<<<<< branch
 /// `String.Slice.Pos.nextFast pos h` (`Slice.Pos.next`'s runtime form, `@[csimp]
 /// next_eq_nextFast`).
 #[lean_obj::lean_export("String.Slice.Pos.nextFast", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
+||||||| base
+/// `String.Slice.Pos.next pos h`.
+#[lean_obj::lean_export("String.Slice.Pos.next", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
+=======
+/// `String.Slice.Pos.next pos h`.
+#[lean_obj::lean_export("String.Slice.Pos.next", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
+#[inline(always)]
+>>>>>>> main
 pub fn slice_pos_next(s: &Slice, p: &SlicePos) -> SlicePos {
-    SlicePos::from_obj(pos(next_off(bytes(s), offset(p.as_obj()))))
+    after(p, lead(s, p).map_or(0, |(c, ..)| c))
 }
 
 /// `String.Slice.Pos.next? pos`: `none` at the end.
 #[lean_obj::lean_export("String.Slice.Pos.next?", boxed)]
+#[inline(always)]
 pub fn slice_pos_next_q(s: &Slice, p: &SlicePos) -> lean_types::Option<SlicePos> {
-    let b = bytes(s);
-    let i = offset(p.as_obj());
-    if i >= b.len() {
-        return lean_types::Option::none();
+    match lead(s, p) {
+        Some((c, ..)) => lean_types::Option::some(after(p, c)),
+        None => lean_types::Option::none(),
     }
-    lean_types::Option::some(SlicePos::from_obj(pos(next_off(b, i))))
 }
 
 /// `String.Slice.Pos.nextn p n`: `next` `n` times, stopping at the end.
@@ -159,7 +211,7 @@ pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
     let mut i = offset(p.as_obj());
     let mut n = n.to_u64().unwrap_or(u64::MAX);
     while n > 0 && i < b.len() {
-        i = next_off(b, i);
+        i += width(b[i]);
         n -= 1;
     }
     SlicePos::from_obj(pos(i))
@@ -249,12 +301,17 @@ pub fn subslice_bang(
 /// `String.Slice.Pos.get! pos` (Init/Data/String/Basic.lean): the character at `pos`; at the end,
 /// the panic and `'A'` (`Char`'s default).
 #[lean_obj::lean_export("String.Slice.Pos.get!", boxed)]
+#[inline(always)]
 pub fn slice_pos_get_bang(s: &Slice, p: &SlicePos) -> char {
-    let b = bytes(s);
-    let i = offset(p.as_obj());
-    if i < b.len() {
-        return char_at(b, i);
+    match lead(s, p) {
+        Some(at) => character(at),
+        None => no_character(),
     }
+}
+
+/// `get!`'s panic at the end position, and `Char`'s default.
+#[cold]
+fn no_character() -> char {
     let d = lean_obj::lean_h::panic_fn_borrowed(
         &lean_obj::Obj::boxed('A' as usize),
         LString::new(
@@ -270,12 +327,17 @@ pub fn slice_pos_get_bang(s: &Slice, p: &SlicePos) -> char {
 /// `String.Slice.Pos.next! pos` (Init/Data/String/Basic.lean): the position after its character;
 /// at the end, the panic and the start (`s.Pos`'s default).
 #[lean_obj::lean_export("String.Slice.Pos.next!", boxed)]
+#[inline(always)]
 pub fn slice_pos_next_bang(s: &Slice, p: &SlicePos) -> SlicePos {
-    let b = bytes(s);
-    let i = offset(p.as_obj());
-    if i < b.len() {
-        return SlicePos::from_obj(pos(next_off(b, i)));
+    match lead(s, p) {
+        Some((c, ..)) => after(p, c),
+        None => no_next(),
     }
+}
+
+/// `next!`'s panic at the end position, and the start position.
+#[cold]
+fn no_next() -> SlicePos {
     SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         &pos(0),
         LString::new(

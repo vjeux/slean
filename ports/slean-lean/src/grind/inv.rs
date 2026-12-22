@@ -367,7 +367,7 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
 /// lookup with its own key.
 pub fn check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
     const D: &str = "Lean.Meta.Grind.checkCongrTable";
-    let keys: Vec<Expr> = crate::grind::egraph_store::goal_congr_table_exprs(g).unwrap_or_default();
+    let keys = crate::grind::egraph_store::goal_congr_table_exprs(g);
     for e in keys {
         let c = is_congr_root(g, &e)?;
         check(c, D, 156, 4, "(← isCongrRoot e)\n    ");
@@ -434,6 +434,7 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
 pub fn entry_check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
     check_invariants(g, expensive)
 }
+<<<<<<< branch
 
 /// `Goal.checkInvariants goal expensive`: `checkInvariants` on `goal` (its updated state
 /// discarded).
@@ -517,3 +518,91 @@ pub fn entry_goal_check_invariants(
 ) -> Res<()> {
     goal_check_invariants(m, goal, expensive)
 }
+||||||| base
+
+/// `Goal.checkInvariants goal expensive`: `checkInvariants` on `goal` (its updated state
+/// discarded).
+pub fn goal_check_invariants(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    expensive: bool,
+) -> Res<()> {
+    crate::grind::action::goal_m_run(m, goal, |g| check_invariants(g, expensive)).map(|_| ())
+}
+
+/// `checkEqc`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkEqc",
+    boxed
+)]
+pub fn entry_check_eqc(g: &mut GoalM<'_>, root: ENode) -> Res<()> {
+    // v4.37's change is gated in `check_eqc` (`if_else_ge_4_37!`).
+    let root = &root;
+    check_eqc(g, root)
+}
+
+/// `checkChild`'s C entry signature.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkChild", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
+pub fn entry_check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool> {
+    check_child(g, e, child)
+}
+
+/// `checkMatchCondParent`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkMatchCondParent",
+    boxed
+)]
+pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: Expr) -> Res<bool> {
+    // v4.37's change is gated in `check_match_cond_parent` (`if_ge_4_37!`).
+    let parent = &parent;
+    check_match_cond_parent(g, e, parent)
+}
+
+/// `checkParents`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkParents",
+    boxed
+)]
+pub fn entry_check_parents(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
+    let e = &e;
+    check_parents(g, e)
+}
+
+/// `checkPtrEqImpliesStructEq`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkPtrEqImpliesStructEq",
+    boxed
+)]
+pub fn entry_check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
+    check_ptr_eq_implies_struct_eq(g)
+}
+
+/// `checkProofs`' C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkProofs",
+    boxed
+)]
+pub fn entry_check_proofs(g: &mut GoalM<'_>) -> Res<()> {
+    check_proofs(g)
+}
+
+/// `checkCongrTable`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Inv.0.Lean.Meta.Grind.checkCongrTable",
+    boxed
+)]
+pub fn entry_check_congr_table(g: &mut GoalM<'_>) -> Res<()> {
+    check_congr_table(g)
+}
+
+/// `Goal.checkInvariants`' C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Goal.checkInvariants", boxed)]
+pub fn entry_goal_check_invariants(
+    m: &mut lean_types::monad::GrindM<'_>,
+    goal: lean_types::lean::meta::tactic::grind::types::Goal,
+    expensive: bool,
+) -> Res<()> {
+    goal_check_invariants(m, goal, expensive)
+}
+=======
+>>>>>>> main

@@ -19,6 +19,8 @@ pub fn in_session(f: impl FnOnce()) {
         Ok(()) => {}
         Err(lean_obj::session::Ended::Panic(m)) => panic!("{m}"),
         Err(lean_obj::session::Ended::Exit(c)) => panic!("exit {c}"),
+        Err(lean_obj::session::Ended::Stopped(how)) => panic!("exit {}", how.code()),
+        Err(lean_obj::session::Ended::Left) => unreachable!("nothing runs it elsewhere"),
     }
 }
 
@@ -344,5 +346,237 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
             slean_lean::env::pack_read::PackMat::load(&own).expect("reload after fill_pack");
         assert!(second.has_part(0, 0));
         let _ = std::fs::remove_dir_all(&root);
+    });
+}
+
+/// spec 044 FR22: 64 concurrent in-process sessions sharing a 61-entry search path must not
+/// invalidate each other's `fs_view::dir`, `package_packs`, or `find_root` snapshots (no single
+/// `Epoch { session, import }` overwrite thrashing), while a later import still observes a newly
+/// added shadowing root directory.
+#[test]
+fn concurrent_sessions_share_dir_and_root_lookups_without_epoch_thrash() {
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    use lean_types::{List, ListApi as _, OptionApi as _};
+    use std::sync::{Arc, Barrier};
+
+    let root = scratch("concurrent-64");
+    let mut sp_paths = Vec::with_capacity(61);
+    for i in 0..61 {
+        let d = root.join(format!("pkg_{i:02}"));
+        std::fs::create_dir_all(&d).unwrap();
+        sp_paths.push(d);
+    }
+    let target_dir = sp_paths[60].join("TargetPkg");
+    std::fs::create_dir_all(&target_dir).unwrap();
+    put(&target_dir.join("Foo.olean"), b"olean");
+
+    let sp_paths = Arc::new(sp_paths);
+    let barrier = Arc::new(Barrier::new(64));
+
+    // Warm once so all 64 sessions start concurrently and hit the shared clock watermark.
+    let mut handles = Vec::with_capacity(64);
+    let stats_before = slean_lean::env::fs_view::dir_read_count();
+    for _ in 0..64 {
+        let sp_paths = sp_paths.clone();
+        let barrier = barrier.clone();
+        handles.push(std::thread::spawn(move || {
+            in_session(|| {
+                begin_import_in((*sp_paths).clone());
+                // All 64 sessions begin their imports before querying simultaneously so any
+                // single-session `Epoch` slot would thrash 100% of calls across all 64 threads.
+                barrier.wait();
+                let sp = List::from_vec(
+                    sp_paths
+                        .iter()
+                        .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())))
+                        .collect(),
+                );
+                let ext = LString::new("olean");
+                let m = Name::str(
+                    Name::str(Name::anonymous(), LString::new("TargetPkg")),
+                    LString::new("Foo"),
+                );
+                let expected = sp_paths[60]
+                    .join("TargetPkg/Foo.olean")
+                    .to_str()
+                    .unwrap()
+                    .to_owned();
+                let target_file = sp_paths[60].join("TargetPkg/Foo.olean");
+                for _ in 0..200 {
+                    assert!(exists(&target_file));
+                    assert!(slean_lean::env::fs_view::is_dir(
+                        &sp_paths[60].join("TargetPkg")
+                    ));
+                    assert!(slean_lean::env::pack_read::package_packs(&sp_paths[0]).is_empty());
+                    let found =
+                        slean_lean::data::util::path::find_with_ext(sp.clone(), &ext, m.clone())
+                            .unwrap();
+                    let got = found.get().expect("found TargetPkg").to_string();
+                    assert_eq!(got.as_str(), expected);
+                }
+            });
+        }));
+    }
+    for h in handles {
+        h.join().unwrap();
+    }
+    let stats_after = slean_lean::env::fs_view::dir_read_count();
+    let delta = stats_after.saturating_sub(stats_before);
+    // 64 sessions * 200 iterations * 61 directories would list 780,000 and more if each import undid the others;
+    // with `IMPORT_CLOCK` and `ROOT_CACHE`, every directory is listed once or twice a burst.
+    assert!(
+        delta < 2_500,
+        "the 64 concurrent sessions listed {delta} directories"
+    );
+
+    // Verify invalidation: adding a shadowing `TargetPkg` in entry 0 is seen by the next import.
+    let shadow_dir = sp_paths[0].join("TargetPkg");
+    std::fs::create_dir_all(&shadow_dir).unwrap();
+    put(&shadow_dir.join("Foo.olean"), b"shadow");
+    in_session(|| {
+        begin_import_in((*sp_paths).clone());
+        let sp = List::from_vec(
+            sp_paths
+                .iter()
+                .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())))
+                .collect(),
+        );
+        let ext = LString::new("olean");
+        let m = Name::str(
+            Name::str(Name::anonymous(), LString::new("TargetPkg")),
+            LString::new("Foo"),
+        );
+        let found = slean_lean::data::util::path::find_with_ext(sp, &ext, m).unwrap();
+        let got = found.get().expect("found shadowed TargetPkg").to_string();
+        assert_eq!(
+            got.as_str(),
+            sp_paths[0].join("TargetPkg/Foo.olean").to_str().unwrap(),
+            "next import must observe newly created shadowing root in entry 0"
+        );
+    });
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 044 FR22, FR8: a relative search-path entry alongside an empty entry (e.g.
+/// `LEAN_PATH="exact_slices_dir:"` when `LEAN_PATH` was unset) must still find its modules and
+/// resolve against the bound session's own working directory without recursing `fs_view::dir` into
+/// `parent == ""` (`ENOENT`) or aliasing sessions in different working directories.
+#[test]
+fn relative_search_path_with_empty_entry_and_session_cwd_finds_root() {
+    use lean_obj::LString;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    use lean_types::{List, ListApi as _, OptionApi as _};
+
+    let root = scratch("rel-sp-empty");
+    let cwd_a = root.join("sess_a");
+    let cwd_b = root.join("sess_b");
+    let rel_a = cwd_a.join("exact_slices_dir");
+    let rel_b = cwd_b.join("exact_slices_dir");
+    std::fs::create_dir_all(&rel_a).unwrap();
+    std::fs::create_dir_all(&rel_b).unwrap();
+    put(&rel_a.join("Base.olean"), b"olean-a");
+    put(&rel_b.join("Other.slean"), b"slean-b");
+
+    // Session A: `LEAN_PATH="exact_slices_dir:"` finds `Base.olean`, not `Other.slean`.
+    in_session(|| {
+        slean_rt::session::change_dir(cwd_a.as_os_str().as_encoded_bytes())
+            .expect("session bound")
+            .expect("chdir sess_a");
+        begin_import_in(vec![PathBuf::from("exact_slices_dir"), PathBuf::from("")]);
+        let sp = List::from_vec(vec![
+            FilePath::mk(LString::new("exact_slices_dir")),
+            FilePath::mk(LString::new("")),
+        ]);
+        let base = Name::str(Name::anonymous(), LString::new("Base"));
+        let other = Name::str(Name::anonymous(), LString::new("Other"));
+        let found =
+            slean_lean::data::util::path::find_with_ext(sp.clone(), &LString::new("olean"), base)
+                .unwrap();
+        assert_eq!(
+            found
+                .get()
+                .expect("found Base in sess_a")
+                .to_string()
+                .as_str(),
+            "exact_slices_dir/Base.olean"
+        );
+        let miss =
+            slean_lean::data::util::path::find_with_ext(sp, &LString::new("slean"), other).unwrap();
+        assert!(miss.get().is_none(), "sess_a must not see sess_b's Other");
+    });
+
+    // Session B: same relative `LEAN_PATH="exact_slices_dir:"` in `cwd_b` finds `Other.slean`, not `Base.olean`.
+    in_session(|| {
+        slean_rt::session::change_dir(cwd_b.as_os_str().as_encoded_bytes())
+            .expect("session bound")
+            .expect("chdir sess_b");
+        begin_import_in(vec![PathBuf::from("exact_slices_dir"), PathBuf::from("")]);
+        let sp = List::from_vec(vec![
+            FilePath::mk(LString::new("exact_slices_dir")),
+            FilePath::mk(LString::new("")),
+        ]);
+        let base = Name::str(Name::anonymous(), LString::new("Base"));
+        let other = Name::str(Name::anonymous(), LString::new("Other"));
+        let found =
+            slean_lean::data::util::path::find_with_ext(sp.clone(), &LString::new("slean"), other)
+                .unwrap();
+        assert_eq!(
+            found
+                .get()
+                .expect("found Other in sess_b")
+                .to_string()
+                .as_str(),
+            "exact_slices_dir/Other.slean"
+        );
+        let miss =
+            slean_lean::data::util::path::find_with_ext(sp, &LString::new("olean"), base).unwrap();
+        assert!(miss.get().is_none(), "sess_b must not see sess_a's Base");
+    });
+
+    // Also test process-cwd relative single-component path (no session `change_dir`, matching
+    // `exact_slices.lean`'s child process with `LEAN_PATH="dir:"` where `dir.parent() == Some("")`
+    // and `""` is in roots). `cargo test -p slean-lean` runs with cwd `ports/slean-lean`.
+    in_session(|| {
+        begin_import_in(vec![PathBuf::from("src"), PathBuf::from("")]);
+        assert!(
+            slean_lean::env::fs_view::is_dir(Path::new("src/env")),
+            "relative dir must not be hidden by an empty root in LEAN_PATH"
+        );
+        assert!(
+            exists(Path::new("src/lib.rs")),
+            "file under relative dir must not be hidden by an empty root in LEAN_PATH"
+        );
+    });
+
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// spec 044 FR22: the next import sees what changed no directory's time: a file rewritten in place (a
+/// copy of another build over this one), and a file renamed in the tick of the clock its directory
+/// was listed in.
+#[test]
+fn what_changes_no_directory_s_time_is_seen_by_the_next_import() {
+    in_session(|| {
+        let d = scratch("ticks");
+        let (a, b) = (d.join("a.olean"), d.join("b.olean"));
+        put(&a, b"one");
+        begin_import_in(Vec::new());
+        let first = file_id(&a);
+        assert!(first.is_some());
+        std::fs::write(&a, b"another").unwrap();
+        begin_import_in(Vec::new());
+        assert_ne!(file_id(&a), first, "rewritten in place");
+        let listed = std::fs::metadata(&d).unwrap().modified().unwrap();
+        std::fs::rename(&a, &b).unwrap();
+        let dir = std::fs::File::open(&d).unwrap();
+        // (Windows sets no directory's time so)
+        let _ = dir.set_modified(listed);
+        begin_import_in(Vec::new());
+        assert!(exists(&b) && !exists(&a), "renamed");
+        let _ = std::fs::remove_dir_all(&d);
     });
 }

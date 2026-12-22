@@ -225,15 +225,6 @@ pub fn decl_analyze_propagated_borrows(
     Ok(out)
 }
 
-/// `Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows` (owned declaration).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows", boxed)]
-pub fn decl_analyze_propagated_borrows_entry(
-    m: &mut CompilerM<'_>,
-    decl: Decl,
-) -> Res<LHashMap<FVarId, Boxed<Ownedness>>> {
-    decl_analyze_propagated_borrows(m, &decl)
-}
-
 /// `Lean.Compiler.LCNF.Ownedness.toBorrow`.
 pub fn ownedness_to_borrow(o: Ownedness) -> Option<bool> {
     match o {
@@ -291,7 +282,6 @@ fn go_code(
 
 /// `Lean.Compiler.LCNF.Decl.applyOwnedness`: the borrow flags of `decl`'s parameters and join
 /// point parameters from `values`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.applyOwnedness", boxed)]
 pub fn decl_apply_ownedness(
     m: &mut CompilerM<'_>,
     decl: Decl,

@@ -222,18 +222,6 @@ pub fn constructor_after(cfg: SolveByElimConfig) -> SolveByElimConfig {
     with_discharge(cfg, f.into_obj())
 }
 
-/// `cfg.synthInstanceAfter`.
-pub fn synth_instance_after(cfg: SolveByElimConfig) -> SolveByElimConfig {
-    let f = Closure::from_monadic_fn::<MetaFamily>(1, |m, mut args| {
-        let g = MVarId::from_obj(args.pop().expect("one argument"));
-        match synth_assign(m, &g) {
-            Ok(()) => Ok(some_list(List::nil())),
-            Err(e) => Err(e.into_obj()),
-        }
-    });
-    with_discharge(cfg, f.into_obj())
-}
-
 /// `cfg.testPartialSolutions test`.
 pub fn test_partial_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
     let old = bt(&cfg).proc().clone();
@@ -789,43 +777,6 @@ pub fn mk_assumption_set(
 pub mod exports {
     use super::*;
 
-    /// `solveByElim.run lemmas ctx cfg goals` (the `where` function, its captured lemmas and
-    /// context first).
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.solveByElim.run",
-        boxed
-    )]
-    pub fn solve_by_elim_run(
-        m: &mut MetaM<'_>,
-        lemmas: List<Obj>,
-        ctx: Obj,
-        cfg: SolveByElimConfig,
-        goals: List<MVarId>,
-    ) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::run(m, &cfg, &lemmas, &ctx, goals)
-    }
-
-    /// `mkAssumptionSet.elab' t`: `Term.elabTerm t none`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.mkAssumptionSet.elab'",
-        boxed
-    )]
-    pub fn mk_assumption_set_elab_prime(
-        m: &mut lean_types::monad::TermM<'_>,
-        t: lean_types::init::prelude::TSyntax,
-    ) -> MetaResult<Expr> {
-        crate::tactic::init_ports();
-        crate::elab::term::term_elab_m::elab_term(
-            m,
-            t.raw().clone(),
-            lean_types::Option::none(),
-            true,
-            true,
-        )
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.mkAssumptionSet", boxed)]
     pub fn mk_assumption_set(
         m: &mut MetaM<'_>,
         no_defaults: bool,
@@ -843,122 +794,22 @@ pub mod exports {
         super::mk_assumption_set(m, no_defaults, star, raw(&add), raw(&remove), &use_)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.accept")]
     pub fn accept(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
         crate::tactic::init_ports();
         super::accept(cfg, test)
     }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.mainGoalProc")]
-    pub fn main_goal_proc(cfg: SolveByElimConfig, p: Obj) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::main_goal_proc(cfg, p)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.intros")]
     pub fn intros(cfg: SolveByElimConfig) -> SolveByElimConfig {
         crate::tactic::init_ports();
         super::intros(cfg)
     }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.synthInstance")]
     pub fn synth_instance(cfg: SolveByElimConfig) -> SolveByElimConfig {
         crate::tactic::init_ports();
         super::synth_instance(cfg)
     }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.withDischarge")]
-    pub fn with_discharge(cfg: SolveByElimConfig, d: Obj) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::with_discharge(cfg, d)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.introsAfter")]
-    pub fn intros_after(cfg: SolveByElimConfig) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::intros_after(cfg)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.constructorAfter")]
-    pub fn constructor_after(cfg: SolveByElimConfig) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::constructor_after(cfg)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.synthInstanceAfter")]
-    pub fn synth_instance_after(cfg: SolveByElimConfig) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::synth_instance_after(cfg)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.testPartialSolutions")]
-    pub fn test_partial_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::test_partial_solutions(cfg, test)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.testSolutions")]
-    pub fn test_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::test_solutions(cfg, test)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.requireUsingAll")]
-    pub fn require_using_all(cfg: SolveByElimConfig, use_: List<Expr>) -> SolveByElimConfig {
-        crate::tactic::init_ports();
-        super::require_using_all(cfg, use_)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.SolveByElimConfig.processOptions")]
     pub fn process_options(cfg: SolveByElimConfig) -> SolveByElimConfig {
         crate::tactic::init_ports();
         super::process_options(cfg)
     }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.applyTactics", boxed, red_arg(x0, x1, x2, x3, x5 borrowed, x7 borrowed, void), red_arg_boxed, repr(x1 = u8))]
-    pub fn apply_tactics(
-        m: &mut MetaM<'_>,
-        cfg: ApplyConfig,
-        transparency: lean_types::init::meta_types::TransparencyMode,
-        lemmas: List<Expr>,
-        g: MVarId,
-    ) -> MetaResult<lean_types::lean::meta::iterator::Iterator<List<MVarId>>> {
-        crate::tactic::init_ports();
-        super::apply_tactics(m, &cfg, transparency, lemmas, &g)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.applyFirst", boxed, repr(x1 = u8))]
-    pub fn apply_first(
-        m: &mut MetaM<'_>,
-        cfg: ApplyConfig,
-        transparency: lean_types::init::meta_types::TransparencyMode,
-        lemmas: List<Expr>,
-        g: MVarId,
-    ) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::apply_first(m, &cfg, transparency, lemmas, &g)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.elabContextLemmas", boxed)]
-    pub fn elab_context_lemmas(
-        m: &mut MetaM<'_>,
-        cfg: SolveByElimConfig,
-        g: MVarId,
-        lemmas: List<Obj>,
-        ctx: Obj,
-    ) -> MetaResult<List<Expr>> {
-        crate::tactic::init_ports();
-        super::elab_context_lemmas(m, &cfg, &g, &lemmas, &ctx)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.applyLemmas", boxed)]
-    pub fn apply_lemmas(
-        m: &mut MetaM<'_>,
-        cfg: SolveByElimConfig,
-        lemmas: List<Obj>,
-        ctx: Obj,
-        g: MVarId,
-    ) -> MetaResult<lean_types::lean::meta::iterator::Iterator<List<MVarId>>> {
-        crate::tactic::init_ports();
-        super::apply_lemmas(m, &cfg, &lemmas, &ctx, &g)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.applyFirstLemma", boxed)]
-    pub fn apply_first_lemma(
-        m: &mut MetaM<'_>,
-        cfg: SolveByElimConfig,
-        lemmas: List<Obj>,
-        ctx: Obj,
-        g: MVarId,
-    ) -> MetaResult<List<MVarId>> {
-        crate::tactic::init_ports();
-        super::apply_first_lemma(m, &cfg, &lemmas, &ctx, &g)
-    }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.solveByElim", boxed)]
     pub fn solve_by_elim(
         m: &mut MetaM<'_>,
         cfg: SolveByElimConfig,
@@ -969,16 +820,6 @@ pub mod exports {
         crate::tactic::init_ports();
         super::solve_by_elim(m, cfg, lemmas, ctx, goals)
     }
-    #[lean_obj::lean_export("Lean.Meta.SolveByElim.saturateSymm", boxed)]
-    pub fn saturate_symm(
-        m: &mut MetaM<'_>,
-        symm: bool,
-        hyps: List<Expr>,
-    ) -> MetaResult<List<Expr>> {
-        crate::tactic::init_ports();
-        super::saturate_symm(m, symm, hyps)
-    }
-    #[lean_obj::lean_export("Lean.MVarId.applyRules", boxed)]
     pub fn apply_rules(
         m: &mut MetaM<'_>,
         cfg: SolveByElimConfig,
@@ -1132,18 +973,4 @@ pub fn repeat1_meta(
         );
     }
     Ok(list(kept))
-}
-
-/// `instance : Coe SolveByElimConfig BacktrackConfig := ⟨(·.toApplyRulesConfig.toBacktrackConfig)⟩`
-/// (`Coe` is represented by its only field, the function).
-#[lean_obj::lean_export(
-    "Lean.Meta.SolveByElim.SolveByElimConfig.instCoeBacktrackConfig",
-    module = "Lean.Meta.Tactic.SolveByElim"
-)]
-pub fn inst_coe_backtrack_config() -> Obj {
-    Closure::from_fn(1, |mut args| {
-        let cfg = SolveByElimConfig::from_obj(args.pop().expect("one argument"));
-        bt(&cfg).into_obj()
-    })
-    .into_obj()
 }

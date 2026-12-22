@@ -10,13 +10,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-pub const USAGE: &str = "  export-diff [--slean <leanexport>] [--slean-prefix 'ARGS…'] [--reference <leanexport>] [--case 'ARGS…']... [--mathlib] [--out DIR]
+pub const USAGE: &str = "  export-diff [--slean <leanexport>] [--reference <leanexport>] [--case 'ARGS…']... [--mathlib] [--out DIR]
       spec 014 FR11: runs slean's leanexport (default target/slean-toolchain/bin/leanexport) and
       the reference's (default elan's v4.37.0, the branch's release) on each case and compares their outputs byte for
       byte (stdout, the export, and stderr, its panics), with each side's wall time and peak
-      memory. --slean-prefix: arguments before each case's on the slean side (`--slean
-      target/slean-toolchain/bin/lean --slean-prefix export` compares `slean export`, which finds
-      modules through LEAN_PATH). A case is leanexport's arguments (`--case '--export-mdata Init'`); without --case,
+      memory. A case is leanexport's arguments (`--case '--export-mdata Init'`); without --case,
       the default cases: Init, Std and Lean, each flag, chosen constants, missing constants with
       and without --ignore-missing, and with --mathlib (LEAN_PATH holding Mathlib's build)
       Mathlib.Topology.Basic plain and with --export-mdata. Fails on any difference.
@@ -144,15 +142,8 @@ fn first_difference(a: &Path, b: &Path) -> Result<Option<(u64, u64, String, Stri
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["slean", "reference", "case", "out", "slean-prefix"])?;
-    args.check(&[
-        "slean",
-        "reference",
-        "case",
-        "out",
-        "mathlib",
-        "slean-prefix",
-    ])?;
+    let args = Args::parse(args, &["slean", "reference", "case", "out"])?;
+    args.check(&["slean", "reference", "case", "out", "mathlib"])?;
     let root = crate::util::repo_root();
     let slean = args
         .value("slean")
@@ -194,12 +185,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for (i, case) in cases.iter().enumerate() {
         let a: Vec<&str> = case.split_whitespace().collect();
         let r = run(&reference, &a, &out.join(format!("{i}.reference.ndjson")))?;
-        let prefix: Vec<&str> = args
-            .value("slean-prefix")
-            .map(|p| p.split_whitespace().collect())
-            .unwrap_or_default();
-        let sa: Vec<&str> = prefix.iter().chain(&a).copied().collect();
-        let s = run(&slean, &sa, &out.join(format!("{i}.slean.ndjson")))?;
+        let s = run(&slean, &a, &out.join(format!("{i}.slean.ndjson")))?;
         let mut problems = Vec::new();
         if r.status.code() != s.status.code() {
             problems.push(format!(

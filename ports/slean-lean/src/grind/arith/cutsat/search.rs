@@ -102,7 +102,6 @@ fn list_msg(xs: impl IntoIterator<Item = MessageData>) -> MessageData {
 }
 
 /// `CooperSplit.assert cs`: the constraints a Cooper case split implies.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.CooperSplit.assert", boxed)]
 pub fn cooper_split_assert(g: &mut GoalM<'_>, cs: CooperSplit) -> Res<()> {
     let pred = cs.pred().clone();
     let (c1, c2, c3, left) = (
@@ -323,6 +322,7 @@ pub fn tight_using_dvds(m: &mut SearchM<'_>, c: LeCnstr, dec_free_only: bool) ->
     Ok(c)
 }
 
+<<<<<<< branch
 /// `Bound.update b? val c val₀ c₀ better` (private): the best bound so far, its two halves
 /// (all divisibility constraints, decision-free ones) updated independently.
 fn bound_update(
@@ -335,6 +335,25 @@ fn bound_update(
 ) -> Option<Bound> {
     let Some(b) = b else {
         return Some(Bound::mk(val, c, val0, c0));
+||||||| base
+/// `tightUsingDvd c dvd?`: `c`'s constant tightened by a divisibility constraint with the same
+/// (or opposite) coefficients.
+#[lean_obj::lean_export(
+    "Lean.Meta.Grind.Arith.Cutsat.tightUsingDvd",
+    boxed,
+    red_arg(x0, x1, void),
+    red_arg_boxed
+)]
+pub fn tight_using_dvd(_g: &mut GoalM<'_>, c: LeCnstr, dvd: LOption<DvdCnstr>) -> Res<LeCnstr> {
+    let Some(dvd) = dvd.get().cloned() else {
+        return Ok(c);
+=======
+/// `tightUsingDvd c dvd?`: `c`'s constant tightened by a divisibility constraint with the same
+/// (or opposite) coefficients.
+pub fn tight_using_dvd(_g: &mut GoalM<'_>, c: LeCnstr, dvd: LOption<DvdCnstr>) -> Res<LeCnstr> {
+    let Some(dvd) = dvd.get().cloned() else {
+        return Ok(c);
+>>>>>>> main
     };
     let b = if better(&val, b.val()) {
         b.with_val(val).with_c(c)
@@ -397,23 +416,60 @@ fn get_best(m: &mut SearchM<'_>, x: &Nat, lower: bool) -> Res<LOption<Bound>> {
     Ok(LOption::from_option(best))
 }
 
+<<<<<<< branch
 /// `getBestLower? x`: the best lower bound of `x` under the partial assignment.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestLower?", boxed)]
 pub fn get_best_lower_q(m: &mut SearchM<'_>, x: &Nat) -> Res<LOption<Bound>> {
     get_best(m, x, true)
+||||||| base
+/// `getBestLower? x dvd?`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestLower?", boxed)]
+pub fn get_best_lower_q(
+    g: &mut GoalM<'_>,
+    x: &Nat,
+    dvd: LOption<DvdCnstr>,
+) -> Res<LOption<Prod<Rat, LeCnstr>>> {
+    get_best(g, x, &dvd, true)
+=======
+/// `getBestLower? x dvd?`.
+pub fn get_best_lower_q(
+    g: &mut GoalM<'_>,
+    x: &Nat,
+    dvd: LOption<DvdCnstr>,
+) -> Res<LOption<Prod<Rat, LeCnstr>>> {
+    get_best(g, x, &dvd, true)
+>>>>>>> main
 }
 
+<<<<<<< branch
 /// `getBestUpper? x`: the best upper bound of `x` under the partial assignment.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestUpper?", boxed)]
 pub fn get_best_upper_q(m: &mut SearchM<'_>, x: &Nat) -> Res<LOption<Bound>> {
     get_best(m, x, false)
+||||||| base
+/// `getBestUpper? x dvd?`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestUpper?", boxed)]
+pub fn get_best_upper_q(
+    g: &mut GoalM<'_>,
+    x: &Nat,
+    dvd: LOption<DvdCnstr>,
+) -> Res<LOption<Prod<Rat, LeCnstr>>> {
+    get_best(g, x, &dvd, false)
+=======
+/// `getBestUpper? x dvd?`.
+pub fn get_best_upper_q(
+    g: &mut GoalM<'_>,
+    x: &Nat,
+    dvd: LOption<DvdCnstr>,
+) -> Res<LOption<Prod<Rat, LeCnstr>>> {
+    get_best(g, x, &dvd, false)
+>>>>>>> main
 }
 
 type Diseqs = PersistentArray<PersistentArray<DiseqCnstr>>;
 type DiseqVals = LArray<Prod<Rat, DiseqCnstr>>;
 
 /// `getDiseqValues x`: the values the disequalities of `x` exclude.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getDiseqValues", boxed)]
 pub fn get_diseq_values(m: &mut SearchM<'_>, x: &Nat) -> Res<DiseqVals> {
     let approx = is_approx(m)?;
     let g = goal(m);
@@ -445,11 +501,24 @@ pub fn get_diseq_values(m: &mut SearchM<'_>, x: &Nat) -> Res<DiseqVals> {
     Ok(LArray::from_vec(r))
 }
 
+<<<<<<< branch
 /// `DvdCnstr.getSolutions c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
 /// assignment, `.unsat` when there are none, `.skip` when `b` is not an integer (the search is
 /// then imprecise).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.getSolutions", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn dvd_get_solutions(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<DvdSolutionResult> {
+||||||| base
+/// `DvdCnstr.getSolutions? c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
+/// assignment, `none` when there are none (or `b` is not an integer, which makes the search
+/// imprecise).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.getSolutions?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+pub fn dvd_get_solutions_q(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<LOption<DvdSolution>> {
+=======
+/// `DvdCnstr.getSolutions? c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
+/// assignment, `none` when there are none (or `b` is not an integer, which makes the search
+/// imprecise).
+pub fn dvd_get_solutions_q(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<LOption<DvdSolution>> {
+>>>>>>> main
     let d = c.d().clone();
     let g = goal(m);
     let PolyView::Add { k: a, p, .. } = c.p().view() else {
@@ -485,7 +554,6 @@ pub fn dvd_get_solutions(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<DvdSolutionRes
 }
 
 /// `resolveDvdConflict c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveDvdConflict", boxed)]
 pub fn resolve_dvd_conflict(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
     trace(g, CLS_CONFLICT.get(), |g| dvd_pp(g, c.clone()))?;
     let d = c.d().clone();
@@ -498,7 +566,6 @@ pub fn resolve_dvd_conflict(g: &mut GoalM<'_>, c: DvdCnstr) -> Res<()> {
 }
 
 /// `DvdSolution.ge s v`: the least solution `≥ v`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdSolution.ge", boxed)]
 pub fn dvd_solution_ge(s: &DvdSolution, v: &Int) -> Int {
     poly_ops_cdiv(&v.sub(s.b()), s.d()).mul(s.d()).add(s.b())
 }
@@ -508,13 +575,11 @@ fn poly_ops_cdiv(a: &Int, b: &Int) -> Int {
 }
 
 /// `DvdSolution.le s v`: the greatest solution `≤ v`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdSolution.le", boxed)]
 pub fn dvd_solution_le(s: &DvdSolution, v: &Int) -> Int {
     v.sub(s.b()).ediv(s.d()).mul(s.d()).add(s.b())
 }
 
 /// `findDiseq? v dvals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.findDiseq?", boxed)]
 pub fn find_diseq_q(v: &Int, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
     LOption::from_option(
         dvals
@@ -525,13 +590,11 @@ pub fn find_diseq_q(v: &Int, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
 }
 
 /// `inDiseqValues v dvals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.inDiseqValues", boxed)]
 pub fn in_diseq_values(v: &Int, dvals: &DiseqVals) -> bool {
     find_diseq_q(v, dvals).get().is_some()
 }
 
 /// `findRatDiseq? v dvals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.findRatDiseq?", boxed)]
 pub fn find_rat_diseq_q(v: &Rat, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
     LOption::from_option(
         dvals
@@ -546,7 +609,6 @@ pub fn find_rat_diseq_q(v: &Rat, dvals: &DiseqVals) -> LOption<DiseqCnstr> {
 }
 
 /// `DvdSolution.geAvoiding s v dvals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdSolution.geAvoiding", boxed)]
 pub fn dvd_solution_ge_avoiding(s: &DvdSolution, v: Int, dvals: &DiseqVals) -> Int {
     let mut v = v;
     loop {
@@ -560,7 +622,6 @@ pub fn dvd_solution_ge_avoiding(s: &DvdSolution, v: Int, dvals: &DiseqVals) -> I
 }
 
 /// `DvdSolution.leAvoiding s v dvals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdSolution.leAvoiding", boxed)]
 pub fn dvd_solution_le_avoiding(s: &DvdSolution, v: Int, dvals: &DiseqVals) -> Int {
     let mut v = v;
     loop {
@@ -574,7 +635,6 @@ pub fn dvd_solution_le_avoiding(s: &DvdSolution, v: Int, dvals: &DiseqVals) -> I
 }
 
 /// `findIntVal s lower upper dvals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.findIntVal", boxed)]
 pub fn find_int_val(
     s: &DvdSolution,
     lower: &Int,
@@ -600,7 +660,6 @@ pub fn find_int_val(
 }
 
 /// `findRatVal lower upper diseqVals`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.findRatVal", boxed)]
 pub fn find_rat_val(lower: Rat, upper: Rat, diseq_vals: &DiseqVals) -> Rat {
     let two = rat_of(&int(2));
     let mut upper = upper;
@@ -616,7 +675,6 @@ pub fn find_rat_val(lower: Rat, upper: Rat, diseq_vals: &DiseqVals) -> Rat {
 
 /// `resolveRealLowerUpperConflict c₁ c₂`: the combination of the two bounds asserted when it is
 /// unsatisfied.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveRealLowerUpperConflict", boxed)]
 pub fn resolve_real_lower_upper_conflict(g: &mut GoalM<'_>, c1: LeCnstr, c2: LeCnstr) -> Res<bool> {
     trace(g, CLS_CONFLICT.get(), |g| {
         let a = le_pp(g, c1.clone())?;
@@ -657,7 +715,6 @@ pub fn resolve_real_lower_upper_conflict(g: &mut GoalM<'_>, c1: LeCnstr, c2: LeC
 }
 
 /// `resolveCooperUnary pred`: the conflict of a one-variable Cooper predicate, without a split.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveCooperUnary", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn resolve_cooper_unary(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<bool> {
     let Some(c3) = pred.c3_q().get().cloned() else {
         return Ok(false);
@@ -704,7 +761,6 @@ pub fn resolve_cooper_unary(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<b
 }
 
 /// `resolveCooperPred pred`: a Cooper case split on `pred`, first case asserted.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveCooperPred", boxed)]
 pub fn resolve_cooper_pred(m: &mut SearchM<'_>, pred: CooperSplitPred) -> Res<()> {
     let n = crate::grind::arith::cutsat::util::cooper_num_cases(&pred);
     {
@@ -748,14 +804,12 @@ fn lead_abs(c: &LeCnstr) -> Nat {
 }
 
 /// `resolveCooper c₁ c₂`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveCooper", boxed)]
 pub fn resolve_cooper(m: &mut SearchM<'_>, c1: LeCnstr, c2: LeCnstr) -> Res<()> {
     let left = lead_abs(&c1) < lead_abs(&c2);
     resolve_cooper_pred(m, CooperSplitPred::mk(left, c1, c2, LOption::none()))
 }
 
 /// `resolveCooperDvd c₁ c₂ c₃`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveCooperDvd", boxed)]
 pub fn resolve_cooper_dvd(m: &mut SearchM<'_>, c1: LeCnstr, c2: LeCnstr, c3: DvdCnstr) -> Res<()> {
     let left = lead_abs(&c1) < lead_abs(&c2);
     resolve_cooper_pred(m, CooperSplitPred::mk(left, c1, c2, LOption::some(c3)))
@@ -765,7 +819,6 @@ type DiseqSplits = PersistentHashMap<Poly, FVarId>;
 
 /// `DiseqCnstr.split c`: the case `p + 1 ≤ 0` of `p ≠ 0` (its decision variable reused when the
 /// split was made before).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DiseqCnstr.split", boxed)]
 pub fn diseq_split(m: &mut SearchM<'_>, c: DiseqCnstr) -> Res<LeCnstr> {
     let existing = {
         let g = goal(m);
@@ -820,7 +873,6 @@ pub fn diseq_split(m: &mut SearchM<'_>, c: DiseqCnstr) -> Res<LeCnstr> {
 }
 
 /// `resolveCooperDiseq c₁ c₂ c₃?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveCooperDiseq", boxed)]
 pub fn resolve_cooper_diseq(
     m: &mut SearchM<'_>,
     c1: DiseqCnstr,
@@ -846,7 +898,6 @@ pub fn resolve_cooper_diseq(
 }
 
 /// `resolveRatDiseq c₁ c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveRatDiseq", boxed)]
 pub fn resolve_rat_diseq(m: &mut SearchM<'_>, c1: LeCnstr, c: DiseqCnstr) -> Res<()> {
     let c = if poly_ops::lead_coeff(c.p()) < int(0) {
         diseq_cnstr(
@@ -868,7 +919,6 @@ pub fn resolve_rat_diseq(m: &mut SearchM<'_>, c1: LeCnstr, c: DiseqCnstr) -> Res
 
 /// `processVar x`: `x` assigned from its bounds, divisibility and disequality constraints, or a
 /// conflict resolved.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.processVar", boxed)]
 pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
     let g = goal(m);
     if eliminated(g, x)? {
@@ -1032,7 +1082,6 @@ pub fn process_var(m: &mut SearchM<'_>, x: &Nat) -> Res<()> {
 }
 
 /// `hasAssignment`: every variable is assigned.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.hasAssignment", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn has_assignment(g: &mut GoalM<'_>) -> Res<bool> {
     let s = get(g)?;
     Ok(PersistentArrayExt::size(vars(&s))
@@ -1100,10 +1149,6 @@ fn restore_state(m: &mut SearchM<'_>, saved: State) {
 
 /// `findCase decVars` (private): the last case of the stack whose decision variable the
 /// conflict depends on (the cases above it popped).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.findCase",
-    boxed
-)]
 pub fn find_case(m: &mut SearchM<'_>, dec_vars: &FVarIdSet) -> Res<Case> {
     loop {
         let cases = m
@@ -1146,7 +1191,6 @@ fn set_to_vec(s: &FVarIdSet) -> Vec<FVarId> {
 
 /// `resolveConflict h`: the goal closed when the conflict depends on no decision, else the
 /// decision stack backtracked to the conflict's last decision and its next case taken.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.resolveConflict", boxed)]
 pub fn resolve_conflict(m: &mut SearchM<'_>, h: UnsatProof) -> Res<()> {
     {
         let cases = m
@@ -1268,10 +1312,6 @@ fn unsat_proof_collect_dec_vars_run(h: UnsatProof, _dec_vars: &FVarIdSet) -> FVa
 }
 
 /// `searchAssignmentMain` (private): the main search loop.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchAssignmentMain",
-    boxed
-)]
 pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
     loop {
         let g = goal(m);
@@ -1335,9 +1375,16 @@ pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
     }
 }
 
+<<<<<<< branch
 /// `resetDecisionStack` (private): the cutsat state of the first decision restored
 /// (`restoreState`), the assignment kept.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.resetDecisionStack", boxed, red_arg(x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
+||||||| base
+/// `resetDecisionStack` (private): the cutsat state of the first decision, the assignment kept.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.resetDecisionStack", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
+=======
+/// `resetDecisionStack` (private): the cutsat state of the first decision, the assignment kept.
+>>>>>>> main
 pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
     let cases = m
         .inner_mut()
@@ -1352,10 +1399,6 @@ pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
 }
 
 /// `traceActiveCnstrs` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.traceActiveCnstrs",
-    boxed
-)]
 pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
     if !crate::grind::handles::is_tracing_enabled(g, CLS_CNSTRS.get()) {
         return Ok(());
@@ -1397,7 +1440,6 @@ pub fn trace_active_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `searchAssignment`: a rational model first; when it is imprecise and `qlia` is off, an integer
 /// model with Cooper resolution; then the eliminated variables.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.searchAssignment", boxed)]
 pub fn search_assignment(g: &mut GoalM<'_>) -> Res<()> {
     let precise = search_q_lia_assignment(g)?;
     if crate::grind::goal_types::is_inconsistent(g)? {
@@ -1464,10 +1506,6 @@ fn empty_search_state() -> lean_types::lean::meta::tactic::grind::arith::cutsat:
 
 /// `searchQLiaAssignment` (private): the search with rational assignments (`.rat`) from the empty
 /// search state, its precision, then the decision stack reset and the steps saved.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchQLiaAssignment",
-    boxed
-)]
 pub fn search_q_lia_assignment(g: &mut GoalM<'_>) -> Res<bool> {
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::StateApi as _;
@@ -1483,12 +1521,22 @@ pub fn search_q_lia_assignment(g: &mut GoalM<'_>) -> Res<bool> {
 }
 
 /// `searchLiaAssignment` (private): the active constraints traced around the variable reordering,
+<<<<<<< branch
 /// then the search with integer assignments (`.int`, Cooper splits) from the empty search state,
 /// restarted after reordering the variables whenever it requests it (`requestReorder`).
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment",
     boxed
 )]
+||||||| base
+/// then the search with integer assignments (`.int`, Cooper splits) from the empty search state.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment",
+    boxed
+)]
+=======
+/// then the search with integer assignments (`.int`, Cooper splits) from the empty search state.
+>>>>>>> main
 pub fn search_lia_assignment(g: &mut GoalM<'_>) -> Res<()> {
     use lean_obj::monad::MonadHandle as _;
     trace_active_cnstrs(g)?;

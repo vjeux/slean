@@ -9,6 +9,7 @@
 // Generated code names the crate from outside and inside alike.
 extern crate self as slean_lean;
 
+pub(crate) use slean_base::sync;
 pub mod compiler;
 pub mod compiler_ir;
 pub mod core;
@@ -43,14 +44,6 @@ pub fn entry_points() -> Vec<*const ()> {
     crate::core::config_elab::register(crate::elab::config_eval::engine::elab_config_plain);
     let mut v = crate::module_init::entry_points();
     v.extend(crate::meta::level_params::hook_entries::entry_points());
-    v.extend(crate::elab_decl::selftest::probes());
-    v.extend(crate::sym::selftest::probes());
-    v.extend(crate::tactic::selftest::probes());
-    v.extend(crate::pp::selftest::probes());
-    // slean-core's test entry points (ports/slean-lean/tests/core/lean, and tests/core/abi's of
-    // the generated glue: `cargo xtask abi-selftest`).
-    v.extend(crate::core::selftest::entry_points());
-    v.extend(crate::core::abi_selftest::entry_points());
     v
 }
 
@@ -150,6 +143,7 @@ lean_obj::lean_ports! {
     module "Lean.Compiler.LCNF";
     module "Lean.Compiler.LCNF.Simp.Config";
     module "Lean.Compiler";
+<<<<<<< branch
     module "Lean.Elab.Tactic.Epr";
     module "Lean.Meta.Tactic.Epr";
     module "Lean.Meta.Tactic.BVDecide.EPR.PolarityVisitor";
@@ -159,6 +153,34 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Sym.Arith.Kronecker";
     module "Lean.Meta.Sym.ObjectPtr";
     module "Lean.Meta.Tactic.BVDecide.EPR";
+||||||| base
+=======
+    module "Lean.Meta.Tactic.Simp.Arith";
+    module "Lean.Meta.Tactic.Simp.Arith.Int.Simp";
+    module "Lean.Meta.Tactic.Simp.Arith.Nat.Simp";
+    module "Lean.Meta.Tactic.Simp.Arith.Util";
+    module "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Util";
+    module "Lean.Meta.Tactic.Simp.Diagnostics";
+    module "Lean.Meta.CtorRecognizer";
+    module "Lean.Meta.ExprLens";
+    module "Lean.Meta.ForEachExpr";
+    module "Lean.Meta.GeneralizeVars";
+    module "Lean.Meta.Inductive";
+    module "Lean.Meta.IntInstTesters";
+    module "Lean.Meta.Iterator";
+    module "Lean.Meta.NatInstTesters";
+    module "Lean.Meta.PPBinder";
+    module "Lean.Meta.ProdN";
+    module "Lean.Meta.SameCtorUtils";
+    module "Lean.Meta.SplitSparseCasesOn";
+    module "Lean.Meta.Tactic.UnifyEq";
+    module "Lean.Server.Completion";
+    module "Lean.Server.Completion.CompletionCollectors";
+    module "Lean.Server.Completion.CompletionInfoSelection";
+    module "Lean.Server.Completion.ImportCompletion";
+    module "Lean.Server.Completion.SyntheticCompletion";
+    module "Lean.Elab.DocString.Builtin.Parsing";
+>>>>>>> main
     owns "Lean.Meta.ArgsPacker.Basic";
     owns "Lean.Meta.MonadSimp";
     owns "Lean.Linter.CodeQuality.Basic";
@@ -283,7 +305,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Environment.0.Lean.Environment.findTaskCore" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Environment.0.Lean.EnvExtension.ensureGensArraySize" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Environment.0.Lean.EnvExtension.setStateImpl" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Environment.0.Lean.EnvExtension.getStateImpl" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Environment.0.Lean.checkImportConstMapsUnsafe" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.«throwNamedError»" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.«throwNamedErrorAt»" = "oracle refscan 31e69206: no reference in slean or Mathlib's compiled code";

@@ -13,7 +13,6 @@ use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::MetaM;
 use crate::meta::imports::MetaResult;
-use lean_obj::LArray;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem};
 use lean_types::lean::meta::tactic::simp::types::{Context, UsedSimps};
@@ -159,34 +158,4 @@ pub fn check_loops(
 }
 
 /// The compiled entries.
-pub mod exports {
-
-    #[lean_obj::lean_export("Lean.Meta.Simp.checkLoops", boxed)]
-    pub fn check_loops(
-        m: &mut MetaM<'_>,
-        force: bool,
-        ctxt: Context,
-        methods: lean_types::lean::meta::tactic::simp::types::Methods,
-        thm: SimpTheorem,
-    ) -> MetaResult<()> {
-        super::check_loops(m, force, ctxt, methods, thm)
-    }
-    use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Simp.LoopProtection.0.Lean.Meta.Simp.ppOrigins",
-        boxed
-    )]
-    pub fn pp_origins(_m: &mut MetaM<'_>, origins: LArray<Origin>) -> MetaResult<MessageData> {
-        let v: Vec<Origin> = origins.iter().cloned().collect();
-        Ok(super::pp_origins(&v))
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.mkLoopWarningMsg", boxed)]
-    pub fn mk_loop_warning_msg(m: &mut MetaSimpM<'_>, thm: SimpTheorem) -> MetaResult<MessageData> {
-        Ok(super::mk_loop_warning_msg(m, &thm))
-    }
-    #[lean_obj::lean_export("Lean.Meta.Simp.shouldCheckLoops", boxed)]
-    pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> CoreResult<bool> {
-        super::should_check_loops(m, force, ctxt)
-    }
-}
+pub mod exports {}

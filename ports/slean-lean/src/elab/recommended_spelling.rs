@@ -38,7 +38,7 @@ pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<()
     use lean_types::lean::elab::command::StateApi as _;
     use lean_types::lean::parser::term::doc::{RecommendedSpelling, RecommendedSpellingApi as _};
     let malformed = |m: &mut CommandM<'_>| {
-        crate::elab::command::throw_error::<()>(
+        crate::core::rt::monad_env::throw_error::<_, ()>(
             m,
             crate::data::vocab::message_format::string_to_message_data_port(LString::new(
                 "Malformed recommended spelling command",

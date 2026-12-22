@@ -341,15 +341,19 @@ fn decls(l: &LocalContext) -> &Decls {
 fn as_parr(d: &Decls) -> &PArr {
     PArr::cast_ref(d.as_obj())
 }
-fn size(d: &Decls) -> u64 {
-    d.size().to_u64().unwrap_or(u64::MAX)
+fn size(d: &Decls) -> &Nat {
+    d.size()
 }
 fn none_default() -> Inhabited<Obj> {
     Inhabited::mk(Obj::boxed(0))
 }
 /// `decls[i]` for an index in range.
-fn at(d: &Decls, i: u64) -> LOption<LocalDecl> {
-    LOption::from_obj(parr::get_bang(&none_default(), as_parr(d), &nat(i)))
+fn at(d: &Decls, i: &Nat) -> LOption<LocalDecl> {
+    LOption::from_obj(parr::get_bang(&none_default(), as_parr(d), i))
+}
+/// The last declaration's index (`decls.size - 1`), none for an empty array.
+fn last_index(d: &Decls) -> Option<Nat> {
+    (!size(d).is_zero()).then(|| size(d).sub(&nat(1)))
 }
 fn push(d: Decls, decl: LocalDecl) -> Decls {
     Decls::from_obj(
@@ -504,7 +508,8 @@ pub fn find_q(l: LocalContext, fvar_id: FVarId) -> LOption<LocalDecl> {
 pub fn find_fvar_q(l: LocalContext, e: &Expr) -> LOption<LocalDecl> {
     find_q(l, crate::data::vocab::expr::fvar_id_bang(e))
 }
-/// `LocalContext.get! l fvarId`; unknown panics as the original does.
+/// `LocalContext.get! l fvarId`; an unknown one is the source's `panic!`
+/// (Lean/LocalContext.lean:350), returning `default`.
 #[lean_obj::lean_export("Lean.LocalContext.get!")]
 pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
     get_ref(&l, &fvar_id)
@@ -512,7 +517,16 @@ pub fn get_bang(l: LocalContext, fvar_id: FVarId) -> LocalDecl {
 fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
     match map(l).find(fvar_id) {
         Some(d) => d.clone(),
-        None => crate::data::vocab::local_context::get_bang(l.clone(), fvar_id.clone()),
+        None => crate::data::panic::panic_with_pos(
+            ::lean_types::lean::local_context::lean_inst_inhabited_local_decl_default::<
+                crate::data::derive_rt::Rt,
+            >(),
+            "Lean.LocalContext",
+            "Lean.LocalContext.get!",
+            350,
+            14,
+            "unknown free variable",
+        ),
     }
 }
 /// `LocalContext.getFVar! l e`.
@@ -554,13 +568,10 @@ pub fn get_fvars(l: &LocalContext) -> lean_obj::LArray<Expr> {
 }
 /// `popTailNoneAux a`: trailing `none`s dropped.
 fn pop_tail_none(mut d: Decls) -> Decls {
-    loop {
-        let n = size(&d);
-        if n == 0 || at(&d, n - 1).get().is_some() {
-            return d;
-        }
+    while last_index(&d).is_some_and(|i| at(&d, &i).get().is_none()) {
         d = pop_parr(d);
     }
+    d
 }
 pub(crate) fn erase_ref(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     let Some(decl) = map(&l).find(fvar_id).cloned() else {
@@ -590,11 +601,7 @@ pub(crate) fn erase_v435(l: LocalContext, fvar_id: FVarId) -> LocalContext {
 /// `LocalContext.pop l`: the last declaration removed.
 #[lean_obj::lean_export("Lean.LocalContext.pop")]
 pub fn pop(l: LocalContext) -> LocalContext {
-    let n = size(decls(&l));
-    if n == 0 {
-        return l;
-    }
-    let Some(decl) = at(decls(&l), n - 1).get().cloned() else {
+    let Some(decl) = last_index(decls(&l)).and_then(|i| at(decls(&l), &i).get().cloned()) else {
         return l;
     };
     let fid = fvar_id(&decl);
@@ -641,11 +648,10 @@ fn decl_out_of_bounds() -> LOption<LocalDecl> {
 /// are on.
 #[lean_obj::lean_export("Lean.LocalContext.lastDecl", boxed)]
 pub fn last_decl(l: &LocalContext) -> LOption<LocalDecl> {
-    let n = size(decls(l));
-    if n == 0 {
-        return decl_out_of_bounds();
+    match last_index(decls(l)) {
+        Some(i) => at(decls(l), &i),
+        None => decl_out_of_bounds(),
     }
-    at(decls(l), n - 1)
 }
 fn replace(l: LocalContext, decl: LocalDecl) -> LocalContext {
     update_fields(l, |m, d, a| {
@@ -706,9 +712,10 @@ pub fn num_indices(l: LocalContext) -> Nat {
 /// `last_decl`).
 #[lean_obj::lean_export("Lean.LocalContext.getAt?", boxed)]
 pub fn get_at_q(l: &LocalContext, i: &Nat) -> LOption<LocalDecl> {
-    match i.to_u64() {
-        Some(i) if i < size(decls(l)) => at(decls(l), i),
-        _ => decl_out_of_bounds(),
+    if i < size(decls(l)) {
+        at(decls(l), i)
+    } else {
+        decl_out_of_bounds()
     }
 }
 /// `LocalContext.size l`: the number of declarations.
@@ -978,11 +985,10 @@ pub fn find_from_user_names(
     start: &Nat,
 ) -> lean_obj::LArray<LocalDecl> {
     use slean_rt::containers::hash_map::HashMapExt;
-    let start = start.to_u64().unwrap_or(u64::MAX);
     let mut names = user_names;
     let mut acc: Vec<LocalDecl> = Vec::new();
     for d in decl_list(l).into_iter().rev() {
-        if names.size() == 0 || index(&d).to_u64().unwrap_or(u64::MAX) < start {
+        if names.size() == 0 || &index(&d) < start {
             // `throw acc`, then `Array.reverse`
             acc.reverse();
             return lean_obj::LArray::from_vec(acc);
@@ -1057,9 +1063,9 @@ pub fn modify_local_decls(l: LocalContext, f: &Obj) -> LocalContext {
     let ds = decls(&l).clone();
     let f = lean_obj::closure::Closure::from_obj(f.clone());
     let mut acc = l;
-    for i in 0..size(&ds) {
-        if let Some(d) = at(&ds, i).get().cloned() {
-            acc = replace(acc, LocalDecl::from_obj(f.apply1(d.into_obj())));
+    for o in parr::elem_refs(as_parr(&ds)) {
+        if let Some(d) = LOption::<LocalDecl>::cast_ref(o).get() {
+            acc = replace(acc, LocalDecl::from_obj(f.apply1(d.clone().into_obj())));
         }
     }
     acc
@@ -1101,9 +1107,11 @@ pub fn sanitize_names(
     let mut seen: HashSet<Name> = HashSet::empty();
     let mut st = st;
     let mut l = l;
-    let n = size(decls(&l));
-    for i in (0..n).rev() {
-        let Some(decl) = at(decls(&l), i).get().cloned() else {
+    // `lctx.decls.size.foldRevM`: from the last index down.
+    let mut next = last_index(decls(&l));
+    while let Some(i) = next {
+        next = (!i.is_zero()).then(|| i.sub(&nat(1)));
+        let Some(decl) = at(decls(&l), &i).get().cloned() else {
             continue;
         };
         let user_name = user_name(&decl);

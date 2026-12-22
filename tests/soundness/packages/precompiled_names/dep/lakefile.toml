@@ -1,0 +1,9 @@
+name = "dep"
+
+[[lean_lib]]
+name = "Dep"
+precompileModules = true
+
+[[lean_lib]]
+name = "Named"
+roots = ["Named", "NamedModule"]

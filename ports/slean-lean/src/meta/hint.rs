@@ -30,10 +30,6 @@ fn join_edits<T: Clone>(ds: &[(Action, T)]) -> Vec<(Action, Vec<T>)> {
     acc
 }
 
-fn chars_of(s: &str) -> LArray<Boxed<u32>> {
-    LArray::from_vec(s.chars().map(|c| Boxed::new(c as u32)).collect())
-}
-
 /// `Diff.diff` on the characters of two strings, as `(action, char)` pairs.
 fn char_diff_raw(s: &str, t: &str) -> Vec<(Action, char)> {
     let a: Vec<char> = s.chars().collect();
@@ -98,59 +94,6 @@ fn get_or_panic(v: &[String], i: usize) -> String {
         )
         .as_str()
         .to_string(),
-    }
-}
-
-/// `readableDiff.splitWordsAux s b i r ws` (positions are byte offsets, `String.Pos.Raw`).
-fn split_words_aux(
-    s: &LString,
-    b: lean_types::init::prelude::PosRaw,
-    i: lean_types::init::prelude::PosRaw,
-    r: LArray<LString>,
-    ws: LArray<LString>,
-) -> Prod<LArray<LString>, LArray<LString>> {
-    use lean_types::init::prelude::{PosRaw, PosRawApi as _};
-    let text = s.as_str();
-    let pos = |p: &PosRaw| {
-        usize::try_from(p.byte_idx().to_u64().unwrap_or(u64::MAX)).unwrap_or(usize::MAX)
-    };
-    let mk = |n: usize| PosRaw::mk(lean_obj::Nat::from_u64(n as u64));
-    let (mut b, mut i) = (b, i);
-    let (mut r, mut ws): (Vec<LString>, Vec<LString>) =
-        (r.iter().cloned().collect(), ws.iter().cloned().collect());
-    loop {
-        let at = pos(&i);
-        if at >= text.len() {
-            r.push(slean_rt::string::utf8_extract(
-                s,
-                ::lean_obj::retype_ref(&b),
-                ::lean_obj::retype_ref(&i),
-            ));
-            return Prod::new(LArray::from_vec(r), LArray::from_vec(ws));
-        }
-        // `i.get s` on a char boundary (as splitWords' scan stays).
-        let c = text[at..].chars().next().unwrap_or('A');
-        if is_whitespace(c) {
-            let end = text[at..]
-                .char_indices()
-                .find(|(_, c)| !is_whitespace(*c))
-                .map_or(text.len(), |(k, _)| at + k);
-            let i2 = mk(end);
-            r.push(slean_rt::string::utf8_extract(
-                s,
-                ::lean_obj::retype_ref(&b),
-                ::lean_obj::retype_ref(&i),
-            ));
-            ws.push(slean_rt::string::utf8_extract(
-                s,
-                ::lean_obj::retype_ref(&i),
-                ::lean_obj::retype_ref(&i2),
-            ));
-            b = i2.clone();
-            i = i2;
-        } else {
-            i = mk(at + c.len_utf8());
-        }
     }
 }
 
@@ -616,10 +559,6 @@ pub fn mk_suggestions_message(
 /// The compiled entries.
 pub mod exports {
 
-    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffJson")]
-    pub fn mk_diff_json(ds: LArray<Edit>) -> lean_types::lean::data::json::basic::Json {
-        super::mk_diff_json(&of_lean(&ds))
-    }
     #[lean_obj::lean_export("Lean.MessageData.hint", boxed, slot)]
     pub fn message_data_hint(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
@@ -657,37 +596,12 @@ pub mod exports {
         LString::new(&super::mk_diff_string(&of_lean(&ds)))
     }
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWords",
-        boxed
-    )]
-    pub fn split_words(s: &LString) -> Prod<LArray<LString>, LArray<LString>> {
-        let (w, ws) = super::split_words(s.as_str());
-        Prod::new(
-            LArray::from_vec(w.iter().map(|x| LString::new(x)).collect()),
-            LArray::from_vec(ws.iter().map(|x| LString::new(x)).collect()),
-        )
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff"
-    )]
-    pub fn mk_whitespace_diff(old_ws: LString, new_ws: LString) -> LArray<Edit> {
-        to_lean(super::mk_whitespace_diff(old_ws.as_str(), new_ws.as_str()))
-    }
-    #[lean_obj::lean_export(
         "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.wordDiff",
         boxed
     )]
     pub fn word_diff(s: &LString, t: &LString) -> LArray<Edit> {
         to_lean(super::word_diff(s.as_str(), t.as_str()))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.charDiff")]
-    pub fn char_diff(s: LString, t: LString) -> LArray<Edit> {
-        to_lean(super::join_char_diff(&char_diff_raw(
-            s.as_str(),
-            t.as_str(),
-        )))
-    }
-    #[lean_obj::lean_export("Lean.Meta.Hint.mkSuggestionsMessage", boxed)]
     pub fn mk_suggestions_message(
         m: &mut crate::core::rt::core_m::CoreM<'_>,
         suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>,
@@ -696,67 +610,6 @@ pub mod exports {
         force_list: bool,
     ) -> crate::core::rt::core_m::CoreResult<lean_types::lean::message::MessageData> {
         super::mk_suggestions_message(m, suggestions, r#ref, code_action_prefix_q, force_list)
-    }
-    /// `readableDiff.splitChars s`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitChars")]
-    pub fn split_chars(s: LString) -> LArray<Boxed<u32>> {
-        chars_of(s.as_str())
-    }
-    /// `readableDiff.maxDiff`: `#[(.delete, s), (.insert, s')]`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.maxDiff")]
-    pub fn max_diff(s: LString, t: LString) -> LArray<Edit> {
-        to_lean(vec![
-            (Action::Delete, s.as_str().to_string()),
-            (Action::Insert, t.as_str().to_string()),
-        ])
-    }
-    /// `readableDiff.joinEdits ds`: consecutive edits of one kind grouped (`α` erased).
-    #[lean_obj::lean_export("_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinEdits", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn join_edits(
-        ds: &LArray<Prod<Boxed<Action>, Obj>>,
-    ) -> LArray<Prod<Boxed<Action>, LArray<Obj>>> {
-        let v: Vec<(Action, Obj)> = ds
-            .iter()
-            .map(|p| (action_of(p.fst()), p.snd().clone()))
-            .collect();
-        LArray::from_vec(
-            super::join_edits(&v)
-                .into_iter()
-                .map(|(a, cs)| Prod::new(Boxed::new(a), LArray::from_vec(cs)))
-                .collect(),
-        )
-    }
-    /// `readableDiff.joinCharDiff d`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.joinCharDiff",
-        boxed
-    )]
-    pub fn join_char_diff(d: &LArray<Prod<Boxed<Action>, Boxed<u32>>>) -> LArray<Edit> {
-        let v: Vec<(Action, char)> = d
-            .iter()
-            .map(|p| {
-                (
-                    action_of(p.fst()),
-                    char::from_u32(p.snd().get()).unwrap_or('A'),
-                )
-            })
-            .collect();
-        to_lean(super::join_char_diff(&v))
-    }
-    /// `readableDiff.splitWordsAux s b i r ws`: the words of `s` from `b` and the whitespace runs
-    /// between them, scanning from `i`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.splitWordsAux",
-        boxed
-    )]
-    pub fn split_words_aux(
-        s: &LString,
-        b: lean_types::init::prelude::PosRaw,
-        i: lean_types::init::prelude::PosRaw,
-        r: LArray<LString>,
-        ws: LArray<LString>,
-    ) -> Prod<LArray<LString>, LArray<LString>> {
-        super::split_words_aux(s, b, i, r, ws)
     }
 }
 

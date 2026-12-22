@@ -434,7 +434,7 @@ pub fn unpack<R: BufRead + Seek>(
     let trace = match (trace_override, file_hash) {
         (Some(trace), Some(_)) => {
             // Warn at most once across the whole run, even when unpacking many files in parallel.
-            static WARNED: std::sync::Once = std::sync::Once::new();
+            static WARNED: slean_base::sync::Once = slean_base::sync::Once::new();
             WARNED.call_once(|| {
                 eprintln!("warning: overriding the depHash stored in the .ltar file(s)")
             });

@@ -61,6 +61,7 @@ pub fn is_class_m(
         Ok(is_class_head(env, &head))
     }
 }
+<<<<<<< branch
 
 /// The export of `isClass? type`.
 #[lean_obj::lean_export("Lean.Meta.Sym.isClass?", boxed)]
@@ -70,3 +71,14 @@ pub fn entry_is_class_m(
 ) -> Result<LOption<Name>, lean_types::lean::exception::Exception> {
     is_class_m(m, &ty)
 }
+||||||| base
+
+/// `isClass? type`'s v4.37 entry (`MetaM`).
+pub fn entry_is_class_m(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ty: Expr,
+) -> Result<LOption<Name>, lean_types::lean::exception::Exception> {
+    is_class_m(m, &ty)
+}
+=======
+>>>>>>> main

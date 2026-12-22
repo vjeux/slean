@@ -148,18 +148,25 @@ impl<'a> CoreOps<'a> for CoreM<'a> {
         if lean::kernel_is_diagnostics_enabled(&self.env()) != diag {
             self.modify_env(|env| lean::kernel_enable_diag(env, diag));
         }
-        let (name, default) = lean::max_rec_depth_option();
-        let max_rec_depth = super::options::get_nat(&options, &name, default);
+        let max_rec_depth = super::options::max_rec_depth(&options);
         let ctx = self.ctx().clone();
         let cold = ctx
             .to_cold()
             .clone()
             .with_options(options)
+<<<<<<< branch
             .with_max_rec_depth(Nat::small(max_rec_depth));
         let ctx = lean_types::lean::core_m::ContextApi::with_option_flags(
             lean_types::lean::core_m::ContextApi::with_to_cold(ctx, cold),
             flags,
         );
+||||||| base
+            .with_max_rec_depth(Nat::small(max_rec_depth));
+        let ctx = lean_types::compat::core_ctx_with_cold_and_diag(ctx, cold, diag, flags);
+=======
+            .with_max_rec_depth(max_rec_depth);
+        let ctx = lean_types::compat::core_ctx_with_cold_and_diag(ctx, cold, diag, flags);
+>>>>>>> main
         self.with_ctx(&ctx, k)
     }
 }

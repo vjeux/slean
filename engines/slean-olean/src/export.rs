@@ -27,7 +27,6 @@ use crate::image::{Image, Ptr};
 use crate::module::ModuleData;
 use crate::ndjson::write as w;
 use crate::term::TermsSink;
-use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{
     BinderInfo, ExprId, ExprView, Frozen, LevelId, LevelView, Local, NameId, NameView, Store,
@@ -361,6 +360,7 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
         .map(|m| m.image.parts()[0].header().githash.clone())
         .unwrap_or_default();
     let store = Store::new();
+<<<<<<< branch
     let decoded: Vec<(Vec<(NameId, CI)>, ModTrie)> = closure
         .par_iter()
         .map_init(
@@ -380,6 +380,47 @@ pub fn load(search: &SearchPath, modules: &[ModName]) -> Result<ExportEnv> {
             },
         )
         .collect::<Result<_>>()?;
+||||||| base
+    let decoded: Vec<Vec<(NameId, CI)>> = closure
+        .par_iter()
+        .map_init(
+            || store.builder(),
+            |b, m| -> Result<Vec<(NameId, CI)>> {
+                let mut sink = TermsSink(b);
+                let mut dec = Decoder::new(&m.image, &mut sink);
+                let mut v = Vec::with_capacity(m.data.constants.len());
+                for (&n, &c) in m.data.const_names.iter().zip(&m.data.constants) {
+                    let name = dec.name(n).map_err(|e| e.in_file(&m.path))?;
+                    let ci = dec.constant(c).map_err(|e| e.in_file(&m.path))?;
+                    v.push((name, ci));
+                }
+                Ok(v)
+            },
+        )
+        .collect::<Result<_>>()?;
+=======
+    // On the threads the process's budget lends as the decoding gains from them (spec 010 FR58),
+    // not on rayon's global pool, which sized itself from the processors.
+    let decoded: Vec<Vec<(NameId, CI)>> = slean_base::concurrency::par_map_init_with_mem(
+        closure.len(),
+        0,
+        || store.builder(),
+        |b, i| -> Result<Vec<(NameId, CI)>> {
+            let m = &closure[i];
+            let mut sink = TermsSink(b);
+            let mut dec = Decoder::new(&m.image, &mut sink);
+            let mut v = Vec::with_capacity(m.data.constants.len());
+            for (&n, &c) in m.data.const_names.iter().zip(&m.data.constants) {
+                let name = dec.name(n).map_err(|e| e.in_file(&m.path))?;
+                let ci = dec.constant(c).map_err(|e| e.in_file(&m.path))?;
+                v.push((name, ci));
+            }
+            Ok(v)
+        },
+    )
+    .into_iter()
+    .collect::<Result<_>>()?;
+>>>>>>> main
     let store = store.freeze();
     let (decoded, tries): (Vec<_>, Vec<_>) = decoded.into_iter().unzip();
     let mut constants: FxHashMap<NameId, CI> = FxHashMap::default();

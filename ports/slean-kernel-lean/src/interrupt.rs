@@ -14,8 +14,8 @@
 //! a synchronous task ran between two checks that share a token.
 
 use lean_obj::Obj;
+use slean_base::sync::OnceLock;
 use std::cell::{Cell, RefCell};
-use std::sync::OnceLock;
 
 thread_local! {
     static HEARTBEAT: Cell<usize> = const { Cell::new(0) };
@@ -55,17 +55,14 @@ fn token_addr(tk: Option<&Obj>) -> usize {
 
 fn cancel_tk_is_set(tk: &Obj) -> bool {
     // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
-    // reference (no reference count taken on the token's shared ref).
-    lean_st_ref_get(tk.ctor().expect("a cancellation token").field(1)).unbox() != Some(0)
+    // reference (no reference count taken on the token's shared ref), as `IO.CancelToken.isSet`'s
+    // port reads it (spec 043 FR19).
+    let flag = tk.ctor().expect("a cancellation token").field(1);
+    slean_rt::task_reads::by_ports(|| lean_st_ref_get(flag)).unbox() != Some(0)
 }
 
 lean_obj::import! {
     fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
-}
-
-/// Whether the cancellation token `tk` (an `IO.CancelToken` object, or none) is set.
-pub(crate) fn token_is_set(tk: Option<&Obj>) -> bool {
-    tk.is_some_and(cancel_tk_is_set)
 }
 
 fn stack_pointer() -> usize {
@@ -91,21 +88,13 @@ pub(crate) fn stack_available() -> usize {
     stack_pointer().saturating_sub(stack_threshold())
 }
 
-/// Raises this thread's stack-check threshold by `bytes`, so its checks raise `deepRecursion`
-/// that much earlier (spec 014 FR41: a speculation worker, whose accepted checks must also fit
-/// in the stack of the thread that uses them).
-pub(crate) fn set_stack_handicap(bytes: usize) {
-    let t = stack_threshold();
-    STACK_THRESHOLD.with(|s| s.set(t.saturating_add(bytes)));
-}
-
 /// The ticks counted on this thread since the last reset.
 pub(crate) fn ticks() -> usize {
     HEARTBEAT.with(|h| h.get())
 }
 
-/// Sets this thread's tick count, to where a check that a speculation stands in for would have
-/// left it (spec 014 FR41).
+/// Sets this thread's tick count: to where the scope of a check made on another thread stands
+/// ([`Scope::enter`]), or back to where it was before a check that is to count nothing.
 pub(crate) fn set_ticks(n: usize) {
     HEARTBEAT.with(|h| h.set(n));
 }
@@ -131,6 +120,41 @@ pub(crate) fn heartbeat_budget() -> Option<usize> {
 /// Whether the cancellation token of the current entry point's scope is set.
 pub(crate) fn cancel_requested() -> bool {
     CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
+}
+
+/// The counted steps between two polls of a check in a process with a memory limit: Lean asks for the
+/// memory at one call of `check_system` in 200 (`check_memory`).
+const MEMORY_EVERY: u32 = 200;
+
+/// What a small declaration makes of those calls, about: its check never polls.
+const SMALL: u32 = 16;
+
+/// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls:
+/// the process past its memory limit, or the check's cancellation token set.
+fn stop_after(calls: u32) -> Option<&'static str> {
+    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY};
+    let stop = |why, now: bool| now.then_some(why);
+    stop(OUT_OF_MEMORY, slean_rt::init::check_memory(calls))
+        .or_else(|| stop(CANCELLED, cancel_requested()))
+}
+
+/// [`stop_after`] as a check starts.
+pub(crate) fn stop_at_start() -> Option<&'static str> {
+    stop_after(SMALL)
+}
+
+/// What bounds the check about to start: the scope's heartbeats, counted in slean-kernel's steps, and
+/// what `check_system` asks.
+pub(crate) fn limits() -> slean_kernel::nbe::Limits {
+    let unlimited = slean_kernel::nbe::Limits::default();
+    slean_kernel::nbe::Limits {
+        steps: heartbeat_budget().map(|h| h as u64),
+        stop: Some(|| stop_after(MEMORY_EVERY)),
+        poll_every: match slean_rt::init::memory_limit() {
+            Some(_) => MEMORY_EVERY,
+            None => unlimited.poll_every,
+        },
+    }
 }
 
 /// `scope_max_heartbeat`, `scope_max_rec_depth` and `scope_cancel_tk` together, as the

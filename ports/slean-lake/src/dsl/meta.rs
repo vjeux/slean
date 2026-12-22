@@ -49,9 +49,9 @@ pub fn elab_meta_if(
 ) -> Result<(), lean_types::lean::exception::Exception> {
     use super::decl_util::msg;
     use lean_types::lean::elab::command::ContextApi;
-    use slean_lean::elab::syntax::throw_error_at_cmd;
+    use slean_lean::core::rt::monad_env::throw_error_at;
     let ill_formed = |m: &mut lean_types::monad::CommandM<'_>, stx: &Syntax| {
-        throw_error_at_cmd::<()>(m, stx, msg("ill-formed meta if command"))
+        throw_error_at::<_, ()>(m, stx, msg("ill-formed meta if command"))
     };
     if !quote::is_of_kind(&stx, &name("Lake.DSL.metaIf")) {
         return ill_formed(m, &stx);
@@ -298,7 +298,7 @@ fn throw_error_at_term(
     r: &Syntax,
     msg: lean_types::lean::message::MessageData,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    slean_lean::elab::throw::throw_error_at(m, r, msg)
+    slean_lean::core::rt::monad_env::throw_error_at(m, r, msg)
 }
 
 /// `logInfoAt ref msg` at `TermElabM`.

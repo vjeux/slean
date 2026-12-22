@@ -692,7 +692,7 @@ fn simpa_discharged(
             }
             let mvar_counter_saved = crate::tactic::calls::mvar_counter(meta(t));
             let e = crate::tactic::elab::tactic::elab_term::elab_term(t, using_arg, None, true)?;
-            if !crate::meta::expr_def_eq::occurs_check(meta(t), &g, &e) {
+            if !crate::meta::depends_on::occurs_check(meta(t), &g, &e) {
                 let msg = m!(
                     "Occurs check failed: Expression",
                     crate::core::rt::message::indent_expr(&e),
@@ -946,17 +946,6 @@ pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Simpa.getLinterUnnecessarySimpa", boxed)]
-    pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
-        crate::tactic_meta::init_ports();
-        super::get_linter_unnecessary_simpa(o)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.logUnnecessarySimpa",
-        boxed,
-        types(ret = "()")
-    )]
     pub fn log_unnecessary_simpa(
         t: &mut TacticM<'_>,
         initial_state: TacticSavedState,

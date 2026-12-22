@@ -8,6 +8,7 @@ use crate::core::rt::views::ExprExt;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
+use crate::meta_match::match_::simp_h::commit_when;
 use crate::tactic::calls;
 use crate::tactic::expr_util::app_fn_args;
 use crate::tactic::meta::tactic::assumption::find_local_decl_with_type;
@@ -15,7 +16,7 @@ use crate::tactic::meta::tactic::cases::{cases, match_const_induct};
 use crate::tactic::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
 use crate::tactic::names;
 use lean_obj::closure::Closure;
-use lean_obj::{LeanStatic, Nat, Obj, Value};
+use lean_obj::{LeanStatic, Obj, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::declaration::InductiveValApi;
@@ -46,11 +47,6 @@ pub fn init() {
     NAME_FALSE.set(dotted(&["Bool", "false"]));
     NAME_OF_DECIDE_EQ_FALSE.set(names::simple("of_decide_eq_false"));
     TRACE_CONTRADICTION.set(dotted(&["Meta", "Tactic", "contradiction"]));
-}
-
-/// `{ : Contradiction.Config }`.
-pub fn default_config() -> Config {
-    Config::mk(true, true, Nat::small(16), false)
 }
 
 fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
@@ -99,25 +95,6 @@ fn is_elim_empty_inductive_candidate(m: &mut MetaM<'_>, fvar_id: &FVarId) -> Met
         }
         None => false,
     })
-}
-
-/// `commitWhen x` in MetaM: the state kept only when `x` returns `true`.
-fn commit_when(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
-) -> MetaResult<bool> {
-    let s = m.save_state()?;
-    match x(m) {
-        Ok(true) => Ok(true),
-        Ok(false) => {
-            m.restore(&s)?;
-            Ok(false)
-        }
-        Err(e) => {
-            m.restore(&s)?;
-            Err(e)
-        }
-    }
 }
 
 /// `ElimEmptyInductive.elim mvarId fvarId`, the fuel as Lean's `StateRefT Nat`.
@@ -476,20 +453,12 @@ pub mod exports {
     use super::*;
 
     /// `nestedFalseElim mvarId`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.nestedFalseElim",
-        boxed
-    )]
     pub fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
         crate::tactic::init_ports();
         super::nested_false_elim(m, &mvar_id)
     }
 
     /// `isElimEmptyInductiveCandidate fvarId`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isElimEmptyInductiveCandidate",
-        boxed
-    )]
     pub fn is_elim_empty_inductive_candidate(
         m: &mut MetaM<'_>,
         fvar_id: FVarId,
@@ -499,7 +468,15 @@ pub mod exports {
     }
 
     /// `elimEmptyInductive mvarId fvarId fuel`.
+<<<<<<< branch
     #[lean_obj::lean_export("Lean.Meta.elimEmptyInductive", boxed)]
+||||||| base
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive",
+        boxed
+    )]
+=======
+>>>>>>> main
     pub fn elim_empty_inductive(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -512,7 +489,6 @@ pub mod exports {
 
     /// `ElimEmptyInductive.elim mvarId fvarId` at Lean's `M` (the fuel in its `StateRefT Nat`, written
     /// back whatever the outcome).
-    #[lean_obj::lean_export("Lean.Meta.ElimEmptyInductive.elim", boxed)]
     pub fn elim(
         m: &mut lean_types::monad::ElimEmptyInductiveM<'_>,
         mvar_id: MVarId,
@@ -526,34 +502,36 @@ pub mod exports {
     }
 
     /// `isGenDiseq e`.
+<<<<<<< branch
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq",
         boxed
     )]
     pub fn is_gen_diseq(e: &Expr) -> bool {
         super::is_gen_diseq(e)
-    }
-
-    /// `mkGenDiseqMask.go e acc`.
+||||||| base
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.mkGenDiseqMask.go",
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq",
         boxed
     )]
-    pub fn mk_gen_diseq_mask_go(
-        e: &Expr,
-        acc: lean_obj::LArray<lean_types::Boxed<bool>>,
-    ) -> lean_obj::LArray<lean_types::Boxed<bool>> {
-        let mut v: Vec<lean_types::Boxed<bool>> = acc.iter().cloned().collect();
-        v.extend(
-            super::mk_gen_diseq_mask(e)
-                .into_iter()
-                .map(lean_types::Boxed::new),
-        );
-        lean_obj::LArray::from_vec(v)
+    pub fn is_gen_diseq(e: Expr) -> bool {
+        super::is_gen_diseq(&e)
+=======
+    pub fn is_gen_diseq(e: Expr) -> bool {
+        super::is_gen_diseq(&e)
+>>>>>>> main
     }
 
     /// `processGenDiseq mvarId localDecl`.
+<<<<<<< branch
     #[lean_obj::lean_export("Lean.Meta.processGenDiseq", boxed)]
+||||||| base
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq",
+        boxed
+    )]
+=======
+>>>>>>> main
     pub fn process_gen_diseq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -590,7 +568,6 @@ pub mod exports {
     }
 
     /// `mkGenDiseqMask e`.
-    #[lean_obj::lean_export("Lean.Meta.mkGenDiseqMask", boxed)]
     pub fn mk_gen_diseq_mask(e: &Expr) -> lean_obj::LArray<lean_types::Boxed<bool>> {
         crate::tactic::init_ports();
         lean_obj::LArray::from_vec(
@@ -601,7 +578,6 @@ pub mod exports {
         )
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.contradictionCore", boxed)]
     pub fn contradiction_core(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -611,7 +587,6 @@ pub mod exports {
         super::contradiction_core(m, &mvar_id, &config)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.contradiction", boxed)]
     pub fn contradiction(m: &mut MetaM<'_>, mvar_id: MVarId, config: Config) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::contradiction(m, &mvar_id, &config)

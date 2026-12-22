@@ -3,10 +3,10 @@
 //! Lean code does.
 #![cfg(feature = "abi")]
 
+use slean_base::sync::OnceLock;
 use slean_rt_core::frame::{Borrowed, External, FromC, Owned, class_once};
 use slean_rt_core::lean::*;
 use slean_rt_core::mutex::*;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// A raw object pointer that may cross threads (the locks are thread-shared).

@@ -14,7 +14,7 @@ use crate::abi;
 use crate::frame::{Borrowed, Owned};
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicI32, Ordering};
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 #[cfg(unix)]
 type RawRecMutex = libc::pthread_mutex_t;
@@ -185,12 +185,18 @@ fn unlock(ev: &EventLoop) {
 }
 
 /// Holds the event-loop lock for its scope (not for callbacks, which already run under it).
-pub(crate) struct Guard;
+pub(crate) struct Guard {
+    /// (given back after the lock) Every session comes for the loop's lock, and nobody sees who
+    /// waits for it.
+    _held: slean_base::sync::Unseen,
+}
 
 impl Guard {
     pub(crate) fn new() -> Guard {
-        lock(global());
-        Guard
+        let ev = global();
+        let _held = slean_base::sync::unseen();
+        lock(ev);
+        Guard { _held }
     }
     /// The loop (valid while the guard lives).
     #[allow(clippy::mut_from_ref)]
@@ -210,6 +216,8 @@ impl Drop for Guard {
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
+    // a session's code that stops this thread stops every session's timers, sockets and signals
+    let _held = slean_base::sync::unseen();
     loop {
         // SAFETY: the mutex, the condition variable and the loop live for the process; the loop is
         // used only with the mutex held.
@@ -234,6 +242,7 @@ fn run(ev: &EventLoop) {
 /// `Std.Internal.UV.Loop.configure (options : @& Loop.Options) : IO Unit`
 #[abi(frame)]
 pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
+    crate::observe::outside();
     // `Loop.Options`' two `Bool`s: `accumulateIdleTime` and `blockSigProfSignal`
     let _accum = options.ctor_u8(0) != 0;
     let block = options.ctor_u8(1) != 0;
@@ -250,6 +259,7 @@ pub fn lean_uv_event_loop_configure(options: Borrowed<'_>) -> Owned {
 /// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work other than the waker.
 #[abi(frame)]
 pub fn lean_uv_event_loop_alive() -> u8 {
+    crate::observe::outside();
     let g = Guard::new();
     let waker = global().waker.get() as *mut super::ev::Handle;
     let lp = g.lp();

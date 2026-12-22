@@ -16,7 +16,7 @@ use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
 use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic::syntax;
-use lean_obj::{LArray, LeanStatic};
+use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::{Expr, ExprApi, MVarId};
@@ -94,33 +94,38 @@ pub fn eval_done(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `getOptRotation stx`: 1 when absent, else the numeral.
-fn get_opt_rotation(stx: &Syntax) -> usize {
+fn get_opt_rotation(stx: &Syntax) -> Nat {
     if syntax::is_none(stx) {
-        1
+        Nat::small(1)
     } else {
         calls::syntax_to_nat(&syntax::arg(stx, 0))
     }
 }
 
+/// `n % len` for a length.
+fn modulo_len(n: &Nat, len: usize) -> usize {
+    n.modulo(&Nat::small(len)).saturating_usize()
+}
+
 /// `List.rotateLeft xs n`.
-fn rotate_left(xs: Vec<MVarId>, n: usize) -> Vec<MVarId> {
+fn rotate_left(xs: Vec<MVarId>, n: &Nat) -> Vec<MVarId> {
     let len = xs.len();
     if len <= 1 {
         return xs;
     }
-    let n = n % len;
+    let n = modulo_len(n, len);
     let mut v = xs[n..].to_vec();
     v.extend_from_slice(&xs[..n]);
     v
 }
 
 /// `List.rotateRight xs n`.
-fn rotate_right(xs: Vec<MVarId>, n: usize) -> Vec<MVarId> {
+fn rotate_right(xs: Vec<MVarId>, n: &Nat) -> Vec<MVarId> {
     let len = xs.len();
     if len <= 1 {
         return xs;
     }
-    let n = len - n % len;
+    let n = len - modulo_len(n, len);
     let mut v = xs[n..].to_vec();
     v.extend_from_slice(&xs[..n]);
     v
@@ -142,7 +147,7 @@ pub fn eval_rotate_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let new = if gs.len() <= 1 {
         goals
     } else {
-        List::from_vec(rotate_left(gs, n))
+        List::from_vec(rotate_left(gs, &n))
     };
     t.set_goals(new);
     Ok(())
@@ -164,7 +169,7 @@ pub fn eval_rotate_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let new = if gs.len() <= 1 {
         goals
     } else {
-        List::from_vec(rotate_right(gs, n))
+        List::from_vec(rotate_right(gs, &n))
     };
     t.set_goals(new);
     Ok(())
@@ -353,7 +358,7 @@ pub fn eval_refl(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     selection = "359:31-359:41"
 )]
 pub fn eval_intros(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_of_kind(stx, KIND_INTROS.get()) || syntax::num_args(stx) != 2 {
+    if !syntax::is_of_kind(stx, KIND_INTROS.get()) {
         return throw_unsupported_syntax();
     }
     let ids: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
@@ -530,7 +535,7 @@ fn first_loop(t: &mut TacticM<'_>, tacs: &[Syntax], i: usize) -> TacticResult<()
 pub fn eval_fail(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let goals = t.get_goals();
     let goals_msg = crate::tactic::elab::tactic::basic::exports::goals_to_message_data(goals);
-    if !syntax::is_of_kind(stx, KIND_FAIL.get()) || syntax::num_args(stx) != 2 {
+    if !syntax::is_of_kind(stx, KIND_FAIL.get()) {
         return throw_unsupported_syntax();
     }
     let opt = syntax::arg(stx, 1);
@@ -740,14 +745,18 @@ fn case_goal(
     Ok((g, gs))
 }
 
-/// `evalCase`: `case tag hs* | ... => tac`.
+/// `evalCase`: `case%$caseTk $[$tag $hs*]|* =>%$arr $tac:tacticSeq1Indented`, whose body is never
+/// a braced block.
 pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_CASE.get(), 4) {
+    let tac = syntax::arg(&syntax::arg(stx, 3), 0);
+    if !syntax::is_of_kind(stx, KIND_CASE.get())
+        || !syntax::is_of_kind(&syntax::arg(stx, 3), KIND_TACTIC_SEQ.get())
+        || !syntax::is_of_kind(&tac, KIND_TACTIC_SEQ1_INDENTED.get())
+    {
         return throw_unsupported_syntax();
     }
     let case_tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 2);
-    let tac = syntax::arg(stx, 3);
     let args = case_args(stx);
     crate::tactic::elab::tactic::elab_term::without_tactic_incrementality(t, args.len() > 1, |t| {
         for (tag, hs) in &args {
@@ -774,14 +783,17 @@ pub fn eval_case(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-/// `evalCase'`: `case' tag hs* | ... => tac` (goals not required to be closed).
+/// `evalCase'`: `case'%$caseTk $[$tag $hs*]|* =>%$arr $tac:tacticSeq` (goals not required to be
+/// closed).
 pub fn eval_case_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_CASE_PRIME.get(), 4) {
+    let tac = syntax::arg(stx, 3);
+    if !syntax::is_of_kind(stx, KIND_CASE_PRIME.get())
+        || !syntax::is_of_kind(&tac, KIND_TACTIC_SEQ.get())
+    {
         return throw_unsupported_syntax();
     }
     let case_tk = syntax::arg(stx, 0);
     let arr = syntax::arg(stx, 2);
-    let tac = syntax::arg(stx, 3);
     let mut acc: Vec<MVarId> = Vec::new();
     for (tag, hs) in case_args(stx) {
         let (g, gs) = case_goal(t, &tag, &hs)?;
@@ -1990,126 +2002,6 @@ pub fn get_case_goals(t: &mut TacticM<'_>, tag: &Syntax) -> TacticResult<(MVarId
     Ok((g, List::from_vec(rest)))
 }
 
-/// `TacticM`'s `MonadRef`, `MonadOptions`, `MonadEnv`, `MonadError` (the default
-/// `AddErrorMessageContext`), `MonadLog`, `MonadExcept` and `MonadResolveName` for slean-elab's
-/// `SetOption.lean` and `Open.lean` ports (a wrapper: the traits and the monad are both foreign to
-/// this crate).
-struct TacticH<'r, 'a>(&'r mut TacticM<'a>);
-
-impl crate::elab::info_tree::main::InfoTreeM for TacticH<'_, '_> {
-    fn get_info_state(&self) -> lean_types::lean::elab::info_tree::types::InfoState {
-        crate::elab::info_tree::main::InfoTreeM::get_info_state(&*self.0)
-    }
-    fn modify_info_state(
-        &mut self,
-        f: impl FnOnce(
-            lean_types::lean::elab::info_tree::types::InfoState,
-        ) -> lean_types::lean::elab::info_tree::types::InfoState,
-    ) {
-        crate::elab::info_tree::main::InfoTreeM::modify_info_state(&mut *self.0, f)
-    }
-}
-
-impl crate::elab::set_option::SetOptionM for TacticH<'_, '_> {
-    fn get_ref(&mut self) -> Syntax {
-        crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner())
-    }
-    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        crate::env::core_m_ops::checked_options(self.0.inner().inner().inner().ctx())
-    }
-    fn throw_error<T>(
-        &mut self,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<T, lean_types::lean::exception::Exception> {
-        use crate::core::rt::trace::TraceM as _;
-        let r = crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
-        let msg = self.0.add_message_context(msg)?;
-        Err(lean_types::lean::exception::Exception::error(r, msg))
-    }
-    fn log_warning(
-        &mut self,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        crate::core::rt::log::log_warning(self.0, msg)
-    }
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
-        crate::core::rt::core_m::CoreOps::env(self.0.inner().inner().inner())
-    }
-}
-
-impl crate::elab::open::OpenDeclM for TacticH<'_, '_> {
-    fn get_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
-        crate::core::rt::core_m::CoreOps::env(self.0.inner().inner().inner())
-    }
-    fn set_env(&mut self, env: lean_types::lean::environment::LeanEnvironment) {
-        // `TacticM`'s `modifyEnv` is `MetaM`'s: Core's and Meta's caches reset.
-        crate::meta::imports::meta_modify_env(self.0.inner_mut().inner_mut(), |_| env);
-    }
-    fn get_options(&mut self) -> lean_types::lean::data::options::Options {
-        crate::env::core_m_ops::checked_options(self.0.inner().inner().inner().ctx())
-    }
-    fn get_ref(&mut self) -> Syntax {
-        crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner())
-    }
-    fn error_at(
-        &mut self,
-        r: &Syntax,
-        msg: lean_types::lean::message::MessageData,
-    ) -> lean_types::lean::exception::Exception {
-        use crate::core::rt::trace::TraceM as _;
-        let cur = crate::core::rt::core_m::CoreOps::ref_(self.0.inner().inner().inner());
-        let r = slean_init::core_data::init::prelude::replace_ref(r, &cur);
-        match self.0.add_message_context(msg) {
-            Ok(msg) => lean_types::lean::exception::Exception::error(r, msg),
-            Err(e) => e,
-        }
-    }
-    fn log_warning_at(
-        &mut self,
-        r: &Syntax,
-        msg: lean_types::lean::message::MessageData,
-    ) -> Result<(), lean_types::lean::exception::Exception> {
-        crate::core::rt::log::log_warning_at(self.0, r, msg)
-    }
-    fn catches(&mut self, ex: &lean_types::lean::exception::Exception) -> bool {
-        // `Core.tryCatch` under `TacticM`'s: interrupts and runtime exceptions are not caught.
-        !crate::env::exception::is_interrupt(ex) && !crate::env::core_m::is_runtime(ex.clone())
-    }
-    fn get_file_map(&mut self) -> lean_types::lean::data::position::FileMap {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .file_map()
-            .clone()
-    }
-    fn get_curr_namespace(&mut self) -> Name {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .curr_namespace()
-            .clone()
-    }
-    fn get_open_decls(&mut self) -> lean_types::List<lean_types::lean::data::open_decl::OpenDecl> {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        self.0
-            .inner()
-            .inner()
-            .inner()
-            .ctx()
-            .to_cold()
-            .open_decls()
-            .clone()
-    }
-}
-
 /// `elabSetOption`: `set_option opt val in tac`.
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.set_option",
@@ -2127,13 +2019,12 @@ impl crate::elab::open::OpenDeclM for TacticH<'_, '_> {
 )]
 pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let id = syntax::arg(stx, 1);
-    let (options, decl) =
-        crate::elab::set_option::elab_set_option(&mut TacticH(t), &id, &syntax::arg(stx, 3))?;
+    let (options, decl) = crate::elab::set_option::elab_set_option(t, &id, &syntax::arg(stx, 3))?;
     let opt_name = slean_init::core_data::init::prelude::name_erase_macro_scopes(
         &slean_init::core_data::init::prelude::syntax_get_id(&id),
     );
     crate::tactic::elab::tactic::basic::with_ref(t, &id, |t| {
-        crate::elab::set_option::check_deprecated_option(&mut TacticH(t), &opt_name, &decl)
+        crate::elab::set_option::check_deprecated_option(t, &opt_name, &decl)
     })?;
     let diagnostics = calls::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_id(&id),
@@ -2172,6 +2063,7 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let (decl, tac) = (syntax::arg(stx, 1), syntax::arg(stx, 3));
     let r = (|| -> TacticResult<()> {
         push_or_pop_scope(t, true);
+<<<<<<< branch
         let open_decls = crate::elab::open::elab_open_decl(
             &mut TacticH(t),
             &decl,
@@ -2179,6 +2071,11 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 crate::elab::open::check_deprecated_opened_name(meta(h.0), id_stx, decl_name)
             },
         )?;
+||||||| base
+        let open_decls = crate::elab::open::elab_open_decl(&mut TacticH(t), &decl)?;
+=======
+        let open_decls = crate::elab::open::elab_open_decl(t, &decl)?;
+>>>>>>> main
         let ctx = meta(t).inner().ctx().clone();
         let cold = ctx.to_cold().clone().with_open_decls(open_decls);
         let ctx = ctx.with_to_cold(cold);
@@ -2514,33 +2411,6 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    /// `getCaseGoals.mkSuggestions names` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.mkSuggestions"
-    )]
-    pub fn mk_suggestions(names: LArray<Name>) -> LArray<lean_types::lean::meta::hint::Suggestion> {
-        crate::tactic::init_ports();
-        let names: Vec<Name> = names.iter().cloned().collect();
-        super::mk_suggestions(&names)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.forEachVar", boxed)]
-    pub fn for_each_var(
-        t: &mut TacticM<'_>,
-        hs: &LArray<Syntax>,
-        tac: lean_obj::Obj,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        use lean_obj::Value;
-        let tac = lean_obj::closure::Closure::from_obj(tac);
-        let hs: Vec<Syntax> = hs.iter().cloned().collect();
-        super::for_each_var(t, &hs, |m, g, f| {
-            tac.call(m, vec![g.into_obj(), f.into_obj()])
-                .map(MVarId::from_obj)
-                .map_err(lean_types::lean::exception::Exception::from_obj)
-        })
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.tacticSeqBracketed",
         decl = "Lean.Elab.Tactic.evalTacticSeqBracketed",
@@ -2662,7 +2532,6 @@ pub mod exports {
 
     /// `withNarrowedArgTacticReuse argIdx act stx` at `TacticM` (the compiled specialization at
     /// `evalWithAnnotateState`, which slean-elab's `runTactic` calls; `act` a Lean closure).
-    #[lean_obj::lean_export("Lean.Elab.Term.withNarrowedArgTacticReuse._at_.Lean.Elab.Tactic.evalWithAnnotateState.spec_0", erased = [0], via = "Lean.Elab.Tactic.TacticM", boxed)]
     pub fn with_narrowed_arg_tactic_reuse_spec(
         t: &mut TacticM<'_>,
         arg_idx: lean_obj::Obj,
@@ -2823,10 +2692,6 @@ pub mod exports {
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalReplace", boxed)] eval_replace,
     );
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.findTag?",
-        boxed
-    )]
     pub fn find_tag_q(
         t: &mut TacticM<'_>,
         mvar_ids: List<MVarId>,
@@ -2836,120 +2701,11 @@ pub mod exports {
         super::find_tag_q(t, &mvar_ids, tag).map(lean_types::Option::from_option)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals",
-        boxed
-    )]
-    pub fn get_case_goals(
-        t: &mut TacticM<'_>,
-        tag: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<lean_types::Prod<MVarId, List<MVarId>>> {
-        crate::tactic::init_ports();
-        let (g, gs) = super::get_case_goals(t, &Syntax::from_obj(tag.into_obj()))?;
-        Ok(lean_types::Prod::new(g, gs))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.notFound",
-        boxed
-    )]
-    pub fn case_not_found(
-        t: &mut TacticM<'_>,
-        available: List<MVarId>,
-        tag: Name,
-        tag_stx: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<MVarId> {
-        crate::tactic::init_ports();
-        super::case_not_found(t, &available, &tag, &Syntax::from_obj(tag_stx.into_obj()))
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.getUserName", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn case_get_user_name(t: &mut TacticM<'_>, mv: MVarId) -> TacticResult<Name> {
-        crate::tactic::init_ports();
-        super::case_get_user_name(t, &mv)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.showTagName"
-    )]
-    pub fn show_tag_name(tag: Name) -> lean_types::lean::message::MessageData {
-        crate::tactic::init_ports();
-        super::show_tag_name(&tag)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getCaseGoals.commaList"
-    )]
-    pub fn comma_list(
-        items: List<lean_types::lean::message::MessageData>,
-    ) -> lean_types::lean::message::MessageData {
-        crate::tactic::init_ports();
-        super::comma_list(items.iter().cloned().collect())
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.evalSepTactics", boxed)]
-    pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_sep_tactics(t, &stx)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalSepTactics.goEven",
-        boxed
-    )]
-    pub fn sep_go_even(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::sep_go_even(t, &stx)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalSepTactics.goOdd",
-        boxed
-    )]
-    pub fn sep_go_odd(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::sep_go_odd(t, &stx)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalIntro.evalArg",
-        boxed
-    )]
-    pub fn intro_eval_arg(
-        t: &mut TacticM<'_>,
-        a: lean_types::init::prelude::TSyntax,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::intro_eval_arg(t, &Syntax::from_obj(a.into_obj()))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalIntro.introStep",
-        boxed
-    )]
-    pub fn intro_step(
-        t: &mut TacticM<'_>,
-        nref: Syntax,
-        n: Name,
-        type_stx: lean_types::Option<Syntax>,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::intro_step(t, &nref, &n, type_stx.get().cloned())
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.getOptRotation",
-        boxed
-    )]
     pub fn get_opt_rotation(stx: &Syntax) -> lean_obj::Nat {
         crate::tactic::init_ports();
-        lean_obj::Nat::small(super::get_opt_rotation(stx))
+        super::get_opt_rotation(stx)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.BuiltinTactic.0.Lean.Elab.Tactic.evalFirst.loop",
-        boxed
-    )]
     pub fn first_loop(
         t: &mut TacticM<'_>,
         tacs: &lean_obj::LArray<Syntax>,
@@ -2958,16 +2714,6 @@ pub mod exports {
         crate::tactic::init_ports();
         let tacs: Vec<Syntax> = tacs.iter().cloned().collect();
         super::first_loop(t, &tacs, i.to_small().unwrap_or(usize::MAX))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoiceAux", boxed)]
-    pub fn eval_choice_aux(
-        t: &mut TacticM<'_>,
-        choice_stx: Syntax,
-        i: lean_obj::Nat,
-    ) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::eval_choice_aux(t, &choice_stx, i.to_small().unwrap_or(usize::MAX))
     }
 }
 

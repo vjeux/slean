@@ -96,14 +96,12 @@ pub fn process_hypotheses(m: &mut GrindM<'_>, goal: Goal, num: Option<Nat>) -> R
 }
 
 /// `processHypotheses`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.processHypotheses", boxed)]
 pub fn entry_process_hypotheses(m: &mut GrindM<'_>, goal: Goal, num: LOption<Nat>) -> Res<Goal> {
     process_hypotheses(m, goal, num.get().cloned())
 }
 
 /// `assertExtra params`: the parameters' extra facts asserted, and their extra E-matching and
 /// injectivity theorems activated (generation 0).
-#[lean_obj::lean_export("Lean.Meta.Grind.assertExtra", boxed)]
 pub fn assert_extra(
     g: &mut GoalM<'_>,
     params: &lean_types::lean::meta::tactic::grind::main::Params,
@@ -219,24 +217,6 @@ pub fn mk_clean_state(
     Ok(CleanState::mk(used.into_obj(), empty_next()))
 }
 
-/// `initENodeCore`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initENodeCore", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, void), red_arg_boxed)]
-pub fn entry_init_enode_core(g: &mut GoalM<'_>, e: Expr, interpreted: bool, ctor: bool) -> Res<()> {
-    init_enode_core(g, e, interpreted, ctor)
-}
-
-/// `mkCleanState`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.mkCleanState",
-    boxed
-)]
-pub fn entry_mk_clean_state(
-    m: &mut GrindM<'_>,
-    mvar_id: lean_types::lean::expr::MVarId,
-) -> Res<lean_types::lean::meta::tactic::grind::types::CleanState> {
-    mk_clean_state(m, &mvar_id)
-}
-
 crate::name! {
     GRIND_TAG = "grind",
 }
@@ -276,15 +256,6 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
     }
 }
 
-/// `initCore`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.initCore",
-    boxed
-)]
-pub fn entry_init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
-    init_core(m, mvar_id)
-}
-
 /// `(e.collectMVars {}).result`: the metavariables of `e` in first-occurrence order.
 pub(crate) fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> {
     use lean_types::lean::util::collect_m_vars::{State, StateApi};
@@ -301,6 +272,7 @@ pub(crate) fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> 
         .collect()
 }
 
+<<<<<<< branch
 /// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments created inside
 /// the current `withNewMCtxDepth` block resolved (`instantiateMVarsResolvingDelayed`), an
 /// unresolved metavariable at the current depth an error.
@@ -308,6 +280,101 @@ pub(crate) fn collect_mvars_of(e: &Expr) -> Vec<lean_types::lean::expr::MVarId> 
     "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments",
     boxed
 )]
+||||||| base
+/// `resolveDelayedMVarAssignments.go e` (private): every delayed assignment at the current depth
+/// whose pending metavariable is assigned turned into an assignment (its value resolved first),
+/// then `e` instantiated.
+fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::metavar_context::{
+        DelayedMetavarAssignmentApi, MetavarContextApi, MetavarDeclApi,
+    };
+    use slean_rt::containers::PersistentHashMapExt;
+    let mctx = m.mctx();
+    for mvar_id in collect_mvars_of(&e) {
+        let Some(decl) = crate::data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        if decl.depth() != mctx.depth() {
+            continue;
+        }
+        let Some(d) = m.mctx().d_assignment().find(&mvar_id).cloned() else {
+            continue;
+        };
+        let pending = d.mvar_id_pending().clone();
+        let Some(val) = m.get_expr_mvar_assignment(&pending) else {
+            continue;
+        };
+        let pending_decl = m.get_mvar_decl(&pending)?;
+        let val = crate::grind::handles::instantiate_mvars(m, val);
+        let val = resolve_delayed_go(m, val)?;
+        let lam = crate::data::vocab::local_context::binding_entries::mk_lambda(
+            pending_decl.lctx().clone(),
+            d.fvars(),
+            &val,
+            true,
+            false,
+        );
+        crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), lam)?;
+    }
+    Ok(crate::grind::handles::instantiate_mvars(m, e))
+}
+
+/// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments at the current
+/// depth resolved (`withProtectedMCtx`'s proof), an unresolved one at that depth an error.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.resolveDelayedMVarAssignments",
+    boxed
+)]
+=======
+/// `resolveDelayedMVarAssignments.go e` (private): every delayed assignment at the current depth
+/// whose pending metavariable is assigned turned into an assignment (its value resolved first),
+/// then `e` instantiated.
+fn resolve_delayed_go(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::metavar_context::{
+        DelayedMetavarAssignmentApi, MetavarContextApi, MetavarDeclApi,
+    };
+    use slean_rt::containers::PersistentHashMapExt;
+    let mctx = m.mctx();
+    for mvar_id in collect_mvars_of(&e) {
+        let Some(decl) = crate::data::vocab::metavar_context::find_decl_q(&mctx, &mvar_id)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        if decl.depth() != mctx.depth() {
+            continue;
+        }
+        let Some(d) = m.mctx().d_assignment().find(&mvar_id).cloned() else {
+            continue;
+        };
+        let pending = d.mvar_id_pending().clone();
+        let Some(val) = m.get_expr_mvar_assignment(&pending) else {
+            continue;
+        };
+        let pending_decl = m.get_mvar_decl(&pending)?;
+        let val = crate::grind::handles::instantiate_mvars(m, val);
+        let val = resolve_delayed_go(m, val)?;
+        let lam = crate::data::vocab::local_context::binding_entries::mk_lambda(
+            pending_decl.lctx().clone(),
+            d.fvars(),
+            &val,
+            true,
+            false,
+        );
+        crate::meta::imports::mvar_id_assign(m, mvar_id.clone(), lam)?;
+    }
+    Ok(crate::grind::handles::instantiate_mvars(m, e))
+}
+
+/// `resolveDelayedMVarAssignments e` (private): `e` with the delayed assignments at the current
+/// depth resolved (`withProtectedMCtx`'s proof), an unresolved one at that depth an error.
+>>>>>>> main
 pub fn resolve_delayed_mvar_assignments(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     use crate::meta::basic::MetaOps;
     use lean_types::lean::metavar_context::{MetavarContextApi, MetavarDeclApi};
@@ -338,10 +405,6 @@ crate::name! {
 
 /// `withProtectedMCtx.finalize config val` (private): the proof, abstracted into an auxiliary
 /// theorem (or definition, when not a proposition) when `config.abstractProof`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.withProtectedMCtx.finalize",
-    boxed
-)]
 pub fn with_protected_mctx_finalize(
     m: &mut MetaM<'_>,
     config: &lean_types::init::grind::config::Config,

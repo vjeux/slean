@@ -359,11 +359,6 @@ pub fn fn_body_flatten(b: FnBody) -> Prod<LArray<FnBody>, FnBody> {
     flatten_aux(b, LArray::new())
 }
 
-/// `Lean.IR.FnBody.flatten` as a Rust pair.
-pub fn fn_body_flatten_rs(b: FnBody) -> (LArray<FnBody>, FnBody) {
-    flatten_aux_rs(b, LArray::new())
-}
-
 /// `Lean.IR.reshapeAux`: the instructions `a[0:i]` (each alone) continued by `b`.
 #[lean_obj::lean_export("Lean.IR.reshapeAux")]
 pub fn reshape_aux(a: LArray<FnBody>, i: Nat, b: FnBody) -> FnBody {

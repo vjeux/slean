@@ -26,8 +26,8 @@ use lean_obj::graph::Walk;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Shared, Value};
 use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
+use slean_base::sync::{Mutex, OnceLock};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
-use std::sync::{Mutex, OnceLock};
 
 /// What `SLEAN_DEBUG=parallel-import-check` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -48,12 +48,12 @@ pub fn mode() -> Mode {
     })
 }
 
-/// How many cores are idle now: the cores this process may use, less the threads the kernel
-/// counts as runnable (`/proc/loadavg`'s fourth field, this thread included). The workers only
-/// use idle cores, so that a machine that is fully busy (a parallel build) imports sequentially
-/// and pays no CPU for them; `None` when the count cannot be read.
+/// How many cores are idle now: the process's thread budget (spec 010 FR58), less the threads the
+/// kernel counts as runnable (`/proc/loadavg`'s fourth field, this thread included). The workers
+/// only use idle cores, so that a machine that is fully busy (a parallel build) imports
+/// sequentially and pays no CPU for them; `None` when the count cannot be read.
 fn idle_cores() -> Option<usize> {
-    let cores = std::thread::available_parallelism().ok()?.get();
+    let cores = slean_base::concurrency::budget();
     let s = std::fs::read_to_string("/proc/loadavg").ok()?;
     let runnable: usize = s
         .split_whitespace()
@@ -116,6 +116,8 @@ struct Done {
 /// `persistentEnvExtensionsRef`.
 pub struct Prefetch {
     jobs: FxHashMap<usize, std::thread::JoinHandle<Done>>,
+    /// The workers' places in the process's thread budget (spec 010 FR58), back once it is done.
+    _permits: slean_base::concurrency::Permits<'static>,
 }
 
 /// An empty `IO.FS.Stream.Buffer` in a fresh `IO.Ref`.
@@ -194,9 +196,17 @@ pub fn start(
             candidates.push((n, i, es));
         }
     }
-    // The largest first, when there are more than idle cores.
+    // The largest first, when there are more than idle cores, or than the budget lends (`check`
+    // runs every one).
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     candidates.truncate(cap);
+    let permits = slean_base::concurrency::acquire_for_work(candidates.len() + 1, 0);
+    if mode() != Mode::Check {
+        candidates.truncate(permits.helpers());
+    }
+    if candidates.is_empty() {
+        return None;
+    }
     let mut jobs = FxHashMap::default();
     // spec 044 FR4: the workers run in the importing thread's session (the extensions' functions
     // read its global cells and its `[init]` values)
@@ -217,7 +227,10 @@ pub fn start(
             .expect("a worker thread");
         jobs.insert(i, h);
     }
-    Some(Prefetch { jobs })
+    Some(Prefetch {
+        jobs,
+        _permits: permits,
+    })
 }
 
 /// Writes `bytes` to `stream` (`putStr`).
@@ -337,7 +350,9 @@ impl Prefetch {
                 _ => Some("one of them failed".into()),
             };
             if let Some(d) = diff {
-                eprintln!("slean: parallel-import-check: {name}: the worker's state differs ({d})");
+                slean_base::eprintln!(
+                    "slean: parallel-import-check: {name}: the worker's state differs ({d})"
+                );
             }
             return Some(s);
         }

@@ -7,7 +7,6 @@
 //! on it, so `leanchecker` replayed every declaration on one thread (lean-bench kernel-check:
 //! 2.7 s with v4.36.0-slean.1.5.0, 41 s with 1.6.0).
 
-use rayon::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_olean::closure::ModName;
 use slean_pack::adapter::PartInfo;
@@ -168,12 +167,16 @@ impl Package {
 
     /// [`Package::thaw_side`] into a store that holds another pack's already (a closure held in
     /// several packs: a release's `core.slean` and a CDN install's or a package's own pack, a
-    /// module's own `.slean`): each row interned gets the id the store gives it, and
-    /// [`Package::decode`] names them by those ids.
-    pub(super) fn thaw_mapped(&mut self, b: &mut impl TermsMut) -> Result<(), String> {
+    /// module's own `.slean`): each row interned gets the id the store gives it, which
+    /// [`Package::set_map`] hands [`Package::decode`] to name them by.
+    pub(super) fn thaw_mapped(&self, b: &mut impl TermsMut) -> Result<TermMap, String> {
         let tt = TermTables::of(&self.pack).map_err(|x| self.err(&x))?;
-        self.map = Some(tt.thaw_side_into(b).map_err(|x| self.err(&x))?);
-        Ok(())
+        tt.thaw_side_into(b).map_err(|x| self.err(&x))
+    }
+
+    /// The store's ids of the pack's rows, [`Package::thaw_mapped`]'s.
+    pub(super) fn set_map(&mut self, map: TermMap) {
+        self.map = Some(map);
     }
 
     /// The constants of each module of `rows`, in their order (theorems with their proofs),
@@ -194,35 +197,41 @@ impl Package {
         let consts = self.pack.consts().map_err(|x| e(&x))?;
         let lists = self.pack.lists().map_err(|x| e(&x))?;
         let values = self.pack.values().map_err(|x| e(&x))?;
-        rows.par_iter()
-            .map_init(
-                || store.builder(),
-                |b, &row| -> Result<Vec<ConstantInfo>, String> {
-                    let Some(p) = self.last[row as usize] else {
-                        return Ok(Vec::new());
-                    };
-                    let (start, end) = self.parts[p].consts;
-                    let map = self.map.as_ref();
-                    (start..end)
-                        .map(|i| {
-                            let r = consts.get(i).map_err(|x| e(&x))?;
-                            let ci = slean_pack::adapter::const_info(&r, &lists, &values)
-                                .map_err(|x| e(&x))?;
-                            let mut k = slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))?;
-                            if let Some(m) = map {
-                                map_names(&mut k, &mut |n| {
-                                    mapped(&m.names, n.0).map_err(|x| e(&x))
-                                })?;
-                            }
-                            map_exprs(&mut k, &mut |x| {
-                                expr(&tt, map, b, &memo, x).map_err(|x| e(&x))
+        // spec 010 FR58: on the threads the process's budget lends as the decoding gains from them.
+        slean_base::concurrency::par_map_init_with_mem(
+            rows.len(),
+            0,
+            || store.builder(),
+            |b, j| -> Result<Vec<ConstantInfo>, String> {
+                let row = rows[j];
+                let Some(p) = self.last[row as usize] else {
+                    return Ok(Vec::new());
+                };
+                let (start, end) = self.parts[p].consts;
+                let map = self.map.as_ref();
+                (start..end)
+                    .map(|i| {
+                        let r = consts.get(i).map_err(|x| e(&x))?;
+                        let ci = slean_pack::adapter::const_info(&r, &lists, &values)
+                            .map_err(|x| e(&x))?;
+                        let mut k = slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))?;
+                        if let Some(m) = map {
+                            map_names(&mut k, &mut |n| mapped(&m.names, n.0).map_err(|x| e(&x)))?;
+                        } else {
+                            map_names(&mut k, &mut |n| {
+                                tt.check_name(n.0).map(|()| n).map_err(|x| e(&x))
                             })?;
-                            Ok(k)
-                        })
-                        .collect()
-                },
-            )
-            .collect()
+                        }
+                        map_exprs(&mut k, &mut |x| {
+                            expr(&tt, map, b, &memo, x).map_err(|x| e(&x))
+                        })?;
+                        Ok(k)
+                    })
+                    .collect()
+            },
+        )
+        .into_iter()
+        .collect()
     }
 }
 

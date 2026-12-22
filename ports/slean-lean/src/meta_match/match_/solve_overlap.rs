@@ -7,7 +7,6 @@ use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta_match::util::*;
 use lean_obj::Nat;
-use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, FVarId, MVarId};
 use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
 use lean_types::lean::meta::tactic::injection::InjectionResultView;
@@ -225,11 +224,6 @@ fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVa
             }
         }
     }
-}
-
-/// The trace class `Meta.Match.matchEqs`.
-pub fn match_eqs_cls() -> &'static Name {
-    MATCH_EQS.get()
 }
 
 /// The compiled entries.

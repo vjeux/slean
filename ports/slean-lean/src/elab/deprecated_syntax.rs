@@ -70,9 +70,14 @@ fn to_array(es: Obj) -> Obj {
 /// an initFn stores in a global table.
 fn register_ext(name: &str, add: fn(Obj, Obj) -> Obj) -> Result<Obj, IoError> {
     use lean_obj::closure::Closure;
+<<<<<<< branch
     use lean_types::lean::env_extension::{
         SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
     };
+||||||| base
+    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
+=======
+>>>>>>> main
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let add_entry_fn = Closure::from_fn(2, move |mut args| {
         let e = args.pop().expect("two arguments");
@@ -234,12 +239,18 @@ pub fn is_deprecated_syntax(env: LeanEnvironment, kind: &Name) -> bool {
 
 /// `(deprecatedSyntaxExt.getState env).find? kind`.
 pub fn deprecation_entry(env: LeanEnvironment, kind: &Name) -> Option<SyntaxDeprecationEntry> {
-    crate::data::data::name_map::basic::name_map_find_q(&state(env), kind)
+    let st = state(env);
+    // Fast path: empty `NameMap` is scalar `1` (`TreeMap.leaf`).
+    if st.unbox() == Some(1) {
+        return None;
+    }
+    crate::data::data::name_map::basic::name_map_find_q(&st, kind)
         .get()
         .cloned()
         .map(SyntaxDeprecationEntry::from_obj)
 }
 
+<<<<<<< branch
 /// `evalReplacementUnsafe declName` (private, `evalReplacement`'s implementation):
 /// `evalConstCheck Macro ``Macro declName`.
 pub fn eval_replacement(c: &mut CoreM<'_>, decl_name: Name) -> R<Obj> {
@@ -260,6 +271,45 @@ pub fn eval_replacement(c: &mut CoreM<'_>, decl_name: Name) -> R<Obj> {
             c,
             crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
         ),
+||||||| base
+/// `checkDeprecatedSyntax stx macroStack` over the monad's `Linter.logLintIf
+/// linter.deprecated.syntax` (`log_lint_if ref msg`): see [`deprecated_syntax_warning`].
+pub fn check_deprecated_syntax_with<E>(
+    env: LeanEnvironment,
+    stx: &Syntax,
+    macro_stack: &List<MacroStackElem>,
+    log_lint_if: impl FnOnce(&Syntax, MessageData) -> Result<(), E>,
+) -> Result<(), E> {
+    match deprecated_syntax_warning(env, stx, macro_stack) {
+        Some((r, msg)) => log_lint_if(&r, msg),
+        None => Ok(()),
+=======
+/// `checkDeprecatedSyntax stx macroStack` with a precomputed syntax `kind`.
+pub fn check_deprecated_syntax_with_kind<E>(
+    env: LeanEnvironment,
+    stx: &Syntax,
+    kind: &Name,
+    macro_stack: &List<MacroStackElem>,
+    log_lint_if: impl FnOnce(&Syntax, MessageData) -> Result<(), E>,
+) -> Result<(), E> {
+    match deprecated_syntax_warning_with_kind(env, stx, kind, macro_stack) {
+        Some((r, msg)) => log_lint_if(&r, msg),
+        None => Ok(()),
+    }
+}
+
+/// `checkDeprecatedSyntax stx macroStack` over the monad's `Linter.logLintIf
+/// linter.deprecated.syntax` (`log_lint_if ref msg`): see [`deprecated_syntax_warning`].
+pub fn check_deprecated_syntax_with<E>(
+    env: LeanEnvironment,
+    stx: &Syntax,
+    macro_stack: &List<MacroStackElem>,
+    log_lint_if: impl FnOnce(&Syntax, MessageData) -> Result<(), E>,
+) -> Result<(), E> {
+    match deprecated_syntax_warning(env, stx, macro_stack) {
+        Some((r, msg)) => log_lint_if(&r, msg),
+        None => Ok(()),
+>>>>>>> main
     }
 }
 
@@ -297,6 +347,7 @@ pub fn mk_replacement_hint(c: &mut CoreM<'_>, stx: &Syntax) -> R<MessageData> {
     let nil = || crate::lean_globals::lean::message::NIL.get().clone();
     let env = c.env();
     let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+<<<<<<< branch
     let replacements = ext_state(DEPRECATED_SYNTAX_REPLACEMENT_EXT.get(), env.clone());
     let Some(decl_name) = crate::data::data::name_map::basic::name_map_find_q(&replacements, &kind)
         .get()
@@ -397,6 +448,22 @@ pub fn entry_mk_replacement_hint(c: &mut CoreM<'_>, stx: Syntax) -> R<MessageDat
 /// `SyntaxDeprecationEntry.textSuffix entry` (private): `: {text}` for the entry's message, if any.
 pub fn text_suffix(entry: &SyntaxDeprecationEntry) -> MessageData {
     match entry.text_q().get() {
+||||||| base
+    let entry = deprecation_entry(env, &kind)?;
+    let extra = || match entry.text_q().get() {
+=======
+    deprecated_syntax_warning_with_kind(env, stx, &kind, macro_stack)
+}
+
+fn deprecated_syntax_warning_with_kind(
+    env: LeanEnvironment,
+    stx: &Syntax,
+    kind: &Name,
+    macro_stack: &List<MacroStackElem>,
+) -> Option<(Syntax, MessageData)> {
+    let entry = deprecation_entry(env, kind)?;
+    let extra = || match entry.text_q().get() {
+>>>>>>> main
         Some(text) => m!(": ", text.as_str()),
         None => m!(""),
     }

@@ -14,8 +14,7 @@ use lean_types::lean::level::LevelMVarId;
 use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
 use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen};
 use slean_term::{
-    Frozen, LevelId, LevelView as TLevelView, Local, NameId, NameView as TNameView, Store,
-    Terms as _, TermsMut as _,
+    Frozen, LevelId, LevelView as TLevelView, Local, Store, Terms as _, TermsMut as _,
 };
 
 crate::static_name! {
@@ -27,8 +26,8 @@ crate::static_name! {
 
 /// The level questions' empty store and environment: the process's, made once (one per thread
 /// leaked a store each time a thread asked a level question).
-static EMPTY_STORE: std::sync::LazyLock<(Frozen, slean_kernel::Env)> =
-    std::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
+static EMPTY_STORE: crate::sync::LazyLock<(Frozen, slean_kernel::Env)> =
+    crate::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
 
 thread_local! {
     /// The overlay the last level question's checker left, with the ids it interned there (its
@@ -41,27 +40,7 @@ thread_local! {
 /// The most universe levels a kept overlay may hold: past it the next question starts afresh.
 const LEVEL_OVERLAY_ROOM: usize = 1 << 16;
 
-fn dec_name(st: &mut Local<'_>, n: &Name) -> NameId {
-    match n.view() {
-        NameView::Anonymous => NameId::ANONYMOUS,
-        NameView::Str { pre, str } => {
-            let p = dec_name(st, pre);
-            st.mk_name_str(p, str.as_str())
-        }
-        NameView::Num { pre, i } => {
-            let p = dec_name(st, pre);
-            st.mk_name_num(p, i.to_u64().unwrap_or(0))
-        }
-    }
-}
-
-fn enc_name(st: &Local<'_>, id: NameId) -> Name {
-    match st.name_view(id) {
-        TNameView::Anonymous => Name::anonymous(),
-        TNameView::Str(p, s) => Name::str(enc_name(st, p), lean_obj::LString::new(st.str(s))),
-        TNameView::Num(p, n) => Name::num(enc_name(st, p), lean_obj::Nat::from_u64(n)),
-    }
-}
+use slean_kernel_lean::nbe_bridge::{dec_name_into as dec_name, enc_name_from as enc_name};
 
 struct LevelBridge {
     ldecls: Vec<LMVarDecl>,
@@ -75,30 +54,30 @@ impl LevelBridge {
         st: &mut Local<'_>,
         mctx: &lean_types::lean::metavar_context::MetavarContext,
         u: &Level,
-    ) -> LevelId {
+    ) -> Option<LevelId> {
         use slean_rt::containers::PersistentHashMapExt as _;
-        match u.view() {
+        Some(match u.view() {
             LevelView::Zero => LevelId::ZERO,
             LevelView::Succ { a0 } => {
-                let a = self.dec_level(st, mctx, a0);
+                let a = self.dec_level(st, mctx, a0)?;
                 st.mk_succ(a)
             }
             LevelView::Max { a0, a1 } => {
-                let a = self.dec_level(st, mctx, a0);
-                let b = self.dec_level(st, mctx, a1);
+                let a = self.dec_level(st, mctx, a0)?;
+                let b = self.dec_level(st, mctx, a1)?;
                 st.mk_max(a, b)
             }
             LevelView::Imax { a0, a1 } => {
-                let a = self.dec_level(st, mctx, a0);
-                let b = self.dec_level(st, mctx, a1);
+                let a = self.dec_level(st, mctx, a0)?;
+                let b = self.dec_level(st, mctx, a1)?;
                 st.mk_imax(a, b)
             }
             LevelView::Param { a0 } => {
-                let n = dec_name(st, a0);
+                let n = dec_name(st, a0)?;
                 st.intern_level(TLevelView::Param(n))
             }
             LevelView::Mvar { a0 } => {
-                let n = dec_name(st, a0.name());
+                let n = dec_name(st, a0.name())?;
                 let lid = st.intern_level(TLevelView::MVar(n));
                 if !self.seen.contains_key(&lid) {
                     self.seen.insert(lid, a0.clone());
@@ -111,13 +90,13 @@ impl LevelBridge {
                         depth: decl.depth().to_u64().unwrap_or(0) as u32,
                     });
                     if let Some(val) = mctx.l_assignment().find(a0) {
-                        let v_id = self.dec_level(st, mctx, val);
+                        let v_id = self.dec_level(st, mctx, val)?;
                         self.lassigned.push((lid, v_id));
                     }
                 }
                 lid
             }
-        }
+        })
     }
 
     fn enc_level(&self, st: &Local<'_>, l: LevelId) -> Level {
@@ -247,10 +226,19 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
         lassigned: Vec::new(),
         seen: FxHashMap::default(),
     };
-    let lhs_id = bridge.dec_level(&mut chk.st, &mctx_obj, &lhs);
-    let rhs_id = bridge.dec_level(&mut chk.st, &mctx_obj, &rhs);
     let ngen_before = m.inner().with_state(|s| s.ngen().clone());
-    let prefix = dec_name(&mut chk.st, ngen_before.name_prefix());
+    // A name with a number past 2^64 is no name of the checker's store (two such names would be
+    // one, spec 014 FR78): refused, as slean's kernel refuses it (DIFFERENCES.md).
+    let (Some(lhs_id), Some(rhs_id), Some(prefix)) = (
+        bridge.dec_level(&mut chk.st, &mctx_obj, &lhs),
+        bridge.dec_level(&mut chk.st, &mctx_obj, &rhs),
+        dec_name(&mut chk.st, ngen_before.name_prefix()),
+    ) else {
+        return crate::meta::synth_instance::throw_error(
+            m,
+            m!("slean: unsupported: a universe level's name has a number past 2^64"),
+        );
+    };
     let ngen_start = ngen_before.idx().to_u64().unwrap_or(0);
     chk.ctx.mctx = MCtx::new(
         depth,
@@ -316,13 +304,12 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
             .mctx
             .engine_postponed()
             .iter()
-            .map(|&(l, r_id)| {
-                PostponedEntry::mk(
-                    r.clone(),
-                    bridge.enc_level(&chk.st, l),
-                    bridge.enc_level(&chk.st, r_id),
-                    ctx_q.clone(),
-                )
+            .map(|p| {
+                let (l, s) = (
+                    bridge.enc_level(&chk.st, p.lhs),
+                    bridge.enc_level(&chk.st, p.rhs),
+                );
+                PostponedEntry::mk(r.clone(), l, s, ctx_q.clone())
             })
             .collect();
         m.state().update(|s| {

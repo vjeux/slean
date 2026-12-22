@@ -28,9 +28,7 @@ fn has_llvm() -> bool {
     lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0))
 }
 
-fn exists(p: &FilePath) -> bool {
-    slean_init::system::init::system::io::path_exists(p)
-}
+use crate::util::io::on_disk as exists;
 
 /// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
 /// produces is on disk (the IR and C ones only unless `skipIR`).
@@ -501,21 +499,44 @@ pub fn add_import(
 }
 
 /// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,
+<<<<<<< branch
 /// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>"; v4.37 then
 /// (`finally`) clears their hashes (`clearOutputHashes`), after the artifacts so that a racing
 /// process does not recreate them in between. Also the module's own `.slean`, which a native build
 /// writes in place of its `.olean` files (spec 017 FR45): a rebuild that fails leaves none, as
 /// Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's `.slean` of a module whose
 /// phase-2 rebuild failed).
+||||||| base
+/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>". Also the module's
+/// own `.slean`, which a native build writes in place of its `.olean` files (spec 017 FR45): a
+/// rebuild that fails leaves none, as Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's
+/// `.slean` of a module whose phase-2 rebuild failed).
+=======
+/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>". Also the module's
+/// own `.slean`, which a native build writes in place of its `.olean` files (spec 017 FR45): a
+/// rebuild that fails leaves none, as Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's
+/// `.slean` of a module whose phase-2 rebuild failed); nor its version in its package's pack to be
+/// read again (spec 017 DEC-12).
+>>>>>>> main
 #[lean_obj::lean_export("Lake.Module.clearOutputArtifacts", io, boxed)]
 pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
     let mut files = all_outputs(&m);
     files.push(crate::build::native_slean::output_file(&md::olean_file(
         m.clone(),
     )));
+<<<<<<< branch
     wrap_finally(
         remove_all(&files),
         "failed to remove output artifacts",
         || clear_output_hashes(m),
     )
+||||||| base
+    wrap(remove_all(&files), "failed to remove output artifacts")
+=======
+    let cleared = remove_all(&files).and_then(|()| {
+        crate::build::native_slean::hide(&m)
+            .map_err(|e| IoError::user_error(LString::new(&format!("{e}"))))
+    });
+    wrap(cleared, "failed to remove output artifacts")
+>>>>>>> main
 }

@@ -3,12 +3,13 @@
 //! the rest run continuously on main instead; a failure is bisected to its commit, whose owner
 //! fixes forward or reverts).
 
+use slean_oracle::report::Report;
 use std::path::Path;
 use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
+      [--no-version-tests] [--no-bisect] [--bisect-async] [--bisect-worker] [--no-perf] [--no-canary] [--no-memcheck] [--no-windows] [--no-determinism] [--no-heartbeats] [--no-session-stress] [--no-tsan] [--no-executables] [--no-soundness] [--no-crates] [--no-lake] [--no-mathlib-edits] [--no-lake-tests] [--no-checks] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -27,7 +28,23 @@ pub const USAGE: &str =
       more files in rotation twice each, comparing their outputs byte for byte (spec 004 FR59;
       `--no-determinism` skips it), and runs the oracle's heartbeats corpus, failing on any command
       charging more than twice Lean's heartbeats (spec 004 FR61, spec 040 FR90; `--no-heartbeats`
-      skips it). Exits 1 on new
+      skips it), and runs the multi-session stress with the cycle's toolchain (`cargo xtask
+      session-stress`, spec 004 FR62, spec 044 FR31), then its ThreadSanitizer form (`--tsan`,
+      with the nightly the box holds; `--no-tsan` skips it, `--no-session-stress` both), and builds
+      Lean's compile_bench programs as executables with the cycle's toolchain and runs them
+      against Lean's (`aot-bench --runs 1`, spec 004 FR63), failing on a program that ran at the
+      last check and does not now (`--no-executables` skips it), and runs the adversarial
+      soundness corpus and the soundness fuzzers against stock Lean (`oracle soundness-corpus`,
+      `oracle soundness-fuzz`), random declarations for the kernel, others every cycle (`oracle
+      kernel-fuzz`, spec 040 FR100), the ownership checker on the IR slean lowers (`oracle ir-ownership`,
+      spec 048 FR3), the kernel on stock Lean's exports of `Init`, `Std` and Mathlib, and
+      the scenarios of commands reused after an edit (`incr-check`, `lsp-replay`), failing on any red
+      one (spec 004 FR68; `--no-soundness` skips them), every crate's tests, a
+      crate whose tests do not build failing too (FR74; `--no-crates`), and slean's `lake` against
+      stock Lake step by step (`lake-slean-check`, FR75; `--no-lake`), and builds Mathlib with
+      one `lake build` and again after each of six edits (`mathlib-edit-check`, FR76; `--no-mathlib-edits`),
+      and Lean's own tests as one package (`lake-tests-check`, FR78; `--no-lake-tests`), and runs
+      each other check that is due (FR82's table, `xtask/src/checks.rs`; `--no-checks`). Exits 1 on new
       failures or regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
@@ -81,6 +98,15 @@ struct State {
     /// head (spec 001 DEC-6).
     #[serde(default)]
     wording_exempt: Vec<String>,
+    /// spec 004 FR63: the compile_bench programs the last executables check could not run (none
+    /// before its first cycle).
+    #[serde(default)]
+    exe_failing: Option<Vec<String>>,
+    /// spec 004 FR82: how many cycles there were, and the last run of each check of the table's own.
+    #[serde(default)]
+    cycles: u64,
+    #[serde(default)]
+    checks: std::collections::BTreeMap<String, crate::checks::Ran>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -447,6 +473,36 @@ fn bisect_base(state: &State) -> Option<String> {
         .or_else(|| state.last_green.clone())
 }
 
+/// The directories of slean's cache root that hold nothing slean itself concluded: the cores, and xtask's
+/// own (stock Lean's exports, the landing gates' results, Lean's sources, a release's pinned assets).
+const XTASKS: [&str; 5] = [
+    "dev-core",
+    "kernel-exports",
+    "landing-gates",
+    "lean-src",
+    "release-deps",
+];
+
+/// spec 004 FR81: a cycle starts without what an earlier slean concluded: removes slean's caches at
+/// `root` (the `.olean` files that passed its validation, module summaries, Lake configurations, proofs,
+/// plugin shims) but the cores, each its own compiler's. What xtask keeps there stays ([`XTASKS`], the
+/// lander's lists, the cycles' state).
+fn forget_earlier_slean(root: &Path) -> Result<(), String> {
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let (path, name) = (e.path(), e.file_name());
+        let name = name.to_string_lossy();
+        let gone = if path.is_dir() && !XTASKS.contains(&name.as_ref()) {
+            std::fs::remove_dir_all(&path)
+        } else if name.starts_with("olean-validated") {
+            std::fs::remove_file(&path)
+        } else {
+            continue;
+        };
+        gone.map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
+}
+
 fn state_path() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
         .join(".cache/slean/post-merge.json")
@@ -545,6 +601,456 @@ fn checkout(root: &Path, rev: &str) -> Result<bool, String> {
 /// Whether xtask's `main.rs` (its text) dispatches task `name`.
 pub fn has_task(main_rs: &str, name: &str) -> bool {
     main_rs.contains(&format!("Some(\"{name}\") =>"))
+}
+
+/// spec 040 FR101: `what`'s items in the report `now` cost what they did in the last cycles', of which
+/// `before` has the lowest counts; an error names the slower ones. `now` has the lowest then.
+fn no_slower(head: &str, what: &str, before: Option<Report>, now: &Path) -> Result<String, String> {
+    let line = |l: String| format!("post-merge: {head}: the cost of {what}: {l}");
+    let report = Report::read(now).map_err(&line)?;
+    let Some(before) = before else {
+        return Ok(line("no earlier cycle's to compare".into()));
+    };
+    let slower = slean_oracle::report::slower(&before, &report);
+    let lowest = slean_oracle::report::with_lowest(&before, report);
+    lowest.write(now).map_err(&line)?;
+    if slower.is_empty() {
+        return Ok(line("as in the last cycle".into()));
+    }
+    let more = slower.len().saturating_sub(20);
+    let shown = slower[..slower.len() - more].join("; ");
+    Err(line(format!(
+        "SLOWER than in the last cycle: {shown}; {more} more"
+    )))
+}
+
+/// spec 004 FR63: the cycle's executables check: `cargo xtask aot-bench --runs 1` over Lean's
+/// tests/compile_bench in the oracle's lean4 checkout (its directory's `src/lean4`: `oracle::work_dir`), each program built as a Lake executable by Lean
+/// and by the cycle's toolchain, run at its test size against Lean's expected output and once at
+/// its benchmark size against Lean's build. Its line fails on a program that ran at the last
+/// check and does not now (a crash at startup, a wrong output, a failed build), naming the ones
+/// that still fail; the first check records them.
+fn executables_check(root: &Path, head: &str, state: &mut State) -> Result<String, String> {
+    let src = Some(crate::oracle::work_dir(None).join("src").join("lean4"))
+        .filter(|d| d.join("tests").join("compile_bench").is_dir())
+        .ok_or("post-merge: executables: no lean4 checkout in the oracle's directory (run the oracle once)")?;
+    let t = std::time::Instant::now();
+    let src_s = src.to_string_lossy().to_string();
+    let out = Command::new("cargo")
+        .args(["xtask", "aot-bench", "--lean-src", &src_s, "--runs", "1"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("cargo xtask aot-bench: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    print!("{text}");
+    let secs = t.elapsed().as_secs();
+    let failing = aot_failures(&text);
+    let ran = text.lines().filter(|l| l.contains(".lean ")).count();
+    if !out.status.success() && failing.is_empty() {
+        return Err(format!(
+            "post-merge: {head}: executables FAIL in {secs} s: aot-bench did not run ({})",
+            String::from_utf8_lossy(&out.stderr)
+                .lines()
+                .last()
+                .unwrap_or("")
+        ));
+    }
+    let before = state.exe_failing.replace(failing.clone());
+    let fresh = before
+        .as_ref()
+        .map(|b| new_failures(&failing, b))
+        .unwrap_or_default();
+    let still = if failing.is_empty() {
+        String::new()
+    } else {
+        format!("; not running: {}", failing.join(", "))
+    };
+    if fresh.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: executables PASS in {secs} s ({ran} compile_bench program(s) built and run as Lean's{still}{})",
+            if before.is_none() {
+                "; the first check's set"
+            } else {
+                ""
+            }
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: executables FAIL in {secs} s: {} program(s) no longer run: {}{still}",
+            fresh.len(),
+            fresh.join(", ")
+        ))
+    }
+}
+
+/// spec 004 FR74: every workspace crate's tests, crate by crate, against the cycle's toolchain, stock
+/// Lean and Lean's sources: a line per crate, and the check's own, failing on a crate with a failed
+/// test or whose tests do not build.
+fn crates_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    crate::tcb::toolchain(root, false)?;
+    let mut crates: Vec<String> = crate::prepush::crate_graph()?
+        .into_keys()
+        .filter_map(|dir| dir.rsplit('/').next().map(str::to_string))
+        .collect();
+    crates.sort();
+    let limit = std::time::Duration::from_secs(3600);
+    let again = crate::tcb::SECOND_FEATURES
+        .iter()
+        .map(|(c, f)| (c.to_string(), Some(format!("{c}/{f}"))));
+    let results: Vec<(String, Result<u64, String>)> = crates
+        .into_iter()
+        .map(|c| (c, None))
+        .chain(again)
+        .map(|(c, feature)| {
+            let r = crate::tcb::tests_with(root, &[&c], feature.as_deref(), limit);
+            let c = feature.unwrap_or(c);
+            match &r {
+                Ok(n) => println!("  {c}: {n} test(s) passed"),
+                Err(e) => println!("  {c}: {e}"),
+            }
+            (c, r)
+        })
+        .collect();
+    crates_line(head, t.elapsed().as_secs(), &results)
+}
+
+/// spec 004 FR68: the runs that check what the commands an edit let slean reuse say (spec 043 FR5: a
+/// proof that no longer holds, or that now uses an axiom, reported as it was): the scenarios of a run
+/// loading a snapshot, with what their recordings hold, and the language server's edits, each
+/// version's answers a fresh server's and its diagnostics those of `stock`'s server; the edits
+/// below `#print axioms` with the proof cache and with the packs off too.
+fn reuse_runs(root: &Path, stock: &Path) -> Vec<(&'static str, Vec<String>)> {
+    let edits = |args: &[&str], files: &[&str]| -> Vec<String> {
+        let dir = root.join("tests/lsp-edits");
+        let paths = files
+            .iter()
+            .map(|f| dir.join(f).to_string_lossy().into_owned());
+        ["lsp-replay", "--versions", "--root", "tests/lsp-edits"]
+            .iter()
+            .chain(args)
+            .map(|a| a.to_string())
+            .chain(paths)
+            .collect()
+    };
+    let axioms = [
+        "axioms_of_a_proof.lean",
+        "axioms_variants.lean",
+        "axioms_import_lean.lean",
+    ];
+    let stock = stock.to_string_lossy();
+    vec![
+        ("incr-check", vec!["incr-check".to_string()]),
+        ("lsp-replay", edits(&["--compare", "--hovers"], &["."])),
+        (
+            "lsp-replay against stock Lean",
+            edits(&["--reference", &stock], &["."]),
+        ),
+        (
+            "lsp-replay without the proof cache",
+            edits(&["--compare", "--env", "SLEAN_PROOF_CACHE=0"], &axioms),
+        ),
+        (
+            "lsp-replay without packs",
+            edits(&["--compare", "--env", "SLEAN_PACK=0"], &axioms),
+        ),
+    ]
+}
+
+/// [`reuse_runs`] with the cycle's toolchain: OK, or the red ones.
+fn reuse_check(root: &Path) -> Result<String, String> {
+    let stock = crate::abi_gen::resolve_sysroot()?.join("bin/lean");
+    let mut red = vec![];
+    for (name, args) in reuse_runs(root, &stock) {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        if !xtask(root, &args)? {
+            red.push(name);
+        }
+    }
+    if red.is_empty() {
+        Ok("OK".into())
+    } else {
+        Err(format!("{} red, see above", red.join(", ")))
+    }
+}
+
+/// The crates check's line: PASS with the counts, or FAIL naming each red crate and what it said
+/// first.
+fn crates_line(
+    head: &str,
+    secs: u64,
+    results: &[(String, Result<u64, String>)],
+) -> Result<String, String> {
+    let passed: u64 = results.iter().filter_map(|(_, r)| r.as_ref().ok()).sum();
+    let red: Vec<String> = results
+        .iter()
+        .filter_map(|(c, r)| {
+            let e = r.as_ref().err()?;
+            let said: Vec<&str> = e.lines().take(4).map(str::trim).collect();
+            Some(format!("{c} ({})", said.join(" ")))
+        })
+        .collect();
+    if results.is_empty() {
+        Err(format!(
+            "post-merge: {head}: crates FAIL: no crate was found"
+        ))
+    } else if red.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: crates PASS in {secs} s ({passed} tests of {} crates, spec 004 FR74)",
+            results.len()
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: crates FAIL in {secs} s: {} of {} crates ({passed} tests passed in the others, spec 004 FR74): {}",
+            red.len(),
+            results.len(),
+            red.join("; ")
+        ))
+    }
+}
+
+/// spec 004 FR75: slean's `lake` against stock Lake, step by step (`cargo xtask lake-slean-check`,
+/// with the cycle's toolchain); its line, failing on any wrong step.
+fn lake_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    crate::tcb::toolchain(root, false)?;
+    let (out, in_time) = crate::lander::run_with_budget(
+        Command::new("cargo")
+            .args(["xtask", "lake-slean-check"])
+            .current_dir(root),
+        std::time::Duration::from_secs(3600),
+    )
+    .map_err(|e| format!("cargo xtask lake-slean-check: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    print!("{text}");
+    let last = String::from_utf8_lossy(&out.stderr);
+    let last = last.lines().last().unwrap_or("");
+    lake_line(
+        head,
+        t.elapsed().as_secs(),
+        &text,
+        out.status.success(),
+        in_time,
+        last,
+    )
+}
+
+/// spec 004 FR76: Mathlib built whole by one `lake build`, and part of it again after each of six edits,
+/// with the cycle's toolchain (`cargo xtask mathlib-edit-check`).
+fn mathlib_edits_check(root: &Path, head: &str) -> Result<String, String> {
+    task_check(root, head, "mathlib-edits", "mathlib-edit-check", "FR76")
+}
+
+/// spec 004 FR78: Lean's own tests as the modules of one package, built by one `lake build` with the
+/// cycle's toolchain (`cargo xtask lake-tests-check`).
+fn lake_tests_check(root: &Path, head: &str) -> Result<String, String> {
+    task_check(root, head, "lake-tests", "lake-tests-check", "FR78")
+}
+
+/// The line `name` of an xtask `task` run with the cycle's toolchain, required by spec 004's `fr`: PASS
+/// with what its last line says after `ok: `, or FAIL with its error.
+fn task_check(root: &Path, head: &str, name: &str, task: &str, fr: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    crate::tcb::toolchain(root, false)?;
+    let (out, in_time) = crate::lander::run_with_budget(
+        Command::new("cargo")
+            .args(["xtask", task])
+            .current_dir(root),
+        std::time::Duration::from_secs(7200),
+    )
+    .map_err(|e| format!("cargo xtask {task}: {e}"))?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    print!("{text}");
+    let secs = t.elapsed().as_secs();
+    if in_time && out.status.success() {
+        let last = text.lines().last().unwrap_or("");
+        let what = last.rsplit("ok: ").next().unwrap_or(last);
+        return Ok(format!(
+            "post-merge: {head}: {name} PASS in {secs} s ({what}, spec 004 {fr})"
+        ));
+    }
+    let why = String::from_utf8_lossy(&out.stderr);
+    let why = why
+        .split_once("error: ")
+        .map_or(why.trim(), |(_, w)| w.trim());
+    let late = if in_time { "" } else { "killed; " };
+    Err(format!(
+        "post-merge: {head}: {name} FAIL in {secs} s: {late}{} (spec 004 {fr})",
+        slean_oracle::slean::truncate(why, 1200)
+    ))
+}
+
+/// The Lake check's line from its output (` 7. <what> ok` or `WRONG` a step): PASS only when every
+/// step printed is right and the check ran to its end.
+fn lake_line(
+    head: &str,
+    secs: u64,
+    text: &str,
+    succeeded: bool,
+    in_time: bool,
+    last: &str,
+) -> Result<String, String> {
+    let steps: Vec<(&str, bool)> = text
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let (k, _) = l.split_once(". ")?;
+            k.parse::<u32>().ok()?;
+            match l.rsplit(' ').next()? {
+                "ok" => Some((k, true)),
+                "WRONG" => Some((k, false)),
+                _ => None,
+            }
+        })
+        .collect();
+    let wrong: Vec<&str> = steps
+        .iter()
+        .filter(|(_, ok)| !ok)
+        .map(|(k, _)| *k)
+        .collect();
+    let fail = |why: String| {
+        Err(format!(
+            "post-merge: {head}: lake FAIL in {secs} s: {why} (lake-slean-check, spec 004 FR75)"
+        ))
+    };
+    if !in_time {
+        fail(format!(
+            "killed after step {}",
+            steps.last().map_or("none", |s| s.0)
+        ))
+    } else if !wrong.is_empty() {
+        fail(format!(
+            "{} of {} steps wrong: {}",
+            wrong.len(),
+            steps.len(),
+            wrong.join(", ")
+        ))
+    } else if !succeeded || steps.is_empty() {
+        fail(format!(
+            "it stopped after step {}: {last}",
+            steps.last().map_or("none", |s| s.0)
+        ))
+    } else {
+        Ok(format!(
+            "post-merge: {head}: lake PASS in {secs} s ({} steps as stock Lake's, spec 004 FR75)",
+            steps.len()
+        ))
+    }
+}
+
+/// spec 004 FR68 (correctness first, spec 006 FR16): the cycle's soundness checks, with its toolchain
+/// (beside every crate's tests, [`crates_check`]): the adversarial soundness corpus, the
+/// differential soundness fuzzers against stock Lean, the kernel's (`oracle kernel-fuzz`) on cases of
+/// this commit's own, the ownership checker on the IR slean lowers
+/// (spec 048 FR3), the kernel on stock Lean's exports of `Init`,
+/// `Std` and Mathlib, and the commands reused after an edit ([`reuse_runs`]); its line, failing on
+/// any red part.
+fn soundness_check(root: &Path, head: &str) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    // The corpora take `target/slean-toolchain`, which a failed build leaves as it was.
+    crate::tcb::toolchain(root, false)?;
+    let ran = |r: Result<bool, String>| match r {
+        Ok(true) => Ok("OK".into()),
+        Ok(false) => Err("red, see above".into()),
+        Err(e) => Err(e),
+    };
+    let oracle = |corpus: &str| ran(xtask(root, &["oracle", corpus]));
+    // Other cases every cycle (spec 040 FR100): the first one's number is the commit's.
+    let first = u64::from_str_radix(head.get(..10).unwrap_or(head), 16).unwrap_or(1);
+    let kernel_fuzz = || {
+        let first = first.to_string();
+        xtask(
+            root,
+            &["oracle", "kernel-fuzz", "--seed", &first, "--cases", "4000"],
+        )
+    };
+    let parts = [
+        ("soundness-corpus", oracle("soundness-corpus")),
+        ("soundness-fuzz", oracle("soundness-fuzz")),
+        ("kernel-fuzz", ran(kernel_fuzz())),
+        ("ir-ownership", oracle("ir-ownership")),
+        ("stock Lean's exports", crate::tcb::exports(root, true)),
+        ("the commands an edit reuses", reuse_check(root)),
+    ];
+    soundness_line(head, t.elapsed().as_secs(), &parts)
+}
+
+/// The soundness check's line: PASS with what each part checked, or FAIL with what each red one
+/// reported.
+fn soundness_line(
+    head: &str,
+    secs: u64,
+    parts: &[(&str, Result<String, String>)],
+) -> Result<String, String> {
+    let said = |red: bool| {
+        parts
+            .iter()
+            .filter(|(_, r)| r.is_err() == red)
+            .map(|(name, r)| match r {
+                Ok(what) | Err(what) => format!("{name}: {what}"),
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
+    };
+    let red = said(true);
+    if red.is_empty() {
+        Ok(format!(
+            "post-merge: {head}: soundness PASS in {secs} s ({}; spec 004 FR68)",
+            said(false)
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: soundness FAIL in {secs} s: {red} (spec 004 FR68)"
+        ))
+    }
+}
+
+/// spec 004 FR63: the programs aot-bench's report could not run (its `<file>: error: …` lines).
+pub fn aot_failures(report: &str) -> Vec<String> {
+    let mut v: Vec<String> = report
+        .lines()
+        .filter_map(|l| l.split_once(": error: "))
+        .map(|(f, _)| f.trim().to_string())
+        .filter(|f| f.ends_with(".lean") && !f.contains(' '))
+        .collect();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// spec 004 FR62: the cycle's multi-session stress: `cargo xtask session-stress` (spec 044 FR31:
+/// a generated package of 144 modules built module by module, then three times in one
+/// `lake build` at 48 threads, every module's outputs identical across all four builds) with the
+/// cycle's toolchain, or with `tsan` its ThreadSanitizer form (`--tsan`: an instrumented `slean`
+/// built with the nightly the box holds, two rounds at 48 threads, no report outside its
+/// suppressions); its line, failing when the stress fails (its builds' logs and the sanitizer's
+/// reports are kept in target/session-stress).
+fn session_stress_check(root: &Path, head: &str, tsan: bool) -> Result<String, String> {
+    let t = std::time::Instant::now();
+    let (args, what, held): (&[&str], &str, &str) = if tsan {
+        (
+            &["session-stress", "--tsan"],
+            "session-stress --tsan",
+            "every module's outputs identical and no ThreadSanitizer report",
+        )
+    } else {
+        (
+            &["session-stress"],
+            "session-stress",
+            "every module's outputs identical across the solo and the parallel builds",
+        )
+    };
+    let ok = xtask(root, args)?;
+    let secs = t.elapsed().as_secs();
+    if ok {
+        Ok(format!(
+            "post-merge: {head}: {what} PASS in {secs} s (spec 044 FR31: {held})"
+        ))
+    } else {
+        Err(format!(
+            "post-merge: {head}: {what} FAIL in {secs} s (spec 044 FR31; the builds' logs and reports are kept in target/session-stress)"
+        ))
+    }
 }
 
 /// spec 004 FR61: the cycle's heartbeat-ratio check: the oracle's heartbeats corpus (its sample of
@@ -923,6 +1429,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!("post-merge: main is still {head}; nothing to run");
         return Ok(());
     }
+    if let Some(caches) = slean_base::cache_root() {
+        forget_earlier_slean(&caches)?;
+    }
     let t0 = std::time::Instant::now();
     let save = |s: &State| {
         if let Some(d) = state_path().parent() {
@@ -941,6 +1450,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // This run's own report: the shared reports directory also holds every other gate's on the box.
     let report = state_path().with_file_name("post-merge-lean-tests.json");
     let report_s = report.to_string_lossy().to_string();
+    let last_report = Report::read(&report).ok();
     // A gate that stops before writing its report (a startup check) leaves no stale one behind
     // (Dec 14: cycle 90 read the previous cycle's report after its startup check failed).
     let _ = std::fs::remove_file(&report);
@@ -1192,10 +1702,75 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
+    // spec 004 FR62: the multi-session stress (spec 044 FR31) with the cycle's toolchain, then its
+    // ThreadSanitizer form.
+    let stress = if args.iter().any(|a| a == "--no-session-stress") {
+        Ok(String::new())
+    } else {
+        session_stress_check(&root, &head, false)
+    };
+    match &stress {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    let tsan = if args
+        .iter()
+        .any(|a| a == "--no-session-stress" || a == "--no-tsan")
+    {
+        Ok(String::new())
+    } else {
+        session_stress_check(&root, &head, true)
+    };
+    match &tsan {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    // spec 004 FR63: Lean's compile_bench programs built as executables with the cycle's toolchain.
+    let executables = if args.iter().any(|a| a == "--no-executables") {
+        Ok(String::new())
+    } else {
+        executables_check(&root, &head, &mut state)
+    };
+    match &executables {
+        Ok(line) if !line.is_empty() => println!("{line}"),
+        Ok(_) => {}
+        Err(e) => println!("{e}"),
+    }
+    // spec 004 FR68, FR74, FR75: the soundness corpus, fuzzers and exports; every crate's tests;
+    // slean's Lake against stock Lake.
+    type Check = fn(&Path, &str) -> Result<String, String>;
+    let own: [(&str, Check); 5] = [
+        ("--no-soundness", soundness_check),
+        ("--no-crates", crates_check),
+        ("--no-lake", lake_check),
+        ("--no-lake-tests", lake_tests_check),
+        ("--no-mathlib-edits", mathlib_edits_check),
+    ];
+    let own: Vec<Result<String, String>> = own
+        .into_iter()
+        .filter(|(off, _)| !args.iter().any(|a| a == off))
+        .map(|(_, check)| {
+            let r = check(&root, &head);
+            match &r {
+                Ok(line) | Err(line) => println!("{line}"),
+            }
+            r
+        })
+        .collect();
+    // spec 004 FR82: every other check of xtask's and the oracle's, by its table.
+    state.cycles += 1;
+    let mut table = vec![no_slower(&head, "Lean's tests", last_report, &report)];
+    if !args.iter().any(|a| a == "--no-checks") {
+        let due = crate::checks::run_due(&root, &head, state.cycles, &mut state.checks);
+        table.extend(due);
+    }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
         let mm_report_s = mm_report.to_string_lossy().to_string();
+        let last_mm_report = Report::read(&mm_report).ok();
         let _ = std::fs::remove_file(&mm_report);
         let mut mm_args = vec![
             "oracle",
@@ -1218,6 +1793,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             t.elapsed().as_secs(),
             mm_failing.len()
         );
+        table.push(no_slower(&head, "Mathlib", last_mm_report, &mm_report));
         // spec 004 FR6: Mathlib modules failing since its last pass are bisected too, on a few of
         // them (Dec 15: 136 modules' .ilean broke and were bisected by hand).
         let mm_fresh = new_failures(&mm_failing, &state.mathlib_failing);
@@ -1263,10 +1839,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             fresh.len()
         ));
     }
+    for r in own.into_iter().chain(table) {
+        r?;
+    }
     perf?;
     canary?;
     memcheck?;
     heartbeats?;
+    stress?;
+    tsan?;
+    executables?;
     windows?;
     determinism?;
     versions?;
@@ -1609,12 +2191,10 @@ pub const PERF_ITEMS: &[&str] = &[
     "mathlib/tactics",
 ];
 
-/// spec 004 FR6: the measured runs' environment: the JIT and the parallel kernel off, so each
-/// item does the same work in every run (Dec 14, one build, four runs each: with them, core/grind
-/// counted 31.07 or 33.67 G and core/structural 69.0 or 80.6-83.2 G, as the JIT's background
-/// compiles and the kernel threads' interleaving fell; without them, 31.06-31.07 G and 68.97-68.98
-/// G). Changing it starts a new baseline.
-pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"];
+/// spec 004 FR6: the measured runs' environment: the JIT off, so each item does the same work in
+/// every run (Dec 14, one build, four runs each: core/grind counted 31.07 or 33.67 G as the JIT's
+/// background compiles fell; without it, 31.06-31.07 G). Changing it starts a new baseline.
+pub const PERF_ENV: &[&str] = &["SLEAN_JIT=0"];
 
 /// spec 004 FR6: rounds per item, the best kept: a run that read its files from disk (more than
 /// 100 major faults) gives no measure, and on a busy box the first run of mathlib/startup often
@@ -2313,15 +2893,12 @@ mod tests {
         assert_eq!(best["a"], (1001, 900));
     }
 
-    /// spec 004 FR6: the measured runs keep the JIT and the parallel kernel off, a baseline
-    /// carries the environment it was measured in, and one measured otherwise is not compared
-    /// with (positive control: the same environment is).
+    /// spec 004 FR6: the measured runs keep the JIT off, a baseline carries the environment it was
+    /// measured in, and one measured otherwise is not compared with (positive control: the same
+    /// environment is).
     #[test]
     fn perf_baselines_are_kept_per_environment() {
-        assert_eq!(
-            super::PERF_ENV,
-            ["SLEAN_JIT=0", "SLEAN_TUNE=par-kernel-workers=0"]
-        );
+        assert_eq!(super::PERF_ENV, ["SLEAN_JIT=0"]);
         assert_eq!(super::PERF_RUNS, "2");
         let env = super::PERF_ENV.join(" ");
         let base = super::PerfBase {
@@ -2745,6 +3322,19 @@ mod tests {
         assert_eq!(super::bisect_base(&super::State::default()), None);
     }
 
+    /// spec 004 FR63: the executables check reads the programs aot-bench could not run from its
+    /// report's `<file>: error:` lines, once each; measured programs, the header, an error's
+    /// continuation lines and the summary are none of them (positive controls).
+    #[test]
+    fn the_executables_check_reads_the_programs_that_did_not_run() {
+        let report = "benchmark                       lean (s)   slean (s)    ratio\nbinarytrees.lean                   1.250       1.310    1.048\nselect.lean: error: slean: exit status: 139\n  Segmentation fault\nsigmaIterator.lean: error: slean: unexpected output at the test size:\nerror: something else\ngeomean slean/lean over 1 programs: 1.048 (2 not measured)\n";
+        assert_eq!(
+            super::aot_failures(report),
+            vec!["select.lean".to_string(), "sigmaIterator.lean".to_string()]
+        );
+        assert!(super::aot_failures("binarytrees.lean   1.2   1.3   1.04\n").is_empty());
+    }
+
     /// spec 004 FR61: the heartbeat-ratio check fails on the files a heartbeats report fails for
     /// spec 040 FR90, each named with its first command over twice Lean's; a file failing for
     /// another reason, a timeout and a pass are not among them (positive controls).
@@ -2761,6 +3351,144 @@ mod tests {
             vec!["tests/elab/a.lean: line 3 `instance`: slean 9000, Lean 100 (×90.0)".to_string()]
         );
         assert_eq!(super::failing_in(&v).len(), 3);
+    }
+
+    /// spec 004 FR68, spec 043 FR5: every cycle runs the scenarios of commands reused after an edit:
+    /// a loaded snapshot's, the language server's against a fresh server and against stock Lean,
+    /// and those below `#print axioms` with the proof cache and with the packs off; every file they
+    /// name is in the repository.
+    #[test]
+    fn every_cycle_checks_the_commands_an_edit_reuses() {
+        let root = crate::util::repo_root();
+        let runs = super::reuse_runs(&root, std::path::Path::new("/stock/bin/lean"));
+        assert_eq!(runs[0].1, ["incr-check"]);
+        let has = |i: usize, a: &str| runs[i].1.iter().any(|x| x == a);
+        assert!(has(1, "--compare") && has(1, "--hovers"));
+        assert!(has(2, "--reference") && has(2, "/stock/bin/lean"));
+        assert!(has(3, "SLEAN_PROOF_CACHE=0") && has(4, "SLEAN_PACK=0"));
+        for (name, args) in &runs[1..] {
+            let files: Vec<_> = args.iter().filter(|a| a.starts_with('/')).collect();
+            let files: Vec<_> = files.iter().filter(|a| !a.starts_with("/stock")).collect();
+            assert!(!files.is_empty(), "{name}");
+            assert!(
+                files.iter().all(|f| Path::new(f).exists()),
+                "{name}: {files:?}"
+            );
+        }
+    }
+
+    /// spec 004 FR68: a cycle's soundness check passes when its parts pass, saying what each
+    /// checked, and fails with what each red part reported otherwise, naming no green one.
+    #[test]
+    fn a_red_soundness_part_fails_the_cycle() {
+        let mut parts = [
+            ("soundness-corpus", Ok("OK".to_string())),
+            ("soundness-fuzz", Ok("OK".to_string())),
+            (
+                "stock Lean's exports",
+                Ok("Init (58547 declarations)".to_string()),
+            ),
+        ];
+        let pass = super::soundness_line("abc", 9, &parts).unwrap();
+        assert!(
+            pass.contains("soundness PASS in 9 s") && pass.contains("58547 declarations"),
+            "{pass}"
+        );
+        parts[1].1 = Err("red, see above".into());
+        parts[2].1 = Err("Std on 1 thread(s): did not finish".into());
+        let fail = super::soundness_line("abc", 9, &parts).unwrap_err();
+        assert!(
+            fail.contains(
+                "soundness FAIL in 9 s: soundness-fuzz: red, see above; stock Lean's exports: Std"
+            ),
+            "{fail}"
+        );
+        assert!(!fail.contains("soundness-corpus"), "{fail}");
+    }
+
+    /// spec 004 FR81: a cycle starts without an earlier slean's caches, directories and records of
+    /// validated files; the cores and files that are no cache's stay.
+    #[test]
+    fn a_cycle_forgets_what_an_earlier_slean_cached() {
+        let root = std::env::temp_dir().join(format!("slean-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in [
+            "dev-core/k",
+            "lake-config/k",
+            "module-summaries",
+            "lean-src",
+        ] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        for f in [
+            "olean-validated-v4.00",
+            "olean-validated-v4.00.idx",
+            "lander-hold.txt",
+        ] {
+            std::fs::write(root.join(f), "x").unwrap();
+        }
+        super::forget_earlier_slean(&root).unwrap();
+        let left = std::fs::read_dir(&root).unwrap().flatten();
+        let mut left: Vec<_> = left.map(|e| e.file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["dev-core", "lander-hold.txt", "lean-src"]);
+        assert!(root.join("dev-core/k").is_dir());
+        let _ = std::fs::remove_dir_all(&root);
+        super::forget_earlier_slean(&root).unwrap();
+    }
+
+    /// spec 004 FR74: the crates check passes when every crate's tests do, counting them, and names
+    /// each red crate with what it said, a crate whose tests do not build among them; no crate at all
+    /// is no pass.
+    #[test]
+    fn a_crate_whose_tests_do_not_build_fails_the_cycle() {
+        let ok = |c: &str, n: u64| (c.to_string(), Ok(n));
+        let red = |c: &str, e: &str| (c.to_string(), Err(e.to_string()));
+        let pass = super::crates_line("abc", 9, &[ok("a", 3), ok("b", 0)]).unwrap();
+        assert!(
+            pass.contains("crates PASS in 9 s (3 tests of 2 crates"),
+            "{pass}"
+        );
+        let all = [
+            ok("a", 3),
+            red(
+                "b",
+                "the tests did not build or run\n  (the whole output: x)",
+            ),
+            red("c", "tests failed:\n  test t ... FAILED"),
+        ];
+        let fail = super::crates_line("abc", 9, &all).unwrap_err();
+        for part in [
+            "2 of 3 crates",
+            "b (the tests did not build",
+            "c (tests failed: test t ... FAILED)",
+        ] {
+            assert!(fail.contains(part), "{part}: {fail}");
+        }
+        assert!(super::crates_line("abc", 9, &[]).is_err());
+    }
+
+    /// spec 004 FR75: the Lake check passes when every step is as stock Lake's, and fails naming the
+    /// wrong steps, or the last one reached when it stopped or was killed.
+    #[test]
+    fn a_wrong_lake_step_fails_the_cycle() {
+        let good = " 1. first builds   ok\n 2. a no-op build  ok\nupdated 3. files\n";
+        let line = |text: &str, ok: bool, in_time: bool| {
+            super::lake_line("abc", 9, text, ok, in_time, "error: x")
+        };
+        let pass = line(good, true, true).unwrap();
+        assert!(pass.contains("lake PASS in 9 s (2 steps"), "{pass}");
+        let wrong = format!("{good} 3. replays        WRONG\n 4. archives ok\n");
+        let fail = line(&wrong, false, true).unwrap_err();
+        assert!(fail.contains("1 of 4 steps wrong: 3 "), "{fail}");
+        let stopped = line(good, false, true).unwrap_err();
+        assert!(
+            stopped.contains("stopped after step 2: error: x"),
+            "{stopped}"
+        );
+        let killed = line(good, false, false).unwrap_err();
+        assert!(killed.contains("killed after step 2"), "{killed}");
+        assert!(line("", true, true).is_err());
     }
 
     /// spec 004 FR59: a cycle checks the two fixed files first, then six consecutive files from where

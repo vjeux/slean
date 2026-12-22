@@ -137,7 +137,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         let bin = match a.slean {
             Some(p) => p,
-            None => build_slean()?,
+            None => build_slean(&[])?,
         };
         // `--slean-env KEY=VALUE`: measured with that environment (e.g. SLEAN_JIT=0).
         let env = a
@@ -194,6 +194,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             exclude: scoped(&a.exclude, name),
             busy_ok: true,
             selection: None,
+            shard: None,
+            seed: None,
         };
         for i in c.prepare(&ctx, &opts)?.items {
             let mode = i.mode();
@@ -294,10 +296,10 @@ mod tests {
         assert!(MEASURED_ENV.contains(&("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")));
     }
 
-    /// spec 004 FR44: no hostname or home path anywhere under perf/, whose results the gates
-    /// write and commit.
+    /// spec 004 FR44: no home path anywhere under perf/, whose results the gates write and commit (a
+    /// machine's name is refused with every other, spec 004 FR72).
     #[test]
-    fn perf_results_have_no_hostnames_or_home_paths() {
+    fn perf_results_have_no_home_paths() {
         let perf = repo_root().join("perf");
         let mut files = vec![];
         crate::util::walk(&perf, &mut files);
@@ -307,11 +309,6 @@ mod tests {
             let Ok(text) = std::fs::read_to_string(f) else {
                 continue;
             };
-            for needle in crate::lander::INTERNAL_NEEDLES {
-                if text.contains(needle) {
-                    bad.push(format!("{}: contains {needle:?}", f.display()));
-                }
-            }
             // A home path in its short form (`~/work/…`); the tools' own dot directories
             // (`~/.cache/slean-oracle/…`, named in reports) are no one's.
             if text

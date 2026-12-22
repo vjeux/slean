@@ -11,6 +11,7 @@
 
 use crate::monad::{AbiArgs, FromArgs, MonadHandle};
 use crate::obj::{Obj, Value};
+use slean_base::sync::OnceLock;
 use slean_rt::lean::{
     lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
     lean_apply_4, lean_apply_m, lean_box, lean_closure_set, lean_ctor_get, lean_ctor_set,
@@ -18,7 +19,6 @@ use slean_rt::lean::{
     lean_register_external_class, lean_unbox,
 };
 use std::ffi::c_void;
-use std::sync::OnceLock;
 
 /// A Lean closure value: a function, or a monadic action awaiting its context arguments.
 #[repr(transparent)]
@@ -66,6 +66,20 @@ fn class() -> *mut lean_external_class {
         .0
 }
 
+/// Whether `o` is the external object that holds a Rust closure's boxed function (the first fixed
+/// argument of [`Closure::from_fn_with`]'s closures): an `Fn` shared across threads, which nothing
+/// changes once made, its Lean values being the closure's other fixed arguments (spec 044 FR19: a
+/// base's walk passes over it). A thread-local closure's ([`Closure::from_fn_local`]) is not one.
+#[inline]
+pub fn is_function_box(o: &Obj) -> bool {
+    if o.tag() != Some(slean_rt::lean::LeanExternal) {
+        return false;
+    }
+    // SAFETY: `o` is a live external object (its tag): its class is the word after its header.
+    let cls = unsafe { (*(o.addr() as *const slean_rt::lean::lean_external_object)).m_class };
+    cls == class()
+}
+
 /// The external class of a thread-local closure ([`Closure::from_fn_local`]): its boxed function
 /// may hold Lean values that `lean_mark_mt` and `lean_mark_persistent` cannot reach, so reaching
 /// it (the closure about to cross threads, or to be made persistent) aborts instead of letting
@@ -78,11 +92,10 @@ fn local_class() -> *mut lean_external_class {
     unsafe impl Sync for Class {}
     static CLASS: OnceLock<Class> = OnceLock::new();
     unsafe extern "C-unwind" fn foreach(_: *mut c_void, _: *mut lean_object) {
-        eprintln!(
+        slean_base::panic::abort_with(
             "slean: a thread-local Rust closure (Closure::from_fn_local) was marked multi-threaded \
-             or persistent; capture its Lean values through Closure::from_fn_with (spec 003 FR13)"
-        );
-        std::process::abort()
+             or persistent; capture its Lean values through Closure::from_fn_with (spec 003 FR13)",
+        )
     }
     CLASS
         .get_or_init(|| Class(lean_register_external_class(Some(finalize), Some(foreach))))
@@ -212,6 +225,7 @@ macro_rules! zst_trampolines {
 /// start): the addresses are taken once, sorted, and an address outside their range is answered
 /// with two comparisons (the oracle, Dec 18: an array of fourteen addresses built at each call
 /// cost 13 M instructions of every `lean` start).
+#[inline]
 pub fn is_unboxed_trampoline(fun: usize) -> bool {
     let (sorted, lo, hi) = unboxed_trampolines();
     fun >= *lo && fun <= *hi && sorted.binary_search(&fun).is_ok()
@@ -302,10 +316,12 @@ impl Closure {
         // entry's contract holds: `F` is zero-sized without drop glue (checked above), and its
         // value was forgotten.
         unsafe {
+            // fits: `zst_fits` allows 14 captures and arguments
             let c = lean_alloc_closure(fun as *mut c_void, (n + arity + 2) as u32, (n + 2) as u32);
             lean_closure_set(c, 0, lean_box(entry));
             lean_closure_set(c, 1, lean_box(n));
             for (i, o) in captures.enumerate() {
+                // fits: at most 14 captures
                 lean_closure_set(c, (i + 2) as u32, o.into_raw());
             }
             Closure(Obj::from_raw(c))
@@ -356,11 +372,13 @@ impl Closure {
             let ext = lean_alloc_external(cls, Box::into_raw(Box::new(f)) as *mut c_void);
             let c = lean_alloc_closure(
                 fun as *mut c_void,
+                // fits: at most 15 captures and arguments (checked above)
                 (fixed + arity + 1) as u32,
                 (fixed + 1) as u32,
             );
             lean_closure_set(c, 0, ext);
             for (i, o) in captures.into_iter().enumerate() {
+                // fits: at most 15 captures (checked above)
                 lean_closure_set(c, (i + 1) as u32, o.into_raw());
             }
             Closure(Obj::from_raw(c))
@@ -522,6 +540,7 @@ impl Closure {
         // An array's loop unrolls into its stores: the checks fold away, as nothing takes the
         // counters' addresses (the panics are out of line).
         unsafe {
+            // fits: below `arity`, a `u32` (checked above)
             let c = lean_alloc_closure(fun as *mut c_void, arity, n as u32);
             let mut set = 0;
             for a in fixed {
@@ -560,7 +579,9 @@ impl Closure {
 
     /// `f args` in a monad: the closure applied to the owned `args`, the handle's context
     /// arguments and the world; the `EST.Out` decoded (`Err` is the monad's exception).
-    pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
+    pub fn call<M: MonadHandle>(&self, m: &mut M, mut args: Vec<Obj>) -> Result<Obj, Obj> {
+        // spec 003 FR27: what Lean's code gets has its fields filled.
+        let _leans = crate::states::calling(&self.0, m, &mut args);
         let mut a = AbiArgs::new();
         m.push_args(&mut a);
         let a_slice = a.as_slice();
@@ -597,6 +618,7 @@ impl Closure {
         let r = unsafe {
             Obj::from_raw(lean_apply_m(
                 self.0.clone().into_raw(),
+                // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
             ))
@@ -622,6 +644,7 @@ impl Closure {
         unsafe {
             Obj::from_raw(lean_apply_m(
                 self.0.clone().into_raw(),
+                // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
             ))
@@ -629,12 +652,14 @@ impl Closure {
     }
 
     /// `f a`, allocating no argument vector (`lean_apply_1`).
+    #[inline]
     pub fn apply1(&self, a: Obj) -> Obj {
         // SAFETY: `lean_apply_1` consumes the closure reference and the argument.
         unsafe { Obj::from_raw(lean_apply_1(self.0.clone().into_raw(), a.into_raw())) }
     }
 
     /// `f a b` (`lean_apply_2`).
+    #[inline]
     pub fn apply2(&self, a: Obj, b: Obj) -> Obj {
         // SAFETY: `lean_apply_2` consumes the closure reference and the arguments.
         unsafe {
@@ -646,7 +671,18 @@ impl Closure {
         }
     }
 
+    /// `f a b` (`lean_apply_2`), this reference to the closure consumed: a caller done with it
+    /// saves the increment and the decrement of its reference count around the application, as
+    /// compiled Lean passes an owned closure on.
+    #[inline]
+    pub fn into_apply2(self, a: Obj, b: Obj) -> Obj {
+        // SAFETY: `lean_apply_2` consumes the closure reference (this handle's, given up) and the
+        // arguments.
+        unsafe { Obj::from_raw(lean_apply_2(self.0.into_raw(), a.into_raw(), b.into_raw())) }
+    }
+
     /// `f a b c` (`lean_apply_3`).
+    #[inline]
     pub fn apply3(&self, a: Obj, b: Obj, c: Obj) -> Obj {
         // SAFETY: `lean_apply_3` consumes the closure reference and the arguments.
         unsafe {
@@ -659,7 +695,23 @@ impl Closure {
         }
     }
 
+    /// `f a b c` (`lean_apply_3`), this reference to the closure consumed ([`Closure::into_apply2`]).
+    #[inline]
+    pub fn into_apply3(self, a: Obj, b: Obj, c: Obj) -> Obj {
+        // SAFETY: `lean_apply_3` consumes the closure reference (this handle's, given up) and the
+        // arguments.
+        unsafe {
+            Obj::from_raw(lean_apply_3(
+                self.0.into_raw(),
+                a.into_raw(),
+                b.into_raw(),
+                c.into_raw(),
+            ))
+        }
+    }
+
     /// `f a b c d` (`lean_apply_4`).
+    #[inline]
     pub fn apply4(&self, a: Obj, b: Obj, c: Obj, d: Obj) -> Obj {
         // SAFETY: `lean_apply_4` consumes the closure reference and the arguments.
         unsafe {
@@ -705,6 +757,7 @@ pub fn est_out(r: Result<Obj, Obj>) -> Obj {
 
 /// Decodes an `EStateM.Result` (`ok [value, state]`, tag 0, or `error [exception, state]`, tag 1;
 /// spec 016): the value or exception, and the next state.
+#[inline]
 pub fn decode_estate_result(r: Obj) -> (Result<Obj, Obj>, Obj) {
     let c = r.ctor().expect("EStateM.Result: a constructor object");
     assert!(
@@ -747,8 +800,9 @@ fn abort_on_panic(e: Box<dyn std::any::Any + Send>) -> ! {
         .map(|s| s.to_string())
         .or_else(|| e.downcast_ref::<String>().cloned())
         .unwrap_or_else(|| "a non-string panic payload".to_string());
-    eprintln!("slean: a Rust panic reached compiled Lean code through a closure: {msg}");
-    std::process::abort()
+    slean_base::panic::abort_with(&format!(
+        "slean: a Rust panic reached compiled Lean code through a closure: {msg}"
+    ))
 }
 
 /// A monadic closure's own arguments split as its function takes them: the own arguments, the
@@ -777,6 +831,10 @@ fn monadic_call<M: MonadFamily>(
     let r = f(&mut m, caps, own);
     drop(m);
     drop(ctx);
+    // spec 003 FR27: an answer to Lean's code has its fields filled.
+    if <M::Handle<'static> as MonadHandle>::CARRIES {
+        return est_out(r.map(crate::states::answer));
+    }
     est_out(r)
 }
 

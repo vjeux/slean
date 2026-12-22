@@ -135,22 +135,6 @@ pub(crate) fn array_repr(reprs: Vec<Format>) -> Format {
     )
 }
 
-/// `withoutModifyingEnv x` in `MetaM` (`withEnv (← getEnv).unlockAsync x`): `x` on the unlocked
-/// environment, the saved one restored afterwards, also on error. MetaM's `setEnv` resets the
-/// `MetaM` cache too.
-pub(crate) fn without_modifying_env<R>(
-    m: &mut MetaM<'_>,
-    x: impl FnOnce(&mut MetaM<'_>) -> Res<R>,
-) -> Res<R> {
-    use crate::core::rt::core_m::CoreOps;
-    let saved = m.inner().env();
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    crate::meta::imports::meta_modify_env(m, |_| unlocked);
-    let r = x(m);
-    crate::meta::imports::meta_modify_env(m, |_| saved);
-    r
-}
-
 /// `mkFreshFVarId` in `CoreM` (`{ name := ← mkFreshId }`: the name generator's current name,
 /// the generator advanced).
 pub(crate) fn core_mk_fresh_fvar_id(

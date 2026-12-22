@@ -8,44 +8,12 @@ use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::kv_map::KVMap;
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi as _};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
 /// `isCompilerRelevantMData _mdata`: no `MData` is preserved yet.
 pub fn is_compiler_relevant_mdata(_mdata: &KVMap) -> bool {
     false
-}
-
-/// `isLcCast? e`: the cast argument of an `lcCast` application.
-pub fn is_lc_cast_q(e: &Expr) -> Option<Expr> {
-    // `e.isAppOfArity ``lcCast 3`.
-    let mut args = 0usize;
-    let mut f = e;
-    while let ExprView::App { r#fn, .. } = f.view() {
-        args += 1;
-        f = r#fn;
-    }
-    let ExprView::Const { decl_name, .. } = f.view() else {
-        return None;
-    };
-    if args != 3 || !is_simple(decl_name, "lcCast") {
-        return None;
-    }
-    match e.view() {
-        ExprView::App { arg, .. } => Some(arg.clone()),
-        _ => None,
-    }
-}
-
-/// `n == .str .anonymous s`.
-fn is_simple(n: &Name, s: &str) -> bool {
-    match n.view() {
-        NameView::Str { pre, str } => {
-            matches!(pre.view(), NameView::Anonymous) && str.as_str() == s
-        }
-        _ => false,
-    }
 }
 
 /// `getCtorArity? declName`: `numParams + numFields` of a constructor.
@@ -111,16 +79,7 @@ pub mod entries {
     pub fn is_compiler_relevant_mdata(mdata: &KVMap) -> bool {
         super::is_compiler_relevant_mdata(mdata)
     }
-    /// `isLcCast?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isLcCast?", boxed)]
-    pub fn is_lc_cast_q(e: &Expr) -> lean_types::Option<Expr> {
-        match super::is_lc_cast_q(e) {
-            Some(a) => lean_types::Option::some(a),
-            None => lean_types::Option::none(),
-        }
-    }
     /// `getCtorArity?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.getCtorArity?", boxed)]
     pub fn get_ctor_arity_q(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -139,7 +98,6 @@ pub mod entries {
         super::builtin_runtime_types()
     }
     /// `isRuntimeBuiltinType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isRuntimeBuiltinType", boxed)]
     pub fn is_runtime_builtin_type(decl_name: &Name) -> bool {
         super::is_runtime_builtin_type(decl_name)
     }

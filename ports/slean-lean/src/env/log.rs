@@ -22,7 +22,6 @@ fn field(mlog: &MonadLog<Obj>, i: usize) -> Obj {
 }
 
 /// `getRefPos : m String.Pos.Raw`: `(← getRef).getPos?.getD 0`.
-#[lean_obj::lean_export("Lean.getRefPos", erased = [0], red_arg(x1, x2))]
 pub fn get_ref_pos(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
     let d = Dict::new(&monad);
     d.bind_with(field(&mlog, 1), vec![d.inst()], |c, r| {
@@ -35,27 +34,7 @@ pub fn get_ref_pos(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
     })
 }
 
-/// `getRefPosition : m Position`: `(← getFileMap).toPosition (← getRefPos)`.
-#[lean_obj::lean_export("Lean.getRefPosition", erased = [0], red_arg(x1, x2))]
-pub fn get_ref_position(monad: Monad<Obj>, mlog: MonadLog<Obj>) -> Obj {
-    let d = Dict::new(&monad);
-    let caps = vec![d.inst(), mlog.clone().into_obj()];
-    d.bind_with(field(&mlog, 0), caps, |c, fm| {
-        let d = Dict::of(&c[0]);
-        let pos = get_ref_pos(
-            Monad::from_obj(c[0].clone()),
-            MonadLog::from_obj(c[1].clone()),
-        );
-        d.bind_with(pos, vec![d.inst(), fm], |c, p| {
-            let fm = lean_types::lean::data::position::FileMap::from_obj(c[1].clone());
-            let p = crate::data::data::position::to_position(fm, &PosRaw::from_obj(p));
-            Dict::of(&c[0]).pure(p.into_obj())
-        })
-    })
-}
-
 /// `logInfoAt ref msgData`: `logAt ref msgData .information`.
-#[lean_obj::lean_export("Lean.logInfoAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_info_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -77,29 +56,7 @@ pub fn log_info_at(
     )
 }
 
-/// `logUnknownDecl declName`: `logError m!"unknown declaration '{declName}'"`.
-#[lean_obj::lean_export("Lean.logUnknownDecl", erased = [0], red_arg(x1, x2, x3, x4, x5))]
-pub fn log_unknown_decl(
-    monad: Monad<Obj>,
-    mlog: MonadLog<Obj>,
-    ctx: AddMessageContext<Obj>,
-    opts: MonadOptions<Obj>,
-    decl_name: Name,
-) -> Obj {
-    let msg = MessageData::compose(
-        MessageData::compose(
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "unknown declaration '",
-            )),
-            crate::data::vocab::message::message_of_name(decl_name),
-        ),
-        crate::data::vocab::message_format::string_to_message_data_port(LString::new("'")),
-    );
-    crate::env::log::log_error(monad, mlog, ctx, opts, msg)
-}
-
 /// `logWarning msgData`: `log msgData .warning`.
-#[lean_obj::lean_export("Lean.logWarning", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_warning(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -120,7 +77,6 @@ pub fn log_warning(
 }
 
 /// `logError msgData`: `log msgData .error`.
-#[lean_obj::lean_export("Lean.logError", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_error(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -140,7 +96,6 @@ pub fn log_error(
 }
 
 /// `logInfo msgData`: `log msgData .information`.
-#[lean_obj::lean_export("Lean.logInfo", erased = [0], red_arg(x1, x2, x3, x4, x5))]
 pub fn log_info(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -160,7 +115,6 @@ pub fn log_info(
 }
 
 /// `logWarningAt ref msgData`: `logAt ref msgData .warning`.
-#[lean_obj::lean_export("Lean.logWarningAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_warning_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -182,7 +136,6 @@ pub fn log_warning_at(
 }
 
 /// `logErrorAt ref msgData`: `logAt ref msgData .error`.
-#[lean_obj::lean_export("Lean.logErrorAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn log_error_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -203,98 +156,6 @@ pub fn log_error_at(
     )
 }
 
-/// `logNamedErrorAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .error`.
-#[lean_obj::lean_export("Lean.logNamedErrorAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
-pub fn log_named_error_at(
-    monad: Monad<Obj>,
-    mlog: MonadLog<Obj>,
-    ctx: AddMessageContext<Obj>,
-    opts: MonadOptions<Obj>,
-    r: Syntax,
-    name: Name,
-    msg: MessageData,
-) -> Obj {
-    let msg = crate::data::vocab::message::tag_with_error_name(msg, name);
-    crate::env::log::log_at(
-        monad,
-        mlog,
-        ctx,
-        opts,
-        r,
-        msg,
-        lean_types::lean::message::MessageSeverity::from_repr(2),
-        false,
-    )
-}
-
-/// `logNamedWarningAt ref name msgData`: `logAt ref (msgData.tagWithErrorName name) .warning`.
-#[lean_obj::lean_export("Lean.logNamedWarningAt", erased = [0], red_arg(x1, x2, x3, x4, x5, x6, x7))]
-pub fn log_named_warning_at(
-    monad: Monad<Obj>,
-    mlog: MonadLog<Obj>,
-    ctx: AddMessageContext<Obj>,
-    opts: MonadOptions<Obj>,
-    r: Syntax,
-    name: Name,
-    msg: MessageData,
-) -> Obj {
-    let msg = crate::data::vocab::message::tag_with_error_name(msg, name);
-    crate::env::log::log_at(
-        monad,
-        mlog,
-        ctx,
-        opts,
-        r,
-        msg,
-        lean_types::lean::message::MessageSeverity::from_repr(1),
-        false,
-    )
-}
-
-/// `logNamedError name msgData`: `log (msgData.tagWithErrorName name) .error`.
-#[lean_obj::lean_export("Lean.logNamedError", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
-pub fn log_named_error(
-    monad: Monad<Obj>,
-    mlog: MonadLog<Obj>,
-    ctx: AddMessageContext<Obj>,
-    opts: MonadOptions<Obj>,
-    name: Name,
-    msg: MessageData,
-) -> Obj {
-    let msg = crate::data::vocab::message::tag_with_error_name(msg, name);
-    crate::env::log::log(
-        monad,
-        mlog,
-        ctx,
-        opts,
-        msg,
-        lean_types::lean::message::MessageSeverity::from_repr(2),
-        false,
-    )
-}
-
-/// `logNamedWarning name msgData`: `log (msgData.tagWithErrorName name) .warning`.
-#[lean_obj::lean_export("Lean.logNamedWarning", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
-pub fn log_named_warning(
-    monad: Monad<Obj>,
-    mlog: MonadLog<Obj>,
-    ctx: AddMessageContext<Obj>,
-    opts: MonadOptions<Obj>,
-    name: Name,
-    msg: MessageData,
-) -> Obj {
-    let msg = crate::data::vocab::message::tag_with_error_name(msg, name);
-    crate::env::log::log(
-        monad,
-        mlog,
-        ctx,
-        opts,
-        msg,
-        lean_types::lean::message::MessageSeverity::from_repr(1),
-        false,
-    )
-}
-
 crate::builtin_options! {
     namespace "Lean";
     #[lean_obj::lean_export("_private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4", io, boxed)] init_fn_warning_as_error = "warningAsError": Bool = false,
@@ -307,7 +168,6 @@ crate::builtin_options! {
 /// `addMessageContext msgData.appendDescriptionWidgetIfNamed`, `getFileName`, then
 /// `logMessage`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.logAt", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8), red_arg_boxed, repr(x7 = u8))]
 pub fn log_at(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,
@@ -423,7 +283,6 @@ pub fn log_at(
 
 /// `log msgData severity isSilent` (src/Lean/Log.lean), monad-generic: `logAt (← getRef) msgData
 /// severity isSilent`.
-#[lean_obj::lean_export("Lean.log", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7), red_arg_boxed, repr(x6 = u8))]
 pub fn log(
     monad: Monad<Obj>,
     mlog: MonadLog<Obj>,

@@ -61,6 +61,7 @@ const CALLS: &[(&str, usize)] = &[
     ("dynsym::find", 0),
     ("lookup_symbol", 0),
     ("lookup_native", 0),
+    ("lookup_library", 0),
     ("port::resolve", 0),
     ("register_init_constant", 1),
     ("local_symbols", 1),
@@ -125,14 +126,19 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "the JIT: C symbols of the declarations its IR calls (extern names, boxed wrappers, mangled compiled names), found only where spec 003 FR14 allows",
     ),
     (
+        "engines/slean-ir/src/interp.rs",
+        "lookup_library",
+        "the IR interpreter: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
+    ),
+    (
+        "engines/slean-ir/src/jit/mod.rs",
+        "lookup_library",
+        "the JIT: `lookup_native`'s names, for a function of Lean's own library: found only in slean's own code (spec 015 FR74)",
+    ),
+    (
         "engines/slean-ir/src/jit/aot.rs",
         "lookup_native",
         "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
-    ),
-    (
-        "engines/slean-ir/src/precompile.rs",
-        "lookup_native",
-        "spec 015 FR21: whether slean may call the C function a library's @[extern] names (from its built IR or its source), asked, never called",
     ),
     (
         "engines/slean-ir/src/jit/aot.rs",
@@ -295,8 +301,68 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 040 FR40: fails on a computed-name site that is not a reviewed one ([`DYNAMIC`]).
+/// The reviewed places that join strings with dots ([`joined_names`]): (file suffix, what the text is for).
+const JOINED: &[(&str, &str)] = &[
+    ("engines/slean-driver/src/export.rs", "an error's text"),
+    (
+        "engines/slean-term/src/terms.rs",
+        "`name_to_string`: a message's text, as Lean prints a name without escaping",
+    ),
+    (
+        "ports/slean-lean/src/data/names.rs",
+        "`lean_constant_text`: `None` for a component that holds a dot",
+    ),
+    ("ports/slean-lean/src/elab/app.rs", "a suggestion's `2.2.1`"),
+    (
+        "ports/slean-lean/src/elab/term/term_elab_m.rs",
+        "the raw text of an identifier of a quotation in slean's own code",
+    ),
+    (
+        "ports/slean-lean/src/server/server/completion/completion_collectors.rs",
+        "a completion's text",
+    ),
+];
+
+/// spec 040 FR40: the places that join strings with dots and are not reviewed ([`JOINED`]): the text of a
+/// name's components joined so is another name's text too (`«LT.lt»`, one component, reads as `LT.lt`), and
+/// code that knew a constant by it proved `False`. (A quoted name's text, `` `{} ``, is made of components
+/// already escaped.) So is a text made one component at a time.
+fn joined_names(rel: &str, text: &str) -> Vec<usize> {
+    if JOINED.iter().any(|(f, _)| rel.ends_with(f)) {
+        return Vec::new();
+    }
+    let lines = blank_comments(text);
+    let joins = |l: &str| {
+        l.contains(".join(\".\")") && !l.contains("\"`{}\"")
+            || l.contains("format!(\"{p}.{}\"")
+            || l.contains("format!(\"{}.rec\"")
+    };
+    let found = lines.lines().zip(1..).filter(|(l, _)| joins(l));
+    found.map(|(_, n)| n).collect()
+}
+
+/// spec 040 FR40: fails on a computed-name site that is not a reviewed one ([`DYNAMIC`]), and on a name's
+/// text made by joining its components ([`joined_names`]).
 pub fn check(root: &Path) -> Result<(), String> {
+    let mut joined = Vec::new();
+    for p in rust_files(root) {
+        let rel = p.strip_prefix(root).unwrap_or(&p).display().to_string();
+        let product =
+            rel.contains("/src/") && !rel.contains("slean-oracle") && !rel.contains("slean-fuzz");
+        if product && let Ok(text) = std::fs::read_to_string(&p) {
+            joined.extend(
+                joined_names(&rel, &text)
+                    .into_iter()
+                    .map(|n| format!("  {rel}:{n}\n")),
+            );
+        }
+    }
+    if !joined.is_empty() {
+        return Err(format!(
+            "byname-check: strings joined with dots. If they are a name's components, compare the name, or use the one text that escapes them (`Name`'s `Display` in slean-ir, `name_to_string(n, true)`, `lean_constant_text`): `«LT.lt»` is not `LT.lt`. If they are not, review the place in xtask/src/byname.rs's JOINED (spec 040 FR40):\n{}",
+            joined.concat()
+        ));
+    }
     let (_, dynamic, rec) = scan(root)?;
     let bad: Vec<&Dynamic> = dynamic.iter().filter(|d| d.fed_by.is_empty()).collect();
     if bad.is_empty() && new_recursions(&rec).is_empty() {
@@ -1342,3 +1408,91 @@ fn jit_imports(root: &Path, rows: &mut Vec<Row>) {
         }
     }
 }
+<<<<<<< branch
+||||||| base
+
+#[cfg(test)]
+mod version_arm_tests {
+    use super::blank_non_default_version_arms;
+
+    /// spec 036 FR4, spec 040: version-gated branches compiled out on default v4.36.0 are
+    /// blanked for the self-recursion check while preserving line numbers and v4.36.0's own calls.
+    #[test]
+    fn non_default_version_arms_are_blanked_for_recursion_check() {
+        let src = "\
+fn f() {
+    slean_version::if_ge_4_37! {
+        return v437_orig();
+    }
+    slean_version::if_else_ge_4_37!({
+        v437_held()
+    } else {
+        v436_port()
+    });
+    slean_version::if_else_ge_4_36!({
+        v436_kept()
+    } else {
+        v435_held()
+    });
+}
+";
+        let out = blank_non_default_version_arms(src);
+        assert_eq!(out.lines().count(), src.lines().count());
+        assert!(!out.contains("v437_orig"));
+        assert!(!out.contains("v437_held"));
+        assert!(!out.contains("v435_held"));
+        assert!(out.contains("v436_port"));
+        assert!(out.contains("v436_kept"));
+    }
+}
+=======
+
+#[cfg(test)]
+mod joined_names_tests {
+    use super::joined_names;
+
+    /// spec 040 FR40: a name's components joined with dots are found, but not a quoted name's, a comment's, or
+    /// a reviewed place's.
+    #[test]
+    fn components_joined_with_dots_are_found() {
+        let text = "fn a() { parts.join(\".\") }\n// parts.join(\".\")\nlet l = format!(\"`{}\", ss.join(\".\"));\nSome(format!(\"{p}.{}\", s))\n";
+        assert_eq!(joined_names("engines/slean-ir/src/x.rs", text), [1, 4]);
+        assert!(joined_names("engines/slean-term/src/terms.rs", text).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod version_arm_tests {
+    use super::blank_non_default_version_arms;
+
+    /// spec 036 FR4, spec 040: version-gated branches compiled out on default v4.36.0 are
+    /// blanked for the self-recursion check while preserving line numbers and v4.36.0's own calls.
+    #[test]
+    fn non_default_version_arms_are_blanked_for_recursion_check() {
+        let src = "\
+fn f() {
+    slean_version::if_ge_4_37! {
+        return v437_orig();
+    }
+    slean_version::if_else_ge_4_37!({
+        v437_held()
+    } else {
+        v436_port()
+    });
+    slean_version::if_else_ge_4_36!({
+        v436_kept()
+    } else {
+        v435_held()
+    });
+}
+";
+        let out = blank_non_default_version_arms(src);
+        assert_eq!(out.lines().count(), src.lines().count());
+        assert!(!out.contains("v437_orig"));
+        assert!(!out.contains("v437_held"));
+        assert!(!out.contains("v435_held"));
+        assert!(out.contains("v436_port"));
+        assert!(out.contains("v436_kept"));
+    }
+}
+>>>>>>> main

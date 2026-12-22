@@ -50,12 +50,33 @@ macro_rules! when_undef {
     };
 }
 
-thread_local! {
-    /// The address of a local of the outermost question's frame (0: none running), and the stack
-    /// the question may use below it ([`crate::checker::stack_budget`]): deeper stops with
-    /// `maxRecDepth`'s error, as Lean's recursion would run out of its thread's stack.
-    static STACK_BASE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
-    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+/// `Meta.SavedState` but its caches and postponed constraints: what [`restore_state`] puts back.
+struct SavedState {
+    mctx: crate::Checkpoint,
+    env: usize,
+    zeta_delta: usize,
+    log: usize,
+}
+
+/// `saveState`
+fn save_state<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> SavedState {
+    SavedState {
+        mctx: chk.ctx.mctx().checkpoint(),
+        env: C::env_mark(chk),
+        zeta_delta: chk.zeta_track.as_ref().map_or(0, |z| z.as_slice().len()),
+        log: C::log_mark(chk),
+    }
+}
+
+/// `s.restore`: the metavariables, the environment, the `let` variables noted unfolded
+/// (`zetaDeltaFVarIds`) and the messages logged (`checkExponent`'s warnings) as `s` has them.
+fn restore_state<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: SavedState) {
+    chk.ctx.mctx_mut().rollback(s.mctx);
+    C::env_rollback(chk, s.env);
+    C::log_rollback(chk, s.log);
+    if let Some(z) = &mut chk.zeta_track {
+        z.truncate(s.zeta_delta);
+    }
 }
 
 /// `checkpointDefEq x (mayPostpone := true)` (Lean/Meta/Basic.lean): clears `defEqTrans` and
@@ -69,8 +90,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
     chk.ctx.mctx_mut().def_eq_trans.clear();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
-    let cp = chk.ctx.mctx().checkpoint();
-    let env = C::env_mark(chk);
+    let saved = save_state(chk);
     let r = (|| -> R<bool> {
         if f(chk)? && crate::level::process_postponed(chk, true)? {
             return Ok(true);
@@ -84,18 +104,11 @@ pub(crate) fn check_point<C: ArenaCtx>(
                 .restore_prepend_postponed(saved_postponed);
             Ok(true)
         }
-        Ok(false) => {
-            chk.ctx.mctx_mut().rollback(cp);
+        // `catch ex => s.restore; throw ex`
+        r => {
+            restore_state(chk, saved);
             chk.ctx.mctx_mut().set_postponed(saved_postponed);
-            C::env_rollback(chk, env);
-            Ok(false)
-        }
-        Err(e) => {
-            // `catch ex => s.restore; throw ex`
-            chk.ctx.mctx_mut().rollback(cp);
-            chk.ctx.mctx_mut().set_postponed(saved_postponed);
-            C::env_rollback(chk, env);
-            Err(e)
+            r
         }
     }
 }
@@ -147,36 +160,20 @@ fn full_reduction(mut cfg: Config) -> Config {
     cfg
 }
 
-/// `unfoldDefinition? e`: the value applied to the arguments, `betaRev` with zeta
-/// (`deltaBetaDefinition`).
-pub(crate) fn unfold_definition<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-) -> R<Option<ExprId>> {
+/// `unfoldDefinition? e`.
+pub fn unfold_definition<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     use crate::ctx::Delta;
-    match C::delta(chk, e)? {
+    Ok(match C::delta(chk, e)? {
         // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
         // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).
-        Delta::To(next) => Ok(Some(next)),
-        Delta::Stop => Ok(None),
-        // The kernel's unfolding: the value applied to the arguments, beta-reduced as
-        // `deltaBetaDefinition` does (`betaRev` with `useZeta`).
-        Delta::Kernel => {
-            // The unfolding apart, so that the value applied to the arguments is not built only
-            // to be taken apart again for `betaRev`: its spine is the value's own arguments, then
-            // `e`'s.
-            let (h, args) = match chk.unfold_definition_ctx_parts(e)? {
-                None => return Ok(None),
-                Some(crate::checker::Unfolded::Term(r)) => spine(chk, r),
-                Some(crate::checker::Unfolded::Parts(f, args)) => {
-                    let (h, mut all) = spine(chk, f);
-                    all.extend_from_slice(&args);
-                    (h, all)
-                }
-            };
-            Ok(Some(crate::beta_rev(chk, h, &args, true)))
-        }
-    }
+        Delta::To(next) => Some(next),
+        Delta::Stop => None,
+        // The value beta-reduced at the arguments (`deltaBetaDefinition`: `val.betaRev revArgs`), a
+        // constant's own as it is (`deltaDefinition`).
+        Delta::Kernel => chk
+            .unfold_definition_parts(e)
+            .map(|(f, args)| crate::beta_rev(chk, f, &args, false)),
+    })
 }
 
 /// `whnfCore e`
@@ -207,76 +204,55 @@ fn const_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, V
 /// `isDefEq t s` (`Meta.isExprDefEq`): `resetDefEqPermCaches`, then
 /// `checkpointDefEq (isExprDefEqAux t s)`.
 pub fn is_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    // `withReader (fun ctx => { ctx with defEqCtx? := some { lhs := t, rhs := s, .. } })`
+    let outer = chk.ctx.mctx_mut().def_eq_ctx.replace((t, s));
+    let r = is_def_eq_question(chk, t, s);
+    chk.ctx.mctx_mut().def_eq_ctx = outer;
+    r
+}
+
+/// [`is_def_eq`] as a question of its own: a constraint it postpones names no sides
+/// ([`crate::Postponed::ctx`]), the question's own.
+pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     chk.ctx.mctx_mut().def_eq_perm.clear();
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
 
-/// `Meta.isExprDefEqAux t s`
+/// `Meta.isExprDefEqAux t s`: `isExprDefEqAuxImpl`, a frame of Meta's recursion.
 pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    C::check_heartbeats(chk)?;
-    let d = DEPTH.with(|d| {
-        let v = d.get();
-        d.set(v + 1);
-        v
-    });
-    struct Leave;
-    impl Drop for Leave {
-        fn drop(&mut self) {
-            DEPTH.with(|d| d.set(d.get() - 1));
+    chk.with_inc_rec_depth(|chk| {
+        C::check_heartbeats(chk)?;
+        chk.check_stack()?;
+        if crate::tracing() {
+            let (a, b, w) = (chk.pp(t), chk.pp(s), chk.rec_depth as usize);
+            crate::trace(|| format!("{:w$}{a} =?= {b}", ""));
+            let r = is_expr_def_eq_aux_go(chk, t, s);
+            crate::trace(|| format!("{:w$}=> {:?}", "", r.as_ref().map_err(|e| e.msg.clone())));
+            return r;
         }
-    }
-    let _leave = Leave;
-    if d > C::max_rec_depth(chk) {
-        C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
-        return decline("isDefEq: too deep");
-    }
-    let here = std::ptr::addr_of!(d) as usize;
-    let (base, budget) = STACK_BASE.with(|b| {
-        if d == 0 {
-            b.set((here, crate::checker::stack_budget::<C>()));
+        if C::defeq_tracing(chk) {
+            let tr = chk.ctx.config().transparency;
+            let ti = inst(chk, t);
+            let si = inst(chk, s);
+            C::defeq_trace_push(
+                chk,
+                crate::trace::DefEqTraceEvent::Enter {
+                    t: ti,
+                    s: si,
+                    transparency: tr,
+                },
+            );
+            let r = is_expr_def_eq_aux_go(chk, t, s);
+            let outcome = match &r {
+                Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+                Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+                Err(_) => crate::synth::SynthTraceOutcome::Stuck,
+            };
+            C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Exit { outcome });
+            return r;
         }
-        b.get()
-    });
-    if base.abs_diff(here) > budget {
-        C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
-        return decline("isDefEq: the engine's stack budget");
-    }
-    if crate::tracing() {
-        let (a, b) = (chk.pp(t), chk.pp(s));
-        crate::trace(|| format!("{:w$}{a} =?= {b}", "", w = d as usize));
-        let r = is_expr_def_eq_aux_go(chk, t, s);
-        crate::trace(|| {
-            format!(
-                "{:w$}=> {r:?}",
-                "",
-                w = d as usize,
-                r = r.as_ref().map_err(|e| e.msg.clone())
-            )
-        });
-        return r;
-    }
-    if C::defeq_tracing(chk) {
-        let tr = chk.ctx.config().transparency;
-        let ti = inst(chk, t);
-        let si = inst(chk, s);
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::Enter {
-                t: ti,
-                s: si,
-                transparency: tr,
-            },
-        );
-        let r = is_expr_def_eq_aux_go(chk, t, s);
-        let outcome = match &r {
-            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
-        };
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Exit { outcome });
-        return r;
-    }
-    is_expr_def_eq_aux_go(chk, t, s)
+        is_expr_def_eq_aux_go(chk, t, s)
+    })
 }
 
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
@@ -289,15 +265,14 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let t = inst(chk, t);
     let s = inst(chk, s);
     // `mkCacheKey t s` / `getCachedResult`: a term with a metavariable goes to the transient
-    // cache, others to the permanent one (emptied by every `isDefEq`, `resetDefEqPermCaches`).
+    // cache, and so does every term under a custom `canUnfold?` predicate, others to the permanent
+    // one (emptied by every `isDefEq`, `resetDefEqPermCaches`).
     let key = chk.ctx.config().lean_key();
-    let permanent = !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar();
+    let permanent =
+        !chk.st.expr(t).has_mvar() && !chk.st.expr(s).has_mvar() && !chk.ctx.custom_can_unfold();
     // `DefEqCacheKey`'s `BEq` compares the terms by `Expr.eqv` (binder names and infos aside).
     let pair = |chk: &mut Checker<'_, C>, t: ExprId, s: ExprId| {
-        let (t, s) = (
-            crate::eqv_key_of(&mut chk.st, t),
-            crate::eqv_key_of(&mut chk.st, s),
-        );
+        let (t, s) = (crate::eqv_key_of(chk, t), crate::eqv_key_of(chk, s));
         if t.raw() <= s.raw() {
             (t, s, key)
         } else {
@@ -457,9 +432,9 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     eta_expanded(chk, t).is_some_and(|t| eqv(chk, t, s))
 }
 
-/// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`). Like C++
-/// `expr_eq_fn`, pairs are recorded only once the comparison is past its first steps (most
-/// comparisons stop at once).
+/// Lean's `==` on terms: structural, metadata included, binder names and infos aside
+/// (`Expr.eqv`). Like C++ `expr_eq_fn`, pairs are recorded only once the comparison is past its
+/// first steps (most comparisons stop at once).
 pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     fn go<C: ArenaCtx>(
         chk: &Checker<'_, C>,
@@ -502,11 +477,11 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
                     && (v1 == v2 || go(chk, v1, v2, seen))
                     && (b1 == b2 || go(chk, b1, b2, seen))
             }
-            (Shape::MData(_, x1), Shape::MData(_, x2)) => {
+            (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
                 if !seen.first((a, b)) {
                     return true;
                 }
-                x1 == x2 || go(chk, x1, x2, seen)
+                (x1 == x2 || go(chk, x1, x2, seen)) && (m1 == m2 || C::mdata_eq(chk, m1, m2))
             }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
                 if i1 != i2 || chk.st.proj_struct(a) != chk.st.proj_struct(b) {
@@ -526,15 +501,7 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
     if t == s {
         return true;
     }
-    if let Some(cached) = chk.st.eqv_memo().get_pair(t, s) {
-        return cached;
-    }
-    let mut seen = crate::LazySeen::new();
-    let res = go(chk, t, s, &mut seen);
-    if seen.visits() >= 4 {
-        chk.st.eqv_memo().insert_pair(t, s, res);
-    }
-    res
+    go(chk, t, s, &mut crate::LazySeen::new())
 }
 
 /// `isDefEqQuick t s`
@@ -723,8 +690,7 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         let d2 = instantiate_rev(chk, d2, &fvars);
         // `mkFreshFVarId` (a name of the generator); `lctx.mkLocalDecl fvarId n d₁` (default
         // binder info).
-        chk.ctx.mctx_mut().skip_name();
-        let x = chk.mk_local_decl(n, d1, BinderInfo::Default);
+        let x = crate::fresh_local(chk, n, d1, BinderInfo::Default, None);
         fvars.push(x);
         ds2.push(d2);
         e1 = b1;
@@ -943,6 +909,7 @@ fn is_expr_def_eq_expensive<C: ArenaCtx>(
     }
     when_undef!(crate::offset::is_def_eq_nat(chk, t, s)?);
     when_undef!(is_def_eq_offset(chk, t, s)?);
+    when_undef!(crate::rules::is_def_eq_float_lit(chk, t, s)?);
     when_undef!(is_def_eq_delta(chk, t, s)?);
     if is_def_eq_eta_struct(chk, t, s)? || is_def_eq_eta_struct(chk, s, t)? {
         return Ok(true);
@@ -996,11 +963,11 @@ fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     // the failure did is undone back to a checkpoint of the trails: a snapshot copied everything
     // the question had assigned so far, on every call (in one `simp` call, a question as long as
     // the call, that made the failed matches cost as much as the rewrites before them).
-    let saved = chk.ctx.mctx().checkpoint();
+    let saved = save_state(chk);
     let r = match is_def_eq_on_failure(chk, t, s) {
         Ok(b) => Some(b),
         Err(e) if crate::is_stuck(&e) => {
-            chk.ctx.mctx_mut().rollback(saved);
+            restore_state(chk, saved);
             None
         }
         Err(e) => return Err(e),
@@ -1197,8 +1164,8 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                             }
                             // `getFunInfo f`: every parameter (no bound).
                             let infos = fun_info(chk, f, usize::MAX)?;
-                            for (p, &a) in infos.iter().zip(&args) {
-                                if p.bi == BinderInfo::Default
+                            for (p, &a) in infos.params.iter().zip(&args) {
+                                if p.info.bi == BinderInfo::Default
                                     && let Some(m) = get_stuck_mvar(chk, a)?
                                 {
                                     return Ok(Some(m));
@@ -1231,6 +1198,7 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
         return Ok(false);
     }
     let cfg = chk.ctx.config();
+    chk.ctx.note_unkeyed(crate::ctx::UnkeyedReads::OPTION);
     if cfg.synth_pending_depth > cfg.max_synth_pending_depth {
         return Ok(false);
     }
@@ -1267,6 +1235,14 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
 fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
     if let Some(m) = get_stuck_mvar(chk, e)? {
         crate::trace(|| format!("stuck on {}", chk.pp(m)));
+        if C::defeq_tracing(chk) {
+            let ty = crate::infer::infer_type(chk, m)?;
+            let ty = inst(chk, ty);
+            C::defeq_trace_push(
+                chk,
+                crate::trace::DefEqTraceEvent::StuckMVar { mvar: m, ty },
+            );
+        }
         let done = C::synth_pending(chk, m)?;
         crate::trace(|| format!("stuck on {}: synthPending {done}", chk.pp(m)));
         if done {
@@ -1365,7 +1341,9 @@ fn try_hint_candidate<C: ArenaCtx>(
     }
     let res = check_point(chk, |chk| {
         let Some(ci) = chk.find_or_load_const(c) else {
-            return decline("tryUnificationHints: a hint the environment lacks");
+            // `getConstInfo candidate`
+            let unknown = crate::InferFailure::UnknownConstant(c);
+            return crate::infer::fail(chk, unknown, "tryUnificationHints: an unknown constant");
         };
         let lparams: Vec<NameId> = ci.cval().level_params.clone();
         let mut us: Vec<LevelId> = Vec::with_capacity(lparams.len());
@@ -1523,6 +1501,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
         return Ok(false);
     }
     let infos = fun_info(chk, f, a1.len())?;
+    let infos = &infos.params;
     let flags = chk.ctx.flags();
     let respect = flags.respect_transparency;
     let bump = flags.implicit_bump;
@@ -1530,7 +1509,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     let mut postponed_implicit = Vec::new();
     let mut postponed_ho = Vec::new();
     for (i, p) in infos.iter().enumerate() {
-        let (x, y) = (a1[i], a2[i]);
+        let (x, y, p) = (a1[i], a2[i], p.info);
         if p.dep_ho_out || p.ho_out {
             postponed_ho.push(i);
         } else if p.bi == BinderInfo::Default {
@@ -1543,13 +1522,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
                 return Ok(false);
             }
         } else if is_eta_unassigned_mvar(chk, x) || is_eta_unassigned_mvar(chk, y) {
-            let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
-                let cfg = implicit_config_traced(chk);
-                C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
-            } else {
-                is_expr_def_eq_aux(chk, x, y)?
-            };
-            if !ok {
+            if !crate::rules::first_pass_mvar_arg(chk, p.bi, x, y)? {
                 return Ok(false);
             }
         } else {
@@ -1568,7 +1541,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     }
     for i in postponed_implicit {
         let (x, y) = (a1[i], a2[i]);
-        let p = infos[i];
+        let p = infos[i].info;
         if p.bi == BinderInfo::InstImplicit {
             try_synth_pending(chk, x)?;
             try_synth_pending(chk, y)?;
@@ -1588,7 +1561,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
     }
     for i in postponed_ho {
         let (x, y) = (a1[i], a2[i]);
-        let p = infos[i];
+        let p = infos[i].info;
         let ok = if respect && (p.is_instance || bump) {
             let cfg = implicit_config_traced(chk);
             C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
@@ -1689,13 +1662,6 @@ fn is_def_eq_singleton<C: ArenaCtx>(
     process_assignment_prime(chk, s, app)
 }
 
-/// `projectCore? e i`: the field of a constructor application.
-fn project_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, i: u32) -> Option<ExprId> {
-    let (f, args) = spine(chk, e);
-    let (cv, _) = ctor_of(chk, f)?;
-    args.get((cv.num_params + i) as usize).copied()
-}
-
 /// What `isDefEqDeltaStep` answers.
 enum DeltaStep {
     Eq,
@@ -1732,7 +1698,7 @@ fn is_def_eq_proj_delta<C: ArenaCtx>(
         }
     }
     // `tryReduceProjs`
-    match (project_core(chk, t, i), project_core(chk, s, i)) {
+    match (chk.project_core(t, i)?, chk.project_core(s, i)?) {
         (Some(a), Some(b)) => is_expr_def_eq_aux(chk, a, b),
         _ => is_expr_def_eq_aux(chk, t, s),
     }
@@ -1818,86 +1784,35 @@ fn is_def_eq_delta_step<C: ArenaCtx>(
     };
     let ti = delta_candidate(chk, t)?;
     let si = delta_candidate(chk, s)?;
-    let tr = C::defeq_tracing(chk);
     match (ti, si) {
         (None, None) => Ok(DeltaStep::Unknown),
-        (Some((tn, _)), None) => {
-            if tr {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::DeltaUnfold {
-                        kind: crate::trace::DeltaUnfoldKind::Left,
-                        name: tn,
-                    },
-                );
-            }
-            match unfold_definition(chk, t)? {
+        (Some(_), None) => match unfold_definition(chk, t)? {
+            None => Ok(DeltaStep::Unknown),
+            Some(t) => k(chk, t, s),
+        },
+        (None, Some(_)) => match unfold_definition(chk, s)? {
+            None => Ok(DeltaStep::Unknown),
+            Some(s) => k(chk, t, s),
+        },
+        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
+            std::cmp::Ordering::Less => match unfold_definition(chk, t)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(t) => k(chk, t, s),
-            }
-        }
-        (None, Some((sn, _))) => {
-            if tr {
-                C::defeq_trace_push(
-                    chk,
-                    crate::trace::DefEqTraceEvent::DeltaUnfold {
-                        kind: crate::trace::DeltaUnfoldKind::Right,
-                        name: sn,
-                    },
-                );
-            }
-            match unfold_definition(chk, s)? {
+            },
+            std::cmp::Ordering::Greater => match unfold_definition(chk, s)? {
                 None => Ok(DeltaStep::Unknown),
                 Some(s) => k(chk, t, s),
-            }
-        }
-        (Some((tn, th)), Some((sn, sh))) => match hints_cmp(th, sh) {
-            std::cmp::Ordering::Less => {
-                if tr {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::Left,
-                            name: tn,
-                        },
-                    );
-                }
-                match unfold_definition(chk, t)? {
-                    None => Ok(DeltaStep::Unknown),
-                    Some(t) => k(chk, t, s),
-                }
-            }
-            std::cmp::Ordering::Greater => {
-                if tr {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::Right,
-                            name: sn,
-                        },
-                    );
-                }
-                match unfold_definition(chk, s)? {
-                    None => Ok(DeltaStep::Unknown),
-                    Some(s) => k(chk, t, s),
-                }
-            }
+            },
             std::cmp::Ordering::Equal => {
+                // `if t.isApp && s.isApp && (← tryHeuristic t s)`: do-notation runs the nested
+                // action before the condition, so `tryHeuristic` runs on two constants too (its
+                // universe level unification stays), and only applications take its answer.
                 if tn == sn
+                    && try_heuristic(chk, t, s)?
                     && matches!(chk.st.expr_view(t), ExprView::App(..))
                     && matches!(chk.st.expr_view(s), ExprView::App(..))
-                    && try_heuristic(chk, t, s)?
                 {
                     return Ok(DeltaStep::Eq);
-                }
-                if tr {
-                    C::defeq_trace_push(
-                        chk,
-                        crate::trace::DefEqTraceEvent::DeltaUnfold {
-                            kind: crate::trace::DeltaUnfoldKind::LeftRight,
-                            name: tn,
-                        },
-                    );
                 }
                 unfold_both(chk, t, s)
             }

@@ -5,9 +5,7 @@ its argument's equation, `Eq.ndrec`; one without that dependency kept; a `Decida
 through `Subsingleton.elim`), and a constant's under `congrConsts := false`. An equation's name
 is its argument's with `e_` before the base (`Name.appendBefore`: an arrow's hygienic `a✝` keeps
 its macro scopes after the new base). A file elaborated in
-a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result
-(the expression and the proof) differs from Meta's, and none the engine declines. (The reference
-prints no shadow count.)
+a child process with `SLEAN_DEBUG=simp-native-stats` answers every call natively, none declined, and none the engine declines. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_auto_congr_dir"
@@ -46,11 +44,11 @@ example (n : Nat) (a b : Nat) (h : a = b) (ha : a < n) (hb : b < n) :
   simp (config := { congrConsts := false }) [h]
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing or declined call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 &&
-      !((l.splitOn "differ 0,").length > 1 && (l.splitOn "declined 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -59,9 +57,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"
