@@ -880,17 +880,6 @@ pub(crate) fn goal_contains_expr(goal: &Goal, e: &Expr) -> Option<bool> {
     with_egraph_ref(goal, |eg| eg.core.find(e.as_obj().addr()).is_some())
 }
 
-/// Cold-path helper: returns all `Expr`s currently in `congr_table`.
-pub(crate) fn goal_congr_table_exprs(g: &mut GoalM<'_>) -> Option<Vec<Expr>> {
-    with_goal_egraph_ref(g, |eg| {
-        let mut ids = Vec::new();
-        eg.core.congr_table_entries(&mut ids);
-        ids.into_iter()
-            .map(|id| eg.exprs[id.0 as usize].clone())
-            .collect()
-    })
-}
-
 /// Cold-path helper: returns `ParentSet` for `e` on a borrowed `Goal`.
 pub(crate) fn goal_get_parents(goal: &Goal, e: &Expr) -> Option<ParentSet> {
     with_egraph_ref(goal, |eg| eg.materialize_parents(e.as_obj().addr()))
