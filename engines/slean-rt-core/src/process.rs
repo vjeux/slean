@@ -296,16 +296,34 @@ fn cstring_of_path(p: &std::path::Path) -> CString {
     CString::new(p.as_os_str().as_bytes()).unwrap_or_default()
 }
 
+/// spec 044 FR7: the standard streams a child inherits from the bound session, each by its C stream;
+/// `None` for the process's.
+#[cfg(unix)]
+type SessionStreams = [Option<core::ptr::NonNull<libc::FILE>>; 3];
+
+#[cfg(unix)]
+fn session_streams() -> SessionStreams {
+    let session = crate::session::current();
+    std::array::from_fn(|i| session.as_ref().and_then(|s| s.file(i)))
+}
+
 /// Writes `msg` to the child's stderr and exits with 255 without running exit handlers. As in
 /// Lean, where the message goes through `std::cerr` (tied to `std::cout`, synchronized with C
-/// stdio), the inherited stdout buffer is flushed first: whatever the parent had buffered lands in
-/// the child's stdout.
+/// stdio), the inherited stdout buffer (`own`'s) is flushed first: whatever the parent had buffered
+/// lands in the child's stdout.
 #[cfg(unix)]
-unsafe fn child_fail(parts: &[&[u8]]) -> ! {
-    // SAFETY: in the forked child: flushes the inherited `stdout` stream, writes the message's
-    // byte slices to fd 2, then `_exit`s without running the parent's exit handlers.
+unsafe fn child_fail(own: &SessionStreams, parts: &[&[u8]]) -> ! {
+    // SAFETY: in the forked child: flushes the inherited standard output's stream (a session's once
+    // its descriptor is the child's standard output), writes the message's byte slices to fd 2,
+    // then `_exit`s without running the parent's exit handlers.
     unsafe {
-        libc::fflush(crate::io::stdio_out());
+        match own[1] {
+            Some(f) => {
+                libc::dup2(1, libc::fileno(f.as_ptr()));
+                libc::fflush(f.as_ptr());
+            }
+            None => _ = libc::fflush(crate::io::stdio_out()),
+        }
         for p in parts {
             libc::write(2, p.as_ptr() as *const libc::c_void, p.len());
         }
@@ -314,9 +332,9 @@ unsafe fn child_fail(parts: &[&[u8]]) -> ! {
 }
 
 #[cfg(unix)]
-unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, target: c_int) {
+unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, own: &SessionStreams, target: c_int) {
     // SAFETY: in the forked child, on descriptors it owns: the pipe ends `spawn` made before the
-    // fork, standard descriptor `target`, and `/dev/null` opened here.
+    // fork, a session's stream, standard descriptor `target`, and `/dev/null` opened here.
     unsafe {
         if let Some(p) = pipe {
             if target == 0 {
@@ -336,6 +354,8 @@ unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, target: c_int) {
                 },
             );
             libc::dup2(fd, target);
+        } else if let Some(f) = own[target as usize] {
+            libc::dup2(libc::fileno(f.as_ptr()), target);
         }
     }
 }
@@ -459,6 +479,7 @@ unsafe fn posix_spawn_child(
     inherit_env: bool,
     modes: [u8; 3],
     pipes: &[Option<Pipe>; 3],
+    own: &SessionStreams,
     cwd: &Option<CString>,
     do_setsid: bool,
 ) -> Option<Pid> {
@@ -504,7 +525,14 @@ unsafe fn posix_spawn_child(
                     },
                     0,
                 ),
-                None => 0,
+                None => match own[target as usize] {
+                    Some(f) => libc::posix_spawn_file_actions_adddup2(
+                        &mut fa,
+                        libc::fileno(f.as_ptr()),
+                        target,
+                    ),
+                    None => 0,
+                },
             };
             ready &= r == 0;
         }
@@ -544,6 +572,7 @@ unsafe fn posix_spawn_child(
 #[cfg(unix)]
 fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
     let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
+    let own = session_streams();
     let pipes = [
         setup_stdio(modes[0])?,
         setup_stdio(modes[1])?,
@@ -592,14 +621,22 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
     // handles, and the `Child` cell it returns is fresh, with every field set.
     unsafe {
         if modes[0] == INHERIT {
-            libc::fflush(crate::io::stdio_out());
+            libc::fflush(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
         }
         // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes).
         // It cannot reproduce a failed child: a program that does not run, a directory that
         // cannot be entered, or a session it cannot express (macOS): the forked child below
         // reports those as Lean's runtime does.
-        let spawned =
-            posix_spawn_child(&argv, &env_c, inherit_env, modes, &pipes, &cwd_c, do_setsid);
+        let spawned = posix_spawn_child(
+            &argv,
+            &env_c,
+            inherit_env,
+            modes,
+            &pipes,
+            &own,
+            &cwd_c,
+            do_setsid,
+        );
         let pid = match spawned {
             Some(pid) => pid,
             None => libc::fork(),
@@ -619,23 +656,29 @@ fn spawn(a: &SpawnArgs) -> Result<Owned, c_int> {
                     None => libc::unsetenv(k.as_ptr()),
                 };
             }
-            redirect(modes[0], &pipes[0], 0);
-            redirect(modes[1], &pipes[1], 1);
-            redirect(modes[2], &pipes[2], 2);
+            redirect(modes[0], &pipes[0], &own, 0);
+            redirect(modes[1], &pipes[1], &own, 1);
+            redirect(modes[2], &pipes[2], &own, 2);
             if let Some(dir) = &cwd_c
                 && libc::chdir(dir.as_ptr()) < 0
             {
-                child_fail(&[b"could not change directory to ", dir.as_bytes(), b"\n"]);
+                child_fail(
+                    &own,
+                    &[b"could not change directory to ", dir.as_bytes(), b"\n"],
+                );
             }
             if do_setsid && libc::setsid() < 0 {
-                child_fail(&[b"setsid failed\n"]);
+                child_fail(&own, &[b"setsid failed\n"]);
             }
             libc::execvp(argv[0], argv.as_ptr());
-            child_fail(&[
-                b"could not execute external process '",
-                argv_c[0].as_bytes(),
-                b"'\n",
-            ]);
+            child_fail(
+                &own,
+                &[
+                    b"could not execute external process '",
+                    argv_c[0].as_bytes(),
+                    b"'\n",
+                ],
+            );
         } else if pid == -1 {
             return Err(errno());
         }

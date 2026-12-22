@@ -449,6 +449,13 @@ impl Session {
         Ok(())
     }
 
+    /// The C stream under the session's standard stream `i` ([`Session::capture`]), if it has one of
+    /// its own.
+    #[cfg(unix)]
+    pub(crate) fn file(&self, i: usize) -> Option<core::ptr::NonNull<libc::FILE>> {
+        core::ptr::NonNull::new(self.files[i].load(Ordering::Acquire) as *mut libc::FILE)
+    }
+
     /// Flushes the C streams under the session's standard output and error ([`Session::capture`]).
     /// Not its input's: a thread reading it holds that stream's lock until its read returns (spec
     /// 044 FR10: an exit from a task flushed it, and waited for the worker's next message).
