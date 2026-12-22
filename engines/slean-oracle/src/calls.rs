@@ -217,10 +217,10 @@ fn compiled(lean: &Spec, dir: &Path, id: &str, modules: &str) -> Result<Spec, St
         // (another run may have made it meanwhile)
         let _ = std::fs::rename(&part, &own);
     }
-    Ok(lean
-        .clone()
-        .env("LEAN_PATH", &own)
-        .arg(own.join("Main.lean")))
+    // (in its directory: the module's name, which generated names hold, is its path)
+    let mut run = lean.clone().env("LEAN_PATH", &own).arg("Main.lean");
+    run.cwd = own;
+    Ok(run)
 }
 
 /// The memory of process `pid` that is no mapped file (KiB; Linux).

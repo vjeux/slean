@@ -218,7 +218,7 @@ partial def arity (t : Expr) : MetaM Nat := do
 have made more names. -/
 def renumber (s : String) : String := Id.run do
   let mut s := s
-  for mark in ["_uniq.", "?m.", "?u.", "_fvar.", "_hyg.", "_mvar.", "_lctx.", "tid := ", "_hygCtx."] do
+  for mark in ["_uniq ", "_uniq.", "?m.", "?u.", "_fvar.", "_hyg.", "_mvar.", "_lctx.", "tid := ", "_hygCtx."] do
     let first :: rest := s.splitOn mark | continue
     let mut out := first
     let mut seen : Std.HashMap String Nat := {}
@@ -513,6 +513,8 @@ where
     if depth == 0 then
       try return #[← closed (← mkDefault t)] catch _ => return #[]
     let some n := t.getAppFn.constName? | return #[]
+    -- (the runtime's own object, of which the type says too little)
+    if n == ``IO.Process.Child then return #[]
     let args := t.getAppArgs
     match n, args with
     | ``Std.DHashMap, #[a, b, i, j] | ``Std.DHashMap.Raw, #[a, b, i, j] | ``Std.ExtDHashMap, #[a, b, i, j] =>
@@ -703,7 +705,7 @@ unsafe def byHand (t : Expr) (seed : UInt64) (depth : Nat := 4) : M (Option Expr
     return some (← if head == ``List then pure l else mkAppM ``List.toArray #[l])
   | _, _ => pure ()
   let some (.inductInfo info) := (← getEnv).find? head | return one (← valuesOf t)
-  if t.isSort || t.isForall || info.numIndices != 0 || info.isUnsafe || !(← isType t) then return one (← valuesOf t)
+  if head == ``IO.Process.Child || t.isSort || t.isForall || info.numIndices != 0 || info.isUnsafe || !(← isType t) then return one (← valuesOf t)
   if ← isProp t then return none
   let us := t.getAppFn.constLevels!
   let params := t.getAppArgs
@@ -864,7 +866,8 @@ unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UI
         let vs ← valuesOf a
         -- a width, a length or a bound of later arguments' types: small, most of the time
         let sizes := if a.isConstOf ``Nat && call % 8 != 7 && usedInDomains ty.bindingBody! then
-            vs.filter fun v => (v.nat?.getD 0) ≤ 256 else vs
+            vs.filter fun v => (v.nat?.getD 0) ≤ 256 else if a.isConstOf ``Nat && usedInDomains ty.bindingBody! then
+            vs.filter fun v => (v.nat?.getD 0) ≤ 65536 else vs
         let vs := if sizes.isEmpty then vs else sizes
         let made ← if ty.bindingBody!.hasLooseBVars then pure #[] else encoded a ty.bindingBody!
         let vs := if made.isEmpty || call % 4 == 3 then vs else made
