@@ -26,10 +26,11 @@ struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
     /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
     /// build directories of a Lake project (files, and the declarations of differing .oleans); or
-    /// `library` to compare the core library of a slean toolchain with stock Lean's; or `calls` to
-    /// call the core library's functions on edge values, on both sides.
+    /// `library` to compare the core library of a slean toolchain with stock Lean's; or `calls
+    /// [<module>,…]` to call the core library's functions (those of `Init` and `Std`, or below the
+    /// modules) on edge values, on both sides.
     corpus: String,
-    /// The files of `diff` and `diff-builds`.
+    /// The files of `diff` and `diff-builds`, the modules of `calls`.
     files: Vec<PathBuf>,
     /// Only these modes: kernel, elab, decls, oleans (all by default).
     #[arg(long)]
@@ -404,7 +405,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Err("the exports differ".into())
         };
     }
-    if !a.files.is_empty() && a.corpus != "diff-builds" {
+    if !a.files.is_empty() && a.corpus != "diff-builds" && a.corpus != "calls" {
         return Err(format!("unexpected arguments: {:?}", a.files));
     }
     let work = work_dir(a.work_dir.clone());
@@ -462,14 +463,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             None => build_slean(&[])?,
         };
         let opts = slean_oracle::calls::Options {
-            modules: "Init,Std".into(),
+            modules: match a.files.first() {
+                Some(m) => m.display().to_string(),
+                None => "Init,Std".into(),
+            },
             filter: a.filter.first().cloned().unwrap_or_default(),
             types: vec!["Nat".into(), "String".into()],
             calls: a.cases.unwrap_or(60),
             seed: a.seed.unwrap_or(0),
             jobs: a.jobs.unwrap_or_else(slean_oracle::machine::cpus),
             rerun: a.rerun,
-            whole: a.filter.is_empty() && a.cases.is_none() && a.seed.is_none(),
+            whole: a.files.is_empty()
+                && a.filter.is_empty()
+                && a.cases.is_none()
+                && a.seed.is_none(),
         };
         let slean = Slean::new(&bin)?;
         println!(

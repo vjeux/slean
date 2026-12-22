@@ -106,6 +106,11 @@ def table : List (String × List String) := [
   ("Nat → List Nat", ["fun n => [n, n + 1]", "fun _ => []"]),
   ("Nat → Nat → Nat", ["(· + ·)", "(· - ·)", "fun a _ => a", "fun _ b => b", "fun a b => a * 2 + b % 7"]),
   ("Nat → Nat → Bool", ["(· < ·)", "(· ≤ ·)", "(· == ·)", "(· > ·)"]),
+  -- the last ones are no orders
+  ("Nat → Nat → Ordering", ["compare", "compare", "compare", "fun a b => compare b a", "fun a b => compare (a % 3) (b % 5)", "fun _ _ => .lt",
+    "fun _ _ => .gt", "fun _ _ => .eq"]),
+  ("String → String → Ordering", ["compare", "compare", "compare", "fun a b => compare b a", "fun a b => compare a.length b.length",
+    "fun _ _ => .lt", "fun _ _ => .gt", "fun _ _ => .eq"]),
   ("String → String", ["(· ++ \"é\")", "String.toUpper", "id"]),
   ("String → Bool", ["String.isEmpty", "fun s => s.length > 2"]),
   ("Char → Char", ["Char.toUpper", "fun _ => 'é'", "id"]),
@@ -132,7 +137,36 @@ def others : List String := ["Char", "String", "Char → Bool", "String.Slice", 
 
 def functors : List String := ["Option", "Id", "StateM Nat", "Except String", "List", "Array"]
 
+/-- Instances that keep no law: an equality that is none, a hash that does not agree with it, an order that is none. -/
+def lawless : List (String × List String) := [
+  ("BEq Nat", ["⟨fun a b => a % 3 == b % 3⟩", "⟨fun _ _ => true⟩", "⟨fun _ _ => false⟩", "⟨fun a b => a ≤ b⟩"]),
+  ("Hashable Nat", ["⟨fun n => (n % 2).toUInt64⟩", "⟨fun _ => 0⟩", "⟨fun n => n.toUInt64 <<< 57⟩", "⟨fun n => n.toUInt64 * 11400714819323198485⟩"]),
+  ("Ord Nat", ["⟨fun a b => compare b a⟩", "⟨fun _ _ => .lt⟩", "⟨fun _ _ => .gt⟩", "⟨fun a b => compare (a % 3) (b % 5)⟩"]),
+  ("BEq String", ["⟨fun a b => a.length == b.length⟩", "⟨fun _ _ => true⟩", "⟨fun _ _ => false⟩"]),
+  ("Hashable String", ["⟨fun s => s.length.toUInt64⟩", "⟨fun _ => 0⟩"]),
+  ("Ord String", ["⟨fun a b => compare b a⟩", "⟨fun _ _ => .lt⟩", "⟨fun a b => compare a.length b.length⟩"])]
+
+/-- Structures whose fields nothing holds to one another: a program can write any value of them, sizes that are not
+the sizes, keys in no order, elements in the wrong bucket. -/
+def bare : List Name := [``Std.DHashMap.Raw, ``Std.HashMap.Raw, ``Std.HashSet.Raw, ``Std.DHashMap.Internal.AssocList, ``Std.DTreeMap.Raw,
+  ``Std.TreeMap.Raw, ``Std.TreeSet.Raw, ``Std.DTreeMap.Internal.Impl, ``PersistentArray, ``PersistentArrayNode, ``PersistentHashMap,
+  ``PersistentHashMap.Node, ``PersistentHashMap.Entry, ``PersistentHashSet]
+
+/-- What a decoder gets: what the encoder of its result makes, whole and damaged. -/
+def damage : List (String × List String) := [
+  ("Json → Json", ["id", "id", "id",
+    "fun j => match j with | .obj m => .mkObj (m.toList.drop 1) | .arr a => .arr a.pop | .str s => .str (s ++ \"x\") | j => .arr #[j]",
+    "fun j => match j with | .obj m => .mkObj m.toList.dropLast | .str _ => .null | .num n => .str (toString n) | j => j",
+    "fun j => match j with | .obj m => .mkObj ((\"unknown\", .null) :: m.toList) | .arr a => .arr (a.push .null) | j => .mkObj [(\"x\", j)]",
+    "fun j => match j with | .obj m => .mkObj (m.toList.map fun (k, _) => (k, .null)) | .arr a => .arr (a.map fun _ => .null) | _ => .null",
+    "fun j => match j with | .obj m => .mkObj (m.toList.map fun (k, v) => (k, .arr #[v])) | .arr a => .arr (a.map fun v => .arr #[v]) | j => j",
+    "fun j => match j with | .obj m => .mkObj (m.toList.map fun (k, _) => (k, .num ⟨-15, 1⟩)) | .num n => .num ⟨n.mantissa, n.exponent + 1⟩ | j => j"]),
+  ("String → String", ["id", "id", "(· ++ \"x\")", "(\" \" ++ ·)", "(\"-\" ++ ·)", "(\"0\" ++ ·)", "fun s => String.ofList (s.toList.drop 1)",
+    "fun s => s ++ s", "fun s => String.ofList s.toList.dropLast"])]
+
 structure State where
+  /-- what a decoder gets, by its argument's type and its result's -/
+  encoded : Std.HashMap (Expr × Expr) (Array Expr) := {}
   /-- what gives the elements of an iterator, by its type, and their list's type -/
   lists : Std.HashMap Expr (Option ((Any → Any) × Expr)) := {}
   /-- a type's values, by how deep their constructors go: another order of calls finds the same ones -/
@@ -151,6 +185,8 @@ structure Ctx where
   /-- What a parameter that takes a type to a type may be. -/
   functors : Array Expr
   table : Array (Expr × Array Expr)
+  damage : Array (Expr × Array Expr)
+  lawless : Array (Expr × Array Expr)
 
 abbrev M := ReaderT Ctx (StateRefT State MetaM)
 
@@ -273,7 +309,8 @@ unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any
   let type ← instantiateMVars type
   let sh ← match (← get).shows[type]? with
     | some s => pure s
-    | none => do
+    -- (what an instance shows of these hides what they are made of)
+    | none => if type.getAppFn.constName?.any bare.contains then pure none else do
       let s ← instShower type
       modify fun s' => { s' with shows := s'.shows.insert type s }
       pure s
@@ -557,6 +594,89 @@ where
       return out
   mkNatLT (a b : Expr) : Expr := mkApp4 (mkConst ``LT.lt [.zero]) (mkConst ``Nat) (mkConst ``instLTNat) a b
 
+/-- A value of type `t` written by hand: its constructors, each field drawn on its own, small numbers most of the time.
+`none` where a condition on it fails or cannot be decided. -/
+unsafe def byHand (t : Expr) (seed : UInt64) (depth : Nat := 4) : M (Option Expr) := do
+  let t ← whnfR (← closed (strip t))
+  let draw (n salt : Nat) : Nat := (mixHash seed (hash (salt * 7919 + 13))).toNat % n
+  let one (vs : Array Expr) : Option Expr := vs[draw (max vs.size 1) 3]?
+  let head := t.getAppFn.constName?.getD .anonymous
+  if t.isConstOf ``Nat && draw 8 1 != 0 then return some (mkNatLit (draw 10 2))
+  if t.isConstOf ``USize && draw 4 1 != 0 then return some (← mkAppM ``USize.ofNat #[mkNatLit (5 * draw 3 2)])
+  if !bare.contains head then
+    for (ty, vs) in (← read).table do
+      if ← withReducible (isDefEq ty t) then return one vs
+  match head, t.getAppArgs with
+  | ``List, #[a] | ``Array, #[a] =>
+    -- (a node of a persistent map has 32 places)
+    let n := if a.getAppFn.isConstOf ``PersistentHashMap.Entry && draw 4 1 != 0 then 32 else draw 5 2
+    let mut es := #[]
+    for i in [:n] do
+      let some e ← byHand a (mixHash seed (hash (i + 100))) (depth - 1) | return none
+      es := es.push e
+    let l ← mkListLit a es.toList
+    return some (← if head == ``List then pure l else mkAppM ``List.toArray #[l])
+  | _, _ => pure ()
+  let some (.inductInfo info) := (← getEnv).find? head | return one (← valuesOf t)
+  if t.isSort || t.isForall || info.numIndices != 0 || info.isUnsafe || !(← isType t) then return one (← valuesOf t)
+  if ← isProp t then return none
+  let us := t.getAppFn.constLevels!
+  let params := t.getAppArgs
+  let mut ctors := #[]
+  for c in info.ctors do
+    let c := mkAppN (mkConst c us) params
+    let ty ← whnf (← inferType c)
+    if depth > 0 || !usedBefore head ty then ctors := ctors.push (c, ty)
+  let some (c, cty) := ctors[draw (max ctors.size 1) 4]? | return none
+  let mut e := c
+  let mut ty := cty
+  let mut i := 0
+  while ty.isForall do
+    let a ← closed (strip ty.bindingDomain!)
+    let v ← if ← isProp a then
+        if (← holds a) == some true then pure (some (mkApp (mkConst ``proof) a)) else pure none
+      else if ty.bindingInfo!.isInstImplicit then
+        match ← trySynthInstance a with
+        | .some inst => pure (some inst)
+        | _ => pure none
+      else byHand a (mixHash seed (hash (i + 1))) (depth - 1)
+    let some v := v | return none
+    e := mkApp e v
+    ty ← whnf (ty.bindingBody!.instantiate1 v)
+    i := i + 1
+  return some (← closed e)
+where
+  /-- whether an argument of the constructor type `ty` is of the inductive type `n` -/
+  usedBefore (n : Name) (ty : Expr) : Bool :=
+    match ty with
+    | .forallE _ d b _ => (d.find? fun e => e.isConstOf n).isSome || usedBefore n b
+    | _ => false
+
+/-- What the encoder of a decoder's result makes, whole and damaged: `source` is `Json` or `String`, `rest` the
+decoder's type after that argument. -/
+unsafe def encoded (source rest : Expr) : M (Array Expr) := do
+  let some (_, damages) := (← read).damage.find? (·.1.bindingDomain! == source) | return #[]
+  let target? ← forallTelescopeReducing rest fun _ r => do
+    let r ← whnfR r
+    let t := match r.getAppFnArgs with
+      | (``Except, #[_, t]) | (``Option, #[t]) => t
+      | _ => r
+    return if t.hasFVar || t.hasLooseBVars || t.hasExprMVar then none else some t
+  let some target := target? | return #[]
+  if target == source || target.isConstOf ``Bool || target.isConstOf ``String then return #[]
+  if let some vs := (← get).encoded[(source, target)]? then return vs
+  let vs ← try
+      let mut out := #[]
+      for v in ← valuesOf target do
+        let e ← closed (← mkAppM (if source.isConstOf ``Json then ``toJson else ``toString) #[v])
+        for d in damages do
+          let e := (mkApp d e).headBeta
+          unless out.contains e do out := out.push e
+      pure out
+    catch _ => pure #[]
+  modify fun s => { s with encoded := s.encoded.insert (source, target) vs }
+  return vs
+
 /-- Whether the bound variable 0 occurs in the types of the arguments that follow. -/
 def usedInDomains (e : Expr) (i : Nat := 0) : Bool :=
   match e with
@@ -614,8 +734,8 @@ def next (ps : Array Place) (choice : Array Nat) (of : Array Nat) : Option (Arra
     choice := choice.set! i 0
   return none
 
-/-- The arguments of one call, and its type. -/
-unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UInt64) (call : Nat) :
+/-- The arguments of one call, and its type. `odd`: values written by hand, and instances that keep no law. -/
+unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UInt64) (call : Nat) (odd : Bool := false) :
     M (Except Lack (Array Expr × Expr)) := do
   let mut ty ← whnfForall type
   let mut args := #[]
@@ -634,6 +754,10 @@ unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UI
         let some f := fs[choice[i]!]? | return .error { why := "no type" }
         pure f
       else if ty.bindingInfo!.isInstImplicit || (← isClass? a).isSome then
+        let own ← if odd && call % 2 == 1 then
+            (← read).lawless.findM? fun (t, _) => withReducible (isDefEq t a)
+          else pure none
+        if let some (_, vs) := own then pure vs[(mixHash seed (hash (call * 31 + i))).toNat % vs.size]! else
         match ← trySynthInstance a with
         | .some e => closed e
         | _ =>
@@ -649,12 +773,15 @@ unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UI
         | some false => return .error { why := "a condition that does not hold" }
         | none => return .error { why := s!"a condition nothing decides: {a.getAppFn.constName?.getD `other}" }
         pure (mkApp (mkConst ``proof) a)
+      else if let some v ← if odd then byHand a (mixHash seed (hash (call * 7919 + i))) else pure none then pure v
       else
         let vs ← valuesOf a
         -- a width, a length or a bound of later arguments' types: small, most of the time
         let sizes := if a.isConstOf ``Nat && call % 8 != 7 && usedInDomains ty.bindingBody! then
             vs.filter fun v => (v.nat?.getD 0) ≤ 256 else vs
         let vs := if sizes.isEmpty then vs else sizes
+        let made ← if ty.bindingBody!.hasLooseBVars then pure #[] else encoded a ty.bindingBody!
+        let vs := if made.isEmpty || call % 4 == 3 then vs else made
         if vs.isEmpty then
           return .error { why := s!"no value: {a.getAppFn.constName?.getD (if a.isForall then `function else `other)}", types := place.uses }
         let h := mixHash (mixHash seed (hash i)) (hash (call * 7919 + i))
@@ -717,7 +844,11 @@ unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
   for n in [from_ - base:calls] do
     let call := base + n
     if skip.contains call then continue
-    let .ok (args, ty) ← pick type ps choices[n % choices.size]! seed n | continue
+    let types := choices[n % choices.size]!
+    let hand ← if n % 3 == 1 then
+        try pick type ps types seed n (odd := true) catch _ => pure (.error { why := "" })
+      else pure (.error { why := "" })
+    let .ok (args, ty) ← if hand matches .ok _ then pure hand else pick type ps types seed n | continue
     let line := s!"{name} #{call} {" ".intercalate (← args.toList.mapM fun a => do return s!"({← text a})")}"
     let mut objs := #[]
     for a in args do
@@ -776,10 +907,7 @@ unsafe def terms (l : List (String × List String)) : Elab.TermElabM (Array (Exp
     out := out.push (← closed t, es)
   return out
 
-end Calls
-
-open Calls in
-unsafe def main (args : List String) : IO UInt32 := do
+unsafe def run (args : List String) : IO UInt32 := do
   let some root := (← IO.appPath).parent >>= (·.parent) | throw (.userError "no toolchain")
   initSearchPath root
   enableInitializersExecution
@@ -806,7 +934,9 @@ unsafe def main (args : List String) : IO UInt32 := do
     let table ← terms table
     let types := (← terms [("Type", param :: others)])[0]!.2
     let functors := (← terms [("Type → Type", functors)])[0]!.2
-    let mut st : Calls.State := {}
+    let damage ← terms damage
+    let lawless ← terms lawless
+    let mut st : State := {}
     for h : i in [first.toNat!:names.size] do
       let n := names[i]
       out.putStrLn s!"= {i}\t{n}"; out.flush
@@ -816,10 +946,12 @@ unsafe def main (args : List String) : IO UInt32 := do
       let act : M (Option String) := tryCatchRuntimeEx
         (do callAll n seed.toNat!.toUInt64 out calls.toNat! from_ (skips.getD i {}); pure none)
         (fun e => do return some (← e.toMessageData.toString))
-      let (r, st') ← act.run { types, functors, table } |>.run st
+      let (r, st') ← act.run { types, functors, table, damage, lawless } |>.run st
       st := st'
       if let some e := r then out.putStrLn s!"! {i}\t{(e.replace "\n" " ").take 200}"
     out.putStrLn "."
     out.flush
   let _ ← (go.run' {}).run' {} |>.toIO ctx { env }
   return 0
+
+end Calls

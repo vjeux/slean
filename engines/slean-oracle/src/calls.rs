@@ -27,6 +27,9 @@ use std::time::Duration;
 
 const PROGRAM: &str = include_str!("../data/calls.lean");
 
+/// What runs it: the program is compiled once a side, not at each start.
+const MAIN: &str = "import Calls\nunsafe def main := Calls.run\n";
+
 /// The functions that may differ, each with its reason.
 const LIST: &str = include_str!("../data/calls-differences.txt");
 
@@ -158,10 +161,30 @@ impl Reader {
     }
 }
 
+/// The program compiled by one side's `lean` in a directory of its own, and the command that runs it.
+fn compiled(lean: &Spec, dir: &Path, side: &str) -> Result<Spec, String> {
+    let own = dir.join(format!("program-{side}"));
+    let _ = std::fs::remove_dir_all(&own);
+    std::fs::create_dir_all(&own).map_err(|e| format!("{}: {e}", own.display()))?;
+    for (name, text) in [("Calls.lean", PROGRAM), ("Main.lean", MAIN)] {
+        let p = own.join(name);
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
+    let out = own.join("build.out");
+    let spec = lean.clone().arg(own.join("Calls.lean")).arg("-o");
+    let o = process::run_split(&spec.arg(own.join("Calls.olean")), &out, &out)?;
+    if o.exit.code() != Some(0) {
+        let text = process::tail(&out, 20);
+        return Err(format!("{}: {text}", own.join("Calls.lean").display()));
+    }
+    let run = lean.clone().env("LEAN_PATH", &own).arg("--run");
+    Ok(run.arg(own.join("Main.lean")))
+}
+
 /// The functions `names` called on one side; `skip`: the calls not to make, by the function's index.
-/// `lean`: the command that runs the side's `lean`.
+/// `program`: the command that runs the side's program.
 fn call(
-    lean: &Spec,
+    program: &Spec,
     dir: &Path,
     stem: &str,
     names: &[String],
@@ -183,10 +206,8 @@ fn call(
     let mut ends: BTreeMap<usize, usize> = BTreeMap::new();
     let (mut first, mut from) = (0, 0);
     loop {
-        let spec = lean
+        let spec = program
             .clone()
-            .arg("--run")
-            .arg(dir.join("calls.lean"))
             .arg("run")
             .arg(&list)
             .args([ty, &opts.calls.to_string(), &opts.seed.to_string()])
@@ -361,11 +382,10 @@ pub fn check(
     let allowed = parse_list(LIST)?;
     let dir = work.join("calls");
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let program = dir.join("calls.lean");
-    std::fs::write(&program, PROGRAM).map_err(|e| format!("{}: {e}", program.display()))?;
     let quiet = |s: Spec| s.env("LEAN_BACKTRACE", "0").env("LEAN_NUM_THREADS", "2");
-    let stock_lean = quiet(reference.spec("lean", &dir));
+    let stock_program = compiled(&quiet(reference.spec("lean", &dir)), &dir, "stock")?;
     let slean_lean = quiet(slean.apply(toolchain::clean_env(Spec::new(&slean.bin, &dir))));
+    let slean_program = compiled(&slean_lean, &dir, "slean")?;
 
     let key = |what: &str, more: &[&str]| -> String {
         let mut k = KeyBuilder::new(what);
@@ -378,7 +398,7 @@ pub fn check(
     let list = dir.join(format!("names-{}.txt", key("calls-list", &[])));
     if !list.is_file() || opts.rerun {
         let part = list.with_extension("part");
-        let spec = stock_lean.clone().arg("--run").arg(&program).arg("list");
+        let spec = stock_program.clone().arg("list");
         let o = process::run_split(&spec.arg(&opts.modules), &part, &list.with_extension("err"))?;
         if o.exit.code() != Some(0) {
             return Err(format!(
@@ -420,7 +440,7 @@ pub fn check(
             _ => {
                 let none = BTreeSet::new();
                 let s = call(
-                    &stock_lean,
+                    &stock_program,
                     &dir,
                     &stem("stock"),
                     names,
@@ -442,7 +462,7 @@ pub fn check(
             .collect();
         let patience = PATIENCE * SLACK;
         let ours = call(
-            &slean_lean,
+            &slean_program,
             &dir,
             &stem("slean"),
             names,
@@ -617,8 +637,8 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-calls-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        // A stand-in for `lean`: `f`'s calls 1 and 3 end it, `g`'s all do; it says what it was given.
-        let sh = r#"first=$8; from=$9; shift 9; skip=$(tr '\n' ',' < "$1")
+        // A stand-in for the program: `f`'s calls 1 and 3 end it, `g`'s all do; it says what it was given.
+        let sh = r#"first=$6; from=$7; skip=$(tr '\n' ',' < "$8")
 if [ "$first" = 0 ]; then printf '= 0\tf\n'; for c in 0 1 2 3 4; do [ $c -lt $from ] && continue
   printf '> %s\tf %s %s\n' $c $c "$skip"; [ $c = 1 ] && exit 1; [ $c = 3 ] && exit 1; printf '< %s\t%s\n' $c $c; done; from=0; fi
 if [ "$first" -le 1 ]; then printf '= 1\tg\n'; printf '> %s\tg\n' $from; exit 1; fi
