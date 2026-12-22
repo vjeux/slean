@@ -574,7 +574,17 @@ pub fn parse(contents: LString) -> Except<LString, Obj> {
 /// warning) when it does not decode.
 #[lean_obj::lean_export("Lake.readTraceFile", world, boxed)]
 pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
+    read_trace(p, log).0
+}
+
+/// [`read_trace_file`], and who wrote the module when it is a module's trace: one that a slean with another
+/// number wrote has none (spec 017 FR73).
+pub(crate) fn read_trace(p: FilePath, log: Obj) -> (Obj, slean_base::made::By) {
+    use slean_base::made::{By, by, trace_start};
     let mut log = Log::of(log);
+    if slean_pack::lake_traces::another_s(std::path::Path::new(p.to_string().as_str())) {
+        return (log.finish(Ok(Obj::boxed(0))), By::Another);
+    }
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
     let kept = slean_pack::lake_traces::get(std::path::Path::new(p.to_string().as_str()))
         .map(|r| String::from_utf8_lossy(&r.data).into_owned());
@@ -582,8 +592,13 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
         Some(text) => Ok(LString::new(&text)),
         None => crate::util::io::read_file(&p),
     };
+    let made = read.as_ref().map_or(By::Stock, |t| by(t.as_str()));
     let r = match read {
-        Ok(contents) => match parse_metadata(contents) {
+        Ok(_) if made == By::Another => Ok(Obj::boxed(0)),
+        Ok(contents) => match parse_metadata(match contents.as_str().strip_prefix(trace_start()) {
+            Some(rest) => LString::new(&format!("{{{rest}")),
+            None => contents,
+        }) {
             Ok(data) => Ok(Obj::new_ctor(2, [data], 0).finish()),
             Err(e) => {
                 log.push(2, &format!("{}: {e}", path_string(&p)));
@@ -600,12 +615,18 @@ pub fn read_trace_file(p: FilePath, log: Obj) -> Obj {
             )))
         }
     };
-    log.finish(r)
+    (log.finish(r), made)
 }
 
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
 #[lean_obj::lean_export("Lake.BuildMetadata.writeFile", io, boxed)]
 pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
+    write_metadata_by(p, data, false)
+}
+
+/// [`write_metadata`]; for a module that slean's `lean` wrote as `.olean` files (`made`), with this slean's
+/// number (spec 017 FR73: a pack holds its own).
+fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> {
     let text = pretty(&metadata_to_json(data));
     // spec 031 FR117: a module whose own pack holds its records (spec 017 FR60) writes them there.
     if slean_pack::lake_traces::put(
@@ -615,13 +636,27 @@ pub fn write_metadata(p: FilePath, data: Obj) -> Result<(), IoError> {
         return Ok(());
     }
     create_parent_dirs(p.clone())?;
+    let text = match text.strip_prefix('{') {
+        Some(rest) if made => format!("{}{rest}", slean_base::made::trace_start()),
+        _ => text,
+    };
     slean_init::system::init::system::io::write_file(&p, &LString::new(&text)).map(|_| ())
 }
 
 /// `Lake.writeFetchTrace path inputHash outputs`.
 #[lean_obj::lean_export("Lake.writeFetchTrace", io, boxed)]
 pub fn write_fetch_trace(p: FilePath, input_hash: u64, outputs: Json) -> Result<(), IoError> {
-    write_metadata(p, of_fetch(input_hash, outputs))
+    write_fetch_trace_by(p, input_hash, outputs, false)
+}
+
+/// [`write_fetch_trace`] for a module slean's `lean` wrote (`made`: [`write_metadata_by`]).
+pub(crate) fn write_fetch_trace_by(
+    p: FilePath,
+    input_hash: u64,
+    outputs: Json,
+    made: bool,
+) -> Result<(), IoError> {
+    write_metadata_by(p, of_fetch(input_hash, outputs), made)
 }
 
 // ----- `OutputStatus`.
@@ -1213,6 +1248,7 @@ pub(crate) fn build_action_in(
     trace_file: &FilePath,
     build: &Obj,
     action: u8,
+    made: bool,
 ) -> Result<Obj, Failed> {
     m.update_action(action);
     let no_build_file = path(&crate::config::module::add_extension(
@@ -1238,7 +1274,8 @@ pub(crate) fn build_action_in(
             Nat::from_u64(ini as u64).into_obj(),
         );
         let data = of_build_core(dep_trace, to_json(&a), log);
-        m.log.io(write_metadata(trace_file.clone(), data))?;
+        m.log
+            .io(write_metadata_by(trace_file.clone(), data, made))?;
         m.log
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
@@ -1268,7 +1305,15 @@ pub fn build_action(
     let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
     let f = lean_obj::closure::Closure::cast_ref(&to_output_json).clone();
     let to_json = move |a: &Obj| Json::from_obj(f.apply1(a.clone()));
-    let r = build_action_in(&mut m, &to_json, dep_trace, &trace_file, &build, action);
+    let r = build_action_in(
+        &mut m,
+        &to_json,
+        dep_trace,
+        &trace_file,
+        &build,
+        action,
+        false,
+    );
     m.finish(r)
 }
 
@@ -1284,22 +1329,26 @@ pub(crate) fn build_unless_in(
     build: &Obj,
     action: u8,
     old: &lean_types::init::system::io::SystemTime,
+    made: bool,
 ) -> Result<bool, Failed> {
-    let saved = {
-        let r = read_trace_file(trace_file.clone(), m.log.take());
+    let (saved, by) = {
+        let (r, by) = read_trace(trace_file.clone(), m.log.take());
         let c = r.ctor().expect("an EResult");
         m.log = Log::of(c.field(1).clone());
         if c.tag() != 0 {
             let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
             return Err(Failed(pos));
         }
-        c.field(0).clone()
+        (c.field(0).clone(), by)
     };
-    if is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old)) {
+    // (what a slean with another number wrote is out of date: spec 017 FR73)
+    if by != slean_base::made::By::Another
+        && is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old))
+    {
         return Ok(true);
     }
     let null = |_: &Obj| Json::from_obj(Obj::boxed(0));
-    build_action_in(m, &null, dep_trace, trace_file, build, action)?;
+    build_action_in(m, &null, dep_trace, trace_file, build, action, made)?;
     Ok(false)
 }
 
@@ -1334,6 +1383,7 @@ pub fn build_unless_up_to_date_q(
         &build,
         action,
         old,
+        false,
     )
     .map(|b| Obj::boxed(usize::from(b)));
     m.finish(r)
@@ -1369,6 +1419,7 @@ pub fn build_unless_up_to_date(
         &build,
         action,
         old,
+        false,
     )
     .map(|_| Obj::boxed(0));
     m.finish(r)
@@ -1447,6 +1498,7 @@ pub(crate) fn build_file_prime_in(
             &body,
             BUILD,
             &old,
+            false,
         )?;
         let hash = fetch_hash_in(m, &file, text)?;
         let mtime = m.log.io(trace::get_file_m_time(&file))?;
@@ -1895,7 +1947,9 @@ pub(crate) fn build_file_artifact_in(
     })
     .into_obj();
     let info = file.clone().into_obj();
-    build_unless_in(m, &ce, &gm, &info, dep_trace, trace_file, &body, BUILD, old)?;
+    build_unless_in(
+        m, &ce, &gm, &info, dep_trace, trace_file, &body, BUILD, old, false,
+    )?;
     compute_artifact_in(m, file, &LString::new(ext), false)
 }
 
@@ -2038,7 +2092,7 @@ fn build_artifact_in(
         .into_obj();
         let descr_json =
             |a: &Obj| crate::config::artifact::artifact_descr_to_json(field(a, 0).clone());
-        build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD)
+        build_action_in(m, &descr_json, &dep_trace, &trace_file, &body, BUILD, false)
     };
     // `setMTime art traceFile`: the trace file's modification time, if it exists.
     let set_m_time = |m: &mut JobM<'_>, art: Obj| -> Result<Obj, Failed> {

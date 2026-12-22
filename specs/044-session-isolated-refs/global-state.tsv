@@ -8,6 +8,8 @@ lean-obj-macros	export::expand_module	module_init!	static	immutable	a module ini
 slean-base	fsgate	CLOSED	atomic	process	the install's file gate (spec 035), the process's machinery
 slean-base	fsgate	DIRS	lock	process	the directories the install's file gate holds, the process's machinery
 slean-base	fsgate	OPENED	lock	process	signals the install's file gate opening
+slean-base	made::number	OURS	once	immutable	the hash of lines compiled in (spec 017 FR73)
+slean-base	made::trace_start	START	once	immutable	words with the hash of lines compiled in (spec 017 FR73)
 slean-base	natives	GENERATION	atomic	process	how many times the process's native libraries changed, which caches follow, right for every session
 slean-base	observe	HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-base	observe	ON	atomic	process	whether `lake build` records what it sees for its plan (spec 031 FR106): lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -535,6 +537,7 @@ slean-lake	build::native_precompile	MISDECLARED	lock	process	lake's own orchestr
 slean-lake	build::native_precompile	NATIVE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_precompile	NEVER_LOADED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session
+slean-lake	build::native_slean::slean_s_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
 slean-lake	build::native_slean::search_dirs	DIRS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::toolchain_root	ROOT	once	immutable	the toolchain's root, found once
 slean-lake	build::package	DATA_KIND_BOOL	static	immutable	global! reader of l_Lake_instDataKindBool: a builtin global its module initializer stores once, in the pristine phase

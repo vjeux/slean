@@ -208,6 +208,14 @@ fn pack_object(
     libs: &[PathBuf],
 ) -> Result<(PathBuf, Vec<(String, PathBuf)>), String> {
     use rayon::prelude::*;
+    // spec 017 FR73: the object says that a slean with this one's number built its modules.
+    let core = toolchain.join("lib/lean").join(slean_pack::install::CORE);
+    if slean_pack::held::is(&core) == slean_pack::held::Is::Other {
+        return Err(format!(
+            "{}: another slean's: build the object with a toolchain of this source",
+            toolchain.display()
+        ));
+    }
     let t = std::time::Instant::now();
     let mut oleans: Vec<(PathBuf, PathBuf)> = Vec::new();
     for lib in libs {

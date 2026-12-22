@@ -379,6 +379,8 @@ pub struct PackHeader {
     pub package: bool,
     /// The pack's content id (bytes 48..80), `None` when the file stops before it.
     pub id: Option<[u8; 32]>,
+    /// Whether this slean reads it: a slean with its number made it (spec 017 FR73).
+    pub ours: bool,
 }
 
 /// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
@@ -390,6 +392,7 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
         return Some(PackHeader {
             package: pack.profile == slean_pack::format::Profile::Package as u8,
             id: Some(pack.content_id),
+            ours: true,
         });
     }
     let path = resolve_path(path);
@@ -408,7 +411,7 @@ pub fn pack_header(path: &Path) -> Option<PackHeader> {
 
 fn read_header(path: &Path) -> Option<PackHeader> {
     use std::io::Read as _;
-    let mut head = [0u8; 80];
+    let mut head = [0u8; slean_pack::format::HEADER_LEN];
     let mut f = std::fs::File::open(path).ok()?;
     let mut n = 0;
     while n < head.len() {
@@ -424,7 +427,8 @@ fn read_header(path: &Path) -> Option<PackHeader> {
     }
     Some(PackHeader {
         package: n >= 16 && head[12] == slean_pack::format::Profile::Package as u8,
-        id: (n == head.len()).then(|| head[48..80].try_into().expect("32 bytes")),
+        id: (n >= 80).then(|| head[48..80].try_into().expect("32 bytes")),
+        ours: slean_pack::raw::is_ours(&head[..n]),
     })
 }
 
