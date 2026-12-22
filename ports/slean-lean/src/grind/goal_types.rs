@@ -43,8 +43,6 @@ pub(crate) mod gs_field {
     pub const ENODE_MAP: usize = 1;
     pub const EXPRS: usize = 2;
     pub const CONGR_TABLE: usize = 4;
-    pub const APP_MAP: usize = 5;
-    pub const INDICES_FOUND: usize = 6;
     pub const NEW_FACTS: usize = 7;
     pub const NEW_RAW_FACTS: usize = 9;
     pub const FACTS: usize = 10;

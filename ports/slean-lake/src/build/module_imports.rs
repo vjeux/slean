@@ -2676,13 +2676,13 @@ fn compute_artifacts_in(
     is_module: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
-    if let Some((held, name, dirs)) = crate::build::native_slean::held(m) {
+    if let Some((held, name, _)) = crate::build::native_slean::held(m) {
         // spec 017 DEC-12: up to date in its pack, whatever build of stock Lake's failed on it since.
         let olean = md::olean_file(m.clone());
         let olean = olean.to_string();
         slean_pack::held::settle(std::path::Path::new(olean.as_str()), held.path())
             .map_err(|e| jm.log.error(&format!("{}: {e}", olean.as_str())))?;
-        return native_artifacts_in(jm, m, is_module, &held, &name, &dirs);
+        return native_artifacts_in(jm, m, is_module, &held, &name);
     }
     let comp = |jm: &mut crate::build::job_m::JobM<'_>,
                 f: lean_types::init::system::file_path::FilePath,
@@ -3039,15 +3039,6 @@ fn resolver(f: fn(Obj, Obj, &LOption<Obj>, &Obj, &Store, &Obj, Obj) -> Obj) -> O
         )
     })
     .into_obj()
-}
-
-/// `restoreArtifact file art` within a job (not executable).
-fn restore_art(
-    jm: &mut crate::build::job_m::JobM<'_>,
-    file: lean_types::init::system::file_path::FilePath,
-    art: Obj,
-) -> Result<Obj, crate::util::elog::Failed> {
-    restore_in(jm, file, art)
 }
 
 enum FetchState {
@@ -5770,7 +5761,6 @@ fn native_artifacts_in(
     is_module: bool,
     held: &crate::slean_files::Held,
     name: &str,
-    dirs: &[std::path::PathBuf],
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
     let parts = match crate::build::native_slean::part_hashes(m, held, name) {

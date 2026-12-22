@@ -827,29 +827,6 @@ pub mod verso {
         }
     }
 
-    /// Runs `f` on the state `s` and returns `((), s')` (`StateM (Array LeanSemanticToken)`).
-    fn verso_entry(
-        text: &FileMap,
-        get_tokens: Option<&Closure>,
-        s: LArray<LeanSemanticToken>,
-        f: impl FnOnce(&mut VersoTokens),
-    ) -> Obj {
-        let gt = |stx: &Syntax| -> LArray<LeanSemanticToken> {
-            match get_tokens {
-                Some(c) => Value::from_obj(c.apply1(stx.clone().into_obj())),
-                None => LArray::new(),
-            }
-        };
-        let mut st = VersoTokens {
-            toks: s.iter().cloned().collect(),
-            text,
-            get_tokens: &gt,
-        };
-        f(&mut st);
-        Prod::<Obj, LArray<LeanSemanticToken>>::new(Obj::boxed(0), LArray::from_vec(st.toks))
-            .into_obj()
-    }
-
     /// The compiled entry of `collectVersoTokens text stx getTokens`.
     pub fn collect_verso_tokens_entry(
         text: FileMap,

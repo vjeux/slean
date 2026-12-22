@@ -75,15 +75,9 @@ fn lit_lt(a: &Literal, b: &Literal) -> bool {
 // Insertion
 
 use lean_obj::{LArray, Obj, Value};
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie, TrieApi as _};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Trie};
 
 type Child = lean_types::Prod<Key, Trie<Obj>>;
-
-/// `k₁ == k₂` for keys (the derived `BEq Key`).
-fn key_beq(a: &Key, b: &Key) -> bool {
-    use slean_rt::containers::Key as _;
-    a.key_eq(b)
-}
 
 /// `createNodes keys v i`: the nodes of `keys[i:]`, each with one child, ending in the node
 /// holding `v`.

@@ -13,7 +13,7 @@ use crate::tactic::meta::tactic::util::{check_not_assigned, throw_error, throw_t
 use crate::tactic::names;
 use lean_obj::LeanStatic;
 use lean_types::List;
-use lean_types::init::meta::defs::{Config as RewriteConfig, ConfigApi as RewriteConfigApi};
+use lean_types::init::meta::defs::Config as RewriteConfig;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, MVarId};
 use lean_types::lean::meta::tactic::rewrite::{RewriteResult, RewriteResultApi};

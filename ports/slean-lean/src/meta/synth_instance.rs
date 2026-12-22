@@ -17,7 +17,6 @@ use crate::meta::imports::{AbstractMVarsResult, PreprocessKind};
 #[allow(unused_imports)]
 use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
 use lean_types::lean::meta::basic::SynthInstanceCacheKey;
-use std::collections::HashMap;
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::imports as core_lean;
@@ -27,7 +26,6 @@ use crate::core::rt::views::*;
 use crate::m;
 
 crate::static_name! {
-    N_TC = "_tc";
     C_SYNTH = "Meta.synthInstance";
     C_CACHE = "Meta.synthInstance.cache";
     C_SYNTH_PENDING = "Meta.synthPending";
@@ -37,11 +35,6 @@ crate::static_name! {
 pub fn get_max_heartbeats(opts: &Options) -> Nat {
     let v = crate::core::rt::options::nat_of(opts, lean::synth_instance_max_heartbeats_option());
     v.mul(&Nat::small(1000))
-}
-
-/// `Name.mkNum `_tc i`.
-fn tc_name(i: usize) -> Name {
-    Name::num(N_TC.get().clone(), Nat::small(i))
 }
 
 /// `throwError msg` in `MetaM`.
@@ -72,123 +65,6 @@ fn assign(m: &mut MetaM<'_>, id: MVarId, val: Expr) {
 /// `mvarId.isAssigned`.
 fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
     m.with_mctx_ref(|mctx| crate::meta::meta_basic::mctx_expr_assignment(mctx, id).is_some())
-}
-
-struct TableKey<'m> {
-    next_idx: usize,
-    /// The nodes with metavariables `normExpr` visited (spec 001 FR5: see `mk_table_key`).
-    visits: usize,
-    lmap: HashMap<LevelMVarId, Level>,
-    emap: HashMap<MVarId, Expr>,
-    mctx: &'m MetavarContext,
-}
-
-impl TableKey<'_> {
-    fn norm_level(&mut self, u: &Level) -> Level {
-        if !u.has_mvar() {
-            return u.clone();
-        }
-        match u.view() {
-            LevelView::Succ { a0 } => {
-                let v = self.norm_level(a0);
-                u.update_succ(v)
-            }
-            LevelView::Max { a0, a1 } => {
-                let (a, b) = (self.norm_level(a0), self.norm_level(a1));
-                u.update_max(a, b)
-            }
-            LevelView::Imax { a0, a1 } => {
-                let (a, b) = (self.norm_level(a0), self.norm_level(a1));
-                u.update_imax(a, b)
-            }
-            LevelView::Mvar { a0 } => {
-                let depth = lean::metavar_context_get_level_depth(self.mctx, a0.clone());
-                if &depth != self.mctx.depth() {
-                    return u.clone();
-                }
-                if let Some(u2) = self.lmap.get(a0) {
-                    return u2.clone();
-                }
-                let u2 = Level::param(tc_name(self.next_idx));
-                self.next_idx += 1;
-                self.lmap.insert(a0.clone(), u2.clone());
-                u2
-            }
-            _ => u.clone(),
-        }
-    }
-
-    fn is_assignable(&self, id: &MVarId) -> bool {
-        let decl = lean::metavar_context_get_decl(self.mctx, id.clone());
-        decl.depth() == self.mctx.depth()
-    }
-
-    fn norm_expr(&mut self, e: &Expr) -> Expr {
-        if !e.has_mvar() {
-            return e.clone();
-        }
-        self.visits += 1;
-        match e.view() {
-            ExprView::Const { us, .. } => {
-                let ls: Vec<Level> = us.iter().map(|u| self.norm_level(u)).collect();
-                e.update_const(List::from_vec(ls))
-            }
-            ExprView::Sort { u } => {
-                let u = self.norm_level(u);
-                e.update_sort(u)
-            }
-            ExprView::App { r#fn, arg } => {
-                let (f, a) = (self.norm_expr(r#fn), self.norm_expr(arg));
-                e.update_app(f, a)
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                let (t, v, b) = (
-                    self.norm_expr(r#type),
-                    self.norm_expr(value),
-                    self.norm_expr(body),
-                );
-                e.update_let(t, v, b)
-            }
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                let (d, b) = (self.norm_expr(binder_type), self.norm_expr(body));
-                e.update_forall(d, b)
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            } => {
-                let (d, b) = (self.norm_expr(binder_type), self.norm_expr(body));
-                e.update_lambda(d, b)
-            }
-            ExprView::Mdata { expr, .. } => {
-                let b = self.norm_expr(expr);
-                e.update_mdata(b)
-            }
-            ExprView::Proj { r#struct, .. } => {
-                let b = self.norm_expr(r#struct);
-                e.update_proj(b)
-            }
-            ExprView::Mvar { mvar_id } => {
-                if !self.is_assignable(mvar_id) {
-                    return e.clone();
-                }
-                if let Some(e2) = self.emap.get(mvar_id) {
-                    return e2.clone();
-                }
-                let e2 = Expr::fvar(FVarId::mk(tc_name(self.next_idx)));
-                self.next_idx += 1;
-                self.emap.insert(mvar_id.clone(), e2.clone());
-                e2
-            }
-            _ => e.clone(),
-        }
-    }
 }
 
 /// `Instance`: a candidate and the order of its instance-implicit arguments.
@@ -613,7 +489,7 @@ pub mod cache {
     use crate::meta::basic::TransparencyMode;
 
     use lean_types::lean::meta::synth_instance::PreprocessResult;
-    use slean_rt::containers::{PersistentHashMapExt, PersistentHashSetExt};
+    use slean_rt::containers::PersistentHashMapExt;
 
     crate::static_name! {
         N_WILD = "__wild__";

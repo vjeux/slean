@@ -13,10 +13,6 @@ use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyVie
 use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
 use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
 
-crate::static_name! {
-    N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
-}
-
 /// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
 /// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
 /// heartbeats, 690K terms), and charging less than half of it keeps a search's count below Lean's
@@ -1400,21 +1396,6 @@ pub(crate) enum Native {
     Thrown(super::Thrown<Name>),
     /// An inference of the search failed.
     InferFailed(super::InferFailed),
-}
-
-/// Whether `e` is Meta's `isDefEqStuck` exception.
-pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool {
-    use lean_types::lean::exception::ExceptionView;
-    use lean_types::lean::internal_exception_id::InternalExceptionIdApi as _;
-    match e.view() {
-        ExceptionView::Internal { id, .. } => {
-            id.idx()
-                == crate::lean_globals::lean::meta::basic::IS_DEF_EQ_STUCK_EXCEPTION_ID
-                    .get()
-                    .idx()
-        }
-        _ => false,
-    }
 }
 
 /// What a question other than a resolution keeps to run `synthPending` natively: Meta's

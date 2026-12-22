@@ -4547,67 +4547,6 @@ fn aux_lemmas_ext() -> Option<lean_types::lean::environment::EnvExtension<Obj>> 
     exts()?.get(at).cloned()
 }
 
-fn aux_lemmas(env: &lean_types::lean::environment::LeanEnvironment) -> Option<Obj> {
-    use lean_types::lean::environment::EnvExtensionApi as _;
-    let ext = aux_lemmas_ext()?;
-    let mode = ext.async_mode().clone();
-    Some(crate::env::environment::get_state_unsafe(
-        &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-        &ext,
-        env.clone(),
-        &mode,
-        Name::anonymous(),
-    ))
-}
-
-/// What the elaboration that made `before` into `after` recorded about the auxiliary theorem
-/// `n` (bits `SIDE_*`).
-fn thm_side(
-    before: &lean_types::lean::environment::LeanEnvironment,
-    after: &lean_types::lean::environment::LeanEnvironment,
-    n: &Name,
-) -> u32 {
-    use lean_types::lean::meta::tactic::aux_lemma::{
-        AuxLemmaKey, AuxLemmaKeyApi as _, AuxLemmas, AuxLemmasApi as _,
-    };
-    let _ = before;
-    let mut side = 0;
-    let defeq = crate::lean_globals::lean::def_eq_attrib::DEFEQ_ATTR
-        .get()
-        .clone();
-    let backward = crate::lean_globals::lean::def_eq_attrib::BACKWARD_DEFEQ_ATTR
-        .get()
-        .clone();
-    if crate::env::attributes::has_tag(&defeq, after.clone(), n.clone()) {
-        side |= SIDE_DEFEQ;
-    }
-    if crate::env::attributes::has_tag(&backward, after.clone(), n.clone()) {
-        side |= SIDE_BACKWARD_DEFEQ;
-    }
-    if let Some(s) = aux_lemmas(after) {
-        use lean_obj::Value as _;
-        use slean_rt::containers::PersistentHashMapExt as _;
-        let s = AuxLemmas::from_obj(s);
-        let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-            AuxLemmaKey,
-            Prod<Name, List<Name>>,
-        >::cast_ref(s.lemmas());
-        let key = lemmas.foldl(None, |acc: Option<(bool, bool)>, k, v| {
-            acc.or_else(|| (v.fst() == n).then(|| (k.is_private(), k.defeq())))
-        });
-        if let Some((private, d)) = key {
-            side |= SIDE_AUX_LEMMA;
-            if private {
-                side |= SIDE_AUX_LEMMA_PRIVATE;
-            }
-            if d {
-                side |= SIDE_AUX_LEMMA_DEFEQ;
-            }
-        }
-    }
-    side
-}
-
 /// Replays what [`thm_side`] recorded about the auxiliary theorem `name` (`mkAuxLemma`'s
 /// `defeqAttr.setTag`, `inferDefEqAttr`'s tags, and its `auxLemmasExt` entry).
 fn replay_thm_side(

@@ -1,23 +1,11 @@
 //! Port of `Lean.Compiler.LCNF.Simp.DefaultAlt` (`src/Lean/Compiler/LCNF/Simp/DefaultAlt.lean`,
-//! Lean v4.35.0) at Lean's ABI: the alternatives alpha-equivalent to the one whose code the most
-//! alternatives share folded into one `default` alternative, over Lean's `Simp.State` (the Rust
-//! driver keeps its own, `simp.rs`).
+//! Lean v4.35.0) at Lean's ABI: the alternative whose code the most alternatives share. (The folding
+//! of those into one `default` alternative is the arena's, `arena/simp_main.rs`.)
 
 use crate::compiler::lcnf::basic::alt_code;
 use lean_obj::{LArray, Nat};
-use lean_types::lean::compiler::lcnf::basic::{Alt, AltView, Param, Purity};
-use lean_types::lean::exception::Exception;
+use lean_types::lean::compiler::lcnf::basic::{Alt, Purity};
 use lean_types::prelude::*;
-
-type Res<T> = Result<T, Exception>;
-
-/// `alt.getParams`.
-fn alt_params(alt: &Alt) -> LArray<Param> {
-    match alt.view() {
-        AltView::Alt { params, .. } => params.clone(),
-        _ => LArray::new(),
-    }
-}
 
 /// `alts[i]!`: past the end, the runtime's out-of-bounds panic and `default`.
 fn alt_get_bang(alts: &[Alt], i: usize) -> Alt {

@@ -11,9 +11,7 @@ use crate::core::rt::views::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
-use lean_types::lean::meta::discr_tree::types::{
-    DiscrTree, DiscrTreeApi as _, Key, Trie, TrieApi as _,
-};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, Trie};
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type T = Trie<Obj>;

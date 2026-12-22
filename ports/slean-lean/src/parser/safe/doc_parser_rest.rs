@@ -7,7 +7,6 @@
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
 use lean_types::lean::parser::types::*;
-use lean_types::prelude::*;
 
 /// `Ordering`'s constructor indices: `lt`, `eq`, `gt`.
 const LT: usize = 0;

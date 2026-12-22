@@ -85,11 +85,6 @@ fn is_no_confusion(env: &Environment, n: &Name) -> bool {
             .get()
             .obj(),
     );
-    let mode = ext
-        .to_persistent_env_extension()
-        .to_env_extension()
-        .async_mode()
-        .clone();
     crate::env::env_extension::map_contains_ref(ext, env, n)
 }
 

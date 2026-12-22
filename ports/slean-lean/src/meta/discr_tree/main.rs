@@ -11,7 +11,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie, TrieApi as _};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 use slean_rt::containers::PersistentHashMapExt;
 
 crate::static_name! {
