@@ -812,7 +812,7 @@ fn run_package(
         }
     };
     res.prepared = Some(prepared.clone());
-    let toolchain = prepare::reference_toolchain(reference);
+    let toolchain = reference.name();
     if !prepared.lean_toolchain.is_empty() && prepared.lean_toolchain != toolchain {
         res.notes.push(format!(
             "the workspace pins {} (both sides build with {})",
@@ -823,7 +823,7 @@ fn run_package(
         res.notes.push(format!(
             "the workspace pins Mathlib {}; both sides build with Mathlib v4.36.0 ({}) and its cache",
             &r[..12.min(r.len())],
-            &prepare::MATHLIB_V436[..12]
+            &prepare::MATHLIB_REV[..12]
         ));
     }
     if a.prepare_only {

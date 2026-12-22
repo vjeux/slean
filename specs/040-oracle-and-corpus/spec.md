@@ -105,6 +105,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 - **FR90 — Heartbeats at most twice Lean's.** In the heartbeats corpus (FR8), a file MUST fail when one of its commands' median heartbeats over slean's runs passes twice the reference's median, and twice 1000 (a few allocations on a tiny command are not a regression), naming the command with both counts and their ratio; every other heartbeat difference stays reported, not failed (vjeux, Dec 20 16:45 PT, relayed by the coordinator: a 97× repeated instance search on a tiny file would have reached 200000 heartbeats on a user's larger one).
 - **FR91 — A run can be one shard of a corpus.** (perf-corpus-lake's release gate, spec 035 FR34–FR37: the full lean-tests corpus does not fit one 4-core runner's time limit.) `--shard I/N` (1 <= I <= N) MUST keep only the selected items whose id hashes to shard I of N, by a hash of the id's bytes that never changes across machines, runs and Lean versions, so N runs with I = 1..N check every selected item exactly once; it applies to every corpus a run checks, the landing gate's included, and the report MUST name its shard (`shard: "I/N"`) and how many items it kept. A malformed shard is refused.
 - **FR95 — Soundness packages.** `oracle soundness-corpus` MUST run each package of `tests/soundness/packages/` through `lake` with slean and with stock Lean, and give every `Check*.lean` stock Lean's verdict: the exit code and the axioms its `#print axioms` lines name, by `lake env lean`, by `lake build`, in the language server and in slean's REPL (stock Lean has none: its `lean`'s verdict), the last two started before the package's edit. A package holds what one run of one file cannot reach: native code `lean` loads from a library Lake links (a miscompiled function there is a proof of `False` by `native_decide`), and a module changed (`after/`) after a session server compiled what calls it (the `Warm*.lean` runs). A run of slean with `Warm*.lean` files and no session server left by them MUST fail: it checks nothing. Its servers have a runtime directory of their own, for a user's has places for two only.
+- **FR96 — A comparison is with the branch's own Lean release.** The oracle's stock toolchain and its commit, Lean's own tests, and Mathlib's commit MUST come from `slean_base::lean_release`, the one file that names a branch's Lean (spec 036 FR1). A run MUST stop before it compares anything when the stock toolchain is of another commit (without `--allow-other-reference`, FR80), and when a Lake project's own `lean-toolchain` names another Lean than the stock toolchain it would be built with (Dec 21: the 4.33.1, 4.34.1 and 4.35.0 branches named 4.36.0's Mathlib, and 4.38.0-rc2's named 4.37.0's).
 
 ## Verification plan
 
@@ -170,7 +171,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR77 | `outliers_are_agreeing_packages_slower_or_heavier_than_the_reference`; `xtask corpus run` (production PGO toolchain, mega and pl-verif tiers) | unit, corpus |
 | FR78 | `out_of_the_box_compares_lean_results`, `package_targets_compare_on_status_only`, `heartbeat_timeout_differences_are_told_apart`, `mvar_number_differences_are_told_apart`; `persistent_cache_homes_are_one_per_side`; `xtask corpus run --out-of-the-box` (industry tiers on a release) | unit, corpus |
 | FR79 | `instruction_ratios_come_from_counted_agreeing_runs`; `xtask corpus run --instructions` | unit, corpus |
-| FR80 | `runs_take_the_reference_toolchain_version`, `other_lean_versions_need_allow_other_reference`; `xtask corpus run --allow-other-reference --reference <v4.37.0-rc2> --slean <its slean>` | unit, corpus |
+| FR80 | `runs_take_the_reference_toolchain_version` (slean-oracle), `other_lean_versions_need_allow_other_reference`; `xtask corpus run --allow-other-reference --reference <v4.37.0-rc2> --slean <its slean>` | unit, corpus |
 | FR81 | `warming_reads_every_file_once`; corpus runs on a shared box (each side's toolchain read before its timed build) | unit, corpus |
 | FR82 | `only_modules_with_differing_parts_are_checked`; `xtask corpus run --fresh-reference` on compfiles (omega's proofs) | unit, corpus |
 | FR83 | `ab_builds_alternate_with_plain_ones`, `ab_modes_keep_their_own_persistent_caches`, `ab_table_compares_runs_of_the_same_round`; `xtask corpus run --out-of-the-box --ab-env K=V` on industry20 | unit, corpus |
@@ -183,6 +184,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR90 | `a_command_charging_more_than_twice_leans_heartbeats_fails` | unit |
 | FR91 | `shards_cover_the_corpus_exactly_once` (slean-oracle corpora) | unit |
 | FR95 | `xtask oracle` (soundness-corpus: tests/soundness/packages); `a_package_s_verdicts_must_be_stock_lean_s`, `axioms_are_read_from_lean_and_from_lake` | corpus, unit |
+| FR96 | `a_project_for_another_lean_is_refused` (slean-oracle), `the_constants_name_one_release` (slean-base) | unit |
 
 ## Decision log
 

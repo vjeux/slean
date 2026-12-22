@@ -12,6 +12,7 @@
 pub mod env;
 pub mod fsgate;
 pub mod hash;
+pub mod lean_release;
 pub mod lru;
 pub mod mem;
 pub mod modname;
