@@ -182,9 +182,10 @@ pub use slean_olean::equiv::same_up_to_ids as same_messages;
 /// `text` without the native stacks panics print after their messages (`backtrace:`, then a line for
 /// each frame, ending in its address): no two builds have the same.
 fn without_backtraces(text: &str) -> String {
-    let frame = |l: &&str| {
-        *l == "(stack trace unavailable)" || (l.contains(" [0x") && l.trim_end().ends_with(']'))
-    };
+    // (a frame in code of no file, as compiled at run time, is its address alone)
+    let address = |l: &str| l.starts_with("[0x") || l.contains(" [0x");
+    let frame =
+        |l: &&str| *l == "(stack trace unavailable)" || (address(l) && l.trim_end().ends_with(']'));
     let mut lines = text.split('\n').peekable();
     let mut out = Vec::new();
     while let Some(l) = lines.next() {
@@ -723,6 +724,14 @@ mod tests {
             assert!(!same_output(a, b), "one side alone panics");
         }
         assert!(!same_output("backtrace:\nx", "backtrace:\ny"), "no stack");
+        let compiled = slean.replace(
+            "(stack trace unavailable)",
+            "[0x7f84]\n/bin/lean(+0x3c) [0x56]",
+        );
+        assert!(
+            same_output(reference, &compiled),
+            "a frame that is no file's"
+        );
     }
 
     /// spec 001 FR1, DEC-9: generated IDs compare up to their numbering: `?m.43` against `?m.44`

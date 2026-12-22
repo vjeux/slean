@@ -906,6 +906,10 @@ fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     Ok(parts)
 }
 
+/// What stands for the bytes of a `.slean` that this oracle cannot read: one that a slean of another commit
+/// wrote, as a rule. Every part it holds is then "written by the reference only".
+const UNREADABLE: &str = "unreadable .slean";
+
 /// [`collect_artifacts`] with the `.slean` expander given.
 fn collect_artifacts_with(
     dir: &Path,
@@ -982,7 +986,7 @@ fn collect_artifacts_with(
                         }
                     }
                     Err(why) => {
-                        out.insert(rel, format!("unreadable .slean: {why}"));
+                        out.insert(rel, format!("{UNREADABLE}: {why}"));
                     }
                 }
                 continue;
@@ -1074,6 +1078,11 @@ pub fn artifact_differences_with(
         }
     }
     let named = |p: &str| renamed.iter().any(|(r, s, _)| r == p || s == p);
+    // (first, since a report shows the first lines: why slean's parts seem to be missing)
+    let unread = |p: &str| slean.get(p).is_some_and(|h| h.starts_with(UNREADABLE));
+    for p in slean.keys().filter(|p| unread(p)) {
+        out.push(format!("{p}: {}", slean[p]));
+    }
     for (p, h) in reference {
         match slean.get(p) {
             None if named(p) => {}
@@ -1103,7 +1112,7 @@ pub fn artifact_differences_with(
     }
     for p in slean
         .keys()
-        .filter(|p| !reference.contains_key(*p) && !named(p))
+        .filter(|p| !reference.contains_key(*p) && !named(p) && !unread(p))
     {
         out.push(format!("{p}: written by slean only"));
     }
@@ -3217,7 +3226,13 @@ mod tests {
             ]
         );
         assert_eq!(got["lib/lean/A/B.olean"], crate::hash::bytes(b"o").hex());
-        assert!(got["lib/lean/A/C.slean"].starts_with("unreadable .slean"));
+        assert!(got["lib/lean/A/C.slean"].starts_with(UNREADABLE));
+        let parts = [("lib/lean/A/C.olean".to_string(), "a hash".to_string())].into();
+        let said = artifact_differences_with(&parts, &got, None, &|_, _| Ok(()));
+        assert!(
+            said[0].starts_with("lib/lean/A/C.slean: unreadable"),
+            "{said:?}"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
