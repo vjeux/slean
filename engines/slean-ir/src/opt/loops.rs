@@ -892,3 +892,28 @@ pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
     }
     None
 }
+
+/// Whether the only Lean code `d` runs is its own, and it calls itself last only: then it's on a stack
+/// once at a time, whatever its frame.
+pub fn once_on_a_stack(d: &Decl, is_extern: &dyn Fn(&Name) -> bool) -> bool {
+    fn go(b: &FnBody, me: &Name, is_extern: &dyn Fn(&Name) -> bool) -> bool {
+        let last = b.instrs.len();
+        b.instrs.iter().enumerate().all(|(k, i)| match i {
+            Instr::Vdecl(x, _, Expr::Fap(f, ys)) => {
+                ys.is_empty()
+                    || is_extern(f)
+                    || (f == me && k + 1 == last && b.term == Terminal::Ret(Arg::Var(*x)))
+            }
+            Instr::Vdecl(_, _, Expr::Ap(..)) => false,
+            Instr::Jdecl(_, _, b) => go(b, me, is_extern),
+            _ => true,
+        }) && match &b.term {
+            Terminal::Case { alts, .. } => alts.iter().all(|a| go(a.body(), me, is_extern)),
+            _ => true,
+        }
+    }
+    match d {
+        Decl::Fdecl { name, body, .. } => go(body, name, is_extern),
+        Decl::Extern { .. } => true,
+    }
+}

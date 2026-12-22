@@ -2085,7 +2085,18 @@ impl Jit {
         .then(|| crate::opt::loops::unpack(d))
         .flatten();
         if let Some((_, n)) = &unpacked {
-            slean_base::logln!("jit", "loops: {}: {n} cells", d.name());
+            let is_extern = |f: &Name| {
+                self.env
+                    .signature(f)
+                    .is_none_or(|s| crate::types::Callable::ext(&s).is_some())
+            };
+            let once = crate::opt::loops::once_on_a_stack(d, &is_extern);
+            let me = d.name().mangle("lp_pile_");
+            slean_base::logln!(
+                "jit",
+                "loops: {me} {n} cells {}",
+                if once { "once" } else { "deep" }
+            );
         }
         let d = unpacked.as_ref().map_or(d, |u| &u.0);
         let reused = self.reuse_cells(d);
