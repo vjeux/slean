@@ -4784,7 +4784,6 @@ pub(crate) fn compile_c(
         tmix(nil_t(&format!("{} (c)", mod_name_str(m))), iat),
         field(presetup, 1).clone(),
     );
-    let (ce, gm) = crate::build::common::file_instances_pub();
     let c_file = md::c_file(m.clone());
     let c_trace = slean_init::system::init::system::file_path::add_extension(
         c_file.clone(),
@@ -4872,18 +4871,9 @@ pub(crate) fn compile_c(
         jm.finish(r)
     })
     .into_obj();
-    crate::build::common::build_unless_in(
-        jm,
-        &ce,
-        &gm,
-        &c_file.clone().into_obj(),
-        &dep_trace,
-        &c_trace,
-        &build,
-        crate::build::job_m::BUILD,
-        &old,
-    )?;
-    crate::build::common::compute_artifact_in(jm, &c_file, &LString::new("c"), false)
+    crate::build::common::build_file_artifact_in(
+        jm, &c_file, "c", &dep_trace, &c_trace, build, &old,
+    )
 }
 
 lean_obj::import! {
@@ -5012,7 +5002,6 @@ fn rec_build_ir_to_o(
                 crate::build::common::platform_trace(),
             ),
         );
-        let (ce, gm) = crate::build::common::file_instances_pub();
         let o_file = if export {
             md::module_co_export_file(m.clone())
         } else {
@@ -5100,19 +5089,9 @@ fn rec_build_ir_to_o(
             jm.finish(r)
         })
         .into_obj();
-        crate::build::common::build_unless_in(
-            jm,
-            &ce,
-            &gm,
-            &o_file.clone().into_obj(),
-            &dep_trace,
-            &o_trace,
-            &build,
-            crate::build::job_m::BUILD,
-            &old,
+        let art = crate::build::common::build_file_artifact_in(
+            jm, &o_file, "o", &dep_trace, &o_trace, build, &old,
         )?;
-        let art =
-            crate::build::common::compute_artifact_in(jm, &o_file, &LString::new("o"), false)?;
         jm.set_trace(art_trace(&art));
         Ok(field(&art, 1).clone())
     };
