@@ -114,14 +114,14 @@ fn import_modules_kept_core(
     let in_session = lean_obj::session::bound();
     // (held while the import is made, so that the sessions making it meanwhile wait for it)
     let _making = if in_session {
-        match crate::env::session_base::take(key, &opts)? {
+        match crate::env::session_base::take(key, &opts, &arts)? {
             Ok(env) => return Ok(noted(env, &opts)),
             Err(making) => Some(making),
         }
     } else {
         None
     };
-    if !in_session && let Some(env) = frozen_get(key) {
+    if !in_session && let Some(env) = frozen_get(key, &arts) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
     }
@@ -1163,10 +1163,10 @@ pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<slean_olean::arc
         .collect()
 }
 
-/// The first region file of `env` that is not the file of the identity `ids` recorded for it
-/// ([`module_files`]; a changed file is another): its path, and whether an identity was
-/// recorded. `None` when every one is.
-pub(crate) fn stale_file(
+/// The first file of the kept import `env` that is not the one it read, and whether an identity was
+/// recorded for it ([`module_files`]'s, `ids`). (Read before anything else of the import: what it holds of
+/// an `.olean` file is that file's bytes, which one rewritten in place no longer has.)
+fn changed_file(
     env: &LeanEnvironment,
     ids: &[Option<slean_olean::archive::FileId>],
 ) -> Option<(String, bool)> {
@@ -1184,13 +1184,49 @@ pub(crate) fn stale_file(
     })
 }
 
+/// [`changed_file`] of the kept import `env`, or the first of its modules that an import made now would
+/// read from another file. `None` when the import stands.
+///
+/// A module can be another with every file as it was: one built since that a package pack held has a
+/// file of its own now (spec 017 DEC-12), and its package's pack does not change. (Asked of the files
+/// alone, an import kept the version before every edit for as long as the process lived, and what `lean`
+/// built with it proved `False`, with no axiom, Dec 21.) A module that `arts`, the import's, names the
+/// files of is read from those.
+pub(crate) fn stale_file(
+    env: &LeanEnvironment,
+    ids: &[Option<slean_olean::archive::FileId>],
+    arts: &Obj,
+) -> Option<(String, bool)> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    if let Some(changed) = changed_file(env, ids) {
+        return Some(changed);
+    }
+    let read: rustc_hash::FxHashSet<_> = ids.iter().flatten().collect();
+    let header = crate::env::environment::header(env);
+    header.module_names().iter().find_map(|m| {
+        if crate::data::data::name_map::basic::name_map_find_q(arts, m)
+            .get()
+            .is_some()
+        {
+            return None;
+        }
+        let now = crate::data::util::path::find_olean(m.clone())
+            .ok()
+            .and_then(|olean| {
+                let file = crate::env::native_slean::deps_file(m, &olean);
+                file_identity(file.to_string().as_str().as_bytes())
+            });
+        let same = now.is_some_and(|now| read.contains(&now));
+        (!same).then(|| (crate::env::module_data::name_string(m), true))
+    })
+}
+
 /// The identity of the file a region named `p` was read from: `p`'s, else, for a module's part
 /// that its own `.slean` holds (spec 017 FR45: native mode writes no `.olean`, `.ir` or `.ir.sig`
 /// file), that `.slean`'s.
 pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
-    // spec 044 FR17, FR22: within an import, asked of the file system once per directory (a base's
-    // files are thousands, each a `statx` at every take before); a recorded build's (spec 031
-    // FR106) from the file system, each an event
+    // spec 044 FR22: within an import, asked of the file system once an import; a recorded build's
+    // (spec 031 FR106) from the file system, each an event
     let one = |p: &[u8]| match std::str::from_utf8(p) {
         Ok(path) if !slean_base::observe::on() => {
             crate::env::fs_view::file_id(std::path::Path::new(path))
@@ -1213,11 +1249,11 @@ pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
 /// with a fresh map of realized constants, the one mutable part an import makes.
-pub fn frozen_get(key: u64) -> Option<LeanEnvironment> {
+pub fn frozen_get(key: u64, arts: &Obj) -> Option<LeanEnvironment> {
     let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let k = frozen.iter().position(|f| f.key == key)?;
     // every region's file is the one the import read (a changed file is another)
-    let fresh = stale_file(frozen[k].env.get(), &frozen[k].files).is_none();
+    let fresh = stale_file(frozen[k].env.get(), &frozen[k].files, arts).is_none();
     if !fresh {
         frozen.remove(k);
         return None;
@@ -1296,7 +1332,11 @@ fn in_memory_base(
         let header = crate::env::environment::header(b);
         let bnames = header.module_names();
         let nb = bnames.len();
-        if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, n)| *n >= nb) {
+        if nb == 0
+            || nb > names.len()
+            || best.as_ref().is_some_and(|(_, n)| *n >= nb)
+            || changed_file(b, &f.files).is_some()
+        {
             continue;
         }
         if !bnames

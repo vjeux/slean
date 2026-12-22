@@ -6228,6 +6228,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     let removed_lib = removed.join(".lake/build/lib/lean");
     let merged = slean_pack::local_pack::package_pack_path(&removed_lib, "failed-rebuild");
     let mut removed_wrong = Vec::new();
+    // (open through every build, spec 044 FR22: an import it keeps is asked for again after each)
+    let mut open_repl: Option<OpenRepl> = None;
+    let asked = "import Fr.User\n#eval Fr.limit\n";
     // Each build: the values `Step` and `User` state (it fails when they differ), whether stock Lake
     // runs it, and whether the package's modules are then merged into one pack.
     for (step_value, user_value, stock, merge) in [
@@ -6279,34 +6282,107 @@ pub fn run(args: &Args) -> Result<(), String> {
         } else {
             step_value.to_string()
         };
-        let right = if consistent {
-            [&read.out, &theirs]
-                .iter()
-                .all(|said| said.lines().any(|l| l == step_value.to_string()))
-        } else {
-            read.out.contains("of module Fr.User does not exist")
+        let repl = match &mut open_repl {
+            Some(repl) => repl,
+            None => open_repl.insert(OpenRepl::start(&lake, &removed, &native_env)?),
         };
-        let first = merge && one_pack;
-        if (built.code == 0) != consistent || !right || first || read.out.contains("any axioms") {
+        let said = repl.ask(asked)?;
+        let says = |said: &str| said.contains(&format!("\"data\": \"{step_value}\""));
+        let right = if consistent {
+            let value = |said: &str| said.lines().any(|l| l == step_value.to_string());
+            says(&said) && value(&read.out) && value(&theirs)
+        } else {
+            // (the REPL reports no error of a header, as the reference: nothing was imported)
+            said.contains("Unknown identifier `Fr.limit`")
+                && read.out.contains("of module Fr.User does not exist")
+        };
+        let mut merged_wrong = merge && one_pack;
+        if merge {
+            let none = slean_pack::lake_traces::Records::new();
+            slean_pack::local_pack::compact_package(&removed_lib, "failed-rebuild", &[], &none)?;
+            merged_wrong |= !says(&repl.ask(asked)?);
+        }
+        if (built.code == 0) != consistent
+            || !right
+            || merged_wrong
+            || read.out.contains("any axioms")
+        {
             removed_wrong.push(format!(
                 "{} built `Step` at {step_value} with `User` at {user_value}: exit {}, one pack: \
-                 {one_pack}; slean's `lean`:\n{}{}",
+                 {one_pack}; the REPL said {said}; slean's `lean`:\n{}{}",
                 if stock { "stock Lake" } else { "slean" },
                 built.code,
                 read.out,
                 read.err
             ));
         }
-        if merge {
-            let none = slean_pack::lake_traces::Records::new();
-            slean_pack::local_pack::compact_package(&removed_lib, "failed-rebuild", &[], &none)?;
-        }
     }
+    drop(open_repl);
     step(
         94,
         "a module with no outputs is not imported, and stock Lean's are read (spec 017 DEC-12)",
         removed_wrong.is_empty(),
         removed_wrong.join("\n"),
+    );
+    // 97. Another build of a package copied over this one in place, as `cp -r other/.lake/. .lake/`
+    // does, is what every reader sees, a REPL open before it too (spec 044 FR22). Red first: the REPL
+    // took a file for unchanged while its directory was, and kept the first build for good.
+    let mut over_wrong = Vec::new();
+    for (form, env) in [("slean", &native_env[..]), ("olean", &olean_env[..])] {
+        let built = |version: u32| -> Result<PathBuf, String> {
+            let ws = scratch.join(format!("copied-over-{form}-{version}"));
+            let _ = std::fs::remove_dir_all(&ws);
+            for (file, text) in [
+                (
+                    "lakefile.toml",
+                    "name = \"over\"\ndefaultTargets = [\"Over\", \"main\"]\n[[lean_lib]]\nname = \
+                     \"Over\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n"
+                        .to_string(),
+                ),
+                ("lean-toolchain", "leanprover/lean4:v4.36.0\n".to_string()),
+                ("Over.lean", format!("def version : Nat := {version}\n")),
+                (
+                    "Main.lean",
+                    "import Over\ndef main : IO Unit := IO.println s!\"{version}\"\n".to_string(),
+                ),
+            ] {
+                self::write(&ws.join(file), &text)?;
+            }
+            let b = run_in(&ws, &lake, &["build"], env)?;
+            if b.code != 0 {
+                return Err(format!("{}:\n{}{}", ws.display(), b.out, b.err));
+            }
+            Ok(ws)
+        };
+        let (ws, other) = (built(1)?, built(2)?);
+        let asked = "import Over\n#eval version\n";
+        let mut repl = OpenRepl::start(&lake, &ws, env)?;
+        let before = repl.ask(asked)?;
+        copy_over(&other, &ws)?;
+        let after = repl.ask(asked)?;
+        self::write(&ws.join("Use.lean"), asked)?;
+        let read = run_in(&ws, &lake, &["env", "lean", "Use.lean"], env)?;
+        let again = run_in(&ws, &lake, &["build"], env)?;
+        let ran = run_in(&ws, &ws.join(".lake/build/bin/main"), &[], &[])?;
+        let says = |answer: &str, v: &str| answer.contains(&format!("\"data\": \"{v}\""));
+        if !says(&before, "1")
+            || !says(&after, "2")
+            || !read.out.lines().any(|l| l == "2")
+            || again.code != 0
+            || ran.out.trim() != "2"
+        {
+            over_wrong.push(format!(
+                "{form} files: the REPL said {before} before the copy and {after} after it; `lean` \
+                 said {}{}; `lake build` exited {}; the program printed {}",
+                read.out, read.err, again.code, ran.out
+            ));
+        }
+    }
+    step(
+        97,
+        "another build copied over this one in place is seen, by a REPL open before it too (spec 044 FR22)",
+        over_wrong.is_empty(),
+        over_wrong.join("\n"),
     );
     // 91. A build restores from the artifact cache the version of a module its source has (spec
     // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
@@ -6616,6 +6692,75 @@ fn checkouts_share_nothing(
         }
     }
     Ok(wrong)
+}
+
+/// A REPL of the toolchain kept open while its workspace is built again (steps 94 and 97).
+struct OpenRepl {
+    child: std::process::Child,
+    answers: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl OpenRepl {
+    /// The `repl` beside `lake`, reading the modules of the workspace `ws`, with `env`.
+    fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
+        let repl = lake.with_file_name("repl");
+        let mut child = Command::new(&repl)
+            .current_dir(ws)
+            .env("LEAN_PATH", ws.join(".lake/build/lib/lean"))
+            .env_remove("SLEAN_PACK")
+            .envs(env.iter().copied())
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("{}: {e}", repl.display()))?;
+        let answers = child.stdout.take().ok_or("no stdout")?;
+        Ok(OpenRepl {
+            child,
+            answers: std::io::BufReader::new(answers),
+        })
+    }
+
+    /// Its answer to the commands `code`, run in a new environment.
+    fn ask(&mut self, code: &str) -> Result<String, String> {
+        use std::io::{BufRead as _, Write as _};
+        let asked = serde_json::json!({ "cmd": code });
+        let stdin = self.child.stdin.as_mut().ok_or("no stdin")?;
+        write!(stdin, "{asked}\n\n").map_err(|e| format!("the REPL: {e}"))?;
+        let mut answer = String::new();
+        loop {
+            let at = answer.len();
+            let read = self.answers.read_line(&mut answer);
+            if read.map_err(|e| format!("the REPL: {e}"))? == 0 {
+                return Err(format!("the REPL ended; it had said: {answer}"));
+            }
+            if answer[at..].trim().is_empty() && at != 0 {
+                return Ok(answer);
+            }
+        }
+    }
+}
+
+impl Drop for OpenRepl {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The files under `from` written over those under `to`, each in place, as `cp -r` does.
+fn copy_over(from: &Path, to: &Path) -> Result<(), String> {
+    let at = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    std::fs::create_dir_all(to).map_err(|e| at(to, e))?;
+    for e in std::fs::read_dir(from).map_err(|e| at(from, e))? {
+        let e = e.map_err(|e| at(from, e))?;
+        let (path, dest) = (e.path(), to.join(e.file_name()));
+        if e.file_type().map_err(|e| at(&path, e))?.is_dir() {
+            copy_over(&path, &dest)?;
+        } else {
+            std::fs::copy(&path, &dest).map_err(|e| at(&dest, e))?;
+        }
+    }
+    Ok(())
 }
 
 /// Step 91 (spec 031 FR60): what a build gives of a module `Rp.B` edited to and fro, its public part

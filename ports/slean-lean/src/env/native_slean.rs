@@ -18,7 +18,6 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
-use slean_base::sync::OnceLock;
 use slean_pack::held::Own;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -54,17 +53,6 @@ pub fn read_package_held(
     ir: bool,
     limit: usize,
 ) -> Option<Result<Parts, IoError>> {
-    // Nothing to do (no string built, no lookup) when no search-path directory has a package pack,
-    // as with a toolchain of `.olean` files: every module of every import comes here.
-    static ANY_PACK: OnceLock<bool> = OnceLock::new();
-    let any = *ANY_PACK.get_or_init(|| {
-        crate::data::util::path::search_path_dirs()
-            .iter()
-            .any(|d| !crate::env::pack_read::package_packs(Path::new(d)).is_empty())
-    });
-    if !any {
-        return None;
-    }
     let olean = m_file.to_string();
     // spec 017 DEC-12: a module whose own files are there is none of the package pack's
     if crate::env::pack_read::own_files(Path::new(olean.as_str())) != Own::Unsaid {

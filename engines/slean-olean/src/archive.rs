@@ -198,7 +198,7 @@ const EXTENSIONS: [&str; 5] = [
 ];
 
 /// A file's identity: what changes when the file is rewritten or replaced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct FileId {
     pub size: u64,
     pub mtime: i64,

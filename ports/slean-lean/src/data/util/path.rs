@@ -259,21 +259,18 @@ fn dir_holds_root(base_str: &str, pkg: &str, ext: &str) -> bool {
         }
 }
 
-/// Process-wide `fs_view`-validated root-package cache across concurrent sessions sharing a `LEAN_PATH`.
+/// The search-path entry holding a root package, found once an import (`fs_view`'s clock) and shared
+/// by the sessions with the same `LEAN_PATH`.
 struct RootCacheEntry {
-    checked_at: std::sync::atomic::AtomicU64,
+    checked_at: u64,
     ext: String,
     pkg: String,
     sp: Vec<String>,
-    prefix_ids: Vec<Option<crate::env::fs_view::FileIdentity>>,
     found: String,
 }
 
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
-    use slean_base::sync::{
-        Arc, RwLock,
-        atomic::{AtomicU64, Ordering},
-    };
+    use slean_base::sync::{Arc, RwLock};
     use std::hash::{Hash as _, Hasher as _};
     static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u64, Arc<RootCacheEntry>>>> =
         RwLock::new(None);
@@ -297,6 +294,7 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
             .as_ref()
             .and_then(|m| m.get(&k).cloned());
         if let Some(entry) = held
+            && entry.checked_at >= e_since
             && entry.ext == ext
             && entry.pkg == pkg
             && entry.sp.len() == sp.iter().count()
@@ -306,52 +304,25 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
                 .zip(sp.iter())
                 .all(|(a, b)| a == b.to_string().as_str())
         {
-            if entry.checked_at.load(Ordering::Acquire) >= e_since {
-                return Some(fp(&entry.found));
-            }
-            if let Some(min_at) =
-                entry
-                    .sp
-                    .iter()
-                    .zip(&entry.prefix_ids)
-                    .try_fold(u64::MAX, |acc, (d, prev)| {
-                        let (at, id) = crate::env::fs_view::dir_identity(std::path::Path::new(d))?;
-                        (id == *prev).then_some(acc.min(at))
-                    })
-                && min_at != u64::MAX
-            {
-                entry.checked_at.fetch_max(min_at, Ordering::Release);
-                return Some(fp(&entry.found));
-            }
+            return Some(fp(&entry.found));
         }
-        let sp_vec: Vec<String> = sp
+        let sp: Vec<String> = sp
             .iter()
             .map(|p| p.to_string().as_str().to_owned())
             .collect();
-        let idx = sp_vec.iter().position(|b| dir_holds_root(b, &pkg, ext))?;
-        let found = sp_vec[idx].clone();
-        let mut prefix_ids = Vec::with_capacity(idx + 1);
-        if let Some(min_at) = sp_vec[..=idx].iter().try_fold(u64::MAX, |acc, d| {
-            let (at, id) = crate::env::fs_view::dir_identity(std::path::Path::new(d))?;
-            prefix_ids.push(id);
-            Some(acc.min(at))
-        }) && min_at > 0
-            && min_at != u64::MAX
-        {
-            let entry = Arc::new(RootCacheEntry {
-                checked_at: AtomicU64::new(min_at),
-                ext: ext.to_owned(),
-                pkg,
-                found: found.clone(),
-                sp: sp_vec,
-                prefix_ids,
-            });
-            ROOT_CACHE
-                .write()
-                .unwrap_or_else(|e| e.into_inner())
-                .get_or_insert_with(Default::default)
-                .insert(k, entry);
-        }
+        let found = sp.iter().find(|b| dir_holds_root(b, &pkg, ext))?.clone();
+        let entry = Arc::new(RootCacheEntry {
+            checked_at: e_since,
+            ext: ext.to_owned(),
+            pkg,
+            found: found.clone(),
+            sp,
+        });
+        ROOT_CACHE
+            .write()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(Default::default)
+            .insert(k, entry);
         return Some(fp(&found));
     }
     sp.iter()
