@@ -946,7 +946,7 @@ pub struct MCtx {
     pub(crate) lean_fun_info_seen: FxHashSet<(u64, ExprId, u32)>,
     /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
     /// telescopes take no names ([`MCtx::skip_name`]).
-    pub(crate) silent: u32,
+    pub silent: u32,
     /// Inside a computation Meta makes on a miss of one of its caches ([`lean_miss`]): the depth,
     /// and the names the outermost ones took.
     pub(crate) miss_depth: u32,

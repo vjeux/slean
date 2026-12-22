@@ -259,11 +259,12 @@ pub trait ReduceCtx: Sized {
 
     /// Meta's `whnf` cache entry for `e` under the current configuration (`cached?`), as the
     /// question found the cache plus what the question filed in it since ([`Self::lean_whnf_insert`]);
-    /// `None` when the context does not follow that cache. Asked, under `diagnostics`, for a term
-    /// Meta's `useWHNFCache` keeps (no free variable, no expression metavariable) that the
-    /// engine's own caches do not hold: they can be dropped between two questions of one
-    /// declaration (the store thawed by a kernel check on another thread), Meta's cannot, and a
-    /// result reduced again counts its unfoldings again (spec 027 FR43).
+    /// `None` when the context does not follow that cache. Asked for a term Meta's `useWHNFCache`
+    /// keeps (no free variable, no expression metavariable) with universe metavariables, which may
+    /// be assigned since, and under `diagnostics` for each such term: the engine's own caches can
+    /// be dropped between two questions of one declaration (the store thawed by a kernel check on
+    /// another thread), Meta's cannot, and a result reduced again counts its unfoldings again
+    /// (spec 027 FR43).
     fn lean_whnf_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
         None
     }
