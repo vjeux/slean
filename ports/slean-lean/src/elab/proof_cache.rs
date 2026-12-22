@@ -1861,11 +1861,9 @@ fn write_entry(path: &Path, key: &Key, enc: &[u8]) -> bool {
     if std::fs::create_dir_all(parent).is_err() {
         return false;
     }
-    let tmp = parent.join(format!(
-        ".{}.{}.tmp",
-        path.file_name().and_then(|s| s.to_str()).unwrap_or("x"),
-        std::process::id()
-    ));
+    // (hidden: [`collect`] takes no such file for an entry)
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let tmp = slean_base::replace::beside(&parent.join(format!(".{name}")));
     let bytes = file_bytes(key, enc);
     let ok = std::fs::write(&tmp, &bytes).is_ok() && std::fs::rename(&tmp, path).is_ok();
     if ok {
