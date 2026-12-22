@@ -85,7 +85,9 @@ pub(crate) type R<T> = Result<T, Box<KernelError>>;
 
 /// `kernel_exception(env, msg)`: reported as `Kernel.Exception.other msg`.
 pub(crate) fn other(_env: &Environment, msg: &str) -> Box<KernelError> {
-    Box::new(KernelError::Other(msg.to_string()))
+    // The fast kernel's name for the anonymous one (`ANON_CONST_MARKER`), as Lean prints it.
+    let msg = msg.replace("'\0'", "'[anonymous]'").replace("'\0.", "'");
+    Box::new(KernelError::Other(msg))
 }
 
 /// A plain C++ `exception(msg)`.

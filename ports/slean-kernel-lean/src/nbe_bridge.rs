@@ -2853,19 +2853,16 @@ fn decode_with<B: TermsMut>(
     {
         return Err(Verdict::Refused(m));
     }
-    // A name the environment already has: Lean's kernel rejects the declaration.
-    for n in &own_names {
-        if env.find(n).is_some() {
-            return Err(Verdict::Refused(already_declared(n)));
-        }
+    // A name the environment already has: Lean's kernel rejects the declaration, an inductive block
+    // where it reaches the name, the environment's constant what it stands for until then.
+    let (taken, new): (Vec<Name>, Vec<Name>) =
+        own_names.into_iter().partition(|n| env.find(n).is_some());
+    if !matches!(d.view(), LDeclView::InductDecl { .. })
+        && let Some(n) = taken.first()
+    {
+        return Err(Verdict::Refused(already_declared(n)));
     }
-    let skip: FxHashSet<NameId> = own_names.iter().map(|n| dec.const_name(n)).collect();
-    // A block that declares a name twice: Lean's kernel rejects it.
-    if skip.len() < own_names.len() {
-        return Err(Verdict::Refused(
-            "a duplicate declaration name in the block".into(),
-        ));
-    }
+    let skip: FxHashSet<NameId> = new.iter().map(|n| dec.const_name(n)).collect();
     // A constant decoded for an earlier declaration under one of these names (one the elaborator
     // added then took back) is out of reach.
     for &n in &skip {

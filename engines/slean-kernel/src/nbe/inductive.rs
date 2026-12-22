@@ -79,36 +79,43 @@ fn append_after_base<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId
     }
 }
 
-/// One component of a name.
+/// One component of a name, in the order of Lean's `name::cmp_core` (util/name.cpp).
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum NamePart {
-    Str(String),
     Num(u64),
+    Str(String),
+}
+
+/// The components of `n`, the last first, and the name before each.
+fn name_parts<T: Terms>(st: &T, n: NameId) -> (Vec<NamePart>, Vec<NameId>) {
+    let (mut parts, mut before) = (Vec::new(), Vec::new());
+    let mut m = n;
+    loop {
+        let (p, part) = match st.name_view(m) {
+            NameView::Anonymous => return (parts, before),
+            NameView::Str(p, s) => (p, NamePart::Str(st.str(s).to_string())),
+            NameView::Num(p, k) => (p, NamePart::Num(k)),
+        };
+        parts.push(part);
+        before.push(p);
+        m = p;
+    }
+}
+
+/// What orders the names of a `name_map` of Lean's (`quick_cmp`, util/name.h): the low half of their
+/// hashes, then their components.
+fn quick_key<T: Terms>(st: &T, n: NameId) -> (u32, Vec<NamePart>) {
+    let (mut parts, _) = name_parts(st, n);
+    parts.reverse();
+    (st.name_hash(n) as u32, parts)
 }
 
 /// `Name.hasMacroScopes` and `extractMacroScopes`, as `Name.modifyBase` uses them: a name whose
 /// last string component is `_hyg` splits into its base (the components before the `_@` nearest
 /// that `_hyg`) and the rest, from that `_@` on.
-#[allow(clippy::indexing_slicing)] // positions found in the lists they index (`ids` and `parts` grow together)
+#[allow(clippy::indexing_slicing)] // positions found in the lists they index
 fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
-    let mut parts = Vec::new();
-    let mut ids = Vec::new();
-    let mut m = n;
-    loop {
-        match st.name_view(m) {
-            NameView::Anonymous => break,
-            NameView::Str(p, s) => {
-                parts.push(NamePart::Str(st.str(s).to_string()));
-                ids.push(p);
-                m = p;
-            }
-            NameView::Num(p, k) => {
-                parts.push(NamePart::Num(k));
-                ids.push(p);
-                m = p;
-            }
-        }
-    }
-    // `parts[i]` is the i-th component from the end; `ids[i]` the name before it.
+    let (mut parts, ids) = name_parts(st, n);
     let hyg = parts.iter().position(|p| !matches!(p, NamePart::Num(_)))?;
     if !matches!(&parts[hyg], NamePart::Str(s) if s == "_hyg") {
         return None;
@@ -513,8 +520,11 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
         // its exception's), then in an empty one.
         tc.set_ambient(&res.params);
+        // One checker for all of them, in the order of Lean's `name_map` of the auxiliary types.
+        let mut nested = res.aux2nested.clone();
+        nested.sort_by_cached_key(|&(n, _)| quick_key(tc.st(), n));
         tc.with_one_checker(|tc| {
-            for &(_, nested) in &res.aux2nested {
+            for &(_, nested) in &nested {
                 tc.check(nested, &d.lparams)?;
             }
             Ok(())
@@ -860,9 +870,10 @@ impl<'d> AddInductive<'d> {
     ) -> R<Option<usize>> {
         // spec 014 FR54: a type that names none of the block's types is no recursive argument
         // whatever it reduces to: the constants it unfolds were declared before the block, so
-        // their values cannot name its types either (Lean's `is_rec_argument` brings it to weak
-        // head normal form first, which for most fields unfolds definitions for nothing).
-        if !self.has_ind_occ(tc, t) {
+        // their values cannot name its types either. Lean's `is_rec_argument` brings it to weak
+        // head normal form first, as `check_positivity` did without failing, but for an `unsafe`
+        // block, whose fields it does not check.
+        if !self.d.is_unsafe && !self.has_ind_occ(tc, t) {
             return Ok(None);
         }
         let mut t = tc.whnf(t)?;
