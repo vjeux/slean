@@ -2,8 +2,8 @@
 //!
 //! Organized cleanly under `engines/slean-ir/src/opt/` to stay disjoint from Cranelift lowering
 //! (`jit/mod.rs`, `jit/ops.rs`) and calling-convention work (`conv/`):
-//! - [`rc_opt`]: whole-program `Task`-freeness (single-threaded RC lowering), `isShared` constant
-//!   folding after an `inc`, and reference counts that cancel within a function.
+//! - [`rc_opt`]: `isShared` constant folding after an `inc`, and reference counts that cancel within
+//!   a function.
 
 pub mod cross_inline;
 pub mod rc_opt;
