@@ -12,7 +12,7 @@
 //! Stock Lean v4.36.0 and official `leanchecker` reject `eta-struct-major-and` and do not accept
 //! `eta-struct-major-and-no-whnf`.
 
-use slean_kernel::nbe::{Buffers, Worker, check_export_nbe};
+use slean_kernel::nbe::{Buffers, Limits, Worker, check_export_nbe};
 use slean_kernel::{CheckError, CheckOptions, Failure, Loading, NoLoader};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -50,7 +50,10 @@ fn a_proof_major_without_a_weak_head_normal_form_is_expanded() {
             let holding = Loading::new(NoLoader);
             let mut w = Worker::<false>::with_loader(&ex.store, &env, Buffers::new(), &holding);
             w.set_stack_room(64 << 20);
-            w.set_limits(Some(50_000), None);
+            w.set_limits(Limits {
+                steps: Some(50_000),
+                ..Limits::default()
+            });
             (0..ex.decls.len())
                 .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
                 .find(|r| r.is_err())

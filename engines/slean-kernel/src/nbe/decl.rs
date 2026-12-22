@@ -473,8 +473,7 @@ pub struct Worker<
     env: &'a Env<'a>,
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
-    steps: Option<u64>,
-    cancel: Option<fn() -> bool>,
+    limits: super::Limits,
     stack_room: Option<usize>,
     theorem_values: Option<crate::TheoremSource>,
     counting: bool,
@@ -522,8 +521,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             blk: None,
             store,
             env,
-            steps: None,
-            cancel: None,
+            limits: super::Limits::default(),
             stack_room: None,
             theorem_values: None,
             counting: false,
@@ -539,7 +537,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 super::Buffers::small(),
             ));
             b.loading = self.vk.loading;
-            b.set_limits(self.steps, self.cancel);
+            b.set_limits(self.limits);
             if let Some(room) = self.stack_room {
                 b.set_stack_room(room);
             }
@@ -639,14 +637,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.theorem_values = values;
     }
 
-    /// Bounds the checks that follow ([`Vk::set_limits`]): at most `steps` counted steps each, and
-    /// `cancel` polled; past either, a check declines.
-    pub fn set_limits(&mut self, steps: Option<u64>, cancel: Option<fn() -> bool>) {
-        self.vk.set_limits(steps, cancel);
+    /// Bounds the checks that follow ([`Vk::set_limits`]).
+    pub fn set_limits(&mut self, limits: super::Limits) {
+        self.vk.set_limits(limits);
         if let Some(b) = self.blk.as_mut() {
-            b.set_limits(steps, cancel);
+            b.set_limits(limits);
         }
-        (self.steps, self.cancel) = (steps, cancel);
+        self.limits = limits;
     }
 
     /// Declares the room left on the current thread's stack.
