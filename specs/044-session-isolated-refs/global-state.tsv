@@ -766,7 +766,6 @@ slean-lake	load::toml::lean_consts	G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ	static	
 slean-lake	load::toml::lean_consts	G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ	static	immutable	global! reader of l_Lake_WorkspaceConfig_packagesDir___proj: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::workspace	INIT_FACET_CONFIGS	static	immutable	global! reader of l_Lake_initFacetConfigs: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	load::workspace	SEARCH_PATH_REF	static	session-scoped	a Lean global cell (l_Lean_searchPathRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
-slean-lake	plan::cdn_jobs	PENDING	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8): the table of dependencies' jobs it takes or records (spec 031 FR123)
 slean-lake	plan::jobs	ACTIVE	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::jobs	CURRENT	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the keys whose build functions run
 slean-lake	plan::jobs	MEMO	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
