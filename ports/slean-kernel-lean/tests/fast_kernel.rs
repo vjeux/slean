@@ -1370,6 +1370,13 @@ fn a_binder_entered_again_has_a_new_variable() {
     verdicts_are_lean_s("binders");
 }
 
+/// spec 014 FR86: an argument's whole type is inferred before it is compared with its function's domain,
+/// as in Lean's kernel: what the argument's body reduced decides that comparison.
+#[test]
+fn an_argument_is_inferred_before_its_type_is_compared() {
+    verdicts_are_lean_s("infer");
+}
+
 /// spec 014 FR85: one theorem given to the kernel again and again gets one verdict, though it names a
 /// constant whose value takes thousands of steps (kept from the third check on, the value's fields
 /// were no longer as the constant's definition writes them, and the comparison failed).

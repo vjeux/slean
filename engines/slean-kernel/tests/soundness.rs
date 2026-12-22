@@ -2399,7 +2399,7 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
 }
 
 /// spec 014 FR20, FR79: `Worker::query(Query::Check)` skips universe-parameter scope checks
-/// (`self.query`), so the memo tag it writes (in `check_v_miss` and `check_against_v`) is a
+/// (`self.query`), so the memo tag it writes (in `check_v_miss`) is a
 /// query's, which a declaration's check never accepts: a later `Worker::check` on the same worker
 /// still rejects undefined universe parameters.
 #[test]

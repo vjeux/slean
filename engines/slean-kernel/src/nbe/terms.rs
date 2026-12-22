@@ -133,6 +133,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.closure_term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c), rb)?
             }
             Tag::PiTyped => self.lambda_type_term(v, rb)?,
+            Tag::LetTyped => {
+                let x = V::of_field(n.b);
+                let i = self.node(x).a;
+                let d = self.lctx[i as usize];
+                let ty = self.term_of(d.ty, rb)?;
+                let val = self.term_of(d.val, rb)?;
+                // The variable, whose term nothing else names, bound again.
+                let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
+                rb.locals.insert(i, fv);
+                let t = self.term_of(V::of_field(n.c), rb);
+                rb.locals.remove(&i);
+                let t = crate::expr::abstract_fvars(&mut self.st, t?, &[fv]);
+                self.st.mk_let(d.name, ty, val, t, false)
+            }
         };
         rb.done.insert(v, e);
         Ok(e)
@@ -173,24 +187,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let mut cur = v;
         let body = loop {
             let n = self.node(cur);
-            let (x, bi) = (
+            let (name, bi) = (
                 self.st.binder_name(ExprId(n.a)),
                 self.st.binder_info(ExprId(n.a)),
             );
-            let dom = match self.dom(cur).and_then(|d| Ok((d, self.term_of(d, rb)?))) {
+            let dom = match self.term_of(V::of_field(n.d), rb) {
                 Ok(d) => d,
                 Err(err) => break Err(err),
             };
-            let local = self.open_local(dom.0, V::NONE);
-            let i = self.node(local).a;
+            // The variable the type is bound over, whose term nothing else names; a binder the type
+            // does not name has none.
+            let i = match V::of_field(n.b) {
+                x if x.is_none() => self.lctx.len() as u32,
+                x => self.node(x).a,
+            };
             let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
-            rb.locals.insert(i, fv);
-            levels.push((x, bi, dom.1, local, fv));
-            match self.inst(cur, local) {
-                Ok(b) if self.node(b).tag == Tag::PiTyped && !rb.done.contains_key(&b) => cur = b,
-                Ok(b) => break self.term_of(b, rb),
-                Err(err) => break Err(err),
+            if !V::of_field(n.b).is_none() {
+                rb.locals.insert(i, fv);
             }
+            levels.push((name, bi, dom, V::of_field(n.b), fv));
+            let t = V::of_field(n.c);
+            if self.tag(t) == Tag::PiTyped && !rb.done.contains_key(&t) {
+                cur = t;
+                continue;
+            }
+            break self.term_of(t, rb);
         };
         let fvs: smallvec::SmallVec<[ExprId; 8]> = levels.iter().map(|l| l.4).collect();
         // spec 014 FR29: a `let` variable the type names that reads one of these binders' locals
@@ -204,9 +225,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Ok(_) => self.lets_reading(&fvs, rb),
             Err(_) => Ok(Vec::new()),
         };
-        for &(_, _, _, local, _) in levels.iter().rev() {
-            rb.locals.remove(&self.node(local).a);
-            self.close(local);
+        for &(_, _, _, x, _) in levels.iter().rev() {
+            if !x.is_none() {
+                rb.locals.remove(&self.node(x).a);
+            }
         }
         let body = body?;
         let inner = inner?;

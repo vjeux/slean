@@ -119,7 +119,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn may_reduce_at_head(&self, v: V) -> bool {
         let n = self.node(v);
         match n.tag {
-            Tag::App | Tag::Proj | Tag::Let => true,
+            Tag::App | Tag::Proj | Tag::Let | Tag::LetTyped => true,
             Tag::FVar => !self.lctx[n.a as usize].val.is_none(),
             _ => false,
         }
@@ -141,7 +141,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             // An application's head is reduced by itself, as in Lean, whose cache keeps its full
             // form for every application of it.
-            Tag::Let | Tag::FVar | Tag::Proj if k > 0 => {
+            Tag::Let | Tag::LetTyped | Tag::FVar | Tag::Proj if k > 0 => {
                 let f = self.whnf_core_again(h, cheap)?;
                 if f == h {
                     return Ok(v);
@@ -150,7 +150,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let r = self.apply(f, &args)?;
                 self.whnf_core_again(r, cheap)
             }
-            Tag::Let => {
+            Tag::Let | Tag::LetTyped => {
                 let r = self.zeta(h)?;
                 self.whnf_core_again(r, cheap)
             }
@@ -221,7 +221,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
-            Tag::Const | Tag::App | Tag::Proj | Tag::Let => {}
+            Tag::Const | Tag::App | Tag::Proj | Tag::Let | Tag::LetTyped => {}
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);

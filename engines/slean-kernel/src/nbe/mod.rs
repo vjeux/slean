@@ -39,6 +39,7 @@ macro_rules! stat {
 }
 
 mod arena;
+mod bind;
 mod conv;
 mod decl;
 pub(crate) use decl::decl_terms;
@@ -843,9 +844,6 @@ pub(crate) struct Vk<
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
-    /// The type of a `PiTyped` value's lambda body when it mentions no free variable, found
-    /// where the lambda was checked (its type for every argument), for the session.
-    pi_typed_ty: FxHashMap<u32, V>,
     const_ty: FxHashMap<(NameId, LevelsId), V>,
     delta: FxHashMap<(NameId, LevelsId), V>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
@@ -1235,7 +1233,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             same_terms: b.memos.same_terms,
             theorem_values: None,
             loaded: FxHashMap::default(),
-            pi_typed_ty: FxHashMap::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
@@ -1391,7 +1388,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.deq_memo.reset(self.keep / 2);
         self.deq_fail.reset(self.keep / 4);
         self.cheap_core.reset(self.keep / 4);
-        self.pi_typed_ty.clear();
     }
 
     fn start_session(&mut self) {
@@ -1460,7 +1456,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             e.0 = u32::MAX;
         }
         self.const_ty.clear();
-        self.pi_typed_ty.clear();
         self.delta.clear();
         self.rules.clear();
         self.rec_majors.clear();
@@ -1537,7 +1532,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let entries = self.session / 4;
         map(&mut self.collapsed, entries);
         map(&mut self.const_ty, entries);
-        map(&mut self.pi_typed_ty, entries);
         map(&mut self.delta, entries);
         map(&mut self.rules, entries);
         map(&mut self.rec_majors, entries);
@@ -1644,7 +1638,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.support_memo)
             + map(&self.support_local)
             + map(&self.wide_of)
-            + map(&self.pi_typed_ty)
             + map(&self.const_ty)
             + map(&self.delta)
             + map(&self.rules)
@@ -1704,7 +1697,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("support", map(&self.support_memo)),
             ("support-local", map(&self.support_local)),
             ("wide", map(&self.wide_of)),
-            ("pi-typed", map(&self.pi_typed_ty)),
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
             ("rules", map(&self.rules)),
@@ -3348,7 +3340,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Str => format!("{:?}", self.st.str(StrId(n.a))),
             Tag::Pi | Tag::PiTyped => format!("(Π {} …)", self.pp(V::of_field(n.d), depth - 1)),
             Tag::Lam => "(fun …)".into(),
-            Tag::Let => "(let …)".into(),
+            Tag::Let | Tag::LetTyped => "(let …)".into(),
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
             Tag::Proj => format!("{}.{}", self.pp(V::of_field(n.c), depth - 1), n.b + 1),
@@ -3881,9 +3873,9 @@ mod buffers_tests {
 
 /// A tag's name, by its number ([`Vk::value_kinds`]).
 fn tag_name(t: u8) -> &'static str {
-    const NAMES: [&str; 12] = [
+    const NAMES: [&str; 13] = [
         "Sort", "Nat", "NatBig", "Str", "Pi", "PiTyped", "Lam", "Const", "FVar", "Proj", "App",
-        "Let",
+        "Let", "LetTyped",
     ];
     NAMES.get(usize::from(t)).copied().unwrap_or("?")
 }

@@ -64,6 +64,15 @@ impl Sides<'_> {
     }
 }
 
+/// What is left of a side of a comparison of binders ([`Vk::def_eq_binding_open`]), under the variables
+/// opened so far.
+enum Under {
+    /// A closure's term, its environment and its universe substitution.
+    Term(ExprId, EnvId, Sub),
+    /// The type of a lambda ([`Tag::PiTyped`]), and what its binders' variables stand for.
+    Type(V, Box<super::bind::Bound>),
+}
+
 /// What [`Vk::deq_memo`] holds of a pair found equal: no turn ([`Vk::turn`]) reaches it.
 const EQUAL: u32 = u32::MAX;
 
@@ -150,10 +159,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(true);
         }
         let (nt, ns) = (self.node(t), self.node(s));
-        // Values without parts are one value when they are one term. The type of a lambda is no
-        // term of Lean's: its codomain is not made.
-        if nt.tag != ns.tag
-            || !matches!(nt.tag, Tag::App | Tag::Proj | Tag::Lam | Tag::Pi | Tag::Let)
+        // Values without parts are one value when they are one term. A lambda's type is a Pi.
+        let kind = |g: Tag| match g {
+            Tag::PiTyped => Tag::Pi,
+            Tag::LetTyped => Tag::Let,
+            g => g,
+        };
+        if kind(nt.tag) != kind(ns.tag)
+            || !matches!(
+                kind(nt.tag),
+                Tag::App | Tag::Proj | Tag::Lam | Tag::Pi | Tag::Let
+            )
         {
             return Ok(false);
         }
@@ -183,7 +199,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     && nt.b == ns.b
                     && self.same_parts(V::of_field(nt.c), V::of_field(ns.c))?
             }
-            Tag::Let => self.same_let(nt, ns)?,
+            Tag::Let | Tag::LetTyped => self.same_let(t, s)?,
             // A lambda or a Pi: the domains, then the bodies under one variable.
             _ => {
                 let (dt, ds) = (self.dom(t)?, self.dom(s)?);
@@ -207,30 +223,46 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::same_parts`] of two `let` values: their types, their values and their bodies under one
     /// variable, both dependent or neither.
-    fn same_let(&mut self, nt: Node, ns: Node) -> R<bool> {
-        let (te, tenv, tsub) = (ExprId(nt.a), EnvId::of_field(nt.b), Sub(nt.c));
-        let (se, senv, ssub) = (ExprId(ns.a), EnvId::of_field(ns.b), Sub(ns.c));
-        let (Shape::Let(tt, tv), Shape::Let(st, sv)) = (self.ex(te).shape(), self.ex(se).shape())
-        else {
-            unreachable!("a let value holds a let term")
-        };
-        if self.st.let_nondep(te) != self.st.let_nondep(se) {
+    fn same_let(&mut self, t: V, s: V) -> R<bool> {
+        let ((a, x, nt), (b, y, ns)) = (self.let_parts(t)?, self.let_parts(s)?);
+        if nt != ns || !self.same_parts(a, b)? || !self.same_parts(x, y)? {
             return Ok(false);
         }
-        let (a, b) = (self.eval(tt, tenv, tsub)?, self.eval(st, senv, ssub)?);
-        if !self.same_parts(a, b)? {
-            return Ok(false);
-        }
-        let (x, y) = (self.eval(tv, tenv, tsub)?, self.eval(sv, senv, ssub)?);
-        if !self.same_parts(x, y)? {
-            return Ok(false);
-        }
-        let (tb, sb) = (self.st.let_body(te), self.st.let_body(se));
         self.with_local(b, y, |k, v| {
-            let (tenv, senv) = (k.push(tenv, v), k.push(senv, v));
-            let (c, d) = (k.eval(tb, tenv, tsub)?, k.eval(sb, senv, ssub)?);
+            let (c, d) = (k.let_under(t, v)?, k.let_under(s, v)?);
             k.same_parts(c, d)
         })
+    }
+
+    /// The type and the value of a `let` value's variable, and whether the `let` is marked as one its
+    /// body does not depend on.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    fn let_parts(&mut self, v: V) -> R<(V, V, bool)> {
+        let n = self.node(v);
+        if n.tag == Tag::LetTyped {
+            let d = self.lctx[self.node(V::of_field(n.b)).a as usize];
+            return Ok((d.ty, d.val, false));
+        }
+        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
+        let Shape::Let(t, val) = self.ex(e).shape() else {
+            unreachable!("a let value holds a let term")
+        };
+        let (t, val) = (self.eval(t, env, sub)?, self.eval(val, env, sub)?);
+        Ok((t, val, self.st.let_nondep(e)))
+    }
+
+    /// The body of a `let` value under the variable `x`.
+    fn let_under(&mut self, v: V, x: V) -> R<V> {
+        let n = self.node(v);
+        if n.tag == Tag::LetTyped {
+            let mut b = super::bind::Bound::default();
+            b.bind(V::of_field(n.b), x);
+            return self.replace(V::of_field(n.c), &mut b);
+        }
+        let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
+        let body = self.st.let_body(e);
+        let env = self.push(env, x);
+        self.eval(body, env, sub)
     }
 
     /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts or two literals.
@@ -264,80 +296,105 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// [`Vk::def_eq_binding`], with the locals it opens in `opened`.
+    /// [`Vk::def_eq_binding`], with the locals it opens in `opened`: Lean's loop (type_checker.cpp,
+    /// v4.36.0, lines 748 to 775), and at its end the two bodies as any two terms.
     fn def_eq_binding_open(
         &mut self,
-        mut t: V,
-        mut s: V,
+        t: V,
+        s: V,
         opened: &mut smallvec::SmallVec<[V; 8]>,
     ) -> R<bool> {
-        let lam = self.tag(t) == Tag::Lam;
-        let kind = if lam { ExprKind::Lam } else { ExprKind::Pi };
-        let r = 'cmp: loop {
-            let (nt, ns) = (self.node(t), self.node(s));
-            if nt.tag == Tag::PiTyped || ns.tag == Tag::PiTyped {
-                // The type of a lambda: its codomain is inferred, one binder at a time.
-                let dt = self.dom(t)?;
-                let ds = self.dom(s)?;
-                if dt != ds && !self.def_eq(dt, ds)? {
-                    break Ok(false);
-                }
-                let x = if self.uses_arg(t) || self.uses_arg(s) {
-                    let x = self.open_local(ds, V::NONE);
-                    opened.push(x);
-                    x
-                } else {
-                    self.w.dummy
-                };
-                t = self.inst(t, x)?;
-                s = self.inst(s, x)?;
-            } else {
-                let (mut tt, mut te, tsub) = (ExprId(nt.a), EnvId::of_field(nt.b), Sub(nt.c));
-                let (mut st, mut se, ssub) = (ExprId(ns.a), EnvId::of_field(ns.b), Sub(ns.c));
-                let (mut dt, mut ds) = if lam {
-                    let dt = self.eval(self.ex(tt).binder_type(), te, tsub)?;
-                    let ds = self.eval(self.ex(st).binder_type(), se, ssub)?;
-                    (dt, ds)
-                } else {
-                    (V::of_field(nt.d), V::of_field(ns.d))
-                };
-                loop {
-                    if dt != ds && !self.def_eq(dt, ds)? {
-                        break 'cmp Ok(false);
-                    }
-                    let (tb, sb) = (self.ex(tt).binder_body(), self.ex(st).binder_body());
-                    let (tbn, sbn) = (self.ex(tb), self.ex(sb));
-                    let x = if tbn.loose_bvar_range() > 0 || sbn.loose_bvar_range() > 0 {
-                        let x = self.open_local(ds, V::NONE);
-                        opened.push(x);
-                        x
-                    } else {
-                        self.w.dummy
-                    };
-                    te = self.push(te, x);
-                    se = self.push(se, x);
-                    if tbn.kind() == kind && sbn.kind() == kind {
-                        (tt, st) = (tb, sb);
-                        dt = self.eval(tbn.binder_type(), te, tsub)?;
-                        ds = self.eval(sbn.binder_type(), se, ssub)?;
-                        continue;
-                    }
-                    t = self.eval_node(tb, &tbn, te, tsub)?;
-                    s = self.eval_node(sb, &sbn, se, ssub)?;
-                    break;
-                }
-            }
-            let same = if lam {
-                self.tag(t) == Tag::Lam && self.tag(s) == Tag::Lam
-            } else {
-                matches!(self.tag(t), Tag::Pi | Tag::PiTyped)
-                    && matches!(self.tag(s), Tag::Pi | Tag::PiTyped)
-            };
-            if !same {
-                break self.def_eq(t, s);
-            }
+        let kind = if self.tag(t) == Tag::Lam {
+            ExprKind::Lam
+        } else {
+            ExprKind::Pi
         };
-        r
+        let (mut t, mut s) = (self.under(t), self.under(s));
+        loop {
+            let (dt, ds) = (self.under_dom(&mut t)?, self.under_dom(&mut s)?);
+            if dt != ds && !self.def_eq(dt, ds)? {
+                return Ok(false);
+            }
+            let x = if self.under_reads(&t) || self.under_reads(&s) {
+                let x = self.open_local(ds, V::NONE);
+                opened.push(x);
+                x
+            } else {
+                self.w.dummy
+            };
+            let more = self.under_next(&mut t, x, kind)?;
+            if !(self.under_next(&mut s, x, kind)? && more) {
+                break;
+            }
+        }
+        let (t, s) = (self.under_value(t)?, self.under_value(s)?);
+        self.def_eq(t, s)
+    }
+
+    /// The binder value `v` as a side of a comparison of binders.
+    fn under(&self, v: V) -> Under {
+        let n = self.node(v);
+        if n.tag == Tag::PiTyped {
+            Under::Type(v, Box::default())
+        } else {
+            Under::Term(ExprId(n.a), EnvId::of_field(n.b), Sub(n.c))
+        }
+    }
+
+    /// The domain of a side's binder, under the variables opened so far.
+    fn under_dom(&mut self, u: &mut Under) -> R<V> {
+        match u {
+            Under::Term(e, env, sub) => {
+                let d = self.ex(*e).binder_type();
+                self.eval(d, *env, *sub)
+            }
+            Under::Type(p, b) => {
+                let d = V::of_field(self.node(*p).d);
+                self.replace(d, b)
+            }
+        }
+    }
+
+    /// Whether what is under a side's binder may name its variable.
+    fn under_reads(&self, u: &Under) -> bool {
+        match u {
+            Under::Term(e, ..) => self.ex(self.ex(*e).binder_body()).loose_bvar_range() > 0,
+            Under::Type(p, _) => !V::of_field(self.node(*p).b).is_none(),
+        }
+    }
+
+    /// Goes under a side's binder, whose variable is `x`: whether what is there is a binder of the
+    /// kind `kind` too.
+    fn under_next(&mut self, u: &mut Under, x: V, kind: ExprKind) -> R<bool> {
+        match u {
+            Under::Term(e, env, _) => {
+                *env = self.push(*env, x);
+                *e = self.ex(*e).binder_body();
+                Ok(self.ex(*e).kind() == kind)
+            }
+            Under::Type(p, b) => {
+                let n = self.node(*p);
+                b.bind(V::of_field(n.b), x);
+                *p = V::of_field(n.c);
+                match self.tag(*p) {
+                    Tag::PiTyped => Ok(true),
+                    Tag::Pi => {
+                        let v = self.replace(*p, b)?;
+                        *u = self.under(v);
+                        Ok(true)
+                    }
+                    _ => Ok(false),
+                }
+            }
+        }
+    }
+
+    /// What is left of a side, as a value.
+    fn under_value(&mut self, u: Under) -> R<V> {
+        match u {
+            Under::Term(e, env, sub) => self.eval(e, env, sub),
+            Under::Type(p, mut b) => self.replace(p, &mut b),
+        }
     }
 
     fn def_eq_core(&mut self, t: V, s: V) -> R<bool> {
