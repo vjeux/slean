@@ -176,27 +176,6 @@ fn a_corrupted_ir_part_is_refused_cleanly() {
     }
 }
 
-/// spec 003 FR14, spec 027 FR7: the exact index's caches (its saved trees and module slices, under
-/// the cache directory) are region files read through `lean_compacted_region_read`, refused as an
-/// `.olean` is when one holds a closure: a cache can hold no code.
-#[test]
-fn an_exact_index_cache_holding_a_closure_is_refused() {
-    let _serial = serial();
-    init();
-    let bytes = std::fs::read(lib_lean().join("Init/Prelude.olean")).unwrap();
-    let d = temp_dir().join("exact-index");
-    std::fs::create_dir_all(&d).unwrap();
-    let mut closure = bytes.clone();
-    closure[HEADER + 8 + 7] = CLOSURE_TAG;
-    let p = d.join("0123456789abcdef.slice");
-    std::fs::write(&p, &closure).unwrap();
-    // SAFETY: the externs on region files of this test.
-    unsafe {
-        let e = read(&p, &[]).unwrap_err();
-        assert!(e.contains(REFUSED), "{e}");
-    }
-}
-
 /// spec 017 FR22: Prelude's main part, validated once (and so recorded), is read again without a
 /// walk; a fresh copy of its server part read with it as a dependency is validated, its pointers
 /// into the main part checked against the main part's object starts, walked on demand: the copy

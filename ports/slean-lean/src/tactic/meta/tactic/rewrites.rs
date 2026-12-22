@@ -941,23 +941,18 @@ pub fn rw_find_decls(
     };
     let module_ref: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<Obj> =
         lean_obj::Value::from_obj(module_ref.clone().into_obj());
-    // Indexed as library search's tree is (spec 027 FR6): the imported tree is mapped from a
-    // saved index when one was saved for this import and this search (its entry function,
-    // dropped keys and task size, named by this role).
-    let r = crate::meta::exact_index::with_role("Lean.Meta.Rewrites.rwFindDecls", || {
-        crate::meta::lazy_discr_tree::find_matches_ext(
-            m,
-            &module_ref,
-            RW_EXT.get(),
-            &add_import_closure(),
-            &dropped_keys(),
-            // `constantsPerImportTask`
-            &Nat::small(6500),
-            &lean_types::Option::none(),
-            &inc_prio,
-            e,
-        )
-    })?;
+    let r = crate::meta::lazy_discr_tree::find_matches_ext(
+        m,
+        &module_ref,
+        RW_EXT.get(),
+        &add_import_closure(),
+        &dropped_keys(),
+        // `constantsPerImportTask`
+        &Nat::small(6500),
+        &lean_types::Option::none(),
+        &inc_prio,
+        e,
+    )?;
     Ok(LArray::from_obj(r.into_obj()))
 }
 
