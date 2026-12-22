@@ -198,19 +198,15 @@ fn a_prelude_file_builds_no_module_ahead(lean: &Path, dir: &Path) -> Result<(), 
 /// spec 015 FR52: an import goes through a module's imports once for each way it is imported, not
 /// for each way it is reached. The last of 24 modules, each importing the two before it, reaches the
 /// first in 46,368 ways: its import loads as many parts as there are `import` lines, whatever its
-/// files, and with a module in the middle precompiled, whose code reaches those below it once more,
-/// no more than twice that (counted, not timed: a slow machine passes, and a walk for each way fails
-/// in a second).
+/// files (counted, not timed: a slow machine passes, and a walk for each way fails in a second).
 fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), String> {
     const MODULES: usize = 24;
-    let loads = |work: &Path, file: &str, native: &str| -> Result<(usize, usize), String> {
-        let natives = work.join("natives");
-        std::fs::write(&natives, native).map_err(|e| e.to_string())?;
+    const MOST: usize = 2 * MODULES;
+    let loads = |work: &Path, file: &str| -> Result<(usize, usize), String> {
         let o = Command::new(lean)
             .arg(file)
             .current_dir(work)
             .env("LEAN_PATH", work)
-            .env("SLEAN_INTERNAL_NATIVE_IMPORTS", &natives)
             .env_remove("SLEAN_PACK")
             .env("SLEAN_LOG", "env-loader")
             .output()
@@ -257,15 +253,12 @@ fn an_import_walks_each_import_once(lean: &Path, dir: &Path) -> Result<(), Strin
             compile(lean, &work, &stem, &out, olean)?;
         }
         let last = format!("M{}.lean", MODULES - 1);
-        let empty = loads(&work, "Empty.lean", "")?;
-        for (native, most) in [("", 2 * MODULES), ("M12\n", 4 * MODULES)] {
-            let full = loads(&work, &last, native)?;
-            if full.0 > empty.0 + most || full.1 > empty.1 + most {
-                return Err(format!(
-                    "{last}'s import of {MODULES} modules ({header:?}, precompiled: {native:?}) loaded {} data and {} IR parts, an empty file's {} and {}: more than {most} besides",
-                    full.0, full.1, empty.0, empty.1
-                ));
-            }
+        let (empty, full) = (loads(&work, "Empty.lean")?, loads(&work, &last)?);
+        if full.0 > empty.0 + MOST || full.1 > empty.1 + MOST {
+            return Err(format!(
+                "{last}'s import of {MODULES} modules ({header:?}) loaded {} data and {} IR parts, an empty file's {} and {}: more than {MOST} besides",
+                full.0, full.1, empty.0, empty.1
+            ));
         }
     }
     println!(

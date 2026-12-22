@@ -102,10 +102,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
     e(
-        "SLEAN_INTERNAL_NATIVE_IMPORTS",
-        "A file of the modules slean's `lake` compiles natively (pure-Lean `precompileModules`), which a child `lean` must not interpret.",
-    ),
-    e(
         "SLEAN_INTERNAL_TERM_TABLE_PROBE",
         "Set by slean-term's chunk-table memory test for the child process it measures alone.",
     ),
@@ -164,6 +160,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "native-names",
         "Which names that imported modules export are something else's too, so that their libraries' code is not used (spec 003 FR25): for every function, or for those that call one of the names.",
+    ),
+    e(
+        "library",
+        "The precompiled libraries a run loads in memory (spec 015 FR77): how many modules were opened, and each list of them as its plugins' initializers ran, with their times.",
     ),
     e(
         "lake-plan",

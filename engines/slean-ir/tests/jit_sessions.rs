@@ -583,7 +583,7 @@ fn module(name: &str, version: usize, imports: &[&str]) -> SeenModule {
         version: Some((version, version)),
         imports: imports.iter().map(|m| id(m)).collect(),
         taken: Vec::new(),
-        native: false,
+        library: 0,
         shown: false,
     }
 }

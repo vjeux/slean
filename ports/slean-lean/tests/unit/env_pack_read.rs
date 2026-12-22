@@ -747,8 +747,8 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let (tt, values) = src.views().unwrap();
     let at = |r| PackObj {
         src: &src,
-        tt: &tt,
-        values: &values,
+        tt,
+        values,
         r,
     };
     let module = src.module_row(&slean_ir::name::Name::from_dotted("Init.Prelude"));

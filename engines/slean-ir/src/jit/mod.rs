@@ -355,8 +355,12 @@ fn ir_size(b: &FnBody) -> usize {
     n
 }
 
-/// spec 015 FR79: whether `f` is an extern that the interpreter finds no native code of.
+/// spec 015 FR79: whether `f` is an extern that the interpreter finds no native code of, or no function at all
+/// (spec 015 FR77: a name in a precompiled library that nothing says whose it is).
 fn lacks_native_code(env: &dyn JitEnv, f: &Name) -> bool {
+    if env.why_missing(intern(f)).is_some() {
+        return true;
+    }
     !env.stock_links(f)
         && env.signature(f).is_some_and(|d| d.ext().is_some())
         && wrapper_of(env, f, &mangled_boxed_name(&env.symbol_stem(f))).is_null()
@@ -715,6 +719,9 @@ mod rt {
     /// of the constants that code loaded (persistent).
     pub struct Handle {
         pub env: HandleEnv,
+        /// The loaded library whose code it is ([`Env::library`]), 0 for none: its calls back run on
+        /// the library's own interpreter (spec 015 FR77).
+        pub library: u32,
         pub consts: slean_base::sync::RwLock<crate::code::FxMap<u32, u64>>,
     }
 
@@ -779,6 +786,11 @@ mod rt {
         run: impl FnOnce(&interp::Interp) -> R,
     ) -> R {
         // SAFETY: `h` is the handle compiled code was built with, alive as long as that code.
+        let library = unsafe { (*h).library };
+        if library != 0 {
+            return interp::with_library(library, run);
+        }
+        // SAFETY: as above.
         let (own, start) = unsafe { (|| own_env(h), || env_of(h)) };
         interp::with_interpreter_giving(d, "compiled code's call back", own, start, run)
     }
@@ -845,6 +857,9 @@ mod rt {
     pub unsafe extern "C-unwind" fn session_load(h: *const Handle, d: *const Named) -> u64 {
         // SAFETY: called by compiled code with its handle and a constant it names (never freed).
         unsafe {
+            if (*h).library != 0 {
+                return interp::with_library((*h).library, |i| i.load_const((*d).f));
+            }
             let site = "a session's constant read by compiled code";
             interp::session_constant(&*d, site, || own_env(h), || env_of(h))
         }
@@ -1430,6 +1445,7 @@ impl Jit {
         }));
         let module = JITModule::new(builder);
         let handle = Box::into_raw(Box::new(rt::Handle {
+            library: interp_env.library(),
             env: rt::HandleEnv::of(interp_env),
             consts: Default::default(),
         }));

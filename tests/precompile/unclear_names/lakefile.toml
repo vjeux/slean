@@ -1,0 +1,39 @@
+# For `cargo xtask lake-precompile-check`: precompiled libraries with functions of names that Lean's compiler
+# makes too. A call by such a name, where the module sees two functions of it, is an error that says so, whatever
+# is meant: the files `Refused*.lean` say each.
+name = "unclear_names"
+defaultTargets = ["Refused"]
+
+[[lean_lib]]
+name = "P"
+roots = ["P"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Q"
+roots = ["Q"]
+precompileModules = true
+
+[[lean_lib]]
+name = "R"
+roots = ["R.First", "R.Last", "R.Own"]
+precompileModules = true
+
+[[lean_lib]]
+name = "One"
+roots = ["One"]
+precompileModules = true
+
+[[lean_lib]]
+name = "M"
+roots = ["M.Helper", "M.Named", "M.Uses"]
+precompileModules = true
+
+[[lean_lib]]
+name = "H"
+roots = ["H.Low", "H.Openly", "H.Own"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Refused"
+roots = ["Refused", "RefusedToo", "Implemented"]

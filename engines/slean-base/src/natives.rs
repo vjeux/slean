@@ -52,6 +52,16 @@ pub fn foreign_code() -> bool {
     FOREIGN.load(Ordering::SeqCst)
 }
 
+/// The extension of the files that say what `lean` loads in memory in the place of a shared library (spec 015
+/// FR77, `slean_ir::library::LoadList`): Lake gives it their paths where it would that library's.
+pub const LOAD_LIST: &str = "slean-load";
+
+/// Whether the library at `path` is one that `lean` loads in memory.
+pub fn is_load_list(path: &str) -> bool {
+    let extension = std::path::Path::new(path).extension();
+    extension.is_some_and(|e| e == LOAD_LIST)
+}
+
 /// spec 043 FR10: what the file of each library this process loads was just before, by the path it is
 /// loaded from; `None` when it had none, or another library was loaded from that path too.
 static LIBRARIES: Mutex<BTreeMap<String, Option<Stamp>>> = Mutex::new(BTreeMap::new());

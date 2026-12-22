@@ -123,6 +123,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "spec 015 FR80: whether this process has the functions that a module's C names, which its C compiler may compute itself; none is called",
     ),
     (
+        "engines/slean-ir/src/fileenv/linked.rs",
+        "lookup_symbol",
+        "spec 015 FR77: which function the process has under the name of a shared library's module's initializer, or under one that such a library calls (its ELF dynamic symbols), compared with the module's own; none is called",
+    ),
+    (
         "engines/slean-ir/src/interp.rs",
         "lookup_native",
         "the IR interpreter: the C symbol of a declaration it calls natively (boxed or mangled name, or its @[export] name), found only in slean's executable or a library slean-ir opened or the user named (spec 003 FR14)",

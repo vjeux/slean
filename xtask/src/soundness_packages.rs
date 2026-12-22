@@ -36,7 +36,12 @@ struct Verdict {
 
 /// The packages of the corpus at `corpus_dir`, sorted by name.
 pub(crate) fn package_dirs(corpus_dir: &Path) -> Vec<PathBuf> {
-    let Ok(rd) = std::fs::read_dir(corpus_dir.join("packages")) else {
+    dirs_in(&corpus_dir.join("packages"))
+}
+
+/// The directories in `dir`, sorted by name.
+pub(crate) fn dirs_in(dir: &Path) -> Vec<PathBuf> {
+    let Ok(rd) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
     let mut dirs: Vec<PathBuf> = rd

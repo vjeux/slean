@@ -18,11 +18,12 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       `precompileImports`): slean's `lake build` of each importing target must succeed and report
       the messages Lean's precompiled build reports (its `#eval`s of the precompiled modules'
       initialized references), running its modules in its process as sessions (spec 044 FR8: none
-      declined for its native imports), and build no shared library where Lean's build makes them;
+      declined for what it loads), and build no shared library where Lean's build makes them;
       and once stock Lake (LAKE) built the workspace, slean's `lake build` must build the modules
       that import precompiled code once more, with the same messages, and then nothing. The same
       workspace built in turns by both, `precompileModules` turned on and off, must always hold
-      what stock Lake builds from nothing (FR76).
+      what stock Lake builds from nothing (FR76). The packages of tests/precompile must build: their
+      files say what the code of precompiled libraries computes, or why it is refused (FR77).
       First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
       and a module whose quotations use its syntax, and a precompiled library importing a
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
@@ -39,13 +40,18 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
 /// does not precompile for its own modules.
 const TARGETS: &[&str] = &["Downstream", "LibDownstream", "LibImports", "Lib"];
 
-struct Outcome {
-    code: i32,
-    out: String,
-    err: String,
+pub(crate) struct Outcome {
+    pub code: i32,
+    pub out: String,
+    pub err: String,
 }
 
-fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Result<Outcome, String> {
+pub(crate) fn run_in(
+    dir: &Path,
+    exe: &Path,
+    args: &[&str],
+    env: &[(&str, &Path)],
+) -> Result<Outcome, String> {
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
@@ -68,7 +74,7 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &Path)]) -> Resul
 }
 
 /// A copy of the directory tree `from` at `to`, but its `.lake` and the test's scripts.
-fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
     for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
         let e = e.map_err(|e| e.to_string())?;
@@ -128,7 +134,7 @@ fn shared_libraries(dir: &Path, out: &mut Vec<PathBuf>) {
 /// whose initializer registers the parser before the importer is parsed; slean's must run that
 /// initializer too: from the module's private IR (no `unknown declaration` of its
 /// `_regBuiltin` declarations), whatever phases the importer imports it for, and in the importer's
-/// own process rather than a session of a server that never read its native imports.
+/// own process rather than a session of a server that never read what it loads.
 const MODULE_PARSER: &[(&str, &str)] = &[
     (
         "lakefile.lean",
@@ -478,7 +484,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
     let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
-    // slean's `lean` must build the modules: it runs their initializers (`SLEAN_INTERNAL_NATIVE_IMPORTS`).
+    // slean's `lean` must build the modules: it runs their initializers.
     let sysroot = lake
         .parent()
         .and_then(Path::parent)
@@ -553,6 +559,13 @@ pub fn run(args: &Args) -> Result<(), String> {
             }
         }
     }
+    // spec 015 FR77: the packages whose files say what they must find.
+    failures.extend(crate::lake_precompile_packages::check(
+        &repo_root().join("tests/precompile"),
+        &lake,
+        &sysroot,
+        &scratch.join("packages"),
+    ));
     // spec 015 FR83: a library's constants with the names of other functions.
     let dir = scratch.join("exported");
     let mine = build_package(&dir, EXPORTED, ".", &lake, &slean_env)
@@ -606,7 +619,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     copy_tree(&test, &ours)?;
     copy_tree(&test, &theirs)?;
     // spec 015 FR21, spec 044 FR8: the modules importing precompiled code run in lake's process as
-    // sessions of their own, each with its native imports (`SLEAN_LOG=lake-worker` names each run)
+    // sessions of their own, each with the libraries it loads (`SLEAN_LOG=lake-worker` names each run)
     let (mut in_process, mut declined) = (0, Vec::new());
     for (k, target) in TARGETS.iter().enumerate() {
         let mine = run_in(
@@ -626,7 +639,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         declined.extend(
             mine.err
                 .lines()
-                .filter(|l| l.starts_with("in-process decline ") && l.contains("NATIVE_IMPORTS"))
+                .filter(|l| l.starts_with("in-process decline ") && l.contains("setup file loads"))
                 .map(String::from),
         );
         let lean = run_in(&theirs, &reference, &["build", target], &[])?;
@@ -659,14 +672,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         " {}. in-process sessions  {}",
         TARGETS.len() + 1,
         if sessions_ok {
-            format!("{in_process}, none declined for its native imports")
+            format!("{in_process}, none declined for what it loads")
         } else {
             format!("WRONG: {in_process} ran in-process; declined: {declined:?}")
         }
     );
     if !sessions_ok {
         failures.push(format!(
-            "in-process sessions: {in_process} ran; declined for native imports:\n{}",
+            "in-process sessions: {in_process} ran; declined for what they load:\n{}",
             declined.join("\n")
         ));
     }

@@ -1,0 +1,65 @@
+# For `cargo xtask lake-precompile-check`: precompiled libraries, one with C code (`Cee`) and the others without. It
+# and `Base`, which it imports, are shared libraries where a file loads it; the others stay in memory and use those two:
+# one state, one value for each constant. `Fails*.lean` do not build, for the reason in their first line.
+name = "c_among_pure"
+defaultTargets = ["Checks"]
+
+[[require]]
+name = "cee"
+path = "cee"
+
+[[lean_lib]]
+name = "P"
+precompileModules = true
+
+[[lean_lib]]
+name = "Q"
+precompileModules = true
+
+[[lean_lib]]
+name = "Takes"
+precompileModules = true
+
+[[lean_lib]]
+name = "Ahead"
+precompileModules = true
+
+[[lean_lib]]
+name = "Plain"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["OnlyQ", "Both", "NoC", "Taken", "CallsUp", "OwnFirst", "LowFirst", "BehindLast"]
+
+[[lean_lib]]
+name = "Fails"
+roots = ["FailsExport", "FailsCall", "FailsBehind"]
+
+[[lean_lib]]
+name = "UsesExports"
+precompileModules = true
+
+[[lean_lib]]
+name = "Exports"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "Own"
+precompileModules = true
+
+[[lean_lib]]
+name = "Low"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "CallsLow"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "TakesLow"
+precompileModules = true
+moreLinkArgs = ["-lm"]

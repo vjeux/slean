@@ -65,9 +65,8 @@ slean-lake	*	*	lazy	immutable	LeanLazy and LeanLazyWith closed terms, the IR-gen
 slean-lean	*	CELL	once	immutable	closed! closed terms: a OnceLock<Shared<_>> built once from constants (compiler/mod.rs, compiler_ir/mod.rs, meta_match/names.rs, omega/mod.rs)
 slean-lean	compiler::lcnf::phase_ext::find_entry_native	IDLE	once	immutable	registers an idle hook once
 slean-lean	compiler_ir::compiler::init_attr	IDLE	lock	process	the idle workers' initializer bookkeeping, the task manager's machinery
-slean-lean	compiler_ir::compiler::init_attr	NATIVE_IMPORTS	lock	immutable	the modules each native-imports file names (SLEAN_INTERNAL_NATIVE_IMPORTS, spec 015 FR21), read once a process by its path: Lake names a file after its contents, and each session reads the file its own variable names (spec 044 FR8)
-slean-lean	compiler_ir::compiler::init_attr	OF_IMPORTS	lock	immutable	spec 015 FR78: the native imports of each import that had some, by the address of its list of module data: set or removed by every import, which makes the list, and read by an environment of that import alone
-slean-lean	compiler_ir::compiler::init_attr	OF_SETUP	lock	session-scoped	a SessionLocal: the native imports of the last setup Lake made for a file worker (spec 015 FR78)
+slean-lean	compiler_ir::compiler::init_attr	LOADS	lock	session-scoped	a SessionLocal: the files that say which precompiled libraries each session loads in memory, and which of the process it has of them (spec 015 FR77)
+slean-lean	compiler_ir::compiler::init_attr	OF_IMPORTS	lock	immutable	spec 015 FR77: the number of the libraries that the run which made each import had loaded, by the address of its list of module data: set or removed by every import, which makes the list, and read by an environment of that import alone
 slean-lean	elab::info_tree::batch	FLAGS	static	session-scoped	a SessionLocal: each run's info-tree batch flags (FR3)
 slean-lean	elab::proof_cache	WRITES_MODULE	atomic	session-scoped	a SessionLocal: whether each run writes its module (spec 017 FR48), its own in a process of sessions (FR3)
 slean-lean	elab::proof_cache::binary_fp	FP	once	immutable	spec 017 FR48: this lean binary's size and modification time, read once: the same whatever ran before
@@ -292,6 +291,11 @@ slean-ir	interp::session_consts	C	lock	session-scoped	compiled code's constants 
 slean-ir	interp::last_session_env	C	lock	immutable	a cache whose results are the same whatever ran before: the environment a session recorded last, which compiled code a session that recorded none runs looks up its own callees and constants in (declarations the same in every environment holding them; `[init]` values stay keyed by the running session; spec 044 FR27)
 slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-level interpreter environment (spec 044 FR27), forgotten when it ends
 slean-ir	interp::stub_envs	S	lock	session-scoped	the environments of the stub closures each session made (spec 044 FR32), by number, forgotten when it ends
+slean-ir	interp::library_values	V	lock	session-scoped	the values that the constants of each library in memory have in each session (spec 015 FR77), held by the session and forgotten when it ends
+slean-ir	library::closures	C	once	session-scoped	which function each closure read back from another process is of, by session (spec 015 FR77), forgotten when it ends
+slean-ir	library::opened	O	lock	immutable	the libraries that sessions loaded in memory (spec 015 FR77), by the files that say what they are, which are named after their contents: their code, the same whatever ran before, kept while a session has it and a few after
+slean-ir	library::process	P	once	immutable	a number that no other process has, for the closures it saves
+slean-ir	library::sessions	S	lock	session-scoped	the libraries in memory each session has loaded, and which of their initializers ran there (spec 015 FR77), forgotten when it ends
 slean-ir	jit::aot::unique_tag	N	atomic	process	a counter making tags unique
 slean-ir	jit::claimed	C	lock	process	the functions batches compile now, released when each batch is done: coordination only
 slean-ir	jit::entry_slots	S	lock	immutable	compiled code's entry slots by the address of their code, each code held: the same slot whatever ran before
@@ -538,10 +542,8 @@ slean-lake	build::library	DATA_KIND_FILE_PATH_L	static	immutable	global! reader 
 slean-lake	build::module_imports	DATA_KIND_DYNLIB_M	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::module_imports	DATA_KIND_FILE_PATH_MI	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::module_imports	NEEDS_ARCHIVED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_precompile	IMPORTS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_precompile	MISDECLARED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_precompile	NATIVE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_precompile	NEVER_LOADED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::native_precompile	EXPORTS_TO_C	static	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::native_precompile	NEEDS_C	static	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-lake	build::native_slean::slean_s_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
 slean-lake	build::native_slean::search_dirs	DIRS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)

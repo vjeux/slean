@@ -7,14 +7,14 @@
 //! ([`c_types::runs`]) runs as compiled code calls it; any other C function, an `inline` C pattern, or an
 //! extern whose C name is its own mangled name needs the library's C, so a C compiler. That compiler also
 //! refuses an extern whose types are not its C function's, and a definition exported as a function of
-//! `lean.h`: [`misdeclared`].
+//! `lean.h`: [`crate::library::ModuleAt::refused`].
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::c_types;
 use crate::fileenv::FileEnv;
 use crate::name::Name;
-use crate::types::{Callable as _, Decl, ExternEntry};
+use crate::types::{Callable as _, ExternEntry};
 
 /// The `@[extern]` declarations of the built ones of `modules` (each with its library directory) that
 /// slean cannot run without C code: for each, the C function it names when slean does not run that one
@@ -37,16 +37,21 @@ pub fn custom_externs(modules: &[(PathBuf, Name)]) -> Result<Vec<String>, String
     Ok(out)
 }
 
-/// spec 003 FR26, spec 015 FR80: what a C compiler would say of the externs of the module `m`, built in the
-/// library directory `dir`, and of the definitions it exports, where it refuses them ([`c_types::refused`]).
-pub fn misdeclared(dir: &Path, m: &Name) -> Result<Vec<String>, String> {
-    let (externs, exports) = FileEnv::externs_and_exports_of(dir, m)?;
-    let refused_extern = |d: &Decl| c_types::refused(d.c_symbol()?, d);
-    let refused_export = |(sym, d): &(String, Decl)| c_types::refused(sym, d);
-    let externs = externs.iter().filter_map(refused_extern);
-    Ok(externs
-        .chain(exports.iter().filter_map(refused_export))
-        .collect())
+/// The names in C under which the built ones of `modules` (each with its library directory) export definitions.
+pub fn exports(modules: &[(PathBuf, Name)]) -> Result<Vec<String>, String> {
+    let mut out = Vec::new();
+    for (dir, m) in modules {
+        let (_, exports) = FileEnv::externs_and_exports_of(dir, m)?;
+        out.extend(exports.into_iter().map(|(name, _)| name));
+    }
+    Ok(out)
+}
+
+/// Whether the source `src` of a module exports a definition by a name in C: an attribute it writes, as
+/// [`custom_externs_in_source`] reads them.
+pub fn exports_in_source(src: &str) -> bool {
+    let has = |ts: Vec<Tok>| attributes(&ts, "export").next().is_some();
+    src.contains("export") && has(tokens(src))
 }
 
 /// How an extern is implemented for the C backend.
@@ -234,36 +239,36 @@ fn tokens(src: &str) -> Vec<Tok> {
 /// entries gives C code by the declaration's mangled name.
 fn source_externs(src: &str) -> Vec<(String, SrcExtern)> {
     let ts = tokens(src);
-    let mut out = Vec::new();
+    let of = |i: usize| {
+        let (c, next) = extern_entries(&ts, i + 1);
+        (attributed_decl(&ts, next), c)
+    };
+    attributes(&ts, "extern").map(of).collect()
+}
+
+/// Where the attribute `name` is in the attribute lists of `ts` (`@[…]`, `attribute […]`).
+fn attributes<'a>(ts: &'a [Tok], name: &'a str) -> impl Iterator<Item = usize> + 'a {
     // the open brackets: whether each opens an attribute list
     let mut brackets: Vec<bool> = Vec::new();
-    let mut i = 0;
-    while i < ts.len() {
-        match &ts[i] {
-            Tok::Punct('[') => {
-                let attr = i > 0
-                    && (ts[i - 1] == Tok::Punct('@')
-                        || matches!(&ts[i - 1], Tok::Ident(s) if s == "attribute"));
-                brackets.push(attr);
-            }
+    ts.iter().enumerate().filter_map(move |(i, t)| {
+        let before = i.checked_sub(1).map(|i| &ts[i]);
+        match t {
+            Tok::Punct('[') => brackets.push(match before {
+                Some(Tok::Punct('@')) => true,
+                Some(Tok::Ident(s)) => s == "attribute",
+                _ => false,
+            }),
             Tok::Punct(']') => {
                 brackets.pop();
             }
-            Tok::Ident(s)
-                if s == "extern"
-                    && brackets.last() == Some(&true)
-                    && matches!(&ts[i - 1], Tok::Punct('[' | ',') | Tok::Ident(_)) =>
-            {
-                let (c, next) = extern_entries(&ts, i + 1);
-                out.push((attributed_decl(&ts, next), c));
-                i = next;
-                continue;
+            Tok::Ident(s) if s == name && brackets.last() == Some(&true) => {
+                let is_one = matches!(before, Some(Tok::Punct('[' | ',') | Tok::Ident(_)));
+                return is_one.then_some(i);
             }
             _ => {}
         }
-        i += 1;
-    }
-    out
+        None
+    })
 }
 
 /// The entries of an extern attribute starting at `ts[i]`, up to the `,` or `]` that ends it:
@@ -380,6 +385,25 @@ def x' := 'a'
                 ),
             ]
         );
+    }
+
+    /// spec 015 FR77: an export is an attribute, not Lean's command of that name nor another word.
+    #[test]
+    fn source_exports_are_attributes() {
+        for has in [
+            "@[export my_c] def f := 1",
+            "@[noinline, export my_c] def f := 1",
+            "def f := 1\nattribute [export my_c] f",
+        ] {
+            assert!(exports_in_source(has), "{has}");
+        }
+        for has_none in [
+            "export Lean (Name)",
+            "-- @[export my_c]\ndef exported := [export]",
+            "def s := \"@[export my_c]\"",
+        ] {
+            assert!(!exports_in_source(has_none), "{has_none}");
+        }
     }
 
     /// spec 015 FR21 (with spec 003 FR14's policy): a source's externs need C code unless slean may call

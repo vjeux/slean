@@ -47,12 +47,17 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
     let Some(json) = read_json(&path) else {
         return Some(format!("its setup file {} cannot be read", path.display()));
     };
+    // (spec 015 FR77: those that a run loads in memory are its session's, and end with it)
+    let in_memory = |lib: &Json| {
+        let path = lib.get("path").unwrap_or(lib).as_str();
+        path.is_some_and(slean_base::natives::is_load_list)
+    };
     ["plugins", "dynlibs"]
         .into_iter()
         .find(|k| {
             json.get(*k)
                 .and_then(Json::as_array)
-                .is_some_and(|a| !a.is_empty())
+                .is_some_and(|a| !a.iter().all(in_memory))
         })
         .map(|k| format!("its setup file loads {k}"))
 }

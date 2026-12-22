@@ -270,9 +270,9 @@ pub struct SeenModule {
     pub imports: std::sync::Arc<[FnId]>,
     /// Its names that are another module's in the environment ([`Taken`]).
     pub taken: Vec<Taken>,
-    /// spec 015 FR78: whether stock Lean loads its native code: its bodies' names are its own then
-    /// ([`Scope::Module`]).
-    pub native: bool,
+    /// spec 015 FR77: the loaded library it is a module of ([`crate::library::Library::number`]), 0 for
+    /// none.
+    pub library: u32,
     /// spec 044 FR45: whether the environment's code runs this module's compiled code, which this process
     /// hides from other code ([`crate::abi::shows_only_here`]).
     pub shown: bool,
@@ -408,8 +408,8 @@ pub fn has_all_of(here: World, then: World) -> bool {
 /// spec 015 FR73: the world of each of the modules `modules` an environment imports, in the
 /// environment's order. Two environments give a module the same world only when it and every module
 /// it imports, transitively, are in the same versions in both, and run the same way: a world stands
-/// for the module's name, its version, whether stock Lean loads its native code, whether the process
-/// shows its own compiled code of it to the environment's code, and its imports' worlds, compared
+/// for the module's name, its version, the loaded library it is of, if any, whether the process shows its
+/// own compiled code of it to the environment's code, and its imports' worlds, compared
 /// whole. An import the environment does not have (a private one of a module it
 /// reads the public part of) counts as such: the code compiled there does not depend on it. A name of
 /// its own that is another module's in the environment counts with that module's world: the code naming
@@ -441,7 +441,7 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             key.clear();
             let mut shared = m.version.is_some();
             if let Some((a, b)) = m.version {
-                let runs = u64::from(m.native) << 32 | u64::from(m.shown) << 33;
+                let runs = u64::from(m.library) << 32 | u64::from(m.shown) << 63;
                 let name = u64::from(m.name) | runs;
                 key.extend([name, a as u64, b as u64]);
             }
@@ -519,7 +519,7 @@ mod worlds_tests {
             version: Some((version, version + 1)),
             imports: imports.iter().map(|i| id(i)).collect(),
             taken: Vec::new(),
-            native: false,
+            library: 0,
             shown: false,
         }
     }
@@ -552,22 +552,22 @@ mod worlds_tests {
         }
     }
 
-    /// spec 015 FR78, spec 044 FR45: a module run as its native code, a library's that stock Lean loads or
-    /// the process's own, has another world than the same one interpreted, and so has a module
+    /// spec 015 FR77, spec 044 FR45: a module of a loaded library, or one run as the process's own native
+    /// code, has another world than the same one interpreted, or of another library, and so has a module
     /// importing it.
     #[test]
-    fn a_module_run_as_native_code_has_a_world_of_its_own() {
+    fn a_module_of_a_loaded_library_has_a_world_of_its_own() {
         let _regions = regions_test_lock();
-        let modules = |(native, shown)| {
-            let mut m = module("Native.A", 1, &[]);
-            (m.native, m.shown) = (native, shown);
-            worlds(&[m, module("Native.B", 2, &["Native.A"])])
+        let modules = |(library, shown)| {
+            let mut m = module("Loaded.A", 1, &[]);
+            (m.library, m.shown) = (library, shown);
+            worlds(&[m, module("Loaded.B", 2, &["Loaded.A"])])
         };
-        let all = || [(false, false), (true, false), (false, true)].map(modules);
-        let [plain, native, shown] = all();
-        assert_eq!(all(), [plain.clone(), native.clone(), shown.clone()]);
-        for k in 0..2 {
-            assert!(plain[k] != native[k] && plain[k] != shown[k] && native[k] != shown[k]);
+        let ways = [(0, false), (1, false), (2, false), (0, true)];
+        let all = ways.map(modules);
+        assert_eq!(ways.map(modules), all);
+        for (x, y) in [(0, 1), (0, 2), (1, 2), (0, 3), (1, 3)] {
+            assert!(all[x][0] != all[y][0] && all[x][1] != all[y][1]);
         }
     }
 
@@ -705,12 +705,12 @@ mod worlds_tests {
         }
         let [first, second] = [32, 40].map(|p| at(8, 16, Some(p), &as_they_are));
         assert!(!has_all_of(first[1], second[1]), "two versions of HP");
-        let native = |all: &mut Vec<SeenModule>| all[1].native = true;
+        let loaded = |all: &mut Vec<SeenModule>| all[1].library = 1;
         let taken = |all: &mut Vec<SeenModule>| all[1].taken = vec![Taken { name: 7, by: 0 }];
         for other in [
             at(10, 16, Some(32), &as_they_are),
             at(8, 18, Some(32), &as_they_are),
-            at(8, 16, Some(32), &native),
+            at(8, 16, Some(32), &loaded),
             at(8, 16, Some(32), &taken),
         ] {
             assert!((1..3).all(|k| !has_all_of(other[k], then[k])));
@@ -791,7 +791,7 @@ struct Interner {
     /// again as the same allocation (the decoder shares one per persistent name object) is found
     /// without hashing its components.
     by_addr: FxMap<usize, FnId>,
-    /// spec 015 FR74, FR78: the id of each name as the bodies of a scope use it ([`intern_in`]), by
+    /// spec 015 FR74: the id of each name as the bodies of a scope use it ([`intern_in`]), by
     /// the name's own id, and back.
     scoped: FxMap<(Scope, FnId), FnId>,
     own: FxMap<FnId, (Scope, FnId)>,
@@ -807,8 +807,8 @@ pub enum Scope {
     Env,
     /// spec 015 FR74: those Lean's own library declares (`Init`, `Std`, `Lean`).
     Library,
-    /// spec 015 FR78: those the module of this name declares, then those the modules it imports do:
-    /// a precompiled library's, whose native code stock Lean loads.
+    /// spec 015 FR73: the one of that name which the module of this name declares: the boxed version of a
+    /// function, that a closure is over, where the environment gives the name to another module's function.
     Module(FnId),
 }
 
@@ -935,13 +935,14 @@ impl Interner {
     }
 }
 
-/// spec 015 FR74, FR78: the id of `n` as a body of `scope` uses it: the function `scope` gives the
+/// spec 015 FR74: the id of `n` as a body of `scope` uses it: the function `scope` gives the
 /// name. `n`'s own id ([`intern`]) is the function an environment gives it, which can be another
 /// module's: nothing keeps one from declaring `Std.Http.Status.reasonPhrase._closed_4`, a name the
 /// compiler gave a constant of the library's. Both ids have the name `n` ([`name_of`]).
 pub fn intern_in(scope: Scope, n: &Name) -> FnId {
     let own = intern(n);
-    if scope == Scope::Env {
+    // (spec 015 FR77: a name with an owner is one function, whoever uses it)
+    if scope == Scope::Env || n.owner().is_some() {
         return own;
     }
     if let Some(&id) = interner().read().unwrap().scoped.get(&(scope, own)) {
@@ -959,7 +960,7 @@ pub fn intern_in(scope: Scope, n: &Name) -> FnId {
     id
 }
 
-/// spec 015 FR74, FR78: the scope whose use of a name `f` is, and the name's own id
+/// spec 015 FR74: the scope whose use of a name `f` is, and the name's own id
 /// ([`intern_in`]); `None` for a name's own id.
 pub fn scoped(f: FnId) -> Option<(Scope, FnId)> {
     interner().read().unwrap().own.get(&f).copied()
@@ -1162,10 +1163,13 @@ pub struct Code {
     /// [`PACK_ORIGIN`] for an imported declaration's code decoded from its pack row (spec 015 FR64),
     /// or 0 for code from IR files.
     pub origin: usize,
-    /// spec 015 FR74, FR78: whose functions the names in its body are, whatever the environment
+    /// spec 015 FR74: whose functions the names in its body are, whatever the environment
     /// running it gives those names ([`intern_in`]). It says whose the declaration is too: a module's
     /// of Lean's own library, or the module's named.
     pub scope: Scope,
+    /// spec 015 FR77: the loaded library it is code of ([`crate::library::Library::number`]), 0 for
+    /// none: it runs in that library's environment, whoever calls it.
+    pub library: u32,
     /// What the lookup of its native symbol found (the interpreter's, `g_native_symbol_cache`),
     /// read without a lock: 0 for none yet, 1 for nothing, else the address shifted left once and
     /// whether it is the boxed version's (a symbol is never at address 0). The code's, not its
@@ -1317,6 +1321,7 @@ impl Code {
             world: HERE,
             was_in: Default::default(),
             scope,
+            library: 0,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
@@ -1611,6 +1616,11 @@ impl Compiler<'_> {
 
 /// Compiles a declaration. Needs the runtime (literals become Lean objects).
 pub fn compile(d: &Decl) -> Result<Code, String> {
+    compile_in(Scope::Env, d)
+}
+
+/// [`compile`] of a declaration whose body's names are the functions of `scope`.
+pub fn compile_in(scope: Scope, d: &Decl) -> Result<Code, String> {
     let name = d.name().clone();
     let id = intern(&name);
     let params = param_infos(d.params())?;
@@ -1628,7 +1638,8 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             number: new_number(),
             world: HERE,
             was_in: Default::default(),
-            scope: Scope::Env,
+            scope,
+            library: 0,
             native: Default::default(),
             jit: slean_base::sync::OnceLock::new(),
             tier2: slean_base::sync::OnceLock::new(),
@@ -1638,7 +1649,7 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
         }),
         Decl::Fdecl { body, info, .. } => {
             let unreachable = body.instrs.is_empty() && matches!(body.term, Terminal::Unreachable);
-            let compiled = compile_body(d, Scope::Env)?;
+            let compiled = compile_body(d, scope)?;
             Ok(Code {
                 name,
                 id,
@@ -1651,7 +1662,8 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 number: new_number(),
                 world: HERE,
                 was_in: Default::default(),
-                scope: Scope::Env,
+                scope,
+                library: 0,
                 native: Default::default(),
                 jit: slean_base::sync::OnceLock::new(),
                 tier2: slean_base::sync::OnceLock::new(),
@@ -1725,7 +1737,7 @@ mod intern_tests {
         assert_eq!(intern(&apart), id);
     }
 
-    /// spec 015 FR74, FR78: a name as the bodies of a scope use it has an id of its own, one for the
+    /// spec 015 FR74: a name as the bodies of a scope use it has an id of its own, one for the
     /// name and the scope, with the same name; a name interned beside it is of that scope too, and one
     /// beside an own id is not.
     #[test]

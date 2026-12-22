@@ -1,0 +1,6 @@
+name = "dep"
+
+[[lean_lib]]
+name = "Lib"
+roots = ["Lib.Hid", "Lib.M"]
+precompileModules = true

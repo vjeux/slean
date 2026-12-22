@@ -57,10 +57,20 @@ pub enum CStep<'a> {
     Compute(&'a str),
 }
 
+/// Whether the C `c` of a module defines the initializer `init`.
+pub fn has_initializer(c: &str, init: &str) -> bool {
+    c.contains(&head(init))
+}
+
+/// How the definition of the initializer `init` begins in C.
+fn head(init: &str) -> String {
+    format!("LEAN_EXPORT lean_object* {init}(uint8_t builtin) {{\n")
+}
+
 /// The steps of the initializer `init` in the C `c` of its module, as Lean's C backend (or slean's
 /// port of it) writes it. A line it does not know is an error: it could be a step.
 pub fn in_c<'a>(c: &'a str, init: &str) -> Result<Vec<CStep<'a>>, String> {
-    let head = format!("LEAN_EXPORT lean_object* {init}(uint8_t builtin) {{\n");
+    let head = head(init);
     let body = (c.rfind(&head))
         .map(|at| &c[at + head.len()..])
         .and_then(|b| b.split_once("\n}\n").map(|(b, _)| b))
@@ -122,18 +132,21 @@ pub fn data_in_c(c: &str) -> FxSet<&str> {
     names.collect()
 }
 
-/// The steps `steps` in Lean's names; `decl`: the module's declaration a C name stands for.
+/// The steps `steps` in Lean's names; `decl`: the module's declaration a C name stands for; `by`: what its
+/// attribute says initializes a declaration, which can be a function of another module.
 pub fn named(
     steps: &[CStep<'_>],
     decl: &dyn Fn(&str) -> Option<Name>,
+    by: &dyn Fn(&Name) -> Option<Name>,
 ) -> Result<Vec<Step>, String> {
     let decl = |s: &str| decl(s).ok_or_else(|| format!("its C names `{s}`, no declaration of it"));
     let step = |s: &CStep<'_>| {
         Ok(match s {
-            CStep::Set { decl: d, by } => Step::Run {
-                decl: decl(d)?,
-                by: decl(by)?,
-            },
+            CStep::Set { decl: d, by: c } => {
+                let d = decl(d)?;
+                let by = by(&d).map_or_else(|| decl(c), Ok)?;
+                Step::Run { decl: d, by }
+            }
             CStep::Do(action) => Step::Run {
                 decl: decl(action)?,
                 by: Name::anonymous(),
@@ -356,7 +369,7 @@ return lean_io_result_mk_ok(lean_box(0));
         init: &str,
         decl: &dyn Fn(&str) -> Option<Name>,
     ) -> Result<Vec<Step>, String> {
-        named(&in_c(c, init)?, decl)
+        named(&in_c(c, init)?, decl, &|_| None)
     }
 
     /// Each step of the C, in turn; the imports' initializers and the runtime's are none of its own.

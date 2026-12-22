@@ -466,6 +466,96 @@ fn snapshot_packs_file(snapshot: &str) -> std::path::PathBuf {
     std::path::PathBuf::from(format!("{snapshot}.packs"))
 }
 
+/// The file naming the precompiled libraries of a snapshot's run: `<snapshot>.libraries`.
+fn snapshot_libraries_file(snapshot: &FilePath) -> std::path::PathBuf {
+    std::path::PathBuf::from(format!("{}.libraries", snapshot.to_string().as_str()))
+}
+
+/// spec 015 FR77: writes the files that say which precompiled libraries this run loaded, if it did, beside
+/// its snapshot, whose closures can be over their functions: a line each, in order.
+fn write_snapshot_libraries(snapshot: &FilePath) -> Result<(), IoError> {
+    let path = snapshot_libraries_file(snapshot);
+    let lists = crate::compiler_ir::compiler::init_attr::load_lists();
+    let done = match lists.is_empty() {
+        true => std::fs::remove_file(&path).or_else(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => Ok(()),
+            _ => Err(e),
+        }),
+        false => std::fs::write(&path, lists.join("\n")),
+    };
+    done.map_err(|e| IoError::user_error(LString::new(&format!("{}: {e}", path.display()))))
+}
+
+/// spec 015 FR77: the precompiled libraries that a run given the setup `setup_q` and `plugins` loads in memory, in order:
+/// their files, and the plugins among them. An error where it loads a shared library too: what a snapshot has of that
+/// one's code is another process's, and may be another build's.
+fn libraries_in_memory(
+    setup_q: &LOption<lean_types::lean::setup::ModuleSetup>,
+    plugins: &LArray<lean_types::lean::setup::Plugin>,
+) -> Result<(Vec<String>, Vec<lean_types::lean::setup::Plugin>), IoError> {
+    use lean_types::lean::setup::{ModuleSetupApi as _, PluginApi as _};
+    let setup = setup_q.get();
+    let dynlibs = setup.map(|s| s.dynlibs().clone());
+    let its = setup.map(|s| s.plugins().clone());
+    let mut lists: Vec<String> = Vec::new();
+    let mut is_list = |path: &FilePath| {
+        let p = path.to_string();
+        if slean_base::natives::is_load_list(p.as_str()) {
+            if !lists.iter().any(|l| l == p.as_str()) {
+                lists.push(p.as_str().to_string());
+            }
+            return Ok(true);
+        }
+        match crate::env::load_dynlib::real_library(path)? {
+            (_, true) => Ok(false),
+            _ => Err(IoError::user_error(LString::new(&format!(
+                "a run that loads the shared library {} starts from nothing",
+                p.as_str()
+            )))),
+        }
+    };
+    for p in dynlibs.iter().flat_map(|d| d.iter()) {
+        is_list(p)?;
+    }
+    let mut of_plugins = Vec::new();
+    for p in plugins.iter().chain(its.iter().flat_map(|p| p.iter())) {
+        if is_list(p.path())? {
+            of_plugins.push(p.clone());
+        }
+    }
+    Ok((lists, of_plugins))
+}
+
+/// spec 015 FR77: loads the precompiled libraries `lists`, with the plugins `plugins` among them, of the run that saved
+/// `snapshot`, for the environments of `incr` read from it. An error when it was saved with others: each file is named
+/// after its contents, the builds of the modules among them.
+fn load_snapshot_libraries(
+    snapshot: &FilePath,
+    incr: &lean_types::lean::elab::frontend::IncrSnapshot,
+    lists: &[String],
+    plugins: Vec<lean_types::lean::setup::Plugin>,
+) -> Result<(), IoError> {
+    use crate::compiler_ir::compiler::init_attr;
+    let saved = std::fs::read_to_string(snapshot_libraries_file(snapshot)).unwrap_or_default();
+    if !saved.lines().eq(lists.iter().map(String::as_str)) {
+        return Err(IoError::user_error(LString::new(
+            "the precompiled libraries of its imports are not those it was saved with",
+        )));
+    }
+    if lists.is_empty() {
+        return Ok(());
+    }
+    for p in lists {
+        init_attr::load_list(p);
+    }
+    init_attr::load_plugins(&LArray::from_vec(plugins))?;
+    if let Some(env) = header_env(incr.snap()) {
+        let header = crate::env::environment::header(&env);
+        init_attr::note_libraries(header.module_data().as_obj());
+    }
+    Ok(())
+}
+
 /// spec 017 FR54: writes the packs a snapshot refers to the rows of beside it, a line each: the
 /// pack's content id in hexadecimal, a space, its path.
 fn write_snapshot_packs(
@@ -1115,6 +1205,7 @@ pub(crate) fn run_frontend_with_c(
         lean_types::Boxed::new(true),
     );
     let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx.clone());
+    let plugins_given = plugins.clone();
     let setup = lean_obj::closure::Closure::from_fn_with(
         vec![
             setup_q.clone().into_obj(),
@@ -1131,9 +1222,14 @@ pub(crate) fn run_frontend_with_c(
     );
     // spec 043 FR8: a snapshot that cannot be read (Lake passes one by itself; its files may be
     // gone, or another `lean` may be replacing them) is none: the run elaborates the whole file.
-    let loaded = incr_load_file_name_q
-        .get()
-        .and_then(|f| match run_frontend_unsafe_1(f.clone()) {
+    let loaded = incr_load_file_name_q.get().and_then(|f| {
+        let read = || {
+            let (lists, plugins) = libraries_in_memory(&setup_q, &plugins_given)?;
+            let incr = run_frontend_unsafe_1(f.clone())?;
+            load_snapshot_libraries(f, &incr, &lists, plugins)?;
+            Ok(incr)
+        };
+        match read() {
             Ok(incr) => Some(incr),
             Err(e) => {
                 slean_base::logln!(
@@ -1143,7 +1239,8 @@ pub(crate) fn run_frontend_with_c(
                 );
                 None
             }
-        });
+        }
+    });
     let old_q = match loaded {
         Some(incr) => {
             // A loaded snapshot may have been saved from a different file and so bake in a
@@ -1289,6 +1386,7 @@ pub(crate) fn run_frontend_with_c(
             run_frontend_unsafe_12(&env, incr_file, &root)?
         };
         write_snapshot_packs(incr_file, &packs)?;
+        write_snapshot_libraries(incr_file)?;
         let json = crate::data::data::json_from_to::array_to_json(
             ::lean_obj::retype(
                 crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS

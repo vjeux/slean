@@ -893,8 +893,8 @@ impl Object {
         objects
     }
 
-    /// The loaded library `file`, when it defines `init` itself.
-    fn library(file: &Path, init: &str) -> Option<Object> {
+    /// The loaded library `file` (its real path), when it defines `init` itself.
+    pub fn library(file: &Path, init: &str) -> Option<Object> {
         let c = CString::new(file.to_string_lossy().as_bytes()).ok()?;
         // (the handle stays open: a loaded library stays loaded)
         let handle = dl_open(&c, RTLD_NOW | RTLD_NOLOAD).ok()? as usize;
@@ -932,6 +932,18 @@ impl Object {
     pub fn is_program(self) -> bool {
         self.handle == 0
     }
+}
+
+/// The files of the libraries whose functions may implement declarations ([`lookup_native`]).
+pub fn native_files() -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = native_objects().read().unwrap().iter().cloned().collect();
+    files.sort_unstable();
+    files
+}
+
+/// The file that the function at `p` is in.
+pub fn file_of(p: *const c_void) -> Option<PathBuf> {
+    mapped_file(p as usize, false).or_else(|| object_of(p).map(|(file, _)| file))
 }
 
 /// spec 003 FR25: the initializer `name` of a module, by the same rule: the module `cadical` has the name
