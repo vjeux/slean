@@ -1171,15 +1171,17 @@ pub fn escape_lam_0(end_pos: &Obj, s: &Obj, pos: &Obj, acc: Obj, rec: Obj) -> Ob
     if pos == end_pos {
         return acc;
     }
-    let i = pos.to_u64().unwrap_or(u64::MAX) as usize;
-    let c = s.as_str().get(i..).and_then(|t| t.chars().next());
+    let c = pos
+        .to_u64()
+        .and_then(|i| s.as_str().get(i as usize..))
+        .and_then(|t| t.chars().next());
     let (c, len) = match c {
         Some(c) => (c, c.len_utf8()),
         // `String.decodeChar` off a character boundary: Lean's default character
         None => ('A', 1),
     };
     let acc = escape_aux(LString::from_obj(acc), c);
-    let next = Nat::from_u64((i + len) as u64);
+    let next = pos.add(&Nat::small(len));
     lean_obj::closure::Closure::from_obj(rec).apply4(
         next.into_obj(),
         acc.into_obj(),

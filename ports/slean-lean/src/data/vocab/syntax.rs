@@ -12,6 +12,7 @@ use lean_types::init::prelude::{
 use lean_types::lean::syntax::{Range, RangeApi, Traverser, TraverserApi};
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
+use slean_init::core_data::init::data::string::substring;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -449,37 +450,47 @@ pub fn traverser_from_syntax(stx: Syntax) -> Traverser {
         LArray::from_vec(Vec::new()),
     )
 }
-fn down_u(t: Traverser, idx: usize) -> Traverser {
+/// An index into a node's arguments; one that fits no machine word is past them all.
+fn arg_index(i: &Nat) -> usize {
+    i.to_u64().map_or(usize::MAX, |i| i as usize)
+}
+/// `Syntax.Traverser.down t idx`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.down")]
+pub fn traverser_down(t: Traverser, idx: Nat) -> Traverser {
     let cur = t.cur().clone();
     let (parents, idxs) = (t.parents().clone(), t.idxs().clone());
     drop(t);
-    let idxs = idxs.push(Nat::from_u64(idx as u64));
-    if idx < num_args(&cur) {
-        let child = arg(&cur, idx);
+    let i = arg_index(&idx);
+    let idxs = idxs.push(idx);
+    if i < num_args(&cur) {
+        let child = arg(&cur, i);
         Traverser::mk(
             child,
-            parents.push(set_arg(cur, idx, Syntax::missing())),
+            parents.push(set_arg(cur, i, Syntax::missing())),
             idxs,
         )
     } else {
         Traverser::mk(Syntax::missing(), parents.push(cur), idxs)
     }
 }
-/// `Syntax.Traverser.down t idx`.
-#[lean_obj::lean_export("Lean.Syntax.Traverser.down")]
-pub fn traverser_down(t: Traverser, idx: Nat) -> Traverser {
-    down_u(t, idx.to_u64().map_or(usize::MAX, |i| i as usize))
+/// `t.idxs.back!`.
+fn last_idx(t: &Traverser) -> Nat {
+    lean_obj::import! {
+        fn lean_array_get_panic(def_val: Obj) -> Obj = "lean_array_get_panic";
+    }
+    let idxs = t.idxs();
+    match idxs.len().checked_sub(1).and_then(|i| idxs.get(i)) {
+        Some(i) => i.clone(),
+        None => Nat::from_obj(lean_array_get_panic(Nat::small(0).into_obj())),
+    }
 }
-fn last_idx(t: &Traverser) -> Option<u64> {
-    let n = t.idxs().len();
-    t.idxs().get(n.checked_sub(1)?).and_then(|i| i.to_u64())
-}
-fn up_u(t: Traverser) -> Traverser {
-    let n = t.parents().len();
-    if n == 0 {
+/// `Syntax.Traverser.up t`.
+#[lean_obj::lean_export("Lean.Syntax.Traverser.up")]
+pub fn traverser_up(t: Traverser) -> Traverser {
+    if t.parents().is_empty() {
         return t;
     }
-    let i = last_idx(&t).map_or(usize::MAX, |i| i as usize);
+    let i = arg_index(&last_idx(&t));
     let (cur, mut parents, mut idxs) = (t.cur().clone(), t.parents().clone(), t.idxs().clone());
     drop(t);
     // `t.parents.back!` moved out of the popped array: when the traverser was exclusive, so are
@@ -494,19 +505,14 @@ fn up_u(t: Traverser) -> Traverser {
     };
     Traverser::mk(cur, parents, idxs)
 }
-/// `Syntax.Traverser.up t`.
-#[lean_obj::lean_export("Lean.Syntax.Traverser.up")]
-pub fn traverser_up(t: Traverser) -> Traverser {
-    up_u(t)
-}
 /// `Syntax.Traverser.left t`.
 #[lean_obj::lean_export("Lean.Syntax.Traverser.left")]
 pub fn traverser_left(t: Traverser) -> Traverser {
     if t.parents().is_empty() {
         return t;
     }
-    let i = last_idx(&t).unwrap_or(0);
-    down_u(up_u(t), i.saturating_sub(1) as usize)
+    let i = last_idx(&t);
+    traverser_down(traverser_up(t), i.sub(&Nat::small(1)))
 }
 /// `Syntax.Traverser.right t`.
 #[lean_obj::lean_export("Lean.Syntax.Traverser.right")]
@@ -514,8 +520,8 @@ pub fn traverser_right(t: Traverser) -> Traverser {
     if t.parents().is_empty() {
         return t;
     }
-    let i = last_idx(&t).unwrap_or(0);
-    down_u(up_u(t), (i + 1) as usize)
+    let i = last_idx(&t);
+    traverser_down(traverser_up(t), i.add(&Nat::small(1)))
 }
 
 // ----- Positions, equality and trailing whitespace -----
@@ -580,25 +586,6 @@ fn same_range(a: &SourceInfo, b: &SourceInfo) -> bool {
     };
     r(a) == r(b)
 }
-/// `Substring.Raw`'s `==`: the same bytes (`bsize` and `substrEq`).
-fn substring_eq(a: &SubstringRaw, b: &SubstringRaw) -> bool {
-    let span = |s: &SubstringRaw| -> Option<(usize, usize)> {
-        let start = usize::try_from(byte_idx(s.start_pos()).to_u64()?).ok()?;
-        let stop = usize::try_from(byte_idx(s.stop_pos()).to_u64()?).ok()?;
-        Some((start, stop.saturating_sub(start)))
-    };
-    match (span(a), span(b)) {
-        (Some((sa, la)), Some((sb, lb))) if la == lb => {
-            let (xa, xb) = (a.str().as_str().as_bytes(), b.str().as_str().as_bytes());
-            match (xa.get(sa..sa + la), xb.get(sb..sb + lb)) {
-                (Some(p), Some(q)) => p == q,
-                // `substrEq` reads past the end as unequal bytes.
-                _ => false,
-            }
-        }
-        _ => false,
-    }
-}
 /// The derived `SourceInfo` `==`.
 fn source_info_eq(a: &SourceInfo, b: &SourceInfo) -> bool {
     match (a.view(), b.view()) {
@@ -616,9 +603,9 @@ fn source_info_eq(a: &SourceInfo, b: &SourceInfo) -> bool {
                 end_pos: e2,
             },
         ) => {
-            substring_eq(l1, l2)
+            substring::same_text(l1, l2)
                 && byte_idx(p1) == byte_idx(p2)
-                && substring_eq(t1, t2)
+                && substring::same_text(t1, t2)
                 && byte_idx(e1) == byte_idx(e2)
         }
         (
@@ -708,7 +695,9 @@ fn struct_range_eq_u(a: &Syntax, b: &Syntax) -> bool {
                 val: v2,
                 preresolved: p2,
             },
-        ) => same_range(i1, i2) && substring_eq(r1, r2) && v1 == v2 && preresolved_eq(p1, p2),
+        ) => {
+            same_range(i1, i2) && substring::same_text(r1, r2) && v1 == v2 && preresolved_eq(p1, p2)
+        }
         _ => false,
     }
 }
@@ -753,7 +742,12 @@ fn eq_with_info_u(a: &Syntax, b: &Syntax) -> bool {
                 val: v2,
                 preresolved: p2,
             },
-        ) => source_info_eq(i1, i2) && substring_eq(r1, r2) && v1 == v2 && preresolved_eq(p1, p2),
+        ) => {
+            source_info_eq(i1, i2)
+                && substring::same_text(r1, r2)
+                && v1 == v2
+                && preresolved_eq(p1, p2)
+        }
         _ => false,
     }
 }
@@ -797,9 +791,11 @@ pub fn has_missing(stx: &Syntax) -> bool {
 fn atom(s: &str) -> Syntax {
     Syntax::atom(SourceInfo::none(), LString::new(s))
 }
+/// `mkNullNode (mkArray nesting (mkAtom "$"))`: a count no memory holds ends the process, as in
+/// Lean.
 fn nesting_node(nesting: &Nat) -> Syntax {
-    let n = nesting.to_u64().unwrap_or(0) as usize;
-    null_node(LArray::from_vec((0..n).map(|_| atom("$")).collect()))
+    let dollars = slean_rt::array::mk_array(nesting, atom("$").into_obj());
+    null_node(LArray::from_obj(dollars.into_obj()))
 }
 /// `Syntax.mkAntiquotNode kind term nesting name isPseudoKind`.
 #[lean_obj::lean_export("Lean.Syntax.mkAntiquotNode", boxed)]
@@ -871,24 +867,24 @@ pub fn mk_antiquot_splice_node(
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 
-fn pos(n: usize) -> PosRaw {
-    PosRaw::mk(Nat::small(n))
+fn pos(n: Nat) -> PosRaw {
+    PosRaw::mk(n)
 }
-fn pos_u(p: &PosRaw) -> usize {
-    byte_idx(p).to_u64().unwrap_or(u64::MAX) as usize
-}
-/// `Substring.Raw.toString ss`: the bytes between its positions (empty when they are not
-/// character boundaries of an ordered pair).
+/// `Substring.Raw.toString ss`.
 fn sub_text(ss: &SubstringRaw) -> &str {
-    let (b, e) = (pos_u(ss.start_pos()), pos_u(ss.stop_pos()));
-    if b >= e {
-        ""
-    } else {
-        ss.str().as_str().get(b..e).unwrap_or("")
-    }
+    let (b, e) = (byte_idx(ss.start_pos()), byte_idx(ss.stop_pos()));
+    slean_rt::string::utf8_extract_str(ss.str(), b, e)
+}
+/// `ss.bsize`: `stop - start` (truncated).
+fn sub_bsize(ss: &SubstringRaw) -> Nat {
+    byte_idx(ss.stop_pos()).sub(byte_idx(ss.start_pos()))
 }
 fn empty_sub() -> SubstringRaw {
-    SubstringRaw::mk(S_EMPTY.get().clone(), pos(0), pos(0))
+    SubstringRaw::mk(
+        S_EMPTY.get().clone(),
+        pos(Nat::small(0)),
+        pos(Nat::small(0)),
+    )
 }
 /// `Syntax.getRange? stx canonicalOnly`.
 #[lean_obj::lean_export("Lean.Syntax.getRange?", boxed)]
@@ -929,7 +925,7 @@ fn add_trailing_u(stx: &Syntax, trailing: &SubstringRaw) -> Option<Syntax> {
     else {
         return None;
     };
-    if pos_u(inner.stop_pos()) != pos_u(trailing.start_pos()) {
+    if byte_idx(inner.stop_pos()) != byte_idx(trailing.start_pos()) {
         return None;
     }
     let t = SubstringRaw::mk(
@@ -1070,18 +1066,20 @@ pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
 /// its end (`(trail.posOf '\n').offsetBy trail.startPos`).
 #[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop", boxed)]
 pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
-    let t = sub_text(trailing);
-    let rel = if trailing
-        .str()
-        .as_str()
-        .get(pos_u(trailing.start_pos())..pos_u(trailing.stop_pos()))
-        .is_some()
-    {
-        t.find('\n').unwrap_or(t.len())
-    } else {
-        pos_u(trailing.stop_pos()).saturating_sub(pos_u(trailing.start_pos()))
+    let (start, stop) = (
+        byte_idx(trailing.start_pos()),
+        byte_idx(trailing.stop_pos()),
+    );
+    // `trail.toSlice?`: the text between two valid positions in order.
+    let text = start
+        .to_u64()
+        .zip(stop.to_u64())
+        .and_then(|(b, e)| trailing.str().as_str().get(b as usize..e as usize));
+    let rel = match text {
+        Some(t) => Nat::small(t.find('\n').unwrap_or(t.len())),
+        None => sub_bsize(trailing),
     };
-    pos(pos_u(trailing.start_pos()) + rel)
+    pos(start.add(&rel))
 }
 /// `<= v4.34` owned C-ABI trampoline for `chooseNiceTrailStop` (spec 036 FR4).
 #[allow(dead_code)]
@@ -1151,7 +1149,7 @@ fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
 /// `Syntax.updateLeading stx`.
 #[lean_obj::lean_export("Lean.Syntax.updateLeading")]
 pub fn update_leading(stx: Syntax) -> Syntax {
-    let mut prev = pos(0);
+    let mut prev = pos(Nat::small(0));
     update_leading_go(&stx, &mut prev)
 }
 /// `Syntax.replaceM updateLeadingAux stx` in `StateM String.Pos.Raw` (`updateLeading`'s
@@ -1252,9 +1250,6 @@ fn name_comps(n: &Name, n_fields: Option<usize>) -> Vec<Name> {
         None => comps,
     }
 }
-fn sub(str: &LString, b: usize, e: usize) -> SubstringRaw {
-    SubstringRaw::mk(str.clone(), pos(b), pos(e))
-}
 fn ident_components_u(stx: &Syntax, n_fields: Option<usize>) -> Option<(Vec<Syntax>, Vec<Syntax>)> {
     let SyntaxView::Ident {
         info, raw_val, val, ..
@@ -1281,60 +1276,55 @@ fn ident_components_u(stx: &Syntax, n_fields: Option<usize>) -> Option<(Vec<Synt
     if raw_cs.is_empty() {
         return None;
     }
-    let raw_start = pos_u(raw_val.start_pos());
+    let one = Nat::small(1);
+    let raw_start = byte_idx(raw_val.start_pos());
     if let Some(k) = n_fields {
         let n_prefix = raw_cs.len().saturating_sub(k);
-        let prefix_sz: usize = raw_cs[..n_prefix]
+        let prefix_sz = raw_cs[..n_prefix]
             .iter()
-            .map(|ss| pos_u(ss.stop_pos()).saturating_sub(pos_u(ss.start_pos())) + 1)
-            .sum();
-        let prefix_sz = prefix_sz.saturating_sub(1);
+            .fold(Nat::small(0), |acc, ss| acc.add(&sub_bsize(ss)).add(&one))
+            .sub(&one);
         // `rawStr.extract 0 ⟨prefixSz⟩`.
-        let first = if prefix_sz == 0 {
-            empty_sub()
-        } else {
-            let e = pos_u(raw_val.stop_pos());
-            sub(
-                raw_val.str(),
-                raw_start.min(e),
-                (raw_start + prefix_sz).min(e),
-            )
-        };
-        let mut v = vec![first];
+        let mut v = vec![substring::substring_extract_impl(
+            raw_val.clone(),
+            pos(Nat::small(0)),
+            pos(prefix_sz),
+        )];
         v.extend(raw_cs.drain(n_prefix..));
         raw_cs = v;
     }
     if name_cs.len() != raw_cs.len() {
         return None;
     }
-    let p0 = pos_u(p);
-    let raw_stop = pos_u(raw_val.stop_pos());
+    let p0 = byte_idx(p);
+    let raw_stop = byte_idx(raw_val.stop_pos());
     let comps = name_cs
         .iter()
         .zip(raw_cs.iter())
         .map(|(id, ss)| {
-            let off = pos_u(ss.start_pos()).saturating_sub(raw_start);
-            let lead = if off == 0 {
+            let off = byte_idx(ss.start_pos()).sub(raw_start);
+            let lead = if off.is_zero() {
                 leading.clone()
             } else {
                 empty_sub()
             };
-            let trail = if pos_u(ss.stop_pos()) == raw_stop {
+            let trail = if byte_idx(ss.stop_pos()) == raw_stop {
                 trailing.clone()
             } else {
                 empty_sub()
             };
-            let bsize = pos_u(ss.stop_pos()).saturating_sub(pos_u(ss.start_pos()));
-            let info = SourceInfo::original(lead, pos(p0 + off), trail, pos(p0 + off + bsize));
+            let at = p0.add(&off);
+            let end = at.add(&sub_bsize(ss));
+            let info = SourceInfo::original(lead, pos(at), trail, pos(end));
             Syntax::ident(info, ss.clone(), id.clone(), List::nil())
         })
         .collect();
     let seps = raw_cs[..raw_cs.len() - 1]
         .iter()
         .map(|ss| {
-            let off = pos_u(ss.stop_pos()).saturating_sub(raw_start);
-            let info =
-                SourceInfo::original(empty_sub(), pos(p0 + off), empty_sub(), pos(p0 + off + 1));
+            let at = p0.add(&byte_idx(ss.stop_pos()).sub(raw_start));
+            let end = at.add(&one);
+            let info = SourceInfo::original(empty_sub(), pos(at), empty_sub(), pos(end));
             Syntax::atom(info, LString::new("."))
         })
         .collect();
@@ -1416,8 +1406,9 @@ pub fn ident_components(stx: Syntax, n_fields: &LOption<Nat>) -> List<Syntax> {
                     n.clone(),
                     true,
                 );
-                let len = s.as_str().len();
-                Syntax::ident(info.clone(), sub(&s, 0, len), n, List::nil())
+                let len = Nat::small(s.as_str().len());
+                let raw = SubstringRaw::mk(s, pos(Nat::small(0)), pos(len));
+                Syntax::ident(info.clone(), raw, n, List::nil())
             })
             .collect(),
     )

@@ -332,25 +332,6 @@ pub fn name_generator_mk_child(g: NameGenerator) -> Prod<NameGenerator, NameGene
 
 // ----- Syntax: equality and source information -----
 
-/// `Substring.Raw.Internal.beq`: the same bytes.
-fn substring_beq(a: &SubstringRaw, b: &SubstringRaw) -> bool {
-    let range = |s: &SubstringRaw| -> Option<(usize, usize)> {
-        Some((
-            s.start_pos().byte_idx().to_small()?,
-            s.stop_pos().byte_idx().to_small()?,
-        ))
-    };
-    let (Some((sa, ea)), Some((sb, eb))) = (range(a), range(b)) else {
-        return false;
-    };
-    let (la, lb) = (ea.saturating_sub(sa), eb.saturating_sub(sb));
-    if la != lb {
-        return false;
-    }
-    let (ba, bb) = (a.str().as_bytes(), b.str().as_bytes());
-    sa + la <= ba.len() && sb + lb <= bb.len() && ba[sa..sa + la] == bb[sb..sb + lb]
-}
-
 /// `Preresolved`'s derived `BEq`.
 fn preresolved_beq(a: &Preresolved, b: &Preresolved) -> bool {
     match (a.view(), b.view()) {
@@ -407,7 +388,7 @@ pub fn syntax_struct_eq(a: &Syntax, b: &Syntax) -> bool {
                 ..
             },
         ) => {
-            substring_beq(raw_val, raw_val2)
+            super::super::data::string::substring::same_text(raw_val, raw_val2)
                 && val == val2
                 && preresolved.len() == pre2.len()
                 && preresolved

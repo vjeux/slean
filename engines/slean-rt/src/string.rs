@@ -354,17 +354,22 @@ pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
 /// end. Also `String.extract`'s (`lean_string_utf8_extract_fast`), whose positions are valid: they
 /// pass these checks, and the bytes between them are the result.
 pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
+    LString::new(utf8_extract_str(s, b, e))
+}
+
+/// The text [`utf8_extract`] copies.
+pub fn utf8_extract_str<'a>(s: &'a LString, b: &Nat, e: &Nat) -> &'a str {
     let str = s.as_bytes();
     let sz = str.len();
     let b = small(b).unwrap_or(usize::MAX);
     let mut e = small(e).unwrap_or(usize::MAX);
     if b >= e || b >= sz || !is_utf8_first_byte(str[b]) {
-        return LString::new("");
+        return "";
     }
     if e > sz || (e < sz && !is_utf8_first_byte(str[e])) {
         e = sz;
     }
-    from_valid(&str[b..e])
+    &s.as_str()[b..e]
 }
 
 /// `String.Pos.Raw.set s i c` (`lean_string_utf8_set`): unchanged at an invalid position.

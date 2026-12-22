@@ -18,6 +18,7 @@ struct Sub {
     start: usize,
     stop: usize,
 }
+/// A `Subarray`'s bound or an index into one: its proofs keep it within the array.
 fn nat_usize(o: &Obj) -> usize {
     Nat::cast_ref(o).to_u64().unwrap_or(u64::MAX) as usize
 }
@@ -86,13 +87,13 @@ pub fn line_prefix(a: Action) -> LString {
         Action::Skip => " ",
     })
 }
-fn some_nat(n: usize) -> Obj {
-    lean_types::Option::some(Nat::from_u64(n as u64)).into_obj()
+fn some_nat(n: &Nat) -> Obj {
+    lean_types::Option::some(n.clone()).into_obj()
 }
 fn entry(lc: Obj, li: Obj, rc: Obj, ri: Obj) -> Obj {
     Obj::new_ctor(0, [lc, li, rc, ri], 0).finish()
 }
-fn add_left_u(ops: &Ops, hist: Obj, index: usize, val: &Obj) -> Obj {
+fn add_left_u(ops: &Ops, hist: Obj, index: &Nat, val: &Obj) -> Obj {
     let e = match raw::find_entry(&ops.inst, &hist, val) {
         None => entry(
             Nat::small(1).into_obj(),
@@ -113,7 +114,7 @@ fn add_left_u(ops: &Ops, hist: Obj, index: usize, val: &Obj) -> Obj {
     };
     raw::insert(&ops.inst, hist, val.clone(), e, true)
 }
-fn add_right_u(ops: &Ops, hist: Obj, index: usize, val: &Obj) -> Obj {
+fn add_right_u(ops: &Ops, hist: Obj, index: &Nat, val: &Obj) -> Obj {
     let e = match raw::find_entry(&ops.inst, &hist, val) {
         None => entry(
             Nat::small(0).into_obj(),
@@ -157,7 +158,7 @@ pub fn histogram_add_left(
 ) -> Obj {
     let f = Closure::cast_ref(beq.as_obj()).clone();
     let ops = mk_ops(&beq, &hash, &f);
-    add_left_u(&ops, hist, nat_usize(index.as_obj()), &val)
+    add_left_u(&ops, hist, Nat::cast_ref(index.as_obj()), &val)
 }
 /// `Histogram.addRight histogram index val` (its right count comes from the left count, as in
 /// Lean).
@@ -173,7 +174,7 @@ pub fn histogram_add_right(
 ) -> Obj {
     let f = Closure::cast_ref(beq.as_obj()).clone();
     let ops = mk_ops(&beq, &hash, &f);
-    add_right_u(&ops, hist, nat_usize(index.as_obj()), &val)
+    add_right_u(&ops, hist, Nat::cast_ref(index.as_obj()), &val)
 }
 fn match_prefix_u(ops: &Ops, left: &Sub, right: &Sub) -> (Vec<Obj>, Sub, Sub) {
     let mut pref = Vec::new();
@@ -238,10 +239,10 @@ fn lcs_u(ops: &Ops, left: &Sub, right: &Sub) -> Vec<Obj> {
     let (left, right, suff) = match_suffix_u(ops, &left, &right);
     let mut hist = raw::empty(8);
     for i in 0..left.size() {
-        hist = add_left_u(ops, hist, i, left.get(i));
+        hist = add_left_u(ops, hist, &Nat::small(i), left.get(i));
     }
     for i in 0..right.size() {
-        hist = add_right_u(ops, hist, i, right.get(i));
+        hist = add_right_u(ops, hist, &Nat::small(i), right.get(i));
     }
     // `hist.toList` (`foldRev` consing each entry): the fold's own order.
     let pairs: Vec<(Obj, Obj)> = raw::fold(&hist, Vec::new(), |mut v, k, x| {

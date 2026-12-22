@@ -14,6 +14,7 @@ mod compiler_ir_compiler_ir_llvm_natives;
 mod compiler_ir_compiler_name_mangling;
 mod compiler_lcnf_lctx_store;
 mod core_rt_compat;
+mod data_big_numbers;
 mod data_data_json_parse;
 mod data_data_json_pretty;
 mod data_names;

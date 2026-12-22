@@ -13,9 +13,15 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 /// `{}` is `emptyWithCapacity 8`.
 pub const DEFAULT_CAPACITY: usize = 8;
 
-/// The bucket count of `emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo`.
+/// The bucket count of `emptyWithCapacity capacity`: `(capacity * 4 / 3).nextPowerOfTwo`. A count
+/// of 2^64 or more is no size: out of memory, as `Array.replicate` is in Lean.
 pub fn bucket_count(capacity: usize) -> usize {
-    (capacity * 4 / 3).next_power_of_two()
+    let Some(n) = capacity.checked_mul(4) else {
+        let n = (capacity as u128 * 4 / 3).next_power_of_two();
+        return usize::try_from(n)
+            .unwrap_or_else(|_| slean_rt_core::object::lean_internal_panic_out_of_memory());
+    };
+    (n / 3).next_power_of_two()
 }
 
 fn nil() -> Obj {
