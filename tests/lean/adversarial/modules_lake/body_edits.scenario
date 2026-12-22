@@ -57,9 +57,10 @@ def main : IO Unit := do
 #eval (Adv.const, Adv.fn 1, Adv.inl 1, Adv.noinl 1, Adv.usesTable, Adv.four)
 #reduce (Adv.usesConst, Adv.usesFn 1, Adv.usesInst 2)
 example : Adv.usesConst = 11 ∨ Adv.usesConst = 21 := by decide
-example (n : Nat) : Adv.simpDef n = n + 10 := by simp
 theorem native : Adv.usesConst = Adv.const + 1 := by native_decide
 #print Adv.usesFn
+--! refused
+example (n : Nat) : Adv.simpDef n = n + 10 := by simp
 --! step every body 20
 --! edit Adv/A.lean: const : Nat := 10 ==> const : Nat := 20
 --! edit Adv/A.lean: fn (n : Nat) : Nat := n + 10 ==> fn (n : Nat) : Nat := n + 20

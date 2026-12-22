@@ -1,0 +1,35 @@
+Only what importers cannot see changes (the body of an unexposed definition, a private definition, a
+proof), so the module's public part stays the same file, byte for byte, while the module differs. The
+texts go 10, 20, 10, 20 and a third text, all of them built before a build restores one: whatever is
+kept of a module must be found again by all of what it holds.
+
+--! file Adv/F.lean
+module
+
+public section
+def Adv.f (n : Nat) : Nat := n + 10
+private def hidden : Nat := 1
+def Adv.g : Nat := hidden + 1
+theorem Adv.t (n : Nat) : n + 0 = n := by simp
+--! file Main.lean
+import Adv.F
+def main : IO Unit := IO.println s!"{Adv.f 1} {Adv.g}"
+--! probe
+#eval (Adv.f 1, Adv.g)
+#print Adv.f
+--! step the body 20
+--! edit Adv/F.lean: n + 10 ==> n + 20
+--! step 10 again
+--! edit Adv/F.lean: n + 20 ==> n + 10
+--! step 20 again
+--! edit Adv/F.lean: n + 10 ==> n + 20
+--! step the private definition
+--! edit Adv/F.lean: hidden : Nat := 1 ==> hidden : Nat := 2
+--! step the proof
+--! edit Adv/F.lean: by simp ==> rfl
+--! step everything back
+--! edit Adv/F.lean: n + 20 ==> n + 10
+--! edit Adv/F.lean: hidden : Nat := 2 ==> hidden : Nat := 1
+--! edit Adv/F.lean: := rfl ==> := by simp
+--! step the proof again
+--! edit Adv/F.lean: by simp ==> rfl

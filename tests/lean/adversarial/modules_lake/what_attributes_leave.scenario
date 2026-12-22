@@ -63,6 +63,7 @@ def main : IO Unit := IO.println s!"{Adv.shown} {Adv.star}"
 #eval adv_tags
 #print axioms Adv.f_two
 example (n : Nat) : Adv.f n = n := by simp
+--! refused
 example : (3 ⋆ 4) = 8 := rfl
 --! step a notation and a macro
 --! edit Adv/Base.lean: a + b + 1 ==> a + b * 10

@@ -43,6 +43,7 @@ import Adv.Reads
 import Follows
 def main : IO Unit := IO.println s!"{repr Adv.words} {repr Adv.read} {repr Follows.words}"
 --! probe
+import Follows
 #eval (Adv.words, Adv.read, Follows.words)
 --! step both texts
 --! file data/words.txt

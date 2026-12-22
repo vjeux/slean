@@ -3,11 +3,11 @@ is finished, whether a definition can run, whether a term is opaque. A module ab
 while it is built, and again after every edit two imports below it.
 
 --! file Adv/Low.lean
+def Adv.fuel (n : Nat) : Nat := if h : n = 0 then 0 else Adv.fuel (n / 2) + 1
 theorem Adv.low (n : Nat) : n + 0 = n := by simp
 theorem Adv.classical (p : Prop) : p ∨ ¬ p := Classical.em p
 def Adv.pick : Nat := 5
 @[irreducible] def Adv.sealed : Nat := 6
-def Adv.fuel (n : Nat) : Nat := if h : n = 0 then 0 else Adv.fuel (n / 2) + 1
 --! file Adv/Mid.lean
 import Adv.Low
 theorem Adv.mid (n : Nat) : n + 0 + 0 = n := (Adv.low (n + 0)).trans (Adv.low n)

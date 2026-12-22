@@ -159,7 +159,7 @@ impl Corpus for SleanTests {
         files_named(&root.join("tests").join("lean"), "scenario", &mut scenarios)?;
         scenarios.sort();
         for f in scenarios {
-            for form in [Form::Pack, Form::Olean] {
+            for form in [Form::Pack, Form::Olean, Form::Eager] {
                 let id = format!(
                     "{} ({})",
                     f.strip_prefix(&root).unwrap_or(&f).display(),

@@ -9,34 +9,61 @@
 //!
 //! - `--! file PATH`: the lines up to the next marker are PATH's text (before the first step, a file
 //!   of the workspace; in a step, the file's new text);
+//! - `--! files N PATH`: N files, PATH and the lines up to the next marker with each `#` replaced by the
+//!   file's number, `00` to N − 1 (packages on either side of a size slean treats another way);
 //! - `--! edit PATH: OLD ==> NEW`: OLD, which occurs exactly once in PATH, becomes NEW (`\n` is a line
 //!   break);
 //! - `--! delete PATH`;
 //! - `--! step TITLE`: a step begins; its edits are made together, then everything is built and
 //!   looked at again (a step without edits builds again what it built);
 //! - `--! keep-times`: the step's edits leave the files' modification times as they were;
+//! - `--! wait SECONDS`: the step's build waits that long after its edits: slean keeps a build's
+//!   plan only when no file it read changed in its last two seconds (spec 031 FR108), so the others
+//!   run without one;
 //! - `--! fails`: the step's build fails (before the first step: the first one's); stock Lean's
 //!   must, and no other step's may, so that a scenario tests what it says;
 //! - `--! root DIR`: the directory of the workspace built (default: the scenario's own), for a
 //!   workspace that requires a package beside it; in a step, the workspace built from that step
 //!   on, for two checkouts that share a cache;
+//! - `--! package DIR`, before the first step: DIR's files are a git repository of their own, which
+//!   the workspace requires by the name DIR (`<dir>/DIR` in its lakefile is the repository). slean's side
+//!   gets it prebuilt, from a mirror of its CDN made for the scenario (spec 035); a step's edits of
+//!   `DIR/…` are made in the workspace's clone of it;
 //! - `--! clean`: the step deletes the workspace's `.lake` before it builds;
-//! - `--! probe`: the lines up to the next marker are Lean commands run after every build.
+//! - `--! toolchain stock`, `slean` or `other`: from this step on, that toolchain builds and looks at
+//!   the workspace on slean's side (stock Lean's side is all stock), so that they take turns in one
+//!   build directory with one Lake cache; `other` is slean holding modules the other way, as
+//!   `.olean` files where the run has `.slean` files, and the reverse;
+//! - `--! run PROGRAM ARGUMENTS`, before the first step: a command run after every build in the
+//!   workspace (`lake`, `lean` and `leanc` are the side's, anything else a path), its output and
+//!   exit code compared;
+//! - `--! probe`: the lines up to the next marker are Lean commands run after every build, none of
+//!   which stock Lean may refuse; its `import` lines are imported besides the workspace's modules;
+//! - `--! refused`: the same for commands stock Lean refuses after some of the builds.
 //!
 //! After every build, a scenario looks at the build's messages and exit code; at the program's
-//! output (`main`, when the workspace has a `Main.lean`); and at the workspace's modules through the
+//! output (`main`, when the workspace has a `Main.lean`); at the workspace's modules through the
 //! *probe*, a file importing them all that prints every constant they hold, with its type and
 //! value, and runs the scenario's own commands: by `lake env lean`, twice (slean's second run is
 //! served by its session server), in the REPL (slean's; its messages are held to stock `lean`'s),
 //! and in the editor (one language server for the whole scenario, and per workspace, the probe
-//! opened again after each build). Every module's files are compared too, as spec 040 FR58 compares them.
+//! opened again after each build); and, at the scenario's end, at what `leanchecker` says of them. The
+//! workspace's own files
+//! are open in that editor too, from the first build on: a step's edits are made there first, each
+//! file's text changed under its worker, and what the editor then shows of the file is compared as
+//! well.
+//!
+//! A build that fails leaves modules behind, some of them the versions before the edit, and stock
+//! Lean's Lake removes those that no longer hold: after such a build, and once a module's file is
+//! gone, each module there ever was is imported by a file of its own in all these ways instead. Every
+//! module's files are compared too, as spec 040 FR58 compares them, after a build that fails as well.
 
 use crate::corpus::{Ctx, Item, ItemResult, Mode, Status};
 use crate::hash::KeyBuilder;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -44,12 +71,21 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 2;
+const VERSION: u64 = 26;
 
-/// The two sides' directories: names of one length, so that a path written into a module file can be
-/// rewritten to the other side's.
+/// Stock Lean's directory: a name as long as each form's of slean's ([`Form::directory`]), so that a
+/// path written into a module file can be rewritten to the other side's.
 const STOCK: &str = "stock";
-const SLEAN: &str = "slean";
+
+/// How many modules [`Form::Many`] adds to the workspace: more than slean keeps in files of their own
+/// (`slean_pack::local_pack::COMPACT_THRESHOLD`, 64; spec 017 DEC-13).
+const MORE_MODULES: usize = 70;
+
+/// The most files a workspace may have for the editor to show them all.
+const MOST_SHOWN: usize = 20;
+
+/// Where those modules lie, in the library `Adv`: they import nothing, and nothing imports them.
+const MORE: &str = "Adv/More";
 
 /// This process's own directory (two oracles may run one scenario at once), a name of one length for
 /// every process, for the same reason.
@@ -66,10 +102,18 @@ pub struct Scenario {
     pub files: BTreeMap<String, String>,
     /// The commands run after every build.
     pub probe: String,
+    /// More of them, which may be refused.
+    pub refused: String,
     /// The directory of the workspace built first, relative to the scenario's.
     pub root: String,
+    /// The directories that are git repositories of their own, by the name they are required by.
+    pub packages: Vec<String>,
     /// Whether the first build fails.
     pub fails: bool,
+    /// Whose turn the first build is on slean's side.
+    pub first: Turn,
+    /// The commands run after every build.
+    pub runs: Vec<String>,
     pub steps: Vec<Step>,
 }
 
@@ -86,6 +130,20 @@ pub struct Step {
     pub keep_times: bool,
     /// Whether the step's build fails.
     pub fails: bool,
+    /// Seconds between the step's edits and its build.
+    pub wait: u64,
+    /// Whose turn it is on slean's side from this step on, when it changes.
+    pub turn: Option<Turn>,
+}
+
+/// What builds and looks at a workspace on slean's side.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Turn {
+    #[default]
+    Slean,
+    Stock,
+    /// slean, holding modules as `.olean` files where the run has `.slean` files, and the reverse.
+    Other,
 }
 
 /// The lakefile of a workspace that brings none: a library of every module under `Adv`, and the
@@ -110,14 +168,70 @@ fn at_root(root: &str, path: &str) -> String {
     }
 }
 
+/// Where a step's edit of `path` is made: a package's file, in the clone the workspace `root` has of it.
+fn place_of(packages: &[String], root: &str, path: &str) -> String {
+    let cloned = packages.iter().any(|p| {
+        path.strip_prefix(p.as_str())
+            .is_some_and(|r| r.starts_with('/'))
+    });
+    match cloned {
+        true => at_root(root, &format!(".lake/packages/{path}")),
+        false => path.to_string(),
+    }
+}
+
+/// The modules the workspace `root` sees of the scenario's files: those of its own and of every
+/// package beside it, but not those of the scenario's other workspaces (`roots`). A module's name is
+/// its file's path from the directory of its package (the nearest one above it that has a lakefile
+/// or is a workspace, or the scenario's).
+fn modules_of(
+    files: &BTreeMap<String, String>,
+    root: &str,
+    roots: &BTreeSet<&str>,
+) -> BTreeSet<String> {
+    let package = |path: &str| -> usize {
+        path.rmatch_indices('/')
+            .map(|(i, _)| i)
+            .find(|&i| {
+                roots.contains(&path[..i])
+                    || ["lakefile.toml", "lakefile.lean"]
+                        .iter()
+                        .any(|f| files.contains_key(&format!("{}/{f}", &path[..i])))
+            })
+            .map_or(0, |i| i + 1)
+    };
+    files
+        .keys()
+        .filter(|p| !p.ends_with("lakefile.lean"))
+        .filter(|p| {
+            let of = p[..package(p)].trim_end_matches('/');
+            of == root || !roots.contains(of)
+        })
+        .filter_map(|p| Some(p[package(p)..].strip_suffix(".lean")?.replace('/', ".")))
+        .collect()
+}
+
+impl Scenario {
+    /// The workspaces its steps build, by their directories.
+    fn roots(&self) -> BTreeSet<&str> {
+        std::iter::once(self.root.as_str())
+            .chain(self.steps.iter().filter_map(|s| s.root.as_deref()))
+            .collect()
+    }
+}
+
 /// Parses a scenario; an edit whose old text is not in its file exactly once is an error, and so is
 /// a scenario without steps.
 pub fn parse(text: &str) -> Result<Scenario, String> {
     let mut s = Scenario {
         files: BTreeMap::new(),
         probe: String::new(),
+        refused: String::new(),
         root: String::new(),
+        packages: vec![],
         fails: false,
+        first: Turn::Slean,
+        runs: vec![],
         steps: vec![],
     };
     // The files' texts as the steps so far leave them.
@@ -125,7 +239,9 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
     enum Into {
         Nowhere,
         File(String),
+        Files(usize, String),
         Probe,
+        Refused,
     }
     let mut into = Into::Nowhere;
     let mut body = String::new();
@@ -140,14 +256,22 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
         match std::mem::replace(into, Into::Nowhere) {
             Into::Nowhere => {}
             Into::Probe => s.probe = text,
-            Into::File(path) => {
-                now.insert(path.clone(), text.clone());
-                match s.steps.last_mut() {
-                    Some(step) => step.writes.insert(path, text),
-                    None => s.files.insert(path, text),
-                };
+            Into::Refused => s.refused = text,
+            Into::File(path) => write(path, text, s, now),
+            Into::Files(n, path) => {
+                for i in 0..n {
+                    let i = format!("{i:02}");
+                    write(path.replace('#', &i), text.replace('#', &i), s, now);
+                }
             }
         }
+    }
+    fn write(path: String, text: String, s: &mut Scenario, now: &mut BTreeMap<String, String>) {
+        now.insert(path.clone(), text.clone());
+        match s.steps.last_mut() {
+            Some(step) => step.writes.insert(path, text),
+            None => s.files.insert(path, text),
+        };
     }
     for line in text.split_inclusive('\n') {
         let Some(marker) = line.trim_end().strip_prefix("--! ") else {
@@ -171,7 +295,18 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
         };
         match word {
             "file" if !rest.is_empty() => into = Into::File(rest.to_string()),
+            "files" => {
+                let (n, path) = rest
+                    .split_once(' ')
+                    .and_then(|(n, path)| Some((n.parse().ok()?, path)))
+                    .filter(|(_, path)| path.contains('#'))
+                    .ok_or(format!(
+                        "`{marker}`: expected `files N PATH`, a `#` in PATH"
+                    ))?;
+                into = Into::Files(n, path.to_string());
+            }
             "probe" => into = Into::Probe,
+            "refused" => into = Into::Refused,
             "root" => match s.steps.last_mut() {
                 Some(step) => step.root = Some(rest.to_string()),
                 None => s.root = rest.to_string(),
@@ -188,6 +323,26 @@ pub fn parse(text: &str) -> Result<Scenario, String> {
                 Some(step) => step.fails = true,
                 None => s.fails = true,
             },
+            "package" if s.steps.is_empty() && !rest.is_empty() => {
+                s.packages.push(rest.to_string())
+            }
+            "run" if s.steps.is_empty() && !rest.is_empty() => s.runs.push(rest.to_string()),
+            "toolchain" => {
+                let turn = match rest {
+                    "slean" => Turn::Slean,
+                    "stock" => Turn::Stock,
+                    "other" => Turn::Other,
+                    _ => return Err(format!("`{marker}`: expected `stock`, `slean` or `other`")),
+                };
+                match s.steps.last_mut() {
+                    Some(step) => step.turn = Some(turn),
+                    None => s.first = turn,
+                }
+            }
+            "wait" => {
+                let i = step(&mut s)?;
+                s.steps[i].wait = rest.parse().map_err(|e| format!("`{marker}`: {e}"))?;
+            }
             "keep-times" => {
                 let i = step(&mut s)?;
                 s.steps[i].keep_times = true;
@@ -249,30 +404,38 @@ run_cmd do
     for (_, c) in sorted do
       let c := (env.find? c.name).getD c
       let kind := match c with
-        | .axiomInfo _ => "axiom" | .defnInfo d => s!"def ({repr d.hints}, {repr d.safety})" | .thmInfo _ => "theorem" | .opaqueInfo _ => "opaque"
-        | .quotInfo _ => "quot" | .inductInfo _ => "inductive" | .ctorInfo _ => "constructor" | .recInfo _ => "recursor"
+        | .defnInfo d =>
+          let hints := match d.hints with | .opaque => "opaque" | .abbrev => "abbrev" | .regular h => s!"height {h}"
+          let safety := match d.safety with | .safe => "safe" | .unsafe => "unsafe" | .partial => "partial"
+          s!"def ({hints}, {safety})"
+        | .axiomInfo _ => "axiom" | .thmInfo _ => "theorem" | .opaqueInfo _ => "opaque" | .quotInfo _ => "quot"
+        | .inductInfo _ => "inductive" | .ctorInfo _ => "constructor" | .recInfo _ => "recursor"
       let value := match c.value? (allowOpaque := true) with | some v => s!" := {v}" | none => ""
       lines := lines.push m!"{kind} {c.name}.{c.levelParams} : {toString c.type}{value}"
     logInfo (.joinSep lines.toList "\n")
 "#;
 
-/// The probe after a step: a file importing every module of the workspace, `DUMP`, and the
-/// scenario's own commands.
-fn probe(files: &BTreeMap<String, String>, root: &str, commands: &str) -> String {
+/// What stands before the commands that may be refused ([`Scenario::refused`]).
+const REFUSED: &str = "what follows may be refused:";
+
+/// A file that imports `modules` and what the scenario's own commands import, then `DUMP`s them all
+/// and runs those commands.
+fn probe<'a>(modules: impl Iterator<Item = &'a str>, scenario: &Scenario) -> String {
+    let (imports, commands): (Vec<&str>, Vec<&str>) = scenario
+        .probe
+        .split_inclusive('\n')
+        .partition(|l| l.starts_with("import "));
     let mut s = String::from("import Lean\n");
-    let prefix = at_root(root, "Adv/");
-    for path in files.keys() {
-        if path.starts_with(&prefix)
-            && let Some(m) = path.strip_suffix(".lean")
-        {
-            s.push_str(&format!(
-                "import {}\n",
-                m[prefix.len() - "Adv/".len()..].replace('/', ".")
-            ));
-        }
-    }
+    s.extend(modules.map(|m| format!("import {m}\n")));
+    s.extend(imports);
     s.push_str(DUMP);
-    s.push_str(commands);
+    s.extend(commands);
+    if !scenario.refused.is_empty() {
+        s.push_str(&format!(
+            "run_cmd Lean.logInfo \"{REFUSED}\"\n{}",
+            scenario.refused
+        ));
+    }
     s
 }
 
@@ -280,13 +443,24 @@ fn probe(files: &BTreeMap<String, String>, root: &str, commands: &str) -> String
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seen {
     /// Exit code and messages of each thing looked at, by its name: `build`, `program`, `lean`,
-    /// `lean again`, `repl`, `editor`.
+    /// `lean again`, `repl`, `leanchecker`, `editor`, and `editor PATH` for each file the step edits.
     pub views: BTreeMap<String, String>,
     /// The files of every module, by name: the hash of what each holds.
     pub files: BTreeMap<String, String>,
     /// Whether a limit cut something short: such a run is not kept.
     #[serde(default)]
     pub limited: bool,
+}
+
+impl Seen {
+    fn see(&mut self, view: &str, exit: Option<Exit>, text: String) {
+        let text = match exit {
+            Some(e) => format!("{e}\n{text}"),
+            None => text,
+        };
+        self.limited |= exit.is_some_and(|e| e.limit());
+        self.views.insert(view.to_string(), text);
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -303,13 +477,41 @@ pub enum Form {
     Pack,
     /// `.olean` files, as stock Lean's (`SLEAN_PACK=0`).
     Olean,
+    /// `.slean` files, with [`MORE_MODULES`] modules more: the build then gathers the package's
+    /// modules into one file, and an edited module's own file lies over it.
+    Many,
+    /// `.slean` files, every proof kept and every function compiled as soon as it has run
+    /// ([`EAGER`]): by default slean keeps a proof that took 5 ms or more, and compiles a function
+    /// that ran 1536 times.
+    Eager,
 }
 
+/// [`Form::Eager`]'s `SLEAN_TUNE`.
+const EAGER: &str = "proof-cache-min-ms=0,jit-threshold=1,jit-tier2=1";
+
 impl Form {
+    /// Whether the workspace's own files stay open in the editor. Not with `.slean` files yet: once
+    /// another file has imported a module's newer version, one that still imports the older reads
+    /// the newer one's rows (its worker ends, or its code is wrong).
+    fn shows_own_files(self) -> bool {
+        self == Form::Olean
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Form::Pack => ".slean",
             Form::Olean => ".olean",
+            Form::Many => ".slean, 70 modules more",
+            Form::Eager => ".slean, every proof and compiled function kept",
+        }
+    }
+
+    fn directory(self) -> &'static str {
+        match self {
+            Form::Pack => "slean",
+            Form::Olean => "olean",
+            Form::Many => "many0",
+            Form::Eager => "eager",
         }
     }
 }
@@ -331,11 +533,18 @@ struct Side<'a> {
     cache: PathBuf,
     runtime: PathBuf,
     logs: PathBuf,
+    /// The channel prebuilt packages come from (`SLEAN_CDN`), when the scenario has any.
+    cdn: Option<String>,
+    /// Whether the session servers its runs started end with it.
+    servers: bool,
 }
 
 /// Ends the session servers a side's runs started, however the side ends.
 impl Drop for Side<'_> {
     fn drop(&mut self) {
+        if !self.servers {
+            return;
+        }
         #[cfg(target_os = "linux")]
         crate::tree::end(&self.runtime.join("slean"), &Default::default());
         let _ = std::fs::remove_dir_all(&self.runtime);
@@ -343,6 +552,28 @@ impl Drop for Side<'_> {
 }
 
 impl Side<'_> {
+    /// This side with stock Lean's toolchain, in the same directories.
+    fn with_stock(&self) -> Result<Side<'_>, String> {
+        let bin = crate::corpus::cmd_side(self.ctx, false)?.0;
+        Ok(self.with(bin, false, self.form))
+    }
+
+    /// This side with another toolchain or form, in the same directories.
+    fn with(&self, bin: PathBuf, slean: bool, form: Form) -> Side<'_> {
+        Side {
+            ctx: self.ctx,
+            bin,
+            slean,
+            form,
+            dir: self.dir.clone(),
+            cache: self.cache.clone(),
+            runtime: self.runtime.clone(),
+            logs: self.logs.clone(),
+            cdn: slean.then(|| self.cdn.clone()).flatten(),
+            servers: false,
+        }
+    }
+
     /// `program args` in the workspace `root`, with this side's environment.
     fn spec(&self, root: &Path, program: PathBuf, args: &[&str]) -> Spec {
         let mut path = std::ffi::OsString::from(&self.bin);
@@ -357,18 +588,22 @@ impl Side<'_> {
         let spec = match (&self.ctx.slean, self.slean) {
             (Some(sl), true) => {
                 let form: &[(&str, &str)] = match self.form {
-                    Form::Pack => &[],
+                    Form::Pack | Form::Many => &[],
                     Form::Olean => &[("SLEAN_PACK", "0")],
+                    Form::Eager => &[("SLEAN_TUNE", EAGER)],
                 };
                 // A user's defaults: the caches the oracle turns off elsewhere are what is tested.
                 sl.apply_with(spec, form)
                     .env_remove("SLEAN_PROOF_CACHE")
                     .env_remove("SLEAN_LAKE_SHARE")
-                    .env("SLEAN_CDN", "0")
+                    .env("SLEAN_CDN", self.cdn.as_deref().unwrap_or("0"))
             }
             _ => spec,
         };
+        // Lake's artifact cache too, which it keeps in elan's directory when `ELAN_HOME` is set:
+        // what one side or one run saved there would be another's outputs.
         spec.env("XDG_CACHE_HOME", &self.cache)
+            .env("LAKE_CACHE_DIR", self.cache.join("lake"))
             .env("XDG_RUNTIME_DIR", &self.runtime)
             .env("LEAN_NUM_THREADS", THREADS)
     }
@@ -388,14 +623,17 @@ impl Side<'_> {
             .replace(&*toolchain.to_string_lossy(), "<toolchain>")
     }
 
-    /// Everything looked at after a build of the workspace `root`.
+    /// Everything looked at after a build of the workspace `root`: `modules` are those there are and
+    /// ever were, `editors` the servers open so far, by workspace (none for a scenario whose
+    /// toolchains take turns).
     fn look(
         &self,
         n: usize,
         files: &BTreeMap<String, String>,
+        modules: &BTreeSet<String>,
         root: &str,
-        commands: &str,
-        editors: &mut BTreeMap<String, Editor>,
+        scenario: &Scenario,
+        mut editors: Option<&mut BTreeMap<String, Editor>>,
     ) -> Result<Seen, String> {
         let at = if root.is_empty() {
             self.dir.clone()
@@ -403,55 +641,121 @@ impl Side<'_> {
             self.dir.join(root)
         };
         let mut seen = Seen::default();
-        let mut see = |name: &str, exit: Option<Exit>, text: String| {
-            let text = match exit {
-                Some(e) => format!("{e}\n{text}"),
-                None => text,
-            };
-            seen.limited |= exit.is_some_and(|e| e.limit());
-            seen.views.insert(name.to_string(), text);
-        };
-        let (exit, out) = self.run(
+        let (built, out) = self.run(
             &format!("{n}-build"),
             &self.spec(&at, self.bin.join("lake"), &["build"]),
         )?;
-        see("build", Some(exit), build_messages(&out));
-        if exit != Exit::Code(0) {
-            return Ok(seen);
-        }
+        seen.see("build", Some(built), build_messages(&out));
+        let built = built == Exit::Code(0);
         if files.contains_key(&at_root(root, "Main.lean")) {
+            // A build that fails leaves the program of the one before.
             let exe = at.join(".lake/build/bin/main");
-            let (exit, out) = self.run(&format!("{n}-main"), &self.spec(&at, exe, &[]))?;
-            see("program", Some(exit), out);
+            if exe.is_file() {
+                let (exit, out) = self.run(&format!("{n}-main"), &self.spec(&at, exe, &[]))?;
+                seen.see("program", Some(exit), out);
+            } else {
+                seen.see("program", None, "none".into());
+            }
         }
-        let text = probe(files, root, commands);
-        std::fs::write(at.join("Probe.lean"), &text).map_err(|e| e.to_string())?;
-        let lake = self.bin.join("lake");
-        let lean = self.spec(&at, lake.clone(), &["env", "lean", "--json", "Probe.lean"]);
-        let (exit, out) = self.run(&format!("{n}-lean"), &lean)?;
-        see("lean", Some(exit), json_messages(&out));
-        if self.slean {
-            let (exit, out) = self.run(&format!("{n}-lean-again"), &lean)?;
-            see("lean again", Some(exit), json_messages(&out));
-            let request = at.join("repl.in");
-            std::fs::write(
-                &request,
-                format!("{}\n\n", serde_json::json!({ "cmd": text })),
-            )
-            .map_err(|e| e.to_string())?;
-            let mut repl = self.spec(&at, lake, &["env", "lean", "repl"]);
-            repl.stdin = Some(request);
-            let (exit, out) = self.run(&format!("{n}-repl"), &repl)?;
-            let out = repl_messages(&out);
-            see("repl", (exit != Exit::Code(0)).then_some(exit), out);
+        for (i, line) in scenario.runs.iter().enumerate().filter(|_| built) {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let program = match words[0] {
+                tool @ ("lake" | "lean" | "leanc") => self.bin.join(tool),
+                path => at.join(path),
+            };
+            // A program linked against a package's shared library finds the runtime's there.
+            let libraries = self.bin.join("../lib/lean");
+            let spec = self
+                .spec(&at, program, &words[1..])
+                .env("LD_LIBRARY_PATH", &libraries);
+            let (exit, out) = self.run(&format!("{n}-run{i}"), &spec)?;
+            let out = match words[0] {
+                "lake" => build_messages(&out),
+                _ => out,
+            };
+            seen.see(line, Some(exit), out);
         }
-        if !editors.contains_key(root) {
+        // The package's native library, which the REPL and the editor run, is updated in the
+        // background once a build ends (spec 015 FR7): waited for, or a run before its end
+        // interprets the modules and says nothing of the library.
+        let library = at.join(".lake/build/slean");
+        if self.slean && library.is_dir() {
+            let generation = std::fs::read_to_string(library.join("aot.gen"));
+            let generation = generation.map_or("0".to_string(), |g| g.trim().to_string());
+            let args = ["build", "--aot-update", &generation, "-d", "."];
+            let update = self.spec(&at, self.bin.join("lean"), &args);
+            let (exit, out) = self.run(&format!("{n}-native-library"), &update)?;
+            if built && exit != Exit::Code(0) {
+                seen.see("native library", Some(exit), out);
+            }
+        }
+        if let Some(editors) = editors.as_deref_mut()
+            && !editors.contains_key(root)
+        {
             let server = Editor::start(&self.spec(&at, self.bin.join("lake"), &["serve"]))?;
             editors.insert(root.to_string(), server);
         }
-        let editor = editors.get_mut(root).ok_or("no editor")?;
-        let shown = editor.open(&at.join("Probe.lean"), &text)?;
-        see("editor", None, self.without_paths(&shown));
+        let mut editor = editors.and_then(|e| e.get_mut(root));
+        let there = modules_of(files, root, &scenario.roots());
+        if built {
+            let all: Vec<&str> = there.iter().map(String::as_str).collect();
+            let own = |p: &'_ String| {
+                let module = p.strip_prefix(&at_root(root, ""))?.strip_suffix(".lean")?;
+                module.starts_with("Adv/").then(|| module.replace('/', "."))
+            };
+            let own: Vec<String> = files.keys().filter_map(own).collect();
+            let text = probe(own.iter().map(String::as_str), scenario);
+            self.show(&mut seen, n, &at, "", &text, editor.as_deref_mut())?;
+            if n == scenario.steps.len() {
+                self.check(&mut seen, n, &at, &all)?;
+                // Of each there is something to check, or both sides say alike that there is none.
+                let nothing = |m: &&&str| {
+                    let view = seen.views.get(&format!("leanchecker of `import {m}`"));
+                    view.is_some_and(|v| v.contains("Could not find any oleans for"))
+                };
+                if let Some(m) = all.iter().find(nothing).filter(|_| !self.slean) {
+                    return Err(format!(
+                        "the scenario is wrong: no build made its module {m}"
+                    ));
+                }
+            }
+            // The workspace's own files the editor does not show yet (of a large one, none: a server
+            // of its own for each is what a user never has).
+            let shown = files.len() <= MOST_SHOWN && (!self.slean || self.form.shows_own_files());
+            for (path, text) in files.iter().filter(|_| shown) {
+                let own = path.strip_prefix(&at_root(root, "")).unwrap_or_default();
+                if let Some(editor) = editor.as_deref_mut()
+                    && own.ends_with(".lean")
+                    && own != "lakefile.lean"
+                    && !editor.shows(&at.join(own))
+                {
+                    let shown = editor.open(&at.join(own), text)?;
+                    seen.see(&format!("editor {own}"), None, self.without_paths(&shown));
+                }
+            }
+        }
+        let alone: Vec<&str> = modules
+            .iter()
+            .filter(|m| !built || !there.contains(*m))
+            .map(String::as_str)
+            .collect();
+        // One module by itself: what the commands import besides may be another version of it.
+        let alone_scenario = Scenario {
+            probe: scenario
+                .probe
+                .split_inclusive('\n')
+                .filter(|l| !l.starts_with("import "))
+                .collect(),
+            ..scenario.clone()
+        };
+        for module in &alone {
+            let text = probe(std::iter::once(*module), &alone_scenario);
+            let of = format!(" of `import {module}`");
+            self.show(&mut seen, n, &at, &of, &text, editor.as_deref_mut())?;
+        }
+        if !built || n == scenario.steps.len() {
+            self.check(&mut seen, n, &at, &alone)?;
+        }
         // A module's files name their own directory (a linter's log, for one): each side's are read
         // as if every run built in one place.
         let own = self.dir.to_string_lossy().into_owned();
@@ -460,15 +764,274 @@ impl Side<'_> {
                 &format!("/{}/", process_directory()),
                 &format!("/{:010}/", 0),
             )
-            .replace(&format!("/{SLEAN}/"), &format!("/{STOCK}/"));
-        seen.files = crate::corpus::collect_artifacts(
-            &at.join(".lake/build/lib/lean"),
-            std::time::UNIX_EPOCH,
-            "",
-            Some((own.as_bytes(), theirs.as_bytes())),
-        );
+            .replace(
+                &format!("/{}/", self.form.directory()),
+                &format!("/{STOCK}/"),
+            );
+        let modules: BTreeSet<String> = modules.iter().map(|m| m.replace('.', "/")).collect();
+        let packages = scenario
+            .packages
+            .iter()
+            .map(|p| (format!("{p}/"), format!(".lake/packages/{p}/")));
+        for (prefix, package) in std::iter::once(Default::default()).chain(packages) {
+            let lib = at.join(format!("{package}.lake/build/lib/lean"));
+            // A package of many modules, or one that came prebuilt, is held in one file, an edited
+            // module's own over it: each is taken out of either.
+            let gathered = std::fs::read_dir(&lib).is_ok_and(|d| {
+                d.flatten()
+                    .any(|e| slean_pack::local_pack::is_package_pack_name(&e.file_name()))
+            });
+            let from = if gathered {
+                let parts = self.dir.join(format!("../parts-{n}/{prefix}"));
+                for module in &modules {
+                    hold_out(&lib, module, &parts)?;
+                }
+                parts
+            } else {
+                lib
+            };
+            let files = crate::corpus::collect_artifacts(
+                &from,
+                std::time::UNIX_EPOCH,
+                "",
+                Some((own.as_bytes(), theirs.as_bytes())),
+            );
+            // The files of modules that are not the scenario's are no part of it.
+            seen.files.extend(files.into_iter().filter_map(|(f, hash)| {
+                let dot = f.rfind('/').map_or(0, |i| i + 1);
+                let end = f[dot..].find('.').map_or(f.len(), |i| dot + i);
+                modules
+                    .contains(&f[..end])
+                    .then(|| (format!("{prefix}{f}"), hash))
+            }));
+        }
         Ok(seen)
     }
+
+    /// What `text`, a file in the workspace `at`, gives by every way there is to run it: views named
+    /// with `of` at their end.
+    fn show(
+        &self,
+        seen: &mut Seen,
+        n: usize,
+        at: &Path,
+        of: &str,
+        text: &str,
+        editor: Option<&mut Editor>,
+    ) -> Result<(), String> {
+        let log = |what: &str| match of.split('`').nth(1) {
+            Some(import) => format!("{n}-{what}-{}", import.replace(' ', "-")),
+            None => format!("{n}-{what}"),
+        };
+        let file = at.join("Probe.lean");
+        std::fs::write(&file, text).map_err(|e| e.to_string())?;
+        let lake = self.bin.join("lake");
+        let lean = self.spec(at, lake.clone(), &["env", "lean", "--json", "Probe.lean"]);
+        let (exit, out) = self.run(&log("lean"), &lean)?;
+        seen.see(&format!("lean{of}"), Some(exit), json_messages(&out));
+        if self.slean {
+            if of.is_empty() {
+                let (exit, out) = self.run(&log("lean-again"), &lean)?;
+                seen.see("lean again", Some(exit), json_messages(&out));
+            }
+            let request = at.join("repl.in");
+            let command = serde_json::json!({ "cmd": text });
+            std::fs::write(&request, format!("{command}\n\n")).map_err(|e| e.to_string())?;
+            let mut repl = self.spec(at, lake, &["env", "lean", "repl"]);
+            repl.stdin = Some(request);
+            let (exit, out) = self.run(&log("repl"), &repl)?;
+            let out = repl_messages(&out);
+            let exit = (exit != Exit::Code(0)).then_some(exit);
+            seen.see(&format!("repl{of}"), exit, out);
+        }
+        if let Some(editor) = editor {
+            let shown = editor.open(&file, text)?;
+            seen.see(&format!("editor{of}"), None, self.without_paths(&shown));
+        }
+        Ok(())
+    }
+
+    /// What `leanchecker` says of each of `modules`; of slean's `.olean` files, stock Lean's own as
+    /// well. One at a time: stock Lean's crashes, now and then, when it is given two of which one
+    /// imports the other (leanprover/lean4#17082). So this compares nothing of a run on several;
+    /// slean's is only held to pass the modules together that pass alone.
+    fn check(&self, seen: &mut Seen, n: usize, at: &Path, modules: &[&str]) -> Result<(), String> {
+        let lake = self.bin.join("lake");
+        let stock = self.with_stock()?;
+        let mut paths = None;
+        if self.slean && self.form == Form::Olean && !modules.is_empty() {
+            let spec = self.spec(at, lake.clone(), &["env", "printenv", "LEAN_PATH"]);
+            let (exit, out) = self.run(&format!("{n}-path"), &spec)?;
+            // (Lake can say something before it runs the command, or not run it.)
+            let path = out.trim_end().lines().last().unwrap_or_default();
+            let path = path.replace("<dir>", &self.dir.to_string_lossy());
+            paths = (exit == Exit::Code(0)).then_some(path);
+        }
+        let mut passed = vec!["env", "leanchecker"];
+        for module in modules {
+            let of = format!("of `import {module}`");
+            let own = self.spec(at, lake.clone(), &["env", "leanchecker", module]);
+            let (exit, out) = self.run(&format!("{n}-leanchecker-{module}"), &own)?;
+            if exit == Exit::Code(0) {
+                passed.push(module);
+            }
+            seen.see(&format!("leanchecker {of}"), Some(exit), out);
+            if let Some(paths) = &paths {
+                let spec = stock.spec(at, stock.bin.join("leanchecker"), &[module]);
+                let log = format!("{n}-stock-leanchecker-{module}");
+                let (exit, out) = stock.run(&log, &spec.env("LEAN_PATH", paths))?;
+                seen.see(&format!("stock leanchecker {of}"), Some(exit), out);
+            }
+        }
+        let together = match self.slean && passed.len() > 3 {
+            true => self.run(&format!("{n}-leanchecker"), &self.spec(at, lake, &passed))?,
+            false => (Exit::Code(0), String::new()),
+        };
+        seen.see(
+            "leanchecker of those together",
+            Some(together.0),
+            together.1,
+        );
+        Ok(())
+    }
+
+    /// A step's edits in the editor of the workspace `root`, before anything is built: each edited
+    /// file that is open gets its new text, and what the editor then shows of it is kept.
+    fn edit(
+        &self,
+        root: &str,
+        step: &Step,
+        editors: &mut BTreeMap<String, Editor>,
+    ) -> Result<BTreeMap<String, String>, String> {
+        let mut views = BTreeMap::new();
+        let Some(editor) = editors.get_mut(root) else {
+            return Ok(views);
+        };
+        for path in &step.deletes {
+            editor.close(&self.dir.join(path))?;
+        }
+        for (path, text) in &step.writes {
+            let file = self.dir.join(path);
+            if editor.shows(&file) {
+                let shown = editor.change(&file, text)?;
+                let own = path.strip_prefix(&at_root(root, "")).unwrap_or(path);
+                views.insert(format!("editor {own}"), self.without_paths(&shown));
+            }
+        }
+        Ok(views)
+    }
+}
+
+/// Makes `dir` a git repository of one commit, the same on both sides: its revision.
+fn commit(dir: &Path) -> Result<String, String> {
+    let git = |args: &[&str]| -> Result<String, String> {
+        let o = std::process::Command::new("git")
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_AUTHOR_DATE", "2026-01-01T00:00:00Z")
+            .env("GIT_COMMITTER_DATE", "2026-01-01T00:00:00Z")
+            .output()
+            .map_err(|e| format!("git: {e}"))?;
+        match o.status.success() {
+            true => Ok(String::from_utf8_lossy(&o.stdout).trim().to_string()),
+            false => Err(format!(
+                "git {args:?}: {}",
+                String::from_utf8_lossy(&o.stderr)
+            )),
+        }
+    };
+    git(&["init", "-q", "."])?;
+    git(&["add", "-A"])?;
+    git(&["commit", "-q", "-m", "package"])?;
+    git(&["rev-parse", "HEAD"])
+}
+
+/// Builds the packages (each a repository and its revision) with `side`'s slean and publishes them to
+/// a mirror of its own under `top`, as `cargo xtask cdn` does for the real one: the mirror's channel.
+fn publish(side: &Side<'_>, top: &Path, packages: &[(String, String)]) -> Result<String, String> {
+    let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
+    let toolchain = side.bin.parent().ok_or("a toolchain has a directory")?;
+    let (toolchain, out) = (toolchain.to_string_lossy(), top.join("objects"));
+    let mirror = top.join("mirror");
+    let run = |what: &str, args: &[&str]| -> Result<(), String> {
+        // Nothing of these builds is in the caches of the scenario's.
+        let spec = side
+            .spec(&side.dir, xtask.clone(), args)
+            .env("XDG_CACHE_HOME", top.join("cdn-cache"));
+        match side.run(what, &spec)? {
+            (Exit::Code(0), _) => Ok(()),
+            (exit, out) => Err(format!("{what}: {exit}: {out}")),
+        }
+    };
+    let mut args = vec!["cdn".to_string(), "publish".into(), "--mirror".into()];
+    args.push(mirror.display().to_string());
+    for (name, rev) in packages {
+        let copy = top.join("sources").join(name);
+        crate::fetch::copy_tree(&side.dir.join(name), &copy, &[])?;
+        let project = format!("{name}@{rev}");
+        let (ws, to) = (copy.to_string_lossy(), out.to_string_lossy());
+        run(
+            &format!("cdn-build-{name}"),
+            &[
+                "cdn",
+                "build",
+                "--workspace",
+                &ws,
+                "--toolchain",
+                &toolchain,
+                "--project",
+                &project,
+                "--out",
+                &to,
+            ],
+        )?;
+        let file = |suffix: &str| format!("{project}={to}/{project}{suffix}");
+        args.extend(["--object".into(), file(".slean")]);
+        args.extend(["--lake-files".into(), file(".lake.tar.zst")]);
+    }
+    run(
+        "cdn-publish",
+        &args.iter().map(String::as_str).collect::<Vec<_>>(),
+    )?;
+    let channel = std::fs::read_dir(&mirror)
+        .map_err(|e| format!("{}: {e}", mirror.display()))?
+        .flatten()
+        .next()
+        .ok_or("the mirror has no channel")?;
+    Ok(format!("file://{}", channel.path().display()))
+}
+
+/// Writes the part files of `module` (`Adv/A`), as slean reads them from the file under `lib` that
+/// holds them, to the files stock Lean gives them, under `to`; none for a module `lib` holds none of.
+fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
+    let name = module.replace('/', ".");
+    let base = to.join(module);
+    if let Some(parent) = base.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let write = |suffix: &str, bytes: &[u8]| {
+        let file = to.join(format!("{module}{suffix}"));
+        std::fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))
+    };
+    if let Some(held) = slean_pack::held::find(lib, &name) {
+        for (suffix, bytes) in slean_pack::held::module_files(&held, &name)? {
+            write(suffix, &bytes)?;
+        }
+    }
+    if let Some(bytes) = slean_pack::ilean::get(&lib.join(format!("{module}.ilean"))) {
+        write(".ilean", &bytes)?;
+    }
+    Ok(())
 }
 
 /// A build's messages: Lake's output without the lines of its jobs (which modules a build runs,
@@ -489,6 +1052,33 @@ fn build_messages(out: &str) -> String {
     lines.join("\n")
 }
 
+/// A text of the editor's, of the build that readied a file's imports: without its jobs' numbers and
+/// times (`✖ [4/8] Building Adv.B (1.2s)` as `✖ Building Adv.B`; each side runs, and so counts, its
+/// own) and the commands of those that failed, as [`build_messages`] leaves them out.
+fn setup_messages(text: &str) -> String {
+    let job = |l: &str| -> Option<String> {
+        let (glyph, rest) = l.split_once(" [")?;
+        let (number, rest) = rest.split_once("] ")?;
+        let numbered = !number.is_empty()
+            && number
+                .bytes()
+                .all(|b| b.is_ascii_digit() || matches!(b, b'/' | b'?'));
+        if !["✔", "⚠", "✖", "ℹ"].contains(&glyph) || !numbered {
+            return None;
+        }
+        let rest = match rest.rsplit_once(" (") {
+            Some((job, time)) if time.ends_with("s)") => job,
+            _ => rest,
+        };
+        Some(format!("{glyph} {rest}"))
+    };
+    text.split('\n')
+        .filter(|l| !l.starts_with("trace: .> "))
+        .map(|l| job(l).unwrap_or_else(|| l.to_string()))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 /// The messages of `lean --json`, one `severity: text` each; lines that are no message as they are.
 fn json_messages(out: &str) -> String {
     let mut s = String::new();
@@ -504,17 +1094,22 @@ fn json_messages(out: &str) -> String {
     s
 }
 
-/// The messages of a REPL's answer, as [`json_messages`] writes them; an answer without any (an
-/// error of the REPL's own) as it is.
+/// The messages of a REPL's answer, as [`json_messages`] writes them, after what Lake said before it;
+/// an answer without any (an error of the REPL's own) as it is.
 fn repl_messages(out: &str) -> String {
-    let answer = serde_json::from_str::<serde_json::Value>(out.trim());
+    let answer = match out.starts_with('{') {
+        true => 0,
+        false => out.find("\n{").map_or(0, |i| i + 1),
+    };
+    let (before, answer) = out.split_at(answer);
+    let answer = serde_json::from_str::<serde_json::Value>(answer.trim());
     let Some(messages) = answer
         .ok()
         .and_then(|a| a.get("messages").and_then(|m| m.as_array().cloned()))
     else {
         return out.to_string();
     };
-    let mut s = String::new();
+    let mut s = before.to_string();
     for m in messages {
         let field = |k: &str| m[k].as_str().unwrap_or_default().trim_end().to_string();
         let severity = match field("severity").as_str() {
@@ -531,7 +1126,8 @@ struct Editor {
     child: std::process::Child,
     to: std::process::ChildStdin,
     from: std::sync::mpsc::Receiver<serde_json::Value>,
-    version: i64,
+    /// The files open, by URI, with the version of each one's text.
+    open: BTreeMap<String, i64>,
     next_id: i64,
 }
 
@@ -562,7 +1158,7 @@ impl Editor {
             child,
             to,
             from,
-            version: 0,
+            open: BTreeMap::new(),
             next_id: 1,
         };
         e.request("initialize", serde_json::json!({ "capabilities": {} }))?;
@@ -613,31 +1209,67 @@ impl Editor {
         self.answer(id, STEP_TIMEOUT)
     }
 
-    /// Opens `file` (closing it first when it was open): the messages the server publishes for it.
-    fn open(&mut self, file: &Path, text: &str) -> Result<String, String> {
-        let uri = format!("file://{}", file.display());
-        if self.version > 0 {
+    fn uri(file: &Path) -> String {
+        format!("file://{}", file.display())
+    }
+
+    fn shows(&self, file: &Path) -> bool {
+        self.open.contains_key(&Editor::uri(file))
+    }
+
+    fn close(&mut self, file: &Path) -> Result<(), String> {
+        let uri = Editor::uri(file);
+        if self.open.remove(&uri).is_some() {
             self.send(serde_json::json!({
                 "method": "textDocument/didClose",
                 "params": { "textDocument": { "uri": uri } },
             }))?;
         }
-        self.version += 1;
+        Ok(())
+    }
+
+    /// Opens `file` (closing it first when it was open): the messages the server publishes for it.
+    fn open(&mut self, file: &Path, text: &str) -> Result<String, String> {
+        self.close(file)?;
+        let uri = Editor::uri(file);
+        self.open.insert(uri.clone(), 1);
         self.send(serde_json::json!({
             "method": "textDocument/didOpen",
             "params": {
-                "textDocument": { "uri": uri, "languageId": "lean4", "version": self.version, "text": text },
+                "textDocument": { "uri": uri, "languageId": "lean4", "version": 1, "text": text },
                 "dependencyBuildMode": "once",
             },
         }))?;
+        self.messages(&uri, 1)
+    }
+
+    /// Gives the open `file` a new text: the messages the server publishes for it.
+    fn change(&mut self, file: &Path, text: &str) -> Result<String, String> {
+        let uri = Editor::uri(file);
+        let version = self.open.entry(uri.clone()).or_default();
+        *version += 1;
+        let version = *version;
+        self.send(serde_json::json!({
+            "method": "textDocument/didChange",
+            "params": {
+                "textDocument": { "uri": uri, "version": version },
+                "contentChanges": [{ "text": text }],
+            },
+        }))?;
+        self.messages(&uri, version)
+    }
+
+    /// The messages of version `version` of `uri`, once the server has published them all: each with
+    /// its severity and place, in the order of their places.
+    fn messages(&mut self, uri: &str, version: i64) -> Result<String, String> {
         let seen = self.request(
             "textDocument/waitForDiagnostics",
-            serde_json::json!({ "uri": uri, "version": self.version }),
+            serde_json::json!({ "uri": uri, "version": version }),
         )?;
         let last = seen.iter().rfind(|m| {
             m["method"] == "textDocument/publishDiagnostics"
-                && m["params"]["uri"] == uri.as_str()
-                && m["params"]["version"] == self.version
+                && m["params"]["uri"] == uri
+                && m["params"]["version"] == version
         });
         let Some(last) = last else {
             return Ok(format!(
@@ -645,7 +1277,7 @@ impl Editor {
                 seen.last().cloned().unwrap_or_default()
             ));
         };
-        let mut s = String::new();
+        let mut lines = vec![];
         for d in last["params"]["diagnostics"]
             .as_array()
             .into_iter()
@@ -656,10 +1288,21 @@ impl Editor {
                 Some(2) => "warning",
                 _ => "information",
             };
-            let text = d["message"].as_str().unwrap_or_default().trim_end();
-            s.push_str(&format!("{severity}: {text}\n"));
+            let at = |end: &str, part: &str| d["range"][end][part].as_i64().unwrap_or_default();
+            let place = (
+                at("start", "line"),
+                at("start", "character"),
+                at("end", "line"),
+                at("end", "character"),
+            );
+            let text = setup_messages(d["message"].as_str().unwrap_or_default().trim_end());
+            lines.push((place, format!("{severity}: {text}\n")));
         }
-        Ok(s)
+        lines.sort();
+        Ok(lines
+            .iter()
+            .map(|((l, c, m, d), text)| format!("{l}:{c}-{m}:{d} {text}"))
+            .collect())
     }
 }
 
@@ -687,18 +1330,28 @@ fn read_message(r: &mut impl std::io::BufRead) -> Option<serde_json::Value> {
 /// Runs a scenario on one side.
 fn run_side(
     ctx: &Ctx,
-    item: &Item,
     t: &RebuildTask,
     scenario: &Scenario,
     slean: bool,
     fresh: bool,
 ) -> Result<RebuildRun, String> {
     let (bin, side_id) = crate::corpus::cmd_side(ctx, slean)?;
+    // Stock Lean's run is the same for every form of slean's: made once, the others wait for it.
+    static STOCK_RUNS: std::sync::Mutex<BTreeMap<PathBuf, std::sync::Arc<std::sync::Mutex<()>>>> =
+        std::sync::Mutex::new(BTreeMap::new());
+    let one = std::sync::Arc::clone(
+        STOCK_RUNS
+            .lock()
+            .unwrap()
+            .entry(t.file.clone())
+            .or_default(),
+    );
+    let _one = (!slean).then(|| one.lock().unwrap());
     let mut k = KeyBuilder::new("rebuilds");
     k.u64(VERSION)
         .hash(side_id)
         .hash(ctx.file_hash(&t.file)?)
-        .str(t.form.name());
+        .str(if slean { t.form.name() } else { STOCK });
     let key = k.finish().hex();
     let ns = if slean {
         "slean-rebuilds"
@@ -708,9 +1361,13 @@ fn run_side(
     if !fresh && let Some(r) = ctx.cache.get::<RebuildRun>(ns, &key) {
         return Ok(r);
     }
+    let _slot = slot(ctx.jobs);
     let started = std::time::Instant::now();
-    let safe: String = item
-        .id
+    let safe: String = t
+        .file
+        .file_stem()
+        .unwrap_or_default()
+        .to_string_lossy()
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '_' })
         .collect();
@@ -719,11 +1376,15 @@ fn run_side(
         .join("runs")
         .join("rebuilds")
         .join(process_directory())
-        .join(if slean { SLEAN } else { STOCK })
+        .join(if slean { t.form.directory() } else { STOCK })
         .join(&safe);
     crate::fetch::remove_tree(&top)?;
     let dir = top.join("w");
-    let logs = ctx.logs.join(ns).join(&safe);
+    let logs = ctx
+        .logs
+        .join(ns)
+        .join(if slean { t.form.directory() } else { STOCK })
+        .join(&safe);
     // A socket's path holds at most 107 bytes.
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
@@ -732,23 +1393,29 @@ fn run_side(
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let dir = dir.canonicalize().map_err(|e| e.to_string())?;
-    let side = Side {
+    let mut side = Side {
         ctx,
         bin,
         slean,
-        form: t.form,
-        dir,
+        form: if slean { t.form } else { Form::Pack },
+        dir: dir.clone(),
         cache: top.join("cache"),
         runtime,
         logs,
+        cdn: None,
+        servers: true,
     };
     let write = |path: &str, text: &str, keep: bool| -> Result<(), String> {
-        let p = side.dir.join(path);
+        let p = dir.join(path);
         if let Some(parent) = p.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let before = std::fs::metadata(&p).and_then(|m| m.modified());
-        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+        // A lakefile names a package's repository by its place.
+        let here = (path.ends_with("lakefile.toml") || path.ends_with("lakefile.lean"))
+            .then(|| text.replace("<dir>", &dir.to_string_lossy()));
+        std::fs::write(&p, here.as_deref().unwrap_or(text))
+            .map_err(|e| format!("{}: {e}", p.display()))?;
         if keep && let Ok(t) = before {
             std::fs::File::options()
                 .write(true)
@@ -768,11 +1435,7 @@ fn run_side(
         }
         let path = at_root(root, "lakefile.toml");
         let text = lakefile(files, root);
-        if std::fs::read_to_string(side.dir.join(&path))
-            .ok()
-            .as_deref()
-            != Some(text.as_str())
-        {
+        if std::fs::read_to_string(dir.join(&path)).ok().as_deref() != Some(text.as_str()) {
             write(&path, &text, false)?;
         }
         Ok(())
@@ -781,19 +1444,72 @@ fn run_side(
     for (path, text) in &files {
         write(path, text, false)?;
     }
+    if !scenario.packages.is_empty() {
+        let mut packages = vec![];
+        for name in &scenario.packages {
+            packages.push((name.clone(), commit(&dir.join(name))?));
+        }
+        if slean {
+            side.cdn = Some(publish(&side, &top, &packages)?);
+        }
+    }
+    let side = side;
+    if slean && t.form == Form::Many {
+        for root in scenario.roots() {
+            for i in 0..MORE_MODULES {
+                let path = at_root(root, &format!("{MORE}/M{i:02}.lean"));
+                write(
+                    &path,
+                    &format!("def Adv.More.m{i:02} : Nat := {i}\n"),
+                    false,
+                )?;
+            }
+        }
+    }
     let mut root = scenario.root.clone();
     let mut editors = BTreeMap::new();
     sync(&files, &root)?;
-    let mut steps = vec![side.look(0, &files, &root, &scenario.probe, &mut editors)?];
+    // A scenario whose toolchains take turns looks at the modules with the toolchain at hand, and at
+    // no editor.
+    let turns = scenario.first != Turn::Slean || scenario.steps.iter().any(|s| s.turn.is_some());
+    let stock = side.with_stock()?;
+    let other = side.with(
+        side.bin.clone(),
+        slean,
+        match side.form {
+            Form::Olean => Form::Pack,
+            _ => Form::Olean,
+        },
+    );
+    let whose = |turn: Turn| match turn {
+        Turn::Slean => &side,
+        Turn::Stock => &stock,
+        Turn::Other => &other,
+    };
+    let mut now = whose(scenario.first);
+    let roots = scenario.roots();
+    let mut modules = modules_of(&files, &root, &roots);
+    let look = |by: &Side<'_>, n, files: &_, modules: &_, root: &str, editors: &mut _| {
+        let editors = (!turns).then_some(editors);
+        let mut seen = by.look(n, files, modules, root, scenario, editors)?;
+        if turns {
+            // Each toolchain leaves its own files beside the other's.
+            seen.files.clear();
+        }
+        Ok::<_, String>(seen)
+    };
+    let mut steps = vec![look(now, 0, &files, &modules, &root, &mut editors)?];
     for (i, step) in scenario.steps.iter().enumerate() {
         for path in &step.deletes {
             files.remove(path);
-            let p = side.dir.join(path);
+            let p = dir.join(place_of(&scenario.packages, &root, path));
             std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
         }
+        let edited = side.edit(&root, step, &mut editors)?;
         for (path, text) in &step.writes {
             files.insert(path.clone(), text.clone());
-            write(path, text, step.keep_times)?;
+            let path = place_of(&scenario.packages, &root, path);
+            write(&path, text, step.keep_times)?;
         }
         if let Some(r) = &step.root {
             root = r.clone();
@@ -802,9 +1518,17 @@ fn run_side(
             crate::fetch::remove_tree(&side.dir.join(at_root(&root, ".lake")))?;
         }
         sync(&files, &root)?;
-        steps.push(side.look(i + 1, &files, &root, &scenario.probe, &mut editors)?);
+        std::thread::sleep(Duration::from_secs(step.wait));
+        if let Some(turn) = step.turn {
+            now = whose(turn);
+        }
+        modules.extend(modules_of(&files, &root, &roots));
+        let mut seen = look(now, i + 1, &files, &modules, &root, &mut editors)?;
+        seen.views.extend(edited);
+        steps.push(seen);
     }
     drop(editors);
+    drop((stock, other));
     drop(side);
     let _ = crate::fetch::remove_tree(&top);
     let run = RebuildRun {
@@ -817,10 +1541,41 @@ fn run_side(
     Ok(run)
 }
 
+/// `answer` without what Lake says, before anything it runs, of each package a step has edited: a line
+/// (`warning: dep: repository has local changes:`) and the package's directory.
+fn without_local_changes(answer: &str) -> String {
+    let mut lines = answer.split_inclusive('\n');
+    let mut s = String::new();
+    while let Some(l) = lines.next() {
+        if l.trim_end().ends_with(" repository has local changes:") {
+            lines.next();
+        } else {
+            s.push_str(l);
+        }
+    }
+    s
+}
+
+/// Whether an answer of `lean`'s (its exit code, then its messages) is the error of an import that
+/// is not there.
+fn import_refused(answer: &str) -> bool {
+    let answer = without_local_changes(answer);
+    let first = answer.split_once('\n').map_or("", |(_, messages)| messages);
+    ["error: object file ", "error: unknown module prefix "]
+        .iter()
+        .any(|e| first.starts_with(e))
+}
+
+/// Whether what a view shows is a crash: its command's own, or that of what `lake env` ran.
+fn crashed(view: &str) -> bool {
+    view.starts_with("killed by signal ") || view.starts_with("exit code 139\n")
+}
+
 /// Where slean's `run` shows something else than stock Lean's `reference`, step by step; `store`
 /// keeps the module files whose bytes differ, to compare what they hold.
 fn differences(
     scenario: &Scenario,
+    form: Form,
     reference: &RebuildRun,
     run: &RebuildRun,
     store: &Path,
@@ -832,31 +1587,44 @@ fn differences(
             _ => format!("step {n} ({})", scenario.steps[n - 1].title),
         };
         for (view, text) in &s.views {
-            // slean's second `lean` run and its REPL are held to stock Lean's one run.
-            let (of, theirs) = match view.as_str() {
-                "lean again" => ("lean", r.views.get("lean")),
-                "repl" => ("lean", r.views.get("lean")),
-                v => (v, r.views.get(v)),
-            };
+            // slean's second `lean` run and its REPL are held to stock Lean's one run, and stock
+            // Lean's checker on slean's files to its run on its own.
+            let of = [
+                ("lean again", "lean"),
+                ("repl", "lean"),
+                ("stock leanchecker", "leanchecker"),
+            ]
+            .iter()
+            .find_map(|(own, of)| Some(format!("{of}{}", view.strip_prefix(own)?)));
+            let theirs = r.views.get(of.as_deref().unwrap_or(view));
             let theirs = theirs.cloned().unwrap_or_default();
-            // A REPL's answer has no exit code.
-            let theirs = match view.as_str() {
-                "repl" => theirs.split_once('\n').map_or("", |(_, t)| t).to_string(),
-                _ => theirs,
+            // A REPL's answer has no exit code, and says nothing of an import that is refused (Lean's
+            // `IO.processCommands` keeps the messages of the commands, not the header's): what
+            // follows then runs on an empty environment, where it finds nothing.
+            let theirs = match view.starts_with("repl") {
+                true if import_refused(&theirs) && !text.contains("information: ") => continue,
+                // (Its exit code is kept when it is not 0: `lake env` itself failed.)
+                true if text.starts_with("exit code ") => theirs,
+                true => theirs.split_once('\n').map_or("", |(_, t)| t).to_string(),
+                false => theirs,
             };
+            // Asked for `Dep`, `leanchecker` checks `Dep.Basic` too, and stock Lean's crashes, now and
+            // then, on modules of which one imports the other (leanprover/lean4#17082): no answer
+            // to hold slean's to, but that it has one.
+            if view.contains("leanchecker") && crashed(&theirs) && !crashed(text) {
+                continue;
+            }
             if !crate::normalize::same_output(text, &theirs) {
                 out.push(format!(
                     "{title}: {view}{} (- reference, + slean):\n{}",
-                    if of == view {
-                        ""
-                    } else {
-                        " against stock `lean`"
-                    },
+                    of.map_or(String::new(), |of| format!(" against stock Lean's {of}")),
                     crate::normalize::line_diff(&theirs, text, 12)
                 ));
             }
         }
-        for view in r.views.keys().filter(|v| !s.views.contains_key(*v)) {
+        let own_file = |v: &str| v.starts_with("editor ") && v.ends_with(".lean");
+        let missing = r.views.keys().filter(|v| !s.views.contains_key(*v));
+        for view in missing.filter(|v| form.shows_own_files() || !own_file(v)) {
             out.push(format!("{title}: slean has no {view}"));
         }
         for d in crate::corpus::artifact_differences_in(&r.files, &s.files, store) {
@@ -866,11 +1634,33 @@ fn differences(
     out
 }
 
+/// Waits until fewer sides of scenarios run than the machine's memory has room for: each holds a language server, a worker per open
+/// file and their session servers, about twice what a worker of [`crate::workers`] does.
+fn slot(jobs: usize) -> impl Drop {
+    static RUNNING: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
+    static ENDED: std::sync::Condvar = std::sync::Condvar::new();
+    static AT_ONCE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    struct Slot;
+    impl Drop for Slot {
+        fn drop(&mut self) {
+            *RUNNING.lock().unwrap() -= 1;
+            ENDED.notify_one();
+        }
+    }
+    let most = *AT_ONCE.get_or_init(|| crate::workers::plan(jobs).0.div_ceil(2));
+    let mut running = RUNNING.lock().unwrap();
+    while *running >= most {
+        running = ENDED.wait(running).unwrap();
+    }
+    *running += 1;
+    Slot
+}
+
 pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, String> {
     let text =
         std::fs::read_to_string(&t.file).map_err(|e| format!("{}: {e}", t.file.display()))?;
     let scenario = parse(&text).map_err(|e| format!("{}: {e}", t.file.display()))?;
-    let mut reference = run_side(ctx, item, t, &scenario, false, false)?;
+    let mut reference = run_side(ctx, t, &scenario, false, false)?;
     // The scenario itself: stock Lean's builds fail where it says so, and only there.
     let says = std::iter::once(scenario.fails).chain(scenario.steps.iter().map(|s| s.fails));
     for (n, (seen, fails)) in reference.steps.iter().zip(says).enumerate() {
@@ -883,6 +1673,13 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
                 } else {
                     "fails"
                 }
+            ));
+        }
+        // The probe prints every module it reads: a scenario whose probe does not compares nothing.
+        let lean = seen.views.get("lean").cloned().unwrap_or_default();
+        if !fails && !lean.contains("\ninformation: module ") {
+            return Err(format!(
+                "the probe prints no module after build {n}: {lean}"
             ));
         }
     }
@@ -901,17 +1698,17 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
     if ctx.slean.is_none() {
         return Ok(res);
     }
-    let mut run = run_side(ctx, item, t, &scenario, true, false)?;
+    let mut run = run_side(ctx, t, &scenario, true, false)?;
     let store = ctx.work.join("olean-store");
-    let mut diffs = differences(&scenario, &reference, &run, &store);
+    let mut diffs = differences(&scenario, t.form, &reference, &run, &store);
     // spec 040 FR58: a side ran before its files were kept: both run again, once.
     if diffs
         .iter()
         .any(|d| d.ends_with(crate::corpus::NOT_COMPARED))
     {
-        reference = run_side(ctx, item, t, &scenario, false, true)?;
-        run = run_side(ctx, item, t, &scenario, true, true)?;
-        diffs = differences(&scenario, &reference, &run, &store);
+        reference = run_side(ctx, t, &scenario, false, true)?;
+        run = run_side(ctx, t, &scenario, true, true)?;
+        diffs = differences(&scenario, t.form, &reference, &run, &store);
     }
     res.slean_usage = Some(run.usage);
     res.status = if diffs.is_empty() {
@@ -938,7 +1735,7 @@ mod tests {
     use super::*;
 
     const TEXT: &str = "What it is about.\n\n--! file Adv/A.lean\ndef a := 10\n\n--! file Main.lean\nimport Adv.A\n--! probe\n#eval a\n\
-        --! step a := 20\n--! edit Adv/A.lean: := 10 ==> := 20\\ndef b := 1\n--! step again\n--! step gone\n--! fails\n--! keep-times\n\
+        --! step a := 20\n--! edit Adv/A.lean: := 10 ==> := 20\\ndef b := 1\n--! step again\n--! step gone\n--! fails\n--! keep-times\n--! wait 3\n--! toolchain other\n\
         --! delete Main.lean\n--! file Adv/B.lean\nimport Adv.A\n--! root two\n--! clean\n";
 
     /// spec 040 FR93: a scenario's files, edits (the old text exactly once), deletions and steps.
@@ -947,6 +1744,12 @@ mod tests {
         let s = parse(TEXT).unwrap();
         assert_eq!(s.files["Adv/A.lean"], "def a := 10\n\n");
         assert_eq!(s.probe, "#eval a\n");
+        let more = TEXT.replace("#eval a\n", "import B\n#eval a\n--! refused\n#eval b\n");
+        let text = probe(["Adv.A"].into_iter(), &parse(&more).unwrap());
+        assert!(text.starts_with("import Lean\nimport Adv.A\nimport B\n"));
+        assert!(text.ends_with(&format!(
+            "#eval a\nrun_cmd Lean.logInfo \"{REFUSED}\"\n#eval b\n"
+        )));
         assert_eq!(s.steps.len(), 3);
         assert_eq!(
             s.steps[0].writes["Adv/A.lean"],
@@ -965,7 +1768,16 @@ mod tests {
             ("", Some("two"))
         );
         assert_eq!(s.steps[2].deletes, ["Main.lean"]);
+        assert_eq!((s.steps[1].wait, s.steps[2].wait), (0, 3));
+        assert_eq!((s.first, s.steps[2].turn), (Turn::Slean, Some(Turn::Other)));
         assert_eq!(s.steps[2].writes["Adv/B.lean"], "import Adv.A\n");
+        let many = parse(
+            "About.\n--! files 12 Adv/M#.lean\ndef m# := #\n--! step\n--! edit Adv/M11.lean: 11 := 11 ==> 11 := 0\n",
+        )
+        .unwrap();
+        assert_eq!(many.files.len(), 12);
+        assert_eq!(many.files["Adv/M03.lean"], "def m03 := 03\n");
+        assert_eq!(many.steps[0].writes["Adv/M11.lean"], "def m11 := 0\n");
         for bad in [
             TEXT.replace(":= 10 ==>", ":= 11 ==>"),
             TEXT.replace("--! delete Main.lean", "--! delete Nain.lean"),
@@ -990,6 +1802,65 @@ mod tests {
         );
     }
 
+    /// spec 040 FR93: an editor's messages do not depend on which jobs a build had, nor on their times.
+    #[test]
+    fn an_editors_messages_leave_job_numbers_out() {
+        assert_eq!(
+            setup_messages(
+                "`lake setup-file` failed:\n✖ [4/8] Building Adv.B (418ms)\ntrace: .> LEAN_PATH=x lean B.lean\nerror: [1/2] x (2s)"
+            ),
+            "`lake setup-file` failed:\n✖ Building Adv.B\nerror: [1/2] x (2s)"
+        );
+    }
+
+    /// spec 040 FR93: a module is named from its package's directory, whichever it lies in.
+    #[test]
+    fn a_module_is_named_from_its_packages_directory() {
+        let files = [
+            "app/lakefile.toml",
+            "app/Adv/A.lean",
+            "app/Main.lean",
+            "dep/lakefile.lean",
+            "dep/Dep/In/B.lean",
+            "Adv/C.lean",
+            "one/Adv/D.lean",
+            "two/Adv/E.lean",
+        ];
+        let files = files.iter().map(|f| (f.to_string(), String::new()));
+        let files: BTreeMap<String, String> = files.collect();
+        let of = |root: &'static str, roots: &[&'static str]| -> Vec<String> {
+            let modules = modules_of(&files, root, &roots.iter().copied().collect());
+            modules.into_iter().collect()
+        };
+        assert_eq!(
+            of("app", &["app"]),
+            [
+                "Adv.A",
+                "Adv.C",
+                "Dep.In.B",
+                "Main",
+                "one.Adv.D",
+                "two.Adv.E"
+            ]
+        );
+        // Two checkouts, without lakefiles of their own: each sees its own modules.
+        assert_eq!(
+            of("one", &["one", "two"]),
+            ["Adv.A", "Adv.C", "Adv.D", "Dep.In.B", "Main"]
+        );
+        assert_eq!(
+            of("two", &["one", "two"]),
+            ["Adv.A", "Adv.C", "Adv.E", "Dep.In.B", "Main"]
+        );
+        let packages = ["dep".to_string()];
+        let at = |path| place_of(&packages, "app", path);
+        assert_eq!(
+            at("dep/Dep/In/B.lean"),
+            "app/.lake/packages/dep/Dep/In/B.lean"
+        );
+        assert_eq!(at("depot/C.lean"), "depot/C.lean");
+    }
+
     /// spec 040 FR93: `lean --json`'s messages and the REPL's read the same.
     #[test]
     fn a_repls_messages_read_as_leans() {
@@ -999,6 +1870,22 @@ mod tests {
             "{\"messages\":\n [{\"severity\": \"info\", \"data\": \"5\"}],\n \"env\": 0}\n\n";
         assert_eq!(json_messages(lean), "information: 5\n");
         assert_eq!(repl_messages(repl), json_messages(lean));
+        let said = "warning: dep has local changes\n";
+        let (repl, lean) = (format!("{said}{repl}"), format!("{said}{lean}"));
+        assert_eq!(repl_messages(&repl), json_messages(&lean));
+    }
+
+    /// spec 040 FR93: an import that is refused is seen behind what Lake says of an edited package.
+    #[test]
+    fn a_refused_import_is_seen_behind_what_lake_says() {
+        let said = "warning: dep: repository has local changes:\n  <dir>/dep\n";
+        let refused = "error: object file 'B.olean' of module B does not exist\n";
+        assert!(import_refused(&format!("exit code 1\n{refused}")));
+        assert!(import_refused(&format!("exit code 1\n{said}{refused}")));
+        assert!(!import_refused(&format!(
+            "exit code 1\n{said}error: x\n{refused}"
+        )));
+        assert!(!import_refused("exit code 0\n"));
     }
 
     /// spec 040 FR93: a wrong value in one view of one step is one difference, naming both.
@@ -1023,6 +1910,7 @@ mod tests {
         assert!(
             differences(
                 &s,
+                Form::Pack,
                 &reference,
                 &run(vec![
                     slean("exit 0\n10", "exit 0\n10"),
@@ -1034,6 +1922,7 @@ mod tests {
         );
         let d = differences(
             &s,
+            Form::Pack,
             &reference,
             &run(vec![
                 slean("exit 0\n10", "exit 0\n10"),
@@ -1043,5 +1932,14 @@ mod tests {
         );
         assert_eq!(d.len(), 1, "{d:?}");
         assert!(d[0].starts_with("step 1 (a := 20): lean again"), "{}", d[0]);
+        // A crash of stock Lean's checker is no answer to match, one of slean's is a difference.
+        let checked = |exit| run(vec![seen(&[("leanchecker of `import A`", exit)])]);
+        let against = |theirs, ours| {
+            differences(&s, Form::Pack, &checked(theirs), &checked(ours), nowhere).len()
+        };
+        assert_eq!(against("exit code 139\n", "exit code 0\n"), 0);
+        assert_eq!(against("exit code 0\n", "exit code 139\n"), 1);
+        assert_eq!(against("exit code 139\n", "killed by signal 11\n"), 1);
+        assert_eq!(against("exit code 1\n", "exit code 0\n"), 1);
     }
 }
