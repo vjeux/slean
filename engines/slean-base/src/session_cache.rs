@@ -12,6 +12,12 @@
 //! over from its initial value when that is another session than its values are of. A process that
 //! runs no sessions never resets one.
 //!
+//! A program that frees a module's region has its thread's caches start over too ([`start_over`]):
+//! their values may lie in it. Another thread's are forgotten, not dropped, once it has been freed
+//! (spec 003 FR17: a release reads the object, and the region's file may be another by then). What
+//! a computation under way leaves on its thread for its own later steps is no cache: it is declared
+//! `state static`, and stays.
+//!
 //! Declared with [`session_cache!`](crate::session_cache) in place of `thread_local!`, and read
 //! through [`SessionCache::fresh`]. `cargo xtask global-state --thread-locals` checks that no
 //! `thread_local!` keeps a session's values.
@@ -35,6 +41,12 @@ pub fn follow(id: u64) {
         return;
     }
     CACHE_OWNER.with(|o| o.set((id, epoch + 1)));
+    start_over();
+}
+
+/// Every [`SessionCache`] this thread used starts over: it runs another session's work now, or
+/// frees a region (slean-rt's `containers::regions::note_freed`).
+pub fn start_over() {
     // A copy of the list: a value one reset drops may use another cache, which then registers.
     let clearers = CACHE_CLEARERS.with(|c| c.borrow().clone());
     for clear in clearers {
@@ -52,34 +64,46 @@ pub struct SessionCache<S: CacheCell> {
     cell: S,
     /// The epoch the value is of.
     epoch: Cell<u64>,
+    /// How many regions had been freed when the value was made ([`crate::regions::generation`]).
+    regions: Cell<u64>,
     /// Whether this thread's reset list holds `clear`.
     registered: Cell<bool>,
+    /// Whether a freed region leaves it as it is ([`SessionCache::state`]).
+    state: bool,
     init: fn() -> S,
     clear: fn(),
 }
 
 /// The cells a [`SessionCache`] keeps its value in: `RefCell` and `Cell`.
 pub trait CacheCell: 'static {
-    /// Puts `fresh`'s value in place of the cell's, dropping the old one outside any borrow;
-    /// `false` when the cell is borrowed (it is then left as it is).
-    fn reset(&self, fresh: Self) -> bool;
+    /// Puts `fresh`'s value in place of the cell's, dropping the old one outside any borrow, or
+    /// forgetting it; `false` when the cell is borrowed (it is then left as it is).
+    fn reset(&self, fresh: Self, forget: bool) -> bool;
+}
+
+/// Drops `old`, or forgets it.
+fn let_go<T>(old: T, forget: bool) {
+    match forget {
+        true => std::mem::forget(old),
+        false => drop(old),
+    }
 }
 
 impl<T: 'static> CacheCell for RefCell<T> {
-    fn reset(&self, fresh: Self) -> bool {
+    fn reset(&self, fresh: Self, forget: bool) -> bool {
         let Ok(mut v) = self.try_borrow_mut() else {
             return false;
         };
         let old = std::mem::replace(&mut *v, fresh.into_inner());
         drop(v);
-        drop(old);
+        let_go(old, forget);
         true
     }
 }
 
 impl<T: 'static> CacheCell for Cell<T> {
-    fn reset(&self, fresh: Self) -> bool {
-        drop(self.replace(fresh.into_inner()));
+    fn reset(&self, fresh: Self, forget: bool) -> bool {
+        let_go(self.replace(fresh.into_inner()), forget);
         true
     }
 }
@@ -87,8 +111,8 @@ impl<T: 'static> CacheCell for Cell<T> {
 /// A `RefCell` its thread's end leaves alone (the Lean runtime may be finalized by then): a reset
 /// still drops the value it replaces.
 impl<T: 'static> CacheCell for std::mem::ManuallyDrop<RefCell<T>> {
-    fn reset(&self, fresh: Self) -> bool {
-        (**self).reset(std::mem::ManuallyDrop::into_inner(fresh))
+    fn reset(&self, fresh: Self, forget: bool) -> bool {
+        (**self).reset(std::mem::ManuallyDrop::into_inner(fresh), forget)
     }
 }
 
@@ -124,53 +148,86 @@ impl<S: CacheCell> SessionCache<S> {
         SessionCache {
             cell: init(),
             epoch: Cell::new(epoch()),
+            regions: Cell::new(crate::regions::generation()),
             registered: Cell::new(false),
+            state: false,
             init,
             clear,
         }
     }
 
+    /// This cache, whose value is a running computation's: it holds what that computation holds
+    /// itself, and a region the program frees meanwhile is another's.
+    pub fn state(mut self) -> SessionCache<S> {
+        self.state = true;
+        self
+    }
+
     /// The cell, its value the bound session's: reset first when the thread ran another session's
-    /// work since the value was made.
+    /// work since the value was made, or a region was freed.
     pub fn fresh(&self) -> &S {
         if !self.registered.replace(true) {
             CACHE_CLEARERS.with(|c| c.borrow_mut().push(self.clear));
         }
-        let now = epoch();
-        if self.epoch.get() != now && self.cell.reset((self.init)()) {
-            self.epoch.set(now);
+        if self.epoch.get() != epoch() || self.regions.get() != crate::regions::generation() {
+            self.clear();
         }
         &self.cell
     }
 
-    /// Resets the value now ([`follow`]), unless it is borrowed: [`SessionCache::fresh`] then
+    /// Resets the value now ([`start_over`]), unless it is borrowed: [`SessionCache::fresh`] then
     /// resets it.
     pub fn clear(&self) {
-        if self.cell.reset((self.init)()) {
+        if self.state && self.epoch.get() == epoch() {
+            return;
+        }
+        let regions = crate::regions::generation();
+        if self
+            .cell
+            .reset((self.init)(), self.regions.get() != regions)
+        {
             self.epoch.set(epoch());
+            self.regions.set(regions);
+        }
+    }
+}
+
+impl<S: CacheCell> Drop for SessionCache<S> {
+    /// The thread ends: a value made before a region was freed is forgotten.
+    fn drop(&mut self) {
+        if self.regions.get() != crate::regions::generation() {
+            self.cell.reset((self.init)(), true);
         }
     }
 }
 
 /// spec 003 FR22: declares thread-local [`SessionCache`]s as `thread_local!` declares its statics,
 /// `session_cache! { static NAME: RefCell<T> = RefCell::new(init); }` (or a `Cell`), read as
-/// `NAME.with(|c| { let c = c.fresh(); … })`.
+/// `NAME.with(|c| { let c = c.fresh(); … })`. `state static` declares a [`SessionCache::state`].
 #[macro_export]
 macro_rules! session_cache {
     () => {};
+    ($(#[$attr:meta])* state static $name:ident : $ty:ty = $init:expr; $($rest:tt)*) => {
+        $crate::session_cache! { @one [$(#[$attr])*] [] $name, $ty, $init, |c| c.state() }
+        $crate::session_cache! { $($rest)* }
+    };
     ($(#[$attr:meta])* $vis:vis static $name:ident : $ty:ty = $init:expr; $($rest:tt)*) => {
+        $crate::session_cache! { @one [$(#[$attr])*] [$vis] $name, $ty, $init, |c| c }
+        $crate::session_cache! { $($rest)* }
+    };
+    (@one [$($attr:tt)*] [$($vis:tt)*] $name:ident, $ty:ty, $init:expr, $made:expr) => {
         ::std::thread_local! {
-            $(#[$attr])* $vis static $name: $crate::session_cache::SessionCache<$ty> = {
+            $($attr)* $($vis)* static $name: $crate::session_cache::SessionCache<$ty> = {
                 fn init() -> $ty {
                     $init
                 }
                 fn clear() {
                     let _ = $name.try_with(|c| c.clear());
                 }
-                $crate::session_cache::SessionCache::new(init, clear)
+                let made: fn($crate::session_cache::SessionCache<$ty>) -> _ = $made;
+                made($crate::session_cache::SessionCache::new(init, clear))
             };
         }
-        $crate::session_cache! { $($rest)* }
     };
 }
 
@@ -232,6 +289,75 @@ mod tests {
         assert_eq!(seen(), [2]);
         follow(0);
         assert_eq!(seen(), Vec::<u64>::new());
+    }
+
+    /// spec 003 FR17: a thread's session caches start over when a region is freed on it, their values
+    /// dropped; another thread's values are forgotten, at their next use or at its end.
+    #[test]
+    fn a_freed_region_starts_session_caches_over() {
+        use std::sync::Arc;
+        thread_local! {
+            static HELD: SessionCache<RefCell<Option<Arc<()>>>> =
+                SessionCache::new(|| RefCell::new(None), || HELD.with(SessionCache::clear));
+        }
+        let hold = |v: &Arc<()>| HELD.with(|c| *c.fresh().borrow_mut() = Some(v.clone()));
+        let held = || HELD.with(|c| c.fresh().borrow().is_some());
+        let here = Arc::new(());
+        let (used, ended) = (Arc::new(()), Arc::new(()));
+        crate::sync::scope(|s| {
+            hold(&here);
+            let (freed, wait) = std::sync::mpsc::channel::<()>();
+            let (freed_too, wait_too) = std::sync::mpsc::channel::<()>();
+            let (ready, readied) = std::sync::mpsc::channel::<()>();
+            let ready_too = ready.clone();
+            let (used, ended) = (&used, &ended);
+            s.spawn(move || {
+                hold(used);
+                ready.send(()).unwrap();
+                wait.recv().unwrap();
+                assert!(!held());
+            });
+            s.spawn(move || {
+                hold(ended);
+                ready_too.send(()).unwrap();
+                wait_too.recv().unwrap();
+            });
+            readied.recv().unwrap();
+            readied.recv().unwrap();
+            assert!(held());
+            start_over();
+            crate::regions::count_freed();
+            freed.send(()).unwrap();
+            freed_too.send(()).unwrap();
+        });
+        assert!(!held());
+        assert_eq!(Arc::strong_count(&here), 1, "dropped");
+        assert_eq!(Arc::strong_count(&used), 2, "forgotten at its next use");
+        assert_eq!(
+            Arc::strong_count(&ended),
+            2,
+            "forgotten at its thread's end"
+        );
+    }
+
+    /// spec 003 FR17: what a computation leaves on its thread for its later steps stays when a region
+    /// is freed, on its thread or another, until its thread runs another session's work.
+    #[test]
+    fn a_computations_state_stays_when_a_region_is_freed() {
+        crate::session_cache! {
+            state static STEPS: RefCell<Vec<u64>> = RefCell::new(Vec::new());
+        }
+        let steps = || STEPS.with(|c| c.fresh().borrow().clone());
+        follow(0);
+        STEPS.with(|c| c.fresh().borrow_mut().push(1));
+        start_over();
+        crate::regions::count_freed();
+        assert_eq!(steps(), [1]);
+        STEPS.with(|c| c.fresh().borrow_mut().push(2));
+        assert_eq!(steps(), [1, 2]);
+        follow(8);
+        assert_eq!(steps(), Vec::<u64>::new());
+        follow(0);
     }
 
     /// spec 003 FR22: a change of session while the cache is borrowed leaves it as it is; its next

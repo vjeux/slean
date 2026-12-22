@@ -2030,7 +2030,7 @@ struct Known {
     objs: FxHashMap<NameId, (SharedObj, bool)>,
     /// The last worker's large allocations, encapsulated behind [`cache_access::SharedBuffers`].
     buffers: cache_access::SharedBuffers,
-    /// [`regions_epoch`] when this was made: once it moves, nothing held here is touched again.
+    /// [`regions_epoch`] when this was made: once it moves, no object held here is touched again.
     epoch: u64,
     /// Every constant of [`BUILTINS`] is decoded.
     builtins: bool,
@@ -2062,21 +2062,15 @@ struct Known {
     kvt: SharedKvTable,
 }
 
-/// How many times regions were freed (`Environment.freeRegions`, slean-lean's `env::free_regions`
-/// counts them): a cache that holds objects across declarations (the fast kernel's decoder on
-/// `addDecl`, spec 014 FR15) must not touch them again once this moves (it forgets them instead
-/// of releasing them).
-pub static REGIONS_FREED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// [`REGIONS_FREED`] now.
+/// The runtime's count of regions freed (spec 003 FR17): a store that was in use when it moved
+/// ([`let_go`] releases the others) forgets its objects, whose file may be another by now.
 fn regions_epoch() -> u64 {
-    REGIONS_FREED.load(std::sync::atomic::Ordering::SeqCst)
+    slean_rt::containers::regions::generation()
 }
 
 impl Drop for Known {
-    /// After the imports' regions are freed (`Environment.freeRegions`: leanchecker, between
-    /// modules), the objects held here may point into unmapped memory, and releasing one reads
-    /// it: they are forgotten instead.
+    /// Once a region was freed, an object held here may lie in it, and releasing it reads what the
+    /// file holds by now, if anything: the objects are forgotten instead.
     fn drop(&mut self) {
         if self.epoch != regions_epoch() {
             std::mem::forget(std::mem::take(&mut self.objs));
@@ -2091,6 +2085,15 @@ impl Drop for Known {
                 &mut *self.kvt.lock().unwrap_or_else(|e| e.into_inner()),
             ));
         }
+    }
+}
+
+/// Lets go of the stores no check is using, the bound session's: a program frees a region
+/// (`slean_rt::containers::regions::at_free`, spec 003 FR17), in which what they hold may lie.
+pub(crate) fn let_go() {
+    for pool in [KNOWNS.get(), KNOWNS_THEOREMS.get()] {
+        let stores = std::mem::take(&mut *pool.lock().unwrap_or_else(|e| e.into_inner()));
+        drop(stores);
     }
 }
 

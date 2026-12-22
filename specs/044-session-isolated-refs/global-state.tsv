@@ -75,7 +75,6 @@ slean-lean	env::fs_view	DIRS	static	immutable	facts about directories, each chec
 slean-lean	env::fs_view	FILE_IDS	static	immutable	(directory identity, region identity) pairs by path, checked against the directory's identity: the same answers whatever ran before
 slean-lean	env::fs_view	IMPORTS	static	session-scoped	a SessionLocal: each session's import's file facts (FR3)
 slean-lean	env::fs_view	STAMP_FILES	static	immutable	(directory identity, file identity) pairs by path, checked against the directory's identity: the same answers whatever ran before
-slean-lean	env::fs_view::begin_import_in	READER	once	immutable	installs the reader's hook once
 slean-lean	env::fs_view::pack_header	HEADERS	static	immutable	packs' headers by path, checked against the file's identity: the same headers whatever ran before
 slean-lean	env::lazy_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
 slean-lean	env::lazy_import	SESSION_MARKS	static	session-scoped	a SessionLocal: each session's lazy-import marks (FR3)
@@ -350,7 +349,6 @@ slean-kernel-lean	nbe_bridge	KNOWNS	lock	session-scoped	a SessionLocal: each ses
 slean-kernel-lean	nbe_bridge	KNOWNS_THEOREMS	lock	session-scoped	a SessionLocal: each session's stores of the checks that load theorems' values (spec 044 FR3)
 slean-kernel-lean	nbe_bridge	LOADED	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
-slean-kernel-lean	nbe_bridge	REGIONS_FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
 slean-kernel-lean	nbe_bridge	REJECTION	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the current check's rejection)
 slean-kernel-lean	nbe_bridge	STORE	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	UNFOLDS	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the definitions the current check unfolded under diagnostics)
@@ -1089,7 +1087,6 @@ slean-lean	grind::bv_decide::types	BV_EXT	static	immutable	global! reader of l_L
 slean-lean	grind::ematch_round	PROFILE_ACTIONS_GOAL	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the actions of the profileit calls, each taken by its own closure on this thread (spec 003 FR13)
 slean-lean	grind::handles	PROFILE_BODIES	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the bodies of the profileit calls, each run by its own action on this thread (spec 003 FR13)
 slean-lean	grind::handles	PROFILE_BODIES_GRIND	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the bodies of the profileit calls, each run by its own action on this thread (spec 003 FR13)
-slean-lean	grind::simp_util::get_simprocs	LAST	thread-local	immutable	spec 003 FR22: the decoded values of the last object seen, held (its address stays its own) and compared by identity: the same result whatever ran before (the seval simprocs object, and the simprocs built from it)
 slean-lean	lean_globals::lean::attributes	ATTRIBUTE_IMPL_BUILDER_TABLE_REF	static	session-scoped	a Lean global cell (l_Lean_attributeImplBuilderTableRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::attributes	ATTRIBUTE_MAP_REF	static	session-scoped	a Lean global cell (l_Lean_attributeMapRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	lean_globals::lean::core_m	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
@@ -2507,8 +2504,9 @@ slean-leanobj	replace	REPLACE_CACHES	thread-local	thread	emptied tables this thr
 slean-meta-arena	MCtxId::default	NEXT	atomic	process	a counter making metavariable context ids unique
 slean-olean	archive::ir_regions	R	lock	immutable	the IR region files mapped, by start address, with each one's identity, forgotten when unmapped: the same lookups whatever ran before
 slean-olean	archive::key_of	SEED	once	immutable	the seed of the process's path keys, drawn once
-slean-olean	archive::read_identities	I	lock	immutable	the identity of each region file's bytes when this process read it: a record of what was mapped, the same for every session reading them (spec 011 FR32)
 slean-olean	archive::shared_memo	BY_DIR	lock	immutable	region archives' entries by directory, each checked against its file's identity: the same lookups whatever ran before
+slean-olean	archive	MAPPED	atomic	process	how many regions the process has mapped, against the number it may have
+slean-olean	archive::most_mapped	MOST	once	process	how many regions the process may map, read once of /proc/sys/vm/max_map_count
 slean-olean	leantar::TempFile::new	NEXT	atomic	process	a counter naming temporary files, which only needs to be unique
 slean-olean	leantar::lgz	STATS	static	process	debug statistics (feature debug), read only for a log
 slean-olean	leantar::ltar::unpack	WARNED	once	process	warns once per process, for a log
@@ -2535,13 +2533,17 @@ slean-olean-abi	live	PACK_REF_HOOK	once	immutable	registered once, before any sn
 slean-olean-abi	reader	PACK_PREBUILD_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	PACK_RESOLVE_HOOK	once	immutable	registered once, before any snapshot is read: the same whatever ran before
 slean-olean-abi	reader	DEP_VIEWS_BUILT	atomic	process	a statistic, read only for a log
-slean-olean-abi	reader	IDENTITY	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-olean-abi	reader	READS	atomic	process	statistics, read only for a log
 slean-olean-abi	reader	SHARED_READS	atomic	process	a statistic, read only for a log
 slean-olean-abi	reader	SHARING	atomic	immutable	set once before a process's first import (spec 011 FR32: the session server's included)
-slean-olean-abi	reader::dep_cache	C	lock	immutable	the last dependency list's views, keyed by its regions and dropped with them: the same views whatever ran before
-slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, by file identity (spec 011 FR32): an unchanged file's regions are the same for every session
-slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, an entry going with its region: the same validation whatever ran before
+slean-olean-abi	reader	IMPORT	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (the import whose files it reads, by the import clock)
+slean-olean-abi	reader	IMPORT_CLOCK	atomic	process	the imports the process has begun, counted (spec 044 FR22): what was asked of a file from one on answers for every import begun by then, any session's
+slean-olean-abi	reader	LATER	thread-local	thread	the state of the call running on this thread, emptied when it returns (the files an import's first walk leaves to be asked after it: paths, digests and identities, no Lean object)
+slean-olean-abi	reader	ONE_IMPORT	atomic	process	whether the import that comes is likely the process's only one (spec 011 FR32): how a file is known again, never what is read
+slean-olean-abi	reader::dep_cache	C	lock	immutable	the last dependency list's views, keyed by its regions, which stay: the same views whatever ran before
+slean-olean-abi	reader::first_changed	CHECKS	atomic	process	a counter that spreads the checks of imports begun together over their files: the same answers whatever ran before
+slean-olean-abi	reader::shared	S	lock	immutable	the regions this process read, by file (spec 011 FR32): a file that holds the same bytes has the same region for every session
+slean-olean-abi	reader::validated	V	lock	immutable	the validated regions by where their bytes are, which stay: the same validation whatever ran before
 slean-oracle	corpus::cmd_dir	PRUNED	once	subprocess-only	prunes the oracle's command directory once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	olean_store	DIR	once	subprocess-only	the oracle's store directory, set once, in the oracle's own process (a test tool; no session runs there)
 slean-oracle	process	AT_SIGNAL	lock	subprocess-only	the oracle's signal callbacks, in the oracle's own process (a test tool; no session runs there)
@@ -2601,7 +2603,7 @@ slean-rt	containers::id_memo	AT_THREAD_END	thread-local	thread	a flag of this th
 slean-rt	containers::id_memo	FILLED	thread-local	thread	the identity memos this thread filled, with how to release each (spec 010 FR24): the runtime's bookkeeping, no value
 slean-rt	containers::id_memo::note_filled	IDLE	once	immutable	registers an idle hook once
 slean-rt	containers::phash_map::shared_empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
-slean-rt	containers::regions	FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
+slean-rt	containers::regions	AT_FREE	once	process	what the kernel does when a program frees a region (spec 003 FR17): a hook set once at start-up, the same whatever ran before
 slean-rt	containers::smap::SMap::empty	EMPTY	lazy	immutable	LeanLazy closed term: built once from constants, persistent (lean-obj statics.rs)
 slean-rt-core	alloc	ABANDONED	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	EMPTY_HEAP	static	process	the allocator's machinery, below sessions: no session observes it
@@ -2789,6 +2791,7 @@ slean-base	mem::footprints_registry	R	lock	immutable	the import census's registr
 slean-base	natives	FOREIGN	atomic	process	a library loaded is the whole process's, its code run by any session: set once one is, never cleared (spec 043 FR20)
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
+slean-base	regions	FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)
 slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task this thread ran last, which decides when the session-switch hooks run (spec 044 FR3): the runtime's machinery
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
