@@ -1,0 +1,95 @@
+Programs of a package that read what the elaborator records of a command (its info trees) while modules of
+another library are built: an attribute, a linter, a tactic, a term. No editor is attached. What each module
+logs is a count of the nodes by kind; built with Lean's own linters on, then all of them off, then with the
+package's linter on, and the first way again.
+
+--! file lakefile.lean
+import Lake
+open Lake DSL
+package adversarial
+lean_lib Readers
+@[default_target] lean_lib Adv where
+  globs := #[.submodules `Adv]
+@[default_target] lean_exe app where root := `Main; exeName := "main"
+--! file Readers.lean
+import Lean
+open Lean Elab
+namespace Readers
+partial def count (t : InfoTree) (m : Std.TreeMap String Nat := {}) : Std.TreeMap String Nat :=
+  match t with
+  | .context _ t => count t (m.alter "context" fun n => some (n.getD 0 + 1))
+  | .hole _ => m.alter "hole" fun n => some (n.getD 0 + 1)
+  | .node i ts =>
+    let k := match i with
+      | .ofTacticInfo t => s!"tactic {t.goalsBefore.length}/{t.goalsAfter.length}/{t.mctxBefore.decls.isEmpty}/{t.mctxAfter.decls.isEmpty}"
+      | .ofTermInfo _ => "term"
+      | .ofCompletionInfo _ => "completion"
+      | .ofMacroExpansionInfo _ => "macro"
+      | .ofChoiceResolutionInfo _ => "choice"
+      | _ => "other"
+    ts.foldl (fun m t => count t m) (m.alter k fun n => some (n.getD 0 + 1))
+def say (what : String) (ts : List InfoTree) : String :=
+  s!"{what}: " ++ ", ".intercalate ((ts.foldl (fun m t => count t m) {}).toList.map fun (k, n) => s!"{k} {n}")
+initialize registerBuiltinAttribute {
+  name := `watch_attr
+  descr := "looks at what is recorded so far"
+  add := fun d _ _ => do logInfo m!"{say s!"attribute on {d}" (← getInfoState).trees.toList}" }
+elab "watch_tac " t:tacticSeq : tactic => do
+  let n := (← getInfoState).trees.size
+  Tactic.evalTactic t
+  logInfo (say "tactic" ((← getInfoState).trees.toList.drop n))
+elab "watch% " e:term : term <= ty => do
+  let n := (← getInfoState).trees.size
+  let e ← Term.elabTermEnsuringType e ty
+  Term.synthesizeSyntheticMVarsNoPostponing
+  logInfo (say "term" ((← getInfoState).trees.toList.drop n))
+  return e
+end Readers
+--! file Linter.lean
+import Readers
+open Lean Elab
+register_option linter.watch : Bool := { defValue := false }
+def Readers.linter : Linter where run stx := do
+  if (← getOptions).getBool `linter.watch false then
+    unless stx.isOfKind ``Lean.Parser.Command.eoi do
+      logInfoAt stx (Readers.say "linter" (← getInfoTrees).toList)
+initialize addLinter Readers.linter
+--! file Adv/Tactic.lean
+import Readers
+theorem Adv.a (n k : Nat) (h : n = k) : k = n ∧ n + 0 = n := by
+  watch_tac
+    constructor
+    · exact h.symm
+    · first
+      | exact Nat.le_refl n
+      | simp
+--! file Adv/Term.lean
+import Readers
+def Adv.b (n : Nat) (l : List Nat) : Nat := watch% (by exact n) + l.length + (l.map (·.succ)).length
+--! file Adv/Attr.lean
+import Readers
+@[watch_attr] def Adv.c (n : Nat) (l : List Nat) : Nat := (by exact n) + l.length
+@[watch_attr] theorem Adv.c2 (h : 1 = 2) : False := by
+  simp at h
+@[watch_attr] structure Adv.C where
+  x : Nat := by exact 3
+--! file Main.lean
+import Adv.Tactic
+import Adv.Term
+import Adv.Attr
+def main : IO Unit := IO.println s!"{Adv.b 1 [2]} {Adv.c 1 [2]}"
+--! probe
+#eval (Adv.b 1 [2], Adv.c 1 [2], ({} : Adv.C).x)
+--! step no linter of Lean's
+--! edit lakefile.lean: globs := ==> leanOptions := #[⟨`linter.all, false⟩]\n  globs :=
+--! step a linter of the package's
+--! edit lakefile.lean: linter.all, false ==> weak.linter.watch, true
+--! edit lakefile.lean: lean_lib Readers\n ==> lean_lib Readers where roots := #[`Readers, `Linter]\n
+--! edit Adv/Tactic.lean: import Readers ==> import Linter
+--! edit Adv/Term.lean: import Readers ==> import Linter
+--! edit Adv/Attr.lean: import Readers ==> import Linter
+--! step the first way
+--! edit lakefile.lean: leanOptions := #[⟨`weak.linter.watch, true⟩]\n  globs := ==> globs :=
+--! edit Adv/Tactic.lean: import Linter ==> import Readers
+--! edit Adv/Term.lean: import Linter ==> import Readers
+--! edit Adv/Attr.lean: import Linter ==> import Readers

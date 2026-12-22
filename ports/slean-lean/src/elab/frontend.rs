@@ -1045,8 +1045,8 @@ pub(crate) fn run_frontend_with_c(
     if incr_save_file_name_q.get().is_some() || incr_header_save_file_name_q.get().is_some() {
         crate::env::pack_read::keep_memos(true);
     }
-    // spec 023 FR8: enable safe non-LSP batch InfoTree elision (off when saving incremental
-    // snapshots).
+    // spec 023 FR8: a command's info trees are dropped once it is done (not when a snapshot, which
+    // keeps them, is saved).
     let _batch_info_guard = crate::elab::info_tree::batch::enter_batch(
         ilean_file_name_q.get().is_some(),
         incr_save_file_name_q.get().is_none(),
