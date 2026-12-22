@@ -4523,18 +4523,55 @@ pub fn module_rec_build_ir_arts(
     })
 }
 
-/// spec 017 FR63 (DEC-10 slice 3): a module's C in native mode, where its build wrote none, for its
-/// `:c` (what a target that compiles C fetches: a `:c.o` of an executable or a library): the
-/// module is compiled again by `lean -c` with the C its only output, unless the C is up to date
-/// with its trace (`<mod> (c)`: the module's importAll trace, its own `.slean` included, and its
-/// setup's), kept with its records as `<mod>.c.trace`. `arts` are the module's IR artifacts; the
-/// C's artifact.
+/// spec 017 FR69: a module's C, `text`, which its pack holds, at `c_file`: the file written unless
+/// it is there already, and its hash beside it, whoever wrote the ones that were there. The C's
+/// artifact.
+fn write_held_c(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    c_file: &lean_types::init::system::file_path::FilePath,
+    text: &[u8],
+) -> Result<Obj, crate::util::elog::Failed> {
+    use crate::build::{common, trace};
+    let at = std::path::PathBuf::from(c_file.to_string().as_str());
+    if crate::plan::obs::read(c_file.to_string().as_str()).map_or(true, |b| *b != *text) {
+        jm.log
+            .io(crate::util::io::create_parent_dirs(c_file.clone()))?;
+        crate::plan::obs::mutate("write", &at);
+        let tmp = at.with_extension(format!("c.tmp{}", std::process::id()));
+        let r = std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, &at));
+        if let Err(e) = r {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(jm
+                .log
+                .error(&format!("failed to write {}: {e}", at.display())));
+        }
+    }
+    let hash = jm.log.io(trace::compute_file_hash(c_file, false))?;
+    if common::load_hash_file(&format!("{}.hash", at.display())) != Some(hash) {
+        jm.log.io(common::write_file_hash(c_file.clone(), hash))?;
+    }
+    common::compute_artifact_in(jm, c_file, &LString::new("c"), false)
+}
+
+/// spec 017 FR63 (DEC-10 slice 3), FR69: a module's C in native mode, whose build wrote no file of
+/// it, for its `:c` (what a target that compiles C fetches: a `:c.o` of an executable or a library).
+/// It is the C the module's one run emitted, which its pack holds ([`write_held_c`]). Only for a
+/// pack without it (a CDN install's, or one written before packs held C) the module is compiled by
+/// a `lean -c` with the C its only output, unless the C is up to date with its trace (`<mod> (c)`:
+/// the module's importAll trace, its own `.slean` included, and its setup's), kept with its records
+/// as `<mod>.c.trace`. `arts` are the module's IR artifacts; the C's artifact.
 pub(crate) fn compile_c(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     arts: Obj,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
+    let c_file = md::c_file(m.clone());
+    if let Some((held, _, _)) = crate::build::native_slean::held(m)
+        && let Some(text) = slean_pack::c_text::of(&held)
+    {
+        return write_held_c(jm, &c_file, &text);
+    }
     let pj = jm.fetch_info(infos::presetup(m.clone()))?;
     let presetup = jm.await_job(pj)?;
     let presetup = &presetup;
@@ -4543,7 +4580,6 @@ pub(crate) fn compile_c(
         tmix(nil_t(&format!("{} (c)", mod_name_str(m))), iat),
         field(presetup, 1).clone(),
     );
-    let c_file = md::c_file(m.clone());
     let c_trace = slean_init::system::init::system::file_path::add_extension(
         c_file.clone(),
         &LString::new("trace"),

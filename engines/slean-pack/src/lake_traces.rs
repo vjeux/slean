@@ -129,10 +129,19 @@ pub fn slot_section() -> crate::write::Section {
 }
 
 /// spec 017 DEC-10: the optional sections a pack ends with, in this order, outside its content
-/// id: each written where the sections before it end and filled in place ([`fill_slot`]).
-pub const TRAILING: [SectionKind; 2] = [SectionKind::Ilean, SectionKind::LakeTraces];
+/// id: each written where the sections before it end.
+pub const TRAILING: [SectionKind; 3] = [
+    SectionKind::Ilean,
+    SectionKind::CText,
+    SectionKind::LakeTraces,
+];
 
-/// The raw pack `raw` written to `dst` with an empty section of each [`TRAILING`] kind it lacks
+/// The [`TRAILING`] sections filled in place ([`fill_slot`]), which a pack written to be filled has,
+/// empty ones included. A module's C is written with its pack: a pack without it has no section for
+/// it, and gets none behind the records it may already hold.
+pub const SLOTS: [SectionKind; 2] = [SectionKind::Ilean, SectionKind::LakeTraces];
+
+/// The raw pack `raw` written to `dst` with an empty section of each [`SLOTS`] kind it lacks
 /// (its slots), last: its directory longer by as many entries, which moves every section by the
 /// same multiple of [`SECTION_ALIGN`], their bytes and the content id unchanged (DEC-10 item 4).
 pub fn write_with_slots(raw: &[u8], dst: &Path) -> Result<(), String> {
@@ -147,7 +156,7 @@ pub fn write_with_slots(raw: &[u8], dst: &Path) -> Result<(), String> {
         .get(HEADER_LEN..dir_end)
         .ok_or_else(|| err(&"cut short"))?;
     let kind_of = |e: &[u8]| u16::from_le_bytes([e[0], e[1]]);
-    let missing: Vec<SectionKind> = TRAILING
+    let missing: Vec<SectionKind> = SLOTS
         .iter()
         .copied()
         .filter(|k| {
@@ -898,6 +907,56 @@ mod tests {
             slot_section(),
         ];
         crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0
+    }
+
+    /// spec 017 FR69: a module's C is between the two sections filled in place: Lake's records, filled
+    /// again and again after it, leave it as it is, and it is outside the content id. A pack that
+    /// holds records and no C, copied with its slots, gets no section for it (one after the records
+    /// would be written over them).
+    #[test]
+    fn a_module_s_c_is_between_the_sections_filled_in_place() {
+        let d = std::env::temp_dir().join(format!("slean-pack-c-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let pack = |name: &str, c: Option<&[u8]>| {
+            let table = |kind, bytes: &[u8]| crate::write::Section {
+                kind,
+                level: 0,
+                rows: 1,
+                bytes: bytes.to_vec(),
+            };
+            let mut sections = vec![
+                table(SectionKind::Str, &[7u8; 100]),
+                table(SectionKind::Ilean, b"ilean"),
+            ];
+            sections.extend(c.map(|c| crate::c_text::section(c).unwrap()));
+            sections.push(slot_section());
+            let bytes = crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0;
+            let path = d.join(name);
+            std::fs::write(&path, &bytes).unwrap();
+            (path, bytes[48..80].to_vec())
+        };
+        let ((with, id), (without, same_id)) =
+            (pack("A.slean", Some(b"int a;\n")), pack("B.slean", None));
+        assert_eq!(id, same_id);
+        let c = |p: &Path| crate::c_text::of(&crate::held::Held::Own(p.to_path_buf()));
+        for n in [1000, 3, 50] {
+            let records: Records = (0..n)
+                .map(|i| (format!("lib/lean/{i}.trace"), rec(&[i as u8; 40], (i, 0))))
+                .collect();
+            for p in [&with, &without] {
+                fill_pack(p, &records).unwrap();
+                assert_eq!(read_pack(p), Some(records.clone()));
+            }
+            assert_eq!(c(&with).as_deref(), Some(&b"int a;\n"[..]));
+            assert_eq!(c(&without), None);
+            let copy = d.join("C.slean");
+            write_with_slots(&std::fs::read(&without).unwrap(), &copy).unwrap();
+            assert_eq!(read_pack(&copy), Some(records));
+            assert_eq!(read_slot(&copy, SectionKind::CText), None);
+        }
+        assert_eq!(c(&d.join("none.slean")), None);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 017 DEC-10 item 4, FR60: a pack's slot is outside its content id, filled in place

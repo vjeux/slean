@@ -94,6 +94,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Set, a module's `lean` leaves in the module's cache directory what it read of its imports' state and the digest of what its importers can read of it (spec 043 FR13).",
     ),
     e(
+        "SLEAN_INTERNAL_C_IN_SLEAN",
+        "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).",
+    ),
+    e(
         "SLEAN_INTERNAL_NO_SESSION_SERVER",
         "Set for a `lean` that runs by itself what it would ask the session server for (spec 044 FR23): Lake's background save of a module's snapshot (spec 043 FR7), which must not hold up the build's runs, and a measurement of the path of a platform without the server.",
     ),

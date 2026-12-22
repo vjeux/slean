@@ -1846,7 +1846,7 @@ fn in_memory(len: usize) -> Result<Vec<u8>> {
 /// spec 017 FR67: [`decode`] of the compact pack `b` into `file` (new, opened to read and write,
 /// named by this process alone, and renamed into place only once the mapping given back is
 /// dropped), written through a shared mapping of it; with `slots`, laid out with an empty section
-/// of each [`crate::lake_traces::TRAILING`] kind it lacks, last, as
+/// of each [`crate::lake_traces::SLOTS`] kind it lacks, last, as
 /// [`crate::lake_traces::write_with_slots`] would rewrite it (DEC-10), so that a CDN object
 /// installs without a second copy of its raw pack. The raw pack, several times the compact one
 /// (Mathlib v4.37.0's 447 MB object: 2.65 GB), is the page cache's to write back and evict, not
@@ -1891,7 +1891,7 @@ impl Cut {
 
 /// [`decode_owned`] with the expression rows cut by `cut`, into the bytes `alloc` gives for the raw
 /// pack's length (zero: every byte of the raw pack is written); with `slots`, an empty section of
-/// each [`crate::lake_traces::TRAILING`] kind the pack lacks, last ([`decode_into_file`]).
+/// each [`crate::lake_traces::SLOTS`] kind the pack lacks, last ([`decode_into_file`]).
 fn decode_cut<O>(
     b: Backing,
     cut: Cut,
@@ -1912,7 +1912,7 @@ where
         lens.push(s.logical as usize);
     }
     // The slots after the sections, of no bytes: outside the content id (DEC-10).
-    let trailing: Vec<SectionKind> = crate::lake_traces::TRAILING
+    let trailing: Vec<SectionKind> = crate::lake_traces::SLOTS
         .iter()
         .copied()
         .filter(|k| slots && !pack.sections.iter().any(|s| s.kind == *k))

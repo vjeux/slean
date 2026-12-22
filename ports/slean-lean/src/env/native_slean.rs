@@ -255,31 +255,56 @@ pub fn add_proof_entries(entries: Vec<([u8; 32], Vec<u8>)>) {
         .extend(entries);
 }
 
-/// spec 017 FR62: the `.ilean` of each module this process elaborates and writes as a `.slean`, by
-/// the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores it in the module's
-/// `.slean`, not a file of its own): runs writing two packages' modules of one name at once each
-/// take their own (Lake's tests "identical providers", "similar providers").
-fn ileans() -> &'static crate::sync::Mutex<HashMap<String, Vec<u8>>> {
-    static E: crate::sync::OnceLock<crate::sync::Mutex<HashMap<String, Vec<u8>>>> =
-        crate::sync::OnceLock::new();
+/// spec 017 FR69: set (to `1`) by Lake for a module's `lean -o M.slean -c M.c`, whose C then goes into
+/// the `.slean`, Lake writing the file for a target that asks for it. A run anyone else asks for
+/// writes the file `-c` names.
+pub const C_IN_SLEAN: &str = "SLEAN_INTERNAL_C_IN_SLEAN";
+
+/// Whether Lake asked for that ([`C_IN_SLEAN`]) in the bound session's run (spec 044 FR8: a session's
+/// own variable first, as a Lake worker runs several modules' `lean` in one process).
+pub(crate) fn c_in_slean() -> bool {
+    match slean_rt::session::env_var(C_IN_SLEAN) {
+        Some(v) => v.is_some_and(|v| !v.is_empty()),
+        None => std::env::var_os(C_IN_SLEAN).is_some_and(|v| !v.is_empty()),
+    }
+}
+
+/// Which text of its own a module written as a `.slean` keeps there ([`put_text`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum ModuleText {
+    /// spec 017 FR62: its `.ilean`'s JSON.
+    Ilean,
+    /// spec 017 FR69: its C.
+    C,
+}
+
+type ModuleTexts = HashMap<(String, ModuleText), Vec<u8>>;
+
+/// spec 017 FR62, FR69: the `.ilean` and the C of each module this process elaborates and writes as
+/// a `.slean`, by the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores the first
+/// in the module's `.slean`, not in a file of its own, and Lake's runs the second, [`C_IN_SLEAN`]):
+/// runs writing two packages' modules of one name at once each take their own (Lake's tests
+/// "identical providers", "similar providers").
+fn texts() -> &'static crate::sync::Mutex<ModuleTexts> {
+    static E: crate::sync::OnceLock<crate::sync::Mutex<ModuleTexts>> = crate::sync::OnceLock::new();
     E.get_or_init(Default::default)
 }
 
-/// spec 017 FR62: the `.ilean` (its JSON) the module written as the `.slean` at `stem` (its path
-/// less the extension) stores.
-pub(crate) fn put_ilean(stem: &str, json: Vec<u8>) {
-    ileans()
+/// The text `kind` the module written as the `.slean` at `stem` (its path less the extension)
+/// stores.
+pub(crate) fn put_text(stem: &str, kind: ModuleText, text: Vec<u8>) {
+    texts()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(stem.to_owned(), json);
+        .insert((stem.to_owned(), kind), text);
 }
 
-/// The `.ilean` put for the `.slean` at `stem`, taken (`write_module_slean`).
-pub(crate) fn take_ilean(stem: &str) -> Option<Vec<u8>> {
-    ileans()
+/// The text put for the `.slean` at `stem`, taken (`write_module_slean`).
+pub(crate) fn take_text(stem: &str, kind: ModuleText) -> Option<Vec<u8>> {
+    texts()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .remove(stem)
+        .remove(&(stem.to_owned(), kind))
 }
 
 /// The proof-term cache entries added in the bound session, taken (`write_module_slean`).

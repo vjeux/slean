@@ -244,6 +244,12 @@ pub fn olean_forced() -> bool {
     slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
 }
 
+/// Whether `lean -o file` writes one `.slean` file, which holds the run's other outputs too: its
+/// `.ilean` (spec 017 FR62) and its C (FR69).
+pub(crate) fn writes_slean(file: &FilePath) -> bool {
+    file.to_string().as_str().ends_with(".slean") && !olean_forced()
+}
+
 /// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,
 /// `.ir.sig`, `.ir`) as one module pack at `target` (spec 017 DEC-9), written under a temporary
 /// name and renamed into place. The parts are saved to memory (slean-olean-abi's
@@ -330,9 +336,14 @@ fn pack_bytes(
             slean_pack::records::proof_cache_record(proofs),
         ));
     }
-    // spec 017 FR62: its `.ilean`, last of them (just before the `LakeTraces` slot).
-    if let Some(json) = crate::env::native_slean::take_ilean(stem) {
+    // spec 017 FR62, FR69: its `.ilean` and its C, last of them (just before the `LakeTraces`
+    // slot).
+    use crate::env::native_slean::{ModuleText, take_text};
+    if let Some(json) = take_text(stem, ModuleText::Ilean) {
         extra.push(slean_pack::ilean::module_section(&name, &json));
+    }
+    if let Some(c) = take_text(stem, ModuleText::C) {
+        extra.push(slean_pack::c_text::section(&c).map_err(|e| at(&e))?);
     }
     slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))
 }

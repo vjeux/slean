@@ -46,7 +46,6 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     let cut = |s: &str| -> String {
         s.replace(&*d, "<ws>")
             .lines()
-            .filter(|l| !c_only_run(l))
             .map(|l| match l.rfind(" (") {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
                     l[..i].to_string()
@@ -57,12 +56,6 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
             .join("\n")
     };
     (o.code, cut(&o.out), cut(&o.err))
-}
-
-/// Whether `l` is the verbose log line of a module's `lean` run for its C alone (spec 017 FR63: in
-/// native mode a module's build writes no C, which its `:c` compiles on its own).
-fn c_only_run(l: &str) -> bool {
-    l.contains("trace: .> ") && l.contains("/lean ") && l.contains(" -c ") && !l.contains(" -o ")
 }
 
 /// A verbose log line `l` of a module's object file built as one line: stock Lake's C compiler run
@@ -83,23 +76,17 @@ fn object_built(l: &str) -> Option<String> {
         .then(|| format!("trace: built {object}"))
 }
 
-/// A verbose log line `l` without its `lean` run's `-c FILE`, or its `leantar` run's `-i N FILE.c`
-/// (spec 017 FR63: a native module build has no C, nor does its archive).
+/// A verbose log line `l` without its `leantar` run's `-i N FILE.c` (spec 017 FR63: a native
+/// module build writes no `.c` file, and its archive has none).
 fn without_c_arg(l: &str) -> String {
-    let lean = l.contains("trace: .> ") && l.contains("/lean ");
-    let leantar = l.contains("trace: .> ") && l.contains("/leantar ");
-    if !(lean || leantar) {
+    if !(l.contains("trace: .> ") && l.contains("/leantar ")) {
         return l.to_string();
     }
     let words: Vec<&str> = l.split(' ').collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < words.len() {
-        if lean && words[i] == "-c" {
-            i += 2;
-            continue;
-        }
-        if leantar && words[i] == "-i" && words.get(i + 2).is_some_and(|f| f.ends_with(".c")) {
+        if words[i] == "-i" && words.get(i + 2).is_some_and(|f| f.ends_with(".c")) {
             i += 3;
             continue;
         }
@@ -6381,6 +6368,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
     );
+    // 106. A module runs once, whatever C or object of it a build asks for (spec 017 FR69): see
+    // [`modules_run_once`].
+    let once_wrong = modules_run_once(&scratch.join("once"), &lake, native_env[0])?;
+    step(
+        106,
+        "a module runs once, whatever C or object of it a build asks for, as stock Lake's (spec 017 FR69)",
+        once_wrong.is_empty(),
+        once_wrong.join("\n"),
+    );
     // 98. slean's entries in Lake's artifact cache are of its own build (spec 031 FR128): see
     // [`entries_of_their_builds`].
     let entries_wrong = entries_of_their_builds(&scratch.join("entries"), &lake, native_env[0])?;
@@ -7727,6 +7723,162 @@ fn turns_go_back(
                 break;
             }
             done.push(format!("{other} 7, {} 7 over {n} (refused)", order[tool]));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 106, the rest (spec 017 FR69): a `lean -c` nobody but its caller asked for writes the file it
+/// names, alone or beside a `-o` of either kind, runs the module once and writes stock Lean's C. What
+/// is wrong.
+fn c_by_hand(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    write(&scratch.join("lakefile.toml"), "name = \"w\"\n")?;
+    write(
+        &scratch.join("E.lean"),
+        "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"ran.txt\" .append\n  h.putStrLn \"ran\"\n\ndef e (n : Nat) : Nat := n * 2 + 7\n",
+    )?;
+    let mut runs = Vec::new();
+    for (side, output) in [
+        (REFERENCE, None),
+        (sysroot, None),
+        (sysroot, Some("E.olean")),
+        (sysroot, Some("E.slean")),
+    ] {
+        for f in ["ran.txt", "E.c"] {
+            let _ = std::fs::remove_file(scratch.join(f));
+        }
+        let mut args = vec!["env", "lean", "E.lean", "-c", "E.c"];
+        args.extend(output.iter().flat_map(|o| ["-o", *o]));
+        let o = run_in(scratch, lake, &args, &[side])?;
+        let ran = std::fs::read_to_string(scratch.join("ran.txt")).unwrap_or_default();
+        let c = std::fs::read_to_string(scratch.join("E.c")).ok();
+        let wrote = output.is_none_or(|o| scratch.join(o).is_file());
+        runs.push((args.join(" "), (o.code, ran.lines().count(), wrote, c)));
+    }
+    let stock = runs[0].1.clone();
+    Ok(runs
+        .into_iter()
+        .filter(|(_, r)| *r != stock || r.3.is_none())
+        .map(|(args, (code, ran, wrote, c))| {
+            format!(
+                "lake {args}: exit {code}, the module has run {ran} times, its -o written: {wrote}, its C {}",
+                match c {
+                    None => "not written",
+                    Some(c) if Some(&c) == stock.3.as_ref() => "stock's",
+                    Some(_) => "other than stock's",
+                }
+            )
+        })
+        .collect())
+}
+
+/// Step 106 (spec 017 FR69): a module runs once, whatever C or object of it a build asks for, and
+/// its C is stock Lake's. A module whose `#eval` appends a line to a file, and one that calls C code
+/// besides (whose objects are compiled from its C): every facet that gives C or an object, alone,
+/// together, and in later builds; then an edit. The exit codes, how often the module ran and its C
+/// file, as stock Lake's. What is wrong. Red first: a module kept as a `.slean` had no C, and its
+/// `:c` ran it again for it.
+fn modules_run_once(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let targets: &[(&str, bool, &[&[&str]])] = &[
+        ("its C", false, &[&["+E:c"]]),
+        ("its olean and its C", false, &[&["+E:olean", "+E:c"]]),
+        (
+            "the library, then its C twice",
+            false,
+            &[&["E"], &["+E:c"], &["+E:c"]],
+        ),
+        ("its object", false, &[&["+E:c.o"]]),
+        (
+            "its two objects, then its C",
+            false,
+            &[&["+E:c.o.export", "+E:c.o.noexport"], &["+E:c"]],
+        ),
+        ("a static library", false, &[&["E:static"]]),
+        ("a shared library", true, &[&["E:shared"]]),
+        ("its dynlib", true, &[&["+E:dynlib"]]),
+        ("a program", true, &[&["e"]]),
+        (
+            "all of them",
+            true,
+            &[&["+E:c", "+E:c.o", "E:static", "E:shared", "+E:dynlib", "e"]],
+        ),
+    ];
+    let mut wrong = c_by_hand(&scratch.join("by-hand"), lake, sysroot)?;
+    for calls_c in [false, true] {
+        let source = |value: u32| {
+            let c = if calls_c {
+                "\n@[extern \"e_of_c\"] opaque e.ofC (n : Nat) : Nat\n\ndef e.twice : Nat := e.ofC 2 + e.ofC 3\n"
+            } else {
+                ""
+            };
+            format!(
+                "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"ran.txt\" .append\n  h.putStrLn \"ran\"\n\ndef e (n : Nat) : Nat :=\n  let doubled := n * 2\n  doubled + {value}\n{c}"
+            )
+        };
+        for (what, links, builds) in targets {
+            // Nothing here defines what the C calls, so nothing with it links.
+            if calls_c && *links {
+                continue;
+            }
+            let mut sides = Vec::new();
+            let mut log = String::new();
+            for side in ["stock", "slean"] {
+                let d = scratch.join(side);
+                let _ = std::fs::remove_dir_all(&d);
+                write(
+                    &d.join("lakefile.toml"),
+                    "name = \"w\"\n\n[[lean_lib]]\nname = \"E\"\n\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
+                )?;
+                write(
+                    &d.join("Main.lean"),
+                    "import E\n\ndef main : IO Unit := IO.println s!\"{e 1}\"\n",
+                )?;
+                let env = if side == "stock" { REFERENCE } else { sysroot };
+                let mut seen = Vec::new();
+                let mut run = |targets: &[&str]| -> Result<(), String> {
+                    let args: Vec<&str> = ["build"].iter().chain(targets).copied().collect();
+                    let o = run_in(&d, lake, &args, &[env])?;
+                    let ran = std::fs::read_to_string(d.join("ran.txt")).unwrap_or_default();
+                    let c = targets
+                        .contains(&"+E:c")
+                        .then(|| std::fs::read_to_string(d.join(".lake/build/ir/E.c")).ok());
+                    seen.push((targets.join(" "), o.code, ran.lines().count(), c));
+                    if side == "slean" {
+                        log.push_str(&o.out);
+                        log.push_str(&o.err);
+                    }
+                    Ok(())
+                };
+                write(&d.join("E.lean"), &source(7))?;
+                for targets in *builds {
+                    run(targets)?;
+                }
+                write(&d.join("E.lean"), &source(8))?;
+                run(&["+E:c"])?;
+                sides.push(seen);
+            }
+            let (stock, slean) = (&sides[0], &sides[1]);
+            for (a, b) in stock.iter().zip(slean) {
+                if a != b {
+                    let differs = match (&a.3, &b.3) {
+                        (Some(a), Some(b)) if a != b => ", another C file",
+                        _ => "",
+                    };
+                    wrong.push(format!(
+                        "{what}{}: lake build {}: slean exits {} and the module has run {} times, stock Lake {} and {}{differs}",
+                        if calls_c { ", of a module that calls C" } else { "" },
+                        a.0, b.1, b.2, a.1, a.2
+                    ));
+                }
+            }
+            if stock != slean {
+                wrong.push(log);
+            }
         }
     }
     Ok(wrong)

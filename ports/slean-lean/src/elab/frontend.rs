@@ -949,6 +949,47 @@ pub fn run_frontend(
     incr_load_file_name_q: LOption<FilePath>,
     incr_header_save_file_name_q: LOption<FilePath>,
 ) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
+    run_frontend_with_c(
+        input,
+        opts,
+        file_name,
+        main_module_name,
+        trust_level,
+        olean_file_name_q,
+        ilean_file_name_q,
+        json_output,
+        error_on_kinds,
+        plugins,
+        print_stats,
+        setup_q,
+        incr_save_file_name_q,
+        incr_load_file_name_q,
+        incr_header_save_file_name_q,
+        false,
+    )
+}
+
+/// [`run_frontend`]; with `keep_c` (Lake's `lean -o M.slean -c M.c`, spec 017 FR69) the module's C
+/// goes into its `.slean`.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn run_frontend_with_c(
+    input: LString,
+    opts: lean_types::lean::data::options::Options,
+    file_name: LString,
+    main_module_name: Name,
+    trust_level: u32,
+    olean_file_name_q: LOption<FilePath>,
+    ilean_file_name_q: &LOption<FilePath>,
+    json_output: bool,
+    error_on_kinds: &LArray<Name>,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    print_stats: bool,
+    setup_q: LOption<lean_types::lean::setup::ModuleSetup>,
+    incr_save_file_name_q: LOption<FilePath>,
+    incr_load_file_name_q: LOption<FilePath>,
+    incr_header_save_file_name_q: LOption<FilePath>,
+    keep_c: bool,
+) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
     use slean_rt::containers::TreeMapExt;
     // spec 044 FR26: env-loader's lines about this session's import name its module
     crate::env::session_base::set_importer(crate::env::module_data::name_string(&main_module_name));
@@ -979,7 +1020,10 @@ pub fn run_frontend(
     };
     let end_pos = PosRaw::mk(Nat::small(input.as_str().len()));
     let input_ctx = crate::parser::safe::extension::ext_entries3::mk_input_context(
-        input, file_name, true, end_pos,
+        input,
+        file_name.clone(),
+        true,
+        end_pos,
     );
     let bool_value = || {
         crate::lean_globals::lean::data::kv_map::INST_VALUE_BOOL
@@ -1321,19 +1365,35 @@ pub fn run_frontend(
     };
     // spec 017 FR62: a module written as a `.slean` (not under `SLEAN_PACK=0`) keeps its
     // `.ilean` there, not in a file of its own.
-    let ilean_in_pack = ilean_json.is_some()
-        && olean_file_name_q.get().is_some_and(|f| {
-            f.to_string().as_str().ends_with(".slean") && !crate::env::module_data::olean_forced()
+    let slean_stem = olean_file_name_q
+        .get()
+        .filter(|f| crate::env::module_data::writes_slean(f))
+        .map(|f| {
+            std::path::Path::new(f.to_string().as_str())
+                .with_extension("")
+                .to_string_lossy()
+                .into_owned()
         });
-    if ilean_in_pack
-        && let Some((_, text)) = &ilean_json
-        && let Some(olean_file_name) = olean_file_name_q.get()
-    {
-        let stem = std::path::Path::new(olean_file_name.to_string().as_str())
-            .with_extension("")
-            .to_string_lossy()
-            .into_owned();
-        crate::env::native_slean::put_ilean(&stem, text.as_str().as_bytes().to_vec());
+    let ilean_in_pack = ilean_json.is_some() && slean_stem.is_some();
+    // spec 017 FR69: and its C. One that cannot be emitted fails the run where `lean -c` emits it,
+    // once the module's file is written.
+    let mut c_error = None;
+    if let Some(stem) = &slean_stem {
+        use crate::env::native_slean::{ModuleText, put_text};
+        if let Some((_, text)) = &ilean_json {
+            put_text(stem, ModuleText::Ilean, text.as_str().as_bytes().to_vec());
+        }
+        if keep_c {
+            match crate::meta_match::shell::c_of(
+                env.clone(),
+                main_module_name.clone(),
+                file_name.clone(),
+                &opts,
+            ) {
+                Ok(text) => put_text(stem, ModuleText::C, text.as_str().as_bytes().to_vec()),
+                Err(e) => c_error = Some(e),
+            }
+        }
     }
     if let Some(olean_file_name) = olean_file_name_q.get() {
         // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
@@ -1437,7 +1497,10 @@ pub fn run_frontend(
     }
     // no point in freeing the snapshot graph and all referenced data this close to process exit
     lean_types::externs::init::system::io::forget(snaps);
-    Ok(LOption::some(env))
+    match c_error {
+        Some(e) => Err(e),
+        None => Ok(LOption::some(env)),
+    }
 }
 
 mod code_quality {

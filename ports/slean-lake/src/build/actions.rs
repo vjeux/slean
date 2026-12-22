@@ -449,9 +449,10 @@ pub fn compile_lean_module(
             let opts = lean_options_to_options(sc.field(6).clone());
             bool_option(&opts, POSTPONE_COMPILE.get())
         };
-        // spec 017 FR63 (DEC-10 slice 3): in native mode a module's build writes no C; a target
-        // that compiles C has it written on its own (`build_c_only`).
-        if !postpone && !native {
+        // spec 017 FR69: in native mode `lean` keeps the C in the module's `.slean`
+        // (`C_IN_SLEAN`, below), and a target that asks for it has the file written from there
+        // (`module_imports::compile_c`).
+        if !postpone {
             out_arg(log, &mut args, 7, "-c")?;
         }
         out_arg(log, &mut args, 8, "-b")?;
@@ -478,6 +479,9 @@ pub fn compile_lean_module(
             let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
+            }
+            if native {
+                env.push((slean_lean::env::native_slean::C_IN_SLEAN, "1".into()));
             }
             // spec 031 FR105: the run records what it observes of the workspace, for the choice
             // to share the module with the package's other checkouts (a record left by an earlier

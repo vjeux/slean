@@ -110,6 +110,9 @@ pub enum SectionKind {
     /// spec 017 DEC-10, FR62: the `.ilean` files of the modules the pack holds ([`crate::ilean`]'s
     /// layout), before `LakeTraces`.
     Ilean = 23,
+    /// spec 017 FR69: the C of the module whose own pack this is ([`crate::c_text`]'s layout),
+    /// between `Ilean` and `LakeTraces`.
+    CText = 24,
 }
 
 impl SectionKind {
@@ -118,7 +121,10 @@ impl SectionKind {
     pub fn in_content_id(self) -> bool {
         !matches!(
             self,
-            SectionKind::ProofCache | SectionKind::LakeTraces | SectionKind::Ilean
+            SectionKind::ProofCache
+                | SectionKind::LakeTraces
+                | SectionKind::Ilean
+                | SectionKind::CText
         )
     }
 }

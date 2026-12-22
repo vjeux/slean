@@ -172,6 +172,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
         }
         for kind in [
             slean_pack::format::SectionKind::Ilean,
+            slean_pack::format::SectionKind::CText,
             slean_pack::format::SectionKind::LakeTraces,
         ] {
             if let Ok((sec, _)) = pack.section(kind) {
@@ -183,6 +184,9 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
                                 let _ = s.get(&k);
                             }
                         }
+                    }
+                    slean_pack::format::SectionKind::CText => {
+                        let _ = slean_pack::c_text::decode(sec);
                     }
                     _ => {
                         let _ = slean_pack::lake_traces::decode(sec);

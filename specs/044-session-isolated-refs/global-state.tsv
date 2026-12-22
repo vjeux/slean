@@ -84,7 +84,7 @@ slean-lean	env::fs_view::begin_import_in	READER	once	immutable	installs the read
 slean-lean	env::fs_view::pack_header	HEADERS	static	immutable	packs' headers by path, checked against the file's identity: the same headers whatever ran before
 slean-lean	env::lazy_import	PRISTINE_EXTS	atomic	immutable	the number of extensions when the pristine phase ended (spec 044 FR3), set once
 slean-lean	env::lazy_import	SESSION_MARKS	static	session-scoped	a SessionLocal: each session's lazy-import marks (FR3)
-slean-lean	env::native_slean::ileans	E	lock	process	the .ilean data of the modules the process writes, by main module (each run's own module)
+slean-lean	env::native_slean::texts	E	lock	process	the .ilean data and the C of the modules the process writes, by the path of the module's .slean (each run's own module)
 slean-lean	env::native_slean::read_package_held	ANY_PACK	once	immutable	whether some search-path directory has a package pack, read once
 slean-lean	env::pack_read	BUILD_HELPERS	atomic	process	how many helper threads build pack parts, the process's machinery
 slean-lean	env::pack_read	PRELOADED	lock	process	the headers whose imports the process built ahead, by header (spec 017 FR58)
