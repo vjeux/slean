@@ -2699,9 +2699,19 @@ pub fn retired_a_library() -> bool {
     RETIRED.load(std::sync::atomic::Ordering::Acquire)
 }
 
-/// At startup: notes the Lean library directories of `search_path` that have an ahead-of-time
-/// library (one `stat` each). Nothing is read or loaded unless modules from them are imported.
+/// spec 015 FR4, DEC-6: whether Lake builds a workspace's ahead-of-time library and anything loads
+/// it: only when asked for, with `SLEAN_AOT=1`.
+pub fn asked_for() -> bool {
+    std::env::var_os("SLEAN_AOT").is_some_and(|v| v == "1")
+}
+
+/// At startup, when asked for ([`asked_for`]): notes the Lean library directories of `search_path`
+/// that have an ahead-of-time library (one `stat` each). Nothing is read or loaded unless modules
+/// from them are imported.
 pub fn register(search_path: &[PathBuf]) {
+    if !asked_for() {
+        return;
+    }
     let dirs: Vec<LazyDir> = search_path
         .iter()
         .filter_map(|d| {
@@ -2728,8 +2738,11 @@ pub fn register(search_path: &[PathBuf]) {
 /// spec 015 FR4, spec 044 OQ1: notes, in a process running sessions, the Lean library directories
 /// of a session's search path (a module build's, in `lake build`'s own process, whose environment
 /// may lack them) that have an ahead-of-time library, beside those noted before, whose decisions
-/// and libraries stay.
+/// and libraries stay. None unless asked for ([`asked_for`]).
 pub fn note_search_path(search_path: &[PathBuf]) {
+    if !asked_for() {
+        return;
+    }
     let mut g = LAZY.lock().unwrap();
     let lazy = g.get_or_insert_with(Lazy::default);
     for d in search_path {
