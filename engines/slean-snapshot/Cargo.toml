@@ -1,6 +1,6 @@
 [package]
 name = "slean-snapshot"
-description = "The client of slean's proof-state snapshot RPC (spec 032) and `slean verify-batch`'s input handling (spec 033)"
+description = "The client of slean's proof-state snapshot RPC (spec 032)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

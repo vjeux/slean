@@ -6,8 +6,7 @@
 //! and elaborates its commands on that environment (`Lean.Elab.process`, the command loop `lean` runs
 //! after the header) on a task of Lean's thread pool. A file's verdict is the one `lean <file>` gives:
 //! its errors, and whether a declaration uses `sorry`; `--strict` adds the axioms and the kernel's
-//! check of everything the file declared (slean-lean's `env::claims`, FR12). The worker takes a list of
-//! files, checked in turn by one process, for the parent's second run of a file that crashed it.
+//! check of everything the file declared (slean-lean's `env::claims`, FR12).
 
 use lean_obj::{LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
@@ -15,7 +14,6 @@ use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
 use slean_base::sync::{Arc, Mutex, OnceLock};
-use slean_snapshot::batch::header_key;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Instant;
@@ -57,14 +55,8 @@ struct Snippet {
     code: String,
 }
 
-/// What the worker process runs: its files, its parallelism, and where its results go.
-struct Job {
-    snippets: Vec<Snippet>,
-    jobs: usize,
-    results: Vec<Option<Json>>,
-}
-
-static JOB: OnceLock<Mutex<Option<Job>>> = OnceLock::new();
+/// The worker process's file.
+static FILE: OnceLock<Snippet> = OnceLock::new();
 
 /// `--forbid-axioms`: a file whose declarations use an axiom beyond the standard ones is not `ok`.
 static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -76,11 +68,11 @@ static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// goes over it is stopped, and the file that took it there found as a crash's is (spec 033 FR11).
 static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
-/// Worker processes started (one for the batch, more after a crash or a limit).
+/// Worker processes started (one a file, and one more for a file that crashed it).
 static WORKERS: AtomicUsize = AtomicUsize::new(0);
 
 /// `--timeout-ms` in a worker, in ms (0: none): a file still running after it is interrupted in
-/// place (spec 033 FR7, [`watch_deadlines`]).
+/// place (spec 033 FR7, [`watch_deadline`]).
 static WORKER_TIMEOUT_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// How long after its wall-clock limit a file interrupted in place may take to stop (its
@@ -90,31 +82,31 @@ fn grace(timeout: std::time::Duration) -> std::time::Duration {
     (timeout / 4).max(std::time::Duration::from_secs(2))
 }
 
-/// A worker's running files: each one's index among the worker's files, when it started, its
-/// session (whose interruption stops its elaboration and its tasks), and whether it was
-/// interrupted for running past the limit (spec 033 FR7).
+/// A worker's file as it runs: when it started, its session (whose interruption stops its elaboration and
+/// its tasks), and whether it was interrupted for running past the limit (spec 033 FR7).
 struct Running {
-    files: Vec<(usize, Instant, Arc<slean_rt::session::Session>, bool)>,
+    started: Instant,
+    session: Arc<slean_rt::session::Session>,
+    late: bool,
 }
 
-static RUNNING: Mutex<Running> = Mutex::new(Running { files: Vec::new() });
+static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 
-/// spec 033 FR7: a worker's watch of its files' wall-clock limit: a file still running `timeout`
-/// after it started has its session interrupted (`IO.checkCanceled` true in its elaboration and
-/// its tasks), so that it stops at its next check and fails as a timeout, the worker going on with
-/// the other files.
-fn watch_deadlines(timeout: std::time::Duration) {
+/// spec 033 FR7: a worker's watch of its file's wall-clock limit: still running `timeout` after it started,
+/// the file has its session interrupted (`IO.checkCanceled` true in its elaboration and its tasks), so that
+/// it stops at its next check and fails as a timeout.
+fn watch_deadline(timeout: std::time::Duration) {
     let _ = std::thread::Builder::new()
-        .name("verify-batch-deadlines".into())
+        .name("verify-batch-deadline".into())
         .spawn(move || {
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(20));
                 let mut r = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-                for (_, started, session, late) in r.files.iter_mut() {
-                    if !*late && started.elapsed() >= timeout {
-                        session.interrupt();
-                        *late = true;
-                    }
+                if let Some(r) = r.as_mut().filter(|r| !r.late)
+                    && r.started.elapsed() >= timeout
+                {
+                    r.session.interrupt();
+                    r.late = true;
                 }
             }
         });
@@ -189,8 +181,8 @@ fn run(args: &[String]) -> Result<i32, String> {
     let started = Instant::now();
     let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
     let n = snippets.len();
-    let keys: Vec<String> = snippets.iter().map(|s| header_key(&s.code)).collect();
-    let groups = slean_snapshot::batch::group_by_key(&keys);
+    let headers: Vec<String> = snippets.iter().map(|s| imports_of(&s.code)).collect();
+    let groups: std::collections::HashSet<String> = headers.iter().cloned().collect();
     let results: Vec<Json> = if n == 0 {
         vec![]
     } else if worker {
@@ -203,12 +195,14 @@ fn run(args: &[String]) -> Result<i32, String> {
         // spec 033 FR7: the worker interrupts its own files past the limit.
         if let Some(t) = timeout {
             WORKER_TIMEOUT_MS.store(t.as_millis() as u64, Ordering::Relaxed);
-            watch_deadlines(t);
+            watch_deadline(t);
         }
-        run_here(snippets, jobs)?;
+        for s in snippets {
+            run_here(s)?;
+        }
         return Ok(0);
     } else {
-        run_alone_each(snippets, keys, jobs, timeout)?
+        run_alone_each(snippets, headers, jobs, timeout)?
     };
     let mut text = String::new();
     for r in &results {
@@ -297,8 +291,7 @@ fn run_alone_each(
                 let i = next.fetch_add(1, Ordering::Relaxed);
                 let Some(s) = files.get(i) else { return };
                 let place = gate.enter(&headers[i]);
-                let r = run_worker_process(std::slice::from_ref(s), 1, timeout, &place)
-                    .map(|r| r.into_iter().next().unwrap_or(Json::Null));
+                let r = run_alone(s, timeout, &place);
                 if tx.send((i, r)).is_err() {
                     return;
                 }
@@ -398,111 +391,52 @@ impl Drop for Place<'_> {
     }
 }
 
-/// Runs files in child processes (`slean verify-batch
-/// --worker`), so that a file that
-/// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
-/// reports each file as it starts and finishes; when it dies, the files it had not started run
-/// in a new worker, and the files it was running run one at a time in another, where the file
-/// running when it dies again fails with "the checker crashed" (spec 033 FR6). With a
-/// wall-clock limit, a file running past it stops its worker and fails as a timeout; the
-/// worker's other files run again (FR7).
-fn run_worker_process(
-    group: &[Snippet],
-    jobs: usize,
+/// Checks a file in a process of its own (`slean verify-batch --worker`), so that one that brings its process
+/// down (a stack overflow, an abort) takes no other file with it. A file its worker died on is run once
+/// more, in another; when that one dies too, it fails with "the checker crashed" (spec 033 FR6). With a
+/// wall-clock limit, a file running past it fails as a timeout (FR7).
+fn run_alone(
+    s: &Snippet,
     timeout: Option<std::time::Duration>,
     place: &Place<'_>,
-) -> Result<Vec<Json>, String> {
-    let n = group.len();
-    let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
-    let mut pending: Vec<usize> = (0..n).collect();
-    while !pending.is_empty() {
-        let files: Vec<&Snippet> = pending.iter().map(|&i| &group[i]).collect();
-        let run = run_worker_once(&files, jobs, timeout, place)?;
-        for (k, r) in &run.done {
-            results[pending[*k]] = Some(r.clone());
+) -> Result<Json, String> {
+    let mut again = true;
+    loop {
+        let run = run_worker(s, timeout, place)?;
+        if let Some(r) = run.done {
+            return Ok(r);
         }
-        for &k in &run.timed_out {
-            let i = pending[k];
-            results[i] = Some(timeout_failure(&group[i].id, timeout));
+        if run.timed_out {
+            return Ok(timeout_failure(&s.id, timeout));
         }
-        let left: Vec<usize> = (0..pending.len())
-            .filter(|k| !run.done.iter().any(|(d, _)| d == k) && !run.timed_out.contains(k))
-            .collect();
-        if left.is_empty() {
-            break;
+        // (one that died before it started the file, on the header or the runtime, would again)
+        if !(run.started && std::mem::take(&mut again)) {
+            return Ok(failure(&s.id, &run.crash_message(), 0.0));
         }
-        if run.killed {
-            // The worker was stopped for a timeout: its other files are not suspects.
-            pending = left.into_iter().map(|k| pending[k]).collect();
-            continue;
-        }
-        let suspects: Vec<usize> = left
-            .iter()
-            .copied()
-            .filter(|k| run.started.contains(k))
-            .collect();
-        if suspects.is_empty() && run.done.is_empty() {
-            // The worker died before starting a file (the header, the runtime): every file fails.
-            for &k in &left {
-                let s = &group[pending[k]];
-                results[pending[k]] = Some(failure(&s.id, &run.crash_message(), 0.0));
-            }
-            break;
-        }
-        // The suspects run one at a time in a worker (`--jobs 1`): when it dies, the one file it
-        // was running is the culprit, and the files after it run in the next worker. One
-        // import per crash, not one per suspect (a fast crash leaves every file the pool was
-        // running as a suspect).
-        let mut queue: Vec<usize> = suspects.iter().map(|&k| pending[k]).collect();
-        while !queue.is_empty() {
-            let files: Vec<&Snippet> = queue.iter().map(|&i| &group[i]).collect();
-            let one = run_worker_once(&files, 1, timeout, place)?;
-            for (q, r) in &one.done {
-                results[queue[*q]] = Some(r.clone());
-            }
-            for &q in &one.timed_out {
-                results[queue[q]] = Some(timeout_failure(&group[queue[q]].id, timeout));
-            }
-            let rest: Vec<usize> = (0..queue.len())
-                .filter(|q| !one.done.iter().any(|(d, _)| d == q) && !one.timed_out.contains(q))
-                .collect();
-            if rest.is_empty() {
-                break;
-            }
-            let culprits: Vec<usize> = if one.killed {
-                vec![]
-            } else {
-                rest.iter()
-                    .copied()
-                    .filter(|q| one.started.contains(q))
-                    .collect()
-            };
-            if culprits.is_empty() && !one.killed && one.done.is_empty() {
-                for &q in &rest {
-                    results[queue[q]] =
-                        Some(failure(&group[queue[q]].id, &one.crash_message(), 0.0));
-                }
-                break;
-            }
-            for &q in &culprits {
-                results[queue[q]] = Some(failure(&group[queue[q]].id, &one.crash_message(), 0.0));
-            }
-            queue = rest
-                .into_iter()
-                .filter(|q| !culprits.contains(q))
-                .map(|q| queue[q])
-                .collect();
-        }
-        pending = left
-            .into_iter()
-            .filter(|k| !suspects.contains(k))
-            .map(|k| pending[k])
-            .collect();
     }
-    Ok(results
-        .into_iter()
-        .map(|r| r.unwrap_or(Json::Null))
-        .collect())
+}
+
+/// What a file imports, as Lean's parser of headers reads it: files that import the same take the same
+/// memory for it ([`Gate`]), whatever their headers' spelling. Nothing else goes by it: a file's worker imports
+/// what the file itself says.
+fn imports_of(code: &str) -> String {
+    use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
+    let header = slean_lean::elab::parse_imports_fast::parse_imports_prime(
+        LString::new(code),
+        LString::new("<batch>"),
+    );
+    let Ok(header) = header else {
+        return String::new();
+    };
+    let name = |n: &Name| {
+        slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+    };
+    let mut key = format!("module: {}", header.is_module());
+    for i in header.imports().iter() {
+        let how = (i.import_all(), i.is_exported(), i.is_meta());
+        key.push_str(&format!("\n{} {how:?}", name(i.module()).as_str()));
+    }
+    key
 }
 
 fn timeout_failure(id: &Json, timeout: Option<std::time::Duration>) -> Json {
@@ -514,16 +448,15 @@ fn timeout_failure(id: &Json, timeout: Option<std::time::Duration>) -> Json {
     )
 }
 
-/// What one worker process reported before it exited.
+/// What a worker process reported before it exited.
 struct WorkerRun {
-    done: Vec<(usize, Json)>,
-    started: Vec<usize>,
-    /// Files still running past the wall-clock limit when the worker was stopped.
-    timed_out: Vec<usize>,
-    /// Whether the worker was stopped (for a timeout) rather than dying on its own.
-    killed: bool,
-    /// Whether the worker was stopped for going over `--memory-limit-mb` (a crash, as far as
-    /// finding the file that caused it goes).
+    /// The file's result.
+    done: Option<Json>,
+    /// Whether the file started: its header was imported.
+    started: bool,
+    /// Whether the worker was stopped with the file still running past the wall-clock limit.
+    timed_out: bool,
+    /// Whether the worker was stopped for going over `--memory-limit-mb`.
     over_memory: bool,
     status: std::process::ExitStatus,
     stderr: String,
@@ -551,11 +484,10 @@ impl WorkerRun {
     }
 }
 
-/// One worker process on `files`: its reports read as they come, and the worker stopped when a
-/// file runs past `timeout`.
-fn run_worker_once(
-    files: &[&Snippet],
-    jobs: usize,
+/// One worker process on the file `s`: its reports read as they come, and the worker stopped when the file
+/// runs past `timeout`.
+fn run_worker(
+    s: &Snippet,
     timeout: Option<std::time::Duration>,
     place: &Place<'_>,
 ) -> Result<WorkerRun, String> {
@@ -563,7 +495,7 @@ fn run_worker_once(
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     WORKERS.fetch_add(1, Ordering::Relaxed);
     let mut child = std::process::Command::new(exe)
-        .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
+        .args(["verify-batch", "--worker", "-"])
         .args(
             timeout
                 .map(|t| ["--timeout-ms".to_string(), t.as_millis().to_string()])
@@ -588,10 +520,8 @@ fn run_worker_once(
     let nonce = fresh_nonce();
     let mut input = json!({"nonce": nonce}).to_string();
     input.push('\n');
-    for s in files {
-        input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
-        input.push('\n');
-    }
+    input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
+    input.push('\n');
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
     let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
     let mut stderr_pipe = child.stderr.take().ok_or("worker stderr")?;
@@ -610,11 +540,10 @@ fn run_worker_once(
             }
         }
     });
-    let (mut done, mut started, mut timed_out, mut killed) = (vec![], vec![], vec![], false);
+    let (mut done, mut started, mut timed_out) = (None, None, false);
     let (mut over_memory, mut last_memory_check) = (false, Instant::now());
     // The worker's private memory once it imported its header (spec 033 FR11).
     let mut imported_kb = 0u64;
-    let mut running: Vec<(usize, Instant)> = vec![];
     loop {
         match rx.recv_timeout(std::time::Duration::from_millis(20)) {
             Ok(l) => {
@@ -624,51 +553,31 @@ fn run_worker_once(
                 if v.get("nonce").and_then(Json::as_str) != Some(nonce.as_str()) {
                     continue;
                 }
-                if let Some(i) = v.get("start").and_then(Json::as_u64) {
-                    started.push(i as usize);
-                    running.push((i as usize, Instant::now()));
+                if v.get("start").is_some() {
+                    started = Some(Instant::now());
                 } else if let Some(kb) = v.get("imported").and_then(Json::as_u64) {
                     imported_kb = kb;
                     place.imported(kb);
-                } else if v.get("stop").is_some() {
-                    // spec 033 FR7: a file interrupted past the limit whose tasks did not end
-                    // within the grace period: the worker stops itself, its other files not
-                    // suspects.
-                    killed = true;
-                } else if let (Some(i), Some(r)) =
-                    (v.get("done").and_then(Json::as_u64), v.get("result"))
-                {
-                    running.retain(|(k, _)| *k != i as usize);
-                    done.push((i as usize, r.clone()));
+                } else if let Some(r) = v.get("result") {
+                    done = Some(r.clone());
                 }
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
         }
-        // spec 033 FR7: the worker interrupts a file at the limit; one still running after the grace
-        // period (an elaboration that checks for no interrupt) stops the worker.
-        if let Some(t) = timeout
-            && !killed
-        {
-            let late: Vec<usize> = running
-                .iter()
-                .filter(|(_, s)| s.elapsed() >= t + grace(t))
-                .map(|(k, _)| *k)
-                .collect();
-            if !late.is_empty() {
-                let _ = child.kill();
-                killed = true;
-                timed_out = late;
-            }
+        // The file still runs (a header's import, which is no file's own time and memory, is left out).
+        let Some(started) = started.filter(|_| done.is_none() && !timed_out && !over_memory) else {
+            continue;
+        };
+        // spec 033 FR7: the worker interrupts its file at the limit; one still running after the grace
+        // period (an elaboration that checks for no interrupt) has the worker stopped.
+        if timeout.is_some_and(|t| started.elapsed() >= t + grace(t)) {
+            let _ = child.kill();
+            timed_out = true;
+            continue;
         }
         let limit_kb = MEMORY_LIMIT_KB.load(Ordering::Relaxed);
-        // (while files run: a header's import, which no file's memory is, is left out)
-        if limit_kb > 0
-            && !killed
-            && !over_memory
-            && !running.is_empty()
-            && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY
-        {
+        if limit_kb > 0 && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY {
             last_memory_check = Instant::now();
             if anon_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
                 let _ = child.kill();
@@ -680,13 +589,10 @@ fn run_worker_once(
     let _ = writer.join();
     let _ = stdout_reader.join();
     let stderr = stderr_reader.join().unwrap_or_default();
-    // A file that finished as the worker was stopped is done, not late.
-    timed_out.retain(|k| !done.iter().any(|(d, _)| d == k));
     Ok(WorkerRun {
         done,
-        started,
+        started: started.is_some(),
         timed_out,
-        killed,
         over_memory,
         status,
         stderr,
@@ -733,17 +639,12 @@ fn emit(v: &Json) {
     let _ = out.flush();
 }
 
-/// Runs one header group in this process: Lean starts as the `lean` executable does, imports the
-/// header once and elaborates the files on the pool.
-fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
-    // spec 011 FR32: every header group's import in this process
-    slean_olean_abi::reader::share_regions();
-    let n = snippets.len();
-    let _ = JOB.set(Mutex::new(Some(Job {
-        snippets,
-        jobs,
-        results: (0..n).map(|_| None).collect(),
-    })));
+/// Runs the worker's file in this process: Lean starts as the `lean` executable does, imports the file's header
+/// and elaborates the file on the pool.
+fn run_here(snippet: Snippet) -> Result<(), String> {
+    if FILE.set(snippet).is_err() {
+        return Err("a worker checks one file".into());
+    }
     slean_frontend::set_up();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     crate::aot::load_from_env();
@@ -755,18 +656,10 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
     let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
     let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
     let code = lean_obj::lean_main::run_lean_main_with_args(cargs, init, worker_main);
-    let job = JOB
-        .get()
-        .and_then(|j| j.lock().ok()?.take())
-        .ok_or("the worker lost its results")?;
-    if code != 0 {
-        return Err(format!("the worker exited with {code}"));
+    match code {
+        0 => Ok(()),
+        _ => Err(format!("the worker exited with {code}")),
     }
-    Ok(job
-        .results
-        .into_iter()
-        .map(|r| r.unwrap_or(Json::Null))
-        .collect())
 }
 
 /// What `lean_main` does before option processing (src/util/shell.cpp): Lean's runtime and
@@ -829,14 +722,9 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
     })
 }
 
-/// The worker's Lean `main`: each group's header imported once, its files elaborated on the pool.
+/// The worker's Lean `main`: its file's header imported, the file elaborated on the pool.
 fn worker_main(_args: Obj) -> Result<Obj, Obj> {
-    let (snippets, jobs) = {
-        let mut job = JOB.get().expect("set").lock().expect("job");
-        let job = job.as_mut().expect("job");
-        (std::mem::take(&mut job.snippets), job.jobs)
-    };
-    let n = snippets.len();
+    let s = FILE.get().expect("set");
     // The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
     // asynchronous elaboration of proofs.
     let bool_value = || {
@@ -862,99 +750,43 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
             .clone(),
         lean_types::Boxed::new(true),
     );
-    // the files by header, in the order of their groups' first files
-    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
-    for (i, s) in snippets.iter().enumerate() {
-        let k = header_key(&s.code);
-        match groups.iter_mut().find(|(g, _)| *g == k) {
-            Some((_, idx)) => idx.push(i),
-            None => groups.push((k, vec![i])),
+    let env = match import_header(&s.code, &opts) {
+        Ok(env) => env,
+        Err(e) => {
+            emit(&json!({"result": failure(&s.id, &e, 0.0)}));
+            return Ok(Obj::boxed(0));
         }
+    };
+    // spec 033 FR11: what the header's import took, which the memory limit leaves out (a pack's modules
+    // are built in the worker's own memory, not mapped).
+    if let Some(kb) = anon_kb(std::process::id()) {
+        emit(&json!({"imported": kb}));
     }
-    let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
-    let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
-    for (_, idx) in groups {
-        let group: Vec<Snippet> = idx
-            .iter()
-            .map(|&i| snippets[i].take().expect("once"))
-            .collect();
-        match import_header(&group[0].code, &opts) {
-            Err(e) => {
-                for (s, &i) in group.iter().zip(&idx) {
-                    let r = failure(&s.id, &e, 0.0);
-                    emit(&json!({"done": i, "result": r}));
-                    results[i] = Some(r);
-                }
-            }
-            // spec 011 FR32, spec 033 FR2: a header whose imports lack a module whose initializers
-            // ran in this worker (an earlier group's) would see what they did to process-wide
-            // state: this worker stops, and its parent checks the files it did not start, this
-            // group's first, in a new one.
-            Ok(env)
-                if slean_lean::compiler_ir::compiler::init_attr::foreign_inits_of(&env)
-                    .is_some() =>
-            {
-                break;
-            }
-            Ok(env) => {
-                // spec 033 FR11: what the header's import took, which the memory limit leaves
-                // out (a pack's modules are built in the worker's own memory, not mapped).
-                if let Some(kb) = anon_kb(std::process::id()) {
-                    emit(&json!({"imported": kb}));
-                }
-                let m = group.len();
-                let work = Arc::new(Work {
-                    snippets: group,
-                    ids: idx.clone(),
-                    env: Shared::new(env),
-                    opts: Shared::new(opts.clone()),
-                    next: AtomicUsize::new(0),
-                    results: Mutex::new((0..m).map(|_| None).collect()),
-                });
-                let tasks: Vec<lean_types::Task<Obj>> = (0..jobs.min(m))
-                    .map(|_| {
-                        let w = work.clone();
-                        let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
-                            w.drain();
-                            lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-                        });
-                        let t = slean_init::system::init::system::io::io_as_task(
-                            act.into_obj(),
-                            Nat::small(PRIO_MAX),
-                        );
-                        lean_types::Task::from_obj(t.into_obj())
-                    })
-                    .collect();
-                for t in &tasks {
-                    t.get();
-                }
-                let r = std::mem::take(&mut *work.results.lock().expect("results"));
-                for (r, &i) in r.into_iter().zip(&idx) {
-                    results[i] = r;
-                }
-            }
-        }
-    }
-    if let Some(job) = JOB.get().expect("set").lock().expect("job").as_mut() {
-        job.results = results;
-    }
+    let work = Work {
+        env: Shared::new(env),
+        opts: Shared::new(opts),
+    };
+    let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+        work.run(s);
+        lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+    });
+    let task =
+        slean_init::system::init::system::io::io_as_task(act.into_obj(), Nat::small(PRIO_MAX));
+    lean_types::Task::<Obj>::from_obj(task.into_obj()).get();
     Ok(Obj::boxed(0))
 }
 
-/// `Task.Priority.max`: the files run on the pool's threads, which live on.
+/// `Task.Priority.max`: the file runs on one of the pool's threads.
 const PRIO_MAX: usize = 8;
 
-/// The group's header imported (`processHeaderCore`, as `lean` does for a file).
+/// The header of the file `code` imported (`processHeaderCore`, as `lean` does).
 fn import_header(
     code: &str,
     opts: &lean_types::lean::data::options::Options,
 ) -> Result<lean_types::lean::environment::LeanEnvironment, String> {
-    // Each import clears the flag a cold process sets once at start, whether it succeeds or not
-    // (`withImporting`): set again for every group's header.
-    slean_lean::data::util::importing_flag::enable_initializers_execution();
     let split = split_header(code, "<batch>")?;
     let imports = slean_lean::elab::import::header_to_imports(split.header.clone(), true);
-    let is_module = header_key(code).starts_with("module");
+    let is_module = slean_lean::elab::import::header_is_module(&split.header);
     let r = slean_lean::elab::import::process_header_core(
         slean_lean::elab::import::header_start_pos(&split.header),
         imports,
@@ -985,89 +817,66 @@ fn import_header(
     if !errors.is_empty() {
         return Err(format!("header: {}", errors.join("; ")));
     }
-    // and for the files' commands, which may import too (`#eval` of `importModules`)
+    // An import clears the flag that a process sets once at its start (`withImporting`): set again for the
+    // file's commands, which may import too (`#eval` of `importModules`).
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     Ok(env)
 }
 
-/// The files of a group, handed out in order to the pool's tasks.
+/// What the worker's file is elaborated on.
 struct Work {
-    snippets: Vec<Snippet>,
-    /// Each file's index among the worker's files (what its reports name).
-    ids: Vec<usize>,
     env: Shared<lean_types::lean::environment::LeanEnvironment>,
     opts: Shared<lean_types::lean::data::options::Options>,
-    next: AtomicUsize,
-    results: Mutex<Vec<Option<Json>>>,
 }
 
 impl Work {
-    fn drain(&self) {
-        loop {
-            let i = self.next.fetch_add(1, Ordering::Relaxed);
-            let Some(s) = self.snippets.get(i) else {
-                return;
-            };
-            emit(&json!({"start": self.ids[i]}));
-            // spec 033 FR7: each file in a session of its own, which the worker's watch interrupts
-            // (with the tasks the file starts) once it runs past the limit.
-            let session = slean_rt::session::Session::new();
-            let started = Instant::now();
-            RUNNING
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .files
-                .push((self.ids[i], started, session.clone(), false));
-            // spec 006 FR13: each file in its own elaboration session, so that it starts with none
-            // of the last file's memos on this thread.
-            let r = session
-                .run(|| {
-                    // (the batch elaboration's flags are the session's own: spec 017 FR48's hits
-                    // and stores, spec 023 FR8's elided info trees, as in the worker's own)
-                    let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
-                    slean_lean::session::ElabSession::run(|| self.check(i, s))
-                })
-                .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
-            let late = {
-                let mut running = RUNNING.lock().unwrap_or_else(|e| e.into_inner());
-                let at = running.files.iter().position(|f| f.0 == self.ids[i]);
-                at.is_some_and(|k| running.files.remove(k).3)
-            };
-            let r = if late {
-                let timeout =
-                    std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
-                let r = timeout_failure(&s.id, Some(timeout));
-                // Its tasks, interrupted with it, end before the worker goes on; one that does
-                // not stops the worker (a late task's writes are no other file's).
-                if !session.wait_idle(Some(grace(timeout))) {
-                    emit(&json!({"done": self.ids[i], "result": r}));
-                    emit(&json!({"stop": true}));
-                    std::process::exit(0);
-                }
-                r
-            } else if let Some(code) = session.exit_code() {
-                // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails
-                // as a crash, its session ended and the worker going on.
-                failure(
-                    &s.id,
-                    &format!("the checker crashed on this file (exit status: {code})"),
-                    ms(started),
-                )
-            } else {
-                r
-            };
-            // spec 044 FR39: what the file's tasks still do is no other file's
-            session.end();
-            emit(&json!({"done": self.ids[i], "result": r}));
-            self.results.lock().expect("results")[i] = Some(r);
-        }
+    /// Checks the file and reports its result.
+    fn run(&self, s: &Snippet) {
+        emit(&json!({"start": true}));
+        // spec 033 FR7: the file in a session of its own, which the worker's watch interrupts (with the tasks
+        // the file starts) once it runs past the limit.
+        let session = slean_rt::session::Session::new();
+        let started = Instant::now();
+        *RUNNING.lock().unwrap_or_else(|e| e.into_inner()) = Some(Running {
+            started,
+            session: session.clone(),
+            late: false,
+        });
+        // spec 006 FR13: in an elaboration session, as every file.
+        let r = session
+            .run(|| {
+                // (the batch elaboration's flags are the session's own: spec 017 FR48's hits
+                // and stores, spec 023 FR8's elided info trees, as in the worker's own)
+                let _batch = slean_lean::elab::info_tree::batch::enter_batch(false, true);
+                slean_lean::session::ElabSession::run(|| self.check(s))
+            })
+            .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+        let running = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take();
+        let r = if running.is_some_and(|r| r.late) {
+            let timeout =
+                std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
+            emit(&json!({"result": timeout_failure(&s.id, Some(timeout))}));
+            // Its tasks, interrupted with it, may go on: the worker ends without them.
+            std::process::exit(0);
+        } else if let Some(code) = session.exit_code() {
+            // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails as a crash.
+            failure(
+                &s.id,
+                &format!("the checker crashed on this file (exit status: {code})"),
+                ms(started),
+            )
+        } else {
+            r
+        };
+        session.end();
+        emit(&json!({"result": r}));
     }
 
     /// One file's commands elaborated on the imported environment (`Lean.Elab.process`).
-    fn check(&self, i: usize, s: &Snippet) -> Json {
+    fn check(&self, s: &Snippet) -> Json {
         let started = Instant::now();
-        let file_name = format!("<file {i}>");
-        let split = match split_header(&s.code, &file_name) {
+        let file_name = "<file 0>";
+        let split = match split_header(&s.code, file_name) {
             Ok(x) => x,
             Err(e) => return failure(&s.id, &e, ms(started)),
         };
@@ -1079,7 +888,7 @@ impl Work {
             LString::new(body),
             self.env.get().clone(),
             self.opts.get().clone(),
-            LOption::some(LString::new(&file_name)),
+            LOption::some(LString::new(file_name)),
         );
         let (env_after, msgs) = match r {
             Ok(p) => (p.fst().clone(), p.snd().clone()),
@@ -1182,4 +991,24 @@ fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) 
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 033 FR2: files with the same imports share a measure of their memory, whatever their headers'
+    /// spelling; a comment hides no import and no `module` on its line.
+    #[test]
+    fn files_that_import_the_same_have_one_key() {
+        let a = imports_of("import Mathlib\nimport Std\n\ntheorem t : True := trivial\n");
+        let same = "/- a comment\n  more -/ import Mathlib\n-- note\nimport  Std\ndef x := 1\n";
+        assert_eq!(a, imports_of(same));
+        assert_ne!(a, imports_of("import Std\nimport Mathlib\n"));
+        assert_ne!(a, imports_of("theorem t : True := trivial"));
+        let commented = |rest: &str| imports_of(&format!("/- a comment -/ {rest}"));
+        assert_ne!(commented("import A\n"), commented("import B\n"));
+        assert_eq!(commented("import A\n"), imports_of("import A\n"));
+        assert_ne!(commented("module\nimport A\n"), commented("import A\n"));
+    }
 }

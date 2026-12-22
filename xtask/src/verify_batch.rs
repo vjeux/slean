@@ -472,6 +472,60 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("2 worker(s)"),
         format!("{ires:?} {ierr}"),
     );
+    // FR2: a file's header is what Lean's parser reads of it, whatever is on its lines beside it. The checker
+    // read it line by line: a file that began with a comment and `module` was no module to it, saw the
+    // values that a module keeps to itself, and was `ok` where `lean` refuses it.
+    let mdir = dir.join("headers");
+    let mpkg = mdir.join("pkg");
+    std::fs::create_dir_all(&mpkg).map_err(|e| e.to_string())?;
+    let kept = "module\n\npublic def kept : Nat := 5\n";
+    std::fs::write(mpkg.join("Kept.lean"), kept).map_err(|e| e.to_string())?;
+    let o = std::process::Command::new(&slean)
+        .args(["Kept.lean", "-o", "Kept.olean"])
+        .current_dir(&mpkg)
+        .env("LEAN_PATH", &mpkg)
+        .env_remove("LEAN_SYSROOT")
+        .output()
+        .map_err(|e| format!("{}: {e}", slean.display()))?;
+    if !o.status.success() {
+        let said = String::from_utf8_lossy(&o.stdout).into_owned();
+        return Err(format!("compiling Kept.lean: {said}"));
+    }
+    let body = "import Kept\n\ntheorem t : kept = 5 := rfl\n";
+    let headers = [
+        ("module", format!("module\n{body}"), false),
+        (
+            "comment_module",
+            format!("/- a comment -/ module\n{body}"),
+            false,
+        ),
+        ("no_module", body.to_string(), true),
+        ("comment_import", format!("/- a comment -/ {body}"), true),
+    ];
+    let files: Vec<(String, String)> = headers
+        .iter()
+        .map(|(id, code, _)| (id.to_string(), code.clone()))
+        .collect();
+    let lean = slean.with_file_name("lean");
+    let mut alone = Vec::new();
+    for (id, code) in &files {
+        let f = mdir.join(format!("{id}.lean"));
+        std::fs::write(&f, code).map_err(|e| e.to_string())?;
+        let log = f.with_extension("out");
+        let (out, _) = run_lean(&lean, &f, Some(&mpkg.to_string_lossy()), &log)?;
+        let said = parse_lean_output(&out, &format!("{id}.lean"));
+        alone.push(!Verdict::of_lean(&said).error);
+    }
+    let (mres, _, merr) = run_batch(&slean, &mdir, &files, &[], Some(&mpkg.to_string_lossy()))?;
+    check(
+        "a file's header is what `lean` reads, whatever is on its lines beside it".into(),
+        mres.len() == headers.len()
+            && mres
+                .iter()
+                .zip(headers.iter().zip(&alone))
+                .all(|(r, ((_, _, ok), alone))| r["ok"] == *ok && ok == alone),
+        format!("{mres:?} alone {alone:?} {merr}"),
+    );
     // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
     // others run again.
     let mdir = dir.join("memory");
