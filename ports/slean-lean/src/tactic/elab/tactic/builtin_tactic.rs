@@ -22,7 +22,7 @@ use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic::names;
 use crate::tactic::runtime::{TacticOps, TacticResult};
 use crate::tactic::syntax;
-use lean_obj::{LArray, LeanStatic};
+use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::expr::{Expr, ExprApi, MVarId};
@@ -100,33 +100,38 @@ pub fn eval_done(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `getOptRotation stx`: 1 when absent, else the numeral.
-fn get_opt_rotation(stx: &Syntax) -> usize {
+fn get_opt_rotation(stx: &Syntax) -> Nat {
     if syntax::is_none(stx) {
-        1
+        Nat::small(1)
     } else {
         calls::syntax_to_nat(&syntax::arg(stx, 0))
     }
 }
 
+/// `n % len` for a length.
+fn modulo_len(n: &Nat, len: usize) -> usize {
+    n.modulo(&Nat::small(len)).saturating_usize()
+}
+
 /// `List.rotateLeft xs n`.
-fn rotate_left(xs: Vec<MVarId>, n: usize) -> Vec<MVarId> {
+fn rotate_left(xs: Vec<MVarId>, n: &Nat) -> Vec<MVarId> {
     let len = xs.len();
     if len <= 1 {
         return xs;
     }
-    let n = n % len;
+    let n = modulo_len(n, len);
     let mut v = xs[n..].to_vec();
     v.extend_from_slice(&xs[..n]);
     v
 }
 
 /// `List.rotateRight xs n`.
-fn rotate_right(xs: Vec<MVarId>, n: usize) -> Vec<MVarId> {
+fn rotate_right(xs: Vec<MVarId>, n: &Nat) -> Vec<MVarId> {
     let len = xs.len();
     if len <= 1 {
         return xs;
     }
-    let n = len - n % len;
+    let n = len - modulo_len(n, len);
     let mut v = xs[n..].to_vec();
     v.extend_from_slice(&xs[..n]);
     v
@@ -148,7 +153,7 @@ pub fn eval_rotate_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let new = if gs.len() <= 1 {
         goals
     } else {
-        List::from_vec(rotate_left(gs, n))
+        List::from_vec(rotate_left(gs, &n))
     };
     t.set_goals(new);
     Ok(())
@@ -170,7 +175,7 @@ pub fn eval_rotate_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let new = if gs.len() <= 1 {
         goals
     } else {
-        List::from_vec(rotate_right(gs, n))
+        List::from_vec(rotate_right(gs, &n))
     };
     t.set_goals(new);
     Ok(())
@@ -2693,7 +2698,7 @@ pub mod exports {
 
     pub fn get_opt_rotation(stx: &Syntax) -> lean_obj::Nat {
         crate::tactic::init_ports();
-        lean_obj::Nat::small(super::get_opt_rotation(stx))
+        super::get_opt_rotation(stx)
     }
 
     pub fn first_loop(

@@ -41,11 +41,11 @@ fn grind_core<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut CoreM<'a> {
 }
 
 /// `grind.unusedLemmaThreshold`.
-fn unused_lemma_threshold(opts: &lean_types::lean::data::options::Options) -> usize {
-    let (name, default) = crate::core::rt::imports::nat_option(
+fn unused_lemma_threshold(opts: &lean_types::lean::data::options::Options) -> Nat {
+    crate::core::rt::options::nat_of(
+        opts,
         crate::lean_globals::lean::meta::tactic::grind::types::UNUSED_LEMMA_THRESHOLD.get(),
-    );
-    crate::core::rt::options::get_nat(opts, &name, default)
+    )
 }
 
 /// `collectUsedOrigins e map` (private): the origins (by key, as `Origin`'s `BEq`) of the theorem
@@ -110,13 +110,12 @@ pub fn check_unused_activations(
 ) -> Res<()> {
     let opts = grind_core(m).ctx().to_cold().options().clone();
     let threshold = unused_lemma_threshold(&opts);
-    if threshold == 0 {
+    if threshold.is_zero() {
         return Ok(());
     }
     let proof = crate::grind::handles::instantiate_mvars(grind_meta(m), Expr::mvar(mvar_id));
     let map = m.inner().with_state(|s| s.instance_map().clone());
     let used = collect_used_origins(&proof, &map);
-    let threshold = Nat::small(threshold);
     let entries: Vec<(Origin, Nat)> =
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Origin, Nat>::cast_ref(
             counters.thm(),
@@ -214,7 +213,7 @@ pub fn run_at_goal(
 /// `grind.unusedLemmaThreshold`), its result, and the unused-activations warning on success.
 pub fn main(m: &mut MetaM<'_>, mvar_id: MVarId, params: Params) -> Res<GrindResult> {
     let opts = m.inner().ctx().to_cold().options().clone();
-    let params = if unused_lemma_threshold(&opts) > 0 {
+    let params = if !unused_lemma_threshold(&opts).is_zero() {
         let config = params.config().clone().with_mark_instances(true);
         params.with_config(config)
     } else {

@@ -279,12 +279,7 @@ pub(super) fn decode_key(
         }
         KeyView::Lit { a0 } => match a0.view() {
             lean_types::lean::expr::LiteralView::NatVal { val } => {
-                let v = match val.to_u64() {
-                    Some(v) => slean_term::BigUint::from(v),
-                    None => slean_term::BigUint::parse_bytes(val.to_string().as_bytes(), 10)
-                        .unwrap_or_default(),
-                };
-                Key::Lit(LitKey::Nat(v))
+                Key::Lit(LitKey::Nat(super::big_uint(val)))
             }
             lean_types::lean::expr::LiteralView::StrVal { val } => {
                 Key::Lit(LitKey::Str(chk.st.intern_str(val.as_str())))
@@ -319,7 +314,7 @@ fn decode_entry(
     InstanceEntry {
         name,
         num_levels,
-        priority: e.priority().to_u64().unwrap_or(u64::MAX) as u32,
+        priority: super::priority(e.priority()),
         synth_order: e
             .synth_order()
             .iter()
@@ -1636,19 +1631,14 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     }
     let (canon_name, canon_default) = crate::meta::imports::canon_instances_option();
     let canon = crate::data::data::options::get_bool(opts, &canon_name, canon_default);
-    let (name, default) = crate::meta::imports::synth_instance_max_size_option();
-    let max_size = crate::data::data::options::get_nat(opts, &name, default as u64)
-        .to_u64()
-        .map_or(usize::MAX, |v| v as usize);
-    let (hb_name, hb_default) = crate::meta::imports::synth_instance_max_heartbeats_option();
-    let hb = crate::data::data::options::get_nat(opts, &hb_name, hb_default as u64)
-        .to_u64()
-        .unwrap_or(u64::MAX);
+    use crate::core::rt::options::nat_of;
+    let max_size = nat_of(opts, crate::meta::imports::synth_instance_max_size_option());
+    let hb = crate::meta::synth_instance::get_max_heartbeats(opts);
     let r = SynthOptions {
         canon,
-        max_size,
+        max_size: max_size.saturating_usize(),
         // `0` in Lean means unlimited heartbeats; all budgets run natively (FR39).
-        max_heartbeats: Some(hb.saturating_mul(1000)),
+        max_heartbeats: Some(hb.to_u64().unwrap_or(u64::MAX)),
     };
     LAST.with_fresh(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
     r
@@ -2073,10 +2063,18 @@ pub(crate) fn record_search_deps(
         names.push(crate::meta::imports::canon_instances_option().0);
     }
     if read(Read::MaxSize) {
-        names.push(crate::meta::imports::synth_instance_max_size_option().0);
+        names.push(
+            crate::meta::imports::synth_instance_max_size_option()
+                .name()
+                .clone(),
+        );
     }
     if read(Read::MaxSynthPendingDepth) {
-        names.push(crate::meta::imports::max_synth_pending_depth_option().0);
+        names.push(
+            crate::meta::imports::max_synth_pending_depth_option()
+                .name()
+                .clone(),
+        );
     }
     if read(Read::ExponentiationThreshold) {
         names.push(N_EXPONENTIATION_THRESHOLD.get().clone());
@@ -2204,7 +2202,7 @@ fn lean_cache_find(
     let env = l.env.clone();
     let with_depth = |k: lean_types::lean::meta::basic::SynthInstanceCacheKey| {
         k.with_synth_pending_depth(lean_obj::Nat::from_u64(depth as u64))
-            .with_max_result_size(lean_obj::Nat::small(max))
+            .with_max_result_size(lean_obj::Nat::from_u64(max as u64))
     };
     let raw_key = raw_ty.map(|(t, local_insts)| {
         with_depth(
@@ -2386,10 +2384,18 @@ fn nested_deps(
         names.push(crate::meta::imports::canon_instances_option().0);
     }
     if read(Read::MaxSize) {
-        names.push(crate::meta::imports::synth_instance_max_size_option().0);
+        names.push(
+            crate::meta::imports::synth_instance_max_size_option()
+                .name()
+                .clone(),
+        );
     }
     if read(Read::MaxSynthPendingDepth) {
-        names.push(crate::meta::imports::max_synth_pending_depth_option().0);
+        names.push(
+            crate::meta::imports::max_synth_pending_depth_option()
+                .name()
+                .clone(),
+        );
     }
     if read(Read::ExponentiationThreshold) {
         names.push(N_EXPONENTIATION_THRESHOLD.get().clone());
@@ -2427,9 +2433,9 @@ fn deps_reads(extra: &mut Vec<Name>, deps: &lean_types::lean::core_m::RecordedDe
     for n in deps.options().iter() {
         let bit = if *n == crate::meta::imports::canon_instances_option().0 {
             Read::CanonInstances
-        } else if *n == crate::meta::imports::synth_instance_max_size_option().0 {
+        } else if n == crate::meta::imports::synth_instance_max_size_option().name() {
             Read::MaxSize
-        } else if *n == crate::meta::imports::max_synth_pending_depth_option().0 {
+        } else if n == crate::meta::imports::max_synth_pending_depth_option().name() {
             Read::MaxSynthPendingDepth
         } else if n == N_EXPONENTIATION_THRESHOLD.get() {
             Read::ExponentiationThreshold

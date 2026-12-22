@@ -111,12 +111,12 @@ pub struct SimpTraces {
 }
 
 /// A simp theorem as `ppSimpTheorem` prints it: its origin, priority and `:perm`.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct TracedThm {
     /// `thm.origin`
     pub origin: OriginRef,
     /// `thm.priority`
-    pub priority: u64,
+    pub priority: crate::Priority,
     /// `thm.perm`
     pub perm: bool,
 }
@@ -125,7 +125,7 @@ impl TracedThm {
     fn of(thm: &SimpThm) -> TracedThm {
         TracedThm {
             origin: thm.origin,
-            priority: thm.priority,
+            priority: thm.priority.clone(),
             perm: thm.perm,
         }
     }
@@ -179,7 +179,7 @@ pub enum DischargeOutcome {
 
 /// One trace message of the native simp, its terms instantiated when it was recorded (Lean's
 /// message keeps the metavariable context of that moment).
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub enum SimpTrace {
     /// `trace[Meta.Tactic.simp.rewrite] "{← ppSimpTheorem thm}:{indentExpr e}\n==>{indentExpr rhs}"`
     Rewrite {
@@ -352,7 +352,7 @@ pub struct SimpThm {
     /// `levelParams`
     pub level_params: Vec<NameId>,
     /// `priority`
-    pub priority: u64,
+    pub priority: crate::Priority,
     /// `perm`
     pub perm: bool,
     /// `rfl`

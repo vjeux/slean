@@ -571,7 +571,6 @@ fn lift_expand_named_error_macro(
     m: &mut lean_types::monad::TermM<'_>,
     stx: &Syntax,
 ) -> Result<Syntax, lean_types::lean::exception::Exception> {
-    use lean_obj::Value as _;
     crate::elab::util::lift_macro_m_with(m, |ctx, st| {
         let mut mm = crate::elab::macro_m::MacroM::new(&ctx, st);
         let r = expand_named_error_macro(&mut mm, stx);

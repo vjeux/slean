@@ -752,7 +752,7 @@ pub fn mk_match(
 ) -> MetaResult<Syntax> {
     let num_ctors = ind_val.ctors().iter().count();
     let threshold = crate::core::rt::options::get_nat(m.options(), OPT_LINEAR_THRESHOLD.get(), 10);
-    if num_ctors >= threshold {
+    if num_ctors >= threshold.saturating_usize() {
         mk_match_new(m, ctx, header, ind_val)
     } else {
         mk_match_old(m, ctx, header, ind_val)

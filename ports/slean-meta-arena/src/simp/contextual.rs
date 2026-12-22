@@ -42,8 +42,7 @@ pub(super) fn add_theorems<C: SimpHost>(
                 SimpThm {
                     thm: ThmRef(k),
                     level_params: Vec::new(),
-                    // `eval_prio default`
-                    priority: 1000,
+                    priority: crate::DEFAULT_PRIORITY,
                     perm,
                     // `isRflProof`/`isBackwardRflProof`: a proof built from a variable is neither.
                     rfl: false,

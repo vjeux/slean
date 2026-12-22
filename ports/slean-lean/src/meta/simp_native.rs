@@ -685,7 +685,7 @@ impl SimpHost for MetaCtx<'_> {
         let d = SimpThm {
             thm: t,
             level_params,
-            priority: thm.priority().to_u64().unwrap_or(u64::MAX),
+            priority: crate::meta::arena::priority(thm.priority()),
             perm: thm.perm(),
             rfl: thm.rfl(),
             backward_rfl: thm.backward_rfl(),
@@ -1088,8 +1088,7 @@ impl SimpHost for MetaCtx<'_> {
             out.push(SimpThm {
                 thm: ThmRef(u32::MAX),
                 level_params: Vec::new(),
-                // `eval_prio default`
-                priority: 1000,
+                priority: slean_meta_arena::DEFAULT_PRIORITY,
                 perm: false,
                 rfl,
                 backward_rfl,
@@ -1268,7 +1267,7 @@ impl SimpHost for MetaCtx<'_> {
             out.push(SimpThm {
                 thm: ThmRef(u32::MAX),
                 level_params: Vec::new(),
-                priority: 1000,
+                priority: slean_meta_arena::DEFAULT_PRIORITY,
                 perm: false,
                 rfl,
                 backward_rfl,
@@ -2744,7 +2743,7 @@ fn traced_messages(
             tr.roots.push(x);
         }
         let start = tr.roots.len();
-        let (cls, msg) = match *ev {
+        let (cls, msg) = match ev.clone() {
             T::DischargeEnter => {
                 levels.push(Vec::new());
                 continue;
@@ -3048,7 +3047,11 @@ impl TraceEnc {
         use crate::m;
         let o = self.origin(chk, s, t.origin)?;
         let perm = if t.perm { ":perm" } else { "" };
-        let prio = crate::core::rt::message::of_text(&t.priority.to_string());
+        let prio = match &t.priority {
+            slean_meta_arena::Priority::Word(p) => p.to_string(),
+            slean_meta_arena::Priority::Big(p) => p.to_string(),
+        };
+        let prio = crate::core::rt::message::of_text(&prio);
         Ok(m!(
             crate::simp::simp_theorems::pp_origin(&o),
             m!(":", prio),
