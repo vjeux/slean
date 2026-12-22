@@ -506,6 +506,12 @@ fn keep(jit: Jit) {
     LIVE.lock().unwrap().push(jit.backend);
 }
 
+/// Whether this process has the C function `sym`: `lean.h`'s inline one as compiled code writes it, or one
+/// slean's own program or a loaded library defines.
+pub fn has_c_function(sym: &str) -> bool {
+    ops::has_inline(sym) || !abi::lookup_native(sym).is_null()
+}
+
 /// The boxed version of `extern` declaration `code` (`X._boxed`, which Lean's `ExplicitBoxing`
 /// adds for every extern), compiled just in time and not registered: what the interpreter calls
 /// for an extern this process has neither a boxed wrapper nor an own symbol of (the all-Rust
@@ -1492,12 +1498,12 @@ impl Jit {
         c_name_of(&*self.env, d)
     }
 
-    /// spec 015 FR79: the C function that a call of `f`, declared `d`, is in the code made here: in object
-    /// code the one its declaration names, which the program is linked with; in code compiled just in time
-    /// that one only for a declaration of Lean's library. Whatever computes something in place of such a
-    /// call asks this too, as the declaration's definition may say something else.
+    /// spec 015 FR79: the C function that a call of `f`, declared `d`, is in the code made here: the one its
+    /// declaration names, where that is linked ([`crate::interp::Env::stock_links`]). Whatever computes
+    /// something in place of such a call asks this too, as the declaration's definition may say something
+    /// else.
     fn c_function<'d>(&self, f: &Name, d: &'d Signature) -> Option<&'d str> {
-        (d.c_symbol()).filter(|_| self.is_aot() || self.env.stock_links(f))
+        (d.c_symbol()).filter(|_| self.env.stock_links(f))
     }
 
     /// How to call `f`, declaring it in the module if needed; `caller` calls it (the probe log names

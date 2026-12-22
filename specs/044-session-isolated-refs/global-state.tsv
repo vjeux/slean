@@ -269,6 +269,7 @@ slean-ir	abi::lookup_native	OWN	once	immutable	a property of the binary or a hoo
 slean-ir	abi::native_objects	S	lock	process	the native objects of the process (no session loads native code: FR12)
 slean-ir	abi::registered_symbols	S	lock	process	the symbols the binary and its libraries registered (no session loads native code: FR12)
 slean-ir	abi::surely_not_native_given	OWN_IS_EXE	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
+slean-ir	c_types::in_header	FUNCTIONS	once	immutable	the functions of lean.h, part of the binary: the same whatever ran before
 slean-ir	code	REGIONS_GENERATION	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	code	RELEASED_HERE	atomic	process	how many times the process released regions, which the code caches follow, right for every session
 slean-ir	code::interner	I	lock	immutable	function names interned by content: the same id for the same name whatever ran before
@@ -547,6 +548,7 @@ slean-lake	build::module_imports	DATA_KIND_DYNLIB_M	static	immutable	global! rea
 slean-lake	build::module_imports	DATA_KIND_FILE_PATH_MI	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::module_imports	NEEDS_ARCHIVED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_precompile	IMPORTS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	build::native_precompile	MISDECLARED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_precompile	NATIVE	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_precompile	NEVER_LOADED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session

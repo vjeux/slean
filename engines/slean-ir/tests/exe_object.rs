@@ -823,31 +823,34 @@ fn constants_shared_without_counting_run_as_the_c_built_ones() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 017 DEC-10: an `@[extern]` whose C function the program links (an `extern_lib`'s) is
-/// called from the IR objects as Lean's C backend calls it, the linker binding it: directly, and
-/// through the boxed wrapper its module defines (a partial application).
+/// spec 003 FR26: a module calling a user's `@[extern]` is not compiled here: its C file is, by the C
+/// compiler, which knows the types the function has. `lean_uint16_to_nat` on a `UInt32`, compiled here,
+/// answered 70000 for a number that the definition says is 4464.
 #[test]
-fn an_extern_libs_c_function_is_called_from_ir_objects() {
+fn a_users_extern_is_left_to_the_c_compiler() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
-    let dir = std::env::temp_dir().join(format!("slean-ir-exe-extern-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-own-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::create_dir_all(dir.join("Lean")).unwrap();
     let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
     write(
         "lakefile.toml",
-        "name = \"ffipkg\"\ndefaultTargets = [\"Ffi\", \"Main\"]\n\n[[lean_lib]]\nname = \"Ffi\"\n\n[[lean_lib]]\nname = \"Main\"\n",
+        "name = \"ownpkg\"\ndefaultTargets = [\"All\"]\n\n[[lean_lib]]\nname = \"All\"\nroots = [\"Own\", \"Lean.Own\", \"Calls\", \"Linked\", \"Imports\"]\n",
+    );
+    let own = |f: &str| {
+        format!("@[extern \"lean_uint16_to_nat\"] def {f} (n : UInt32) : Nat := n.toUInt16.toNat\n")
+    };
+    write("Own.lean", &own("wide"));
+    // A module of the package's, whatever it is called.
+    write("Lean/Own.lean", &own("Lean.wide"));
+    write("Calls.lean", "import Own\ndef calls := wide 70000\n");
+    write(
+        "Linked.lean",
+        "@[extern \"own_add\"] opaque Linked.add : UInt32 → UInt32\n",
     );
     write(
-        "Ffi.lean",
-        "@[extern \"slean_test_my_add\"] opaque myAdd : UInt32 → UInt32 → UInt32\ndef Ffi.twice (n : UInt32) : UInt32 := myAdd n n\n",
-    );
-    write(
-        "Main.lean",
-        "import Ffi\ndef main : IO Unit := IO.println s!\"{Ffi.twice 21} {myAdd 1 2} {[1, 2, 3].map (myAdd 10)}\"\n",
-    );
-    write(
-        "ffi.c",
-        "#include <stdint.h>\nuint32_t slean_test_my_add(uint32_t a, uint32_t b) { return a + b + 1000; }\n",
+        "Imports.lean",
+        "import Own\ndef imports := UInt16.toNat 7\n",
     );
     let path = format!(
         "{}:{}",
@@ -859,35 +862,19 @@ fn an_extern_libs_c_function_is_called_from_ir_objects() {
         .current_dir(&dir)
         .env("PATH", &path)
         .env_remove("LEAN_PATH"));
-    run(Command::new(sysroot.join("bin").join("clang"))
-        .args(["-c", "-fPIC", "-o"])
-        .arg(dir.join("ffi.o"))
-        .arg(dir.join("ffi.c")));
     let lib = dir.join(".lake").join("build").join("lib").join("lean");
     let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
-    let object = |m: &str| -> PathBuf {
-        let out = dir.join(format!("{m}.o"));
-        slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted(m), &search, &out)
-            .unwrap_or_else(|e| panic!("{m}: {e}"));
-        out
+    let object = |m: &str| {
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &dir.join("m.o")).map(|_| ())
     };
-    let exe = dir.join("tffi");
-    run(Command::new(sysroot.join("bin").join("leanc"))
-        .arg("-o")
-        .arg(&exe)
-        .arg(object("Main"))
-        .arg(object("Ffi"))
-        .arg(dir.join("ffi.o"))
-        .env("PATH", &path));
-    assert_eq!(
-        outcome(&exe, &[]),
-        (
-            Some(0),
-            "1042 1003 [1011, 1012, 1013]\n".to_string(),
-            String::new()
-        )
-    );
+    let refused = |f: &str| Err(format!("the extern {f} is C code"));
+    assert_eq!(object("Own"), refused("wide"));
+    assert_eq!(object("Lean.Own"), refused("Lean.wide"));
+    assert_eq!(object("Calls"), refused("wide"));
+    assert_eq!(object("Linked"), refused("Linked.add"));
+    assert_eq!(object("Imports"), Ok(()));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -443,9 +443,8 @@ fn native_imports_of(m: Option<&Obj>, imps: &LArray<Obj>) -> Vec<Obj> {
 
 /// Notes the modules `natives` as the native imports of the run whose setup is `setup`.
 fn note_native_imports(setup: &str, natives: &[Obj]) {
-    use crate::build::native_precompile::{dotted, set_native_imports};
-    let names = natives.iter().map(|m| dotted(Name::cast_ref(field(m, 1))));
-    set_native_imports(setup, names.collect());
+    use crate::build::native_precompile::{native_import, set_native_imports};
+    set_native_imports(setup, natives.iter().map(native_import).collect());
 }
 
 /// `Module.fetchImportLibs self imps precompileModules precompileImports`: for each other
@@ -1627,7 +1626,8 @@ fn with_native_code(
             // (complete already: the module's import information waited for it)
             let info = jm.fetch_info(infos::module_meta_export_info(imp.get().clone()))?;
             let info = jm.await_job(info)?;
-            let name = crate::build::native_precompile::dotted(Name::cast_ref(field(imp.get(), 1)));
+            let name = ir_name(Name::cast_ref(field(imp.get(), 1)));
+            let name = slean_ir::fileenv::module_key_of(&name);
             code = tmix(code, of_hash(string_hash(&name), &name));
             code = tmix(code, field(&info, 4).clone());
             code = tmix(code, field(&info, 7).clone());
@@ -4726,7 +4726,7 @@ fn is_verbose_ctx(ctx: &Obj) -> bool {
 }
 
 /// The module name `n` as slean-ir names it.
-fn ir_name(n: &Name) -> slean_ir::name::Name {
+pub(crate) fn ir_name(n: &Name) -> slean_ir::name::Name {
     use lean_types::init::prelude::NameView;
     let mut comps = Vec::new();
     let mut cur = n.clone();
@@ -6410,7 +6410,8 @@ pub fn prepare_lean_command(
         );
         let body = move |jm: &mut crate::build::job_m::JobM<'_>, setup: Obj, _: &LOption<Obj>| {
             let p = lean_types::init::system::file_path::FilePath::cast_ref(ps.get());
-            let natives = crate::build::native_precompile::native_imports(&setup_of);
+            let natives = crate::build::native_precompile::checked_native_imports(&setup_of)
+                .map_err(|e| jm.log.error(&e))?;
             lean_spawn_args(
                 jm,
                 p,

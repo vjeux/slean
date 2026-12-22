@@ -7,6 +7,7 @@ mod aot_bench;
 mod batch_check;
 mod builtin_attrs;
 mod byname;
+mod c_functions;
 mod c_math;
 mod c_scan;
 mod canary;
@@ -139,6 +140,7 @@ fn usage() -> String {
     let tasks = [
         lean_src::USAGE,
         stock_names::USAGE,
+        c_functions::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
         stdlib::USAGE,
@@ -353,6 +355,7 @@ fn main() {
         Some("startup") => startup::run(args),
         Some("byname-check") => byname::run(args),
         Some("stock-names") => stock_names::run(args),
+        Some("c-functions") => c_functions::run(args),
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
         Some("fast-gate") => fast_gate::run(args),
