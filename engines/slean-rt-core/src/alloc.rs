@@ -532,7 +532,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             0,
         );
         if p == libc::MAP_FAILED {
-            out_of_memory();
+            out_of_memory(size, last_error());
         }
         let start = p as usize;
         let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
@@ -564,7 +564,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             PAGE_READWRITE,
         );
         if p.is_null() {
-            out_of_memory();
+            out_of_memory(SEG_SIZE, last_error());
         }
         if (p as usize) & (SEG_SIZE - 1) == 0 {
             return p as *mut Segment;
@@ -573,7 +573,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         for _ in 0..64 {
             let probe = VirtualAlloc(null_mut(), 2 * SEG_SIZE, MEM_RESERVE, PAGE_READWRITE);
             if probe.is_null() {
-                out_of_memory();
+                out_of_memory(2 * SEG_SIZE, last_error());
             }
             let aligned = ((probe as usize) + SEG_SIZE - 1) & !(SEG_SIZE - 1);
             VirtualFree(probe, 0, MEM_RELEASE);
@@ -587,7 +587,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
                 return seg as *mut Segment;
             }
         }
-        out_of_memory()
+        out_of_memory(SEG_SIZE, last_error())
     }
 }
 
@@ -1172,7 +1172,7 @@ unsafe fn init_heap() -> *mut Heap {
             // from the C library: this allocator can be Rust's global allocator
             let h = libc::malloc(core::mem::size_of::<Heap>()) as *mut Heap;
             if h.is_null() {
-                out_of_memory();
+                out_of_memory(core::mem::size_of::<Heap>(), last_error());
             }
             h.write(Heap {
                 direct: [empty_page(); NBINS],
@@ -1706,15 +1706,79 @@ fn write_stderr(b: &[u8]) {
     }
 }
 
+/// The error of the system call that failed last on this thread (`errno`).
+fn last_error() -> i32 {
+    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+}
+
+/// The system refused a block of `size` bytes with the error `error` (spec 010 FR14):
+/// [`end_out_of_memory`], the log of a process that runs sessions saying so, since the message
+/// alone fits a machine out of memory, a limit and a garbage size alike.
+#[cold]
+#[inline(never)]
+fn out_of_memory(size: usize, error: i32) -> ! {
+    end_out_of_memory(|| {
+        write_stderr(b"slean: the system refused ");
+        write_number(size);
+        write_stderr(b" bytes (system error ");
+        write_number(error.unsigned_abs() as usize);
+        write_stderr(b")\n");
+    })
+}
+
+/// `lean_internal_panic_out_of_memory`, which `lean.h` and the runtime call for a `Nat` too big to
+/// be a size: as [`out_of_memory`].
+#[cfg(feature = "runtime")]
+#[cold]
+#[inline(never)]
+pub fn size_too_big() -> ! {
+    end_out_of_memory(|| write_stderr(b"slean: a number that is no size (2^63 or more)\n"))
+}
+
+/// Writes `n` in decimal straight to file descriptor 2 (no allocation, no lock).
+fn write_number(mut n: usize) {
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    loop {
+        i -= 1;
+        // fits: a digit
+        buf[i] = b'0' + (n % 10) as u8;
+        n /= 10;
+        if n == 0 {
+            break;
+        }
+    }
+    write_stderr(&buf[i..]);
+}
+
 /// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
-/// straight to file descriptor 2, then the process ends at once with status 1, as Lean's does. Nothing
-/// on this path allocates, takes a lock or unwinds: an allocation that fails while a lock is held
-/// (the task manager's; std's backtrace lock while a panic symbolizes its backtrace, which allocates)
-/// would otherwise wait forever for that same lock, and so would every thread after it.
-pub fn out_of_memory() -> ! {
+/// straight to file descriptor 2, then the process ends at once: with status 1 after what `stdout`
+/// buffers is written, as the `exit` of Lean's runtime writes it (what the program had printed was
+/// lost), or by an abort under `LEAN_ABORT_ON_PANIC`. Nothing on this path allocates, waits for a
+/// lock or unwinds: an allocation that fails while a lock is held (the task manager's; std's
+/// backtrace lock while a panic symbolizes its backtrace, which allocates) would otherwise wait
+/// forever for that same lock, and so would every thread after it. `why` writes to the log of a
+/// process that runs sessions, and nowhere else: a program's standard error is Lean's.
+fn end_out_of_memory(why: impl FnOnce()) -> ! {
     write_stderr(b"INTERNAL PANIC: out of memory\n");
-    // SAFETY: `_exit` ends the process without running anything else.
-    unsafe { libc::_exit(1) }
+    #[cfg(feature = "runtime")]
+    if crate::session::enabled() {
+        why();
+    }
+    #[cfg(not(feature = "runtime"))]
+    let _ = why;
+    // SAFETY: `getenv` reads the environment in place; `_exit` ends the process without running
+    // anything else.
+    unsafe {
+        #[cfg(feature = "runtime")]
+        {
+            if !libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()).is_null() {
+                libc::abort();
+            }
+            crate::io::flush_stdout_without_waiting();
+        }
+        libc::_exit(1)
+    }
 }
 
 /// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
@@ -1748,7 +1812,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
         } else {
             let p = libc::malloc(sz) as *mut lean_object;
             if p.is_null() {
-                out_of_memory();
+                out_of_memory(sz, last_error());
             }
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
@@ -2258,8 +2322,9 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                     let mut p = null_mut();
                     // spec 010 FR14: out of memory ends the process here, never through Rust's
                     // allocation error handler (whose report takes std's backtrace lock)
-                    if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
-                        out_of_memory();
+                    let error = libc::posix_memalign(&mut p, l.align().max(8), l.size());
+                    if error != 0 {
+                        out_of_memory(l.size(), error);
                     }
                     p as *mut u8
                 };
@@ -2273,7 +2338,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                         _aligned_malloc(l.size().max(1), l.align())
                     };
                     if p.is_null() {
-                        out_of_memory();
+                        out_of_memory(l.size(), last_error());
                     }
                     p as *mut u8
                 };
@@ -2299,7 +2364,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 // `alloc` plus a memset made every page resident at once)
                 let p = libc::calloc(1, l.size().max(1)) as *mut u8;
                 if p.is_null() {
-                    out_of_memory();
+                    out_of_memory(l.size(), last_error());
                 }
                 if crate::heap_sites::on() {
                     sites_alloc(p, l.size());
@@ -2348,7 +2413,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
             {
                 let q = libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
                 if q.is_null() {
-                    out_of_memory();
+                    out_of_memory(new_size, last_error());
                 }
                 if crate::heap_sites::on() {
                     crate::heap_sites::forget(p);
