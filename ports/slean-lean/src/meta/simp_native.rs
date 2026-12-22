@@ -1518,8 +1518,8 @@ pub(crate) struct Promoted {
     /// `trackZetaDelta` (`whnfEasyCases`' `zetaDeltaFVarIds`), in their order.
     zeta_delta: Vec<lean_types::lean::expr::FVarId>,
     /// The exponents past `exponentiation.threshold` the call met where `checkExponent` warns (a
-    /// reduction's, a `reducePow` simproc's under `warnExponents`), as little-endian limbs.
-    exponents: Vec<Vec<u64>>,
+    /// reduction's, a `reducePow` simproc's under `warnExponents`).
+    exponents: Vec<slean_term::BigUint>,
 }
 
 /// The messages a promoted call traced, each with its class, and the context they print in: the
@@ -1801,8 +1801,8 @@ fn apply_answer(
             crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
         }
         // `checkExponent`'s warning, logged once (`logMessageKind`) as Meta's run logs it.
-        for limbs in exponents {
-            let n = lean_obj::Nat::from_limbs(&limbs);
+        for n in exponents {
+            let n = super::nat_of(&n);
             crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
         }
     }

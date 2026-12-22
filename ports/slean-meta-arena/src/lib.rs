@@ -44,6 +44,7 @@ pub mod trace;
 
 pub use checker::{Caches, Checker, CheckerSeed, Session};
 pub use ctx::{Kernel, ReduceCtx};
+use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
@@ -53,7 +54,7 @@ use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, Terms
 pub enum Priority {
     Word(u64),
     /// Past 64 bits.
-    Big(Box<num_bigint::BigUint>),
+    Big(Box<BigUint>),
 }
 
 /// `eval_prio default`.
@@ -2219,16 +2220,6 @@ pub enum DefEqStop {
     MaxHeartbeatsWhnf,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
-    /// `Nat.shiftLeft` on a nonzero base with shift past 32 bits or `MAX_META_NAT_BYTES`.
-    NatShiftLeftTooBig,
-}
-
-impl DefEqStop {
-    /// Whether Lean's `try … catch` lets the error through (`Core.tryCatch`: a runtime exception
-    /// or an interrupt), so that what the `catch` would restore stays.
-    pub fn passes_catch(self) -> bool {
-        !matches!(self, DefEqStop::NatShiftLeftTooBig)
-    }
 }
 
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
@@ -2489,24 +2480,33 @@ pub trait ArenaCtx: ReduceCtx {
         Vec::new()
     }
 
-    /// `getRecordedOption exponentiation.threshold` (`checkExponent`): the host records the read
-    /// as Meta does.
-    fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
-        256
+    /// `checkExponent n (warning := warn)`: whether `n` is within `exponentiation.threshold`; the host
+    /// records the option's read as Meta does, and logs Lean's warning for one past it.
+    fn check_exponent(_chk: &mut Checker<'_, Self>, n: &BigUint, _warn: bool) -> bool {
+        *n <= BigUint::from(256u32)
     }
 
-    /// Records a `Nat.pow` exponent (little-endian `u64` limbs) that exceeded
-    /// `exponentiation.threshold` (`checkExponent`), so the host emits Lean's warning.
-    fn warn_exponent(_chk: &mut Checker<'_, Self>, _exp_limbs: &[u64]) {}
+    /// `b ^ e` as Lean's runtime computes it (`lean_nat_pow`), which ends the process for an exponent past
+    /// 32 bits, unless `b` is 0 or 1.
+    fn nat_pow(b: &BigUint, e: &BigUint) -> BigUint {
+        b.pow(u32::try_from(e).expect("Nat.pow exponent is too big"))
+    }
 
-    /// How many messages the question has logged ([`ArenaCtx::warn_exponent`]).
+    /// `n <<< s` as Lean's runtime computes it (`lean_nat_shiftl`), which ends the process for a shift past
+    /// 32 bits, unless `n` is 0.
+    fn nat_shift_left(n: &BigUint, s: &BigUint) -> BigUint {
+        n << u32::try_from(s).expect("Nat.shiftl exponent is too big")
+    }
+
+    /// How many messages the question has logged ([`ArenaCtx::check_exponent`]).
     fn log_mark(_chk: &Checker<'_, Self>) -> usize {
         0
     }
 
     /// `checkpointDefEq`'s `s.restore`: the message log back to `mark` messages (Lean restores
     /// `Core.State.messages`, so a unification that fails takes its warnings with it), but after
-    /// an error its `catch` does not see ([`DefEqStop::passes_catch`]).
+    /// an error its `catch` does not see (a [`DefEqStop`]: `Core.tryCatch` lets a runtime exception or an
+    /// interrupt through).
     fn log_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
 
     /// `Meta.synthPending m` (`synthPendingImp`): instance synthesis for a stuck metavariable,
