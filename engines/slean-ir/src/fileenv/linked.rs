@@ -72,32 +72,30 @@ struct Own {
 /// says.
 fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>, Version), String> {
     let e = |e: String| format!("{}: {e}", m.name);
+    let image = |parts: &[PathBuf]| {
+        let open = || Image::open_chain(parts).map_err(err(&parts[0]));
+        shared_image(parts, open).map_err(e)
+    };
     let (img, olean, version, identity) = if let Some(pack) = m.pack() {
         let src = PackSrc::open(pack).map_err(e)?;
         let row = src.module_row(&m.name);
         let row = row.ok_or_else(|| e(format!("not in {}", pack.display())))?;
+        let img = match &m.ir[..] {
+            [] => Src::Pack(src.clone(), row),
+            leanirs => Src::Image(image(leanirs)?),
+        };
         let key = src.pack_key();
-        (
-            Src::Pack(src.clone(), row),
-            Olean::Pack(src, row),
-            key.content_id(),
-            crate::library::pack_version(key),
-        )
+        let (version, identity) = (m.version_in(key), m.identity_in(key));
+        (img, Olean::Pack(src, row), version, identity)
     } else {
         let olean = m.files.first().ok_or_else(|| e("it has no file".into()))?;
-        let ir = match &m.ir[..] {
+        let img = image(match &m.ir[..] {
             [] => std::slice::from_ref(olean),
             parts => parts,
-        };
-        let open = || Image::open_chain(ir).map_err(err(&ir[0]));
-        let img = shared_image(ir, open).map_err(e)?;
+        })?;
         let version = m.current()?;
-        (
-            Src::Image(img),
-            Olean::Parts(m.files.clone()),
-            version,
-            version,
-        )
+        let olean = Olean::Parts(m.files.clone());
+        (Src::Image(img), olean, version, version)
     };
     if version != m.version {
         return Err(format!(

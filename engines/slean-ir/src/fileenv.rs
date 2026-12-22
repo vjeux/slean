@@ -56,6 +56,23 @@ fn held_by_pack<'a>(
     })
 }
 
+/// Where the data of the module `m` is, whose IR is a file in `dirs`: in `olean`, the `.olean` there, or in the
+/// pack that holds the module, when `leanir` wrote the IR (`compiler.postponeCompile`, spec 017 FR46).
+fn data_beside_ir(
+    olean: Option<PathBuf>,
+    dirs: &[PathBuf],
+    m: &Name,
+    open: &mut dyn FnMut(&Path) -> Option<Arc<PackSrc>>,
+) -> Olean {
+    if let Some(olean) = olean {
+        return Olean::Path(olean);
+    }
+    match held_by_pack(dirs, m, open) {
+        Some((src, row, _)) => Olean::Pack(src, row),
+        None => Olean::Missing,
+    }
+}
+
 /// The key of module `m` ([`slean_base::modname`]), which names its files and its row in a pack.
 pub fn module_key_of(m: &Name) -> String {
     let comp = |c: &Comp| match c {
@@ -341,6 +358,16 @@ impl Md<'_> {
         }
     }
 
+    /// Whether this is IR that `leanir` wrote: every extension's entries, where `lean` writes the three lists of
+    /// `exportIREntries`. Its list of `[init]` declarations is empty, whatever the module has.
+    fn is_leanirs(&self) -> bool {
+        match self {
+            Md::File(_, md) => md.is_module && md.entries.len() > 3,
+            // (it writes files)
+            Md::Pack(..) => false,
+        }
+    }
+
     /// The entries of extension `ext` (dotted): under its name, or under the name Lean gives a
     /// `private` declaration (`ext_entries`).
     fn entries(&self, ext: &str) -> Result<Vec<At>, String> {
@@ -458,7 +485,7 @@ impl Module {
         olean: Olean,
         dec: &mut Decoder,
     ) -> Result<(Module, Vec<u64>), String> {
-        let (decls, hashes, inits, package, imports, is_module) = img
+        let (decls, hashes, mut inits, package, imports, is_module, leanirs) = img
             .with_md(|md| {
                 let decls = md.entries("Lean.IR.declMapExt")?;
                 let mut hashes = Vec::with_capacity(decls.len());
@@ -482,9 +509,14 @@ impl Module {
                     })??;
                 }
                 let imports = md.imports_with_meta(dec)?;
-                Ok((decls, hashes, inits, package, imports, md.is_module()))
+                let (is_module, leanirs) = (md.is_module(), md.is_leanirs());
+                Ok((decls, hashes, inits, package, imports, is_module, leanirs))
             })
             .map_err(|e| format!("{m}: {e}"))?;
+        if leanirs {
+            let of_data = olean.with(&m, true, |md| md.name_pairs("Lean.regularInitAttr", dec))?;
+            inits = of_data.unwrap_or(inits);
+        }
         let m = Module {
             name: m,
             library: false,
@@ -819,13 +851,14 @@ impl FileEnv {
         let dirs = [dir.to_path_buf()];
         let file = |ext| find_module_file(&dirs, m, ext);
         let (ir, olean) = (file("ir"), file("olean"));
+        let mut open = |p: &Path| PackSrc::open(p).ok();
         let (img, olean) = if let Some(ir) = ir {
-            let olean = olean.map_or(Olean::Missing, Olean::Path);
+            let olean = data_beside_ir(olean, &dirs, m, &mut open);
             (Src::Image(Arc::new(open_ir(&ir)?)), olean)
         } else if let Some(olean) = olean {
             let img = Image::open_chain(&[&olean]).map_err(err(&olean))?;
             (Src::Image(Arc::new(img)), Olean::Path(olean))
-        } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut |p| PackSrc::open(p).ok()) {
+        } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut open) {
             (Src::Pack(src.clone(), row), Olean::Pack(src, row))
         } else {
             return Ok(Default::default());
@@ -986,10 +1019,7 @@ impl FileEnv {
             .as_deref()
             .and_then(|p| p.ancestors().nth(m.comps().len()));
         let (img, olean) = if let Some(ir) = ir {
-            let olean = match olean {
-                Some(p) => Olean::Path(p),
-                None => Olean::Missing,
-            };
+            let olean = data_beside_ir(olean, own, m, &mut open);
             (open_ir_shared(&ir)?, olean)
         } else if let Some(p) = &olean {
             let img = shared_image(std::slice::from_ref(p), || {

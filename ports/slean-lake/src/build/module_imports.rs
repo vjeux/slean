@@ -4332,6 +4332,10 @@ pub(crate) fn compile_c(
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
     let c_file = md::c_file(m.clone());
+    // spec 017 FR46: `leanir` wrote the C of a module whose code generation is postponed, with its IR.
+    if let Some(own) = some_art(arts.ctor().expect("a ModuleOutputArtifacts").field(6)) {
+        return Ok(own);
+    }
     if let Some((held, _, _)) = crate::build::native_slean::held(m)
         && let Some(text) = slean_pack::c_text::of(&held)
     {
@@ -4684,12 +4688,24 @@ fn rec_build_ir_to_o(
                 let l = lean.ctor().expect("a LeanInstall");
                 let dirs = LibDirs::of(field(jm.ctx, 1), l.field(3), m, imports2.get());
                 let out = std::path::PathBuf::from(o_file.to_string().as_str());
-                // (its C says the order of its initializers: spec 015 FR82)
-                let held = crate::build::native_slean::held(m);
-                let c = held
-                    .and_then(|(held, _, _)| slean_pack::c_text::of(&held))
-                    .or_else(|| std::fs::read(steps_c_file(m)?).ok())
-                    .and_then(|c| String::from_utf8(c).ok());
+                // (its C says the order of its initializers: spec 015 FR82; `leanir`'s is there when the module's
+                // code generation is postponed)
+                let c = match some_art(
+                    arts2
+                        .get()
+                        .ctor()
+                        .expect("a ModuleOutputArtifacts")
+                        .field(6),
+                ) {
+                    Some(c) => {
+                        type FilePath = lean_types::init::system::file_path::FilePath;
+                        std::fs::read(path_s(FilePath::cast_ref(field(&c, 1)))).ok()
+                    }
+                    None => crate::build::native_slean::held(m)
+                        .and_then(|(held, _, _)| slean_pack::c_text::of(&held))
+                        .or_else(|| std::fs::read(steps_c_file(m)?).ok()),
+                };
+                let c = c.and_then(|c| String::from_utf8(c).ok());
                 let refused = match slean_ir::exe_object::module_object(
                     &ir_name(Name::cast_ref(field(m, 1))),
                     &dirs,

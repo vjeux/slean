@@ -1,0 +1,73 @@
+A package whose modules' code is generated after they are elaborated (`compiler.postponeCompile`: `leanir` writes
+each module's IR and C): what `main` returns, initializers of both kinds and their order, a function exported to C
+that an `@[extern]` names, a `meta` definition, and a precompiled library with initializers that another module's
+`#eval` asks. After every edit the program and the library say what stock Lake's do.
+
+--! file lakefile.lean
+import Lake
+open Lake DSL
+package adversarial where
+  leanOptions := #[⟨`experimental.module, true⟩, ⟨`compiler.postponeCompile, true⟩]
+@[default_target] lean_lib Adv where
+  globs := #[.submodules `Adv]
+@[default_target] lean_lib Early where
+  globs := #[.andSubmodules `Early]
+  precompileModules := true
+@[default_target] lean_exe app where root := `Main; exeName := "main"
+--! file Early/State.lean
+module
+public initialize counter : IO.Ref Nat ← IO.mkRef 5
+initialize
+  counter.modify (· * 2)
+initialize
+  counter.modify (· + 1)
+@[noinline, export adv_early] public def early (n : Nat) : Nat := n + 2
+--! file Early.lean
+module
+public import Early.State
+--! file Adv/Base.lean
+module
+public import Init.System.IO
+public builtin_initialize table : IO.Ref (List Nat) ← do IO.println "a builtin one"; IO.mkRef [1]
+public initialize names : IO.Ref (List Nat) ← IO.mkRef [7]
+initialize
+  names.modify (8 :: ·)
+builtin_initialize
+  table.modify (2 :: ·)
+initialize
+  names.modify (9 :: ·)
+public meta def twice (n : Nat) : Nat := n * 2
+@[noinline, export adv_plus] public def plus (n : Nat) : Nat := n + 100
+@[extern "adv_plus"] public opaque plusInC (n : Nat) : Nat
+--! file Adv/Plain.lean
+module
+public import Early.State
+@[noinline] public def plain (n : Nat) : Nat := early n * 3
+--! file Adv/Use.lean
+module
+public import Adv.Base
+public import Adv.Plain
+meta import Early.State
+public def use (n : Nat) : Nat := plus n + plusInC 1 + plain 2
+#eval early 3
+#eval show IO Unit from do IO.println s!"{← counter.get}"
+theorem Adv.use_eq (n : Nat) : use n = plus n + plusInC 1 + plain 2 := rfl
+--! file Main.lean
+import Adv.Use
+def main : IO UInt32 := do
+  IO.println s!"{use 1} {← table.get} {← names.get} {← counter.get}"
+  return 3
+--! step another exit code
+--! edit Main.lean: return 3 ==> return 4
+--! step the initializers in another order
+--! edit Adv/Base.lean: names.modify (8 :: ·) ==> names.modify (80 :: ·)
+--! edit Adv/Base.lean: names.modify (9 :: ·) ==> names.modify (8 :: ·)
+--! edit Early/State.lean: counter.modify (· * 2) ==> counter.modify (· + 2)
+--! edit Early/State.lean: counter.modify (· + 1) ==> counter.modify (· * 3)
+--! step the exported functions
+--! edit Adv/Base.lean: n + 100 ==> n + 200
+--! edit Early/State.lean: n + 2 ==> n + 20
+--! step nothing for C any more
+--! edit Adv/Base.lean: @[extern "adv_plus"] public opaque plusInC (n : Nat) : Nat ==> public def plusInC (n : Nat) : Nat := n
+--! step from nothing
+--! clean

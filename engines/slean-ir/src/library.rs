@@ -36,7 +36,8 @@ pub struct ModuleAt {
     /// The pack that holds it (a `.slean`), or the files of its data, wherever they are: its `.olean`, and
     /// of one of the module system its `.olean.server` and `.olean.private`.
     pub files: Vec<PathBuf>,
-    /// The `.ir.sig` and the `.ir` of one of the module system that no pack holds.
+    /// The `.ir.sig` and the `.ir` of one of the module system that no pack holds, or whose code `leanir`
+    /// generated later, which writes them beside the pack (`compiler.postponeCompile`, spec 017 FR46).
     pub ir: Vec<PathBuf>,
     /// What tells this build of its files from any other ([`ModuleAt::current`]).
     pub version: Version,
@@ -139,15 +140,32 @@ impl ModuleAt {
         self.files.first().filter(is_pack)
     }
 
+    /// [`ModuleAt::current`] of a module in the pack of the key `key`.
+    pub(crate) fn version_in(&self, key: slean_pack::raw::Key) -> Version {
+        self.with_leanirs(key.content_id())
+    }
+
+    /// [`ModuleAt::identity`] of a module in the pack of the key `key`.
+    pub(crate) fn identity_in(&self, key: slean_pack::raw::Key) -> Version {
+        self.with_leanirs(pack_version(key))
+    }
+
+    /// `pack`, which says what the module's pack is, with what the files are that `leanir` wrote beside it.
+    fn with_leanirs(&self, pack: Version) -> Version {
+        if self.ir.is_empty() {
+            return pack;
+        }
+        let ids: Vec<_> = self.ir.iter().map(|f| crate::fileenv::file_id(f)).collect();
+        *blake3::hash(format!("{pack:?} {ids:?}").as_bytes()).as_bytes()
+    }
+
     /// Which build its files are of: their pack's content id, or a digest of what each file is and when it
     /// was written.
     pub(crate) fn current(&self) -> Result<Version, String> {
         if let Some(pack) = self.pack() {
             let e = |e: String| format!("{}: {e}", pack.display());
-            return Ok(crate::packobj::PackSrc::open(pack)
-                .map_err(e)?
-                .pack_key()
-                .content_id());
+            let key = crate::packobj::PackSrc::open(pack).map_err(e)?.pack_key();
+            return Ok(self.version_in(key));
         }
         let files = self.files.iter().chain(&self.ir);
         let ids: Vec<_> = files.map(|f| crate::fileenv::file_id(f)).collect();
@@ -160,9 +178,8 @@ impl ModuleAt {
         match self.pack() {
             Some(pack) => {
                 let e = |e: String| format!("{}: {e}", pack.display());
-                Ok(pack_version(
-                    crate::packobj::PackSrc::open(pack).map_err(e)?.pack_key(),
-                ))
+                let key = crate::packobj::PackSrc::open(pack).map_err(e)?.pack_key();
+                Ok(self.identity_in(key))
             }
             None => Ok(self.version),
         }
