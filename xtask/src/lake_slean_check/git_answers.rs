@@ -119,7 +119,7 @@ fn builds(
     for args in *then {
         done(&home, &dep, args)?;
     }
-    write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     write(
         &w.join("lakefile.toml"),
         &format!(

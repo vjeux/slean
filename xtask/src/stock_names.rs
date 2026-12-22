@@ -64,8 +64,9 @@ fn text(stock: &Path) -> Result<String, String> {
     if !names.contains("lean_nat_gcd") {
         return Err(format!("{}: no runtime of Lean's", stock.display()));
     }
-    let mut out = String::from(
-        "# What stock Lean 4.36.0's lean and its libraries define (their dynamic symbols), but for l_…, initialize_…,\n# runtime_initialize_…, meta_initialize_… and _init_…: written by `cargo xtask stock-names` (spec 003 FR25).\n",
+    let mut out = format!(
+        "# What stock Lean {}'s lean and its libraries define (their dynamic symbols), but for l_…, initialize_…,\n# runtime_initialize_…, meta_initialize_… and _init_…: written by `cargo xtask stock-names` (spec 003 FR25).\n",
+        slean_base::lean_release::VERSION
     );
     for n in names {
         if !LIBRARY.iter().any(|p| n.starts_with(p)) {

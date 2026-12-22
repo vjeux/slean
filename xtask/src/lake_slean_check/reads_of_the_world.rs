@@ -404,7 +404,7 @@ fn builds(
     let w = dir.join("w");
     let io = |e: std::io::Error| format!("{}: {e}", w.display());
     let write = |f: &str, t: &str| super::write(&w.join(f), t);
-    write("lean-toolchain", "leanprover/lean4:v4.36.0\n")?;
+    write("lean-toolchain", crate::util::TOOLCHAIN_FILE)?;
     if place == Own {
         write("lakefile.lean", &lakefile(reads))?;
     } else {

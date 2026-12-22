@@ -1867,7 +1867,7 @@ mod tests {
     #[test]
     fn fetching_is_on_by_default_with_opt_out() {
         let ch = crate::cdn::Channel {
-            lean_version: "4.36.0".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
             lean_githash: "0".repeat(40),
             revision: 1,
             pack: 2,

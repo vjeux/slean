@@ -3478,7 +3478,14 @@ mod tests {
                 .enumerate()
             {
                 let bytes = c
-                    .write_part(&g, Child::Obj(id), "4.36.0", &"0".repeat(40), 1, 2)
+                    .write_part(
+                        &g,
+                        Child::Obj(id),
+                        slean_base::lean_release::VERSION,
+                        &"0".repeat(40),
+                        1,
+                        2,
+                    )
                     .unwrap();
                 let h = crate::hash::bytes(&bytes).hex();
                 crate::olean_store::put(&h, &bytes);

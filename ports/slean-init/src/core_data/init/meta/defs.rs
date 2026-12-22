@@ -1649,8 +1649,9 @@ pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
 // ----- Versions, `Repr Name`, `Quote Name` -----
 
 static GITHASH: LeanLazy<LString> =
-    LeanLazy::new(|| LString::new("611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"));
-static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| LString::new("4.36.0"));
+    LeanLazy::new(|| LString::new(slean_base::lean_release::GITHASH));
+static VERSION_STRING: LeanLazy<LString> =
+    LeanLazy::new(|| LString::new(slean_base::lean_release::VERSION));
 
 /// `Lean.githash`: the commit of the Lean release.
 #[lean_obj::lean_export("Lean.githash", module = "Init.Meta.Defs")]

@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
     "  oracle <corpus> [--mode M] [--filter S] [--slean BIN] [--reference-only] [...]
-      Run the reference Lean v4.36.0 and slean on a corpus and compare kernel verdicts,
+      Run stock Lean and slean on a corpus and compare kernel verdicts,
       messages and per-declaration exports. `cargo xtask oracle list` lists the corpora;
       `cargo xtask oracle --help` lists the options.
 ";
@@ -20,7 +20,7 @@ pub const USAGE: &str =
 #[derive(Parser)]
 #[command(
     name = "cargo xtask oracle",
-    about = "Run the reference Lean (v4.36.0) and slean on a corpus and compare them"
+    about = "Run stock Lean and slean on a corpus and compare them"
 )]
 struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports

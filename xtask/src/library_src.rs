@@ -11,6 +11,12 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Where a build of the library from its sources is, in the repository at `root`.
+pub(crate) fn out_dir(root: &Path) -> PathBuf {
+    use slean_base::lean_release::{MAJOR, MINOR};
+    root.join(format!("target/slean-library/{MAJOR}.{MINOR}"))
+}
+
 /// The bootstrap package of Lean's own build (`src/lakefile.toml.in`): Lean's libraries, built as
 /// Lean artifacts only (no C, no archives), with the options Lean's build sets.
 pub(crate) fn lakefile(src: &Path, build: &Path, include: &Path) -> String {

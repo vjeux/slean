@@ -73,7 +73,7 @@ pub(super) fn wrong(
         for (side, lake) in [("stock", stock.as_path()), ("slean", lake)] {
             let ws = root.join(threads).join(side).join("w");
             write(&ws.join("lakefile.lean"), LAKEFILE)?;
-            write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             for k in 0..4 {
                 let module = |name: &str, imports: &str, text: &str| {
                     let text = format!("import L.Say\n{imports}{text}").replace('@', name);

@@ -482,8 +482,6 @@ mod tests {
                     "1",
                     "--mathlib-jobs",
                     "64",
-                    "--no-versions",
-                    "--no-version-tests",
                     "--bisect-async",
                 ],
             ),

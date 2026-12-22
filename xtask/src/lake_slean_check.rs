@@ -27,7 +27,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       Checks slean's `lake` (ports/slean-lake, the one Lake: spec 031 FR84) against stock Lake
-      v4.36.0 (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
+      (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
       (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_PACK=0` and
       `--olean` writing `.olean` files; module archives), and, each with stock Lake's output,
       exit code and files: failing and warning builds, ANSI mode, log levels, a root without
@@ -419,7 +419,7 @@ fn tree_files(dir: &Path, label: &str) -> Result<Vec<(String, Vec<u8>)>, String>
 
 /// The workspace: `foo`, requiring `bar` by path.
 fn fixture(root: &Path) -> Result<PathBuf, String> {
-    let toolchain = "leanprover/lean4:v4.36.0\n";
+    let toolchain = crate::util::TOOLCHAIN_FILE;
     let bar = root.join("bar");
     write(&bar.join("lean-toolchain"), toolchain)?;
     write(
@@ -2123,7 +2123,7 @@ fn steps_from_39(check: &Check) -> Result<(), String> {
             Err(format!("git {}: {s}", args.join(" ")))
         }
     };
-    let toolchain_line = "leanprover/lean4:v4.36.0\n";
+    let toolchain_line = crate::util::TOOLCHAIN_FILE;
     let repo = |name: &str, files: &[(&str, &str)]| -> Result<PathBuf, String> {
         let d = upd.join(name);
         for (f, text) in files {
@@ -2279,7 +2279,9 @@ fn steps_from_39(check: &Check) -> Result<(), String> {
         "lakefile.lean root, verbose",
         &["update", "-v"],
     )?;
-    self::write(&b.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
+    let next = slean_base::lean_release::MINOR + 1;
+    let newer = format!("leanprover/lean4:v4.{next}.0\n");
+    self::write(&b.join("lean-toolchain"), &newer)?;
     git_env(&b, &["commit", "-qam", "toolchain"])?;
     upd_check(&mut upd_wrong, (&wn, &wo), "newer toolchain", &["update"])?;
     step(
@@ -2289,7 +2291,7 @@ fn steps_from_39(check: &Check) -> Result<(), String> {
         upd_wrong.join("\n\n"),
     );
     // 40. `lake resolve-deps` natively (spec 031 FR11: `loadWorkspace`), against Lake's own in a
-    // copy of the same workspace (step 39's packages, b's toolchain back to v4.36): without a
+    // copy of the same workspace (step 39's packages, b's toolchain back): without a
     // manifest (an update), from the manifest with the dependencies removed (cloned at their
     // locked revisions), a no-op, an extra argument, requirements whose revision changed (the
     // manifest's out-of-date warnings), `-U` (an update, deprecated) and a requirement missing
@@ -3657,7 +3659,7 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
     // A package repository: a commit per tag, each tag's commit returned.
     let rsv_repo = |name: &str, tags: &[&str]| -> Result<(PathBuf, Vec<String>), String> {
         let d = rsv.join("repos").join(name);
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         rsv_git(&d, &["init", "-q"])?;
         let mut shas = Vec::new();
         for (i, t) in tags.iter().enumerate() {
@@ -3677,7 +3679,7 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
         Ok((d, shas))
     };
     let (dep_repo, dep_shas) = rsv_repo("dep", &["v1", "v2"])?;
-    let (math_repo, _) = rsv_repo("mathlib", &["v4.36.0"])?;
+    let (math_repo, _) = rsv_repo("mathlib", &[slean_base::lean_release::TAG])?;
     let pkg_json = |name: &str, scope: &str, repo: &Path| -> String {
         format!(
             "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}",
@@ -3862,7 +3864,7 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
             if !cfg_file.is_empty() {
                 self::write(&d.join(cfg_file), cfg)?;
-                self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+                self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             }
             let mut env = vec![
                 native_env[0],
@@ -3968,7 +3970,7 @@ fn steps_from_46(check: &Check) -> Result<(), String> {
         for side in ["n", "o"] {
             let d = ovr.join(case).join(side);
             self::write(&d.join("lakefile.toml"), cfg)?;
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -4034,7 +4036,7 @@ fn step_48(check: &Check) -> Result<(), String> {
             &d.join("Main.lean"),
             "def main : IO Unit := IO.println \"hi\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     }
     let (an, ao) = (anyc.join("n"), anyc.join("o"));
     for args in [
@@ -4794,7 +4796,7 @@ fn step_49(check: &Check) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rc.join(case).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -4820,7 +4822,7 @@ fn step_49(check: &Check) -> Result<(), String> {
     }
     // A TOML syntax error: stock Lake v4.36.0's output, a trailing blank line included.
     let syn = rc.join("syntax-error");
-    self::write(&syn.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&syn.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(&syn.join("lakefile.toml"), "name = \"x\n")?;
     let r = run_in(&syn, &lake, &["update"], &[native_env[0]])?;
     let want = "error: lakefile.toml:1:9: error: unexpected '\n'; expected string\n\n";
@@ -4863,7 +4865,7 @@ fn step_70(check: &Check) -> Result<(), String> {
         )?;
         self::write(&d.join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("B.lean"), "import A\ndef b := a\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     }
     self::write(&sfa.join("none").join("X.lean"), "def x := 1\n")?;
     let header = "{\"isModule\":false,\"imports\":[{\"module\":\"A\",\"importAll\":false,\"isExported\":true,\"isMeta\":false}]}";
@@ -4993,7 +4995,7 @@ fn step_71(check: &Check) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         for (dep, diff, similar) in [("depA", "foo", "A"), ("depB", "bar", "B")] {
             let p = d.join(dep);
             self::write(
@@ -5129,7 +5131,7 @@ fn step_72(check: &Check) -> Result<(), String> {
         )?;
         self::write(&d.join("A").join("B.lean"), "def b := 2\n")?;
         self::write(&d.join("A.lean"), "import A.B\ndef a := b\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     }
     let listing = |d: &Path| -> String {
         let mut out = Vec::new();
@@ -5339,7 +5341,7 @@ fn step_73(check: &Check) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rf.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             self::write(&d.join("A.lean"), "import Dep\ndef a := d\n")?;
             self::write(
                 &d.join("dep").join("lakefile.toml"),
@@ -5458,7 +5460,7 @@ fn step_74(check: &Check) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = wl.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             self::write(&d.join("A.lean"), "def a := 1\n")?;
             self::write(
                 &d.join("foo").join("lakefile.toml"),
@@ -5495,7 +5497,7 @@ fn step_74(check: &Check) -> Result<(), String> {
     }
     // Lean's tests/lake/tests/15435: `needs = ["a:exe"]` and the target `a`, through the loader.
     let nd = wl.join("needs-exe");
-    self::write(&nd.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&nd.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &nd.join("lakefile.lean"),
         "import Lake\nopen Lake DSL\npackage test\nlean_exe a where\n  root := `A\nlean_lib NeedsElided where\n  needs := #[`@/a:exe]\n",
@@ -5549,7 +5551,7 @@ fn step_75(check: &Check) -> Result<(), String> {
             &d.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\n\npackage test\n\nlean_lib Lib where\n  globs := #[`Lib.+]\n\nlean_exe X\nlean_exe X1\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&d.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         self::write(&d.join("Lib").join("B1.lean"), "import Lib.B\n")?;
         self::write(&d.join("X.lean"), "import Lib.Bogus\n")?;
@@ -5559,7 +5561,7 @@ fn step_75(check: &Check) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n[[lean_lib]]\nname = \"Challenge\"\nglobs = [\"Challenge.+\"]\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&t.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&t.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         // (Lean's tests/lake/tests/challenge-numeric-namespace: a name that needs escaping.)
         self::write(
@@ -5654,7 +5656,7 @@ fn step_76(check: &Check) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Test\"\n[[lean_exe]]\nname = \"test\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&d.join("Test").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Test.lean"), "import Test.A\ndef t := a\n")?;
         self::write(
@@ -5740,7 +5742,7 @@ fn step_77(check: &Check) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&d.join("Lib").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Lib.lean"), "import Lib.A\ndef b := a\n")?;
         self::write(&d.join("Ext.lean"), "import Lib\n")?;
@@ -5799,7 +5801,7 @@ fn step_78(check: &Check) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n[[lean_lib]]\nname = \"A\"\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(
             &d.join("A").join("B.lean"),
             "module\npublic def b : Nat := 2\n",
@@ -5946,14 +5948,14 @@ fn step_79(check: &Check) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&t.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&t.join("A.lean"), "def a := 1\n")?;
         let l = li.join(side).join("lean");
         self::write(
             &l.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\npackage w\nlean_lib A\n",
         )?;
-        self::write(&l.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&l.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&l.join("A.lean"), "def a := 1\n")?;
     }
     let li_cases: Vec<(&str, Vec<&str>, bool)> = vec![
@@ -6019,7 +6021,7 @@ fn step_80(check: &Check) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"Dep\"\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"B\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(
             &d.join("Dep/Cls.lean"),
             "module\n\npublic section\n\nclass MyCls (α : Type) where\n  tag : Nat\n\nend\n",
@@ -6083,7 +6085,7 @@ fn step_81(check: &Check) -> Result<(), String> {
             "name = \"w\"\ndefaultTargets = [\"M2\"]\n[[lean_lib]]\nname = \"ExtA\"\n[[lean_lib]]\nname = \"ExtB\"\n\
              [[lean_lib]]\nname = \"M1\"\n[[lean_lib]]\nname = \"M2\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         for x in ["A", "B"] {
             self::write(
                 &d.join(format!("Ext{x}.lean")),
@@ -6149,7 +6151,7 @@ fn step_82(check: &Check) -> Result<(), String> {
         "name = \"w\"\n[[lean_lib]]\nname = \"Base\"\n[[lean_lib]]\nname = \"Decl\"\n\
          [[lean_lib]]\nname = \"M\"\n[[lean_lib]]\nname = \"Use\"\n",
     )?;
-    self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &ws.join("Base.lean"),
         "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n",
@@ -6249,7 +6251,7 @@ fn step_83(check: &Check) -> Result<(), String> {
         "name = \"w\"\n[[lean_lib]]\nname = \"Counter\"\n[[lean_lib]]\nname = \"Def\"\n\
          [[lean_lib]]\nname = \"Use\"\n",
     )?;
-    self::write(&es.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&es.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &es.join("Counter.lean"),
         "initialize counter : IO.Ref Nat ← IO.mkRef 0\n",
@@ -6347,7 +6349,7 @@ fn step_84(check: &Check) -> Result<(), String> {
         &own.join("lakefile.toml"),
         "name = \"bg\"\ndefaultTargets = [\"Bg\"]\n[[lean_lib]]\nname = \"Bg\"\nglobs = [\"Bg.+\"]\n",
     )?;
-    self::write(&own.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&own.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     for k in 1..=70 {
         self::write(
             &own.join(format!("Bg/M{k}.lean")),
@@ -6453,7 +6455,7 @@ fn step_86(check: &Check) -> Result<(), String> {
         &w.join("lakefile.toml"),
         "name = \"w\"\ndefaultTargets = [\"t\"]\n[[input_file]]\nname = \"inp\"\npath = \"inp.txt\"\ntext = true\n[[lean_exe]]\nname = \"t\"\nneeds = [\"inp\"]\n",
     )?;
-    self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &w.join("t.lean"),
         "def inp := include_str \"inp.txt\"\n\ndef main : IO Unit := IO.print inp\n",
@@ -6504,7 +6506,7 @@ fn step_87(check: &Check) -> Result<(), String> {
         &msgs.join("lakefile.toml"),
         "name = \"m\"\ndefaultTargets = [\"E\"]\n[[lean_lib]]\nname = \"E\"\n",
     )?;
-    self::write(&msgs.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&msgs.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &msgs.join("E.lean"),
         "#eval 20 + 22\ntheorem x : 1 = 2 := rfl\n#check Nat\n",
@@ -6549,7 +6551,7 @@ fn step_88(check: &Check) -> Result<(), String> {
     let ex = scratch.join("session-exit");
     let _ = std::fs::remove_dir_all(&ex);
     self::write(&ex.join("lakefile.toml"), "name = \"x\"\n")?;
-    self::write(&ex.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&ex.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &ex.join("Exit.lean"),
         "#eval IO.println \"before\"\n#eval (IO.Process.exit 3 : IO Unit)\n#eval IO.println \"after\"\n",
@@ -6806,7 +6808,7 @@ fn step_93(check: &Check) -> Result<(), String> {
             "lakefile.toml",
             "name = \"turns\"\n[[lean_lib]]\nname = \"Turn\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
         ),
-        ("lean-toolchain", "leanprover/lean4:v4.36.0\n"),
+        ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
         (
             "Main.lean",
             "import Turn\ndef main : IO Unit := IO.println (turn 1)\n",
@@ -6877,10 +6879,7 @@ fn step_102(check: &Check) -> Result<(), String> {
         &removed.join("lakefile.toml"),
         "name = \"fr\"\ndefaultTargets = [\"Fr\"]\n[[lean_lib]]\nname = \"Fr\"\nglobs = [\"Fr.+\"]\n",
     )?;
-    self::write(
-        &removed.join("lean-toolchain"),
-        "leanprover/lean4:v4.36.0\n",
-    )?;
+    self::write(&removed.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     // (more modules than an earlier slean kept as files of their own)
     for i in 1..=66 {
         self::write(&removed.join(format!("Fr/M{i}.lean")), "prelude\n")?;
@@ -7009,7 +7008,7 @@ fn step_97(check: &Check) -> Result<(), String> {
                      \"Over\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n"
                         .to_string(),
                 ),
-                ("lean-toolchain", "leanprover/lean4:v4.36.0\n".to_string()),
+                ("lean-toolchain", crate::util::TOOLCHAIN_FILE.to_string()),
                 ("Over.lean", format!("def version : Nat := {version}\n")),
                 (
                     "Main.lean",
@@ -7364,7 +7363,7 @@ fn step_94(check: &Check) -> Result<(), String> {
             &ws.join("lakefile.toml"),
             "name = \"w\"\ndefaultTargets = [\"E\", \"R\"]\n[[lean_lib]]\nname = \"E\"\n[[lean_lib]]\nname = \"R\"\n[[lean_lib]]\nname = \"B\"\n",
         )?;
-        self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&ws.join("B.lean"), "def b := 1\n")?;
         let edit = |proof: &str| -> Result<(), String> {
             let theorem = format!("theorem t (a b : Nat) : a + b = b + a := by {proof}\n");
@@ -7986,7 +7985,7 @@ fn another_slean(dir: &Path, sysroot: &Path) -> Result<Vec<String>, String> {
                 "name = \"kp\"\n[[lean_lib]]\nname = \"Kp\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n"
                     .to_string(),
             ),
-            ("lean-toolchain", "leanprover/lean4:v4.36.0\n".to_string()),
+            ("lean-toolchain", crate::util::TOOLCHAIN_FILE.to_string()),
             (
                 "Kp.lean",
                 format!("@[noinline] def kp (n : Nat) : Nat := n + {plus}\n"),
@@ -8152,7 +8151,7 @@ script values do
         for name in ["one", "two"] {
             let w = base.join(name).join("w");
             write(&w.join("lakefile.lean"), lakefile)?;
-            write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         }
         write(&base.join("two/w/flag.txt"), "")?;
         let mut outs = Vec::new();
@@ -8213,7 +8212,7 @@ fn one_name_in_two_packages(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(ws);
     let dirs = [("app", ws.to_path_buf()), ("tool", ws.join("tool"))];
-    write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     for (package, dir) in &dirs {
         let require = if *package == "app" {
             "[[require]]\nname = \"tool\"\npath = \"tool\"\n"
@@ -8297,7 +8296,7 @@ fn a_dot_in_a_module_name(
                     lean_exe says where root := `Main\n";
     let twice = "import «V1.2»\ndef Ver.twice (x : UInt32) : UInt32 := Ver.step (Ver.step x)\n";
     let main = "import Twice\ndef main : IO Unit := IO.println (Ver.twice 0)\n";
-    write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     write(&ws.join("lakefile.lean"), lakefile)?;
     write(&ws.join("V1.lean"), &add(1))?;
     write(&ws.join("Twice.lean"), twice)?;
@@ -8659,7 +8658,7 @@ fn parts_are_seen(
         let _ = std::fs::remove_dir_all(d);
         write(&d.join("Builds.lean"), BUILDS)?;
         write(&d.join("lakefile.lean"), LAKEFILE)?;
-        write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         write(
             &d.join("dep/lakefile.toml"),
             "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
@@ -9878,7 +9877,7 @@ fn entries_of_their_builds(
             let mut env = if elan {
                 vec![
                     ("ELAN_HOME", shared_s.as_str()),
-                    ("ELAN_TOOLCHAIN", "leanprover/lean4:v4.36.0"),
+                    ("ELAN_TOOLCHAIN", slean_base::lean_release::TOOLCHAIN),
                 ]
             } else {
                 vec![("LAKE_CACHE_DIR", shared_s.as_str())]

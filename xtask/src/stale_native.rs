@@ -571,7 +571,6 @@ impl Workspace<'_> {
     }
 
     fn run(&self, steps: &[Step]) -> Result<(), String> {
-        let io = |e: std::io::Error| e.to_string();
         let lakefile = lakefile(None);
         let dep = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n";
         let _ = std::fs::remove_dir_all(&self.dir);

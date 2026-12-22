@@ -421,7 +421,7 @@ fn build_package(
         std::fs::write(&p, text).map_err(|e| format!("{name}: {e}"))?;
         if name.ends_with("lakefile.lean") {
             let toolchain = p.with_file_name("lean-toolchain");
-            std::fs::write(&toolchain, "leanprover/lean4:v4.36.0\n").map_err(|e| e.to_string())?;
+            std::fs::write(&toolchain, crate::util::TOOLCHAIN_FILE).map_err(|e| e.to_string())?;
         }
     }
     let cache = dir.join(".cache");

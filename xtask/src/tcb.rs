@@ -421,6 +421,59 @@ mod tests {
         }
     }
 
+    /// spec 036 FR1: no code but `lean_release.rs` says which Lean slean implements: a branch for another release
+    /// sets that file, and a check that named a version of its own compared slean with another Lean's
+    /// results there. (Pinned source archives, tests' own data and comments may name one; positive control.)
+    #[test]
+    fn one_file_names_the_lean_release() {
+        let version = |l: &str| {
+            l.match_indices("4.3").any(|(i, _)| {
+                let rest = l.as_bytes().get(i + 3..i + 6);
+                rest.is_some_and(|r| r[0].is_ascii_digit() && r[1] == b'.' && r[2].is_ascii_digit())
+            })
+        };
+        let named = |text: &str| -> Vec<usize> {
+            let code = text.split("\n#[cfg(test)]\nmod ").next().unwrap_or(text);
+            let of = |l: &str| {
+                l.split(" // ").next().is_some_and(version) && !l.trim_start().starts_with("//")
+            };
+            let lines = code.lines().enumerate().filter(|(_, l)| of(l));
+            lines.map(|(i, _)| i + 1).collect()
+        };
+        let sample = "// v4.36.0's\nlet a = \"4.36.0\";\nlet b = 4.35;\n    f(); // as v4.35.0\nlet c = \"v4.33.1\\n\";\n\n#[cfg(test)]\nmod tests {\n\"4.36.0\"";
+        assert_eq!(named(sample), [2, 5]);
+        let root = crate::util::repo_root();
+        let mut files = Vec::new();
+        for dir in ["engines", "xtask"] {
+            crate::util::walk(&root.join(dir), &mut files);
+        }
+        let mut found = Vec::new();
+        let mut read = 0;
+        for f in files {
+            let rel = f
+                .strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned();
+            let own = [
+                "engines/slean-base/src/lean_release.rs",
+                "xtask/src/lean_src.rs",
+            ]
+            .contains(&rel.as_str());
+            if own || !rel.ends_with(".rs") || !rel.contains("/src/") || rel.contains("tests") {
+                continue;
+            }
+            read += 1;
+            let text = std::fs::read_to_string(&f).unwrap();
+            found.extend(named(&text).iter().map(|l| format!("{rel}:{l}")));
+        }
+        assert!(read > 300, "{read} files");
+        assert!(
+            found.is_empty(),
+            "a Lean version beside lean_release.rs: {found:#?}"
+        );
+    }
+
     /// spec 004 FR71: no test skips itself: in every crate's sources, one that lacks what it needs
     /// asks slean-test-env, which fails it (positive control: the ways tests did it are found).
     #[test]

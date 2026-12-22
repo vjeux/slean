@@ -1919,7 +1919,7 @@ mod tests {
             .write_part(
                 &One,
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 &"0".repeat(40),
                 crate::FLAGS,
                 written,
@@ -1943,7 +1943,7 @@ mod tests {
             .write_part(
                 &Text(text),
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 version,
                 crate::FLAGS,
                 2,
@@ -1974,7 +1974,7 @@ mod tests {
             .write_part(
                 &Pair(texts),
                 Child::Obj(0),
-                "4.36.0",
+                slean_base::lean_release::VERSION,
                 version,
                 crate::FLAGS,
                 2,

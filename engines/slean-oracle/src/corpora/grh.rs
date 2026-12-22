@@ -29,7 +29,7 @@ impl Corpus for Grh {
     }
 
     fn description(&self) -> &'static str {
-        "lsernau/grh-lean's grh-compact on Mathlib v4.36.0: modules, kernel and declarations"
+        "lsernau/grh-lean's grh-compact on Mathlib: modules, kernel and declarations"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

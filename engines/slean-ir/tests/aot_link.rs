@@ -24,7 +24,7 @@ fn run(cmd: &mut Command) -> String {
 /// initializer having run.
 #[test]
 fn literals_are_built_at_first_use_without_the_initializer() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-lits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -84,7 +84,7 @@ fn literals_are_built_at_first_use_without_the_initializer() {
 /// test loads): ten calls charge exactly 40 heartbeats.
 #[test]
 fn a_straight_line_run_charges_its_heartbeats_at_once() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-hb-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -165,7 +165,7 @@ fn a_straight_line_run_charges_its_heartbeats_at_once() {
 /// overflow.
 #[test]
 fn mutual_tail_calls_run_in_constant_stack() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-tail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -230,7 +230,7 @@ fn mutual_tail_calls_run_in_constant_stack() {
 /// frame per call would overflow.
 #[test]
 fn closure_tail_calls_run_in_constant_stack() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-cps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
