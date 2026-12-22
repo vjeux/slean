@@ -62,7 +62,7 @@ pub fn install_read_hooks() {
             shared: slean_record::cells::shared,
         });
         crate::env::environment::record_task_reads();
-        crate::env::environment::raw_fields::watch();
+        crate::env::raw_fields::watch_recording();
     });
 }
 

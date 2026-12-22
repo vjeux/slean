@@ -9,6 +9,7 @@ use std::process::Command;
 mod after_an_edit;
 mod left_tasks;
 mod names_of_lake;
+mod native_reads;
 mod one_ends;
 mod one_limit;
 mod own_libraries;
@@ -6084,6 +6085,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module's current directory, title and priority are its process's own (spec 044 FR8)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
+    );
+    // 101. Native code that reads the imported entries itself finds them all (spec 017 FR72): see
+    // [`native_reads`].
+    let reads_wrong = native_reads::wrong(&scratch.join("native-reads"), &lake, native_env[0])?;
+    step(
+        101,
+        "native code that reads the imported entries, or a builtin table, itself finds them all (spec 017 FR72)",
+        reads_wrong.is_empty(),
+        reads_wrong.join("\n"),
     );
     // 109. What Lake's modules register, which no other module sees: see [`names_of_lake`].
     let names_wrong = names_of_lake::wrong(&scratch.join("names-of-lake"), &lake, native_env[0])?;

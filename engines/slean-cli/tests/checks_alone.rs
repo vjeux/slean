@@ -367,9 +367,17 @@ impl Repl {
     }
 }
 
+/// Commands that read the table of derived facts itself.
+const READ_THE_TABLE: &str = "open Lean in\nrun_cmd for f in [`Lean.Environment.importRealizationCtx?, \
+    `Lean.RealizationContext.realizeMapRef] do\n  \
+    modifyEnv (addAlias · (.mkSimple f.getString!) (mkPrivateNameCore `Lean.Environment f))\n\
+    run_meta do\n  let some c := importRealizationCtx? (← Lean.getEnv) | throwError \"no table\"\n  \
+    discard <| (realizeMapRef c).get\n";
+
 /// spec 034 FR15: on one environment, a command sees no fact another command derived there: neither about
-/// an imported constant nor about one the environment declares; one that goes on from that command's
-/// environment sees what that environment holds.
+/// an imported constant nor about one the environment declares, also when both read the table of
+/// them themselves (spec 017 FR72); one that goes on from that command's environment sees
+/// what that environment holds.
 #[test]
 fn a_command_sees_nothing_another_derived() {
     let Some(toolchain) = slean_test_env::slean_toolchain() else {
@@ -388,14 +396,20 @@ fn a_command_sees_nothing_another_derived() {
         )
     };
     let wrong = [
-        ("Lean.Name.isPrefixOf", "Lean.Name.isPrefixOf.eq_1"),
-        ("f", "f.eq_1"),
+        ("", "Lean.Name.isPrefixOf", "Lean.Name.isPrefixOf.eq_1"),
+        ("", "f", "f.eq_1"),
+        (
+            READ_THE_TABLE,
+            "Lean.Name.isPrefixOf",
+            "Lean.Name.isPrefixOf.eq_1",
+        ),
+        (READ_THE_TABLE, "f", "f.eq_1"),
     ];
-    for (c, fact) in wrong {
-        let left = r.ask(cmd(1, &false_of(c, fact)));
+    for (first, c, fact) in wrong {
+        let left = r.ask(cmd(1, &format!("{first}{}", false_of(c, fact))));
         assert_eq!(left["slean"]["axioms"], json!([fact]), "{left}");
         // a proof on the same environment that uses the fact by its name
-        let a = r.ask(cmd(1, &format!("theorem w : 1 = 2 := {fact}.elim")));
+        let a = r.ask(cmd(1, &format!("{first}theorem w : 1 = 2 := {fact}.elim")));
         assert!(a.to_string().contains("\"severity\":\"error\""), "{a}");
         // and one that is right
         let a = r.ask(cmd(

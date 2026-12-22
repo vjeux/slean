@@ -193,7 +193,7 @@ pub fn simple_get_entries(
     mode: &AsyncMode,
 ) -> List<Obj> {
     let s: Prod<List<Obj>, Obj> =
-        ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
+        ::lean_obj::retype(crate::env::environment::persistent_get_state(
             Inhabited::mk(simple_default(inst).into_obj()),
             ::lean_obj::retype_ref(simple(ext)),
             environment,
@@ -397,7 +397,7 @@ pub fn is_tagged_ref(
                 OLeanLevel::Exported,
                 decl,
             );
-            let entries = crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries);
+            let entries = crate::env::pack_read::built(entries);
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -736,7 +736,6 @@ pub fn register_simple_persistent_env_extension(
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
     };
-    let export_ex_none = descr.export_entries_fn_ex_q().get().is_none();
     let nil = List::<Obj>::nil().into_obj();
     let initial =
         Closure::cast_ref(descr.add_imported_fn()).apply1(RSPE_EMPTY_IMPORTS.get().clone());
@@ -771,16 +770,10 @@ pub fn register_simple_persistent_env_extension(
         rspe_no_entries_lam_pap().into_obj(),
     );
     let ext = crate::env::environment::register_persistent_env_extension_unsafe(inst, d)?;
-    // Pure by construction: parallel import may compute its imported state on a worker,
-    // lazy import on first use; without `exportEntriesFnEx?`, its exported entries are
-    // `toArrayFn` of its local entries only.
+    // Pure by construction: parallel import may compute its imported state on a worker.
     {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         crate::env::parallel_import::note_pure(ext.to_env_extension().idx().to_u64());
-        crate::env::lazy_import::note_pure(ext.to_env_extension().idx().to_u64());
-        if export_ex_none {
-            crate::env::lazy_import::note_export_local(ext.to_env_extension().idx().to_u64());
-        }
     }
     Ok(ext)
 }

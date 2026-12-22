@@ -585,7 +585,7 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
         .map(|e| e.snd().clone())
         .collect();
     assert_eq!(markers.len(), 1, "the IR declarations alone are deferred");
-    let built = slean_lean::env::pack_read::deferred_entries(&markers[0]).expect("built");
+    let built = slean_lean::env::pack_read::built(markers[0].clone());
     assert!(!built.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -628,8 +628,8 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
     let records = [("Coe.trace".to_string(), record)].into_iter().collect();
     slean_pack::lake_traces::fill_pack(&own, &records).expect("Lake's records written");
     for m in &markers {
-        let read = pr::deferred_entries(m).expect("read from the pack as it was opened");
-        assert!(!read.is_empty());
+        pr::build(m).expect("read from the pack as it was opened");
+        assert!(!m.is_empty());
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -737,7 +737,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     // building them whole here would end their deferral for the tests after this one.
     let whole = slean_lean::env::pack_read::find_deferred(&marker, &name("Nat.add"))
         .is_none()
-        .then(|| slean_lean::env::pack_read::deferred_entries(&marker).expect("built"));
+        .then(|| slean_lean::env::pack_read::built(marker.clone()));
     let lean_name = |n: &slean_ir::name::Name| {
         n.comps().iter().fold(Name::anonymous(), |p, c| match c {
             slean_ir::name::Comp::Str(s) => Name::str(p, LString::new(s)),
@@ -826,8 +826,25 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
             .expect("a deferred marker")
             .is_none()
     );
-    let all = slean_lean::env::pack_read::deferred_entries(&marker).expect("built");
-    assert!(all.iter().any(|d| field0(d) == name("Nat.add")));
+    // spec 017 FR72: whoever held the array before finds the entries in it once they are built, threads
+    // that build them at once all of them.
+    let before = marker.clone();
+    let waiting = slean_lean::env::pack_read::entries_len(&marker);
+    assert!(before.is_empty() && waiting > 1000);
+    let shared = lean_obj::Shared::new(marker);
+    std::thread::scope(|s| {
+        for _ in 0..8 {
+            let marker = shared.clone();
+            s.spawn(move || {
+                let all = slean_lean::env::pack_read::built(marker.into_inner());
+                assert_eq!(all.len(), waiting);
+            });
+        }
+    });
+    assert_eq!(before.len(), waiting);
+    assert!(before.iter().any(|d| field0(d) == name("Nat.add")));
+    assert!(!slean_lean::env::pack_read::is_deferred_marker(&before));
+    assert_eq!(slean_lean::env::pack_read::entries_len(&before), waiting);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -838,7 +855,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
 #[test]
 fn a_lookup_in_a_pack_builds_no_name() {
     use lean_types::lean::environment::ModuleDataApi as _;
-    use slean_lean::env::pack_read::{deferred_entries, find_deferred, release_open};
+    use slean_lean::env::pack_read::{built, find_deferred, release_open};
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-names-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     // two packs of the same declarations: the names are read from the entries of one, built whole,
@@ -863,7 +880,7 @@ fn a_lookup_in_a_pack_builds_no_name() {
         eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };
-    let decls = deferred_entries(&one).expect("built");
+    let decls = built(one);
     let names: Vec<Name> = decls
         .iter()
         .map(|d| Name::from_obj(d.ctor().expect("a Decl").field(0).clone()))
@@ -989,7 +1006,7 @@ fn look_each_up(
         for ((ext, whole), (ext2, alone)) in whole.iter().zip(&alone) {
             assert!(ext == ext2);
             let mut same = std::collections::HashSet::new();
-            let entries = pr::deferred_entries(whole).expect("built whole");
+            let entries = pr::built(whole.clone());
             for e in entries.iter() {
                 let mut at = e.ctor().expect("an entry").field(0);
                 if lcnf_decls.contains(ext) {
