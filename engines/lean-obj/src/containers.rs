@@ -35,6 +35,17 @@ pub struct LArray<T> {
 
 impl<T: Value> sealed::Sealed for LArray<T> {}
 impl<T: Value> Value for LArray<T> {
+    const CARRIES: bool = T::CARRIES;
+    fn for_lean(mut self) -> Self {
+        if T::CARRIES && !self.is_empty() {
+            let mut m = self.make_mut();
+            for i in 0..m.len() {
+                let v = m.take(i);
+                m.set(i, v.for_lean());
+            }
+        }
+        self
+    }
     fn from_obj(o: Obj) -> Self {
         LArray {
             obj: o,

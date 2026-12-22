@@ -131,6 +131,10 @@ lean-obj	lean_export::forcer_at	BY_ADDR	once	immutable	the binary's forcers by a
 lean-obj	lean_main	MAIN	once	immutable	a compiled program's main, set once by its own process (one per process, never in a session)
 lean-obj	slot	REGISTRY	lock	immutable	the slots the binary registers (spec 016), each once at start-up: the same whatever ran before
 lean-obj	slot::log	LOG	once	immutable	slean's own debug, log or tuning switch (slean_base::log("slots""): read once from the process environment
+lean-obj	states	ALWAYS	atomic	immutable	set at start-up from `SLEAN_DEBUG=grind-goal-fields` (spec 003 FR27), the same for the process
+lean-obj	states	KIND_OF	once	immutable	how a state is told by its shape, registered at start-up: the same function whatever ran before
+lean-obj	states	OWN	thread-local	thread	whether slean's own code runs alone in this call, put back on return and unwinding: no more than the call stack's
+lean-obj	states	STUB	once	immutable	how an interpreter stub's address is told, registered at start-up: the same function whatever ran before
 lean-obj-macros	builtin::expand	builtin_entry!	static	immutable	template: a link-section BuiltinEntry, a constant
 lean-obj-macros	derive::lean_config	DESC	static	immutable	derive template: a constant config descriptor
 lean-obj-macros	derive::lean_config	IND	static	immutable	derive template: a constant config descriptor
@@ -2713,6 +2717,7 @@ slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and ho
 slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one that ends the build (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
 slean-rt-core	stack_overflow	STACK	thread-local	thread	where this thread's stack ends and begins, read by the signal handler (spec 044 FR10): two numbers
+slean-rt-core	states	FORMS	once	immutable	how each kind of state passes between its two forms, registered at start-up: the same functions whatever ran before
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	task_context	LIVE	atomic	process	how many task contexts are held, the machinery's count
