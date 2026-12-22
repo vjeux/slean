@@ -1,10 +1,10 @@
 # $100 Soundness Bug Bounty ($1,000 Pool)
 
-I will pay **$100** for any standalone Lean file where the latest `slean` release lets you prove `False` (or smuggle an unsound declaration past the kernel) when official Lean 4 rejects it — up to **10 distinct bugs ($1,000 total)**.
+I will pay **$100** for any standalone Lean file where the latest `slean` release lets you prove `False` (or anything else that is false, or hide a cheat axiom) when official Lean 4 rejects it — up to **10 distinct bugs ($1,000 total)**.
 
 ## How to qualify ($100)
 
-Submit a **single standalone `.lean` file** using the **standard `Init` prelude** (no `prelude` keyword, no external imports) that defines `theorem boom : False` (or an invalid declaration) such that, when run via `lean file.lean` with default flags in a clean environment:
+Submit a **single standalone `.lean` file** using the **standard `Init` prelude** (no `prelude` keyword, no external imports) that defines `theorem boom : False` (or a theorem whose negation official Lean 4 proves) such that, when run via `lean file.lean` with default flags in a clean environment:
 
 1. The latest `slean` release exits `0` **and** `#print axioms boom` shows only standard axioms (`propext`, `Classical.choice`, `Quot.sound`), **and**
 2. The matching official Lean 4 release rejects the file (or official `leanchecker` rejects the `.olean` that `slean` produced).
@@ -13,6 +13,7 @@ Submit a **single standalone `.lean` file** using the **standard `Init` prelude*
 
 ## Not eligible
 
+- True statements: a theorem that official Lean 4 accepts with another proof, even if it rejects the submitted one, and declarations that let you prove nothing false (still welcome as regular GitHub issues). This applies to reports filed after December 22, 2026.
 - Files that disable the standard prelude (must use the standard `Init` prelude — no `prelude` keyword).
 - Valid proofs that official Lean 4 rejects only due to `maxHeartbeats`, `maxRecDepth`, kernel evaluation-limit refusals (e.g., `Nat.pow` or `Nat.shiftLeft` exponent `> 2^32`), warnings/linters, or syntax/elaborator differences.
 - False rejections (`slean` rejecting valid code), crashes, panics, hangs, timeouts, performance differences, or diagnostic-text differences (still welcome as regular GitHub issues).
