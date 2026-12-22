@@ -40,6 +40,7 @@ pub(crate) const TABLE: Table = &[
     ("oracle soundness-fuzz", CYCLE),
     ("oracle ir-ownership", CYCLE),
     ("oracle kernel-fuzz", CYCLE),
+    ("oracle export-fuzz", CYCLE),
     ("aot-bench", CYCLE),
     ("canary", CYCLE),
     ("ide-smoke", CYCLE),
