@@ -847,14 +847,27 @@ fn of_arena_transparency(
     }
 }
 
+/// `env`'s kernel environment, its private declarations included (`env.base.private`).
+fn kernel_env(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> slean_kernel_lean::environment::Environment {
+    let base = env.as_obj().ctor().expect("an environment").field(0);
+    let private = base.ctor().expect("a visibility map").field(0);
+    slean_kernel_lean::environment::Environment::from_obj(private.clone())
+}
+
 impl MetaCtx<'_> {
-    /// Finds the constants the kernel environment lacks (this file's, not checked yet), for the
-    /// question's loader, in Meta's environment.
+    /// Finds a constant in the environment the question is in when it asks, for its loader: the
+    /// kernel's, else (this file's, not checked yet) Meta's.
     pub(super) fn constants(&self) -> impl Fn(&Obj) -> Option<Obj> + use<> {
         let env = self.lookup.clone();
         move |n| {
             let n = <Name as Value>::cast_ref(n);
-            crate::env::environment::find_meta(&env.borrow(), n, false).map(|c| c.into_obj())
+            let env = env.borrow();
+            kernel_env(&env)
+                .find(n)
+                .or_else(|| crate::env::environment::find_meta(&env, n, false))
+                .map(|c| c.into_obj())
         }
     }
 
@@ -5195,17 +5208,7 @@ fn run_arena_term<U, T>(
         return Ok(None);
     }
 
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let kenv = m.with_env_ref(kernel_env);
     let lctx = m.lctx().clone();
     let local_insts: Vec<Expr> = m
         .local_instances()
@@ -5253,8 +5256,7 @@ fn run_arena_term<U, T>(
                 crate::meta::synth_instance::nested_key_template(m),
             )),
             lazy_lean: None,
-            nested_telescope: Default::default(),
-            id: synth_shadow::SynthSeed::next_id(),
+            answers: Default::default(),
         }));
         let fallback = ctx.constants();
         let _locals_guard = guard_persist_locals(meta_locals);
@@ -6714,18 +6716,7 @@ fn shadow_at(
     if custom && matches!(want, Want::Check(_)) {
         return None;
     }
-    let kenv = m.inner().with_state(|s| {
-        // `Environment.base.private`: the kernel environment of everything this branch added.
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let kenv = m.with_env_ref(kernel_env);
     let lctx = m.lctx().clone();
     // Local instances are collected lazily inside `synth_pending_outside` for `Want::Native`
     // (avoiding O(|local_insts|) transitive FVar/MVar collection on the >99% of `isDefEq` calls
@@ -6818,8 +6809,7 @@ fn shadow_at(
                 base_local_instances: Some(m.local_instances().clone()),
                 lean: None,
                 lazy_lean: Some(synth_shadow::LazyLeanTiers::of(m)),
-                nested_telescope: Default::default(),
-                id: synth_shadow::SynthSeed::next_id(),
+                answers: Default::default(),
             }));
         }
         let fallback = ctx.constants();
@@ -7084,6 +7074,16 @@ struct GlueSession {
     reader: u64,
 }
 
+/// What a session finds in the environment it is taken into ([`GlueSession::enter`]).
+enum Entered {
+    /// Its own environment's parts.
+    Same,
+    /// Another's: what it knew of attributes is forgotten.
+    Other,
+    /// Another's, where a constant it loaded is not the same: the session does not hold there.
+    Redeclared,
+}
+
 impl GlueSession {
     /// The question's session, taken from the checker and the context.
     fn take(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> GlueSession {
@@ -7107,6 +7107,74 @@ impl GlueSession {
             is_exporting: chk.ctx.env.is_exporting(),
             reader: slean_record::reader(),
         }
+    }
+
+    /// Takes the session into `ctx`'s environment. In another than its own, what it decoded holds
+    /// while each of this file's constants it loaded is the same object there (a constant declared
+    /// again, as after backtracking, is another): the decoded constants, values and facts about
+    /// them carry over, attributes (reducibility, classes) are asked again.
+    fn enter(&mut self, ctx: &MetaCtx<'_>) -> Entered {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        if self.env.ptr_eq(ctx.env.as_obj()) {
+            return Entered::Same;
+        }
+        // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
+        // imported `module` constants (`base.public` vs `base.private`): never reuse `kernel`
+        // across an exporting flip.
+        let cur_exp = ctx.env.is_exporting();
+        if self.is_exporting != cur_exp {
+            return Entered::Redeclared;
+        }
+        let cur_base = ctx.env.base().as_obj();
+        let cur_ac = ctx.env.async_consts_map().as_obj();
+        let cur_lrc = ctx.env.local_realization_ctx_map().as_obj();
+        let cur_ar = ctx.env.all_realizations().as_obj();
+        if self.base.ptr_eq(cur_base)
+            && self.async_consts_map.ptr_eq(cur_ac)
+            && self.local_realization_ctx_map.ptr_eq(cur_lrc)
+            && self.all_realizations.ptr_eq(cur_ar)
+        {
+            self.env = ctx.env.as_obj().clone();
+            return Entered::Same;
+        }
+        // Each constant's name from the session's own names when it has it: the question's
+        // context starts without them (they come back with `put`), and rebuilding each name
+        // for each constant was a fifth of this check.
+        let same = self.locals.iter().all(|(&n, o)| {
+            // The constant's own name, else the session's name for its id: an id of the
+            // session's overlay may be one this checker's overlay does not hold (a new session
+            // drops the overlay's ids).
+            let name = match self.names.get(&n) {
+                Some(name) => name.clone(),
+                None => {
+                    use lean_types::lean::declaration::ConstantValApi as _;
+                    let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
+                    crate::env::environment::constant_val_ref(c).name().clone()
+                }
+            };
+            // `skipRealize`: a reserved name's predicate reads environment extensions, which a
+            // realization's environment forbids reading unrecorded; Meta asks none here. What
+            // the session read of the constant was recorded when it loaded it.
+            slean_record::unrecorded(|| {
+                crate::env::environment::find(&ctx.env, &name, true)
+                    .is_some_and(|c| c.as_obj().ptr_eq(o))
+            })
+        });
+        if !same {
+            return Entered::Redeclared;
+        }
+        self.kernel.forget_missing();
+        self.unfold.clear();
+        self.classes.clear();
+        self.facts.clear();
+        self.sunfold_values.clear();
+        self.matchers.clear();
+        self.env = ctx.env.as_obj().clone();
+        self.base = cur_base.clone();
+        self.async_consts_map = cur_ac.clone();
+        self.local_realization_ctx_map = cur_lrc.clone();
+        self.all_realizations = cur_ar.clone();
+        Entered::Other
     }
 
     /// Continues the session on the question's checker.
@@ -7202,10 +7270,6 @@ fn in_realization<'c, T>(
 
 /// Continues the previous question's session on `chk` (`false`: none, not in this environment, or
 /// another command's, whose reads the current one's recording does not have: spec 031 FR88).
-/// In another environment, what it decoded holds while each of this file's constants it loaded is
-/// the same object there (a constant declared again, as after backtracking, is another): the
-/// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
-/// are asked again.
 fn continue_session(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     session: &mut Option<GlueSession>,
@@ -7216,71 +7280,46 @@ fn continue_session(
     };
     prev.locals
         .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
-    if prev.reader != slean_record::reader() {
+    if prev.reader != slean_record::reader() || matches!(prev.enter(&chk.ctx), Entered::Redeclared)
+    {
         return false;
-    }
-    if !prev.env.ptr_eq(chk.ctx.env.as_obj()) {
-        use lean_types::lean::environment::LeanEnvironmentApi as _;
-        // `Environment.setExporting` changes `find` / `can_unfold` visibility for both local and
-        // imported `module` constants (`base.public` vs `base.private`): never reuse `prev.kernel`
-        // across an exporting flip.
-        let cur_exp = chk.ctx.env.is_exporting();
-        if prev.is_exporting != cur_exp {
-            return false;
-        }
-        let cur_base = chk.ctx.env.base().as_obj();
-        let cur_ac = chk.ctx.env.async_consts_map().as_obj();
-        let cur_lrc = chk.ctx.env.local_realization_ctx_map().as_obj();
-        let cur_ar = chk.ctx.env.all_realizations().as_obj();
-        if prev.base.ptr_eq(cur_base)
-            && prev.async_consts_map.ptr_eq(cur_ac)
-            && prev.local_realization_ctx_map.ptr_eq(cur_lrc)
-            && prev.all_realizations.ptr_eq(cur_ar)
-        {
-            prev.env = chk.ctx.env.as_obj().clone();
-        } else {
-            // Each constant's name from the session's own names when it has it: the question's
-            // context starts without them (they come back with `put`), and rebuilding each name
-            // for each constant was a fifth of this check.
-            let same = prev.locals.iter().all(|(&n, o)| {
-                // The constant's own name, else the session's name for its id: an id of the
-                // session's overlay may be one this checker's overlay does not hold (a new session
-                // drops the overlay's ids).
-                let name = match prev.names.get(&n) {
-                    Some(name) => name.clone(),
-                    None => {
-                        use lean_types::lean::declaration::ConstantValApi as _;
-                        let c = <lean_types::lean::declaration::ConstantInfo as Value>::cast_ref(o);
-                        crate::env::environment::constant_val_ref(c).name().clone()
-                    }
-                };
-                // `skipRealize`: a reserved name's predicate reads environment extensions, which a
-                // realization's environment forbids reading unrecorded; Meta asks none here. What
-                // the session read of the constant was recorded when it loaded it.
-                slean_record::unrecorded(|| {
-                    crate::env::environment::find(&chk.ctx.env, &name, true)
-                        .is_some_and(|c| c.as_obj().ptr_eq(o))
-                })
-            });
-            if !same {
-                return false;
-            }
-            prev.kernel.forget_missing();
-            prev.unfold.clear();
-            prev.classes.clear();
-            prev.facts.clear();
-            prev.sunfold_values.clear();
-            prev.matchers.clear();
-            prev.env = chk.ctx.env.as_obj().clone();
-            prev.base = cur_base.clone();
-            prev.async_consts_map = cur_ac.clone();
-            prev.local_realization_ctx_map = cur_lrc.clone();
-            prev.all_realizations = cur_ar.clone();
-            prev.is_exporting = cur_exp;
-        }
     }
     prev.put(chk);
     true
+}
+
+/// The question goes on in the environment `env`, which code of Lean's it called left: what that
+/// may have changed is asked again, a constant's declaration or its attributes, and what the
+/// reductions found with them. `false`: `env` is no other one to the engine (its type class cache
+/// differs, say).
+fn enter_env(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    env: lean_types::lean::environment::LeanEnvironment,
+) -> bool {
+    let mut session = GlueSession::take(chk);
+    session
+        .locals
+        .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
+    chk.ctx.env = env;
+    let entered = session.enter(&chk.ctx);
+    if matches!(entered, Entered::Redeclared) {
+        session = GlueSession {
+            names: session.names,
+            name_ids: session.name_ids,
+            simp_trees: session.simp_trees,
+            ..GlueSession::take(chk)
+        };
+    }
+    session.put(chk);
+    let other = !matches!(entered, Entered::Same);
+    if other {
+        chk.clear_caches();
+        chk.ctx.cache_sets.clear();
+        if chk.ctx.hints.is_some() {
+            chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
+        }
+    }
+    other
 }
 
 /// Nanoseconds of the questions' setup by step (all threads): begin, decoding the inputs, collect,
@@ -7429,16 +7468,6 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
                 spare_mctx: slean_meta_arena::MCtx::default(),
             })
         })
-}
-
-/// Marker of the top warm `Persist`'s decoded instance tree, for `synth_shadow::native_main`.
-pub(super) fn top_synth_marker() -> Option<lean_types::lean::meta::basic::SynthInstanceCacheKey> {
-    PERSIST.with(|p| {
-        p.fresh().try_borrow().ok().and_then(|g| {
-            g.last()
-                .and_then(|s| s.synth_memo.as_ref().and_then(|m| m.marker.clone()))
-        })
-    })
 }
 
 /// Returns a warm [`Persist`] slot to this thread's pool (at most 2 kept).
