@@ -199,6 +199,16 @@ fn in_lean<T>(
     Result<T, lean_types::lean::exception::Exception>,
 ) {
     MCtxScope::note(chk, re);
+    // It finds in Meta's caches what Lean's run would have filed there by now.
+    let mut tiers = chk.ctx.meta_tiers.as_mut();
+    let mut lean = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut());
+    let filed = re.run(&re.meta_ctx, &re.simp_ctx, |sm| {
+        use crate::simp::runtime::SimpOps as _;
+        if let Some(t) = &mut tiers {
+            t.file(sm.meta_m());
+        }
+        lean.as_mut().map_or(Ok(()), |l| l.file(sm.meta_m()))
+    });
     let journal = slean_rt::refs::journal_begin();
     re.advance_ngen(chk.ctx.arena.ngen.idx);
     // Its Meta questions start sessions of their own, `Meta.check` and the elaborator the ported
@@ -208,7 +218,7 @@ fn in_lean<T>(
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    let out = re.run(meta_ctx, simp_ctx, f);
+    let out = filed.and_then(|()| re.run(meta_ctx, simp_ctx, f));
     (journal, out)
 }
 
@@ -271,14 +281,21 @@ impl MCtxScope {
     }
 }
 
-/// The engine after code of Lean's whose writes stay: its names and environment those Lean's code
-/// left.
+/// The engine after code of Lean's whose writes stay: its names, its environment and Meta's caches
+/// those Lean's code left (`setEnv` in `MetaM` empties the caches).
 fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let idx = re.ngen();
     if idx > chk.ctx.arena.ngen.idx {
         chk.ctx.arena.ngen.idx = idx;
     }
     take_env(chk, re);
+    let st = re.meta_st.get();
+    if let Some(t) = &mut chk.ctx.meta_tiers {
+        t.take_up(&st);
+    }
+    if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+        l.take_up(&st);
+    }
 }
 
 /// `r` realized by Lean where the engine met it, as Lean's call does: what the run made before it
@@ -296,9 +313,9 @@ pub(super) fn realize_here(
     out.or_else(unwind)
 }
 
-/// The environment Lean's code the run called left: the engine's from here on, and where its loader
-/// finds the constants that code added (a theorem it realized, an auxiliary definition a simproc
-/// made).
+/// The environment Lean's code the run called left: the engine's from here on, where its loader finds
+/// the constants that code added (a theorem it realized, an auxiliary definition a simproc made),
+/// and what the engine found in the one before is found again where it may differ ([`enter_env`]).
 fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
     let env = {
         use lean_types::lean::core_m::StateApi as _;
@@ -307,7 +324,10 @@ fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) 
     if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
         let quiet = crate::env::environment::set_recording_deps(env.clone(), false);
         chk.ctx.lookup.replace(quiet);
-        chk.ctx.env = env;
+        let other = super::super::enter_env(chk, env.clone());
+        if let Some(s) = chk.ctx.synth_seed.as_mut() {
+            s.set_env(env, other);
+        }
     }
 }
 
