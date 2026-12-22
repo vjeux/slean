@@ -1841,8 +1841,92 @@ fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// Family 20: branches on comparisons of two numbers (spec 046 FR16), `Nat`s or `Int`s, over every pair
+/// of those at the edges of the small ones: some big ones are equal to a small one in their low word.
+/// One tree of `if`s, an array's elements counted in a loop, and what Lean's library makes of an order.
+fn gen_comparisons_case(rng: &mut Rng, idx: usize) -> String {
+    const EDGES: [&str; 14] = [
+        "0",
+        "1",
+        "2 ^ 31 - 1",
+        "2 ^ 31",
+        "2 ^ 31 + 1",
+        "2 ^ 32",
+        "2 ^ 32 + 1",
+        "2 ^ 63 - 1",
+        "2 ^ 63",
+        "2 ^ 63 + 1",
+        "2 ^ 64 - 1",
+        "2 ^ 64",
+        "2 ^ 64 + 1",
+        "2 ^ 128 + 1",
+    ];
+    let ints = rng.coin();
+    let ty = if ints { "Int" } else { "Nat" };
+    let test = |rng: &mut Rng| {
+        let mut operand = || match rng.range(9) {
+            0..=2 => "a".to_string(),
+            3..=5 => "b".to_string(),
+            6 => "(a + 1)".to_string(),
+            _ => format!("({} : {ty})", rng.pick(&EDGES)),
+        };
+        let (x, y) = (operand(), operand());
+        format!("{x} {} {y}", rng.pick(&["<", "≤", "=", "≠", "<", "≤", "="]))
+    };
+    fn tree(rng: &mut Rng, test: &dyn Fn(&mut Rng) -> String, depth: usize) -> String {
+        if depth == 0 || rng.range(6) == 0 {
+            let n = rng.range(1000);
+            return match rng.range(3) {
+                0 => format!("(if {} then {n} else {})", test(rng), n + 1),
+                1 => format!("(decide ({})).toNat + {n}", test(rng)),
+                _ => n.to_string(),
+            };
+        }
+        let c = match rng.range(5) {
+            0 => format!("{} ∧ {}", test(rng), test(rng)),
+            1 => format!("{} ∨ {}", test(rng), test(rng)),
+            _ => test(rng),
+        };
+        let (yes, no) = (tree(rng, test, depth - 1), tree(rng, test, depth - 1));
+        format!("if {c} then\n{yes}\nelse\n{no}")
+    }
+    let mut src = String::from("set_option linter.unusedVariables false\n");
+    for f in 0..3 {
+        src += &format!(
+            "@[noinline] def tree{f} (a b : {ty}) : Nat :=\n{}\n\n",
+            tree(rng, &test, 3)
+        );
+    }
+    let [first, second] = [0, 1].map(|_| *rng.pick(&["<", "≤", "=", "≠"]));
+    let edges = EDGES.map(|e| match ints {
+        true => format!("{e}, -({e})"),
+        false => e.to_string(),
+    });
+    let from = if ints { "Int.ofNat k" } else { "k" };
+    format!(
+        "{src}@[noinline] def count (xs : Array {ty}) (a : {ty}) : Nat × Nat × Nat := Id.run do\n\
+         \x20 let mut (m, n, l) := (0, 0, 0)\n\
+         \x20 for b in xs do\n\
+         \x20   if b {first} a then m := m + 1\n\
+         \x20   else if a {second} b then n := n + 1\n\
+         \x20   else l := l + 1\n\
+         \x20 return (m, n, l)\n\n\
+         @[noinline] def library (a b : {ty}) : List {ty} × Bool × Ordering × Bool :=\n\
+         \x20 ([max a b, min a b], a == b, compare a b, [b, a].contains (a + 1))\n\n\
+         @[noinline] def edges (k : Nat) : Array {ty} := #[{}].map (· + {from})\n\n\
+         def main (args : List String) : IO Unit := do\n\
+         \x20 let xs := edges args.length\n\
+         \x20 for a in xs do\n\
+         \x20   IO.println s!\"compare_{idx}: {{a}} {{count xs a}}\"\n\
+         \x20   IO.println s!\"{{xs.map fun b => (tree0 a b, tree1 a b, tree2 a b)}}\"\n\
+         \x20   IO.println (repr (xs.map (library a)))\n\
+         \x20 IO.println s!\"{{xs.qsort (· < ·)}} {{xs.toList.mergeSort (· ≤ ·)}}\"\n",
+        edges.join(", ")
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Rng, usize) -> String; 20] = [
+const FAMILIES: [fn(&mut Rng, usize) -> String; 21] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -1863,6 +1947,7 @@ const FAMILIES: [fn(&mut Rng, usize) -> String; 20] = [
     gen_few_variables_case,
     gen_freed_cells_case,
     gen_bounds_of_types_case,
+    gen_comparisons_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.

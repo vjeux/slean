@@ -212,7 +212,111 @@ impl Known {
     }
 }
 
+/// A comparison of two numbers that `lean.h` defines inline.
+#[derive(Clone, Copy)]
+pub(super) struct ComparisonKind {
+    cc: IntCC,
+    /// The runtime's function for numbers that are not both small.
+    slow: &'static str,
+    /// Of integers, whose small ones a word holds with their sign.
+    signed: bool,
+}
+
+/// The comparison that the C function `name` makes, if it is one.
+pub(super) fn comparison_of(name: &str) -> Option<ComparisonKind> {
+    let (cc, slow, signed) = match name {
+        "lean_nat_dec_eq" => (IntCC::Equal, "lean_nat_big_eq", false),
+        "lean_nat_dec_lt" => (IntCC::UnsignedLessThan, "lean_nat_big_lt", false),
+        "lean_nat_dec_le" => (IntCC::UnsignedLessThanOrEqual, "lean_nat_big_le", false),
+        "lean_int_dec_eq" => (IntCC::Equal, "lean_int_big_eq", true),
+        "lean_int_dec_lt" => (IntCC::SignedLessThan, "lean_int_big_lt", true),
+        "lean_int_dec_le" => (IntCC::SignedLessThanOrEqual, "lean_int_big_le", true),
+        _ => return None,
+    };
+    Some(ComparisonKind { cc, slow, signed })
+}
+
+/// Two numbers to compare, and what is known of each.
+pub(super) struct Comparison {
+    pub kind: ComparisonKind,
+    pub args: [ir::Value; 2],
+    pub known: [Known; 2],
+}
+
 impl Translator<'_, '_> {
+    /// A value whose lowest bit says whether comparing the words of `c`'s numbers compares the numbers,
+    /// or `None` where it is known to.
+    ///
+    /// Two numbers are equal when their words are, if either is small: the runtime says of a small and a
+    /// big one that they differ, whatever they hold (`lean_nat_big_eq`, `lean_int_big_eq`), and their
+    /// words do, one odd and one an address. An order takes both small.
+    fn compares_words(&mut self, c: &Comparison) -> Option<ir::Value> {
+        let [a, b] = c.args;
+        // (ranges are of natural numbers only)
+        let known = |i: usize| !c.kind.signed && c.known[i].scalar();
+        let small = [0, 1].map(|i| known(i) || self.boxed_here(c.args[i]));
+        match (small, c.kind.cc == IntCC::Equal) {
+            ([true, true], _) | ([true, _] | [_, true], true) => None,
+            ([false, _], true) | ([false, true], false) => Some(a),
+            ([true, false], false) => Some(b),
+            ([false, false], false) => Some(self.b.ins().band(a, b)),
+        }
+    }
+
+    /// The outcome of the comparison `c` where the words tell it ([`Self::compares_words`]). Small integers
+    /// (spec 015 FR27) are ordered by their values, not their words.
+    fn compare_words(&mut self, c: &Comparison) -> ir::Value {
+        let [a, b] = c.args;
+        let of = |v: ir::Value, t: &mut Self| match c.kind.signed && c.kind.cc != IntCC::Equal {
+            true => t.int_unbox(v),
+            false => v,
+        };
+        // spec 047 FR16: two numbers this code boxed compare as the numbers themselves (no box made for
+        // the comparison: an array's size was boxed only to be compared).
+        let (x, y) = match (self.facts.unboxed.get(&a), self.facts.unboxed.get(&b)) {
+            (Some(&x), Some(&y)) if !c.kind.signed => (x, y),
+            _ => (of(a, self), of(b, self)),
+        };
+        self.b.ins().icmp(c.kind.cc, x, y)
+    }
+
+    /// The outcome of the comparison `c`.
+    fn compare(&mut self, c: &Comparison) -> ir::Value {
+        let Some(small) = self.compares_words(c) else {
+            return self.compare_words(c);
+        };
+        let [words, slow, join] = [(); 3].map(|()| self.b.create_block());
+        let outcome = self.b.append_block_param(join, types::I8);
+        self.b.set_cold_block(slow);
+        let small = self.b.ins().band_imm_u(small, 1);
+        self.b.ins().brif(small, words, &[], slow, &[]);
+        self.b.switch_to_block(words);
+        let v = self.compare_words(c);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(slow);
+        let v = self.call_c(c.kind.slow, &c.args, &[types::I64; 2], types::I8);
+        self.b.ins().jump(join, &[v.into()]);
+        self.b.switch_to_block(join);
+        outcome
+    }
+
+    /// spec 046 FR16: goes on at `yes` where the comparison `c` holds, else at `no`: each way of making
+    /// it branches itself.
+    pub(super) fn branch(&mut self, c: &Comparison, yes: ir::Block, no: ir::Block) {
+        if let Some(small) = self.compares_words(c) {
+            let [words, slow] = [(); 2].map(|()| self.b.create_block());
+            self.b.set_cold_block(slow);
+            let small = self.b.ins().band_imm_u(small, 1);
+            self.b.ins().brif(small, words, &[], slow, &[]);
+            self.b.switch_to_block(slow);
+            let v = self.call_c(c.kind.slow, &c.args, &[types::I64; 2], types::I8);
+            self.b.ins().brif(v, yes, &[], no, &[]);
+            self.b.switch_to_block(words);
+        }
+        let v = self.compare_words(c);
+        self.b.ins().brif(v, yes, &[], no, &[]);
+    }
+
     /// The value of the `extern` C function `name` applied to `args` (its C arguments: no erased
     /// or `void` ones, what is known of each in `known`), or `None` when it has no inline
     /// lowering.
@@ -229,47 +333,20 @@ impl Translator<'_, '_> {
             return Some(self.float(op, args));
         }
         let k = |i: usize| known.get(i).copied().unwrap_or(Known::ANY);
+        if let Some(kind) = comparison_of(name) {
+            let (args, known) = ([args[0], args[1]], [k(0), k(1)]);
+            return Some(self.compare(&Comparison { kind, args, known }));
+        }
         Some(match name {
             "lean_nat_add" => self.nat_add(args[0], args[1], k(0), k(1)),
             "lean_nat_sub" => self.nat_sub(args[0], args[1], k(0), k(1)),
             "lean_nat_mul" => self.nat_mul(args[0], args[1], k(0), k(1)),
             "lean_nat_div" => self.nat_div_mod(args[0], args[1], true, k(0), k(1)),
             "lean_nat_mod" => self.nat_div_mod(args[0], args[1], false, k(0), k(1)),
-            "lean_nat_dec_eq" => self.nat_cmp(
-                args[0],
-                args[1],
-                IntCC::Equal,
-                "lean_nat_big_eq",
-                k(0).scalar() && k(1).scalar(),
-            ),
-            "lean_nat_dec_lt" => self.nat_cmp(
-                args[0],
-                args[1],
-                IntCC::UnsignedLessThan,
-                "lean_nat_big_lt",
-                k(0).scalar() && k(1).scalar(),
-            ),
-            "lean_nat_dec_le" => self.nat_cmp(
-                args[0],
-                args[1],
-                IntCC::UnsignedLessThanOrEqual,
-                "lean_nat_big_le",
-                k(0).scalar() && k(1).scalar(),
-            ),
             "lean_int_add" => self.int_arith(args[0], args[1], IntOp::Add),
             "lean_int_sub" => self.int_arith(args[0], args[1], IntOp::Sub),
             "lean_int_mul" => self.int_arith(args[0], args[1], IntOp::Mul),
             "lean_int_neg" => self.int_neg(args[0]),
-            "lean_int_dec_eq" => self.int_cmp(args[0], args[1], IntCC::Equal, "lean_int_big_eq"),
-            "lean_int_dec_lt" => {
-                self.int_cmp(args[0], args[1], IntCC::SignedLessThan, "lean_int_big_lt")
-            }
-            "lean_int_dec_le" => self.int_cmp(
-                args[0],
-                args[1],
-                IntCC::SignedLessThanOrEqual,
-                "lean_int_big_le",
-            ),
             "lean_array_get_size" => {
                 let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
                 self.box_usize_small(n)
@@ -982,35 +1059,6 @@ impl Translator<'_, '_> {
         self.b.ins().jump(join, &[o.into()]);
         self.b.switch_to_block(join);
         r
-    }
-
-    /// spec 015 FR27: `lean_int_dec_eq` / `_lt` / `_le` on two small integers compare their values.
-    fn int_cmp(&mut self, a: ir::Value, b: ir::Value, cc: IntCC, slow: &str) -> ir::Value {
-        self.nat_binop(a, b, types::I8, slow, |t, a, b| {
-            let x = t.int_unbox(a);
-            let y = t.int_unbox(b);
-            t.b.ins().icmp(cc, x, y)
-        })
-    }
-
-    /// `scalars`: both operands are known scalars (spec 047 FR3), compared without the tag test.
-    fn nat_cmp(
-        &mut self,
-        a: ir::Value,
-        b: ir::Value,
-        cc: IntCC,
-        slow: &str,
-        scalars: bool,
-    ) -> ir::Value {
-        // spec 047 FR16: two numbers this code boxed compare as the numbers themselves (no box made
-        // for the comparison: an array's size was boxed only to be compared).
-        if let (Some(&x), Some(&y)) = (self.facts.unboxed.get(&a), self.facts.unboxed.get(&b)) {
-            return self.b.ins().icmp(cc, x, y);
-        }
-        // Boxed small numbers compare like the numbers.
-        self.nat_binop_known(a, b, scalars, types::I8, slow, |t, a, b| {
-            t.b.ins().icmp(cc, a, b)
-        })
     }
 
     /// Element `i` of array `a`, with a new reference when `owned`.

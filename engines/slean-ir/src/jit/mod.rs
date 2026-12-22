@@ -2556,6 +2556,9 @@ struct Facts {
     /// read in another block, a variable comes back as a new value (the block's parameter until
     /// the block is sealed), which [`Translator::get`] makes known as the same box.
     boxed_vars: FxMap<VarId, ir::Value>,
+    /// spec 046 FR16: the comparisons a `case` branched on, in an alternative of that `case`, with the
+    /// outcome it stands for: the variable was given no value.
+    decided: FxMap<VarId, bool>,
 }
 
 /// The most instructions versioning duplicates in one function (spec 015 FR46), as many as
@@ -2671,6 +2674,9 @@ impl Translator<'_, '_> {
     }
 
     fn get(&mut self, x: VarId) -> ir::Value {
+        if let Some(&holds) = self.facts.decided.get(&x) {
+            return self.b.ins().iconst(types::I8, i64::from(holds));
+        }
         if let Some(c) = self.facts.consts.get(&x).cloned()
             && let Some(v) = self.once_constant_value(&c)
         {
@@ -3153,6 +3159,8 @@ impl Translator<'_, '_> {
         work: &mut Vec<(ir::Block, &'f FnBody, JpScope, Facts)>,
     ) -> Result<(), String> {
         self.facts = facts;
+        // spec 046 FR16: the comparison made right before the `case` on it that ends this block.
+        let mut branch = None;
         for (k, instr) in b.instrs.iter().enumerate() {
             match instr {
                 Instr::Vdecl(x, t, e) => {
@@ -3231,6 +3239,15 @@ impl Translator<'_, '_> {
                         // uses (`a[i]!`'s default, read when the index is out of bounds) costs the
                         // other paths nothing.
                         self.facts.consts.insert(*x, c.clone());
+                        continue;
+                    }
+                    if k + 1 == b.instrs.len()
+                        && let Terminal::Case { x: y, alts, .. } = &b.term
+                        && y == x
+                        && matches!(crate::facts::bool_alts(alts)[..], [Some(p), Some(q)] if p != q)
+                        && let Some(c) = self.comparison(e)?
+                    {
+                        branch = Some(c);
                         continue;
                     }
                     if let Some(v) = self.small_nat_op(*x, e) {
@@ -3403,7 +3420,8 @@ impl Translator<'_, '_> {
                 // of C's identical cases), unless the alternatives learn something apart (a
                 // comparison's outcome, FR46's versions).
                 let version = self.versioned_sum(*x, x_ty);
-                let apart = version.is_some() || self.ranges.comparison(*x).is_some();
+                let apart =
+                    version.is_some() || branch.is_some() || self.ranges.comparison(*x).is_some();
                 let knows = |a: &Alt| match a {
                     Alt::Ctor(i, _) if object && i.is_ref() => Some(i.size),
                     _ => None,
@@ -3478,6 +3496,11 @@ impl Translator<'_, '_> {
                             self.dispatch_kind(v, false, &objects, default);
                         }
                     }
+                } else if let Some(c) = &branch {
+                    match crate::facts::bool_alts(alts)[0] {
+                        Some(true) => self.branch(c, blocks[0], blocks[1]),
+                        _ => self.branch(c, blocks[1], blocks[0]),
+                    }
                 } else {
                     let tag = if let Some(t) = held {
                         // spec 046 FR3: a value held in registers carries its tag
@@ -3527,6 +3550,11 @@ impl Translator<'_, '_> {
                 // spec 047 FR11: an alternative of a case on a comparison knows its outcome, in
                 // both of FR46's versions.
                 let mut facts_in = facts_in;
+                if branch.is_some() {
+                    for (f, holds) in facts_in.iter_mut().zip(crate::facts::bool_alts(alts)) {
+                        f.decided.extend(holds.map(|h| (*x, h)));
+                    }
+                }
                 if let Some((c, Arg::Var(l), Arg::Var(r))) = self.ranges.comparison(*x) {
                     let (rl, rr) = (
                         self.known(&Arg::Var(l)).range,
@@ -3575,6 +3603,25 @@ impl Translator<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// spec 046 FR16: the comparison of two numbers `e` is, if it is one of `lean.h`'s.
+    fn comparison(&mut self, e: &Expr) -> Result<Option<ops::Comparison>, String> {
+        let Expr::Fap(f, ys) = e else {
+            return Ok(None);
+        };
+        // (only a function that is one is declared: a constant is no function)
+        let decl = self.jit.env.signature(f);
+        let cname = (decl.as_ref()).and_then(|d| self.jit.c_function(f, d));
+        let ([a, b], Some(kind)) = (ys.as_slice(), cname.and_then(ops::comparison_of)) else {
+            return Ok(None);
+        };
+        if !matches!(self.callee(f)?, Callee::Inline { .. }) {
+            return Ok(None);
+        }
+        let known = [self.known(a), self.known(b)];
+        let args = [self.arg(a), self.arg(b)];
+        Ok(Some(ops::Comparison { kind, args, known }))
     }
 
     /// spec 046 FR12: a branch on `tag` to the blocks of `entries` (each a tag and its block),

@@ -63,6 +63,8 @@ thread_local! {
     /// How many times the runtime's big-number addition ran on this thread (tests run on
     /// threads of their own, and compiled code on its caller's).
     static BIG_ADDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// And its comparison of two natural numbers for equality.
+    static BIG_EQS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn big_adds() -> usize {
@@ -79,7 +81,18 @@ extern "C" fn counting_big_add(a: Obj, b: Obj) -> Obj {
     real(a, b)
 }
 
-/// The runtime, with its big-number addition counted.
+/// The runtime's own `lean_nat_big_eq`.
+static REAL_BIG_EQ: AtomicUsize = AtomicUsize::new(0);
+
+extern "C" fn counting_big_eq(a: Obj, b: Obj) -> bool {
+    BIG_EQS.with(|n| n.set(n.get() + 1));
+    // SAFETY: the runtime's function of this signature (`lean.h`).
+    let real: extern "C" fn(Obj, Obj) -> bool =
+        unsafe { std::mem::transmute(REAL_BIG_EQ.load(Ordering::SeqCst)) };
+    real(a, b)
+}
+
+/// The runtime, with its big-number addition and equality counted.
 fn setup() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
@@ -91,6 +104,10 @@ fn setup() {
         assert!(!real.is_null(), "the runtime's lean_nat_big_add");
         REAL_BIG_ADD.store(real as usize, Ordering::SeqCst);
         abi::register_symbol("lean_nat_big_add", counting_big_add as *const () as usize);
+        let real = abi::lookup_symbol("lean_nat_big_eq");
+        assert!(!real.is_null(), "the runtime's lean_nat_big_eq");
+        REAL_BIG_EQ.store(real as usize, Ordering::SeqCst);
+        abi::register_symbol("lean_nat_big_eq", counting_big_eq as *const () as usize);
     });
 }
 
@@ -204,6 +221,13 @@ fn decls() -> HashMap<Name, Arc<Decl>> {
 
 /// `f`'s native code, compiled in `env`; the JIT keeps it alive.
 fn compile(env: &Arc<Decls>, f: &str) -> (Jit, extern "C" fn(Obj, Obj) -> Obj) {
+    let (jit, addr) = compile_at(env, f);
+    // SAFETY: the function takes two borrowed objects and returns an object.
+    (jit, unsafe { std::mem::transmute::<usize, _>(addr) })
+}
+
+/// [`compile`], and the code's address.
+fn compile_at(env: &Arc<Decls>, f: &str) -> (Jit, usize) {
     let f = Name::from_dotted(f);
     let _ = intern(&f);
     let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
@@ -215,8 +239,7 @@ fn compile(env: &Arc<Decls>, f: &str) -> (Jit, extern "C" fn(Obj, Obj) -> Obj) {
         .find(|(n, _)| *n == f)
         .map(|&(_, a)| a)
         .expect("its address");
-    // SAFETY: the function takes two borrowed objects and returns an object.
-    (jit, unsafe { std::mem::transmute::<usize, _>(addr) })
+    (jit, addr)
 }
 
 /// A big number: 2^70.
@@ -674,4 +697,158 @@ fn a_for_loop_over_a_range_gives_the_same_sums_inside_and_outside_its_guard() {
     let s = run(wide, abi::lean_box(0), i0);
     assert_eq!(decimal(s), (3 * start + 3).to_string());
     drop(jit);
+}
+
+/// spec 046 FR16: a `case` right after the comparison it is on branches on it, for `Nat`s and `Int`s
+/// small and big, of either sign, and at the bounds of the small ones: where an alternative uses the
+/// outcome, itself or in a join point, it reads the one it stands for, also where both have the same
+/// code. An equality asks the runtime only where the first number is big.
+#[test]
+fn a_case_on_a_comparison_branches_on_it_and_knows_its_outcome() {
+    setup();
+    let nats = [
+        "0",
+        "1",
+        "2147483648",
+        "4611686018427387904",
+        "9223372036854775806",
+        "9223372036854775807",
+        "9223372036854775808",
+        "9223372036854775809",
+        "18446744073709551615",
+        "18446744073709551616",
+        "18446744073709551617",
+        "1180591620717411303424",
+    ];
+    let ints = [
+        "0",
+        "1",
+        "-1",
+        "2147483647",
+        "2147483648",
+        "-2147483648",
+        "-2147483649",
+        "4294967295",
+        "4294967296",
+        "4294967297",
+        "-4294967295",
+        "-4294967297",
+        "9223372036854775807",
+        "9223372036854775808",
+        "-9223372036854775808",
+        "18446744073709551617",
+        "-18446744073709551617",
+    ];
+    type Holds = fn(&i128, &i128) -> bool;
+    let comparisons: [(&str, &str, Holds); 6] = [
+        ("Nat.decEq", "lean_nat_dec_eq", i128::eq),
+        ("Nat.decLt", "lean_nat_dec_lt", i128::lt),
+        ("Nat.decLe", "lean_nat_dec_le", i128::le),
+        ("Int.decEq", "lean_int_dec_eq", i128::eq),
+        ("Int.decLt", "lean_int_dec_lt", i128::lt),
+        ("Int.decLe", "lean_int_dec_le", i128::le),
+    ];
+    // What an alternative does: returns the outcome `x_3`, or jumps to a join point that does.
+    let returns = || FnBody {
+        instrs: vec![],
+        term: Terminal::Ret(Arg::Var(3)),
+    };
+    let jumps = || FnBody {
+        instrs: vec![Instr::Jdecl(1, vec![], returns())],
+        term: Terminal::Jmp(1, vec![]),
+    };
+    let on = |holds: bool, body: FnBody| {
+        let info = slean_ir::types::CtorInfo {
+            name: Name::from_dotted(if holds { "Bool.true" } else { "Bool.false" }),
+            cidx: u32::from(holds),
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        slean_ir::types::Alt::Ctor(info, body)
+    };
+    let default = slean_ir::types::Alt::Default;
+    let cases = || {
+        [
+            vec![on(false, returns()), on(true, returns())],
+            vec![on(true, returns()), on(false, jumps())],
+            vec![on(true, jumps()), default(jumps())],
+            vec![on(false, jumps()), default(returns())],
+        ]
+    };
+    let cstr_to_int = abi::lookup_symbol("lean_cstr_to_int");
+    assert!(!cstr_to_int.is_null(), "the runtime's lean_cstr_to_int");
+    // SAFETY: the runtime's function of this signature (`lean.h`).
+    let cstr_to_int: extern "C" fn(*const std::ffi::c_char) -> Obj =
+        unsafe { std::mem::transmute(cstr_to_int) };
+    for (name, symbol, holds) in comparisons {
+        let of_nats = name.starts_with("Nat");
+        let numbers: &[&str] = if of_nats { &nats } else { &ints };
+        let made: Vec<(i128, Obj, Obj)> = numbers
+            .iter()
+            .map(|n| {
+                let c = std::ffi::CString::new(*n).unwrap();
+                let object = || match of_nats {
+                    // SAFETY: the runtime is loaded; a NUL-terminated decimal.
+                    true => unsafe { abi::lean_cstr_to_nat(c.as_ptr()) },
+                    false => cstr_to_int(c.as_ptr()),
+                };
+                (n.parse().unwrap(), object(), object())
+            })
+            .collect();
+        for (k, alts) in cases().into_iter().enumerate() {
+            let (cmp, f) = (Name::from_dotted(name), Name::from_dotted("Test.compare"));
+            let external = Decl::Extern {
+                name: cmp.clone(),
+                params: vec![param(1), param(2)],
+                ty: IrType::UInt8,
+                ext: vec![ExternEntry::Standard(
+                    Name::from_dotted("all"),
+                    symbol.into(),
+                )],
+            };
+            let function = Decl::Fdecl {
+                name: f.clone(),
+                params: vec![param(1), param(2)],
+                ty: IrType::UInt8,
+                body: FnBody {
+                    instrs: vec![Instr::Vdecl(
+                        3,
+                        IrType::UInt8,
+                        Expr::Fap(cmp.clone(), vec![Arg::Var(1), Arg::Var(2)]),
+                    )],
+                    term: Terminal::Case {
+                        tid: Name::from_dotted("Bool"),
+                        x: 3,
+                        x_ty: IrType::UInt8,
+                        alts,
+                    },
+                },
+                info: DeclInfo {
+                    max_jp: 1,
+                    ..info(3)
+                },
+            };
+            let env = Arc::new(Decls(HashMap::from([
+                (cmp, Arc::new(external)),
+                (f, Arc::new(function)),
+            ])));
+            let (_jit, addr) = compile_at(&env, "Test.compare");
+            // SAFETY: the function takes two borrowed objects and returns a `Bool`.
+            let compare: extern "C" fn(Obj, Obj) -> u8 = unsafe { std::mem::transmute(addr) };
+            for (m, a, _) in &made {
+                for (n, _, b) in &made {
+                    let before = BIG_EQS.with(std::cell::Cell::get);
+                    assert_eq!(
+                        compare(*a, *b),
+                        u8::from(holds(m, n)),
+                        "{name} {m} {n}, case {k}"
+                    );
+                    let asked = BIG_EQS.with(std::cell::Cell::get) - before;
+                    let asks = symbol == "lean_nat_dec_eq" && !abi::lean_is_scalar(*a);
+                    assert_eq!(asked, usize::from(asks), "{name} {m} {n}: the runtime");
+                }
+            }
+        }
+    }
 }
