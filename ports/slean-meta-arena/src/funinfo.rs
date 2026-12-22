@@ -2,7 +2,7 @@
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
 use crate::Checker;
-use crate::{ArenaCtx, Transparency};
+use crate::{ArenaCtx, Transparency, silently};
 use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
 
@@ -129,20 +129,6 @@ fn fun_info_here<C: ArenaCtx>(
     }
     // What Meta's cache (or `realizeValue`) holds: worked out without names.
     silently(chk, |chk| engine_fun_info(chk, f, n))
-}
-
-/// Runs `k` for an answer Meta's caches (or `realizeValue`'s) already hold: it takes none of the
-/// generator's names and counts no unfolding under `diagnostics`.
-fn silently<C: ArenaCtx, T>(
-    chk: &mut Checker<'_, C>,
-    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
-) -> R<T> {
-    chk.ctx.mctx_mut().silent += 1;
-    let unfolds = chk.unfolds.take();
-    let r = k(chk);
-    chk.unfolds = unfolds;
-    chk.ctx.mctx_mut().silent -= 1;
-    r
 }
 
 /// Meta's whole `FunInfo` for `getFunInfoNArgs f n` (`getFunInfo f` for `n` = `usize::MAX`), as
