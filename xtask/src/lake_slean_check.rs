@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
+mod git_answers;
 mod left_tasks;
 mod names_of_lake;
 mod native_reads;
@@ -6121,6 +6122,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         "after an edit, a build says and does what stock Lake's does, whatever way the edit takes (FR112)",
         edited.is_empty(),
         edited.join("\n"),
+    );
+    // 110. What git says of a dependency is what a build acts on (spec 031 FR63, FR107): see
+    // [`git_answers`].
+    let git_wrong = git_answers::wrong(&scratch.join("git"), &lake, native_env[0])?;
+    step(
+        110,
+        "a dependency of any kind of repository, changed, is what git says of it, as stock Lake's (FR107)",
+        git_wrong.is_empty(),
+        git_wrong.join("\n"),
     );
     // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
     // [`configurations_of_their_workspaces`].

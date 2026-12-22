@@ -1,9 +1,9 @@
 //! spec 031 FR63: the read-only git queries Lake makes of every Git dependency each time it loads a
-//! workspace (`git remote get-url origin`, then `git diff --exit-code HEAD`: `materializeGitRepo`),
-//! started for all of the dependencies at once when the load reaches them (`materializeDeps`)
-//! rather than one after another as Lake gets to each. Lake's own query then takes the answer,
-//! git's, when nothing else ran git in that repository since the query started; otherwise it runs
-//! git itself, as in Lake. Std only.
+//! workspace (`git remote get-url origin`, `git rev-parse --verify --end-of-options HEAD`, then `git diff
+//! --exit-code HEAD`: `materializeGitRepo`), started for all of the dependencies at once when the load
+//! reaches them (`materializeDeps`) rather than one after another as Lake gets to each. Lake's own query
+//! then takes the answer, git's, when git ran for nothing else in that repository since the query started;
+//! otherwise it runs git itself, as in Lake. Std only.
 
 #![forbid(unsafe_code)]
 
@@ -14,9 +14,12 @@ use std::process::{Command, Stdio};
 use std::thread::JoinHandle;
 
 /// `GitRepo.getRemoteUrl? "origin"`'s arguments (`captureGit?`).
-pub const REMOTE_URL: [&str; 3] = ["remote", "get-url", "origin"];
-/// `GitRepo.hasNoDiff`'s arguments (`testGit`).
-pub const NO_DIFF: [&str; 3] = ["diff", "--exit-code", "HEAD"];
+pub const REMOTE_URL: &[&str] = &["remote", "get-url", "origin"];
+/// `GitRepo.getHeadRevision?`'s (`captureGit?`).
+pub const HEAD: &[&str] = &["rev-parse", "--verify", "--end-of-options", "HEAD"];
+/// `GitRepo.hasNoDiff`'s (`testGit`).
+pub const NO_DIFF: &[&str] = &["diff", "--exit-code", "HEAD"];
+const QUERIES: [&[&str]; 3] = [REMOTE_URL, HEAD, NO_DIFF];
 
 /// A query's answer, as Lake's would be: `captureProc?`'s (the trimmed output of a run that
 /// succeeded) or `testProc`'s (whether it succeeded).
@@ -52,13 +55,14 @@ fn key(repo: &Path) -> Option<PathBuf> {
     std::fs::canonicalize(repo).ok()
 }
 
-/// A remote URL read without git: `Some(answer)`, or `None` when git must answer (spec 031 FR65).
-pub type NativeUrl = fn(&Path) -> Option<Option<String>>;
+/// The query with these arguments, when it is one of those started.
+fn query(args: &[&str]) -> Option<&'static [&'static str]> {
+    QUERIES.into_iter().find(|q| *q == args)
+}
 
-/// Starts both queries in each of `repos` that has a `.git`, each in a thread of its own, as Lake
-/// runs them: git in the repository, no standard input; `get-url`'s output captured (or the URL
-/// `native` reads, when it can), `diff`'s streams discarded.
-pub fn start(repos: impl IntoIterator<Item = PathBuf>, native: NativeUrl) {
+/// Starts the queries in each of `repos` that has a `.git`, each in a thread of its own, as Lake runs them:
+/// git in the repository, no standard input; the first two's output captured, `diff`'s streams discarded.
+pub fn start(repos: impl IntoIterator<Item = PathBuf>) {
     for repo in repos {
         let Some(k) = key(&repo) else {
             continue;
@@ -66,20 +70,16 @@ pub fn start(repos: impl IntoIterator<Item = PathBuf>, native: NativeUrl) {
         if !repo.join(".git").exists() {
             continue;
         }
-        for args in [REMOTE_URL, NO_DIFF] {
+        for args in QUERIES {
             // The generation before the query starts: git running in the repository from then on
             // (even before the insertion below) leaves the answer unused.
             let (generation, epoch) =
                 with_state(|s| (s.generations.get(&k).copied().unwrap_or(0), s.epoch));
             let dir = repo.clone();
-            let answer = std::thread::spawn(move || match native(&dir) {
-                Some(url) if args == REMOTE_URL => Answer::Captured(url),
-                _ => run(&dir, args),
-            });
             let started = Started {
                 generation,
                 epoch,
-                answer,
+                answer: std::thread::spawn(move || run(&dir, args)),
             };
             with_state(|s| s.started.insert((k.clone(), args[0]), started));
         }
@@ -87,10 +87,10 @@ pub fn start(repos: impl IntoIterator<Item = PathBuf>, native: NativeUrl) {
 }
 
 /// `args` run as Lake runs that query.
-fn run(repo: &Path, args: [&str; 3]) -> Answer {
+fn run(repo: &Path, args: &[&str]) -> Answer {
     let mut c = Command::new("git");
     c.args(args).current_dir(repo).stdin(Stdio::null());
-    if args == REMOTE_URL {
+    if args != NO_DIFF {
         let out = c.stdout(Stdio::piped()).stderr(Stdio::piped()).output();
         Answer::Captured(match out {
             Ok(o) if o.status.code() == Some(0) => {
@@ -112,7 +112,7 @@ fn trim_ascii(s: &str) -> &str {
 /// The answer of the query `args` started in `repo`, when it was started and nothing ran git in
 /// that repository (or cloned one) since; it is then forgotten, as Lake asks once.
 pub fn take(repo: &Path, args: &[&str]) -> Option<Answer> {
-    let which = [REMOTE_URL, NO_DIFF].into_iter().find(|q| q[..] == *args)?;
+    let which = query(args)?;
     let k = key(repo)?;
     let started = with_state(|s| {
         let st = s.started.remove(&(k.clone(), which[0]))?;
@@ -122,9 +122,12 @@ pub fn take(repo: &Path, args: &[&str]) -> Option<Answer> {
     started.answer.join().ok()
 }
 
-/// Git runs in `repo` for something else: what was started there no longer answers.
-pub fn ran_in(repo: &Path) {
-    if let Some(k) = key(repo) {
+/// Git runs in `repo` with `args`: unless it is one of the queries, which change nothing, what was started
+/// there no longer answers.
+pub fn runs_in(repo: &Path, args: &[&str]) {
+    if query(args).is_none()
+        && let Some(k) = key(repo)
+    {
         with_state(|s| *s.generations.entry(k).or_insert(0) += 1);
     }
 }

@@ -377,16 +377,14 @@ impl Recorder {
         // made of the same path is kept: an input fills only what it left unobserved).
         rest.git.sort();
         rest.git.dedup();
-        for dir in &rest.git {
-            for (p, follow, stamp) in super::git::inputs(dir)? {
-                let mut map = self.files[shard_of(&p)]
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                let seen = map.entry(p).or_default();
-                let slot = if follow { &mut seen.0 } else { &mut seen.1 };
-                if slot.is_none() {
-                    *slot = Some(stamp);
-                }
+        for (p, follow, stamp) in super::git::inputs(&rest.git)? {
+            let mut map = self.files[shard_of(&p)]
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            let seen = map.entry(p).or_default();
+            let slot = if follow { &mut seen.0 } else { &mut seen.1 };
+            if slot.is_none() {
+                *slot = Some(stamp);
             }
         }
         let t_git = t0.elapsed();

@@ -18,7 +18,6 @@ pub mod exit;
 pub mod family;
 pub mod file_path;
 pub mod git;
-pub mod git_native;
 pub mod git_prefetch;
 pub mod insts;
 pub mod json_object;
