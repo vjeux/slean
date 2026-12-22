@@ -1190,6 +1190,9 @@ pub(crate) fn task_enter(s: Option<&Arc<Session>>) -> Option<Bound> {
 fn switch_thread_to(id: u64) {
     let last = LAST_SESSION.with(|l| l.replace(id));
     if last != 0 && last != id {
+        // spec 044 FR7, FR9: what Lean code sets of its thread, and the heartbeats it counted there
+        crate::io::forget_streams();
+        crate::alloc::set_heartbeats(0);
         for f in SWITCH_HOOKS.get().into_iter().flatten() {
             f();
         }
