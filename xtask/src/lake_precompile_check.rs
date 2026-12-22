@@ -26,7 +26,7 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
       and a module whose quotations use its syntax, and a precompiled library importing a
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
-      Aesop), must build with both lakes; a precompiled library mixing `builtin_initialize` and
+      Aesop), and one importing a dependency with C code, must build with both lakes; a precompiled library mixing `builtin_initialize` and
       `initialize` must give both the same values: in an importer, in an executable, and loaded with
       `lean --load-dynlib` and `--plugin`; and so must one that has Lean only through another. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
@@ -378,6 +378,43 @@ fn through(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>
     Ok(messages(&again.out, dir))
 }
 
+/// spec 015 FR21: a precompiled library of pure Lean that imports a dependency's library with C code, which
+/// is not precompiled itself. Lean's build links the dependency's shared library into the precompiled
+/// one, so that its C functions run for whoever imports that.
+const C_BELOW: &[(&str, &str)] = &[
+    (
+        "dep/lakefile.lean",
+        "import Lake\nopen Lake DSL System\n\npackage dep\n\n@[default_target]\nlean_lib Dep\n\ntarget dep.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"dep.c\"\n  buildO (pkg.buildDir / \"dep.o\") src #[] #[\"-fPIC\"] \"cc\"\n\nextern_lib libdepc pkg := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"depc\") #[← dep.o.fetch]\n",
+    ),
+    (
+        "dep/dep.c",
+        "#include <stdint.h>\nuint32_t dep_add(uint32_t a, uint32_t b) { return a + b + 1000; }\n",
+    ),
+    (
+        "dep/Dep.lean",
+        "@[extern \"dep_add\"] opaque Dep.add (a b : UInt32) : UInt32\n",
+    ),
+    (
+        "root/lakefile.lean",
+        "import Lake\nopen Lake DSL\n\npackage root\n\nrequire dep from \"..\" / \"dep\"\n\nlean_lib Root where\n  precompileModules := true\n\n@[default_target]\nlean_lib Use\n",
+    ),
+    (
+        "root/Root.lean",
+        "import Dep\n\ndef Root.next (n : UInt32) : UInt32 := Dep.add n 1\n",
+    ),
+    (
+        "root/Use.lean",
+        "import Root\n\nexample : Root.next 2 = 1003 := by native_decide\n",
+    ),
+];
+
+/// The packages both lakes build: what each is, its files and the directory built.
+const PACKAGES: &[(&str, &[(&str, &str)], &str)] = &[
+    ("module builtin parser", MODULE_PARSER, "."),
+    ("dependency meta linter", META_LINTER, "root"),
+    ("C code in an import", C_BELOW, "root"),
+];
+
 /// `files` written under `dir` and the package at `dir/build` built by `lake` (`env` its
 /// environment), with caches of its own: its output when the build fails.
 fn build_package(
@@ -428,68 +465,28 @@ pub fn run(args: &Args) -> Result<(), String> {
         )
         .join("bin/lake"),
     };
-    // spec 015 FR47: the module-system builtin parser package, with each lake.
+    // spec 015 FR47, FR52, FR21: packages of its own, with each lake.
     let scratch = repo_root().join("target/lake-precompile-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let mut failures = Vec::new();
-    let mine = build_package(
-        &scratch.join("modparser-slean"),
-        MODULE_PARSER,
-        ".",
-        &lake,
-        &[("LEAN_SYSROOT", &sysroot)],
-    );
-    let lean = build_package(
-        &scratch.join("modparser-lean"),
-        MODULE_PARSER,
-        ".",
-        &reference,
-        &[],
-    );
-    println!(
-        " 0. module builtin parser  {}",
-        match (&mine, &lean) {
-            (Ok(()), Ok(())) => "built, as Lean's".to_string(),
-            (Err(_), Ok(())) => "FAILED (Lean's built)".to_string(),
-            (_, Err(_)) => "Lean's build FAILED".to_string(),
+    for (name, files, build) in PACKAGES {
+        let dir = |side: &str| scratch.join(format!("{}-{side}", name.replace(' ', "-")));
+        let env = [("LEAN_SYSROOT", sysroot.as_path())];
+        let mine = build_package(&dir("slean"), files, build, &lake, &env);
+        let lean = build_package(&dir("lean"), files, build, &reference, &[]);
+        println!(
+            " 0. {name:<22} {}",
+            match (&mine, &lean) {
+                (Ok(()), Ok(())) => "built, as Lean's",
+                (Err(_), Ok(())) => "FAILED (Lean's built)",
+                (_, Err(_)) => "Lean's build FAILED",
+            }
+        );
+        for (whose, result) in [("slean", mine), ("Lean", lean)] {
+            if let Err(e) = result {
+                failures.push(format!("{name}, {whose}'s lake: {e}"));
+            }
         }
-    );
-    if let Err(e) = mine {
-        failures.push(format!("module builtin parser package, slean's lake: {e}"));
-    }
-    if let Err(e) = lean {
-        failures.push(format!("module builtin parser package, Lean's lake: {e}"));
-    }
-    // spec 015 FR52: the precompiled importer of a dependency's meta-section linter, with each lake.
-    let mine = build_package(
-        &scratch.join("metalinter-slean"),
-        META_LINTER,
-        "root",
-        &lake,
-        &[("LEAN_SYSROOT", &sysroot)],
-    );
-    let lean = build_package(
-        &scratch.join("metalinter-lean"),
-        META_LINTER,
-        "root",
-        &reference,
-        &[],
-    );
-    println!(
-        " 0. dependency meta linter {}",
-        match (&mine, &lean) {
-            (Ok(()), Ok(())) => "built, as Lean's".to_string(),
-            (Err(_), Ok(())) => "FAILED (Lean's built)".to_string(),
-            (_, Err(_)) => "Lean's build FAILED".to_string(),
-        }
-    );
-    if let Err(e) = mine {
-        failures.push(format!(
-            "dependency meta linter packages, slean's lake: {e}"
-        ));
-    }
-    if let Err(e) = lean {
-        failures.push(format!("dependency meta linter packages, Lean's lake: {e}"));
     }
     // spec 015 FR76: `precompileModules` turned on and off, and edits, by turns with stock's lake.
     let turns = crate::lake_precompile_turns::check(&lake, &reference, &scratch.join("turns"));
