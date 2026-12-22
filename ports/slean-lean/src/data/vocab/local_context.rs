@@ -517,7 +517,7 @@ fn get_ref(l: &LocalContext, fvar_id: &FVarId) -> LocalDecl {
             >(),
             "Lean.LocalContext",
             "Lean.LocalContext.get!",
-            350,
+            340,
             14,
             "unknown free variable",
         ),

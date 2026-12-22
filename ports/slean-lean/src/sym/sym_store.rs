@@ -3,7 +3,7 @@
 //!
 //! Follows the exact `ExternalValue` + `Kept<Pool>` pattern of `grind::egraph_store`:
 //! - Tokens (`AlphaShareToken`, `SymCacheToken`) are 16-byte `Send + Sync + 'static` structs with
-//!   zero `Obj` fields, stored in `AlphaShareCommonState.set` and `SymState.infer_type` (field 4).
+//!   zero `Obj` fields, stored in `AlphaShareCommonState.set` and `SymState.infer_type`.
 //! - Exclusive updates (`token.is_exclusive()`) mutate flat Rust `FxHashMap`/`FxHashSet` slots in
 //!   place with zero `PersistentHashSet`/`PersistentHashMap`/`ExprPtr`/`AlphaKey` allocations.
 //! - Shared states (`!token.is_exclusive()`, e.g. after `saveState`) clone the flat slot on first
@@ -23,7 +23,7 @@ use lean_types::lean::meta::sym::alpha_share_common::{
     ContextApi as ShareCtxApi,
 };
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi as _};
-use lean_types::lean::meta::sym::sym_m::{SymState, SymStateApi};
+use lean_types::lean::meta::sym::sym_m::SymStateApi;
 use lean_types::lean_std::data::hash_map::basic::HashMap as LeanHashMap;
 use lean_types::monad::SymM;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -32,8 +32,6 @@ use slean_rt::containers::HashMapExt as _;
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
 
-/// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`).
-pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 4;
 
 // -----------------------------------------------------------------------------
 // AlphaShareCommon flat-arena store (ManagedClass, zero TLS pools: spec 003 FR22)
@@ -617,8 +615,7 @@ pub(crate) fn alpha_share_go_obj(
 // Sym.State flat-arena cache API (`inferType`, `getLevel`, `isDefEqI`, `Canon.State`)
 // -----------------------------------------------------------------------------
 
-/// Allocates a fresh empty `SymCacheSlot` external object to store in `SymState.infer_type`
-/// (field 4).
+/// Allocates a fresh empty `SymCacheSlot` external object to store in `SymState.infer_type`.
 pub(crate) fn new_sym_cache_token() -> Obj {
     sym_cache_class().wrap(SymCacheSlot::default())
 }
@@ -632,19 +629,14 @@ fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> 
     let mut dropped_old: Option<Obj> = None;
     let mut out: Option<R> = None;
     s.state().update(|st| {
-        crate::core::rt::fields::modify_field(
-            st,
-            SYM_STATE_INFER_TYPE_FIELD,
-            <SymState as SymStateApi>::infer_type,
-            |mut v| {
-                if sym_cache_class().get(&v).is_none() {
-                    dropped_old = Some(std::mem::replace(&mut v, new_sym_cache_token()));
-                }
-                let c = sym_cache_class().make_mut(&mut v).expect("installed above");
-                out = Some(f(c));
-                v
-            },
-        )
+        st.update_infer_type(|mut v| {
+            if sym_cache_class().get(&v).is_none() {
+                dropped_old = Some(std::mem::replace(&mut v, new_sym_cache_token()));
+            }
+            let c = sym_cache_class().make_mut(&mut v).expect("installed above");
+            out = Some(f(c));
+            v
+        })
     });
     drop(dropped_old);
     out.expect("populated")

@@ -200,12 +200,12 @@ pub fn to_lean_lib_config(_n: &Name, cfg: &Obj) -> Obj {
             LArray::from_vec(vec![leanarts.into_obj()]).into_obj(),
             field(cfg, 6).clone(),
         ],
-        4,
+        3,
     )
+    // `libPrefixOnWindows`, `precompileModules`, `allowImportAll` (v4.36.0 has `precompileLibrary` too)
     .u8(0, 0)
     .u8(1, 0)
     .u8(2, 0)
-    .u8(3, 0)
     .finish()
 }
 
