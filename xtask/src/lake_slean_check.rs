@@ -2157,7 +2157,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     );
     // 54. `lake cache stage`, `unstage` and `add` natively (spec 031 FR11): each case starts from
     // the same state (the cache Lake's own build filled, restored before each side) and ends, natively,
-    // with Lake's own output, exit code, cache directory and staging directories.
+    // with Lake's own output, exit code, cache directory and staging directories; slean's entries are
+    // of its own (spec 031 FR128): Lake's stay as they were, and each input has the outputs Lake's
+    // command gives it.
     let cs = scratch.join("cache-stage");
     let cs_w = cs.join("w");
     let cs_cache = cs.join("cache");
@@ -2292,9 +2294,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut sides = Vec::new();
         for native in [false, true] {
             prep()?;
+            let before = tree_files(&cs_cache, "cache")?;
             let env: &[(&str, &str)] = if native { &cs_native_env } else { &cs_own_env };
             let o = run_in(&cs_w, &lake, cmd, env)?;
             let mut files = tree_files(&cs_cache, "cache")?;
+            if native {
+                files = lakes_entries(&before, files).map_err(|p| format!("{case}: {p}"))?;
+            }
             for d in ["staging", "staging-fail", "staging-empty"] {
                 files.extend(tree_files(&cs_w.join(".lake").join(d), d)?);
             }
@@ -6350,6 +6356,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         versions_wrong.is_empty(),
         versions_wrong.join("\n"),
     );
+    // 98. slean's entries in Lake's artifact cache are of its own build (spec 031 FR128): see
+    // [`entries_of_their_builds`].
+    let entries_wrong = entries_of_their_builds(&scratch.join("entries"), &lake, native_env[0])?;
+    step(
+        98,
+        "slean's entries in Lake's artifact cache are of its own build (FR128)",
+        entries_wrong.is_empty(),
+        entries_wrong.join("\n"),
+    );
     // 92. A program that imports Lean starts after every build of it (spec 031 FR126): see
     // [`programs_start`].
     let programs_wrong = programs_start(&scratch.join("programs"), &lake, native_env[0])?;
@@ -7342,6 +7357,183 @@ fn proofs_found_now(
     Ok(wrong)
 }
 
+/// A cache directory's `files` with slean's entries (spec 031 FR128, `<hash>.slean-<build id>.json`)
+/// under Lake's names, in place of Lake's: what slean reads for each input. Every other file stays in
+/// the list, to be compared with those stock Lake leaves. An error names an entry of Lake's that is not
+/// as it was `before`, and a file named like slean's entries that is none.
+fn lakes_entries(
+    before: &[(String, Vec<u8>)],
+    files: Vec<(String, Vec<u8>)>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut entries: std::collections::BTreeMap<String, Vec<u8>> =
+        std::collections::BTreeMap::new();
+    let mut own = Vec::new();
+    for (path, bytes) in files {
+        if let Some((entry, build)) = path.split_once(".slean-") {
+            let hex = |s: &str| s.len() == 16 && s.bytes().all(|b| b.is_ascii_hexdigit());
+            let hash = entry.rsplit('/').next().unwrap_or_default();
+            if !build.strip_suffix(".json").is_some_and(hex) || !hex(hash) {
+                return Err(format!("slean left {path}, which is no entry"));
+            }
+            own.push((format!("{entry}.json"), bytes));
+            continue;
+        }
+        if path.contains("outputs") && !before.contains(&(path.clone(), bytes.clone())) {
+            return Err(format!("slean wrote {path}, a name of Lake's"));
+        }
+        entries.insert(path, bytes);
+    }
+    entries.extend(own);
+    Ok(entries.into_iter().collect())
+}
+
+/// Step 98 (spec 031 FR128): slean's entries in Lake's artifact cache are of its own build.
+///
+/// - Stock Lake and slean by turns in one cache, the one inside stock's toolchain that `ELAN_HOME`
+///   gives both, or `LAKE_CACHE_DIR`'s: a workspace edited to and fro, fresh copies of it at the
+///   versions the other tool built, and the first workspace, edited again. With neither setting of the
+///   cache, and with it on. Every build succeeds and its program is its source's; with neither
+///   setting, slean writes nothing there.
+/// - Another build of slean (a copy with another build id) builds a module this one cached, and
+///   this one restores it.
+///
+/// What is wrong. Red first: slean recorded a module it holds as a `.slean` under Lake's own name
+/// for its outputs, without a C file; stock Lake took that for a module whose code generation is
+/// postponed, and its build failed in `leanir` until the cache was removed.
+fn entries_of_their_builds(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    let sources = |d: &Path, n: u32| -> Result<(), String> {
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"w\"]\n\n[[lean_lib]]\nname = \"W\"\nroots = [\"W.A\", \"W.B\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n",
+        )?;
+        write(
+            &d.join("W/A.lean"),
+            &format!("@[noinline] def W.a (n : Nat) : Nat := n + {n}\n"),
+        )?;
+        write(
+            &d.join("W/B.lean"),
+            "import W.A\n\ndef W.b : Nat := W.a 1 + 1\n",
+        )?;
+        write(
+            &d.join("Main.lean"),
+            "import W.B\n\ndef main : IO Unit := IO.println s!\"{W.b}\"\n",
+        )
+    };
+    let says = |d: &Path| {
+        let program = d
+            .join(".lake/build/bin")
+            .join(format!("w{}", std::env::consts::EXE_SUFFIX));
+        Command::new(&program).output().map_or_else(
+            |e| format!("{}: {e}", program.display()),
+            |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+        )
+    };
+    for (on, elan, order) in [
+        (false, true, ["slean", "stock"]),
+        (false, true, ["stock", "slean"]),
+        (true, true, ["slean", "stock"]),
+        (true, true, ["stock", "slean"]),
+        (true, false, ["slean", "stock"]),
+    ] {
+        let base = scratch.join("turns");
+        let _ = std::fs::remove_dir_all(&base);
+        let shared = base.join("shared");
+        let shared_s = shared.to_string_lossy().into_owned();
+        let what = format!(
+            "{}, the cache {}, {} first",
+            if elan { "ELAN_HOME" } else { "LAKE_CACHE_DIR" },
+            if on { "on" } else { "at its default" },
+            order[0]
+        );
+        // Which tool builds which copy of the workspace, at which version.
+        let turns = [
+            (0, "w", 1),
+            (0, "w", 2),
+            (0, "w", 1),
+            (1, "fresh-1", 1),
+            (1, "fresh-2", 2),
+            (1, "w", 3),
+            (0, "w", 4),
+        ];
+        for (i, (tool, copy, n)) in turns.into_iter().enumerate() {
+            let d = base.join(copy);
+            sources(&d, n)?;
+            let mut env = if elan {
+                vec![
+                    ("ELAN_HOME", shared_s.as_str()),
+                    ("ELAN_TOOLCHAIN", "leanprover/lean4:v4.36.0"),
+                ]
+            } else {
+                vec![("LAKE_CACHE_DIR", shared_s.as_str())]
+            };
+            if on {
+                env.push(("LAKE_ARTIFACT_CACHE", "true"));
+            }
+            env.push(if order[tool] == "stock" {
+                REFERENCE
+            } else {
+                sysroot
+            });
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let (said, expected) = (says(&d), format!("{}\n", n + 2));
+            if o.code != 0 || said != expected {
+                wrong.push(format!(
+                    "{what}, turn {}: {}'s build of {copy} exits {}, its program says {said:?} for {expected:?}\n{}{}",
+                    i + 1,
+                    order[tool],
+                    o.code,
+                    o.out,
+                    o.err
+                ));
+            }
+            if !on && !tree_bytes(&shared).is_empty() {
+                wrong.push(format!("{what}, turn {}: the cache holds files", i + 1));
+            }
+        }
+    }
+    // (The build id of another build: only a Linux program is made one, by its bytes.)
+    #[cfg(target_os = "linux")]
+    {
+        let another = scratch.join("another-build");
+        let _ = std::fs::remove_dir_all(&another);
+        another_build(Path::new(sysroot.1), &another)?;
+        let base = scratch.join("builds");
+        let _ = std::fs::remove_dir_all(&base);
+        let cache = base.join("cache").to_string_lossy().into_owned();
+        let other = another.to_string_lossy().into_owned();
+        let other_lake = another
+            .join("bin")
+            .join(lake.file_name().unwrap_or_default());
+        for (what, lake, root, builds) in [
+            ("this build", lake, sysroot.1, true),
+            ("another one", other_lake.as_path(), other.as_str(), true),
+            ("this build again", lake, sysroot.1, false),
+        ] {
+            let d = base.join(what.replace(' ', "-"));
+            sources(&d, 1)?;
+            let env = [
+                (sysroot.0, root),
+                ("LAKE_CACHE_DIR", cache.as_str()),
+                ("LAKE_ARTIFACT_CACHE", "true"),
+            ];
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let built = ["W.A", "W.B", "Main"].map(|m| o.out.contains(&format!("Built {m} ")));
+            if o.code != 0 || built != [builds; 3] || says(&d) != "3\n" {
+                wrong.push(format!(
+                    "{what}, in a fresh copy: exit {}, modules built {built:?}, expected {builds}\n{}{}",
+                    o.code, o.out, o.err
+                ));
+            }
+        }
+    }
+    Ok(wrong)
+}
+
 /// What `lean --lake-worker` answered one request (spec 031 FR66's protocol).
 enum WorkerAnswer {
     Ran {
@@ -7589,6 +7781,37 @@ fn unordered_jobs(log: &str) -> String {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// spec 031 FR128: every file of a cache slean wrote in is compared with those stock Lake leaves:
+    /// slean's entries under Lake's names, any other as it is, and what is neither is refused.
+    #[test]
+    fn a_cache_s_files_are_all_accounted_for() {
+        let file = |p: &str, b: &str| (p.to_string(), b.as_bytes().to_vec());
+        let hash = "cache/outputs/w/8584b23504efce36";
+        let lakes = file(&format!("{hash}.json"), "1");
+        let artifact = file("cache/artifacts/0011223344556677.olean", "o");
+        let own = file(&format!("{hash}.slean-0123456789abcdef.json"), "2");
+        let read =
+            |files: &[(String, Vec<u8>)]| super::lakes_entries(&[lakes.clone()], files.to_vec());
+        // What slean reads for the input, and the rest as it is: an extra file shows.
+        assert_eq!(
+            read(&[lakes.clone(), artifact.clone(), own]),
+            Ok(vec![artifact.clone(), file(&format!("{hash}.json"), "2")])
+        );
+        let extra = file("cache/left.tmp", "");
+        assert_eq!(read(&[extra.clone()]), Ok(vec![extra]));
+        for (path, text) in [
+            (format!("{hash}.json"), "another"),
+            (format!("{hash}.slean-0123456789abcdef.json.tmp"), "2"),
+            (format!("{hash}.slean-12.json"), "2"),
+            (
+                "cache/outputs/w/left.slean-0123456789abcdef.json".into(),
+                "2",
+            ),
+        ] {
+            assert!(read(&[file(&path, text)]).is_err(), "{path}");
+        }
+    }
 
     /// spec 035 FR4 (DIFFERENCES.md, "No bundled C compiler on Linux and macOS"): stock Lake's
     /// output for a toolchain that bundles no C compiler reads as with the host's compiler and

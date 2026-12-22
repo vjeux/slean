@@ -45,6 +45,19 @@ pub fn outputs_file(cache: Obj, scope: LString, input_hash: u64) -> FilePath {
     path(join(&dir, &format!("{}.json", hash.as_str())))
 }
 
+/// Where this slean build records the outputs of `input_hash` (spec 031 FR128, DIFFERENCES.md:
+/// Lake's artifact cache holds `.slean` files): beside Lake's file for them, under a name of the
+/// build's own, `<inputHash>.slean-<build id>.json`. Stock Lake never reads it (an entry of a module
+/// held as a `.slean` names files stock Lean does not find), and neither does another slean build,
+/// whose compiler can give other results for the same sources.
+pub(crate) fn own_outputs_file(cache: Obj, scope: LString, input_hash: u64) -> FilePath {
+    let cache = FilePath::from_obj(cache);
+    let dir = join(&sub(&cache, "outputs"), scope.as_str());
+    let hash = crate::build::trace::hex(input_hash);
+    let build = slean_ir::jit::aot::build_id();
+    path(join(&dir, &format!("{}.slean-{build}.json", hash.as_str())))
+}
+
 /// `Lake.Cache.revisionDir`: `dir / "revisions"`.
 #[lean_obj::lean_export("Lake.Cache.revisionDir")]
 pub fn revision_dir(cache: Obj) -> FilePath {
@@ -329,7 +342,9 @@ pub fn cache_output_schema_version() -> LString {
     LString::new("2026-02-25")
 }
 
-/// `Lake.Cache.writeOutputsCore cache scope inputHash out service? remoteScope? overwrite`.
+/// `Lake.Cache.writeOutputsCore cache scope inputHash out service? remoteScope? overwrite`, in this
+/// build's own entry ([`own_outputs_file`]). Without `overwrite`, an entry of stock Lake's stays the
+/// one this build reads, as its own does.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore", io, boxed)]
 pub fn write_outputs_core(
@@ -341,7 +356,11 @@ pub fn write_outputs_core(
     remote_scope: LOption<Obj>,
     overwrite: bool,
 ) -> Result<(), IoError> {
-    let file = outputs_file(cache, scope, input_hash);
+    let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
+    if !overwrite && slean_init::system::init::system::io::path_exists(&lakes) {
+        return Ok(());
+    }
+    let file = own_outputs_file(cache, scope, input_hash);
     crate::util::io::create_parent_dirs(file.clone())?;
     let output = Obj::new_ctor(
         0,
@@ -358,11 +377,17 @@ pub fn write_outputs_core(
     }
 }
 
-/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file.
+/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file: this
+/// build's own entry ([`own_outputs_file`]), else stock Lake's.
 #[lean_obj::lean_export("Lake.Cache.readOutputs?", world, boxed)]
 pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> Obj {
     let mut log = ELog::of(log);
-    let file = outputs_file(cache, scope, input_hash);
+    let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);
+    let file = if slean_init::system::init::system::io::path_exists(&own) {
+        own
+    } else {
+        outputs_file(cache, scope, input_hash)
+    };
     let ps = file.to_string().as_str().to_string();
     let r: Result<Obj, LogFailed> = match slean_init::system::init::system::io::read_file(&file) {
         Ok(contents) => {

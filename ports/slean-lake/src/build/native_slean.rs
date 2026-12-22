@@ -268,9 +268,10 @@ pub fn own_file(m: &Obj) -> Option<PathBuf> {
 
 /// spec 031 FR60 (DIFFERENCES.md: Lake's artifact cache holds `.slean` files): the artifact cache's
 /// copy, in its artifact directory `dir`, of a module held in its own `.slean`: named by the hash of
-/// the whole module, so that each version of it has a file of its own.
+/// the whole module, so that each version of it has a file of its own, and by the slean build that
+/// wrote it (spec 031 FR128), whose pack another build may not read.
 pub fn cached_file(dir: &Path, module: &ModuleHash) -> PathBuf {
-    dir.join(format!("{module}.slean"))
+    dir.join(format!("{module}.{}.slean", slean_ir::jit::aot::build_id()))
 }
 
 /// `held`'s path as Lean's `FilePath`.
@@ -304,10 +305,11 @@ mod tests {
         };
         assert_eq!(
             version(0x8b05),
-            dir.join(
+            dir.join(format!(
                 "3e6e28f822f4d526-0d41fd905f605c9f-0000000000008b05-a3ffc5d8d85b838c-\
-                 fca1cdad70b82118-78d3bc6922cd13a4.slean"
-            )
+                 fca1cdad70b82118-78d3bc6922cd13a4.{}.slean",
+                slean_ir::jit::aot::build_id()
+            ))
         );
         assert_ne!(version(0x8b05), version(0x8b06));
     }

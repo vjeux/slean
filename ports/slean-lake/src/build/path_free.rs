@@ -172,7 +172,7 @@ fn reads_file(
     input_hash: u64,
 ) -> std::path::PathBuf {
     let scope = crate::config::package::cache_scope(pkg.clone());
-    let outputs = crate::config::cache::outputs_file(jm.lake_cache(), scope, input_hash);
+    let outputs = crate::config::cache::own_outputs_file(jm.lake_cache(), scope, input_hash);
     let mut f = std::path::PathBuf::from(outputs.to_string().as_str()).into_os_string();
     f.push(".slean-reads");
     std::path::PathBuf::from(f)

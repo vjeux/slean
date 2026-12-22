@@ -3376,7 +3376,8 @@ fn restore_native_in(
         Some(o) => o,
         None => {
             let scope = crate::config::package::cache_scope(p.clone());
-            let f = crate::config::cache::outputs_file(cache.clone(), scope, input_hash);
+            // spec 031 FR128: a `.slean` is only in an entry of this build's own.
+            let f = crate::config::cache::own_outputs_file(cache.clone(), scope, input_hash);
             let Ok(text) = crate::plan::obs::read_to_string(f.to_string().as_str()) else {
                 return Ok(None);
             };
