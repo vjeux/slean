@@ -181,16 +181,6 @@ fn clip(s: &str) -> String {
     s.chars().take(120).collect::<String>().replace('`', "'")
 }
 
-/// Whether `perf stat` can run here (it may still count nothing: then instructions are absent).
-fn perf_available() -> bool {
-    std::process::Command::new("perf")
-        .args(["stat", "-x,", "-e", "instructions:u", "true"])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
 /// The geometric mean of `ratios` as a signed percentage, `-` for none.
 fn geomean_pct(ratios: &[f64]) -> String {
     if ratios.is_empty() {
@@ -273,7 +263,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         lean_path,
         flags,
         timeout: Duration::from_secs(timeout),
-        perf: perf_available(),
+        perf: slean_oracle::process::perf_here(),
     };
     let index = |n: &str| -> Result<usize, String> {
         tcs.iter()

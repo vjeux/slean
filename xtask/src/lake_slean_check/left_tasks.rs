@@ -6,27 +6,28 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Modules that leave tasks, by name: `@` is the directory their tasks write in, `$` the priority of the
-/// tasks they start: the pool's, or a thread of their own.
+/// tasks they start: the pool's, or a thread of their own. A task that does something late waits for `@.go`,
+/// which the last module of the build makes ([`LAST`]): whatever the machine does, its own file ended before.
 const MODULES: &[(&str, &str)] = &[
     (
         "Asleep",
-        "let _ ← IO.asTask $ do\n    IO.sleep 1500\n    IO.FS.writeFile \"@/Asleep\" \"late\"",
+        "let _ ← IO.asTask $ do\n    IO.sleep 1500\n    %\n    IO.FS.writeFile \"@/Asleep\" \"late\"",
     ),
     (
         "Computing",
-        "let _ ← IO.asTask $ do\n    let start ← IO.monoMsNow\n    while (← IO.monoMsNow) < start + 1500 do pure ()\n    IO.FS.writeFile \"@/Computing\" \"late\"",
+        "let _ ← IO.asTask $ do\n    while !(← System.FilePath.pathExists \"@.go\") do pure ()\n    IO.FS.writeFile \"@/Computing\" \"late\"",
     ),
     (
         "Prints",
-        "let _ ← IO.asTask $ do\n    IO.sleep 1000\n    IO.println \"PRINTED LATE\"\n    IO.eprintln \"PRINTED LATE\"",
+        "let _ ← IO.asTask $ do\n    %\n    IO.println \"PRINTED LATE\"\n    IO.eprintln \"PRINTED LATE\"",
     ),
     (
         "Checks",
-        "let _ ← IO.asTask $ do\n    let mut left := 30\n    while left > 0 && !(← IO.checkCanceled) do\n      IO.sleep 50\n      left := left - 1\n    IO.FS.writeFile \"@/Checks\" \"late\"",
+        "let _ ← IO.asTask $ do\n    while !(← System.FilePath.pathExists \"@.go\") && !(← IO.checkCanceled) do IO.sleep 50\n    IO.FS.writeFile \"@/Checks\" \"late\"",
     ),
     (
         "Spawns",
-        "let _ ← IO.asTask $ do\n    IO.sleep 1000\n    let _ ← IO.Process.output { cmd := \"touch\", args := #[\"@/Spawns\"] }",
+        "let _ ← IO.asTask $ do\n    %\n    let _ ← IO.Process.output { cmd := \"touch\", args := #[\"@/Spawns\"] }",
     ),
     (
         "Loops",
@@ -95,8 +96,12 @@ const INITIALIZERS: &[(&str, &str)] = &[
     ),
 ];
 
-/// What the last module of the build writes, once late tasks had their time: the files the tasks wrote.
-const LAST: &str = "#eval IO.sleep 4000\n#eval show IO Unit from do\n  let files := (← System.FilePath.readDir \"@\").map (·.fileName)\n  let mut text := \"\"\n  for f in files.qsort (· < ·) do\n    text := text ++ s!\"{f}: {← IO.FS.readFile (\"@/\" ++ f)}\\n\"\n  IO.FS.writeFile \"@.txt\" text\n";
+/// Waits for the last module of the build ([`MODULES`]' `%`).
+const UNTIL_LAST: &str = "while !(← System.FilePath.pathExists \"@.go\") do IO.sleep 50";
+
+/// The last module of the build: it lets late tasks go on, and writes, once they had their time, the files
+/// they wrote.
+const LAST: &str = "#eval IO.FS.writeFile \"@.go\" \"\"\n#eval IO.sleep 2000\n#eval show IO Unit from do\n  let files := (← System.FilePath.readDir \"@\").map (·.fileName)\n  let mut text := \"\"\n  for f in files.qsort (· < ·) do\n    text := text ++ s!\"{f}: {← IO.FS.readFile (\"@/\" ++ f)}\\n\"\n  IO.FS.writeFile \"@.txt\" text\n";
 
 /// Runs `exe args` in `dir`: its exit code (none when it wasn't done after `limit`: it is killed) and what
 /// it printed.
@@ -178,7 +183,7 @@ pub(super) fn wrong(
             for (suffix, prio) in [("", ""), ("Thread", "(prio := .dedicated)")] {
                 for (name, body) in MODULES {
                     let name = format!("{name}{suffix}");
-                    let body = text(&body.replace('$', prio));
+                    let body = text(&body.replace('$', prio).replace('%', UNTIL_LAST));
                     let body = format!("#eval show IO Unit from do\n  {body}\n");
                     super::write(&ws.join(format!("L/{name}.lean")), &body)?;
                     names.push(name);

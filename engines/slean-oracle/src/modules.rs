@@ -235,7 +235,9 @@ fn compile_with(
     let dir = ctx.work.join("tmp").join("modules").join(&key[..16]);
     crate::fetch::remove_tree(&dir)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let (spec, outs) = compile_spec(ctx, t, slean_side, &dir)?;
+    let (mut spec, outs) = compile_spec(ctx, t, slean_side, &dir)?;
+    // spec 040 FR101: what it costs, whatever else the machine does.
+    spec.perf = process::perf_here();
     let out = dir.join("stdout.txt");
     let err = dir.join("stderr.txt");
     // spec 040 FR86: the slean side in a `lean --lake-worker` process, else in a `lean` of its own.

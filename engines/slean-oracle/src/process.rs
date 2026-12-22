@@ -1036,6 +1036,21 @@ fn run_with(
     })
 }
 
+/// Whether `perf stat` can run here (it may still count nothing: then instructions are absent).
+pub fn perf_here() -> bool {
+    static HERE: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *HERE.get_or_init(|| {
+        let out = Command::new("perf")
+            .args(["stat", "-x,", "-e", "instructions:u", "true"])
+            .stdin(Stdio::null())
+            .output();
+        out.is_ok_and(|o| {
+            let counted = String::from_utf8_lossy(&o.stderr);
+            o.status.success() && parse_perf_instructions(&counted).is_some()
+        })
+    })
+}
+
 /// The `instructions:u` count from `perf stat -x,` output.
 pub fn parse_perf_instructions(text: &str) -> Option<u64> {
     parse_perf_count(text, "instructions")

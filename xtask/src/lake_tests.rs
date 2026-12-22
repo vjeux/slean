@@ -7,7 +7,7 @@
 //! each file in a `lean` of its own.
 
 use crate::util::{Args, repo_root};
-use slean_oracle::normalize;
+use slean_oracle::normalize::{self, KernelComparison};
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::{Reference, clean_env};
 use std::collections::{BTreeMap, BTreeSet};
@@ -322,14 +322,19 @@ fn verdicts(
             Some(ours) => normalize::line_diff(&theirs.text, &ours.text, 12),
         };
         // Approved is the difference that is named, of a module slean built: another outcome only where a
-        // heartbeat count decides it, saying what is named, and never an abort.
+        // heartbeat count decides it, saying what is named, or where a test holds its text to the kernel's
+        // `diagnostics` counters (spec 001 DEC-6), and never an abort.
         let approved_here = ours.is_some_and(|o| {
             let named = |(t, says): &(&str, &str)| t == f && normalize::same_output(says, &o.text);
             let heartbeats = HEARTBEATS.iter().any(named);
+            let printed = |s: &Said| as_lean_prints(&s.text);
+            let counters = o.failed
+                && normalize::kernel_comparison(&printed(theirs), &printed(o))
+                    == KernelComparison::KernelCounters;
             let text = o.failed == theirs.failed
                 && listed(slean_oracle::differences::LIST, f)
                 && !crashed(&o.text);
-            heartbeats || text
+            heartbeats || counters || text
         });
         if !difference.is_empty() && approved_here {
             approved.push(f.clone());
@@ -338,6 +343,29 @@ fn verdicts(
         }
     }
     (approved, compared)
+}
+
+/// Lake's messages of a module as `lean` prints them: `<position>: error: …`, and an information's text
+/// alone.
+fn as_lean_prints(text: &str) -> String {
+    let line = |l: &str| {
+        let (severity, rest) = l.split_once(": ")?;
+        let (position, message) = rest.split_once(": ")?;
+        let at = position.split_once(".lean:")?.1;
+        at.split(':')
+            .all(|n| n.parse::<u32>().is_ok())
+            .then_some(())?;
+        match severity {
+            "info" => Some(message.to_string()),
+            "error" | "warning" => Some(format!("{position}: {severity}: {message}")),
+            _ => None,
+        }
+    };
+    let lines = text.split('\n');
+    lines
+        .map(|l| line(l).unwrap_or_else(|| l.to_string()))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn outcome(s: &Said) -> &'static str {
@@ -493,6 +521,40 @@ mod tests {
                 assert!(approved(&said(true, other)).is_empty(), "{test}: {other}");
             }
         }
+        // The kernel's own counters may fail a `#guard_msgs` of them; another line of it may not.
+        let files = ["counts".to_string()].into();
+        let said = |failed: bool, text: String| {
+            BTreeMap::from([("counts".to_string(), Said { failed, text })])
+        };
+        let stock = said(false, String::new());
+        let own = "info: T/counts.lean:7:0: [diag] Diagnostics
+  [reduction] unfolded declarations (max: 40, num: 1):
+    [reduction] fib ↦ 40
+  [kernel] unfolded declarations (max: 62, num: 1):
+    [kernel] Nat.rec ↦ 62
+  use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
+error: T/counts.lean:4:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+  trace: [diag] Diagnostics
+    [reduction] unfolded declarations (max: 40, num: 1):
+      [reduction] fib ↦ 40
+-   [kernel] unfolded declarations (max: 80, num: 1):
+-     [kernel] Nat.rec ↦ 80
++   [kernel] unfolded declarations (max: 62, num: 1):
++     [kernel] Nat.rec ↦ 62
+    use `set_option diagnostics.threshold <num>` to control threshold for reporting counters
+";
+        let approved = |own: &str| {
+            let own = said(true, own.to_string());
+            verdicts(&files, &stock, &stock, &own).0
+        };
+        assert_eq!(approved(own), ["counts"]);
+        let other = own.replace(
+            "      [reduction] fib ↦ 40",
+            "-     [reduction] fib ↦ 39\n+     [reduction] fib ↦ 40",
+        );
+        assert_ne!(other, own);
+        assert!(approved(&other).is_empty());
         assert!(
             crashed("a\nerror: Lean exited with code 134\n")
                 && crashed("slean: Rust panic in thread 'x'\n")

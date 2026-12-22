@@ -270,6 +270,45 @@ impl Report {
     }
 }
 
+/// How many instructions more than before make an item slower ([`slower`]): about two seconds.
+const SLOWER_BY: u64 = 6_000_000_000;
+
+/// spec 040 FR101: the items of `now` whose slean side retired a quarter more user-space instructions than
+/// in `before`, and [`SLOWER_BY`] more, the worst first: what each took, and what the reference takes.
+pub fn slower(before: &Report, now: &Report) -> Vec<String> {
+    let took = |r: &ItemResult| r.slean_usage.and_then(|u| u.instructions);
+    let of = |r: &ItemResult| (r.mode.name(), r.id.clone());
+    let earlier: BTreeMap<_, u64> = before
+        .results
+        .iter()
+        .filter_map(|r| Some((of(r), took(r)?)))
+        .collect();
+    let mut worse: Vec<(f64, String)> = Vec::new();
+    for r in &now.results {
+        let (Some(n), Some(&was)) = (took(r), earlier.get(&of(r))) else {
+            continue;
+        };
+        if n < was + SLOWER_BY || n < was + was / 4 {
+            continue;
+        }
+        let g = |n: u64| n as f64 / 1e9;
+        let reference = r.reference_usage.and_then(|u| u.instructions);
+        let reference = reference.map_or(String::new(), |r| format!(", the reference {:.1}", g(r)));
+        let times = n as f64 / was as f64;
+        worse.push((
+            times,
+            format!(
+                "{}: {:.1} to {:.1} G instructions{reference}",
+                r.id,
+                g(was),
+                g(n)
+            ),
+        ));
+    }
+    worse.sort_by(|a, b| b.0.total_cmp(&a.0));
+    worse.into_iter().map(|(_, line)| line).collect()
+}
+
 fn indent(s: &str) -> String {
     s.trim_end().replace('\n', "\n    ")
 }
@@ -286,6 +325,53 @@ mod tests {
             "reference_ok": true,
         }))
         .unwrap()
+    }
+
+    /// spec 040 FR101: an item is slower when it took a quarter more instructions and two seconds' worth.
+    #[test]
+    fn an_item_is_slower_by_a_quarter_and_two_seconds() {
+        let report = |took: &[(&str, Option<u64>)]| Report {
+            corpus: "lean-tests".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            shard: None,
+            notes: vec![],
+            results: took
+                .iter()
+                .map(|(id, n)| {
+                    let mut r = item(id, Status::Pass);
+                    let usage = |instructions| crate::process::Usage {
+                        instructions,
+                        ..crate::process::Usage::wall(std::time::Duration::from_secs(1))
+                    };
+                    r.slean_usage = Some(usage(n.map(|g| g * 1_000_000_000)));
+                    r.reference_usage = Some(usage(Some(34_000_000_000)));
+                    r
+                })
+                .collect(),
+        };
+        let before = report(&[
+            ("cbv", Some(23)),
+            ("small", Some(4)),
+            ("large", Some(100)),
+            ("other", Some(20)),
+            ("uncounted", None),
+        ]);
+        let now = report(&[
+            ("small", Some(9)),
+            ("large", Some(124)),
+            ("other", Some(26)),
+            ("cbv", Some(56)),
+            ("uncounted", Some(99)),
+            ("new", Some(99)),
+        ]);
+        let cbv = "cbv: 23.0 to 56.0 G instructions, the reference 34.0";
+        let other = "other: 20.0 to 26.0 G instructions, the reference 34.0";
+        assert_eq!(super::slower(&before, &now), [cbv, other]);
+        assert!(super::slower(&now, &now).is_empty());
     }
 
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
