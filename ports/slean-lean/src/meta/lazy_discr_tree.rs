@@ -1230,7 +1230,7 @@ fn create_imported_environment_seq_slices(
         let Some(mdata) = header.module_data().get(i).cloned() else {
             index_oob()
         };
-        let (entries, failures) = match slices.load(i, header.regions()) {
+        let (entries, failures) = match slices.load(i) {
             Some(s) => (
                 LArray::<InitEntry<Obj>>::from_obj(s.entries.into_obj()),
                 LArray::<ImportFailure>::from_obj(s.failures.into_obj()),
@@ -1259,7 +1259,7 @@ fn create_imported_environment_seq_slices(
             });
         }
     }
-    slices.save_in_background(header.regions(), computed);
+    slices.save_in_background(computed);
     to_flat(&d, tree)
 }
 
