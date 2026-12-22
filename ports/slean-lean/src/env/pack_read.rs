@@ -176,6 +176,9 @@ fn deferred_ext_names() -> Vec<Name> {
 struct Deferred {
     path: Arc<Path>,
     id: [u8; 32],
+    /// The pack as the import mapped it: an environment keeps its declarations when a build
+    /// replaces the file, as stock Lean's mapped `.olean` does.
+    bytes: slean_pack::raw::Backing,
     row: u32,
     built: std::sync::OnceLock<lean_obj::Persistent<LArray<Obj>>>,
 }
@@ -218,29 +221,29 @@ fn deferred_for_compactor(addr: usize) -> Option<Obj> {
     deferred_entries_at(addr, true).map(Value::into_obj)
 }
 
-/// The deferred marker at address `key`: its pack's path and content id, the row of its entries,
-/// and the entries when built whole already.
-fn deferred_at(key: usize) -> Option<(Arc<Path>, [u8; 32], u32, Option<LArray<Obj>>)> {
+/// The deferred marker at address `key`: its pack, the row of its entries, and the entries when
+/// built whole already.
+fn deferred_at(key: usize) -> Option<(DeferredPack, u32, Option<LArray<Obj>>)> {
     if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
         return None;
     }
     let t = deferred_table().read().unwrap_or_else(|e| e.into_inner());
     let d = t.get(&key)?;
     let built = d.built.get().map(lean_obj::Persistent::to_owned);
-    Some((d.path.clone(), d.id, d.row, built))
+    Some(((d.path.clone(), d.id, d.bytes.clone()), d.row, built))
 }
 
-/// The pack `id` at `path` for deferred builds, not the importing thread's (its build may be under
-/// way), opened once a thread (a compactor builds thousands of arrays); `None` once it changed.
-fn deferred_pack(path: &Path, id: [u8; 32]) -> Option<Rc<PackMat>> {
+/// A deferred marker's pack: its path, content id and bytes.
+type DeferredPack = (Arc<Path>, [u8; 32], slean_pack::raw::Backing);
+
+/// The pack for deferred builds, not the importing thread's (its build may be under way), opened
+/// once a thread (a compactor builds thousands of arrays).
+fn deferred_pack((path, id, bytes): DeferredPack) -> Option<Rc<PackMat>> {
     DEFERRED_OPEN.with(|o| {
         if let Some(p) = o.borrow().get(&id) {
             return Some(p.clone());
         }
-        let p = Rc::new(PackMat::load_local(path).ok()?);
-        if p.pack.content_id != id {
-            return None;
-        }
+        let p = Rc::new(PackMat::of(&path, Pack::open(bytes).ok()?, false).ok()?);
         o.borrow_mut().insert(id, p.clone());
         Some(p)
     })
@@ -258,11 +261,11 @@ fn outside_heartbeats<T>(f: impl FnOnce() -> T) -> T {
 /// [`deferred_entries`] of the marker at address `key`; with `sharing`, the rows built stay in the
 /// pack's memo for the next build (a compactor builds every module's in a row).
 fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
-    let (path, id, row, built) = deferred_at(key)?;
+    let (pack, row, built) = deferred_at(key)?;
     if built.is_some() {
         return built;
     }
-    let held = deferred_pack(&path, id)?;
+    let held = deferred_pack(pack)?;
     let built = outside_heartbeats(|| held.with(|b| b.value(row))).ok()?;
     built.mark_persistent();
     if !sharing {
@@ -270,7 +273,7 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
             "deferred-entries",
             "slean: a module's {} deferred entries (row {row} of {}) built whole",
             LArray::<Obj>::cast_ref(&built).len(),
-            path.display()
+            held.path.display()
         );
     }
     // The memo is the build's but for a compactor's: its objects are the entries' (persistent),
@@ -301,12 +304,11 @@ fn deferred_unbuilt(entries: &LArray<Obj>) -> Option<(Arc<Path>, Rc<PackMat>, u3
     if !entries.is_empty() {
         return None;
     }
-    let (path, id, row, built) = deferred_at(entries.as_obj().addr())?;
+    let (pack, row, built) = deferred_at(entries.as_obj().addr())?;
     if built.is_some() {
         return None;
     }
-    let held = deferred_pack(&path, id)?;
-    Some((path, held, row))
+    Some((pack.0.clone(), deferred_pack(pack)?, row))
 }
 
 /// The value row of the entry named `name` among the deferred entries at row `row` of `b`'s pack (a
@@ -791,16 +793,6 @@ impl PackMat {
     /// process-wide [`SharedMemo`] keyed by `content_id` so concurrent sessions never duplicate
     /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo.
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
-        Self::load_inner(path, true)
-    }
-
-    /// Same as [`PackMat::load`], always using a thread-local [`Lazy`] memo (for cold deferred
-    /// entry reads in `DEFERRED_OPEN`, which must not pin a process-wide [`SharedMemo`]).
-    fn load_local(path: &Path) -> Result<PackMat, IoError> {
-        Self::load_inner(path, false)
-    }
-
-    fn load_inner(path: &Path, allow_shared: bool) -> Result<PackMat, IoError> {
         let pack = match Pack::open(mapping(path)?) {
             Ok(p) => p,
             Err(slean_pack::raw::Error::Truncated(_)) => {
@@ -808,6 +800,12 @@ impl PackMat {
             }
             Err(e) => return Err(fail(path, &e)),
         };
+        Self::of(path, pack, true)
+    }
+
+    /// The pack `pack` of the file `path`. Without `allow_shared`, its memo is this thread's (cold
+    /// deferred entry reads in `DEFERRED_OPEN` must not pin a process-wide [`SharedMemo`]).
+    fn of(path: &Path, pack: Pack, allow_shared: bool) -> Result<PackMat, IoError> {
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
         let [n_strs, _, n_nats, _, _] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
@@ -924,7 +922,7 @@ impl PackMat {
                     extra.push(b.name(n)?);
                 }
                 let imports = b.value(p.imports)?;
-                let entries = b.entries(p.entries, &self.path, self.pack.content_id)?;
+                let entries = b.entries(p.entries, &self.path, &self.pack)?;
                 let md = lean_types::compat::module_data_mk(
                     p.is_module,
                     LArray::from_obj(imports),
@@ -1379,7 +1377,7 @@ impl Builder<'_> {
     /// spec 017 FR59: a part's `entries` (`Array (Name × Array EnvExtensionEntry)`), each pair built
     /// but the entries of a [`DEFERRED_EXTS`] extension: a fresh empty array stands for them,
     /// recorded with the row that holds them, built when first read ([`deferred_entries`]).
-    fn entries(&mut self, row: u32, path: &Path, id: [u8; 32]) -> Result<Obj, Error> {
+    fn entries(&mut self, row: u32, path: &Path, pack: &Pack) -> Result<Obj, Error> {
         let values = self.tables.0;
         let arr = values.get(row)?;
         if arr.kind != value_kind::ARRAY {
@@ -1415,7 +1413,8 @@ impl Builder<'_> {
                             marker.as_obj().addr(),
                             Deferred {
                                 path: Arc::from(path),
-                                id,
+                                id: pack.content_id,
+                                bytes: pack.backing(),
                                 row: es,
                                 built: Default::default(),
                             },
@@ -2919,6 +2918,7 @@ fn snapshot_resolve(dep: u16, table: u8, row: u32) -> Result<usize, String> {
                 Deferred {
                     path: Arc::from(mat.path.as_path()),
                     id: mat.pack.content_id,
+                    bytes: mat.pack.backing(),
                     row,
                     built: Default::default(),
                 },
