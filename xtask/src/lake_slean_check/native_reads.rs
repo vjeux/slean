@@ -127,8 +127,9 @@ pub(super) fn wrong(
         .filter(|(a, b)| a != b)
         .map(|(a, b)| format!("{b}; stock Lean: {a}"))
         .collect();
-    // (that no two empty answers pass as equal)
-    if stock.len() != slean.len() || stock.len() < 7 * 28 + 4 {
+    // (that no two empty answers pass as equal: 14 counts of each `#count`, twice in each of six modules, and
+    // of the program, whose tables have a line each)
+    if stock.len() != slean.len() || stock.len() < 13 * 14 + 4 {
         wrong.push(format!(
             "{} lines; stock Lean: {}",
             slean.len(),
