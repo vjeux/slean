@@ -33,6 +33,7 @@ const WIDE_RECURSOR: &str = "fast_kernel_wide_recursor.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const MANY_CONSTANTS: &str = "fast_kernel_many_constants.lean";
+const NATIVE: &str = "fast_kernel_native.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
 const WRONG_RECURSION: &str = "fast_kernel_wrong_recursion.lean";
@@ -666,6 +667,13 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
 #[test]
 fn a_constant_is_never_found_as_another_of_its_place() {
     the_references_output(MANY_CONSTANTS);
+}
+
+/// spec 014 FR43: `Lean.reduceBool c` and `Lean.reduceNat c` are what `c`'s compiled code computes, on `addDecl`
+/// and in the kernel's queries, as in the kernel of Lean v4.34.1.
+#[test]
+fn native_reduction_runs_the_constant_s_compiled_code() {
+    the_references_output(NATIVE);
 }
 
 /// spec 014 FR87: a proposition under 30,000 `∀`s whose body names all their variables, taken for itself

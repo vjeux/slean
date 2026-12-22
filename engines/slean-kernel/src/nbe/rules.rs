@@ -1,24 +1,52 @@
-//! The rules of the kernel that supported Lean versions have differently, as Lean v4.36.0 has them. `main` and every
+//! The rules of the kernel that supported Lean versions have differently, as Lean v4.34.1 has them. `main` and every
 //! version branch has its own version of this file and the same callers, so that merging `main` into a branch
 //! cannot change one of them unseen (spec 036 FR13): a rule that starts to differ moves here, and gets a file in
 //! slean-kernel-lean's `tests/data/kernel_rules/` with every version's answers (spec 036 FR12).
 
-use slean_term::ExprId;
 use slean_term::decl::{ConstructorVal, RecursorVal};
+use slean_term::{ExprId, LevelsId, NameId};
 
 use super::Vk;
 use super::block::BlockTc;
-use super::value::V;
-use crate::error::R;
-use crate::loader::EnvLoader;
+use super::value::{Tag, V};
+use crate::error::{R, decline, reject_other};
+use crate::loader::{EnvLoader, NativeError, NativeValue};
 
 impl<const OVERLAY: bool, const FLAT: bool, L: EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
-    /// `reduce_native` (src/kernel/type_checker.cpp), asked where v4.34.1's `whnf` and `lazy_delta_reduction`
-    /// ask it: the value of `Lean.reduceBool c` or `Lean.reduceNat c`, from `c`'s compiled code. The kernel has
-    /// no such rule since v4.35.0.
-    #[inline(always)]
-    pub(super) fn reduce_native(&mut self, _v: V) -> R<Option<V>> {
-        Ok(None)
+    /// `reduce_native` (src/kernel/type_checker.cpp), asked where `whnf` and `lazy_delta_reduction` ask it: the
+    /// value of `Lean.reduceBool c` or `Lean.reduceNat c`, for a constant `c`, from `c`'s compiled code, which the
+    /// loader runs ([`EnvLoader::eval_native`]). An error of the code, or a value of another kind, refuses
+    /// the declaration with Lean's message; without compiled code to run, the check declines.
+    pub(super) fn reduce_native(&mut self, v: V) -> R<Option<V>> {
+        let n = self.node(v);
+        if n.tag != Tag::App || n.c != 1 {
+            return Ok(None);
+        }
+        let f = self.node(V::of_field(n.a));
+        if f.tag != Tag::Const || f.b != LevelsId::EMPTY.0 {
+            return Ok(None);
+        }
+        let nat = if NameId(f.a) == self.names.lean_reduce_bool {
+            false
+        } else if NameId(f.a) == self.names.lean_reduce_nat {
+            true
+        } else {
+            return Ok(None);
+        };
+        let arg = self.node(self.arg(v, 0));
+        if arg.tag != Tag::Const {
+            return Ok(None);
+        }
+        let Some(loading) = self.loading else {
+            return decline("no compiled code to run for `Lean.reduceBool` or `Lean.reduceNat`");
+        };
+        match loading.loader().eval_native(NameId(arg.a), nat, &self.st) {
+            Ok(NativeValue::Bool(true)) => Ok(Some(self.w.bool_true)),
+            Ok(NativeValue::Bool(false)) => Ok(Some(self.w.bool_false)),
+            Ok(NativeValue::Nat(x)) => Ok(Some(self.mk_nat(&x))),
+            Err(NativeError::Refused(m)) => reject_other(m),
+            Err(NativeError::Unavailable(m)) => decline(m),
+        }
     }
 
     /// `inductive_reduce_rec` (src/kernel/inductive.h): what a recursor finds its rule by, of its major premise:

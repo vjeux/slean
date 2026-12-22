@@ -615,6 +615,14 @@ fn big_of_limbs(limbs: &[u64]) -> num_bigint::BigUint {
     num_bigint::BigUint::new(digits)
 }
 
+/// The value of the `Nat` object `n`.
+fn big_of_nat(n: &lean_obj::Nat) -> num_bigint::BigUint {
+    match n.limbs() {
+        Some(limbs) => big_of_limbs(limbs),
+        None => num_bigint::BigUint::from(n.as_obj().unbox().unwrap_or(0)),
+    }
+}
+
 /// A small natural number as a `u32`; `None` past it.
 fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
     o.as_obj().unbox().and_then(|v| u32::try_from(v).ok())
@@ -1731,7 +1739,75 @@ fn lean_name<T: Terms>(
     o
 }
 
+lean_obj::import! {
+    #[slot]
+    fn lean_elab_environment_of_kernel_env(env: Obj) -> Obj = "lean_elab_environment_of_kernel_env";
+}
+
+lean_obj::import! {
+    fn lean_eval_const(env: &Obj, opts: &Obj, c: &Obj) -> Obj = "lean_eval_const";
+}
+
+lean_obj::import! {
+    fn lean_options_get_empty(u: Obj) -> Obj = "lean_options_get_empty";
+}
+
+/// The tag of a big number's object (`LeanMPZ`).
+const MPZ_TAG: u8 = 250;
+
+/// spec 014 FR43: Lean v4.34.1's `ir::run_boxed_kernel(env, options(), c, 0, nullptr)`
+/// (src/library/ir_interpreter.cpp): `c`'s value by the IR interpreter over the elaboration
+/// environment of the kernel environment `env`, which `reduce_native` takes as a `Bool` (`nat`
+/// false: a scalar, `false` for 0) or a `Nat` (a scalar or a big number), with Lean's message for
+/// any other value; the interpreter's error refuses with its message.
+fn eval_native(
+    env: &Environment,
+    c: &Name,
+    nat: bool,
+) -> Result<slean_kernel::NativeValue, slean_kernel::NativeError> {
+    use slean_kernel::{NativeError, NativeValue};
+    let elab = lean_elab_environment_of_kernel_env(env.obj().clone());
+    // `options()`: `Options.empty`, by its export `lean_options_get_empty` (src/util/options.cpp).
+    let opts = lean_options_get_empty(Obj::boxed(0));
+    let r = lean_eval_const(&elab, &opts, c.obj());
+    let Some(except) = r.ctor() else {
+        return Err(NativeError::Refused(
+            "lean_eval_const: not an `Except`".into(),
+        ));
+    };
+    let v = except.field(0);
+    if except.tag() == 0 {
+        return Err(NativeError::Refused(
+            LString::cast_ref(v).as_str().to_owned(),
+        ));
+    }
+    let unexpected = |f: &str| {
+        Err(NativeError::Refused(format!(
+            "type checker failure, unexpected result value for '{f}'"
+        )))
+    };
+    if !nat {
+        return match v.unbox() {
+            Some(b) => Ok(NativeValue::Bool(b != 0)),
+            None => unexpected("Lean.reduceBool"),
+        };
+    }
+    if v.unbox().is_none() && v.tag() != Some(MPZ_TAG) {
+        return unexpected("Lean.reduceNat");
+    }
+    Ok(NativeValue::Nat(big_of_nat(lean_obj::Nat::cast_ref(v))))
+}
+
 impl slean_kernel::EnvLoader for Loader<'_> {
+    fn eval_native(
+        &self,
+        name: NameId,
+        nat: bool,
+        local: &slean_term::Local<'_>,
+    ) -> Result<slean_kernel::NativeValue, slean_kernel::NativeError> {
+        eval_native(self.env, &lean_name(name, local, self.names), nat)
+    }
+
     fn load(
         &self,
         name: NameId,
