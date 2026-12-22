@@ -291,7 +291,7 @@ fn keeps_lazy(addr: usize) -> bool {
 pub fn check(name: &str, idx: usize, lazy: &Obj, eager: &Obj) {
     let forced = force(idx, lazy.clone());
     if let Some(d) = crate::env::parallel_import::graph_diff(&forced, eager) {
-        eprintln!("slean: lazy-import-check: {name}: the lazy state differs ({d})");
+        slean_base::eprintln!("slean: lazy-import-check: {name}: the lazy state differs ({d})");
     }
 }
 

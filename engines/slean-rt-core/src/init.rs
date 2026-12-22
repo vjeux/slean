@@ -630,7 +630,7 @@ pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> crate::lean::le
 /// own features: build_support/test_link.rs's `BINARY_ONLY`): it aborts, saying so.
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_link_trap() -> ! {
-    eprintln!(
+    slean_base::eprintln!(
         "slean: a test called a function only the slean binary defines (build_support/test_link.rs)"
     );
     std::process::abort()

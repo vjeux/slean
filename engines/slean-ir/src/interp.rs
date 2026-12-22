@@ -98,7 +98,7 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
 /// whatever slean-ir's features (object code imports it by name: spec 015 FR15).
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_ir_rt_stack_escape() {
-    eprintln!(
+    slean_base::eprintln!(
         "slean: a constructor spec 015 FR25 would keep on the stack is still referenced where it dies (the escape analysis is wrong)"
     );
     std::process::abort();

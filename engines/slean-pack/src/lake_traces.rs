@@ -742,7 +742,7 @@ fn write(path: &Path, record: Option<Record>) -> bool {
     match fill_pack(pack, r) {
         Ok(()) => true,
         Err(e) => {
-            eprintln!("warning: {e}");
+            slean_base::eprintln!("warning: {e}");
             *state = State::NoSlot;
             false
         }

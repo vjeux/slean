@@ -242,9 +242,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 .map(|(n, k)| (k, n))
                 .collect();
             counts.sort_unstable_by(|a, b| b.cmp(a));
-            eprintln!("unfolds in {}:", self.name_str(c.cval().name));
+            slean_base::eprintln!("unfolds in {}:", self.name_str(c.cval().name));
             for (k, n) in counts.iter().take(25) {
-                eprintln!("  {k:>9}  {}", self.name_str(*n));
+                slean_base::eprintln!("  {k:>9}  {}", self.name_str(*n));
             }
         }
         r
@@ -262,7 +262,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.name_str(n)
         );
         assert!(!cfg!(debug_assertions), "{what}");
-        eprintln!("{what}");
+        slean_base::eprintln!("{what}");
     }
 
     /// The constants `value` names, each once, in the order a depth-first walk meets them.
@@ -696,13 +696,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             };
             if debug_decl() {
                 if let Ok(t) = self.vk.eval(c.cval().ty, EnvId::EMPTY, Sub::ID) {
-                    eprintln!("type: {}", self.vk.pp(t, 12));
+                    slean_base::eprintln!("type: {}", self.vk.pp(t, 12));
                 }
                 if let Some(v) = c.value()
                     && v != ExprId::NONE
                     && let Ok(v) = self.vk.eval(v, EnvId::EMPTY, Sub::ID)
                 {
-                    eprintln!("value: {}", self.vk.pp(v, 12));
+                    slean_base::eprintln!("value: {}", self.vk.pp(v, 12));
                 }
             }
             if L::LOADS {
@@ -1270,7 +1270,7 @@ fn check_nbe_impl<
                             g.budget() >> 20
                         )
                     });
-                    eprintln!(
+                    slean_base::eprintln!(
                         "progress: {:.0} s, {}/{total} declarations{heavy}, longest: {}",
                         now as f64 / 1000.0,
                         checked.load(Ordering::Relaxed),
@@ -1635,7 +1635,7 @@ fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
                             );
                         }
                         if fresh == Said::Nothing {
-                            eprintln!(
+                            slean_base::eprintln!(
                                 "slean recheck: #{k} {name}: the fresh check decided nothing ({why})"
                             );
                         }

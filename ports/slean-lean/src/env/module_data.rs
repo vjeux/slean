@@ -574,7 +574,7 @@ pub fn set_imported_entries(
             }
             if let Some(d) = crate::env::parallel_import::graph_diff(full.as_obj(), states.as_obj())
             {
-                eprintln!("slean: import-rescan-check: the states differ ({d})");
+                slean_base::eprintln!("slean: import-rescan-check: the states differ ({d})");
             }
         }
         return Ok(states);

@@ -159,7 +159,7 @@ fn unpack_lock(path: &Path, cache: Option<&Path>) -> Option<std::fs::File> {
             .write(true)
             .open(dir.join(format!(".{name}.lock")))
             .ok()?;
-        f.lock().ok()?;
+        slean_base::sync::lock_file(&f, false).ok()?;
         Some(f)
     };
     path.parent().and_then(take).or_else(|| {

@@ -109,6 +109,11 @@ impl State {
         self.how.load(Ordering::Acquire) != 0
     }
 
+    /// Whether the session ends as a process does, on a thread of its own ([`run_apart`]).
+    pub(crate) fn ends_alone(&self) -> bool {
+        self.runner.get().is_some()
+    }
+
     /// Whether a thread of the session stays where it is for good: it may be in the middle of
     /// anything the session has, so nothing of it is let go, and no task of it starts, which might
     /// wait for what that thread holds.
@@ -158,12 +163,17 @@ pub fn any() -> bool {
 /// spec 044 FR10: ends the session bound to this thread as `how` would end its process, `message`
 /// written to its standard error, and never returns. Returns when no session is bound that can end
 /// alone (the process's own command, a session its caller's thread runs), or the thread holds a lock
-/// of the allocator's, which every other thread comes for: the process ends then.
+/// of the allocator's, which every other thread comes for, or one whose waits [`watch`] can't see
+/// ([`slean_base::sync::unseen`]): the process ends then.
 ///
 /// The thread may have been stopped at any instruction, the allocator's among them, and this may
 /// run in a signal handler: it allocates and frees nothing and takes no lock.
 pub(crate) fn stop(how: Stop, message: &[u8]) {
-    let ends_alone = |_: &&Session| !FATAL.load(Ordering::SeqCst) && !crate::alloc::locked_here();
+    let ends_alone = |_: &&Session| {
+        !FATAL.load(Ordering::SeqCst)
+            && !crate::alloc::locked_here()
+            && !slean_base::sync::holds_unseen()
+    };
     let Some(s) = session_here().filter(ends_alone) else {
         return;
     };
@@ -282,9 +292,10 @@ pub(crate) fn watch() {
             std::thread::sleep(Duration::from_secs(1));
         }
         fatal();
-        eprintln!(
-            "slean: a thread has waited {STALL} seconds for what a stopped session holds: the process ends"
-        );
+        // (not through a stream: the stopped thread may hold its lock)
+        let why = b"slean: a thread has waited 10 seconds for what a stopped session holds: the process ends\n";
+        // SAFETY: writes the bytes of a constant.
+        unsafe { libc::write(2, why.as_ptr().cast(), why.len() as _) };
         // SIGABRT, as `abort` raises it
         crate::runs::fatal(6, false);
         std::process::abort()
@@ -349,6 +360,8 @@ pub(crate) fn prepare() {
     // A setting read by the first thread that needs it would keep the others waiting for good, were
     // that thread stopped then.
     crate::alloc::read_settings();
+    #[cfg(unix)]
+    crate::open_files::prepare();
     slean_base::panic::set_session_end(slean_base::panic::SessionEnd {
         report,
         aborts: || stop(ABORTED, b""),
