@@ -1,0 +1,30 @@
+plain_in_place: accept
+plain_on_the_left: accept
+plain_unfolded: accept
+plain_on_both: accept
+plain_an_argument_not_read: reject
+plain_around_a_field: accept
+plain_around_a_head: accept
+under_metadata_in_place: reject
+under_metadata_on_the_left: reject
+under_metadata_unfolded: reject
+under_metadata_on_both: accept
+under_metadata_an_argument_not_read: reject
+under_metadata_around_a_field: accept
+under_metadata_around_a_head: accept
+whnf around the term: (((List.cons.{0} Nat) 7) (List.nil.{0} Nat))
+whnf in an argument: (((List.cons.{0} Nat) «[(k, 1)] 7») «[(k, 2)] (List.nil.{0} Nat)»)
+whnf after beta: (((List.cons.{0} Nat) «[(k, 1)] 7») (List.nil.{0} Nat))
+whnf after a `let`: (((List.cons.{0} Nat) «[(k, 1)] 7») «[(k, 2)] (List.nil.{0} Nat)»)
+whnf of a field: (((List.cons.{0} Nat) «[(k, 1)] 7») (List.nil.{0} Nat))
+whnf at a head: (((List.cons.{0} Nat) 7) (List.nil.{0} Nat))
+whnf past the arguments a head takes: (((List.cons.{0} Nat) 7) (List.nil.{0} Nat))
+whnf of a stuck term: (Nat.succ «[(k, 1)] p»)
+whnf of a literal: 5
+whnf in a binder's type: ((y : «[(k, 1)] Nat») → «[(k, 2)] Nat»)
+check of a function: ((y : «[(k, 1)] Nat») → «[(k, 1)] Nat»)
+check of an application: ((y : «[(k, 1)] Nat») → «[(k, 1)] Nat»)
+check of a `let`: (let y : «[(k, 1)] Nat» := 7; (((Eq.{1} Nat) #0) #0))
+isDefEq one map: true
+isDefEq two maps: true
+isDefEq no map: true

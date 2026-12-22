@@ -522,7 +522,7 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
                     && go(st, st.let_body(a), st.let_body(b), seen)
             }
             (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
-                (m1 == m2 || st.mdata(m1) == st.mdata(m2)) && go(st, x1, x2, seen)
+                mdata_eqv(st, m1, m2) && go(st, x1, x2, seen)
             }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
                 st.proj_struct(a) == st.proj_struct(b) && i1 == i2 && go(st, x1, x2, seen)
@@ -565,6 +565,63 @@ pub(crate) fn infer_implicit<T: TermsMut>(st: &mut T, t: ExprId, strict: bool) -
     } else {
         t
     }
+}
+
+/// Lean's `==` on metadata: syntax is compared without where it stands in the source
+/// (`Syntax.structEq`, Init/Meta/Defs.lean, which `DataValue`'s `BEq` uses).
+pub(crate) fn mdata_eqv<T: Terms>(st: &T, a: MDataId, b: MDataId) -> bool {
+    fn text<'t, T: Terms>(st: &'t T, s: &Substring) -> Option<&'t str> {
+        let (from, to) = (usize::try_from(s.start), usize::try_from(s.stop));
+        st.str(s.str).get(from.ok()?..to.ok()?)
+    }
+    fn same<T: Terms>(st: &T, a: SyntaxId, b: SyntaxId) -> bool {
+        a == b
+            || match (st.syntax(a), st.syntax(b)) {
+                (SyntaxNode::Missing, SyntaxNode::Missing) => true,
+                (
+                    SyntaxNode::Node { kind, args, .. },
+                    SyntaxNode::Node {
+                        kind: k, args: xs, ..
+                    },
+                ) => {
+                    kind == k
+                        && args.len() == xs.len()
+                        && args.iter().zip(xs).all(|(&x, &y)| same(st, x, y))
+                }
+                (SyntaxNode::Atom { val, .. }, SyntaxNode::Atom { val: v, .. }) => val == v,
+                (
+                    SyntaxNode::Ident {
+                        raw_val,
+                        val,
+                        preresolved,
+                        ..
+                    },
+                    SyntaxNode::Ident {
+                        raw_val: r,
+                        val: v,
+                        preresolved: p,
+                        ..
+                    },
+                ) => {
+                    (raw_val == r || text(st, raw_val).is_some_and(|a| text(st, r) == Some(a)))
+                        && val == v
+                        && preresolved == p
+                }
+                _ => false,
+            }
+    }
+    if a == b {
+        return true;
+    }
+    let (a, b) = (&st.mdata(a).0, &st.mdata(b).0);
+    a.len() == b.len()
+        && a.iter().zip(b).all(|((n, x), (m, y))| {
+            n == m
+                && match (x, y) {
+                    (&DataValue::Syntax(x), &DataValue::Syntax(y)) => same(st, x, y),
+                    _ => x == y,
+                }
+        })
 }
 
 /// Whether `e` contains a subterm satisfying `p` (memoized).

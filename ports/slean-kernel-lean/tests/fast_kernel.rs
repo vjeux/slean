@@ -1343,6 +1343,23 @@ fn verdicts_are_lean_s(name: &str) {
     assert_eq!(run(&lean, &file, &[]), expected(&file), "{file}");
 }
 
+/// What `lean` prints on the test's `file` is what Lean prints.
+fn output_is_lean_s(file: &str) {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert_eq!(run(&lean, file, &[]), expected(file), "{file}");
+}
+
+/// spec 014 FR84, FR29: metadata is part of a term, as in Lean's kernel, which looks through it at the
+/// head of a term it reduces: 14 declarations whose verdict depends on it, and what `Kernel.whnf`,
+/// `Kernel.check` and `Kernel.isDefEq` answer, their metadata included.
+#[test]
+fn metadata_is_part_of_a_term() {
+    output_is_lean_s("kernel_metadata.lean");
+}
+
 /// spec 014 FR85: what a declaration compared before decides what it compares after, as in Lean's
 /// kernel, whose `whnf_core` answers from its cache in both its forms, and nothing another declaration
 /// compared does: the declarations of conversion_history.lean get Lean's verdicts all in one file and

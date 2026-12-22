@@ -13,10 +13,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// as many levels as universe parameters, and, unless only inferring, safe for the
     /// declaration and with well-formed levels.
     pub(super) fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
-        self.ensure_const(c)?;
-        let Some(d) = self.decl(c) else {
-            return reject(format!("unknown constant '{}'", self.name_str(c)));
-        };
+        let d = self.get(c)?;
         let nls = self.st.levels(ls).len();
         if d.cval().level_params.len() != nls {
             return reject(format!(
@@ -92,10 +89,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if let Some(&t) = self.const_ty.get(&(c, ls)) {
             return Ok(t);
         }
-        self.ensure_const(c)?;
-        let Some(d) = self.decl(c) else {
-            return reject(format!("unknown constant '{}'", self.name_str(c)));
-        };
+        let d = self.get(c)?;
         let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
         let t = self.eval(d.cval().ty, EnvId::EMPTY, sub)?;
         self.const_ty.insert((c, ls), t);
@@ -196,10 +190,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 t
             }
             Tag::Proj => {
-                let x = V::of_field(n.c);
-                let xt = self.type_of(x)?;
-                self.proj_type(NameId(n.a), n.b, x, xt)?
+                let xt = self.type_of(V::of_field(n.c))?;
+                self.proj_type(v, xt)?
             }
+            Tag::MData => self.type_of(V::of_field(n.c))?,
             Tag::App => {
                 let t = self.type_of(V::of_field(n.a))?;
                 let args = self.args(v);
@@ -264,23 +258,25 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(ft)
     }
 
-    /// The type of the projection `s.i x`, where `x` has type `xt` (Lean's `infer_proj`).
+    /// The type of the projection `v`, whose structure has type `xt` (Lean's `infer_proj`).
     #[allow(clippy::indexing_slicing)] // one constructor, checked above
-    pub(super) fn proj_type(&mut self, s: NameId, idx: u32, x: V, xt: V) -> R<V> {
+    pub(super) fn proj_type(&mut self, v: V, xt: V) -> R<V> {
+        let n = self.node(v);
+        let (s, idx, x) = (NameId(n.a), n.b, V::of_field(n.c));
         let ty = self.whnf(xt)?;
         let Some((i_name, i_levels, nargs)) = self.const_head(ty) else {
-            return reject("invalid projection");
+            return self.invalid_proj(v);
         };
         if i_name != s {
-            return reject("invalid projection");
+            return self.invalid_proj(v);
         }
-        let Some(ConstantInfo::Induct(i_val)) = self.decl(i_name) else {
-            return reject("invalid projection");
+        let ConstantInfo::Induct(i_val) = self.get(i_name)? else {
+            return self.invalid_proj(v);
         };
         if i_val.ctors.len() != 1
             || nargs as usize != i_val.num_params as usize + i_val.num_indices as usize
         {
-            return reject("invalid projection");
+            return self.invalid_proj(v);
         }
         let nparams = i_val.num_params as usize;
         let ctor = i_val.ctors[0];
@@ -289,7 +285,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         for &a in args.iter().take(nparams) {
             r = self.whnf(r)?;
             if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
-                return reject("invalid projection");
+                return self.invalid_proj(v);
             }
             r = self.inst(r, a)?;
         }
@@ -297,12 +293,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         for k in 0..idx {
             r = self.whnf(r)?;
             if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
-                return reject("invalid projection");
+                return self.invalid_proj(v);
             }
             if self.uses_arg(r) {
                 let d = V::of_field(self.node(r).d);
                 if is_prop_type && !self.is_prop(d)? {
-                    return reject("invalid projection");
+                    return self.invalid_proj(v);
                 }
                 // As it is written, not the field it may reduce to: Lean's `mk_proj`.
                 let p = self.mk_proj(i_name, k, x);
@@ -313,12 +309,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         r = self.whnf(r)?;
         if !matches!(self.tag(r), Tag::Pi | Tag::PiTyped) {
-            return reject("invalid projection");
+            return self.invalid_proj(v);
         }
         let d = V::of_field(self.node(r).d);
         if is_prop_type && !self.is_prop(d)? {
-            return reject("invalid projection");
+            return self.invalid_proj(v);
         }
         Ok(d)
+    }
+
+    /// Lean's `invalidProj` of the projection `v`.
+    #[cold]
+    fn invalid_proj<T>(&mut self, v: V) -> R<T> {
+        self.query_reject("invalid projection", |k, rb| {
+            Ok(crate::error::Detail::InvalidProj(k.term_of(v, rb)?))
+        })
     }
 }

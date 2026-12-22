@@ -193,9 +193,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
-            Shape::MData(_, x) => {
-                let v = self.eval(x, env, sub)?;
-                self.under_metadata(v)
+            Shape::MData(m, x) => {
+                let (m, v) = (self.metadata(m), self.eval(x, env, sub)?);
+                self.mk_mdata(m, v)
             }
             Shape::Proj(i, x) => {
                 let s = self.st.proj_struct(e);
@@ -211,22 +211,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
-    /// The value of a term whose value without its metadata is `v`: `v`, but for `eagerReduce`
-    /// (spec 014 FR84). Lean's kernel sees `eagerReduce _ _` in an argument as it is written
-    /// (`is_eager_reduce`): metadata around it, or around its constant, hides it. Values hold no
-    /// metadata, so the constant under metadata is marked, a value of its own that means the same.
-    fn under_metadata(&mut self, v: V) -> V {
-        match self.const_head(v) {
-            Some((c, ls, _)) if c == self.names.eager_reduce => {
-                let h = self.intern(Node::new(Tag::Const, false, c.0, ls.0, HIDDEN, 0));
-                let args = self.args(v);
-                self.mk_apps(h, &args)
-            }
-            _ => v,
-        }
-    }
-
-    /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
+    /// `f a₁ … aₙ`: beta reduction for closures and `let`s, a longer spine for any other value.
     #[allow(clippy::indexing_slicing)] // `from <= i <= args.len()`, counted by the walk
     pub(super) fn apply(&mut self, mut f: V, args: &[V]) -> R<V> {
         let mut i = 0;
@@ -252,14 +237,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     self.count_step()?;
                     f = self.eval(body, env, sub)?;
                 }
-                Tag::Const | Tag::FVar | Tag::Proj | Tag::App => {
-                    return Ok(self.mk_apps(f, &args[i..]));
-                }
                 // spec 014 DEC-21: a `let` at the head reduces in weak head normal form.
                 Tag::Let | Tag::LetTyped => {
                     f = self.zeta(f)?;
                 }
-                _ => return reject("function expected"),
+                _ => return Ok(self.mk_apps(f, &args[i..])),
             }
         }
         Ok(f)

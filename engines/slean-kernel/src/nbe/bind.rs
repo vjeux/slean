@@ -126,7 +126,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     self.name_vars(a, named)?;
                 }
             }
-            Tag::Proj => {
+            Tag::Proj | Tag::MData => {
                 self.guard()?;
                 self.name_vars(V::of_field(n.c), named)?;
             }
@@ -223,6 +223,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Proj => {
                 let x = self.replace(V::of_field(n.c), b)?;
                 self.mk_proj(slean_term::NameId(n.a), n.b, x)
+            }
+            Tag::MData => {
+                let x = self.replace(V::of_field(n.c), b)?;
+                self.mk_mdata(slean_term::MDataId(n.a), x)
             }
             Tag::Lam | Tag::Pi | Tag::Let => {
                 let e = ExprId(n.a);

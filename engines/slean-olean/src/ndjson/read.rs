@@ -5,8 +5,8 @@
 //! [`read_file`] parses the file on several threads and interns everything into a
 //! [`slean_term::Store`], returning it frozen together with the declarations in file
 //! order. Export ids need not be dense or ascending; every reference must point to an
-//! object defined on an earlier line. `mdata` nodes are dropped (the kernel ignores
-//! them), so an expression and its annotated form share an id.
+//! object defined on an earlier line. An `mdata` node holds an empty map, whatever the file
+//! says is in it, as Lean's own reader makes it (`LeanExport/Parse.lean`, `parseExprMdata`).
 
 #![warn(missing_docs)]
 
@@ -79,10 +79,6 @@ pub struct Export {
     pub decls: Vec<ExportDecl>,
     /// The number of lines read.
     pub lines: u64,
-    /// The constants whose type, as the file writes it, contains an `mdata` node, which the store
-    /// drops (spec 014 FR22): Lean's kernel compares `Eq`'s and `Eq.refl`'s types with the
-    /// expected ones structurally, `mdata` included, when it adds the quotient.
-    pub mdata_types: Vec<NameId>,
     /// spec 014 FR26 ([`ReadOptions::cold_proofs`]): a file holds the expressions only theorems'
     /// values reach, at the ids after the store's in file order, and declaration `k`'s own are
     /// those from entry `k` to entry `k + 1` here.
@@ -1242,7 +1238,6 @@ fn read_fast_with(
         mut decls,
         meta,
         line,
-        mdata_types,
         ..
     } = load;
     let names_only_earlier = earlier.finish();
@@ -1291,7 +1286,6 @@ fn read_fast_with(
         meta,
         decls,
         lines: line,
-        mdata_types,
         slab: slab_bounds,
         names_only_earlier,
     })
@@ -1488,18 +1482,13 @@ fn read_slow(
     });
     result?;
     let Load {
-        decls,
-        meta,
-        line,
-        mdata_types,
-        ..
+        decls, meta, line, ..
     } = load;
     Ok(Export {
         store: store.freeze(),
         meta,
         decls,
         lines: line,
-        mdata_types,
         slab: None,
         names_only_earlier: false,
     })
@@ -1737,11 +1726,6 @@ struct Load<'s, 'm> {
     /// Fast path: the largest expression id referenced, checked against the expression
     /// count once it is known.
     max_expr_ref: std::sync::atomic::AtomicU64,
-    /// The export ids of the expressions that are or contain an `mdata` record (only the general
-    /// parser reads them: the fast path falls back on one).
-    mdata: std::collections::HashSet<u64>,
-    /// [`Export::mdata_types`].
-    mdata_types: Vec<NameId>,
     /// The store keeps binder names and infos ([`ReadOptions::skip_binder_names`]).
     binders: bool,
 }
@@ -1783,8 +1767,6 @@ impl<'s, 'm> Load<'s, 'm> {
             lvl_scratch: Vec::new(),
             dense_exprs: None,
             max_expr_ref: std::sync::atomic::AtomicU64::new(0),
-            mdata: std::collections::HashSet::new(),
-            mdata_types: Vec::new(),
         }
     }
 
@@ -1873,12 +1855,8 @@ impl<'s, 'm> Load<'s, 'm> {
     }
 
     fn cval_of(&mut self, name: u64, lps: &[u64], ty: u64) -> Result<ConstantVal, String> {
-        let name = self.name(name)?;
-        if self.mdata.contains(&ty) {
-            self.mdata_types.push(name);
-        }
         Ok(ConstantVal {
-            name,
+            name: self.name(name)?,
             level_params: self.names(lps)?,
             ty: self.expr(ty)?,
         })
@@ -1922,9 +1900,6 @@ impl<'s, 'm> Load<'s, 'm> {
                 }
             }
             Rec::Expr { id, e } => {
-                if self.has_mdata(&e) {
-                    self.mdata.insert(id);
-                }
                 let e = self.expr_rec(e, ar)?;
                 if !self.maps.exprs.insert(id, e.0) {
                     return Err(format!("expression {id} is defined twice"));
@@ -1961,20 +1936,6 @@ impl<'s, 'm> Load<'s, 'm> {
             }
         }
         Ok(())
-    }
-
-    /// Whether the expression record `e` is or contains an `mdata` record.
-    fn has_mdata(&self, e: &ERec) -> bool {
-        let kids: &[u64] = match e {
-            ERec::MData(_) => return true,
-            _ if self.mdata.is_empty() => return false,
-            ERec::App(f, a) => &[*f, *a],
-            ERec::Lam(_, t, b, _) | ERec::Pi(_, t, b, _) => &[*t, *b],
-            ERec::Let(_, t, v, b, _) => &[*t, *v, *b],
-            ERec::Proj(_, _, x) => &[*x],
-            _ => &[],
-        };
-        kids.iter().any(|k| self.mdata.contains(k))
     }
 
     #[inline]
@@ -2030,7 +1991,10 @@ impl<'s, 'm> Load<'s, 'm> {
                 self.b.mk_nat_lit(&v)
             }
             ERec::Str(s) => self.b.mk_str_lit(ar.str(s)),
-            ERec::MData(e) => self.expr(e)?,
+            ERec::MData(e) => {
+                let (m, e) = (self.b.intern_mdata(KVMap(Vec::new())), self.expr(e)?);
+                self.b.mk_mdata(m, e)
+            }
         })
     }
 

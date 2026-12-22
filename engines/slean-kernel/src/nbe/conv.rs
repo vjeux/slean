@@ -149,7 +149,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.quick_shapes(t, s)
     }
 
-    /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts or two literals.
+    /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts, two literals or two
+    /// terms with metadata around them.
     fn quick_shapes(&mut self, t: V, s: V) -> R<Option<bool>> {
         // Applications go to lazy delta and to `def_eq_app`, two closures to `def_eq_binding`.
         let (nt, ns) = (self.node(t), self.node(s));
@@ -160,6 +161,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             (a, b) if binder(a) && binder(b) => Some(self.def_eq_binding(t, s)?),
             (Tag::Sort, Tag::Sort) => Some(self.level_equiv(LevelId(nt.a), LevelId(ns.a))),
             (a, b) if lit(a) && lit(b) => Some(false),
+            (Tag::MData, Tag::MData) => Some(self.def_eq(V::of_field(nt.c), V::of_field(ns.c))?),
             _ => None,
         })
     }
@@ -763,7 +765,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some((c, _, k)) = self.const_head(s) else {
             return Ok(false);
         };
-        let Some(ConstantInfo::Ctor(cv)) = self.decl(c) else {
+        let ConstantInfo::Ctor(cv) = self.get(c)? else {
             return Ok(false);
         };
         if k as usize != cv.num_params as usize + cv.num_fields as usize
@@ -807,6 +809,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let Some((i, _, _)) = self.const_head(t_type) else {
             return Ok(false);
         };
+        self.get(i)?;
         match self.structure_ctor(i) {
             Some(cv) if cv.num_fields == 0 => {}
             _ => return Ok(false),
