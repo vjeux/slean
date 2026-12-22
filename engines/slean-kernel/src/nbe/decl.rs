@@ -1,4 +1,4 @@
-//! Checking declarations with the evaluation-based checker, and the parallel driver.
+//! Checking one declaration with the evaluation-based checker.
 //!
 //! Axioms, definitions, theorems and opaque constants, of any safety, are checked by [`Vk`].
 //! Inductive blocks and quotient constants go to each worker's block checker, an evaluation-based
@@ -10,8 +10,7 @@ use slean_term::*;
 use super::Vk;
 use super::value::*;
 use crate::env::Env;
-use crate::error::{Detail, Failure, KernelError, R, reject, reject_as, reject_other};
-use crate::{CheckError, CheckOptions, CheckReport};
+use crate::error::{Detail, Failure, R, reject, reject_as, reject_other};
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
@@ -475,7 +474,7 @@ pub struct Worker<
     env: &'a Env<'a>,
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
     /// [`Worker::set_theorem_values`], [`Worker::count_unfolds`]).
-    limits: super::Limits,
+    limits: super::Limits<'a>,
     stack_room: Option<usize>,
     theorem_values: Option<crate::TheoremSource>,
     counting: bool,
@@ -558,10 +557,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// given back (spec 014 FR17): a worker that checked a heavy declaration may take no other for
     /// long (the last of a run), and held its memory meanwhile (gruszka-verify, FLT at 32 workers,
     /// Dec 14). So is the session of a declaration holding room of the heavy gate, which gives it
-    /// back: a deferred declaration checked again in a session under its size kept its reservation
+    /// back: a declaration put off and checked again in a session under its size kept its reservation
     /// for the rest of the run (17 such held 38 GiB of a 45 GiB budget while one worker ran, the
     /// CFSG check, gruszka-verify, Dec 16).
-    fn end_large_sessions(&mut self) {
+    pub(super) fn end_large_sessions(&mut self) {
         if self.vk.session_full() || self.vk.holds_heavy() {
             self.vk.reset_session();
         }
@@ -647,7 +646,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Bounds the checks that follow ([`Vk::set_limits`]).
-    pub fn set_limits(&mut self, limits: super::Limits) {
+    pub fn set_limits(&mut self, limits: super::Limits<'a>) {
         self.vk.set_limits(limits);
         if let Some(b) = self.blk.as_mut() {
             b.set_limits(limits);
@@ -946,11 +945,67 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.check_generated(d, k)
     }
 
-    /// Drops everything learnt (after a failure: later declarations may depend on it).
-    pub fn reset(&mut self) {
-        self.vk.reset_session();
-        if let Some(b) = self.blk.as_mut() {
-            b.reset_session();
+    /// [`Worker::check`] in a run whose heavy declarations share a budget (spec 014 FR28),
+    /// `reserved` the bytes of it kept for a declaration put off before. One that must wait for room
+    /// declines, and [`Worker::take_put_off`] says so.
+    pub(super) fn check_in_run(
+        &mut self,
+        decls: &[ExportDecl],
+        k: usize,
+        reserved: Option<usize>,
+    ) -> R<()> {
+        if reserved.is_some() {
+            self.vk.reset_session();
+        }
+        self.vk.heavy_begin(k, reserved.unwrap_or(0));
+        self.check(decls, k)
+    }
+
+    /// The bytes the declaration just checked had reached when it was put off for them.
+    pub(super) fn take_put_off(&mut self) -> Option<usize> {
+        self.vk.heavy_put_off.take()
+    }
+
+    /// Makes this worker one of a run whose heavy declarations share `gate` (spec 014 FR28).
+    pub(super) fn set_heavy_gate(&mut self, gate: Option<std::sync::Arc<super::heavy::HeavyGate>>) {
+        self.vk.set_heavy_gate(gate);
+    }
+
+    pub(super) fn stats(&self) -> &super::Stats {
+        &self.vk.stats
+    }
+
+    /// `SLEAN_LOG=nbe-heavy`: what this worker holds after the check of the declaration `name` says,
+    /// when it is much.
+    pub(super) fn log_heavy(&self, name: impl Fn() -> String) {
+        if !heavy_log() {
+            return;
+        }
+        let [v, e, o, c] = self.vk.held_bytes();
+        let r = self.block_bytes();
+        if v + e + o + c + r < heavy_bytes() {
+            return;
+        }
+        let (vals, terms) = self.vk.held();
+        slean_base::logln!(
+            "nbe-heavy",
+            "nbe-heavy {}: its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB",
+            name(),
+            (v + e + o + c + r) >> 20,
+            v >> 20,
+            e >> 20,
+            o >> 20,
+            c >> 20,
+            self.vk.largest_caches(),
+            r >> 20
+        );
+        if slean_base::log("nbe-heavy-kinds").is_some() {
+            slean_base::logln!(
+                "nbe-heavy-kinds",
+                "nbe-heavy-kinds {}: {}",
+                name(),
+                self.vk.value_kinds(24)
+            );
         }
     }
 }
@@ -1039,776 +1094,6 @@ fn load_missed_into<const O: bool, const F: bool, L: crate::loader::EnvLoader>(
     Ok(loaded)
 }
 
-/// Checks the declarations of an export selected by `opts` with the evaluation-based
-/// checker, on `opts.threads` threads.
-///
-/// The declarations are checked in namespace order (grouped by the first two components
-/// of their namespace, groups in order of first appearance, file order within a group,
-/// as gruszka does; `SLEAN_TUNE=check-order=file` keeps file order), so related declarations meet
-/// the same worker's caches. Each worker starts with a contiguous part of that order (a
-/// quarter with four workers). A worker whose part is done takes the second half of the
-/// largest part left, preferring one after the declarations it took.
-///
-/// A worker keeps what it learnt from one declaration to the next. Facts about the terms
-/// of a declaration do not depend on the order: they only involve the constants those
-/// terms name and the constants before them. A term of an invalid export can name a
-/// constant declared after its declaration, though, and a worker that checked that
-/// constant's declaration could answer for it. So a worker that checks a declaration
-/// after a later one first drops everything it learnt if the declaration names a
-/// constant declared at or after it (after it, for an inductive block, whose
-/// constructors name its types).
-pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOptions) -> CheckReport {
-    let env = match crate::build_env(store, decls) {
-        Ok(env) => env,
-        Err(e) => {
-            return CheckReport {
-                result: Err(e.clone()),
-                slowest: Vec::new(),
-                errors: vec![e],
-                workers: 0,
-            };
-        }
-    };
-    check_nbe_with_env(store, &env, decls, opts)
-}
-
-/// [`check_export_nbe`] in an environment already built from `decls`
-/// ([`crate::build_env`]).
-pub fn check_nbe_with_env(
-    store: &Frozen,
-    env: &Env,
-    decls: &[ExportDecl],
-    opts: &CheckOptions,
-) -> CheckReport {
-    // Only a check with theorem values outside the store reads overlay terms (spec 014 FR12),
-    // and a store with its expressions in one block is read with no test of its layout.
-    let flat = store.expr_table().flat().is_some();
-    let none = &|| crate::loader::NoLoader;
-    match (opts.theorem_values.is_some(), flat) {
-        (true, true) => check_nbe_impl::<true, true, _, _>(store, env, decls, opts, none),
-        (true, false) => check_nbe_impl::<true, false, _, _>(store, env, decls, opts, none),
-        (false, true) => check_nbe_impl::<false, true, _, _>(store, env, decls, opts, none),
-        (false, false) => check_nbe_impl::<false, false, _, _>(store, env, decls, opts, none),
-    }
-}
-
-/// [`check_nbe_with_env`] in an environment that holds only some of the constants the
-/// declarations name (spec 014 FR16: `leanchecker` on a few modules of a large closure decodes
-/// only theirs): each worker loads the others from a loader of its own (`make()`, wrapped in
-/// a [`crate::Loading`]), as the kernel on `addDecl` does ([`Worker::with_loader`], FR15).
-pub fn check_nbe_with_loader<L: crate::loader::EnvLoader, F: Fn() -> L + Sync>(
-    store: &Frozen,
-    env: &Env,
-    decls: &[ExportDecl],
-    opts: &CheckOptions,
-    make: &F,
-) -> CheckReport {
-    if store.expr_table().flat().is_some() {
-        check_nbe_impl::<true, true, L, F>(store, env, decls, opts, make)
-    } else {
-        check_nbe_impl::<true, false, L, F>(store, env, decls, opts, make)
-    }
-}
-
-#[allow(clippy::indexing_slicing)] // indices of the declarations, workers and chunks this run made
-fn check_nbe_impl<
-    const OVERLAY: bool,
-    const FLAT: bool,
-    L: crate::loader::EnvLoader,
-    F: Fn() -> L + Sync,
->(
-    store: &Frozen,
-    env: &Env,
-    decls: &[ExportDecl],
-    opts: &CheckOptions,
-    make: &F,
-) -> CheckReport {
-    use slean_base::sync::Mutex;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    let todo: Vec<usize> = match &opts.only {
-        Some(v) => {
-            let mut v = v.clone();
-            v.sort_unstable();
-            v.dedup();
-            v
-        }
-        None => (0..decls.len()).collect(),
-    };
-    let todo = if slean_base::tune::<String>("check-order").as_deref() == Some("file") {
-        todo
-    } else {
-        namespace_order(store, decls, todo)
-    };
-    let threads = opts.threads.max(1);
-    // Each worker starts with a contiguous part of the declarations.
-    let chunks: Vec<Chunk> = (0..threads)
-        .map(|i| {
-            let c = Chunk::default();
-            let (a, b) = (i * todo.len() / threads, (i + 1) * todo.len() / threads);
-            if a < b {
-                c.set(a, b);
-            }
-            c
-        })
-        .collect();
-    let chunks = &chunks;
-    let stop = AtomicBool::new(false);
-    let errors: Mutex<Vec<CheckError>> = Mutex::new(Vec::new());
-    let times: Mutex<Vec<(f64, usize)>> = Mutex::new(Vec::new());
-    let stats: Mutex<super::Stats> = Mutex::new(super::Stats::default());
-    // Per worker: the declaration in flight (index + 1, 0 when idle) and when it started.
-    let current: Vec<AtomicUsize> = (0..threads).map(|_| AtomicUsize::new(0)).collect();
-    let started: Vec<std::sync::atomic::AtomicU64> = (0..threads)
-        .map(|_| std::sync::atomic::AtomicU64::new(0))
-        .collect();
-    let checked = AtomicUsize::new(0);
-    // Declarations whose check the heavy budget deferred (spec 014 FR28): (declaration, ticket, bytes
-    // reached), and the checks in flight (which may defer more).
-    let deferred: Mutex<std::collections::VecDeque<(usize, u64, usize)>> =
-        Mutex::new(Default::default());
-    let in_flight = AtomicUsize::new(0);
-    let finished = AtomicBool::new(false);
-    let orders = if opts.names_only_earlier {
-        super::ConstOrders::sparse(store)
-    } else {
-        super::ConstOrders::new(store)
-    };
-    // A theorem whose value is left out names only earlier constants when its source says so
-    // (spec 014 FR20): then checking it after a later declaration keeps what was learnt.
-    let values_name_only_earlier = opts
-        .theorem_values
-        .as_ref()
-        .is_some_and(|s| s.0.names_only_earlier());
-    let orders = &orders;
-    // Whether the declarations name only constants before them (spec 014 FR57).
-    let early = AtomicBool::new(opts.names_only_earlier);
-    let t0 = std::time::Instant::now();
-    let mut workers = 0;
-    slean_base::sync::scope(|s| {
-        // The constants of every term, in one pass beside the workers (only a worker
-        // that checks a declaration after a later one needs them). One worker checking
-        // the whole export runs the pass first: it is a tenth of what finding them term
-        // by term costs. One worker checking most of a closure's declarations (an `.olean`
-        // closure's check names them all) runs it beside: term by term, its lookups took 2%
-        // of its time on Init (3% on Apple Silicon, Dec 15).
-        let most = opts
-            .only
-            .as_ref()
-            .is_some_and(|o| 2 * o.len() >= decls.len());
-        let few = todo.len() < FEW_DECLARATIONS;
-        // spec 014 FR57: an export whose declarations name only constants before them (all of
-        // Lean's) needs the table for its inductive blocks alone, filled term by term.
-        let early = &early;
-        let fill = move || {
-            if orders.names_only_earlier(store, env, decls) {
-                early.store(true, Ordering::Release);
-            } else {
-                orders.fill(store, env);
-            }
-        };
-        if opts.names_only_earlier {
-            // Known from the export's reader: no pass.
-        } else if (threads > 1 && !few) || most {
-            s.spawn(fill);
-        } else if opts.only.is_none() {
-            fill();
-        }
-        // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
-        let gate = if threads > 1 {
-            super::heavy::HeavyGate::for_run().map(std::sync::Arc::new)
-        } else {
-            None
-        };
-        if let Some(every) = opts.progress {
-            let (current, started, checked, finished) = (&current, &started, &checked, &finished);
-            let total = todo.len();
-            let gate = gate.clone();
-            s.spawn(move || {
-                let mut last = std::time::Instant::now();
-                while !finished.load(Ordering::Relaxed) {
-                    std::thread::sleep(std::time::Duration::from_millis(100));
-                    if last.elapsed().as_secs() < every.max(1) {
-                        continue;
-                    }
-                    last = std::time::Instant::now();
-                    let now = t0.elapsed().as_millis() as u64;
-                    let mut busy: Vec<(u64, usize)> = Vec::new();
-                    for (c, t) in current.iter().zip(started) {
-                        let k = c.load(Ordering::Relaxed);
-                        if k > 0 {
-                            busy.push((now.saturating_sub(t.load(Ordering::Relaxed)), k - 1));
-                        }
-                    }
-                    busy.sort_by_key(|b| std::cmp::Reverse(b.0));
-                    let names: Vec<String> = busy
-                        .iter()
-                        .take(3)
-                        .map(|&(ms, k)| {
-                            let n = crate::decl_name(&decls[k])
-                                .map_or_else(String::new, |n| store.name_to_string(n));
-                            format!("#{k} {n} ({:.1} s)", ms as f64 / 1000.0)
-                        })
-                        .collect();
-                    // What the heavy workers hold, of their budget (spec 014 FR28).
-                    let heavy = gate.as_ref().map_or_else(String::new, |g| {
-                        let (used, n) = g.held();
-                        format!(
-                            ", heavy: {n} holding {} of {} MiB",
-                            used >> 20,
-                            g.budget() >> 20
-                        )
-                    });
-                    slean_base::eprintln!(
-                        "progress: {:.0} s, {}/{total} declarations{heavy}, longest: {}",
-                        now as f64 / 1000.0,
-                        checked.load(Ordering::Relaxed),
-                        names.join(", ")
-                    );
-                }
-            });
-        }
-        let mut handles: Vec<std::thread::ScopedJoinHandle<'_, ()>> = Vec::new();
-        for i in 0..threads {
-            // spec 014 FR48: the workers past the first of a check of few declarations start
-            // only if the first has not finished them in its head start.
-            if i == 1 && few {
-                let until = std::time::Instant::now() + HEAD_START;
-                while !handles[0].is_finished() && std::time::Instant::now() < until {
-                    std::thread::sleep(std::time::Duration::from_micros(100));
-                }
-                if handles[0].is_finished() {
-                    break;
-                }
-            }
-            let (env, stop, errors, times, todo, stats) =
-                (env, &stop, &errors, &times, &todo, &stats);
-            let (deferred, in_flight) = (&deferred, &in_flight);
-            let gate = gate.clone();
-            let (current, started, checked) = (&current[i], &started[i], &checked);
-            let h = std::thread::Builder::new()
-                .name(format!("slean-kernel-{i}"))
-                .stack_size(crate::limits::STACK_SIZE)
-                .spawn_scoped(s, move || {
-                    // Sessions sized to this worker's share (spec 014 FR17); a loader of its own
-                    // (when the environment does not hold every constant), which holds what its
-                    // inductive blocks generate.
-                    let loading = crate::loader::Loading::new(make());
-                    let buffers = super::Buffers::for_workers_within(threads, opts.session_budget);
-                    let mut w =
-                        Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
-                    w.set_theorem_values(opts.theorem_values.clone());
-                    w.set_stack_room(crate::limits::STACK_SIZE);
-                    w.vk.set_heavy_gate(gate);
-                    let mut mine: Vec<(f64, usize)> = Vec::new();
-                    // The latest declaration (in file order) this worker checked since it last
-                    // dropped what it learnt.
-                    let mut latest: Option<usize> = None;
-                    // The position (in `todo`) of the last declaration this worker took.
-                    let mut last_pos: Option<usize> = None;
-                    loop {
-                        if stop.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        // A deferred declaration first, when the heavy budget has room for the bytes
-                        // it reached (spec 014 FR28).
-                        let retry = w.vk.heavy_gate().and_then(|g| {
-                            let mut q = deferred.lock().unwrap_or_else(|p| p.into_inner());
-                            let r = super::heavy::take_deferred(&mut q, g)?;
-                            in_flight.fetch_add(1, Ordering::SeqCst);
-                            Some(r)
-                        });
-                        let k = match retry {
-                            Some((k, _, _)) => k,
-                            None => {
-                                let pos = match chunks[i].take() {
-                                    Some(p) => p,
-                                    None => {
-                                        // This worker's part is done: take half of the largest
-                                        // part left, or the last declaration of one.
-                                        match steal(chunks, i, last_pos) {
-                                            Some(p) => p,
-                                            None => {
-                                                // Only deferred declarations are left, or may
-                                                // be (the checks in flight may defer theirs):
-                                                // wait for room, holding nothing.
-                                                let left = !deferred
-                                                    .lock()
-                                                    .unwrap_or_else(|p| p.into_inner())
-                                                    .is_empty();
-                                                if !left && in_flight.load(Ordering::SeqCst) == 0 {
-                                                    break;
-                                                }
-                                                std::thread::sleep(std::time::Duration::from_millis(20));
-                                                continue;
-                                            }
-                                        }
-                                    }
-                                };
-                                in_flight.fetch_add(1, Ordering::SeqCst);
-                                last_pos = Some(pos);
-                                todo[pos]
-                            }
-                        };
-                        // After a later declaration, keep what was learnt only if this one names
-                        // no constant after it (an invalid export can), so that no fact about a
-                        // constant it must not see answers for it. An inductive block names its
-                        // own types; its constructors' types are checked with its constructors
-                        // and recursors hidden, so a block whose types or constructors' types
-                        // name one of those (an invalid export) also starts afresh.
-                        // The types of a block's types name only constants before it: one that
-                        // names the block (an inductive-inductive block, an invalid export) must
-                        // not meet what was learnt about the block's types after it (spec 014 FR20).
-                        if latest.is_some_and(|l| k < l)
-                            && ((!(early.load(Ordering::Acquire)
-                                && matches!(decls[k], ExportDecl::Constant(_)))
-                                && decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
-                                    orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
-                                }))
-                                || names_own_ctor_or_rec(store, &decls[k])
-                                || (value_left_out(&decls[k]) && !values_name_only_earlier))
-                        {
-                            w.reset();
-                            latest = None;
-                        }
-                        latest = Some(latest.map_or(k, |l| l.max(k)));
-                        {
-                            let t = (opts.slowest > 0).then(std::time::Instant::now);
-                            started.store(t0.elapsed().as_millis() as u64, Ordering::Relaxed);
-                            current.store(k + 1, Ordering::Relaxed);
-                            // A deferred declaration starts a session, with the room it reached.
-                            if let Some((_, ticket, bytes)) = retry {
-                                w.vk.reset_session();
-                                w.vk.heavy_resume(ticket, bytes);
-                            }
-                            let held: usize = w.vk.held_bytes().iter().sum();
-                            let mut r = w.check(decls, k);
-                            // Deferred having met an older session's bytes: checked again at once on
-                            // a session of its own (spec 014 FR28).
-                            if r.is_err()
-                                && retry.is_none()
-                                && !super::heavy::defer_from(held, w.vk.session)
-                                && w.vk.take_deferral().is_some()
-                            {
-                                w.vk.reset_session();
-                                r = w.check(decls, k);
-                            }
-                            current.store(0, Ordering::Relaxed);
-                            if r.is_err()
-                                && let Some((ticket, bytes)) = w.vk.take_deferral()
-                            {
-                                deferred
-                                    .lock()
-                                    .unwrap_or_else(|p| p.into_inner())
-                                    .push_back((k, ticket, bytes));
-                                in_flight.fetch_sub(1, Ordering::SeqCst);
-                                continue;
-                            }
-                            if heavy_log() {
-                                let [v, e, o, c] = w.vk.held_bytes();
-                                let r = w.block_bytes();
-                                if v + e + o + c + r >= heavy_bytes() {
-                                    let (vals, terms) = w.vk.held();
-                                    let name = crate::decl_name(&decls[k])
-                                        .map_or_else(String::new, |n| store.name_to_string(n));
-                                    slean_base::logln!(
-                                        "nbe-heavy",
-                                        "nbe-heavy {name} (#{k}): its worker holds {} MiB: values {} MiB ({vals}), environments {} MiB, overlay {} MiB ({terms} terms), caches {} MiB ({}), block checker {} MiB",
-                                        (v + e + o + c + r) >> 20,
-                                        v >> 20,
-                                        e >> 20,
-                                        o >> 20,
-                                        c >> 20,
-                                        w.vk.largest_caches(),
-                                        r >> 20
-                                    );
-                                    if slean_base::log("nbe-heavy-kinds").is_some() {
-                                        slean_base::logln!(
-                                            "nbe-heavy-kinds",
-                                            "nbe-heavy-kinds {name} (#{k}): {}",
-                                            w.vk.value_kinds(24)
-                                        );
-                                    }
-                                }
-                            }
-                            checked.fetch_add(1, Ordering::Relaxed);
-                            w.end_large_sessions();
-                            if let Some(t) = t {
-                                mine.push((t.elapsed().as_secs_f64(), k));
-                                if mine.len() >= 4 * opts.slowest + 64 {
-                                    crate::keep_slowest(&mut mine, opts.slowest);
-                                }
-                            }
-                            if let Err(e) = r {
-                                let name = crate::decl_name(&decls[k])
-                                    .map_or_else(String::new, |n| store.name_to_string(n));
-                                if e.failure == Failure::Reject && !opts.keep_going {
-                                    stop.store(true, Ordering::Relaxed);
-                                }
-                                errors
-                                    .lock()
-                                    .unwrap_or_else(|p| p.into_inner())
-                                    .push(CheckError {
-                                        decl: k,
-                                        name,
-                                        error: *e,
-                                    });
-                                w.reset();
-                                latest = None;
-                            }
-                            in_flight.fetch_sub(1, Ordering::SeqCst);
-                            if stop.load(Ordering::Relaxed) {
-                                break;
-                            }
-                        }
-                    }
-                    w.vk.heavy_release();
-                    crate::keep_slowest(&mut mine, opts.slowest);
-                    times.lock().unwrap_or_else(|p| p.into_inner()).extend(mine);
-                    stats
-                        .lock()
-                        .unwrap_or_else(|p| p.into_inner())
-                        .add(&w.vk.stats);
-                })
-                .expect("spawn a kernel thread");
-            handles.push(h);
-        }
-        workers = handles.len();
-        for h in handles {
-            if h.join().is_err() {
-                errors
-                    .lock()
-                    .unwrap_or_else(|p| p.into_inner())
-                    .push(CheckError {
-                        decl: 0,
-                        name: String::new(),
-                        error: KernelError {
-                            failure: Failure::Decline,
-                            msg: "internal error: the kernel panicked".into(),
-                            detail: None,
-                        },
-                    });
-            }
-        }
-        finished.store(true, Ordering::Relaxed);
-    });
-    let errors = errors.into_inner().unwrap_or_else(|p| p.into_inner());
-    // `SLEAN_LOG=nbe-stats`, or `nbe-stats-decl`, which implies it (spec 007 FR4).
-    if let Some(t) = slean_base::log("nbe-stats").or_else(|| slean_base::log("nbe-stats-decl")) {
-        t.write(&format!(
-            "nbe: {:?}\n",
-            stats.into_inner().unwrap_or_else(|p| p.into_inner())
-        ));
-    }
-    let best = errors
-        .iter()
-        .filter(|e| e.error.failure == Failure::Reject)
-        .min_by_key(|e| e.decl)
-        .or_else(|| errors.iter().min_by_key(|e| e.decl));
-    let mut slowest = times.into_inner().unwrap_or_else(|p| p.into_inner());
-    crate::keep_slowest(&mut slowest, opts.slowest);
-    let result = match best {
-        Some(e) => Err(e.clone()),
-        None => Ok(()),
-    };
-    let mut errors = errors;
-    errors.sort_by_key(|e| e.decl);
-    if recheck() {
-        // Every declaration has a verdict when the check ran to its end; one that stopped at a
-        // rejection gave verdicts to its failures only.
-        let complete = result.is_ok() || opts.keep_going;
-        recheck_export::<OVERLAY, FLAT, L, F>(
-            store, env, decls, opts, make, &todo, &errors, complete,
-        );
-    }
-    CheckReport {
-        result,
-        slowest,
-        errors,
-        workers,
-    }
-}
-
-/// `SLEAN_DEBUG=recheck` (spec 014 FR81).
-fn recheck() -> bool {
-    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("recheck"))
-}
-
-/// What a check said of one declaration, for [`recheck_export`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Said {
-    Accept,
-    Reject,
-    /// No verdict: a limit, or no check at all.
-    Nothing,
-}
-
-/// Whether two checks of one declaration agree: a verdict against no verdict is no
-/// disagreement.
-pub(crate) fn verdicts_agree(cached: Said, fresh: Said) -> bool {
-    cached == fresh || cached == Said::Nothing || fresh == Said::Nothing
-}
-
-/// spec 014 FR81: under `SLEAN_DEBUG=recheck`, each declaration of `todo` the check gave a verdict
-/// (every one when it ran to its end, `complete`; else its failures) is checked again by a worker
-/// of its own: its own buffers and session, closed values off, nothing learnt from another
-/// declaration (no session memo or constant cache of an earlier check). A different
-/// verdict panics, naming the declaration and both verdicts; a fresh check that reaches a limit
-/// the cached one did not is reported on standard error.
-#[allow(clippy::too_many_arguments)]
-fn recheck_export<const OVERLAY: bool, const FLAT: bool, L, F>(
-    store: &Frozen,
-    env: &Env,
-    decls: &[ExportDecl],
-    opts: &CheckOptions,
-    make: &F,
-    todo: &[usize],
-    errors: &[CheckError],
-    complete: bool,
-) where
-    L: crate::loader::EnvLoader,
-    F: Fn() -> L + Sync,
-{
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    let failed: std::collections::HashMap<usize, Failure> =
-        errors.iter().map(|e| (e.decl, e.error.failure)).collect();
-    let cached = |k: usize| match failed.get(&k) {
-        Some(Failure::Reject) => Said::Reject,
-        Some(Failure::Decline) => Said::Nothing,
-        None if complete => Said::Accept,
-        None => Said::Nothing,
-    };
-    let todo: Vec<usize> = todo
-        .iter()
-        .copied()
-        .filter(|&k| cached(k) != Said::Nothing)
-        .collect();
-    let next = AtomicUsize::new(0);
-    let threads = opts.threads.max(1).min(todo.len().max(1));
-    slean_base::sync::scope(|s| {
-        for i in 0..threads {
-            let (todo, next, cached) = (&todo, &next, &cached);
-            std::thread::Builder::new()
-                .name(format!("slean-recheck-{i}"))
-                .stack_size(crate::limits::STACK_SIZE)
-                .spawn_scoped(s, move || {
-                    loop {
-                        let Some(&k) = todo.get(next.fetch_add(1, Ordering::Relaxed)) else {
-                            break;
-                        };
-                        let loading = crate::loader::Loading::new(make());
-                        let buffers = super::Buffers::small();
-                        let mut w =
-                            Worker::<OVERLAY, FLAT, L>::with_loader(store, env, buffers, &loading);
-                        w.set_theorem_values(opts.theorem_values.clone());
-                        w.set_stack_room(crate::limits::STACK_SIZE);
-                        let (fresh, why) = match w.check(decls, k) {
-                            Ok(()) => (Said::Accept, String::new()),
-                            Err(e) if e.failure == Failure::Reject => (Said::Reject, e.msg.clone()),
-                            Err(e) => (Said::Nothing, e.msg.clone()),
-                        };
-                        let name = decls
-                            .get(k)
-                            .and_then(crate::decl_name)
-                            .map_or_else(String::new, |n| store.name_to_string(n));
-                        if !verdicts_agree(cached(k), fresh) {
-                            panic!(
-                                "slean recheck (spec 014 FR81): #{k} {name}: {:?} by the cached check, {:?} by a fresh one{}",
-                                cached(k),
-                                fresh,
-                                if why.is_empty() { String::new() } else { format!(" ({why})") }
-                            );
-                        }
-                        if fresh == Said::Nothing {
-                            slean_base::eprintln!(
-                                "slean recheck: #{k} {name}: the fresh check decided nothing ({why})"
-                            );
-                        }
-                    }
-                })
-                .expect("a recheck thread");
-        }
-    });
-}
-
-/// spec 014 FR48: a check of fewer declarations than this (most of the Lean Kernel Arena's
-/// tests) starts its workers past the first only once the first has checked for
-/// [`HEAD_START`] without finishing, and runs the pass over the constants of every term
-/// itself: starting three more workers, each with its tables, took longer than checking such
-/// an export.
-const FEW_DECLARATIONS: usize = 64;
-
-/// The time the first worker of a check of few declarations checks alone (spec 014 FR48).
-const HEAD_START: std::time::Duration = std::time::Duration::from_millis(3);
-
-/// A worker's part of the declarations (positions in the list to check): the next one
-/// to take and the end, packed in one word, so that the owner taking declarations and
-/// another worker taking half of the part never take the same one.
-#[derive(Default)]
-struct Chunk(std::sync::atomic::AtomicU64);
-
-fn pack(next: usize, end: usize) -> u64 {
-    debug_assert!(next <= end);
-    // Cut to 32 bits, the end would leave declarations unchecked.
-    let half = |i| u64::from(u32::try_from(i).expect("fewer than 2^32 declarations to check"));
-    (half(next) << 32) | half(end)
-}
-
-fn unpack(w: u64) -> (usize, usize) {
-    ((w >> 32) as usize, (w & 0xffff_ffff) as usize)
-}
-
-impl Chunk {
-    /// Takes the next declaration of the part, if any is left.
-    fn take(&self) -> Option<usize> {
-        use std::sync::atomic::Ordering;
-        let mut cur = self.0.load(Ordering::Acquire);
-        loop {
-            let (next, end) = unpack(cur);
-            if next >= end {
-                return None;
-            }
-            match self.0.compare_exchange_weak(
-                cur,
-                pack(next + 1, end),
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            ) {
-                Ok(_) => return Some(next),
-                Err(c) => cur = c,
-            }
-        }
-    }
-
-    /// Makes `start..end` the part (by its owner, when its previous part is done).
-    fn set(&self, start: usize, end: usize) {
-        self.0
-            .store(pack(start, end), std::sync::atomic::Ordering::Release);
-    }
-}
-
-/// For worker `me`, whose part is done: the second half of the largest part left, whose
-/// first declaration it returns (the owner keeps the first half), or the last
-/// declaration of a part; `None` when every part is done.
-#[allow(clippy::indexing_slicing)] // indices of the declarations, workers and chunks this run made
-fn steal(chunks: &[Chunk], me: usize, last: Option<usize>) -> Option<usize> {
-    use std::sync::atomic::Ordering;
-    // A part after the last declaration checked first (no reset), then the largest.
-    let key = |w: u64| {
-        let (n, e) = unpack(w);
-        (last.is_none_or(|l| n + (e - n) / 2 > l), e - n)
-    };
-    loop {
-        let mut best: Option<(usize, u64)> = None;
-        for (j, c) in chunks.iter().enumerate() {
-            if j == me {
-                continue;
-            }
-            let cur = c.0.load(Ordering::Acquire);
-            let (n, e) = unpack(cur);
-            if n < e && best.is_none_or(|(_, b)| key(cur) > key(b)) {
-                best = Some((j, cur));
-            }
-        }
-        let (j, cur) = best?;
-        let (n, e) = unpack(cur);
-        if e - n == 1 {
-            if let Some(p) = chunks[j].take() {
-                return Some(p);
-            }
-            continue;
-        }
-        let mid = n + (e - n) / 2;
-        if chunks[j]
-            .0
-            .compare_exchange(cur, pack(n, mid), Ordering::AcqRel, Ordering::Acquire)
-            .is_ok()
-        {
-            chunks[me].set(mid + 1, e);
-            return Some(mid);
-        }
-    }
-}
-
-/// The declarations grouped by the first two components of their namespace, groups in
-/// order of first appearance, file order within a group (gruszka's namespace order).
-#[allow(clippy::indexing_slicing)] // `depth >= 1` names a prefix of the chain; `k` is a declaration of `decls`
-fn namespace_order(store: &Frozen, decls: &[ExportDecl], todo: Vec<usize>) -> Vec<usize> {
-    let group = |n: NameId| -> NameId {
-        let mut chain: smallvec::SmallVec<[NameId; 8]> = smallvec::SmallVec::new();
-        let mut x = n;
-        loop {
-            match store.name(x).view() {
-                NameView::Anonymous => break,
-                NameView::Str(p, _) | NameView::Num(p, _) => {
-                    chain.push(x);
-                    x = p;
-                }
-            }
-        }
-        let depth = chain.len().saturating_sub(1);
-        if depth == 0 {
-            return NameId::ANONYMOUS;
-        }
-        chain[chain.len() - depth.min(2)]
-    };
-    let mut first: rustc_hash::FxHashMap<NameId, usize> = Default::default();
-    let mut keyed: Vec<(usize, usize)> = todo
-        .into_iter()
-        .map(|k| {
-            let g = crate::decl_name(&decls[k]).map_or(NameId::ANONYMOUS, group);
-            let n = first.len();
-            (*first.entry(g).or_insert(n), k)
-        })
-        .collect();
-    keyed.sort_unstable();
-    keyed.into_iter().map(|(_, k)| k).collect()
-}
-
-/// Whether an inductive block's types or constructors' types name one of its constructors
-/// or recursors (which Lean's kernel rejects: they are not declared yet when those types are
-/// checked).
-fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
-    let ExportDecl::Inductive { types, ctors, recs } = d else {
-        return false;
-    };
-    let own: rustc_hash::FxHashSet<NameId> = ctors
-        .iter()
-        .map(|c| c.cval.name)
-        .chain(recs.iter().map(|r| r.cval.name))
-        .collect();
-    let mut seen: rustc_hash::FxHashSet<ExprId> = Default::default();
-    let mut stack: Vec<ExprId> = types
-        .iter()
-        .map(|t| t.cval.ty)
-        .chain(ctors.iter().map(|c| c.cval.ty))
-        .collect();
-    while let Some(e) = stack.pop() {
-        if !seen.insert(e) {
-            continue;
-        }
-        match store.expr_view(e) {
-            ExprView::Const(c, _) => {
-                if own.contains(&c) {
-                    return true;
-                }
-            }
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
-            ExprView::Proj(s, _, x) => {
-                if own.contains(&s) {
-                    return true;
-                }
-                stack.push(x);
-            }
-            ExprView::MData(_, x) => stack.push(x),
-            _ => {}
-        }
-    }
-    false
-}
-
 /// The terms of a declaration: types, values and recursor rules.
 #[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
 pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
@@ -1831,49 +1116,11 @@ pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
     v
 }
 
-/// Whether `d` is a theorem whose value the store left out (spec 014 FR12): what its value
-/// names is not known before it is loaded, so a worker drops what it learnt before checking it
-/// after a later declaration.
-#[allow(clippy::indexing_slicing)] // a block's lists, as the export reader built them
-fn value_left_out(d: &ExportDecl) -> bool {
-    matches!(d, ExportDecl::Constant(ConstantInfo::Thm(t)) if t.value == ExprId::NONE)
-}
-
-/// How far past its own position the `i`th term of [`decl_terms`] of `d` may name constants
-/// for a worker to keep what it learnt after a later declaration: an inductive block's
-/// constructors and recursors name its types (1), its types' types only the constants before
-/// it (0), as Lean's kernel checks them.
-fn own_ok(d: &ExportDecl, i: usize) -> u32 {
-    match d {
-        ExportDecl::Inductive { types, .. } => u32::from(i >= types.len()),
-        ExportDecl::Constant(_) => 0,
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)] // tests index what they built
 mod tests {
     use super::*;
     use crate::nbe::inductive::{IndDecl, IndType};
-
-    /// spec 014 FR81: two checks of one declaration disagree only when both decided, one
-    /// accepting and the other rejecting.
-    #[test]
-    fn two_checks_disagree_only_where_both_decided() {
-        use Said::*;
-        for (cached, fresh, agree) in [
-            (Accept, Accept, true),
-            (Reject, Reject, true),
-            (Accept, Reject, false),
-            (Reject, Accept, false),
-            (Accept, Nothing, true),
-            (Reject, Nothing, true),
-            (Nothing, Accept, true),
-            (Nothing, Reject, true),
-        ] {
-            assert_eq!(verdicts_agree(cached, fresh), agree, "{cached:?} {fresh:?}");
-        }
-    }
 
     /// spec 014 DEC-21: a binder whose body does not read its variable opens no local (an arrow's
     /// codomain and an unused binder's body are checked under the placeholder, the same value for
