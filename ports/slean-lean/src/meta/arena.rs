@@ -268,26 +268,61 @@ fn engine_error(
 /// its telescopes took and with the entries its cache got.
 fn infer_failed<T>(
     m: &mut MetaM<'_>,
-    reads: u8,
-    eff: Option<NativeEffects>,
+    left: Left,
     (t, lctx): InferFailed,
 ) -> crate::meta::imports::MetaResult<T> {
-    settle(m, reads, eff)?;
-    advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+    settle(m, left)?;
     m.with_lctx(lctx, |m| throw_infer(m, t))
 }
 
-/// What a question leaves in Meta's state however it ends (an answer, an exception it throws):
-/// its search dependencies, the entries its tiers kept for Lean's and Meta's caches, its effects.
-fn settle(
-    m: &mut MetaM<'_>,
+/// What a native question leaves for Meta's state besides its answer ([`settle`]).
+struct Left {
+    /// What it read that a search's cache entry records ([`NATIVE_READS`]).
     reads: u8,
     eff: Option<NativeEffects>,
-) -> crate::meta::imports::MetaResult<()> {
-    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    /// The name generator's index past the names it took ([`NATIVE_NGEN`]).
+    ngen: u64,
+}
+
+/// Asks the native question `ask`: its answer, and what it leaves. What a question around it left
+/// so far (`ask` can run code that asks again) is kept aside.
+fn asking<T>(ask: impl FnOnce() -> T) -> (T, Left) {
+    let ngen = NATIVE_NGEN.with(|c| c.replace(0));
+    let reads = NATIVE_READS.with(|r| r.replace(0));
+    let eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
+    let r = ask();
+    let left = Left {
+        ngen: NATIVE_NGEN.with(|c| c.replace(ngen)),
+        reads: NATIVE_READS.with(|r| r.replace(reads)),
+        eff: NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), eff)),
+    };
+    (r, left)
+}
+
+/// What a question leaves written into Meta's state, however it ended: its search dependencies,
+/// the entries its tiers kept for Lean's and Meta's caches, the generator past its names, its
+/// effects. Then the exception it ended with is thrown, as Lean's code throws it: after what it
+/// recorded until there.
+fn settle(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<()> {
+    synth_shadow::record_search_deps(m.inner_mut(), left.reads)?;
     synth_shadow::LeanTiers::flush_kept(m)?;
     meta_tiers::MetaTiers::flush_kept(m);
-    flush_native_effects(m, eff)
+    advance_ngen(m, left.ngen);
+    flush_native_effects(m, left.eff)
+}
+
+/// [`settle`] for a question that answered, then what the answer writes ([`apply_write_back`]).
+fn settle_answer(
+    m: &mut MetaM<'_>,
+    left: Left,
+    def_eq_pair: Option<(&Expr, &Expr)>,
+    wb: Option<WriteBack>,
+) -> crate::meta::imports::MetaResult<()> {
+    settle(m, left)?;
+    if let Some(wb) = wb {
+        apply_write_back(m, def_eq_pair, wb);
+    }
+    Ok(())
 }
 
 /// The inference failure a question declined at, as Lean's terms: the engine's last recorded one
@@ -4283,50 +4318,21 @@ fn native_question(
     e: &Expr,
     arg: NativeArg<'_>,
 ) -> crate::meta::imports::MetaResult<Result<(u8, Expr), u8>> {
-    let prev_eff = NATIVE_EFFECTS.with(|c| c.borrow_mut().take());
-    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
-    let out = shadow_at(
-        m,
-        class,
-        e,
-        Want::NativeTerm(e, arg),
-        Some(m.mctx()),
-        Some(current_ngen(m)),
-    );
-    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
-    let eff = NATIVE_EFFECTS.with(|c| {
-        let cur = c.borrow_mut().take();
-        *c.borrow_mut() = prev_eff;
-        cur
-    });
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let (out, left) = asking(|| shadow_at(m, class, e, Want::NativeTerm(e, arg), mctx, ngen));
     match out {
         Some(Promotion::Term(boxed)) => {
             let (wb, term, tag) = *boxed;
-            settle(m, reads, eff)?;
-            match wb {
-                Some(wb) => apply_write_back(m, None, wb),
-                None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
-            }
+            settle_answer(m, left, None, wb)?;
             Ok(Ok((tag, term.unwrap_or_else(|| e.clone()))))
         }
         Some(Promotion::Truth(b, wb)) => {
-            settle(m, reads, eff)?;
-            match wb {
-                Some(wb) => apply_write_back(m, None, wb),
-                None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
-            }
+            settle_answer(m, left, None, wb)?;
             Ok(Err(b))
         }
-        Some(Promotion::Stuck) => stuck(m, reads, eff),
-        Some(Promotion::InferFailed(t)) => infer_failed(m, reads, eff, *t),
-        Some(Promotion::Fallback(why)) => {
-            flush_native_effects(m, eff)?;
-            declined(m, class, &why)
-        }
-        _ => {
-            flush_native_effects(m, eff)?;
-            declined(m, class, UNASKED)
-        }
+        Some(Promotion::Stuck) => stuck(m, left),
+        Some(Promotion::InferFailed(t)) => infer_failed(m, left, *t),
+        out => unanswered(m, class, left, out),
     }
 }
 
@@ -4554,6 +4560,21 @@ fn declined<T>(m: &mut MetaM<'_>, class: Class, why: &str) -> crate::meta::impor
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
+/// A question that gave no answer: the exception of Lean's that ended it ([`settle`]), else
+/// [`declined`].
+fn unanswered<T>(
+    m: &mut MetaM<'_>,
+    class: Class,
+    left: Left,
+    out: Option<Promotion>,
+) -> crate::meta::imports::MetaResult<T> {
+    settle(m, left)?;
+    match out {
+        Some(Promotion::Fallback(why)) => declined(m, class, &why),
+        _ => declined(m, class, UNASKED),
+    }
+}
+
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
 /// spec 027 FR20, spec 006 FR11): the old Obj `ExprDefEq` engine is deleted; every call runs on
 /// `slean-meta-arena::defeq` (with O(1) trivial fast paths for `expr_eqv` / `Sort` / `Lit` /
@@ -4610,45 +4631,16 @@ pub fn is_def_eq_native(
             _ => {}
         }
     }
-    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
-    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
-    let p = shadow_at(
-        m,
-        class,
-        &t,
-        Want::Native(&s),
-        Some(m.mctx()),
-        Some(current_ngen(m)),
-    );
-    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
-    let eff = NATIVE_EFFECTS.with(|e| {
-        let cur = e.borrow_mut().take();
-        *e.borrow_mut() = prev_eff;
-        cur
-    });
-    match p {
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let (out, left) = asking(|| shadow_at(m, class, &t, Want::Native(&s), mctx, ngen));
+    match out {
         Some(Promotion::Answer(b, wb)) => {
-            settle(m, reads, eff)?;
-            match wb {
-                Some(wb) => apply_write_back(m, Some((&t, &s)), wb),
-                None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
-            }
+            settle_answer(m, left, Some((&t, &s)), wb)?;
             Ok(b)
         }
-        Some(Promotion::Stuck) => stuck(m, reads, eff),
-        Some(Promotion::Fallback(why)) => {
-            flush_native_effects(m, eff)?;
-            declined(m, class, &why)
-        }
-        Some(Promotion::InferFailed(t)) => infer_failed(m, reads, eff, *t),
-        Some(Promotion::Rewritten(_))
-        | Some(Promotion::Term(_))
-        | Some(Promotion::Abstracted(_))
-        | Some(Promotion::Truth(..))
-        | None => {
-            flush_native_effects(m, eff)?;
-            declined(m, class, UNASKED)
-        }
+        Some(Promotion::Stuck) => stuck(m, left),
+        Some(Promotion::InferFailed(t)) => infer_failed(m, left, *t),
+        out => unanswered(m, class, left, out),
     }
 }
 
@@ -4664,20 +4656,12 @@ pub fn check(
     if DEPTH.with(|d| d.get()) > 0 || obj_only(m) {
         return f(m);
     }
-    NATIVE_READS.with(|r| r.set(0));
-    let p = shadow_at(
-        m,
-        Class::DefEqMVars,
-        e,
-        Want::Check(e),
-        Some(m.mctx()),
-        Some(current_ngen(m)),
-    );
-    let reads = NATIVE_READS.with(|r| r.replace(0));
-    let Some(Promotion::Answer(true, Some(wb))) = p else {
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let (out, left) = asking(|| shadow_at(m, Class::DefEqMVars, e, Want::Check(e), mctx, ngen));
+    let Some(Promotion::Answer(true, Some(wb))) = out else {
         return f(m);
     };
-    settle(m, reads, None)?;
+    settle(m, left)?;
     apply_write_back(m, None, wb);
     Ok(())
 }
@@ -4800,30 +4784,21 @@ pub fn kabstract(
     occs: &lean_types::init::meta_types::Occurrences,
 ) -> crate::meta::imports::MetaResult<Result<Expr, String>> {
     let occs = arena_occs(occs);
-    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
-    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
-    let pr = shadow_at(
-        m,
-        Class::DefEqMVars,
-        e,
-        Want::KAbstract(p, &occs),
-        Some(m.mctx()),
-        Some(current_ngen(m)),
-    );
-    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
-    let eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
-    let r = match pr {
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let want = Want::KAbstract(p, &occs);
+    let (out, left) = asking(|| shadow_at(m, Class::DefEqMVars, e, want, mctx, ngen));
+    let r = match out {
         Some(Promotion::Abstracted(r)) => r,
-        Some(Promotion::Stuck) => return stuck(m, reads, eff),
-        Some(Promotion::InferFailed(t)) => return infer_failed(m, reads, eff, *t),
+        Some(Promotion::Stuck) => return stuck(m, left),
+        Some(Promotion::InferFailed(t)) => return infer_failed(m, left, *t),
         Some(Promotion::Fallback(why)) => {
-            flush_native_effects(m, eff)?;
+            settle(m, left)?;
             return Ok(Err(why));
         }
         Some(_) => return Ok(Err("an answer that is not an abstraction".into())),
         None => return Ok(Err("a question the engine could not set up".into())),
     };
-    settle(m, reads, eff)?;
+    settle(m, left)?;
     let (wb, r) = *r;
     apply_write_back(m, None, wb);
     Ok(Ok(r))
@@ -4832,13 +4807,8 @@ pub fn kabstract(
 /// spec 027 FR21: a native `kabstract` or rewrite whose `isDefEq` met Meta's `isDefEqStuck`
 /// exception (under `isDefEqStuckEx`, a type class resolution's) throws it, as Meta's does: what
 /// the question read and cached kept, its effects flushed, the generator past its names.
-fn stuck<T>(
-    m: &mut MetaM<'_>,
-    reads: u8,
-    eff: Option<NativeEffects>,
-) -> crate::meta::imports::MetaResult<T> {
-    settle(m, reads, eff)?;
-    advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+fn stuck<T>(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<T> {
+    settle(m, left)?;
     crate::meta::basic_misc::throw_is_def_eq_stuck()
 }
 
@@ -4870,36 +4840,24 @@ pub fn rewrite(
     config: &lean_types::init::meta::defs::Config,
 ) -> crate::meta::imports::MetaResult<Result<Rewritten, String>> {
     let cfg = rewrite_config(config);
-    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
-    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
-    let p = shadow_at(
-        m,
-        Class::DefEqMVars,
-        heq,
-        Want::Rewrite(e, &cfg, symm),
-        Some(m.mctx()),
-        Some(current_ngen(m)),
-    );
-    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
-    let mut eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
-    let r = match p {
+    let (mctx, ngen) = (Some(m.mctx()), Some(current_ngen(m)));
+    let want = Want::Rewrite(e, &cfg, symm);
+    let (out, mut left) = asking(|| shadow_at(m, Class::DefEqMVars, heq, want, mctx, ngen));
+    let r = match out {
         Some(Promotion::Rewritten(r)) => r,
-        Some(Promotion::Stuck) => return stuck(m, reads, eff),
-        Some(Promotion::InferFailed(t)) => return infer_failed(m, reads, eff, *t),
+        Some(Promotion::Stuck) => return stuck(m, left),
+        Some(Promotion::InferFailed(t)) => return infer_failed(m, left, *t),
         Some(Promotion::Fallback(why)) => {
-            flush_native_effects(m, eff)?;
+            settle(m, left)?;
             return Ok(Err(why));
         }
         Some(_) => return Ok(Err("an answer that is not a rewrite".into())),
         None => return Ok(Err("a question the engine could not set up".into())),
     };
-    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
-    synth_shadow::LeanTiers::flush_kept(m)?;
-    meta_tiers::MetaTiers::flush_kept(m);
     let (wb, r) = *r;
     // The traces, diagnostics and zeta-delta variables of the rewrite's `isDefEq`s and searches
     // (the telescope's metavariables named as their binders), or the exception that stopped one.
-    if let Some(eff) = eff.as_mut() {
+    if let Some(eff) = left.eff.as_mut() {
         eff.trace_mvar_names = r
             .mvars
             .iter()
@@ -4910,7 +4868,7 @@ pub fn rewrite(
             })
             .collect();
     }
-    flush_native_effects(m, eff)?;
+    settle(m, left)?;
     apply_write_back(m, None, wb);
     name_telescope(m, &r);
     Ok(Ok(r))
@@ -5528,7 +5486,12 @@ fn run_arena_term<U, T>(
         if let Some(t) = meta_out {
             t.keep();
         }
-        settle(m, reads, None)?;
+        let left = Left {
+            reads,
+            eff: None,
+            ngen: wb.ngen,
+        };
+        settle(m, left)?;
         apply_write_back(m, None, wb);
         Ok(Some(out))
     } else {
@@ -5609,6 +5572,7 @@ fn throw_stop(
     }
 }
 
+/// What a native question recorded, written into Meta's state; then the exception that ended it.
 fn flush_native_effects(
     m: &mut MetaM<'_>,
     eff: Option<NativeEffects>,
@@ -5619,18 +5583,6 @@ fn flush_native_effects(
     for limbs in eff.exponent_warnings {
         let nat = lean_obj::Nat::from_limbs(&limbs);
         let _ = crate::env::safe_exponentiation::check_exponent(m.inner_mut(), nat, true)?;
-    }
-    if let Some(ex) = eff.custom_unfold_err {
-        return Err(ex);
-    }
-    if let Some(t) = eff.thrown {
-        return t.throw(m);
-    }
-    if let Some((t, lctx)) = eff.infer_throw {
-        return m.with_lctx(lctx, |m| throw_infer(m, t));
-    }
-    if let Some(stop) = eff.defeq_stop {
-        throw_stop(m, stop)?;
     }
     if !eff.trace.is_empty() {
         synth_shadow::replay_arena_trace_with_mvars(
@@ -5654,6 +5606,18 @@ fn flush_native_effects(
     }
     for fv in eff.zeta_delta_fvars {
         crate::meta::basic_misc::add_zeta_delta_fvar_id(m, fv);
+    }
+    if let Some(ex) = eff.custom_unfold_err {
+        return Err(ex);
+    }
+    if let Some(t) = eff.thrown {
+        return t.throw(m);
+    }
+    if let Some((t, lctx)) = eff.infer_throw {
+        return m.with_lctx(lctx, |m| throw_infer(m, t));
+    }
+    if let Some(stop) = eff.defeq_stop {
+        throw_stop(m, stop)?;
     }
     Ok(())
 }
@@ -6938,36 +6902,16 @@ fn shadow_at(
     };
     // The native answer stands for Meta's (or its search ends stuck, keeping what it cached): the
     // entries its resolutions' nested queries made go to Meta's cache, as Meta's own would.
+    let asked = matches!(outcome, Outcome::Native { .. });
     if let Some(l) = lean_out
         && !l.is_empty_output()
-        && matches!(
-            &outcome,
-            Outcome::Native {
-                promotion: Promotion::Answer(..)
-                    | Promotion::Stuck
-                    | Promotion::Rewritten(_)
-                    | Promotion::Term(_),
-                ..
-            }
-        )
+        && asked
     {
         l.keep();
     }
     // So do the entries its inferences leave in Meta's own caches.
     if let Some(t) = meta_out
-        && matches!(
-            &outcome,
-            Outcome::Native {
-                promotion: Promotion::Answer(..)
-                    | Promotion::Stuck
-                    | Promotion::Rewritten(_)
-                    | Promotion::Term(_)
-                    | Promotion::Abstracted(_)
-                    | Promotion::InferFailed(_)
-                    | Promotion::Truth(..),
-                ..
-            }
-        )
+        && asked
     {
         t.keep();
     }
