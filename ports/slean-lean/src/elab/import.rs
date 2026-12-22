@@ -53,7 +53,7 @@ pub(crate) fn import_modules_kept(
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
     // spec 044 FR22: what earlier imports saw of the files is checked again
-    let _import = crate::env::fs_view::begin_import();
+    crate::env::fs_view::begin_import();
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
     crate::env::session_base::begin_import();
     let tasks_before = lean_obj::session::acts().0;

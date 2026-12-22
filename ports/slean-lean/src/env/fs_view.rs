@@ -19,9 +19,9 @@
 //! module of it. A thread outside any import asks every time.
 //!
 //! What a file's import saw stays for the parts of its modules that are read later (code, proofs,
-//! the entries of an extension): they must be those of the files it read. It answers nothing else
-//! once the import is made: a program running in the file that asks the search path for a module
-//! gets what is there then ([`current`]), as Lean's does, a module it has just built included.
+//! the entries of an extension): they must be those of the files it read. It answers nothing else:
+//! a program running in the file, or in its import (`initialize`), that asks the search path for a
+//! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::sync::{Arc, Mutex, RwLock};
@@ -75,8 +75,6 @@ pub(crate) struct Epoch {
 #[derive(Default)]
 struct Imports {
     since: AtomicU64,
-    /// How many of its imports run now.
-    running: AtomicU64,
     roots: Mutex<(u64, Arc<Vec<PathBuf>>)>,
 }
 
@@ -130,36 +128,20 @@ pub fn recheck() {
     });
 }
 
-/// An import of the calling thread's session, which runs until this is dropped.
-#[must_use]
-pub struct Running(());
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        IMPORTS.with(|i| i.running.fetch_sub(1, Ordering::AcqRel));
-    }
-}
-
-/// [`begin_import_in`] the search path (`Lean.searchPathRef`): an import that runs as long as the
-/// value is held.
-pub fn begin_import() -> Running {
+/// [`begin_import_in`] the search path (`Lean.searchPathRef`).
+pub fn begin_import() {
     let roots = crate::data::util::path::search_path_dirs();
     begin_import_in(roots.into_iter().map(PathBuf::from).collect());
-    IMPORTS.with(|i| i.running.fetch_add(1, Ordering::AcqRel));
-    Running(())
 }
 
 thread_local! {
-    /// Whether this thread asks the file system as a thread outside any import ([`current`]).
+    /// Whether this thread asks the file system as a thread outside any import ([`now`]).
     static NO_IMPORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
-/// `ask` answered from the running import's view of the files; from the files as they are now when
-/// none of the session's imports runs.
-pub fn current<R>(ask: impl FnOnce() -> R) -> R {
-    if IMPORTS.with(|i| i.running.load(Ordering::Acquire)) > 0 {
-        return ask();
-    }
+/// `ask` answered from the files as they are now, whatever an import saw of them: a program's
+/// question.
+pub fn now<R>(ask: impl FnOnce() -> R) -> R {
     struct Restore(bool);
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -171,7 +153,7 @@ pub fn current<R>(ask: impl FnOnce() -> R) -> R {
 }
 
 /// The import the calling thread works for, `None` before its session's (or process's) first, and
-/// in [`current`].
+/// in [`now`].
 fn epoch() -> Option<Epoch> {
     if NO_IMPORT.with(|a| a.get()) {
         return None;
