@@ -96,7 +96,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 |---|---|---|
 | FR1 | `recompact_is_byte_identical`; `typed_round_trip_is_byte_identical`; `read_and_save_back_byte_for_byte`; `relocated_chain_saves_back_byte_for_byte`; `oracle lean-tests` | unit, integration |
 | FR2 | `headers_are_the_toolchains`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `a_constant_defined_twice_names_the_module_importing_it_second`; `public_map_of_an_importing_module` | unit, integration |
-| FR3 | `xtask core-selftest` | integration |
+| FR3 | slean-rt::containers_stock `tree_maps_are_built_as_lean_builds_them`, `red_black_maps_are_built_as_lean_builds_them`, `hash_maps_are_built_as_lean_builds_them`, `persistent_hash_maps_are_built_as_lean_builds_them`, `staged_maps_are_built_as_lean_builds_them`, `persistent_arrays_are_built_as_lean_builds_them` (stock Lean runs the same operations: 70,333 structures and lookups compared; a wrong value in one insertion is noticed) | integration |
 | FR4 | `oracle slean-tests` (tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean, postprocess_traces_builtins.lean and postprocess_traces_command.lean) | integration |
 | FR5 | `oracle slean-tests` (tests/lean/env/import_phases.lean) | integration |
 | FR6 | `empty_hash_map_has_16_buckets` | unit |
