@@ -638,7 +638,7 @@ struct KvTable {
 }
 
 /// A hash of the Lean `KVMap` object `kv`'s content: the same for the maps [`kvmap_eq`] finds equal.
-fn kvmap_hash(kv: &Obj) -> u64 {
+pub fn kvmap_hash(kv: &Obj) -> u64 {
     use lean_types::containers::ProdApi as _;
     use lean_types::lean::data::kv_map::KVMapApi as _;
     use std::hash::Hasher as _;
