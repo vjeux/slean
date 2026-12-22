@@ -909,11 +909,10 @@ fn the_fast_kernel_forgets_freed_regions() {
     }
 }
 
-/// spec 014 FR31: a declaration the fast kernel rejects is reported as its rejection, though Lean's
-/// kernel, counting its heartbeats, would stop with a deterministic timeout first (`fib_big`, Lean's
-/// tests/elab/kernel_maxheartbeats; spec 001 DEC-6: both reject, the oracle compares verdicts); an
-/// inductive block Lean's kernel times out on, whose field's type reduces `fib 10000`, is decided
-/// in time (FR39: no heartbeat parity).
+/// spec 014 FR31: a declaration or an inductive block whose check runs past the heartbeat limit is a
+/// deterministic timeout, as Lean's kernel reports it (`fib_big`, and a field's type that reduces `fib
+/// 10000`; Lean's tests/elab/kernel_maxheartbeats), and one that ends in time its rejection
+/// (`fib_small`). The two kernels count other steps (FR39); these are far on either side.
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let Some(lean) = lean() else {
@@ -930,14 +929,7 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
         HEARTBEATS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = verdicts(&expected(HEARTBEATS));
-    let block = "fast_kernel_heartbeats.lean:27:0";
-    let want: Vec<&str> = reference.lines().filter(|l| *l != block).collect();
-    assert_eq!(verdicts(&nbe).lines().collect::<Vec<_>>(), want, "{nbe}");
-    assert!(
-        nbe.contains("heartbeats.lean:14:0: error: (kernel) declaration type mismatch, 'fib_big'"),
-        "{nbe}"
-    );
+    assert_eq!(nbe, expected(HEARTBEATS));
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {
@@ -1306,6 +1298,14 @@ fn a_verdict_depends_on_the_declaration_s_own_history_alone() {
             });
         }
     });
+}
+
+/// spec 014 FR83: a definition unfolded 0 to 100 times in one declaration gives its last comparison
+/// Lean's verdict each time (past 31, a rule derived for it lost how its argument was written, and
+/// the comparison failed).
+#[test]
+fn a_definition_means_the_same_however_often_it_unfolds() {
+    verdicts_are_lean_s("hot");
 }
 
 /// spec 014 FR83: a pair one comparison found equal is equal under `eagerReduce` too, as Lean's

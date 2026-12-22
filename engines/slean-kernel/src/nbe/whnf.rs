@@ -296,27 +296,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(r) = self.reduce_nat(t1)? {
                 break r;
             }
-            // An exploration for a derived rule leaves a natural number operation on its
-            // variables alone: unfolding it would put a unary computation in the rule,
-            // where its arguments, once literals, reduce natively. (The value mentions the
-            // exploration's variables, so its memos serve only the exploration.)
-            if self.derived.exploring
-                && self.open(t1)
-                && let Some((c, _, 2)) = self.const_head(t1)
-                && self.nat_op(c).is_some()
-            {
-                break t1;
-            }
             if let Some(next) = self.cases_unfold(t1)? {
-                let m = self.memo(next).whnf;
-                if !m.is_none() {
-                    break m;
-                }
-                t = next;
-                chain.push(next);
-                continue;
-            }
-            if let Some(next) = self.fire_rule(t1)? {
                 let m = self.memo(next).whnf;
                 if !m.is_none() {
                     break m;
@@ -812,25 +792,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let p = self.nat_ref(v).as_ref() - 1u32;
         Some(self.mk_nat_owned(p))
     }
-
-    pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
-        if !self.builtins().nat {
-            return crate::error::decline(
-                "a literal stands for `Nat.zero` or `Nat.succ` only for the built-in `Nat`",
-            );
-        }
-        if let Some(x) = self.nat_small(v) {
-            if x == 0 {
-                return Ok(self.w.nat_zero);
-            }
-            let p = self.mk_nat_small(x - 1);
-            return Ok(self.mk_app(self.w.nat_succ, p));
-        }
-        let p = self.nat_ref(v).as_ref() - 1u32;
-        let p = self.mk_nat_owned(p);
-        Ok(self.mk_app(self.w.nat_succ, p))
-    }
-
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
         if !self.builtins().string_expand {

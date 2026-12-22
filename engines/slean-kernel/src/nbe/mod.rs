@@ -47,7 +47,6 @@ mod decl;
 pub(crate) use decl::decl_terms;
 mod block;
 mod check;
-mod derive;
 mod eval;
 mod heavy;
 pub mod inductive;
@@ -870,8 +869,6 @@ pub(crate) struct Vk<
     /// ([`Vk::cases_jump`]), and whether a recursor's rule selects its minor premise.
     cases_shapes: FxHashMap<NameId, Option<CasesShape>>,
     rule_selects: FxHashMap<(NameId, u32), bool>,
-    /// Rules derived for hot definitions ([`derive`]).
-    derived: derive::Derived,
     sub_level: FxHashMap<(u32, LevelId), LevelId>,
     sub_levels: FxHashMap<(u32, LevelsId), LevelsId>,
     level_eq: FxHashMap<(LevelId, LevelId), bool>,
@@ -908,9 +905,6 @@ pub(crate) struct Vk<
     diag_unfolds: Option<FxHashMap<NameId, u64>>,
     /// Unfoldings by constant (`SLEAN_DEBUG=unfold`), printed after each declaration.
     debug_unfold_counts: FxHashMap<NameId, u64>,
-    /// Derived rules fired, by constant (`SLEAN_DEBUG=unfold`).
-    debug_fires: u64,
-    debug_fire_counts: FxHashMap<NameId, u64>,
     /// Counters for `SLEAN_LOG=nbe-stats`.
     pub(crate) stats: Stats,
     /// Diagnostics (`SLEAN_DEBUG=unfold`): the values being brought to whnf, and the
@@ -1290,7 +1284,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             cases_shapes: FxHashMap::default(),
             rule_selects: FxHashMap::default(),
             rec_rules: FxHashMap::default(),
-            derived: Default::default(),
             sub_level: FxHashMap::default(),
             sub_levels: FxHashMap::default(),
             level_eq: FxHashMap::default(),
@@ -1311,8 +1304,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             debug_unfolds: 0,
             diag_unfolds: None,
             debug_unfold_counts: FxHashMap::default(),
-            debug_fires: 0,
-            debug_fire_counts: FxHashMap::default(),
             stats: Stats::default(),
             debug: slean_base::debug("unfold"),
             debug_stack: Vec::new(),
@@ -1518,7 +1509,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.rec_rules.clear();
         self.cases_shapes.clear();
         self.rule_selects.clear();
-        self.derived.clear();
         if !keep_levels {
             self.sub_level.clear();
             // The levels' ids are handed out again.
@@ -1626,7 +1616,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             map(&mut self.lparams, entries);
             vec(&mut self.sub_args, entries);
         }
-        self.derived.give_back(entries);
     }
 
     /// The worker's large allocations, for the next worker ([`Vk::with_buffers`]).
@@ -3413,39 +3402,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
             }
             Err(e) => Err(e),
-        }
-    }
-
-    /// Runs `f` with at most `ticks` steps, for a hypothetical computation: `None` when it
-    /// runs out or fails in any way (its rejections say nothing about the declaration).
-    /// Exhausting an enclosing probe's budget still stops that probe.
-    fn probe_any<T>(&mut self, ticks: u64, f: impl FnOnce(&mut Self) -> R<T>) -> Option<T> {
-        let outer = self.budget;
-        let mine = ticks.min(outer);
-        let (depth, eager) = (self.scope.len(), self.eager);
-        self.budget = mine;
-        let r = f(self);
-        let used = mine - self.budget;
-        self.budget = if outer == u64::MAX {
-            u64::MAX
-        } else {
-            outer - used
-        };
-        match r {
-            Ok(v) => Some(v),
-            Err(_) => {
-                while self.scope.len() > depth {
-                    let fv = *self.scope.last().expect("nonempty");
-                    self.close(fv);
-                }
-                self.eager = eager;
-                // Out of the enclosing budget: leave `budget_hit` set and the budget at 0
-                // so the enclosing probe stops at its next step.
-                if !(self.budget_hit && mine >= outer) {
-                    self.budget_hit = false;
-                }
-                None
-            }
         }
     }
 
