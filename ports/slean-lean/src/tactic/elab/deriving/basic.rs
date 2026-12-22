@@ -80,7 +80,7 @@ lean_obj::global! {
     pub static DERIVING_HANDLERS_REF: lean_obj::Obj = "l_Lean_Elab_derivingHandlersRef";
 }
 
-/// spec 011 FR32: per class (by its name's hash), the module whose initializers registered each of
+/// spec 011 FR32: per class (by its name's number, `name_number`), the module whose initializers registered each of
 /// its handlers, in registration order (the handler list holds them newest first); `None` for a
 /// builtin one.
 type HandlerTags = rustc_hash::FxHashMap<u64, Vec<Option<u64>>>;
@@ -99,7 +99,7 @@ fn note_handler(class_name: &Name) {
     }
     handler_tags()
         .get_or_insert_with(Default::default)
-        .entry(crate::env::environment::name_hash(class_name))
+        .entry(crate::env::environment::name_number(class_name))
         .or_default()
         .push(crate::env::environment::initializing_module());
 }
@@ -119,7 +119,7 @@ fn visible_handlers(
     let tags = handler_tags()
         .as_ref()
         .and_then(|m| {
-            m.get(&crate::env::environment::name_hash(class_name))
+            m.get(&crate::env::environment::name_number(class_name))
                 .cloned()
         })
         .unwrap_or_default();
