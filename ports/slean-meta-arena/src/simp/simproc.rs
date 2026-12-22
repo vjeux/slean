@@ -201,10 +201,9 @@ fn done(e: ExprId) -> Step {
     Step::Done(Res::of(e))
 }
 
-/// The simprocs [`run`] implements.
+/// The simprocs [`run`] implements: only Lean's built-in ones, whose names `simproc_decl` refuses to
+/// a package. Any other name may be a package's own.
 const IMPLEMENTED: &[&str] = &[
-    "ExistsAndEq.existsAndEq",
-    "cancelIso",
     "Lean.Meta.Grind.Arith.normFieldInv",
     "dreduceIte",
     "dreduceDIte",
@@ -319,76 +318,6 @@ const IMPLEMENTED: &[&str] = &[
     "List.reduceReplicate",
 ];
 
-/// Mathlib's `existsAndEq` (Mathlib/Tactic/Simproc/ExistsAndEq.lean) where it continues:
-/// `withAbstractMVars` on a term without metavariables, `existsAndEqCore`'s
-/// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
-/// `findEqPath` finds for `a`. Where it finds one (the rewrite's proof runs `substCore`), and on a
-/// term with metavariables (`abstractMVars`) or a `let` predicate, Lean's simproc runs, in the
-/// context `ctx`.
-fn exists_and_eq<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e0: ExprId,
-    ctx: super::CallCtx,
-) -> R<Step> {
-    const N: &str = "ExistsAndEq.existsAndEq";
-    let e = crate::inst(chk, e0);
-    if chk.st.expr(e).has_mvar() {
-        return lean_or_decline(
-            chk,
-            N,
-            e0,
-            ctx,
-            "simp: existsAndEq on a term with metavariables",
-        );
-    }
-    // `let_expr f@Exists α p := e`
-    let e = crate::simp_arith::cleanup_annotations(chk, e);
-    let Some(args) = crate::simp_arith::match_app_pure(chk, e, "Exists", 2) else {
-        return Ok(Step::Continue(None));
-    };
-    let p = args[1];
-    let (n, d, b, bi) = match chk.st.expr_view(p) {
-        ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
-        ExprView::Let(..) => return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq on a let"),
-        _ => return Ok(Step::Continue(None)),
-    };
-    let open = chk.ctx.mctx().open_locals.len();
-    let found = (|| -> R<bool> {
-        let a = super::open_binder(chk, n, d, bi)?;
-        let body = chk.instantiate_body(b, a);
-        Ok(find_eq_path(chk, a, body))
-    })();
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    if found? {
-        return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq rewrites");
-    }
-    Ok(Step::Continue(None))
-}
-
-/// Mathlib's `cancelIso` (Mathlib/Tactic/CategoryTheory/CancelIso.lean) on `f ≫ g` (`g`'s own
-/// `h ≫ k` taken apart): `tryCancelPair`'s first test, `withNewMCtxDepth (isDefEq z x)` on the
-/// objects, failing continues; where they match, Lean's simproc runs (its `push inv` normal
-/// forms, `Push.pushCore`).
-fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctx: super::CallCtx) -> R<Step> {
-    // `let_expr CategoryStruct.comp C instCat x y t f g := e`
-    let Some(a) =
-        crate::simp_arith::match_app_pure(chk, e, "CategoryTheory.CategoryStruct.comp", 7)
-    else {
-        return Ok(Step::Continue(None));
-    };
-    let (x, t, g) = (a[2], a[4], a[6]);
-    // `match_expr g with | CategoryStruct.comp _ _ _ z _ g h => …`
-    let z = match crate::simp_arith::match_app_pure(chk, g, "CategoryTheory.CategoryStruct.comp", 7)
-    {
-        Some(b) => b[3],
-        None => t,
-    };
-    if !crate::with_new_mctx_depth(chk, |chk| crate::defeq::is_def_eq(chk, z, x))? {
-        return Ok(Step::Continue(None));
-    }
-    lean_or_decline(chk, "cancelIso", e, ctx, "simp: cancelIso's push inv")
-}
-
 /// The simproc `n` run by Lean in the context `ctx` where the engine's port stops short of Lean's
 /// work ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
 fn lean_or_decline<C: SimpHost>(
@@ -474,32 +403,6 @@ fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -
         .any(|leaf| m(chk, e, leaf, 3).is_some())
 }
 
-/// `findEqPath a P` found a path: an equation `a = a'` or `a' = a` with `a'` free of `a`
-/// (`eqDetermines`), through `∧`s and `∃`s (into the body of one whose type is free of `a`, else
-/// into its type), each node seen through `match_expr`'s `cleanupAnnotations`.
-fn find_eq_path<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, p: ExprId) -> bool {
-    let p = crate::simp_arith::cleanup_annotations(chk, p);
-    let determines = |chk: &Checker<'_, C>, x: ExprId, y: ExprId| {
-        x == a && !super::contextual::contains_fvar(chk, y, a)
-    };
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Eq", 3) {
-        return determines(chk, args[1], args[2]) || determines(chk, args[2], args[1]);
-    }
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "And", 2) {
-        return find_eq_path(chk, a, args[0]) || find_eq_path(chk, a, args[1]);
-    }
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Exists", 2) {
-        if !super::contextual::contains_fvar(chk, args[0], a) {
-            return match chk.st.expr_view(args[1]) {
-                ExprView::Lam(_, _, body, _) => find_eq_path(chk, a, body),
-                _ => false,
-            };
-        }
-        return find_eq_path(chk, a, args[0]);
-    }
-    false
-}
-
 /// The simproc `n` on `e`, if the engine implements it ([`IMPLEMENTED`]).
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -516,8 +419,6 @@ fn run<C: SimpHost>(
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e, s.call_ctx(false))?,
-        "cancelIso" => cancel_iso(chk, e, s.call_ctx(false))?,
         "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false))?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
