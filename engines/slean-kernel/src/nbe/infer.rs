@@ -154,32 +154,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::Nat | Tag::NatBig => self.w.nat,
             Tag::Str => self.w.string,
-            Tag::Pi | Tag::PiTyped => {
-                let d = V::of_field(n.d);
-                let s1 = self.type_of(d)?;
-                // `infer_pi`: Lean's `typeExpected` names the domain, then the body.
-                let u = match self.ensure_sort(s1) {
-                    Ok(u) => u,
-                    Err(err) => return self.type_expected_value(err, d),
-                };
-                let sort_of = |k: &mut Self, x: V| {
-                    let b = k.inst(v, x)?;
-                    let s2 = k.type_of(b)?;
-                    match k.ensure_sort(s2) {
-                        Ok(w) => Ok(w),
-                        Err(err) => k.type_expected_value(err, b),
-                    }
-                };
-                let named = n.tag == Tag::Pi || !V::of_field(n.b).is_none();
-                let w = if named || self.holes_off {
-                    self.with_binder_var(ExprId(n.a), d, sort_of)?
-                } else {
-                    self.holed = true;
-                    sort_of(self, self.w.dummy)?
-                };
-                let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
-                self.mk_sort(l)
-            }
+            Tag::Pi | Tag::PiTyped => self.pi_type(v, true)?,
             Tag::Lam => self.lambda_type(v, true)?,
             Tag::Let => self.let_type(v, true)?,
             Tag::LetTyped => self.let_typed_type(v)?,

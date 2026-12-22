@@ -4,7 +4,7 @@
 //! `instantiate` does (spec 014 FR86): the body's type is never inferred again.
 
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_term::{BinderInfo, ExprId, Shape, Terms};
+use slean_term::{BinderInfo, ExprId, LevelId, Shape, Terms};
 use smallvec::SmallVec;
 
 use super::Vk;
@@ -368,6 +368,92 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.type_of(body)
         } else {
             self.check_v(body)
+        }
+    }
+
+    /// The type of the Pi value `v` (Lean's `infer_pi`): each domain a type under the variables of the
+    /// binders before it, and the body, the first that is no Pi, one under them all. As in Lean, nothing
+    /// is looked up or kept for the Pis in between: each is a term under variables of its own, so nothing
+    /// was found about it, and finding its key read the rest of the term once for every binder (spec 014
+    /// FR87).
+    pub(super) fn pi_type(&mut self, v: V, infer_only: bool) -> R<V> {
+        let mut vars: SmallVec<[V; 8]> = SmallVec::new();
+        let mut sorts: SmallVec<[LevelId; 8]> = SmallVec::new();
+        let r = self.pi_type_in(v, infer_only, &mut vars, &mut sorts);
+        let dummy = self.w.dummy;
+        for &x in vars.iter().rev() {
+            if x != dummy {
+                self.close(x);
+            }
+        }
+        let mut l = r?;
+        for &u in sorts.iter().rev() {
+            l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, l);
+        }
+        Ok(self.mk_sort(l))
+    }
+
+    /// The level of [`Vk::pi_type`]'s body, the binders' variables open, in `vars`, and those of their
+    /// domains in `sorts`.
+    fn pi_type_in(
+        &mut self,
+        mut v: V,
+        infer_only: bool,
+        vars: &mut SmallVec<[V; 8]>,
+        sorts: &mut SmallVec<[LevelId; 8]>,
+    ) -> R<LevelId> {
+        loop {
+            let n = self.node(v);
+            match n.tag {
+                Tag::Pi => {
+                    let (mut e, mut env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
+                    while let Shape::Pi(t, b) = self.ex(e).shape() {
+                        self.count_step()?;
+                        let d = self.eval(t, env, sub)?;
+                        sorts.push(self.level_of(d, infer_only)?);
+                        let x = self.open_binder_var(e, d);
+                        vars.push(x);
+                        env = self.push(env, x)?;
+                        e = b;
+                    }
+                    v = self.eval(e, env, sub)?;
+                }
+                // The type of a lambda: each binder's variable in the place of the one it has.
+                Tag::PiTyped => {
+                    let mut b = Bound::default();
+                    while self.tag(v) == Tag::PiTyped {
+                        self.count_step()?;
+                        let n = self.node(v);
+                        let d = self.replace(V::of_field(n.d), &mut b)?;
+                        sorts.push(self.level_of(d, infer_only)?);
+                        let y = V::of_field(n.b);
+                        if !y.is_none() || self.holes_off {
+                            let x = self.open_binder_var(ExprId(n.a), d);
+                            vars.push(x);
+                            b.bind(y, x);
+                        } else {
+                            self.holed = true;
+                        }
+                        v = V::of_field(n.c);
+                    }
+                    v = self.replace(v, &mut b)?;
+                }
+                _ => return self.level_of(v, infer_only),
+            }
+        }
+    }
+
+    /// The level of the type `t`, a domain or the body of a Pi: Lean's `ensure_sort` of its type, whose
+    /// `typeExpected` names it.
+    fn level_of(&mut self, t: V, infer_only: bool) -> R<LevelId> {
+        let s = if infer_only {
+            self.type_of(t)?
+        } else {
+            self.check_v(t)?
+        };
+        match self.ensure_sort(s) {
+            Ok(u) => Ok(u),
+            Err(err) => self.type_expected_value(err, t),
         }
     }
 
