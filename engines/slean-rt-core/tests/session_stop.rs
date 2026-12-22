@@ -328,6 +328,37 @@ fn closure(f: fn()) -> *mut slean_rt_core::lean::lean_object {
     }
 }
 
+/// Whoever waits for what a session makes is told when the session is stopped, before its end is known; a
+/// session that ends otherwise tells nobody.
+#[test]
+fn who_waits_for_a_stopped_session_is_told() {
+    if case().is_none() {
+        let out = child("who_waits_for_a_stopped_session_is_told", "told");
+        assert!(
+            out.contains("all well") && out.ends_with("exit status: 0"),
+            "{out}"
+        );
+        return;
+    }
+    start();
+    let told = |f: fn()| {
+        let (s, told) = (Session::new(), Arc::new(AtomicU64::new(0)));
+        for _ in 0..2 {
+            let told = told.clone();
+            s.if_stopped(move || {
+                told.fetch_add(1, Ordering::Relaxed);
+            });
+        }
+        let r = run_apart(&s, f).unwrap();
+        (r.is_err(), told.load(Ordering::Relaxed))
+    };
+    assert_eq!(told(|| ()), (false, 0));
+    for how in [|| fail("overflow"), || fail("internal")] as [fn(); 2] {
+        assert_eq!(told(how), (true, 2));
+    }
+    end();
+}
+
 /// spec 044 FR10: a session's task that fails ends its session, although the thread that runs the
 /// session waits for the task for ever. The task manager starts another worker in the place of the
 /// one that stopped: with 2 workers, 20 sessions each lose one, and the next session's tasks still

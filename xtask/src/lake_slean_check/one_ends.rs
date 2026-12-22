@@ -38,6 +38,24 @@ const MODULES: &[(&str, &str)] = &[
         "Log",
         "initialize log : IO.FS.Handle ← IO.FS.Handle.mk \"shared.log\" .append\n",
     ),
+    // an import that ends each of the modules that share it: one of them makes it, and the others, which wait
+    // for that one, are told that it never will
+    (
+        "Starts",
+        "partial def deep (n : Nat) : Nat := deep (n + 1) + 1\ninitialize depth : Nat ← do\n  let n := deep 0\n  return n\n",
+    ),
+    (
+        "Shares0",
+        "import Lean\nimport X.Starts\ntheorem h : 1 = 1 := rfl\n",
+    ),
+    (
+        "Shares1",
+        "import Lean\nimport X.Starts\ntheorem h : 2 = 2 := rfl\n",
+    ),
+    (
+        "Shares2",
+        "import Lean\nimport X.Starts\ntheorem h : 3 = 3 := rfl\n",
+    ),
     // called by the interpreter, then by a loop that is compiled while it runs
     ("Once", "import X.Elab\ndef w : Nat := once_value\n"),
     ("Often", "import X.Elab\ndef w : Nat := often_value\n"),
@@ -215,9 +233,15 @@ pub(super) fn wrong(
     for (name, threads) in [("slean", None), ("one-thread", Some("1"))] {
         let mut env = vec![sysroot];
         env.extend(threads.map(|n| ("LEAN_NUM_THREADS", n)));
+        let start = std::time::Instant::now();
         let own = build(&scratch.join(name), lake, &env)?;
         if own != right {
             wrong.push(format!("{name}: {own}; stock Lean: {right}"));
+        }
+        // (a session waits 5 minutes for another one's import)
+        let took = start.elapsed();
+        if took.as_secs() >= 300 {
+            wrong.push(format!("{name}: the build took {took:.0?}"));
         }
     }
     Ok(wrong)
