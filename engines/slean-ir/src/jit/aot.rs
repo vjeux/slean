@@ -689,7 +689,10 @@ impl Translator<'_, '_> {
     }
 
     /// spec 015 FR48: whether `f` is a constant this object computes once (its once cell and
-    /// initializer), whose read [`Translator::get`] defers to the variable's uses.
+    /// initializer), whose read [`Translator::get`] defers to the variable's uses. Not one a
+    /// library reads through the session ([`Self::aot_constant`]): its cell is the process's, and
+    /// gave every session the first one's value (Mathlib's `ToAdditive.data` holds `[init]`
+    /// environment extensions, whose indexes differ between the modules one `lake build` builds).
     pub(super) fn once_constant(&mut self, f: &Name) -> bool {
         self.jit.is_aot()
             && self
@@ -698,6 +701,7 @@ impl Translator<'_, '_> {
                 .consts
                 .get(&intern(f))
                 .is_some_and(|c| c.once.is_some())
+            && (self.jit.executable() || !self.jit.read_in_session(f))
     }
 
     /// The value of `f`, a constant this object computes once ([`Self::once_constant`]), read
