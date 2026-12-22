@@ -455,17 +455,14 @@ pub(crate) fn resolve_pair(
         root.join("target").join("slean-toolchain"),
         "slean",
     )?;
-    let stock = match stock_arg {
-        Some(p) => resolve_toolchain(Some(p), p.to_path_buf(), "stock")?,
-        None => {
-            let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
-            let r = slean_oracle::toolchain::Reference::locate(None, allow_other_reference, &logs)?;
-            resolve_toolchain(Some(&r.dir), r.dir.clone(), "stock")?
-        }
+    // (given as the toolchain, or as its `bin/lean`)
+    let given = match stock_arg {
+        Some(p) if !p.is_dir() => p.parent().and_then(Path::parent),
+        p => p,
     };
-    if !allow_other_reference && let Some(dir) = root_of(&stock) {
-        slean_test_env::refuse_slean(dir)?;
-    }
+    let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
+    let r = slean_oracle::toolchain::Reference::locate(given, allow_other_reference, &logs)?;
+    let stock = resolve_toolchain(Some(&r.dir), r.dir.clone(), "stock")?;
     let ver = detect_lean_version(&stock.lean)?;
     Ok((slean, stock, ver))
 }
@@ -920,6 +917,39 @@ pub fn run_fuzz(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR96: the checks that compare two toolchains take no stock Lean of another commit than the
+    /// branch's, given as its directory or as its `lean`, unless told to; the branch's own is taken.
+    #[test]
+    #[cfg(unix)]
+    fn a_stock_lean_of_another_commit_is_refused() {
+        use slean_base::lean_release::{GITHASH, VERSION};
+        use std::os::unix::fs::PermissionsExt as _;
+        let dir = std::env::temp_dir().join(format!("slean-pair-{}", std::process::id()));
+        let toolchain = |name: &str, commit: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let text = format!(
+                "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Lean (version {VERSION}, x86_64, commit {commit}, Release)'\n"
+            );
+            for tool in ["lean", "leanchecker"] {
+                std::fs::write(bin.join(tool), &text).unwrap();
+                let mode = std::fs::Permissions::from_mode(0o755);
+                std::fs::set_permissions(bin.join(tool), mode).unwrap();
+            }
+            dir.join(name)
+        };
+        let (own, other) = (toolchain("own", GITHASH), toolchain("other", "abc"));
+        let pair = |stock: &Path, any: bool| resolve_pair(Some(&own), Some(stock), any).map(|_| ());
+        for given in [own.clone(), own.join("bin/lean")] {
+            assert_eq!(pair(&given, false), Ok(()));
+        }
+        for given in [other.clone(), other.join("bin/lean")] {
+            assert!(pair(&given, false).unwrap_err().contains("is not Lean"));
+            assert_eq!(pair(&given, true), Ok(()));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// spec 014 FR20: header directive parsing, Lean version detection, and `#print axioms`
     /// extraction used by the adversarial soundness corpus gate.
