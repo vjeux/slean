@@ -318,6 +318,59 @@ const THROUGH: &[(&str, &str)] = &[
     ("U.lean", "import L\n#eval L.see {}\n"),
 ];
 
+/// spec 015 FR18: a library's C that calls a function of Lean's by its symbol: the C has no module initializer, which
+/// would say where the function is from.
+const BY_SYMBOL: &[(&str, &str)] = &[
+    (
+        "lakefile.lean",
+        "import Lake\nopen Lake DSL System\npackage s\ntarget c.o pkg : FilePath := do\n  let src ← inputTextFile <| pkg.dir / \"c.c\"\n  buildO (pkg.buildDir / \"c.o\") src #[\"-I\", (← getLeanIncludeDir).toString] #[\"-fPIC\"] \"cc\"\nextern_lib libc pkg := do\n  buildStaticLib (pkg.staticLibDir / nameToStaticLib \"c\") #[← c.o.fetch]\nlean_lib P where precompileModules := true\n@[default_target] lean_lib U\n",
+    ),
+    (
+        "c.c",
+        "#include <lean/lean.h>\nextern uint8_t l_Std_Http_Internal_Char_isAlphaByte(uint8_t c);\nLEAN_EXPORT uint8_t is_letter(uint8_t c) { return l_Std_Http_Internal_Char_isAlphaByte(c); }\n",
+    ),
+    (
+        "P.lean",
+        "import Std.Http.Internal.Char\n@[extern \"is_letter\"] opaque isLetter (c : UInt8) : Bool\n",
+    ),
+    ("U.lean", "import P\n#eval (isLetter 0x41, isLetter 0x31)\n"),
+];
+
+/// What a module says that runs [`BY_SYMBOL`]'s C: built by `lake` in `dir`, and run by `lean` alone, which loads the
+/// libraries that Lake made.
+fn by_symbol(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, BY_SYMBOL, ".", lake, env)?;
+    let o = run_in(dir, lake, &["build"], env)?;
+    let mut seen = messages(&o.out, dir);
+    let build = dir.join(".lake/build");
+    let mut libs = Vec::new();
+    shared_libraries(&build, &mut libs);
+    let lib = |name: &str| -> Result<String, String> {
+        let is = |l: &&PathBuf| l.file_stem().is_some_and(|s| s.to_string_lossy() == name);
+        let l = libs.iter().find(is);
+        Ok(l.ok_or(format!("no {name} among {libs:?}"))?
+            .display()
+            .to_string())
+    };
+    let path = build.join("lib/lean");
+    let mut env = env.to_vec();
+    env.push(("LEAN_PATH", &path));
+    let (c, p) = (lib("libc")?, lib("libs_P")?);
+    let args = [
+        &format!("--load-dynlib={c}"),
+        &format!("--plugin={p}"),
+        "U.lean",
+    ];
+    let o = run_in(dir, &lake.with_file_name("lean"), &args, &env)?;
+    seen.push(format!(
+        "lean: exit {}, {}{}",
+        o.code,
+        o.out.trim(),
+        o.err.trim()
+    ));
+    Ok(seen)
+}
+
 /// spec 007 FR11: [`THROUGH`]'s package with a program that calls functions of Lean's which slean's library lacks,
 /// built and run by `lake` in `dir` where nothing can be kept for the user: with no home, or one that cannot be
 /// made (`HOME` below a file: a container's user, a build of Nix). What each build says and the program prints,
@@ -682,6 +735,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("the same, in memory", IN_MEMORY, initializers_in_memory),
         ("Lean through another", "through", through),
         ("one of two plugins", "plugins", two_plugins),
+        ("Lean by its symbols", "by-symbol", by_symbol),
         #[cfg(unix)]
         ("without a home", "homeless", without_a_home),
     ];

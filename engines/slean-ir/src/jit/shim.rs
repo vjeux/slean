@@ -57,12 +57,32 @@ fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> 
         .map(|m| Name::from_dotted(&m.replace('_', ".")))
         .partition(has);
     if !others.is_empty() {
-        let all = ["Init", "Std", "Lean", "Lake"].map(Name::from_dotted);
-        lean.extend(all.into_iter().filter(has));
-        lean.sort_by_cached_key(Name::to_string);
-        lean.dedup();
+        and_all_of_leans(&mut lean, search_path);
     }
     lean
+}
+
+fn and_all_of_leans(modules: &mut Vec<Name>, search_path: &[PathBuf]) {
+    let all = ["Init", "Std", "Lean", "Lake"].map(Name::from_dotted);
+    let there = all.into_iter();
+    modules.extend(there.filter(|m| FileEnv::has_module(search_path, m)));
+    modules.sort_by_cached_key(Name::to_string);
+    modules.dedup();
+}
+
+/// The modules that what a shim holds is looked for in: a plugin's [`imported_modules`], and all of Lean's when it
+/// needs functions (`wanted`) and not initializers alone: C code calls a function of Lean's by its symbol, as
+/// stock Lean's binary has them all, and says nowhere which module it is of.
+fn searched_modules(
+    undefined: &[String],
+    wanted: &BTreeSet<String>,
+    search_path: &[PathBuf],
+) -> Vec<Name> {
+    let mut modules = imported_modules(undefined, search_path);
+    if !wanted.is_empty() {
+        and_all_of_leans(&mut modules, search_path);
+    }
+    modules
 }
 
 /// The C symbol of declaration `f`: its `@[export]` name, else its mangled name.
@@ -452,7 +472,8 @@ pub fn shim_name(
         return Ok(None);
     }
     let compiler = crate::jit::aot::compiler_key();
-    let ir = ir_identity(&imported_modules(undefined, search_path), search_path)?;
+    let modules = searched_modules(undefined, &wanted, search_path);
+    let ir = ir_identity(&modules, search_path)?;
     let mut parts = vec![compiler.as_str(), ir.as_str()];
     parts.extend(wanted.iter().chain(&inits).map(String::as_str));
     let name = &format!("{prefix}_{}", shim_key(&parts));
@@ -489,7 +510,7 @@ pub fn compile_objects(
     dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
     let (wanted, inits) = lacked(undefined, has);
-    let roots = imported_modules(undefined, search_path);
+    let roots = searched_modules(undefined, &wanted, search_path);
     if roots.is_empty() {
         return Err(format!(
             "{what}: imports {wanted:?}, but no module the search path has"
@@ -731,10 +752,17 @@ mod tests {
             of(&["initialize_Init", lake, "l_Lean_foo"]),
             ["Init", "Lake.Util.NativeLib"]
         );
-        assert_eq!(
-            of(&["initialize_Init", lake, "initialize_p_Other"]),
-            ["Init", "Lake.Util.NativeLib", "Lean", "Std"]
-        );
+        let all = ["Init", "Lake.Util.NativeLib", "Lean", "Std"];
+        assert_eq!(of(&["initialize_Init", lake, "initialize_p_Other"]), all);
+        // (a function that is lacked is looked for in all of Lean's: C may call it by its symbol)
+        let searched = |wanted: &[&str]| -> Vec<String> {
+            let undefined = ["initialize_Init", lake].map(String::from);
+            let wanted = wanted.iter().map(|s| s.to_string()).collect();
+            let of = searched_modules(&undefined, &wanted, std::slice::from_ref(&dir));
+            of.iter().map(|m| m.to_string()).collect()
+        };
+        assert_eq!(searched(&[]), ["Init", "Lake.Util.NativeLib"]);
+        assert_eq!(searched(&["l_Lean_foo"]), all);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
