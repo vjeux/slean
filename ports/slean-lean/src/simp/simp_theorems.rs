@@ -1469,7 +1469,7 @@ pub fn add(
 }
 
 /// `{}` for `SimpTheorems`.
-fn empty_simp_theorems() -> SimpTheorems {
+pub(crate) fn empty_simp_theorems() -> SimpTheorems {
     crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
         .get()
         .clone()

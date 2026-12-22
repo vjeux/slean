@@ -2019,8 +2019,14 @@ fn run(
         id: synth_shadow::SynthSeed::next_id(),
         base_local_instances: Some(m.local_instances().clone()),
     }));
+    // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
+    // none.
+    let mut trees: Vec<SimpTheorems> = ctx.simp_theorems().iter().cloned().collect();
+    if trees.is_empty() {
+        trees.push(crate::simp::simp_theorems::empty_simp_theorems());
+    }
     mctx_new.simp = Some(Box::new(SimpSeed {
-        trees: ctx.simp_theorems().iter().cloned().collect(),
+        trees,
         extra_tree: None,
         simprocs,
         simprocs_on,

@@ -417,7 +417,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         place: &'static str,
     ) -> R<()>;
 
-    /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`).
+    /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`; one, empty, where it has
+    /// none).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
 
     /// `getMatchWithExtra` on tree `i`'s `post` (or `pre`) discrimination tree, at the simp

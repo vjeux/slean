@@ -2699,8 +2699,9 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
     let Some(n) = from_expr(chk, n)? else {
         return Ok(Step::Continue(None));
     };
-    let Some(count) = u64::try_from(&n).ok().filter(|&k| k <= 1 << 16) else {
-        return decline("simp: List.reduceReplicate of a long list");
+    // Past what the arena numbers, Lean's list does not fit in memory either.
+    let Ok(count) = u32::try_from(&n) else {
+        return decline("simp: List.reduceReplicate of a list past any memory");
     };
     let u = dec_level(
         chk,

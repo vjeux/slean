@@ -1304,6 +1304,7 @@ struct Export {
     term: ExprId,
     id: lean_types::lean::expr::MVarId,
     ty: Expr,
+    depth: u32,
     kind: lean_types::lean::metavar_context::MetavarKind,
     num_scope_args: u32,
     lctx: lean_types::lean::local_context::LocalContext,
@@ -1313,10 +1314,10 @@ struct Export {
 
 /// The metavariables of `e` the engine made, and those their types name, in the order the engine
 /// made them (each type names only earlier ones), as Lean would have them had Meta's run made
-/// them: at their local context (the call's, less the variables each lacks), their types encoded,
-/// their names the engine's (Meta's generator's). `None` where one cannot be: at another depth,
-/// delayed-assigned, or under a binder the call is no longer under. (The universe metavariables
-/// they name that Lean lacks are [`level_exports_of`].)
+/// them: at their local context (the call's, less the variables each lacks) and their depth (an
+/// outer theorem's is read-only to the call), their types encoded, their names the engine's (Meta's
+/// generator's). `None` where one cannot be: delayed-assigned, or under a binder the call is no
+/// longer under. (The universe metavariables they name that Lean lacks are [`level_exports_of`].)
 fn exports_of(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     locals: &mut Locals,
@@ -1393,8 +1394,7 @@ fn exports_of(
     }
     let mut out = Vec::with_capacity(found.len());
     for (m, d, ty) in found {
-        if chk.ctx.mctx().read_only(&d)
-            || chk.ctx.mctx().is_delayed_assigned(m)
+        if chk.ctx.mctx().is_delayed_assigned(m)
             || !d.lctx.iter().all(|k| fvars.iter().any(|(c, _)| c == k))
         {
             return None;
@@ -1423,6 +1423,7 @@ fn exports_of(
             term: m,
             id: lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
             ty,
+            depth: d.depth,
             kind: match d.kind {
                 slean_meta_arena::MVarKind::Natural => K::Natural,
                 slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
@@ -1458,15 +1459,14 @@ fn set_mctx_depths(sm: &mut crate::simp::runtime::SimpM<'_>, depths: (u32, u32))
 
 /// The universe metavariables the engine made that `e` and the types of `exports` name and Lean
 /// lacks, in the order the engine made them, to be declared to Lean with the call
-/// (`addLevelMVarDecl`), as Meta's run would have made them in Lean's context; Lean's from then
-/// on (a later call finds them declared). `None` where one cannot be: not one the engine made, or
-/// not assignable at the engine's depth.
+/// (`addLevelMVarDecl`), as Meta's run would have made them in Lean's context, each with its depth;
+/// Lean's from then on (a later call finds them declared). `None` where one is not the engine's.
 fn level_exports_of(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     lean: &lean_types::lean::metavar_context::MetavarContext,
     e: ExprId,
     exports: &[Export],
-) -> Option<Vec<lean_types::lean::level::LevelMVarId>> {
+) -> Option<Vec<(lean_types::lean::level::LevelMVarId, u32)>> {
     use lean_types::lean::metavar_context::MetavarContextApi as _;
     use slean_meta_arena::ArenaCtx as _;
     let mut terms = vec![e];
@@ -1492,51 +1492,55 @@ fn level_exports_of(
     if lacking.is_empty() {
         return Some(Vec::new());
     }
-    let created: Vec<slean_term::LevelId> =
-        chk.ctx.mctx().created_lmvars().map(|d| d.level).collect();
     let mut out = Vec::with_capacity(lacking.len());
-    for l in created {
-        let TLevelView::MVar(n) = chk.st.level_view(l) else {
+    for d in chk.ctx.mctx().created_lmvars() {
+        let TLevelView::MVar(n) = chk.st.level_view(d.level) else {
             continue;
         };
         if lacking.contains(&n) {
-            if !chk.ctx.mctx().level_assignable(l) {
-                return None;
-            }
-            out.push(lean_types::lean::level::LevelMVarId::mk(
-                chk.ctx.name_obj(&chk.st, n),
-            ));
+            let id = lean_types::lean::level::LevelMVarId::mk(chk.ctx.name_obj(&chk.st, n));
+            out.push((id, d.depth));
         }
     }
     (out.len() == lacking.len()).then_some(out)
 }
 
 /// `levels` and `exports` declared in Meta's metavariable context (`addLevelMVarDecl`, then
-/// `addExprMVarDecl` and `markAsInstanceTyped`).
+/// `addExprMVarDecl` and `markAsInstanceTyped`), each at its depth.
 fn declare(
     sm: &mut crate::simp::runtime::SimpM<'_>,
-    levels: &[lean_types::lean::level::LevelMVarId],
+    levels: &[(lean_types::lean::level::LevelMVarId, u32)],
     exports: &[Export],
 ) {
     use crate::meta::basic::MetaOps as _;
     use crate::simp::runtime::SimpOps as _;
-    for id in levels {
+    use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi as _};
+    let at_depth =
+        |mctx: MetavarContext, depth: u32, add: &dyn Fn(MetavarContext) -> MetavarContext| {
+            let here = mctx.depth().clone();
+            add(mctx.with_depth(lean_obj::Nat::small(depth as usize))).with_depth(here)
+        };
+    for (id, depth) in levels {
         sm.meta_m().modify_mctx(|mctx| {
-            crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id.clone())
+            at_depth(mctx, *depth, &|mctx| {
+                crate::data::vocab::metavar_context::add_level_mvar_decl(mctx, id.clone())
+            })
         });
     }
     for x in exports {
         sm.meta_m().modify_mctx(|mctx| {
-            let mctx = crate::data::vocab::metavar_context::add_expr_mvar_decl(
-                mctx,
-                x.id.clone(),
-                Name::anonymous(),
-                x.lctx.clone(),
-                x.insts.clone(),
-                x.ty.clone(),
-                x.kind,
-                lean_obj::Nat::small(x.num_scope_args as usize),
-            );
+            let mctx = at_depth(mctx, x.depth, &|mctx| {
+                crate::data::vocab::metavar_context::add_expr_mvar_decl(
+                    mctx,
+                    x.id.clone(),
+                    Name::anonymous(),
+                    x.lctx.clone(),
+                    x.insts.clone(),
+                    x.ty.clone(),
+                    x.kind,
+                    lean_obj::Nat::small(x.num_scope_args as usize),
+                )
+            });
             if !x.instance_typed {
                 return mctx;
             }
