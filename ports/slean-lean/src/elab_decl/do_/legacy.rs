@@ -4565,7 +4565,7 @@ pub fn do_for_to_code(
     }
     let df = do_for.clone();
     tcb_with_ref(m, &df, move |m| {
-        let d0 = decls[0].clone();
+        let d0 = crate::data::panic::elem(&decls, 0, lean_types::init::prelude::SyntaxApi::missing);
         let h_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&d0, 0)) {
             None
         } else {

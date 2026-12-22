@@ -941,10 +941,8 @@ impl Flat {
                 let s = self.slots[(ks + i) as usize];
                 !(s.borrow || s.scalar)
             } else {
-                let p = crate::compiler_ir::array_get_bang_out_of_bounds(Param::from_obj(
-                    Obj::boxed(0),
-                ));
-                !(p.borrow() || expr_is_scalar(p.r#type()))
+                // (the default parameter: owned, its type no scalar)
+                crate::compiler_ir::array_get_bang_out_of_bounds(true)
             };
             if owns && a != NO_VAR {
                 self.own(m, op, a, r)?;

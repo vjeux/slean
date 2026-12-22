@@ -13,6 +13,7 @@ use crate::compiler::lcnf::compiler_m_ports::entries as compiler_m;
 use crate::compiler::lcnf::depends_on::{FVarSet, code_decl_depends_on, code_depends_on};
 use crate::compiler::lcnf::infer_type::entries as infer_type;
 use crate::compiler::lcnf::internalize::Internalize;
+use crate::compiler_ir::array_get_bang_out_of_bounds as out_of_bounds;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -167,9 +168,27 @@ fn extract_jp_cases(code: &Code) -> (Vec<CodeDecl>, Cases) {
                 c = k;
             }
             CodeView::Cases { cases } => return (decls, cases.clone()),
-            _ => unreachable!("extractJpCases: not the body of a join point satisfying isJpCases?"),
+            // Not the body of a join point that satisfies `isJpCases?`.
+            _ => {
+                crate::compiler::unreachable_unit(
+                    "_private.Lean.Compiler.LCNF.Simp.JpCases.0.Lean.Compiler.LCNF.Simp.extractJpCases.go",
+                    "Lean.Compiler.LCNF.Simp.JpCases",
+                    100,
+                    11,
+                );
+                return (Vec::new(), no_cases());
+            }
         }
     }
+}
+
+/// `Cases`' `Inhabited` default.
+fn no_cases() -> Cases {
+    Cases::from_obj(
+        crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_cases(
+            Purity::Pure as u8,
+        ),
+    )
 }
 
 /// `mkJpAlt`: the auxiliary join point for one alternative.
@@ -182,8 +201,12 @@ fn mk_jp_alt(
     k: &Code,
     default: bool,
 ) -> Res<JpCasesAlt> {
-    let target_param = params.get(target).expect("the target parameter");
-    let singleton: FVarSet = [FKey(target_param.fvar_id().clone())].into_iter().collect();
+    let target_param = match params.get(target) {
+        Some(p) => p.fvar_id().clone(),
+        // (`params[targetParamIdx]!` of none: the default parameter's name)
+        None => out_of_bounds(FVarId::mk(Name::anonymous())),
+    };
+    let singleton: FVarSet = [FKey(target_param)].into_iter().collect();
     let depends_on_discr =
         code_depends_on(&singleton, k) || decls.iter().any(|d| code_decl_depends_on(&singleton, d));
     let (params_new, value) = {

@@ -32,16 +32,11 @@ fn expr_eq(a: &Expr, b: &Expr) -> bool {
 /// `prettyParam xs i`: the `i`th parameter, or `#i+1` when its name is inaccessible.
 #[lean_obj::lean_export("Lean.Elab.Structural.prettyParam", boxed)]
 pub fn pretty_param(m: &mut MetaM<'_>, xs: &LArray<Expr>, i: &Nat) -> MetaResult<MessageData> {
-    let x = xs
-        .get(idx(i))
-        .cloned()
-        .expect("prettyParam: index out of bounds");
+    let x =
+        crate::elab_decl::util::get_bang(xs, idx(i), crate::meta::meta_tactic::calls::default_expr);
     let n = crate::meta::meta_basic::exports::fvar_id_get_user_name(m, fvar_id(&x))?;
     let msg = if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
-        let k = i
-            .to_u64()
-            .map_or_else(|| "#?".to_string(), |k| format!("#{}", k + 1));
-        text(&k)
+        text(&format!("#{}", i.add(&Nat::small(1))))
     } else {
         crate::data::vocab::message_format::of_expr_port(x)
     };

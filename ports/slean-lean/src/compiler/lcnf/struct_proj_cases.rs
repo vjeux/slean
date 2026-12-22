@@ -7,7 +7,9 @@ use crate::compiler::lcnf::basic::{
     code_update_jmp, code_update_let, code_update_return, let_value_update_args,
     let_value_update_fvar, map_mono_m,
 };
+use crate::data::panic::elem;
 use lean_obj::{LArray, Nat};
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeView, Decl, DeclValue, DeclValueView, LetValue,
     LetValueView, Purity,
@@ -152,6 +154,11 @@ fn visit_alt(m: &mut CompilerM<'_>, st: &mut State, alt: &Alt) -> Res<Alt> {
     Ok(alt_update_code(alt, k))
 }
 
+/// `FVarId`'s `Inhabited` default.
+fn no_fvar() -> FVarId {
+    FVarId::mk(Name::anonymous())
+}
+
 /// `StructProjCases.visitCode`.
 fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
     match code.view() {
@@ -169,7 +176,7 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                 let base = remap_fvar(st, base);
                 let i = idx.to_u64().map_or(usize::MAX, |i| i as usize);
                 if let Some(proj_vars) = st.proj_get(&base) {
-                    let v = proj_vars[i].clone();
+                    let v = elem(&proj_vars, i, no_fvar);
                     st.fvar_insert(decl.fvar_id().clone(), v);
                     visit_code(m, st, k)
                 } else {
@@ -178,7 +185,17 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                             .get()
                             .cloned()
                     else {
-                        unreachable!("StructProjCases: expected struct constructor")
+                        let decl = "Lean.Compiler.LCNF.StructProjCases.visitCode";
+                        let module = "Lean.Compiler.LCNF.StructProjCases";
+                        let msg = "expected struct constructor";
+                        return Ok(crate::compiler::panic_at(
+                            crate::compiler::lcnf::basic_ports::entries::default_code(Purity::Pure),
+                            decl,
+                            module,
+                            67,
+                            59,
+                            msg,
+                        ));
                     };
                     let params = entries::mk_field_params_for_ctor_type(
                         m,
@@ -187,7 +204,7 @@ fn visit_code(m: &mut CompilerM<'_>, st: &mut State, code: &Code) -> Res<Code> {
                         ctor_info.num_fields(),
                     )?;
                     let fvars: Vec<FVarId> = params.iter().map(|p| p.fvar_id().clone()).collect();
-                    st.fvar_insert(decl.fvar_id().clone(), fvars[i].clone());
+                    st.fvar_insert(decl.fvar_id().clone(), elem(&fvars, i, no_fvar));
                     st.proj_insert(base.clone(), fvars);
                     let k = visit_code(m, st, k)?;
                     st.proj_erase(&base);
@@ -440,7 +457,13 @@ pub mod entries {
         let count = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
         for _ in 0..count(num_params) {
             let ExprView::ForallE { body, .. } = ty.view() else {
-                unreachable!("mkFieldParamsForCtorType: a parameter binder");
+                return Ok(crate::data::panic::unreachable_at(
+                    LArray::new(),
+                    "Lean.Compiler.LCNF.StructProjCases",
+                    "Lean.Compiler.LCNF.StructProjCases.mkFieldParamsForCtorType",
+                    31,
+                    11,
+                ));
             };
             ty = body.clone();
         }
@@ -453,7 +476,13 @@ pub mod entries {
                 ..
             } = ty.view()
             else {
-                unreachable!("mkFieldParamsForCtorType: a field binder");
+                return Ok(crate::data::panic::unreachable_at(
+                    LArray::new(),
+                    "Lean.Compiler.LCNF.StructProjCases",
+                    "Lean.Compiler.LCNF.StructProjCases.mkFieldParamsForCtorType",
+                    39,
+                    11,
+                ));
             };
             let (name, field_ty, body) = (binder_name.clone(), binder_type.clone(), body.clone());
             fields.push(crate::compiler::lcnf::compiler_m_ports::mk_param(

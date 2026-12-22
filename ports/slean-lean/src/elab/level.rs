@@ -92,18 +92,9 @@ fn elab_fold(
 ) -> LRes<Level> {
     let args = slean_init::core_data::init::prelude::syntax_get_args(&arg(stx, 1));
     let n = args.len();
-    let last = n.checked_sub(1).and_then(|i| args.get(i).cloned());
-    let last = last.unwrap_or_else(|| {
-        // `args.back!`
-        crate::data::panic::panic_with_pos(
-            lean_types::init::prelude::SyntaxApi::missing(),
-            "Init.GetElem",
-            "outOfBounds",
-            11,
-            2,
-            "index out of bounds",
-        )
-    });
+    // `args.back!`
+    let missing = lean_types::init::prelude::SyntaxApi::missing;
+    let last = crate::elab_decl::util::get_bang(&args, n.wrapping_sub(1), missing);
     let (mut lvl, mut st) = elab_level_r(&last, ctx, st)?;
     for i in (0..n.saturating_sub(1)).rev() {
         let (l, s) = elab_level_r(args.get(i).unwrap(), ctx, st)?;

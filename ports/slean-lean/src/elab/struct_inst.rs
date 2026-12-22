@@ -698,10 +698,16 @@ pub fn get_struct_sources(
             ))
             .iter()
             {
-                let src = crate::elab::term::term_elab_m::is_local_ident_q(m, stx.clone())?
-                    .get()
-                    .cloned()
-                    .expect("getStructSources: explicit sources are local variables (expandNonAtomicExplicitSources)");
+                let src = crate::elab::term::term_elab_m::is_local_ident_q(m, stx.clone())?;
+                let Some(src) = src.get().cloned() else {
+                    return crate::meta::imports::unreachable_meta(
+                        m.inner_mut(),
+                        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructSources",
+                        "Lean.Elab.StructInst",
+                        177,
+                        43,
+                    );
+                };
                 crate::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     stx.clone(),
@@ -1289,7 +1295,15 @@ pub fn normalize_field(
                     );
                 }
             }
-            _ => panic!("normalizeField: a field name or index heads the left-hand side"),
+            _ => {
+                return crate::meta::imports::unreachable_meta(
+                    m,
+                    "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField",
+                    "Lean.Elab.StructInst",
+                    479,
+                    9,
+                );
+            }
         }
     }
 }
@@ -1363,9 +1377,15 @@ pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldVie
     let stx = slean_init::core_data::init::syntax::syntax_set_arg(stx, &n(1), a1);
     let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
         field.lhs().iter().cloned().collect();
-    let (first, rest) = lhs
-        .split_first()
-        .expect("FieldView.toSyntax: the left-hand side is nonempty");
+    let Some((first, rest)) = lhs.split_first() else {
+        return crate::data::panic::unreachable_at(
+            lean_types::init::prelude::SyntaxApi::missing(),
+            "Lean.Elab.StructInst",
+            "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax",
+            349,
+            11,
+        );
+    };
     let rest: Vec<Syntax> = rest
         .iter()
         .map(|l| field_lhs_to_syntax(false, l.clone()))

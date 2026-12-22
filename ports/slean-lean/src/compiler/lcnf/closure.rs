@@ -170,7 +170,13 @@ impl Closure<'_> {
                 self.decls.push(CodeDecl::r#let(ld));
             }
         } else {
-            unreachable!("Closure.collectFVar: a variable of the scope without a declaration");
+            // (a variable of the scope without a declaration)
+            crate::compiler::unreachable_unit(
+                "Lean.Compiler.LCNF.Closure.collectFVar",
+                "Lean.Compiler.LCNF.Closure",
+                149,
+                10,
+            );
         }
         Ok(())
     }
@@ -448,7 +454,13 @@ pub mod entries {
                 push_decl(c, CodeDecl::r#let(ld));
             }
         } else {
-            unreachable!("Closure.collectFVar: a variable of the scope without a declaration");
+            // (a variable of the scope without a declaration)
+            crate::compiler::unreachable_unit(
+                "Lean.Compiler.LCNF.Closure.collectFVar",
+                "Lean.Compiler.LCNF.Closure",
+                149,
+                10,
+            );
         }
         Ok(())
     }

@@ -1482,7 +1482,15 @@ pub fn get_user_generalizing_fvar_ids(
         } else if calls::name_beq(&k, KIND_FUN_INDUCTION.get()) {
             syntax::arg(stx, 2)
         } else {
-            panic!("getUserGeneralizingFVarIds: Unexpected syntax kind {k:?}");
+            // (`missing`, which is none)
+            crate::data::panic::panic_with_pos(
+                lean_types::init::prelude::SyntaxApi::missing(),
+                "Lean.Elab.Tactic.Induction",
+                "Lean.Elab.Tactic.getUserGeneralizingFVarIds",
+                595,
+                6,
+                "getUserGeneralizingFVarIds: Unexpected syntax kind {stx.getKind}",
+            )
         };
         if syntax::is_none(&gen_stx) {
             return Ok(Vec::new());

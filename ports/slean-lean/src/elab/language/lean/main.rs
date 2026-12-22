@@ -1232,7 +1232,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
                     lean_types::lean::elab::info_tree::types::InfoState::cast_ref(&args[0]);
                 let mut msg_log = crate::lean_globals::lean::message::EMPTY.get().clone();
                 let info_tree_q = {
-                    let info_tree = crate::data::data::persistent_array::get_bang(
+                    let info_tree = crate::data::data::persistent_array::get_elem_bang(
                         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE
                             .get(),
                         info_st.trees(),
@@ -1774,7 +1774,7 @@ fn process_header_body(
         List::nil(),
         ctx,
     );
-    let first_tree = crate::data::data::persistent_array::get_bang(
+    let first_tree = crate::data::data::persistent_array::get_elem_bang(
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE.get(),
         cmd_state.info_state().trees(),
         &Nat::small(0),

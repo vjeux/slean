@@ -14,8 +14,9 @@ use lean_types::{Option as LOption, OptionApi};
 /// `graph[callee][arg]`: `None` when varying, else the caller parameter each function passes.
 type Graph = Vec<Vec<Option<Vec<Option<u64>>>>>;
 
+/// An index: one past 2^64 is past the end of every array, as this is.
 fn nat(n: &Nat) -> u64 {
-    n.to_u64().expect("a parameter index")
+    n.to_u64().unwrap_or(u64::MAX)
 }
 
 fn graph_of(info: &Info) -> Graph {

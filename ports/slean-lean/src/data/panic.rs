@@ -29,6 +29,54 @@ pub fn panic_with_pos<T: Value>(
     ))
 }
 
+/// `unreachable!` at `decl` (`module:line:col`): [`panic_with_pos`].
+pub fn unreachable_at<T: Value>(default: T, module: &str, decl: &str, line: u64, col: u64) -> T {
+    let msg = "unreachable code has been reached";
+    panic_with_pos(default, module, decl, line, col, msg)
+}
+
+/// `xs.head!` on a list: its head, or Lean's report and `default`.
+pub fn head<T: Value>(xs: &lean_types::List<T>, default: impl FnOnce() -> T) -> T {
+    use lean_types::ListApi as _;
+    match xs.iter().next() {
+        Some(x) => x.clone(),
+        None => panic_with_pos(
+            default(),
+            "Init.Data.List.BasicAux",
+            "List.head!",
+            80,
+            11,
+            "empty list",
+        ),
+    }
+}
+
+/// `outOfBounds`, what `xs[i]!` is past the end of a collection whose `GetElem?` instance comes from
+/// a decidable bound: its report, and `default`.
+pub fn out_of_bounds<T: Value>(default: T) -> T {
+    let msg = "index out of bounds";
+    panic_with_pos(default, "Init.GetElem", "outOfBounds", 18, 2, msg)
+}
+
+/// `o.get!` of `none`: Lean's report, and `default`.
+pub fn option_get_bang_none<T: Value>(default: T) -> T {
+    let (module, decl) = ("Init.Data.Option.BasicAux", "Option.get!");
+    panic_with_pos(default, module, decl, 22, 14, "value is none")
+}
+
+/// `xs[i]!`: the element, or the report compiled Lean makes (`lean_array_get_panic`) and `default`.
+pub fn elem<T: Clone>(xs: &[T], i: usize, default: impl FnOnce() -> T) -> T {
+    match xs.get(i) {
+        Some(x) => x.clone(),
+        None => crate::compiler_ir::array_get_bang_out_of_bounds(default()),
+    }
+}
+
+/// `xs.back!`.
+pub fn back<T: Clone>(xs: &[T], default: impl FnOnce() -> T) -> T {
+    elem(xs, xs.len().wrapping_sub(1), default)
+}
+
 /// `toString n` for a `Name` inside an interpolated panic message (`Name.toString n`, escaped).
 pub fn name_str(n: &lean_types::init::prelude::Name) -> String {
     slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)

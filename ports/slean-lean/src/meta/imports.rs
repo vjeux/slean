@@ -848,6 +848,23 @@ pub fn panic_meta<T>(
     crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
 }
 
+/// `unreachable!` at `decl` (`mod:line:col`) in `CoreM` or a layer above it whose default throws.
+pub fn unreachable_core<T>(decl: &str, module: &str, line: usize, col: usize) -> MetaResult<T> {
+    let text = format!("PANIC at {decl} {module}:{line}:{col}: unreachable code has been reached");
+    crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(&text))
+}
+
+/// `unreachable!` in `MetaM`: [`unreachable_core`].
+pub fn unreachable_meta<T>(
+    _m: &mut MetaM<'_>,
+    decl: &str,
+    module: &str,
+    line: usize,
+    col: usize,
+) -> MetaResult<T> {
+    unreachable_core(decl, module, line, col)
+}
+
 /// `Meta.Cache` field indices.
 pub const CACHE_INFER_TYPE: usize = 0;
 pub const CACHE_FUN_INFO: usize = 1;

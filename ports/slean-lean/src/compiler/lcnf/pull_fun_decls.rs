@@ -5,6 +5,7 @@ use crate::compiler::lcnf::basic::{
     FKey, FVarIdHashSet, IdSet, alt_update_code, code_update_alts, code_update_let, fun_decl_fvars,
     map_mono_m,
 };
+use crate::compiler_ir::array_get_bang_out_of_bounds as out_of_bounds;
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, Code, CodeView, Decl, DeclValue, DeclValueView, FunDecl, LetDecl, Param, Purity,
@@ -28,6 +29,7 @@ struct ToPull {
 }
 
 /// `ToPull.used` (`decl.collectUsed {}`), only asked which variables are in it.
+#[derive(Default)]
 struct Used {
     ids: rustc_hash::FxHashSet<FKey>,
 }
@@ -144,13 +146,42 @@ fn to_pull_attach(p: &ToPull, k: Code) -> Code {
     }
 }
 
+impl ToPull {
+    /// `ToPull`'s `Inhabited` default.
+    fn none() -> ToPull {
+        ToPull {
+            is_fun: false,
+            decl: FunDecl::from_obj(
+                crate::compiler::lcnf::basic_ports::derived::lean_compiler_lcnf_inst_inhabited_fun_decl(
+                    Purity::Pure as u8,
+                ),
+            ),
+            used: Default::default(),
+        }
+    }
+}
+
 /// `PullFunDecls.attach.visit i`: declaration `i` goes above the unvisited ones that use it.
 fn attach_visit(ps: &[ToPull], visited: &mut [bool], k: &mut Code, i: usize) {
-    if visited[i] {
+    if visited
+        .get(i)
+        .copied()
+        .unwrap_or_else(|| out_of_bounds(false))
+    {
         return;
     }
-    visited[i] = true;
-    let pi = &ps[i];
+    match visited.get_mut(i) {
+        Some(v) => *v = true,
+        None => out_of_bounds(()),
+    }
+    let none;
+    let pi = match ps.get(i) {
+        Some(p) => p,
+        None => {
+            none = out_of_bounds(ToPull::none());
+            &none
+        }
+    };
     for j in 0..ps.len() {
         if !visited[j] && ps[j].used.contains(pi.decl.fvar_id()) {
             attach_visit(ps, visited, k, j);
