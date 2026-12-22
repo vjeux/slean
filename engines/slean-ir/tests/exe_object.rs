@@ -92,7 +92,7 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
     let object = |m: &str| -> PathBuf {
         let out = objects.join(format!("{m}.o"));
         let name = slean_ir::name::Name::from_dotted(m);
-        slean_ir::exe_object::module_object(&name, &search, &out)
+        slean_ir::exe_object::module_object(&name, &search, &out, None)
             .unwrap_or_else(|e| panic!("{m}: {e}"));
         out
     };
@@ -178,6 +178,7 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     #[cfg(target_arch = "x86_64")]
@@ -247,6 +248,7 @@ fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     {
@@ -324,11 +326,17 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     let strs = dir.join("Strs.o");
-    slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted("Strs"), &search, &strs)
-        .unwrap();
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Strs"),
+        &search,
+        &strs,
+        None,
+    )
+    .unwrap();
     {
         use object::{Object, ObjectSymbol};
         let bytes = std::fs::read(&object).unwrap();
@@ -431,6 +439,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     {
@@ -539,6 +548,7 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     let exe = dir.join("tarm");
@@ -625,6 +635,7 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     if cfg!(target_arch = "x86_64") {
@@ -714,6 +725,7 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     {
@@ -806,6 +818,7 @@ fn constants_shared_without_counting_run_as_the_c_built_ones() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     let exe = dir.join("tpers");
@@ -868,8 +881,13 @@ fn an_extern_libs_c_function_is_called_from_ir_objects() {
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     let object = |m: &str| -> PathBuf {
         let out = dir.join(format!("{m}.o"));
-        slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted(m), &search, &out)
-            .unwrap_or_else(|e| panic!("{m}: {e}"));
+        slean_ir::exe_object::module_object(
+            &slean_ir::name::Name::from_dotted(m),
+            &search,
+            &out,
+            None,
+        )
+        .unwrap_or_else(|e| panic!("{m}: {e}"));
         out
     };
     let exe = dir.join("tffi");
@@ -1007,7 +1025,7 @@ fn an_executables_object_charges_no_interpreter_boxing() {
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     let name = slean_ir::name::Name::from_dotted("Tpkg.H");
     let exe = dir.join("H.exe.o");
-    slean_ir::exe_object::module_object(&name, &search, &exe).unwrap();
+    slean_ir::exe_object::module_object(&name, &search, &exe, None).unwrap();
     let env =
         slean_ir::fileenv::FileEnv::open_modules(std::slice::from_ref(&name), &search).unwrap();
     let info = env.module_infos().unwrap().pop().unwrap();
@@ -1110,10 +1128,12 @@ fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
     let search: Vec<PathBuf> = vec![lib, sysroot.join("lib").join("lean")];
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     let exe = dir.join("T.o");
+    let c = std::fs::read_to_string(dir.join(".lake/build/ir/Tpkg/T.c")).unwrap();
     slean_ir::exe_object::module_object(
         &slean_ir::name::Name::from_dotted("Tpkg.T"),
         &search,
         &exe,
+        Some(&c),
     )
     .unwrap();
     (dir, exe)
@@ -1703,8 +1723,14 @@ fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, Str
     ];
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     let (obj, exe) = (dir.join("Main.o"), dir.join("tmain"));
-    slean_ir::exe_object::module_object(&slean_ir::name::Name::from_dotted("Main"), &search, &obj)
-        .unwrap();
+    let c = std::fs::read_to_string(build.join("ir").join("Main.c")).unwrap();
+    slean_ir::exe_object::module_object(
+        &slean_ir::name::Name::from_dotted("Main"),
+        &search,
+        &obj,
+        Some(&c),
+    )
+    .unwrap();
     run(Command::new(sysroot.join("bin").join("leanc"))
         .arg("-o")
         .arg(&exe)
@@ -1716,6 +1742,193 @@ fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, Str
     ];
     let _ = std::fs::remove_dir_all(&dir);
     outcomes
+}
+
+/// spec 015 FR82: an executable runs a module's `builtin_initialize` and `initialize` declarations and
+/// computes its constants in the order they were written, as Lean's C does: both kinds in turn, by
+/// name or not; those one macro makes, in the order it makes them, and those another puts in an
+/// order they are not written in; declarations marked `[init]` after them, in another order; the
+/// constants among them, which trace when they are computed, or read a reference unsafely; and the
+/// declarations of a module file, which only its private part has places for. Every
+/// `builtin_initialize` ran first (the first program printed 11), then the constants, by name.
+#[test]
+fn initializers_run_in_the_order_they_are_written() {
+    let turns = "builtin_initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+                 initialize r.modify (· + 1)\n\
+                 builtin_initialize r.modify (· * 10)\n";
+    let main = |shown: &str| format!("def main : IO Unit := do IO.println s!\"{shown}\"\n");
+    let cases = [
+        ("turns", turns.to_string() + &main("{← r.get}"), "20"),
+        (
+            "needed",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             builtin_initialize r.modify (· * 10)\n\
+             initialize r.modify (· + 1)\n\
+             builtin_initialize b : Nat ← do r.modify (· * 2); r.get\n\
+             initialize c : UInt8 ← do r.modify (· + 3); return (← r.get).toUInt8\n"
+                .to_string()
+                + &main("{← r.get} {b} {c}"),
+            "25 22 25",
+        ),
+        (
+            "macros",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             macro \"both \" : command => `(initialize r.modify (· + 1)\n\
+             \x20 builtin_initialize r.modify (· * 10)\n\
+             \x20 initialize r.modify (· + 1))\n\
+             both\n\
+             macro \"swap \" a:command b:command : command => return ⟨Lean.mkNullNode #[b.raw, a.raw]⟩\n\
+             swap\n\
+             initialize r.modify (· + 4)\n\
+             builtin_initialize r.modify (· * 2)\n"
+                .to_string()
+                + &main("{← r.get}"),
+            "46",
+        ),
+        (
+            "marked",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             def one : IO Unit := r.modify (· + 1)\n\
+             def two : IO Unit := r.modify (· * 10)\n\
+             attribute [init] two\n\
+             attribute [init] one\n"
+                .to_string()
+                + &main("{← r.get}"),
+            "20",
+        ),
+        (
+            "constants",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             unsafe def readNow (n : Nat) : Nat := unsafeBaseIO (r.modifyGet fun x => (x + n, x))\n\
+             @[implemented_by readNow, noinline] opaque now : Nat → Nat\n\
+             @[noinline] def say (s : String) (n : Nat) : Nat := dbgTrace s fun _ => n\n\
+             def z : Nat := say \"z\" (now 0)\n\
+             initialize r.set 5\n\
+             def a : Nat := say \"a\" (now 1)\n\
+             builtin_initialize r.set 7\n\
+             def m : Nat := say \"m\" (now 2)\n"
+                .to_string()
+                + &main("{z} {a} {m}"),
+            "1 6 9",
+        ),
+        (
+            "modulefile",
+            format!("module\n{turns}public {}", main("{← r.get}")),
+            "20",
+        ),
+        // (a closed term of an `initialize`, read as it runs, not before the reference is made)
+        (
+            "closedterm",
+            "initialize r : IO.Ref Nat ← IO.mkRef 1\n\
+             def c : Nat := unsafe unsafeBaseIO r.get\n\
+             initialize r.modify (· * 10)\n\
+             initialize r.modify (· + 1000 * c)\n"
+                .to_string()
+                + &main("{← r.get}"),
+            "1010",
+        ),
+        // (a closed term of a function specialized for an `initialize`, which panics: it is never used)
+        (
+            "specialized",
+            "@[specialize] def each (f : Nat → IO Unit) : List Nat → IO Unit\n\
+             \x20 | [] => pure ()\n\
+             \x20 | x :: xs => do f x; each f xs\n\
+             @[noinline] def boom (n : Nat) : Nat := if n > 0 then panic! \"boom\" else 1\n\
+             initialize each (fun x => if x > 100 then IO.println (toString (boom 5))\n\
+             \x20 else IO.println \"small\") [1, 2]\n"
+                .to_string()
+                + &main("main"),
+            "small\nsmall\nmain",
+        ),
+    ];
+    for (tag, src, shown) in cases {
+        let [want, got] = reference_and_ir_outcomes(tag, &src);
+        assert_eq!(
+            want.1,
+            format!("{shown}\n"),
+            "{tag}, the reference program: {want:?}"
+        );
+        assert_eq!(got, want, "{tag}");
+    }
+}
+
+/// spec 015 FR82: a module whose files do not say in which order its initializers were compiled (an
+/// attribute applied to `late` registers it, at `late` or any time after it) is refused without its C,
+/// naming the two.
+#[test]
+fn an_order_a_modules_files_leave_open_is_refused() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-order-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("Late.lean"),
+        "import Lean.Parser.Term\nopen Lean Parser\n\
+         def late : Parser := leading_parser \"⊢⊢ \" >> termParser\n\
+         initialize IO.println \"first\"\n\
+         attribute [builtin_term_parser] late\n",
+    )
+    .unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .args(["-o", "Late.olean", "Late.lean"])
+        .current_dir(&dir)
+        .env_remove("LEAN_PATH"));
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let late = slean_ir::name::Name::from_dotted("Late");
+    let e =
+        slean_ir::exe_object::module_object(&late, &search, &dir.join("Late.o"), None).unwrap_err();
+    assert!(
+        e.contains("`late._regBuiltin.late_1`") && e.contains("have different attributes"),
+        "{e}"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 015 FR82: a module's initializer runs what the one in its C runs, in its order, whether it is
+/// called with `builtin` or without, as `lean --load-dynlib` calls it: Lean's C never asks
+/// (`EmitC.emitDeclInit`). Without, the `builtin_initialize` declarations were left out.
+#[test]
+fn a_modules_initializer_runs_as_the_one_in_its_c() {
+    let (dir, obj) = module_object_of(
+        "builtin-init",
+        "builtin_initialize Tpkg.table : IO.Ref Nat ← do\n  IO.println \"builtin\"\n  IO.mkRef 7\n\n\
+         initialize Tpkg.other : IO.Ref Nat ← do\n  IO.println \"always\"\n  IO.mkRef 5\n\n\
+         builtin_initialize IO.println \"builtin, no constant\"\n\n\
+         initialize IO.println s!\"last {← Tpkg.other.get}\"\n",
+    );
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let driver = dir.join("driver.c");
+    std::fs::write(
+        &driver,
+        "#include <lean/lean.h>\n\
+         void lean_initialize_runtime_module(void);\n\
+         lean_object * initialize_tpkg_Tpkg_T(uint8_t builtin);\n\
+         int main(int argc, char ** argv) {\n  \
+           lean_initialize_runtime_module();\n  \
+           lean_object * r = initialize_tpkg_Tpkg_T(argc > 1);\n  \
+           int failed = !lean_io_result_is_ok(r);\n  \
+           lean_dec_ref(r);\n  \
+           return failed;\n}\n",
+    )
+    .unwrap();
+    let c = dir.join(".lake/build/ir/Tpkg/T.c");
+    let [reference, ir] = [("reference", &c), ("ir", &obj)].map(|(name, module)| {
+        let exe = dir.join(name);
+        run(Command::new(sysroot.join("bin").join("leanc"))
+            .arg("-o")
+            .arg(&exe)
+            .arg(module)
+            .arg(&driver));
+        [outcome(&exe, &[]), outcome(&exe, &["builtin"])]
+    });
+    let said = "builtin\nalways\nbuiltin, no constant\nlast 5\n";
+    assert_eq!(
+        reference,
+        [(); 2].map(|()| (Some(0), said.to_string(), String::new()))
+    );
+    assert_eq!(ir, reference);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Ten branches, so that a function holding them is not inlined away.
@@ -2084,6 +2297,7 @@ fn calls_a_loop_does_not_reach_never_run() {
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     let exe = dir.join("treach");
@@ -2214,6 +2428,7 @@ def main (args : List String) : IO Unit := do
         &slean_ir::name::Name::from_dotted("Main"),
         &search,
         &object,
+        None,
     )
     .unwrap();
     let exe = dir.join("tstate");
@@ -2293,6 +2508,7 @@ fn two_module_outcomes(
             &slean_ir::name::Name::from_dotted(m),
             &search,
             &object,
+            None,
         )
         .unwrap();
         link.arg(&object);

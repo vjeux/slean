@@ -14,6 +14,7 @@ use slean_olean::{Image, ModuleData, Ptr};
 use crate::abi::{self, Obj};
 use crate::code::{Code, FnId, FxMap, compile, intern, name_of};
 use crate::decode::{Decoder, View};
+use crate::init_order::{Init, Places, entry_place};
 use crate::interp::{Env, register_env, type_returns_uint32};
 use crate::load::{FileObj, find_module_file};
 use crate::name::{Comp, Name, package_symbol_prefix};
@@ -399,20 +400,44 @@ impl Module {
     }
 
     fn read_attrs(&self) -> Result<Attrs, String> {
+        // (what the file is just before it is read)
+        let file = match &self.olean {
+            Olean::Path(p) => Some((p.clone(), file_id(p))),
+            _ => None,
+        };
+        let mut attrs = self.with_olean(false, Self::attrs_in)?.unwrap_or_default();
+        attrs.file = file;
+        Ok(attrs)
+    }
+
+    /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
+    /// last, which holds what a module of the module system does not export too. `None` without an
+    /// `.olean`.
+    fn with_olean<T>(
+        &self,
+        whole: bool,
+        k: impl FnOnce(&Md<'_>) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
         let opened;
-        let mut file = None;
         let o = match &self.olean {
-            Olean::Missing => return Ok(Attrs::default()),
+            Olean::Missing => return Ok(None),
             Olean::Open(img) => img,
             Olean::Path(p) => {
-                file = Some((p.clone(), file_id(p)));
-                opened = Image::open_chain(&[p]).map_err(err(p))?;
+                opened = if whole {
+                    Image::open_module(p)
+                } else {
+                    Image::open_chain(&[p])
+                }
+                .map_err(err(p))?;
                 &opened
             }
             Olean::Pack(src, row) => {
-                let part = src
-                    .olean_part(*row)
-                    .ok_or_else(|| format!("{}: no data part", self.name))?;
+                let part = if whole {
+                    src.whole_part(*row)
+                } else {
+                    src.olean_part(*row)
+                }
+                .ok_or_else(|| format!("{}: no data part", self.name))?;
                 let (tt, values) = src.views()?;
                 let md = Md::Pack(
                     PackObj {
@@ -423,14 +448,29 @@ impl Module {
                     },
                     part,
                 );
-                return Self::attrs_in(&md);
+                return k(&md).map(Some);
             }
         };
         let m = &self.name;
         let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
-        let mut a = Self::attrs_in(&Md::File(o, &omd))?;
-        a.file = file;
-        Ok(a)
+        k(&Md::File(o, &omd)).map(Some)
+    }
+
+    /// Where the module's declarations start in its source (`Lean.declRangeExt`). An error when some were
+    /// compiled after the module (`compiler.postponeCompile`): each after what it calls, wherever that
+    /// starts.
+    fn starts(&self) -> Result<Places, String> {
+        let mut dec = Decoder::new();
+        let read = self.with_olean(true, |md| {
+            let later = md.entries("Lean.Compiler.LCNF.postponedCompileDeclsExt")?;
+            if !later.is_empty() {
+                return Err("its declarations were compiled in another order".to_string());
+            }
+            let entries = md.entries("Lean.declRangeExt")?.into_iter();
+            let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
+            entries.map(|at| md.obj(at, &mut place)?).collect()
+        })?;
+        Ok(read.unwrap_or_default())
     }
 
     /// The attributes in the module data `md` (its `.olean`'s).
@@ -467,8 +507,8 @@ pub struct ModuleInfo {
     pub imports: Vec<(Name, bool, Option<String>)>,
     /// The module's IR declarations, sorted by name.
     pub decls: Vec<Name>,
-    /// `[builtin_init]` then `[init]` pairs, in attribute order, and whether they are `[builtin_init]`.
-    pub inits: Vec<(Name, Name, bool)>,
+    /// Its `[builtin_init]` then its `[init]` declarations, each kind in its attribute's order.
+    pub inits: Vec<Init>,
     pub meta: FxSet<Name>,
     /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
     pub uses_lean: bool,
@@ -1153,6 +1193,11 @@ impl crate::jit::JitEnv for FileEnv {
         };
         self.decoded.write().unwrap().insert(f.clone(), d.clone());
         d
+    }
+
+    fn places(&self, m: &Name) -> Result<Places, String> {
+        let module = self.mods.iter().find(|x| x.name == *m);
+        module.map_or_else(|| Ok(Places::default()), Module::starts)
     }
 }
 

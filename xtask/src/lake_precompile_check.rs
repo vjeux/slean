@@ -26,7 +26,9 @@ pub const USAGE: &str = "  lake-precompile-check [--slean BIN] [--reference LAKE
       First, packages of its own: a module-system library precompiling a `@[builtin_term_parser]`
       and a module whose quotations use its syntax, and a precompiled library importing a
       dependency whose meta section registers a linter over `withSetOptionIn` (Batteries' under
-      Aesop), must build with both lakes. BIN is a slean toolchain's lake (default
+      Aesop), must build with both lakes; a precompiled library mixing `builtin_initialize` and
+      `initialize` must give both the same values: in an importer, in an executable, and loaded with
+      `lean --load-dynlib` and `--plugin`. BIN is a slean toolchain's lake (default
       target/slean-toolchain/bin/lake), LAKE Lean's (default $LEAN_SYSROOT/bin/lake), DIR Lean's
       source tree (default target/lean4).
 ";
@@ -173,6 +175,88 @@ const META_LINTER: &[(&str, &str)] = &[
     ),
 ];
 
+/// spec 015 FR82: a precompiled library (`P`) whose modules mix `builtin_initialize` and
+/// `initialize`, one of them (`M`) a module file that does so in both phases, its importer (`U`)
+/// and a program with it (`main`). (`moreLinkArgs`: a shared library is made of it.) In `Late`, a program too, an attribute is applied after an
+/// `initialize` that asks whether it was, which only the module's C says; it is a precompiled library's
+/// module too (`Q`), with an importer (`V`).
+const INIT_ORDER: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"o\"\ndefaultTargets = [\"U\", \"V\", \"main\", \"late\", \"P\"]\n\n[[lean_lib]]\nname = \"P\"\nroots = [\"P\", \"P2\", \"M\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\ndefaultFacets = [\"shared\"]\n\n[[lean_lib]]\nname = \"Q\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_lib]]\nname = \"V\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n\n[[lean_exe]]\nname = \"late\"\nroot = \"Late\"\n",
+    ),
+    (
+        "P.lean",
+        "initialize r : IO.Ref Nat ← IO.mkRef 1\nbuiltin_initialize r.modify (· * 10)\ninitialize r.modify (· + 1)\nbuiltin_initialize twice : Nat ← return 2 * (← r.get)\nprivate builtin_initialize hidden : IO.Ref Nat ← IO.mkRef 1\ninitialize hidden.modify (· + 1)\nbuiltin_initialize hidden.modify (· * 10)\ndef shown : IO Nat := hidden.get\ndef data : List Nat := [1, 2]\n",
+    ),
+    (
+        "P2.lean",
+        "import P\ninitialize r.modify (· + 3)\nbuiltin_initialize r.modify (· * 2)\ninitialize last : Nat ← r.get\n",
+    ),
+    (
+        "M.lean",
+        "module\npublic initialize m : IO.Ref Nat ← IO.mkRef 1\nbuiltin_initialize m.modify (· * 10)\ninitialize m.modify (· + 1)\npublic meta initialize mm : IO.Ref Nat ← IO.mkRef 2\nmeta builtin_initialize mm.modify (· * 10)\nmeta initialize mm.modify (· + 1)\ndef one : IO Unit := m.modify (· + 1)\ndef two : IO Unit := m.modify (· * 10)\nattribute [init] two\nattribute [init] one\npublic initialize marked : Nat ← m.get\n",
+    ),
+    (
+        "U.lean",
+        "import P2\nimport M\n#eval return (← r.get, twice, ← shown, last, data)\n#eval return (← m.get, marked, ← mm.get)\n",
+    ),
+    (
+        "Main.lean",
+        "import P2\nimport M\ndef main : IO Unit := do IO.println s!\"{← r.get} {twice} {← shown} {last} {← m.get} {marked} {data}\"\n",
+    ),
+    (LATE.0, LATE.1),
+    ("Q.lean", LATE.1),
+    ("V.lean", "import Q\n#eval (before, after)\n"),
+];
+
+const LATE: (&str, &str) = (
+    "Late.lean",
+    "import Lean.Parser.Term\nopen Lean Parser\ndef late : Parser := leading_parser \"⊢⊢ \" >> termParser\ndef known : IO Bool := return (((← builtinTokenTable.get).find? \"⊢⊢\").isSome)\ninitialize before : Nat ← return (← known).toNat\nattribute [builtin_term_parser] late\ninitialize after : Nat ← return (← known).toNat\ndef main : IO Unit := IO.println s!\"{before} {after}\"\n",
+);
+
+/// What [`INIT_ORDER`]'s package, built by `lake` in `dir`, computes: in the importer, in its two
+/// programs, and in a `lean` that loads the library's shared library (`dynlib`) either way.
+fn initializers(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
+    build_package(dir, INIT_ORDER, ".", lake, env)?;
+    let build = dir.join(".lake/build");
+    let mut seen = Vec::new();
+    // (the importers' messages, replayed)
+    let again = run_in(dir, lake, &["build", "U", "V"], env)?;
+    seen.extend(messages(&again.out, dir));
+    for exe in ["main", "late"] {
+        let o = run_in(dir, &build.join("bin").join(exe), &[], &[])?;
+        seen.push(format!(
+            "{exe}: exit {}, {}{}",
+            o.code,
+            o.out.trim(),
+            o.err.trim()
+        ));
+    }
+    let mut libs = Vec::new();
+    shared_libraries(&build, &mut libs);
+    // (the library's; stock Lake also makes one for each of its modules)
+    let whole = libs.iter().find(|l| {
+        l.file_name()
+            .is_some_and(|n| n.to_string_lossy().contains("libo_P."))
+    });
+    let whole = whole.ok_or("no shared library of `P`")?.to_string_lossy();
+    let path = build.join("lib/lean");
+    let mut env = env.to_vec();
+    env.push(("LEAN_PATH", &path));
+    for flag in ["--load-dynlib", "--plugin"] {
+        let lean = lake.with_file_name("lean");
+        let o = run_in(dir, &lean, &[&format!("{flag}={whole}"), "U.lean"], &env)?;
+        seen.push(format!(
+            "{flag}: exit {}, {}{}",
+            o.code,
+            o.out.trim(),
+            o.err.trim()
+        ));
+    }
+    Ok(seen)
+}
+
 /// `files` written under `dir` and the package at `dir/build` built by `lake` (`env` its
 /// environment), with caches of its own: its output when the build fails.
 fn build_package(
@@ -295,6 +379,21 @@ pub fn run(args: &Args) -> Result<(), String> {
     };
     println!(" 0. precompiling on, off   {wrong}");
     failures.extend(turns);
+    // spec 015 FR82: the order of `builtin_initialize` and `initialize`, with each lake.
+    let slean_env = [("LEAN_SYSROOT", sysroot.as_path())];
+    let mine = initializers(&scratch.join("initorder-slean"), &lake, &slean_env);
+    let lean = initializers(&scratch.join("initorder-lean"), &reference, &[]);
+    let same = mine.is_ok() && mine == lean;
+    println!(
+        " 0. initializers' order    {}",
+        match &lean {
+            Ok(seen) if same => format!("as Lean's ({})", seen.join("; ")),
+            _ => "DIFFERENT".to_string(),
+        }
+    );
+    if !same {
+        failures.push(format!("initializers' order:\n{mine:?}\nLean's:\n{lean:?}"));
+    }
     let lean_src = args
         .value("lean-src")
         .map(PathBuf::from)

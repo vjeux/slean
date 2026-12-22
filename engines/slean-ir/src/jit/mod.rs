@@ -93,6 +93,13 @@ pub trait JitEnv: Env + Send + Sync {
         true
     }
 
+    /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
+    /// environment that reads no modules.
+    fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
+        let _ = m;
+        Ok(Default::default())
+    }
+
     /// The address of native code compiled just in time earlier for the declaration `f` has
     /// here (its C signature), if any.
     fn jitted(&self, f: &Name) -> Option<usize> {
