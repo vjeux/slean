@@ -1001,12 +1001,13 @@ impl FileEnv {
         Ok(())
     }
 
-    /// The module and `Decl` object of the declaration `f`, found by its name's hash: the last
-    /// module loaded that declares it.
+    /// The module and `Decl` object of the declaration `f`, found by its name's hash: the first
+    /// module loaded that declares it, as Lean's environment has it (`const2ModIdx`), and what that
+    /// module declares last (`IR.addDecl` replacing a declaration's IR).
     fn find(&self, f: &Name) -> Option<(usize, At)> {
         let h = f.lean_hash();
         let start = self.by_hash.partition_point(|e| e.0 < h);
-        self.by_hash[start..]
+        let mut found = self.by_hash[start..]
             .iter()
             .take_while(|e| e.0 == h)
             .filter_map(|&(_, m, k)| {
@@ -1017,8 +1018,41 @@ impl FileEnv {
                     .with(p, |o| o.field(0).is_ok_and(|n| name_obj_is(n, f)))
                     .ok()?;
                 is.then_some((m as usize, p))
-            })
+            });
+        let first = found.next()?;
+        found
+            .take_while(|(m, _)| *m == first.0)
             .last()
+            .or(Some(first))
+    }
+
+    /// The names that more than one module declares, each with the modules (spec 015 FR81). Each module
+    /// means one of them by such a name, and this environment knows one declaration of a name.
+    pub fn declared_twice(&self) -> Result<Vec<(Name, Vec<Name>)>, String> {
+        let mut dec = Decoder::new();
+        let mut out = Vec::new();
+        for same_hash in self.by_hash.chunk_by(|a, b| a.0 == b.0) {
+            if same_hash.iter().all(|e| e.1 == same_hash[0].1) {
+                continue;
+            }
+            let mut names: Vec<(Name, Vec<Name>)> = Vec::new();
+            for &(_, m, k) in same_hash {
+                let md = &self.mods[m as usize];
+                let n = md
+                    .img
+                    .with(md.decls[k as usize], |o| {
+                        o.field(0).and_then(|n| dec.name(n))
+                    })?
+                    .map_err(|e| format!("{}: {e}", md.name))?;
+                match names.iter_mut().find(|(f, _)| *f == n) {
+                    Some((_, by)) if by.last() == Some(&md.name) => {}
+                    Some((_, by)) => by.push(md.name.clone()),
+                    None => names.push((n, vec![md.name.clone()])),
+                }
+            }
+            out.extend(names.into_iter().filter(|(_, by)| by.len() > 1));
+        }
+        Ok(out)
     }
 
     /// The module declaring `f`, if `f` is known.
@@ -1043,11 +1077,11 @@ impl FileEnv {
         for m in &self.mods {
             names.push(m.decl_names(&mut dec)?);
         }
-        // A name declared by two modules is the last one's, as [`FileEnv::find`] finds it.
+        // A name declared by two modules is the first one's, as [`FileEnv::find`] finds it.
         let mut owner: FxMap<&Name, usize> = FxMap::default();
         for (i, ns) in names.iter().enumerate() {
             for n in ns {
-                owner.insert(n, i);
+                owner.entry(n).or_insert(i);
             }
         }
         let owned: Vec<Vec<Name>> = names
@@ -1098,7 +1132,7 @@ impl FileEnv {
                 .decl_names(&mut dec)?
                 .into_iter()
                 .filter(|n| all || exports.contains_key(n))
-                // A name declared by two modules is the last one's, as `find` finds it.
+                // A name declared by two modules is the first one's, as `find` finds it.
                 .filter(|n| self.find(n).is_some_and(|(j, _)| j == i))
                 .collect();
             info.decls = sorted_decls(ds);
@@ -1169,6 +1203,11 @@ impl FileEnv {
         let _ = env.reg.set(i);
         let _ = env.me.set(Arc::downgrade(&env));
         env
+    }
+
+    /// The module that declares `f`, if `f` is known.
+    pub fn declared_by(&self, f: &Name) -> Option<&Name> {
+        self.module_of(f).map(|m| &m.name)
     }
 
     /// The package of the module defining `f`, if `f` is known.

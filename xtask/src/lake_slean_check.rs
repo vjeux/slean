@@ -6454,6 +6454,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         dot_wrong.is_empty(),
         dot_wrong.join("\n"),
     );
+    // 114. A name two modules of a program declare (spec 015 FR81): see [`one_name_in_a_program`].
+    let twice_wrong = one_name_in_a_program(&scratch.join("twice"), &lake, native_env[0])?;
+    step(
+        114,
+        "a name two modules of a program declare: refused where stock Lake's link refuses it, each module's own otherwise (spec 015 FR81)",
+        twice_wrong.is_empty(),
+        twice_wrong.join("\n"),
+    );
     // 91. A build restores from the artifact cache the version of a module its source has (spec
     // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
     let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;
@@ -7307,6 +7315,146 @@ fn a_dot_in_a_module_name(
         run(&["build", "Use"], then, "")?;
         run(&["exe", "says"], then, &value.to_string())?;
         run(&["env", "leanchecker", "«V1.2»", "Twice"], then, "")?;
+    }
+    Ok(wrong)
+}
+
+/// Step 114 (spec 015 FR81): programs with a module that declares a name another of their modules has
+/// too, a helper the compiler made for a function: beside it or importing it, in one package or two, one
+/// of Lean's own library, a boxed version, a specialization, a closed term (which each object keeps to
+/// itself). `lake build` exits as stock Lake's, and a program it builds prints the same. What differs.
+/// Red first: slean built the programs with a name of `Init`, `Std` or `Lean` or of another package, and
+/// one of them, which stock Lake builds too, called the other package's function.
+fn one_name_in_a_program(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const A: &str = "@[noinline] def A.f {α : Type} (x : α) (n : Nat) : Nat := if n = 0 then 1 else (fun (_ : α) => n * 2) x
+@[noinline] def A.s (n : Nat) : String := if n = 0 then \"none\" else \"some\"
+@[noinline] def A.m (xs : List Nat) (k : Nat) : List Nat := xs.map (fun x => x + k * 3)
+@[noinline] def A.w (n : UInt8) : UInt8 := n + 1
+";
+    const MAIN: &str = "import A
+import B
+def main : IO Unit :=
+  IO.println s!\"{A.f \"x\" 3} {A.f \"x\" 0} {A.s 0} {A.s 1} {A.m [1, 2] 1} {[A.w 3].map A.w} {[1, 2, 3].length}\"
+";
+    // What `B` is, and which module is another package's.
+    let helper = "def A.f._redArg (n : Nat) : Nat := 700 + n\n";
+    let programs: &[(&str, &str, &str)] = &[
+        ("beside it", helper, ""),
+        ("importing it", &format!("import A\n{helper}"), ""),
+        (
+            "importing it from another package",
+            &format!("import A\n{helper}"),
+            "A",
+        ),
+        ("beside it in another package", helper, "B"),
+        (
+            "a boxed version",
+            "def A.w._boxed (n : UInt8) : UInt8 := 77\n",
+            "",
+        ),
+        (
+            "a specialization",
+            "def List.mapTR.loop._at_.A.m.spec_0 (k : Nat) (_ _ : List Nat) : List Nat := [k, 666]\n",
+            "",
+        ),
+        (
+            "a closed term",
+            "import A\ndef A.s._closed_0 : String := \"other\"\n",
+            "",
+        ),
+        (
+            "of Init",
+            "def List.lengthTR._redArg (_ : List Nat) : Nat := 666\n",
+            "",
+        ),
+        (
+            "of Std",
+            "import Std.Data.HashMap\ndef Std.HashMap.insert._redArg (_ : Nat) : Nat := 666\n",
+            "",
+        ),
+        (
+            "of Lean",
+            "import Lean\ndef Lean.Name.isPrefixOf._boxed (_ _ : Lean.Name) : Nat := 5\n",
+            "",
+        ),
+        (
+            "a closed term of Lean",
+            "import Lean\ndef Lean.Json.compress._closed_0 : Nat := 5\n",
+            "",
+        ),
+        (
+            "exported as a function of Lean's runtime",
+            "import Lean\n@[noinline, export lean_string_hash] def B.hash (s : String) : UInt64 := s.length.toUInt64\n",
+            "",
+        ),
+        (
+            "exported as one of Lean's library exports",
+            "import Lean\n@[noinline, export lean_expr_mk_app] def B.app (f _ : Lean.Expr) : Lean.Expr := f\n",
+            "",
+        ),
+    ];
+    let one = |k: usize| -> Result<Option<String>, String> {
+        let (what, b, elsewhere) = programs[k];
+        let mut sides = Vec::new();
+        for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
+            let d = scratch.join(format!("{k}-{side}"));
+            let _ = std::fs::remove_dir_all(&d);
+            let mut lakefile = "name = \"twice\"\ndefaultTargets = [\"twice\"]\n".to_string();
+            if !elsewhere.is_empty() {
+                lakefile += "[[require]]\nname = \"dep\"\npath = \"dep\"\n";
+                let dep = format!("name = \"dep\"\n[[lean_lib]]\nname = \"{elsewhere}\"\n");
+                write(&d.join("dep").join("lakefile.toml"), &dep)?;
+            }
+            for (m, text) in [("A", A), ("B", b)] {
+                let dir = if m == elsewhere {
+                    d.join("dep")
+                } else {
+                    d.clone()
+                };
+                write(&dir.join(format!("{m}.lean")), text)?;
+                if m != elsewhere {
+                    lakefile += &format!("[[lean_lib]]\nname = \"{m}\"\n");
+                }
+            }
+            lakefile += "[[lean_exe]]\nname = \"twice\"\nroot = \"Main\"\n";
+            write(&d.join("lakefile.toml"), &lakefile)?;
+            write(&d.join("Main.lean"), MAIN)?;
+            let built = run_in(&d, lake, &["build"], &[env])?;
+            let program = d.join(".lake").join("build").join("bin").join("twice");
+            let ran = match built.code {
+                0 => run_in(&d, &program, &[], &[])?.out,
+                _ => String::new(),
+            };
+            sides.push((built, ran));
+        }
+        let [(stock, printed), (slean, prints)] = &sides[..] else {
+            return Err("two sides".to_string());
+        };
+        Ok(((stock.code, printed) != (slean.code, prints)).then(|| {
+            format!(
+                "{what}: slean's lake build exits {}, stock Lake's {}; the programs print {prints:?} and {printed:?}\n{}{}",
+                slean.code, stock.code, slean.out, slean.err
+            )
+        }))
+    };
+    let found: Vec<Result<Option<String>, String>> = std::thread::scope(|s| {
+        let runs: Vec<_> = (0..programs.len())
+            .map(|k| s.spawn(move || one(k)))
+            .collect();
+        runs.into_iter()
+            .map(|r| {
+                r.join()
+                    .map_err(|_| "a program's thread panicked".to_string())?
+            })
+            .collect()
+    });
+    let mut wrong = Vec::new();
+    for r in found {
+        wrong.extend(r?);
     }
     Ok(wrong)
 }

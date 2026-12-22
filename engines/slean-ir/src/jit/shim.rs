@@ -71,6 +71,38 @@ fn symbol(env: &FileEnv, f: &Name) -> String {
     env.export_name(f).unwrap_or_else(|| env.symbol_stem(f))
 }
 
+/// spec 015 FR81: the functions of the toolchain's modules that a program imports (the modules whose
+/// initializers its objects need, `undefined`) and that its own objects define too, under the same
+/// symbol (one of `defined`): each symbol with the toolchain's module. A link with Lean's static
+/// libraries fails on them; one with the shared library would take the program's for both. (Not a closed
+/// term, which each object keeps to itself.)
+pub fn defined_twice<'a>(
+    undefined: &[String],
+    defined: impl Iterator<Item = &'a String>,
+    search_path: &[PathBuf],
+) -> Result<Vec<(String, Name)>, String> {
+    let own: BTreeSet<(&String, Name)> = defined
+        .filter_map(|s| Some((s, s.strip_prefix("l_").and_then(Name::demangle)?)))
+        .collect();
+    let roots = imported_modules(undefined, search_path);
+    if own.is_empty() || roots.is_empty() {
+        return Ok(Vec::new());
+    }
+    let env = FileEnv::open_modules(&roots, search_path)?;
+    let mut twice = Vec::new();
+    for (s, f) in own {
+        if let Some(d) = JitEnv::signature(&env, &f)
+            && d.ext().is_none()
+            && !crate::jit::aot::is_closed_term(&f)
+            && symbol(&env, &f) == *s
+            && let Some(m) = env.declared_by(&f)
+        {
+            twice.push((s.clone(), m.clone()));
+        }
+    }
+    Ok(twice)
+}
+
 /// The declarations of `env` defining the symbols `wanted` (but those of `whole`, the
 /// declarations of the modules compiled whole), closed over the callees — theirs and those of
 /// `whole` — that neither `whole` nor this process (`has`) has. Externs, the runtime's, are
