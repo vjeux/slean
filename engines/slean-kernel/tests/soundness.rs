@@ -2543,7 +2543,10 @@ fn a_query_checks_each_shared_subterm_once() {
     let loading = Loading::new(NoLoader);
     let mut w: Worker<'_, false, false, NoLoader> =
         Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
-    w.set_limits(Some(100_000), None);
+    w.set_limits(slean_kernel::nbe::Limits {
+        steps: Some(100_000),
+        ..Default::default()
+    });
     let r = w.query(Query::Check, |_| QueryTerms {
         locals: vec![],
         args: vec![t40],
