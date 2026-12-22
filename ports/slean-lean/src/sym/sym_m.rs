@@ -781,7 +781,7 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
         empty(),
         empty(),
         empty(),
-        crate::sym::sym_store::new_sym_cache_token(),
+        empty(),
         empty(),
         empty(),
         empty(),

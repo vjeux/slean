@@ -118,20 +118,18 @@ fn is_congr_to_prev_split(g: &mut GoalM<'_>, c: &Expr) -> Res<bool> {
     if !matches!(c.view(), ExprView::App { .. }) {
         return Ok(false);
     }
-    let goal = crate::grind::handles::get_goal(g);
-    let resolved =
+    let resolved = g.with_state(|goal| {
         lean_types::lean::data::persistent_hash_set::PersistentHashSet::<ExprPtr>::cast_ref(
             goal.to_goal_state().split().resolved(),
         )
-        .clone();
-    let found = slean_rt::containers::PersistentHashSetExt::fold(&resolved, false, |flag, k| {
-        flag || {
-            let c2 = k.expr().clone();
-            matches!(c2.view(), ExprView::App { .. })
-                && crate::grind::goal_types::entry_goal_is_congruent(&goal, c.clone(), c2)
-        }
+        .clone()
     });
-    Ok(found)
+    Ok(crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        slean_rt::containers::PersistentHashSetExt::fold(&resolved, false, |flag, k| {
+            let c2 = k.expr();
+            flag || matches!(c2.view(), ExprView::App { .. }) && eg.is_congruent(c, c2)
+        })
+    }))
 }
 
 /// `checkDefaultSplitStatus e` (private).

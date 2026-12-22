@@ -17,7 +17,7 @@ pub struct Params {
         crate::Option<lean_obj::LArray<crate::lean::meta::tactic::grind::types::AnchorRef>>,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Grind.Result")]
+#[lean_obj::lean_struct("Lean.Meta.Grind.Result", carries)]
 pub struct Result {
     #[lean("failure?")]
     failure_q: crate::Option<crate::lean::meta::tactic::grind::types::Goal>,

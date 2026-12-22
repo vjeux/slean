@@ -376,12 +376,9 @@ pub fn assign_unassigned_level_mvars(
                 ),
             )),
         };
-        let apps: Option<Vec<Expr>> = crate::grind::egraph_store::app_map_exprs(
-            g,
-            &lean_types::lean::head_index::HeadIndex::r#const(decl_name),
-        )
-        .filter(|v| !v.is_empty());
-        if let Some(apps) = apps {
+        let head = lean_types::lean::head_index::HeadIndex::r#const(decl_name);
+        let apps = crate::grind::egraph_store::app_map_exprs(g, &head);
+        if !apps.is_empty() {
             let mut set = lean_types::lean_std::data::hash_set::basic::HashSet::<Expr>::empty();
             for a in apps.iter() {
                 set = set.insert(crate::data::vocab::expr::get_app_fn(a));
