@@ -608,6 +608,17 @@ pub(crate) fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Res
     Ok(())
 }
 
+/// `cargo xtask submit` and `cargo xtask lander`.
+pub const USAGE: &str = "  submit [--no-check] [--status]
+      Hands HEAD's commits to the lander (spec 004 FR19), as land/<SLEAN_PUSH_HOLDER>, after its own
+      checks on them: internal names, the commits' `Sweep:` and `Soundness-Fix:` lines, then the
+      lander's pre-push checks (--no-check skips those last). --status says what the lander does and
+      why it bounced the last submission, and submits nothing.
+  lander [--once]
+      Lands the land/* branches of origin on main, in unions, one attempt at a time, until
+      ~/.cache/slean/lander-stop appears (spec 004 FR19, FR20); --once: one round.
+";
+
 pub(crate) struct Branch {
     pub(crate) holder: String,
     pub(crate) tip: String,

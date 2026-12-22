@@ -656,22 +656,24 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 004 DEC-7 (vjeux, Dec 16: every land in under two minutes): the Rust files the pushed
     // commits change, each with its crate's edition, not all of the workspace's (15 s a land).
     fmt_changed(&base_ref)?;
-    // The checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
-    // land's wall time), and the push fails on either. specs/README.md "The check" (a citation
-    // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
+    // The two checks that refuse most pushes take a second together, so they come first: a refused
+    // push costs no build (Dec 21: a union learnt of the ratchet's refusal after its build). specs/
+    // README.md "The check" (a citation that doesn't resolve, an Active spec with an open
+    // requirement), which CI runs too, and Stage 4-5's line ratchet (spec 004 FR65).
     phases.start("spec");
+    eprintln!("pre-push: spec-check");
+    crate::specs::run(std::iter::empty())?;
+    crate::stage5_ratchet::pre_push(&base_ref)?;
+    // The other checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
+    // land's wall time), and the push fails on either.
     let touched: Vec<String> = changed.lines().map(str::to_string).collect();
     let thread_locals = touches_thread_locals(&base_ref, &touched);
-    let ratchet_base = base_ref.clone();
+    let receipts_base = base_ref.clone();
     let checks = std::thread::spawn(move || -> Result<(), String> {
-        eprintln!("pre-push: spec-check");
-        crate::specs::run(std::iter::empty())?;
-        // spec 004 FR65: Stage 4–5's line ratchet (a fraction of a second).
-        crate::stage5_ratchet::pre_push(&ratchet_base)?;
         // spec 004 FR67, spec 006 FR17: every code change pushed carries its `Test-Receipt:` and
         // its `Adversarial-Review:` (named, not yet refused, while the lanes adopt `cargo xtask
         // verify`).
-        match crate::verify::check(&crate::util::repo_root(), &ratchet_base) {
+        match crate::verify::check(&crate::util::repo_root(), &receipts_base) {
             Ok(c) if c.changes == 0 => eprintln!("pre-push: receipts: no change of code"),
             Ok(c) if c.problems.is_empty() => eprintln!(
                 "pre-push: receipts: {} change(s) of code, each with its receipt and review",

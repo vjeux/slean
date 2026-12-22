@@ -143,6 +143,8 @@ fn usage() -> String {
         stage5_ratchet::USAGE,
         verify::USAGE,
         push::USAGE,
+        internal_names::USAGE,
+        lander::USAGE,
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
@@ -215,8 +217,81 @@ fn usage() -> String {
     ];
     format!(
         "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
-        tasks.concat()
+        tasks
+            .iter()
+            .map(|t| format!("{}\n", t.trim_end_matches('\n')))
+            .collect::<String>()
     )
+}
+
+/// spec 004 FR73: the tasks that push or run suites: a flag their usage does not
+/// name stops them before they do anything.
+const ACTING: &[&str] = &[
+    "aot-bench",
+    "core-modules",
+    "coverage",
+    "fast-gate",
+    "incr-check",
+    "lake-smoke",
+    "lander",
+    "module-ab",
+    "nightly",
+    "post-merge",
+    "pre-push",
+    "push",
+    "push-branch",
+    "session-stress",
+    "sessions-shuffled",
+    "stage5-ratchet",
+    "submit",
+    "verify",
+];
+
+/// The tasks whose parser (clap's) answers `--help` and refuses an unknown flag itself.
+const CLAP: &[&str] = &["kbench", "oracle", "perf"];
+
+/// spec 004 FR73: what `task` answers before it does anything: its usage to `--help` or `-h`, and an
+/// error to a flag its usage does not name when it is one of [`ACTING`] (Dec 21: `verify --help` ran
+/// every suite). What follows a lone `--` is not the task's.
+fn before(task: &str, args: &[String], usage: &str) -> Option<Result<String, String>> {
+    if CLAP.contains(&task) {
+        return None;
+    }
+    let own = || args.iter().take_while(|a| *a != "--");
+    let section = section(usage, task);
+    if own().any(|a| a == "--help" || a == "-h") {
+        return Some(Ok(section.unwrap_or_else(|| usage.to_string())));
+    }
+    if !ACTING.contains(&task) {
+        return None;
+    }
+    let section = section.unwrap_or_default();
+    let known = |flag: &str| {
+        section
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+            .any(|w| w == flag)
+    };
+    let unknown = own()
+        .filter(|a| a.starts_with("--"))
+        .map(|a| a.split('=').next().unwrap_or(a))
+        .find(|f| !known(f))?;
+    Some(Err(format!(
+        "{task}: unknown flag {unknown}; nothing was run\nusage: cargo xtask <task> [args]\n{section}"
+    )))
+}
+
+/// `task`'s part of [`usage`]: the line that starts with its name and the deeper ones after it.
+fn section(usage: &str, task: &str) -> Option<String> {
+    let heads = |l: &str| l.starts_with("  ") && !l[2..].starts_with(' ');
+    let mut lines = usage
+        .lines()
+        .skip_while(|l| !(heads(l) && l[2..].split([' ', '[']).next() == Some(task)));
+    let mut out = format!("{}\n", lines.next()?);
+    for l in lines.take_while(|l| !heads(l)) {
+        out.push_str(l);
+        out.push('\n');
+    }
+    Some(out)
 }
 
 fn main() {
@@ -231,6 +306,18 @@ fn main() {
     // spec 016: the generators read an attributed crate's port list from its attributes.
     let mut args = std::env::args().skip(1);
     let task = args.next();
+    let rest: Vec<String> = args.collect();
+    if let Some(answer) = task.as_deref().and_then(|t| before(t, &rest, &usage())) {
+        match answer {
+            Ok(text) => print!("{text}"),
+            Err(e) => {
+                eprintln!("error: {e}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    let args = rest.into_iter();
     let result = match task.as_deref() {
         None | Some("help" | "--help" | "-h") => {
             print!("{}", usage());
@@ -330,5 +417,83 @@ fn main() {
     if let Err(e) = result {
         eprintln!("error: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ACTING, before, section, usage};
+
+    fn args(a: &[&str]) -> Vec<String> {
+        a.iter().map(|x| x.to_string()).collect()
+    }
+
+    /// spec 004 FR73: `--help` prints a task's own usage, whatever stands beside it, and a flag the
+    /// usage of a task that pushes or runs suites does not name (a known flag's prefix too) is
+    /// refused, both before the task runs; the flags the tools give each other pass, and so does what
+    /// follows a lone `--` (positive controls).
+    #[test]
+    fn asking_for_help_or_an_unknown_flag_runs_nothing() {
+        let usage = usage();
+        for task in ACTING {
+            for help in ["--help", "-h"] {
+                let text = before(task, &args(&["--no-such-flag", help]), &usage);
+                let text = text.unwrap().unwrap();
+                assert!(text.starts_with(&format!("  {task}")), "{task}: {text}");
+            }
+            let e = before(task, &args(&["--no-such-flag=1"]), &usage);
+            let e = e.unwrap().unwrap_err();
+            assert!(
+                e.contains("unknown flag --no-such-flag; nothing was run"),
+                "{task}: {e}"
+            );
+            assert_eq!(before(task, &[], &usage), None, "{task}");
+            assert_eq!(before(task, &args(&["--", "--x"]), &usage), None, "{task}");
+        }
+        assert!(
+            before("verify", &args(&["--dry"]), &usage)
+                .unwrap()
+                .is_err()
+        );
+        for (task, known) in [
+            ("verify", &["--base", "HEAD~1", "--dry-run"][..]),
+            (
+                "pre-push",
+                &["--no-fetch", "--base", "x", "--retry-incoming", "a..b"],
+            ),
+            ("push", &["--tries", "3"]),
+            ("submit", &["--no-check"]),
+            ("session-stress", &["--tsan"]),
+            (
+                "post-merge",
+                &[
+                    "-j",
+                    "64",
+                    "--mathlib-hours",
+                    "1",
+                    "--mathlib-jobs",
+                    "64",
+                    "--no-versions",
+                    "--no-version-tests",
+                    "--bisect-async",
+                ],
+            ),
+        ] {
+            assert_eq!(before(task, &args(known), &usage), None, "{task}");
+        }
+        let whole = before("env-check", &args(&["--help"]), &usage);
+        assert!(whole.unwrap().unwrap().starts_with("usage: cargo xtask"));
+        assert_eq!(before("oracle", &args(&["--help"]), &usage), None);
+    }
+
+    /// spec 004 FR73: each task that pushes or runs suites has a usage saying what it does.
+    #[test]
+    fn every_acting_task_has_a_usage() {
+        let usage = usage();
+        for task in ACTING {
+            let lines = section(&usage, task).map_or(0, |s| s.lines().count());
+            assert!(lines > 1, "{task}: {lines} line(s) of usage");
+        }
+        assert_eq!(section(&usage, "no-such-task"), None);
     }
 }
