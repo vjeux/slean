@@ -990,6 +990,8 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
         // spec 010 FR35: the census remembers which call marked each object
         let census = crate::rc_census::on();
         let mut marked = Vec::new();
+        // spec 043 FR19: a reference cell that becomes shared is told of
+        let tell = crate::cell_reads::on();
         // spec 010 FR39: an object is marked when it is pushed, not when it is popped, so a child
         // that several parents share is pushed once (a shared DAG's edges cost a header read each,
         // not a push and a pop), and a leaf (no children) is marked without a push. The order
@@ -997,6 +999,9 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
         let mut mark = |o: *mut lean_object| {
             if census {
                 marked.push(o as usize);
+            }
+            if tell && lean_ptr_tag(o) == LeanRef as u8 {
+                crate::cell_reads::shared(o);
             }
             let rc = lean_internal_get_rc(o);
             lean_internal_set_rc(
@@ -2007,7 +2012,48 @@ pub fn lean_st_mk_ref(a: Owned) -> Owned {
 
 #[abi(frame)]
 pub fn lean_st_ref_get(r: Borrowed<'_>) -> Owned {
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::read(r.obj()) };
     r.st_ref_get()
+}
+
+/// [`lean_st_ref_get`] for slean's own code: told to no one ([`crate::cell_reads`]).
+///
+/// # Safety
+/// `r` is a live reference cell.
+#[inline]
+pub unsafe fn cell_get(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a live cell (the caller's contract), borrowed for the call.
+    unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(r) }
+        .st_ref_get()
+        .into_raw()
+}
+
+/// [`lean_st_ref_take`] for slean's own code.
+///
+/// # Safety
+/// As [`cell_get`]; the cell's value is put back by [`cell_put`].
+#[inline]
+pub unsafe fn cell_take(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: a live cell (the caller's contract), borrowed for the call.
+    unsafe { <Borrowed<'_> as crate::frame::FromC>::from_c(r) }
+        .st_ref_take()
+        .into_raw()
+}
+
+/// [`lean_st_ref_put`] for slean's own code: told ([`crate::cell_reads`]) when the cell is persistent,
+/// a registry or a cache every command reaches.
+///
+/// # Safety
+/// `r` is a live reference cell and `a` an owned object or scalar.
+#[inline]
+pub unsafe fn cell_put(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: the caller's contract.
+    unsafe {
+        let u = st_ref_put_raw(r, a);
+        crate::cell_reads::written(r, true);
+        u
+    }
 }
 
 #[abi(frame)]
@@ -2017,10 +2063,16 @@ pub fn lean_st_ref_take(r: Borrowed<'_>) -> Owned {
 
 #[abi(frame)]
 pub fn lean_st_ref_put(r: Borrowed<'_>, a: Owned) -> Owned {
-    r.st_ref_put(a)
+    let u = r.st_ref_put(a);
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::written(r.obj(), false) };
+    u
 }
 
 #[abi(frame)]
 pub fn lean_st_ref_swap(r: Borrowed<'_>, a: Owned) -> Owned {
-    r.st_ref_swap(a)
+    let old = r.st_ref_swap(a);
+    // SAFETY: a live reference cell (the function's Lean signature).
+    unsafe { crate::cell_reads::written(r.obj(), false) };
+    old
 }

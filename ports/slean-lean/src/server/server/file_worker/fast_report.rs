@@ -476,11 +476,8 @@ fn decide(
         }
     }
     for rec in &later {
-        if let Some(r) = fast::conflict(&rec.reads, changed) {
-            return Err(format!(
-                "a later command read {}",
-                fast::read_name(&r, changed)
-            ));
+        if let Some(why) = fast::conflict(rec, changed) {
+            return Err(format!("a later command {why}"));
         }
     }
     for (fp, part) in &changed.consts {
@@ -499,9 +496,8 @@ fn decide(
     }
     // The later commands' messages, for what the checks look for in them.
     let (later_text, printing) = rl::printed(&rl::command_tree(&oc.cmds[j]), opts)?;
-    if let Some(r) = fast::conflict(&printing.reads, changed) {
-        let what = fast::read_name(&r, changed);
-        return Err(format!("a later message's printing reads {what}"));
+    if let Some(why) = fast::conflict(&printing, changed) {
+        return Err(format!("a later message's printing {why}"));
     }
     if !later_text.is_empty()
         && let Some(name) = changed

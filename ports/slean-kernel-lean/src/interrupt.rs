@@ -55,8 +55,10 @@ fn token_addr(tk: Option<&Obj>) -> usize {
 
 fn cancel_tk_is_set(tk: &Obj) -> bool {
     // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
-    // reference (no reference count taken on the token's shared ref).
-    lean_st_ref_get(tk.ctor().expect("a cancellation token").field(1)).unbox() != Some(0)
+    // reference (no reference count taken on the token's shared ref), as `IO.CancelToken.isSet`'s
+    // port reads it (spec 043 FR19).
+    let flag = tk.ctor().expect("a cancellation token").field(1);
+    slean_rt::task_reads::by_ports(|| lean_st_ref_get(flag)).unbox() != Some(0)
 }
 
 lean_obj::import! {

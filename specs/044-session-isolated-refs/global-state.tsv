@@ -2572,6 +2572,7 @@ slean-pack	mem_store	IN_MEMORY_MODE	atomic	process	whether lake's single-process
 slean-pack	mem_store	NEXT_MEM_GEN	atomic	process	a counter making in-memory packs' generations unique
 slean-pack	mem_store::global	GLOBAL	once	process	lake's in-memory pack store (spec 017 DEC-13), each module's pack its own
 slean-pack	merge::MergeOptions::default	EMPTY	once	immutable	an empty record set, made once
+slean-record	cells	CELLS	static	session-scoped	a PerSession: how often each session's references that no command being recorded made were written (spec 043 FR19)
 slean-record	crate	COLLECTED	static	session-scoped	a PerSession: each session's own (FR3)
 slean-record	crate	COLLECTING	atomic	session-scoped	a SessionLocal: whether each session collects its commands (spec 031 FR99)
 slean-record	crate	COMMANDS	thread-local	thread	a stack of this thread's calls in progress, innermost last, each popped when its call returns: the syntax fingerprints of the command frames open
@@ -2581,11 +2582,11 @@ slean-record	crate	EXT_VERSIONS	static	session-scoped	a PerSession: each session
 slean-record	crate	HINTS	static	session-scoped	a PerSession: each session's own (FR3)
 slean-record	crate	KEY_VERSIONS	static	session-scoped	a PerSession: each session's own (FR3)
 slean-record	crate	LOCALS	static	session-scoped	a PerSession: each session's own (FR3)
+slean-record	crate	NEXT_FRAME	atomic	process	a counter numbering the recording frames: no two of the process share one
 slean-record	crate	RECORDING	atomic	process	whether any frame was ever made current in the process: then writes bump extension versions, which is right for every session
 slean-record	crate	SUPPRESSED	thread-local	thread	how many unrecorded calls run on this thread
 slean-record	crate	TASK_FRAMES	lock	process	the frames carried to tasks, by token: each task carries its own frame
 slean-record	crate	TYPED_NOOP_CHECK	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-record	Frame::new	NEXT	atomic	process	a counter numbering the recording frames: no two of the process share one
 slean-record	frameless_fp	COUNT	atomic	process	a counter making frameless fingerprints unique
 slean-record	frameless_fp	NONCE	once	immutable	a nonce chosen once per process
 slean-record	hints_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("record-names""): read once from the process environment
@@ -2620,6 +2621,7 @@ slean-rt-core	alloc::burst_segments	BURST	once	immutable	an allocator setting re
 slean-rt-core	alloc::now_ms	BASE	once	immutable	the process's start instant, set once
 slean-rt-core	alloc::pool_reserve_segments	RESERVE	once	immutable	an allocator setting read once from the process environment or configuration, before any session
 slean-rt-core	alloc::purge_delay_ms	DELAY	once	immutable	an allocator setting read once from the process environment or configuration, before any session
+slean-rt-core	cell_reads	HOOKS	once	immutable	registered once, the same functions whatever ran before: they record into the current frame and its session only (spec 043 FR19)
 slean-rt-core	heap_sites	DROPPED	atomic	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites), a statistic read only for a log
 slean-rt-core	heap_sites	ENTRY_LOCKS	static	process	the live-heap census by allocation site (SLEAN_LOG=heap-sites): the locks of its tables of live samples, read only for a log
 slean-rt-core	heap_sites	ON	atomic	process	whether the live-heap census runs (read once from the process environment or configuration, before any session)

@@ -19,10 +19,8 @@
 //! them depend on this crate; lean-types names the monads (`MetaM<'a>`, ...).
 
 use crate::obj::{Obj, Value};
-use slean_rt::lean::{
-    lean_dec, lean_is_st, lean_object, lean_ref_object, lean_st_mk_ref, lean_st_ref_get,
-    lean_st_ref_put, lean_st_ref_take,
-};
+use slean_rt::lean::{lean_dec, lean_is_st, lean_object, lean_ref_object, lean_st_mk_ref};
+use slean_rt::object::{cell_get, cell_put, cell_take};
 use std::marker::PhantomData;
 use std::mem::ManuallyDrop;
 use std::ops::{Deref, DerefMut};
@@ -47,7 +45,7 @@ impl<S: Value> StateCell<S> {
         // until the guard puts the value back is unobservable, since every path into Lean takes a
         // handle over this cell and the guard borrows this one mutably (an export's own handle
         // exists only while Rust is inside a call into Lean).
-        let v = S::from_obj(unsafe { Obj::from_raw(lean_st_ref_take(self.raw())) });
+        let v = S::from_obj(unsafe { Obj::from_raw(cell_take(self.raw())) });
         StateGuard {
             cell: self,
             val: ManuallyDrop::new(v),
@@ -74,8 +72,8 @@ impl<S: Value> StateCell<S> {
     }
 
     fn get(&self) -> S {
-        // SAFETY: `lean_st_ref_get` returns a new reference to the cell's value, an `S`.
-        S::from_obj(unsafe { Obj::from_raw(lean_st_ref_get(self.raw())) })
+        // SAFETY: `cell_get` returns a new reference to the cell's value, an `S`.
+        S::from_obj(unsafe { Obj::from_raw(cell_get(self.raw())) })
     }
 }
 
@@ -483,7 +481,7 @@ impl<S: Value> Drop for StateGuard<'_, S> {
         // takes its reference.
         unsafe {
             let v = ManuallyDrop::take(&mut self.val);
-            lean_dec(lean_st_ref_put(self.cell.raw(), v.into_obj().into_raw()));
+            lean_dec(cell_put(self.cell.raw(), v.into_obj().into_raw()));
         }
     }
 }

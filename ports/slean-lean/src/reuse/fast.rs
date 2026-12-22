@@ -6,7 +6,7 @@
 //! that need no Lean objects: where the edit is, and whether a later command's recorded reads
 //! (slean-record, collected with the tasks it spawned) touch what the edited command changed.
 
-use slean_record::{ConstPart, Fp, Read};
+use slean_record::{ConstPart, Fp, Read, Recording};
 use std::collections::{HashMap, HashSet};
 
 /// The bytes that differ between two texts: the edit replaced `old[start..old_end]` by
@@ -105,6 +105,8 @@ pub struct Changed {
     /// `Position.getDeclsAfter`): a change to the keys of the edited command's declarations,
     /// which all come before the later commands, is invisible to their whole reads.
     pub positional: HashSet<Fp>,
+    /// Whether the later commands' recordings are another process's (a loaded snapshot's).
+    pub loaded: bool,
 }
 
 impl Changed {
@@ -130,10 +132,6 @@ impl Changed {
     }
 }
 
-/// The first read of a later command that saw something the edited command changed, if any:
-/// such a command (and every command after it) must be elaborated again. The fast path also
-/// compares what recordings do not cover (the command state's scopes, options and name
-/// generators, the line numbers) before it trusts this.
 /// A read as a reason: the constant or extension it names (from what the edited commands changed).
 pub fn read_name(r: &Read, changed: &Changed) -> String {
     let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
@@ -178,20 +176,26 @@ pub fn conflicts(r: &Read, changed: &Changed) -> bool {
         Read::Option { .. } | Read::FreshIdBase | Read::IoEnv { .. } | Read::TcCache { .. } => {
             false
         }
-        // The text and the positions moved; files, globals and the clock are not tracked.
-        Read::Source
-        | Read::Position
-        | Read::IoFile { .. }
-        | Read::Global { .. }
-        | Read::Volatile => true,
+        // The text and the positions moved; files and the clock are not tracked.
+        Read::Source | Read::Position | Read::IoFile { .. } | Read::Volatile => true,
+        // [`slean_record::cells::moved`] looks at the cells.
+        Read::Global { .. } => false,
     }
 }
 
-pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
-    reads
+/// Why the later command recorded as `rec` (or what printing its messages reads) must be elaborated
+/// again, and every command after it, if it must: it read something the edited commands changed, or
+/// did something with a reference cell that it or another would do again. The fast path also
+/// compares what recordings do not cover (the command state's scopes, options and name generators,
+/// the line numbers) before it trusts this.
+pub fn conflict(rec: &Recording, changed: &Changed) -> Option<String> {
+    if let Some(why) = slean_record::cells::moved(rec, changed.loaded) {
+        return Some(why.into());
+    }
+    rec.reads
         .iter()
-        .map(|&(r, _)| r)
-        .find(|r| conflicts(r, changed))
+        .find(|(r, _)| conflicts(r, changed))
+        .map(|(r, _)| format!("read {}", read_name(r, changed)))
 }
 
 /// Whether the quotation contexts the edited command took instead of the previous run's (`diff`,

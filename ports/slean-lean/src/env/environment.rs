@@ -4801,28 +4801,47 @@ fn release_thread_realize_parts() {
     drop(old);
 }
 
+/// The value of the realization reference `r`. The table is the port's own, which records what a
+/// realization reads by its name ([`Read::Realized`](slean_record::Read)): no read of a cell another
+/// command may write (spec 043 FR19).
+fn table_get(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Obj {
+    slean_rt::task_reads::by_ports(|| lean_types::externs::init::system::st::r_ref_get_(r))
+}
+
+/// The value of the realization reference `r`, moved out until [`table_put`] ([`table_get`]).
+fn table_take(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Obj {
+    slean_rt::task_reads::by_ports(|| lean_types::externs::init::system::st::r_ref_take(r))
+}
+
+/// `v` put in the realization reference `r` ([`table_get`]).
+fn table_put(r: &lean_types::init::system::st::Ref<Obj, Obj>, v: Obj) {
+    slean_rt::task_reads::by_ports(|| {
+        lean_types::externs::init::system::st::r_ref_put_(r, v);
+    });
+}
+
 /// Installs parts in the realization reference `r` if it holds Lean's empty map, and makes them
 /// this thread's entry; `None` when it holds a map Lean's code filled (`realizeValue` then works
 /// on that map).
 pub fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Option<()> {
     let class = realize_class();
-    let v = lean_types::externs::init::system::st::r_ref_get_(r);
+    let v = table_get(r);
     let carrier = if class.get(&v).is_some() {
         v
     } else if v.unbox() == Some(1) {
         // Lean's empty `NameMap` (`Std.DTreeMap.Internal.Impl.leaf`): parts are put in its place
         drop(v);
-        let taken = lean_types::externs::init::system::st::r_ref_take(r);
+        let taken = table_take(r);
         if class.get(&taken).is_some() {
             // installed by another thread meanwhile
-            lean_types::externs::init::system::st::r_ref_put_(r, taken.clone());
+            table_put(r, taken.clone());
             taken
         } else if taken.unbox() == Some(1) {
             let carrier = class.wrap(RealizeParts::new());
-            lean_types::externs::init::system::st::r_ref_put_(r, carrier.clone());
+            table_put(r, carrier.clone());
             carrier
         } else {
-            lean_types::externs::init::system::st::r_ref_put_(r, taken);
+            table_put(r, taken);
             return None;
         }
     } else {
@@ -4961,7 +4980,7 @@ pub fn realize_value(
             // parts this thread's entry could not hold (borrowed further up this thread's stack):
             // read through the reference
             let slot = slot.or_else(|| {
-                let v = lean_types::externs::init::system::st::r_ref_get_(r);
+                let v = table_get(r);
                 realize_class()
                     .get(&v)
                     .map(|p| p.slot(&inst_beq, &inst_hashable, &type_name, &key))
@@ -4983,7 +5002,7 @@ pub fn realize_value(
                 .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
         };
         // First the key, non-atomically: (de)allocating the promise is expensive.
-        let snapshot = lean_types::externs::init::system::st::r_ref_get_(r);
+        let snapshot = table_get(r);
         if let Some(m2) = typed(&snapshot) {
             if let Some(t) = crate::data::data::persistent_hash_map::find_q(
                 inst_beq.clone(),
@@ -5038,19 +5057,19 @@ pub fn realize_value(
             /// `m` put in place of the taken map.
             fn put(mut self, m: Obj) {
                 drop(self.m.take());
-                lean_types::externs::init::system::st::r_ref_put_(self.r, m);
+                table_put(self.r, m);
             }
         }
         impl Drop for Taken<'_> {
             fn drop(&mut self) {
                 if let Some(m) = self.m.take() {
-                    lean_types::externs::init::system::st::r_ref_put_(self.r, m);
+                    table_put(self.r, m);
                 }
             }
         }
         let taken = Taken {
             r,
-            m: Some(lean_types::externs::init::system::st::r_ref_take(r)),
+            m: Some(table_take(r)),
         };
         let existing: Option<Obj> = if taken.map().ptr_eq(&snapshot) {
             taken.put(built);
