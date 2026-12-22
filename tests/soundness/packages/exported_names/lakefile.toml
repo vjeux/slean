@@ -1,10 +1,12 @@
-# Two precompiled libraries that export functions under one name. Each one's own code calls its function by
-# that name; the importing file calls it by its Lean name, often enough to be compiled.
+# Precompiled libraries that export functions under names that something else in the process has: the C
+# library, or the other library. Their own code calls such a function by its C name, in the module that
+# exports it and in another; the importing file calls it by its Lean name, often enough to be compiled.
 name = "exported_names"
 defaultTargets = ["Exported", "Other"]
 
 [[lean_lib]]
 name = "Exported"
+roots = ["Exported", "Calls", "Passes"]
 precompileModules = true
 
 [[lean_lib]]
@@ -13,4 +15,4 @@ precompileModules = true
 
 [[lean_lib]]
 name = "Checks"
-roots = ["CheckOften"]
+roots = ["CheckExported", "CheckOften"]

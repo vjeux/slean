@@ -6566,6 +6566,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         names_wrong.is_empty(),
         names_wrong.join("\n"),
     );
+    // 113. A function exported under a C function's name: see [`exported_as_c_functions`].
+    let exported_wrong = exported_as_c_functions(&scratch.join("exported"), &lake, native_env[0])?;
+    step(
+        113,
+        "a function exported under a C function's name is that function where it is linked, or refused (spec 015 FR80)",
+        exported_wrong.is_empty(),
+        exported_wrong.join("\n"),
+    );
     // 94. A build runs each module it builds once, from what is there now, and leaves no process
     // (spec 043 FR8), with modules held as `.olean` files and in a workspace stock Lean built first
     // (Lake sees there that a module was built before). `E`'s `#eval` appends a line to a file; `R`'s
@@ -8223,9 +8231,14 @@ def own : Nat → Nat → Nat
 ///   the module's C, whose constants are computed by its initializer alone.)
 /// - `constants`: of two libraries, exported under one name, one of them computed from a reference which
 ///   the file sets later.
+/// - `twice`: of a library, which call one of two functions that two others export under one name, and
+///   constants: one that such a call computed, and one computed as the library was loaded.
+/// - `apart`: of a module, which call the math library's `sin` and a function of another library, while a module
+///   beside it in the library exports functions under the names of both.
 ///
 /// Red first: a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
-/// `(605, 600, …)` with the module in no library; `(1, 9, 5)`. (`hidden` was right, and has to stay so.)
+/// `(605, 600, …)` with the module in no library; `(1, 9, 5)`; `(11, 15, 11, 11, 111)` for `twice`; and
+/// `(1.000000, 1.000000, 3.000000)` and `(10, 10, 11)` for `apart`. (`hidden` was right, and has to stay so.)
 fn functions_run_their_own_code(
     scratch: &Path,
     lake: &Path,
@@ -8271,8 +8284,12 @@ def sixes : Nat → Nat → Nat
     let both = with_libraries("`+Exported:dynlib, `+Other:dynlib");
     let one = with_libraries("`+Exported:dynlib");
     let calls = "(672, 288)\n(11, 6, [2], [1])\n(90, 10, 640, 101)\n64\n(64, 91, 91)\n";
+    let twice = with_libraries("`+A:dynlib, `+B:dynlib, `+M:dynlib")
+        + "lean_lib A\nlean_lib B\nlean_lib M\n";
+    let apart = with_libraries("`+Dep:dynlib, `@/Both:shared")
+        + "lean_lib Dep\nlean_lib Both where\n  roots := #[`E, `U]\n";
     // The name of each, its files (`Check.lean` last), and what that one prints.
-    let cases: [(&str, &[(&str, &str)], &str); 6] = [
+    let cases: [(&str, &[(&str, &str)], &str); 8] = [
         (
             "runtime",
             &[
@@ -8400,6 +8417,69 @@ public def viaLib (n : Nat) : Nat := answer n
             ],
             "(1, 5, 5)\n",
         ),
+        (
+            "twice",
+            &[
+                ("lakefile.lean", &twice),
+                ("A.lean", "@[noinline, export same_name] def A.one (n : UInt32) : UInt32 := n + 1\n"),
+                ("B.lean", "@[noinline, export same_name] def B.five (n : UInt32) : UInt32 := n + 5\n"),
+                (
+                    "M.lean",
+                    "import A\nimport B
+@[noinline] def M.a (n : UInt32) : UInt32 := A.one n
+@[noinline] def M.b (n : UInt32) : UInt32 := B.five n
+@[noinline] def M.through (n : UInt32) : UInt32 := M.b n + 100
+def M.k : UInt32 := M.through 10
+initialize M.held : IO.Ref UInt32 ← IO.mkRef 7
+def M.atLoad : UInt32 := unsafe unsafeBaseIO M.held.get
+@[noinline] def M.reads (_ : Unit) : UInt32 := M.atLoad
+",
+                ),
+                (
+                    "Check.lean",
+                    "import M
+#eval (A.one 10, B.five 10, M.a 10, M.b 10, M.k)
+#eval M.held.set 9
+#eval (M.atLoad, M.reads (), M.k)
+@[specialize] def times (f : UInt32 → UInt32) : Nat → UInt32 → UInt32
+  | 0, s => s
+  | k + 1, s => times f k (f s &&& 1023)
+#eval (times M.a 100000 0, times M.b 100000 0, times M.through 100000 0 != times M.a 100000 100)
+",
+                ),
+            ],
+            "(11, 15, 11, 15, 115)\n(7, 7, 115)\n(672, 288, true)\n",
+        ),
+        (
+            "apart",
+            &[
+                ("lakefile.lean", &apart),
+                ("Dep.lean", "@[noinline] def Dep.f (n : Nat) : Nat := n * 2\n"),
+                (
+                    "E.lean",
+                    "@[noinline, export sin] def E.sin (x : Float) : Float := x + 1
+@[noinline, export lp_names_Dep_f] def E.f (n : Nat) : Nat := n + 7
+",
+                ),
+                (
+                    "U.lean",
+                    "import Dep
+@[noinline] def U.sin (x : Float) : Float := Float.sin x
+@[noinline] def U.through (x : Float) : Float := U.sin x + 2
+@[noinline] def U.f (n : Nat) : Nat := Dep.f n
+def U.k : Nat := Dep.f 4
+",
+                ),
+                (
+                    "Check.lean",
+                    "import E\nimport U
+#eval (E.sin 0, U.sin 0, U.through 0)
+#eval (E.f 3, U.f 3, U.k)
+",
+                ),
+            ],
+            "(1.000000, 0.000000, 2.000000)\n(10, 6, 8)\n",
+        ),
     ];
     let mut wrong = Vec::new();
     for (k, (name, files, right)) in cases.iter().enumerate() {
@@ -8420,6 +8500,224 @@ public def viaLib (n : Nat) : Nat := answer n
         };
         if ran.code != 0 || ran.out != *right {
             wrong.push(format!("{name}: exit {}: {}{}", ran.code, ran.out, ran.err));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 113 (spec 015 FR80): functions exported under names of the C library's and of Lean's runtime, beside
+/// code that calls those. In a program, `lake build` exits as stock Lake's, and what it builds prints the
+/// same. A library is refused, a shared one and a precompiled one that runs without a C compiler, or its
+/// functions are what their definitions say. What differs.
+fn exported_as_c_functions(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    // Each program's name and its module `B`, whose `B.show` it prints.
+    let programs = [
+        ("sin", "@[noinline, export sin] def B.own (x : Float) : Float := x + 1
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat}\""),
+        ("cos of a Nat", "@[noinline, export cos] def B.own (n : Nat) : Nat := n + 1
+def B.show (n : Nat) : String := s!\"{B.own n} {Float.cos n.toFloat}\""),
+        ("getpagesize", "@[noinline, export getpagesize] def B.own (n : UInt32) : UInt32 := n + 2
+@[extern \"getpagesize\"] def B.byName (n : UInt32) : UInt32 := n + 2
+def B.show (n : Nat) : String := s!\"{B.own n.toUInt32} {B.byName n.toUInt32}\""),
+        ("lean_nat_lxor", "@[noinline, export lean_nat_lxor] def B.own (a b : Nat) : Nat := a + b + 100
+def B.show (n : Nat) : String := s!\"{B.own n 3} {n ^^^ 3}\""),
+        ("lean_nat_gcd of one", "@[noinline, export lean_nat_gcd] def B.own (n : Nat) : Nat := n + 1
+def B.show (n : Nat) : String := s!\"{B.own n} {Nat.gcd n 3}\""),
+        ("lean_string_hash", "@[noinline, export lean_string_hash] def B.own (s : String) : UInt64 := s.length.toUInt64
+def B.show (n : Nat) : String := s!\"{B.own (toString n)}\""),
+        ("lean_string_is_valid_pos", "@[noinline, export lean_string_is_valid_pos] def B.own (s : String) (p : Nat) : Bool := s.length == p
+def B.show (n : Nat) : String := s!\"{B.own (toString n) 1} {String.Pos.Raw.isValid (toString n) ⟨1⟩}\""),
+        ("lean_float_of_nat", "@[noinline, export lean_float_of_nat] def B.own (n : Nat) : Float := n.toFloat + 1
+def B.show (n : Nat) : String := s!\"{B.own n} {Float.ofNat n}\""),
+        ("lean_float_add", "@[noinline, export lean_float_add] def B.own (x : Float) : Float := x + 9
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat} {n.toFloat + 1}\""),
+        ("the name of a function of Lean's", "@[noinline] def Lean.JsonNumber.fromNat (n : Nat) : Nat := n + 1
+def B.show (n : Nat) : String := s!\"{Lean.JsonNumber.fromNat n}\""),
+        ("floor", "@[noinline, export floor] def B.own (x : Float) : Float := x + 1
+@[noinline, export sqrt] def B.root (x : Float) : Float := x + 1
+def B.show (n : Nat) : String := s!\"{B.own (n.toFloat + 0.5)} {B.root n.toFloat}\""),
+        ("lean_nat_lxor in another module", "@[noinline, export lean_nat_lxor] def B.own (a b : Nat) : Nat := a + b + 100
+def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
+    ];
+    let main = "import B\ndef main (args : List String) : IO Unit := do
+  let n := args.length + 9
+  IO.println s!\"{B.show n} {n ^^^ 3} {(\"a\" ++ toString n).length}\"\n";
+    for (k, (what, b)) in programs.iter().enumerate() {
+        let mut sides = Vec::new();
+        for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
+            let d = scratch.join(format!("{k}-{side}"));
+            let _ = std::fs::remove_dir_all(&d);
+            write(
+                &d.join("lakefile.toml"),
+                "name = \"exported\"\ndefaultTargets = [\"exported\"]\n[[lean_lib]]\nname = \"B\"\n[[lean_exe]]\nname = \"exported\"\nroot = \"Main\"\n",
+            )?;
+            write(&d.join("B.lean"), &format!("{b}\n"))?;
+            write(&d.join("Main.lean"), main)?;
+            let built = run_in(&d, lake, &["build"], &[env])?;
+            let program = d.join(".lake").join("build").join("bin").join("exported");
+            let ran = match built.code {
+                0 => run_in(&d, &program, &[], &[])?.out,
+                _ => String::new(),
+            };
+            sides.push((built, ran));
+        }
+        let [(stock, printed), (slean, prints)] = &sides[..] else {
+            return Err("two sides".to_string());
+        };
+        let panics = slean.err.contains("panicked at") || slean.out.contains("panicked at");
+        if (stock.code, printed) != (slean.code, prints) || panics {
+            wrong.push(format!(
+                "{what}: slean's lake build exits {}, stock Lake's {}; the programs print {prints:?} and {printed:?}\n{}{}",
+                slean.code, stock.code, slean.out, slean.err
+            ));
+        }
+    }
+    // Each library: whether it is a shared one, its function's name in C, and what the check prints or why it is
+    // refused (a C compiler has quotes of its own around the name). Its own code calls what has the name.
+    let right = Ok("(112, 10, 3, 9, 27, 6)\n");
+    let libraries = [
+        (true, "lean_nat_lxor", Err("redefinition of")),
+        (true, "lean_nat_gcd", right),
+        (true, "l_Nat_lcm", right),
+        (true, "lp_exported_Dep_f", right),
+        (true, "lp_exported_Dep_g___boxed", right),
+        (
+            true,
+            "initialize_exported_Dep",
+            Err("conflicting types for"),
+        ),
+        (true, "lean_mything", right),
+        (false, "lean_nat_lxor", Err("redefinition of")),
+        (false, "lean_nat_gcd", right),
+        (false, "l_Nat_lcm", right),
+        (false, "lp_exported_Dep_f", right),
+    ];
+    for (k, (shared, sym, right)) in libraries.iter().enumerate() {
+        let d = scratch.join(format!("library-{k}"));
+        let _ = std::fs::remove_dir_all(&d);
+        let (precompile, dynlibs) = match shared {
+            true => ("", " where\n  dynlibs := #[`+Dep:dynlib, `+Lib:dynlib]"),
+            false => (" where\n  precompileModules := true", ""),
+        };
+        write(
+            &d.join("lakefile.lean"),
+            &format!(
+                "import Lake\nopen Lake DSL\npackage exported\nlean_lib Dep{precompile}\nlean_lib Lib{precompile}\nlean_lib Check{dynlibs}\n"
+            ),
+        )?;
+        // (slean's object has a boxed version of `Dep.g` of its own; a module with C code is made of its C)
+        let c = match sym.ends_with("___boxed") {
+            true => {
+                "@[extern c inline \"#1 + 1\"] def Lib.next (n : UInt32) : UInt32 := n + 1\n@[noinline] def Lib.inC (n : UInt32) : UInt32 := Lib.next n\n"
+            }
+            false => "",
+        };
+        write(
+            &d.join("Lib.lean"),
+            &format!(
+                "import Dep\n@[noinline, export {sym}] def Lib.own (a b : Nat) : Nat := a + b + 100\n@[noinline] def Lib.apply (f : Nat → Nat → Nat) (a b : Nat) : Nat := f a b\n@[noinline] def Lib.uses (a b : Nat) : Nat × Nat × Nat × Nat × Nat :=\n  (a ^^^ b, Nat.gcd a b, Nat.lcm a b, Dep.f a b, Lib.apply Dep.g a b)\n{c}"
+            ),
+        )?;
+        write(
+            &d.join("Dep.lean"),
+            "@[noinline] def Dep.f (a b : Nat) : Nat := a * b\n@[noinline] def Dep.g (a b : @& Nat) : Nat := a - b\n",
+        )?;
+        write(
+            &d.join("Check.lean"),
+            "import Lib\n#eval (Lib.own 9 3, Lib.uses 9 3)\n",
+        )?;
+        let env = [sysroot, ("SLEAN_LOG", "native-names")];
+        let ran = run_in(&d, lake, &["lean", "Check.lean"], &env)?;
+        let said = format!("{}{}", ran.out, ran.err);
+        let is_right = match right {
+            // (a shared library's code is not used where one of its names is something else's too)
+            Ok(printed) => {
+                let told = ran.err.contains(&format!("`{sym}`"));
+                ran.code == 0 && ran.out == *printed && told == (*shared && *sym != "lean_mything")
+            }
+            Err(why) => {
+                let says = |l: &str| l.contains(why) && l.contains(sym);
+                ran.code != 0 && said.lines().any(says)
+            }
+        };
+        if !is_right {
+            wrong.push(format!(
+                "{} library with {sym}: exit {}: {said}",
+                if *shared { "shared" } else { "precompiled" },
+                ran.code
+            ));
+        }
+    }
+    // The functions of the math library, which a C compiler may compute itself, exported by a program's module
+    // that is made of its C, each computing something else. `Uses` calls them, and has C code of its own.
+    let (mut lib, mut uses, mut checks) = (String::new(), String::new(), Vec::new());
+    for f in slean_ir::abi::LIBM_NATIVES {
+        let ty = if f.ends_with('f') { "Float32" } else { "Float" };
+        let (args, sum, values, right) = match f.trim_end_matches('f') {
+            "atan2" | "pow" => ("x y", "x + y + 1", "9.5 2", "12.5"),
+            "fma" => ("x y z", "x + y + z + 1", "9.5 2 3", "15.5"),
+            _ => ("x", "x + 1", "9.5", "10.5"),
+        };
+        lib += &format!("@[noinline, export {f}] def Lib.{f} ({args} : {ty}) : {ty} := {sum}\n");
+        uses += &format!("@[noinline] def Uses.{f} ({args} : {ty}) : {ty} := Lib.{f} {args}\n");
+        checks.push(format!(
+            "(\"{f}\", Lib.{f} {values} == {right}, Uses.{f} {values} == {right})"
+        ));
+    }
+    let checks = checks.join(",\n  ");
+    let files = [
+        (
+            "lakefile.toml",
+            "name = \"computed\"\ndefaultTargets = [\"computed\"]\n[[lean_lib]]\nname = \"Lib\"\nroots = [\"Lib\", \"Uses\"]\n[[lean_exe]]\nname = \"computed\"\nroot = \"Main\"\n".to_string(),
+        ),
+        ("Lib.lean", lib),
+        (
+            "Uses.lean",
+            format!(
+                "import Lib\n@[extern c inline \"#1 + 1\"] def Uses.next (n : UInt32) : UInt32 := n + 1\n@[noinline] def Uses.inC (n : UInt32) : UInt32 := Uses.next n\n{uses}"
+            ),
+        ),
+        (
+            "Main.lean",
+            format!(
+                "import Uses\ndef checks : List (String × Bool × Bool) := [\n  {checks}]\ndef main : IO Unit := do\n  let wrong := checks.filter fun c => !(c.2.1 && c.2.2)\n  IO.println s!\"{{checks.length}} {{wrong.map (·.1)}} {{Uses.inC 1}}\"\n"
+            ),
+        ),
+    ];
+    let right = format!("{} [] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
+    // of the same (whose program is no matter here).
+    let cache = scratch.join("cache").to_string_lossy().into_owned();
+    let cached = |lakes| {
+        let cache = ("LAKE_CACHE_DIR", cache.as_str());
+        vec![lakes, ("LAKE_ARTIFACT_CACHE", "true"), cache]
+    };
+    for (what, env) in [
+        ("computed", vec![sysroot]),
+        ("computed-by-stock", cached(REFERENCE)),
+        ("computed-cached", cached(sysroot)),
+    ] {
+        let d = scratch.join(what);
+        let _ = std::fs::remove_dir_all(&d);
+        for (file, text) in &files {
+            write(&d.join(file), text)?;
+        }
+        let built = run_in(&d, lake, &["build"], &env)?;
+        let program = d.join(".lake").join("build").join("bin").join("computed");
+        let ran = match built.code {
+            0 => run_in(&d, &program, &[], &[])?.out,
+            _ => String::new(),
+        };
+        if env[0] == sysroot && ran != right {
+            wrong.push(format!(
+                "a program with the math library's names, {what}: exit {}, it prints {ran:?}\n{}{}",
+                built.code, built.out, built.err
+            ));
         }
     }
     Ok(wrong)
