@@ -1,0 +1,3 @@
+# The functions `cargo xtask oracle calls` finds to differ from stock Lean's (spec 040 FR102). The reason
+# stands above their names: after `= ` when they differ in every run (one that no longer does fails a
+# whole run), after `~ ` when they need not (the number of processors).
