@@ -191,18 +191,12 @@ impl Slean {
 pub const ENV_SLOTS: usize = 24;
 
 /// spec 040 FR54: the variables every slean run of the oracle gets unless `--slean-env` (or the
-/// shell) sets them: the proof-term cache off (`SLEAN_PROOF_CACHE=0`; spec 017 DEC-8, off by
-/// default), so that every parity run elaborates from scratch and a cached
-/// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
-/// FR9, spec 035 DEC-15 turn it on by default), so that no run fetches objects over the network
-/// and every run builds what it checks (the coordinator, Dec 13); and Lake's sharing of modules
-/// across checkouts off (`SLEAN_LAKE_SHARE=0`; spec 031 FR105, off by default), so that a
-/// test's build restores no module another test's built, and prints what stock Lake prints.
-pub const PARITY_DEFAULTS: &[(&str, &str)] = &[
-    ("SLEAN_CDN", "0"),
-    ("SLEAN_PROOF_CACHE", "0"),
-    ("SLEAN_LAKE_SHARE", "0"),
-];
+/// shell) sets them: the CDN off (`SLEAN_CDN=0`; spec 006 FR9, spec 035 DEC-15 turn it on by
+/// default), so that no run fetches objects over the network and every run builds what it checks
+/// (the coordinator, Dec 13). Every other setting is a user's default: with the proof cache and Lake's
+/// sharing off here while they were on for users, no comparison saw either give a stale result
+/// (Dec 21).
+pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_CDN", "0")];
 
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {
@@ -283,27 +277,25 @@ mod truncate_tests {
 mod tests {
     use super::*;
 
-    /// spec 040 FR54: every slean run keeps the proof-term cache and the CDN off unless asked
-    /// otherwise (positive control: an explicit `--slean-env SLEAN_PROOF_CACHE=1` stays).
+    /// spec 040 FR54: a slean run is offline unless asked otherwise, and has no other setting that a
+    /// user does not (positive control: an explicit `--slean-env SLEAN_CDN=1` stays).
     #[test]
-    fn parity_runs_keep_the_proof_cache_off() {
+    fn a_parity_run_is_offline_and_otherwise_a_users() {
         let dir = std::env::temp_dir().join(format!("slean-oracle-pc-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let bin = dir.join("lean");
         std::fs::copy("/bin/true", &bin).unwrap();
-        let sl = Slean::with_env(&bin, vec![]).unwrap();
-        assert!(
-            sl.env
-                .contains(&("SLEAN_PROOF_CACHE".to_string(), "0".to_string()))
-        );
-        let on = vec![("SLEAN_PROOF_CACHE".to_string(), "1".to_string())];
-        let sl = Slean::with_env(&bin, on).unwrap();
-        let pc: Vec<_> = sl
-            .env
-            .iter()
-            .filter(|(k, _)| k == "SLEAN_PROOF_CACHE")
-            .collect();
-        assert_eq!(pc, [&("SLEAN_PROOF_CACHE".to_string(), "1".to_string())]);
+        let settings = |asked: &[(&str, &str)]| {
+            let own = |(k, v): &(&str, &str)| (k.to_string(), v.to_string());
+            let sl = Slean::with_env(&bin, asked.iter().map(own).collect()).unwrap();
+            let shell = |k: &str| std::env::var_os(k).is_some();
+            let mut set = sl.env;
+            set.retain(|(k, _)| k.starts_with("SLEAN_") && !shell(k));
+            set
+        };
+        let of = |v: &str| vec![("SLEAN_CDN".to_string(), v.to_string())];
+        assert_eq!(settings(&[]), of("0"));
+        assert_eq!(settings(&[("SLEAN_CDN", "1")]), of("1"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
