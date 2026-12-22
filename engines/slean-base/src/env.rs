@@ -302,6 +302,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Why `lake build` saves each module it built in Lake's artifact cache for the package's other checkouts, or keeps it (spec 031 FR105): `share <source>` or `keep <source> (<why>)`; and in a lake worker's runs, what each observed of the workspace: `currentDir`, `<variable or realPath> <value>`, `read <file>`, `spawn <command>`. A run's own standard error is its module's, so send this area to a file (`SLEAN_LOG=lake-share=<file>`).",
     ),
     e(
+        "lake-journal",
+        "Each line that `lake build` writes in the project's journal of changes, with the time it took, and why it wrote none for a module (spec 031 FR129): `<.slean file>: <why>`.",
+    ),
+    e(
         "region-stats",
         "What the run read of regions, as it exits: `region-reads <read> <relocated> <walked> <shared>` (spec 017 FR47; the reads a region an earlier read loaded served, spec 011 FR32).",
     ),

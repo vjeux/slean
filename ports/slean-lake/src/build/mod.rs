@@ -17,6 +17,7 @@ pub mod init_facets;
 pub mod job_basic;
 pub(crate) mod job_m;
 pub mod job_monad;
+mod journal;
 pub mod key;
 pub mod lake_workers;
 pub mod library;

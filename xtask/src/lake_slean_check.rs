@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
+mod journal;
 mod left_tasks;
 mod names_of_lake;
 mod one_ends;
@@ -6084,6 +6085,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         "a module's current directory, title and priority are its process's own (spec 044 FR8)",
         own_wrong.is_empty(),
         own_wrong.join("\n"),
+    );
+    // 113. What a build changed is in the project's journal: see [`journal`].
+    let journal_wrong = journal::wrong(&scratch.join("journal"), &lake, native_env[0])?;
+    step(
+        113,
+        "what a build changed in a module is in the project's journal (spec 031 FR129)",
+        journal_wrong.is_empty(),
+        journal_wrong.join("\n"),
     );
     // 109. What Lake's modules register, which no other module sees: see [`names_of_lake`].
     let names_wrong = names_of_lake::wrong(&scratch.join("names-of-lake"), &lake, native_env[0])?;

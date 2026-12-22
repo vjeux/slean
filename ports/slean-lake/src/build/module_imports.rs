@@ -3051,11 +3051,12 @@ fn build_lean_in(
                 module_setup_in(&mut jm, m, presetup, &f, &pkg_q, &st, Store::cast_ref(&sto))?;
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
+            let ws = field(jm.ctx, 1).clone();
+            let before = crate::build::journal::before(&ws, m);
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
             jm.log
                 .io(crate::build::module_misc::clear_output_hashes(m.clone()))?;
-            let ws = field(jm.ctx, 1).clone();
             let lean_path = crate::config::workspace::lean_path(&ws);
             let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
                 &field(field(&ws, 0), 1).clone(),
@@ -3095,6 +3096,7 @@ fn build_lean_in(
                     Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
                 ));
             }
+            crate::build::journal::note(&ws, m, &before);
             let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
             let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
             compute_artifacts_in(&mut jm, m, is_module, postpone)

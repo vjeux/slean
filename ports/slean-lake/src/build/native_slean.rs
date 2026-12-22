@@ -43,7 +43,7 @@ fn toolchain_root() -> Option<PathBuf> {
 }
 
 /// The toolchain's library directory (where its core store, a delta's base, is).
-fn toolchain_lib_dir() -> Option<PathBuf> {
+pub(crate) fn toolchain_lib_dir() -> Option<PathBuf> {
     Some(toolchain_root()?.join("lib").join("lean"))
 }
 

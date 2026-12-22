@@ -43,7 +43,7 @@ fn opt(v: &[u32], table: SectionKind, id: u32) -> Result<u32> {
 
 /// One module pack's ids in the package pack: its term tables' ([`TermMap`]), its values', its
 /// lists', and where its constants and modules start.
-struct Map {
+pub(crate) struct Map {
     terms: TermMap,
     values: Vec<u32>,
     lists: Vec<u32>,
@@ -52,20 +52,25 @@ struct Map {
 }
 
 impl Map {
-    fn name(&self, id: u32) -> Result<u32> {
-        self.terms
-            .names
-            .get(id as usize)
-            .map(|n| n.0)
-            .ok_or_else(|| bad(SectionKind::Name, id, self.terms.names.len()))
+    pub(crate) fn name(&self, id: u32) -> Result<u32> {
+        get_id(&self.terms.names, SectionKind::Name, id, |n| n.0)
     }
 
-    fn expr(&self, id: u32) -> Result<u32> {
-        self.terms
-            .exprs
-            .get(id as usize)
-            .map(|e| e.0)
-            .ok_or_else(|| bad(SectionKind::Expr, id, self.terms.exprs.len()))
+    pub(crate) fn expr(&self, id: u32) -> Result<u32> {
+        get_id(&self.terms.exprs, SectionKind::Expr, id, |e| e.0)
+    }
+
+    pub(crate) fn value(&self, id: u32) -> Result<u32> {
+        at(&self.values, SectionKind::Value, id)
+    }
+
+    pub(crate) fn list(&self, id: u32) -> Result<u32> {
+        at(&self.lists, SectionKind::List, id)
+    }
+
+    /// The reference `r` of a value of the pack, as one of the package's.
+    pub(crate) fn reference(&self, r: Ref) -> Result<Ref> {
+        reference(r, &self.terms, &self.values)
     }
 
     /// Rows `start..end` of the pack's constants in the package's.
@@ -117,7 +122,7 @@ impl Default for MergeOptions<'static> {
 /// caller scratch buffers (`words`, `list_buf`) so merging hundreds of modules does zero per-row
 /// heap allocation.
 #[allow(clippy::too_many_arguments)]
-fn thaw_pack_tables(
+pub(crate) fn thaw_pack_tables(
     p: &Pack,
     terms: TermMap,
     values: &mut ValueTable,
@@ -153,25 +158,23 @@ fn value_words(
     words: &mut Vec<u64>,
 ) -> Result<()> {
     words.clear();
-    let get = |v: &[u32], table, x: u32| -> Result<u32> {
-        v.get(x as usize)
-            .copied()
-            .ok_or_else(|| bad(table, x, v.len()))
-    };
-    let names = |x: u32| get_id(&terms.names, SectionKind::Name, x, |n| n.0);
     for r in row.fields() {
-        let mapped = match r? {
-            Ref::Scalar(x) => Ref::Scalar(x),
-            Ref::Value(x) => Ref::Value(get(values, SectionKind::Value, x)?),
-            Ref::Nat(x) => Ref::Nat(get(values, SectionKind::Value, x)?),
-            Ref::Name(x) => Ref::Name(names(x)?),
-            Ref::Level(x) => Ref::Level(get_id(&terms.levels, SectionKind::Level, x, |l| l.0)?),
-            Ref::Expr(x) => Ref::Expr(get_id(&terms.exprs, SectionKind::Expr, x, |e| e.0)?),
-            Ref::Str(x) => Ref::Str(get_id(&terms.strs, SectionKind::Str, x, |s| s.0)?),
-        };
-        words.push(mapped.encode());
+        words.push(reference(r?, terms, values)?.encode());
     }
     Ok(())
+}
+
+/// A pack's reference `r`, its terms' ids `terms` and its values' `values`.
+fn reference(r: Ref, terms: &TermMap, values: &[u32]) -> Result<Ref> {
+    Ok(match r {
+        Ref::Scalar(x) => Ref::Scalar(x),
+        Ref::Value(x) => Ref::Value(at(values, SectionKind::Value, x)?),
+        Ref::Nat(x) => Ref::Nat(at(values, SectionKind::Value, x)?),
+        Ref::Name(x) => Ref::Name(get_id(&terms.names, SectionKind::Name, x, |n| n.0)?),
+        Ref::Level(x) => Ref::Level(get_id(&terms.levels, SectionKind::Level, x, |l| l.0)?),
+        Ref::Expr(x) => Ref::Expr(get_id(&terms.exprs, SectionKind::Expr, x, |e| e.0)?),
+        Ref::Str(x) => Ref::Str(get_id(&terms.strs, SectionKind::Str, x, |s| s.0)?),
+    })
 }
 
 /// Id `x` of a pack's table `table` in the ids `v` its rows got.

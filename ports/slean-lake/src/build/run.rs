@@ -852,6 +852,7 @@ fn lean_include_dir_of(pkg: &Obj) -> Obj {
 /// leanTrace, leanIncludeDirs, registeredJobs, outputsRef?, cancelTk?]`.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkBuildContext", world, boxed)]
 pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
+    crate::build::journal::begin();
     let mut cfg = cfg;
     if cfg!(target_os = "macos")
         && LOption::<Obj>::cast_ref(ctor_field(&cfg, 4))

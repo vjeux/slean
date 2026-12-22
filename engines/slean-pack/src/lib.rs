@@ -13,6 +13,7 @@
 pub mod adapter;
 pub mod c_text;
 pub mod cdn;
+pub mod changes;
 pub mod compact;
 pub mod format;
 pub mod held;
