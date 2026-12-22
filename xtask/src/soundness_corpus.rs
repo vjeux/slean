@@ -441,6 +441,11 @@ fn verify_ndjson_case(
 }
 
 /// Resolves slean & stock toolchains for `soundness-corpus` and `soundness-fuzz`.
+/// The toolchain's directory: the one `bin/lean` is in.
+fn root_of(t: &ToolchainBins) -> Option<&Path> {
+    t.lean.parent()?.parent()
+}
+
 pub(crate) fn resolve_pair(
     slean_arg: Option<&Path>,
     stock_arg: Option<&Path>,
@@ -666,6 +671,16 @@ pub fn run_corpus(
             Ok(()) => packages_ok += 1,
             Err(f) => failures.push(f),
         }
+    }
+
+    // spec 003 FR25: no name of slean's own program runs for a user's function but where stock Lean's has it.
+    if let (Some(ours), Some(theirs)) = (root_of(&slean), root_of(&stock))
+        && let Err(reason) = crate::stock_names::own_names(ours, theirs)
+    {
+        failures.push(CaseFailure {
+            name: "names of slean's own program".into(),
+            reason,
+        });
     }
 
     let elapsed = t0.elapsed().as_secs_f64();

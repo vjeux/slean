@@ -849,6 +849,77 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     std::ptr::null_mut()
 }
 
+/// The names stock Lean's `lean` and its libraries define, one to a line and sorted, without its compiled
+/// library's (`l_…`, `initialize_…`): written by `cargo xtask stock-names`. Every process has them, `leanc`
+/// and `lake` too: which symbol a function has depends on them ([`crate::jit`]'s `c_name_of`).
+fn stock_names() -> &'static [&'static str] {
+    static NAMES: slean_base::sync::OnceLock<Vec<&'static str>> = slean_base::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let names = include_str!("../data/stock_names.txt").lines();
+        names.filter(|n| !n.starts_with('#')).collect()
+    })
+}
+
+/// Whether stock Lean's process has a definition of `name`, one slean's own program has. `l_…` is a
+/// function of Lean's library, whose names slean's are (`xtask abi-verify`) but for `l_Slean…`
+/// and `l_slean_…`, its own;
+/// `initialize_…` the initializer of one of its modules.
+pub fn stock_defines(name: &str) -> bool {
+    if let Some(n) = name.strip_prefix("l_") {
+        return !n.starts_with("Slean") && !n.starts_with("slean_");
+    }
+    let phase = ["runtime_", "meta_"]
+        .iter()
+        .find_map(|p| name.strip_prefix(p));
+    if let Some(m) = phase.unwrap_or(name).strip_prefix("initialize_") {
+        // (`Lean_Meta` is in the package `Lean`; `Lean__Meta` is one component, `Lean_Meta`)
+        return ["Init", "Std", "Lean", "Lake"].iter().any(|root| {
+            m.strip_prefix(root)
+                .is_some_and(|m| m.is_empty() || m.starts_with('_') && !m.starts_with("__"))
+        });
+    }
+    stock_names().binary_search(&name).is_ok()
+}
+
+/// Whether `p` is in slean's own program: `lean`, or `libleanshared`, which a user's program that evaluates
+/// Lean code links (the executable is the user's there, and what it defines counts).
+fn is_own(p: *const c_void) -> bool {
+    let here = lookup_symbol as *const () as *const c_void;
+    let base = |p: *const c_void| object_of(p).map(|(_, base)| base);
+    match in_executable(here as usize) {
+        true => in_executable(p as usize),
+        false => base(p).is_some_and(|b| base(here) == Some(b)),
+    }
+}
+
+/// `p`, found under `name`, unless it is slean's own and stock Lean has nothing of that name.
+fn unless_only_sleans(name: &str, p: *mut c_void) -> *mut c_void {
+    let registered = || registered_symbols().read().unwrap().contains_key(name);
+    if p.is_null() || stock_defines(name) || registered() || !is_own(p) {
+        return p;
+    }
+    if crate::probe::enabled() {
+        crate::probe::line(&format!("native-refused\t{name}\tslean's own"));
+    }
+    std::ptr::null_mut()
+}
+
+/// spec 003 FR25: the address of `name` as the native code of a declaration by a symbol of its own: its
+/// `@[export]` name, its mangled one, its boxed version's. Anyone can choose that name, so a definition in
+/// slean's own program counts only where stock Lean's process has one of that name: slean defines
+/// `lean_nat_lxor`, which is an inline function of `lean.h` in stock Lean, and ran it for a user's
+/// `@[export lean_nat_lxor]`, whatever that function computes. A C function an `@[extern]` names is
+/// [`lookup_native`]'s: stock Lean's C compiler finds the inline ones too.
+pub fn lookup_declared(name: &str) -> *mut c_void {
+    unless_only_sleans(name, lookup_native(name))
+}
+
+/// spec 003 FR25: the initializer `name` of a module, by the same rule: the module `cadical` has the name
+/// of CaDiCaL's initializer.
+pub fn lookup_initializer(name: &str) -> *mut c_void {
+    unless_only_sleans(name, lookup_symbol(name))
+}
+
 /// The process's file mappings as `/proc/self/maps` last gave them ([`mapped_file`]).
 static MAPPINGS: slean_base::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
     slean_base::sync::RwLock::new(Vec::new());
@@ -1862,6 +1933,40 @@ mod native_tests {
                 !super::lookup_native(name).is_null(),
                 "{name}: a Float extern"
             );
+        }
+    }
+
+    /// spec 003 FR25: a definition in slean's own program is no declaration's by its name alone, nor a module's
+    /// initializer: only where stock Lean's process defines that name too. One of another object is.
+    #[test]
+    fn a_name_only_sleans_program_has_is_no_declarations_code() {
+        let own = super::lookup_symbol as *const () as *mut std::ffi::c_void;
+        for name in [
+            "lean_nat_gcd",
+            "l_Nat_add___boxed",
+            "l_Lean_Meta_inferType",
+            "initialize_Init",
+            "initialize_Lean_Meta_Basic",
+            "runtime_initialize_Std_Data",
+        ] {
+            assert_eq!(super::unless_only_sleans(name, own), own, "{name}");
+        }
+        let system = super::lookup_symbol("malloc");
+        for name in [
+            "lean_nat_lxor",
+            "lean_nat",
+            "# a comment",
+            "",
+            "l_SleanAbi_nativeHalf___boxed",
+            "l_slean_ir_stub_n",
+            "initialize_cadical",
+            "initialize_Lean__Meta",
+            "initialize_Leanx",
+            "meta_initialize_cadical",
+            "blake3_hasher_init",
+        ] {
+            assert!(super::unless_only_sleans(name, own).is_null(), "{name}");
+            assert_eq!(super::unless_only_sleans(name, system), system, "{name}");
         }
     }
 

@@ -6452,6 +6452,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         programs_wrong.is_empty(),
         programs_wrong.join("\n"),
     );
+    // 108. A program uses the code of the modules it is linked with when it imports them (spec 003
+    // FR25): see [`a_program_imports_its_own_module`].
+    let own_wrong =
+        a_program_imports_its_own_module(&scratch.join("own-module"), &lake, native_env[0])?;
+    step(
+        108,
+        "a program that imports its own module initializes it once (spec 003 FR25)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
+    );
     // 94. A build runs each module it builds once, from what is there now, and leaves no process
     // (spec 043 FR8), with modules held as `.olean` files and in a workspace stock Lean built first
     // (Lake sees there that a module was built before). `E`'s `#eval` appends a line to a file; `R`'s
@@ -7796,6 +7806,74 @@ fn programs_start(
         }
     }
     Ok(wrong)
+}
+
+/// Step 108 (spec 003 FR25): a program that evaluates Lean code (`supportInterpreter`) and imports a module it
+/// is linked with uses the module's own code for it: its `initialize`s ran when the program started, and
+/// don't run again, so that a reference one of them made is one reference for the program's code and for
+/// what it evaluates. What the program printed with slean's and with stock Lean's, where they differ.
+///
+/// Red first: while the rule against slean's own functions took the program for slean's, the module's
+/// `initialize`s ran a second time: 42, then 42, where stock Lean prints 42, then 43.
+fn a_program_imports_its_own_module(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut printed = Vec::new();
+    for side in ["slean", "stock"] {
+        let d = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&d);
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"exeinit\"\ndefaultTargets = [\"exeinit\", \"Ext\"]\n\n[[lean_lib]]\nname = \"Ext\"\n\n[[lean_exe]]\nname = \"exeinit\"\nroot = \"Main\"\nsupportInterpreter = true\n",
+        )?;
+        write(
+            &d.join("Ext.lean"),
+            r#"import Lean
+open Lean
+initialize myExt : SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun es => es.foldl (· ++ ·) #[] }
+initialize counter : IO.Ref Nat ← IO.mkRef 41
+@[noinline] def bump : IO Nat := do counter.modify (· + 1); counter.get
+@[noinline] def answer (n : Nat) : Nat := n + 2
+@[noinline, export exeinit_answer] def exported (n : Nat) : Nat := n + 3
+"#,
+        )?;
+        write(
+            &d.join("Main.lean"),
+            r#"import Ext
+open Lean
+unsafe def run : IO Unit := do
+  initSearchPath (← findSysroot)
+  let a ← bump
+  enableInitializersExecution
+  let env ← importModules #[{ module := `Ext }] {} (loadExts := true)
+  IO.println s!"{a}, {(myExt.getState env).size} entries"
+  let r ← IO.ofExcept (env.evalConst (IO Nat) {} `bump)
+  let f ← IO.ofExcept (env.evalConst (Nat → Nat) {} `answer)
+  let g ← IO.ofExcept (env.evalConst (Nat → Nat) {} `exported)
+  IO.println s!"{← r}, {f 5}, {g 5}"
+@[implemented_by run] opaque runSafe : IO Unit
+def main : IO Unit := runSafe
+"#,
+        )?;
+        let mut env = vec![sysroot];
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        let build = run_in(&d, lake, &["build"], &env)?;
+        let ran = run_in(&d, lake, &["exe", "exeinit"], &env)?;
+        printed.push(format!(
+            "{side}: lake build exits {}, lake exe {}: {}",
+            build.code, ran.code, ran.out
+        ));
+    }
+    let says = |s: &str| s.contains("42, 0 entries\n43, 7, 8\n");
+    Ok(match printed.iter().all(|p| says(p)) {
+        true => Vec::new(),
+        false => printed,
+    })
 }
 
 /// Step 95 (spec 017 FR48): a proof is the one its elaboration finds now, as stock Lean's. A proof

@@ -2220,7 +2220,7 @@ impl Interp {
             // spec 015 FR74: slean's own code for a function of Lean's library.
             let lookup = |sym: &str| match code.scope {
                 Scope::Library => abi::lookup_library(sym),
-                _ => abi::lookup_native(sym),
+                _ => abi::lookup_declared(sym),
             };
             let p = boxed.as_deref().map_or(std::ptr::null_mut(), lookup);
             if !p.is_null() {
