@@ -26,6 +26,11 @@ fn hash(e: u32) -> u64 {
 }
 
 impl EqvMemo {
+    /// The heap bytes of its entries.
+    pub(crate) fn bytes(&self) -> usize {
+        (self.table.capacity() + self.mdatas.capacity()) * 9 + self.firsts.capacity() * 17
+    }
+
     /// The class found for `e`, if any.
     #[inline]
     pub fn get(&self, e: ExprId) -> Option<ExprId> {
