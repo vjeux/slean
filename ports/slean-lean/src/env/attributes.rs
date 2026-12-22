@@ -221,6 +221,22 @@ pub fn get_param_ref<T: Value>(
     let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
     param_from_ext_ref(ext_obj(attr.ext()), attr.preserve_order(), env, decl).map(T::from_obj)
 }
+/// The declarations of the imported module `m` that have the attribute, with its parameter for each.
+pub fn params_in<T: Value>(
+    attr: &ParametricAttribute<T>,
+    env: &LeanEnvironment,
+    m: &lean_types::Nat,
+) -> Vec<(Name, T)> {
+    let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
+    let state = Inhabited::mk(TreeMap::<Name, Obj>::empty().into_obj());
+    let level = lean_types::lean::environment::OLeanLevel::Exported;
+    let entries = get_module_entries(state, ext_obj(attr.ext()), env, m, level);
+    let entry = |o: &Obj| {
+        let entry = Prod::<Name, Obj>::cast_ref(o);
+        (entry.fst().clone(), T::from_obj(entry.snd().clone()))
+    };
+    entries.iter().map(entry).collect()
+}
 /// `EnumAttributes.getValue attr env decl`.
 pub fn get_value(
     inst: Inhabited<Obj>,

@@ -28,7 +28,7 @@ use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default
 
 use crate::abi::{self, Obj};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
-use crate::interp::{self, Env, Named, SharedEnv};
+use crate::interp::{self, Env, Kind, Named, SharedEnv};
 use crate::name::{Name, mangled_boxed_name};
 use crate::opt::reuse::{Outcome, Reused};
 use crate::types::*;
@@ -330,9 +330,13 @@ fn ir_size(b: &FnBody) -> usize {
 fn lacks_native_code(env: &dyn JitEnv, f: &Name) -> bool {
     !env.stock_links(f)
         && env.signature(f).is_some_and(|d| d.ext().is_some())
-        && env
-            .native(f, &mangled_boxed_name(&env.symbol_stem(f)))
-            .is_null()
+        && wrapper_of(env, f, &mangled_boxed_name(&env.symbol_stem(f))).is_null()
+}
+
+/// The boxed wrapper `bsym` of the extern `f`: its module's (spec 003 FR25), else what the process has.
+fn wrapper_of(env: &dyn JitEnv, f: &Name, bsym: &str) -> *mut std::ffi::c_void {
+    env.own_code(f, None, Kind::Signature)
+        .map_or_else(|| env.native(f, bsym), |own| own.boxed)
 }
 
 /// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size, or
@@ -1267,6 +1271,9 @@ fn rc_inline_for(size: usize) -> bool {
     size <= *M.get_or_init(|| slean_base::tune::<usize>("jit-rc-inline-max").unwrap_or(64))
 }
 
+/// What separates the symbol of an import from its address ([`Jit::declare_import_at`]).
+const AT: char = '\0';
+
 fn build_rc_helpers() -> Result<RcHelpers, String> {
     let mut builder = JITBuilder::with_isa(host_isa(false)?, default_libcall_names());
     builder.symbol_lookup_fn(Box::new(|name| {
@@ -1372,7 +1379,12 @@ impl Jit {
             builder.symbol(name, p);
         }
         builder.symbol_lookup_fn(Box::new(|name| {
-            let p = abi::lookup_symbol(name);
+            let p = match name.split_once(AT) {
+                Some((_, at)) => {
+                    std::ptr::with_exposed_provenance_mut(usize::from_str_radix(at, 16).ok()?)
+                }
+                None => abi::lookup_symbol(name),
+            };
             (!p.is_null()).then_some(p as *const u8)
         }));
         let module = JITModule::new(builder);
@@ -1500,9 +1512,30 @@ impl Jit {
     }
 
     /// The C symbol of a function: its `@[export]` name, else its symbol stem (the name the
-    /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`).
+    /// interpreter's native lookup uses; Lean's C backend also names `main` `_lean_main`). A user's
+    /// function has its stem in code compiled just in time: that code calls the runtime's functions by
+    /// name, whatever a function of its own is exported as, and other functions by their address.
     fn c_name(&self, d: &impl Callable) -> String {
-        c_name_of(&*self.env, d)
+        let f = d.name();
+        let exported = self.env.export_name(f).filter(|e| match self.is_aot() {
+            true => !refused_symbol(e),
+            false => self.env.own_object(f, None, Kind::Function).is_none(),
+        });
+        exported.unwrap_or_else(|| self.env.symbol_stem(f))
+    }
+
+    /// The native code of `f`, declared `d` and no extern, if this process has it, for a call: whether it is
+    /// the boxed version's, its symbol and its address.
+    fn native_of(&self, f: &Name, d: &Signature) -> (bool, String, *mut std::ffi::c_void) {
+        let sym = self.c_name(d);
+        match self.env.own_code(f, None, Kind::Function) {
+            None => (false, sym.clone(), self.env.native(f, &sym)),
+            Some(own) if own.entry.is_null() && !own.boxed.is_null() => {
+                let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
+                (true, bsym, own.boxed)
+            }
+            Some(own) => (false, sym, own.entry),
+        }
     }
 
     /// spec 015 FR79: the C function that a call of `f`, declared `d`, is in the code made here: the one its
@@ -1564,14 +1597,15 @@ impl Jit {
                 if ops::has_inline(&sym) {
                     return Ok(Callee::Inline { cname: sym, decl });
                 }
-                if !self.env.native_c(f, &sym).is_null() {
+                let p = self.env.native_c(f, &sym);
+                if !p.is_null() {
                     // A C function with the declaration's own symbol takes every parameter, as
                     // the declarations Lean compiles do and as the interpreter calls it (spec 015
                     // FR1); any other C function takes Lean's C convention, without the
                     // irrelevant parameters.
                     let extern_c = sym != self.c_name(&decl);
                     let sig = self.signature(&decl, extern_c);
-                    let func = self.declare_import(&sym, &sig)?;
+                    let func = self.declare_import_at(&sym, p, &sig)?;
                     return Ok(Callee::Direct {
                         func,
                         decl,
@@ -1580,25 +1614,20 @@ impl Jit {
                 }
             }
             let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-            if !self.env.native(f, &bsym).is_null() {
-                let n = decl.params().len();
-                let mut sig = self.m().make_signature();
-                if n > abi::LEAN_CLOSURE_MAX_ARGS {
-                    sig.params.push(AbiParam::new(types::I64));
-                } else {
-                    sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-                }
-                sig.returns.push(AbiParam::new(types::I64));
-                let func = self.declare_import(&bsym, &sig)?;
-                return Ok(Callee::Boxed { func, decl });
+            let p = wrapper_of(&*self.env, f, &bsym);
+            if !p.is_null() {
+                return self.boxed_callee(decl, &bsym, p);
             }
             self.probe_miss(f, &bsym, caller);
             return Ok(Callee::Interp(decl));
         }
-        let sym = self.c_name(&decl);
-        if !self.env.native(f, &sym).is_null() {
+        let (boxed, sym, p) = self.native_of(f, &decl);
+        if boxed {
+            return self.boxed_callee(decl, &sym, p);
+        }
+        if !p.is_null() {
             let sig = self.signature(&decl, false);
-            let func = self.declare_import(&sym, &sig)?;
+            let func = self.declare_import_at(&sym, p, &sig)?;
             return Ok(Callee::Direct {
                 func,
                 decl,
@@ -1621,6 +1650,25 @@ impl Jit {
             });
         }
         Ok(Callee::Interp(decl))
+    }
+
+    /// A call of the function declared `decl` through its boxed version, `bsym` at `p`.
+    fn boxed_callee(
+        &mut self,
+        decl: Signature,
+        bsym: &str,
+        p: *mut std::ffi::c_void,
+    ) -> Result<Callee, String> {
+        let n = decl.params().len();
+        let mut sig = self.m().make_signature();
+        if n > abi::LEAN_CLOSURE_MAX_ARGS {
+            sig.params.push(AbiParam::new(types::I64));
+        } else {
+            sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
+        }
+        sig.returns.push(AbiParam::new(types::I64));
+        let func = self.declare_import_at(bsym, p, &sig)?;
+        Ok(Callee::Boxed { func, decl })
     }
 
     /// Logs that this process has no native `sym` for `f`, which `caller` calls (spec 015 FR17).
@@ -1646,6 +1694,17 @@ impl Jit {
             .map_err(|e| format!("{sym}: {e}"))?;
         self.funcs.insert(sym.to_string(), id);
         Ok(id)
+    }
+
+    /// [`Jit::declare_import`] of the function `sym` at the address `p`: another one can have the name
+    /// too, of this batch or of another library.
+    fn declare_import_at(
+        &mut self,
+        sym: &str,
+        p: *mut std::ffi::c_void,
+        sig: &ir::Signature,
+    ) -> Result<FuncId, String> {
+        self.declare_import(&format!("{sym}{AT}{:x}", p.expose_provenance()), sig)
     }
 
     /// Declares the function `d` as defined by this compiler, under its C symbol.
@@ -4628,13 +4687,13 @@ impl Translator<'_, '_> {
         // computed by the interpreter, below, which finds its native variable if it has one and
         // raises the error when it is unknown.
         if let Some(decl) = self.jit.env.signature(f) {
-            let sym = self.jit.c_name(&decl);
-            let p = self.jit.env.native(f, &sym);
+            let kind = Kind::of(0, decl.ext().is_some());
+            let own = self.jit.env.own_code(f, None, kind);
+            let native = || self.jit.env.native(f, &self.jit.c_name(&decl));
+            let p = own.map_or_else(native, |own| own.entry);
             // (in a process running sessions, an ahead-of-time library's variable, which its
             // module's initializer does not set there, is not one: spec 044 OQ1)
             if !p.is_null()
-                && (self.jit.env.gives(Scope::Library, f)
-                    || self.jit.env.is_variable(f, p) != Some(false))
                 && !self.jit.defined.contains_key(&intern(f))
                 && !(abi::session_hooks().is_some() && abi::in_aot_library(p as usize))
             {
@@ -5738,17 +5797,6 @@ fn compile_batch(
     })
 }
 
-/// The C symbol of `d` in `env`: its `@[export]` name, else its symbol stem.
-pub(super) fn c_name_of(env: &dyn JitEnv, d: &impl Callable) -> String {
-    let n = d.name();
-    if let Some(e) = env.export_name(n)
-        && !refused_symbol(&e)
-    {
-        return e;
-    }
-    env.symbol_stem(n)
-}
-
 #[cfg(test)]
 mod test_env {
     use super::*;
@@ -5787,6 +5835,14 @@ mod test_env {
         }
         fn stock_links(&self, _: &Name) -> bool {
             self.2
+        }
+        fn own_object(
+            &self,
+            _: &Name,
+            _: Option<crate::code::World>,
+            kind: Kind,
+        ) -> Option<Option<abi::Object>> {
+            (!self.2 && kind != Kind::Signature).then_some(None)
         }
         fn symbol_stem(&self, f: &Name) -> String {
             f.mangle("l_")
@@ -5982,6 +6038,37 @@ mod extern_boxed_tests {
             );
             assert_eq!(callee(Decls::new(decls())), "the C function", "{sym}");
         }
+    }
+
+    /// spec 003 FR25: a call of a user's function is of nothing else that this process has under the
+    /// function's own name, but of a function of Lean's library it is of slean's.
+    #[test]
+    fn a_users_function_is_no_other_of_its_name() {
+        abi::register_symbol("l_Own_g", add_small as *const () as usize);
+        let g = Name::from_dotted("Own.g");
+        let decls = || {
+            let d = Decl::Fdecl {
+                name: g.clone(),
+                params: vec![p(1, IrType::Object), p(2, IrType::Object)],
+                ty: IrType::Object,
+                body: FnBody {
+                    instrs: Vec::new(),
+                    term: Terminal::Ret(Arg::Var(1)),
+                },
+                info: Default::default(),
+            };
+            FxMap::from_iter([(g.clone(), Arc::new(d))])
+        };
+        let callee = |env: Decls| {
+            let env = Arc::new(env);
+            let mut jit = Jit::new_tier(env.clone(), env, false).unwrap();
+            jit.callee(&g, intern(&g)).unwrap()
+        };
+        assert!(matches!(
+            callee(Decls::interpreted(decls())),
+            Callee::Interp(_)
+        ));
+        assert!(matches!(callee(Decls::new(decls())), Callee::Direct { .. }));
     }
 }
 

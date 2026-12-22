@@ -6527,6 +6527,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         boxed_wrong.is_empty(),
         boxed_wrong.join("\n"),
     );
+    // 111. A function's name does not choose its code: see [`functions_run_their_own_code`].
+    let names_wrong = functions_run_their_own_code(&scratch.join("names"), &lake, native_env[0])?;
+    step(
+        111,
+        "a user's function runs its own code, whatever else has its name or the one it is exported under (spec 003 FR25)",
+        names_wrong.is_empty(),
+        names_wrong.join("\n"),
+    );
     // 94. A build runs each module it builds once, from what is there now, and leaves no process
     // (spec 043 FR8), with modules held as `.olean` files and in a workspace stock Lean built first
     // (Lake sees there that a module was built before). `E`'s `#eval` appends a line to a file; `R`'s
@@ -8030,6 +8038,222 @@ def own : Nat → Nat → Nat
                 "{t}`lake lean` exits {}: {}{}",
                 ran.code, ran.out, ran.err
             ));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 111 (spec 003 FR25): functions that share a symbol with another one of the process, each called often
+/// enough to be compiled, and what their definitions say of them. What a file printed, where it is
+/// something else.
+///
+/// - `runtime`: exported under names that the C library and Lean's runtime have.
+/// - `library`: of a module of no package, with the name of a function of Lean's library that nothing here
+///   imports, and one of the file itself.
+/// - `hidden`: of the file, with the name of one that a library of its package hides.
+/// - `exported`: of a module, with the names a library's functions are exported under: the module's own
+///   initializer among them, while a library has the module's code too, and while none has. Its constants, and
+///   functions that read them, are those of its definitions, whichever initializer ran. (The library is made of
+///   the module's C, whose constants are computed by its initializer alone.)
+/// - `constants`: of two libraries, exported under one name, one of them computed from a reference which
+///   the file sets later.
+///
+/// Red first: a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
+/// `(605, 600, …)` with the module in no library; `(1, 9, 5)`. (`hidden` was right, and has to stay so.)
+fn functions_run_their_own_code(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const EXPORTED: &str =
+        "@[noinline, export same_name] def Exported.one (n : UInt32) : UInt32 := n + 1
+@[noinline, export same_list] def Exported.list (xs : List Nat) : List Nat := 1 :: xs
+@[noinline, export lp_names_Other_six] def Exported.six (n : Nat) : Nat := n + 600
+@[noinline, export initialize_names_Other] def Exported.start (_ : UInt8) : IO Unit := pure ()
+";
+    const OTHER: &str =
+        "@[noinline, export same_name] def Other.five (n : UInt32) : UInt32 := n + 5
+@[noinline, export same_list] def Other.list (xs : List Nat) : List Nat := 2 :: xs
+@[noinline] def Other.six (n : Nat) : Nat := n + 6
+def Other.evens : Array Nat := (Array.range 10).map (· * 2)
+def Other.sum : UInt32 := (Other.evens.foldl (· + ·) 0).toUInt32
+@[noinline] def Other.plus (n : UInt32) : UInt32 := n + Other.sum
+@[extern c inline \"#1 + 1\"] def Other.next (n : UInt32) : UInt32 := n + 1
+@[noinline] def Other.inC (n : UInt32) : UInt32 := Other.next n
+";
+    const CALLS: &str = "import Other
+import Exported
+@[specialize] def times (f : UInt32 → UInt32) : Nat → UInt32 → UInt32
+  | 0, s => s
+  | k + 1, s => times f k (f s &&& 1023)
+def sixes : Nat → Nat → Nat
+  | 0, s => s
+  | k + 1, s => sixes k (Other.six s % 1000)
+#eval (times Exported.one 100000 0, times Other.five 100000 0)
+#eval (Other.six 5, sixes 100001 0, Other.list [], Exported.list [])
+@[noinline] def plusSum (n : UInt32) : UInt32 := n + Other.sum + Other.evens.size.toUInt32
+#eval (Other.sum, Other.evens.size, times plusSum 100000 0, plusSum 1)
+#eval times Other.plus 100000 0
+@[noinline] def viaPlus (n : UInt32) : UInt32 := Other.plus n
+#eval (times viaPlus 100000 0, viaPlus 1, Other.plus 1)
+";
+    let with_libraries = |libraries: &str| {
+        format!(
+            "import Lake\nopen Lake DSL\npackage names\nlean_lib Exported\nlean_lib Other\nlean_lib Checks where\n  roots := #[`Check]\n  dynlibs := #[{libraries}]\n"
+        )
+    };
+    let both = with_libraries("`+Exported:dynlib, `+Other:dynlib");
+    let one = with_libraries("`+Exported:dynlib");
+    let calls = "(672, 288)\n(11, 6, [2], [1])\n(90, 10, 640, 101)\n64\n(64, 91, 91)\n";
+    // The name of each, its files (`Check.lean` last), and what that one prints.
+    let cases: [(&str, &[(&str, &str)], &str); 6] = [
+        (
+            "runtime",
+            &[
+                ("lakefile.toml", "name = \"names\"\n[[lean_lib]]\nname = \"E\"\n"),
+                (
+                    "E.lean",
+                    "@[noinline, export sin] def E.sin (x : Float) : Float := x + 1
+@[noinline, export cos] def E.cos (n : Nat) : Nat := n + 1
+@[noinline, export lean_string_hash] def E.hash (s : String) : UInt64 := s.length.toUInt64
+@[noinline, export lean_float_add] def E.add (x : Float) : Float := x + 9
+",
+                ),
+                (
+                    "Check.lean",
+                    "import E
+@[noinline] def sin (x : Float) : Float := E.sin x
+@[noinline] def cos (n : Nat) : Nat := E.cos n
+@[noinline] def hash' (s : String) : UInt64 := E.hash s
+@[noinline] def add (x : Float) : Float := E.add x
+@[specialize] def times (f : Nat → UInt64) : Nat → UInt64 → UInt64
+  | 0, s => s
+  | k + 1, s => times f k ((s + f k) % 1000)
+#eval times (fun k => (E.sin k.toFloat).toUInt64 + (E.cos k).toUInt64 + E.hash \"abc\" + (E.add k.toFloat).toUInt64) 100000 0
+#eval times (fun k => (sin k.toFloat).toUInt64 + (cos k).toUInt64 + hash' \"abc\" + (add k.toFloat).toUInt64) 100000 0
+#eval (sin 1, cos 41, hash' \"abc\", add 1)
+",
+                ),
+            ],
+            "0\n0\n(2.000000, 42, 3, 10.000000)\n",
+        ),
+        (
+            "library",
+            &[
+                (
+                    "Named.lean",
+                    "@[noinline] def Lean.Json.renderString (s acc : String) : String := s ++ acc ++ \"!\"\n",
+                ),
+                (
+                    "Check.lean",
+                    "import Named
+@[noinline] def viaIt (s : String) : String := Lean.Json.renderString s \"\"
+def lengths (f : String → String) (n : Nat) (s : String) : Nat := Id.run do
+  let mut t := 0
+  for _ in [0:n] do t := t + (f s).length
+  return t
+@[noinline] def Lean.JsonNumber.fromNat (n : Nat) : Nat := n + 1
+#eval viaIt \"ab\"
+#eval lengths (Lean.Json.renderString · \"\") 100000 \"ab\"
+#eval lengths viaIt 100000 \"ab\"
+#eval (Lean.Json.renderString \"ab\" \"\", viaIt \"ab\", Lean.JsonNumber.fromNat 41)
+",
+                ),
+            ],
+            "\"ab!\"\n300000\n300000\n(\"ab!\", \"ab!\", 42)\n",
+        ),
+        (
+            "hidden",
+            &[
+                (
+                    "lakefile.toml",
+                    // (`moreLinkArgs`: a shared library is made of it)
+                    "name = \"names\"\n[[lean_lib]]\nname = \"Lib\"\nroots = [\"Lib.Hid\", \"Lib.M\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n",
+                ),
+                (
+                    "Lib/Hid.lean",
+                    "module\n@[noinline] public def helper (n : Nat) : Nat := n + 1\n",
+                ),
+                (
+                    "Lib/M.lean",
+                    "module\nimport Lib.Hid\n@[noinline] public def answer (n : Nat) : Nat := helper n\n",
+                ),
+                (
+                    "Check.lean",
+                    "module
+public import Lib.M
+public def helper (n : Nat) : Nat := n + 100
+#eval helper 5
+public theorem t : helper 5 = 105 := by native_decide
+public def viaLib (n : Nat) : Nat := answer n
+#eval viaLib 5
+",
+                ),
+            ],
+            "105\n6\n",
+        ),
+        (
+            "exported",
+            &[
+                ("lakefile.lean", &both),
+                ("Exported.lean", EXPORTED),
+                ("Other.lean", OTHER),
+                ("Check.lean", CALLS),
+            ],
+            calls,
+        ),
+        (
+            "exported, the module in no library",
+            &[
+                ("lakefile.lean", &one),
+                ("Exported.lean", EXPORTED),
+                ("Other.lean", OTHER),
+                ("Check.lean", CALLS),
+            ],
+            calls,
+        ),
+        (
+            "constants",
+            &[
+                (
+                    "lakefile.toml",
+                    "name = \"names\"\n[[lean_lib]]\nname = \"A\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n[[lean_lib]]\nname = \"B\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n",
+                ),
+                ("A.lean", "@[export my_c] def A.c : UInt32 := 1\n"),
+                (
+                    "B.lean",
+                    "initialize B.held : IO.Ref UInt32 ← IO.mkRef 5
+@[export my_c] def B.c : UInt32 := unsafe unsafeBaseIO B.held.get
+@[noinline] def B.f (_ : Unit) : UInt32 := B.c
+",
+                ),
+                (
+                    "Check.lean",
+                    "import A\nimport B\n#eval B.held.set 9\n#eval (A.c, B.c, B.f ())\n",
+                ),
+            ],
+            "(1, 5, 5)\n",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (k, (name, files, right)) in cases.iter().enumerate() {
+        let d = scratch.join(k.to_string());
+        let _ = std::fs::remove_dir_all(&d);
+        for (file, text) in *files {
+            write(&d.join(file), text)?;
+        }
+        let ran = match files[0].0.starts_with("lakefile") {
+            true => run_in(&d, lake, &["lean", "Check.lean"], &[sysroot])?,
+            false => {
+                let lean = lake.with_file_name(format!("lean{}", std::env::consts::EXE_SUFFIX));
+                let path = d.to_string_lossy();
+                let env = [sysroot, ("LEAN_PATH", path.as_ref())];
+                run_in(&d, &lean, &["-o", "Named.olean", "Named.lean"], &env)?;
+                run_in(&d, &lean, &["Check.lean"], &env)?
+            }
+        };
+        if ran.code != 0 || ran.out != *right {
+            wrong.push(format!("{name}: exit {}: {}{}", ran.code, ran.out, ran.err));
         }
     }
     Ok(wrong)
