@@ -209,6 +209,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `v` with each variable of `b` replaced (Lean's `instantiate` of the term it stands for).
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn replace(&mut self, v: V, b: &mut Bound) -> R<V> {
+        // So no binder in `v` is one of a variable that is replaced, or that is put in ([`Tag::PiTyped`]).
+        let made = |a| matches!(self.tag(a), Tag::PiTyped | Tag::LetTyped);
+        debug_assert!(!b.pairs.iter().any(|&(_, a)| made(a)));
         if b.pairs.is_empty() || !self.open(v) || v.0 < b.first.0 {
             return Ok(v);
         }

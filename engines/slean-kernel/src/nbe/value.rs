@@ -37,6 +37,10 @@ pub(crate) enum Tag {
     /// (its binder's name), `b` = the free variable its body was checked under, bound here
     /// (`V::NONE` when the body's type does not name it), `c` = the body's type under it, `d` = the
     /// domain's value.
+    ///
+    /// A term holds none: a type the checker made stands by itself or at the end of another one, so that no
+    /// binder stands under another of the same variable. A key can hold one ([`super::Vk::key`]), and nothing
+    /// is computed with a key.
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,

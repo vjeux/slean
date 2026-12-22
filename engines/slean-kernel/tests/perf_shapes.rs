@@ -120,6 +120,59 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
     assert!(r.is_ok(), "{r:?}");
 }
 
+/// An export of axioms `T : Type`, `z : T`, `P : T → Type` and the definition `f : (x₁ : T) → P x₁ → … →
+/// (xₙ : T) → P xₙ → T := fun x₁ h₁ … xₙ hₙ => z`. The type of what is under each two binders names no variable
+/// around it, and is a term of its own to the checker.
+fn dependent_hypotheses(n: u32) -> Vec<u8> {
+    let mut s = String::from("{\"meta\":{}}\n");
+    let mut line = |l: String| {
+        s.push_str(&l);
+        s.push('\n');
+    };
+    for (i, name) in ["T", "z", "P", "x", "f"].iter().enumerate() {
+        line(format!(
+            r#"{{"in":{},"str":{{"pre":0,"str":"{name}"}}}}"#,
+            i + 1
+        ));
+    }
+    line(r#"{"il":1,"succ":0}"#.into());
+    line(r#"{"ie":0,"sort":1}"#.into());
+    line(r#"{"const":{"name":1,"us":[]},"ie":1}"#.into());
+    line(r#"{"const":{"name":2,"us":[]},"ie":2}"#.into());
+    line(r#"{"const":{"name":3,"us":[]},"ie":3}"#.into());
+    line(r#"{"forallE":{"binderInfo":"default","body":0,"name":4,"type":1},"ie":4}"#.into());
+    line(r#"{"bvar":0,"ie":5}"#.into());
+    line(r#"{"app":{"arg":5,"fn":3},"ie":6}"#.into());
+    // The type and the value, innermost first.
+    let (mut ty, mut value, mut id) = (1, 2, 7);
+    for dom in (0..n).flat_map(|_| [6, 1]) {
+        line(format!(
+            r#"{{"forallE":{{"binderInfo":"default","body":{ty},"name":4,"type":{dom}}},"ie":{id}}}"#
+        ));
+        line(format!(
+            r#"{{"ie":{},"lam":{{"binderInfo":"default","body":{value},"name":4,"type":{dom}}}}}"#,
+            id + 1
+        ));
+        (ty, value, id) = (id, id + 1, id + 2);
+    }
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}"#.into());
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":2,"type":1}}"#.into());
+    line(r#"{"axiom":{"isUnsafe":false,"levelParams":[],"name":3,"type":4}}"#.into());
+    line(format!(
+        r#"{{"def":{{"all":[5],"hints":"opaque","levelParams":[],"name":5,"safety":"safe","type":{ty},"value":{value}}}}}"#
+    ));
+    s.into_bytes()
+}
+
+/// spec 014 FR87: a function of `n` hypotheses about `n` arguments is checked with a linear number of steps:
+/// the type the checker made of it and each one it ends in have their hashes from one pass (with a pass for
+/// each, 18 s for 10,000 in a release build).
+#[test]
+fn a_long_chain_of_dependent_hypotheses_is_checked_in_linear_time() {
+    let r = verdict(dependent_hypotheses(10_000), Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
 /// An export of axioms `T : Type`, `g : T → T → T` and the definition `shared : T → T :=
 /// fun x => eₙ` where `e₀ = x` and `eᵢ₊₁ = g eᵢ eᵢ`: an open term of `n + 1` nodes whose tree
 /// has `2ⁿ` leaves, each node met twice by the inference of the one above it.

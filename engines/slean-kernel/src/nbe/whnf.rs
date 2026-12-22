@@ -35,7 +35,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
-        let k = self.key(v)?;
+        let k = self.core_key(v)?;
         let m = self.memo(k).whnf_core;
         if m.is_value() {
             return Ok(if m == k { v } else { m });
@@ -50,7 +50,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
         if !std::mem::take(&mut self.k_refused) {
-            let k = self.key(v)?;
+            let k = self.core_key(v)?;
             self.set_whnf_core(v, k, r);
         }
         Ok(r)
@@ -82,7 +82,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
-        let k = self.key(v)?;
+        let k = self.core_key(v)?;
         let m = self.memo(k).whnf_core;
         if m.is_value() {
             return Ok(if m == k { v } else { m });
@@ -108,7 +108,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if std::mem::take(&mut self.k_refused) {
             return Ok(r);
         }
-        let k = self.key(v)?;
+        let k = self.core_key(v)?;
         if !left && !self.shown() {
             // No projection stopped it: the full result, but for the names of bound variables, which
             // Lean's cache takes from a term reduced in full.
@@ -118,6 +118,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.cheap_core.insert(k.0, (r, self.turn));
         }
         Ok(r)
+    }
+
+    /// The value [`Vk::whnf_core`] of `v` is kept under: its key, or `v` itself where the head is a constant.
+    /// Lean's `whnf_core` keeps nothing of such an application: only a recursor or a quotient's eliminator
+    /// reduces there, and what `reduce_recursor` makes is returned as it is found.
+    #[inline(always)]
+    fn core_key(&mut self, v: V) -> R<V> {
+        let n = self.node(v);
+        let constant = n.tag == Tag::App && self.tag(V::of_field(n.a)) == Tag::Const;
+        if constant && !self.shown() {
+            Ok(v)
+        } else {
+            self.key(v)
+        }
     }
 
     /// Whether `v`'s head may reduce without delta: an application, a projection, a `let`, or a
