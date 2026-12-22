@@ -1964,6 +1964,7 @@ pub fn finalize_import(
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
+    leave_lakes_process_for(s)?;
     // spec 044 OQ2: a session's import is freed with the session, not leaked for the rest of the
     // process: neither its constant maps built persistent nor its environment marked so (a worker
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
@@ -2054,6 +2055,64 @@ pub fn extend_import(
     }
 }
 
+/// The toolchain's libraries whose compiled code Lake's process may have, and `lean` never has.
+const TOOLS: [&str; 4] = ["Lake", "LakeMain", "LeanExport", "LeanChecker"];
+
+/// Whether `module` is one of [`TOOLS`]'.
+fn is_a_tool_s(module: &Name) -> bool {
+    TOOLS.contains(&name_string(&crate::data::util::path::get_root(module)).as_str())
+}
+
+/// spec 044 FR45: the run of the module `main` itself, in Lake's process, leaves it when the module is one
+/// of [`TOOLS`]': what it declares has the names of the compiled code there.
+pub fn leave_lakes_process_as(main: &Name) -> Result<(), IoError> {
+    leave_lakes_process(|| is_a_tool_s(main))
+}
+
+/// spec 044 FR45: a module's run in Lake's process whose import closure `s` has a module of [`TOOLS`]' that
+/// needs its initializer leaves it. Lake's process has that module's compiled code, whose initializer
+/// ran in Lake's session, for that one alone, or didn't run; `lean` has none of it, and interprets
+/// the module. (`import Mathlib` has one that needs none, two functions on strings: it stays.)
+fn leave_lakes_process_for(s: &ImportState) -> Result<(), IoError> {
+    use lean_types::lean::environment::ImportStateApi as _;
+    let needs =
+        |n: &Name| is_a_tool_s(n) && s.module_name_map().get(n).is_some_and(needs_initializer);
+    leave_lakes_process(|| s.module_names().iter().any(needs))
+}
+
+fn leave_lakes_process(needs: impl FnOnce() -> bool) -> Result<(), IoError> {
+    if slean_rt::session::may_leave() && needs() && slean_rt::session::leave("a module of Lake's") {
+        return Err(user_error("the run of this file is over"));
+    }
+    Ok(())
+}
+
+/// Whether the imported module `m` has something its initializer sets: a declaration of `initialize` or
+/// `builtin_initialize`, or a constant (a declaration without parameters). Not one that the compiler
+/// took out of a function, `f._closed_0`: `f`'s compiled code has that for itself.
+fn needs_initializer(m: &ImportedModule) -> bool {
+    use crate::compiler_ir::compiler::ir::basic::{decl_name_ref, decl_params_ref};
+    use lean_types::lean::compiler::ir::basic::Decl;
+    let constant = |d: &Obj| {
+        let d = Decl::cast_ref(d);
+        let name = name_string(decl_name_ref(d));
+        let part = name.rsplit('.').next().unwrap_or_default();
+        decl_params_ref(d).is_empty() && !part.starts_with("_closed_")
+    };
+    let ir = ir_data_q(m, false).get().cloned();
+    main_module(m).into_iter().chain(ir).any(|d| {
+        d.entries().iter().any(|e| {
+            let entries = crate::env::pack_read::deferred_entries(e.snd());
+            let entries = entries.as_ref().unwrap_or(e.snd());
+            match name_string(e.fst()).as_str() {
+                "Lean.regularInitAttr" | "Lean.builtinInitAttr" => !entries.is_empty(),
+                "Lean.IR.declMapExt" => entries.iter().any(constant),
+                _ => false,
+            }
+        })
+    })
+}
+
 /// spec 011 FR31: an extension of a base to an import, decided ([`plan_extend`]) before anything
 /// of it runs: the import's parts and its constant maps, extended from the base's.
 pub struct ExtendPlan {
@@ -2079,6 +2138,7 @@ pub fn plan_extend(
     leak_env: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
+    leave_lakes_process_for(s)?;
     let parts = import_parts(s, is_module, load_ir_sig)?;
     let maps = match extended_const_maps(base, &parts, is_module) {
         Some(Extended::Maps(maps)) => maps,

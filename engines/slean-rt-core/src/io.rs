@@ -7,7 +7,7 @@ use crate::abi;
 use crate::frame::{Borrowed, FromC, Owned, OwnedString, errno_of};
 use crate::lean::*;
 use core::ffi::{c_char, c_int, c_void};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 // The `unsafe` blocks of this file rely on these invariants, cited as IO1-IO3, and on `lean.h`'s
@@ -164,17 +164,24 @@ pub extern "C-unwind" fn lean_io_mark_end_initialization() {
     INITIALIZING.store(false, Ordering::Relaxed);
 }
 
-#[abi]
-pub extern "C-unwind" fn lean_io_initializing() -> u8 {
-    INITIALIZING.load(Ordering::Relaxed) as u8
+thread_local! {
+    /// Whether this thread initializes modules after the process's initialization
+    /// ([`slean_io_set_initializing`]).
+    static INITIALIZING_HERE: Cell<bool> = const { Cell::new(false) };
 }
 
-/// spec 031 FR85: initialization running again, or over again, for a program that initializes
-/// some modules after its `main` started (`lake`'s Lean frontend, on its first use): their
-/// builtin registrations, which `IO.initializing` guards, then succeed as at startup.
+#[abi]
+pub extern "C-unwind" fn lean_io_initializing() -> u8 {
+    (INITIALIZING.load(Ordering::Relaxed) || INITIALIZING_HERE.with(Cell::get)) as u8
+}
+
+/// spec 031 FR85: initialization running again, or over again, on this thread, for a program that
+/// initializes some modules after its `main` started (`lake`'s Lean frontend, on its first use): their
+/// builtin registrations, which `IO.initializing` guards, then succeed as at startup. (On this
+/// thread: the modules that run on the others at that time are not initializing, spec 044 FR45.)
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn slean_io_set_initializing(on: u8) {
-    INITIALIZING.store(on != 0, Ordering::Relaxed);
+    INITIALIZING_HERE.with(|h| h.set(on != 0));
 }
 
 // ---------------------------------------------------------------------------------------------

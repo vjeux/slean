@@ -146,7 +146,7 @@ fn parse_search_path(s: &str) -> Vec<FilePath> {
 // Names.
 
 /// `Name.getRoot n`.
-fn get_root(n: &Name) -> Name {
+pub(crate) fn get_root(n: &Name) -> Name {
     let mut n = n.clone();
     loop {
         let p = match n.view() {

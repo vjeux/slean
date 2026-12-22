@@ -117,9 +117,14 @@ pub fn add_builtin(
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
     let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
     let r = attr.table_ref();
-    match pending.iter_mut().find(|(t, _)| t.get().ptr_eq(r)) {
-        Some((_, es)) => es.push(lean_obj::Shared::new(v)),
+    let session = slean_rt::session::bound_session_id();
+    match pending
+        .iter_mut()
+        .find(|(s, t, _)| *s == session && t.get().ptr_eq(r))
+    {
+        Some((.., es)) => es.push(lean_obj::Shared::new(v)),
         None => pending.push((
+            session,
             lean_obj::Shared::new(r.clone()),
             vec![lean_obj::Shared::new(v)],
         )),
@@ -134,9 +139,12 @@ pub fn add_builtin(
 /// quadratic). The entries wait here instead, and are inserted together, in their order, when the
 /// table is read (`mkInitial`, its only reader): the table read is the one the insertions build
 /// one by one. Each entry keeps its reference alive, so the reference's address is never reused
-/// while it has entries waiting.
-static PENDING: crate::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
-    crate::sync::Mutex::new(Vec::new());
+/// while it has entries waiting. Those a session added (Lake's modules add theirs in Lake's,
+/// spec 044 FR45) go to its own copy of the table: they wait under its number.
+static PENDING: crate::sync::Mutex<Vec<Waiting>> = crate::sync::Mutex::new(Vec::new());
+
+/// A session's number (0: none), a table's reference, and the entries waiting for it.
+type Waiting = (u64, lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>);
 
 /// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
 /// table taken out of the reference is copied by the first insertion only (the rest update the
@@ -144,8 +152,10 @@ static PENDING: crate::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Sha
 fn flush_pending(table_ref: &Obj) {
     let entries = {
         let mut pending = PENDING.lock().unwrap_or_else(|e| e.into_inner());
-        match pending.iter().position(|(t, _)| t.get().ptr_eq(table_ref)) {
-            Some(i) => pending.swap_remove(i).1,
+        let session = slean_rt::session::bound_session_id();
+        let its = |(s, t, _): &Waiting| *s == session && t.get().ptr_eq(table_ref);
+        match pending.iter().position(its) {
+            Some(i) => pending.swap_remove(i).2,
             None => return,
         }
     };
@@ -167,7 +177,7 @@ pub fn flush_all_pending() {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .iter()
-        .map(|(t, _)| t.get().clone())
+        .map(|(_, t, _)| t.get().clone())
         .collect();
     for t in &tables {
         flush_pending(t);

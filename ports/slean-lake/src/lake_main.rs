@@ -84,11 +84,13 @@ pub fn main(args: Obj) -> Result<Obj, Obj> {
         // instead of unwinding across `l_Lake_cli`'s `extern "C"` boundary.
         let lake_session = slean_rt::session::Session::new();
         lake_session.set_pass_through_exit();
+        let _ = LAKE_SESSION.set(lake_session.clone());
         let code = match lake_session.run(|| lake_cli(args)) {
             Ok(c) => c,
             Err(slean_rt::session::Ended::Exit(c)) => c as u32,
             // (Lake's own command ends with its process, never alone)
             Err(slean_rt::session::Ended::Stopped(how)) => how.code() as u32,
+            Err(slean_rt::session::Ended::Left) => unreachable!("Lake's own code runs here only"),
             Err(slean_rt::session::Ended::Panic(msg)) => {
                 eprintln!("{msg}");
                 1
@@ -150,96 +152,121 @@ fn lake_independent(module: &str) -> bool {
 /// Whether initializers were deferred at startup, which [`ensure_frontend`] then runs.
 static DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Runs the deferred Lean frontend + Lake meta initializers once. When `IN_PROCESS_ACTIVE` is set,
-/// runs unbound with session global-cell tracking re-enabled and seals the newly created frontend
-/// cells with `freeze()` so every subsequent in-process module session sees a pristine copy.
-fn ensure_frontend_core(log_lakefile: bool) {
-    use std::sync::atomic::Ordering;
-    static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
-    thread_local! {
-        static INITIALIZING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
-    if !DEFERRED.load(Ordering::SeqCst) || DONE.load(Ordering::SeqCst) {
-        return;
-    }
-    // (An initializer that needs the frontend, on the initializing thread, gets it as it stands.)
-    if INITIALIZING.with(std::cell::Cell::get) {
-        return;
-    }
-    let _guard = LOCK
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    if DONE.load(Ordering::SeqCst) {
-        return;
-    }
-    INITIALIZING.with(|i| i.set(true));
-    let run_inits = || {
-        slean_rt::io::slean_io_set_initializing(1);
-        for init in [
-            initialize_lean,
-            runtime_initialize_lake_dsl,
-            runtime_initialize_lake_cli_main,
-        ] {
-            // not a Lean exception: an initializer's `IO` error.
-            if lean_obj::closure::decode_est_out(init(1)).is_err() {
-                eprintln!("lake: initializing Lean's frontend failed");
-            }
+/// A part of the deferred initializers, run once, on the first use of what it initializes.
+struct Part {
+    done: std::sync::atomic::AtomicBool,
+    lock: slean_base::sync::Mutex<()>,
+}
+
+thread_local! {
+    /// Whether this thread runs a [`Part`]: an initializer that needs the frontend gets it as it
+    /// stands.
+    static INITIALIZING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+impl Part {
+    const fn new() -> Part {
+        Part {
+            done: std::sync::atomic::AtomicBool::new(false),
+            lock: slean_base::sync::Mutex::new(()),
         }
-        // The meta phases of the modules `import Lake` brings in, as its `runModInit` runs them
-        // (`builtin = 0`): their constants, Lake's DSL syntax among them (`Lake.DSL.leanExeCommand`).
-        // lake's startup runs its imports' runtime phases only, as Lean's `LakeMain` does: run here,
-        // before any import, they belong to the process whatever its imports.
-        for init in [
-            initialize_lake_cli_main,
-            initialize_lake_dsl,
-            initialize_lake_cli_actions,
-            initialize_lake_version,
-        ] {
-            // not a Lean exception: an initializer's `IO` error.
-            if lean_obj::closure::decode_est_out(init(0)).is_err() {
-                eprintln!("lake: initializing Lake's modules failed");
-            }
-        }
-        if IN_PROCESS_ACTIVE.load(Ordering::Acquire)
-            && let Some(&(_, init_lean, _)) = IN_PROCESS_HOOKS.get()
+    }
+
+    /// Runs `init`, unless it ran, nothing was deferred, or this thread runs a part already; a
+    /// caller on another thread waits for its end.
+    fn once(&self, init: impl FnOnce()) {
+        use std::sync::atomic::Ordering;
+        if !DEFERRED.load(Ordering::SeqCst)
+            || self.done.load(Ordering::SeqCst)
+            || INITIALIZING.with(std::cell::Cell::get)
         {
-            init_lean();
+            return;
         }
-        slean_rt::io::slean_io_set_initializing(0);
-    };
-    if IN_PROCESS_ACTIVE.load(Ordering::Acquire) {
-        slean_rt::session::run_pristine_tracking(|| {
-            run_inits();
-            if let Some(&(_, _, freeze)) = IN_PROCESS_HOOKS.get() {
-                freeze();
-            }
-        });
-    } else {
-        run_inits();
-    }
-    INITIALIZING.with(|i| i.set(false));
-    DONE.store(true, Ordering::SeqCst);
-    if log_lakefile {
-        slean_base::logln!("lake-init", "frontend initialized");
-    } else {
-        slean_base::logln!("lake-init", "in-process frontend initialized");
+        let _one = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        if self.done.load(Ordering::SeqCst) {
+            return;
+        }
+        INITIALIZING.with(|i| i.set(true));
+        init();
+        INITIALIZING.with(|i| i.set(false));
+        self.done.store(true, Ordering::SeqCst);
     }
 }
 
-/// spec 031 FR85: Lean's frontend, initialized on its first use (Lake elaborating a
+/// Runs module initializers, each with its `builtin`, as at startup: their registrations among
+/// Lean's builtins, which `IO.initializing` guards, succeed.
+fn run_initializers(initializers: &[(fn(u8) -> Obj, u8)]) {
+    slean_rt::io::slean_io_set_initializing(1);
+    for (init, builtin) in initializers {
+        // not a Lean exception: an initializer's `IO` error.
+        if lean_obj::closure::decode_est_out(init(*builtin)).is_err() {
+            eprintln!("lake: initializing Lean's frontend or Lake's modules failed");
+        }
+    }
+    slean_rt::io::slean_io_set_initializing(0);
+}
+
+/// spec 044 DEC-8: Lean's deferred frontend, initialized before the first module of a `lake build`
+/// runs in this process, or before Lake's own first use of it. In such a build it runs with no
+/// session bound, its cells global ones: each module's session starts from a copy of them, as a
+/// `lean` process starts.
+pub fn ensure_in_process_frontend() {
+    static LEAN: Part = Part::new();
+    LEAN.once(|| {
+        let in_process = IN_PROCESS_ACTIVE.load(std::sync::atomic::Ordering::Acquire);
+        let hooks = IN_PROCESS_HOOKS.get().filter(|_| in_process);
+        let Some(&(_, init_lean, freeze)) = hooks else {
+            return run_initializers(&[(initialize_lean, 1)]);
+        };
+        slean_rt::session::run_pristine_tracking(|| {
+            run_initializers(&[(initialize_lean, 1)]);
+            // (it runs while `IO.initializing`, as in `lean`)
+            slean_rt::io::slean_io_set_initializing(1);
+            init_lean();
+            slean_rt::io::slean_io_set_initializing(0);
+            freeze();
+        });
+        slean_base::logln!("lake-init", "in-process frontend initialized");
+    });
+}
+
+/// Lake's own session, in a build that runs modules in this process ([`main`]).
+static LAKE_SESSION: slean_base::sync::OnceLock<std::sync::Arc<slean_rt::session::Session>> =
+    slean_base::sync::OnceLock::new();
+
+/// spec 031 FR85: Lean's frontend and Lake's DSL, initialized on their first use (Lake elaborating a
 /// `lakefile.lean`, or pretty-printing Lean syntax): the deferred initializers run, initialization
 /// marked as running again meanwhile, so that their builtin registrations succeed as at startup.
 /// The `Lean` package's initializer reaches its deferred modules (and its builtins' leaf modules),
 /// Lake's DSL and CLI initializers the rest.
+///
+/// spec 044 FR45: what Lake's modules register (attributes, commands, elaborators, extensions) is
+/// Lake's, whose session they are initialized in: `lean`, whose place a module's session has, has
+/// none of them.
 pub fn ensure_frontend() {
-    ensure_frontend_core(true);
-}
-
-/// spec 044 DEC-8: ensures Lean's deferred frontend and frozen pristine cells are initialized
-/// before the first in-process module session compiles inside `lake build`.
-pub fn ensure_in_process_frontend() {
-    ensure_frontend_core(false);
+    static LAKE: Part = Part::new();
+    ensure_in_process_frontend();
+    // (what a module's run imports needs Lean's frontend only)
+    if slean_rt::session::shares_process() {
+        return;
+    }
+    LAKE.once(|| {
+        let _lake = LAKE_SESSION.get().cloned().map(slean_rt::session::bind);
+        run_initializers(&[
+            (runtime_initialize_lake_dsl, 1),
+            (runtime_initialize_lake_cli_main, 1),
+            // The meta phases of the modules `import Lake` brings in, as its `runModInit` runs them
+            // (`builtin = 0`): their constants, Lake's DSL syntax among them
+            // (`Lake.DSL.leanExeCommand`). lake's startup runs its imports' runtime phases only, as
+            // Lean's `LakeMain` does: run here, before any import, they belong to the process
+            // whatever its imports.
+            (initialize_lake_cli_main, 0),
+            (initialize_lake_dsl, 0),
+            (initialize_lake_cli_actions, 0),
+            (initialize_lake_version, 0),
+        ]);
+        slean_base::logln!("lake-init", "frontend initialized");
+    });
 }
 
 /// `runtime_initialize_LakeMain builtin` as Lean's compiler generates it (`LakeMain` is a

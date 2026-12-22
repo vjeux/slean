@@ -10,6 +10,7 @@ fn within(s: &Arc<Session>, f: impl FnOnce()) {
         Err(Ended::Panic(m)) => panic!("{m}"),
         Err(Ended::Exit(c)) => panic!("exit {c}"),
         Err(Ended::Stopped(how)) => panic!("exit {}", how.code()),
+        Err(Ended::Left) => unreachable!("nothing runs it elsewhere"),
     }
 }
 

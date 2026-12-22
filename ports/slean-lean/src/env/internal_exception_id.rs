@@ -21,6 +21,39 @@ lean_obj::global! {
     pub static INTERNAL_EXCEPTIONS_REF: lean_obj::Obj = "l_Lean_internalExceptionsRef";
 }
 
+/// The names Lean's own modules register, in the order `lean` initializes them.
+const LEANS: [&str; 17] = [
+    "interrupt",
+    "postpone",
+    "unsupportedSyntax",
+    "abortCommandElab",
+    "abortTermElab",
+    "abortTactic",
+    "autoBoundImplicit",
+    "isDefEqStuck",
+    "analyzeFailure",
+    "delabFailure",
+    "backtrackFormatter",
+    "congrHypothesisFailed",
+    "discrGeneralizationFailure",
+    "ConfigEval.unsupportedExpr",
+    "Lean.Meta.LibrarySearch.abortSpeculation",
+    "checkAssignment",
+    "outOfScope",
+];
+
+/// spec 044 FR45: the index in [`LEANS`] of `name`, which a module of Lean's registers in a program that
+/// initializes some of them late (`lake`, spec 031 FR85): an index is part of what a user sees
+/// ("internal exception #7"), so it is the one `lean` gives, whatever the order here.
+fn index_of_leans(name: &lean_types::init::prelude::Name) -> Option<usize> {
+    let late = slean_leanobj::port::deferred_count() > 0 && !lean_obj::session::bound();
+    if !late || !lean_types::externs::init::system::io::initializing() {
+        return None;
+    }
+    let name = crate::env::module_data::name_string(name);
+    LEANS.iter().position(|n| *n == name)
+}
+
 /// `registerInternalExceptionId name`: the next index, once per name (a repeated name is
 /// an IO error).
 #[lean_obj::lean_export("Lean.registerInternalExceptionId", io, boxed)]
@@ -30,6 +63,13 @@ pub fn register_internal_exception_id(
     let r = lean_obj::monad::LeanRef::new(INTERNAL_EXCEPTIONS_REF.get().clone())
         .expect("internalExceptionsRef: an IO.Ref");
     let exs = lean_obj::LArray::<lean_types::init::prelude::Name>::from_obj(r.get());
+    if let Some(i) = index_of_leans(&name) {
+        if exs.len() < LEANS.len() {
+            let all = LEANS.map(crate::core::rt::names::name_dotted);
+            r.set(lean_obj::LArray::from_vec(all.to_vec()).into_obj());
+        }
+        return Ok(InternalExceptionId::from_obj(Nat::small(i).into_obj()));
+    }
     if exs
         .iter()
         .any(|n| lean_types::externs::init::prelude::name_beq(n, &name))
