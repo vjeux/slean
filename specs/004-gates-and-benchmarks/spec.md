@@ -191,3 +191,13 @@ vjeux, Dec 19, 2026: "Add the small check" (after Stage 4c commits landed withou
    - `lean --root=stdlib/src/lake stdlib/src/lake/Lake/CLI/Main.lean` (~1.5 s; Dec 19);
    - `tests/elab/grind_11545.lean`, `tests/elab/grind_t1.lean`, `tests/elab/hmul2.lean`, `tests/elab/newfrontend5.lean`, `tests/elab/bool_simp.lean`, `tests/elab/conv_arg.lean` (Dec 19), plus `tests/elab_fail/tcloop.lean` with a 15 s timeout (catches native `isDefEq` write-back, `binop%`, and TC-loop hangs).
 2. **Shadow verification for new native hot paths:** any new native engine hook (`elabTerm`, `simp`, `rw`, `grind`, `isDefEq`, `SynthInstance`) MUST verify 0 shadow diffs against the `Obj` reference on a small Mathlib/stdlib sample before enabling by default on `main`. Dec 19, 2026.
+
+## Open questions
+
+- **OQ1 — What has to be right before `verify` (FR67) may refuse a push.** `verify` stays on hold, and its check names problems without refusing, until these are fixed, each with a test that fails without its fix, and a fresh reviewer who runs the suites agrees. (An adversarial review of FR67, Dec 21, whose verdict was FAIL; it is being made smaller, not patched.)
+  1. *A pass that checked nothing.* The elaborator's smoke check passes without running for `meta_match/` and `tactic_do/` (its list of directories is not `verify`'s); the proof check passes without Lean; the executables check passes when `aot-bench` fails; so does a package with no test. One rule instead: a suite counts only when it says how many checks it ran, that is above zero, none was skipped (FR71), and it exited with 0.
+  2. *Which change a receipt is for.* The id is the same after a line moves elsewhere in its file, and for two different binary files; it leaves out a file whose name is not UTF-8; and a clean rebase can change it. One line of context and the commit it starts from, instead.
+  3. *A stale or a lost receipt.* Editing only a message makes a true receipt false; a `verify` that fails, and an `--amend` that fails on some of its error paths, leave the earlier PASS in place.
+  4. *Its scope.* `stdlib/**/*.md` counts as documentation, though it is part of the vendored sources; `fuzz/` is built by no suite; one merge commit in a range blocks `submit` and `push`.
+  5. *Where it is asked.* `push` asks once, before its own rebases; a push it refuses leaves no line in the push log.
+  6. *Its tests.* The guard that keeps xtask's own tests off the real repository refuses the git commands it knows, so one it cannot read (`-C dir push URL`, `--git-dir`, `remote add -f`) passes: it should allow a list instead. Thirteen of `verify`'s tests pass with the code they test removed.
