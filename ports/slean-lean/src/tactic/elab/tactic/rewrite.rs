@@ -317,7 +317,6 @@ fn native_elab_rewrite(
             crate::tactic::meta::tactic::rewrite::finish_native(
                 m,
                 mvar_id,
-                config,
                 heq.clone(),
                 rr.rewritten,
             )

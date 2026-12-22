@@ -554,8 +554,8 @@ fn decl_location_eq(
 }
 
 /// `addPPExplicitToExposeDiff a b`: `a` and `b` with pretty-printer options exposing where they
-/// differ, unless `pp.all` or `pp.explicit` is set; metavariable assignments and traces made on
-/// the way do not leak (`withoutModifyingState`, the trace state put back).
+/// differ, unless `pp.all` or `pp.explicit` is set; metavariable assignments made on the way do not
+/// leak (`withoutModifyingState`).
 pub fn add_pp_explicit_to_expose_diff(
     m: &mut MetaM<'_>,
     a: Expr,

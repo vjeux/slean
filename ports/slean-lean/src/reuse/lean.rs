@@ -147,10 +147,18 @@ fn same(a: &Obj, b: &Obj) -> bool {
     if a.ptr_eq(b) {
         return true;
     }
-    matches!(
-        Walk::new(BUDGET).closures().force_thunks().diff(a, b),
-        Some(None)
-    )
+    let equal = |x: &Obj, y: &Obj| {
+        matches!(
+            Walk::new(BUDGET).closures().force_thunks().diff(x, y),
+            Some(None)
+        )
+    };
+    // Both ways: the diff digests `x` against `y`'s nodes by path, and a node of `x` that `y`
+    // holds at another path counts as a move. Two equal states built by the same `Thunk.map` on a
+    // shared state (Batteries' `NameMapExtension`, one run's thunk forced when the snapshot was
+    // saved and the other's by the walk: Mathlib's `ToDual.translations` after a proof edit in
+    // Order/Basic) differ one way and not the other.
+    equal(a, b) || equal(b, a)
 }
 
 /// spec 031 FR99: whether two scope stacks are the same up to the source positions of the syntax

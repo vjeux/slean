@@ -1376,10 +1376,6 @@ pub fn apply_folders(
     } else {
         None
     };
-    // a builtin name `builtin_folder` does not know has no folder
-    if is_builtin && rust_folder.is_none() {
-        return Ok(None);
-    }
     let Some(f) = rust_folder else {
         // a registered folder (or a builtin this table does not know): its Lean closure
         let (res, mut aux) = run_lean_folder(m, &folder, args)?;

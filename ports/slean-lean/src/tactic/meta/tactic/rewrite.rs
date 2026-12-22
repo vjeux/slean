@@ -41,21 +41,6 @@ pub fn init() {
     OPT_SKIP_ASSIGNED_INSTANCES.set(dotted(&["tactic", "skipAssignedInstances"]));
 }
 
-/// The `MetaM` context with the rewrite configuration's `transparency` and `offsetCnstrs`
-/// (`withConfig (fun oldConfig => { config, oldConfig with })`).
-fn rewrite_ctx(m: &MetaM<'_>, config: &RewriteConfig) -> lean_types::lean::meta::basic::Context {
-    use lean_types::lean::meta::basic::{ConfigApi, ConfigWithKeyApi, ContextApi};
-    let ctx = m.ctx();
-    let cfg = ctx
-        .keyed_config()
-        .config()
-        .clone()
-        .with_transparency(config.transparency())
-        .with_offset_cnstrs(config.offset_cnstrs());
-    ctx.clone()
-        .with_keyed_config(crate::meta::basic_state::exports::config_to_config_with_key(cfg))
-}
-
 fn mvar_id_of(e: &Expr) -> MVarId {
     match e.view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
@@ -79,7 +64,7 @@ pub fn rewrite(
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_REWRITE.get())?;
         match crate::meta::arena::rewrite(m, &heq, &e, symm, config)? {
-            Ok(r) => finish_native(m, mvar_id, config, heq, r),
+            Ok(r) => finish_native(m, mvar_id, heq, r),
             Err(why) => throw_declined(m, mvar_id, why),
         }
     })
@@ -99,14 +84,13 @@ fn throw_declined<T>(m: &mut MetaM<'_>, mvar_id: &MVarId, why: String) -> MetaRe
 pub(crate) fn finish_native(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
-    config: &RewriteConfig,
     heq: Expr,
     r: crate::meta::arena::Rewritten,
 ) -> MetaResult<RewriteResult> {
     use crate::meta::arena::RewriteOutcome as O;
     let (e_new, eq_prf, hint) = match r.result {
         O::Done(e_new, eq_prf, hint) => (e_new, eq_prf, hint),
-        O::NoInstance(lhs, e) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
+        O::NoInstance(lhs, e) => return throw_no_instance(m, mvar_id, &e, &lhs),
         O::NotEq(heq, ty) => return throw_not_eq(m, &heq, &ty),
         O::PatternMVar(lhs, ty) => return throw_pattern_mvar(m, &lhs, &ty),
         O::MotiveNotTypeCorrect(motive) => {
@@ -228,18 +212,11 @@ fn throw_motive_dependent<T>(
 fn throw_no_instance<T>(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
-    config: &RewriteConfig,
     e: &Expr,
     lhs: &Expr,
 ) -> MetaResult<T> {
-    // v4.33-v4.35 expose the difference under the ambient configuration (spec 036).
-    let p = {
-        let ctx = rewrite_ctx(m, config);
-        m.with_ctx(&ctx, |m| {
-            crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone())
-        })
-    }?;
-    let (tgt, pat) = (p.fst().clone(), p.snd().clone());
+    // (under the ambient configuration; v4.36.0's under `config`)
+    let (tgt, pat) = crate::meta::check::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone())?;
     let msg = m!(
         "Did not find an occurrence of the pattern",
         indent_expr(&pat),

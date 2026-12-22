@@ -2182,25 +2182,34 @@ pub fn get_local_constant_infos(
 pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
     let env = set_exporting(env, false);
-    // Addresses of the visited subterms: FxHash (SipHash's `RandomState` was 0.4% of lean-bench
-    // core/grind in its rehashing alone).
+    // The walk borrows the term (a clone on its stack would make each node look shared) and
+    // records by address only the shared subterms it visits: a node with one reference has one
+    // parent in the term (`is_likely_unshared`), so the walk reaches it once. FxHash (SipHash's
+    // `RandomState` was 0.4% of lean-bench core/grind in its rehashing alone).
     let mut seen: slean_leanobj::fx::FxHashSet<usize> = Default::default();
-    let mut todo: Vec<Expr> = vec![e.clone()];
+    // Each constant's answer by its name object: a constant occurs at many positions, its name
+    // shared, and each lookup goes through the environment's maps.
+    let mut safe_names: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut todo: Vec<&Expr> = vec![e];
     while let Some(x) = todo.pop() {
-        if !seen.insert(x.as_obj().addr()) {
+        if !x.as_obj().is_likely_unshared() && !seen.insert(x.as_obj().addr()) {
             continue;
         }
         match x.view() {
             ExprView::Const { decl_name, .. } => {
+                if safe_names.contains(&decl_name.as_obj().addr()) {
+                    continue;
+                }
                 if let Some(ci) = find_async_info(&env, decl_name, false) {
                     if aci_is_unsafe(ci) {
                         return true;
                     }
                 }
+                safe_names.insert(decl_name.as_obj().addr());
             }
             ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
+                todo.push(arg);
+                todo.push(r#fn);
             }
             ExprView::Lam {
                 binder_type, body, ..
@@ -2208,8 +2217,8 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
             | ExprView::ForallE {
                 binder_type, body, ..
             } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
+                todo.push(body);
+                todo.push(binder_type);
             }
             ExprView::LetE {
                 r#type,
@@ -2217,12 +2226,12 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
                 body,
                 ..
             } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
+                todo.push(body);
+                todo.push(value);
+                todo.push(r#type);
             }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
+            ExprView::Mdata { expr, .. } => todo.push(expr),
+            ExprView::Proj { r#struct, .. } => todo.push(r#struct),
             _ => {}
         }
     }
@@ -2685,11 +2694,10 @@ pub(crate) fn name_hash(n: &Name) -> u64 {
 /// Whether a module's `[init]` declarations ran in this process ([`running_inits_of`]).
 static RAN_INITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 011: `f`, run as the `[init]` declarations of the module `module`: the persistent
+/// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
 /// extensions they register are that module's ([`defined_outside`]), and so is what they add to
 /// another registry ([`initializing_module`]).
 pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
-    RAN_INITS.store(true, std::sync::atomic::Ordering::Relaxed);
     let prev = INIT_MODULE.with(|m| m.replace(Some(name_hash(module))));
     let r = f();
     INIT_MODULE.with(|m| m.set(prev));
@@ -3380,16 +3388,27 @@ fn task_map_core_e(f: Obj, t: Obj, prio: u32, sync: u8, keep_alive: u8) -> Obj {
 pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     // The base and its private kernel environment updated in place (spec 016), as the
     // compiled structure update does, so `f` updates the private base instead of copying it.
+    // The checked task is taken out of the environment for its map, as the compiled update's
+    // `reset` releases the old fields first: a finished task held once gives its value up
+    // (`lean_task_get_own`), so `f` updates the checked kernel environment in place too. Mapped
+    // while the environment still held it, the task kept the value, and every write of a `.sync`
+    // extension copied the kernel environment and its extension array (`Decl.saveImpure` was 7%
+    // of a 10,000-entry table's compilation, stock's 0.02%).
     use lean_types::lean::environment::VisibilityMapApi as _;
-    let checked = slean_rt::refs::spawns_unwatched(|| {
-        task_map_core_e(f.clone(), env.checked().clone().into_obj(), 0, 1, 0)
-    });
-    env.update_base(|base| {
+    let g = f.clone();
+    // A task of the environment's own (its checked part, mapped), whose effects a rollback
+    // discards with the environment: a native `simp` run's journal does not count it (spec 027
+    // FR27).
+    env.update_checked(|t| {
+        lean_types::Task::from_obj(slean_rt::refs::spawns_unwatched(|| {
+            task_map_core_e(g, t.into_obj(), 0, 1, 0)
+        }))
+    })
+    .update_base(|base| {
         base.update_private(|private| {
             KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
         })
     })
-    .with_checked(lean_types::Task::from_obj(checked))
 }
 
 /// `Kernel.resetDiag env`: the unfold counters cleared, in both kernel environments.

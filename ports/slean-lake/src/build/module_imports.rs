@@ -464,7 +464,12 @@ fn archived_lib_job(
     plugin: bool,
 ) -> Option<Obj> {
     let path = file.to_string().as_str().to_string();
-    let text = std::fs::read_to_string(format!("{path}.hash")).ok()?;
+    let hash_file = format!("{path}.hash");
+    // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
+    let text = match slean_pack::lake_traces::get(std::path::Path::new(&hash_file)) {
+        Some(r) => String::from_utf8(r.data).ok()?,
+        None => crate::plan::obs::read_to_string(hash_file).ok()?,
+    };
     let hash = u64::from_str_radix(text.trim(), 16).ok()?;
     let trace_file =
         lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
@@ -2971,7 +2976,28 @@ fn unpack_ltar_in(
         "-".into(),
     ];
     let cmd = leantar(jm);
-    run_proc(jm, cmd, args, Some(input))
+    run_proc(jm, cmd, args, Some(input))?;
+    // spec 031 FR117, FR118: the trace leantar wrote as a file goes to the restored `.slean`, which
+    // holds the module's records (or holds it already); the `.ilean` it wrote is removed when the
+    // restored `.slean` holds the module's.
+    let lib = std::path::PathBuf::from(path_s(&md::module_lean_lib_dir(m.clone())));
+    let trace = lib.join(md::module_file_name(&LString::new("trace"), m).as_str());
+    if slean_pack::lake_traces::held(&trace)
+        && let Ok(bytes) = std::fs::read(&trace)
+    {
+        if slean_pack::lake_traces::get(&trace).is_none() {
+            slean_pack::lake_traces::put(&trace, &bytes);
+        } else {
+            crate::plan::obs::mutate("remove", &trace);
+            let _ = std::fs::remove_file(&trace);
+        }
+    }
+    let ilean = lib.join(md::module_file_name(&LString::new("ilean"), m).as_str());
+    if ilean.exists() && slean_pack::ilean::held(&ilean) {
+        crate::plan::obs::mutate("remove", &ilean);
+        let _ = std::fs::remove_file(&ilean);
+    }
+    Ok(())
 }
 
 /// `Module.unpackLtar self ltar inputHash`.
