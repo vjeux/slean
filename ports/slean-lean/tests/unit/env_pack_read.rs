@@ -284,7 +284,7 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     assert_eq!(holder_of(&dir.join("Init/Data.olean")), None);
     // spec 017 FR45: each part file the module has is served from the pack (`pathExists`,
     // `IO.FS.metadata`), and only those.
-    let lib = PathBuf::from(std::env::var_os("LEAN_SYSROOT").unwrap()).join("lib/lean");
+    let lib = slean_test_env::stock_toolchain().unwrap().join("lib/lean");
     for suffix in [
         ".olean",
         ".olean.server",

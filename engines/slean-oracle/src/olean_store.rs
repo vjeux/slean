@@ -248,18 +248,16 @@ mod tests {
     /// against itself is equivalent).
     #[test]
     fn kept_parts_open_as_a_module() {
-        let Some(sysroot) = std::env::var_os("LEAN_SYSROOT") else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
-        let base = PathBuf::from(sysroot).join("lib/lean/Init/Prelude");
+        let base = sysroot.join("lib/lean/Init/Prelude");
         let parts: Vec<(&str, PathBuf)> = PARTS
             .iter()
             .map(|ext| (*ext, PathBuf::from(format!("{}{ext}", base.display()))))
             .filter(|(_, p)| p.is_file())
             .collect();
-        if parts.is_empty() {
-            return;
-        }
+        assert!(parts.len() > 1, "{parts:?}");
         assert_eq!(equivalent_parts(&parts, &parts), Ok(()));
     }
 }

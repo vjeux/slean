@@ -35,7 +35,7 @@ What it does not see: Cranelift and the lowering to it, the ranges of numbers (s
 | FR4 | `oracle ir-ownership`; slean-ir tests/ownership_reading.rs (each instruction, run on objects whose counts are known, against the proofs' rule of that name); `two_join_points_with_one_number_are_refused` | every cycle, unit |
 | FR5 | slean-ir `a_free_may_move_past_what_does_not_touch_its_cell`, `a_free_does_not_end_a_tail_call`, `every_jump_comes_with_the_cells_that_wait`, `a_reused_cell_keeps_no_number`, `an_emptied_cell_takes_the_next_object`; tests/exe_object.rs `objects_written_into_freed_cells_run_as_the_c_built_ones` | unit, integration |
 | FR6 | `a_difference_from_the_proved_checks_fails` (xtask); `oracle ir-ownership` | unit, every cycle |
-| FR3 | `a_run_that_checked_nothing_fails`, `a_new_refusal_and_a_missing_one_both_fail`, `a_slean_toolchain_does_not_build_the_checker` (xtask); `oracle ir-ownership` | unit, every cycle |
+| FR3 | `a_run_that_checked_nothing_fails`, `a_new_refusal_and_a_missing_one_both_fail` (xtask); `what_is_not_stock_lean_is_refused` (slean-test-env: a checker that slean compiled would be judged by the compiler it checks); `oracle ir-ownership` | unit, every cycle |
 
 ## Decision log
 

@@ -413,7 +413,7 @@ fn cache_entries(
     sysroot: (&str, &str),
 ) -> Result<Vec<String>, String> {
     let ws = scratch.join("artifact-cache");
-    write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     write(
         &ws.join("lakefile.toml"),
         "name = \"w\"\nenableArtifactCache = true\nrestoreAllArtifacts = true\n[[lean_lib]]\nname = \"W\"\n",

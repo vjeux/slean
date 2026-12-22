@@ -94,13 +94,32 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
             Some(dir) => PathBuf::from(dir),
             None => elans(TOOLCHAIN)?,
         };
-        let (_, version) = ask(&dir, "--version").map_err(|e| format!("{e} (set LEAN_SYSROOT)"))?;
-        if !version.contains(&format!("version {LEAN_VERSION},")) {
-            return Err(format!("{} says {version}", lean_of(&dir).display()));
-        }
-        refuse_slean(&dir).map(|()| dir)
+        is_stock(&dir).map(|()| dir)
     });
     found.clone()
+}
+
+/// An error where the toolchain at `dir` is not stock Lean's of the version slean targets: what another one
+/// says is no reference, and a check that takes it for one compares with it and says nothing of it.
+pub fn is_stock(dir: &Path) -> Result<(), String> {
+    let (_, version) = ask(dir, "--version").map_err(|e| format!("{e} (set LEAN_SYSROOT)"))?;
+    if !version.contains(&format!("version {LEAN_VERSION},")) {
+        return Err(format!(
+            "{} says {version}: stock Lean {LEAN_VERSION}'s is wanted",
+            lean_of(dir).display()
+        ));
+    }
+    refuse_slean(dir)
+}
+
+/// The stock toolchain that a program of it given by hand is of (`--reference DIR/bin/lake`), as
+/// [`is_stock`] has it.
+pub fn stock_program(program: &Path) -> Result<PathBuf, String> {
+    let at = |e: std::io::Error| format!("{}: {e}", program.display());
+    let program = program.canonicalize().map_err(at)?;
+    let dir = program.parent().and_then(Path::parent);
+    let dir = dir.ok_or_else(|| format!("{}: not a toolchain's bin/…", program.display()))?;
+    is_stock(dir).map(|()| program)
 }
 
 /// Where elan keeps the toolchain `name` (`leanprover/lean4:v4.33.1` in `leanprover--lean4---v4.33.1`).
@@ -335,6 +354,44 @@ mod tests {
         let refused = super::refuse_slean(&slean).unwrap_err();
         assert!(refused.contains("slean's"), "{refused}");
         super::refuse_slean(&stock).unwrap();
+    }
+
+    /// spec 004 FR71: another version of stock Lean, and slean whatever it says its version is, are no reference: a
+    /// check given one says which is wanted, and compares nothing.
+    #[test]
+    fn what_is_not_stock_lean_is_refused() {
+        let dir = scratch("stock");
+        // (a `lean` that answers `--version` with `version`, and knows `--slean-version` or not)
+        let toolchain = |name: &str, version: &str, slean: bool| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let known = if slean { "echo slean 1.0" } else { "exit 1" };
+            let lean = format!(
+                "#!/bin/sh\ncase $1 in --version) echo \"Lean (version {version}, Release)\";; *) {known};; esac\n"
+            );
+            for program in ["lean", "lake"] {
+                record(&bin.join(program), &lean).unwrap();
+                let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+                std::fs::set_permissions(bin.join(program), mode).unwrap();
+            }
+            bin.join("lake")
+        };
+        let wanted = super::LEAN_VERSION;
+        let refused = |lake: &Path| super::stock_program(lake).unwrap_err();
+        let other = refused(&toolchain("other", "4.1.0", false));
+        assert!(
+            other.contains("4.1.0") && other.contains(&format!("{wanted}'s is wanted")),
+            "{other}"
+        );
+        let slean = refused(&toolchain("slean", wanted, true));
+        assert!(slean.contains("is slean's (slean 1.0)"), "{slean}");
+        assert!(refused(&dir.join("none/bin/lake")).contains("none/bin/lake"));
+        let stock = toolchain("stock", wanted, false);
+        assert_eq!(
+            super::stock_program(&stock),
+            stock.canonicalize().map_err(|e| e.to_string())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR71: a test that does not find what it needs fails, saying what and how to skip it;

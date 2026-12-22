@@ -484,13 +484,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .and_then(Path::parent)
         .ok_or("--slean: a toolchain's bin/lake")?
         .to_path_buf();
-    let reference = match args.value("reference") {
-        Some(r) => PathBuf::from(r),
-        None => PathBuf::from(
-            std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT or pass --reference")?,
-        )
-        .join("bin/lake"),
-    };
+    let reference = crate::util::stock_program(args.value("reference"), "lake")?;
     // spec 015 FR47, FR52, FR21: packages of its own, with each lake.
     let scratch = repo_root().join("target/lake-precompile-check");
     let _ = std::fs::remove_dir_all(&scratch);

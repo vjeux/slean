@@ -48,7 +48,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "seed",
     ])?;
     let slean = PathBuf::from(args.value("toolchain").ok_or(USAGE)?);
-    let stock = PathBuf::from(args.value("stock").ok_or(USAGE)?);
+    let stock = crate::util::stock_dir(args.value("stock"))?;
     if let Some(n) = args.value("fuzz") {
         let steps: usize = n.parse().map_err(|_| format!("--fuzz {n}: not a number"))?;
         let seed: u64 = match args.value("seed") {

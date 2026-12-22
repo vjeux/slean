@@ -7707,7 +7707,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         None => None,
     };
     if let Some(k) = only.filter(|o| STEPS.iter().all(|(k, _)| k != o)) {
-        return Err(format!("--step {k}: no step, and none that others go on from"));
+        return Err(format!(
+            "--step {k}: no step, and none that others go on from"
+        ));
     }
     // (a step that can't go on is wrong, and the others run all the same)
     for (k, steps) in STEPS.iter().filter(|(k, _)| only.is_none_or(|o| o == *k)) {

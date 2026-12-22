@@ -1017,27 +1017,6 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// Elan's install of the official Lean v4.36.0 release, if present.
-pub(crate) fn official_toolchain() -> Option<PathBuf> {
-    let elan = std::env::var_os("ELAN_HOME")
-        .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .or_else(|| std::env::var_os("USERPROFILE"))
-                .map(|h| PathBuf::from(h).join(".elan"))
-        })?;
-    let lean_bin = if cfg!(windows) {
-        "bin/lean.exe"
-    } else {
-        "bin/lean"
-    };
-    let dir = elan.join("toolchains").join(format!(
-        "leanprover--lean4---v{}",
-        crate::lean_src::DEFAULT_LEAN_VERSION
-    ));
-    dir.join(lean_bin).exists().then_some(dir)
-}
-
 /// spec 035 FR10: where a build's libleanshared comes from.
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 enum SharedFrom {

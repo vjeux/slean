@@ -21,7 +21,7 @@ pub fn gate_selftests(lean: &Path) -> Result<(), String> {
             "target/slean-toolchain/bin/lean is missing: run `cargo xtask slean` first".into(),
         );
     }
-    let sysroot = std::env::var("LEAN_SYSROOT").map_err(|_| "set LEAN_SYSROOT")?;
+    let sysroot = crate::util::lean_sysroot()?;
     let lean = lean.canonicalize().map_err(|e| e.to_string())?;
     // Every directory's runs (file and environment), at once: each is its own process (spec 004
     // FR2: the gate within 5 minutes; one after another they took 114 s).

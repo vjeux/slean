@@ -224,16 +224,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &flags)?;
     args.check(&flags)?;
     let root = util::repo_root();
-    let toolchain = match args.value("reference") {
-        Some(r) => PathBuf::from(r)
-            .parent()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .ok_or_else(|| format!("--reference {r}: not <toolchain>/bin/lean"))?,
-        None => crate::stdlib::official_toolchain()
-            .ok_or("no reference toolchain: install stock Lean with elan or pass --reference")?,
-    };
-    let reference = toolchain.join("bin/lean");
+    let reference = util::stock_program(args.value("reference"), "lean")?;
+    let toolchain = reference.parent().and_then(Path::parent);
+    let toolchain = toolchain.ok_or("--reference: a toolchain's bin/lean")?;
     let slean = args
         .value("slean")
         .map(PathBuf::from)

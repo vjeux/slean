@@ -63,7 +63,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if !st.success() {
         return Err("building slean-ir failed".to_string());
     }
-    let toolchain = slean_ir::abi::toolchain_dir()?;
+    let toolchain = crate::util::lean_sysroot()?;
     let tools = Tools {
         lean: toolchain.join("bin").join("lean"),
         slean_ir: root.join("target").join("release").join("slean-ir"),
@@ -360,7 +360,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
         let mut val = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
             "--slean" => slean = Some(PathBuf::from(val()?)),
-            "--reference" => reference = Some(PathBuf::from(val()?)),
+            "--reference" => reference = Some(val()?),
             "--jobs" => jobs = val()?.parse().map_err(|e| format!("--jobs: {e}"))?,
             "--timeout" => {
                 timeout =
@@ -376,11 +376,7 @@ pub fn heartbeats(mut args: impl Iterator<Item = String>) -> Result<(), String> 
     let canon = |p: PathBuf| std::fs::canonicalize(&p).map_err(|e| format!("{}: {e}", p.display()));
     let slean = canon(slean.ok_or_else(|| format!("--slean is required\n{USAGE}"))?)?;
     // The release `lean` the heartbeats are compared with: --reference, else $LEAN_SYSROOT's.
-    let reference = match reference {
-        Some(r) => r,
-        None => crate::util::lean_sysroot()?.join("bin/lean"),
-    };
-    let reference = canon(reference)?;
+    let reference = canon(crate::util::stock_program(reference.as_deref(), "lean")?)?;
     let driver = canon(
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../engines/slean-ir/tests/lean/HbDriver.lean"),

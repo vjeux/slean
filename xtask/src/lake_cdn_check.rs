@@ -187,10 +187,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         .and_then(Path::parent)
         .ok_or("--slean: a toolchain's bin/lake")?
         .to_path_buf();
-    let reference = match args.value("reference") {
-        Some(r) => PathBuf::from(r),
-        None => crate::util::lean_sysroot()?.join("bin/lake"),
-    };
+    let reference = crate::util::stock_program(args.value("reference"), "lake")?;
     let scratch = repo_root().join("target/lake-cdn-check");
     let _ = std::fs::remove_dir_all(&scratch);
     let lean_toolchain = crate::util::TOOLCHAIN_FILE;

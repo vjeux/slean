@@ -4,7 +4,7 @@
 //! its type.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
 pub const USAGE: &str = "  c-functions [--check] [--stock DIR]
@@ -106,13 +106,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     while let Some(a) = args.next() {
         match a.as_str() {
             "--check" => check = true,
-            "--stock" => stock = args.next().map(PathBuf::from),
+            "--stock" => stock = args.next(),
             _ => return Err(format!("c-functions: unknown argument {a}\n{USAGE}")),
         }
     }
-    let stock = stock
-        .or_else(slean_test_env::stock_lean)
-        .ok_or("c-functions: no stock toolchain (--stock DIR)")?;
+    let stock = crate::util::stock_dir(stock.as_deref())?;
     let file = crate::util::repo_root().join(FILE);
     let functions = functions(&stock)?;
     let new: String = functions

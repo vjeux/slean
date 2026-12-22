@@ -431,6 +431,24 @@ mod build_stamp_tests {
 pub use slean_base::lean_release::TOOLCHAIN_FILE;
 pub use slean_test_env::stock_toolchain as lean_sysroot;
 
+/// The stock program `name` that a check compares with: `given` (`--reference`), else the stock toolchain's.
+/// Refused when it's another version's or slean's (spec 004 FR71).
+pub fn stock_program(given: Option<&str>, name: &str) -> Result<PathBuf, String> {
+    match given {
+        Some(program) => slean_test_env::stock_program(Path::new(program)),
+        None => Ok(lean_sysroot()?.join("bin").join(name)),
+    }
+}
+
+/// The stock toolchain that a check compares with: `given` (`--stock`), else [`lean_sysroot`]'s; refused as
+/// [`stock_program`] is.
+pub fn stock_dir(given: Option<&str>) -> Result<PathBuf, String> {
+    match given {
+        Some(dir) => slean_test_env::is_stock(Path::new(dir)).map(|()| PathBuf::from(dir)),
+        None => lean_sysroot(),
+    }
+}
+
 /// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
 /// `engines/` and `ports/` after it (whichever exist), relative to the repository root.
 pub const CRATE_ROOTS: [&str; 3] = ["crates", "engines", "ports"];
