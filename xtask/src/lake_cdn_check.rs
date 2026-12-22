@@ -807,15 +807,14 @@ pub fn run(args: &Args) -> Result<(), String> {
     failures.extend(edited_wrong);
     // 13. Downloads that come wrong, cut off, late or not at all (spec 035 FR39): see [`downloads`].
     let old = downloads::old_channel(&scratch, &toolchain, &dep, &rev)?;
+    let now = mirror.join(&tag);
+    let swapped = downloads::swapped_channel(&scratch, &toolchain, &now, &extra)?;
     let wrong = downloads::wrong(&downloads::Setting {
         lake: &lake,
         reference: &reference,
         scratch: &scratch,
         template: &template,
-        channel: downloads::Channel {
-            now: mirror.join(&tag),
-            old,
-        },
+        channel: downloads::Channel { now, old, swapped },
     })?;
     println!(
         "13. downloads wrong, cut, late or none {}",
