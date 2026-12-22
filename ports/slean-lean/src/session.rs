@@ -6,10 +6,10 @@
 //! file's memos held.
 //!
 //! The session holds what is keyed by one file's terms, contexts or commands: the `whnf`/`isDefEq`
-//! replay memos and their cost table, the `dite` and `evalNat` memos, auxiliary-definition answers,
-//! the delaborator's memo, the linters' info-tree summary, the parser's last file map, the batch
+//! replay memos and their cost table, the `dite` and `evalNat` memos, the
+//! delaborator's memo, the linters' info-tree summary, the parser's last file map, the batch
 //! info-tree elision flag, and the proof-term cache's per-thread counters. Its reset also releases
-//! the thread's [`slean_rt::containers::id_memo`] memos (derived contexts, environment lookups and the
+//! the thread's [`slean_rt::containers::id_memo`] memos (environment lookups and the
 //! other identity memos), as a task manager worker going idle does (spec 010 FR24).
 //!
 //! Not in the session, and not reset: state scoped to a call in progress (the scoped closures'
@@ -24,7 +24,6 @@ use std::cell::RefCell;
 /// the state of the module that owns it, which reads and writes it through a [`Field`].
 #[derive(Default)]
 pub struct ElabSession {
-    pub(crate) whnf: crate::meta::whnf::Session,
     pub(crate) offset: crate::meta::offset::Session,
     pub proof_cache: crate::elab::proof_cache::Session,
     pub(crate) info_tree_batch: crate::elab::info_tree::batch::Session,
@@ -77,7 +76,6 @@ impl ElabSession {
     }
 
     fn reset(&self) {
-        self.whnf.reset();
         self.offset.reset();
         self.proof_cache.reset();
         self.info_tree_batch.reset();
