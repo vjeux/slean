@@ -66,17 +66,6 @@ impl RpcRt for Rt {
         *st = s.clone();
         j.clone()
     }
-    fn pos_to_string(p: &lean_obj::Nat) -> LString {
-        crate::data::vocab::sub_expr::to_string(p)
-    }
-    fn pos_from_string(s: &LString) -> Result<lean_obj::Nat, LString> {
-        let r = crate::data::vocab::sub_expr::from_string_q(s.clone());
-        match Except::<LString, lean_obj::Nat>::from_obj(r.into_obj()).view() {
-            ExceptView::Ok { a0 } => Ok(a0.clone()),
-            ExceptView::Error { a0 } => Err(a0.clone()),
-            _ => unreachable!(),
-        }
-    }
     fn pure_state(a: Json) -> Obj {
         // `return a : StateM RpcObjectStore Json`: `fun s => (a, s)`, a transient RPC value.
         let a = lean_obj::Shared::new(a.into_obj());

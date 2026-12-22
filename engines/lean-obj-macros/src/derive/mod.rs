@@ -80,6 +80,9 @@ enum Shape {
     Structure {
         /// `Repr`: each direct field's name, and its getter unless it is a type or a proof.
         repr: Vec<(String, Option<(Ident, Option<ReprVia>)>)>,
+        /// `Repr` of an `inductive` of one constructor, which has getters as a structure has: the
+        /// constructor's full name and explicit arguments (as [`Shape::Inductive`]'s `repr`).
+        repr_ctor: Option<(String, Vec<Option<(Ident, Option<ReprVia>)>>)>,
         fields: Vec<Field>,
         /// The constructor over the fields' variables (`FromJson`).
         mk: Option<Expr>,
@@ -145,7 +148,7 @@ enum Item {
     Ctor(Ctor),
     EnumCtor(String, Option<String>),
     ReprField(String, Option<(Ident, Option<ReprVia>)>),
-    ReprCtor(String, Ident, Vec<Option<(Ident, Option<ReprVia>)>>),
+    ReprCtor(String, Option<Ident>, Vec<Option<(Ident, Option<ReprVia>)>>),
     Default(Expr),
     /// `proj = "S.x", of = "x"` (LeanConfig).
     Proj(String, String),
@@ -344,9 +347,15 @@ impl Parse for Item {
                 key(input, "reprctor")?;
                 let full = input.parse::<LitStr>()?.value();
                 comma(input)?;
-                key(input, "variant")?;
-                let variant: Ident = input.parse()?;
-                comma(input)?;
+                // None for an inductive of one constructor, which has getters.
+                let variant = if input.fork().parse::<Ident>()? == "variant" {
+                    key(input, "variant")?;
+                    let variant: Ident = input.parse()?;
+                    comma(input)?;
+                    Some(variant)
+                } else {
+                    None
+                };
                 let f: Ident = input.parse()?;
                 if f != "args" {
                     return Err(syn::Error::new(f.span(), "expected `args`"));
@@ -438,6 +447,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
     let mut ctors = Vec::new();
     let mut repr_fields = Vec::new();
     let mut repr_ctors = Vec::new();
+    let mut repr_ctor = None;
     let mut default = None;
     let mut config = ConfigItems::default();
     for a in input.attrs.iter().filter(|a| a.path().is_ident("lean")) {
@@ -449,7 +459,8 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             Item::Mk(e) => mk = Some(e),
             Item::Ctor(c) => ctors.push(c),
             Item::ReprField(n, g) => repr_fields.push((n, g)),
-            Item::ReprCtor(full, v, args) => repr_ctors.push((full, v, args)),
+            Item::ReprCtor(full, Some(v), args) => repr_ctors.push((full, v, args)),
+            Item::ReprCtor(full, None, args) => repr_ctor = Some((full, args)),
             Item::Default(e) => default = Some(e),
             Item::Proj(of, proj) => config.projs.push((of, proj)),
             Item::Arg(g, t) => config.args.push((g, t)),
@@ -474,6 +485,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
     let shape = match kind.to_string().as_str() {
         "structure" => Shape::Structure {
             repr: repr_fields,
+            repr_ctor,
             fields,
             raw,
             proofs,
@@ -488,6 +500,7 @@ fn info(input: &DeriveInput) -> syn::Result<Info> {
             config.trivial = true;
             Shape::Structure {
                 repr: Vec::new(),
+                repr_ctor: None,
                 fields: Vec::new(),
                 raw: Vec::new(),
                 proofs: 0,
@@ -775,7 +788,44 @@ fn repr(info: &Info) -> Tokens {
     let (fields, rhs, nn, prec) = (hyg("fields"), hyg("rhs"), hyg("n"), hyg("prec"));
     let rust = &info.rust;
     let rt = quote!(crate::derive);
+    // The constructor `full` applied to its explicit arguments, which their names are bound to.
+    let applied = |full: &str, args: &[Option<(Ident, Option<ReprVia>)>]| {
+        let full = lit(full);
+        let steps = args.iter().map(|a| {
+            let v = match a {
+                Some((id, None)) => quote!(#rt::repr_prec::<R, _>(&#id, #rt::MAX_PREC)),
+                Some((id, Some(ReprVia::Char))) => quote!(#rt::repr_char(#id)),
+                Some((id, Some(ReprVia::Inst(d)))) => {
+                    let d = repr_inst(d);
+                    quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(#id), #rt::MAX_PREC))
+                }
+                Some((id, Some(ReprVia::Wrap(w)))) => {
+                    quote!(#rt::repr_prec::<R, _>(&#w(#id.clone()), #rt::MAX_PREC))
+                }
+                Some((_, Some(ReprVia::Cast(_)))) => quote!(#rt::text("_")),
+                None => quote!(#rt::text("_")),
+            };
+            quote!(#rhs = #rt::app(#rt::app(#rhs, <Format as FormatApi>::line()), #v);)
+        });
+        quote! {
+            let mut #rhs = #rt::text(#full);
+            #(#steps)*
+            let #nn = if #prec >= #rt::MAX_PREC { 1 } else { 2 };
+            #rt::add_app_paren(#rt::group(#rt::nest(#nn, #rhs)), #prec)
+        }
+    };
     let body = match &info.shape {
+        Shape::Structure {
+            repr_ctor: Some((full, args)),
+            ..
+        } => {
+            let bind = args
+                .iter()
+                .flatten()
+                .map(|(id, _)| quote!(let #id = self.#id();));
+            let applied = applied(full, args);
+            quote!(#(#bind)* #applied)
+        }
         Shape::Structure { repr, .. } => {
             let steps = repr.iter().enumerate().map(|(i, (name, get))| {
                 let n = lit(name);
@@ -792,7 +842,7 @@ fn repr(info: &Info) -> Tokens {
                             None => quote!(#rt::repr_prec::<R, _>(&self.#g(), 0)),
                             Some(ReprVia::Cast(c)) => quote!(#rt::repr_prec::<R, _>(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(self.#g())), 0)),
                             Some(ReprVia::Inst(d)) => {
-                                let d = lit(d);
+                                let d = repr_inst(d);
                                 quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(self.#g()), 0))
                             }
                             Some(ReprVia::Char) => quote!(#rt::repr_char(self.#g())),
@@ -816,32 +866,9 @@ fn repr(info: &Info) -> Tokens {
         Shape::Inductive { repr, .. } => {
             let view = view_of(rust);
             let arms = repr.iter().map(|(full, variant, args)| {
-                let full = lit(full);
                 let ids: Vec<&Ident> = args.iter().flatten().map(|(id, _)| id).collect();
-                let steps = args.iter().map(|a| {
-                    let v = match a {
-                        Some((id, None)) => quote!(#rt::repr_prec::<R, _>(&#id, #rt::MAX_PREC)),
-                        Some((id, Some(ReprVia::Char))) => quote!(#rt::repr_char(#id)),
-                        Some((id, Some(ReprVia::Inst(d)))) => {
-                            let d = lit(d);
-                            quote!(#rt::repr_via::<R>(#d, lean_obj::Value::as_obj(#id), #rt::MAX_PREC))
-                        }
-                        Some((id, Some(ReprVia::Wrap(w)))) => {
-                            quote!(#rt::repr_prec::<R, _>(&#w(#id.clone()), #rt::MAX_PREC))
-                        }
-                        Some((_, Some(ReprVia::Cast(_)))) => quote!(#rt::text("_")),
-                        None => quote!(#rt::text("_")),
-                    };
-                    quote!(#rhs = #rt::app(#rt::app(#rhs, <Format as FormatApi>::line()), #v);)
-                });
-                quote! {
-                    #view::#variant { #(#ids,)* .. } => {
-                        let mut #rhs = #rt::text(#full);
-                        #(#steps)*
-                        let #nn = if #prec >= #rt::MAX_PREC { 1 } else { 2 };
-                        #rt::add_app_paren(#rt::group(#rt::nest(#nn, #rhs)), #prec)
-                    }
-                }
+                let applied = applied(full, args);
+                quote!(#view::#variant { #(#ids,)* .. } => { #applied })
             });
             quote! {
                 match self.view() {
@@ -875,6 +902,13 @@ fn repr(info: &Info) -> Tokens {
             }
         }
     }
+}
+
+/// The instance object `d` (`Std.Time.Day.instReprOrdinal`): its `lean_types::derive::ReprInst`.
+fn repr_inst(d: &str) -> Tokens {
+    let ident = d.replace(|c: char| !c.is_ascii_alphanumeric() && c != '_', "_");
+    let ident = Ident::new(&ident, proc_macro2::Span::call_site());
+    quote!(crate::derive::ReprInst::#ident)
 }
 
 /// The view enum of an inductive `rust` (`<T>View`, next to `T`).

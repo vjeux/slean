@@ -5,6 +5,8 @@
 //!   `completion`, a cancelled request, `didClose`, `shutdown` and `exit`, every answer checked,
 //!   and the file worker's peak resident memory bounded, a second file's too, and what a file with two
 //!   long messages adds to one (spec 042 FR10);
+//! - a selection in the infoview: a goal asked for as widgets ask for it, and places in it, in a
+//!   hypothesis' type and in its value sent back to an RPC method, which reads and returns them;
 //! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
 //!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
@@ -32,7 +34,8 @@ pub const USAGE: &str =
       spec 004 FR29: a new user's first hour, in seconds. An editor's session with `BIN
       --server` on a small file (initialize, didOpen, waitForDiagnostics, three proof edits,
       hover, definition, completion, a cancelled request, didClose, shutdown, exit: every answer
-      checked, the file worker's peak RSS at most N MiB, default 2048), and, at the same time,
+      checked, the file worker's peak RSS at most N MiB, default 2048), a selection in the
+      infoview sent back to an RPC method (spec 002 FR17), and, at the same time,
       Lake's day-1 commands in a new package with the toolchain's `lake` (new, build, exe, test,
       clean, env lean --version), and the proof-term cache: a file whose proofs a batch build
       stored, opened in the server and checked in the REPL with them served, every answer the
@@ -554,6 +557,138 @@ fn handshake_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             return Err(format!("the handshake initialized the frontend:\n{text}"));
         }
         Ok(format!("{deferred} modules deferred, none initialized"))
+    });
+    steps
+}
+
+/// The file whose goal the selection part asks for, at its last line; `selected` answers what it read of
+/// the places selected, and the places themselves.
+const SELECTION_FILE: &str = "import Lean
+open Lean Server
+
+structure Selection where
+  pos : Lsp.Position
+  selectedLocations : Array SubExpr.GoalsLocation
+  read : Array String := #[]
+  deriving FromJson, ToJson
+
+@[server_rpc_method]
+def selected (s : Selection) : RequestM (RequestTask Selection) :=
+  RequestM.asTask do return { s with read := s.selectedLocations.map fun l => match l.loc with
+    | .hyp _ => \"hypothesis\"
+    | .hypType _ p => s!\"type {p.toArray}\"
+    | .hypValue _ p => s!\"value {p.toArray}\"
+    | .target p => s!\"goal {p.toArray}\" }
+
+example (a b : Nat) (h : a = b) : let c := a + b; c = b + a := by
+  intro c
+  exact Nat.add_comm a b
+";
+
+/// The last place in `code`, a term as the infoview shows it (`CodeWithInfos`): one of its subterms.
+fn last_place(code: &Value) -> Option<String> {
+    let mut places: Vec<String> = Vec::new();
+    let mut work = vec![code];
+    while let Some(v) = work.pop() {
+        match v {
+            Value::Object(o) => {
+                places.extend(
+                    o.get("subexprPos")
+                        .and_then(|p| Some(p.as_str()?.to_string())),
+                );
+                work.extend(o.values());
+            }
+            Value::Array(a) => work.extend(a),
+            _ => {}
+        }
+    }
+    places.into_iter().max()
+}
+
+/// `$/lean/rpc/call` of `method` at the last line's tactic of [`SELECTION_FILE`]: its answer.
+fn rpc(lsp: &mut Lsp, at: &Value, method: &str, params: Value) -> Result<Value, String> {
+    let deadline = Instant::now() + Duration::from_secs(60);
+    let mut call = at.clone();
+    call["method"] = json!(method);
+    call["params"] = params;
+    let id = lsp.request("$/lean/rpc/call", call)?;
+    let uri = at["textDocument"]["uri"].as_str().unwrap_or_default();
+    let v = answer(lsp, id, uri, deadline, &mut Vec::new())?;
+    match v.get("error") {
+        Some(e) => Err(format!("{method}: {e}")),
+        None => Ok(v["result"].clone()),
+    }
+}
+
+/// spec 002 FR17: a selection in the infoview reaches the widget that asked for it.
+fn selection_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
+    let mut steps = Vec::new();
+    step(&mut steps, "lsp: a selection in the infoview", || {
+        let file = dir.join("Selection.lean");
+        std::fs::create_dir_all(dir)
+            .and_then(|()| std::fs::write(&file, SELECTION_FILE))
+            .map_err(|e| e.to_string())?;
+        let uri = format!("file://{}", file.display());
+        let mut lsp = Lsp::start(bin, &[], dir, &[], Some(&dir.join("selection.log")))?;
+        let start = json!({"processId": null, "rootUri": null, "capabilities": {}});
+        let id = lsp.request("initialize", start)?;
+        answer(&mut lsp, id, "", Instant::now() + timeout, &mut Vec::new())?;
+        lsp.notify("initialized", json!({}))?;
+        let open = json!({"uri": uri, "languageId": "lean4", "version": 1, "text": SELECTION_FILE});
+        lsp.notify("textDocument/didOpen", json!({"textDocument": open}))?;
+        let mut diags = Vec::new();
+        let d = wait_version(&mut lsp, &uri, 1, timeout, &mut diags)?;
+        if severities(&d).0 > 0 {
+            return Err(format!("the file has an error: {d}"));
+        }
+        let id = lsp.request("$/lean/rpc/connect", json!({"uri": uri}))?;
+        let v = answer(&mut lsp, id, &uri, Instant::now() + timeout, &mut diags)?;
+        let position = json!({"line": SELECTION_FILE.lines().count() - 1, "character": 2});
+        let at = json!({
+            "textDocument": {"uri": uri},
+            "position": position,
+            "sessionId": v["result"]["sessionId"],
+        });
+        let here = json!({"textDocument": {"uri": uri}, "position": position});
+        let goals = rpc(&mut lsp, &at, "Lean.Widget.getInteractiveGoals", here)?;
+        let goal = &goals["goals"][0];
+        let hyp = |name: &str| {
+            let hyps = goal["hyps"].as_array().into_iter().flatten();
+            let mut named = hyps.filter(|h| h["names"][0] == name);
+            named.next().cloned().unwrap_or_default()
+        };
+        let (h, c) = (hyp("h"), hyp("c"));
+        let place = |code: &Value, what: &str| {
+            last_place(code).ok_or_else(|| format!("no place in {what}: {goal}"))
+        };
+        let (t, v, g) = (
+            place(&h["type"], "h's type")?,
+            place(&c["val"], "c's value")?,
+            place(&goal["type"], "the goal")?,
+        );
+        let at_goal = |loc: Value| json!({"mvarId": goal["mvarId"], "loc": loc});
+        let places = json!([
+            at_goal(json!({"hyp": h["fvarIds"][0]})),
+            at_goal(json!({"hypType": [h["fvarIds"][0], t]})),
+            at_goal(json!({"hypValue": [c["fvarIds"][0], v]})),
+            at_goal(json!({"target": g})),
+        ]);
+        let params = json!({"pos": position, "selectedLocations": places, "read": []});
+        let back = rpc(&mut lsp, &at, "selected", params)?;
+        let path = |p: &str| p.split('/').skip(1).collect::<Vec<_>>().join(", ");
+        let read = json!([
+            "hypothesis",
+            format!("type #[{}]", path(&t)),
+            format!("value #[{}]", path(&v)),
+            format!("goal #[{}]", path(&g)),
+        ]);
+        if back["selectedLocations"] != places || back["read"] != read {
+            return Err(format!("selected {places}, read as {back}"));
+        }
+        lsp.shutdown(timeout)?;
+        Ok(format!(
+            "places {t} of h's type, {v} of c's value, {g} of the goal"
+        ))
     });
     steps
 }
@@ -1574,6 +1709,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Vec::new()
         };
         steps.extend(lsp_session(&lsp_bin, &lsp_dir, timeout, max_rss));
+        steps.extend(selection_session(
+            &lsp_bin,
+            &lsp_dir.join("selection"),
+            timeout,
+        ));
         steps
     });
     let cache_bin = bin.clone();
