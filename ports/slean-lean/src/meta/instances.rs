@@ -910,6 +910,43 @@ pub mod exports {
 
     // The instance table's accessors.
 
+    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries")]
+    pub fn instance_module_summary_of_entries(
+        env: lean_types::lean::environment::LeanEnvironment,
+        es: LArray<super::Entry>,
+    ) -> lean_types::lean::meta::instances::InstanceModuleSummary {
+        super::instance_module_summary_of_entries(&env, &es)
+    }
+
+    /// `InstanceModuleSummary.addImported d mods` (`ImportM`).
+    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.addImported", io, boxed)]
+    pub fn instance_module_summary_add_imported(
+        d: super::Instances,
+        mods: LArray<
+            lean_types::Prod<
+                lean_types::Option<lean_types::lean::meta::instances::InstanceModuleSummary>,
+                LArray<lean_types::lean::scoped_env_extension::Entry<super::Entry>>,
+            >,
+        >,
+        ctx: &lean_obj::Obj,
+    ) -> Result<super::Instances, lean_types::init::system::io_error::Error> {
+        use lean_types::ProdApi as _;
+        // `(← read).env`: the import context's first field.
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            ctx.ctor().expect("an ImportM context").field(0).clone(),
+        );
+        let mods: Vec<_> = mods.iter().map(|p| p.fst().get().cloned()).collect();
+        Ok(super::instance_module_summary_add_imported(d, &mods, &env))
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.addImportedInstanceEntry")]
+    pub fn add_imported_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
+        super::add_imported_instance_entry(d, e)
+    }
+    #[lean_obj::lean_export("Lean.Meta.addInstanceEntry")]
+    pub fn add_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
+        super::add_instance_entry(d, e)
+    }
     #[lean_obj::lean_export("Lean.Meta.getGlobalInstancesIndex", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn get_global_instances_index(
         c: &mut crate::core::rt::core_m::CoreM<'_>,

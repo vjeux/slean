@@ -1073,7 +1073,7 @@ mod tests {
             "GMT+1:30:15 GMT+01:30:15 +0130 +0130 +01:30 +013015 +01:30:15 +0130 +013015 \
              GMT+01:30:15 +01:30:15"
         );
-        odd.offset = -(3600 + 15);
+        odd.offset = Exact::from(-(3600 + 15));
         assert_eq!(fmt("x X xxxxx O", &odd), "-01 -01 -01:00:15 GMT-1:00:15");
         odd.name = "+01:00:15".into();
         assert_eq!(fmt("VV zzzz", &odd), "GMT-01:00:15 GMT-01:00:15");
@@ -1103,9 +1103,9 @@ mod tests {
     /// parses.
     #[test]
     fn dates_parse_in_either_format() {
-        assert_eq!(parse_american("12-14-2026").ok(), Some((2026, 12, 14)));
-        assert_eq!(parse_sql("2026-12-14").ok(), Some((2026, 12, 14)));
-        assert_eq!(parse_sql("-0044-03-15").ok(), Some((-44, 3, 15)));
+        assert_eq!(parse_american("12-14-2026").ok(), Some((2026.into(), 12, 14)));
+        assert_eq!(parse_sql("2026-12-14").ok(), Some((2026.into(), 12, 14)));
+        assert_eq!(parse_sql("-0044-03-15").ok(), Some(((-44).into(), 3, 15)));
         let e = parse_sql("2026-02-30").err().map(|e| (e.at, e.msg));
         assert_eq!(e, Some((10, "invalid date.".to_string())));
         let e = parse_sql("2026-13-01").err().map(|e| (e.at, e.msg));

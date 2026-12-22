@@ -432,6 +432,7 @@ mod tests {
         explained.explained = Some("Verif/runtime/RC: bv_decide certificates …".into());
         let r = Report {
             corpus: "lean-tests".into(),
+            shard: None,
             started: 0,
             wall_s: 0.0,
             reference: String::new(),

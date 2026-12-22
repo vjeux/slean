@@ -433,10 +433,6 @@ pub mod entries2 {
     pub fn fold_entries(init: Obj, es: &LArray<LArray<Prod<Name, Name>>>) -> Obj {
         super::fold_entries(TreeMap::from_obj(init), es).into_obj()
     }
-    #[allow(dead_code)]
-    fn _p(p: &Prod<Name, Name>) -> &Name {
-        p.fst()
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

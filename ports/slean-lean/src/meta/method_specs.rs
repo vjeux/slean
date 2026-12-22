@@ -667,4 +667,15 @@ pub mod exports {
         ))
     }
     use super::*;
+
+    /// `isSpecThmLikeSuffixCandidate s`: `s.endsWith "_spec" || s.contains "_spec_"`, the
+    /// last components a spec theorem name can have (the reserved-name predicate's filter).
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmLikeSuffixCandidate",
+        boxed
+    )]
+    pub fn is_spec_thm_like_suffix_candidate(s: LString) -> bool {
+        let s = s.as_str();
+        s.ends_with("_spec") || s.contains("_spec_")
+    }
 }

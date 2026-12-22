@@ -747,6 +747,7 @@ pub mod exports {
     }
     use super::*;
 
+    #[lean_obj::lean_export("Lean.Meta.isEqnLikeSuffix", boxed)]
     pub fn is_eqn_like_suffix(s: LString) -> bool {
         super::is_eqn_like_suffix(s.as_str())
     }

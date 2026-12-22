@@ -276,7 +276,7 @@ fn a_shim_takes_only_the_toolchains_modules() {
             .unwrap();
         let objs = dir.join("objs");
         (
-            shim::compile_objects(&undefined, "t", &search, &has, &name, &objs).unwrap(),
+            shim::compile_objects(&undefined, "t", &search, &has, &name, &objs, false).unwrap(),
             name,
         )
     };
