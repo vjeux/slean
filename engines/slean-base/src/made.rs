@@ -1,7 +1,8 @@
 //! spec 017 FR73: the number of what this slean writes. A repair that makes what was written before wrong
-//! changes it, by a line in `rebuilds.txt`. A pack holds the number of the slean that made it, and so does
-//! Lake's trace of a module kept as `.olean` files; the caches of what was derived from modules are keyed by
-//! it. slean takes what has its own number, and builds the rest again. What stock Lean wrote has none.
+//! changes it, by a line in `rebuilds.txt`, and each Lean release has its own. A pack holds the number of the
+//! slean that made it, and so does Lake's trace of a module kept as `.olean` files; the caches of what was
+//! derived from modules are keyed by it. slean takes what has its own number, and builds the rest again. What
+//! stock Lean wrote has none.
 
 /// One line for each change, and one for each release, which changes nothing.
 pub const REBUILDS: &str = include_str!("../rebuilds.txt");
@@ -12,7 +13,7 @@ pub type Number = [u8; 16];
 /// This slean's number.
 pub fn number() -> &'static Number {
     static OURS: crate::sync::OnceLock<Number> = crate::sync::OnceLock::new();
-    OURS.get_or_init(|| number_of(REBUILDS))
+    OURS.get_or_init(|| number_of(crate::lean_release::GITHASH, REBUILDS))
 }
 
 /// [`number`] in hexadecimal.
@@ -20,9 +21,12 @@ pub fn hex() -> String {
     number().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// The number that the lines `rebuilds` give: the start of their BLAKE3 hash.
-pub fn number_of(rebuilds: &str) -> Number {
+/// The number that the lines `rebuilds` give a slean for the Lean of commit `lean`: the start of their BLAKE3
+/// hash.
+pub fn number_of(lean: &str, rebuilds: &str) -> Number {
     let mut h = blake3::Hasher::new();
+    h.update(lean.as_bytes());
+    h.update(b"\n");
     for line in changes(rebuilds) {
         h.update(line.as_bytes());
         h.update(b"\n");
@@ -80,10 +84,11 @@ pub fn by(text: &str) -> By {
 mod tests {
     use super::*;
 
-    /// spec 017 FR73: each change gives a number of its own, two branches' changes together too; a comment
-    /// or a release changes nothing.
+    /// spec 017 FR73: each change gives a number of its own, two branches' changes together too, and so does
+    /// each Lean; a comment or a release changes nothing.
     #[test]
     fn each_change_gives_a_number_of_its_own() {
+        let number_of = |rebuilds| super::number_of("611c", rebuilds);
         let one = number_of("# a comment\nrelease 1.9.0\n2026-12-22\n");
         assert_eq!(one, number_of("2026-12-22\nrelease 1.10.0\n"));
         let (left, right) = ("2026-12-22\n2027-01-03\n", "2026-12-22\n2027-01-05\n");
@@ -92,6 +97,11 @@ mod tests {
         for (i, a) in all[..4].iter().enumerate() {
             assert!(all[..i].iter().all(|b| a != b));
         }
+        assert_ne!(one, super::number_of("eb6c", "2026-12-22\n"));
+        assert_eq!(
+            *number(),
+            super::number_of(crate::lean_release::GITHASH, REBUILDS)
+        );
         assert!(changes(REBUILDS).count() > 0);
         assert_ne!(
             *number(),

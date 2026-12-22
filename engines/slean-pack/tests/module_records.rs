@@ -34,7 +34,7 @@ fn image() -> (Image, Vec<u8>) {
             &Empty,
             Child::Obj(0),
             slean_base::lean_release::VERSION,
-            &"0".repeat(40),
+            slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
             2,
         )

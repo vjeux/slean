@@ -266,13 +266,13 @@ fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
     }
 
     let make = |tag: u8| -> (Vec<u8>, u64) {
-        let githash = format!("{:040x}", tag as u64 + 1);
+        let version = format!("4.0.{}", tag);
         let bytes = Compactor::new(0x1000_0000)
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                slean_base::lean_release::VERSION,
-                &githash,
+                &version,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )
@@ -390,13 +390,13 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
         std::fs::create_dir_all(&lib).unwrap();
         let own = lib.join("FillDemo.slean");
 
-        let githash = format!("{:040x}", 7u64);
+        let version = format!("4.0.{}", 7);
         let olean = Compactor::new(0x1000_0000)
             .write_part(
                 &Empty,
                 Child::Obj(0),
-                slean_base::lean_release::VERSION,
-                &githash,
+                &version,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )
