@@ -76,8 +76,8 @@ pub fn module_ir_files(lib_dir: &Path) -> HashMap<String, PathBuf> {
         else {
             continue;
         };
-        for dotted in names {
-            let stem = dotted.replace('.', "/");
+        for key in names {
+            let stem = slean_base::modname::stem(&key);
             let olean = lib_dir.join(format!("{stem}.olean"));
             found.entry(stem).or_insert(olean);
         }
