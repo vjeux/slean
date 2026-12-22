@@ -143,7 +143,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR32 | `empty_quick_slean_failures_are_transient` | unit |
 | FR34 | `crashed_slean_runs_are_crashes`; `overloaded_failures_are_not_cached` | unit |
 | FR39 | `review: the slean-tests corpus item timeout is 300 s (engines/slean-oracle/src/corpora/derived.rs)` | review |
-| FR40 | `literal_and_computed_names`; `module_init_names`; `xtask byname-check --check` (pre-push) | unit |
+| FR40 | `literal_and_computed_names`; `module_init_names`; `components_joined_with_dots_are_found`; `xtask byname-check --check` (pre-push) | unit |
 | FR42 | `a_run_with_nothing_to_check_names_the_command`; `xtask oracle mathlib --canary` (fails, naming mathlib-modules) | run |
 | FR44 | `long_logs_keep_their_head_and_tail` | unit |
 | FR45 | `kernel_wording_at_the_same_position_passes`; `a_guard_msgs_failure_on_kernel_wording_alone_passes`; `a_kernel_exception_outside_a_diagnostic_compares_by_its_verdict`; `the_kernel_s_diagnostics_counters_are_set_aside`; `the_diff_shim_reads_the_operands_of_check_out_file`; `the_diff_shim_exempts_kernel_wording_and_renumbering_alone`; `a_missing_or_extra_kernel_rejection_still_fails`; `a_kernel_timeout_difference_passes`; `the_tests_passing_on_kernel_wording_alone_are_counted`; `oracle lean-tests` | unit, corpus |

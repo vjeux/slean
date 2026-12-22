@@ -1171,7 +1171,7 @@ pub fn command_tree(cmd: &CommandParsedSnapshot) -> SnapshotTree {
 }
 
 fn name_str(n: &Name) -> String {
-    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), false)
+    slean_init::core_data::init::meta::defs::name_internal_meta_to_string(n.clone(), true)
         .as_str()
         .to_string()
 }
