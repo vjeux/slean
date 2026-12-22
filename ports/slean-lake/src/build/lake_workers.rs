@@ -585,18 +585,13 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
 }
 
 /// spec 044 FR48: what the text of the module `file` names that needs a process of its own: a function
-/// that loads a native library (FR43), or all of Lake, imported (FR45). The module then has one from
-/// the start. One that uses such a thing without naming it (a function of its imports does) leaves
-/// when it does ([`slean_rt::session::leave`]).
+/// that loads a native library (FR43). The module then has one from the start. One that uses such a
+/// thing without naming it (a function of its imports does) leaves when it does
+/// ([`slean_rt::session::leave`]).
 fn names_what_needs_a_process(file: &str) -> Option<&'static str> {
     const NAMES: &[&str] = &["Dynlib", "dynlib", "loadPlugin", "load_plugin"];
-    const LAKE: &str = "import Lake";
     let text = std::fs::read_to_string(file).ok()?;
-    let name = NAMES.iter().find(|name| text.contains(*name)).copied();
-    name.or_else(|| {
-        let mut lines = text.lines();
-        lines.any(|l| l.trim_end().ends_with(LAKE)).then_some(LAKE)
-    })
+    NAMES.iter().find(|name| text.contains(*name)).copied()
 }
 
 /// `lean args` (the module's command line) with the variables `env` set, run as a session of this

@@ -747,11 +747,11 @@ fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
 
 /// spec 044 FR18: the modules whose initializers this process found to do nothing: no native
 /// module initializer for the phases it runs and no `[init]` or `[builtin_init]` entries in its
-/// data, by the address of its module data (a mapped region's, kept for the process), whether its
-/// runtime initializers run, whether the importer is a module and whether the module is a native
-/// import of the run (spec 015 FR21: its `[builtin_init]` entries run only then, and a module
-/// found to do nothing in one of Lake's in-process sessions that did not import it natively ran
-/// none of them in one that did); cleared once a library was
+/// data, by the address of its module data (a mapped region's, kept for the process; one more in a
+/// session that finds no code of Lake's, spec 044 FR45), whether its runtime initializers run, whether
+/// the importer is a module and whether the module is a native import of the run (spec 015 FR21: its
+/// `[builtin_init]` entries run only then, and a module found to do nothing in one of Lake's in-process
+/// sessions that did not import it natively ran none of them in one that did); cleared once a library was
 /// loaded or a module initializer registered (`slean_base::natives`), or regions were unmapped
 /// (`Environment.freeRegions`: another module's data can then be mapped at the same address). A
 /// session taking a base runs its modules' initializers again (FR18): 2,681 of a 2,802-module
@@ -810,10 +810,10 @@ fn idle_key_in(
     init_runtime: bool,
     native: bool,
 ) -> Option<IdleKey> {
-    let data = header.module_data().get(i)?;
     // (a persistent object: count 0, not a scalar)
-    let o = data.as_obj();
-    (!o.is_scalar() && o.rc() == 0).then(|| (o.addr(), init_runtime, header.is_module(), native))
+    let o = header.module_data().get(i)?.as_obj();
+    let at = o.addr() | usize::from(slean_rt::session::shares_process());
+    (!o.is_scalar() && o.rc() == 0).then(|| (at, init_runtime, header.is_module(), native))
 }
 
 /// `[init]` declarations can have global side effects: each run at most once. A module imported

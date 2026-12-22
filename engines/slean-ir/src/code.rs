@@ -273,6 +273,9 @@ pub struct SeenModule {
     /// spec 015 FR78: whether stock Lean loads its native code: its bodies' names are its own then
     /// ([`Scope::Module`]).
     pub native: bool,
+    /// spec 044 FR45: whether the environment's code runs this module's compiled code, which this process
+    /// hides from other code ([`crate::abi::shows_only_here`]).
+    pub shown: bool,
 }
 
 /// spec 015 FR73: a name of an imported module that the environment gives to another one, imported
@@ -319,8 +322,9 @@ impl MetWorlds {
 /// spec 015 FR73: the world of each of the modules `modules` an environment imports, in the
 /// environment's order. Two environments give a module the same world only when it and every module
 /// it imports, transitively, are in the same versions in both, and run the same way: a world stands
-/// for the module's name, its version, whether stock Lean loads its native code, and its imports'
-/// worlds, compared whole. An import the environment does not have (a private one of a module it
+/// for the module's name, its version, whether stock Lean loads its native code, whether the process
+/// shows its own compiled code of it to the environment's code, and its imports' worlds, compared
+/// whole. An import the environment does not have (a private one of a module it
 /// reads the public part of) counts as such: the code compiled there does not depend on it. A name of
 /// its own that is another module's in the environment counts with that module's world: the code naming
 /// it, its own or that of a module importing it, runs that module's declaration there. A module whose
@@ -364,7 +368,8 @@ pub fn worlds(modules: &[SeenModule]) -> Vec<World> {
             key.clear();
             let mut shared = m.version.is_some();
             if let Some((a, b)) = m.version {
-                let name = u64::from(m.name) | u64::from(m.native) << 32;
+                let runs = u64::from(m.native) << 32 | u64::from(m.shown) << 33;
+                let name = u64::from(m.name) | runs;
                 key.extend([name, a as u64, b as u64]);
             }
             // An import listed after this module, whose world comes first.
@@ -442,6 +447,7 @@ mod worlds_tests {
             imports: imports.iter().map(|i| id(i)).collect(),
             taken: Vec::new(),
             native: false,
+            shown: false,
         }
     }
 
@@ -473,22 +479,23 @@ mod worlds_tests {
         }
     }
 
-    /// spec 015 FR78: a module run as its native code has another world than the same one
-    /// interpreted, and so has a module importing it.
+    /// spec 015 FR78, spec 044 FR45: a module run as its native code, a library's that stock Lean loads or
+    /// the process's own, has another world than the same one interpreted, and so has a module
+    /// importing it.
     #[test]
     fn a_module_run_as_native_code_has_a_world_of_its_own() {
         let _regions = regions_test_lock();
-        let modules = |native| {
+        let modules = |(native, shown)| {
             let mut m = module("Native.A", 1, &[]);
-            m.native = native;
+            (m.native, m.shown) = (native, shown);
             worlds(&[m, module("Native.B", 2, &["Native.A"])])
         };
-        let (plain, native) = (modules(false), modules(true));
-        assert_eq!(
-            (modules(false), modules(true)),
-            (plain.clone(), native.clone())
-        );
-        assert!(plain[0] != native[0] && plain[1] != native[1]);
+        let all = || [(false, false), (true, false), (false, true)].map(modules);
+        let [plain, native, shown] = all();
+        assert_eq!(all(), [plain.clone(), native.clone(), shown.clone()]);
+        for k in 0..2 {
+            assert!(plain[k] != native[k] && plain[k] != shown[k] && native[k] != shown[k]);
+        }
     }
 
     /// spec 015 FR73: a module keeps its world in another environment while it and what it

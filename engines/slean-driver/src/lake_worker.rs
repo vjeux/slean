@@ -456,6 +456,9 @@ pub fn prepare_in_process_sessions() {
         hold_init: slean_rt::session::hold_init,
     });
     slean_olean_abi::reader::share_regions();
+    // spec 044 FR45: a module's run has what `lean` has of compiled code, none of Lake's
+    let (exact, prefixes) = crate::symbols_of(crate::LEAN_HIDES);
+    slean_ir::abi::hide_from_runs(exact, prefixes, slean_rt::session::shares_process);
     // spec 044 FR3: register session-switch hooks before Lake's CLI session starts so both
     // TaskManager workers and reused `lake-lean-*` pool threads always drop thread-local caches
     // when moving between sessions.

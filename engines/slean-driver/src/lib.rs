@@ -76,14 +76,15 @@ const LEAN_HIDES: &[&str] = &["Lake", "LakeMain", "LeanExport", "LeanChecker"];
 /// interpreter and `runModInit` run those modules' compiled code here, as Lean does only for code
 /// its process links and initializes (spec 015 FR16).
 fn hide_packages(packages: &[&str]) {
-    let mut exact = Vec::new();
-    let mut prefixes = Vec::new();
-    for p in packages {
-        let (e, pre) = slean_ir::abi::package_symbols(p);
-        exact.extend(e);
-        prefixes.extend(pre);
-    }
+    let (exact, prefixes) = symbols_of(packages);
     slean_ir::abi::hide_symbols(exact, prefixes);
+}
+
+/// The names of the compiled code of `packages`, whole and as prefixes ([`slean_ir::abi::package_symbols`]).
+fn symbols_of(packages: &[&str]) -> (Vec<String>, Vec<String>) {
+    let each = packages.iter().map(|p| slean_ir::abi::package_symbols(p));
+    let (exact, prefixes): (Vec<_>, Vec<_>) = each.unzip();
+    (exact.concat(), prefixes.concat())
 }
 
 /// Runs the tool this process was started as, if it is not `lean` (spec 004 FR26). Its

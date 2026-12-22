@@ -2059,7 +2059,7 @@ pub fn extend_import(
 const TOOLS: [&str; 4] = ["Lake", "LakeMain", "LeanExport", "LeanChecker"];
 
 /// Whether `module` is one of [`TOOLS`]'.
-fn is_a_tool_s(module: &Name) -> bool {
+pub fn is_a_tool_s(module: &Name) -> bool {
     TOOLS.contains(&name_string(&crate::data::util::path::get_root(module)).as_str())
 }
 
@@ -2069,15 +2069,15 @@ pub fn leave_lakes_process_as(main: &Name) -> Result<(), IoError> {
     leave_lakes_process(|| is_a_tool_s(main))
 }
 
-/// spec 044 FR45: a module's run in Lake's process whose import closure `s` has a module of [`TOOLS`]' that
-/// needs its initializer leaves it. Lake's process has that module's compiled code, whose initializer
-/// ran in Lake's session, for that one alone, or didn't run; `lean` has none of it, and interprets
-/// the module. (`import Mathlib` has one that needs none, two functions on strings: it stays.)
+/// spec 044 FR45: a module's run in Lake's process finds none of the compiled code of [`TOOLS`] there. An
+/// ahead-of-time library's code does: where one is asked for, a run whose import closure `s` has a module
+/// of theirs that needs its initializer, which ran in Lake's session alone or didn't, leaves.
 fn leave_lakes_process_for(s: &ImportState) -> Result<(), IoError> {
     use lean_types::lean::environment::ImportStateApi as _;
     let needs =
         |n: &Name| is_a_tool_s(n) && s.module_name_map().get(n).is_some_and(needs_initializer);
-    leave_lakes_process(|| s.module_names().iter().any(needs))
+    let asked = slean_base::env::aot_asked_for;
+    leave_lakes_process(|| asked() && s.module_names().iter().any(needs))
 }
 
 fn leave_lakes_process(needs: impl FnOnce() -> bool) -> Result<(), IoError> {
