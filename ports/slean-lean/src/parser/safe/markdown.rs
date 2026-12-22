@@ -1751,8 +1751,4 @@ pub mod lean_consts {
         let x_1 = 32u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1", module = "Lean.DocString.Markdown")] pub c_l_private_lean_docstring_markdown_0_lean_doc_midlinespecial_closed_2_boxed_const_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.midLineSpecial._closed_2._boxed_const_1" = {
-        let x_1 = 91u32;
-        boxed(x_1 as usize)
-    } }
 }

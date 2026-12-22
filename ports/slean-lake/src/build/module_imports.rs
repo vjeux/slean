@@ -3808,7 +3808,10 @@ fn pack_ltar_in(
             }
         }
     }
-    add("1", ac.field(6));
+    // (native mode writes no C until a target asks for it: its `.slean` holds the text)
+    if !own || std::path::Path::new(&path_s(&md::c_file(m.clone()))).exists() {
+        add("1", ac.field(6));
+    }
     if has_llvm() {
         match some_art(ac.field(7)) {
             Some(a) => add("1", &a),
@@ -5848,9 +5851,18 @@ fn native_artifacts_in(
         &LString::new("ilean"),
         false,
     )?;
-    let ir_sig = opt(jm, is_module, ".ir.sig")?;
-    let ir = opt(jm, is_module, ".ir")?;
-    let c = if eager_c() {
+    // spec 017 FR46: a module whose code generation is postponed (`compiler.postponeCompile`) has
+    // its IR and C from `leanir`, as files beside its `.slean`.
+    let postponed = is_module && !parts.contains_key(".ir.sig");
+    let (ir_sig, ir) = if postponed {
+        (
+            file_opt(jm, true, md::ir_sig_file(m.clone()), "ir.sig")?,
+            file_opt(jm, true, md::ir_file(m.clone()), "ir")?,
+        )
+    } else {
+        (opt(jm, is_module, ".ir.sig")?, opt(jm, is_module, ".ir")?)
+    };
+    let c = if postponed || eager_c() {
         crate::build::common::compute_artifact_in(
             jm,
             &md::c_file(m.clone()),

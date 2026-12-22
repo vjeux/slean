@@ -825,50 +825,46 @@ mod unplaced {
         })
     }
 }
-/// `setImportedIREntries states mods`: as `setImportedEntries` for every extension, leaving the
-/// entries of extensions without any in `mods` empty.
+/// `setImportedEntries states irData`: [`set_imported_entries`] for every extension, on the modules'
+/// IR entries.
 pub fn set_imported_ir_entries(
     states: LArray<Obj>,
     mods: LArray<ModuleData>,
 ) -> Result<LArray<Obj>, IoError> {
     let mut states = states;
     let ext_descrs = persistent_env_extensions();
+    // v4.35.0 calls `setImportedEntries` here too, which gives every extension one array per module
+    // (`getModuleIREntries` reads `importedEntries[m]!`); v4.36.0 leaves those of an extension
+    // without IR entries empty.
+    for d in ext_descrs.iter() {
+        states =
+            crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+                pees(s)
+                    .with_imported_entries(LArray::replicate(mods.len(), LArray::new()))
+                    .into_obj()
+            });
+    }
     let ext_name_idx = ExtByName::new(&ext_descrs, 0);
     for (mod_idx, m) in mods.iter().enumerate() {
         for e in m.entries().iter() {
-            if let Some(entry_idx) = ext_name_idx.get(e.fst()) {
-                // `importedEntries` one array per module once the extension has entries
-                let d = ext_descrs
-                    .get(entry_idx)
-                    .expect("an index of the extensions");
-                let entries = e.snd().clone();
-                let n = mods.len();
-                // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
-                // `set_imported_entries`), but FR59's marker of deferred entries; the module-sized
-                // array is made all the same.
-                let empty =
-                    entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries);
-                states = crate::env::environment::modify_state_impl_port(
-                    d.to_env_extension(),
-                    states,
-                    |s| {
-                        pees(s)
-                            .update_imported_entries(|ie| {
-                                let ie = if ie.is_empty() {
-                                    LArray::replicate(n, LArray::new())
-                                } else {
-                                    ie
-                                };
-                                if empty {
-                                    ie
-                                } else {
-                                    array_set_bang(ie, mod_idx, entries)
-                                }
-                            })
-                            .into_obj()
-                    },
-                );
+            let Some(entry_idx) = ext_name_idx.get(e.fst()) else {
+                continue;
+            };
+            let entries = e.snd().clone();
+            // spec 017 FR27: an empty array leaves the slot's shared empty array (as in
+            // `set_imported_entries`), but FR59's marker of deferred entries.
+            if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
+                continue;
             }
+            let d = ext_descrs
+                .get(entry_idx)
+                .expect("an index of the extensions");
+            states =
+                crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
+                    pees(s)
+                        .update_imported_entries(|ie| array_set_bang(ie, mod_idx, entries))
+                        .into_obj()
+                });
         }
     }
     Ok(states)

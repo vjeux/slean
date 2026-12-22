@@ -149,7 +149,7 @@ fn info_or_panic(env: &LeanEnvironment, n: &Name) -> StructureInfo {
     get_structure_info(env.clone(), n.clone())
 }
 /// `getStructureCtor env constName`: a non-structure (or an ill-formed one) is one of the source's
-/// `panic!`s (Lean/Structure.lean:161-162), returning `default`.
+/// `panic!`s (Lean/Structure.lean:153-154), returning `default`.
 #[lean_obj::lean_export("Lean.getStructureCtor")]
 pub fn get_structure_ctor(env: LeanEnvironment, n: Name) -> ConstructorVal {
     let ill_formed = |line: u64, col: u64, msg: &str| {
@@ -169,12 +169,12 @@ pub fn get_structure_ctor(env: LeanEnvironment, n: Name) -> ConstructorVal {
         return ill_formed(154, 9, "structure expected");
     };
     let Some(ctor) = single(val.ctors()) else {
-        return ill_formed(162, 9, "structure expected");
+        return ill_formed(154, 9, "structure expected");
     };
     let ctor_info = find_q(env.clone(), ctor.clone(), false);
     match ctor_info.get().map(|c| c.view()) {
         Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-        _ => ill_formed(161, 11, "ill-formed environment"),
+        _ => ill_formed(153, 11, "ill-formed environment"),
     }
 }
 fn single(l: &List<Name>) -> Option<&Name> {
