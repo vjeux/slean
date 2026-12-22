@@ -11,8 +11,9 @@
 //! until its own pool takes its threads from the budget (the second phase); and slean-oracle,
 //! which measures the machine rather than spreading work.
 //!
-//! And (spec 044 FR38) no crate whose code a session can run uses std's own `Mutex`, `RwLock`,
-//! `OnceLock`, `LazyLock` or `Once`: slean-base's `sync` has them, noting who waits for them.
+//! And (spec 044 FR38, FR10) no crate whose code a session can run uses std's own `Mutex`,
+//! `RwLock`, `OnceLock`, `LazyLock`, `Once` or `thread::scope`: slean-base's `sync` has them, noting
+//! who waits for them and what a scope lends.
 
 use std::path::{Path, PathBuf};
 
@@ -54,7 +55,11 @@ fn std_locks(text: &str) -> Vec<(usize, String)> {
         .collect();
     let code = code.join("\n");
     let in_name = |c: char| c.is_alphanumeric() || c == '_';
-    let mut out = Vec::new();
+    let line = |at: usize| 1 + code[..at].matches('\n').count();
+    let mut out: Vec<(usize, String)> = code
+        .match_indices("std::thread::scope(")
+        .map(|(at, _)| (line(at), "scope".to_string()))
+        .collect();
     for (at, path) in code.match_indices("std::sync::") {
         let from = at + path.len();
         let rest = &code[from..];
@@ -74,13 +79,13 @@ fn std_locks(text: &str) -> Vec<(usize, String)> {
             if !in_name(c) {
                 let name = &rest[start..i];
                 if LOCKS.contains(&name) {
-                    let line = 1 + code[..from + start].matches('\n').count();
-                    out.push((line, name.to_string()));
+                    out.push((line(from + start), name.to_string()));
                 }
                 start = i + c.len_utf8();
             }
         }
     }
+    out.sort();
     out
 }
 
@@ -184,7 +189,7 @@ pub fn check(root: &Path) -> Result<usize, String> {
         }
         for (line, name) in std_locks(&std::fs::read_to_string(f).unwrap_or_default()) {
             errors.push(format!(
-                "{rel}:{line}: std's {name}: use slean_base::sync::{name}, which notes who waits for it (spec 044 FR38)"
+                "{rel}:{line}: std's {name}: use slean_base::sync::{name} (spec 044 FR38, FR10)"
             ));
         }
     }
@@ -278,12 +283,14 @@ mod tests {
                     static A: Lazy = std::sync::LazyLock::new(|| Once);\n\
                     let m = std::sync::Arc::new(slean_base::sync::Mutex::new(0));\n\
                     use slean_base::sync::{Mutex, Once}; // std::sync::Mutex\n\
-                    use std::sync::{Barrier, Condvar, MutexGuard, OnceState};\n";
+                    use std::sync::{Barrier, Condvar, MutexGuard, OnceState};\n\
+                    std::thread::scope(|s| slean_base::sync::scope(|t| ()));\n";
         let named: Vec<(usize, &str)> = vec![
             (1, "Mutex"),
             (2, "OnceLock"),
             (5, "RwLock"),
             (7, "LazyLock"),
+            (11, "scope"),
         ];
         let found = std_locks(text);
         let found: Vec<(usize, &str)> = found.iter().map(|(l, n)| (*l, n.as_str())).collect();

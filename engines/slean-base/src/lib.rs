@@ -296,7 +296,7 @@ mod tests {
     fn concurrent_first_uses_agree_on_one_secret() {
         let d = scratch("race");
         let path = d.join("key");
-        let keys: Vec<Key> = std::thread::scope(|s| {
+        let keys: Vec<Key> = crate::sync::scope(|s| {
             let hs: Vec<_> = (0..8)
                 .map(|_| s.spawn(|| secret_at(&path, true).unwrap()))
                 .collect();

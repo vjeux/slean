@@ -5398,7 +5398,7 @@ mod entry_slot_tests {
         let codes: Vec<_> = (0..256)
             .map(|i| code(&format!("entrySlotTest.concurrent{i}")))
             .collect();
-        std::thread::scope(|s| {
+        slean_base::sync::scope(|s| {
             for t in 0..8 {
                 let codes = &codes;
                 // A compiling thread: publishes its share of the codes, once each.

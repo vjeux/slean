@@ -10,6 +10,9 @@
 //! where a condition variable says a file is loaded, with [`Spinning`] in a spin loop. An idle
 //! thread that waits for work does not. `cargo xtask concurrency-check` keeps std's own out of the
 //! crates sessions run in.
+//!
+//! And [`scope`], std's `thread::scope`, notes which part of a thread's stack others may read: a
+//! thread that stopped for good gives the memory of the rest back.
 
 use std::cell::Cell;
 use std::ops::{Deref, DerefMut};
@@ -374,6 +377,39 @@ impl Once {
     }
 }
 
+thread_local! {
+    /// Where on this thread's stack its innermost [`scope`] is, 0 in none.
+    static SCOPE_AT: Cell<usize> = const { Cell::new(0) };
+}
+
+/// std's `thread::scope`. What the threads started in it borrow of the calling thread's stack was
+/// there before it: at higher addresses than [`lent_above`] says while `f` runs.
+pub fn scope<'env, F, T>(f: F) -> T
+where
+    F: for<'scope> FnOnce(&'scope std::thread::Scope<'scope, 'env>) -> T,
+{
+    std::thread::scope(|s| {
+        let here = 0u8;
+        let _outer = Outer(SCOPE_AT.replace((&raw const here).addr()));
+        f(s)
+    })
+}
+
+/// The scope around the one that ends, noted again.
+struct Outer(usize);
+
+impl Drop for Outer {
+    fn drop(&mut self) {
+        SCOPE_AT.set(self.0);
+    }
+}
+
+/// The address on the calling thread's stack (give or take a frame) above which threads of its
+/// [`scope`]s may read; `None` when it is in none. For a signal handler too.
+pub fn lent_above() -> Option<usize> {
+    SCOPE_AT.try_with(Cell::get).ok().filter(|&at| at != 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -487,5 +523,21 @@ mod tests {
         t.join().unwrap();
         seconds_waited();
         assert_eq!(seconds_waited(), 0);
+    }
+
+    /// spec 044 FR10: a thread knows the innermost of the scopes it is in, below what it lends.
+    #[test]
+    fn a_scope_is_noted_below_what_it_lends() {
+        assert_eq!(lent_above(), None);
+        let lent = [1u8; 1000];
+        let first = lent.as_ptr().addr();
+        scope(|s| {
+            let outer = lent_above().unwrap();
+            assert!(outer < first);
+            s.spawn(|| assert_eq!((lent_above(), lent[999]), (None, 1)));
+            scope(|_| assert!(lent_above().unwrap() < outer));
+            assert_eq!(lent_above(), Some(outer));
+        });
+        assert_eq!(lent_above(), None);
     }
 }

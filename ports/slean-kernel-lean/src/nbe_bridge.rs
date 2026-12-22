@@ -505,7 +505,7 @@ fn counted_check_on_big_stack(
         });
         (v, counts, crate::interrupt::ticks())
     };
-    let joined = std::thread::scope(|s| {
+    let joined = slean_base::sync::scope(|s| {
         std::thread::Builder::new()
             .name("slean-kernel-deep".into())
             .stack_size(BIG_STACK)

@@ -165,6 +165,8 @@ engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::malloc	process
 engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::sigaltstack	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	is_within_stack_guard	libc::sysconf	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
+engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::madvise	process	threads are the process's: the calling thread's own stack (FR10)
+engines/slean-rt-core/src/stack_overflow.rs	give_back_stack	libc::sysconf	process	the size of a page: a constant
 engines/slean-rt-core/src/stack_overflow.rs	install	libc::sigaction	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	stack_low	libc::pthread_attr_destroy	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/stack_overflow.rs	stack_low	libc::pthread_attr_getstack	process	threads are the process's: the calling thread's own

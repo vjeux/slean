@@ -2334,7 +2334,7 @@ pub fn compile_modules(
         Arc::new(super::escape::analyze(&own, &|f: &Name| env.signature(f)))
     });
     let results = slean_base::sync::Mutex::new(Vec::new());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..jobs.max(1) {
             s.spawn(|| {
                 loop {

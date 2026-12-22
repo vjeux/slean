@@ -375,7 +375,7 @@ pub fn run_pile(
     files.sort();
     let queue = Mutex::new(files.into_iter());
     let results = Mutex::new(Vec::new());
-    std::thread::scope(|s| {
+    slean_base::sync::scope(|s| {
         for _ in 0..jobs.max(1) {
             s.spawn(|| {
                 loop {
