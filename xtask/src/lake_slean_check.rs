@@ -6519,6 +6519,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         own_wrong.is_empty(),
         own_wrong.join("\n"),
     );
+    // 110. A function passed on as a value is its own module's: see [`a_boxed_name_of_another_module`].
+    let boxed_wrong = a_boxed_name_of_another_module(&scratch.join("boxed"), &lake, native_env[0])?;
+    step(
+        110,
+        "a function passed on is its own module's, whatever other modules declare (spec 015 FR73)",
+        boxed_wrong.is_empty(),
+        boxed_wrong.join("\n"),
+    );
     // 94. A build runs each module it builds once, from what is there now, and leaves no process
     // (spec 043 FR8), with modules held as `.olean` files and in a workspace stock Lean built first
     // (Lake sees there that a module was built before). `E`'s `#eval` appends a line to a file; `R`'s
@@ -7931,6 +7939,100 @@ def main : IO Unit := runSafe
         true => Vec::new(),
         false => printed,
     })
+}
+
+/// Step 110 (spec 015 FR73): `A` passes its function `A.g` on as a value, which the compiler does through
+/// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
+/// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
+/// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
+/// `T`'s has no boxed version of its own (it takes and returns objects), a closure over that name is an
+/// error, as it could be either function's; one over `Foo._boxed`, with no `Foo` anywhere, is not. What
+/// the file prints, where that is wrong.
+///
+/// Red first: compiled code took `T`'s function for `A.g`: `(141, 37, 4, 82)`, and a crash where that one takes a
+/// `UInt8`. A closure over the file's own `Own.g`, or over `Foo._boxed`, was an unknown declaration.
+fn a_boxed_name_of_another_module(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const A: &str = "@[noinline] def A.g (n : UInt8) : UInt8 := n + 1
+@[noinline] def A.app (f : UInt8 → UInt8) (n : UInt8) : UInt8 := f n
+@[noinline] def A.m (n : UInt8) : UInt8 := A.app A.g n
+def A.loop : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => A.loop k (A.app A.g s)
+";
+    const NUMBERS: &str = "import T
+import A
+def own : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => own k (A.app A.g s)
+#eval (own 200001 0, A.loop 200001 0, A.m 3, A.g._boxed 5)
+";
+    const OWN: &str = "import T
+import A
+@[noinline] def Own.g (n : UInt8) : UInt8 := n + 1
+def called : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => called k (Own.g s)
+def closed : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => closed k (A.app Own.g s)
+#eval (Own.g 3, A.app Own.g 3, called 200001 0, closed 200001 0, Own.g 3)
+";
+    const LISTS: &str = "import T
+import A
+def own : Nat → Nat → Nat
+  | 0, s => s
+  | k + 1, s => own k ((s + (A.g._boxed [s]).length) % 1000)
+@[noinline] def app (f : List Nat → List Nat) (n : List Nat) : List Nat := f n
+#eval (own 100001 0, A.g._boxed [5], app Foo._boxed [5])
+#eval A.m 3
+#eval app A.g._boxed [5]
+";
+    let either = "error: (interpreter) a closure over 'A.g._boxed', which is a function of T and the boxed version of 'A.g'";
+    // What `T` declares, the file, what it prints, and its errors.
+    let one =
+        |f: &str, ty: &str| format!("@[noinline] def {f}._boxed (n : {ty}) : {ty} := n + 77\n");
+    let list = |f: &str, n: u8| {
+        format!("@[noinline] def {f}._boxed (n : List Nat) : List Nat := {n} :: n\n")
+    };
+    let cases = [
+        (one("A.g", "Nat"), NUMBERS, "(65, 65, 4, 82)", 0),
+        (one("A.g", "UInt8"), NUMBERS, "(65, 65, 4, 82)", 0),
+        (one("Own.g", "Nat"), OWN, "(4, 4, 65, 65, 4)", 0),
+        (one("Own.g", "UInt8"), OWN, "(4, 4, 65, 65, 4)", 0),
+        (
+            list("A.g", 77) + &list("Foo", 78),
+            LISTS,
+            "(2, [77, 5], [78, 5])",
+            2,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (k, (t, check, prints, errors)) in cases.iter().enumerate() {
+        let d = scratch.join(k.to_string());
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = |m: &str| format!("[[lean_lib]]\nname = \"{m}\"\n");
+        let lakefile = format!("name = \"boxed\"\n{}{}", lib("A"), lib("T"));
+        write(&d.join("lakefile.toml"), &lakefile)?;
+        write(&d.join("A.lean"), A)?;
+        write(&d.join("T.lean"), t)?;
+        write(&d.join("Check.lean"), check)?;
+        let ran = run_in(&d, lake, &["lean", "Check.lean"], &[sysroot])?;
+        let said = (
+            ran.out.matches(either).count(),
+            ran.out.matches("error").count(),
+        );
+        if ran.out.lines().next() != Some(*prints) || said != (*errors, *errors) {
+            wrong.push(format!(
+                "{t}`lake lean` exits {}: {}{}",
+                ran.code, ran.out, ran.err
+            ));
+        }
+    }
+    Ok(wrong)
 }
 
 /// Step 95 (spec 017 FR48): a proof is the one its elaboration finds now, as stock Lean's. A proof
