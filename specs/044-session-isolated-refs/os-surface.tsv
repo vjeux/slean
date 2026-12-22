@@ -94,7 +94,7 @@ engines/slean-rt-core/src/io.rs	steady_now	libc::clock_gettime	process	the monot
 engines/slean-rt-core/src/io.rs	uv_os_tmpdir	std::env::var_os	session	env: the session's override of each variable first (FR8), else the process's
 engines/slean-rt-core/src/io.rs	uv_strerror	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	virtual_realpath	std::fs::canonicalize	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/io.rs	win_temp_candidate	std::env::temp_dir	process	Windows: the temporary directory of the process's environment (the session server is Linux's)
+engines/slean-rt-core/src/io.rs	win_temp_candidate	std::env::temp_dir	process	Windows: the temporary directory of the process's environment (where no process runs sessions)
 engines/slean-rt-core/src/io.rs	win_temp_candidate	std::process::id	process	the process's id, every session's (as Lean's `IO.Process.getPID` gives)
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_Backtrace	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
 engines/slean-rt-core/src/memcheck.rs	-	extern "C" fn _Unwind_GetIP	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
@@ -105,14 +105,14 @@ engines/slean-rt-core/src/memcheck.rs	abort_with	eprintln!	process	the memcheck 
 engines/slean-rt-core/src/memcheck.rs	abort_with	std::process::abort	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
 engines/slean-rt-core/src/memcheck.rs	describe_site	std::process::Command::new	process	the memcheck build (spec 003 FR15): its report of a memory error in the process's heap ends the process
 engines/slean-rt-core/src/object.rs	lean_notify_assert	std::process::abort	process	a failed runtime assertion aborts the process, as Lean's `lean_notify_assert` does
-engines/slean-rt-core/src/object.rs	lean_panic_impl	std::env::var_os	process	`LEAN_BACKTRACE`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
+engines/slean-rt-core/src/object.rs	lean_panic_impl	std::env::var_os	process	`LEAN_BACKTRACE`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace	process	a panic's backtrace: the calling thread's frames
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace_symbols	process	a panic's backtrace: the calling thread's frames
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::free	process	a panic's backtrace: the calling thread's frames
-engines/slean-rt-core/src/object.rs	print_backtrace	std::env::var_os	process	`LEAN_BACKTRACE_RAW`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
+engines/slean-rt-core/src/object.rs	print_backtrace	std::env::var_os	process	`LEAN_BACKTRACE_RAW`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/object.rs	raw_stderr	std::io::stderr	session	stderr: the process's, written when no session is bound or it captured none (a session's own otherwise: `session::write_stderr`, FR7)
-engines/slean-rt-core/src/object.rs	should_abort_on_nonlinearity	std::env::var_os	process	`LEAN_ABORT_ON_PANIC` / `LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
-engines/slean-rt-core/src/object.rs	should_abort_on_panic	std::env::var_os	process	`LEAN_ABORT_ON_PANIC` / `LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
+engines/slean-rt-core/src/object.rs	should_abort_on_nonlinearity	std::env::var_os	process	`LEAN_ABORT_ON_PANIC` / `LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's
+engines/slean-rt-core/src/object.rs	should_abort_on_panic	std::env::var_os	process	`LEAN_ABORT_ON_PANIC` / `LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/os.rs	-	extern "C" fn _errno	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/os.rs	-	extern "C" fn mkostemp	process	a new file or directory in the temporary directory, by absolute path
 engines/slean-rt-core/src/os.rs	lookup_process_symbol	libc::dlsym	process	the process's symbols, every session's
@@ -178,12 +178,12 @@ engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::write	process	a s
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::abort	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::write	process	a stack overflow ends the process, as Lean's runtime does
 engines/slean-rt-core/src/startup.rs	consume_io_result	libc::abort	process	the pristine phase: an initializer's uncaught exception aborts the process, as Lean's does
-engines/slean-rt-core/src/startup.rs	shell_run	std::env::var	process	`LEAN_MAIN_USE_THREAD`: whether a run's shell gets a thread of its own, a switch of the process's environment, every session's (a session server is its environment's, FR23)
-engines/slean-rt-core/src/string.rs	check_string_linearity	std::env::var_os	process	`LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
+engines/slean-rt-core/src/startup.rs	shell_run	std::env::var	process	`LEAN_MAIN_USE_THREAD`: whether a run's shell gets a thread of its own, a switch of the process's environment, every session's
+engines/slean-rt-core/src/string.rs	check_string_linearity	std::env::var_os	process	`LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/task.rs	get_lean_num_threads	std::env::var	process	the pristine phase: `LEAN_NUM_THREADS`, the task manager's threads, every session's (FR13: the task manager is the process's)
-engines/slean-rt-core/src/time_task.rs	report_task_get_blocked_time::TRACE	std::env::var_os	process	`LEAN_TRACE_TASK_GET_BLOCKED`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
+engines/slean-rt-core/src/time_task.rs	report_task_get_blocked_time::TRACE	std::env::var_os	process	`LEAN_TRACE_TASK_GET_BLOCKED`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	process	a broken invariant of the runtime ends the process, as Lean's does
 engines/slean-rt-core/src/uv/ev.rs	Loop::async_send_fd	libc::write	process	the event loop, the process's: every session's IO events and timers go through it
 engines/slean-rt-core/src/uv/ev.rs	Loop::io_poll	libc::epoll_pwait	process	the event loop, the process's: every session's IO events and timers go through it
@@ -289,7 +289,7 @@ engines/slean-rt-core/src/uv/sys.rs	win_imp::get_passwd	std::env::var	process	Wi
 engines/slean-rt-core/src/uv/sys.rs	win_imp::getenv	std::env::var	session	env: the process's, read when the session overrides none (`lean_uv_os_getenv` reads the session's first, FR8)
 engines/slean-rt-core/src/uv/sys.rs	win_imp::homedir	std::env::var	process	Windows: the user's and the machine's information from the process's environment, the same for every session
 engines/slean-rt-core/src/uv/sys.rs	win_imp::setenv	std::env::set_var	session	env: the process's, written when no session is bound (`lean_uv_os_setenv` writes the session's, FR8)
-engines/slean-rt-core/src/uv/sys.rs	win_imp::tmpdir	std::env::temp_dir	process	Windows: the temporary directory of the process's environment (the session server is Linux's)
+engines/slean-rt-core/src/uv/sys.rs	win_imp::tmpdir	std::env::temp_dir	process	Windows: the temporary directory of the process's environment (where no process runs sessions)
 engines/slean-rt-core/src/uv/sys.rs	win_imp::unsetenv	std::env::remove_var	session	env: the process's, written when no session is bound (`lean_uv_os_unsetenv` writes the session's, FR8)
 engines/slean-rt-core/src/uv/system.rs	lean_uv_os_getppid	std::process::id	process	the parent of a run that shares its process: the shared one, which would have started it (FR49)
 engines/slean-rt-core/src/uv/udp_ev.rs	ip6_scope_id	libc::if_nametoindex	process	the system's network interfaces, the same for every session
@@ -297,7 +297,7 @@ engines/slean-rt-core/src/uv/udp_ev.rs	maybe_deferred_bind	std::process::abort	p
 engines/slean-rt-core/src/uv/udp_ev.rs	recvmsg	libc::recvmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
-engines/slean-rt/src/string.rs	utf8_set	std::env::var_os	process	`LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's (a session server is its environment's, FR23)
+engines/slean-rt/src/string.rs	utf8_set	std::env::var_os	process	`LEAN_ABORT_ON_NONLINEAR`: a debugging switch of the process's environment, every session's
 engines/slean-rt-core/src/alloc.rs	huge_hint	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010)
 engines/slean-rt-core/src/alloc.rs	internal_panic	std::process::exit	process	out of memory, or the allocator's own invariant broken, ends the process: every session's memory is its (spec 010 FR14)
 engines/slean-rt-core/src/alloc.rs	write_stderr	libc::write	process	out of memory, or the allocator's own invariant broken, ends the process: every session's memory is its (spec 010 FR14)
@@ -322,7 +322,7 @@ engines/slean-rt-core/src/io.rs	handle_of	libc::fdopen	process	a C stream the ru
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::Permissions::from_mode	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	lean_chmod	std::fs::set_permissions	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
-engines/slean-rt-core/src/observe.rs	arm	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
+engines/slean-rt-core/src/observe.rs	arm	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: lake workers decline a run in another directory (spec 031 FR66)
 engines/slean-rt-core/src/observe.rs	content_hash	std::fs::read	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
 engines/slean-rt-core/src/observe.rs	content_hash	std::fs::read_dir	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
 engines/slean-rt-core/src/observe.rs	finish	std::fs::create_dir_all	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
@@ -331,8 +331,8 @@ engines/slean-rt-core/src/observe.rs	finish	std::fs::rename	process	absolute pat
 engines/slean-rt-core/src/observe.rs	finish	std::fs::write	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
 engines/slean-rt-core/src/observe.rs	finish	std::process::id	process	absolute paths under the workspace Lake names (spec 031 FR105): the run's own record, no state of the process's
 engines/slean-rt-core/src/observe.rs	observe_root_from_env	std::env::var_os	session	env: the session's override first (FR8), else the process's
-engines/slean-rt-core/src/observe.rs	open_read	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
-engines/slean-rt-core/src/observe.rs	result_file	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: the session server and lake workers decline a run in another directory (FR23); FR8's own directory per session is still to do
+engines/slean-rt-core/src/observe.rs	open_read	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: lake workers decline a run in another directory (spec 031 FR66)
+engines/slean-rt-core/src/observe.rs	result_file	std::fs::canonicalize	session	cwd: a relative path is the process's directory's, which is every session's: lake workers decline a run in another directory (spec 031 FR66)
 engines/slean-rt-core/src/os.rs	fill_random	libc::getentropy	process	the system's entropy (`IO.getRandomBytes`): fresh bytes, no state of a session's
 engines/slean-rt-core/src/os.rs	fill_random	libc::getrandom	process	the system's entropy (`IO.getRandomBytes`): fresh bytes, no state of a session's
 engines/slean-rt-core/src/os.rs	make_temp_dir	libc::mkdtemp	process	a new file or directory in the temporary directory, by absolute path

@@ -172,9 +172,7 @@ fn run_lean(
     extra_env: &[(&str, &str)],
 ) -> Result<(i32, String), String> {
     let mut cmd = Command::new(lean);
-    cmd.arg(file)
-        .env("XDG_CACHE_HOME", xdg_cache)
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
+    cmd.arg(file).env("XDG_CACHE_HOME", xdg_cache);
     for (k, v) in extra_env {
         cmd.env(k, v);
     }
@@ -225,7 +223,6 @@ fn verify_olean_with_stock_leanchecker(
         .arg(&olean)
         .arg(&src_copy)
         .env("XDG_CACHE_HOME", &xdg)
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
         .output()
         .map_err(|e| format!("slean -o failed: {e}"))?;
     if !build.status.success() {

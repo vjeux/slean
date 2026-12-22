@@ -2097,10 +2097,10 @@ impl MetaCtx<'_> {
     }
 
     /// spec 044 FR9: whether the elaboration is interrupted (`checkSystem`'s `checkInterrupted`):
-    /// its cancellation token set, or its session canceled (a served run whose client is gone),
+    /// its cancellation token set, or its session canceled (spec 044 FR9),
     /// read once every [`INTERRUPT_CHECK_STEPS`] steps. Lean's `whnf` and `isDefEq` check at each
     /// of their steps; the native engines checked none, and a long reduction ran on past a cancel
-    /// (an edit's in the language server, a killed client's in the session server).
+    /// (an edit's in the language server).
     pub(crate) fn interrupted(&self) -> bool {
         let n = self.steps_unchecked.get() + 1;
         if n < INTERRUPT_CHECK_STEPS {

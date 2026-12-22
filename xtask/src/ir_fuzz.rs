@@ -1379,8 +1379,7 @@ fn run_lean(
         .arg(file)
         .current_dir(cwd)
         .env("LEAN_PATH", lean_path)
-        .env("XDG_CACHE_HOME", xdg)
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
+        .env("XDG_CACHE_HOME", xdg);
     for &(k, v) in extra_env {
         cmd.env(k, v);
     }
@@ -2001,7 +2000,6 @@ pub fn run_ir_fuzz(
             // An executable is linked for every program: one linker for each core of a big machine is
             // more processes and threads than it may have.
             .env("LEAN_NUM_THREADS", "32")
-            .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
             .env_remove("LEAN_SYSROOT")
             .env_remove("LEAN_PATH")
             .output()

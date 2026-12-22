@@ -2,7 +2,7 @@
 //! shadow toolchain (`cargo xtask slean --elab-shadow`) elaborates every term the native
 //! elaborator answers again with the ported one and reports each difference on standard error;
 //! this runs it over slean's tests and the stdlib's `Init` and `Std` sources, each file in its own
-//! process (no session server, no caches, so every term is elaborated here), and sums up what the
+//! process (no caches, so every term is elaborated here), and sums up what the
 //! runs report.
 
 use slean_oracle::process::{Exit, Spec, run_split};
@@ -16,7 +16,7 @@ pub const USAGE: &str = "  elab-shadow [--lean BIN] [--jobs N] [PATH ...]
       spec 027 FR37: Stage 4c's differential shadow over the .lean files under PATHs (default:
       tests/lean, stdlib/src/Init and stdlib/src/Std) with BIN (default
       target/slean-shadow-toolchain/bin/lean, `cargo xtask slean --elab-shadow`), N at once
-      (default: the CPUs), each in its own process without the session server and caches:
+      (default: the CPUs), each in its own process without caches:
       stdlib's with `--root=stdlib/src`, the others from a copy of their directory under
       target/elab-shadow. Prints the native answers compared, the differences per part and the
       exit codes; target/elab-shadow/report.txt has every difference, by file.
@@ -168,7 +168,6 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                     let spec = Spec::new(&lean, &item.cwd)
                         .args(&item.args)
                         .timeout(LIMIT)
-                        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
                         .env("SLEAN_PROOF_CACHE", "0")
                         .env("SLEAN_CDN", "0")
                         .env("SLEAN_LAKE_SHARE", "0")

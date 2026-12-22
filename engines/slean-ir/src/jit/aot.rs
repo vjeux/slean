@@ -3165,17 +3165,6 @@ static LAZY: slean_base::sync::Mutex<Option<Lazy>> = slean_base::sync::Mutex::ne
 static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Some library with an imported member is undecided.
 static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-/// spec 015 FR4, spec 044 OQ1: a process running sessions retired a library it had loaded
-/// ([`note_import`]).
-static RETIRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// spec 015 FR4, spec 044 OQ1: whether this process, running sessions, retired an ahead-of-time
-/// library it had loaded because a module of it was rebuilt since: a long-lived process (the
-/// session server) should end, so that the next runs start one that loads the library the next
-/// update links.
-pub fn retired_a_library() -> bool {
-    RETIRED.load(std::sync::atomic::Ordering::Acquire)
-}
 
 /// At startup, when asked for ([`slean_base::env::aot_asked_for`]): notes the Lean library directories of `search_path`
 /// that have an ahead-of-time library (one `stat` each). Nothing is read or loaded unless modules
@@ -3425,7 +3414,6 @@ fn lazy_lib(
 fn retire(l: &mut LazyLib, why: &str) {
     let files = l.files();
     l.loaded = Some(Loaded::Neither);
-    RETIRED.store(true, std::sync::atomic::Ordering::Release);
     for lib in files {
         withdraw(&lib);
         if let Some(t) = slean_base::log("aot") {

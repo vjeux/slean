@@ -60,8 +60,7 @@ enum Step {
     /// slean's library brought up to date with the modules as they are built (`lean build
     /// --aot-update`); `overlay`: into an overlay on the library there was (spec 015 FR7).
     Update { overlay: bool },
-    /// `lake env lean ARGS`, in a process of its own and through the session server: stock's exit
-    /// code and output. When slean's build stored `.olean` files, stock's `lean` reads what they
+    /// `lake env lean ARGS`: stock's exit code and output. When slean's build stored `.olean` files, stock's `lean` reads what they
     /// hold too. `loads`: the library is current, and loaded with `SLEAN_AOT=1`.
     Lean {
         args: &'static [&'static str],
@@ -574,14 +573,10 @@ pub fn check(slean: &Path, stock: &Path, scratch: &Path) -> Vec<String> {
             slean,
             stock,
             dir: scratch.join(&id),
-            // (short: a socket's path has a limit)
-            runtime: std::env::temp_dir().join(format!("ssn-{}-{id}", std::process::id())),
             packs,
             library,
         };
         let r = w.run(steps);
-        // Its socket gone, the session server ends when idle.
-        let _ = std::fs::remove_dir_all(&w.runtime);
         println!("  {} {what}", if r.is_ok() { "ok  " } else { "FAIL" });
         r.err().map(|e| format!("{what}: {e}"))
     };
@@ -592,8 +587,6 @@ struct Workspace<'a> {
     slean: &'a Path,
     stock: &'a Path,
     dir: PathBuf,
-    /// The session server's directory.
-    runtime: PathBuf,
     /// slean's build writes `.slean` files, its default; else `.olean` files (`SLEAN_PACK=0`).
     packs: bool,
     /// `SLEAN_AOT=1`; else the default, no library built or loaded.
@@ -643,8 +636,7 @@ impl Workspace<'_> {
         c.env(
             "XDG_CACHE_HOME",
             self.dir.join(if slean { "cache" } else { "stock-cache" }),
-        )
-        .env("XDG_RUNTIME_DIR", &self.runtime);
+        );
         for (k, v) in env {
             c.env(k, v);
         }
@@ -663,7 +655,6 @@ impl Workspace<'_> {
         let lakefile = lakefile(None);
         let dep = "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n\n[[lean_lib]]\nname = \"Dep\"\n";
         let _ = std::fs::remove_dir_all(&self.dir);
-        std::fs::create_dir_all(&self.runtime).map_err(io)?;
         for slean in [true, false] {
             let ws = self.ws(slean);
             for (path, text) in [
@@ -762,11 +753,7 @@ impl Workspace<'_> {
                     let args = [&["lake", "env", "lean"], *args].concat();
                     let t = self.exec(false, &self.ws(false), &args, &[])?;
                     let _ = std::fs::remove_file(&log);
-                    let alone: &[(&str, &Path)] = &[
-                        ("SLEAN_LOG", &aot),
-                        ("SLEAN_INTERNAL_NO_SESSION_SERVER", Path::new("1")),
-                    ];
-                    let s = self.exec(true, &self.ws(true), &args, alone)?;
+                    let s = self.exec(true, &self.ws(true), &args, &[("SLEAN_LOG", &aot)])?;
                     if s != t {
                         return differ(&args.join(" "), &s, &t);
                     }
@@ -779,11 +766,6 @@ impl Workspace<'_> {
                     }
                     if args.contains(&"--run") {
                         continue;
-                    }
-                    // (the environment's first run starts its server, and runs by itself)
-                    let s = self.exec(true, &self.ws(true), &args, &[])?;
-                    if s != t {
-                        return differ(&format!("{}, served", args.join(" ")), &s, &t);
                     }
                     if !self.packs {
                         let ws = self.ws(true);

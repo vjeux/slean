@@ -112,11 +112,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             .current_dir(&tree)
             .stdout(log)
             .stderr(err)
-            .env("LLVM_PROFILE_FILE", profiles.join("lean-%8m.profraw"))
-            .env(
-                crate::perf::NO_SESSION_SERVER.0,
-                crate::perf::NO_SESSION_SERVER.1,
-            );
+            .env("LLVM_PROFILE_FILE", profiles.join("lean-%8m.profraw"));
         if let Some(j) = &jobs {
             c.args(["-j", j]);
         }

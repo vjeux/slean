@@ -282,19 +282,6 @@ struct Pin {
 
 static PIN: lean_obj::session::SessionLocal<Pin> = lean_obj::session::SessionLocal::new();
 
-/// spec 044 FR17: what the bound session did with bases: whether it took one ([`took_base`]).
-#[derive(Default)]
-struct Use {
-    took: std::sync::atomic::AtomicBool,
-}
-
-static USE: lean_obj::session::SessionLocal<Use> = lean_obj::session::SessionLocal::new();
-
-/// spec 044 FR17: whether the bound session's import took a base ([`take`]).
-pub fn took_base() -> bool {
-    lean_obj::session::bound() && USE.with(|u| u.took.load(std::sync::atomic::Ordering::Relaxed))
-}
-
 /// spec 044 FR26: the bound session's import is kept as a pinned base, walked before the session
 /// ends (a `prepare` request: Lake's scheduler asks for the import of a module's first modules
 /// while the last of its imports compiles, and sends the module to the same worker).
@@ -389,16 +376,8 @@ static BASES: crate::sync::Mutex<Vec<Base>> = crate::sync::Mutex::new(Vec::new()
 /// FR17: how many bases a process keeps unless told: none. A cold build's sessions each import
 /// another header, so a whole base is almost never taken, and the prefixes extended and the bases
 /// declined cost more than they saved (a cold Mathlib cone's 936 modules, 8 sessions a worker: 171 s
-/// with none against 184 s with 8; 136 s against 215 s on another machine). A server whose sessions
-/// import the same headers again (the language server's file workers, the command line's runs)
-/// asks for some ([`keep_bases`]).
+/// with none against 184 s with 8; 136 s against 215 s on another machine).
 static DEFAULT_BASES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-/// FR17: the process keeps `n` bases unless `SLEAN_TUNE=session-bases` says otherwise: for a
-/// server whose sessions import the same headers again.
-pub fn keep_bases(n: usize) {
-    DEFAULT_BASES.store(n, std::sync::atomic::Ordering::Relaxed);
-}
 
 /// FR17: the process offers an import as a base only once another session made the same import
 /// before ([`offer_repeated_imports`]).
@@ -416,7 +395,7 @@ static SEEN: crate::sync::LazyLock<crate::sync::Mutex<std::collections::HashMap<
 /// import cost a cold Mathlib cone 8% to 58%, [`DEFAULT_BASES`]).
 pub fn offer_repeated_imports(n: usize) {
     REPEATED_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
-    keep_bases(n);
+    DEFAULT_BASES.store(n, std::sync::atomic::Ordering::Relaxed);
 }
 
 thread_local! {
@@ -454,8 +433,8 @@ fn repeated(key: u64) -> bool {
     *n >= 2
 }
 
-/// FR17: how many bases a process keeps (`SLEAN_TUNE=session-bases`, else [`keep_bases`]'s, else
-/// none): past it, the least recently made or taken goes, freed once no session holds it.
+/// FR17: how many bases a process keeps (`SLEAN_TUNE=session-bases`, else
+/// [`offer_repeated_imports`]'s, else none): past it, the least recently made or taken goes, freed once no session holds it.
 fn max_bases() -> usize {
     slean_base::env::tune::<usize>("session-bases")
         .unwrap_or_else(|| DEFAULT_BASES.load(std::sync::atomic::Ordering::Relaxed))
@@ -1127,7 +1106,6 @@ fn take_base(
         t0.elapsed().as_millis(),
         importer()
     );
-    USE.with(|u| u.took.store(true, std::sync::atomic::Ordering::Relaxed));
     // spec 043 FR13: the base's import is the session's: so are its reads.
     if slean_record::import_reads::on() {
         slean_record::import_reads::merge(reads.as_deref());

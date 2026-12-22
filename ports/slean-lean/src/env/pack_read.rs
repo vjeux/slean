@@ -2517,8 +2517,8 @@ const DEFERRED_TABLE: u8 = 7;
 /// ([`keep_memos`]).
 static KEEP_MEMOS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 017 FR54: keeps the memos of the packs this process reads from now on (a process that may
-/// save a snapshot: a session server from its start, a run saving one before its import): every
+/// spec 017 FR54: keeps the memos of the packs this process reads from now on (a run saving
+/// a snapshot, before its import): every
 /// object a pack's row built stays findable by its row ([`snapshot_packs`]'s references), whichever
 /// import built it and whenever. Otherwise an import's memos go when it ends ([`release_open`]).
 pub fn keep_memos(on: bool) {

@@ -65,9 +65,9 @@ pub fn main() -> i32 {
     serve_sessions(&input, &mut out, at_once())
 }
 
-/// spec 044 FR1, FR23: sets up a process whose runs are sessions (a lake worker, the session
-/// server): Lean's runtime as `lean` sets it up, the builtin initialization once, then its
-/// reference cells frozen as the global cells every session copies on first use (FR2, FR3).
+/// spec 044 FR1: sets up a process whose runs are sessions (a lake worker): Lean's runtime as `lean`
+/// sets it up, the builtin initialization once, then its reference cells frozen as the global cells
+/// every session copies on first use (FR2, FR3).
 /// Returns how many cells are global.
 pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones

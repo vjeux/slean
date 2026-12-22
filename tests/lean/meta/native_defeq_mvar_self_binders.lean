@@ -37,8 +37,7 @@ def declined (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "defeq-native-stats"),
-      ("SLEAN_INTERNAL_NO_SESSION_SERVER", some "1")]
+    env := #[("SLEAN_DEBUG", some "defeq-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match declined out.stderr with

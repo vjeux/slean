@@ -69,20 +69,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 if modules { "module files" } else { "files" },
                 if packs { ".slean" } else { ".olean" }
             );
-            // A socket's path holds at most 107 bytes.
-            let runtime =
-                std::env::temp_dir().join(format!("slean-stale-{}-{k}{c}", std::process::id()));
-            std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
             let w = Workspace {
                 dir: scratch.join(format!("{k}{c}")),
-                runtime,
                 modules,
                 packs,
                 toolchain: toolchain.clone(),
                 stock: stock.clone(),
             };
             let r = w.write_all().and_then(|()| case(&w));
-            let _ = std::fs::remove_dir_all(&w.runtime);
             match r {
                 Ok(()) => println!("stale-code-check: ok: {what}"),
                 Err(e) => {
@@ -104,8 +98,6 @@ type Case = fn(&Workspace) -> Result<(), String>;
 /// A generated workspace, built with slean, and its copy built with stock Lean.
 struct Workspace {
     dir: PathBuf,
-    /// Its processes' runtime directory (`XDG_RUNTIME_DIR`).
-    runtime: PathBuf,
     /// Whether its modules are `module` files, the edited bodies private to theirs.
     modules: bool,
     /// Whether they are built as `.slean` files, not `.olean` ones.
@@ -243,7 +235,6 @@ impl Workspace {
             ("LEAN_SYSROOT", toolchain.display().to_string()),
             ("SLEAN_PACK", packs.to_string()),
             ("LEAN_PATH", ".lake/build/lib/lean".to_string()),
-            ("XDG_RUNTIME_DIR", self.runtime.display().to_string()),
             (
                 "XDG_CACHE_HOME",
                 self.dir.join("cache").display().to_string(),

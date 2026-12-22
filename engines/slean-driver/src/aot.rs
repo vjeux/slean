@@ -241,9 +241,9 @@ pub fn note_import(m: &slean_olean_abi::externs::ModuleRead<'_>) {
 
 /// spec 015 FR4: the packages' native code as a process that runs Lean code takes it: the package
 /// library directories of `LEAN_PATH` noted ([`load_from_env`]), and each imported module noted as
-/// it is read ([`note_import`]). In a process running sessions too (a lake worker, the session
-/// server, `lake build`'s own: spec 044 OQ1), where each session runs a package module's `[init]`
-/// declarations itself and object code reads package constants through the session.
+/// it is read ([`note_import`]). In a process running sessions too (a lake worker, `lake build`'s own:
+/// spec 044 OQ1), where each session runs a package module's `[init]` declarations itself and object
+/// code reads package constants through the session.
 pub fn set_up() {
     load_from_env();
     slean_olean_abi::externs::set_module_read_hook(note_import);

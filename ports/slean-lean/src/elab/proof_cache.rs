@@ -4086,7 +4086,7 @@ fn replay_refs(
 }
 
 /// Whether the run writes its module's file: each run's own (spec 044 FR3), as each `lean`
-/// process's is; in a session server, one run's `-o` decided where another run's entries went.
+/// process's is; in a process of sessions, one run's `-o` decided where another run's entries went.
 static WRITES_MODULE: lean_obj::session::SessionLocal<std::sync::atomic::AtomicBool> =
     lean_obj::session::SessionLocal::new();
 
