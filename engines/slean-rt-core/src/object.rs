@@ -905,6 +905,14 @@ unsafe fn force_thunk(
             lean_inc(c);
             PutBack { th, c }
         };
+        // object.cpp (Lean v4.37, #15890): which thread first forces a shared thunk depends on
+        // scheduling, so its evaluation counts toward no thread's heartbeats.
+        let shared = !is_unshared(t);
+        let heartbeats = if shared {
+            crate::alloc::get_num_heartbeats()
+        } else {
+            0
+        };
         let r = lean_apply_1(c, lean_box(0));
         #[cfg(panic = "unwind")]
         {
@@ -920,8 +928,13 @@ unsafe fn force_thunk(
             // multi-threaded, so that the threads reading it touch no count (marked, each of
             // their references costs an atomic operation)
             freeze_persistent(r);
-        } else {
+        } else if !is_unshared(t) {
+            // v4.37: a value is marked multi-threaded now only when its thunk is shared by the time it
+            // is stored; marking the thunk later marks its value too
             lean_mark_mt(r);
+        }
+        if shared {
+            crate::alloc::set_heartbeats(heartbeats);
         }
         (*th).m_value.store(r, Ordering::SeqCst);
         r
@@ -995,7 +1008,7 @@ unsafe fn copy_expand_array_nonlinear_raw(a: lean_obj_arg, expand: bool) -> lean
     // SAFETY: as `lean_copy_expand_array`, whose arguments these are.
     unsafe {
         if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
-            internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
+            nonlinear_panic(b"array marked by `Array.markLinear` was used non-linearly");
         }
         lean_copy_expand_array(a, expand)
     }
@@ -1077,7 +1090,7 @@ unsafe fn copy_sarray_nonlinear_raw(a: lean_obj_arg, cap: usize) -> lean_obj_res
     // SAFETY: as `lean_copy_sarray`, whose arguments these are.
     unsafe {
         if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
-            internal_panic(b"scalar array marked by `markLinear` was used non-linearly");
+            nonlinear_panic(b"scalar array marked by `markLinear` was used non-linearly");
         }
         lean_copy_sarray(a, cap)
     }

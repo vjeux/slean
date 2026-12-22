@@ -1,5 +1,6 @@
-//! `IO.Process.spawn` on Unix (spec 010 FR50): a child started by `posix_spawnp` sees what the
-//! request sets up, and a child that cannot start reports it as Lean's runtime does. This binary
+//! `IO.Process.spawn` on Unix (spec 010 FR50, spec 036 FR3): a child started by `posix_spawnp` sees
+//! what the request sets up, and one that cannot start is the spawn's error, as in Lean v4.37.0
+//! (uv/process.cpp). This binary
 //! links slean-rt-core alone and builds the `SpawnArgs` objects here, as Lean lays them out.
 #![cfg(all(feature = "abi", target_os = "linux"))]
 
@@ -118,9 +119,9 @@ fn sh(script: &str) -> Vec<&str> {
 
 /// spec 010 FR50: a spawned child runs in the given directory, with the given variables set and
 /// unset over this process's environment (or only them), its standard error at `/dev/null` or
-/// piped, in a session of its own when asked, with signals as Lean's runtime leaves them to a child
-/// (`SIGPIPE` ignored, nothing blocked); a program that cannot run and a directory that cannot be
-/// entered are reported by the child, as Lean's runtime reports them (exit code 255).
+/// piped, in a session of its own when asked, with every signal at its default action and none
+/// blocked (spec 036 FR3: v4.36 left `SIGPIPE` ignored); a program that cannot run and a directory
+/// that cannot be entered are the spawn's error (v4.36's child reported them, exit code 255).
 #[test]
 fn a_spawned_child_sees_what_its_request_sets_up() {
     // SAFETY: once, before any Lean object of this test: the handle class and Lean's signals.
@@ -142,6 +143,9 @@ fn a_spawned_child_sees_what_its_request_sets_up() {
             ("SLEAN_SPAWN_DROP", None),
             ("SLEAN_SPAWN_NEW", Some("one")),
             ("SLEAN_SPAWN_NEW", Some("new")),
+            // spec 036 FR3: no names of a variable: skipped (as entries they would set `A` and none)
+            ("SLEAN_SPAWN_KEEP=x", Some("y")),
+            ("", Some("z")),
         ],
         true,
         false,
@@ -189,9 +193,16 @@ fn a_spawned_child_sees_what_its_request_sets_up() {
     )
     .unwrap();
     assert_eq!(String::from_utf8(r.stdout).unwrap(), "leader\n");
-    // Signals as Lean's runtime leaves them to a child (stock's and the forked child's): `SIGPIPE`
-    // ignored (`initialize_io` ignores it, and `exec` keeps an ignored signal ignored), nothing
-    // blocked.
+    // Every signal at its default action, though this process ignores `SIGPIPE` (`initialize_io`),
+    // and none blocked, though this thread blocks one.
+    // SAFETY: this thread's own signal mask, restored below.
+    let old = unsafe {
+        let (mut set, mut old): (libc::sigset_t, libc::sigset_t) = core::mem::zeroed();
+        libc::sigemptyset(&mut set);
+        libc::sigaddset(&mut set, libc::SIGUSR1);
+        libc::pthread_sigmask(libc::SIG_BLOCK, &set, &mut old);
+        old
+    };
     let r = spawn(
         "sh",
         &sh(r#"grep -E '^Sig(Ign|Blk)' /proc/$$/status"#),
@@ -202,37 +213,59 @@ fn a_spawned_child_sees_what_its_request_sets_up() {
         INHERIT,
     )
     .unwrap();
+    // SAFETY: the mask this thread had.
+    unsafe { libc::pthread_sigmask(libc::SIG_SETMASK, &old, core::ptr::null_mut()) };
     let s = String::from_utf8(r.stdout).unwrap();
     let field = |name: &str| {
         let v = s.lines().find_map(|l| l.strip_prefix(name)).unwrap();
         u64::from_str_radix(v.trim(), 16).unwrap()
     };
-    assert_ne!(field("SigIgn:") & (1 << (libc::SIGPIPE - 1)), 0, "{s}");
+    assert_eq!(field("SigIgn:") & 0x7fff_ffff, 0, "{s}");
     assert_eq!(field("SigBlk:"), 0, "{s}");
-    // A program that cannot run: the child reports it.
-    let r = spawn("slean-no-such-program", &[], None, &[], true, false, PIPED).unwrap();
-    assert_eq!(r.exit, 255);
-    // A directory that cannot be entered: the child reports it.
+    // A file without a shebang is run by the shell (uv/process.cpp's `retry_spawn_with_shell`).
+    let script = dir.join("no-shebang");
+    std::fs::write(&script, "echo \"by sh: $1\"\n").unwrap();
+    std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     let r = spawn(
-        "sh",
-        &sh("echo ran"),
-        Some("/nonexistent/slean"),
+        &script.to_string_lossy(),
+        &["arg"],
+        None,
         &[],
         true,
         false,
         INHERIT,
     )
     .unwrap();
-    assert_eq!((r.exit, r.stdout.as_slice()), (255, &b""[..]));
+    assert_eq!(String::from_utf8(r.stdout).unwrap(), "by sh: arg\n");
+    // A program that cannot run, and a directory that cannot be entered: the spawn's error.
+    assert!(spawn("slean-no-such-program", &[], None, &[], true, false, PIPED).is_err());
+    assert!(
+        spawn(
+            "sh",
+            &sh("echo ran"),
+            Some("/nonexistent/slean"),
+            &[],
+            true,
+            false,
+            INHERIT,
+        )
+        .is_err()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// spec 003 FR19: a running child's entries over the frame (`pid`, `tryWait`, `takeStdin`, `kill`,
 /// `wait`): a sleeping child has its pid and has not exited; its stdin taken, the new `Child` has
-/// the same pid and no stdin; killed, its exit code is `128 + SIGKILL`; reaped, it is waited for no
-/// more.
+/// the same pid and no stdin; killed, its exit code is `128 +` the signal: `SIGKILL`, or `SIGTERM`
+/// without `force`. spec 036 FR3 (v4.37): the exit code stays, for every later `wait` and `tryWait`,
+/// and a kill after the exit is no error.
 #[test]
 fn a_running_child_is_polled_killed_and_reaped() {
+    kill_a_running_child(1, 128 + 9);
+    kill_a_running_child(0, 128 + 15);
+}
+
+fn kill_a_running_child(force: u8, exit: u32) {
     use slean_rt_core::process::{
         lean_io_process_child_kill, lean_io_process_child_pid, lean_io_process_child_take_stdin,
         lean_io_process_child_try_wait,
@@ -275,16 +308,51 @@ fn a_running_child_is_polled_killed_and_reaped() {
         assert_eq!(lean_io_process_child_pid(lean_box(0), child2), pid);
         assert_eq!(lean_ctor_get(child2, 0), lean_box(0), "no stdin left");
         assert!(!lean_is_scalar(lean_ctor_get(pair, 0)), "the stdin handle");
-        let k = lean_io_process_child_kill(lean_box(0), child2);
+        let k = lean_io_process_child_kill(lean_box(0), child2, force);
         assert!(lean_io_result_is_ok(k));
         lean_dec(k);
         let w = lean_io_process_child_wait(lean_box(0), child2);
         assert!(lean_io_result_is_ok(w));
-        assert_eq!(lean_unbox_uint32(lean_io_result_get_value(w)), 128 + 9);
+        assert_eq!(lean_unbox_uint32(lean_io_result_get_value(w)), exit);
+        lean_dec(w);
+        let w = lean_io_process_child_wait(lean_box(0), child);
+        assert_eq!(lean_unbox_uint32(lean_io_result_get_value(w)), exit);
         lean_dec(w);
         let again = lean_io_process_child_try_wait(lean_box(0), child2);
-        assert!(!lean_io_result_is_ok(again), "reaped already");
+        assert!(lean_io_result_is_ok(again));
+        let some = lean_io_result_get_value(again);
+        assert_eq!(lean_unbox_uint32(lean_ctor_get(some, 0)), exit);
         lean_dec(again);
+        let k = lean_io_process_child_kill(lean_box(0), child2, force);
+        assert!(lean_io_result_is_ok(k), "nothing left to kill");
+        lean_dec(k);
         lean_dec(taken);
     }
+}
+
+/// spec 036 FR3: v4.37's `initialize_io` connects a standard stream that is closed when the process
+/// starts to the null device: the next file opened would otherwise take its number, be read as the
+/// standard input, and be passed to children as theirs.
+#[test]
+fn a_closed_standard_stream_is_the_null_device() {
+    if std::env::var_os("SLEAN_SPAWN_CLOSED").is_some() {
+        // Closed here: Rust's own startup opens the null device on a standard stream it finds closed.
+        // SAFETY: once, in a process of its own, before any other use of the runtime; nothing reads
+        // its standard input.
+        unsafe {
+            libc::close(0);
+            slean_rt_core::init::lean_initialize_runtime_module();
+        }
+        let at = std::fs::read_link("/proc/self/fd/0");
+        println!("fd 0 is {at:?}");
+        return;
+    }
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "a_closed_standard_stream_is_the_null_device"])
+        .arg("--nocapture")
+        .env("SLEAN_SPAWN_CLOSED", "1")
+        .output()
+        .unwrap();
+    let s = String::from_utf8_lossy(&out.stdout);
+    assert!(s.contains(r#"fd 0 is Ok("/dev/null")"#), "{s}");
 }

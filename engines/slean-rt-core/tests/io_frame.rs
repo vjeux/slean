@@ -648,7 +648,7 @@ fn net_addresses_round_trip() {
 /// spec 003 FR19: sharing, the runtime's version strings and small big integers over the frame: two
 /// equal constructors are equal and hash alike for `sharecommon` (a different scalar is not), and
 /// `ShareCommon.shareCommon'` makes them one object; the commit, build type and bundled library
-/// versions read as Lean v4.36.0's; `lean_big_int_to_int` makes an integer of its argument.
+/// versions read as Lean v4.37.0's; `lean_big_int_to_int` makes an integer of its argument.
 #[test]
 fn sharing_versions_and_integers_answer() {
     use slean_rt_core::init::{
@@ -690,11 +690,11 @@ fn sharing_versions_and_integers_answer() {
         };
         assert_eq!(
             text(lean_get_githash(lean_box(0))),
-            "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+            "8ace68f13a4e75a6379035dc8cb6366221ca8c1d"
         );
         assert_eq!(text(lean_internal_get_build_type(lean_box(0))), "Release");
-        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013000));
-        assert_eq!(lean_openssl_version(lean_box(0)), lean_box(0x30600000));
+        assert_eq!(lean_libuv_version(lean_box(0)), lean_box(0x013500));
+        assert_eq!(lean_openssl_version(lean_box(0)), lean_box(0x40100000));
         let i = lean_big_int_to_int(-5);
         assert!(!lean_is_scalar(i), "a big integer object");
         lean_dec(i);

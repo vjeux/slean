@@ -17,9 +17,16 @@ fn scalars_are_exclusive_from_v4_37() {
 /// unless `LEAN_BACKTRACE=0`. Run in a child process (this test binary again), which exits.
 #[test]
 fn nonlinear_aborts_print_the_backtrace_first() {
-    const MSG: &[u8] = b"array marked by `Array.markLinear` was used non-linearly";
     if std::env::var_os("NONLINEAR_ABORT_CHILD").is_some() {
-        slean_rt_core::object::nonlinear_panic(MSG);
+        // SAFETY: a fresh array, marked and shared once more: its copy is the abort.
+        unsafe {
+            use slean_rt_core::lean::*;
+            let a = lean_array_push(lean_mk_empty_array(), lean_box(1));
+            lean_array_mark_linear_core(a);
+            lean_inc(a);
+            lean_array_push(a, lean_box(2));
+        }
+        unreachable!("the array was copied");
     }
     let run = |backtrace: Option<&str>| {
         let mut c = std::process::Command::new(std::env::current_exe().unwrap());
@@ -29,6 +36,7 @@ fn nonlinear_aborts_print_the_backtrace_first() {
             "--nocapture",
         ])
         .env("NONLINEAR_ABORT_CHILD", "1")
+        .env("LEAN_ABORT_ON_NONLINEAR", "1")
         .env_remove("LEAN_BACKTRACE");
         if let Some(b) = backtrace {
             c.env("LEAN_BACKTRACE", b);

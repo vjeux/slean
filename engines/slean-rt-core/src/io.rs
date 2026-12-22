@@ -682,6 +682,19 @@ pub(crate) unsafe fn initialize_io() {
     // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
     // and builds the three default streams (made persistent) from the C library's streams.
     unsafe {
+        // io.cpp's `open_closed_standard_streams` (v4.37): each closed standard stream connected to
+        // the null device, so that no descriptor opened later (the event loop's, a file) takes its
+        // number and is read, written and passed to children as that stream
+        #[cfg(unix)]
+        for fd in 0..=2 {
+            if libc::fcntl(fd, libc::F_GETFD) == -1 && errno() == libc::EBADF {
+                // the lowest free descriptor is `fd`, unless another thread opens one meanwhile
+                let null_fd = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
+                if null_fd > 2 {
+                    libc::close(null_fd);
+                }
+            }
+        }
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
@@ -1263,7 +1276,8 @@ pub fn lean_io_set_heartbeats(count: Owned) -> Owned {
 pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     let name = var.str_bytes().expect("a String");
     // a name holding a NUL has no variable (Lean's runtime: its C string ends there, unchecked)
-    if name.contains(&0) {
+    // (io.cpp, v4.37: nor has one that is empty or holds `=`)
+    if !std::ffi::CString::new(name).is_ok_and(|n| is_env_var_name(&n)) {
         return Owned::none();
     }
     // spec 044 FR8: check the bound session's environment overrides first so sessions never share
@@ -1903,12 +1917,17 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
             use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
             let fw = utf16_path(core::ffi::CStr::from_ptr(f).to_bytes_with_nul());
             let tw = utf16_path(core::ffi::CStr::from_ptr(t).to_bytes_with_nul());
-            if MoveFileExW(fw.as_ptr(), tw.as_ptr(), 0) != 0 {
-                true
-            } else {
-                *crate::os::errno_location() = win32_to_errno(GetLastError());
-                false
+            // io.cpp (v4.37): a user error naming both paths and Windows' error code
+            if MoveFileExW(fw.as_ptr(), tw.as_ptr(), 0) == 0 {
+                let msg = format!(
+                    "failed to rename '{}' to '{}': {}",
+                    String::from_utf8_lossy(lean_string_bytes(from)),
+                    String::from_utf8_lossy(lean_string_bytes(to)),
+                    GetLastError()
+                );
+                return io_result_mk_error_str(&msg);
             }
+            true
         };
         if ok {
             return lean_io_result_mk_ok(lean_box(0));
@@ -1992,7 +2011,13 @@ fn win_temp_candidate() -> std::path::PathBuf {
 /// empty, without `=`.
 pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
     let b = name.to_bytes();
-    !b.is_empty() && !b.contains(&b'=')
+    // Windows keeps hidden variables whose names start with `=`, such as `=C:`
+    let rest = if cfg!(windows) {
+        b.get(1..).unwrap_or_default()
+    } else {
+        b
+    };
+    !b.is_empty() && !rest.contains(&b'=')
 }
 
 /// `createTempFile : IO (Handle × FilePath)`
@@ -2014,7 +2039,13 @@ pub fn lean_io_create_tempfile() -> Owned {
                 let name = Owned::string(&path[..path.len() - 1]);
                 Owned::io_ok(Owned::ctor(0, vec![h, name], &[]))
             }
-            Err(e) => Owned::io_os_error(e, None),
+            Err(e) => {
+                // io.cpp: the file whose descriptor `fdopen` could not wrap is removed
+                use std::os::unix::ffi::OsStrExt as _;
+                let name = std::ffi::OsStr::from_bytes(&path[..path.len() - 1]);
+                let _ = std::fs::remove_file(name);
+                Owned::io_os_error(e, None)
+            }
         }
     }
     #[cfg(windows)]
