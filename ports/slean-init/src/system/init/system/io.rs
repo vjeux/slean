@@ -219,7 +219,8 @@ pub fn handle_read_to_end(h: &Obj) -> IoResult<LString> {
 /// then to its end.
 #[lean_obj::lean_export("IO.FS.readBinFile", io, boxed)]
 pub fn read_bin_file(fname: &FilePath) -> IoResult<ByteArray> {
-    let size = lean_types::externs::init::system::io::metadata(fname)?.byte_size() as usize;
+    let md = slean_rt_core::observe::own(|| lean_types::externs::init::system::io::metadata(fname));
+    let size = md?.byte_size() as usize;
     let h = lean_types::externs::init::system::io::mk(fname, MODE_READ)?;
     let buf = if size > 0 {
         lean_types::externs::init::system::io::handle_read(&h, size)?
@@ -258,7 +259,10 @@ pub fn write_bin_file(fname: &FilePath, content: &ByteArray) -> IoResult<()> {
 /// directory.
 #[lean_obj::lean_export("System.FilePath.isDir", world, boxed)]
 pub fn is_dir(p: &FilePath) -> bool {
-    lean_types::externs::init::system::io::metadata(p).is_ok_and(|m| m.r#type() == FileType::Dir)
+    slean_rt_core::observe::own(|| {
+        lean_types::externs::init::system::io::metadata(p)
+            .is_ok_and(|m| m.r#type() == FileType::Dir)
+    })
 }
 
 /// `System.FilePath.pathExists p` (BaseIO): whether the path's metadata (through symlinks) can be

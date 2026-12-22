@@ -6,6 +6,7 @@
 //! observed no such value, and another checkout restores them only when each file the run read
 //! has the same content there. Std only.
 
+use slean_base::observe::Event;
 use slean_base::sync::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -272,13 +273,84 @@ fn effect(e: Effect<'_>) {
     }
 }
 
+/// spec 031 FR106: what a function of the runtime reached outside Lean for the Lean code that called
+/// it ([`outside`], [`open_read`], [`spawn`]), until the function says what it was. `lake build`'s plan
+/// gives a run's answer again while all the run saw is as it was, so it has to know all of it. A
+/// function that says it hands the observation over ([`Outside::is`]), or knows that an earlier one
+/// covers it ([`Outside::known`]). One that says nothing drops this value, and that is what the plan
+/// hears: something of which nothing is known, after which no answer is given again. (Unless slean's own
+/// code called the function, and knows: [`own`].)
+pub struct Outside(&'static core::panic::Location<'static>);
+
+impl Outside {
+    /// It is `event`, which a plan holds.
+    pub fn is<'a>(self, event: impl FnOnce() -> Event<'a>) {
+        if slean_base::observe::on() {
+            slean_base::observe::emit(&event());
+        }
+        self.known();
+    }
+
+    /// It is what an observation handed over before covers (the bytes of a file whose stamp the open
+    /// gave).
+    pub fn known(self) {
+        core::mem::forget(self);
+    }
+}
+
+impl Drop for Outside {
+    fn drop(&mut self) {
+        if slean_base::observe::on() && !OWN.get() {
+            slean_base::observe::emit(&Event::Unknown { at: self.0 });
+        }
+    }
+}
+
+thread_local! {
+    /// slean's own code called the function of the runtime this thread runs ([`own`]).
+    static OWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// spec 031 FR106: `f`, one call that slean's own code makes of a function of the runtime, which runs no
+/// Lean code. What the function says it saw is an input of a build as ever; what it does not say is
+/// none, for the code that calls it knows what it is: a lock Lake holds for itself, the time a file was
+/// last read, which comes with its metadata and nobody looks at (reading the file moves it).
+pub fn own<T>(f: impl FnOnce() -> T) -> T {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            OWN.set(self.0);
+        }
+    }
+    let _restore = Restore(OWN.replace(true));
+    f()
+}
+
+/// The time `path` was last read was given to the caller, with the rest of its metadata.
+pub(crate) fn accessed(path: &[u8], follow: bool, at: (i64, i64)) {
+    if slean_base::observe::on() && !OWN.get() {
+        slean_base::observe::emit(&Event::Accessed { path, follow, at });
+    }
+}
+
 /// spec 043 FR3: Lean code reaches outside Lean otherwise than by reading a file or directory
 /// ([`open_read`]) or spawning a process ([`spawn`]): the rest of the file system, an open file,
 /// the environment, the clock, randomness, another process, the network, standard error. Every
 /// function of the runtime that asks the system for something, or changes something in it, calls
-/// it first; Lean's own references, tasks and heartbeats are not outside.
-pub fn outside() {
+/// it first, and says what it was if it can ([`Outside`]); Lean's own references, tasks and
+/// heartbeats are not outside.
+#[track_caller]
+pub fn outside() -> Outside {
     effect(Effect::Other);
+    Outside(core::panic::Location::caller())
+}
+
+/// spec 031 FR106: Lean code got an object's address, as unsafe code can: another in each process, and
+/// so no input a plan holds. (No effect of the command being elaborated, spec 043 FR3: Lean's own code
+/// compares addresses to skip work, which changes no result.)
+#[track_caller]
+pub fn address() {
+    drop(Outside(core::panic::Location::caller()));
 }
 
 /// A value Lean code got (`what`: a real path, an environment variable's value): an observation
@@ -306,7 +378,9 @@ pub fn value(what: &str, v: &[u8]) {
 
 /// A file opened for reading, or a directory listed (`path` as Lean code gave it): a read
 /// recorded when it lies in the workspace and is not one of the run's inputs.
-pub fn open_read(path: &[u8]) {
+#[track_caller]
+pub fn open_read(path: &[u8]) -> Outside {
+    let outside = Outside(core::panic::Location::caller());
     effect(Effect::Read(path));
     with_state(|st| {
         let s = lock(&st.scope);
@@ -331,10 +405,13 @@ pub fn open_read(path: &[u8]) {
             }
         }
     });
+    outside
 }
 
 /// A process was spawned.
-pub fn spawn(cmd: &[u8]) {
+#[track_caller]
+pub fn spawn(cmd: &[u8]) -> Outside {
+    let outside = Outside(core::panic::Location::caller());
     effect(Effect::Spawn);
     with_state(|st| {
         if lock(&st.scope).is_some() {
@@ -345,6 +422,7 @@ pub fn spawn(cmd: &[u8]) {
             );
         }
     });
+    outside
 }
 
 #[cfg(test)]

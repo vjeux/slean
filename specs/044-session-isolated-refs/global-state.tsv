@@ -60,6 +60,7 @@ slean-lake	plan::jobs	REC	lock	process	lake's own orchestration of its one build
 slean-lake	plan::jobs	RECORDING	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::jobs	ROOT_WS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::record	BUILT	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
+slean-lake	plan::record	LAKES_SESSION	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8): which session is Lake's own
 slean-lake	plan::record	MAX_ACTION	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::record	PREV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	plan::record	REC	once	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2675,6 +2676,7 @@ slean-rt-core	object	SHELL_CATCHES	atomic	immutable	set once when the process se
 slean-rt-core	object	TAKEN	thread-local	thread	the references this thread took the value out of (spec 010 FR61: `modify`'s take), each removed by the put that follows on the same thread: the addresses of cells the call in progress holds, no Lean object kept
 slean-rt-core	observe	EFFECT_HOOK	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	observe	NEXT_TMP	atomic	process	a counter naming temporary files, which only needs to be unique
+slean-rt-core	observe	OWN	thread-local	thread	the state of the call running on this thread, set on entry and restored when it returns (a call slean's own code makes of a function of the runtime, own)
 slean-rt-core	observe	STATE	once	process	the workspace observation (spec 031 FR105) of a build without slean's runtime, whose process runs no session
 slean-rt-core	observe	STATE	static	session-scoped	each session's workspace observation (spec 031 FR105): a SessionLocal with the runtime; a process's own without it
 slean-rt-core	os::lookup_process_symbol	SYMTAB	once	immutable	the executable's symbol table (Windows), read once

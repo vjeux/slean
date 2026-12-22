@@ -8,7 +8,7 @@ use slean_base::plan_file::{RACY_SECS, racy};
 use slean_base::sync::{Mutex, OnceLock};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 
 /// The file observations' shards (by the path's hash): Lake's threads observe tens of thousands
 /// of files at once.
@@ -21,9 +21,8 @@ struct Recorder {
     cmd: Command,
     start: std::time::SystemTime,
     ttys: u8,
-    /// slean's cache root: its files are slean's own caches, each checked by its own keys, not
-    /// the run's inputs.
-    cache_root: Option<PathBuf>,
+    /// Whether the stamps of a device's files tell what the files hold ([`super::files`]), by device.
+    kept_times: Mutex<FxHashMap<u64, bool>>,
     /// The watched environment as the run started ([`super::watched_env`]).
     watched: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     /// The toolchain's `lean` (beside this `lake`), which Lake starts to build a module.
@@ -37,6 +36,8 @@ struct Rest {
     env: HashMap<Vec<u8>, Option<Vec<u8>>>,
     lists: HashMap<Vec<u8>, Option<Vec<Vec<u8>>>>,
     realpaths: HashMap<Vec<u8>, Option<Vec<u8>>>,
+    /// When a path (through links or not) was last read, as Lean code first saw it: reading moves it.
+    accessed: HashMap<(Vec<u8>, bool), (i64, i64)>,
     /// The directories the allowed read-only git queries ran in (FR107).
     git: Vec<PathBuf>,
     output: Vec<(u8, Vec<u8>)>,
@@ -61,6 +62,22 @@ static REC: OnceLock<Recorder> = OnceLock::new();
 
 /// spec 031 FR112: the plan whose jobs this run reuses, whose other observations carry over.
 pub(super) static PREV: Mutex<Option<Plan>> = Mutex::new(None);
+
+/// The session Lake itself runs in ([`lakes_session`]): 0 when it runs in none.
+static LAKES_SESSION: AtomicU64 = AtomicU64::new(0);
+
+/// spec 031 FR106: the session bound to this thread is Lake's own. The others of this process are
+/// modules' runs (spec 044 DEC-8), which stock Lake starts a process each for: what one sees is no input
+/// of the build that the module's trace does not name, and what it prints and writes is the module's.
+pub(crate) fn lakes_session() {
+    LAKES_SESSION.store(slean_rt::session::bound_session_id(), Ordering::Relaxed);
+}
+
+/// Whether this thread runs a module, not Lake (a thread bound to no session helps one or the other).
+fn runs_a_module() -> bool {
+    let s = slean_rt::session::bound_session_id();
+    s != 0 && s != LAKES_SESSION.load(Ordering::Relaxed)
+}
 
 thread_local! {
     /// This thread runs what a replay runs again itself (the ahead-of-time update's decision):
@@ -111,7 +128,7 @@ pub(super) fn begin(cmd: Command) {
         cmd,
         start: std::time::SystemTime::now(),
         ttys,
-        cache_root: slean_base::cache_root(),
+        kept_times: Mutex::new(FxHashMap::default()),
         watched,
         lean: std::env::current_exe()
             .ok()
@@ -223,27 +240,17 @@ impl Recorder {
         !rel.starts_with(b".lake/packages/") && !rel.starts_with(b"..")
     }
 
-    /// Whether `path` is not an input: slean's caches, and the kernel's own files.
-    fn ignored(&self, path: &[u8]) -> bool {
-        if [&b"/proc/"[..], b"/sys/", b"/dev/"]
-            .iter()
-            .any(|p| path.starts_with(p))
-        {
-            return true;
-        }
-        match &self.cache_root {
-            Some(root) => {
-                let root = root.as_os_str().as_encoded_bytes();
-                path.starts_with(root) && path.get(root.len()).is_none_or(|&b| b == b'/')
-            }
-            None => false,
-        }
+    /// spec 031 FR129: whether `stamp`, a file's that was read at `path`, tells what the file holds.
+    fn told_by(&self, path: &[u8], stamp: &Stamp) -> bool {
+        let mut kept = self.kept_times.lock().unwrap_or_else(|e| e.into_inner());
+        super::files::stamp_tells_content(stamp, || {
+            *kept
+                .entry(stamp.dev)
+                .or_insert_with(|| super::files::keeps_times(super::check::path_of(path)))
+        })
     }
 
     fn file(&self, path: &[u8], follow: bool, stamp: Option<Stamp>) {
-        if self.ignored(path) {
-            return;
-        }
         let shard = shard_of(path);
         let mut map = self.files[shard].lock().unwrap_or_else(|e| e.into_inner());
         // Most observations repeat one already made: no key allocated for them.
@@ -283,7 +290,7 @@ fn hook(e: &Event<'_>) {
     let Some(r) = REC.get() else {
         return;
     };
-    if UNOBSERVED.with(std::cell::Cell::get) {
+    if UNOBSERVED.with(std::cell::Cell::get) || runs_a_module() {
         return;
     }
     match *e {
@@ -292,11 +299,20 @@ fn hook(e: &Event<'_>) {
             follow,
             stamp,
         } => r.file(path, follow, stamp),
-        Event::Read { path, stamp } => r.file(path, true, stamp),
+        Event::Read { path, stamp } => match stamp {
+            Some(s) if !r.told_by(path, &s) => r.unrecordable(format!(
+                "read {}, whose times do not tell what it holds",
+                String::from_utf8_lossy(path)
+            )),
+            _ => r.file(path, true, stamp),
+        },
+        Event::Accessed { path, follow, at } => {
+            r.lock()
+                .accessed
+                .entry((path.to_vec(), follow))
+                .or_insert(at);
+        }
         Event::List { path, names } => {
-            if r.ignored(path) {
-                return;
-            }
             let mut names = names.map(<[Vec<u8>]>::to_vec);
             if let Some(n) = &mut names {
                 n.sort();
@@ -317,9 +333,6 @@ fn hook(e: &Event<'_>) {
             }
         }
         Event::RealPath { path, real } => {
-            if r.ignored(path) {
-                return;
-            }
             r.lock()
                 .realpaths
                 .entry(path.to_vec())
@@ -338,14 +351,22 @@ fn hook(e: &Event<'_>) {
         }
         // The executable's path and stamp are the plan's own key.
         Event::AppPath { .. } => {}
-        Event::Spawn { argv, cwd } => {
+        Event::Spawn {
+            argv,
+            cwd,
+            same_env,
+            prints,
+        } => {
             let shown = || {
                 argv.iter()
                     .map(|a| String::from_utf8_lossy(a))
                     .collect::<Vec<_>>()
                     .join(" ")
             };
-            if let Some(dir) = super::git::allowed(argv, cwd, &r.cmd.root) {
+            // (a query with variables of its own, `GIT_DIR` say, is not one its files bound; one that
+            // prints by itself says what no record has)
+            let plain = same_env && !prints;
+            if let Some(dir) = super::git::allowed(argv, cwd, &r.cmd.root).filter(|_| plain) {
                 r.lock().git.push(dir);
             } else if r.builds_root_module(argv) {
                 // spec 031 FR112: a root module built by the toolchain's `lean` (its source and
@@ -363,7 +384,7 @@ fn hook(e: &Event<'_>) {
             path,
             changed,
         } => {
-            if changed && !r.ignored(path) {
+            if changed {
                 let in_cache = r
                     .lock()
                     .lake_cache
@@ -387,7 +408,7 @@ fn hook(e: &Event<'_>) {
                 } else {
                     r.unrecordable(format!("{what} {}", String::from_utf8_lossy(path)));
                 }
-            } else if !changed && what == "create-dir" && !r.ignored(path) {
+            } else if what == "create-dir" {
                 // A directory found existing: an observation of it.
                 let stamp = Stamp::at(Path::new(&*String::from_utf8_lossy(path)), true);
                 r.file(path, true, stamp);
@@ -400,7 +421,11 @@ fn hook(e: &Event<'_>) {
                 _ => rest.output.push((fd, bytes.to_vec())),
             }
         }
-        Event::Volatile { what } => r.unrecordable(format!("read {what}")),
+        Event::Unknown { at } => r.unrecordable(format!(
+            "called {}:{}, which says nothing of what it saw or did",
+            at.file(),
+            at.line()
+        )),
         Event::Deadline { at } => {
             let mut rest = r.lock();
             rest.expires = Some(rest.expires.map_or(at, |e| e.min(at)));
@@ -631,6 +656,9 @@ impl Recorder {
             for (k, v) in prev.realpaths {
                 rest.realpaths.entry(k).or_insert(v);
             }
+            for (path, follow, at) in prev.accessed {
+                rest.accessed.entry((path, follow)).or_insert(at);
+            }
         }
         let mut env: Vec<_> = env.into_iter().collect();
         env.sort();
@@ -646,6 +674,13 @@ impl Recorder {
             .filter(|(p, _)| !outputs(p))
             .collect();
         realpaths.sort();
+        let mut accessed: Vec<_> = rest
+            .accessed
+            .into_iter()
+            .filter(|((p, _), _)| !outputs(p))
+            .map(|((p, follow), at)| (p, follow, at))
+            .collect();
+        accessed.sort();
         let exe = std::env::current_exe().map_err(|e| format!("the executable: {e}"))?;
         let mut plan = Plan {
             args: self.cmd.args.clone(),
@@ -662,6 +697,7 @@ impl Recorder {
             paths: Vec::with_capacity(files.iter().map(|(p, _)| p.len()).sum()),
             lists,
             realpaths,
+            accessed,
             output: rest.output,
             replay,
             sources: Vec::new(),
