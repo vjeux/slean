@@ -71,7 +71,7 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 27;
+const VERSION: u64 = 28;
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
 /// one, which a program that asks where it is gets when a link leads there.
@@ -502,13 +502,6 @@ pub enum Form {
 const EAGER: &str = "proof-cache-min-ms=0,jit-threshold=1,jit-tier2=1";
 
 impl Form {
-    /// Whether the workspace's own files stay open in the editor. Not with `.slean` files yet: once
-    /// another file has imported a module's newer version, one that still imports the older reads
-    /// the newer one's rows (its worker ends, or its code is wrong).
-    fn shows_own_files(self) -> bool {
-        self == Form::Olean
-    }
-
     pub fn name(self) -> &'static str {
         match self {
             Form::Pack => ".slean",
@@ -732,7 +725,7 @@ impl Side<'_> {
             }
             // The workspace's own files the editor does not show yet (of a large one, none: a server
             // of its own for each is what a user never has).
-            let shown = files.len() <= MOST_SHOWN && (!self.slean || self.form.shows_own_files());
+            let shown = files.len() <= MOST_SHOWN;
             for (path, text) in files.iter().filter(|_| shown) {
                 let own = path.strip_prefix(&at_root(root, "")).unwrap_or_default();
                 if let Some(editor) = editor.as_deref_mut()
@@ -1586,7 +1579,6 @@ fn crashed(view: &str) -> bool {
 /// keeps the module files whose bytes differ, to compare what they hold.
 fn differences(
     scenario: &Scenario,
-    form: Form,
     reference: &RebuildRun,
     run: &RebuildRun,
     store: &Path,
@@ -1633,9 +1625,7 @@ fn differences(
                 ));
             }
         }
-        let own_file = |v: &str| v.starts_with("editor ") && v.ends_with(".lean");
-        let missing = r.views.keys().filter(|v| !s.views.contains_key(*v));
-        for view in missing.filter(|v| form.shows_own_files() || !own_file(v)) {
+        for view in r.views.keys().filter(|v| !s.views.contains_key(*v)) {
             out.push(format!("{title}: slean has no {view}"));
         }
         for d in crate::corpus::artifact_differences_in(&r.files, &s.files, store) {
@@ -1711,7 +1701,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
     }
     let mut run = run_side(ctx, t, &scenario, true, false)?;
     let store = ctx.work.join("olean-store");
-    let mut diffs = differences(&scenario, t.form, &reference, &run, &store);
+    let mut diffs = differences(&scenario, &reference, &run, &store);
     // spec 040 FR58: a side ran before its files were kept: both run again, once.
     if diffs
         .iter()
@@ -1719,7 +1709,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &RebuildTask) -> Result<ItemResult, Stri
     {
         reference = run_side(ctx, t, &scenario, false, true)?;
         run = run_side(ctx, t, &scenario, true, true)?;
-        diffs = differences(&scenario, t.form, &reference, &run, &store);
+        diffs = differences(&scenario, &reference, &run, &store);
     }
     res.slean_usage = Some(run.usage);
     res.status = if diffs.is_empty() {
@@ -1937,7 +1927,6 @@ mod tests {
         assert!(
             differences(
                 &s,
-                Form::Pack,
                 &reference,
                 &run(vec![
                     slean("exit 0\n10", "exit 0\n10"),
@@ -1949,7 +1938,6 @@ mod tests {
         );
         let d = differences(
             &s,
-            Form::Pack,
             &reference,
             &run(vec![
                 slean("exit 0\n10", "exit 0\n10"),
@@ -1961,9 +1949,8 @@ mod tests {
         assert!(d[0].starts_with("step 1 (a := 20): lean again"), "{}", d[0]);
         // A crash of stock Lean's checker is no answer to match, one of slean's is a difference.
         let checked = |exit| run(vec![seen(&[("leanchecker of `import A`", exit)])]);
-        let against = |theirs, ours| {
-            differences(&s, Form::Pack, &checked(theirs), &checked(ours), nowhere).len()
-        };
+        let against =
+            |theirs, ours| differences(&s, &checked(theirs), &checked(ours), nowhere).len();
         assert_eq!(against("exit code 139\n", "exit code 0\n"), 0);
         assert_eq!(against("exit code 0\n", "exit code 139\n"), 1);
         assert_eq!(against("exit code 139\n", "killed by signal 11\n"), 1);
