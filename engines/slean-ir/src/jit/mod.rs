@@ -1091,6 +1091,8 @@ pub struct Jit {
     /// spec 015 FR54: an object's helper raising an interpreter error ([`Jit::throw_helper`]),
     /// once a function needs it, and whether defined yet.
     throw_helper: Option<(FuncId, bool)>,
+    /// spec 017 FR72: an object's helper that tells of a field's read ([`Jit::tell_helper`]).
+    tell_helper: Option<FuncId>,
     /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
     /// declared where a function first needs one, and whether defined yet.
     tail_helpers: FxMap<usize, (FuncId, bool)>,
@@ -1458,6 +1460,7 @@ impl Jit {
             counter: None,
             hb_helper: None,
             throw_helper: None,
+            tell_helper: None,
             static_closures: FxMap::default(),
             tail_helpers: FxMap::default(),
             mv: FxMap::default(),
@@ -1483,6 +1486,15 @@ impl Jit {
         match &self.backend {
             Backend::Jit { module, .. } => module.as_ref(),
             Backend::Aot(u) => &u.module,
+        }
+    }
+
+    /// spec 017 FR72: `None` just in time; for an object file, whether its module's code may hold an
+    /// environment ([`crate::fileenv::ModuleInfo::environments`]).
+    fn reads_environments(&self) -> Option<bool> {
+        match &self.backend {
+            Backend::Jit { .. } => None,
+            Backend::Aot(u) => Some(u.environments),
         }
     }
 
@@ -1998,6 +2010,55 @@ impl Jit {
         })?;
         self.throw_helper = Some((id, true));
         Ok(self.funcs.get("slean_ir_throw").copied())
+    }
+
+    /// spec 017 FR72: an object's helper that tells of a field's read ([`crate::field_reads`]): the
+    /// object and the field's number go to `slean_ir_field_read` where the process has it.
+    fn tell_helper(&mut self) -> FuncId {
+        if let Some(id) = self.tell_helper {
+            return id;
+        }
+        let sig = self.tell_signature();
+        let id = self
+            .m()
+            .declare_function("_slean_tell", Linkage::Local, &sig)
+            .unwrap_or_else(|e| interp::throw(format!("_slean_tell: {e}")));
+        self.tell_helper = Some(id);
+        id
+    }
+
+    fn tell_signature(&self) -> ir::Signature {
+        let mut sig = self.m_ref().make_signature();
+        sig.params.push(AbiParam::new(types::I64));
+        sig.params.push(AbiParam::new(types::I32));
+        sig
+    }
+
+    /// Defines the object's [`Jit::tell_helper`] if a function declared it, before the object is
+    /// finished; the symbol it names, which the object must import weakly.
+    pub(super) fn define_tell_helper(&mut self) -> Result<Option<FuncId>, String> {
+        let Some(id) = self.tell_helper else {
+            return Ok(None);
+        };
+        let sig = self.tell_signature();
+        let tell = self.declare_import("slean_ir_field_read", &sig)?;
+        let name = Name::from_dotted("_slean_tell");
+        aot::define_with(self, id, sig.clone(), &name, |t, params| {
+            // (not colocated, as `func_ref` has it in a program's object: the link may leave it null)
+            let f = t.jit.m().declare_func_in_func(tell, t.b.func);
+            let addr = t.b.ins().func_addr(types::I64, f);
+            let there = t.b.create_block();
+            let done = t.b.create_block();
+            t.b.ins().brif(addr, there, &[], done, &[]);
+            t.b.switch_to_block(there);
+            let sig = t.b.import_signature(sig);
+            t.b.ins().call_indirect(sig, addr, params);
+            t.b.ins().jump(done, &[]);
+            t.b.switch_to_block(done);
+            t.b.ins().return_(&[]);
+            Ok(())
+        })?;
+        Ok(Some(tell))
     }
 
     /// spec 046 FR7: the unit's closure of function `func` (taking `arity` arguments) capturing
@@ -3159,13 +3220,16 @@ impl Translator<'_, '_> {
     /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
     /// has a shape someone watches. No test where the code knows the second half of `o`'s header
     /// (`known`), another's: under a `case` on it, as every loop over a tree or a list is (binarytrees
-    /// was 14% slower with one). Ahead-of-time code has none.
+    /// was 14% slower with one). None in an object file whose module can hold no such object
+    /// ([`aot::Unit`]).
     fn tell_field_read(&mut self, o: ir::Value, i: u32, known: Option<u32>) {
-        if self.jit.is_aot() {
-            return;
-        }
+        let headers: Vec<u32> = match self.jit.reads_environments() {
+            None => crate::field_reads::headers_to_test(i).collect(),
+            Some(true) => crate::field_reads::headers_in_objects(i).collect(),
+            Some(false) => return,
+        };
         let mut watched = None;
-        for header in crate::field_reads::headers_to_test(i) {
+        for header in headers {
             if known.is_some_and(|k| k != header) {
                 continue;
             }
@@ -3190,7 +3254,13 @@ impl Translator<'_, '_> {
         self.b.ins().brif(is, told, &[], read, &[]);
         self.b.switch_to_block(told);
         let field = self.b.ins().iconst(types::I32, i64::from(i));
-        self.call_rt("slean_ir_rt_field_read", &[o, field]);
+        if self.jit.is_aot() {
+            let helper = self.jit.tell_helper();
+            let f = self.func_ref(helper);
+            self.b.ins().call(f, &[o, field]);
+        } else {
+            self.call_rt("slean_ir_rt_field_read", &[o, field]);
+        }
         self.b.ins().jump(read, &[]);
         self.b.switch_to_block(read);
     }
@@ -5216,7 +5286,11 @@ mod runtime_import_tests {
     /// have them, Lean's runtime (or slean's static one) does not, where the code falls back on
     /// entries it has ([`Jit::heartbeats_helper`], [`Jit::throw_helper`]); so they are in no list
     /// of what every runtime must provide.
-    const WEAK: &[&str] = &["lean_add_heartbeats", "slean_ir_throw"];
+    const WEAK: &[&str] = &[
+        "lean_add_heartbeats",
+        "slean_ir_field_read",
+        "slean_ir_throw",
+    ];
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
     /// runtime's panic for `unreachable`, which its static link binds, as for Lean's C backend's

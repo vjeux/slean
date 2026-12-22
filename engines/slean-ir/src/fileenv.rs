@@ -514,6 +514,9 @@ pub struct ModuleInfo {
     pub meta: FxSet<Name>,
     /// Whether the module's imports include a module of package `Lean` (`usesModuleFrom`).
     pub uses_lean: bool,
+    /// Whether they include `Lean.Environment`, however far away: no other code can hold one of the
+    /// structures it declares.
+    pub environments: bool,
 }
 
 /// A module's declaration names, sorted by name, each once.
@@ -1071,7 +1074,7 @@ impl FileEnv {
     /// initialization functions needs.
     pub fn module_infos(&self) -> Result<Vec<ModuleInfo>, String> {
         let by_name = self.module_index();
-        let uses_lean = self.uses_lean(&by_name);
+        let uses = self.uses(&by_name);
         let mut dec = Decoder::new();
         let mut names: Vec<Vec<Name>> = Vec::with_capacity(self.mods.len());
         for m in &self.mods {
@@ -1093,7 +1096,7 @@ impl FileEnv {
         owned
             .into_iter()
             .enumerate()
-            .map(|(i, ds)| self.module_info(i, &by_name, &uses_lean, ds))
+            .map(|(i, ds)| self.module_info(i, &by_name, &uses, ds))
             .collect()
     }
 
@@ -1118,14 +1121,14 @@ impl FileEnv {
         whole: &dyn Fn(&ModuleInfo) -> bool,
     ) -> Result<Vec<ModuleInfo>, String> {
         let by_name = self.module_index();
-        let uses_lean = self.uses_lean(&by_name);
+        let uses = self.uses(&by_name);
         let mut dec = Decoder::new();
         let mut out = Vec::new();
         for (i, m) in self.mods.iter().enumerate() {
             if !names.contains(&m.name) {
                 continue;
             }
-            let mut info = self.module_info(i, &by_name, &uses_lean, Vec::new())?;
+            let mut info = self.module_info(i, &by_name, &uses, Vec::new())?;
             let all = whole(&info);
             let exports = &m.attrs()?.exports;
             let ds: Vec<Name> = m
@@ -1150,16 +1153,20 @@ impl FileEnv {
             .collect()
     }
 
-    /// `usesModuleFrom env Lean` of each module: a module of package `Lean` in its import closure.
-    fn uses_lean(&self, by_name: &FxMap<&Name, usize>) -> Vec<bool> {
+    /// `usesModuleFrom env Lean` of each module: a module of package `Lean` in its import closure; and
+    /// whether `Lean.Environment` is there.
+    fn uses(&self, by_name: &FxMap<&Name, usize>) -> Vec<(bool, bool)> {
         let lean = Name::from_dotted("Lean");
-        let mut uses_lean = vec![false; self.mods.len()];
+        let environment = lean.str("Environment");
+        let mut uses = vec![(false, false); self.mods.len()];
         for (i, m) in self.mods.iter().enumerate() {
-            uses_lean[i] = m.imports.iter().any(|(n, _)| {
-                lean.is_prefix_of(n) || by_name.get(n).is_some_and(|&j| uses_lean[j])
-            });
+            for (n, _) in &m.imports {
+                let below = by_name.get(n).map_or((false, false), |&j| uses[j]);
+                uses[i].0 |= below.0 || lean.is_prefix_of(n);
+                uses[i].1 |= below.1 || *n == environment;
+            }
         }
-        uses_lean
+        uses
     }
 
     /// Module `i`'s info, its declarations `decls`.
@@ -1167,7 +1174,7 @@ impl FileEnv {
         &self,
         i: usize,
         by_name: &FxMap<&Name, usize>,
-        uses_lean: &[bool],
+        uses: &[(bool, bool)],
         decls: Vec<Name>,
     ) -> Result<ModuleInfo, String> {
         let m = &self.mods[i];
@@ -1192,7 +1199,8 @@ impl FileEnv {
                 .chain(m.inits.iter().map(|(d, i)| (d.clone(), i.clone(), false)))
                 .collect(),
             meta: attrs.meta.clone(),
-            uses_lean: uses_lean[i],
+            uses_lean: uses[i].0,
+            environments: uses[i].1,
         })
     }
 

@@ -128,7 +128,7 @@ pub fn library_setup() {
         // initialize as before, the watchdog by its own initializer.
         if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
             // The program's own code.
-            slean_base::natives::note_foreign_code();
+            slean_base::natives::note_silent_code();
             // spec 035 FR33: the rest of `Lean` waits for the program's first use of it.
             #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
             deferred_init::defer_for_program();

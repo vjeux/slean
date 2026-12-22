@@ -211,13 +211,13 @@ fn link(
     log: &mut Log,
     out: &FilePath,
     head: Vec<String>,
-    link_args: &LArray<LString>,
+    link_args: &[String],
     linker: &FilePath,
     ver: &LOption<LString>,
 ) -> Result<Obj, Failed> {
     create_parent_dirs(log, out)?;
     let mut args = head;
-    args.extend(mk_args_in(log, out, link_args.iter().map(|a| a.as_str()))?);
+    args.extend(mk_args_in(log, out, link_args.iter().map(String::as_str))?);
     let args = spawn(&s(linker), args, deployment_env(ver));
     unit(proc_in(log, &args, false, &LOption::none()))
 }
@@ -233,7 +233,10 @@ pub fn compile_shared_lib(
 ) -> Obj {
     run(log, |log| {
         let head = vec!["-shared".to_string(), "-o".to_string(), s(&lib)];
-        link(log, &lib, head, link_args, &linker, &ver)
+        // spec 017 FR72: a library of nothing but code slean compiled says so
+        let mut args: Vec<String> = link_args.iter().map(|a| a.as_str().to_string()).collect();
+        args.extend(slean_ir::exe_link::mark(&args).map(|m| m.display().to_string()));
+        link(log, &lib, head, &args, &linker, &ver)
     })
 }
 

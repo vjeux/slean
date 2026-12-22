@@ -3,15 +3,16 @@
 //! do. A field's read is a load, so whoever keeps something else than Lean's value in a field, or needs
 //! to know that it was read, adds it here.
 //!
-//! **Who tells:** the interpreter and just-in-time code (slean-ir's `field_reads`), before the read. A
-//! field here costs a comparison at every read of a field at its position, in every process.
+//! **Who tells:** the interpreter, just-in-time code and the object files slean compiles (slean-ir's
+//! `field_reads`), before the read. A field here costs a comparison at every read of a field at its
+//! position, in every process; in object files, only those of modules that import `Lean.Environment`,
+//! and of [`ALWAYS`] alone.
 //!
-//! **What nobody tells of:** reads that native code makes, compiled from C, or by slean ahead of time: a
-//! compiled program's own, a plugin's, a `precompileModules` library's, a package's ahead-of-time
-//! library's. Whether there is such code in the process, or is about to be, `slean_base::natives` knows:
-//! where [`foreign_code`](slean_base::natives::foreign_code) says so, Lean's own value has to be in the
-//! field from the start; what a process has kept elsewhere before the first library's code runs, it
-//! puts there first ([`before_foreign_code`](slean_base::natives::before_foreign_code)).
+//! **What nobody tells of:** reads that other native code makes, compiled from C: a plugin's, a library's
+//! with C code. Whether there is such code in the process, or is about to be, `slean_base::natives`
+//! knows: where [`silent_code`](slean_base::natives::silent_code) says so, Lean's own value has to be in
+//! the field from the start; what a process has kept elsewhere before the first library's code runs, it
+//! puts there first ([`before_silent_code`](slean_base::natives::before_silent_code)).
 
 use lean_obj::{Kind, Obj};
 use lean_types::lean::environment::kinds;

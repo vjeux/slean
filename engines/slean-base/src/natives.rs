@@ -22,34 +22,45 @@ pub fn note_initializers_changed() {
 }
 
 static FOREIGN: AtomicBool = AtomicBool::new(false);
+static SILENT: AtomicBool = AtomicBool::new(false);
 
-/// What the process does before any such code runs.
-static BEFORE_FOREIGN: OnceLock<fn()> = OnceLock::new();
+/// What the process does before any silent code runs.
+static BEFORE_SILENT: OnceLock<fn()> = OnceLock::new();
 
-/// spec 017 FR59: has `f` run before native code runs that reads objects' fields without telling (once per
-/// process, and before any is noted).
-pub fn before_foreign_code(f: fn()) {
-    let _ = BEFORE_FOREIGN.set(f);
+/// spec 043 FR20: native code that may call C functions of its own is part of this process, or about to be:
+/// a library's that no one here compiled for it (a plugin, `Dynlib.load`, `precompileModules`, a
+/// package's ahead-of-time library), or the program's own that slean's `libleanshared` is linked into.
+pub fn note_foreign_code() {
+    FOREIGN.store(true, Ordering::SeqCst);
 }
 
-/// spec 043 FR20: native code that reads objects' fields without telling (slean-ir's `field_reads`) and may
-/// call C functions of its own is part of this process, or about to be: a library's that no one here
-/// compiled for it (a plugin, `Dynlib.load`, `precompileModules`, a package's ahead-of-time
-/// library), or the program's own that slean's `libleanshared` is linked into.
-pub fn note_foreign_code() {
+/// Whether there is such code in this process.
+pub fn foreign_code() -> bool {
+    FOREIGN.load(Ordering::SeqCst)
+}
+
+/// spec 017 FR72: has `f` run before silent code does (once per process, and before any is noted).
+pub fn before_silent_code(f: fn()) {
+    let _ = BEFORE_SILENT.set(f);
+}
+
+/// spec 017 FR72: foreign code that may read objects' fields without telling (slean-ir's `field_reads`) is
+/// part of this process, or about to be: any but what slean compiled itself.
+pub fn note_silent_code() {
     static ONCE: Once = Once::new();
-    FOREIGN.store(true, Ordering::SeqCst);
+    note_foreign_code();
+    SILENT.store(true, Ordering::SeqCst);
     // (a second library waits for it too)
     ONCE.call_once(|| {
-        if let Some(f) = BEFORE_FOREIGN.get() {
+        if let Some(f) = BEFORE_SILENT.get() {
             f();
         }
     });
 }
 
 /// Whether there is such code in this process.
-pub fn foreign_code() -> bool {
-    FOREIGN.load(Ordering::SeqCst)
+pub fn silent_code() -> bool {
+    SILENT.load(Ordering::SeqCst)
 }
 
 /// spec 043 FR10: what the file of each library this process loads was just before, by the path it is

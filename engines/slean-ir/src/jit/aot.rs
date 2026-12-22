@@ -42,6 +42,9 @@ pub struct Unit {
     /// spec 015 FR4: a workspace library's object, whose module `lean` would interpret without it.
     /// Any other stands for the object of the module's C file.
     pub(super) library: bool,
+    /// spec 017 FR72: whether the module's code may hold an environment, or one of the structures
+    /// `Lean.Environment` declares: it tells of the fields of theirs that it reads.
+    pub(super) environments: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -1074,6 +1077,7 @@ fn compile_module_with(
             executable,
             reuses_cells: executable && slean_base::tune("reuse-cells") == Some(1u32),
             library,
+            environments: info.environments,
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),
@@ -1099,6 +1103,7 @@ fn compile_module_with(
         counter: None,
         hb_helper: None,
         throw_helper: None,
+        tell_helper: None,
         static_closures: FxMap::default(),
         tail_helpers: FxMap::default(),
         mv: FxMap::default(),
@@ -1435,6 +1440,16 @@ fn compile_module_with(
     }
     let add_heartbeats = jit.define_heartbeats_helper()?;
     let throw = jit.define_throw_helper()?;
+    let tell = jit.define_tell_helper()?;
+    // spec 017 FR72: what the link reads of each object ([`crate::exe_link::tells`]).
+    if let Some(mark) = crate::field_reads::mark() {
+        let id = jit.declare_data(mark, Linkage::Local, 1, false)?;
+        let mut byte = DataDescription::new();
+        byte.define(vec![1].into_boxed_slice());
+        jit.m()
+            .define_data(id, &byte)
+            .map_err(|e| format!("{mark}: {e}"))?;
+    }
     let Backend::Aot(unit) = jit.backend else {
         unreachable!()
     };
@@ -1453,6 +1468,12 @@ fn compile_module_with(
     // spec 015 FR54: `slean_ir_throw`, which slean's static runtime lacks, weakly: null there,
     // where the object's helper panics with the message.
     if let Some(id) = throw {
+        let s = product.function_symbol(id);
+        product.object.symbol_mut(s).weak = true;
+    }
+    // spec 017 FR72: what is told of the fields it reads, weakly: a program without slean's interpreter
+    // tells nobody.
+    if let Some(id) = tell {
         let s = product.function_symbol(id);
         product.object.symbol_mut(s).weak = true;
     }
@@ -2668,6 +2689,20 @@ pub unsafe extern "C-unwind" fn slean_aot_resolve(name: *const std::ffi::c_char)
 
 /// The slean-ir version that produced an object (a hash of its sources, build.rs), for traces.
 pub const VERSION: &str = env!("SLEAN_INTERNAL_IR_COMMIT");
+
+/// spec 017 FR72: an object file that defines the symbol `mark` and nothing else, by which the library
+/// linked with it says something of itself.
+pub fn mark_object(mark: &str) -> Result<Vec<u8>, String> {
+    let name = |e: cranelift_module::ModuleError| format!("{mark}: {e}");
+    let builder = ObjectBuilder::new(super::host_isa(true)?, mark, default_libcall_names());
+    let mut module = ObjectModule::new(builder.map_err(name)?);
+    let id = module.declare_data(mark, Linkage::Export, false, false);
+    let mut byte = DataDescription::new();
+    byte.define(vec![1].into_boxed_slice());
+    let id = id.map_err(name)?;
+    module.define_data(id, &byte).map_err(name)?;
+    module.finish().emit().map_err(|e| format!("{mark}: {e}"))
+}
 
 /// The running executable's Mach-O `LC_UUID` (macOS's build-id: the same for copies of one
 /// build), as hex, read from its file (`object`: no unsafe).

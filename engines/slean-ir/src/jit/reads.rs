@@ -53,7 +53,7 @@ pub fn answer(env: &dyn JitEnv, f: &Name, q: Question) -> Answer {
 pub fn module_answer(m: &ModuleInfo) -> Answer {
     let mut meta: Vec<&Name> = m.meta.iter().collect();
     meta.sort();
-    let imported = (&m.imports, m.uses_lean);
+    let imported = (&m.imports, m.uses_lean, m.environments);
     let own = (&m.decls, &m.inits, meta);
     hash_of(&(&m.name, &m.package, m.is_module, imported, own))
 }
@@ -330,6 +330,7 @@ mod tests {
             inits: vec![],
             meta: Default::default(),
             uses_lean: false,
+            environments: false,
         });
         let env = program(10, step(1));
         let out = dir.join("A.o");

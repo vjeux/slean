@@ -1904,11 +1904,13 @@ pub fn install() {
     slean_rt::task::on_worker_idle(slean_ir::interp::release_thread_interpreter);
     // spec 043 FR20, spec 017 FR59: the code this process interprets and compiles tells of the fields of
     // the environment it reads itself: of all that matter once the process records what commands
-    // read. Native code tells nothing: what an import left to be built is built before any runs.
+    // read. So do the objects it compiles, of the first; other native code tells nothing, and what an
+    // import left to be built is built before any runs.
     use slean_lean::env::raw_fields;
     watch_fields(&raw_fields::ALWAYS);
     raw_fields::set_watch_recording(|| watch_fields(&raw_fields::RECORDING));
-    slean_base::natives::before_foreign_code(slean_lean::env::pack_read::build_all);
+    slean_ir::field_reads::objects_tell(&headers_of(&raw_fields::ALWAYS));
+    slean_base::natives::before_silent_code(slean_lean::env::pack_read::build_all);
     // spec 044 FR19: a base's walk tells a stub closure's context from what its code receives
     slean_lean::env::session_base::set_stub_test(slean_ir::interp::is_stub_fn);
     // spec 015 FR86: a closure over code compiled just in time is saved as the interpreter's own
@@ -1919,20 +1921,24 @@ pub fn install() {
     });
 }
 
+/// Each of `fields`, and the header slean-ir knows its structure's objects by.
+fn headers_of(fields: &'static [slean_lean::env::raw_fields::Field]) -> Vec<(u32, u32)> {
+    slean_lean::env::raw_fields::watched(fields)
+        .map(|(i, (objs, scalars))| (i, slean_ir::field_reads::header(objs, scalars)))
+        .collect()
+}
+
 /// Has slean-ir tell slean-lean's `raw_fields` of the reads of `fields`. Code compiled before that reads
-/// such a field tells nothing: the process then counts as one with foreign code.
+/// such a field tells nothing: the process then counts as one with silent code.
 fn watch_fields(fields: &'static [slean_lean::env::raw_fields::Field]) {
-    use slean_lean::env::raw_fields::{before_read, watched};
+    use slean_lean::env::raw_fields::before_read;
     let told = |o: Obj, i: u32| {
         let p = o as RawLean;
         // SAFETY: a live object, borrowed for the call (`field_reads`).
         before_read(unsafe { lean_obj::ffi::borrow::<LObj>(&p) }, i);
     };
-    let reads: Vec<_> = watched(fields)
-        .map(|(i, (objs, scalars))| (i, slean_ir::field_reads::header(objs, scalars)))
-        .collect();
-    if !slean_ir::field_reads::watch(&reads, told) {
-        slean_base::natives::note_foreign_code();
+    if !slean_ir::field_reads::watch(&headers_of(fields), told) {
+        slean_base::natives::note_silent_code();
     }
 }
 
@@ -2143,7 +2149,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 10] {
+pub fn entry_points() -> [*const (); 11] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -2152,6 +2158,7 @@ pub fn entry_points() -> [*const (); 10] {
         // Called by object code (`--aot` libraries) only.
         slean_ir::interp::slean_ir_throw as *const (),
         slean_ir::jit::aot::slean_aot_resolve as *const (),
+        slean_ir::field_reads::slean_ir_field_read as *const (),
         slean_ir::interp::slean_ir_rt_stack_escape as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),
         slean_ir::interp::slean_aot_session_const as *const (),

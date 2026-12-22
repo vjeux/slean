@@ -172,7 +172,7 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
             slean_rt::runs::effect();
             // spec 043 FR20: before the library's own initializers run
             slean_base::natives::note_foreign_code();
-            slean_rt::session::alone(|| {
+            let handle = slean_rt::session::alone(|| {
                 prepare(CStr::from_ptr(file));
                 slean_base::natives::note_library(&name);
                 #[cfg(unix)]
@@ -180,7 +180,12 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
                 #[cfg(windows)]
                 let handle = LoadLibraryA(file);
                 handle
-            })
+            });
+            // spec 017 FR72: before Lean calls any of its code
+            if !handle.is_null() && !slean_ir::abi::tells(handle, std::path::Path::new(&name)) {
+                slean_base::natives::note_silent_code();
+            }
+            handle
         }
     };
     if h.is_null() {

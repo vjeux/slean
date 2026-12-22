@@ -205,13 +205,13 @@ static ANY_DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 static WAITING: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Defers the `len` entries of row `row` of the pack at `path`: the array that stands for them, empty
-/// until [`Deferred::build`] fills it. In a process with native code that may read it (spec 017
+/// until [`Deferred::build`] fills it. In a process with silent code, which may read it (spec 017
 /// FR72), they are built now.
 fn defer(path: Arc<Path>, pack: Arc<Pack>, row: u32, len: usize) -> LArray<Obj> {
     let array = LArray::<Obj>::to_fill(len);
     // A compactor writing the array (an `--incr-save` snapshot) writes the entries.
     slean_olean_abi::live::set_empty_array_hook(build_at);
-    // (`SeqCst`, as `foreign_code`'s: this sees the code, or the code's note sees this)
+    // (`SeqCst`, as `silent_code`'s: this sees the code, or the code's note sees this)
     WAITING.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     let deferred = Deferred::record(&array, path, pack, (row, len), Default::default());
     // (asked once the table has it: `build_all`, run once there is such code, finds it there, or this
@@ -222,10 +222,10 @@ fn defer(path: Arc<Path>, pack: Arc<Pack>, row: u32, len: usize) -> LArray<Obj> 
     array
 }
 
-/// Whether no entries are left to be built, on this thread: the process has native code, which reads them
+/// Whether no entries are left to be built, on this thread: the process has silent code, which reads them
 /// without telling (spec 017 FR72), and no import on this thread builds them at its end ([`Reading`]).
 fn defers_nothing() -> bool {
-    slean_base::natives::foreign_code() && READING.with(|r| r.borrow().is_none())
+    slean_base::natives::silent_code() && READING.with(|r| r.borrow().is_none())
 }
 
 thread_local! {
@@ -234,7 +234,7 @@ thread_local! {
 }
 
 /// spec 017 FR72: an import at a level reads its modules on this thread while it lives. In a process with
-/// native code, the entries they hold are built at its end, on threads, rather than module after module.
+/// silent code, the entries they hold are built at its end, on threads, rather than module after module.
 pub struct Reading {
     before: Option<Ahead>,
 }
@@ -460,8 +460,8 @@ pub fn build_module_entries(entries: &Obj) {
     }
 }
 
-/// spec 017 FR59: builds every entry this process deferred: what native code that may read any of them needs
-/// ([`slean_base::natives::before_foreign_code`]), and code that takes the extensions' states from
+/// spec 017 FR59: builds every entry this process deferred: what silent code that may read any of them needs
+/// ([`slean_base::natives::before_silent_code`]), and code that takes the extensions' states from
 /// the environment's own array.
 pub fn build_all() {
     if WAITING.load(std::sync::atomic::Ordering::SeqCst) == 0 {
@@ -2812,8 +2812,8 @@ fn build_on_threads(
             release_open();
         }
     };
-    // (native code has every entry built with its module: twice the work)
-    let most = if slean_base::natives::foreign_code() {
+    // (silent code has every entry built with its module: twice the work)
+    let most = if slean_base::natives::silent_code() {
         usize::MAX
     } else {
         MOST_BUILDING
@@ -2828,7 +2828,7 @@ fn build_on_threads(
 
 /// The most threads that build an import's modules ([`build_on_threads`]). More of them wait for one
 /// another's rows and memory: `import Lean` took 0.32 s and 4.8 s of CPU on 160 threads, 0.34 s and 2.1 s
-/// on 16. In a process with native code, whose entries are built too, no limit but the machine's: a
+/// on 16. In a process with silent code, whose entries are built too, no limit but the machine's: a
 /// program's took 0.26 s on 160, 0.39 s on 16.
 const MOST_BUILDING: usize = 16;
 

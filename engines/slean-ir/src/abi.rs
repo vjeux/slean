@@ -1493,6 +1493,20 @@ unsafe extern "C" {
     fn dladdr(addr: *const c_void, info: *mut DlInfo) -> std::ffi::c_int;
 }
 
+/// spec 017 FR72: whether the library `handle`, loaded from `path`, says that all its code tells of the
+/// fields it reads ([`crate::field_reads::mark`]): itself, not a library it needs.
+pub fn tells(handle: *mut c_void, path: &Path) -> bool {
+    let Some(mark) = crate::field_reads::mark().and_then(|m| CString::new(m).ok()) else {
+        return false;
+    };
+    // SAFETY: a handle of a library this process has open, and a C string.
+    let found = unsafe { dlsym(handle, mark.as_ptr()) };
+    let real = |p: &Path| std::fs::canonicalize(p).ok();
+    !found.is_null()
+        && object_of(found)
+            .is_some_and(|(file, _)| real(&file).is_some_and(|f| real(path) == Some(f)))
+}
+
 /// The object (its file, as the dynamic loader names it, and its load address) that defines the
 /// address `addr`.
 fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {

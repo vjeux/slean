@@ -428,6 +428,122 @@ fn inputs(args: &[String]) -> Vec<PathBuf> {
     v
 }
 
+/// The libraries a link names that hold no code of a package's: Lean's own, and the system's that the
+/// toolchain's flags name.
+const NO_PACKAGE: &[&str] = &[
+    "Init",
+    "Std",
+    "Lean",
+    "Lake",
+    "leancpp",
+    "leanrt",
+    "leanshared",
+    "leanshared_1",
+    "leanshared_2",
+    "Init_shared",
+    "Lake_shared",
+    "slean_rt_static",
+    "LLVM",
+    "gmp",
+    "uv",
+    "c",
+    "c++",
+    "c++abi",
+    "stdc++",
+    "unwind",
+    "gcc",
+    "gcc_s",
+    "m",
+    "dl",
+    "pthread",
+    "rt",
+];
+
+/// spec 017 FR72: whether all code that a link with the arguments `args` puts in its output, or has it
+/// load, tells of the fields it reads ([`crate::field_reads::mark`]): what slean compiled itself, and
+/// libraries linked of that alone. C code may read a Lean object's fields without a word.
+pub fn tells(args: &[String]) -> bool {
+    let Some(mark) = crate::field_reads::mark() else {
+        return false;
+    };
+    let (mut files, mut libraries, mut dirs) = (Vec::new(), Vec::new(), Vec::new());
+    let mut it = args.iter().map(String::as_str);
+    while let Some(a) = it.next() {
+        if a == "-L" {
+            dirs.extend(it.next());
+        } else if a == "-l" {
+            libraries.extend(it.next());
+        } else if WITH_VALUE.contains(&a) {
+            it.next();
+        } else if let Some(dir) = a.strip_prefix("-L") {
+            dirs.push(dir);
+        } else if let Some(name) = a.strip_prefix("-l") {
+            libraries.push(name);
+        } else if let Some(options) = a.strip_prefix("-Wl,") {
+            // (code named to the linker itself is not looked at)
+            if options
+                .split(',')
+                .any(|o| o.starts_with("-l") || Path::new(o).is_file())
+            {
+                return false;
+            }
+        } else if a.starts_with('@') {
+            return false;
+        } else if !a.starts_with('-') {
+            files.push(PathBuf::from(a));
+        }
+    }
+    let shared = std::env::consts::DLL_SUFFIX;
+    for name in libraries {
+        if NO_PACKAGE.contains(&name) {
+            continue;
+        }
+        let file = match name.strip_prefix(':') {
+            Some(file) => file.to_string(),
+            None => format!("{}{name}{shared}", std::env::consts::DLL_PREFIX),
+        };
+        let mut found = dirs.iter().map(|d| Path::new(d).join(&file));
+        match found.find(|p| p.is_file()) {
+            Some(p) => files.push(p),
+            None => return false,
+        }
+    }
+    files.iter().all(|p| {
+        if p.to_string_lossy().ends_with(shared) {
+            return library_symbols(p).is_ok_and(|s| s.contains(mark));
+        }
+        use cranelift_object::object::read::{Object as _, ObjectSymbol as _};
+        let Some(data) = slean_olean::archive::map_readonly(p) else {
+            return false;
+        };
+        cranelift_object::object::File::parse(&*data).is_ok_and(|f| {
+            // (a Mach-O file's names have an underscore before them)
+            let is = |n: &str| n == mark || n.strip_prefix('_') == Some(mark);
+            f.symbols()
+                .any(|s| s.is_definition() && s.name().is_ok_and(is))
+        })
+    })
+}
+
+/// spec 017 FR72: the object to link with `args` when all that the link puts in its output tells
+/// ([`tells`]): the library says so by the symbol it defines ([`crate::field_reads::mark`]). In the cache,
+/// where one serves every link and the command a build prints can be run again; none without a cache.
+pub fn mark(args: &[String]) -> Option<PathBuf> {
+    let mark = crate::field_reads::mark().filter(|_| tells(args))?;
+    let dir = crate::jit::shim::cache_dir()?;
+    let object = dir.join(format!("{mark}.o"));
+    let bytes = crate::jit::aot::mark_object(mark).ok()?;
+    if std::fs::read(&object).is_ok_and(|b| b == bytes) {
+        return Some(object);
+    }
+    // (another link may be putting the same one there)
+    let own = dir.join(format!("{mark}.{}.o", crate::jit::aot::unique_tag()));
+    let made = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(&own, bytes))
+        .and_then(|()| std::fs::rename(&own, &object));
+    made.is_ok().then_some(object)
+}
+
 /// The global symbols the inputs need (undefined) and define, by name: object files' and archive
 /// members' symbol tables, shared libraries' dynamic ones (definitions only); and those of them that
 /// the object files define, which are in the program whatever it uses.
