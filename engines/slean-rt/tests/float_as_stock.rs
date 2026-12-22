@@ -1,7 +1,5 @@
-//! slean-rt-std's float functions against their recorded results (tests/golden/floats.txt). The
-//! results were recorded when these functions matched slean-rt's C entries, the code they replaced
-//! (float_parity.rs held that comparison). `SLEAN_BLESS=1` rewrites the file from the current
-//! functions.
+//! slean-rt's float functions against stock Lean's (tests/stock/floats.lean, which prints the same
+//! lines).
 
 // This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::Int;
@@ -82,18 +80,8 @@ fn render() -> String {
     out
 }
 
-/// spec 010 FR3: the safe float functions give the recorded results (Lean's, through slean-rt's
-/// C entries when recorded).
+/// spec 010 FR3: the safe float functions give what stock Lean's give.
 #[test]
-fn floats_match_the_recorded_results() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/floats.txt");
-    let got = render();
-    if std::env::var_os("SLEAN_BLESS").is_some() {
-        std::fs::write(path, &got).unwrap();
-    }
-    let want = std::fs::read_to_string(path).unwrap();
-    for (n, (g, w)) in got.lines().zip(want.lines()).enumerate() {
-        assert_eq!(g, w, "line {}", n + 1);
-    }
-    assert_eq!(got.lines().count(), want.lines().count(), "line count");
+fn floats_are_as_in_stock_lean() {
+    slean_test_env::as_in_stock("engines/slean-rt/tests/stock/floats.lean", &render());
 }
