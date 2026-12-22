@@ -208,7 +208,7 @@ pub fn mk_projections(
     inst_implicit: bool,
 ) -> MetaResult<()> {
     use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
     };
     use lean_types::lean::expr::BinderInfo;
     use lean_types::lean::meta::structure::StructProjDeclApi as _;
@@ -216,20 +216,7 @@ pub fn mk_projections(
         crate::core::rt::imports::local_context_empty(),
         lean_obj::LArray::new(),
         |m| {
-            let not_inductive = |m: &mut MetaM<'_>, n: &Name| {
-                crate::meta::imports::throw_error_meta(
-                    m,
-                    m!(
-                        "`",
-                        crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                        "` is not an inductive type"
-                    ),
-                )
-            };
-            let ind_val = match crate::meta::imports::environment_find_q(&m.env(), n).as_ref().map(|c| c.view()) {
-                Some(ConstantInfoView::InductInfo { val }) => val.clone(),
-                _ => return not_inductive(m, n),
-            };
+            let ind_val = crate::core::rt::monad_env::get_const_info_induct(m, n.clone())?;
             if ind_val.ctors().len() != 1 {
                 return crate::meta::imports::throw_error_meta(
                     m,
@@ -241,19 +228,7 @@ pub fn mk_projections(
                 );
             }
             let ctor_name = ind_val.ctors().iter().next().cloned().unwrap_or_else(Name::anonymous);
-            let ctor_val = match crate::meta::imports::environment_find_q(&m.env(), &ctor_name).as_ref().map(|c| c.view()) {
-                Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-                _ => {
-                    return crate::meta::imports::throw_error_meta(
-                        m,
-                        m!(
-                            "`",
-                            crate::data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
-                            "` is not a constructor"
-                        ),
-                    );
-                }
-            };
+            let ctor_val = crate::core::rt::monad_env::get_const_info_ctor(m, ctor_name.clone())?;
             let is_predicate = crate::meta::infer_type::is_prop_former_type(m, ind_val.to_constant_val().r#type())?;
             let level_params = ind_val.to_constant_val().level_params().clone();
             let lvls: lean_types::List<Level> =

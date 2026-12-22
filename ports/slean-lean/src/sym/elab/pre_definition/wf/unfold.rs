@@ -162,9 +162,9 @@ pub fn split_match_or_cases_on(
         usize::try_from(i).unwrap_or(usize::MAX),
     );
     if !matches!(discr.view(), lean_types::lean::expr::ExprView::Fvar { .. }) {
-        crate::sym::sym_m::lean_panic(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
             "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn Lean.Elab.PreDefinition.WF.Unfold:79:4: assertion violation: discr.isFVar\n    ",
-        );
+        ));
     }
     let fvar = crate::data::vocab::expr::fvar_id_bang(&discr);
     let subgoals = crate::tactic::meta::tactic::cases::exports::mvar_cases(

@@ -127,8 +127,8 @@ fn fin_to_expr(n: &Nat, v: &Nat) -> Expr {
 /// `mkIncorrectNumberOfPatternsMsg discrepancyKind expected actual pats` (at `MessageData`).
 fn mk_incorrect_number_of_patterns_msg(
     kind: &str,
-    expected: usize,
-    actual: usize,
+    expected: &Nat,
+    actual: &Nat,
     pats: Vec<MessageData>,
 ) -> MessageData {
     let patterns_msg = join_sep(pats, of_str(", "));
@@ -144,12 +144,12 @@ fn mk_incorrect_number_of_patterns_msg(
 }
 
 /// `checkNumPatterns numDiscrs lhss`.
-fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: usize, lhss: &[AltLHS]) -> R<()> {
+fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: &Nat, lhss: &[AltLHS]) -> R<()> {
     for lhs in lhss {
-        let n = lhs.patterns().len();
-        let kind = if n < num_discrs {
+        let n = Nat::from_u64(lhs.patterns().len() as u64);
+        let kind = if n < *num_discrs {
             "Not enough"
-        } else if n > num_discrs {
+        } else if n > *num_discrs {
             "Too many"
         } else {
             continue;
@@ -157,7 +157,7 @@ fn check_num_patterns(m: &mut MetaM<'_>, num_discrs: usize, lhss: &[AltLHS]) -> 
         let decls = vec_of(lhs.fvar_decls());
         m.with_existing_local_decls(&decls, |m| {
             let pats = lhs.patterns().iter().map(pattern_to_message_data).collect();
-            let msg = mk_incorrect_number_of_patterns_msg(kind, num_discrs, n, pats);
+            let msg = mk_incorrect_number_of_patterns_msg(kind, num_discrs, &n, pats);
             throw_error_at::<()>(m, lhs.r#ref(), msg)
         })?;
     }
@@ -233,8 +233,15 @@ fn mk_splitter_hyps(
         }
         let mut hs = Vec::new();
         let mut not_alt_idxs = Vec::new();
-        let overlaps = cx.is_splitter.expect("isSplitter.get!");
-        for overlapping_idx in overlaps_overlapping(overlaps, &nat(idx)) {
+        let overlapping = match cx.is_splitter {
+            Some(overlaps) => overlaps_overlapping(overlaps, &nat(idx)),
+            // `isSplitter.get!`: the default has none
+            None => crate::data::panic::option_get_bang_none(LArray::<Nat>::new())
+                .iter()
+                .cloned()
+                .collect(),
+        };
+        for overlapping_idx in overlapping {
             let oi = small(&overlapping_idx);
             let not_alt = not_alts.get(oi).cloned().unwrap_or_else(default_expr);
             let h = crate::meta::basic_misc::exports::instantiate_forall(
@@ -978,10 +985,29 @@ pub(crate) fn commit_when_some<T>(
     )
 }
 
-fn split_vars(p: &Problem) -> (Expr, Vec<Expr>) {
+/// `unreachable!` in the private `decl` of this module, at `line:col`: its report.
+fn unreachable_report(decl: &str, line: u32, col: u32) {
+    let decl = format!("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.{decl}");
+    crate::compiler::unreachable_unit(&decl, "Lean.Meta.Match.Match", line, col);
+}
+
+/// `unreachable!` in the private `decl` of this module, at `line:col`, in `MetaM`.
+fn unreachable_throw<T>(decl: &str, line: usize, col: usize) -> R<T> {
+    crate::meta::imports::unreachable_core(
+        &format!("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.{decl}"),
+        "Lean.Meta.Match.Match",
+        line,
+        col,
+    )
+}
+
+/// `let x :: xs := p.vars | unreachable!` in the private `decl`, at `line:26`.
+fn split_vars(p: &Problem, decl: &str, line: usize) -> R<(Expr, Vec<Expr>)> {
     let vars = vec_of(p.vars());
-    let (x, xs) = vars.split_first().expect("unreachable: no variables");
-    (x.clone(), xs.to_vec())
+    match vars.split_first() {
+        Some((x, xs)) => Ok((x.clone(), xs.to_vec())),
+        None => unreachable_throw(decl, line, 26),
+    }
 }
 
 fn inaccessibles(es: &[Expr]) -> Vec<Pattern> {
@@ -993,7 +1019,7 @@ fn inaccessibles(es: &[Expr]) -> Vec<Pattern> {
 /// `processConstructor p`: the constructor step.
 fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     trace(m, MATCH_MATCH.get(), || m!("constructor step"))?;
-    let (x, xs) = split_vars(p);
+    let (x, xs) = split_vars(p, "processConstructor", 558)?;
     let interesting = if opt_bool(
         crate::lean_globals::lean::meta::r#match::r#match::SPARSE_CASES.get(),
         m,
@@ -1073,7 +1099,10 @@ fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
                     let keep = match first_pattern(alt).map(|p| p.view()) {
                         Some(PatternView::Ctor { ctor_name: n, .. }) => n == ctor_name,
                         Some(PatternView::Inaccessible { .. }) => true,
-                        _ => unreachable!(),
+                        _ => {
+                            unreachable_report("processConstructor", 610, 35);
+                            false
+                        }
                     };
                     if keep {
                         new_alts.push(alt_apply_fvar_subst(&subst, alt.clone()));
@@ -1133,7 +1162,7 @@ fn process_constructor(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
 fn process_non_variable(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
     let p2 = p.clone();
     with_goal_of(m, &p2, |m| {
-        let (x, xs) = split_vars(&p);
+        let (x, xs) = split_vars(&p, "processNonVariable", 631)?;
         let r = m.with_transparency(TransparencyMode::Default, |m| {
             crate::meta::dec_level::constructor_app_prime_q(m, &x)
         })?;
@@ -1161,7 +1190,7 @@ fn process_non_variable(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
                         pats.extend(ps);
                         alts.push(alt.clone().with_patterns(list(pats)));
                     }
-                    _ => unreachable!(),
+                    _ => return unreachable_throw("processNonVariable", 644, 15),
                 }
             }
             let mut vars = x_fields;
@@ -1180,7 +1209,7 @@ fn process_non_variable(m: &mut MetaM<'_>, p: Problem) -> R<Problem> {
                     let cnstrs = List::cons(pair(x.clone(), e), alt.cnstrs().clone());
                     alts.push(alt.clone().with_patterns(list(ps)).with_cnstrs(cnstrs));
                 }
-                None => unreachable!(),
+                None => return unreachable_throw("processNonVariable", 650, 16),
             }
         }
         Ok(p.clone().with_alts(list(alts)).with_vars(list(xs)))
@@ -1235,7 +1264,7 @@ fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     // Held on v4.37 (float value patterns): `process` reaches the compiled original.
     {
         trace(m, MATCH_MATCH.get(), || m!("value step"))?;
-        let (x, xs) = split_vars(p);
+        let (x, xs) = split_vars(p, "processValue", 677)?;
         let x_fvar = fvar_id_of(&x);
         let values = collect_values(p);
         let need_hyps =
@@ -1278,7 +1307,10 @@ fn process_value(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
                     let keep = match first_pattern(alt).map(|p| p.view()) {
                         Some(PatternView::Val { e }) => e == value,
                         Some(PatternView::Inaccessible { .. }) => true,
-                        _ => unreachable!(),
+                        _ => {
+                            unreachable_report("processValue", 693, 34);
+                            false
+                        }
                     };
                     if keep {
                         let alt = alt_apply_fvar_subst(&subst, alt.clone());
@@ -1331,7 +1363,7 @@ fn collect_array_sizes(p: &Problem) -> Vec<usize> {
 /// `processArrayLit p`: the array literal step.
 fn process_array_lit(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
     trace(m, MATCH_MATCH.get(), || m!("array literal step"))?;
-    let (x, xs) = split_vars(p);
+    let (x, xs) = split_vars(p, "processArrayLit", 714)?;
     let x_fvar = fvar_id_of(&x);
     let sizes = collect_array_sizes(p);
     let (x_prefix, h_prefix) = default_prefixes();
@@ -1361,7 +1393,10 @@ fn process_array_lit(m: &mut MetaM<'_>, p: &Problem) -> R<Vec<Problem>> {
                 let keep = match first_pattern(alt).map(|p| p.view()) {
                     Some(PatternView::ArrayLit { xs: ps, .. }) => ps.len() == *size,
                     Some(PatternView::Inaccessible { .. }) => true,
-                    _ => unreachable!(),
+                    _ => {
+                        unreachable_report("processArrayLit", 730, 34);
+                        false
+                    }
                 };
                 if keep {
                     new_alts.push(alt_apply_fvar_subst(&subst, alt.clone()));
@@ -1593,9 +1628,18 @@ fn check_next_pattern_types(m: &mut MetaM<'_>, p: &Problem) -> R<()> {
     })
 }
 
-fn list_move_to_front<T: lean_obj::Value + Clone>(xs: &List<T>, i: usize) -> List<T> {
+fn list_move_to_front<T: lean_obj::Value + Clone>(
+    xs: &List<T>,
+    i: usize,
+    default: impl FnOnce() -> T,
+) -> List<T> {
     let mut v = vec_of(xs);
-    let b = v.remove(i);
+    let b = if i < v.len() {
+        v.remove(i)
+    } else {
+        unreachable_report("List.moveToFront.loop", 815, 20);
+        default()
+    };
     v.insert(0, b);
     list(v)
 }
@@ -1605,11 +1649,15 @@ fn move_to_front(p: Problem, i: usize) -> Problem {
     if i == 0 || i >= p.vars().len() {
         return p;
     }
-    let vars = list_move_to_front(p.vars(), i);
+    let vars = list_move_to_front(p.vars(), i, default_expr);
     let alts: Vec<Alt> = p
         .alts()
         .iter()
-        .map(|a| a.clone().with_patterns(list_move_to_front(a.patterns(), i)))
+        .map(|a| {
+            let none = || Pattern::inaccessible(default_expr());
+            a.clone()
+                .with_patterns(list_move_to_front(a.patterns(), i, none))
+        })
         .collect();
     p.with_vars(vars).with_alts(list(alts))
 }
@@ -1746,12 +1794,19 @@ fn is_first_var_done_transition(p: &Problem) -> bool {
     if p.alts().is_nil() {
         return false;
     }
-    let x = p.vars().iter().next().expect("unreachable: no variables");
+    let Some(x) = p.vars().iter().next() else {
+        unreachable_report("isFirstVarDoneTransition", 946, 25);
+        return false;
+    };
     p.alts()
         .iter()
         .all(|alt| match first_pattern(alt).map(|p| p.view()) {
             Some(PatternView::Inaccessible { e }) => e == x,
-            _ => false,
+            Some(_) => false,
+            None => {
+                unreachable_report("isFirstVarDoneTransition", 948, 33);
+                false
+            }
         })
 }
 
@@ -2278,7 +2333,7 @@ pub fn mk_matcher(m: &mut MetaM<'_>, input: &MkMatcherInput) -> R<MatcherResult>
         let lhss = vec_of(input.lhss());
         let is_splitter = input.is_splitter().get().cloned();
         let num_discrs = discr_infos.len();
-        check_num_patterns(m, num_discrs, &lhss)?;
+        check_num_patterns(m, &Nat::from_u64(num_discrs as u64), &lhss)?;
         m.forall_telescope_reducing_aux(
             match_type.clone(),
             Some(num_discrs),
@@ -2721,8 +2776,8 @@ pub mod pattern_count_entries {
     ) -> R<()> {
         let msg = mk_incorrect_number_of_patterns_msg(
             kind.as_str(),
-            small(&expected),
-            small(&actual),
+            &expected,
+            &actual,
             pattern_msgs(&inst.into_obj(), &pats),
         );
         throw_error_at(m, &r, msg)
@@ -2741,8 +2796,8 @@ pub mod pattern_count_entries {
     ) -> R<()> {
         let msg = mk_incorrect_number_of_patterns_msg(
             kind.as_str(),
-            small(&expected),
-            small(&actual),
+            &expected,
+            &actual,
             pattern_msgs(&inst.into_obj(), &pats),
         );
         crate::core::rt::log::log_at(
@@ -2788,12 +2843,7 @@ pub mod private_entries {
             .into_iter()
             .map(|p| MessageData::from_obj(f.apply1(p)))
             .collect();
-        super::mk_incorrect_number_of_patterns_msg(
-            kind.as_str(),
-            usize_of(&expected),
-            usize_of(&actual),
-            pats,
-        )
+        super::mk_incorrect_number_of_patterns_msg(kind.as_str(), &expected, &actual, pats)
     }
     /// `checkNumPatterns numDiscrs lhss`.
     #[lean_obj::lean_export(
@@ -2801,7 +2851,7 @@ pub mod private_entries {
         boxed
     )]
     pub fn check_num_patterns_e(m: &mut MetaM<'_>, num_discrs: Nat, lhss: &List<AltLHS>) -> R<()> {
-        super::check_num_patterns(m, usize_of(&num_discrs), &vec_of(lhss))
+        super::check_num_patterns(m, &num_discrs, &vec_of(lhss))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.isDone", boxed)]
     pub fn is_done_e(p: &Problem) -> bool {
@@ -3084,11 +3134,12 @@ pub mod private_entries {
     /// `List.moveToFront as i` (its `Inhabited` only for `as[i]!`'s panic).
     #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront", erased = [0], boxed, red_arg(x1, x2, x3 borrowed), red_arg_boxed)]
     pub fn list_move_to_front_e(
-        _inh: lean_types::init::prelude::Inhabited<Obj>,
+        inh: lean_types::init::prelude::Inhabited<Obj>,
         xs: List<Obj>,
         i: &Nat,
     ) -> List<Obj> {
-        super::list_move_to_front(&xs, usize_of(i))
+        // (`Inhabited α` is its default value)
+        super::list_move_to_front(&xs, usize_of(i), || inh.into_obj())
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.moveToFront", boxed)]
     pub fn move_to_front_e(p: Problem, i: &Nat) -> Problem {

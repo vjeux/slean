@@ -2375,8 +2375,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
             Nat::small(6),
             &lean_obj::LString::new("assertion violation: args.size == mask.size\n      "),
         );
-        let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(&none, msg);
+        return crate::sym::sym_m::panic_default(sym(m), msg.as_str());
     }
     let mut decls = Vec::new();
     for (arg, mk) in args.iter().zip(mask.iter()) {
