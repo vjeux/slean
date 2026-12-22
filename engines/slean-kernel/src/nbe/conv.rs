@@ -34,30 +34,6 @@ fn args_on_budget(h: ReducibilityHints) -> bool {
     matches!(h, ReducibilityHints::Regular(k) if k <= SHALLOW_HEIGHT)
 }
 
-/// The unfoldings of one side in a row after which the other side takes a step (spec 014 FR36).
-const FAIR_STREAK: i32 = 16;
-
-/// spec 014 FR36: the side a lazy delta step unfolds (`compare_hints`'s sign: negative the left
-/// side), given the run of one-sided steps so far (`streak`: positive for the left side, negative
-/// for the right one; updated). After [`FAIR_STREAK`] unfoldings of one side in a row the other
-/// side takes a step, so that it can meet a form the first one went through: a CFSG certificate's
-/// `bid n =?= List.foldr bcomp (bid n) []` unfolded the left side (`Abbrev`, `Regular(13)`, …
-/// against `Regular(1)`) 158,000 times through a 63 KB ByteArray loop, past 175 GiB, where one
-/// step of the right side lands on the left side's first form (gruszka-verify, Dec 16).
-fn fair(c: i32, streak: &mut i32) -> i32 {
-    if (c < 0 && *streak >= FAIR_STREAK) || (c > 0 && *streak <= -FAIR_STREAK) {
-        *streak = 0;
-        -c
-    } else {
-        *streak = match c {
-            0 => 0,
-            c if c < 0 => (*streak).max(0) + 1,
-            _ => (*streak).min(0) - 1,
-        };
-        c
-    }
-}
-
 /// Which side of a lazy delta step waits for the other to unfold (spec 014 FR34).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Wait {
@@ -121,30 +97,9 @@ const EARLY_PROBE: u64 = 16384;
 /// [`EARLY_PROBE`] (spec 014 FR67).
 const EARLY_PROBE_MAX: u64 = 1 << 20;
 
-/// Forms lazy delta keeps from the side it unfolds, to meet the other side on a shared
-/// head (nano-lean's `met_past`).
-const PAST: usize = 4;
-
-/// Steps for comparing the arguments of a form lazy delta unfolded through with the other
-/// side, when it lands on the same head.
-const PAST_PROBE: u64 = 1 << 10;
-
 /// spec 014 FR70: the steps that tell a sum's addend a literal, or `HAdd.hAdd Nat Nat Nat i` the
 /// built-in `Nat.add` (an instance unfolds in a few).
 const OFFSET_PROBE: u64 = 1 << 8;
-
-/// The forms one lazy delta run unfolded through, each side's apart (spec 014 FR33): one list
-/// for both let the side that unfolds most fill it, and the other side's first form, the one the
-/// first side lands on, was not remembered (a CFSG certificate's `Function.update … =?=
-/// runProgram …`: the right side took the four slots, the left side's form was dropped, and
-/// both sides were computed for over 9 minutes and 135 GiB; gruszka-verify, Dec 16).
-#[derive(Default)]
-struct Past {
-    /// The left side's forms, met by the right side.
-    left: smallvec::SmallVec<[V; PAST]>,
-    /// The right side's forms, met by the left side.
-    right: smallvec::SmallVec<[V; PAST]>,
-}
 
 /// What [`Vk::delta_info`] says of the two sides of a lazy delta run (spec 014 FR73), each kept
 /// while its side is the same value: a step unfolds one side (or both), and the other's head was
@@ -164,21 +119,6 @@ impl Sides<'_> {
             left: (V::NONE, None),
             right: (V::NONE, None),
         }
-    }
-}
-
-impl Past {
-    fn new() -> Past {
-        Past::default()
-    }
-
-    fn is_empty(&self) -> bool {
-        self.left.is_empty() && self.right.is_empty()
-    }
-
-    #[cfg(test)]
-    fn len(&self) -> usize {
-        self.left.len() + self.right.len()
     }
 }
 
@@ -341,11 +281,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::quick`] past its identity and memo tests: two closures, two sorts or two literals.
     fn quick_shapes(&mut self, t: V, s: V) -> R<Option<bool>> {
-        // No structural comparison of the two values (Lean's `==` with its equivalence
-        // manager): applications go to lazy delta, which compares the arguments of a
-        // common definition and meets the forms it unfolded through ([`Vk::met_past`]),
-        // and to `def_eq_app`, whose argument comparisons are remembered; two closures go
-        // to `def_eq_binding`.
+        // Applications go to lazy delta and to `def_eq_app`, two closures to `def_eq_binding`.
         let (nt, ns) = (self.node(t), self.node(s));
         let binder = |g: Tag| matches!(g, Tag::Pi | Tag::PiTyped);
         let lit = |g: Tag| matches!(g, Tag::Nat | Tag::NatBig | Tag::Str);
@@ -906,80 +842,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         &mut self,
         t_n: &mut V,
         s_n: &mut V,
-        past: &mut Past,
         wait: Wait,
-        streak: &mut i32,
         sides: &mut Sides<'a>,
     ) -> R<Status> {
         if self.debug {
             self.debug_pairs.push((*t_n, *s_n));
         }
-        let r = self.lazy_delta_step_in(t_n, s_n, past, wait, streak, sides);
+        let r = self.lazy_delta_step_in(t_n, s_n, wait, sides);
         if self.debug {
             self.debug_pairs.pop();
         }
         r
     }
 
-    /// Remembers `v`, a side about to be unfolded, for [`Vk::met_past`]: an application of a
-    /// regular definition (the ones whose arguments Lean compares) or of an abbreviation (an
-    /// instance such as `BEq.beq`'s: a CFSG certificate's comparison unfolded one side to the very
-    /// `BEq.beq` application the other began at, and not remembering it computed a recursion
-    /// for over 41 minutes and 124 GiB; gruszka-verify, Dec 15).
-    fn remember(&self, past: &mut Past, right: bool, v: V, h: ReducibilityHints) {
-        let side = if right {
-            &mut past.right
-        } else {
-            &mut past.left
-        };
-        if side.len() < PAST
-            && matches!(h, ReducibilityHints::Regular(_) | ReducibilityHints::Abbrev)
-            && self.const_head(v).is_some_and(|(_, _, k)| k > 0)
-        {
-            side.push(v);
-        }
-    }
-
-    /// A side that lands on the head of a form the other side unfolded through meets that
-    /// earlier form, which reduces to the other side, so equal arguments there settle the
-    /// comparison (compared within a budget, and remembered when they differ).
-    #[cold]
-    #[inline(never)]
-    fn met_past(&mut self, t: V, s: V, past: &Past) -> R<bool> {
-        let left = past.left.iter().map(|&p| (s, p));
-        let right = past.right.iter().map(|&p| (t, p));
-        for (cur, p) in left.chain(right) {
-            // The very form the other side unfolded through: equal by transitivity.
-            if cur == p {
-                return Ok(true);
-            }
-            if let (Some((a, la, ka)), Some((b, lb, kb))) =
-                (self.const_head(cur), self.const_head(p))
-                && a == b
-                && ka == kb
-                && self.levels_equiv(la, lb)
-            {
-                let key = pair(cur, p);
-                if self.deq_fail.contains_key(&key) {
-                    continue;
-                }
-                if self.probe(PAST_PROBE, |k| k.def_eq_args(cur, p))? == Some(true) {
-                    return Ok(true);
-                }
-                self.deq_fail.insert(key, ());
-                self.log(super::region::Undo::DeqFail(key));
-            }
-        }
-        Ok(false)
-    }
-
     fn lazy_delta_step_in(
         &mut self,
         t_n: &mut V,
         s_n: &mut V,
-        past: &mut Past,
         wait: Wait,
-        streak: &mut i32,
         sides: &mut Sides<'a>,
     ) -> R<Status> {
         if crate::trace_delta() {
@@ -1012,9 +892,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let (ht, hs) = (it.map(|(_, h)| h), is.map(|(_, h)| h));
         // The declarations of the two heads, for their unfolding.
         let (dt, ds) = (it.map(|(d, _)| d), is.map(|(d, _)| d));
-        if !past.is_empty() && self.met_past(*t_n, *s_n, past)? {
-            return Ok(Status::Equal);
-        }
         match (ht, hs) {
             (None, None) => return Ok(Status::Unknown),
             (Some(_), None) => {
@@ -1031,22 +908,18 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 }
             }
-            (Some(_), Some(hs)) if wait == Wait::Left => {
+            (Some(_), Some(_)) if wait == Wait::Left => {
                 // spec 014 FR34: the left side's `Nat` operation waits for the right side.
-                self.remember(past, true, *s_n, hs);
                 *s_n = self.unfold_whnf_core(*s_n, ds)?;
             }
-            (Some(ht), Some(_)) if wait == Wait::Right => {
-                self.remember(past, false, *t_n, ht);
+            (Some(_), Some(_)) if wait == Wait::Right => {
                 *t_n = self.unfold_whnf_core(*t_n, dt)?;
             }
             (Some(ht), Some(hs)) => {
-                let c = fair(compare_hints(ht, hs), streak);
+                let c = compare_hints(ht, hs);
                 if c < 0 {
-                    self.remember(past, false, *t_n, ht);
                     *t_n = self.unfold_whnf_core(*t_n, dt)?;
                 } else if c > 0 {
-                    self.remember(past, true, *s_n, hs);
                     *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 } else {
                     // Lean compares the arguments of a common head first only for regular
@@ -1083,10 +956,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                             self.log(super::region::Undo::DeqFail(key));
                         }
                     }
-                    // Both sides unfold, both remembered (spec 014 FR35): one may land on the
-                    // other's earlier form (`uPtArrs[0]!` on `permArrs[0]!`).
-                    self.remember(past, false, *t_n, ht);
-                    self.remember(past, true, *s_n, hs);
                     *t_n = self.unfold_whnf_core(*t_n, dt)?;
                     *s_n = self.unfold_whnf_core(*s_n, ds)?;
                 }
@@ -1127,8 +996,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
     /// Lazy delta on `t_n` and `s_n`; `sides`: what the caller found of their heads ([`Sides`]).
     fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V, mut sides: Sides<'a>) -> R<Option<bool>> {
-        let mut past = Past::new();
-        let mut streak = 0i32;
         // The side FR34 last left unevaluated, once FR42 evaluated it.
         let mut checked = V::NONE;
         loop {
@@ -1199,7 +1066,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
-            match self.lazy_delta_step(t_n, s_n, &mut past, wait, &mut streak, &mut sides)? {
+            match self.lazy_delta_step(t_n, s_n, wait, &mut sides)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
                 Status::Equal => return Ok(Some(true)),
@@ -1210,18 +1077,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `lazy_delta_proj_reduction`: `t.i =?= s.i` by unfolding the structures lazily.
     fn lazy_delta_proj(&mut self, mut t_n: V, mut s_n: V, sname: NameId, idx: u32) -> R<bool> {
-        let mut past = Past::new();
-        let mut streak = 0i32;
         let mut sides = Sides::new();
         loop {
-            match self.lazy_delta_step(
-                &mut t_n,
-                &mut s_n,
-                &mut past,
-                Wait::Neither,
-                &mut streak,
-                &mut sides,
-            )? {
+            match self.lazy_delta_step(&mut t_n, &mut s_n, Wait::Neither, &mut sides)? {
                 Status::Continue => {}
                 Status::Equal => return Ok(true),
                 Status::Unknown | Status::Diff => {
@@ -1660,28 +1518,6 @@ mod tests {
         assert_eq!(w.def_eq_sum_offset(tm, sm).expect("no failure"), None);
     }
 
-    /// spec 014 FR33: a side that reaches the very form the other side unfolded through settles
-    /// the comparison, and an abbreviation's application is remembered as a regular
-    /// definition's is.
-    #[test]
-    fn a_side_meeting_the_other_s_past_form_is_equal() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let x = w.mk_nat_small(7);
-        let p = w.mk_app(w.w.nat_succ, x);
-        let mut past = super::Past::new();
-        w.remember(
-            &mut past,
-            true,
-            p,
-            slean_term::decl::ReducibilityHints::Abbrev,
-        );
-        assert_eq!(past.len(), 1, "an abbreviation's application is remembered");
-        let other = w.mk_nat_small(9);
-        assert!(w.met_past(p, other, &past).expect("no error"));
-    }
-
     /// spec 014 FR38: the arguments of a shallow regular head are compared on a budget, a deep
     /// one's in full.
     #[test]
@@ -1692,27 +1528,6 @@ mod tests {
         assert!(!super::args_on_budget(Regular(13)), "List.utf8Encode");
         assert!(!super::args_on_budget(Abbrev));
         assert!(!super::args_on_budget(Opaque));
-    }
-
-    /// spec 014 FR36: after sixteen unfoldings of one side in a row the other side takes a step,
-    /// either way; a step of both sides ends the run.
-    #[test]
-    fn a_side_unfolded_sixteen_times_in_a_row_lets_the_other_step() {
-        let mut s = 0;
-        for _ in 0..16 {
-            assert_eq!(super::fair(-1, &mut s), -1);
-        }
-        assert_eq!(super::fair(-1, &mut s), 1, "the right side steps");
-        assert_eq!(s, 0);
-        assert_eq!(super::fair(-1, &mut s), -1);
-        let mut s = 0;
-        for _ in 0..16 {
-            assert_eq!(super::fair(1, &mut s), 1);
-        }
-        assert_eq!(super::fair(1, &mut s), -1, "the left side steps");
-        let mut s = 5;
-        assert_eq!(super::fair(0, &mut s), 0);
-        assert_eq!(s, 0, "a step of both sides ends the run");
     }
 
     /// spec 014 FR35: same-head arguments compare last to first (Lean's `is_def_eq_args`), and a
@@ -1743,29 +1558,6 @@ mod tests {
             "the other side cannot unfold: evaluate"
         );
         assert_eq!(nat_wait(false, false, true, true), Wait::Neither);
-    }
-
-    /// spec 014 FR33: each side's forms are remembered apart: a side that filled its own room
-    /// leaves the other side's, whose first form is still met.
-    #[test]
-    fn a_side_s_forms_do_not_take_the_other_side_s_room() {
-        let store = slean_term::Store::new().freeze();
-        let env = crate::build_env(&store, &[]).expect("an empty environment");
-        let mut w: Vk<'_> = Vk::new(&store, &env);
-        let mut past = super::Past::new();
-        let hint = slean_term::decl::ReducibilityHints::Regular(1);
-        for i in 0..super::PAST as u64 + 2 {
-            let x = w.mk_nat_small(10 + i);
-            let r = w.mk_app(w.w.nat_succ, x);
-            w.remember(&mut past, true, r, hint);
-        }
-        assert_eq!(past.len(), super::PAST, "the right side's room is full");
-        let x = w.mk_nat_small(1);
-        let l = w.mk_app(w.w.nat_succ, x);
-        w.remember(&mut past, false, l, hint);
-        assert_eq!(past.len(), super::PAST + 1, "the left side's form is kept");
-        let other = w.mk_nat_small(9);
-        assert!(w.met_past(other, l, &past).expect("no error"));
     }
 
     /// spec 014 FR83: `f (fun y => x)` with `x := c` and `f (fun y => c)` are one term to Lean's
