@@ -45,6 +45,7 @@ mod server_file_worker_fast_report;
 mod server_references;
 mod server_snapshot_rpc_protocol;
 mod server_snapshot_rpc_store;
+mod server_tagged_text;
 mod server_watchdog;
 mod session;
 mod sym_bv_decide_external_in_process;

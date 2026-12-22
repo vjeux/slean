@@ -110,12 +110,8 @@ fn int(i: &Int) -> i128 {
 }
 
 /// `Int.toNat`.
-fn to_nat(i: i128) -> u64 {
-    if i <= 0 {
-        0
-    } else {
-        i.min(u64::MAX as i128) as u64
-    }
+fn to_nat(i: i128) -> usize {
+    usize::try_from(i.max(0)).unwrap_or(usize::MAX)
 }
 
 /// `SpaceResult`.
@@ -168,7 +164,7 @@ fn space_upto_line(f: &Format, flatten: bool, m: i128, w: u64) -> SpaceResult {
                     SpaceResult::default()
                 } else if (w as i128) < m {
                     SpaceResult {
-                        space: to_nat(m - w as i128),
+                        space: to_nat(m - w as i128) as u64,
                         ..Default::default()
                     }
                 } else {
@@ -222,11 +218,13 @@ fn merge(w: u64, r1: SpaceResult, r2: impl FnOnce(u64) -> SpaceResult) -> SpaceR
     }
 }
 
-/// `WorkItem` (its `activeTags` only matter to a monad with tags; `pretty`'s ignores them).
+/// `WorkItem`.
 #[derive(Clone)]
 struct Item {
     f: Format,
     indent: i128,
+    /// `activeTags`: how many tags end after this item.
+    tags: usize,
 }
 
 /// `FlattenAllowability`.
@@ -298,27 +296,63 @@ fn push_group(flb: FlattenBehavior, items: Vec<Item>, gs: &mut Vec<Group>, w: u6
     });
 }
 
+/// What a rendering emits, a `MonadPrettyFormat` instance over a state of Rust's own: `pretty` keeps
+/// the text, `Lean.Widget.TaggedText.prettyTagged` the tagged regions too.
+pub trait Output {
+    /// `pushOutput s`.
+    fn push_output(&mut self, s: &str);
+    /// `pushNewline indent`.
+    fn push_newline(&mut self, indent: usize);
+    /// `currColumn`.
+    fn column(&self) -> u64;
+    /// `startTag tag`.
+    fn start_tag(&mut self, tag: &Nat);
+    /// `endTags count`.
+    fn end_tags(&mut self, count: usize);
+}
+
 /// `pretty`'s `State` and its `MonadPrettyFormat` instance.
 struct State {
     out: String,
     column: u64,
 }
 
-impl State {
+impl Output for State {
     fn push_output(&mut self, s: &str) {
         self.out.push_str(s);
         self.column += s.chars().count() as u64;
     }
 
-    fn push_newline(&mut self, indent: u64) {
+    fn push_newline(&mut self, indent: usize) {
         self.out.push('\n');
-        self.out.extend(std::iter::repeat_n(' ', indent as usize));
-        self.column = indent;
+        self.out.extend(std::iter::repeat_n(' ', indent));
+        self.column = indent as u64;
     }
+
+    fn column(&self) -> u64 {
+        self.column
+    }
+
+    fn start_tag(&mut self, _tag: &Nat) {}
+
+    fn end_tags(&mut self, _count: usize) {}
+}
+
+/// `prettyM f w indent` in the monad of `st`.
+pub fn render(f: Format, w: &Nat, indent: &Nat, st: &mut impl Output) {
+    let w = w.to_u64().unwrap_or(u64::MAX);
+    let indent = indent.to_u64().map_or(i128::from(i64::MAX), i128::from);
+    let item = Item { f, indent, tags: 0 };
+    let group = Group {
+        fla: Fla::Disallow,
+        flb: FlattenBehavior::AllOrNone,
+        items: vec![item],
+    };
+    be(w, vec![group], st);
 }
 
 /// `be w gs`.
-fn be(w: u64, mut gs: Vec<Group>, st: &mut State) {
+fn be(w: u64, mut gs: Vec<Group>, st: &mut impl Output) {
     loop {
         let Some(top) = gs.last_mut() else {
             return;
@@ -328,40 +362,42 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut State) {
             continue;
         };
         let (fla, flb) = (top.fla, top.flb);
+        // `{ i with f }`
+        let with = |f: &Format| Item { f: f.clone(), ..i };
         match i.f.view() {
-            FormatView::Nil => {}
-            FormatView::Tag { a1, .. } => top.items.push(Item {
-                f: a1.clone(),
-                indent: i.indent,
-            }),
-            FormatView::Append { a0, a1 } => {
+            FormatView::Nil => st.end_tags(i.tags),
+            FormatView::Tag { a0, a1 } => {
+                st.start_tag(a0);
                 top.items.push(Item {
-                    f: a1.clone(),
-                    indent: i.indent,
+                    tags: i.tags + 1,
+                    ..with(a1)
                 });
+            }
+            FormatView::Append { a0, a1 } => {
+                top.items.push(with(a1));
                 top.items.push(Item {
-                    f: a0.clone(),
-                    indent: i.indent,
+                    tags: 0,
+                    ..with(a0)
                 });
             }
             FormatView::Nest { indent, f } => top.items.push(Item {
-                f: f.clone(),
                 indent: i.indent + int(indent),
+                ..with(f)
             }),
             FormatView::Text { a0 } => {
                 let s = a0.as_str();
                 match s.find('\n') {
-                    None => st.push_output(s),
+                    None => {
+                        st.push_output(s);
+                        st.end_tags(i.tags);
+                    }
                     Some(p) => {
                         st.push_output(&s[..p]);
                         st.push_newline(to_nat(i.indent));
-                        top.items.push(Item {
-                            f: text(&s[p + 1..]),
-                            indent: i.indent,
-                        });
+                        top.items.push(with(&text(&s[p + 1..])));
                         if fla != Fla::Disallow {
                             let g = gs.pop().expect("the current group");
-                            push_group(flb, g.items, &mut gs, w, st.column);
+                            push_group(flb, g.items, &mut gs, w, st.column());
                         }
                     }
                 }
@@ -373,6 +409,7 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut State) {
                     } else {
                         st.push_newline(to_nat(i.indent));
                     }
+                    st.end_tags(i.tags);
                 }
                 FlattenBehavior::Fill => {
                     let g = gs.pop().expect("the current group");
@@ -384,10 +421,11 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut State) {
                             &items,
                             &gs,
                             w.saturating_sub(1),
-                            st.column,
+                            st.column(),
                         );
                         if trial.should_flatten() {
                             st.push_output(" ");
+                            st.end_tags(i.tags);
                             gs.push(Group {
                                 fla: trial,
                                 flb: FlattenBehavior::Fill,
@@ -398,29 +436,27 @@ fn be(w: u64, mut gs: Vec<Group>, st: &mut State) {
                     }
                     // `breakHere`
                     st.push_newline(to_nat(i.indent));
-                    push_group(FlattenBehavior::Fill, items, &mut gs, w, st.column);
+                    st.end_tags(i.tags);
+                    push_group(FlattenBehavior::Fill, items, &mut gs, w, st.column());
                 }
             },
             FormatView::Align { force } => {
                 if !(fla.should_flatten() && !force) {
-                    let k = st.column;
+                    let k = st.column();
                     if (k as i128) < i.indent {
-                        let n = to_nat(i.indent - k as i128);
-                        st.push_output(&" ".repeat(n as usize));
+                        st.push_output(&" ".repeat(to_nat(i.indent - k as i128)));
                     } else {
                         st.push_newline(to_nat(i.indent));
                     }
                 }
+                st.end_tags(i.tags);
             }
             FormatView::Group { a0, behavior } => {
-                let item = Item {
-                    f: a0.clone(),
-                    indent: i.indent,
-                };
+                let item = with(a0);
                 if fla.should_flatten() {
                     top.items.push(item);
                 } else {
-                    push_group(behavior, vec![item], &mut gs, w, st.column);
+                    push_group(behavior, vec![item], &mut gs, w, st.column());
                 }
             }
             _ => {}
@@ -449,21 +485,11 @@ fn push_group_fla(flb: FlattenBehavior, items: &[Item], gs: &[Group], w: u64, k:
 /// starting at `column`, each new line indented by `indent`.
 #[lean_obj::lean_export("Std.Format.pretty", boxed)]
 pub fn pretty(f: Format, width: &Nat, indent: Nat, column: Nat) -> LString {
-    let w = width.to_u64().unwrap_or(u64::MAX);
     let mut st = State {
         out: String::new(),
         column: column.to_u64().unwrap_or(u64::MAX),
     };
-    let indent = indent.to_u64().map_or(i128::from(i64::MAX), i128::from);
-    be(
-        w,
-        vec![Group {
-            fla: Fla::Disallow,
-            flb: FlattenBehavior::AllOrNone,
-            items: vec![Item { f, indent }],
-        }],
-        &mut st,
-    );
+    render(f, width, &indent, &mut st);
     LString::new(&st.out)
 }
 

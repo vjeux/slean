@@ -3,7 +3,8 @@
 //! - an editor's session with the language server (`lean --server`): `initialize`, `didOpen`
 //!   and its diagnostics, three proof edits (`didChange`) and theirs, `hover`, `definition`,
 //!   `completion`, a cancelled request, `didClose`, `shutdown` and `exit`, every answer checked,
-//!   and the file worker's peak resident memory bounded;
+//!   and the file worker's peak resident memory bounded, and what a file with two long messages
+//!   adds to it (spec 042 FR10);
 //! - the proof-term cache in the language server and the REPL (spec 017 FR48): a file whose proofs
 //!   a batch build stored opens with them served from the cache, and its diagnostics, a goal and a
 //!   hover inside those proofs are the uncached session's; the REPL serves the same theorems, and
@@ -398,6 +399,51 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
             return Err("the file worker may map transparent huge pages".into());
         }
         Ok(format!("peak RSS {mib} MiB (at most {max_rss_mib})"))
+    });
+    // spec 042 FR10: messages of many thousand pieces, each whole and at the cost of its text (every
+    // piece copied the text before it: these two added 4.4 GiB).
+    step(&mut steps, "lsp: long messages", || {
+        let numbers = |range: std::ops::Range<u32>| {
+            let all: Vec<String> = range.map(|n| n.to_string()).collect();
+            all.join(",")
+        };
+        let text = format!(
+            "#eval List.range 20000\nset_option trace.compiler.ir.result true in\n\
+             def table : Array Nat := #[{}]\n",
+            numbers(1..1001)
+        );
+        let uri = format!("file://{}", dir.join("Long.lean").display());
+        let (_, before, _) = lsp.worker_memory();
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+        )?;
+        let d = wait_version(&mut lsp, &uri, 1, timeout, &mut Vec::new())?;
+        let (_, after, _) = lsp.worker_memory();
+        lsp.notify(
+            "textDocument/didClose",
+            json!({"textDocument": {"uri": uri}}),
+        )?;
+        let message = |line: u64| {
+            let all = d.as_array().into_iter().flatten();
+            let mut on_line = all.filter(|x| x["range"]["start"]["line"] == line);
+            let m = on_line.next().and_then(|x| x["message"].as_str());
+            m.unwrap_or_default().split_whitespace().collect::<String>()
+        };
+        if message(0) != format!("[{}]", numbers(0..20000)) {
+            return Err(format!("not the list's 20,000 numbers: {}", message(0)));
+        }
+        let ir = message(2);
+        if !ir.starts_with("[Compiler.IR][result]deftable") || ir.len() < 40_000 {
+            return Err(format!("not the trace of `table`'s compiled code: {ir}"));
+        }
+        let more = after.saturating_sub(before) / 1024;
+        if more > 256 {
+            return Err(format!("the messages took {more} MiB, over 256 MiB"));
+        }
+        Ok(format!(
+            "both whole, {more} MiB more at the peak (at most 256)"
+        ))
     });
     // spec 044 FR10: a new import makes the worker exit from a task, its main thread waiting for
     // the next message; the language server starts another for the new header. Red first: "timed
