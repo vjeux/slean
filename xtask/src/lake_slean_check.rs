@@ -7900,6 +7900,10 @@ fn lakes_entries(
 ///   setting, slean writes nothing there.
 /// - Another build of slean (a copy with another build id) builds a module this one cached, and
 ///   this one restores it.
+/// - Entries under Lake's names that are none ([`entries_that_are_none`]): slean leaves them as they are,
+///   and builds with the cache it leaves are right: slean's, every file of the cache of one time (a
+///   cache unpacked from an archive), stock Lake's, and slean's again.
+/// - Both at once in one cache, each in its own copy, edited to and fro and built from nothing.
 ///
 /// What is wrong. Red first: slean recorded a module it holds as a `.slean` under Lake's own name
 /// for its outputs, without a C file; stock Lake took that for a module whose code generation is
@@ -8000,6 +8004,88 @@ fn entries_of_their_builds(
             }
         }
     }
+    let none = scratch.join("none");
+    let _ = std::fs::remove_dir_all(&none);
+    let mut said = Vec::new();
+    for (side, root) in [("stock", REFERENCE), ("slean", sysroot)] {
+        sources(&none.join(side), 1)?;
+        said.push(entries_that_are_none(&none.join(side), lake, root)?);
+    }
+    for (i, (a, b)) in said[0].iter().zip(&said[1]).enumerate() {
+        if a != b || (i % 2 == 0) != a.iter().any(|l| l.contains("have issues")) {
+            wrong.push(format!(
+                "entries under Lake's names that are none, build {}: slean {b:#?}\nstock Lake {a:#?}",
+                i + 1
+            ));
+        }
+    }
+    let (d, cache) = (none.join("slean"), none.join("slean/cache"));
+    let lakes = |path: &str| path.starts_with("outputs") && !path.contains(".slean-");
+    let unpacked = std::time::SystemTime::now();
+    for (path, bytes) in tree_bytes(&cache) {
+        if lakes(&path) && bytes != b"\"bogus\"\n" {
+            wrong.push(format!(
+                "slean changed {path}, an entry under a name of Lake's"
+            ));
+        }
+        std::fs::File::open(cache.join(&path))
+            .and_then(|f| f.set_modified(unpacked))
+            .map_err(|e| format!("{path}: {e}"))?;
+    }
+    let cache = cache.to_string_lossy().into_owned();
+    let build = |d: &Path, n: u32, cache: &str, side: &str, root| -> Result<(), String> {
+        sources(d, n)?;
+        let _ = std::fs::remove_dir_all(d.join(".lake/build"));
+        let env = [
+            root,
+            ("LAKE_CACHE_DIR", cache),
+            ("LAKE_ARTIFACT_CACHE", "true"),
+        ];
+        let o = run_in(d, lake, &["build"], &env)?;
+        let said = says(d);
+        if o.code != 0 || said != format!("{}\n", n + 2) {
+            return Err(format!(
+                "{side}'s build of version {n}: exit {}, its program says {said:?}\n{}{}",
+                o.code, o.out, o.err
+            ));
+        }
+        Ok(())
+    };
+    for (side, root) in [
+        ("slean", sysroot),
+        ("stock Lake", REFERENCE),
+        ("slean", sysroot),
+    ] {
+        if let Err(e) = build(&d, 1, &cache, side, root) {
+            wrong.push(format!(
+                "after entries under Lake's names that are none, {e}"
+            ));
+        }
+    }
+    let both = scratch.join("both-at-once");
+    let _ = std::fs::remove_dir_all(&both);
+    let cache = both.join("cache").to_string_lossy().into_owned();
+    let (build, cache, both) = (&build, cache.as_str(), &both);
+    std::thread::scope(|s| {
+        let sides = [
+            ("stock Lake", "stock", REFERENCE),
+            ("slean", "slean", sysroot),
+        ];
+        for side in sides.map(|(side, dir, root)| {
+            s.spawn(move || {
+                [1, 2, 3, 1, 2, 3].map(|n| build(&both.join(dir), n, cache, side, root))
+            })
+        }) {
+            for e in side
+                .join()
+                .expect("a side's builds")
+                .into_iter()
+                .filter_map(Result::err)
+            {
+                wrong.push(format!("both at once in one cache, {e}"));
+            }
+        }
+    });
     // (The build id of another build: only a Linux program is made one, by its bytes.)
     #[cfg(target_os = "linux")]
     {
@@ -8036,6 +8122,58 @@ fn entries_of_their_builds(
         }
     }
     Ok(wrong)
+}
+
+/// Step 98, the entries under Lake's names that are none (no JSON; JSON that is no output): the project
+/// `d`, built with its artifact cache on, is built again from nothing with each kind in place of every
+/// entry, and once more after that. What each build's log says of each job: whether it ran it, and
+/// whether an entry had issues; its exit code first. (But not of an object: the ones slean compiles from
+/// a module's IR are not in the cache.) Red first: slean read its own entry where Lake's had to be
+/// reported, and said nothing.
+fn entries_that_are_none(
+    d: &Path,
+    lake: &Path,
+    root: (&str, &str),
+) -> Result<Vec<Vec<String>>, String> {
+    let cache = d.join("cache");
+    let env = [
+        root,
+        ("LAKE_CACHE_DIR", &*cache.to_string_lossy()),
+        ("LAKE_ARTIFACT_CACHE", "true"),
+    ];
+    let build = || -> Result<Vec<String>, String> {
+        let _ = std::fs::remove_dir_all(d.join(".lake/build"));
+        let o = run_in(d, lake, &["build", "-v"], &env)?;
+        let mut jobs = Vec::new();
+        for l in o.out.lines() {
+            if let Some((_, job)) = l.split_once("] ").filter(|_| !l.starts_with("trace: ")) {
+                jobs.push(job.split(" (").next().unwrap_or_default().to_string());
+            } else if let (Some((_, what)), Some(job)) = (
+                l.split_once("found in package artifact cache"),
+                jobs.last_mut(),
+            ) {
+                job.push_str(what);
+            }
+        }
+        jobs.retain(|j| !j.contains(":c.o"));
+        jobs.sort();
+        jobs.insert(0, format!("exit {}", o.code));
+        Ok(jobs)
+    };
+    build()?;
+    let mut said = Vec::new();
+    for none in ["bogus\n", "\"bogus\"\n"] {
+        for (path, _) in tree_bytes(&cache) {
+            let entry = cache.join(&path);
+            let name = entry.file_name().unwrap_or_default().to_string_lossy();
+            if let (true, Some((input, _))) = (path.starts_with("outputs"), name.split_once('.')) {
+                write(&entry.with_file_name(format!("{input}.json")), none)?;
+            }
+        }
+        said.push(build()?);
+        said.push(build()?);
+    }
+    Ok(said)
 }
 
 /// Step 99 (spec 017 DEC-12): stock Lake and slean build one project by turns, and its text goes

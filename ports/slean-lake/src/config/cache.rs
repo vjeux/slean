@@ -58,6 +58,23 @@ pub(crate) fn own_outputs_file(cache: Obj, scope: LString, input_hash: u64) -> F
     path(join(&dir, &format!("{}.slean-{build}.json", hash.as_str())))
 }
 
+/// The entry this build reads for `input_hash`: of stock Lake's ([`outputs_file`]) and its own
+/// ([`own_outputs_file`]) the one written last, which is what the one file would hold that Lake keeps for
+/// both, and whether that is its own. Its own where there is neither.
+pub(crate) fn last_entry(cache: &Obj, scope: &LString, input_hash: u64) -> (FilePath, bool) {
+    let written = |f: &FilePath| {
+        let md = crate::plan::obs::metadata(f.to_string().as_str()).ok()?;
+        md.modified().ok()
+    };
+    let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
+    let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);
+    if written(&lakes).is_some_and(|l| written(&own).is_none_or(|o| l > o)) {
+        (lakes, false)
+    } else {
+        (own, true)
+    }
+}
+
 /// `Lake.Cache.revisionDir`: `dir / "revisions"`.
 #[lean_obj::lean_export("Lake.Cache.revisionDir")]
 pub fn revision_dir(cache: Obj) -> FilePath {
@@ -392,17 +409,12 @@ pub fn write_outputs_core(
     }
 }
 
-/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file: this
-/// build's own entry ([`own_outputs_file`]), else stock Lake's.
+/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output ([`last_entry`]), nothing without a
+/// file.
 #[lean_obj::lean_export("Lake.Cache.readOutputs?", world, boxed)]
 pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> Obj {
     let mut log = ELog::of(log);
-    let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);
-    let file = if slean_init::system::init::system::io::path_exists(&own) {
-        own
-    } else {
-        outputs_file(cache, scope, input_hash)
-    };
+    let (file, _) = last_entry(&cache, &scope, input_hash);
     let ps = file.to_string().as_str().to_string();
     let r: Result<Obj, LogFailed> = match slean_init::system::init::system::io::read_file(&file) {
         Ok(contents) => {
