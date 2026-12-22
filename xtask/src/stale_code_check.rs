@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
-pub const USAGE: &str = "  stale-code-check [--slean BIN]
+pub const USAGE: &str = "  stale-code-check [--slean BIN] [--only TEXT]
       After an edit of a module, no process runs code compiled from its old version (spec 015
       FR73). Loops compiled just in time call a function and read a constant of a module two imports
       below theirs, and call one of the module between that calls the function; the function and the
@@ -27,15 +27,19 @@ pub const USAGE: &str = "  stale-code-check [--slean BIN]
       the edit is of bodies that no importer sees; the modules built as `.slean` files, and as
       `.olean` ones (`SLEAN_PACK=0`). Then many versions of the module, one after the other, through
       one `repl`; and in one `repl`, a function named as one of Lean's that its importers do not
-      import, after commands that ran Lean's. BIN is a slean toolchain's lean (default
-      target/slean-toolchain/bin/lean).
+      import, after commands that ran Lean's. Then a `repl` and a `lean --server` that loaded the
+      package's ahead-of-time library and stay open while it is linked again after each edit: what
+      imports the modules then runs them as they are built, and what imported them before the edit
+      runs what it imported. --only runs the cases whose name holds TEXT. BIN is a slean toolchain's
+      lean (default target/slean-toolchain/bin/lean).
 ";
 
 /// The loop's iterations: past the just-in-time compiler's thresholds.
 const N: usize = 200_000;
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["slean"])?;
+    let args = Args::parse(args, &["slean", "only"])?;
+    let only = args.value("only").unwrap_or_default();
     let toolchain = match args.value("slean") {
         Some(lean) => std::fs::canonicalize(lean)
             .map_err(|e| format!("{lean}: {e}"))?
@@ -53,6 +57,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         ("lean", runs as Case),
         ("repl", repl as Case),
         ("editor", editor as Case),
+        ("repl with the package's library", repl_with_library as Case),
+        (
+            "editor with the package's library",
+            editor_with_library as Case,
+        ),
         ("many versions", versions as Case),
         (
             "another module's function of the same name",
@@ -67,6 +76,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
                 if modules { "module files" } else { "files" },
                 if packs { ".slean" } else { ".olean" }
             );
+            if !what.contains(only) {
+                continue;
+            }
             // A socket's path holds at most 107 bytes.
             let runtime =
                 std::env::temp_dir().join(format!("slean-stale-{}-{k}{c}", std::process::id()));
@@ -299,6 +311,53 @@ impl Workspace {
     }
 }
 
+/// The package's ahead-of-time library (spec 015 FR8), held as it is: `lake` starts no update of it
+/// while its lock is ours (spec 015 FR37).
+struct Library<'a> {
+    w: &'a Workspace,
+    lock: std::fs::File,
+}
+
+impl Library<'_> {
+    fn hold(w: &Workspace) -> Result<Library<'_>, String> {
+        let dir = w.dir.join("slean/.lake/build/slean");
+        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let lock = std::fs::File::create(dir.join("aot.lock")).map_err(|e| e.to_string())?;
+        lock.lock().map_err(|e| e.to_string())?;
+        Ok(Library { w, lock })
+    }
+
+    /// Links it for the modules as they are built.
+    fn link(&self) -> Result<(), String> {
+        self.lock.unlock().map_err(|e| e.to_string())?;
+        let r = (self.w).run(true, "lean", &["build", "--aot-update", "0", "-d", "."])?;
+        self.lock.lock().map_err(|e| e.to_string())?;
+        match r {
+            (0, _) => Ok(()),
+            (code, out) => Err(format!("the library's link: exit {code}\n{out}")),
+        }
+    }
+
+    /// The file the processes given [`Library::env`] say in which libraries they loaded.
+    fn log(&self) -> PathBuf {
+        self.w.dir.join("aot.log")
+    }
+
+    fn env(&self) -> (String, String) {
+        ("SLEAN_LOG".into(), format!("aot={}", self.log().display()))
+    }
+
+    /// An error unless a process loaded it.
+    fn loaded(&self) -> Result<(), String> {
+        let log = std::fs::read_to_string(self.log()).unwrap_or_default();
+        if log.contains("slean: loaded ") {
+            Ok(())
+        } else {
+            Err(format!("no process loaded the package's library\n{log}"))
+        }
+    }
+}
+
 /// The loops' values with the step `s`, as `#eval` prints them.
 fn values(s: usize) -> String {
     format!("({0}, {0}, {0})", s * N)
@@ -344,9 +403,10 @@ struct Repl {
 }
 
 impl Repl {
-    fn start(w: &Workspace) -> Result<Repl, String> {
+    fn start(w: &Workspace, env: &[(String, String)]) -> Result<Repl, String> {
         let mut child = w
             .command(true, "repl")
+            .envs(env.iter().cloned())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -366,7 +426,12 @@ impl Repl {
     fn ask(&mut self, w: &Workspace, file: &str) -> Result<String, String> {
         let p = w.dir.join("slean").join(file);
         let cmd = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-        write!(self.input, "{}\n\n", json!({ "cmd": cmd }))
+        self.command(&json!({ "cmd": cmd })).map(|(said, _)| said)
+    }
+
+    /// The messages of the command `cmd`, and the environment it leaves.
+    fn command(&mut self, cmd: &serde_json::Value) -> Result<(String, u64), String> {
+        write!(self.input, "{cmd}\n\n")
             .and_then(|()| self.input.flush())
             .map_err(|e| format!("repl: {e}"))?;
         // An answer ends with an empty line.
@@ -375,7 +440,7 @@ impl Repl {
             let mut line = String::new();
             let n = self.output.read_line(&mut line);
             if n.map_err(|e| e.to_string())? == 0 {
-                return Err(format!("{file}: the repl ended: {answer}"));
+                return Err(format!("{cmd}: the repl ended: {answer}"));
             }
             if line.trim().is_empty() && !answer.is_empty() {
                 break;
@@ -385,10 +450,11 @@ impl Repl {
         let v: serde_json::Value =
             serde_json::from_str(&answer).map_err(|e| format!("{e}: {answer}"))?;
         let messages = v["messages"].as_array().into_iter().flatten();
-        Ok(messages
+        let said = messages
             .filter_map(|m| m["data"].as_str())
             .map(|m| format!("{m}\n"))
-            .collect())
+            .collect();
+        Ok((said, v["env"].as_u64().unwrap_or(0)))
     }
 }
 
@@ -402,7 +468,7 @@ impl Drop for Repl {
 /// Commands of one `repl` process.
 fn repl(w: &Workspace) -> Result<(), String> {
     w.build(1)?;
-    let mut repl = Repl::start(w)?;
+    let mut repl = Repl::start(w, &[])?;
     for s in 1..=3 {
         if s > 1 {
             w.build(s)?;
@@ -422,11 +488,65 @@ fn repl(w: &Workspace) -> Result<(), String> {
     Ok(())
 }
 
+/// Commands of one `repl` that loaded the package's library, before and after the library is linked
+/// again for each edit: a command that imports the modules runs them as they are built, and one in an
+/// environment of an earlier command runs what that one imported, functions it had not run included.
+fn repl_with_library(w: &Workspace) -> Result<(), String> {
+    let library = Library::hold(w)?;
+    w.build(1)?;
+    library.link()?;
+    let mut repl = Repl::start(w, &[library.env()])?;
+    // The environments of the first command after each build.
+    let mut envs: Vec<(usize, u64)> = Vec::new();
+    for s in 1..=4 {
+        if s > 1 {
+            w.build(s)?;
+        }
+        for linked in [false, true] {
+            if linked {
+                library.link()?;
+            }
+            let at = format!(
+                "g adds {s}, the library {}",
+                if linked { "linked" } else { "old" }
+            );
+            let text = format!("import Stale.X\n#eval (h {N} 0, hc {N} 0, hn {N} 0)\n");
+            let (said, env) = repl.command(&json!({ "cmd": text }))?;
+            if said.trim() != values(s) {
+                return Err(format!("{at}: {said}\nnot {}", values(s)));
+            }
+            library.loaded()?;
+            envs.push((s, env));
+            for &(then, env) in &envs {
+                let text =
+                    format!("#eval (h {N} 0, hc {N} 0, hn {N} 0)\n#eval (gn {then}, g {then})\n");
+                let (said, _) = repl.command(&json!({ "cmd": text, "env": env }))?;
+                let want = format!("{}\n({1}, {1})", values(then), 2 * then);
+                if said.trim() != want {
+                    return Err(format!("{at}, where it added {then}: {said}\nnot {want}"));
+                }
+                // The value of each version, claimed of this one.
+                for claimed in 1..=s {
+                    let text = format!("example : h {N} 0 = {} := by native_decide\n", claimed * N);
+                    let (said, _) = repl.command(&json!({ "cmd": text, "env": env }))?;
+                    if said.contains(REJECTED) != (claimed != then) {
+                        return Err(format!(
+                            "{at}, where it added {then}, `h {N} 0 = {}`: {said}",
+                            claimed * N
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Many versions of a module, one after the other, through one `repl`: no version's code is taken
 /// for a later one's, whose objects could be where an earlier one's were.
 fn versions(w: &Workspace) -> Result<(), String> {
     w.lake_build(true)?;
-    let mut repl = Repl::start(w)?;
+    let mut repl = Repl::start(w, &[])?;
     for s in 1..=24 {
         w.set_step(s)?;
         w.lake_build(true)?;
@@ -455,7 +575,7 @@ fn same_name(w: &Workspace) -> Result<(), String> {
         }
     }
     w.build(1)?;
-    let mut repl = Repl::start(w)?;
+    let mut repl = Repl::start(w, &[])?;
     for f in ["Theirs.lean", "Theirs.lean", "Own.lean", "Theirs.lean"] {
         let (code, want) = w.run(false, "lean", &[f])?;
         let got = repl.ask(w, f)?;
@@ -508,6 +628,86 @@ fn editor(w: &Workspace) -> Result<(), String> {
                 };
                 if !right {
                     return Err(format!("g adds {s}, {file} opened: {said}\nnot {want}"));
+                }
+            }
+        }
+        Ok(())
+    })();
+    lsp.stop();
+    r
+}
+
+/// One `lean --server` whose file workers load the package's library, before and after the library is
+/// linked again for each edit: a file opened then runs the modules as they are built, and one left
+/// open since before the edit, which first runs them now, what it imported.
+fn editor_with_library(w: &Workspace) -> Result<(), String> {
+    let library = Library::hold(w)?;
+    w.build(1)?;
+    library.link()?;
+    let root = w.dir.join("slean");
+    let bin = w.toolchain.join("bin");
+    // Its workers find no Lake (`LAKE`), and import what the search path has, as `lean` does: when
+    // Lake names the modules' files, no library loads.
+    let no_lake = ("LAKE".to_string(), "/no/lake".to_string());
+    let env = [w.env(&w.toolchain), vec![library.env(), no_lake]].concat();
+    let mut lsp = Lsp::start(&bin.join("lean"), &[], &root, &env, None)?;
+    let timeout = Duration::from_secs(120);
+    let r = (|| {
+        lsp.initialize(&root, timeout)?;
+        // The diagnostics of `text` in the file `file`, opened or (`version` > 1) changed to it.
+        let mut show = |file: &str, version: u64, text: &str| -> Result<String, String> {
+            let uri = format!("file://{}", root.join(file).display());
+            let since = Instant::now();
+            if version == 1 {
+                lsp.notify(
+                    "textDocument/didOpen",
+                    json!({ "textDocument": {
+                        "uri": uri, "languageId": "lean4", "version": version, "text": text
+                    } }),
+                )?;
+            } else {
+                lsp.notify(
+                    "textDocument/didChange",
+                    json!({
+                        "textDocument": { "uri": uri, "version": version },
+                        "contentChanges": [{ "text": text }]
+                    }),
+                )?;
+            }
+            let (_, diagnostics) = lsp.processed(&uri, version, since, timeout)?;
+            Ok(diagnostics.to_string())
+        };
+        let eval = format!("import Stale.X\n#eval (h {N} 0, hc {N} 0, hn {N} 0)\n");
+        let proof = |s: usize| format!("example : h {N} 0 = {} := by native_decide\n", s * N);
+        for s in 1..=3 {
+            if s > 1 {
+                w.build(s)?;
+            }
+            // Left open until after the next edit: it only imports, for now.
+            for then in ["old", "linked"] {
+                if then == "linked" {
+                    library.link()?;
+                }
+                show(&format!("Idle{s}{then}.lean"), 1, "import Stale.X\n")?;
+                let said = show(
+                    &format!("Now{s}{then}.lean"),
+                    1,
+                    &format!("{eval}{}", proof(1)),
+                )?;
+                if !said.contains(&values(s)) || said.contains(REJECTED) != (s > 1) {
+                    return Err(format!("g adds {s}, the library {then}: {said}"));
+                }
+                library.loaded()?;
+                if s > 1 {
+                    // What was open before this edit still has the last one's modules.
+                    let file = format!("Idle{}{then}.lean", s - 1);
+                    let said = show(&file, 2, &format!("{eval}{}", proof(s)))?;
+                    if !said.contains(&values(s - 1)) || !said.contains(REJECTED) {
+                        return Err(format!(
+                            "g adds {s}, the library {then}, in a file open since it added {}: {said}",
+                            s - 1
+                        ));
+                    }
                 }
             }
         }
