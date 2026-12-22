@@ -1277,6 +1277,14 @@ fn a_binder_entered_again_has_a_new_variable() {
     verdicts_are_lean_s("binders");
 }
 
+/// spec 014 FR85: a variable is no other binder's once it is closed: a line for each place of slean's
+/// kernel that closes one and goes on, and issue #30's proof of `False` in all its forms. Stock Lean 4.33.1
+/// to 4.37.0 print the same.
+#[test]
+fn a_closed_variable_is_no_other_binder_s() {
+    output_is_lean_s("closed_variables.lean");
+}
+
 /// spec 014 FR86: an argument's whole type is inferred before it is compared with its function's domain,
 /// as in Lean's kernel: what the argument's body reduced decides that comparison.
 #[test]
