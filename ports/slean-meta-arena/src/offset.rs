@@ -49,37 +49,12 @@ fn clean_spine_small<C: ArenaCtx>(
     (e, args)
 }
 
-/// The head of `e` as `match_expr` sees it ([`clean_spine_small`]).
-#[inline]
-fn clean_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
-    loop {
-        let n = chk.st.expr(e);
-        match n.kind() {
-            slean_term::ExprKind::App => e = n.app_fn(),
-            slean_term::ExprKind::MData => e = ExprId(n.raw_b()),
-            _ => return e,
-        }
-    }
-}
-
-/// What `match_expr`/`let_expr` look at (`meta := true`: assigned metavariables instantiated,
-/// metadata dropped): only the head matters to the match, so `e` is instantiated when its head
-/// is an assigned metavariable (the arguments are, when matched in turn).
+/// What `match_expr`/`let_expr` look at (`meta := true`): `instantiateMVarsIfMVarApp e`, then
+/// `Expr.cleanupAnnotations`.
 #[inline]
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let e = strip_mdata(chk, e);
-    if !chk.st.expr(e).has_expr_mvar() {
-        return e;
-    }
-    let h = clean_head(chk, e);
-    if chk.st.expr(h).kind() == slean_term::ExprKind::MVar {
-        crate::ensure_mvar(chk, h);
-        if chk.ctx.mctx().value(h).is_some() {
-            let e = inst(chk, e);
-            return strip_mdata(chk, e);
-        }
-    }
-    e
+    let e = crate::inst_if_mvar_app(chk, e);
+    strip_mdata(chk, e)
 }
 
 /// The head constant's name and the arguments when `e` is an application of a constant.
@@ -193,16 +168,6 @@ pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: Exp
     }
 }
 
-/// `evalNat e` (structural instance tests): none past an exponent `checkExponent` refuses.
-pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<BigUint>> {
-    let mut over = false;
-    let v = eval_nat_core(chk, e, &mut over);
-    if over {
-        return Ok(None);
-    }
-    Ok(v)
-}
-
 /// `checkExponent n`: `n` within `exponentiation.threshold` and 32 bits, else `None` and Meta's
 /// warning.
 fn check_exponent<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: &BigUint) -> Option<u32> {
@@ -225,31 +190,28 @@ fn check_shift_left<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: &BigUint) -> Optio
     k
 }
 
-/// [`eval_nat`]'s evaluation: `over` set when an exponent is refused.
-fn eval_nat_core<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    over: &mut bool,
-) -> Option<BigUint> {
-    let e = matched(chk, e);
+/// `evalNat e` (structural instance tests).
+pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
+    let e = strip_mdata(chk, e);
     match chk.st.expr_view(e) {
         ExprView::NatSmall(n) => return Some(BigUint::from(n)),
         ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),
         ExprView::Const(c, _) => {
             return (c == name(chk, "Nat.zero")).then(|| BigUint::from(0u32));
         }
-        ExprView::App(..) => {}
+        ExprView::App(..) | ExprView::MVar(_) => {}
         _ => return None,
     }
+    // `visit`: a metavariable assigned a raw literal or `Nat.zero` is none of its patterns.
+    let e = matched(chk, e);
     let s = nat_head(chk, e)?;
     let (_, a) = const_app(chk, e)?;
     let bin = |chk: &mut Checker<'_, C>,
-               over: &mut bool,
                x: ExprId,
                y: ExprId,
                op: fn(BigUint, BigUint) -> Option<BigUint>| {
-        let x = eval_nat_core(chk, x, over)?;
-        let y = eval_nat_core(chk, y, over)?;
+        let x = eval_nat(chk, x)?;
+        let y = eval_nat(chk, y)?;
         op(x, y)
     };
     let add = |x: BigUint, y: BigUint| Some(x + y);
@@ -263,18 +225,15 @@ fn eval_nat_core<C: ArenaCtx>(
         })
     };
     let rem = |x: BigUint, y: BigUint| Some(if y == BigUint::from(0u32) { x } else { x % y });
-    let pow = |chk: &mut Checker<'_, C>, over: &mut bool, b: ExprId, n: ExprId| {
-        let n = eval_nat_core(chk, n, over)?;
-        let Some(k) = check_exponent(chk, &n) else {
-            *over = true;
-            return None;
-        };
-        let b = eval_nat_core(chk, b, over)?;
+    let pow = |chk: &mut Checker<'_, C>, b: ExprId, n: ExprId| {
+        let n = eval_nat(chk, n)?;
+        // `guard (← checkExponent n)`
+        let k = check_exponent(chk, &n)?;
+        let b = eval_nat(chk, b)?;
         if b > BigUint::from(1u32)
             && k != 0
             && (b.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
         {
-            *over = true;
             return None;
         }
         Some(b.pow(k))
@@ -284,28 +243,28 @@ fn eval_nat_core<C: ArenaCtx>(
             if !is_inst(chk, "OfNat", a[2]) {
                 return None;
             }
-            eval_nat_core(chk, a[1], over)
+            eval_nat(chk, a[1])
         }
-        ("Nat.succ", 1) => Some(eval_nat_core(chk, a[0], over)? + 1u32),
-        ("Nat.add", 2) => bin(chk, over, a[0], a[1], add),
-        ("Add.add", 4) if is_inst(chk, "Add", a[1]) => bin(chk, over, a[2], a[3], add),
-        ("HAdd.hAdd", 6) if is_inst(chk, "HAdd", a[3]) => bin(chk, over, a[4], a[5], add),
-        ("Nat.sub", 2) => bin(chk, over, a[0], a[1], sub),
-        ("Sub.sub", 4) if is_inst(chk, "Sub", a[1]) => bin(chk, over, a[2], a[3], sub),
-        ("HSub.hSub", 6) if is_inst(chk, "HSub", a[3]) => bin(chk, over, a[4], a[5], sub),
-        ("Nat.mul", 2) => bin(chk, over, a[0], a[1], mul),
-        ("Mul.mul", 4) if is_inst(chk, "Mul", a[1]) => bin(chk, over, a[2], a[3], mul),
-        ("HMul.hMul", 6) if is_inst(chk, "HMul", a[3]) => bin(chk, over, a[4], a[5], mul),
-        ("Nat.div", 2) => bin(chk, over, a[0], a[1], div),
-        ("Div.div", 4) if is_inst(chk, "Div", a[1]) => bin(chk, over, a[2], a[3], div),
-        ("HDiv.hDiv", 6) if is_inst(chk, "HDiv", a[3]) => bin(chk, over, a[4], a[5], div),
-        ("Nat.mod", 2) => bin(chk, over, a[0], a[1], rem),
-        ("Mod.mod", 4) if is_inst(chk, "Mod", a[1]) => bin(chk, over, a[2], a[3], rem),
-        ("HMod.hMod", 6) if is_inst(chk, "HMod", a[3]) => bin(chk, over, a[4], a[5], rem),
-        ("Nat.pow", 2) => pow(chk, over, a[0], a[1]),
-        ("NatPow.pow", 4) if is_inst(chk, "NatPow", a[1]) => pow(chk, over, a[2], a[3]),
-        ("Pow.pow", 5) if is_inst(chk, "Pow", a[2]) => pow(chk, over, a[3], a[4]),
-        ("HPow.hPow", 6) if is_inst(chk, "HPow", a[3]) => pow(chk, over, a[4], a[5]),
+        ("Nat.succ", 1) => Some(eval_nat(chk, a[0])? + 1u32),
+        ("Nat.add", 2) => bin(chk, a[0], a[1], add),
+        ("Add.add", 4) if is_inst(chk, "Add", a[1]) => bin(chk, a[2], a[3], add),
+        ("HAdd.hAdd", 6) if is_inst(chk, "HAdd", a[3]) => bin(chk, a[4], a[5], add),
+        ("Nat.sub", 2) => bin(chk, a[0], a[1], sub),
+        ("Sub.sub", 4) if is_inst(chk, "Sub", a[1]) => bin(chk, a[2], a[3], sub),
+        ("HSub.hSub", 6) if is_inst(chk, "HSub", a[3]) => bin(chk, a[4], a[5], sub),
+        ("Nat.mul", 2) => bin(chk, a[0], a[1], mul),
+        ("Mul.mul", 4) if is_inst(chk, "Mul", a[1]) => bin(chk, a[2], a[3], mul),
+        ("HMul.hMul", 6) if is_inst(chk, "HMul", a[3]) => bin(chk, a[4], a[5], mul),
+        ("Nat.div", 2) => bin(chk, a[0], a[1], div),
+        ("Div.div", 4) if is_inst(chk, "Div", a[1]) => bin(chk, a[2], a[3], div),
+        ("HDiv.hDiv", 6) if is_inst(chk, "HDiv", a[3]) => bin(chk, a[4], a[5], div),
+        ("Nat.mod", 2) => bin(chk, a[0], a[1], rem),
+        ("Mod.mod", 4) if is_inst(chk, "Mod", a[1]) => bin(chk, a[2], a[3], rem),
+        ("HMod.hMod", 6) if is_inst(chk, "HMod", a[3]) => bin(chk, a[4], a[5], rem),
+        ("Nat.pow", 2) => pow(chk, a[0], a[1]),
+        ("NatPow.pow", 4) if is_inst(chk, "NatPow", a[1]) => pow(chk, a[2], a[3]),
+        ("Pow.pow", 5) if is_inst(chk, "Pow", a[2]) => pow(chk, a[3], a[4]),
+        ("HPow.hPow", 6) if is_inst(chk, "HPow", a[3]) => pow(chk, a[4], a[5]),
         _ => None,
     }
 }
@@ -411,12 +370,6 @@ pub(crate) fn mk_nat_lit(chk: &mut Checker<'_, impl ArenaCtx>, v: &BigUint) -> E
 }
 
 /// `mkNatAdd a b`
-/// `mkNatAdd e (toExpr k)`: `e + k` as `HAdd.hAdd` of a literal `OfNat.ofNat`.
-pub fn mk_nat_add_lit(chk: &mut Checker<'_, impl ArenaCtx>, e: ExprId, k: u64) -> ExprId {
-    let lit = mk_nat_lit(chk, &BigUint::from(k));
-    mk_nat_add(chk, e, lit)
-}
-
 fn mk_nat_add(chk: &mut Checker<'_, impl ArenaCtx>, a: ExprId, b: ExprId) -> ExprId {
     let n = name(chk, "HAdd.hAdd");
     let ls = zero_levels(chk, 3);
@@ -442,7 +395,7 @@ pub(crate) fn is_offset<C: ArenaCtx>(
         return Ok(None);
     };
     let add = |chk: &mut Checker<'_, C>, x: ExprId, y: ExprId| -> R<Option<(ExprId, BigUint)>> {
-        let Some(v) = eval_nat(chk, y)? else {
+        let Some(v) = eval_nat(chk, y) else {
             return Ok(None);
         };
         let (s, k) = get_offset(chk, x)?;
@@ -481,12 +434,35 @@ fn get_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<(ExprId, Bi
 fn mk_offset<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, k: BigUint) -> R<ExprId> {
     Ok(if k == BigUint::from(0u32) {
         e
-    } else if eval_nat(chk, e)?.is_some_and(|v| v == BigUint::from(0u32)) {
+    } else if eval_nat(chk, e).is_some_and(|v| v == BigUint::from(0u32)) {
         mk_nat_lit(chk, &k)
     } else {
         let lit = mk_nat_lit(chk, &k);
         mk_nat_add(chk, e, lit)
     })
+}
+
+/// `cleanupNatOffsetMajor e` (Lean v4.36.0's `src/Lean/Meta/WHNF.lean`): an offset `a + k`
+/// (`isOffset?`) as the application of `Nat.succ` a recursor's rule matches, `a.succ` or
+/// `(a + (k - 1)).succ`; `a` when `k` is 0, and any other term as it is.
+pub fn cleanup_nat_offset_major<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    let Some((a, k)) = is_offset(chk, e)? else {
+        return Ok(e);
+    };
+    if k == BigUint::from(0u32) {
+        return Ok(a);
+    }
+    let pred = k - 1u32;
+    let a = if pred == BigUint::from(0u32) {
+        a
+    } else {
+        let lit = mk_nat_lit(chk, &pred);
+        mk_nat_add(chk, a, lit)
+    };
+    let succ = name(chk, "Nat.succ");
+    let ls = chk.st.intern_levels(&[]);
+    let succ = chk.st.mk_const(succ, ls);
+    Ok(chk.st.mk_app(succ, a))
 }
 
 /// `isDefEqOffset s t`
@@ -543,7 +519,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
                     def_eq(chk, s2, t1)
                 }
             }
-            None => match eval_nat(chk, t)? {
+            None => match eval_nat(chk, t) {
                 Some(v2) => {
                     if v2 >= k1 {
                         let lit = mk_nat_lit(chk, &(v2 - k1));
@@ -557,7 +533,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
                 None => Ok(LB::Undef),
             },
         },
-        None => match eval_nat(chk, s)? {
+        None => match eval_nat(chk, s) {
             Some(v1) => match is_offset(chk, t)? {
                 Some((t1, k2)) => {
                     if v1 >= k2 {
@@ -569,7 +545,7 @@ pub(crate) fn is_def_eq_offset<C: ArenaCtx>(
                         Ok(LB::Undef)
                     }
                 }
-                None => match eval_nat(chk, t)? {
+                None => match eval_nat(chk, t) {
                     Some(v2) => {
                         if if_nat(chk)? {
                             Ok(LB::of(v1 == v2))

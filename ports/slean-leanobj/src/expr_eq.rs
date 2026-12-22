@@ -398,7 +398,7 @@ fn data_value_eq(a: &ObjRef, b: &ObjRef) -> bool {
 }
 
 /// C++ `kvmap == kvmap`: `list_ref` equality of `(Name × DataValue)` pairs.
-fn kvmap_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
+pub fn kvmap_eq(l1: &ObjRef, l2: &ObjRef) -> bool {
     let (mut it1, mut it2) = (l1, l2);
     while !it1.is_scalar() && !it2.is_scalar() {
         if it1.ptr_eq(it2) {
