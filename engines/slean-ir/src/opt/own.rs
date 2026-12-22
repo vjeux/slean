@@ -9,6 +9,9 @@
 
 #![forbid(unsafe_code)]
 
+mod same_loops;
+pub(super) use same_loops::{Part, State, same_loops};
+
 use std::collections::{BTreeSet, VecDeque};
 use std::fmt::Write;
 

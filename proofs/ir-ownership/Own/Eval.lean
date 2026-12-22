@@ -33,7 +33,7 @@ theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat
     (ha : H a = none) :
     ∃ F' top' α', Sat P (H.set a (some ⟨1, t, vs, nums⟩)) F' top' W [] α' e
         (p.push { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws }) ∧
-      Adv W H F (H.set a (some ⟨1, t, vs, nums⟩)) F' ∧ α' p.objs.length = .ptr a := by
+      Adv W H F (H.set a (some ⟨1, t, vs, nums⟩)) F' ∧ α' p.objs.length = .ptr a ∧ ∀ s, s < p.objs.length → α' s = α s := by
   have hl : ws.length = vs.length := hws.length
   obtain ⟨s1, a1⟩ := alloc_ok (gv' := []) (t := t) (vs := vs) (Fa := Lent (List.range ws.length) vs)
     (o := { own := 1, opened := true, masked := List.range ws.length, tag := some t, slots := slotsOf 0 ws })
@@ -46,16 +46,16 @@ theorem make_ok (h : Sat P H F top W [] α e p) {H0 ws vs a} {nums : Nat → Nat
         rw [St.len_push]
         refine VRel.refnf (H := H0) ?_ h4 _
         exact h3.push fun _ _ h => h)
-  exact ⟨_, _, _, s1, a1, by simp⟩
+  exact ⟨_, _, _, s1, a1, by simp, fun s hs => upd_ne _ _ (by omega)⟩
 
 /-- What evaluating anything but a call does, when the checker says yes. -/
 theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDeps p)
     (hq : expr sigs find p obj ex = .ok (q, w)) {r} (hr : Eval P H e ex r) :
     r ≠ .bad ∧ ∀ H' v, r = .ok H' v → (isPtr v = true → obj = true) →
-      ∃ F' top' α', Sat P H' F' top' W [] α' e q ∧ Adv W H F H' F' ∧ VRel H' α' q.objs.length w v := by
+      ∃ F' top' α', Sat P H' F' top' W [] α' e q ∧ Adv W H F H' F' ∧ VRel H' α' q.objs.length w v ∧ Grows α p α' q := by
   have same : ∀ {v}, q = p → VRel H α p.objs.length w v →
-      ∃ F' top' α', Sat P H F' top' W [] α' e q ∧ Adv W H F H F' ∧ VRel H α' q.objs.length w v := by
-    intro v e1 hv; subst e1; exact ⟨F, top, α, h, .refl .., hv⟩
+      ∃ F' top' α', Sat P H F' top' W [] α' e q ∧ Adv W H F H F' ∧ VRel H α' q.objs.length w v ∧ Grows α p α' q := by
+    intro v e1 hv; subst e1; exact ⟨F, top, α, h, .refl .., hv, .refl ..⟩
   cases hr with
   | imm =>
     simp only [expr] at hq; cases hq
@@ -66,8 +66,8 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    obtain ⟨F1, top1, α1, s1, a1, h2⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha
-    exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h2]⟩
+    obtain ⟨F1, top1, α1, s1, a1, h2, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha
+    exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h2], by simp, g1⟩
   | @reuseNew x t ys n a nums hx ha =>
     simp only [expr] at hq
     obtain ⟨ws, h1, hq⟩ := bind_ok hq
@@ -76,16 +76,16 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     rw [hx] at hw0
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    obtain ⟨F1, top1, α1, s1, a1, h3⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha
+    obtain ⟨F1, top1, α1, s1, a1, h3, g1⟩ := make_ok (nums := nums) h (args_ok h h1) (t := t) ha
     split at hq
     · split at hq
-      · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3]⟩
+      · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
       · split at hq
         · cases hq
         · rename_i hop
           obtain ⟨b, _, hb, _⟩ := h.opened_one (by simpa using hop)
           rw [← hw0.2] at hb; cases hb
-    · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3]⟩
+    · cases hq; exact ⟨F1, top1, α1, s1, a1, by simp [VRel, h3], by simp, g1⟩
   | @reuse x t ys a c hx hc h0 hz =>
     simp only [expr] at hq
     obtain ⟨ws, h1, hq⟩ := bind_ok hq
@@ -109,7 +109,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
           · cases hq
             obtain ⟨s1, d1, f1, l1, o1⟩ := quiet_ok h
             obtain ⟨F1, s2, a2⟩ := free_ok s1 d1 f1 (s := s) (a := a) (by rw [o1]; exact hop) hw0.2.symm
-            obtain ⟨F2, top2, α2, s3, a3, h3⟩ := make_ok s2 (ws := ws) (vs := ys.map e.arg) (H0 := H) (t := t)
+            obtain ⟨F2, top2, α2, s3, a3, h3, g3⟩ := make_ok s2 (ws := ws) (vs := ys.map e.arg) (H0 := H) (t := t)
               (a := a) (by rw [St.len_setObj, l1]; exact args_ok h h1) (by simp)
             have e1 : (H.set a none).set a (some ⟨1, t, ys.map e.arg, c.nums⟩) =
                 H.set a (some ⟨1, t, ys.map e.arg, c.nums⟩) := by
@@ -117,7 +117,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
             rw [e1] at s3 a3
             refine ⟨F2, top2, α2, s3, h.trans' a2 a3, ?_⟩
             simp only [St.len_setObj, l1] at h3
-            simp [VRel, h3, l1]
+            exact ⟨by simp [VRel, h3, l1], by simp [l1], fun s hs => g3 s (by simp [l1]; exact hs)⟩
     · rename_i hn
       exfalso
       cases w0 with
@@ -194,7 +194,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
                 cases h2 : isPtr v with
                 | false => rfl
                 | true => simp [hobj h2] at hno
-              refine ⟨F, top, α, know_ok h hs fun _ j w hw => ?_, .refl .., hnp⟩
+              refine ⟨F, top, α, know_ok h hs fun _ j w hw => ?_, .refl .., hnp, .len (by simp)⟩
               simp only [lookup] at hw
               split at hw
               · rename_i e; cases hw; subst e; exact ⟨a, c, v, hs'.symm, hc, hv, hnp, by simp⟩
@@ -202,7 +202,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
             · split at hq
               · rename_i hp
                 cases hq
-                exact ⟨F, top, _, field_ok h hd hal hs'.symm hc hv (.inl ⟨hp, rfl⟩), .refl .., by simp [VRel, St.push]⟩
+                exact ⟨F, top, _, field_ok h hd hal hs'.symm hc hv (.inl ⟨hp, rfl⟩), .refl .., by simp [VRel, St.push], .push' rfl (St.len_setObj ..)⟩
               · split at hq
                 · -- an opened object: the field's reference is the function's now
                   rename_i hop
@@ -227,17 +227,17 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
                             by simpa using h5.push fun _ _ h => h, h6⟩)
                     rw [St.setObj_setObj, St.get_setObj_same _ hsl, ← St.setObj_push _ _ _ hs] at s3
                     simp only [St.len_setObj] at s3
-                    exact ⟨F1, top, _, s3, a1, by simp [VRel]⟩
+                    exact ⟨F1, top, _, s3, a1, by simp [VRel], .push' rfl (St.len_setObj ..)⟩
                 · rename_i hop
                   have hop : (p.get s).opened = false := by simpa using hop
                   split at hq
                   · rename_i ho
                     cases hq
                     exact ⟨F, top, _, field_ok h hd hal hs'.symm hc hv (.inr (.inl ⟨hop, ho, rfl⟩)), .refl ..,
-                      by simp [VRel, St.push]⟩
+                      by simp [VRel, St.push], .push' rfl (St.len_setObj ..)⟩
                   · cases hq
                     exact ⟨F, top, _, field_ok h hd hal hs'.symm hc hv (.inr (.inr ⟨hop, rfl⟩)), .refl ..,
-                      by simp [VRel, St.push]⟩
+                      by simp [VRel, St.push], .push' rfl (St.len_setObj ..)⟩
     · cases hq
   | @projDead i x a hx hc =>
     exfalso
@@ -282,17 +282,17 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
             cases h3 : isPtr v with
             | false => rfl
             | true => simp [hobj h3] at hob
-          exact ⟨F1, top, α, s2, a1, hnp⟩
+          exact ⟨F1, top, α, s2, a1, hnp, .len (m2.len.trans m1.len)⟩
         · split at hq
           · rename_i hp
             cases hq
-            exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inl ⟨hp, rfl⟩), a1, by simp [VRel]⟩
+            exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inl ⟨hp, rfl⟩), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
           · split at hq
             · rename_i hou
               cases hq
-              exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inl ⟨hno, hou, rfl⟩)), a1, by simp [VRel]⟩
+              exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inl ⟨hno, hou, rfl⟩)), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
             · cases hq
-              exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inr ⟨hno, rfl⟩)), a1, by simp [VRel]⟩
+              exact ⟨F1, top, _, elem_ok s2 hd2 hal hw0.2.symm hc hv (.inr (.inr ⟨hno, rfl⟩)), a1, by simp [VRel], .push (m2.len.trans m1.len)⟩
     · cases hq
   | @elemDead x a hx hc =>
     exfalso
@@ -350,7 +350,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     simp only [expr, result] at hq
     split at hq
     · cases hq
-      refine ⟨F, top, _, push_zero h (v := P.const f) rfl (fun a ha e => ?_) ?_, .refl .., by simp [VRel]⟩
+      refine ⟨F, top, _, push_zero h (v := P.const f) rfl (fun a ha e => ?_) ?_, .refl .., by simp [VRel], .push rfl⟩
       · obtain ⟨c, hc, h0⟩ := h.const f a e
         obtain ⟨_, _, ⟨d, hd', h1⟩, _⟩ := h.priv a ha
         rw [hc] at hd'; cases hd'; exact h1 h0
@@ -377,8 +377,8 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (nums := P.lit f) (t := (245, 0)) (vs := ys.map e.arg) (Fa := ys.map e.arg)
       (o := { own := 1 }) s2 ha (.refl _) (fun b => by simp) rfl (fun h => absurd rfl h)
       (.own _ rfl rfl rfl rfl rfl rfl rfl)
-    refine ⟨_, _, _, s3, h.trans' a1 a3, ?_⟩
-    simp [VRel]
+    have hl : p1.objs.length = p.objs.length := by rw [m1.len, o0]
+    exact ⟨_, _, _, s3, h.trans' a1 a3, by simp [VRel, hl, m2.len], .push' (m2.len.trans hl) (m2.len.trans hl)⟩
   | @leaf _ a t ha =>
     simp only [expr] at hq
     cases hq
@@ -386,7 +386,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     cases he
     obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := t) (vs := []) (Fa := []) (o := { own := 1 }) h ha (.refl _)
       (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl)
-    exact ⟨_, _, _, s3, a3, by simp [VRel]⟩
+    exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
   | num =>
     simp only [expr] at hq; cases hq
     exact ⟨by simp, fun H' v he _ => by cases he; exact same rfl rfl⟩
@@ -401,13 +401,13 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     obtain ⟨s2, m2⟩ := tidy_ok s0
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    exact ⟨F, top, _, push_const s2 (s2.const ("closure " ++ f)), .refl .., by simp [VRel]⟩
+    exact ⟨F, top, _, push_const s2 (s2.const ("closure " ++ f)), .refl .., by simp [VRel], .push (by simp [m2.len, o0])⟩
   | @leafOnce s =>
     simp only [expr] at hq
     cases hq
     refine ⟨by simp, fun H' v he _ => ?_⟩
     cases he
-    exact ⟨F, top, _, push_const h (h.const ("literal " ++ s)), .refl .., by simp [VRel]⟩
+    exact ⟨F, top, _, push_const h (h.const ("literal " ++ s)), .refl .., by simp [VRel], .push rfl⟩
   | @boxed x n a hx ha =>
     simp only [expr] at hq
     cases hq
@@ -415,7 +415,7 @@ theorem eval_ok {sigs find obj ex w} (h : Sat P H F top W [] α e p) (hd : NoDep
     cases he
     obtain ⟨s3, a3⟩ := alloc_ok (gv' := []) (t := (0, 0)) (vs := []) (Fa := []) (o := { own := 1 }) h ha (.refl _)
       (fun b => by simp) rfl (fun h => absurd rfl h) (.own _ rfl rfl rfl rfl rfl rfl rfl)
-    exact ⟨_, _, _, s3, a3, by simp [VRel]⟩
+    exact ⟨_, _, _, s3, a3, by simp [VRel], .push rfl⟩
   | boxedPtr => exact ⟨by simp, fun _ _ he => by cases he⟩
   | small =>
     simp only [expr] at hq; cases hq
