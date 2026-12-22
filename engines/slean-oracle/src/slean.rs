@@ -191,8 +191,8 @@ impl Slean {
 pub const ENV_SLOTS: usize = 24;
 
 /// spec 040 FR54: the variables every slean run of the oracle gets unless `--slean-env` (or the
-/// shell) sets them: the proof-term cache off (`SLEAN_PROOF_CACHE=0`; spec 017 DEC-8 turns it on
-/// by default in batch builds), so that every parity run elaborates from scratch and a cached
+/// shell) sets them: the proof-term cache off (`SLEAN_PROOF_CACHE=0`; spec 017 DEC-8, off by
+/// default), so that every parity run elaborates from scratch and a cached
 /// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
 /// FR9, spec 035 DEC-15 turn it on by default), so that no run fetches objects over the network
 /// and every run builds what it checks (the coordinator, Dec 13); and Lake's sharing of modules
