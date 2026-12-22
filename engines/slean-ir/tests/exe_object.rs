@@ -1904,6 +1904,52 @@ fn a_list_from_a_wide_type_still_in_use_is_not_updated_in_place() {
     assert_eq!(got, want);
 }
 
+/// spec 015 FR25: every way an object can outlive the call of the function that makes it: returned,
+/// stored in another object, captured by a closure, handed to a join point that returns it, and kept
+/// by the function it is lent to. `use` reads each after calls that overwrite the stack below. (Each
+/// function calls itself, which keeps it from being inlined into `use`.)
+#[test]
+fn an_object_that_outlives_its_call_is_not_on_the_stack() {
+    let src = "abbrev P := Nat × Nat\n\
+               @[noinline] def lend (d : Nat) (x : @& P) : Nat := match d with\n\
+               \x20 | d + 1 => lend d x\n\
+               \x20 | 0 => x.1 * 10 + x.2\n\
+               abbrev val (x : P) : Nat := lend 1 x\n\
+               @[noinline] def busy (n a b c d e f g h : Nat) : Nat := match n with\n\
+               \x20 | 0 => a + b * c + d * e + f * g + h\n\
+               \x20 | n + 1 => busy n b (c + n) d (e + a) f (g + b) h (a + n) + n\n\
+               @[noinline] def ret (d n : Nat) : P := match d with\n\
+               \x20 | d + 1 => ret d (n + 1)\n\
+               \x20 | 0 => let y := (n, n + 1); if val y > 5 then y else (0, 0)\n\
+               @[noinline] def stored (d n : Nat) : P × Nat := match d with\n\
+               \x20 | d + 1 => stored d (n + 1)\n\
+               \x20 | 0 => let y := (n, n + 1); (y, val y)\n\
+               @[noinline] def closure (d n : Nat) : List (Nat → Nat) := match d with\n\
+               \x20 | d + 1 => closure d (n + 1)\n\
+               \x20 | 0 => let y := (n, n + 1); let v := val y; [fun k => k + v + lend k y]\n\
+               @[noinline] def join (d n : Nat) (o : P) : P := match d with\n\
+               \x20 | d + 1 => join d (n + 1) o\n\
+               \x20 | 0 =>\n\
+               \x20   let y := (n, n + 1)\n\
+               \x20   let z := if val y % 2 == 0 then o else if val y % 5 == 0 then y else if n > 90 then (n, 2) else y\n\
+               \x20   if lend (busy n 1 2 3 4 5 6 7 8 % 3) z > 7 then z else (val z + busy n 2 3 4 5 6 7 8 9, 1)\n\
+               @[noinline] def keep (d : Nat) (x : @& P) : List P := match d with\n\
+               \x20 | d + 1 => keep d x\n\
+               \x20 | 0 => [x, x]\n\
+               @[noinline] def lent (d n : Nat) : List P := match d with\n\
+               \x20 | d + 1 => lent d (n + 1)\n\
+               \x20 | 0 => let y := (n, n + 1); if val y > 5 then keep n y else []\n\
+               def use (n : Nat) : List Nat :=\n\
+               \x20 let a := ret 2 n; let b := stored 2 n; let c := closure 2 n; let d := join 2 n (n + 3, 4); let e := lent 2 n\n\
+               \x20 let k := busy 5 n 2 3 4 5 6 7 8\n\
+               \x20 [k, val a, val b.1, b.2, c.foldl (fun s f => s + f 1) 0, val d, e.foldl (fun s x => s + val x) 0]\n\
+               def main (args : List String) : IO Unit := do\n\
+               \x20 for i in [1:6] do IO.println s!\"{use (i + args.length)}\"\n";
+    let [want, got] = reference_and_ir_outcomes("outlives", src);
+    assert_eq!(want.0, Some(0), "the reference program: {want:?}");
+    assert_eq!(got, want);
+}
+
 /// spec 015 FR40: a case is lowered as Lean's C code has it, trusting the IR's tags: a complete
 /// case on two constructors is one branch, with no check of a tag beyond its alternatives (whose
 /// failure was a panic, `lean_internal_panic_unreachable` in an executable) and no jump table.
