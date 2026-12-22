@@ -1123,12 +1123,9 @@ impl SimpHost for MetaCtx<'_> {
     ) -> slean_kernel::R<Option<ExprId>> {
         // At the current position: under the engine's binders, their local context and local
         // instances. Meta's `trySynthInstance` answers under a trace option (its search traces
-        // as Lean's); for a query naming one of the engine's own variables, whose answer the
-        // native search does not keep (the variable's id is reused by a later binder) where
-        // Meta's cache keys it by the variable's `FVarId` (each query under the same binder
-        // answered once, as in Lean); and where the native search declines (a
-        // `synthInstance.maxHeartbeats` of its own), from the state before the native search
-        // and with its heartbeats taken back.
+        // as Lean's); for a query naming one of the engine's own variables, which Meta's cache
+        // keys by the variable's `FVarId`; and where the native search declines, from the state
+        // before the native search and with its heartbeats taken back.
         if seed(chk).has_trace || slean_meta_arena::synth::names_checker_fvar(chk, ty) {
             return match foreign::synth_instance(chk, ty)? {
                 Some(r) => Ok(r),
@@ -1947,17 +1944,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let kenv = m.with_env_ref(super::kernel_env);
     let lctx = m.lctx().clone();
     let mut persist = super::take_persist(&lctx);
     let Persist {
@@ -1984,8 +1971,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
         lazy_lean: None,
-        nested_telescope: Default::default(),
-        id: synth_shadow::SynthSeed::next_id(),
+        answers: Default::default(),
         base_local_instances: Some(m.local_instances().clone()),
     }));
     // `SimpTheoremsArray.addTheorem` adds a hypothesis to the first set, a new one where there is
