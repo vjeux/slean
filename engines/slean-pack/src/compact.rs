@@ -1868,7 +1868,7 @@ pub fn decode_into_file(
     slots: bool,
 ) -> Result<slean_olean::archive::WritableMap> {
     decode_cut(b, Cut::threads(), slots, |len| {
-        file.set_len(len as u64).map_err(Error::Output)?;
+        slean_olean::archive::set_len_reserved(file, len as u64).map_err(Error::Output)?;
         slean_olean::archive::map_writable(file).map_err(Error::Output)
     })
 }
