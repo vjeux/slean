@@ -182,7 +182,20 @@ fn run_lean(
     if !out.stderr.is_empty() {
         combined.push_str(&String::from_utf8_lossy(&out.stderr));
     }
+    if let Some(l) = two_verdicts(&combined) {
+        return Err(l);
+    }
     Ok((code, combined))
+}
+
+/// slean's report that its kernel rejected a declaration, then accepted it when it checked it again for
+/// the exception (spec 014 FR31), if `output` holds one: one of the two is wrong, whichever verdict
+/// was expected.
+pub(crate) fn two_verdicts(output: &str) -> Option<String> {
+    output
+        .lines()
+        .find(|l| l.contains("then accepted when it was checked again"))
+        .map(|l| l.trim().to_string())
 }
 
 /// Compiles `file` with `slean -R <root> -o <olean>` and verifies the emitted `.olean` with
@@ -378,6 +391,13 @@ fn verify_ndjson_case(
             name: id.to_string(),
             reason: format!("failed to run leanchecker --from-export: {e}"),
         })?;
+    let text = [&out.stdout, &out.stderr].map(|o| String::from_utf8_lossy(o).into_owned());
+    if let Some(reason) = two_verdicts(&text.concat()) {
+        return Err(CaseFailure {
+            name: id.to_string(),
+            reason,
+        });
+    }
     let code = out.status.code().unwrap_or(-1);
     let ok = if expected_accept {
         code == 0
@@ -891,6 +911,12 @@ mod tests {
     /// extraction used by the adversarial soundness corpus gate.
     #[test]
     fn soundness_corpus_parsers_work() {
+        let twice = "slean-kernel: 'a' was rejected (m), then accepted when it was checked again";
+        assert_eq!(
+            two_verdicts(&format!("A.lean:1:0: x\n  {twice}\n")).as_deref(),
+            Some(twice)
+        );
+        assert_eq!(two_verdicts("A.lean:1:0: error: (kernel) rejected\n"), None);
         assert_eq!(
             parse_lean_version_str("Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit abc)"),
             Some((4, 36, 0))
