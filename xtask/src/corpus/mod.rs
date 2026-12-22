@@ -149,8 +149,8 @@ struct CorpusArgs {
     /// to write.
     #[arg(long)]
     out: Option<PathBuf>,
-    /// Worker threads of each build (LEAN_NUM_THREADS: Lake's parallel jobs and each lean's
-    /// threads).
+    /// How many modules each build runs at once (`LEAN_NUM_THREADS`, which bounds Lake's jobs; each
+    /// module's `lean` uses every processor it may, which `--cpus` bounds).
     #[arg(long, default_value_t = 12)]
     jobs: usize,
     /// Pin every build to these CPUs (a taskset list such as 0-11).
