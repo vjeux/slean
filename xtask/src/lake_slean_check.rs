@@ -6220,6 +6220,152 @@ pub fn run(args: &Args) -> Result<(), String> {
         programs_wrong.is_empty(),
         programs_wrong.join("\n"),
     );
+    // 94. A build runs each module it builds once, from what is there now, and leaves no process
+    // (spec 043 FR8), with modules held as `.olean` files and in a workspace stock Lean built first
+    // (Lake sees there that a module was built before). `E`'s `#eval` appends a line to a file; `R`'s
+    // print a variable and whether a file exists, and write a file. Only a proof of each is edited,
+    // twice; before the second time the variable changes, the file appears and the one `R` writes
+    // is removed. A `lean --incr-save` that ran each module again after its build appended a second
+    // line, and the next build, which loaded what it saved, printed the old values.
+    let once = scratch.join("once");
+    let _ = std::fs::remove_dir_all(&once);
+    let stock_root = crate::util::reference_sysroot()?;
+    let stock_root = stock_root.to_string_lossy();
+    // What `lean`s that name a file under `dir` still run (Linux, from /proc).
+    let running = |dir: &Path| -> Vec<String> {
+        let under = dir.to_string_lossy().into_owned();
+        std::fs::read_dir("/proc")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| std::fs::read(e.path().join("cmdline")).ok())
+            .map(|c| String::from_utf8_lossy(&c).replace('\0', " "))
+            .filter(|c| c.contains(&under) && c.contains("lean "))
+            .collect()
+    };
+    let builds = |side: &str,
+                  first: (&str, &str),
+                  then: (&str, &str)|
+     -> Result<Vec<(String, String)>, String> {
+        let ws = once.join(side);
+        let at = |f: &str| ws.join(f).display().to_string();
+        self::write(
+            &ws.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"E\", \"R\"]\n[[lean_lib]]\nname = \"E\"\n[[lean_lib]]\nname = \"R\"\n[[lean_lib]]\nname = \"B\"\n",
+        )?;
+        self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&ws.join("B.lean"), "def b := 1\n")?;
+        let edit = |proof: &str| -> Result<(), String> {
+            let theorem = format!("theorem t (a b : Nat) : a + b = b + a := by {proof}\n");
+            self::write(
+                &ws.join("E.lean"),
+                &format!(
+                    "import B\n\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk {:?} .append\n  h.putStrLn \"ran\"\n\n{theorem}",
+                    at("lines.txt")
+                ),
+            )?;
+            self::write(
+                &ws.join("R.lean"),
+                &format!(
+                    "import B\n\n#eval show IO Unit from do IO.println s!\"var {{(← IO.getEnv \"ONCE\").getD \"none\"}}\"\n\n#eval show IO Unit from do IO.println s!\"exists {{← System.FilePath.pathExists {:?}}}\"\n\n#eval IO.FS.writeFile {:?} \"made\"\n\n{theorem}",
+                    at("marker"),
+                    at("made.txt")
+                ),
+            )
+        };
+        let mut got = Vec::new();
+        let mut build = |what: &str, form: (&str, &str), var: &str| -> Result<(), String> {
+            let (exe, root) = if form == REFERENCE {
+                (reference_lake()?, stock_root.as_ref())
+            } else {
+                (lake.clone(), sysroot.as_str())
+            };
+            let mut c = Command::new(&exe);
+            c.arg("build")
+                .current_dir(&ws)
+                .env("LEAN_SYSROOT", root)
+                .env("XDG_CACHE_HOME", ws.join("cache"))
+                .env("SLEAN_CDN", "0")
+                .env("SLEAN_PROOF_CACHE", "0")
+                .env("SLEAN_LAKE_SHARE", "0")
+                .env("ONCE", var)
+                // (`CI` turned the second run off)
+                .env_remove("CI")
+                .env_remove("SLEAN_PACK")
+                .env_remove("SLEAN_OFF");
+            if form != REFERENCE {
+                c.env(form.0, form.1);
+            }
+            let o = c.output().map_err(|e| format!("{}: {e}", exe.display()))?;
+            let left = running(&ws);
+            // What a second run does shows once it ended.
+            let since = std::time::Instant::now();
+            while !running(&ws).is_empty() && since.elapsed().as_secs() < 60 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            let said: Vec<String> = String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter_map(|l| l.split_once("R.lean:"))
+                .map(|(_, l)| l.to_string())
+                .collect();
+            let lines = std::fs::read_to_string(ws.join("lines.txt")).unwrap_or_default();
+            got.push((
+                what.to_string(),
+                format!(
+                    "exit {}, `E` ran {} times so far, `R` says {said:?}, its file is there: {}, `lean`s left: {}",
+                    o.status.code().unwrap_or(-1),
+                    lines.lines().count(),
+                    ws.join("made.txt").exists(),
+                    left.len()
+                ),
+            ));
+            Ok(())
+        };
+        edit("omega")?;
+        build("the first build", first, "one")?;
+        edit("exact Nat.add_comm a b")?;
+        build("a proof edited", then, "one")?;
+        self::write(&ws.join("marker"), "")?;
+        let _ = std::fs::remove_file(ws.join("made.txt"));
+        edit("simp [Nat.add_comm]")?;
+        build("another, the world changed", then, "two")?;
+        Ok(got)
+    };
+    let mut once_wrong = Vec::new();
+    let stock = builds("stock", REFERENCE, REFERENCE)?;
+    // (stock Lean's answers are the right ones, so that no two wrong ones pass as equal)
+    let right = [
+        "`E` ran 1 times",
+        "`E` ran 2 times",
+        "`E` ran 3 times",
+        "var two",
+        "exists true",
+        "is there: true",
+    ];
+    for (k, part) in right.into_iter().enumerate() {
+        let (what, said) = &stock[k.min(2)];
+        if !said.contains(part) {
+            once_wrong.push(format!("stock Lean: {what}: {said} without {part:?}"));
+        }
+    }
+    for (side, first, then) in [
+        ("`.olean` files", olean_env[0], olean_env[0]),
+        ("stock Lean built it first", REFERENCE, ("SLEAN_CDN", "0")),
+        ("packs", ("SLEAN_CDN", "0"), ("SLEAN_CDN", "0")),
+    ] {
+        let dir = side.replace(['`', '.', ' '], "");
+        for ((what, own), (_, right)) in builds(&dir, first, then)?.iter().zip(&stock) {
+            if own != right {
+                once_wrong.push(format!("{side}: {what}: {own}; stock Lean: {right}"));
+            }
+        }
+    }
+    step(
+        94,
+        "a build runs each module once, from what is there now, and leaves no process (spec 043 FR8)",
+        once_wrong.is_empty(),
+        once_wrong.join("\n"),
+    );
     // 95. A proof is the one its elaboration finds now (spec 017 FR48): see [`proofs_found_now`].
     let kept_proofs = proofs_found_now(&scratch.join("proofs"), &lake, native_env[0])?;
     step(
