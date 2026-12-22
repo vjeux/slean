@@ -637,19 +637,14 @@ fn in_pack(
     if olean.exists() {
         return Ok(None);
     }
-    let own = olean.with_extension("slean");
-    let path = if slean_lean::env::pack_read::is_pack_file(&own) {
-        own
-    } else {
-        match slean_pack::adapter::package_pack_holding(dir, &m.join(".")) {
-            Some(path) => path,
-            None => return Ok(None),
-        }
+    let Some(held) = slean_pack::held::find_unobserved(dir, &slean_base::modname::join(m)) else {
+        return Ok(None);
     };
+    let path = held.path();
     let p = match packages.iter().position(|pkg| pkg.path == path) {
         Some(p) => p,
         None => {
-            packages.push(Package::open(&path)?);
+            packages.push(Package::open(path)?);
             packages.len() - 1
         }
     };
