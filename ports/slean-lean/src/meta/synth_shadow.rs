@@ -178,12 +178,6 @@ pub(crate) struct SynthMemo {
     child_index: FxHashMap<usize, FxHashMap<Key, usize>>,
     roots: FxHashMap<Key, Option<Obj>>,
     root_all: Option<Vec<(Key, Obj)>>,
-    /// `getUnify`'s candidates by [`unify_key`] (they depend on the key, the tree and the
-    /// unfolding decisions recorded with them).
-    unify: FxHashMap<ExprId, UnifyEntry>,
-    /// The option values `unify` and `instances` were found under: the reductions that make a key
-    /// for the tree follow them (spec 023 FR97).
-    opts: Option<super::OptionValues>,
     /// The erased-instances set object the hidden answers are for.
     erased: Option<Obj>,
     hidden: FxHashMap<NameId, bool>,
@@ -191,12 +185,6 @@ pub(crate) struct SynthMemo {
     /// its address is the answers' identity), with the erased set.
     exported_env: Option<Obj>,
     hidden_exported: FxHashMap<NameId, bool>,
-    /// `getInstances`' global candidates by [`unify_key`], with the environment in which
-    /// they last held ([`SynthHost::instances_memo_get`]).
-    instances: slean_meta_arena::FxHashMap<
-        ExprId,
-        (std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>, Obj),
-    >,
     /// The nested resolutions' answers ([`SynthHost::nested_cache`]) while `nested_stamp` and
     /// `nested_options` hold: kept across questions, as Meta's resolution cache keeps them.
     nested: slean_meta_arena::FxHashMap<
@@ -225,20 +213,14 @@ pub(crate) struct SynthMemo {
 
 impl SynthMemo {
     /// What holds for a question in `ctx` with the erased instances `erased`: hidden answers stay
-    /// while the erased set is the same, the instance candidates while the option values are too, and
-    /// nested answers while the environment and the options object are and the question's Meta state
-    /// is the one they were kept with (`same_meta`: [`SynthMemo::marker`]).
+    /// while the erased set is the same, and nested answers while the environment and the options
+    /// object are and the question's Meta state is the one they were kept with (`same_meta`:
+    /// [`SynthMemo::marker`]).
     fn refresh(&mut self, ctx: &MetaCtx<'_>, erased: &Obj, same_meta: bool) {
         if self.erased.as_ref().map(|e| e.addr()) != Some(erased.addr()) {
             self.hidden.clear();
             self.hidden_exported.clear();
-            self.instances.clear();
             self.erased = Some(erased.clone());
-        }
-        if self.opts != Some(ctx.opts) {
-            self.unify.clear();
-            self.instances.clear();
-            self.opts = Some(ctx.opts);
         }
         let env = &ctx.env;
         let stamp = (
@@ -357,8 +339,6 @@ impl InstTree {
             memo.nodes.clear();
             memo.child_index.clear();
             memo.roots.clear();
-            memo.unify.clear();
-            memo.instances.clear();
             memo.root_all = None;
             memo.tree = Some(root);
         }
@@ -548,14 +528,9 @@ impl SynthHost for MetaCtx<'_> {
         state(chk).canon
     }
 
-    fn instances_key(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) -> Option<ExprId> {
-        unify_key(chk, ty)
-    }
-
     fn global_instances(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
-        key: Option<ExprId>,
     ) -> slean_kernel::R<Vec<InstanceEntry>> {
         let Some(mut tree) = state(chk).tree.take() else {
             // Nested resolution triggered during `get_unify` (e.g. smart unfolding's `synthPending`
@@ -563,44 +538,9 @@ impl SynthHost for MetaCtx<'_> {
             // same global discrimination tree without aliasing the outer lookup's memo.
             let globals = state(chk).globals.clone();
             let mut tmp = InstTree::new(&globals, SynthMemo::default());
-            return slean_meta_arena::discr::with_fresh_caches(|| {
-                slean_meta_arena::discr::get_unify(chk, &mut tmp, ty)
-            });
+            return slean_meta_arena::discr::get_unify(chk, &mut tmp, ty);
         };
-        // Not kept exporting, as the instances' memo ([`SynthHost::instances_memo_get`]): the
-        // exported environment lacks the module's private constants, whose lookup throws there.
-        // Nor for a key with a `let` variable ([`mentions_let_fvar`]).
-        let key = key.filter(|&k| !state(chk).exporting && !mentions_let_fvar(chk, k));
-        let r = if let Some(k) = key
-            && unify_holds(chk, &mut tree.memo, k)
-        {
-            Ok(tree.memo.unify[&k].result.clone())
-        } else {
-            // The unfolding decisions it rests on recorded (`UNFOLD_LOG`), the enclosing
-            // recording put back when it returns or unwinds (spec 044 FR3).
-            let recording = slean_base::scoped::replace(&UNFOLD_LOG, Some(Vec::new()));
-            let r = if key.is_some() {
-                slean_meta_arena::discr::with_fresh_caches(|| {
-                    slean_meta_arena::discr::get_unify(chk, &mut tree, ty)
-                })
-            } else {
-                slean_meta_arena::discr::get_unify(chk, &mut tree, ty)
-            };
-            let log = recording.finish().unwrap_or_default();
-            if let Some(k) = key
-                && let Ok(es) = &r
-            {
-                tree.memo.unify.insert(
-                    k,
-                    UnifyEntry {
-                        result: es.clone(),
-                        unfolds: log.into(),
-                        env: chk.ctx.env.as_obj().clone(),
-                    },
-                );
-            }
-            r
-        };
+        let r = slean_meta_arena::discr::get_unify(chk, &mut tree, ty);
         state(chk).tree = Some(tree);
         r
     }
@@ -689,45 +629,6 @@ impl SynthHost for MetaCtx<'_> {
 
     fn max_result_size(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
         state(chk).max_size
-    }
-
-    fn instances_memo_get(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: ExprId,
-    ) -> Option<std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>> {
-        if state(chk).exporting || mentions_let_fvar(chk, key) {
-            return None;
-        }
-        let mut tree = state(chk).tree.take()?;
-        let r = tree.memo.instances.get(&key).cloned().filter(|(_, env)| {
-            env.ptr_eq(chk.ctx.env.as_obj()) || unify_holds(chk, &mut tree.memo, key)
-        });
-        if r.is_some() {
-            let env = chk.ctx.env.as_obj().clone();
-            if let Some(e) = tree.memo.instances.get_mut(&key) {
-                e.1 = env;
-            }
-        }
-        state(chk).tree = Some(tree);
-        r.map(|(v, _)| v)
-    }
-
-    fn instances_memo_put(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: ExprId,
-        v: std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>,
-    ) {
-        if mentions_let_fvar(chk, key) {
-            return;
-        }
-        let env = chk.ctx.env.as_obj().clone();
-        let s = state(chk);
-        if s.exporting {
-            return;
-        }
-        if let Some(t) = s.tree.as_mut() {
-            t.memo.instances.insert(key, (v, env));
-        }
     }
 
     fn nested_ready(_chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
@@ -2153,190 +2054,6 @@ fn resolution_in<T>(
     })();
     chk.ctx.synth_seed = Some(seed);
     r
-}
-
-/// `getUnify`'s candidates for a metavariable-free type, the unfolding decisions they rest on
-/// (transparency, at a matcher, constant, unfolds: [`log_unfold`]), and the environment in which
-/// they last held.
-pub(crate) struct UnifyEntry {
-    result: Vec<InstanceEntry>,
-    unfolds: std::rc::Rc<[(crate::meta::basic::TransparencyMode, bool, NameId, bool)]>,
-    env: Obj,
-}
-
-thread_local! {
-    /// The unfolding decisions made while a `getUnify` is recorded.
-    static UNFOLD_LOG: std::cell::RefCell<Option<Vec<(crate::meta::basic::TransparencyMode, bool, NameId, bool)>>> =
-        const { std::cell::RefCell::new(None) };
-}
-
-/// Records an unfolding decision while a `getUnify` is recorded (MetaCtx's `unfold_ok`).
-pub(crate) fn log_unfold(
-    t: crate::meta::basic::TransparencyMode,
-    at_matcher: bool,
-    n: NameId,
-    b: bool,
-) {
-    UNFOLD_LOG.with(|l| {
-        if let Some(v) = l.borrow_mut().as_mut() {
-            v.push((t, at_matcher, n, b));
-        }
-    });
-}
-
-/// Whether the kept `getUnify` candidates for `ty` hold in the question's environment: the one
-/// they were made in, or one where every unfolding decision they rest on is the same (reducibility
-/// can change from one environment to the next).
-/// The key of `getUnify`'s memo ([`SynthMemo::unify`]) for `ty`: `ty` itself without
-/// metavariables; with them, `ty` with each expression metavariable as the star it reads as
-/// (`getUnifyKeyArgs` under `isDefEqStuckEx`, a resolution's setting: an unassigned
-/// metavariable is `.star`, and its only other reads, `isDefEqStuck` at a reducible head, a
-/// matcher's discriminant or a recursor, ask whether a term has one) and each level with
-/// metavariables as one placeholder (no key reads a level; unfolding substitutes them). The
-/// answer rests on the unfolding decisions recorded with it. `None` (no memo) outside
-/// `isDefEqStuckEx`, where a metavariable's key depends on its depth and kind, and when a
-/// delayed-assigned metavariable is present (the engine declines on reducing one).
-fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, ty: ExprId) -> Option<ExprId> {
-    use slean_meta_arena::ArenaCtx as _;
-    if !chk.st.expr(ty).has_mvar() {
-        return Some(ty);
-    }
-    if !chk.ctx.config().is_def_eq_stuck_ex {
-        return None;
-    }
-    /// A free variable id no context or table key reaches.
-    const STAR: u32 = slean_meta_arena::synth::TC_FVAR | (slean_meta_arena::synth::TC_FVAR - 1);
-    fn go(
-        chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        e: ExprId,
-        memo: &mut FxHashMap<ExprId, ExprId>,
-    ) -> Option<ExprId> {
-        if !chk.st.expr(e).has_mvar() {
-            return Some(e);
-        }
-        if let Some(&r) = memo.get(&e) {
-            return Some(r);
-        }
-        let level = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, u: LevelId| {
-            if chk.st.level(u).has_mvar() {
-                chk.st.mk_param(NameId::ANONYMOUS)
-            } else {
-                u
-            }
-        };
-        let r = match chk.st.expr_view(e) {
-            TExprView::MVar(_) => {
-                if chk.ctx.dec.delayed.contains(&e) {
-                    return None;
-                }
-                chk.st.mk_fvar(FVarId(STAR))
-            }
-            TExprView::Const(c, ls) => {
-                let us: Vec<LevelId> = chk.st.levels(ls).to_vec();
-                let us: Vec<LevelId> = us.into_iter().map(|u| level(chk, u)).collect();
-                let ls = chk.st.intern_levels(&us);
-                chk.st.mk_const(c, ls)
-            }
-            TExprView::Sort(u) => {
-                let u = level(chk, u);
-                chk.st.mk_sort(u)
-            }
-            TExprView::App(f, a) => {
-                let (f, a) = (go(chk, f, memo)?, go(chk, a, memo)?);
-                chk.st.mk_app(f, a)
-            }
-            TExprView::Let(x, t, v, b, nondep) => {
-                let t = go(chk, t, memo)?;
-                let v = go(chk, v, memo)?;
-                let b = go(chk, b, memo)?;
-                chk.st.mk_let(x, t, v, b, nondep)
-            }
-            TExprView::Pi(x, d, b, bi) => {
-                let (d, b) = (go(chk, d, memo)?, go(chk, b, memo)?);
-                chk.st.mk_pi(x, d, b, bi)
-            }
-            TExprView::Lam(x, d, b, bi) => {
-                let (d, b) = (go(chk, d, memo)?, go(chk, b, memo)?);
-                chk.st.mk_lam(x, d, b, bi)
-            }
-            TExprView::MData(m, b) => {
-                let b = go(chk, b, memo)?;
-                chk.st.mk_mdata(m, b)
-            }
-            TExprView::Proj(s, i, b) => {
-                let b = go(chk, b, memo)?;
-                chk.st.mk_proj(s, i, b)
-            }
-            _ => e,
-        };
-        memo.insert(e, r);
-        Some(r)
-    }
-    go(chk, ty, &mut FxHashMap::default())
-}
-
-/// Whether `e` mentions a `let` variable of the question's local context. What Meta's
-/// discrimination tree finds for such a term (`getUnify` unfolds the variable) holds only while
-/// the variable's value does, and the decoder's number for it outlives a name generator restarted
-/// to give its `FVarId` to another variable (Lean's tests/elab/tc_cache_persist_fvar: a variable in
-/// one command, a `let` variable with value `Nat` in the next): the candidates' memos keep nothing
-/// for it.
-fn mentions_let_fvar(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
-    use slean_meta_arena::ReduceCtx as _;
-    if !chk.st.expr(e).has_fvar() {
-        return false;
-    }
-    let mut stack = vec![e];
-    let mut seen = FxHashSet::default();
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            TExprView::FVar(fv) => {
-                if fv.0 & FOREIGN_FVAR != 0 && chk.ctx.foreign_is_let(&mut chk.st, fv) {
-                    return true;
-                }
-            }
-            TExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            TExprView::Lam(_, d, b, _) | TExprView::Pi(_, d, b, _) => {
-                stack.push(d);
-                stack.push(b);
-            }
-            TExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => stack.push(b),
-            _ => {}
-        }
-    }
-    false
-}
-
-fn unify_holds(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    memo: &mut SynthMemo,
-    ty: ExprId,
-) -> bool {
-    let Some(e) = memo.unify.get_mut(&ty) else {
-        return false;
-    };
-    if e.env.ptr_eq(chk.ctx.env.as_obj()) {
-        return true;
-    }
-    let holds = e.unfolds.iter().all(|&(t, m, n, b)| {
-        let name = chk.ctx.name_obj(&chk.st, n);
-        crate::meta::get_unfoldable_const::can_unfold_name_env(&chk.ctx.env, t, m, &name) == b
-    });
-    if holds {
-        e.env = chk.ctx.env.as_obj().clone();
-    }
-    holds
 }
 
 /// The dependencies Lean's search records as it reads them (src/Lean/Meta/Basic.lean's

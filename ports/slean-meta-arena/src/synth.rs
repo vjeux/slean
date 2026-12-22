@@ -53,18 +53,6 @@ pub struct InstanceEntry {
     pub synth_order: std::rc::Rc<[u32]>,
 }
 
-/// A global candidate of `getInstances` as the instance index gives it: its constant, its number
-/// of universe parameters and its `synthOrder`.
-#[derive(Clone, Debug)]
-pub struct GlobalInstance {
-    /// The instance's constant.
-    pub name: NameId,
-    /// Its number of universe parameters.
-    pub num_levels: u32,
-    /// `synthOrder`: the order in which its instance-implicit arguments are resolved.
-    pub synth_order: std::rc::Rc<[u32]>,
-}
-
 /// `Instance`: a candidate and the order in which its instance-implicit arguments are
 /// synthesized (their positions among its arguments).
 #[derive(Clone, Debug)]
@@ -260,36 +248,13 @@ pub trait SynthHost: ArenaCtx {
     /// `synthInstance.canonInstances`, read as `getRecordedOption` reads it.
     fn canon_instances(chk: &mut Checker<'_, Self>) -> bool;
 
-    /// The key `getInstances`' memos keep `ty`'s candidates under (`None`: not kept): the type
-    /// up to what `getUnify` reads of it.
-    fn instances_key(chk: &mut Checker<'_, Self>, ty: ExprId) -> Option<ExprId>;
-
     /// The global instance index's candidates for `ty` (`getUnify` of the instance discrimination
-    /// tree, in its order), kept under `key` ([`SynthHost::instances_key`]).
-    fn global_instances(
-        chk: &mut Checker<'_, Self>,
-        ty: ExprId,
-        key: Option<ExprId>,
-    ) -> R<Vec<InstanceEntry>>;
+    /// tree, in its order).
+    fn global_instances(chk: &mut Checker<'_, Self>, ty: ExprId) -> R<Vec<InstanceEntry>>;
 
     /// Whether `getInstances` leaves the instance `name` out: erased (`getErasedInstances`), or
     /// not visible to an environment that is exporting.
     fn instance_hidden(chk: &mut Checker<'_, Self>, name: NameId) -> bool;
-
-    /// `getInstances`' global candidates (sorted, the hidden ones left out) for the types of the
-    /// key `key` ([`SynthHost::instances_key`]), kept while they hold (`None`: none kept, as while
-    /// exporting).
-    fn instances_memo_get(
-        chk: &mut Checker<'_, Self>,
-        key: ExprId,
-    ) -> Option<std::rc::Rc<[GlobalInstance]>>;
-
-    /// Keeps `getInstances`' global candidates for the types of the key `key`.
-    fn instances_memo_put(
-        chk: &mut Checker<'_, Self>,
-        key: ExprId,
-        v: std::rc::Rc<[GlobalInstance]>,
-    );
 
     /// `getInstances type` on a type that is not a class: Lean throws `type class instance
     /// expected` there, which the host throws as Lean's for the question's own goal (the search
@@ -948,53 +913,33 @@ fn instances_of<C: SynthHost>(
     locals: Vec<(NameId, ExprId)>,
 ) -> R<Vec<Instance>> {
     {
-        let key = C::instances_key(chk, ty);
-        let kept = key.and_then(|k| C::instances_memo_get(chk, k));
-        let globals = match kept {
-            Some(g) => g,
-            None => {
-                let mut entries = C::global_instances(chk, ty, key)?;
-                // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
-                for i in 1..entries.len() {
-                    let mut j = i;
-                    while j > 0 && entries[j].priority < entries[j - 1].priority {
-                        entries.swap(j, j - 1);
-                        j -= 1;
-                    }
-                }
-                let mut g = Vec::with_capacity(entries.len());
-                for e in entries {
-                    if C::instance_hidden(chk, e.name) {
-                        continue;
-                    }
-                    g.push(GlobalInstance {
-                        name: e.name,
-                        num_levels: e.num_levels,
-                        synth_order: e.synth_order,
-                    });
-                }
-                let g: std::rc::Rc<[GlobalInstance]> = g.into();
-                if let Some(k) = key {
-                    C::instances_memo_put(chk, k, g.clone());
-                }
-                g
+        let mut entries = C::global_instances(chk, ty)?;
+        // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
+        for i in 1..entries.len() {
+            let mut j = i;
+            while j > 0 && entries[j].priority < entries[j - 1].priority {
+                entries.swap(j, j - 1);
+                j -= 1;
             }
-        };
+        }
         // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now:
         // the names now, the metavariables when the candidate is tried ([`Instance::make`]).
-        let mut out: Vec<Instance> = Vec::with_capacity(globals.len());
+        let mut out: Vec<Instance> = Vec::with_capacity(entries.len());
         let (prefix, depth) = (chk.ctx.mctx().ngen.prefix, chk.ctx.mctx().depth);
-        for g in globals.iter() {
-            let base = chk.ctx.mctx_mut().reserve_names(g.num_levels);
+        for e in entries {
+            if C::instance_hidden(chk, e.name) {
+                continue;
+            }
+            let base = chk.ctx.mctx_mut().reserve_names(e.num_levels);
             out.push(Instance {
                 val: InstanceVal::Global {
-                    name: g.name,
+                    name: e.name,
                     prefix,
                     base,
-                    num_levels: g.num_levels,
+                    num_levels: e.num_levels,
                     depth,
                 },
-                synth_order: g.synth_order.clone(),
+                synth_order: e.synth_order,
             });
         }
         for (cls, fvar) in locals {
