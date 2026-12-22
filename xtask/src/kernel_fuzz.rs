@@ -70,6 +70,11 @@ const FAMILIES: &[Family] = &[
         options: &["ODD"],
     },
     Family {
+        name: "proofs",
+        file: "proofs.lean",
+        options: &[],
+    },
+    Family {
         name: "variables of binders",
         file: "variables.lean",
         options: &[],
