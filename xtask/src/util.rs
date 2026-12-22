@@ -462,7 +462,6 @@ pub fn stock_dir(given: Option<&str>) -> Result<PathBuf, String> {
 #[cfg(all(test, unix))]
 mod stock_option_tests {
     use super::{Args, stock_option};
-    use std::os::unix::fs::PermissionsExt as _;
     use std::path::Path;
 
     /// spec 004 FR71: the release's `--stock` is asked too, for the release it is built for: a toolchain of
@@ -474,15 +473,13 @@ mod stock_option_tests {
         let toolchain = |name: &str, version: &str, unknown: &str| {
             let bin = dir.join(name).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
-            let lean = bin.join("lean");
             let text = format!(
                 "#!/bin/sh\ncase $1 in --version) echo 'Lean (version {version}, x, Release)';; --print-prefix) dirname $(dirname $0);; *) {unknown};; esac\n"
             );
-            std::fs::write(&lean, text).unwrap();
-            std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).unwrap();
+            slean_test_env::script(&bin.join("lean"), &text);
             dir.join(name)
         };
-        let no = "echo \"unrecognized option '$1'\" >&2; exit 1";
+        let no = "echo 'Unknown command line option' >&2; exit 1";
         // (of a release that isn't this tree's, whose commit nothing here knows)
         let asked = |stock: Option<&Path>| {
             let given = stock.map(|d| format!("--stock={}", d.display()));

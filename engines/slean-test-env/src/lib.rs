@@ -71,6 +71,24 @@ fn record(file: &Path, line: &str) -> std::io::Result<()> {
         .write_all(line.as_bytes())
 }
 
+/// Writes the shell script `text` to `path`, ready to run. A child writes it: a file that this process has open
+/// for writing is open in the child that another test starts at that moment too, and until that one runs its
+/// program, running the script fails with "Text file busy".
+#[cfg(unix)]
+pub fn script(path: &Path, text: &str) {
+    use std::io::Write as _;
+    let mut sh = Command::new("/bin/sh")
+        .args(["-c", "cat > \"$0\" && chmod 755 \"$0\""])
+        .arg(path)
+        .stdin(std::process::Stdio::piped())
+        .spawn()
+        .expect("/bin/sh runs");
+    let mut input = sh.stdin.take().expect("its input");
+    input.write_all(text.as_bytes()).expect("written");
+    drop(input);
+    assert!(sh.wait().expect("its end").success(), "{}", path.display());
+}
+
 /// The toolchain at `target/slean-toolchain`, of the tree's sources ([`of_the_tree`]).
 pub fn slean_toolchain() -> Option<PathBuf> {
     static FOUND: OnceLock<Result<PathBuf, String>> = OnceLock::new();
@@ -162,8 +180,8 @@ fn elans(name: &str) -> Result<PathBuf, String> {
 
 /// An error where the toolchain at `dir` is slean's and stock Lean's is wanted: both say the same version, and a
 /// check that compares slean with itself finds everything equal. Its `lean` is asked: stock Lean's, of any
-/// version, says that it has no option `--slean-version`; one that says nothing of the kind, or crashes, is not
-/// known to be stock Lean's.
+/// version, says that it does not know the option `--slean-version`; one that says nothing of the kind, or
+/// crashes, is not known to be stock Lean's.
 pub fn refuse_slean(dir: &Path) -> Result<(), String> {
     let (known, said) = ask(dir, "--slean-version")?;
     let lean = lean_of(dir);
@@ -173,9 +191,10 @@ pub fn refuse_slean(dir: &Path) -> Result<(), String> {
             lean.display()
         ));
     }
-    if !said.contains("unrecognized option '--slean-version'") {
+    // (Lean's own words, not those of the system's C library, which differ)
+    if !said.contains("Unknown command line option") {
         return Err(format!(
-            "{} does not say, as stock Lean's does, that it has no --slean-version: {said:?}",
+            "{} does not say, as stock Lean's does, that it does not know --slean-version: {said:?}",
             lean.display()
         ));
     }
@@ -409,15 +428,13 @@ mod tests {
                 "#!/bin/sh\ncase $1 in --version) echo \"Lean ({version}, Release)\";; --print-prefix) echo {prefix};; *) {slean};; esac\n"
             );
             for program in ["lean", "lake"] {
-                record(&bin.join(program), &lean).unwrap();
-                let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
-                std::fs::set_permissions(bin.join(program), mode).unwrap();
+                super::script(&bin.join(program), &lean);
             }
             bin.join("lake")
         };
         let wanted = super::LEAN_VERSION;
         let version = format!("version {wanted}, x, commit {}", super::GITHASH);
-        let unknown = "echo \"$0: unrecognized option '$1'\" >&2; exit 1";
+        let unknown = "echo 'Unknown command line option' >&2; exit 1";
         let own = |name: &str| dir.join(name).display().to_string();
         let refused = |lake: &Path| super::stock_program(lake).unwrap_err();
         let stock = toolchain("stock", &version, unknown, &own("stock"));

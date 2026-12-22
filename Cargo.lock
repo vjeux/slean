@@ -1496,6 +1496,7 @@ dependencies = [
  "slean-base",
  "slean-init",
  "slean-rt",
+ "slean-test-env",
  "windows-sys 0.61.2",
 ]
 

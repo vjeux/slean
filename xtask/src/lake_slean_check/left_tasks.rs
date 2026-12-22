@@ -92,7 +92,7 @@ const INITIALIZERS: &[(&str, &str)] = &[
     ),
     (
         "NotHeld",
-        "initialize\n  unless ← System.FilePath.pathExists \"@.started\" do\n    IO.FS.writeFile \"@.started\" \"\"\n    let _ ← IO.asTask $ do\n      while !(← System.FilePath.pathExists \"@.go\") do IO.sleep 50\n      IO.FS.writeFile \"@/NotHeld\" \"late\"",
+        "initialize\n  unless ← System.FilePath.pathExists \"@.started\" do\n    IO.FS.writeFile \"@.started\" \"\"\n    let _ ← IO.asTask $ do\n      while !(← System.FilePath.pathExists \"@.go\") do IO.sleep 50\n      IO.FS.writeFile \"@/NotHeld\" \"late\"\n      IO.eprintln \"INIT NotHeld\"",
     ),
     ("NoTask", "initialize do %"),
     (

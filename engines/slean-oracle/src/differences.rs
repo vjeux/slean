@@ -1,8 +1,8 @@
 //! Tests whose difference from the reference is a documented one (spec 040 FR88): an item listed in
 //! `data/differences.txt`, with the DIFFERENCES.md section that describes its difference, is reported
 //! as declined, "difference: <section> (DIFFERENCES.md)", while its output differs, instead of
-//! failing. A listed item failing otherwise (a crash, a timeout, another exit) still fails; one that
-//! passes is reported for removal from the list. Each entry needs its exemption approved (Dec 19:
+//! failing. A listed item failing otherwise (a crash, a timeout, another exit) still fails, and so does one
+//! that passes, whose entry would hide the next difference. Each entry needs its exemption approved (Dec 19:
 //! tests/elab/KyleAlg.lean, whose `Meta.reduce` DAG sizes show the arena's shared equal parts).
 
 use crate::corpus::{ItemResult, Status};

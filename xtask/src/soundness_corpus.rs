@@ -941,18 +941,15 @@ mod tests {
     #[cfg(unix)]
     fn a_stock_lean_of_another_commit_is_refused() {
         use slean_base::lean_release::{GITHASH, VERSION};
-        use std::os::unix::fs::PermissionsExt as _;
         let dir = std::env::temp_dir().join(format!("slean-pair-{}", std::process::id()));
         let toolchain = |name: &str, commit: &str| {
             let bin = dir.join(name).join("bin");
             std::fs::create_dir_all(&bin).unwrap();
             let text = format!(
-                "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Lean (version {VERSION}, x86_64, commit {commit}, Release)' && exit\necho \"unrecognized option '$1'\" >&2; exit 1\n"
+                "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Lean (version {VERSION}, x86_64, commit {commit}, Release)' && exit\necho 'Unknown command line option' >&2; exit 1\n"
             );
             for tool in ["lean", "leanchecker"] {
-                std::fs::write(bin.join(tool), &text).unwrap();
-                let mode = std::fs::Permissions::from_mode(0o755);
-                std::fs::set_permissions(bin.join(tool), mode).unwrap();
+                slean_test_env::script(&bin.join(tool), &text);
             }
             dir.join(name)
         };
