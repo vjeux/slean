@@ -171,12 +171,13 @@ pub fn native_imports(setup_file: &str) -> Vec<NativeImport> {
 /// left one per module run: bench-1.6.0's precompile-tactics, Dec 18, 12 modules importing one
 /// precompiled library).
 pub fn write_native_imports(names: &[String]) -> std::io::Result<std::path::PathBuf> {
-    use std::hash::{Hash, Hasher};
     let text: String = names.iter().map(|n| format!("{n}\n")).collect();
-    // `DefaultHasher::new` hashes with fixed keys: the same name in every process.
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    text.hash(&mut h);
-    let file = std::env::temp_dir().join(format!("slean-native-imports-{:016x}", h.finish()));
+    // (a list's own: a module's imports, and so what a list says, are for a package to choose)
+    let name = format!(
+        "slean-native-imports-{}",
+        blake3::hash(text.as_bytes()).to_hex()
+    );
+    let file = std::env::temp_dir().join(name);
     if std::fs::read_to_string(&file).is_ok_and(|t| t == text) {
         return Ok(file);
     }
