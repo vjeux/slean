@@ -14,6 +14,7 @@ pub mod adapter;
 pub mod c_text;
 pub mod cdn;
 pub mod compact;
+pub mod core_image;
 pub mod format;
 pub mod held;
 pub mod ilean;

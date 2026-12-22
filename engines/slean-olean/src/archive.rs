@@ -136,7 +136,11 @@ fn file_read_exact_at(
 }
 
 #[allow(unused_mut)]
-fn file_write_all_at(file: &std::fs::File, mut buf: &[u8], mut offset: u64) -> std::io::Result<()> {
+pub fn file_write_all_at(
+    file: &std::fs::File,
+    mut buf: &[u8],
+    mut offset: u64,
+) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         file.write_all_at(buf, offset)

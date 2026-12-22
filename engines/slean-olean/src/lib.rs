@@ -31,6 +31,7 @@ pub mod layout;
 pub mod leantar;
 pub mod module;
 pub mod ndjson;
+pub mod objects;
 pub mod prevalidate;
 pub mod print;
 pub mod summary;

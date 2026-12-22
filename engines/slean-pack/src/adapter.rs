@@ -23,7 +23,7 @@ use rustc_hash::FxHashMap;
 use slean_olean::decode::{
     ConstantInfo, ConstantVal, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
 };
-use slean_olean::encode::{EncNode, Encoder, Hid};
+use slean_olean::encode::{EncNode, Encoder, Hid, Objects as _};
 use slean_olean::image::{
     Image, Ptr, TAG_ARRAY, TAG_MPZ, TAG_REF, TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
     check_child,
@@ -1165,10 +1165,10 @@ fn files_of(
                 }
                 tt.check_ref(r)?;
                 let c = match r {
-                    Ref::Name(n) => enc.name(NameId(n)),
+                    Ref::Name(n) => enc.name(NameId(n))?,
                     Ref::Expr(e) => enc.expr(ExprId(e))?.0,
                     Ref::Level(l) => enc.level(slean_term::LevelId(l))?.0,
-                    Ref::Str(s) => enc.str_id(slean_term::StrId(s)),
+                    Ref::Str(s) => enc.str_id(slean_term::StrId(s))?,
                     _ => continue,
                 };
                 typed.insert(w, c);
@@ -1189,12 +1189,12 @@ fn files_of(
                 check_const_info(&tt, &ci)?;
                 tt.check_name(row.name)?;
                 cs.push(lift(enc.constant(&ci)?));
-                ns.push(lift(enc.name(NameId(row.name))));
+                ns.push(lift(enc.name(NameId(row.name))?));
             }
             let mut extra = Vec::new();
             for n in lists.get(p.extra)? {
                 tt.check_name(n)?;
-                extra.push(lift(enc.name(NameId(n))));
+                extra.push(lift(enc.name(NameId(n))?));
             }
             let row_or_empty = |built: &mut Vec<Node<'static, PId>>, v: u32| {
                 if v == NONE {

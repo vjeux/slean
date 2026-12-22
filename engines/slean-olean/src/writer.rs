@@ -19,6 +19,7 @@ use crate::image::{
     Image, Ptr, TAG_ARRAY, TAG_CLOSURE, TAG_MAX_CTOR, TAG_MPZ, TAG_PROMISE, TAG_REF,
     TAG_SCALAR_ARRAY, TAG_STRING, TAG_TASK, TAG_THUNK,
 };
+use crate::objects::Object;
 use hashbrown::HashTable;
 use rustc_hash::{FxBuildHasher, FxHashMap};
 use std::hash::{BuildHasher, Hash};
@@ -93,6 +94,8 @@ pub struct Compactor<Id> {
     /// Buffer offsets of the code pointers of the closures compacted since the last
     /// [`Compactor::take_closure_offsets`].
     closure_offsets: Vec<usize>,
+    /// The words of the object being written.
+    words: Vec<u64>,
 }
 
 impl<Id: Copy + Eq + Hash> Compactor<Id> {
@@ -110,6 +113,7 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
             mpz_values: FxHashMap::default(),
             allow_closures: false,
             closure_offsets: Vec::new(),
+            words: Vec::new(),
         }
     }
 
@@ -258,88 +262,51 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
     }
 
     fn emit(&mut self, id: Id, node: Node<'_, Id>) -> Result<()> {
-        match node {
-            Node::Ctor {
-                tag,
-                fields,
-                scalars,
-            } => {
-                if tag > TAG_MAX_CTOR || fields.len() > 255 {
-                    return Err(corrupt(format!("constructor tag {tag}")));
-                }
-                let size = 8 + 8 * fields.len() + scalars.len();
-                if size % 8 != 0 || size >= 1 << 16 {
+        let mut words = std::mem::take(&mut self.words);
+        words.clear();
+        match &node {
+            Node::Ctor { fields: cs, .. } | Node::Array(cs) | Node::Closure { fixed: cs, .. } => {
+                words.extend(cs.iter().map(|&c| self.child_word(c)))
+            }
+            Node::Thunk(c) | Node::Task(c) | Node::Promise(c) | Node::Ref(c) => {
+                words.push(self.child_word(*c))
+            }
+            Node::ScalarArray(..) | Node::String(..) | Node::Mpz(..) => {}
+        }
+        let done = self.emit_words(id, &node, &words);
+        self.words = words;
+        done
+    }
+
+    /// [`Compactor::emit`], the words of `node`'s children given.
+    fn emit_words(&mut self, id: Id, node: &Node<'_, Id>, words: &[u64]) -> Result<()> {
+        // Whether equal bytes written before are used instead: what `max_sharing` leaves out.
+        let shared = !matches!(node, Node::Mpz(..) | Node::Closure { .. } | Node::Ref(_));
+        let object = match node {
+            Node::Ctor { tag, scalars, .. } => {
+                if scalars.len() % 8 != 0 {
+                    let size = 8 + 8 * words.len() + scalars.len();
                     return Err(corrupt(format!("constructor size {size}")));
                 }
-                let off = self.alloc(size);
-                self.header(off, size as u16, fields.len() as u8, tag);
-                for (i, c) in fields.iter().enumerate() {
-                    let w = self.child_word(*c);
-                    self.put(off + 8 + 8 * i, w);
+                Object::Ctor {
+                    tag: *tag,
+                    fields: words,
+                    scalars,
                 }
-                let s = off + 8 + 8 * fields.len();
-                self.buf[s..s + scalars.len()].copy_from_slice(scalars);
-                self.save_max_sharing(id, off, size);
             }
-            Node::Array(elems) => {
-                let size = 24 + 8 * elems.len();
-                let off = self.alloc(size);
-                self.header(off, 1, 0, TAG_ARRAY);
-                self.put(off + 8, elems.len() as u64);
-                self.put(off + 16, elems.len() as u64);
-                for (i, c) in elems.iter().enumerate() {
-                    let w = self.child_word(*c);
-                    self.put(off + 24 + 8 * i, w);
-                }
-                self.save_max_sharing(id, off, size);
-            }
-            Node::ScalarArray(elem, data) => {
-                let n = data.len() / (elem.max(1) as usize);
-                let size = 24 + data.len();
-                let off = self.alloc(size);
-                self.header(off, 1, elem, TAG_SCALAR_ARRAY);
-                self.put(off + 8, n as u64);
-                self.put(off + 16, n as u64);
-                self.buf[off + 24..off + 24 + data.len()].copy_from_slice(data);
-                self.save_max_sharing(id, off, size);
-            }
-            Node::String(bytes, chars) => {
-                let sz = bytes.len() + 1;
-                let size = 32 + sz;
-                let off = self.alloc(size);
-                self.header(off, 1, 0, TAG_STRING);
-                self.put(off + 8, sz as u64);
-                self.put(off + 16, sz as u64);
-                self.put(off + 24, chars);
-                self.buf[off + 32..off + 32 + bytes.len()].copy_from_slice(bytes);
-                self.save_max_sharing(id, off, size);
-            }
+            Node::Array(_) => Object::Array(words),
+            Node::ScalarArray(elem, data) => Object::ScalarArray(*elem, data),
+            Node::String(bytes, chars) => Object::String(bytes, *chars),
             Node::Mpz(neg, limbs) => {
                 if self.share_mpz
-                    && let Some(&o) = self.mpz_values.get(&(neg, limbs.clone()))
+                    && let Some(&o) = self.mpz_values.get(&(*neg, limbs.clone()))
                 {
                     self.save(id, o);
                     return Ok(());
                 }
-                // GMP: { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } then the limbs.
-                let size = 24 + 8 * limbs.len();
-                let off = self.alloc(size);
-                self.header(off, size as u16, 0, TAG_MPZ);
-                let n = limbs.len() as i32;
-                self.buf[off + 8..off + 12].copy_from_slice(&n.to_le_bytes());
-                let signed = if neg { -n } else { n };
-                self.buf[off + 12..off + 16].copy_from_slice(&signed.to_le_bytes());
-                let d = self.addr(off + 24);
-                self.put(off + 16, d);
-                for (i, l) in limbs.iter().enumerate() {
-                    self.put(off + 24 + 8 * i, *l);
-                }
-                if self.share_mpz {
-                    self.mpz_values.insert((neg, limbs), off);
-                }
-                self.save(id, off);
+                Object::Mpz(*neg, limbs)
             }
-            Node::Closure { fun, arity, fixed } => {
+            Node::Closure { fun, arity, .. } => {
                 if !self.allow_closures {
                     return Err(corrupt(
                         "Closures cannot be compacted (unless explicitly calling \
@@ -348,52 +315,33 @@ impl<Id: Copy + Eq + Hash> Compactor<Id> {
                          extension.",
                     ));
                 }
-                let words: Vec<u64> = fixed.iter().map(|c| self.child_word(*c)).collect();
-                let size = 24 + 8 * words.len();
-                if size >= 1 << 16 {
-                    return Err(corrupt(format!("closure size {size}")));
-                }
-                let off = self.alloc(size);
-                self.header(off, size as u16, 0, TAG_CLOSURE);
-                self.put(off + 8, fun);
-                self.buf[off + 16..off + 18].copy_from_slice(&arity.to_le_bytes());
-                self.buf[off + 18..off + 20].copy_from_slice(&(words.len() as u16).to_le_bytes());
-                for (i, w) in words.iter().enumerate() {
-                    self.put(off + 24 + 8 * i, *w);
-                }
-                self.closure_offsets.push(off + 8);
-                self.save(id, off);
-            }
-            Node::Thunk(c) | Node::Task(c) | Node::Promise(c) | Node::Ref(c) => {
-                let (tag, size) = match node {
-                    Node::Thunk(_) => (TAG_THUNK, 24),
-                    Node::Task(_) => (TAG_TASK, 24),
-                    Node::Promise(_) => (TAG_PROMISE, 16),
-                    _ => (TAG_REF, 16),
-                };
-                let w = self.child_word(c);
-                let off = self.alloc(size);
-                self.header(off, size as u16, 0, tag);
-                self.put(off + 8, w);
-                if tag == TAG_REF {
-                    self.save(id, off);
-                } else {
-                    self.save_max_sharing(id, off, size);
+                Object::Closure {
+                    fun: *fun,
+                    arity: *arity,
+                    fixed: words,
                 }
             }
+            Node::Thunk(_) => Object::Thunk(words[0]),
+            Node::Task(_) => Object::Task(words[0]),
+            Node::Promise(_) => Object::Promise(words[0]),
+            Node::Ref(_) => Object::Ref(words[0]),
+        };
+        let size = object.size()?;
+        let off = self.alloc(size);
+        object.write(size, self.base + off as u64, &mut self.buf[off..]);
+        match node {
+            Node::Mpz(neg, limbs) if self.share_mpz => {
+                self.mpz_values.insert((*neg, limbs.clone()), off);
+            }
+            Node::Closure { .. } => self.closure_offsets.push(off + 8),
+            _ => {}
+        }
+        if shared {
+            self.save_max_sharing(id, off, size);
+        } else {
+            self.save(id, off);
         }
         Ok(())
-    }
-
-    fn header(&mut self, off: usize, cs_sz: u16, other: u8, tag: u8) {
-        self.buf[off..off + 4].copy_from_slice(&0i32.to_le_bytes());
-        self.buf[off + 4..off + 6].copy_from_slice(&cs_sz.to_le_bytes());
-        self.buf[off + 6] = other;
-        self.buf[off + 7] = tag;
-    }
-
-    fn put(&mut self, off: usize, w: u64) {
-        self.buf[off..off + 8].copy_from_slice(&w.to_le_bytes());
     }
 
     /// Write the next part of the chain as `saveModuleDataParts` does: align the buffer to
