@@ -112,7 +112,7 @@ pub fn abandon() {
 /// signal ends the build, until the process does: a module waiting for a runner, one that a
 /// finishing module releases, one whose worker died of the same signal (the terminal's Ctrl-C),
 /// which would run in a `lean` of its own.
-fn wait_if_ending() {
+pub(crate) fn wait_if_ending() {
     while ENDING.load(Ordering::Acquire) {
         std::thread::park();
     }

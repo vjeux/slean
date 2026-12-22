@@ -9,12 +9,17 @@
 //! ([`slean_rt::session::Session::leave`]: it has changed nothing outside, and counts for nothing), and
 //! starts over once there is room. The run that holds the most always goes on, so that the build does: it
 //! is the nearest to its end, and gives the most back.
+//!
+//! A module that needs a process of its own (one whose package has a native library, say) builds all it
+//! imports there, a gigabyte or two. It is one of the runs too: it begins once there is room for what
+//! the last ones of its package held ([`apart`]), is stopped where a session waits, and is ended
+//! where a session leaves.
 
-use slean_base::sync::{Arc, Mutex};
+use slean_base::sync::{Arc, Mutex, OnceLock};
 use slean_rt::session::Session;
 use std::cmp::Reverse;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 const GIB: u64 = 1 << 30;
@@ -97,7 +102,7 @@ pub fn left_for_another() -> Option<u64> {
     Some(left()?.0.saturating_sub(soon))
 }
 
-/// The modules' runs in this process.
+/// The modules' runs.
 struct State {
     running: Vec<Running>,
     /// Of the runs that left: 0 until all one held is freed ([`Session::freed`]), and when it left.
@@ -110,12 +115,152 @@ struct State {
     /// How many of the runs, those that hold the least, take no more memory for now.
     held_back: usize,
     watched: bool,
+    /// What the last modules in processes of their own held at most, with their packages.
+    held_apart: VecDeque<(Arc<str>, u64)>,
 }
 
 #[derive(Clone)]
 struct Running {
-    session: Arc<Session>,
+    run: AModule,
     file: Arc<str>,
+}
+
+/// Where a module runs.
+#[derive(Clone)]
+enum AModule {
+    /// A session of this process.
+    Here(Arc<Session>),
+    /// A `lean` of its own.
+    Apart(Arc<Apart>),
+}
+
+/// A module's `lean`.
+struct Apart {
+    package: Arc<str>,
+    /// Its number, 0 until it started, and where it notes that it changed something outside (spec 044 FR41).
+    program: OnceLock<(u32, Option<slean_rt::runs::Run>)>,
+    /// What it is expected to need, what it holds, and the most it held, in bytes.
+    needs: u64,
+    holds: AtomicU64,
+    most: AtomicU64,
+    /// Whether it is stopped, and whether it was ended to start over.
+    stopped: AtomicBool,
+    left: AtomicBool,
+    /// As a session's ([`Session::freed`]).
+    freed: Arc<AtomicU64>,
+}
+
+impl Running {
+    /// What it holds.
+    fn holds(&self) -> u64 {
+        match &self.run {
+            AModule::Here(session) => session.taken(),
+            AModule::Apart(lean) => lean.holds.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Whether it left, and hasn't ended yet.
+    fn left(&self) -> bool {
+        match &self.run {
+            AModule::Here(session) => session.left_for() == FOR_MEMORY,
+            AModule::Apart(lean) => lean.left.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Has it leave, if it can: 0 until all it held is freed.
+    fn leave(&self) -> Option<Arc<AtomicU64>> {
+        match &self.run {
+            AModule::Here(session) => session.leave(FOR_MEMORY).then(|| session.freed()),
+            AModule::Apart(lean) => lean.leave().then(|| lean.freed.clone()),
+        }
+    }
+
+    /// The number of the session it is.
+    fn session(&self) -> Option<u64> {
+        match &self.run {
+            AModule::Here(session) => Some(session.id()),
+            AModule::Apart(_) => None,
+        }
+    }
+}
+
+impl Apart {
+    /// Looks at what it holds: the processor time it took so far.
+    fn look(&self) -> Duration {
+        let used = (self.program.get()).and_then(|&(pid, _)| slean_base::mem::process_use(pid));
+        let (holds, cpu) = used.unwrap_or_default();
+        self.holds.store(holds, Ordering::Relaxed);
+        self.most.fetch_max(holds, Ordering::Relaxed);
+        cpu
+    }
+
+    /// (With [`STATE`] locked: its number is its own until it is taken out of [`State::running`].)
+    fn signal(&self, signal: Signal) -> bool {
+        let Some((pid, _)) = self.program.get() else {
+            return false;
+        };
+        #[cfg(unix)]
+        return nix::sys::signal::kill(
+            // fits: a process's number
+            nix::unistd::Pid::from_raw(*pid as i32),
+            signal,
+        )
+        .is_ok();
+        #[cfg(not(unix))]
+        return (*pid, signal).1 == signal && false;
+    }
+
+    /// It stops where it is, or goes on.
+    fn stop(&self, stops: bool) {
+        if self.stopped.load(Ordering::Relaxed) != stops
+            && self.signal(if stops { STOP } else { CONTINUE })
+        {
+            self.stopped.store(stops, Ordering::Relaxed);
+        }
+    }
+
+    /// Ends it, if it has changed nothing outside. (It stands still, so it doesn't either while this looks.)
+    fn leave(&self) -> bool {
+        let Some((pid, Some(run))) = self.program.get() else {
+            return false;
+        };
+        let ends = self.stopped.load(Ordering::Relaxed)
+            && stands_still(*pid)
+            && !run.had_effects()
+            && self.signal(END);
+        self.left.fetch_or(ends, Ordering::Relaxed) || ends
+    }
+}
+
+#[cfg(unix)]
+use nix::sys::signal::Signal;
+#[cfg(unix)]
+const STOP: Signal = Signal::SIGSTOP;
+#[cfg(unix)]
+const CONTINUE: Signal = Signal::SIGCONT;
+#[cfg(unix)]
+const END: Signal = Signal::SIGKILL;
+
+/// (elsewhere the memory that is left isn't known, and none is sent)
+#[cfg(not(unix))]
+type Signal = u8;
+#[cfg(not(unix))]
+const STOP: Signal = 0;
+#[cfg(not(unix))]
+const CONTINUE: Signal = 1;
+#[cfg(not(unix))]
+const END: Signal = 2;
+
+/// Whether every thread of the process `pid` is stopped (one that a signal just reached may still run).
+fn stands_still(pid: u32) -> bool {
+    let Ok(threads) = std::fs::read_dir(format!("/proc/{pid}/task")) else {
+        return false;
+    };
+    let state = |t: &std::fs::DirEntry| {
+        let stat = std::fs::read_to_string(t.path().join("stat")).ok()?;
+        stat.rsplit_once(") ")?.1.chars().next()
+    };
+    threads.flatten().all(|t| state(&t) == Some('T'))
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -126,6 +271,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     again: Vec::new(),
     held_back: 0,
     watched: false,
+    held_apart: VecDeque::new(),
 });
 
 fn state() -> std::sync::MutexGuard<'static, State> {
@@ -142,11 +288,39 @@ fn still_to_take(needs: u64, since: Duration) -> u64 {
 }
 
 impl State {
-    /// What the runs that began again will still take.
+    /// What the runs that began again, and those in processes of their own, will still take.
     fn soon_taken(&mut self) -> u64 {
         let still = |(at, needs): &(Instant, u64)| still_to_take(*needs, at.elapsed());
         self.again.retain(|a| still(a) > 0);
-        self.again.iter().map(still).sum()
+        let apart = self.running.iter().map(|r| match &r.run {
+            AModule::Here(_) => 0,
+            AModule::Apart(lean) => lean.needs.saturating_sub(r.holds()),
+        });
+        self.again.iter().map(still).sum::<u64>() + apart.sum::<u64>()
+    }
+
+    /// A run begins.
+    fn begins(&mut self, run: AModule, file: &str) {
+        self.running.push(Running {
+            run,
+            file: file.into(),
+        });
+        if !std::mem::replace(&mut self.watched, true) {
+            let watch = std::thread::Builder::new().name("lake-memory".into());
+            // (without it the build has what the lanes leave)
+            let _ = watch.spawn(watch_memory);
+        }
+    }
+
+    /// What a module of `package` in a process of its own is expected to need.
+    fn expected_apart(&self, package: &str) -> u64 {
+        let of = |package: Option<&str>| {
+            let its = |h: &&(Arc<str>, u64)| package.is_none_or(|p| &*h.0 == p);
+            let last = self.held_apart.iter().rev().filter(its);
+            expected_from(&last.take(8).map(|h| h.1).collect::<Vec<_>>())
+        };
+        let known = self.held_apart.iter().any(|h| &*h.0 == package);
+        of(known.then_some(package))
     }
 }
 
@@ -155,23 +329,86 @@ pub struct Run(Arc<Session>);
 
 /// `session` begins the run of the module `file`.
 pub fn running(session: &Arc<Session>, file: &str) -> Run {
-    let mut s = state();
-    s.running.push(Running {
-        session: session.clone(),
-        file: file.into(),
-    });
-    if !std::mem::replace(&mut s.watched, true) {
-        let watch = std::thread::Builder::new().name("lake-memory".into());
-        // (without it the build has what the lanes leave)
-        let _ = watch.spawn(watch_memory);
-    }
+    state().begins(AModule::Here(session.clone()), file);
     Run(session.clone())
 }
 
 impl Drop for Run {
     fn drop(&mut self) {
         let mut s = state();
-        s.running.retain(|r| !Arc::ptr_eq(&r.session, &self.0));
+        s.running
+            .retain(|r| !matches!(&r.run, AModule::Here(s) if Arc::ptr_eq(s, &self.0)));
+    }
+}
+
+/// A module's run in a process of its own, from before it starts until dropped.
+pub(crate) struct RunApart(Arc<Apart>);
+
+/// The module `file` of `package` is to run in a process of its own: waits until there is memory for it, or nothing else
+/// runs.
+pub(crate) fn apart(file: &str, package: &str) -> RunApart {
+    slean_rt::runs::on_end_of_program(|pid| {
+        // from here on its number may be another's: no signal is sent any more
+        let its = |r: &Running| matches!(&r.run, AModule::Apart(lean) if lean.program.get().is_some_and(|p| p.0 as i32 == pid));
+        state().running.retain(|r| !its(r));
+    });
+    loop {
+        let left = left().map(|(left, _)| left);
+        let mut s = state();
+        let needs = s.expected_apart(package);
+        let soon = s.soon_taken();
+        if left.is_none_or(|left| left >= soon + needs + short()) || s.running.is_empty() {
+            let lean = Arc::new(Apart {
+                package: package.into(),
+                program: OnceLock::new(),
+                needs,
+                holds: AtomicU64::new(0),
+                most: AtomicU64::new(0),
+                stopped: AtomicBool::new(false),
+                left: AtomicBool::new(false),
+                freed: Default::default(),
+            });
+            s.begins(AModule::Apart(lean.clone()), file);
+            return RunApart(lean);
+        }
+        drop(s);
+        std::thread::sleep(LOOK);
+    }
+}
+
+impl RunApart {
+    /// It is the process `pid`, whose effects `run` has.
+    pub(crate) fn is(&self, pid: u32, run: Option<slean_rt::runs::Run>) {
+        // (with the lock: it isn't stopped before that is known)
+        let _s = state();
+        let _ = self.0.program.set((pid, run));
+    }
+
+    /// Once it ended: whether it is to start over, once there is memory for it: it was ended for that.
+    pub(crate) fn starts_over(self, times: u32) -> bool {
+        let lean = self.0.clone();
+        let left = lean.left.load(Ordering::Relaxed);
+        drop(self);
+        if left {
+            wait_to_start_over(times, &lean.freed);
+        }
+        left
+    }
+}
+
+impl Drop for RunApart {
+    fn drop(&mut self) {
+        let mut s = state();
+        s.running
+            .retain(|r| !matches!(&r.run, AModule::Apart(lean) if Arc::ptr_eq(lean, &self.0)));
+        let most = self.0.most.load(Ordering::Relaxed);
+        self.0.freed.store(most + 1, Ordering::Release);
+        if !self.0.left.load(Ordering::Relaxed) && most > 0 {
+            if s.held_apart.len() == 64 {
+                s.held_apart.pop_front();
+            }
+            s.held_apart.push_back((self.0.package.clone(), most));
+        }
     }
 }
 
@@ -266,9 +503,10 @@ impl Stuck {
         }
     }
 
-    /// Whether the runs held back are to go on all the same; `others` tells the numbers of the sessions that do.
-    fn is(&mut self, others: impl Fn(u64) -> bool) -> bool {
-        let (now, cpu) = (Instant::now(), slean_rt::pace::cpu_time());
+    /// Whether the runs held back are to go on all the same; `apart` is the processor time that those in processes of
+    /// their own took so far, and `others` tells the numbers of the sessions that go on.
+    fn is(&mut self, apart: Duration, others: impl Fn(u64) -> bool) -> bool {
+        let (now, cpu) = (Instant::now(), slean_rt::pace::cpu_time() + apart);
         let (before, was) = (
             std::mem::replace(&mut self.at, now),
             std::mem::replace(&mut self.cpu, cpu),
@@ -293,7 +531,7 @@ impl Stuck {
 
 /// Has runs wait or leave when little memory is left, for as long as the process lives.
 fn watch_memory() {
-    let (mut lately, mut stuck) = (Lately::default(), Stuck::new());
+    let (mut lately, mut stuck, mut looks) = (Lately::default(), Stuck::new(), 0u64);
     loop {
         std::thread::sleep(LOOK);
         let Some((left, with_swap)) = left() else {
@@ -305,16 +543,25 @@ fn watch_memory() {
             .retain(|(freed, at)| freed.load(Ordering::Acquire) == 0 && at.elapsed() < COMES_BACK);
         let coming = s.leaving.iter().map(|(_, at)| at.elapsed()).min();
         let short = short();
+        // (reading that takes 10 us for each: not at every look while there is enough)
+        looks += 1;
+        let apart_too = s.held_back > 0 || soon < 2 * short || looks % 8 == 0;
+        let apart = s
+            .running
+            .iter()
+            .filter(|_| apart_too)
+            .map(|r| match &r.run {
+                AModule::Here(_) => Duration::ZERO,
+                AModule::Apart(lean) => lean.look(),
+            });
+        let apart: Duration = apart.sum();
         // those that hold the most first, and those that left last: they are about to end
         let mut runs = s.running.clone();
-        runs.sort_by_key(|r| {
-            let left = r.session.left_for() == FOR_MEMORY;
-            (left, Reverse(r.session.taken()), r.session.id())
-        });
+        runs.sort_by_key(|r| (r.left(), Reverse(r.holds()), r.session()));
         let fits = if s.held_back == 0 {
             runs.len()
         } else {
-            let taken: Vec<u64> = runs.iter().map(|r| r.session.taken()).collect();
+            let taken: Vec<u64> = runs.iter().map(Running::holds).collect();
             let last = slean_rt::session::last_sizes();
             fitting(&taken, &last, left.saturating_sub(short))
         };
@@ -333,16 +580,23 @@ fn watch_memory() {
         }
         s.held_back = p.held_back;
         let (go_on, wait) = runs.split_at(runs.len() - p.held_back);
-        let waits = !wait.is_empty() && !stuck.is(|s| go_on.iter().any(|r| r.session.id() == s));
-        slean_rt::pace::hold_back(
-            (go_on.iter().map(|r| (&*r.session, false)))
-                .chain(wait.iter().map(|r| (&*r.session, waits))),
-        );
+        let waits =
+            !wait.is_empty() && !stuck.is(apart, |s| go_on.iter().any(|r| r.session() == Some(s)));
+        let each = (go_on.iter().map(|r| (r, false))).chain(wait.iter().map(|r| (r, waits)));
+        slean_rt::pace::hold_back(each.clone().filter_map(|(r, waits)| match &r.run {
+            AModule::Here(session) => Some((&**session, waits)),
+            AModule::Apart(_) => None,
+        }));
+        for (r, stops) in each {
+            if let AModule::Apart(lean) = &r.run {
+                lean.stop(stops);
+            }
+        }
         slean_rt::task::more_workers(slean_rt::pace::waiting());
         if p.one_leaves
-            && let Some(r) = one_leaves(&runs)
+            && let Some((r, freed)) = one_leaves(&runs)
         {
-            s.leaving.push((r.session.freed(), Instant::now()));
+            s.leaving.push((freed, Instant::now()));
             slean_base::logln!(
                 "lake-worker",
                 "{} MiB of memory left: {} leaves, to start over later",
@@ -357,15 +611,18 @@ fn watch_memory() {
         {
             let r = alone.clone();
             drop(s);
-            slean_rt::runs::out_of_memory(&r.session);
+            // (the system ends a process of its own, which Lake says of its module)
+            if let AModule::Here(session) = &r.run {
+                slean_rt::runs::out_of_memory(session);
+            }
         }
     }
 }
 
 /// Has the run that holds the least leave, of those that can, but never the one that holds the most, the first.
-fn one_leaves(runs: &[Running]) -> Option<&Running> {
-    let mut others = runs.iter().skip(1).rev();
-    others.find(|r| r.session.left_for() != FOR_MEMORY && r.session.leave(FOR_MEMORY))
+fn one_leaves(runs: &[Running]) -> Option<(&Running, Arc<AtomicU64>)> {
+    let mut others = runs.iter().skip(1).rev().filter(|r| !r.left());
+    others.find_map(|r| Some((r, r.leave()?)))
 }
 
 /// Waits until a run that left may start over: all it held is back, and there is room for half as much again (at

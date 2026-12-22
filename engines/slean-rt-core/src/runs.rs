@@ -51,6 +51,7 @@ mod imp {
     pub fn set_up(_: fn()) {}
     pub(crate) fn fatal(_: i32, _: bool) {}
     pub fn out_of_memory(_: &crate::session::Session) {}
+    pub fn on_end_of_program(_: fn(i32)) {}
     #[cfg(unix)]
     pub(crate) fn needs(_: i32) {}
     #[cfg(unix)]
@@ -59,7 +60,8 @@ mod imp {
 
 pub(crate) use imp::fatal;
 pub use imp::{
-    Run, effect, note_served, out_of_memory, read_environment, run, set_up, worker_variable,
+    Run, effect, note_served, on_end_of_program, out_of_memory, read_environment, run, set_up,
+    worker_variable,
 };
 #[cfg(unix)]
 pub(crate) use imp::{before_reaping, needs};

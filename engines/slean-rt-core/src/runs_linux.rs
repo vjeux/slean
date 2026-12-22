@@ -397,6 +397,15 @@ pub(crate) fn needs(pid: libc::pid_t) {
     }
 }
 
+/// What learns that a program ended, before its number can be another's ([`on_end_of_program`]).
+static ON_END: slean_base::sync::OnceLock<fn(libc::pid_t)> = slean_base::sync::OnceLock::new();
+
+/// spec 044 FR52: `f` is called with the number of each program this process waits for, once it ended and
+/// before it is reaped: whoever sends one signals does so no more when `f` returned. Set once.
+pub fn on_end_of_program(f: fn(libc::pid_t)) {
+    let _ = ON_END.set(f);
+}
+
 /// The program `pid` is about to be waited for: it is [needed](needs) until it ends, and no more once its
 /// number can be another's.
 pub(crate) fn before_reaping(pid: libc::pid_t, block: bool) {
@@ -409,6 +418,9 @@ pub(crate) fn before_reaping(pid: libc::pid_t, block: bool) {
     if ended(pid, block) {
         for p in &NEEDED {
             let _ = p.compare_exchange(pid, 0, Ordering::AcqRel, Ordering::Relaxed);
+        }
+        if let Some(f) = ON_END.get() {
+            f(pid);
         }
     }
 }

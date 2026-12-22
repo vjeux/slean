@@ -107,18 +107,46 @@ fn io_output(
     args: SpawnArgs,
     input: &LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    use crate::build::lake_workers::{Kind, ModuleProcess, with_slot};
+    use crate::build::lake_workers::{Kind, with_slot};
     use slean_init::system::init::system::io::{output_of, spawn_for_output};
     let kind = Kind::of(args.cmd().as_str());
-    with_slot(kind, || {
-        // spec 044 FR41: what a module's own process changes outside is noted too
-        let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
-        let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
-        let child = spawn_for_output(args, input)?;
-        // spec 031 FR125: a module's `lean` ends with the build a signal ends.
-        let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(child_pid(child.as_obj())));
-        output_of(child)
+    with_slot(kind, || match kind {
+        Kind::Lean => output_of_module(&args, input),
+        _ => output_of(spawn_for_output(args, input)?),
     })
+}
+
+/// [`io_output`] of a module's `lean`, in a slot. spec 044 FR52: it begins once there is memory for it, and starts
+/// over when it was ended because there wasn't.
+fn output_of_module(
+    args: &SpawnArgs,
+    input: &LOption<LString>,
+) -> Result<Output, lean_types::init::system::io_error::Error> {
+    use crate::build::lake_workers::{ModuleProcess, memory, module_file, wait_if_ending};
+    use slean_init::system::init::system::io::{output_of, spawn_for_output};
+    let argv: Vec<String> = args.args().iter().map(|a| a.as_str().to_string()).collect();
+    // (where its package is built, which `-o`'s file or another it writes tells)
+    let package = argv
+        .iter()
+        .find_map(|a| Some(a.rsplit_once("/.lake/build/")?.0));
+    let mut times = 0;
+    loop {
+        times += 1;
+        let place = memory::apart(module_file(&argv), package.unwrap_or_default());
+        // spec 044 FR41: what a module's own process changes outside is noted too
+        let (args, run) = note_effects(args).map_or((args.clone(), None), |(a, r)| (a, Some(r)));
+        let child = spawn_for_output(args, input)?;
+        let pid = child_pid(child.as_obj());
+        // spec 031 FR125: a module's `lean` ends with the build a signal ends.
+        let running = ModuleProcess::new(pid);
+        place.is(pid, run);
+        let out = output_of(child);
+        drop(running);
+        if !place.starts_over(times) {
+            return out;
+        }
+        wait_if_ending();
+    }
 }
 
 pub(crate) fn raw_proc_in(

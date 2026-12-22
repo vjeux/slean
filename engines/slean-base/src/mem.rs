@@ -47,6 +47,24 @@ pub fn resident() -> Option<u64> {
     Some(kib.saturating_mul(1024))
 }
 
+/// Of the process `pid`: the anonymous memory it has resident, in bytes, and the processor time it took so
+/// far. (Swapped out memory isn't counted, which [`process_anon_mib`] reads the longer `status` for.)
+pub fn process_use(pid: u32) -> Option<(u64, std::time::Duration)> {
+    let statm = std::fs::read_to_string(format!("/proc/{pid}/statm")).ok()?;
+    let mut pages = statm.split(' ').skip(1).map(|n| n.trim().parse::<u64>());
+    let (resident, of_files) = (pages.next()?.ok()?, pages.next()?.ok()?);
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // (its name, in parentheses, may hold anything)
+    let mut fields = stat.rsplit_once(')')?.1.split_ascii_whitespace().skip(11);
+    let mut ticks = || fields.next()?.parse::<u64>().ok();
+    let ticks = ticks()? + ticks()?;
+    // (what Linux tells programs is in 4 KiB pages and hundredths of a second on the machines slean has builds for)
+    Some((
+        resident.saturating_sub(of_files) * 4096,
+        std::time::Duration::from_millis(ticks * 10),
+    ))
+}
+
 /// The machine's memory in bytes (`MemTotal`), or, when less, the tightest `memory.max` of the
 /// process's cgroup and its ancestors; `None` when neither is known.
 pub fn total() -> Option<u64> {
@@ -274,6 +292,8 @@ mod tests {
         assert_eq!(anon_kib("RssAnon:\t 5000 kB\n"), Some(5000));
         assert_eq!(anon_kib("VmSwap:\t 3000 kB\n"), None);
         assert!(process_anon_mib(None).is_some());
+        let (held, _) = process_use(std::process::id()).unwrap();
+        assert!(held > 0 && held >> 20 <= process_anon_mib(None).unwrap() + 1);
     }
 
     /// spec 031 FR104: a cgroup's limit is the least `memory.max` over it and its ancestors.
