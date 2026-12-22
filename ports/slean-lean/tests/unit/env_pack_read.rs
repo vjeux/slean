@@ -23,16 +23,18 @@ fn name(dotted: &str) -> Name {
 
 /// A package pack of two of stock Lean's core modules (`LEAN_SYSROOT`'s), written as `dir`'s
 /// `core.slean`; `None` without a stock Lean.
-/// The tests that build `Init.Prelude`'s IR entries share the package pack's memo, where one
-/// built whole leaves the other no deferred entry to look up: they run one at a time (the test
-/// harness runs a binary's tests on parallel threads).
-static PRELUDE_IR: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 fn core_pack(dir: &Path) -> Option<PathBuf> {
     core_pack_of(
         dir,
         &[("Init.Prelude", "Init/Prelude"), ("Init.Coe", "Init/Coe")],
     )
+}
+
+/// [`core_pack`] of `Init.Prelude` and one of Lean's smaller modules, another for each test that
+/// builds `Init.Prelude`'s entries: packs of one content share what a process built of them, where
+/// one test's entries built whole leave another's no deferred entry to look up.
+fn prelude_pack(dir: &Path, with: (&str, &str)) -> Option<PathBuf> {
+    core_pack_of(dir, &[("Init.Prelude", "Init/Prelude"), with])
 }
 
 /// [`core_pack`] of the core modules `modules` (dotted name, path).
@@ -503,12 +505,11 @@ fn the_build_ahead_builds_the_parts_its_import_reads() {
 /// marker in their place, from which `getModuleIREntries` builds them when first read.
 #[test]
 fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
-    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
     use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    if core_pack(&dir).is_none() {
+    if prelude_pack(&dir, ("Init.SizeOf", "Init/SizeOf")).is_none() {
         eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     }
@@ -584,7 +585,6 @@ fn a_module_s_deferred_entries_are_read_after_lake_wrote_its_records() {
 /// entries build, and a row asked for another name gives none.
 #[test]
 fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
-    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
     use lean_types::lean::environment::ModuleDataApi as _;
     use slean_ir::decode::{Decoder, LiveObj, View as _};
     use slean_ir::packobj::{PackObj, PackSrc};
@@ -592,7 +592,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-decode-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    if core_pack(&dir).is_none() {
+    if prelude_pack(&dir, ("Init.Tactics", "Init/Tactics")).is_none() {
         eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     }
@@ -679,12 +679,11 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
 /// whole later, still hold it.
 #[test]
 fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
-    let _serial = PRELUDE_IR.lock().unwrap_or_else(|e| e.into_inner());
     use lean_types::lean::environment::ModuleDataApi as _;
     let dir = std::env::temp_dir().join(format!("slean-pack-ir-one-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let Some(pack) = core_pack(&dir) else {
+    let Some(pack) = prelude_pack(&dir, ("Init.Core", "Init/Core")) else {
         eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
         return;
     };

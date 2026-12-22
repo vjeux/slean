@@ -114,6 +114,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
         "Marks the child process of slean-panic's test of a panic in an export (spec 003 FR9).",
     ),
     e(
+        "SLEAN_INTERNAL_NATIVE_OBJECT_CHILD",
+        "Marks the child process of slean-ir's test of the symbols of an opened object (spec 015 FR65).",
+    ),
+    e(
         "SLEAN_INTERNAL_MEMCHECK_CHILD",
         "Marks the child processes of slean-rt-core's memory-check tests.",
     ),
