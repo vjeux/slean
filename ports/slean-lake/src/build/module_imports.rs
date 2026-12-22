@@ -4883,17 +4883,19 @@ fn rec_build_ir_to_o(
                     .io(crate::util::io::create_parent_dirs(o_file.clone()))?;
                 let lean = lean_install(&jm);
                 let l = lean.ctor().expect("a LeanInstall");
-                // The module's IR and its imports': the workspace's libraries, then Lean's.
+                // The module's IR, in its own package's library directory (another package may have
+                // a module of its name), and its imports': the workspace's libraries, then Lean's.
                 let ws = field(jm.ctx, 1).clone();
                 use lean_types::containers::ListApi;
-                let mut search: Vec<std::path::PathBuf> = crate::config::workspace::lean_path(&ws)
-                    .iter()
-                    .map(|p| std::path::PathBuf::from(p.to_string().as_str()))
-                    .collect();
-                search.push(std::path::PathBuf::from(
-                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(3))
-                        .to_string()
-                        .as_str(),
+                let path = |p: &lean_types::init::system::file_path::FilePath| {
+                    std::path::PathBuf::from(p.to_string().as_str())
+                };
+                let mut search = vec![path(&crate::config::package::lean_lib_dir(md::module_pkg(
+                    m,
+                )))];
+                search.extend(crate::config::workspace::lean_path(&ws).iter().map(path));
+                search.push(path(
+                    lean_types::init::system::file_path::FilePath::cast_ref(l.field(3)),
                 ));
                 let out = std::path::PathBuf::from(o_file.to_string().as_str());
                 let refused = match slean_ir::exe_object::module_object(

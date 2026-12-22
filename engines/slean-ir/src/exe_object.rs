@@ -11,10 +11,12 @@ use crate::fileenv::FileEnv;
 use crate::jit::aot::{Stats, compile_executable_module};
 use crate::name::Name;
 
-/// Compiles the IR of `module` (read with its imports' from `search_path`: their `.ir`/`.olean`
-/// files, or the packs holding them) to the object file `out` of an executable. A declaration
-/// this compiler emits no code for (an `@[extern]` with no C implementation it knows) is an
-/// error: the module's C file is compiled instead.
+/// Compiles the IR of `module` to the object file `out` of an executable. `search_path`'s first
+/// directory is the module's own package's, and the module is taken from nowhere else: another
+/// package of the workspace may have a module of its name (two programs whose root is `Main`). Its
+/// imports are found along the whole path. They are all read from their `.ir`/`.olean` files, or
+/// the packs holding them. A declaration this compiler emits no code for (an `@[extern]` with no C
+/// implementation it knows) is an error: the module's C file is compiled instead.
 pub fn module_object(module: &Name, search_path: &[PathBuf], out: &Path) -> Result<Stats, String> {
     // The running process's runtime: which externs are its C functions, and the values of the
     // scalar literals the code computes.

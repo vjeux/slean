@@ -711,17 +711,26 @@ impl FileEnv {
         let mut dec = Decoder::new();
         let mut seen = FxSet::default();
         for m in roots {
-            env.load_module(m, search_path, &mut seen, &mut dec)?;
+            env.load_module(m, search_path, search_path, &mut seen, &mut dec)?;
         }
         env.by_hash.sort_unstable();
         Ok(env)
     }
 
-    /// spec 017 DEC-10: [`FileEnv::open_modules`] for an executable's root module `root` (loaded
-    /// last, after its imports), with whether its `main` returns `IO UInt32`: from its `.olean`, or
-    /// the pack holding it.
+    /// spec 017 DEC-10: an executable's module `root`, found in `search_path`'s first directory (its
+    /// own package's) only, and its imports (loaded before it), found along the whole path; with
+    /// whether its `main` returns `IO UInt32`: from its `.olean`, or the pack holding it.
     pub fn open_executable(root: &Name, search_path: &[PathBuf]) -> Result<FileEnv, String> {
-        let mut env = FileEnv::open_modules(std::slice::from_ref(root), search_path)?;
+        let mut env = FileEnv::empty();
+        let own = search_path.get(..1).unwrap_or_default();
+        env.load_module(
+            root,
+            own,
+            search_path,
+            &mut FxSet::default(),
+            &mut Decoder::new(),
+        )?;
+        env.by_hash.sort_unstable();
         let m = env
             .mods
             .last()
@@ -796,7 +805,7 @@ impl FileEnv {
         let mut seen = FxSet::default();
         // Imports first (depth-first, dependencies before dependents), then the main module.
         for m in Self::imports(&ir_img, &md, &mut dec)? {
-            env.load_module(&m, search_path, &mut seen, &mut dec)?;
+            env.load_module(&m, search_path, search_path, &mut seen, &mut dec)?;
         }
         let olean = match olean_img {
             Some(o) => Olean::Open(o),
@@ -840,9 +849,11 @@ impl FileEnv {
             .collect()
     }
 
+    /// Loads the module `m`, found under `dirs`, after its imports, found under `search_path`.
     fn load_module(
         &mut self,
         m: &Name,
+        dirs: &[PathBuf],
         search_path: &[PathBuf],
         seen: &mut FxSet<Name>,
         dec: &mut Decoder,
@@ -850,8 +861,8 @@ impl FileEnv {
         if !seen.insert(m.clone()) {
             return Ok(());
         }
-        let olean = find_module_file(search_path, m, "olean");
-        let ir = find_module_file(search_path, m, "ir");
+        let olean = find_module_file(dirs, m, "olean");
+        let ir = find_module_file(dirs, m, "ir");
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
         // too for a file outside the module system (no `.ir`). A module no file holds may be
         // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
@@ -866,12 +877,12 @@ impl FileEnv {
         };
         if olean.is_none()
             && ir.is_none()
-            && let Some((src, row)) = held_by_pack(search_path, m, &mut open)
+            && let Some((src, row)) = held_by_pack(dirs, m, &mut open)
         {
             let img = Src::Pack(src.clone(), row);
             let imports = img.with_md(|md| md.imports_with_meta(dec))?;
             for (i, _) in imports {
-                self.load_module(&i, search_path, seen, dec)?;
+                self.load_module(&i, search_path, search_path, seen, dec)?;
             }
             return self.add_module(m.clone(), img, Olean::Pack(src, row), dec);
         }
@@ -891,7 +902,7 @@ impl FileEnv {
         };
         let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{m}: {e}"))?;
         for i in Self::imports(&img, &md, dec)? {
-            self.load_module(&i, search_path, seen, dec)?;
+            self.load_module(&i, search_path, search_path, seen, dec)?;
         }
         self.add_module(m.clone(), Src::Image(img), olean, dec)
     }
