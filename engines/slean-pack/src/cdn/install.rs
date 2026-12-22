@@ -362,7 +362,8 @@ pub struct Staged {
     dirs: Vec<StagedDir>,
     modules: usize,
     pack: Option<PathBuf>,
-    committed: bool,
+    /// Held as long as this is there ([`staging_in`]).
+    lock: std::fs::File,
 }
 
 /// One package's part of a [`Staged`] install.
@@ -375,25 +376,36 @@ struct StagedDir {
     files: usize,
 }
 
-/// The staging directories' names in the workspace's `.lake`.
+/// The staging directories' names in the workspace's `.lake`, and those of their locks with `.lock` after
+/// them.
 const STAGING: &str = "slean-cdn.";
 
-/// Removes the staging directories of `lake_dir` (a workspace's `.lake`) that another process
-/// left over an hour ago (a build killed between its prefetch and its install).
-fn clear_stale(lake_dir: &Path) {
-    let Ok(rd) = std::fs::read_dir(lake_dir) else {
-        return;
-    };
-    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
-    for e in rd.flatten() {
-        let stale = e.file_name().to_string_lossy().starts_with(STAGING)
-            && e.metadata()
-                .and_then(|m| m.modified())
-                .is_ok_and(|t| t < old);
-        if stale {
-            let _ = std::fs::remove_dir_all(e.path());
+/// spec 035 FR39: a staging directory of this process's own in `lake_dir` (a workspace's `.lake`), not
+/// made yet, and its lock, held until the install is in place or given up. Those whose lock nobody
+/// holds, which killed builds left (a raw pack of gigabytes in each), are removed.
+fn staging_in(lake_dir: &Path) -> Result<(PathBuf, std::fs::File), String> {
+    let lock_of = |root: &Path| root.with_added_extension("lock");
+    for e in std::fs::read_dir(lake_dir).into_iter().flatten().flatten() {
+        let path = e.path();
+        if !e.file_name().to_string_lossy().starts_with(STAGING) || !path.is_dir() {
+            continue;
         }
+        // (The lock is there before the directory, and goes after it.)
+        let lock = std::fs::File::options().write(true).open(lock_of(&path));
+        if lock.is_ok_and(|l| l.try_lock().is_err()) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(&path);
+        let _ = std::fs::remove_file(lock_of(&path));
     }
+    let root = lake_dir.join(format!("{STAGING}{}", std::process::id()));
+    let at = lock_of(&root);
+    std::fs::create_dir_all(lake_dir).map_err(|e| format!("{}: {e}", lake_dir.display()))?;
+    let lock = std::fs::File::create(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+    // (On a file system without locks another build may take this one's staging for a killed one's: the
+    // install then fails, and the packages are built.)
+    let _ = lock.try_lock();
+    Ok((root, lock))
 }
 
 /// `from` moved to `to`: renamed, else (another file system) copied and removed.
@@ -415,7 +427,7 @@ impl Staged {
     /// directory when it has none (one rename, so that its pack and its traces appear together),
     /// else its pack first (replacing the one there), then each file moved where Lake wrote it
     /// unless one is there (a local build wins).
-    pub fn commit(mut self) -> Result<Installed, String> {
+    pub fn commit(self) -> Result<Installed, String> {
         let mut done = Installed {
             modules: self.modules,
             pack: self.pack.clone(),
@@ -441,17 +453,15 @@ impl Staged {
             done.written += written;
             done.kept += kept;
         }
-        let _ = std::fs::remove_dir_all(&self.root);
-        self.committed = true;
         Ok(done)
     }
 }
 
 impl Drop for Staged {
     fn drop(&mut self) {
-        if !self.committed {
-            let _ = std::fs::remove_dir_all(&self.root);
-        }
+        let _ = std::fs::remove_dir_all(&self.root);
+        let _ = std::fs::remove_file(self.root.with_added_extension("lock"));
+        let _ = self.lock.unlock();
     }
 }
 
@@ -568,9 +578,7 @@ fn stage_from(
         .first()
         .and_then(|(_, build)| build.parent())
         .ok_or("a workspace with no package")?;
-    clear_stale(lake_dir);
-    let root = lake_dir.join(format!("{STAGING}{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
+    let (root, lock) = staging_in(lake_dir)?;
     let mut staged = Staged {
         dirs: packages
             .iter()
@@ -584,7 +592,7 @@ fn stage_from(
         root,
         modules: 0,
         pack: None,
-        committed: false,
+        lock,
     };
     let targets: Vec<(String, PathBuf)> = packages
         .iter()
