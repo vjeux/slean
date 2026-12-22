@@ -13,6 +13,7 @@ const QUOT: &str = "fast_kernel_quot.lean";
 const LAZY: &str = "fast_kernel_lazy.lean";
 const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
 const MANY_BINDERS: &str = "fast_kernel_many_binders.lean";
+const GROWING_TERMS: &str = "fast_kernel_growing_terms.lean";
 const BIG_NUMERAL: &str = "fast_kernel_big_numeral.lean";
 const NEGATIVE_LITERAL: &str = "fast_kernel_negative_literal.lean";
 const BIG_NAME_NUMBER: &str = "fast_kernel_big_name_number.lean";
@@ -677,6 +678,19 @@ fn a_chain_of_binders_is_walked_once() {
     assert_eq!(
         run_within(&lean, MANY_BINDERS, 60, 6),
         expected(MANY_BINDERS)
+    );
+}
+
+/// spec 014 FR87: terms that grow by one part at a time, each compared with the same term written another
+/// way, get Lean's verdicts in the seconds Lean takes: read again in each that holds it, what was found the
+/// same took a time quadratic in the terms' length (75 s, Lean 3 s). Nor is a term at many universe levels
+/// looked for among all of them.
+#[test]
+fn a_term_found_the_same_is_not_read_again_in_the_next() {
+    let Some(lean) = lean() else { return };
+    assert_eq!(
+        run_within(&lean, GROWING_TERMS, 30, 6),
+        expected(GROWING_TERMS)
     );
 }
 

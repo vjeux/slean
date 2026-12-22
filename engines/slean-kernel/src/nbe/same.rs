@@ -6,7 +6,7 @@
 //! come from the environment, is another value. [`Vk::key`] gives every value of one term the same
 //! value, and everything the checker remembers is kept under it.
 
-use rustc_hash::{FxHashMap, FxHashSet};
+use rustc_hash::FxHashSet;
 use slean_term::*;
 use smallvec::SmallVec;
 
@@ -17,13 +17,11 @@ use crate::error::R;
 /// The variables bound by the types of lambdas and `let`s around the place being read, each with the
 /// number of binders outside its own.
 #[derive(Default)]
-struct Binders {
+pub(super) struct Binders {
     vars: SmallVec<[(V, u32); 4]>,
     /// Which binders these are, among all that were entered.
     now: u64,
     entered: u64,
-    /// What the values that may name them hash to, by the binders around the place.
-    done: FxHashMap<(V, u32, u64), u64>,
 }
 
 impl Binders {
@@ -33,64 +31,23 @@ impl Binders {
     }
 
     /// Enters a binder of the variable `x`, `outside` binders around it: what [`Binders::leave`] takes.
-    fn enter(&mut self, x: V, outside: u32) -> u64 {
+    pub(super) fn enter(&mut self, x: V, outside: u32) -> u64 {
         self.vars.push((x, outside));
         self.entered += 1;
         std::mem::replace(&mut self.now, self.entered)
     }
 
-    fn leave(&mut self, outer: u64) {
+    pub(super) fn leave(&mut self, outer: u64) {
         self.vars.pop();
         self.now = outer;
     }
 }
 
-/// A closure being read: its environment and substitution, the binders around it, and what its terms
-/// met so far hash to, by the binders of the closure around them.
-struct Walk {
-    env: EnvId,
-    sub: Sub,
-    depth: u32,
-    steps: u64,
-    done: FxHashMap<(u32, u32), u64>,
-}
-
-const SORT: u32 = 1;
-const CONST: u32 = 2;
-const NAT: u32 = 3;
-const STR: u32 = 4;
-const FVAR: u32 = 5;
-const BVAR: u32 = 6;
-const APP: u32 = 7;
-const PROJ: u32 = 8;
-const LAM: u32 = 9;
-const PI: u32 = 10;
-const LET: u32 = 11;
-const DATA: u32 = 12;
-
-/// Terms of a closure read past which what they hash to is kept: a term's parts are shared, and reading
-/// them again at each use takes a time exponential in its depth.
-const KEPT_FROM: u64 = 64;
-
-/// The hash of a term of the kind `tag` from its parts': 32 bits, and above them the term's height, one
-/// more than its higher part's. Two terms of one hash are then as high, and the parts of each lower than
-/// both: a comparison of the two ([`Vk::closure_key`]) asks for keys of lower terms alone, so that it
-/// ends whatever terms the 32 bits bring together. (And no chain of binders, each hashed from the last,
-/// comes back to a hash it had, as one of 32 bits did after some 80,000.)
-#[inline(always)]
-fn mix(tag: u32, a: u64, b: u64) -> u64 {
-    let height = (a >> 32).max(b >> 32) + 1;
-    height << 32 | leaf(tag, a, b)
-}
-
-/// The hash of a term of the kind `tag` without parts, of height 0.
-#[inline(always)]
-fn leaf(tag: u32, a: u64, b: u64) -> u64 {
-    #[cfg(test)]
-    if tests::ONE_HASH.with(|one| one.get()) {
-        return 0;
-    }
-    mix2(a.wrapping_add(u64::from(tag) << 32), b) >> 32
+/// The kinds of binders ([`View::Binder`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Lam,
+    Pi,
 }
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -115,18 +72,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let n = self.node(v);
         // An application's, a projection's or metadata's: the same of its parts' keys.
         let k = match n.tag {
-            Tag::App if self.part_before(v).is_some() => return self.long_app_key(v),
-            Tag::App => {
-                let h = self.key(V::of_field(n.a))?;
-                let mut args = self.args(v);
-                let mut same = h == V::of_field(n.a);
-                for a in &mut args {
-                    let k = self.key(*a)?;
-                    same &= k == *a;
-                    *a = k;
-                }
-                if same { v } else { self.mk_apps(h, &args) }
-            }
+            Tag::App => return self.app_key(v),
             Tag::Proj => {
                 let x = V::of_field(n.c);
                 let k = self.key(x)?;
@@ -147,49 +93,50 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(k)
     }
 
-    /// The key of an application that goes on from another ([`Vk::part_before`]): from that one's, so
-    /// that the forms of a term that takes one argument after another are read once, not each whole
-    /// (spec 014 FR88).
-    #[cold]
-    #[inline(never)]
-    fn long_app_key(&mut self, v: V) -> R<V> {
-        // Those it goes on from that have no key yet, the last one first.
-        let mut parts: SmallVec<[V; 8]> = smallvec::smallvec![v];
-        let mut p = v;
-        while let Some(before) = self.part_before(p)
-            && self.node(before).binds
-            && self.memo(before).key.is_none()
-        {
-            parts.push(before);
-            p = before;
-        }
-        let mut k = v;
-        while let Some(p) = parts.pop() {
-            // (Its own key, for the first of them: it goes on from none.)
-            let Some(before) = self.part_before(p) else {
-                k = self.key(p)?;
-                continue;
-            };
-            let f = self.key(before)?;
+    /// The key of an application: the application of the keys of its parts, from that of the one it goes on
+    /// from ([`Vk::parts`]).
+    fn app_key(&mut self, v: V) -> R<V> {
+        let mut key = v;
+        for p in self.parts(v, |k, p| !k.node(p).binds || !k.memo(p).key.is_none()) {
+            let f = self.part_before(p).unwrap_or(self.head(v).0);
             let mut args: SmallVec<[V; 32]> = SmallVec::from_slice(self.last_args(p));
-            let mut same = f == before;
+            let kf = self.key(f)?;
+            let mut same = kf == f;
             for a in &mut args {
                 let k = self.key(*a)?;
                 same &= k == *a;
                 *a = k;
             }
-            k = if same { p } else { self.mk_apps(f, &args) };
-            self.memo.memo_mut(p).key = k;
-            self.memo.memo_mut(k).key = k;
+            key = if same { p } else { self.mk_apps(kf, &args) };
+            self.memo.memo_mut(p).key = key;
+            self.memo.memo_mut(key).key = key;
         }
-        Ok(k)
+        Ok(key)
+    }
+
+    /// The application `v` after those it goes on from ([`Vk::part_before`]) and are not `kept`, the first
+    /// one first: what is found about it goes on from what is kept about the one before, so that the forms
+    /// of a term that takes one argument after another are read once, not each whole (spec 014 FR88).
+    pub(super) fn parts(&self, v: V, kept: impl Fn(&Self, V) -> bool) -> SmallVec<[V; 4]> {
+        let mut parts: SmallVec<[V; 4]> = smallvec::smallvec![v];
+        let mut p = v;
+        while let Some(before) = self.part_before(p).filter(|&p| !kept(self, p)) {
+            parts.push(before);
+            p = before;
+        }
+        parts.reverse();
+        parts
     }
 
     /// The key of a binder's or a `let`'s value: the first met of its term, found by the term's hash
     /// among those met, then compared with it in full.
     fn closure_key(&mut self, v: V) -> R<V> {
         stat!(self.key_closures);
-        let h = self.hash_value(v, &mut Binders::default(), 0)?;
+        let h = self.hash_of(v)?;
+        if h.too_high() {
+            return crate::error::decline(super::OUT_OF_NUMBERS);
+        }
+        let h = h.word();
         // The table takes its groups from one end of the hash and its tags from the other.
         let wide = |h: u64| h ^ h << 32;
         let met: SmallVec<[V; 4]> = self
@@ -203,17 +150,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 stat!(self.key_twins);
                 return Ok(c);
             }
+            stat!(self.key_other);
         }
         self.keys.insert_unique(wide(h), (h, v), |&(g, _)| wide(g));
         Ok(v)
+    }
+
+    /// Whether the metadata `m` holds syntax.
+    pub(super) fn syntax_in(&self, m: MDataId) -> bool {
+        let syntax = |(_, v): &(NameId, DataValue)| matches!(v, DataValue::Syntax(_));
+        self.st.mdata(m).0.iter().any(syntax)
     }
 
     /// The metadata `m`, or the first met this session that is the same to Lean's `==`
     /// ([`crate::expr::mdata_eqv`]): the store has one of each content already, but for syntax, whose
     /// place in the source does not count.
     pub(super) fn metadata(&mut self, m: MDataId) -> MDataId {
-        let syntax = |(_, v): &(NameId, DataValue)| matches!(v, DataValue::Syntax(_));
-        if !self.st.mdata(m).0.iter().any(syntax) {
+        if !self.syntax_in(m) {
             return m;
         }
         if let Some(&(_, n)) = self.syntax_data.iter().find(|&&(k, _)| k == m) {
@@ -226,265 +179,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.syntax_data.push((m, n));
         n
     }
-
-    /// The hash of the term `v` stands for, under `depth` binders, those of `b` among them.
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn hash_value(&mut self, v: V, b: &mut Binders, depth: u32) -> R<u64> {
-        let n = self.node(v);
-        let (na, nb) = (u64::from(n.a), u64::from(n.b));
-        match n.tag {
-            Tag::Sort => return Ok(leaf(SORT, na, 0)),
-            Tag::Const => return Ok(leaf(CONST, na, nb)),
-            Tag::Nat => return Ok(leaf(NAT, na | nb << 32, 0)),
-            Tag::NatBig => {
-                let h = self.big_hashes.get(n.a as usize).copied().unwrap_or(0);
-                return Ok(leaf(NAT, h, 1));
-            }
-            Tag::Str => return Ok(leaf(STR, na, 0)),
-            Tag::FVar => {
-                return Ok(match b.vars.iter().rev().find(|&&(x, _)| x == v) {
-                    Some(&(_, outside)) => leaf(BVAR, u64::from(depth - 1 - outside), 0),
-                    None => leaf(FVAR, na, 0),
-                });
-            }
-            _ => {}
-        }
-        if let Some(h) = self.kept_hash(v, b, depth) {
-            return Ok(h);
-        }
-        self.guard()?;
-        stat!(self.key_values);
-        let h = match n.tag {
-            Tag::App if self.part_before(v).is_some() => self.hash_long_app(v, b, depth)?,
-            Tag::App => {
-                let mut h = self.hash_value(V::of_field(n.a), b, depth)?;
-                for a in self.args(v) {
-                    h = mix(APP, h, self.hash_value(a, b, depth)?);
-                }
-                h
-            }
-            Tag::Proj => {
-                let x = self.hash_value(V::of_field(n.c), b, depth)?;
-                mix(PROJ, leaf(PROJ, na, nb), x)
-            }
-            Tag::MData => {
-                let x = self.hash_value(V::of_field(n.c), b, depth)?;
-                mix(DATA, leaf(DATA, na, 0), x)
-            }
-            Tag::Lam | Tag::Pi | Tag::Let => {
-                let mut w = Walk {
-                    env: EnvId::of_field(n.b),
-                    sub: Sub(n.c),
-                    depth,
-                    steps: 0,
-                    done: FxHashMap::default(),
-                };
-                self.hash_term(ExprId(n.a), 0, &mut w, b)?
-            }
-            Tag::PiTyped => {
-                let d = self.hash_value(V::of_field(n.d), b, depth)?;
-                let t = self.hash_under(V::of_field(n.b), V::of_field(n.c), b, depth)?;
-                mix(PI, d, t)
-            }
-            _ => {
-                let x = V::of_field(n.b);
-                let d = self.lctx[self.node(x).a as usize];
-                let t = self.hash_value(d.ty, b, depth)?;
-                let v = self.hash_value(d.val, b, depth)?;
-                let body = self.hash_under(x, V::of_field(n.c), b, depth)?;
-                mix(LET, mix(LET, t, v), body)
-            }
-        };
-        self.keep_hash(v, b, depth, h);
-        Ok(h)
-    }
-
-    /// [`Vk::hash_value`] of an application that goes on from another: on from the last of those before
-    /// whose hash is kept, or from its head's (spec 014 FR88).
-    #[cold]
-    #[inline(never)]
-    fn hash_long_app(&mut self, v: V, b: &mut Binders, depth: u32) -> R<u64> {
-        let mut parts: SmallVec<[V; 8]> = smallvec::smallvec![v];
-        let mut p = v;
-        let mut h = loop {
-            let Some(before) = self.part_before(p) else {
-                break self.hash_value(self.head(v).0, b, depth)?;
-            };
-            if let Some(h) = self.kept_hash(before, b, depth) {
-                break h;
-            }
-            parts.push(before);
-            p = before;
-        };
-        while let Some(p) = parts.pop() {
-            let args: SmallVec<[V; 32]> = SmallVec::from_slice(self.last_args(p));
-            for a in args {
-                h = mix(APP, h, self.hash_value(a, b, depth)?);
-            }
-            if p != v {
-                self.keep_hash(p, b, depth, h);
-            }
-        }
-        Ok(h)
-    }
-
-    /// What [`Vk::hash_value`] kept of `v` there.
-    fn kept_hash(&self, v: V, b: &Binders, depth: u32) -> Option<u64> {
-        if b.may_be_in(v, self.open(v)) {
-            b.done.get(&(v, depth, b.now)).copied()
-        } else {
-            self.term_hashes.get(&(v.0, 0)).copied()
-        }
-    }
-
-    fn keep_hash(&mut self, v: V, b: &mut Binders, depth: u32, h: u64) {
-        if b.may_be_in(v, self.open(v)) {
-            b.done.insert((v, depth, b.now), h);
-        } else {
-            self.term_hashes.insert((v.0, 0), h);
-        }
-    }
-
-    /// The hash of `t` under one more binder, whose variable is `x` (`V::NONE`: one `t` does not name).
-    fn hash_under(&mut self, x: V, t: V, b: &mut Binders, depth: u32) -> R<u64> {
-        if x.is_none() {
-            return self.hash_value(t, b, depth + 1);
-        }
-        let outer = b.enter(x, depth);
-        let r = self.hash_value(t, b, depth + 1);
-        b.leave(outer);
-        r
-    }
-
-    /// The hash of the term `e` of the closure `w`, under `d` of its binders.
-    fn hash_term(&mut self, e: ExprId, d: u32, w: &mut Walk, b: &mut Binders) -> R<u64> {
-        let n = self.ex(e);
-        if n.loose_bvar_range() <= d {
-            return self.hash_fixed(e, w.sub);
-        }
-        if let Shape::BVar(i) = n.shape() {
-            let v = self.env_get(w.env, i - d)?;
-            return self.hash_value(v, b, w.depth + d);
-        }
-        stat!(self.key_terms);
-        w.steps += 1;
-        let kept = w.steps > KEPT_FROM;
-        if kept && let Some(&h) = w.done.get(&(e.0, d)) {
-            return Ok(h);
-        }
-        self.guard()?;
-        let h = match n.shape() {
-            Shape::App(..) => {
-                let mut args: SmallVec<[ExprId; 16]> = SmallVec::new();
-                let mut f = e;
-                loop {
-                    let fnode = self.ex(f);
-                    if fnode.kind() != ExprKind::App || fnode.loose_bvar_range() <= d {
-                        break;
-                    }
-                    args.push(fnode.app_arg());
-                    f = fnode.app_fn();
-                }
-                let mut h = self.hash_term(f, d, w, b)?;
-                for a in args.into_iter().rev() {
-                    h = mix(APP, h, self.hash_term(a, d, w, b)?);
-                }
-                h
-            }
-            Shape::Lam(t, body) => {
-                let t = self.hash_term(t, d, w, b)?;
-                mix(LAM, t, self.hash_term(body, d + 1, w, b)?)
-            }
-            Shape::Pi(t, body) => {
-                let t = self.hash_term(t, d, w, b)?;
-                mix(PI, t, self.hash_term(body, d + 1, w, b)?)
-            }
-            Shape::Let(t, v) => {
-                let body = self.st.let_body(e);
-                let t = self.hash_term(t, d, w, b)?;
-                let v = self.hash_term(v, d, w, b)?;
-                mix(LET, mix(LET, t, v), self.hash_term(body, d + 1, w, b)?)
-            }
-            Shape::Proj(i, x) => {
-                let s = self.st.proj_struct(e);
-                let s = leaf(PROJ, u64::from(s.0), u64::from(i));
-                mix(PROJ, s, self.hash_term(x, d, w, b)?)
-            }
-            Shape::MData(k, x) => {
-                let k = leaf(DATA, u64::from(self.metadata(k).0), 0);
-                mix(DATA, k, self.hash_term(x, d, w, b)?)
-            }
-            _ => unreachable!("a leaf names no variable"),
-        };
-        if kept {
-            w.done.insert((e.0, d), h);
-        }
-        Ok(h)
-    }
-
-    /// The hash of the term `e`, whose loose variables are its closure's own binders', under `sub`.
-    fn hash_fixed(&mut self, e: ExprId, sub: Sub) -> R<u64> {
-        let n = self.ex(e);
-        match n.shape() {
-            Shape::BVar(i) => return Ok(leaf(BVAR, u64::from(i), 0)),
-            Shape::Sort(l) => {
-                let l = self.subst_level(sub, l);
-                return Ok(leaf(SORT, u64::from(l.0), 0));
-            }
-            Shape::Const(c, ls) => {
-                let ls = self.subst_levels(sub, ls);
-                return Ok(leaf(CONST, u64::from(c.0), u64::from(ls.0)));
-            }
-            Shape::NatSmall(v) => return Ok(leaf(NAT, v, 0)),
-            _ => {}
-        }
-        let sub = if n.has_level_param() { sub } else { Sub::ID };
-        if let Some(&h) = self.term_hashes.get(&(e.0, sub.0 + 1)) {
-            return Ok(h);
-        }
-        self.guard()?;
-        stat!(self.key_fixed);
-        let h = match n.shape() {
-            Shape::App(f, a) => {
-                let f = self.hash_fixed(f, sub)?;
-                mix(APP, f, self.hash_fixed(a, sub)?)
-            }
-            Shape::Lam(t, b) => {
-                let t = self.hash_fixed(t, sub)?;
-                mix(LAM, t, self.hash_fixed(b, sub)?)
-            }
-            Shape::Pi(t, b) => {
-                let t = self.hash_fixed(t, sub)?;
-                mix(PI, t, self.hash_fixed(b, sub)?)
-            }
-            Shape::Let(t, v) => {
-                let b = self.st.let_body(e);
-                let t = self.hash_fixed(t, sub)?;
-                let v = self.hash_fixed(v, sub)?;
-                mix(LET, mix(LET, t, v), self.hash_fixed(b, sub)?)
-            }
-            Shape::Proj(i, x) => {
-                let s = self.st.proj_struct(e);
-                let s = leaf(PROJ, u64::from(s.0), u64::from(i));
-                mix(PROJ, s, self.hash_fixed(x, sub)?)
-            }
-            Shape::MData(k, x) => {
-                let k = leaf(DATA, u64::from(self.metadata(k).0), 0);
-                mix(DATA, k, self.hash_fixed(x, sub)?)
-            }
-            _ => {
-                let v = self.eval(e, EnvId::EMPTY, sub)?;
-                self.hash_value(v, &mut Binders::default(), 0)?
-            }
-        };
-        self.term_hashes.insert((e.0, sub.0 + 1), h);
-        Ok(h)
-    }
 }
 
 /// A place in the term a value stands for ([`Vk::same_term`]).
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-enum At {
+pub(super) enum At {
     /// A value without its last arguments, that many of those it holds itself.
     Value(V, u32),
     /// A term of a closure of the side ([`Side::closures`], by its index), under that many of its
@@ -496,8 +195,8 @@ enum At {
 
 /// One of the two terms being compared.
 #[derive(Default)]
-struct Side {
-    b: Binders,
+pub(super) struct Side {
+    pub b: Binders,
     /// The closures entered: their environment and substitution, and the binders around them.
     closures: Vec<(EnvId, Sub, u32)>,
 }
@@ -514,19 +213,19 @@ struct Seen {
 }
 
 /// What stands at a place, with the places of its parts.
-enum View {
+pub(super) enum View {
     Leaf(Leaf),
     App(At, At),
     /// A binder: its type, and its body with the variable of a type made by the checker
     /// (`V::NONE` for a term's binder).
-    Binder(u32, At, At, V),
+    Binder(Kind, At, At, V),
     Let(At, At, At, V, bool),
     Proj(NameId, u32, At),
     Data(MDataId, At),
 }
 
 #[derive(PartialEq, Eq)]
-enum Leaf {
+pub(super) enum Leaf {
     Bound(u32),
     FVar(u32),
     Sort(LevelId),
@@ -556,15 +255,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         seen: &mut Seen,
     ) -> R<bool> {
         let (x, y) = (self.resolve(x, a, depth)?, self.resolve(y, b, depth)?);
-        match (x, y) {
+        let value = match (x, y) {
             (At::Bound(i), At::Bound(j)) => return Ok(i == j),
             (At::Bound(_), _) | (_, At::Bound(_)) => return Ok(false),
-            // Two values that name no variable bound around the places: lower terms' keys.
-            (At::Value(v, 0), At::Value(w, 0))
-                if !a.b.may_be_in(v, self.open(v)) && !b.b.may_be_in(w, self.open(w)) =>
-            {
-                return Ok(self.key(v)? == self.key(w)?);
-            }
             // One term whose loose variables are its closures' own binders'.
             (At::Term(e, i, d), At::Term(f, j, k)) if e == f => {
                 let n = self.ex(e);
@@ -573,10 +266,53 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 {
                     return Ok(true);
                 }
+                false
             }
-            _ => {}
+            (At::Value(_, 0), _) | (_, At::Value(_, 0)) => true,
+            _ => false,
+        };
+        // Two places that name no variable bound around them, as values: lower terms' keys.
+        let long = seen.steps > SEEN_FROM;
+        if (value || long)
+            && let Some(v) = self.value_at(x, a, long)?
+            && let Some(w) = self.value_at(y, b, long)?
+        {
+            return Ok(self.key(v)? == self.key(w)?);
         }
         self.same_parts(x, a, y, b, depth, seen)
+    }
+
+    /// The value at the place `x` of `s`, when it names no variable bound around the place: what was found the
+    /// same once is found so by its key wherever it stands, where reading it again in every term that holds it
+    /// takes a time quadratic in their depth. A term that is open under its closure's binders takes an
+    /// environment of its own, which is made only in a comparison that is `long` already.
+    fn value_at(&mut self, x: At, s: &Side, long: bool) -> R<Option<V>> {
+        let v = match x {
+            At::Value(v, 0) => v,
+            At::Term(e, i, d) => {
+                let n = self.ex(e);
+                let sub = self.sub_of(s, i);
+                let mut env = s.closures.get(i as usize).map_or(EnvId::EMPTY, |c| c.0);
+                if n.is_closed() {
+                    env = EnvId::EMPTY;
+                } else if d > 0 {
+                    // The variables it reads, those of its closure's binders first.
+                    let read = if long && d < 64 {
+                        self.support_node(e, &n)
+                    } else {
+                        u64::MAX
+                    };
+                    if read == u64::MAX || read.trailing_zeros() < d {
+                        return Ok(None);
+                    }
+                    let unread: SmallVec<[V; 64]> = SmallVec::from_elem(self.w.dummy, d as usize);
+                    env = self.push_all(env, &unread)?;
+                }
+                self.eval(e, env, sub)?
+            }
+            _ => return Ok(None),
+        };
+        Ok((!s.b.may_be_in(v, self.open(v))).then_some(v))
     }
 
     /// [`Vk::same_at`] of two places by their parts.
@@ -649,7 +385,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The place `x` past what stands for another place: a term's variable for its environment's value,
     /// an application without arguments left for its head, a variable for the binder that binds it.
-    fn resolve(&mut self, mut x: At, s: &Side, depth: u32) -> R<At> {
+    pub(super) fn resolve(&mut self, mut x: At, s: &Side, depth: u32) -> R<At> {
         if let At::Term(e, i, d) = x
             && let Shape::BVar(k) = self.ex(e).shape()
         {
@@ -684,7 +420,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// What stands at the place `x` ([`Vk::resolve`]d) of `s`.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
-    fn view(&mut self, x: At, s: &mut Side, depth: u32) -> R<View> {
+    pub(super) fn view(&mut self, x: At, s: &mut Side, depth: u32) -> R<View> {
         let (e, i, d) = match x {
             At::Bound(k) => return Ok(View::Leaf(Leaf::Bound(k))),
             At::Term(e, i, d) => (e, i, d),
@@ -715,7 +451,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Tag::Proj => return Ok(View::Proj(NameId(n.a), n.b, part(n.c))),
                     Tag::MData => return Ok(View::Data(MDataId(n.a), part(n.c))),
                     Tag::PiTyped => {
-                        return Ok(View::Binder(PI, part(n.d), part(n.c), V::of_field(n.b)));
+                        return Ok(View::Binder(
+                            Kind::Pi,
+                            part(n.d),
+                            part(n.c),
+                            V::of_field(n.b),
+                        ));
                     }
                     Tag::LetTyped => {
                         let x = V::of_field(n.b);
@@ -736,8 +477,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let under = |e: ExprId| At::Term(e, i, d + 1);
         Ok(match self.ex(e).shape() {
             Shape::App(f, a) => View::App(part(f), part(a)),
-            Shape::Lam(t, b) => View::Binder(LAM, part(t), under(b), V::NONE),
-            Shape::Pi(t, b) => View::Binder(PI, part(t), under(b), V::NONE),
+            Shape::Lam(t, b) => View::Binder(Kind::Lam, part(t), under(b), V::NONE),
+            Shape::Pi(t, b) => View::Binder(Kind::Pi, part(t), under(b), V::NONE),
             Shape::Let(t, v) => {
                 let (b, dep) = (self.st.let_body(e), self.st.let_nondep(e));
                 View::Let(part(t), part(v), under(b), V::NONE, dep)
@@ -758,14 +499,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing)] // tests index what they built
 mod tests {
+    use super::super::hash::tests::ONE_HASH;
     use super::super::{EnvId, Sub, Vk};
     use super::*;
     use slean_term::{BinderInfo, LevelId, LevelsId, NameId, Store, TermsMut};
-
-    thread_local! {
-        /// Whether every term has the same 32 bits of hash, under its height.
-        pub(super) static ONE_HASH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    }
 
     /// Runs `f` on the terms of `make` twice: with their hashes, then with one hash for all of a height.
     fn with<T>(make: impl Fn(&mut slean_term::Builder<'_>) -> T, f: impl Fn(&mut Vk<'_>, T)) {
@@ -1073,20 +810,6 @@ mod tests {
                     }
                 },
             );
-        }
-    }
-
-    /// spec 014 FR87: a chain of a million terms, each a binder around the one before, has a million hashes
-    /// (one of 32 bits came back to one of its own after some 80,000).
-    #[test]
-    fn a_long_chain_of_binders_has_as_many_hashes() {
-        for tag in [LAM, PI, LET] {
-            let mut met = FxHashSet::default();
-            let mut h = leaf(CONST, 1, 0);
-            for height in 0..1_000_000 {
-                assert!(h >> 32 == height && met.insert(h));
-                h = mix(tag, leaf(SORT, 1, 0), h);
-            }
         }
     }
 

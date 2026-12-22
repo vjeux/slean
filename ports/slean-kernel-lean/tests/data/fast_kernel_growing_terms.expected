@@ -1,0 +1,7 @@
+20000 terms, a part of one given as an argument: accept
+20000 terms, a part of one given as an argument, the last one another: reject
+10000 terms, one by unfolding: accept
+10000 terms, one by unfolding, the last one another: reject
+600 terms, around a variable: accept
+600 terms, around a variable, the last one another: reject
+16000 universe levels: accept

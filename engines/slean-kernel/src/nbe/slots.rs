@@ -83,6 +83,10 @@ impl<T: Copy, const N: usize> Slots<T, N> {
         self.written.clear();
         self.many = false;
     }
+
+    pub(super) fn bytes(&self) -> usize {
+        std::mem::size_of_val(&*self.table) + self.written.capacity() * 4
+    }
 }
 
 #[cfg(test)]

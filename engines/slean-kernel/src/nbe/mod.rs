@@ -46,6 +46,7 @@ pub(crate) use decl::decl_terms;
 mod block;
 mod check;
 mod eval;
+mod hash;
 mod heavy;
 pub mod inductive;
 mod infer;
@@ -146,6 +147,7 @@ pub(crate) struct Stats {
     pub key_misses: u64,
     pub key_closures: u64,
     pub key_twins: u64,
+    pub key_other: u64,
     pub key_values: u64,
     pub key_terms: u64,
     pub key_fixed: u64,
@@ -190,6 +192,7 @@ impl Stats {
         self.key_misses += o.key_misses;
         self.key_closures += o.key_closures;
         self.key_twins += o.key_twins;
+        self.key_other += o.key_other;
         self.key_values += o.key_values;
         self.key_terms += o.key_terms;
         self.key_fixed += o.key_fixed;
@@ -921,12 +924,14 @@ pub(crate) struct Vk<
     /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
     /// never compares again in a check (`m_failure`).
     deq_fail: MemoMap<(u32, u32), ()>,
-    /// Whether two values are one term ([`Vk::same_term`]), by the pair.
     /// One value of each binder's and `let`'s term, by the term's hash ([`Vk::key`]).
     keys: HashTable<(u64, V)>,
     /// The session's metadata that holds syntax, each with the first met of its content ([`Vk::metadata`]).
     syntax_data: Vec<(MDataId, MDataId)>,
-    term_hashes: MemoMap<(u32, u32), u64>,
+    /// The hashes of the values' terms ([`Vk::hash_of`]), of height 0 where not asked for, and those of written
+    /// terms but for their variables.
+    hashes: Vec<hash::Hash>,
+    linears: hash::Linears,
     /// Where theorem values left out of the store come from, and those loaded into the
     /// overlay this session (spec 014 FR12).
     theorem_values: Option<crate::TheoremSource>,
@@ -1059,8 +1064,8 @@ fn number_below(at: usize, most: u32) -> u32 {
 /// indexes and its direct-mapped caches, handed from one worker to the next
 /// ([`Vk::into_buffers`], [`Vk::with_buffers`]) where workers are made per declaration.
 pub struct Buffers {
-    /// The store ([`Frozen::id`]) whose terms and constants `support_cache`, `names` and `verified` are
-    /// about (0: none).
+    /// The store ([`Frozen::id`]) whose terms and constants `support_cache`, `linears`, `names` and
+    /// `verified` are about (0: none).
     store: u64,
     /// The buffers of the worker's block checker ([`Worker::blk`]), once it had one.
     block: Option<Box<Buffers>>,
@@ -1082,6 +1087,7 @@ pub struct Buffers {
     support_cache: Slots<(u32, u64), SUPPORT_CACHE>,
     level_ok: Slots<(u32, u32), LEVEL_OK>,
     trim_cache: Slots<(u32, u64, u32), TRIM_CACHE>,
+    linears: hash::Linears,
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
@@ -1096,7 +1102,6 @@ struct MemoMaps {
     eval: MemoMap<MemoKey, V>,
     deq: MemoMap<(u32, u32), u32>,
     deq_fail: MemoMap<(u32, u32), ()>,
-    term_hashes: MemoMap<(u32, u32), u64>,
     cheap_core: MemoMap<u32, (V, u32)>,
 }
 
@@ -1106,7 +1111,6 @@ impl MemoMaps {
             eval: MemoMap::with_capacity(1 << 10),
             deq: MemoMap::unbounded(1 << 10),
             deq_fail: MemoMap::unbounded(1 << 8),
-            term_hashes: MemoMap::with_capacity(1 << 8),
             cheap_core: MemoMap::with_capacity(1 << 8),
         }
     }
@@ -1159,6 +1163,7 @@ impl Buffers {
             support_cache: Slots::new((u32::MAX, 0)),
             level_ok: Slots::new((u32::MAX, u32::MAX)),
             trim_cache: Slots::new((u32::MAX, 0, 0)),
+            linears: hash::Linears::new(),
             memos: MemoMaps::new(),
             names: None,
             verified: None,
@@ -1189,6 +1194,7 @@ impl Buffers {
             support_cache: Slots::new((u32::MAX, 0)),
             level_ok: Slots::new((u32::MAX, u32::MAX)),
             trim_cache: Slots::new((u32::MAX, 0, 0)),
+            linears: hash::Linears::new(),
             memos: MemoMaps::new(),
             names: None,
             verified: None,
@@ -1244,6 +1250,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if b.store != 0 && b.store != base.id() {
             // Another store's terms have these ids.
             b.support_cache.clear_all();
+            b.linears.clear();
             b.names = None;
             b.verified = None;
         }
@@ -1304,7 +1311,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             support_cache: b.support_cache,
             trim_cache: b.trim_cache,
             deq_fail: b.memos.deq_fail,
-            term_hashes: b.memos.term_hashes,
+            hashes: Vec::new(),
+            linears: b.linears,
             keys: HashTable::new(),
             syntax_data: Vec::new(),
             theorem_values: None,
@@ -1500,7 +1508,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.eval_closed.clear();
         self.inst_cache.clear();
         self.deq_fail.reset(self.keep / 4);
-        self.term_hashes.reset(self.keep / 4);
+        self.hashes.clear();
+        self.linears.forget();
         self.keys.clear();
         self.syntax_data.clear();
         self.cheap_core.reset(self.keep / 4);
@@ -1587,6 +1596,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.envs.shrink_past(values / 2, false);
         vec(&mut self.big_nats, 1 << 10);
         vec(&mut self.big_hashes, 1 << 10);
+        vec(&mut self.hashes, values);
         self.lctx.shrink(1 << 10);
         if self.big_index.capacity() > 1 << 18 {
             self.big_index = HashTable::with_capacity(1 << 16);
@@ -1646,12 +1656,12 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             session: self.session,
             support_cache: self.support_cache,
             level_ok: self.level_ok,
+            linears: self.linears,
             trim_cache: self.trim_cache,
             memos: MemoMaps {
                 eval: self.eval_memo,
                 deq: self.deq_memo,
                 deq_fail: self.deq_fail,
-                term_hashes: self.term_hashes,
                 cheap_core: self.cheap_core,
             },
             names: self.names.in_base().then_some(self.names),
@@ -1691,7 +1701,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let caches = self.eval_memo.bytes()
             + self.deq_memo.bytes()
             + self.deq_fail.bytes()
-            + self.term_hashes.bytes()
+            + self.hashes.capacity() * std::mem::size_of::<hash::Hash>()
+            + self.linears.bytes()
             + self.cheap_core.bytes()
             + map(&self.sub_index)
             + map(&self.support_memo)
@@ -1750,7 +1761,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("eval", self.eval_memo.bytes()),
             ("def-eq", self.deq_memo.bytes()),
             ("def-eq-fail", self.deq_fail.bytes()),
-            ("term-hashes", self.term_hashes.bytes()),
             ("whnf-core-cheap", self.cheap_core.bytes()),
             ("subst", map(&self.sub_index)),
             ("support", map(&self.support_memo)),
@@ -3467,6 +3477,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.wide_of[&root.0]
     }
 
+    /// How many loose bound variables `e` reads, whose node is `n`.
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted
+    fn count_support(&mut self, e: ExprId, n: &ExprNode) -> u32 {
+        match self.support_node(e, n) {
+            u64::MAX => {
+                let set = self.support_wide(e);
+                self.wide_sets[set as usize]
+                    .iter()
+                    .map(|w| w.count_ones())
+                    .sum()
+            }
+            m => m.count_ones(),
+        }
+    }
+
     /// Set `w` interned (its trailing zero words dropped).
     fn intern_wide(&mut self, mut w: SmallVec<[u64; 4]>) -> u32 {
         while w.last() == Some(&0) {
@@ -4191,8 +4216,9 @@ mod buffers_tests {
     }
 
     /// spec 014 FR85: buffers a worker of one store leaves tell nothing to a worker of another, whose terms
-    /// and names have the same ids: which variables a term reads and the kernel's own names, kept from check
-    /// to check, are asked again. (A variable taken for one the term does not read was the placeholder.)
+    /// and names have the same ids: which variables a term reads, what it adds to a hash and the kernel's
+    /// own names, kept from check to check, are asked again. (A variable taken for one the term does not read
+    /// was the placeholder.)
     #[test]
     fn buffers_of_another_store_s_worker_know_none_of_its_terms() {
         let store = |i: u32| {
@@ -4204,19 +4230,28 @@ mod buffers_tests {
                 }
                 Names::new(&mut b);
                 let (x, far) = (b.mk_bvar(i), b.mk_bvar(40));
-                b.mk_app(x, far)
+                let e = b.mk_app(x, far);
+                let prop = b.mk_sort(LevelId::ZERO);
+                (e, b.mk_lam(NameId::ANONYMOUS, prop, e, BinderInfo::Default))
             };
             (store.freeze(), e)
         };
-        let ((a, e), (b, f)) = (store(0), store(1));
-        assert_eq!(e, f, "one id");
+        let ((a, (e, lam)), (b, f)) = (store(1), store(2));
+        assert_eq!((e, lam), f, "the same ids");
         assert_ne!(a.id(), b.id());
         let env = crate::env::Env::new();
         let mut bufs = Buffers::small();
-        for (base, i) in [(&a, 0), (&b, 1), (&b, 1), (&a, 0)] {
+        let hash = |w: &mut Vk<'_>| {
+            let vals: Vec<V> = (0..40).map(|i| w.mk_nat_small(i)).collect();
+            let env = w.push_all(EnvId::EMPTY, &vals).expect("room");
+            let v = w.eval(lam, env, Sub::ID).expect("a value");
+            w.hash_of(v).expect("a hash")
+        };
+        for (base, i) in [(&a, 1), (&b, 2), (&b, 2), (&a, 1)] {
             let mut w: Vk<'_> = Vk::with_buffers(base, &env, bufs);
             assert_eq!(w.support(e), 1 << i | 1 << 40);
             assert_eq!(w.names, Names::new(&mut base.local()));
+            assert_eq!(hash(&mut w), hash(&mut Vk::new(base, &env)));
             bufs = w.into_buffers();
             assert!(bufs.names.is_some(), "the store has them all");
         }
