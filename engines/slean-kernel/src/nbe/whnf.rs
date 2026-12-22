@@ -948,9 +948,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 if *v1 > BigUint::one() && k != 0 && nat_bytes(v1) > nat_max_size() / k as usize {
                     return crate::error::reject_other(crate::limits::POW_TOO_BIG);
                 }
-                v1.pow(k)
+                slean_term::nat_pow(v1, k)
             }
-            4 => num_integer::Integer::gcd(v1, v2),
+            4 => slean_term::nat_gcd(v1, v2),
             5 => {
                 if v2.is_zero() {
                     v1.clone()
@@ -1065,11 +1065,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             (5, None, Some(m)) if m != 0 => {
                 let b = self.nat_ref(a1);
                 let digits: smallvec::SmallVec<[u64; 8]> = b.iter_u64_digits().collect();
-                let mut rem: u128 = 0;
-                for &d in digits.iter().rev() {
-                    rem = ((rem << 64) | u128::from(d)) % u128::from(m);
-                }
-                Some(self.mk_nat_small(rem as u64))
+                let r = slean_base::mag::rem_limb(&digits, m);
+                Some(self.mk_nat_small(r))
             }
             _ => None,
         })
@@ -1096,13 +1093,13 @@ fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
     let (long, short) = if a.bits() >= b.bits() { (a, b) } else { (b, a) };
     let (ll, sl) = (long.iter_u64_digits().len(), short.iter_u64_digits().len());
     if sl == 0 || sl > SPARSE_SHORT || ll < 4 * sl {
-        return a * b;
+        return slean_term::nat_mul(a, b);
     }
     // Worth it when at most one digit in eight is not zero: the products over those digits take
     // 32-bit digits, num-bigint's over every digit 64-bit ones.
     let nonzero = long.iter_u64_digits().filter(|&d| d != 0).count();
     if 8 * nonzero >= ll {
-        return a * b;
+        return slean_term::nat_mul(a, b);
     }
     let short: Vec<u32> = short.to_u32_digits();
     let mut out = vec![0u32; 2 * ll + short.len() + 1];

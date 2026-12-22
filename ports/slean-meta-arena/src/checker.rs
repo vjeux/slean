@@ -3105,15 +3105,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 r
             }
             2 => {
-                let r = v1 * v2;
+                let r = slean_term::nat_mul(&v1, &v2);
                 self.check_nat_size(nat_bytes(&r))?;
                 r
             }
             3 => {
                 let k = self.count_arg(&v2, "Nat.pow")?;
-                v1.pow(k)
+                slean_term::nat_pow(&v1, k)
             }
-            4 => num_integer::Integer::gcd(&v1, &v2),
+            4 => slean_term::nat_gcd(&v1, &v2),
             5 => {
                 if v2.is_zero() {
                     v1

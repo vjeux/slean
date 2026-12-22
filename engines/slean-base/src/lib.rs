@@ -17,6 +17,8 @@ pub mod lean_release;
 pub mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;
+/// spec 014 FR92: arithmetic on the magnitudes of big numbers.
+pub mod mag;
 pub mod mem;
 pub mod modname;
 pub mod natives;

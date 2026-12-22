@@ -28,7 +28,6 @@ memchr = "2"
 memmap2 = "0.9"
 nix = { version = "0.32", default-features = false }
 num-bigint = "0.5"
-num-integer = "0.1"
 num-traits = "0.2"
 object = { version = "0.40", default-features = false }
 proc-macro2 = "1"

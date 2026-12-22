@@ -2784,7 +2784,8 @@ pub trait ArenaCtx: ReduceCtx {
     /// `b ^ e` as Lean's runtime computes it (`lean_nat_pow`), which ends the process for an exponent past
     /// 32 bits, unless `b` is 0 or 1.
     fn nat_pow(b: &BigUint, e: &BigUint) -> BigUint {
-        b.pow(u32::try_from(e).expect("Nat.pow exponent is too big"))
+        let e = u32::try_from(e).expect("Nat.pow exponent is too big");
+        slean_term::nat_pow(b, e)
     }
 
     /// `n <<< s` as Lean's runtime computes it (`lean_nat_shiftl`), which ends the process for a shift past

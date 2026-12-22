@@ -509,17 +509,6 @@ fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<
     })
 }
 
-/// `Nat.gcd`
-fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
-    let zero = BigUint::from(0u32);
-    while b != zero {
-        let r = &a % &b;
-        a = b;
-        b = r;
-    }
-    a
-}
-
 /// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
 /// comparisons `beq`/`ble`, the bitwise operations and shifts).
 pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
@@ -584,7 +573,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
                 zero
             }
         }
-        "Nat.mul" => a * b,
+        "Nat.mul" => slean_term::nat_mul(&a, &b),
         "Nat.div" => {
             if b == zero {
                 zero
@@ -606,7 +595,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
             C::nat_pow(&a, &b)
         }
-        "Nat.gcd" => gcd(a, b),
+        "Nat.gcd" => slean_term::nat_gcd(&a, &b),
         "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
         "Nat.ble" => return Ok(Some(bool_lit(chk, a <= b))),
         "Nat.land" => a & b,

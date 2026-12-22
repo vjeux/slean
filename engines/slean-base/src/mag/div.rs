@@ -15,7 +15,9 @@
 //! quotient's size. lean4's tests/elab/lean_nat_gcd.lean divides a 25k-limb number by a 16.8k-limb
 //! one.
 
-use super::{add_mag, bit_length, cmp_mag, divrem_school, mul_mag, shl_mag, shr_mag, sub_mag};
+use super::{
+    add_mag, bit_length, cmp_mag, divrem_school, mul_mag, norm, shl_mag, shr_mag, sub_mag,
+};
 use core::cmp::Ordering as Ord;
 
 /// Divisors and quotients below this many limbs divide by Knuth's algorithm D, which is faster at
@@ -25,15 +27,6 @@ const BZ_THRESHOLD: usize = 96;
 /// Whether [`divrem_large`] divides an `m`-limb dividend by an `n`-limb divisor (`m ≥ n`).
 pub(super) fn subquadratic(m: usize, n: usize) -> bool {
     n >= BZ_THRESHOLD && m - n + 1 >= BZ_THRESHOLD
-}
-
-/// `s` without its leading zero limbs.
-fn norm(s: &[u64]) -> &[u64] {
-    let mut n = s.len();
-    while n > 0 && s[n - 1] == 0 {
-        n -= 1;
-    }
-    &s[..n]
 }
 
 /// `⌊a / β^lo⌋ mod β^(hi − lo)`: limbs `lo..hi` of `a` (none past its end), without leading zeros.

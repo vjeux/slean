@@ -409,6 +409,38 @@ pub trait TermsMut: Terms {
     }
 }
 
+// spec 014 FR92: `Nat.gcd`, `Nat.mul` and `Nat.pow` of literals for the kernel and `Meta`, in times
+// that grow with the numbers as GMP's do, with which Lean computes them.
+
+/// `Nat.gcd a b`. (num-bigint's `gcd` is the binary one: with a number of 10^5 bits it takes 50 ms
+/// whatever the other number is, and proofs ask for it thousands of times.)
+pub fn nat_gcd(a: &BigUint, b: &BigUint) -> BigUint {
+    let g = slean_base::mag::gcd_mag(&a.to_u64_digits(), &b.to_u64_digits());
+    nat_from_limbs(&g)
+}
+
+/// The bits of a product, or of its shorter factor, from which slean-base's transform is faster than
+/// num-bigint's algorithm of Toom and Cook.
+const LONG: u64 = 1 << 20;
+
+/// `a * b`.
+pub fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
+    if a.bits().min(b.bits()) < LONG {
+        return a * b;
+    }
+    let r = slean_base::mag::mul_mag(&a.to_u64_digits(), &b.to_u64_digits());
+    nat_from_limbs(&r)
+}
+
+/// `b ^ e`.
+pub fn nat_pow(b: &BigUint, e: u32) -> BigUint {
+    if b.bits() == 0 || b.bits().saturating_mul(u64::from(e)) < 4 * LONG {
+        return b.pow(e);
+    }
+    let r = slean_base::mag::pow_mag(&b.to_u64_digits(), e as usize);
+    nat_from_limbs(&r)
+}
+
 /// A `BigUint` from little-endian 64-bit limbs.
 pub fn nat_from_limbs(limbs: &[u64]) -> BigUint {
     let mut words = Vec::with_capacity(limbs.len() * 2);

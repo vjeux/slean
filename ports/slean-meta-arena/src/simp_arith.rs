@@ -695,16 +695,6 @@ pub(crate) fn int_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, i: &BigInt) -> 
     chk.st.mk_apps(neg, &[int, ni, n])
 }
 
-/// `Nat.gcd a b`
-pub(crate) fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
-    while b != BigUint::ZERO {
-        let r = &a % &b;
-        a = b;
-        b = r;
-    }
-    a
-}
-
 /// `Int.ediv`/`Int.emod` (`/` and `%` on `Int`): the remainder in `[0, |b|)`; by zero, `0` and
 /// `a`.
 pub(crate) fn int_ediv_emod(a: BigInt, b: BigInt) -> (BigInt, BigInt) {

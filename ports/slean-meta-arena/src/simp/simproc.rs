@@ -11,7 +11,7 @@
 use super::*;
 use crate::ctor::{constructor_app, fin_value};
 use crate::offset::consume_mdata;
-use crate::simp_arith::{from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
+use crate::simp_arith::{from_expr, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value};
 use num_bigint::{BigInt, BigUint};
 
 /// A simproc's procedure, by the number its host gave it.
@@ -467,7 +467,9 @@ fn run<C: SimpHost>(
         "Nat.reduceAnd" => reduce_bin(chk, e, "HAnd.hAnd", 6, |a, b| Some(a & b))?,
         "Nat.reduceOr" => reduce_bin(chk, e, "HOr.hOr", 6, |a, b| Some(a | b))?,
         "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
-        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(gcd(a, b)))?,
+        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| {
+            Some(slean_term::nat_gcd(&a, &b))
+        })?,
         "Nat.reducePow" => reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
         "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
