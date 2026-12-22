@@ -5,22 +5,50 @@ spec 027 FR20, FR27, FR41: what the native engines keep from question to questio
 constants, reductions, types, instances, simp's lemma trees, name and hint lookups) answers only in
 the environment it was found in. Each `branches` command asks the same commands after each of its
 branches, which declare the same names differently or change an attribute, the environment going
-back between them, and after the first branch once more. The output is reference Lean's.
+back between them; then again in each branch's environment in turn, an `example` without its
+declaration: a kernel check between two questions empties the engine's arena, and would hide what
+it kept. The output is reference Lean's.
 -/
 
 open Lean Elab Command Meta
 
+set_option Elab.async false
+
 syntax (name := inBranches) "branches" (" branch " command+)+ " ask " command+ " done" : command
 
-/-- Elaborates the commands after `ask` after each `branch`'s, the environment as it was before the
-command each time, and once more after the first branch's. -/
+/-- Elaborates `c`, its errors as warnings: a run stops at 100 errors. -/
+def elabAsWarnings (c : Syntax) : CommandElabM Unit := do
+  elabCommand c
+  modify fun s => { s with messages := s.messages.errorsToWarnings }
+
+/-- Asks what `c` asks and declares nothing. -/
+def question : Syntax → CommandElabM Unit
+  | `(command| example $bs:bracketedBinder* : $t := $v) => do
+    try
+      runTermElabM fun _ => Term.elabBinders bs fun _ => do
+        let t ← Term.elabType t
+        Term.synthesizeSyntheticMVarsNoPostponing
+        let v ← Term.elabTermEnsuringType v t
+        Term.synthesizeSyntheticMVarsNoPostponing
+        let v ← instantiateMVars v
+        logInfo m!"{v} : {← isTypeCorrect v}"
+    catch ex => logWarning ex.toMessageData
+  | c => elabAsWarnings c
+
 @[command_elab inBranches]
 def elabBranches : CommandElab := fun stx => do
-  let bs := stx[1].getArgs
-  for b in bs.push bs[0]! do
-    let env ← getEnv
-    for c in b[1].getArgs ++ stx[3].getArgs do elabCommand c
+  let env ← getEnv
+  let envs ← stx[1].getArgs.mapM fun b => do
+    b[1].getArgs.forM elabAsWarnings
+    let e ← getEnv
+    stx[3].getArgs.forM elabAsWarnings
     setEnv env
+    return e
+  for e in envs ++ envs.reverse ++ envs do
+    for c in stx[3].getArgs do
+      setEnv e
+      question c
+  modify fun s => { s with env, messages := s.messages.errorsToWarnings }
 
 -- a constant's type and value
 branches branch def c : Nat := 1 branch def c : Bool := true branch def c : Nat := 2
@@ -148,3 +176,83 @@ branches
   branch example : True := trivial
 ask example : W := (3 : Nat) example : ((3 : Nat) : W) = ⟨3⟩ := rfl example : ((3 : Nat) : W) = ⟨4⟩ := rfl
   #check fun n : Nat => (n : W) done
+
+-- universes, implicitness and defaults of a function's arguments
+branches
+  branch def u.{w} (α : Type w) : Type w := α
+  branch def u (α : Type) : Type := α × α
+  branch def u (α : Type 1) : Type 1 := α → Type
+ask #check @u #check u Nat #check u Type example : u Nat = Nat := rfl example (x : u Nat) : x = x := by simp
+  example (x : u Nat) (y : Nat) (e : x = y) : y = x := by rw [e] done
+branches
+  branch def dflt (a : Nat) (b : Nat := a) : Nat := a + b
+  branch def dflt (a : Nat) (b : Nat := 7) : Nat := a * b
+  branch def dflt (a : Nat) (b : Nat := by exact 1) : Nat := a - b
+  branch def dflt {a : Nat} (b : Nat) : Nat := a + b
+ask #check dflt 3 #reduce dflt 3 #check dflt (a := 2) 5 example : dflt 3 = 6 := by simp [dflt] example : dflt 3 = 2 := by decide done
+
+-- a class and its instances
+branches
+  branch class K (α : Type) where
+    a : Nat
+    b : Nat
+    instance k : K Nat where a := 1; b := 2
+  branch class K (α : Type) where
+    b : Nat
+    a : Nat
+    instance k : K Nat where a := 1; b := 2
+  branch structure K (α : Type) where
+    a : Nat
+    b : Nat
+    @[instance] axiom k : K Nat
+  branch class K (α : Type) (β : outParam Type) where
+    a : Nat
+    b : β
+    instance k : K Nat Bool where a := 1; b := true
+ask #check @K.a #synth K Nat #synth K Nat _ #reduce K.a Nat #check K.b Nat example : K.a Nat = 1 := rfl example : K.a Nat = 1 := by simp [K.a, k]
+  example [K Nat] : K.a Nat = K.a Nat := by congr done
+
+-- a definition, a theorem, an axiom; a proposition or a type
+def T : Type := Nat
+branches
+  branch def pf : T := (0 : Nat)
+  branch axiom pf : 0 = 0
+  branch theorem pf : 0 = 0 := rfl
+  branch opaque pf : T
+ask #check pf #print axioms pf example : pf = pf := by simp example (P : (a : _) → a = pf → Prop) (h : P pf rfl) : P _ rfl := h
+  example (f : 0 = 0 → Nat) : f pf = f rfl := rfl example : 0 = 0 := by simp [pf] done
+branches
+  branch def Pr : Prop := True
+  branch def Pr : Type := Unit
+  branch opaque Pr : Prop
+ask example (a b : Pr) : a = b := rfl example (a b : Pr) : a = b := by simp example (f : Pr → Nat) (a b : Pr) : f a = f b := by congr
+  example (f : Pr → Nat) (a b : Pr) : f a = f b := rfl #check fun a b : Pr => (a = b) done
+
+-- congruence rules, simprocs, priorities
+opaque cd : Nat → Nat → Nat
+axiom cd1 : cd 0 0 = 1
+axiom cd2 : cd 0 0 = 2
+axiom cdc {a b c d : Nat} (h₁ : a = b) (h₂ : b = 0 → c = d) : cd a c = cd b d
+branches
+  branch attribute [congr] cdc
+  branch attribute [simp 100] cd1 attribute [simp 200] cd2
+  branch attribute [simp 200] cd1 attribute [simp 100] cd2
+  branch attribute [simp] cd1 attribute [-simp] Nat.add_zero
+ask example (a : Nat) : cd 0 (a + 0) = cd 0 a := by simp example : cd 0 0 = 1 := by simp example : cd 0 0 = 2 := by simp
+  example (a c : Nat) (h : a = 0) : cd a c = cd a (c + a) := by simp (config := { contextual := true }) [h] done
+branches
+  branch simproc_decl sp (cd _ _) := fun _ => return .visit { expr := .lit (.natVal 3) }
+    attribute [simproc] sp
+  branch dsimproc_decl sp (cd _ _) := fun _ => return .visit (.lit (.natVal 4))
+    attribute [simproc] sp
+  branch example : True := trivial
+ask example : cd 1 1 = 3 := by simp example : cd 1 1 = 4 := by dsimp example : cd 1 1 = 4 := by simp [sp] done
+
+-- what an imported constant's attribute decides
+branches
+  branch attribute [local reducible] Nat.add
+  branch attribute [local irreducible] Nat.add
+  branch attribute [local instance 5000] instDecidableEqNat attribute [-instance] instAddNat
+  branch attribute [local simp] Nat.add_comm
+ask example (a : Nat) : Nat.add a 1 = Nat.succ a := by with_reducible rfl example (a : Nat) : Nat.add a 1 = Nat.succ a := rfl
+  #synth Add Nat example (a b : Nat) : a + b = b + a := by simp #synth DecidableEq Nat #reduce fun a : Nat => a.add 2 done
