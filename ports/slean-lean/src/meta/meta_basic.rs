@@ -656,6 +656,12 @@ pub fn mk_level_error_message(
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
 
+    /// `getLocalInstances`.
+    #[lean_obj::lean_export("Lean.Meta.getLocalInstances", boxed)]
+    pub fn get_local_instances(m: &mut MetaM<'_>) -> MetaResult<LArray<LocalInstance>> {
+        Ok(m.local_instances().clone())
+    }
+
     /// `withNewLocalInstancesImp fvars i k` (private): the Rust `with_new_local_instances`, `k` a
     /// Lean action.
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImp", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
