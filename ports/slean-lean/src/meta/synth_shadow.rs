@@ -939,81 +939,51 @@ pub(crate) fn native_main(
     let erased = crate::meta::imports::get_erased_instances(m.inner_mut())?;
     let env = m.env();
     let exporting = env.is_exporting();
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let lctx = m.lctx().clone();
-    // Warm `Persist` slot (up to 2 kept per thread, so re-entrant calls from native `simp`
-    // closures reuse a warm arena + decoded `DiscrTree` instead of rebuilding from scratch).
-    let mut persist = super::take_persist(&lctx);
-    let Persist {
-        arena,
-        dec: pdec,
-        session,
-        imported,
-        kept: kept_caches,
-        synth_memo,
-        meta_locals,
-        spare_mctx,
-        ..
-    } = &mut *persist;
-    let mut ctx = new_meta_ctx(m, pdec, spare_mctx);
     let lean_tiers = LeanTiers::of(m, lean_key.clone());
-    // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
-    // caches to reproduce exact `Core.ngen` counts).
-    ctx.meta_tiers = None;
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
         .iter()
         .map(|li| (li.class_name().clone(), li.fvar().clone()))
         .collect();
-    ctx.synth = Some(Box::new(SynthState {
-        local_insts: Vec::new(),
-        scope: Default::default(),
-        user_names: FxHashMap::default(),
-        canon: opts.canon,
-        env: env.clone(),
-        erased,
-        exporting,
-        globals: globals.clone(),
-        tree: None,
-        steps: 0,
-        heartbeats_start: slean_leanobj::abi::heartbeats(),
-        max_heartbeats: opts.max_heartbeats.unwrap_or(0),
-        cancel,
-        terms: 0,
-        max_size: opts.max_size,
-        nested_open: Default::default(),
-        nested_telescope: Default::default(),
-        nested_new: Vec::new(),
-        lean: Some(lean_tiers),
-        diag: diag_on,
-        diag_instances: Vec::new(),
-        tracing: synth_tracing,
-        defeq_tracing,
-        trace: Vec::new(),
-        stop: None,
-        not_a_class: None,
-    }));
-    let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
-    let fallback = move |n: &Obj| -> Option<Obj> {
-        crate::env::environment::find_for_engine(&menv, <Name as Value>::cast_ref(n), true)
-            .map(|c| c.into_obj())
+    // spec 001 DEC-9: a resolution follows none of Meta's own caches (`meta_tiers`).
+    let setup = |ctx: &mut MetaCtx<'_>| {
+        ctx.synth = Some(Box::new(SynthState {
+            local_insts: Vec::new(),
+            scope: Default::default(),
+            user_names: FxHashMap::default(),
+            canon: opts.canon,
+            env: env.clone(),
+            erased,
+            exporting,
+            globals: globals.clone(),
+            tree: None,
+            steps: 0,
+            heartbeats_start: slean_leanobj::abi::heartbeats(),
+            max_heartbeats: opts.max_heartbeats.unwrap_or(0),
+            cancel,
+            terms: 0,
+            max_size: opts.max_size,
+            nested_open: Default::default(),
+            nested_telescope: Default::default(),
+            nested_new: Vec::new(),
+            lean: Some(lean_tiers),
+            diag: diag_on,
+            diag_instances: Vec::new(),
+            tracing: synth_tracing,
+            defeq_tracing,
+            trace: Vec::new(),
+            stop: None,
+            not_a_class: None,
+        }));
     };
+    let find_env = crate::env::environment::set_recording_deps(m.env(), false);
+    let find = |n: &Name| crate::env::environment::find_for_engine(&find_env, n, true);
     enum Out {
         Answered,
         Declined(String),
         Skipped,
     }
-    let _locals_guard = super::guard_persist_locals(meta_locals);
     // The native answer, encoded (when promoted).
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
     let mut promoted_stuck = false;
@@ -1024,7 +994,6 @@ pub(crate) fn native_main(
     let mut promoted_unknown_constant: Option<Name> = None;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
-    let mut too_big = false;
     let mut diag_names: Vec<Name> = Vec::new();
     let mut diag_unfolds: Vec<(Name, u64)> = Vec::new();
     let mut axiom_names: Vec<Name> = Vec::new();
@@ -1034,257 +1003,224 @@ pub(crate) fn native_main(
     let mut reads = 0u8;
     // What the native answer leaves in Meta's resolution cache, and the options its entries read.
     let mut lean_out: Option<Box<LeanTiers>> = None;
-    let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
-    let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
-        &kenv,
-        &fallback,
-        arena,
-        ctx,
-        |chk, kept| {
-            if !kept {
-                chk.ctx.dec.reset(lctx.clone());
-                // The isDefEq shadow's session and imported memos, and the instance tree's memo,
-                // were on the emptied overlay (their ids mean nothing now).
-                *session = None;
-                *imported = Default::default();
-                *kept_caches = None;
-                *synth_memo = None;
-            }
-            let mut ran = false;
-            // The imported constants' memos, kept between questions with the arena (the isDefEq
-            // glue's [`ImportedMemo`]).
-            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-            let out = (|| {
-                chk.ctx.dec.begin(lctx.clone(), Some(before.clone()));
-                chk.ctx.dec.allow_foreign_fvars = true;
-                let Some(tid) = chk.ctx.dec.expr(&mut chk.st, ty.as_obj()) else {
-                    return Out::Skipped;
-                };
-                let Some(kid) = chk.ctx.dec.expr(&mut chk.st, key_ty.as_obj()) else {
-                    return Out::Skipped;
-                };
-                let mut li = Vec::new();
-                for (c, fv) in &local_insts {
-                    let Some(fid) = chk.ctx.dec.expr(&mut chk.st, fv.as_obj()) else {
-                        return Out::Skipped;
-                    };
-                    let cid = chk.ctx.name_id(&mut chk.st, c);
-                    li.push((cid, fid));
-                }
-                let lazy = state(chk).lean.is_some();
-                if !lazy {
-                    let mut roots = vec![tid];
-                    roots.extend(li.iter().map(|&(_, f)| f));
-                    chk.ctx.dec.collect_limit = None;
-                    let collected = chk.ctx.dec.collect(&mut chk.st, &roots);
-                    if collected.is_none() {
-                        return Out::Skipped;
-                    }
-                }
-                // The unification hints' tree (cached by `env.base()` pointer).
-                chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
-                // The question's local context, ordered as Lean's (the decoded free variables numbered
-                // as decoded, the others after them): new metavariables of the ambient context get it.
-                let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                let mut ids = Vec::new();
-                let mut user_names = FxHashMap::default();
-                for i in std::mem::take(&mut chk.ctx.dec.mvars) {
-                    let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
-                    user_names.insert(i.term, i.user_name);
-                    mdecls.push(slean_meta_arena::MVarDecl {
-                        term: i.term,
-                        ty: i.ty,
-                        lctx: mlctx,
-                        scope: mscope,
-                        kind: match i.kind {
-                            0 => slean_meta_arena::MVarKind::Natural,
-                            1 => slean_meta_arena::MVarKind::Synthetic,
-                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                        },
-                        depth: i.depth,
-                        num_scope_args: i.num_scope_args,
-                        instance_typed: i.instance_typed,
-                    });
-                    ids.push((i.term, i.id));
-                }
-                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
-                    .into_iter()
-                    .map(|i| slean_meta_arena::LMVarDecl {
-                        level: i.level,
-                        depth: i.depth,
-                    })
-                    .collect();
-                let (depth, level_assign_depth) = (
-                    before.depth().to_u64().unwrap_or(0) as u32,
-                    before.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                );
-                chk.ctx.dec.sync_fvar_decls_len();
-                ran = true;
-                // The previous question's session (the loader's constants, the names, closed
-                // FunInfos) continues while Meta's environment is the same.
-                continue_session(chk, session);
-                *chk.ctx.arena = slean_meta_arena::MCtx::new(
-                    depth,
-                    level_assign_depth,
-                    mdecls,
-                    ldecls,
-                    std::mem::take(&mut chk.ctx.dec.eassigned),
-                    std::mem::take(&mut chk.ctx.dec.lassigned),
-                );
-                if lazy {
-                    chk.ctx.arena.has_lazy_expr_assigns =
-                        !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-                    chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
-                }
-                for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
-                    chk.ctx.arena.add_delayed(m, da);
-                }
-                chk.ctx.mvar_ids = ids;
-                // The context new metavariables of `isDefEqBinding`'s and the hints' telescopes extend.
-                chk.ctx.arena.base_lctx = scope.clone();
-                let prefix = chk.ctx.name_id(&mut chk.st, ngen_before.name_prefix());
-                chk.ctx.arena.ngen = slean_meta_arena::NameGen {
-                    prefix,
-                    idx: ngen_before.idx().to_u64().unwrap_or(0),
-                };
-                chk.ctx.arena.mvar_counter = before.mvar_counter().to_u64().unwrap_or(0);
-                // What earlier questions on this exact arena overlay decoded of the instance tree.
-                let mut memo = synth_memo.take().filter(|_| kept).unwrap_or_default();
-                let erased = state(chk).erased.clone();
-                let stamp = nested_stamp(chk, opts.canon);
-                memo.refresh(&erased, stamp, same_meta);
-                let tree = InstTree::new(&globals, memo);
-                {
-                    let s = state(chk);
-                    s.local_insts = li;
-                    s.scope = scope;
-                    s.user_names = user_names;
-                    s.tree = Some(tree);
-                }
-                state(chk).terms = chk.st.num_local_exprs();
-                let prev_unfolds = if diag_on {
-                    chk.unfolds.replace(Default::default())
-                } else {
-                    None
-                };
-                let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
-                if diag_on {
-                    let cur = chk.unfolds.take();
-                    chk.unfolds = prev_unfolds;
-                    if let Some(map) = cur {
-                        diag_unfolds = map
-                            .into_iter()
-                            .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                            .collect();
-                    }
-                }
-                let r = match r {
-                    Ok(r) => r,
-                    Err(e) => {
-                        if slean_meta_arena::is_stuck(&e) {
-                            promoted_stuck = true;
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        if let Some(stop) = state(chk).stop {
-                            promoted_stop = Some(stop);
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        if state(chk).not_a_class == Some(tid) {
-                            promoted_not_a_class = true;
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        super::note_unknown_constant(chk, &e);
-                        if let Some(c) = chk.ctx.unknown_const.take() {
-                            promoted_unknown_constant = Some(chk.ctx.name_obj(&chk.st, c));
-                            native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Answered;
-                        }
-                        return Out::Declined(e.msg.clone());
-                    }
-                };
-                let Some(enc) = encode_result(chk, &r) else {
-                    return Out::Declined("encode: the answer".to_string());
-                };
-                promoted = Some(enc);
-                native_ngen = Some(chk.ctx.arena.ngen.idx);
-                Out::Answered
-            })();
-            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-            reads = chk.ctx.recorded_reads.get();
-            let (diag_ids, trace_evs) = if let Some(s) = chk.ctx.synth.as_mut() {
-                let steps = s.steps;
-                with_counts(|c| c.max_steps = c.max_steps.max(steps));
-                (
-                    std::mem::take(&mut s.diag_instances),
-                    std::mem::take(&mut s.trace),
-                )
-            } else {
-                (Vec::new(), Vec::new())
+    let out = super::on_arena(m, setup, &find, |chk, _| {
+        let out = (|| {
+            chk.ctx.dec.begin(lctx.clone(), Some(before.clone()));
+            chk.ctx.dec.allow_foreign_fvars = true;
+            let Some(tid) = chk.ctx.dec.expr(&mut chk.st, ty.as_obj()) else {
+                return Out::Skipped;
             };
-            if !diag_ids.is_empty() {
-                diag_names = diag_ids
+            let Some(kid) = chk.ctx.dec.expr(&mut chk.st, key_ty.as_obj()) else {
+                return Out::Skipped;
+            };
+            let mut li = Vec::new();
+            for (c, fv) in &local_insts {
+                let Some(fid) = chk.ctx.dec.expr(&mut chk.st, fv.as_obj()) else {
+                    return Out::Skipped;
+                };
+                let cid = chk.ctx.name_id(&mut chk.st, c);
+                li.push((cid, fid));
+            }
+            let lazy = state(chk).lean.is_some();
+            if !lazy {
+                let mut roots = vec![tid];
+                roots.extend(li.iter().map(|&(_, f)| f));
+                chk.ctx.dec.collect_limit = None;
+                let collected = chk.ctx.dec.collect(&mut chk.st, &roots);
+                if collected.is_none() {
+                    return Out::Skipped;
+                }
+            }
+            // The unification hints' tree (cached by `env.base()` pointer).
+            chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
+            // The question's local context, ordered as Lean's (the decoded free variables numbered
+            // as decoded, the others after them): new metavariables of the ambient context get it.
+            let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
+            let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
+            let mut ids = Vec::new();
+            let mut user_names = FxHashMap::default();
+            for i in std::mem::take(&mut chk.ctx.dec.mvars) {
+                let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
+                user_names.insert(i.term, i.user_name);
+                mdecls.push(slean_meta_arena::MVarDecl {
+                    term: i.term,
+                    ty: i.ty,
+                    lctx: mlctx,
+                    scope: mscope,
+                    kind: match i.kind {
+                        0 => slean_meta_arena::MVarKind::Natural,
+                        1 => slean_meta_arena::MVarKind::Synthetic,
+                        _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                    },
+                    depth: i.depth,
+                    num_scope_args: i.num_scope_args,
+                    instance_typed: i.instance_typed,
+                });
+                ids.push((i.term, i.id));
+            }
+            let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
+                .into_iter()
+                .map(|i| slean_meta_arena::LMVarDecl {
+                    level: i.level,
+                    depth: i.depth,
+                })
+                .collect();
+            let (depth, level_assign_depth) = (
+                before.depth().to_u64().unwrap_or(0) as u32,
+                before.level_assign_depth().to_u64().unwrap_or(0) as u32,
+            );
+            chk.ctx.dec.sync_fvar_decls_len();
+            // The previous question's session (the loader's constants, the names, closed
+            // FunInfos) continues while Meta's environment is the same.
+            continue_session(chk);
+            *chk.ctx.arena = slean_meta_arena::MCtx::new(
+                depth,
+                level_assign_depth,
+                mdecls,
+                ldecls,
+                std::mem::take(&mut chk.ctx.dec.eassigned),
+                std::mem::take(&mut chk.ctx.dec.lassigned),
+            );
+            if lazy {
+                chk.ctx.arena.has_lazy_expr_assigns =
+                    !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
+                chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
+            }
+            for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
+                chk.ctx.arena.add_delayed(m, da);
+            }
+            chk.ctx.mvar_ids = ids;
+            // The context new metavariables of `isDefEqBinding`'s and the hints' telescopes extend.
+            chk.ctx.arena.base_lctx = scope.clone();
+            let prefix = chk.ctx.name_id(&mut chk.st, ngen_before.name_prefix());
+            chk.ctx.arena.ngen = slean_meta_arena::NameGen {
+                prefix,
+                idx: ngen_before.idx().to_u64().unwrap_or(0),
+            };
+            chk.ctx.arena.mvar_counter = before.mvar_counter().to_u64().unwrap_or(0);
+            let mut memo = chk.ctx.synth_memo.take().unwrap_or_default();
+            let erased = state(chk).erased.clone();
+            let stamp = nested_stamp(chk, opts.canon);
+            memo.refresh(&erased, stamp, same_meta);
+            let tree = InstTree::new(&globals, memo);
+            {
+                let s = state(chk);
+                s.local_insts = li;
+                s.scope = scope;
+                s.user_names = user_names;
+                s.tree = Some(tree);
+            }
+            state(chk).terms = chk.st.num_local_exprs();
+            let prev_unfolds = if diag_on {
+                chk.unfolds.replace(Default::default())
+            } else {
+                None
+            };
+            let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
+            if diag_on {
+                let cur = chk.unfolds.take();
+                chk.unfolds = prev_unfolds;
+                if let Some(map) = cur {
+                    diag_unfolds = map
+                        .into_iter()
+                        .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
+                        .collect();
+                }
+            }
+            let r = match r {
+                Ok(r) => r,
+                Err(e) => {
+                    if slean_meta_arena::is_stuck(&e) {
+                        promoted_stuck = true;
+                        native_ngen = Some(chk.ctx.arena.ngen.idx);
+                        return Out::Answered;
+                    }
+                    if let Some(stop) = state(chk).stop {
+                        promoted_stop = Some(stop);
+                        native_ngen = Some(chk.ctx.arena.ngen.idx);
+                        return Out::Answered;
+                    }
+                    if state(chk).not_a_class == Some(tid) {
+                        promoted_not_a_class = true;
+                        native_ngen = Some(chk.ctx.arena.ngen.idx);
+                        return Out::Answered;
+                    }
+                    super::note_unknown_constant(chk, &e);
+                    if let Some(c) = chk.ctx.unknown_const.take() {
+                        promoted_unknown_constant = Some(chk.ctx.name_obj(&chk.st, c));
+                        native_ngen = Some(chk.ctx.arena.ngen.idx);
+                        return Out::Answered;
+                    }
+                    return Out::Declined(e.msg.clone());
+                }
+            };
+            let Some(enc) = encode_result(chk, &r) else {
+                return Out::Declined("encode: the answer".to_string());
+            };
+            promoted = Some(enc);
+            native_ngen = Some(chk.ctx.arena.ngen.idx);
+            Out::Answered
+        })();
+        reads = chk.ctx.recorded_reads.get();
+        let (diag_ids, trace_evs) = if let Some(s) = chk.ctx.synth.as_mut() {
+            let steps = s.steps;
+            with_counts(|c| c.max_steps = c.max_steps.max(steps));
+            (
+                std::mem::take(&mut s.diag_instances),
+                std::mem::take(&mut s.trace),
+            )
+        } else {
+            (Vec::new(), Vec::new())
+        };
+        if !diag_ids.is_empty() {
+            diag_names = diag_ids
+                .into_iter()
+                .map(|n| chk.ctx.name_obj(&chk.st, n))
+                .collect();
+        }
+        {
+            let ax = std::mem::take(&mut *chk.ctx.unfold_axioms.borrow_mut());
+            if !ax.is_empty() {
+                axiom_names = ax
                     .into_iter()
                     .map(|n| chk.ctx.name_obj(&chk.st, n))
                     .collect();
             }
-            {
-                let ax = std::mem::take(&mut *chk.ctx.unfold_axioms.borrow_mut());
-                if !ax.is_empty() {
-                    axiom_names = ax
-                        .into_iter()
-                        .map(|n| chk.ctx.name_obj(&chk.st, n))
-                        .collect();
+        }
+        if !trace_evs.is_empty() {
+            trace_out = encode_arena_trace(chk, &trace_evs);
+            trace_mvars = encode_trace_mvars(chk);
+            trace_lmvars = chk
+                .ctx
+                .arena
+                .all_lmvars()
+                .iter()
+                .filter_map(|d| match chk.st.level_view(d.level) {
+                    TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
+                        chk.ctx.name_obj(&chk.st, n),
+                    )),
+                    _ => None,
+                })
+                .collect();
+        }
+        let answered = matches!(out, Out::Answered);
+        lean_out = chk.ctx.synth.as_mut().and_then(|s| s.lean.take());
+        if let Some(s) = chk.ctx.synth.as_mut() {
+            let new = std::mem::take(&mut s.nested_new);
+            if !answered && let Some(t) = s.tree.as_mut() {
+                for k in &new {
+                    t.memo.nested.remove(k);
                 }
             }
-            if !trace_evs.is_empty() {
-                trace_out = encode_arena_trace(chk, &trace_evs);
-                trace_mvars = encode_trace_mvars(chk);
-                trace_lmvars = chk
-                    .ctx
-                    .arena
-                    .all_lmvars()
-                    .iter()
-                    .filter_map(|d| match chk.st.level_view(d.level) {
-                        TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
-                            chk.ctx.name_obj(&chk.st, n),
-                        )),
-                        _ => None,
-                    })
-                    .collect();
+        }
+        if let Some(mut t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
+            if answered {
+                t.memo.marker = Some(lean_key.clone());
             }
-            if ran {
-                *session = Some(GlueSession::take(chk));
-            }
-            let answered = matches!(out, Out::Answered);
-            lean_out = chk.ctx.synth.as_mut().and_then(|s| s.lean.take());
-            meta_out = chk.ctx.meta_tiers.take();
-            if let Some(s) = chk.ctx.synth.as_mut() {
-                let new = std::mem::take(&mut s.nested_new);
-                if !answered && let Some(t) = s.tree.as_mut() {
-                    for k in &new {
-                        t.memo.nested.remove(k);
-                    }
-                }
-            }
-            if let Some(mut t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
-                if answered {
-                    t.memo.marker = Some(lean_key.clone());
-                }
-                *synth_memo = Some(t.memo);
-            }
-            too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
-            out
-        },
-    );
-    drop(_locals_guard);
-    if !too_big {
-        super::put_persist(persist);
-    }
+            *chk.ctx.synth_memo = Some(t.memo);
+        }
+        out
+    });
     let declined = match &out {
         Out::Answered => None,
         Out::Declined(why) => Some(why.clone()),
@@ -1328,9 +1264,6 @@ pub(crate) fn native_main(
         }
         if let Some(l) = lean_out {
             l.flush(m)?;
-        }
-        if let Some(t) = meta_out {
-            t.flush(m);
         }
     }
     if let Some(idx) = native_ngen
@@ -1863,7 +1796,7 @@ pub(super) fn with_base_synth<R>(
             if let Some(k) = last_marker {
                 t.memo.marker = Some(k);
             }
-            chk.ctx.synth_memo = Some(t.memo);
+            *chk.ctx.synth_memo = Some(t.memo);
         }
     }
     chk.ctx.synth_seed = Some(seed);
@@ -2156,7 +2089,7 @@ fn resolution_in<T>(
             seed.lean = s.lean.take();
             seed.nested_telescope = std::mem::take(&mut s.nested_telescope);
             if let Some(t) = s.tree {
-                chk.ctx.synth_memo = Some(t.memo);
+                *chk.ctx.synth_memo = Some(t.memo);
             }
         }
         r

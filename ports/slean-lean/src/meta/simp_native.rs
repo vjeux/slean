@@ -1978,92 +1978,64 @@ fn run(
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
         crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
     };
-    let kenv = m.inner().with_state(|s| {
-        let base = s
-            .env()
-            .as_obj()
-            .ctor()
-            .expect("an environment")
-            .field(0)
-            .clone();
-        base.ctor().expect("a visibility map").field(0).clone()
-    });
-    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let lctx = m.lctx().clone();
-    let mut persist = super::take_persist(&lctx);
-    let Persist {
-        arena,
-        dec: pdec,
-        session,
-        imported,
-        kept: kept_caches,
-        synth_memo,
-        meta_locals,
-        spare_mctx,
-        ..
-    } = &mut *persist;
-    let mut mctx_new = new_meta_ctx(m, pdec, spare_mctx);
-    let diag_on = mctx_new.diag_on;
+    let diag_on = m.inner().is_diagnostics_enabled();
     let traces = simp_traces(m.inner());
-    let base_cfg = mctx_new.acfg;
-    let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
-    let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
-    mctx_new.meta_tiers = Some(before.tiers);
-    // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
-    mctx_new.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
-        mctx: before.mctx.clone(),
-        opts: synth_shadow::synth_options(&m.inner().options()),
-        lean: Some(before.lean),
-        lazy_lean: None,
-        nested_telescope: Default::default(),
-        id: synth_shadow::SynthSeed::next_id(),
-        base_local_instances: Some(m.local_instances().clone()),
-    }));
-    mctx_new.simp = Some(Box::new(SimpSeed {
-        trees: ctx.simp_theorems().iter().cloned().collect(),
-        extra_tree: None,
-        simprocs,
-        simprocs_on,
-        congr: ctx.congr_theorems().clone(),
-        thms: Vec::new(),
-        thm_index: FxHashMap::default(),
-        thm_data: FxHashMap::default(),
-        thm_proofs: FxHashMap::default(),
-        fvar_index: FxHashMap::default(),
-        fvar_indexed: 0,
-        origins: Vec::new(),
-        origin_index: FxHashMap::default(),
-        erased: FxHashMap::default(),
-        used: Vec::new(),
-        diag: diag_on.then(SeedDiag::default),
-        trace: traces_on(&traces).then(Vec::new),
-        trace_names: Vec::new(),
-        congr_none: Vec::new(),
-        rec_depth,
-        has_trace,
-        skip_assigned_instances,
-        use_backward_defeq,
-        use_def_eq_attr,
-        call: SIMP_CALLS.with(|c| {
-            c.set(c.get() + 1);
-            c.get()
-        }),
-        reentry: Some(reentry.clone()),
-        procs: FxHashMap::default(),
-        imported: None,
-    }));
-    let menv = crate::env::environment::set_recording_deps(mctx_new.env.clone(), false);
+    let setup = |mctx_new: &mut MetaCtx<'_>| {
+        mctx_new.meta_tiers = Some(before.tiers);
+        // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
+        mctx_new.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
+            mctx: before.mctx.clone(),
+            opts: synth_shadow::synth_options(&m.inner().options()),
+            lean: Some(before.lean),
+            lazy_lean: None,
+            nested_telescope: Default::default(),
+            id: synth_shadow::SynthSeed::next_id(),
+            base_local_instances: Some(m.local_instances().clone()),
+        }));
+        mctx_new.simp = Some(Box::new(SimpSeed {
+            trees: ctx.simp_theorems().iter().cloned().collect(),
+            extra_tree: None,
+            simprocs,
+            simprocs_on,
+            congr: ctx.congr_theorems().clone(),
+            thms: Vec::new(),
+            thm_index: FxHashMap::default(),
+            thm_data: FxHashMap::default(),
+            thm_proofs: FxHashMap::default(),
+            fvar_index: FxHashMap::default(),
+            fvar_indexed: 0,
+            origins: Vec::new(),
+            origin_index: FxHashMap::default(),
+            erased: FxHashMap::default(),
+            used: Vec::new(),
+            diag: diag_on.then(SeedDiag::default),
+            trace: traces_on(&traces).then(Vec::new),
+            trace_names: Vec::new(),
+            congr_none: Vec::new(),
+            rec_depth,
+            has_trace,
+            skip_assigned_instances,
+            use_backward_defeq,
+            use_def_eq_attr,
+            call: SIMP_CALLS.with(|c| {
+                c.set(c.get() + 1);
+                c.get()
+            }),
+            reentry: Some(reentry.clone()),
+            procs: FxHashMap::default(),
+            imported: None,
+        }));
+    };
+    let env = crate::env::environment::set_recording_deps(m.env(), false);
     // A constant a closure the run called added is found in the environment it left. A call
     // run inside a closure keeps the environment the closures of the run it is inside left: that
     // run looks its constants up there once the closure returns.
     if !foreign::in_closure() {
         foreign::forget_added();
     }
-    let fallback = move |n: &Obj| -> Option<Obj> {
-        let n = <Name as Value>::cast_ref(n);
-        crate::env::environment::find_for_engine(&menv, n, false)
-            .map(|c| c.into_obj())
-            .or_else(|| foreign::added(n))
+    let find = |n: &Name| {
+        crate::env::environment::find_for_engine(&env, n, false).or_else(|| foreign::added(n))
     };
     // The local context's declarations, whose free variables a theorem's proof may be.
     let lctx_fvars: Vec<Expr> = {
@@ -2083,279 +2055,252 @@ fn run(
         Declined(String),
         Promoted(Box<Promoted>),
     }
-    let mut too_big = false;
     // What stopped the engine where it declined (a maximum recursion depth, the heartbeats, an
     // interrupt, an unknown constant), which Meta's run would have thrown there.
     let mut stop = None;
-    let _locals_guard = super::guard_persist_locals(meta_locals);
     // The reference cells the run writes (through the Lean closures it hands terms to: an
     // `IO.Ref` a tactic captured, the monads' states), journaled until its answer is known. The
     // engine's own tasks (an environment lookup's) do only what Meta's run would do again; a
     // closure's are watched by its call's journal ([`foreign::call`]).
     let journal = slean_rt::refs::journal_begin_unwatched();
-    let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
-        &kenv,
-        &fallback,
-        arena,
-        mctx_new,
-        |chk, kept| {
-            if !kept {
-                chk.ctx.dec.reset(lctx.clone());
-                *session = None;
-                *imported = Default::default();
-                *kept_caches = None;
-                *synth_memo = None;
+    let out = super::on_arena(m, setup, &find, |chk, _| {
+        let out = (|| {
+            chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
+            // A variable no local context of the question declares (one a `let` value of the
+            // context names after the context lost it) is decoded without a declaration, as
+            // in the native questions: the engine fails where it needs one, as Meta throws.
+            chk.ctx.dec.allow_foreign_fvars = true;
+            let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
+                return Out::Declined("decoding the term".to_string());
+            };
+            let parent = match &parent {
+                None => None,
+                Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
+                    Some(p) => Some(p),
+                    None => return Out::Declined("decoding the context's parent".to_string()),
+                },
+            };
+            // The local context's variables, decoded.
+            let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
+                rustc_hash::FxHashSet::default();
+            for x in &lctx_fvars {
+                if let Some(f) = chk.ctx.dec.expr(&mut chk.st, x.as_obj()) {
+                    scope_fvars.insert(f);
+                }
             }
-            chk.ctx.synth_memo = synth_memo.take();
-            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-            let mut ran = false;
-            let out = (|| {
-                chk.ctx.dec.begin(lctx.clone(), Some(before.mctx.clone()));
-                // A variable no local context of the question declares (one a `let` value of the
-                // context names after the context lost it) is decoded without a declaration, as
-                // in the native questions: the engine fails where it needs one, as Meta throws.
-                chk.ctx.dec.allow_foreign_fvars = true;
-                let Some(id) = chk.ctx.dec.expr(&mut chk.st, e.as_obj()) else {
-                    return Out::Declined("decoding the term".to_string());
+            // The cache the call starts with, decoded (its entries answer as in Lean).
+            let mut cache = Vec::with_capacity(before.cache.len());
+            let mut within = rustc_hash::FxHashSet::default();
+            let key = scope_key(&scope_fvars);
+            let mut in_scope = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+                                e: slean_term::ExprId| {
+                if !chk.st.expr(e).has_fvar() {
+                    return true;
+                }
+                match chk.ctx.dec.scope_verdicts.get(&e) {
+                    Some(&(k, b)) if k == key => b,
+                    _ => {
+                        let b = fvars_within(chk, e, &scope_fvars, &mut within);
+                        chk.ctx.dec.scope_verdicts.insert(e, (key, b));
+                        b
+                    }
+                }
+            };
+            for (k, v) in &before.cache {
+                // A key the question cannot decode, or with a variable not in this local
+                // context (an earlier call's binder: its id is never made again), matches no
+                // term of this call.
+                let Some(dk) = chk.ctx.dec.expr(&mut chk.st, k.as_obj()) else {
+                    continue;
                 };
-                let parent = match &parent {
-                    None => None,
+                if !in_scope(chk, dk) {
+                    continue;
+                }
+                // A result with a variable out of this local context (an earlier call's
+                // hypothesis, where calls share their state) answers a hit as it is, as in
+                // Lean.
+                let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
+                    return Out::Declined("decoding the cache".to_string());
+                };
+                let dp = match v.proof_q().get() {
                     Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
                         Some(p) => Some(p),
-                        None => return Out::Declined("decoding the context's parent".to_string()),
+                        None => return Out::Declined("decoding the cache".to_string()),
                     },
+                    None => None,
                 };
-                // The local context's variables, decoded.
-                let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
-                    rustc_hash::FxHashSet::default();
-                for x in &lctx_fvars {
-                    if let Some(f) = chk.ctx.dec.expr(&mut chk.st, x.as_obj()) {
-                        scope_fvars.insert(f);
-                    }
-                }
-                // The cache the call starts with, decoded (its entries answer as in Lean).
-                let mut cache = Vec::with_capacity(before.cache.len());
-                let mut within = rustc_hash::FxHashSet::default();
-                let key = scope_key(&scope_fvars);
-                let mut in_scope = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-                                    e: slean_term::ExprId| {
-                    if !chk.st.expr(e).has_fvar() {
-                        return true;
-                    }
-                    match chk.ctx.dec.scope_verdicts.get(&e) {
-                        Some(&(k, b)) if k == key => b,
-                        _ => {
-                            let b = fvars_within(chk, e, &scope_fvars, &mut within);
-                            chk.ctx.dec.scope_verdicts.insert(e, (key, b));
-                            b
-                        }
-                    }
-                };
-                for (k, v) in &before.cache {
-                    // A key the question cannot decode, or with a variable not in this local
-                    // context (an earlier call's binder: its id is never made again), matches no
-                    // term of this call.
-                    let Some(dk) = chk.ctx.dec.expr(&mut chk.st, k.as_obj()) else {
-                        continue;
-                    };
-                    if !in_scope(chk, dk) {
-                        continue;
-                    }
-                    // A result with a variable out of this local context (an earlier call's
-                    // hypothesis, where calls share their state) answers a hit as it is, as in
-                    // Lean.
-                    let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
-                        return Out::Declined("decoding the cache".to_string());
-                    };
-                    let dp = match v.proof_q().get() {
-                        Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
-                            Some(p) => Some(p),
-                            None => return Out::Declined("decoding the cache".to_string()),
-                        },
-                        None => None,
-                    };
-                    cache.push((dk, dv, dp, v.cache()));
-                }
-                let mut roots = vec![id];
-                // An entry without metavariables reaches only the local context's variables, which
-                // are roots already.
-                for &(k, v, p, _) in &cache {
-                    if [Some(k), Some(v), p]
-                        .into_iter()
-                        .flatten()
-                        .any(|x| chk.st.expr(x).has_mvar())
-                    {
-                        roots.push(k);
-                        roots.push(v);
-                        roots.extend(p);
-                    }
-                }
-                roots.extend(scope_fvars.iter().copied());
-                if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
-                    return Out::Declined("collecting the context".to_string());
-                }
-                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-                    &chk.ctx.env,
-                ));
-                let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                let mut ids = Vec::new();
-                for i in std::mem::take(&mut chk.ctx.dec.mvars) {
-                    let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
-                    mdecls.push(slean_meta_arena::MVarDecl {
-                        term: i.term,
-                        ty: i.ty,
-                        lctx: mlctx,
-                        scope: mscope,
-                        kind: match i.kind {
-                            0 => slean_meta_arena::MVarKind::Natural,
-                            1 => slean_meta_arena::MVarKind::Synthetic,
-                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                        },
-                        depth: i.depth,
-                        num_scope_args: i.num_scope_args,
-                        instance_typed: i.instance_typed,
-                    });
-                    ids.push((i.term, i.id));
-                }
-                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
+                cache.push((dk, dv, dp, v.cache()));
+            }
+            let mut roots = vec![id];
+            // An entry without metavariables reaches only the local context's variables, which
+            // are roots already.
+            for &(k, v, p, _) in &cache {
+                if [Some(k), Some(v), p]
                     .into_iter()
-                    .map(|i| slean_meta_arena::LMVarDecl {
-                        level: i.level,
-                        depth: i.depth,
-                    })
-                    .collect();
-                let (depth, level_assign_depth) = {
-                    use lean_types::lean::metavar_context::MetavarContextApi as _;
-                    (
-                        before.mctx.depth().to_u64().unwrap_or(0) as u32,
-                        before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                    )
-                };
-                chk.ctx.dec.sync_fvar_decls_len();
-                ran = true;
-                continue_session(chk, session);
-                *chk.ctx.arena = slean_meta_arena::MCtx::new(
-                    depth,
-                    level_assign_depth,
-                    mdecls,
-                    ldecls,
-                    std::mem::take(&mut chk.ctx.dec.eassigned),
-                    std::mem::take(&mut chk.ctx.dec.lassigned),
-                );
-                // The delayed assignments the collection read (a local hypothesis's type naming
-                // one, say): without them such a metavariable is one nothing assigned, which a
-                // rewrite at a deeper depth cannot unify (`expandDelayedAssigned?`).
-                for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
-                    chk.ctx.arena.add_delayed(m, da);
-                }
-                chk.ctx.mvar_ids = ids;
-                chk.ctx.arena.base_lctx = scope;
+                    .flatten()
+                    .any(|x| chk.st.expr(x).has_mvar())
                 {
-                    use lean_types::init::meta_types::NameGeneratorApi as _;
-                    let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
-                    chk.ctx.arena.ngen = slean_meta_arena::NameGen {
-                        prefix,
-                        idx: before.ngen.idx().to_u64().unwrap_or(0),
-                    };
+                    roots.push(k);
+                    roots.push(v);
+                    roots.extend(p);
                 }
-                let mut s =
-                    slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, before.num_steps);
-                s.enter(discharge_depth, parent, in_dsimp);
-                s.default_discharge = default_discharge;
-                s.well_behaved_discharge = well_behaved;
-                s.custom_methods = custom_methods;
-                s.diag = diag_on;
-                s.traces = traces;
-                s.seval = seval;
-                // `diagnostics`: the declarations the run's reductions unfold are counted
-                // (`recordUnfold`), for Meta's counter.
-                if diag_on {
-                    chk.unfolds = Some(Default::default());
-                }
-                let cache_start = cache.len();
-                for (k, v, p, c) in cache {
-                    let key = slean_meta_arena::simp::eqv_key(chk, k);
-                    s.cache.insert(
-                        key,
-                        slean_meta_arena::simp::Res {
-                            expr: v,
-                            proof: p,
-                            cache: c,
-                        },
-                    );
-                    s.cache_order.push(k);
-                }
-                let res = match entry {
-                    Entry::Simp => {
-                        slean_meta_arena::simp::simp(chk, &mut s, id).map(Answer::Result)
-                    }
-                    Entry::Dsimp => {
-                        slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
-                    }
-                    Entry::Op(op) => run_op(chk, &mut s, id, op),
-                };
-                // A custom `canUnfold` predicate (`withCanUnfoldPred`), which the engine's
-                // reductions ask as Meta's do, threw: its exception passes on, as in Lean.
-                if let Some(ex) = chk
-                    .ctx
-                    .custom_can_unfold
-                    .as_ref()
-                    .and_then(|cu| cu.error.borrow_mut().take())
-                {
-                    foreign::keep_thrown(ex);
-                    return Out::Declined("thrown: a custom canUnfold's exception".to_string());
-                }
-                match res {
-                    // An exception the engine or a closure threw, which the caller throws
-                    // ([`foreign::take_thrown`]) with what the run had recorded.
-                    Err(err) if slean_meta_arena::thrown(&err).is_some() => {
-                        if let Ok((used, diag, traces)) = records(chk, &mut s) {
-                            let t = Thrown {
-                                used,
-                                diag,
-                                traces,
-                                num_steps: s.num_steps,
-                            };
-                            THROWN_RECORD.with(|r| *r.borrow_mut() = Some(Box::new(t)));
-                        }
-                        Out::Declined(format!("thrown: {}", err.msg))
-                    }
-                    // not a Lean exception: the engine's own decline (`slean_kernel::R`)
-                    Err(err) => {
-                        stop = native_stop(chk);
-                        Out::Declined(err.msg.clone())
-                    }
-                    Ok(res) => match promoted(chk, &mut s, res, cache_start) {
-                        Ok(p) => Out::Promoted(p),
-                        Err(why) => Out::Declined(why.to_string()),
+            }
+            roots.extend(scope_fvars.iter().copied());
+            if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
+                return Out::Declined("collecting the context".to_string());
+            }
+            chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
+                &chk.ctx.env,
+            ));
+            let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
+            let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
+            let mut ids = Vec::new();
+            for i in std::mem::take(&mut chk.ctx.dec.mvars) {
+                let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
+                mdecls.push(slean_meta_arena::MVarDecl {
+                    term: i.term,
+                    ty: i.ty,
+                    lctx: mlctx,
+                    scope: mscope,
+                    kind: match i.kind {
+                        0 => slean_meta_arena::MVarKind::Natural,
+                        1 => slean_meta_arena::MVarKind::Synthetic,
+                        _ => slean_meta_arena::MVarKind::SyntheticOpaque,
                     },
-                }
-            })();
-            // The answer stands for Lean's: the entries its inferences and nested resolutions
-            // left in Meta's caches go there, as Meta's own would.
-            if let Out::Promoted(_) = out {
-                if let Some(t) = chk.ctx.meta_tiers.take() {
-                    t.keep();
-                }
-                if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take()) {
-                    l.keep();
-                }
+                    depth: i.depth,
+                    num_scope_args: i.num_scope_args,
+                    instance_typed: i.instance_typed,
+                });
+                ids.push((i.term, i.id));
             }
-            if ran {
-                *session = Some(GlueSession::take(chk));
+            let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
+                .into_iter()
+                .map(|i| slean_meta_arena::LMVarDecl {
+                    level: i.level,
+                    depth: i.depth,
+                })
+                .collect();
+            let (depth, level_assign_depth) = {
+                use lean_types::lean::metavar_context::MetavarContextApi as _;
+                (
+                    before.mctx.depth().to_u64().unwrap_or(0) as u32,
+                    before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                )
+            };
+            chk.ctx.dec.sync_fvar_decls_len();
+            continue_session(chk);
+            *chk.ctx.arena = slean_meta_arena::MCtx::new(
+                depth,
+                level_assign_depth,
+                mdecls,
+                ldecls,
+                std::mem::take(&mut chk.ctx.dec.eassigned),
+                std::mem::take(&mut chk.ctx.dec.lassigned),
+            );
+            // The delayed assignments the collection read (a local hypothesis's type naming
+            // one, say): without them such a metavariable is one nothing assigned, which a
+            // rewrite at a deeper depth cannot unify (`expandDelayedAssigned?`).
+            for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
+                chk.ctx.arena.add_delayed(m, da);
             }
-            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-            *synth_memo = chk.ctx.synth_memo.take();
-            too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
-                || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
-            out
-        },
-    );
-    drop(_locals_guard);
-    if !too_big {
-        super::put_persist(persist);
-    }
+            chk.ctx.mvar_ids = ids;
+            chk.ctx.arena.base_lctx = scope;
+            {
+                use lean_types::init::meta_types::NameGeneratorApi as _;
+                let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
+                chk.ctx.arena.ngen = slean_meta_arena::NameGen {
+                    prefix,
+                    idx: before.ngen.idx().to_u64().unwrap_or(0),
+                };
+            }
+            let base_cfg = chk.ctx.acfg;
+            let mut s = slean_meta_arena::simp::Simp::new(
+                cfg,
+                arena_config(&ctx.meta_config().config(), base_cfg),
+                arena_config(&ctx.index_config().config(), base_cfg),
+                before.num_steps,
+            );
+            s.enter(discharge_depth, parent, in_dsimp);
+            s.default_discharge = default_discharge;
+            s.well_behaved_discharge = well_behaved;
+            s.custom_methods = custom_methods;
+            s.diag = diag_on;
+            s.traces = traces;
+            s.seval = seval;
+            // `diagnostics`: the declarations the run's reductions unfold are counted
+            // (`recordUnfold`), for Meta's counter.
+            if diag_on {
+                chk.unfolds = Some(Default::default());
+            }
+            let cache_start = cache.len();
+            for (k, v, p, c) in cache {
+                let key = slean_meta_arena::simp::eqv_key(chk, k);
+                s.cache.insert(
+                    key,
+                    slean_meta_arena::simp::Res {
+                        expr: v,
+                        proof: p,
+                        cache: c,
+                    },
+                );
+                s.cache_order.push(k);
+            }
+            let res = match entry {
+                Entry::Simp => slean_meta_arena::simp::simp(chk, &mut s, id).map(Answer::Result),
+                Entry::Dsimp => {
+                    slean_meta_arena::simp::dsimp_main(chk, &mut s, id).map(Answer::Result)
+                }
+                Entry::Op(op) => run_op(chk, &mut s, id, op),
+            };
+            // A custom `canUnfold` predicate (`withCanUnfoldPred`), which the engine's
+            // reductions ask as Meta's do, threw: its exception passes on, as in Lean.
+            if let Some(ex) = chk
+                .ctx
+                .custom_can_unfold
+                .as_ref()
+                .and_then(|cu| cu.error.borrow_mut().take())
+            {
+                foreign::keep_thrown(ex);
+                return Out::Declined("thrown: a custom canUnfold's exception".to_string());
+            }
+            match res {
+                // An exception the engine or a closure threw, which the caller throws
+                // ([`foreign::take_thrown`]) with what the run had recorded.
+                Err(err) if slean_meta_arena::thrown(&err).is_some() => {
+                    if let Ok((used, diag, traces)) = records(chk, &mut s) {
+                        let t = Thrown {
+                            used,
+                            diag,
+                            traces,
+                            num_steps: s.num_steps,
+                        };
+                        THROWN_RECORD.with(|r| *r.borrow_mut() = Some(Box::new(t)));
+                    }
+                    Out::Declined(format!("thrown: {}", err.msg))
+                }
+                // not a Lean exception: the engine's own decline (`slean_kernel::R`)
+                Err(err) => {
+                    stop = native_stop(chk);
+                    Out::Declined(err.msg.clone())
+                }
+                Ok(res) => match promoted(chk, &mut s, res, cache_start) {
+                    Ok(p) => Out::Promoted(p),
+                    Err(why) => Out::Declined(why.to_string()),
+                },
+            }
+        })();
+        // The answer stands for Lean's: the entries its inferences and nested resolutions
+        // left in Meta's caches go there, as Meta's own would.
+        if let Out::Promoted(_) = out {
+            if let Some(t) = chk.ctx.meta_tiers.take() {
+                t.keep();
+            }
+            if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take()) {
+                l.keep();
+            }
+        }
+        out
+    });
     // The engine's answer stands: what the closures wrote stays. Otherwise every cell is put back,
     // so that a realization and the run after it start from the state this run found.
     let leaked = match &out {
