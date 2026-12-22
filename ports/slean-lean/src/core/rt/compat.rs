@@ -120,7 +120,7 @@ pub fn persistent_ext_get_state<A: Value, B: Value, S: Value>(
 ) -> S {
     let _ = gen_recorded;
 
-    ::lean_obj::retype(crate::env::environment::persistent_get_state_export(
+    ::lean_obj::retype(crate::env::environment::persistent_get_state(
         ::lean_obj::retype(inst),
         ::lean_obj::retype_ref(ext),
         env,
@@ -329,7 +329,7 @@ pub fn persistent_ext_modify_state<A: Value, B: Value, S: Value>(
 ) -> LeanEnvironment {
     let _ = (bump_gen, &log);
 
-    crate::env::environment::persistent_modify_state_export(
+    crate::env::environment::persistent_modify_state(
         ::lean_obj::retype(ext),
         env,
         f,

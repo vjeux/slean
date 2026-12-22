@@ -19,6 +19,7 @@
 //! them depend on this crate; lean-types names the monads (`MetaM<'a>`, ...).
 
 use crate::obj::{Obj, Value};
+pub use slean_rt::cell_reads::Keeper;
 use slean_rt::lean::{lean_dec, lean_is_st, lean_object, lean_ref_object, lean_st_mk_ref};
 use slean_rt::object::{cell_get, cell_put, cell_take};
 use std::marker::PhantomData;
@@ -708,6 +709,43 @@ impl<T: Value> LeanRef<T> {
     /// The reference object.
     pub fn as_obj(&self) -> &Obj {
         &self.cell.cell
+    }
+
+    /// spec 017 FR72: the reference is `by`'s, which may keep what Lean code should find in it elsewhere, or in
+    /// a form of its own: `settle`, one function per keeper for the whole process, is called with the
+    /// reference before compiled Lean code reads or writes it, puts that in and says so
+    /// ([`LeanRef::settled`]). Rust code reads and writes the reference as it is.
+    pub fn unsettled(&self, by: Keeper, settle: fn(&Obj)) {
+        use slean_base::sync::OnceLock;
+        fn of(by: Keeper) -> &'static OnceLock<fn(&Obj)> {
+            static BUILTIN_ENTRIES: OnceLock<fn(&Obj)> = OnceLock::new();
+            static REALIZED_VALUES: OnceLock<fn(&Obj)> = OnceLock::new();
+            match by {
+                Keeper::BuiltinEntries => &BUILTIN_ENTRIES,
+                Keeper::RealizedValues => &REALIZED_VALUES,
+            }
+        }
+        fn call(by: Keeper, r: *mut lean_object) {
+            if let Some(settle) = of(by).get() {
+                // SAFETY: the live reference compiled code reads or writes, borrowed for the call.
+                settle(unsafe { crate::ffi::borrow::<Obj>(&r) });
+            }
+        }
+        let _ = of(by).set(settle);
+        // SAFETY: a live reference cell, this value's own.
+        unsafe { slean_rt::cell_reads::unsettled(self.cell.raw(), by, call) }
+    }
+
+    /// The reference holds what Lean code should find there, `by`'s part of it ([`LeanRef::unsettled`]).
+    pub fn settled(&self, by: Keeper) {
+        // SAFETY: a live reference cell, this value's own.
+        unsafe { slean_rt::cell_reads::settled(self.cell.raw(), by) }
+    }
+
+    /// Whether the reference is `by`'s still ([`LeanRef::unsettled`]).
+    pub fn is_unsettled(&self, by: Keeper) -> bool {
+        // SAFETY: a live reference cell, this value's own.
+        unsafe { slean_rt::cell_reads::is_unsettled(self.cell.raw(), by) }
     }
 
     /// `StateRefT` over this reference: `f` on a layer whose state is this `ST.Ref` and whose

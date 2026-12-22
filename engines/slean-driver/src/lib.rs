@@ -124,11 +124,13 @@ pub fn library_setup() {
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-        // spec 035 FR33: the rest of `Lean` waits for the program's first use of it (not in slean's
-        // own binary, which exports this setup too: its `lean`, `lake` and servers initialize as
-        // before, the watchdog by its own initializer).
-        #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+        // Not in slean's own binary, which exports this setup too: its `lean`, `lake` and servers
+        // initialize as before, the watchdog by its own initializer.
         if !SLEAN_BINARY.load(std::sync::atomic::Ordering::SeqCst) {
+            // The program's own code.
+            slean_base::natives::note_foreign_code();
+            // spec 035 FR33: the rest of `Lean` waits for the program's first use of it.
+            #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
             deferred_init::defer_for_program();
         }
     });

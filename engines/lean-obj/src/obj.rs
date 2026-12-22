@@ -676,8 +676,9 @@ pub trait Kind: 'static {
     fn view(o: &Obj) -> Self::View<'_>;
     /// Whether `o` has the shape of one of the type's constructors.
     fn matches(o: &Obj) -> bool;
-    /// The number of object fields of a structure's constructor; 0 for any other type.
-    const STRUCTURE_FIELDS: u8 = 0;
+    /// How many object fields the constructor of a structure has, and how many bytes its other fields
+    /// take; none for any other type.
+    const STRUCTURE: (u8, usize) = (0, 0);
 }
 
 /// An owned value of Lean type `K` (`&Lean<K>` is borrowed).

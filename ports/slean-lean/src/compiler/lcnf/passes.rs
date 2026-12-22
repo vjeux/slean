@@ -410,11 +410,11 @@ pub fn installers_applied(m: &CoreM<'_>) -> bool {
     else {
         return false;
     };
-    let Some(st) = m.env().base().private().extensions().get(idx).cloned() else {
+    let env = m.env();
+    let Some(st) = env.base().private().extensions().get(idx) else {
         return false;
     };
-    let st = crate::env::lazy_import::force(idx, st);
-    lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&st)
+    lean_types::lean::environment::PersistentEnvExtensionState::<Obj, Obj>::cast_ref(st)
         .imported_entries()
         .iter()
         .any(|es| !es.is_empty())
