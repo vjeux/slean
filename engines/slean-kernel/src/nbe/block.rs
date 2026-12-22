@@ -99,7 +99,6 @@ impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT
         self.close_locals();
         self.declared.clear();
         self.restore_own();
-        self.vk.arg_masks_local.clear();
         self.vk.block_defs.clear();
         self.vk.exceptions = false;
         match r {
