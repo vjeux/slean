@@ -468,13 +468,7 @@ slean_base::session_cache! {
 fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R {
     static IDLE: crate::sync::Once = crate::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_global_name_memo));
-    GLOBAL_NAME_MEMO.with_fresh(|m| {
-        let mut kept = m.borrow_mut();
-        if kept.get_mut().is_none() {
-            drop(kept.replace(Vec::new()));
-        }
-        f(kept.get_mut().expect("a memo is kept"))
-    })
+    GLOBAL_NAME_MEMO.with_fresh(|m| f(m.borrow_mut().get_or_insert_with(Vec::new)))
 }
 
 /// spec 010 FR24: releases this thread's memo, whose scopes hold the environments they answer for,

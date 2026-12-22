@@ -74,6 +74,17 @@ impl<T> Kept<T> {
         self.value.as_mut()
     }
 
+    /// The value, `make`'s kept from now on when there is none or regions were freed since it was (it
+    /// is forgotten then). Asked once: another thread may free one between two questions.
+    pub fn get_or_insert_with(&mut self, make: impl FnOnce() -> T) -> &mut T {
+        self.forget_stale();
+        if self.value.is_none() {
+            // (as of before `make` ran: what it read may be freed meanwhile)
+            self.generation = generation();
+        }
+        self.value.get_or_insert_with(make)
+    }
+
     /// Keeps `value` instead, returning the previous one (still a [`Kept`]: dropping it releases
     /// or forgets it), so that the caller can drop it outside its borrows.
     pub fn replace(&mut self, value: T) -> Kept<T> {
