@@ -525,7 +525,6 @@ def callable (roots : List Name) : MetaM (Array Name) := do
           if (← action? r).isSome then return true
           if r.isSort then return false
           if ← isProp r then return false
-          if (← isClass? r).isSome then return false
           return !outside.contains (r.getAppFn.constName?.getD .anonymous)
         catch _ => pure false
       if ok then out := out.push n
@@ -1029,7 +1028,8 @@ unsafe def callAll (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls fro
   let methods ← forallTelescopeReducing type fun xs r => do
     let some cls ← isClass? r | return #[]
     let some info := getStructureInfo? (← getEnv) cls | return #[]
-    let e := mkAppN f xs
+    -- (the instance as an object: its own closures, not its methods' definitions put in place of them)
+    let e ← mkAppM ``hide #[mkAppN f xs]
     let mut out := #[]
     for field in info.fieldNames do
       try
