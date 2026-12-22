@@ -26,14 +26,14 @@ pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--toolchain DI
 ";
 
 /// One of the two builds.
-struct Build {
+pub(crate) struct Build {
     /// What the report calls it.
-    name: &'static str,
-    toolchain: PathBuf,
+    pub(crate) name: &'static str,
+    pub(crate) toolchain: PathBuf,
     /// The Lake package it builds in.
-    dir: PathBuf,
+    pub(crate) dir: PathBuf,
     /// Whether its modules must be compiled from IR (slean's: `lake build -v` says so).
-    from_ir: bool,
+    pub(crate) from_ir: bool,
 }
 
 /// A benchmark program: its file in the pile and the Lake executable it is built as.
@@ -82,7 +82,7 @@ fn lakefile(programs: &[(Program, Init)]) -> String {
 }
 
 /// Builds `exe` in `b`'s package; for slean's, checks that its module was compiled from its IR.
-fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
+pub(crate) fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
     let path = format!(
         "{}:{}",
         b.toolchain.join("bin").display(),
