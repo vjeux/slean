@@ -6169,6 +6169,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         turns_wrong.is_empty(),
         turns_wrong.join("\n"),
     );
+    // 99. A project stock Lake and slean build by turns, its text going back to a version either
+    // built, is its text (spec 017 DEC-12): see [`turns_go_back`].
+    let back_wrong = turns_go_back(&scratch.join("turns-back"), &lake, native_env[0])?;
+    step(
+        99,
+        "a project whose text goes back to a version stock Lake or slean built is its text (spec 017 DEC-12)",
+        back_wrong.is_empty(),
+        back_wrong.join("\n"),
+    );
     // 102. A module with no outputs is not imported, whatever pack holds an older version of it, and
     // one stock Lean built is read (spec 017 DEC-12, FR61). Red first, each: a module whose rebuild
     // failed was read from its package's pack, and one stock Lake's failed on from its own; `boom`
@@ -7616,6 +7625,108 @@ fn entries_of_their_builds(
                     o.code, o.out, o.err
                 ));
             }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 99 (spec 017 DEC-12): stock Lake and slean build one project by turns, and its text goes
+/// back to a version either of them built. After every build the program and the theorems are the
+/// text's; a theorem that holds of the version the other tool built, and not of the text, is refused
+/// as stock Lake refuses it. Both orders. What is wrong. Red first: slean took the record of its own
+/// earlier build, in the `.slean` it had left, for that of the `.olean` files stock Lake had written
+/// since: `theorem W.t : W.a = 3 := rfl` was accepted over `def W.a : Nat := 1`, and the program was
+/// the other version's.
+fn turns_go_back(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for order in [["slean", "stock"], ["stock", "slean"]] {
+        let d = scratch.join(order[0]);
+        let _ = std::fs::remove_dir_all(&d);
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"W\", \"w\"]\n\n[[lean_lib]]\nname = \"W\"\nroots = [\"W.A\", \"W.B\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n",
+        )?;
+        write(
+            &d.join("Main.lean"),
+            "import W.B\n\ndef main : IO Unit := IO.println s!\"{W.b}\"\n",
+        )?;
+        let text = |a: u32, claimed: u32, note: usize| -> Result<(), String> {
+            write(&d.join("W/A.lean"), &format!("def W.a : Nat := {a}\n"))?;
+            write(
+                &d.join("W/B.lean"),
+                &format!(
+                    "import W.A\n\n-- edit {note}\ndef W.b : Nat := W.a\ntheorem W.t : W.a = {claimed} := rfl\ntheorem W.n : W.a = {claimed} := by native_decide\n"
+                ),
+            )
+        };
+        let build = |tool: &str| {
+            let env = if tool == "stock" { REFERENCE } else { sysroot };
+            run_in(&d, lake, &["build"], &[env])
+        };
+        let program = d
+            .join(".lake/build/bin")
+            .join(format!("w{}", std::env::consts::EXE_SUFFIX));
+        // Which tool builds (of `order`), and the text's version.
+        let turns = [
+            (0, 1),
+            (1, 3),
+            (0, 1),
+            (1, 1),
+            (0, 3),
+            (1, 2),
+            (0, 3),
+            (1, 3),
+            (0, 2),
+            (0, 1),
+        ];
+        let mut done = Vec::new();
+        for (i, (tool, n)) in turns.into_iter().enumerate() {
+            text(n, n, 0)?;
+            done.push(format!("{} {n}", order[tool]));
+            let o = build(order[tool])?;
+            let said = Command::new(&program).output().map_or_else(
+                |e| format!("{}: {e}", program.display()),
+                |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+            );
+            if o.code != 0 || said != format!("{n}\n") {
+                wrong.push(format!(
+                    "builds {}: exit {}, the program says {said:?}\n{}{}",
+                    done.join(", "),
+                    o.code,
+                    o.out,
+                    o.err
+                ));
+                break;
+            }
+            // The other tool's version of the module, then the text as it was, and a theorem of the
+            // other version: in a copy of its own module only, so that the next turn builds it again.
+            let other = order[1 - tool];
+            text(7, 7, i + 1)?;
+            let between = build(other)?;
+            text(n, 7, i + 100)?;
+            let refused = build(order[tool])?;
+            if between.code != 0
+                || refused.code == 0
+                || !["error: W/B.lean:5:", "error: W/B.lean:6:"]
+                    .iter()
+                    .all(|e| refused.out.contains(e))
+            {
+                wrong.push(format!(
+                    "builds {}, then {other} builds 7, and {} a theorem of 7 over {n}: exit {}, then exit {}, expected an error of each theorem (W/B.lean, lines 5 and 6)\n{}{}",
+                    done.join(", "),
+                    order[tool],
+                    between.code,
+                    refused.code,
+                    refused.out,
+                    refused.err
+                ));
+                break;
+            }
+            done.push(format!("{other} 7, {} 7 over {n} (refused)", order[tool]));
         }
     }
     Ok(wrong)
