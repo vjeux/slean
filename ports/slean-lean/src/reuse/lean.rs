@@ -941,6 +941,21 @@ pub struct Report<'a> {
     shifting: bool,
 }
 
+/// The messages of the later commands of the tree `t` as printed now, and what printing them read
+/// (spec 043 FR5): a message may look what it shows up when it is printed (`MessageData.lazy`, a
+/// constant's signature, a term's notation), after its command's own recording ended.
+pub fn printed(t: &SnapshotTree, opts: &Options) -> Result<(String, Recording), String> {
+    use slean_rt::containers::tree_map::TreeMapExt as _;
+    let overrides =
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj();
+    let mut report = Report::new(opts, false, &overrides);
+    let ((), read) = slean_record::recording(|| report.tree(t));
+    if report.exited {
+        return Err("a later message is past `maxErrors`".into());
+    }
+    Ok((report.out, read))
+}
+
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
         let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();

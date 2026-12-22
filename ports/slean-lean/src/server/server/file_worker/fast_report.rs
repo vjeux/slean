@@ -27,7 +27,6 @@ use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::prelude::*;
 use slean_base::sync::{Arc, Mutex};
 use slean_record::{CollectedCommand, ConstPart, Recording};
-use slean_rt::containers::tree_map::TreeMapExt;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -499,14 +498,11 @@ fn decide(
         }
     }
     // The later commands' messages, for what the checks look for in them.
-    let overrides = lean_types::lean_std::data::tree_map::basic::TreeMap::<
-        lean_types::init::prelude::Name,
-        Obj,
-    >::empty()
-    .into_obj();
-    let mut report = rl::Report::new(opts, false, &overrides);
-    report.tree(&rl::command_tree(&oc.cmds[j]));
-    let later_text = report.out;
+    let (later_text, printing) = rl::printed(&rl::command_tree(&oc.cmds[j]), opts)?;
+    if let Some(r) = fast::conflict(&printing.reads, changed) {
+        let what = fast::read_name(&r, changed);
+        return Err(format!("a later message's printing reads {what}"));
+    }
     if !later_text.is_empty()
         && let Some(name) = changed
             .exts

@@ -620,40 +620,29 @@ pub(crate) fn settled_recordings(
     }
 }
 
-/// Why the later command `c`, whose text is `text`, changes with its place in the file, which the
-/// edit moved by `dl` lines, so that it must be elaborated again though it read nothing the edit
-/// changed.
+/// Why the later command whose text is `text` and whose snapshots are `tree`, its messages printed
+/// as `shown`, changes with its place in the file, which the edit moved by `dl` lines, so that it
+/// must be elaborated again though it read nothing the edit changed.
 fn changed_by_its_place(
     a: &Armed,
     dl: i64,
-    c: &CommandParsedSnapshot,
+    tree: &lean_types::lean::language::basic::SnapshotTree,
     text: &str,
-    opts: &lean_types::lean::data::options::Options,
+    shown: &str,
 ) -> Option<&'static str> {
-    use slean_rt::containers::TreeMapExt as _;
-    let tree = || rl::command_tree(&c.clone().with_next_cmd_snap_q(LOption::none()));
     // `recordLints` gives a command's linter message from a task its elaboration opened (an
     // asynchronous linter's) the position of that task's syntax, read with the new text's file
     // map: the loaded syntax's positions, moved by the edit, would give it another. Only a batch
     // run writing an `.olean` records lints; the language server's spliced syntax is moved.
-    if a.lsp.is_none() && (a.old_len != a.new_len || dl != 0) && has_linter_message(&tree()) {
+    if a.lsp.is_none() && (a.old_len != a.new_len || dl != 0) && has_linter_message(tree) {
         return Some("has a linter message and the edit moved its text");
     }
     if dl == 0 {
         return None;
     }
     // What its messages show that moved lines would change: a name carrying a position (a
-    // `sorry`'s tag, also in the declaration it is in), a line count.
-    let overrides = lean_types::lean_std::data::tree_map::basic::TreeMap::<
-        lean_types::init::prelude::Name,
-        Obj,
-    >::empty()
-    .into_obj();
-    let mut report = rl::Report::new(opts, false, &overrides);
-    report.tree(&tree());
-    let shown = report.out;
-    // Its text holding `sorry` or `admit`, or its message saying a declaration uses one (a macro's
-    // expansion, `warn.sorry` aside).
+    // `sorry`'s tag, also in the declaration it is in), a line count. Its text holding `sorry` or `admit`, or its message saying a declaration uses one (a macro's
+    // expansion, `warn.sorry` aside) too.
     let has_word = |w: &str| {
         text.match_indices(w).any(|(i, _)| {
             let before = text[..i].chars().next_back();
@@ -662,7 +651,7 @@ fn changed_by_its_place(
             !ident(before) && !ident(after)
         })
     };
-    if rl::shows_positions(&shown)
+    if rl::shows_positions(shown)
         || shown.contains("declaration uses `sorry`")
         || shown.contains("declaration uses 'sorry'")
         || has_word("sorry")
@@ -671,7 +660,7 @@ fn changed_by_its_place(
         return Some("shows or holds a sorry and lines moved");
     }
     // Their own positions apart (a short file's line numbers are near its line count).
-    if rl::shows_line_count(&strip_positions(&shown), &a.old_text) {
+    if rl::shows_line_count(&strip_positions(shown), &a.old_text) {
         return Some("may show the file's line count and lines moved");
     }
     None
@@ -777,8 +766,18 @@ fn splice(
         if let Some(r) = fast::conflict(&rec.reads, changed) {
             return Some(format!("read {}", fast::read_name(&r, changed)));
         }
+        let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
+        let tree = rl::command_tree(&alone);
+        let (shown, printing) = match rl::printed(&tree, &opts) {
+            Ok(p) => p,
+            Err(why) => return Some(why),
+        };
+        if let Some(r) = fast::conflict(&printing.reads, changed) {
+            let what = fast::read_name(&r, changed);
+            return Some(format!("has a message whose printing reads {what}"));
+        }
         let text = &a.old_text[spans[at].0..spans[at].1];
-        changed_by_its_place(a, dl, &oc.cmds[at], text, &opts).map(str::to_string)
+        changed_by_its_place(a, dl, &tree, text, &shown).map(str::to_string)
     };
     let (until, why) = (j..last)
         .find_map(|at| conflict(at).map(|why| (at, why)))
