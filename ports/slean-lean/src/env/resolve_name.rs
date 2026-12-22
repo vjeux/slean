@@ -99,7 +99,7 @@ fn builtin_predicates_only(env: &LeanEnvironment) -> bool {
 /// while registered. Builtin or not, a predicate is called through Lean's registry (spec 006 FR13):
 /// the borrowed forms once called in their place no longer paid (lean-bench core/ParserMacro,
 /// Dec 16: 74.60 G instructions with them, 74.63 G without them or the memo).
-static BUILTIN_PREDICATES: std::sync::Mutex<Vec<usize>> = std::sync::Mutex::new(Vec::new());
+static BUILTIN_PREDICATES: crate::sync::Mutex<Vec<usize>> = crate::sync::Mutex::new(Vec::new());
 
 /// Marks `p`, a closure capturing nothing that is (or will be) passed to
 /// `registerReservedNamePredicate`, as a builtin predicate ([`BUILTIN_PREDICATES`]).
@@ -466,7 +466,7 @@ slean_base::session_cache! {
 /// `f` on this thread's memo: a fresh one when none is kept yet or regions were unmapped since
 /// (the stale one is forgotten, never released).
 fn with_global_name_memo<R>(f: impl FnOnce(&mut Vec<GlobalNameMemo>) -> R) -> R {
-    static IDLE: std::sync::Once = std::sync::Once::new();
+    static IDLE: crate::sync::Once = crate::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_global_name_memo));
     GLOBAL_NAME_MEMO.with_fresh(|m| {
         let mut kept = m.borrow_mut();

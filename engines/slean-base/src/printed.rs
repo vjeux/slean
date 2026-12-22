@@ -6,8 +6,8 @@
 //! noted ([`note`]) between the action's [`mark`] and its end ([`since`]), and those of an action
 //! that printed are not written ([`printed`]).
 
+use crate::sync::Mutex;
 use std::cell::RefCell;
-use std::sync::Mutex;
 
 thread_local! {
     /// The keys stored on this thread inside its isolated actions, and how many actions it is in.

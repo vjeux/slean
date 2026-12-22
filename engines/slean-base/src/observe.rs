@@ -7,9 +7,9 @@
 //! hook ([`set_hook`]) and turns observing on ([`set_on`]): until then each primitive pays one
 //! relaxed load ([`on`]).
 
+use crate::sync::OnceLock;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use crate::stamp::Stamp;

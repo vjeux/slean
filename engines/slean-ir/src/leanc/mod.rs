@@ -293,7 +293,7 @@ fn root() -> String {
 /// executable), they run as they are.
 pub type LinkPlanner = fn(&str, &[String]) -> Result<Vec<String>, String>;
 
-static PLANNER: std::sync::OnceLock<LinkPlanner> = std::sync::OnceLock::new();
+static PLANNER: slean_base::sync::OnceLock<LinkPlanner> = slean_base::sync::OnceLock::new();
 
 /// Sets the [`LinkPlanner`] (once; later calls are ignored).
 pub fn set_link_planner(planner: LinkPlanner) {

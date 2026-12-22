@@ -1,0 +1,487 @@
+//! spec 044 FR38: locks and one-time initializers that note who waits for them.
+//!
+//! A process that runs sessions keeps running after one of its threads stopped for good (a session
+//! that overflowed its stack or ran out of memory, spec 044 FR10). What that thread holds it never
+//! releases, so that no other thread sees what it left half done; a thread that needs it waits
+//! forever. The process finds that out here: [`Mutex`], [`RwLock`], [`OnceLock`], [`LazyLock`] and
+//! [`Once`] are std's, with std's guards, except that a thread which has to wait for one notes when
+//! it began ([`waiting`]). Taking a free lock, or reading a value there is, costs what std's does.
+//! Code that waits for another thread's work in some other way notes it itself: with [`waiting`]
+//! where a condition variable says a file is loaded, with [`Spinning`] in a spin loop. An idle
+//! thread that waits for work does not. `cargo xtask concurrency-check` keeps std's own out of the
+//! crates sessions run in.
+
+use std::cell::Cell;
+use std::ops::{Deref, DerefMut};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+
+/// The rest of std's `sync`, so that a file has one path to import from.
+pub use std::sync::{
+    Arc, Barrier, Condvar, LockResult, MutexGuard, PoisonError, RwLockReadGuard, RwLockWriteGuard,
+    TryLockError, Weak, atomic, mpsc,
+};
+
+/// How many threads can note a wait at once (past that, a wait goes unnoted).
+const SLOTS: usize = 1 << 14;
+
+/// The threads that wait, a slot each: 0, or 1 + the [`NOW`] at which the thread began to wait.
+static WAITS: [AtomicU64; SLOTS] = [const { AtomicU64::new(0) }; SLOTS];
+/// Which slots of [`WAITS`] a thread has.
+static TAKEN: [AtomicBool; SLOTS] = [const { AtomicBool::new(false) }; SLOTS];
+/// The seconds [`seconds_waited`] counted.
+static NOW: AtomicU64 = AtomicU64::new(0);
+
+/// A thread's slot, given back when the thread ends.
+struct Slot(Cell<Option<usize>>);
+
+impl Slot {
+    /// The thread's slot, taken on its first wait.
+    fn get(&self) -> Option<usize> {
+        if self.0.get().is_none() {
+            self.0.set((0..SLOTS).find(|&i| {
+                !TAKEN[i].load(Ordering::Relaxed) && !TAKEN[i].swap(true, Ordering::Relaxed)
+            }));
+        }
+        self.0.get()
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if let Some(i) = self.0.get() {
+            WAITS[i].store(0, Ordering::Relaxed);
+            TAKEN[i].store(false, Ordering::Relaxed);
+        }
+    }
+}
+
+thread_local! {
+    static SLOT: Slot = const { Slot(Cell::new(None)) };
+}
+
+/// The calling thread waits for something another thread holds or is making, until this is dropped.
+struct Waiting {
+    slot: Option<usize>,
+    before: u64,
+}
+
+/// Notes that the calling thread waits from now on for something another thread holds or is
+/// making, until the result is dropped.
+#[cold]
+fn waiting() -> Waiting {
+    // (a thread that waits while its thread-locals go away notes nothing)
+    let slot = SLOT.try_with(Slot::get).ok().flatten();
+    let before = slot.map_or(0, |i| {
+        WAITS[i].swap(NOW.load(Ordering::Relaxed) + 1, Ordering::Relaxed)
+    });
+    Waiting { slot, before }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some(i) = self.slot {
+            WAITS[i].store(self.before, Ordering::Relaxed);
+        }
+    }
+}
+
+/// Waits on `cv` until `done`, which another thread makes true: noted as a wait for that thread.
+pub fn wait_until<'a, T>(
+    cv: &Condvar,
+    held: MutexGuard<'a, T>,
+    done: impl Fn(&T) -> bool,
+) -> MutexGuard<'a, T> {
+    let _waiting = waiting();
+    cv.wait_while(held, |t| !done(t))
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// How many seconds the thread that has waited longest has waited, by the calls of this function,
+/// which its one caller makes once a second: a wait begun before the first call counts from it.
+pub fn seconds_waited() -> u64 {
+    let now = NOW.fetch_add(1, Ordering::Relaxed) + 1;
+    WAITS
+        .iter()
+        .map(|w| w.load(Ordering::Relaxed))
+        .filter(|&since| since != 0)
+        .map(|since| now + 1 - since)
+        .max()
+        .unwrap_or(0)
+        .max(SPUN.swap(0, Ordering::Relaxed))
+}
+
+/// The longest a thread that spins now has spun, in seconds, as they said since it was last asked.
+static SPUN: AtomicU64 = AtomicU64::new(0);
+
+/// A spin loop's pauses, for a wait that is nearly always short: the first [`PAUSES`] keep the core,
+/// the next ones yield it. One that lasts says so ([`seconds_waited`]), without a thread-local or an
+/// allocation: the allocator spins, and so does a thread whose thread-locals are gone.
+#[derive(Default)]
+pub struct Spinning {
+    pauses: u32,
+    since: Option<std::time::Instant>,
+}
+
+/// The pauses of [`Spinning`] before a waiting thread yields its core.
+const PAUSES: u32 = 64;
+
+impl Spinning {
+    pub const fn new() -> Spinning {
+        Spinning {
+            pauses: 0,
+            since: None,
+        }
+    }
+
+    /// One pause.
+    #[inline]
+    pub fn pause(&mut self) {
+        self.pause_after(PAUSES);
+    }
+
+    /// One pause, the core kept for the first `keep`.
+    #[inline]
+    pub fn pause_after(&mut self, keep: u32) {
+        self.pauses = self.pauses.wrapping_add(1);
+        if self.pauses < keep {
+            std::hint::spin_loop();
+        } else {
+            std::thread::yield_now();
+            if self.pauses.is_multiple_of(1024) {
+                self.note();
+            }
+        }
+    }
+
+    #[cold]
+    fn note(&mut self) {
+        let since = *self.since.get_or_insert_with(std::time::Instant::now);
+        SPUN.fetch_max(since.elapsed().as_secs(), Ordering::Relaxed);
+    }
+}
+
+/// std's `Mutex`; a thread that has to wait for it notes so.
+#[derive(Debug, Default)]
+pub struct Mutex<T: ?Sized>(std::sync::Mutex<T>);
+
+impl<T> Mutex<T> {
+    pub const fn new(t: T) -> Mutex<T> {
+        Mutex(std::sync::Mutex::new(t))
+    }
+
+    pub fn into_inner(self) -> LockResult<T> {
+        self.0.into_inner()
+    }
+}
+
+impl<T: ?Sized> Mutex<T> {
+    #[inline]
+    pub fn lock(&self) -> LockResult<MutexGuard<'_, T>> {
+        match self.0.try_lock() {
+            Ok(g) => Ok(g),
+            Err(TryLockError::Poisoned(e)) => Err(e),
+            Err(TryLockError::WouldBlock) => {
+                let _waiting = waiting();
+                self.0.lock()
+            }
+        }
+    }
+}
+
+/// What std's `Mutex` has besides (`try_lock`, `get_mut`, `clear_poison`).
+impl<T: ?Sized> Deref for Mutex<T> {
+    type Target = std::sync::Mutex<T>;
+    fn deref(&self) -> &std::sync::Mutex<T> {
+        &self.0
+    }
+}
+
+impl<T: ?Sized> DerefMut for Mutex<T> {
+    fn deref_mut(&mut self) -> &mut std::sync::Mutex<T> {
+        &mut self.0
+    }
+}
+
+/// std's `RwLock`; a thread that has to wait for it notes so.
+#[derive(Debug, Default)]
+pub struct RwLock<T: ?Sized>(std::sync::RwLock<T>);
+
+impl<T> RwLock<T> {
+    pub const fn new(t: T) -> RwLock<T> {
+        RwLock(std::sync::RwLock::new(t))
+    }
+
+    pub fn into_inner(self) -> LockResult<T> {
+        self.0.into_inner()
+    }
+}
+
+impl<T: ?Sized> RwLock<T> {
+    #[inline]
+    pub fn read(&self) -> LockResult<RwLockReadGuard<'_, T>> {
+        match self.0.try_read() {
+            Ok(g) => Ok(g),
+            Err(TryLockError::Poisoned(e)) => Err(e),
+            Err(TryLockError::WouldBlock) => {
+                let _waiting = waiting();
+                self.0.read()
+            }
+        }
+    }
+
+    #[inline]
+    pub fn write(&self) -> LockResult<RwLockWriteGuard<'_, T>> {
+        match self.0.try_write() {
+            Ok(g) => Ok(g),
+            Err(TryLockError::Poisoned(e)) => Err(e),
+            Err(TryLockError::WouldBlock) => {
+                let _waiting = waiting();
+                self.0.write()
+            }
+        }
+    }
+}
+
+/// What std's `RwLock` has besides (`try_read`, `try_write`, `get_mut`, `clear_poison`).
+impl<T: ?Sized> Deref for RwLock<T> {
+    type Target = std::sync::RwLock<T>;
+    fn deref(&self) -> &std::sync::RwLock<T> {
+        &self.0
+    }
+}
+
+impl<T: ?Sized> DerefMut for RwLock<T> {
+    fn deref_mut(&mut self) -> &mut std::sync::RwLock<T> {
+        &mut self.0
+    }
+}
+
+/// std's `OnceLock`; a thread that waits for another's initialization notes so, until its own
+/// runs, if it does.
+#[derive(Debug)]
+pub struct OnceLock<T>(std::sync::OnceLock<T>);
+
+impl<T> OnceLock<T> {
+    pub const fn new() -> OnceLock<T> {
+        OnceLock(std::sync::OnceLock::new())
+    }
+
+    #[inline]
+    pub fn get(&self) -> Option<&T> {
+        self.0.get()
+    }
+
+    #[inline]
+    pub fn get_or_init(&self, f: impl FnOnce() -> T) -> &T {
+        match self.0.get() {
+            Some(t) => t,
+            None => {
+                let waiting = waiting();
+                self.0.get_or_init(|| {
+                    drop(waiting);
+                    f()
+                })
+            }
+        }
+    }
+
+    pub fn into_inner(self) -> Option<T> {
+        self.0.into_inner()
+    }
+}
+
+impl<T> Default for OnceLock<T> {
+    fn default() -> OnceLock<T> {
+        OnceLock::new()
+    }
+}
+
+impl<T: Clone> Clone for OnceLock<T> {
+    fn clone(&self) -> OnceLock<T> {
+        OnceLock(self.0.clone())
+    }
+}
+
+impl<T> From<T> for OnceLock<T> {
+    fn from(t: T) -> OnceLock<T> {
+        OnceLock(std::sync::OnceLock::from(t))
+    }
+}
+
+/// What std's `OnceLock` has besides (`set`, `get_mut`, `take`).
+impl<T> Deref for OnceLock<T> {
+    type Target = std::sync::OnceLock<T>;
+    fn deref(&self) -> &std::sync::OnceLock<T> {
+        &self.0
+    }
+}
+
+impl<T> DerefMut for OnceLock<T> {
+    fn deref_mut(&mut self) -> &mut std::sync::OnceLock<T> {
+        &mut self.0
+    }
+}
+
+/// std's `LazyLock` over [`OnceLock`].
+pub struct LazyLock<T, F = fn() -> T> {
+    value: OnceLock<T>,
+    init: F,
+}
+
+impl<T, F: Fn() -> T> LazyLock<T, F> {
+    pub const fn new(init: F) -> LazyLock<T, F> {
+        LazyLock {
+            value: OnceLock::new(),
+            init,
+        }
+    }
+
+    pub fn force(this: &LazyLock<T, F>) -> &T {
+        this.value.get_or_init(&this.init)
+    }
+}
+
+impl<T, F: Fn() -> T> Deref for LazyLock<T, F> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        LazyLock::force(self)
+    }
+}
+
+/// std's `Once`; a thread that waits for another's call notes so, until its own runs, if it does.
+#[derive(Debug)]
+pub struct Once(std::sync::Once);
+
+impl Once {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Once {
+        Once(std::sync::Once::new())
+    }
+
+    #[inline]
+    pub fn call_once(&self, f: impl FnOnce()) {
+        if !self.0.is_completed() {
+            let waiting = waiting();
+            self.0.call_once(|| {
+                drop(waiting);
+                f()
+            });
+        }
+    }
+
+    pub fn is_completed(&self) -> bool {
+        self.0.is_completed()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    /// The number of threads that wait now.
+    fn waits() -> usize {
+        WAITS
+            .iter()
+            .filter(|w| w.load(Ordering::Relaxed) != 0)
+            .count()
+    }
+
+    fn until(what: &str, f: impl Fn() -> bool) {
+        let start = std::time::Instant::now();
+        while !f() {
+            assert!(start.elapsed() < Duration::from_secs(60), "{what}");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    /// spec 044 FR38: a thread that waits for a lock another holds, for either side of a
+    /// read-write lock, or for another's initialization is counted while it waits, and not before
+    /// or after; the thread that initializes is not, however long it takes, and neither is one
+    /// that takes a free lock. (One test: the waits are the process's.)
+    #[test]
+    fn a_thread_that_waits_for_another_is_noted_while_it_waits() {
+        let (m, rw) = (Arc::new(Mutex::new(0)), Arc::new(RwLock::new(0)));
+        let (once, call) = (Arc::new(OnceLock::<u32>::new()), Arc::new(Once::new()));
+        assert_eq!(waits(), 0);
+        let (g, r) = (m.lock().unwrap(), rw.write().unwrap());
+        assert_eq!(waits(), 0, "a free lock");
+        let t = [
+            std::thread::spawn({
+                let m = m.clone();
+                move || *m.lock().unwrap() += 1
+            }),
+            std::thread::spawn({
+                let rw = rw.clone();
+                move || assert_eq!(*rw.read().unwrap(), 0)
+            }),
+            std::thread::spawn({
+                let rw = rw.clone();
+                move || assert_eq!(*rw.write().unwrap(), 0)
+            }),
+        ];
+        until("three waits", || waits() == 3);
+        let a = seconds_waited();
+        assert_eq!(seconds_waited(), a + 1, "a second a call");
+        drop((g, r));
+        for t in t {
+            t.join().unwrap();
+        }
+        assert_eq!((waits(), *m.lock().unwrap()), (0, 1));
+        assert_eq!(seconds_waited(), 0);
+
+        // an initialization under way: its thread is not counted, one that waits for it is
+        let (go, started) = (
+            Arc::new(AtomicBool::new(false)),
+            Arc::new(AtomicU64::new(0)),
+        );
+        let init = {
+            let (go, started) = (go.clone(), started.clone());
+            move || {
+                started.fetch_add(1, Ordering::Release);
+                until("the word to go on", || go.load(Ordering::Acquire));
+                7
+            }
+        };
+        let threads: Vec<_> = (0..2)
+            .map(|_| {
+                let (once, call, init) = (once.clone(), call.clone(), init.clone());
+                std::thread::spawn(move || {
+                    call.call_once(|| assert_eq!(init(), 7));
+                    assert_eq!(*once.get_or_init(init), 7);
+                })
+            })
+            .collect();
+        until("one initializes, one waits", || {
+            started.load(Ordering::Acquire) == 1 && waits() == 1
+        });
+        go.store(true, Ordering::Release);
+        for t in threads {
+            t.join().unwrap();
+        }
+        assert_eq!(waits(), 0);
+        assert!(call.is_completed());
+        static LAZY: LazyLock<Vec<u32>> = LazyLock::new(|| vec![1, 2]);
+        assert_eq!(LAZY.len(), 2);
+
+        // the slots of threads that ended are taken again
+        assert!(TAKEN.iter().filter(|t| t.load(Ordering::Relaxed)).count() <= 1);
+
+        // a spin loop says how long it lasts, and no more once it is over
+        let go = Arc::new(AtomicBool::new(false));
+        let t = std::thread::spawn({
+            let go = go.clone();
+            move || {
+                let mut spinning = Spinning::new();
+                while !go.load(Ordering::Acquire) {
+                    spinning.pause();
+                }
+            }
+        });
+        until("a second of spinning", || seconds_waited() >= 1);
+        go.store(true, Ordering::Release);
+        t.join().unwrap();
+        seconds_waited();
+        assert_eq!(seconds_waited(), 0);
+    }
+}

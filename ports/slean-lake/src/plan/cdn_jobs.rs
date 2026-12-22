@@ -7,8 +7,8 @@
 
 use lean_obj::Obj;
 use lean_types::init::system::file_path::FilePathApi as _;
+use slean_base::sync::Mutex;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 /// The table of this build's key, which it records when none was found or the one it took
 /// lacked a key it fetched: the cache file and the workspace's root, and whether it took it.

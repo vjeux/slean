@@ -34,9 +34,9 @@ use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
 };
 use lean_types::prelude::*;
+use slean_base::sync::Mutex;
 use slean_record::{CollectedCommand, ConstPart, Read, Recording};
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The recordings file's first bytes: `<snapshot>.rec` holds the text the snapshot's run
@@ -50,7 +50,7 @@ fn log(what: &str) {
 /// spec 043 FR13: the files a run reads through I/O and the processes it spawns are reads of what
 /// no recording sees, for a run that sinks its reads of its imports' state too.
 pub fn install_effect_hook() {
-    static ON: std::sync::Once = std::sync::Once::new();
+    static ON: crate::sync::Once = crate::sync::Once::new();
     ON.call_once(|| slean_rt::observe::set_effect_hook(record_effect));
 }
 

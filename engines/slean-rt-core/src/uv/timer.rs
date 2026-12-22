@@ -13,7 +13,7 @@ use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::c_void;
 use core::ptr::null_mut;
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum State {

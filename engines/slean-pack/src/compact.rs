@@ -468,7 +468,7 @@ fn unpack_sections(pack: &Pack) -> Result<Vec<Vec<Vec<u8>>>> {
     let mut jobs: Vec<(
         u8,
         std::ops::Range<usize>,
-        std::sync::Mutex<Option<&mut [u8]>>,
+        slean_base::sync::Mutex<Option<&mut [u8]>>,
     )> = Vec::new();
     for (t, streams) in tables.iter().zip(out.iter_mut()) {
         for ((_, chunks), buf) in t.iter().zip(streams.iter_mut()) {
@@ -476,7 +476,7 @@ fn unpack_sections(pack: &Pack) -> Result<Vec<Vec<Vec<u8>>>> {
             for (how, src, raw) in chunks {
                 let (dst, tail) = std::mem::take(&mut rest).split_at_mut(*raw);
                 rest = tail;
-                jobs.push((*how, src.clone(), std::sync::Mutex::new(Some(dst))));
+                jobs.push((*how, src.clone(), slean_base::sync::Mutex::new(Some(dst))));
             }
         }
     }
@@ -2276,7 +2276,7 @@ fn derive(
     let (chunks, scal_at, holes_at) = exprs.chunks(cut.rows)?;
     {
         // Each chunk's rows and its rows' entries (the tags before it say where they start).
-        let mut parts: Vec<std::sync::Mutex<Option<(&mut [u8], &mut [u8])>>> = Vec::new();
+        let mut parts: Vec<slean_base::sync::Mutex<Option<(&mut [u8], &mut [u8])>>> = Vec::new();
         let mut rest: &mut [u8] = rows_out;
         // [`write_expr_index`] checked the entries are as many as the tags' cold rows.
         let mut rest_entries: &mut [u8] = entries_out;
@@ -2289,7 +2289,7 @@ fn derive(
                 .count();
             let (es, etail) = std::mem::take(&mut rest_entries).split_at_mut(8 * colds);
             rest_entries = etail;
-            parts.push(std::sync::Mutex::new(Some((part, es))));
+            parts.push(slean_base::sync::Mutex::new(Some((part, es))));
         }
         let read = slean_base::concurrency::par_map(parts.len(), |c| -> Result<u64> {
             let (part, es) = parts[c]
@@ -2415,8 +2415,10 @@ fn derive(
             rest = tail;
             at = end;
         }
-        let parts: Vec<std::sync::Mutex<Option<(&mut [u8], usize)>>> =
-            parts.into_iter().map(std::sync::Mutex::new).collect();
+        let parts: Vec<slean_base::sync::Mutex<Option<(&mut [u8], usize)>>> = parts
+            .into_iter()
+            .map(slean_base::sync::Mutex::new)
+            .collect();
         slean_base::concurrency::par_map(chunks.len(), |c| {
             let (part, first) = parts[c]
                 .lock()
@@ -2465,11 +2467,11 @@ fn derive_rows_v2(
     // a hole, else one more than its deepest child's.
     let (chunks, scal_at, holes_at) = exprs.chunks(cut.rows)?;
     {
-        let mut parts: Vec<std::sync::Mutex<Option<&mut [u8]>>> = Vec::new();
+        let mut parts: Vec<slean_base::sync::Mutex<Option<&mut [u8]>>> = Vec::new();
         let mut rest: &mut [u8] = exprs_out;
         for w in chunks.windows(2) {
             let (part, tail) = std::mem::take(&mut rest).split_at_mut((w[1].row - w[0].row) * ROW);
-            parts.push(std::sync::Mutex::new(Some(part)));
+            parts.push(slean_base::sync::Mutex::new(Some(part)));
             rest = tail;
         }
         let read = slean_base::concurrency::par_map(parts.len(), |c| -> Result<u64> {
@@ -2580,8 +2582,10 @@ fn derive_rows_v2(
             rest = tail;
             at = end;
         }
-        let parts: Vec<std::sync::Mutex<Option<(&mut [u8], usize)>>> =
-            parts.into_iter().map(std::sync::Mutex::new).collect();
+        let parts: Vec<slean_base::sync::Mutex<Option<(&mut [u8], usize)>>> = parts
+            .into_iter()
+            .map(slean_base::sync::Mutex::new)
+            .collect();
         slean_base::concurrency::par_map(chunks.len(), |c| {
             let (part, first) = parts[c]
                 .lock()
@@ -2627,9 +2631,9 @@ fn cold_tag(t: u8) -> bool {
 /// one at a time on one thread).
 fn touch_pages(b: &mut [u8]) {
     const PAGE: usize = 4096;
-    let parts: Vec<std::sync::Mutex<Option<&mut [u8]>>> = b
+    let parts: Vec<slean_base::sync::Mutex<Option<&mut [u8]>>> = b
         .chunks_mut(64 << 20)
-        .map(|c| std::sync::Mutex::new(Some(c)))
+        .map(|c| slean_base::sync::Mutex::new(Some(c)))
         .collect();
     slean_base::concurrency::par_map(parts.len(), |k| {
         let part = parts[k]

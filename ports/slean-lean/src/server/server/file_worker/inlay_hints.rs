@@ -314,7 +314,7 @@ pub mod hints {
     pub(crate) fn collect_new_inlay_hints(
         snaps: &[Snapshot],
     ) -> Result<Vec<InlayHintInfo>, RequestError> {
-        use std::sync::{Arc, Mutex};
+        use slean_base::sync::{Arc, Mutex};
         // The post-visitor is a Lean closure, so its accumulator is `Send`.
         let acc: Arc<Mutex<Vec<Shared<InlayHintInfo>>>> = Arc::new(Mutex::new(Vec::new()));
         for s in snaps {

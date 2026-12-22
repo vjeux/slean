@@ -7,10 +7,10 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::sync::Mutex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
 use std::thread::JoinHandle;
 
 /// `GitRepo.getRemoteUrl? "origin"`'s arguments (`captureGit?`).

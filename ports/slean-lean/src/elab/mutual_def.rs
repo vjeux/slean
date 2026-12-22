@@ -4364,8 +4364,8 @@ fn deferred_finish_elab(
     ));
     let value = Shared::new(header.to_def_view().value().clone());
     Some(Box::new(move || {
-        let out: std::sync::Arc<std::sync::Mutex<Option<Shared<DeferredTree>>>> =
-            std::sync::Arc::new(std::sync::Mutex::new(None));
+        let out: std::sync::Arc<crate::sync::Mutex<Option<Shared<DeferredTree>>>> =
+            std::sync::Arc::new(crate::sync::Mutex::new(None));
         let (o2, meta_ctx, meta_st, term_ctx, term_st, parts, value) = (
             out.clone(),
             meta_ctx.clone(),
@@ -4409,7 +4409,7 @@ fn deferred_run(
         lean_types::Prod<LArray<DefView>, LArray<DefViewElabHeader>>,
     >,
     value: &lean_types::init::prelude::Syntax,
-    out: &std::sync::Mutex<Option<lean_obj::Shared<DeferredTree>>>,
+    out: &crate::sync::Mutex<Option<lean_obj::Shared<DeferredTree>>>,
 ) -> core::result::Result<lean_obj::Obj, lean_obj::Obj> {
     use lean_types::ProdApi as _;
     use lean_types::lean::elab::info_tree::types::{

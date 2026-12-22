@@ -3,11 +3,11 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::sync::Mutex;
 use slean_pack::local_pack::{self, CompactStats};
 use slean_pack::mem_store;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 static TOUCHED_PACKAGES: Mutex<Option<BTreeSet<(PathBuf, String)>>> = Mutex::new(None);

@@ -33,11 +33,11 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::OnceLock;
 use slean_meta_arena::grind::NodeId;
 use slean_meta_arena::grind::egraph::{CongrArg, CongrKind, EGraphCore, ENodeData, node_flag};
 use smallvec::SmallVec;
 use std::hash::{Hash, Hasher};
-use std::sync::OnceLock;
 
 /// `HeadIndex` wrapper hashed with Lean's `HeadIndex.hash` and compared with `HeadIndex.beq`.
 #[derive(Clone)]

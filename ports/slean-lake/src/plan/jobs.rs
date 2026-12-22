@@ -18,9 +18,9 @@
 use lean_obj::graph::{Node, node};
 use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::init::prelude::Name;
+use slean_base::sync::Mutex;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 // ===== Recording =====
@@ -52,8 +52,8 @@ static REC: Mutex<Option<Rec>> = Mutex::new(None);
 static RECORDING: AtomicBool = AtomicBool::new(false);
 /// The current build's root package name and workspace, for classifying keys without the lock (a
 /// run builds more than once: loading the configuration builds in a workspace of its own).
-static ROOT_WS: std::sync::RwLock<Option<(Shared<Obj>, Shared<Obj>)>> =
-    std::sync::RwLock::new(None);
+static ROOT_WS: slean_base::sync::RwLock<Option<(Shared<Obj>, Shared<Obj>)>> =
+    slean_base::sync::RwLock::new(None);
 
 fn root_ws() -> Option<(Shared<Obj>, Shared<Obj>)> {
     ROOT_WS.read().unwrap_or_else(|e| e.into_inner()).clone()
@@ -199,7 +199,8 @@ pub fn saw_fetch(stack: &Obj, key: &Obj) {
 }
 
 /// spec 031 FR112, root keys: the facets [`saw_fetch`] saw fetched across root modules.
-static CROSS_FACETS: std::sync::RwLock<Vec<Shared<Obj>>> = std::sync::RwLock::new(Vec::new());
+static CROSS_FACETS: slean_base::sync::RwLock<Vec<Shared<Obj>>> =
+    slean_base::sync::RwLock::new(Vec::new());
 
 /// A job registered with the build (its monitor's queue).
 pub fn saw_register(job: &Obj) {

@@ -24,11 +24,11 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::widget::interactive_diagnostic::MsgEmbed;
 use lean_types::lean::widget::tagged_text::TaggedText;
 use lean_types::prelude::*;
+use slean_base::sync::{Arc, Mutex};
 use slean_record::{CollectedCommand, ConstPart, Recording};
 use slean_rt::containers::tree_map::TreeMapExt;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub(crate) type InteractiveDiagnostic = DiagnosticWith<TaggedText<MsgEmbed>>;

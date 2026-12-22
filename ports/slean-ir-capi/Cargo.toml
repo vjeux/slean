@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-ir = { path = "../../engines/slean-ir" }
+# Its locks (spec 044 FR38).
+slean-base = { path = "../../engines/slean-base" }
 # The safe API the entry points are written on.
 lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }

@@ -207,8 +207,8 @@ mod tests {
 /// A process-wide structure's own memory: its name and how many bytes it holds now.
 pub type Footprint = (&'static str, fn() -> usize);
 
-fn footprints_registry() -> &'static std::sync::Mutex<Vec<Footprint>> {
-    static R: std::sync::Mutex<Vec<Footprint>> = std::sync::Mutex::new(Vec::new());
+fn footprints_registry() -> &'static crate::sync::Mutex<Vec<Footprint>> {
+    static R: crate::sync::Mutex<Vec<Footprint>> = crate::sync::Mutex::new(Vec::new());
     &R
 }
 

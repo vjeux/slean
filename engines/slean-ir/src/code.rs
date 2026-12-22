@@ -6,8 +6,8 @@
 //! are precomputed (objects are made persistent so compiled code can be shared by threads), and
 //! self tail calls are marked as the C++ interpreter detects them.
 
+use slean_base::sync::{OnceLock, RwLock};
 use std::collections::HashMap;
-use std::sync::{OnceLock, RwLock};
 
 use crate::abi;
 use crate::name::Name;
@@ -91,7 +91,8 @@ pub fn regions_generation() -> u64 {
 
 /// The count of released regions of the process's Lean environments (slean-ir-capi's, over
 /// lean-containers: spec 004 FR36, slean-ir depends on neither).
-static REGIONS_GENERATION: std::sync::OnceLock<fn() -> u64> = std::sync::OnceLock::new();
+static REGIONS_GENERATION: slean_base::sync::OnceLock<fn() -> u64> =
+    slean_base::sync::OnceLock::new();
 
 /// Registers [`REGIONS_GENERATION`] (slean-ir-capi's `install`, before any Lean code runs).
 pub fn set_regions_generation(generation: fn() -> u64) {
@@ -111,7 +112,7 @@ pub(crate) fn note_regions_released() {
 /// process, would empty the maps it reads.
 #[cfg(test)]
 pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|p| p.into_inner())
 }
 
@@ -611,12 +612,12 @@ pub struct Code {
     pub origin: usize,
     /// Native code compiled for this declaration just in time (unless `SLEAN_JIT=0`), once it
     /// ran often enough in the interpreter (`calls`).
-    pub jit: std::sync::OnceLock<Option<JitCode>>,
+    pub jit: slean_base::sync::OnceLock<Option<JitCode>>,
     pub calls: std::sync::atomic::AtomicU32,
     /// The same code compiled again with the thorough register allocator once its quickly compiled
     /// version ran often (spec 015 FR12), which callers use from then on ([`Code::jit_code`]).
-    pub tier2: std::sync::OnceLock<JitCode>,
-    body: std::sync::OnceLock<Body>,
+    pub tier2: slean_base::sync::OnceLock<JitCode>,
+    body: slean_base::sync::OnceLock<Body>,
     source: Option<BodySource>,
 }
 
@@ -703,10 +704,10 @@ impl Code {
             is_extern,
             body_is_unreachable,
             origin,
-            jit: std::sync::OnceLock::new(),
-            tier2: std::sync::OnceLock::new(),
+            jit: slean_base::sync::OnceLock::new(),
+            tier2: slean_base::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
-            body: std::sync::OnceLock::new(),
+            body: slean_base::sync::OnceLock::new(),
             source: Some(source),
         })
     }
@@ -1008,10 +1009,10 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
             is_extern: true,
             body_is_unreachable: false,
             origin: 0,
-            jit: std::sync::OnceLock::new(),
-            tier2: std::sync::OnceLock::new(),
+            jit: slean_base::sync::OnceLock::new(),
+            tier2: slean_base::sync::OnceLock::new(),
             calls: std::sync::atomic::AtomicU32::new(0),
-            body: std::sync::OnceLock::new(),
+            body: slean_base::sync::OnceLock::new(),
             source: None,
         }),
         Decl::Fdecl { body, info, .. } => {
@@ -1026,10 +1027,10 @@ pub fn compile(d: &Decl) -> Result<Code, String> {
                 is_extern: false,
                 body_is_unreachable: unreachable,
                 origin: 0,
-                jit: std::sync::OnceLock::new(),
-                tier2: std::sync::OnceLock::new(),
+                jit: slean_base::sync::OnceLock::new(),
+                tier2: slean_base::sync::OnceLock::new(),
                 calls: std::sync::atomic::AtomicU32::new(0),
-                body: std::sync::OnceLock::from(compiled),
+                body: slean_base::sync::OnceLock::from(compiled),
                 source: None,
             })
         }

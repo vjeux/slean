@@ -44,14 +44,14 @@ pub(crate) struct Chunked<T: Copy> {
     /// block, without reading their chunk's pointer.
     flat: AtomicUsize,
     /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
-    unmapped: std::sync::Mutex<Vec<usize>>,
+    unmapped: slean_base::sync::Mutex<Vec<usize>>,
     /// The block's entries a file takes over once written ([`Chunked::attach_file`]): the first,
     /// and one past the last, whole pages (`0..0`: none).
     backed: (AtomicUsize, AtomicUsize),
     /// The entries from `backed.0` below this are the file's ([`Chunked::move_to_file`]).
     moved: AtomicUsize,
     /// The file, its lock taken by each move.
-    file: std::sync::Mutex<Option<std::fs::File>>,
+    file: slean_base::sync::Mutex<Option<std::fs::File>>,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -201,10 +201,10 @@ impl<T: Copy> Chunked<T> {
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
-            unmapped: std::sync::Mutex::new(Vec::new()),
+            unmapped: slean_base::sync::Mutex::new(Vec::new()),
             backed: (AtomicUsize::new(0), AtomicUsize::new(0)),
             moved: AtomicUsize::new(0),
-            file: std::sync::Mutex::new(None),
+            file: slean_base::sync::Mutex::new(None),
         }
     }
 

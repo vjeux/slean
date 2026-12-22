@@ -61,7 +61,7 @@ type Chains = HashMap<(u32, bool), Vec<u32>>;
 
 /// The process's [`PartIndex`] of `pack` (by content id), read now if no thread holds it.
 fn part_index(pack: &Pack) -> Result<std::sync::Arc<PartIndex>, String> {
-    use std::sync::{Arc, LazyLock, Mutex, Weak};
+    use slean_base::sync::{Arc, LazyLock, Mutex, Weak};
     static HELD: LazyLock<Mutex<HashMap<[u8; 32], Weak<PartIndex>>>> =
         LazyLock::new(Default::default);
     let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
@@ -152,7 +152,8 @@ const IR_EXT: &str = "Lean.IR.declMapExt";
 
 /// [`DEFERRED_EXTS`] as names.
 fn deferred_ext_names() -> Vec<Name> {
-    static NAMES: std::sync::OnceLock<Vec<lean_obj::Persistent<Name>>> = std::sync::OnceLock::new();
+    static NAMES: crate::sync::OnceLock<Vec<lean_obj::Persistent<Name>>> =
+        crate::sync::OnceLock::new();
     NAMES
         .get_or_init(|| {
             DEFERRED_EXTS
@@ -180,13 +181,13 @@ struct Deferred {
     /// replaces the file, as stock Lean's mapped `.olean` does.
     bytes: slean_pack::raw::Backing,
     row: u32,
-    built: std::sync::OnceLock<lean_obj::Persistent<LArray<Obj>>>,
+    built: crate::sync::OnceLock<lean_obj::Persistent<LArray<Obj>>>,
 }
 
 /// The deferred entries, by their marker's address.
-fn deferred_table() -> &'static std::sync::RwLock<HashMap<usize, Deferred>> {
-    static T: std::sync::OnceLock<std::sync::RwLock<HashMap<usize, Deferred>>> =
-        std::sync::OnceLock::new();
+fn deferred_table() -> &'static crate::sync::RwLock<HashMap<usize, Deferred>> {
+    static T: crate::sync::OnceLock<crate::sync::RwLock<HashMap<usize, Deferred>>> =
+        crate::sync::OnceLock::new();
     T.get_or_init(Default::default)
 }
 
@@ -291,10 +292,10 @@ fn deferred_entries_at(key: usize, sharing: bool) -> Option<LArray<Obj>> {
 
 /// spec 017 FR59: the entries built alone from deferred entries ([`deferred_entry`]), by their
 /// marker's address and value row.
-fn single_table() -> &'static std::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>> {
-    static T: std::sync::OnceLock<
-        std::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>>,
-    > = std::sync::OnceLock::new();
+fn single_table() -> &'static crate::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>> {
+    static T: crate::sync::OnceLock<
+        crate::sync::Mutex<HashMap<(usize, u32), lean_obj::Persistent<Obj>>>,
+    > = crate::sync::OnceLock::new();
     T.get_or_init(Default::default)
 }
 
@@ -549,10 +550,10 @@ impl SharedMemo {
 /// [`PersistentCell`] slots and 512-slot / 4 KiB chunks) instead of each thread allocating its own
 /// multi-GiB `Lazy` memo; once the last concurrent import calls [`release_open`], the last
 /// `Arc<SharedMemo>` drops and all chunk tables are freed immediately.
-fn shared_memos() -> &'static std::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>> {
-    static M: std::sync::OnceLock<
-        std::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>>,
-    > = std::sync::OnceLock::new();
+fn shared_memos() -> &'static crate::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>> {
+    static M: crate::sync::OnceLock<
+        crate::sync::Mutex<HashMap<[u8; 32], std::sync::Weak<SharedMemo>>>,
+    > = crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 
@@ -2022,8 +2023,8 @@ impl Builder<'_> {
 /// `lake build` read missed: 18 s of a 24 s file importing Mathlib).
 type Preloaded = HashMap<([u8; 32], u32, bool), (lean_obj::Persistent<Parts>, bool)>;
 
-fn preloaded() -> &'static std::sync::Mutex<Preloaded> {
-    static P: std::sync::OnceLock<std::sync::Mutex<Preloaded>> = std::sync::OnceLock::new();
+fn preloaded() -> &'static crate::sync::Mutex<Preloaded> {
+    static P: crate::sync::OnceLock<crate::sync::Mutex<Preloaded>> = crate::sync::OnceLock::new();
     P.get_or_init(Default::default)
 }
 
@@ -2117,7 +2118,7 @@ pub struct Preload {
 }
 
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
-static PRELOADED: std::sync::Mutex<Vec<Vec<String>>> = std::sync::Mutex::new(Vec::new());
+static PRELOADED: crate::sync::Mutex<Vec<Vec<String>>> = crate::sync::Mutex::new(Vec::new());
 
 /// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
 /// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
@@ -2247,14 +2248,14 @@ impl Preload {
 }
 
 type PartKey = ([u8; 32], u32, bool);
-type FlightGate = Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>;
+type FlightGate = Arc<(crate::sync::Mutex<bool>, std::sync::Condvar)>;
 
 /// spec 017 FR54, FR58: per-module single-flight registry preventing concurrent sessions from
 /// duplicate-building (and leaking duplicate persistent copies of) the same module's parts when
 /// many imports start simultaneously over the same package pack.
-fn in_flight() -> &'static std::sync::Mutex<HashMap<PartKey, FlightGate>> {
-    static F: std::sync::OnceLock<std::sync::Mutex<HashMap<PartKey, FlightGate>>> =
-        std::sync::OnceLock::new();
+fn in_flight() -> &'static crate::sync::Mutex<HashMap<PartKey, FlightGate>> {
+    static F: crate::sync::OnceLock<crate::sync::Mutex<HashMap<PartKey, FlightGate>>> =
+        crate::sync::OnceLock::new();
     F.get_or_init(Default::default)
 }
 
@@ -2289,7 +2290,7 @@ fn try_claim_part(key: PartKey, need: usize) -> Option<FlightGuard> {
     if preloaded_parts(key.0, key.1, key.2, need).is_some() || map.contains_key(&key) {
         return None;
     }
-    let gate: FlightGate = Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let gate: FlightGate = Arc::new((crate::sync::Mutex::new(false), std::sync::Condvar::new()));
     map.insert(key, gate.clone());
     Some(FlightGuard { key, gate })
 }
@@ -2301,27 +2302,22 @@ fn claim_or_wait_part(key: PartKey, limit: usize) -> Result<Parts, FlightGuard> 
         if let Some(p) = preloaded_parts(key.0, key.1, key.2, limit) {
             return Ok(p);
         }
-        let wait_on = {
+        let gate = {
             let mut map = in_flight().lock().unwrap_or_else(|e| e.into_inner());
             if let Some(p) = preloaded_parts(key.0, key.1, key.2, limit) {
                 return Ok(p);
             }
-            if let Some(gate) = map.get(&key) {
-                Some(gate.clone())
-            } else {
+            let Some(gate) = map.get(&key).cloned() else {
                 let gate: FlightGate =
-                    Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+                    Arc::new((crate::sync::Mutex::new(false), std::sync::Condvar::new()));
                 map.insert(key, gate.clone());
                 return Err(FlightGuard { key, gate });
-            }
+            };
+            gate
         };
-        if let Some(gate) = wait_on {
-            let (lock, cv) = &*gate;
-            let mut done = lock.lock().unwrap_or_else(|e| e.into_inner());
-            while !*done {
-                done = cv.wait(done).unwrap_or_else(|e| e.into_inner());
-            }
-        }
+        let (lock, cv) = &*gate;
+        let done = lock.lock().unwrap_or_else(|e| e.into_inner());
+        drop(crate::sync::wait_until(cv, done, |done| *done));
     }
 }
 
@@ -2369,7 +2365,7 @@ fn build_jobs(
         use std::sync::atomic::Ordering::Relaxed;
         let (next, failed) = (
             std::sync::atomic::AtomicUsize::new(0),
-            std::sync::Mutex::new(None),
+            crate::sync::Mutex::new(None),
         );
         let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
             while let Some((path, row)) = jobs.get(next.fetch_add(1, Relaxed)) {
@@ -2487,17 +2483,17 @@ pub fn keeping_memos() -> bool {
 }
 
 /// The memos [`keep_memos`] keeps, by pack content id.
-fn kept_memos() -> &'static std::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>> {
-    static M: std::sync::OnceLock<std::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>>> =
-        std::sync::OnceLock::new();
+fn kept_memos() -> &'static crate::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>> {
+    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<[u8; 32], Arc<SharedMemo>>>> =
+        crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 
 /// spec 017 FR54: the pack paths each content id was opened at ([`PackMat::open`]), for a row named
 /// by its pack's content id alone ([`row_object`]).
-fn pack_paths() -> &'static std::sync::Mutex<HashMap<[u8; 32], PathBuf>> {
-    static M: std::sync::OnceLock<std::sync::Mutex<HashMap<[u8; 32], PathBuf>>> =
-        std::sync::OnceLock::new();
+fn pack_paths() -> &'static crate::sync::Mutex<HashMap<[u8; 32], PathBuf>> {
+    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<[u8; 32], PathBuf>>> =
+        crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 
@@ -2717,8 +2713,8 @@ fn snapshot_refs(packs: &[Rc<PackMat>]) -> Refs {
     }
     // On the threads the process's budget lends as the jobs gain from them (spec 010 FR58).
     let n_jobs = jobs.len();
-    let jobs = std::sync::Mutex::new(jobs.into_iter());
-    let parts: std::sync::Mutex<Vec<Vec<Vec<(usize, u64)>>>> = Default::default();
+    let jobs = crate::sync::Mutex::new(jobs.into_iter());
+    let parts: crate::sync::Mutex<Vec<Vec<Vec<(usize, u64)>>>> = Default::default();
     slean_base::concurrency::spread(n_jobs, |w| {
         loop {
             let job = jobs.lock().unwrap_or_else(|e| e.into_inner()).next();
@@ -2879,9 +2875,9 @@ fn snapshot_ref(addr: usize) -> Option<u64> {
 
 /// The deferred markers a load made ([`snapshot_resolve`]), by their pack and entries' row: a
 /// snapshot refers to one marker from each place that held it.
-fn made_markers() -> &'static std::sync::Mutex<HashMap<([u8; 32], u32), usize>> {
-    static M: std::sync::OnceLock<std::sync::Mutex<HashMap<([u8; 32], u32), usize>>> =
-        std::sync::OnceLock::new();
+fn made_markers() -> &'static crate::sync::Mutex<HashMap<([u8; 32], u32), usize>> {
+    static M: crate::sync::OnceLock<crate::sync::Mutex<HashMap<([u8; 32], u32), usize>>> =
+        crate::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 

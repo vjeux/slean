@@ -1293,7 +1293,8 @@ fn lake_init_cmd(c: &mut Cli) -> R<()> {
 
 /// spec 015 FR37: what starts a workspace's ahead-of-time library update in the background
 /// (slean-driver's `aot::auto_update`, which the driver's `lake` sets before Lake runs).
-static AOT_UPDATE: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
+static AOT_UPDATE: slean_base::sync::OnceLock<fn(&std::path::Path)> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets what starts a workspace's ahead-of-time library update in the background (spec 015 FR37).
 pub fn set_aot_update(f: fn(&std::path::Path)) {

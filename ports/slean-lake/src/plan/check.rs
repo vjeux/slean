@@ -4,8 +4,8 @@
 
 use super::{Command, FileObs, Plan, Stamp};
 use slean_base::plan_file::racy;
+use slean_base::sync::Mutex;
 use std::path::Path;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 fn path_of(bytes: &[u8]) -> &Path {

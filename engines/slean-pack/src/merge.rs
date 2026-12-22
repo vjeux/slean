@@ -92,7 +92,8 @@ pub struct MergeOptions<'a> {
 
 impl Default for MergeOptions<'static> {
     fn default() -> Self {
-        static EMPTY: std::sync::OnceLock<crate::lake_traces::Records> = std::sync::OnceLock::new();
+        static EMPTY: slean_base::sync::OnceLock<crate::lake_traces::Records> =
+            slean_base::sync::OnceLock::new();
         Self {
             pkg_name: None,
             extra_traces: EMPTY.get_or_init(crate::lake_traces::Records::new),
@@ -194,7 +195,7 @@ fn thaw_lists(
 /// ([`first_occurrence`]): that table, and each pack's value ids in it.
 fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Vec<u32>>)> {
     use slean_base::concurrency::par_map;
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
     // A row's provisional id: its shard's index above `LOCAL`, its row there below.
     const SHARD_BITS: u32 = 8;
     const LOCAL: u32 = 32 - SHARD_BITS;
@@ -264,8 +265,8 @@ fn thaw_values(packs: &[&Pack], terms: &[TermMap]) -> Result<(ValueTable, Vec<Ve
 /// row ids in it.
 fn thaw_terms(packs: &[&Pack]) -> Result<(slean_term::Frozen, RowOrder, Vec<TermMap>)> {
     use slean_base::concurrency::{par_for, par_map_init_with_mem};
+    use slean_base::sync::Mutex;
     use slean_term::*;
-    use std::sync::Mutex;
     let store = Store::new();
     // Room for every row the packs hold, so that no index table grows as they are interned.
     let mut rows = (0, 0, 0);

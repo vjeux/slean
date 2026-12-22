@@ -118,7 +118,7 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 /// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and the
 /// interpreter for `init!` constants. Once per process.
 pub fn library_setup() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ONCE: slean_base::sync::Once = slean_base::sync::Once::new();
     ONCE.call_once(|| {
         slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();

@@ -18,9 +18,9 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
+use slean_base::sync::OnceLock;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 type Parts = LArray<Prod<ModuleData, CompactedRegion>>;
 
@@ -260,9 +260,9 @@ pub fn read_object(path: &Path) -> Result<Prod<ModuleData, CompactedRegion>, IoE
 /// spec 017 FR48 tier 2: the proof-term cache entries of the modules this process elaborates, by
 /// main module (perf-meta's elaboration adds them as each theorem's proof is stored, from the
 /// commands' linter tasks; `lean -o M.slean` stores them in the module's `.slean`).
-fn proof_entries() -> &'static std::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>> {
-    static E: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>>> =
-        std::sync::OnceLock::new();
+fn proof_entries() -> &'static crate::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>> {
+    static E: crate::sync::OnceLock<crate::sync::Mutex<HashMap<String, Vec<([u8; 32], Vec<u8>)>>>> =
+        crate::sync::OnceLock::new();
     E.get_or_init(Default::default)
 }
 
@@ -281,9 +281,9 @@ pub fn add_proof_entries(main: &str, entries: Vec<([u8; 32], Vec<u8>)>) {
 /// the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores it in the module's
 /// `.slean`, not a file of its own): runs writing two packages' modules of one name at once each
 /// take their own (Lake's tests "identical providers", "similar providers").
-fn ileans() -> &'static std::sync::Mutex<HashMap<String, Vec<u8>>> {
-    static E: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Vec<u8>>>> =
-        std::sync::OnceLock::new();
+fn ileans() -> &'static crate::sync::Mutex<HashMap<String, Vec<u8>>> {
+    static E: crate::sync::OnceLock<crate::sync::Mutex<HashMap<String, Vec<u8>>>> =
+        crate::sync::OnceLock::new();
     E.get_or_init(Default::default)
 }
 
@@ -327,8 +327,8 @@ struct ProofIndex {
     keys: HashMap<[u8; 32], u32>,
 }
 
-fn proof_index() -> &'static std::sync::Mutex<ProofIndex> {
-    static F: std::sync::OnceLock<std::sync::Mutex<ProofIndex>> = std::sync::OnceLock::new();
+fn proof_index() -> &'static crate::sync::Mutex<ProofIndex> {
+    static F: crate::sync::OnceLock<crate::sync::Mutex<ProofIndex>> = crate::sync::OnceLock::new();
     F.get_or_init(Default::default)
 }
 

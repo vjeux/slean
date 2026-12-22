@@ -123,13 +123,13 @@ enum Want<'a> {
 /// (`SLEAN_DEBUG=drop-native-caches`), as after a thaw of the store by another thread: the test
 /// of spec 027 FR43.
 fn drop_native_caches() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("drop-native-caches"))
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
 fn native_stats_on() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("defeq-native-stats"))
 }
 
@@ -428,7 +428,7 @@ thread_local! {
 }
 
 /// The counts of every thread, reported every 10 seconds and when the process exits.
-static STATS: std::sync::Mutex<[Stats; 17]> = std::sync::Mutex::new([
+static STATS: crate::sync::Mutex<[Stats; 17]> = crate::sync::Mutex::new([
     Stats::new("whnf"),
     Stats::new("whnfCore"),
     Stats::new("isDefEq"),
@@ -449,7 +449,7 @@ static STATS: std::sync::Mutex<[Stats; 17]> = std::sync::Mutex::new([
 ]);
 
 fn with_stats<T>(f: impl FnOnce(&mut [Stats; 17]) -> T) -> T {
-    static HOOKED: std::sync::Once = std::sync::Once::new();
+    static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
             let all = STATS.lock().unwrap_or_else(|e| e.into_inner());

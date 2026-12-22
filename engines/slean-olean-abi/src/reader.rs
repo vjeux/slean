@@ -9,10 +9,10 @@ use crate::RegionView;
 use crate::archive::FileId;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
+use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::{CStr, CString};
-use std::sync::OnceLock;
 
 /// `olean_header`'s size: slean-olean's.
 pub use slean_olean::header::HEADER_SIZE;
@@ -120,7 +120,8 @@ fn source_of(path: &str) -> Option<Source> {
 /// spec 044 FR22: how [`source_of`] asks a region file's identity, when set: an import's view of
 /// its directories (slean-lean's `fs_view::file_id`), which asks the file system once per
 /// directory, not once per region file and import. Otherwise `FileId::of_path`.
-static IDENTITY: std::sync::OnceLock<fn(&str) -> Option<FileId>> = std::sync::OnceLock::new();
+static IDENTITY: slean_base::sync::OnceLock<fn(&str) -> Option<FileId>> =
+    slean_base::sync::OnceLock::new();
 
 /// spec 044 FR22: [`source_of`]'s identities come from `identity` (set once; later calls change
 /// nothing).
@@ -156,8 +157,8 @@ struct SharedRegions {
 
 /// The shared regions, read by every read of an import's walk under a shared lock (a mutex,
 /// taken twice a read, was the walk's contended lock: perf-daemon's cold cone profile, Dec 19).
-fn shared() -> &'static std::sync::RwLock<SharedRegions> {
-    static S: OnceLock<std::sync::RwLock<SharedRegions>> = OnceLock::new();
+fn shared() -> &'static slean_base::sync::RwLock<SharedRegions> {
+    static S: OnceLock<slean_base::sync::RwLock<SharedRegions>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -333,8 +334,8 @@ fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
 /// spec 017 FR54: the object row `row` of table `table` of the `dep`-th pack the bound reader was
 /// given builds, by address (slean-lean's `pack_read`, during a snapshot's load): what a region
 /// word [`crate::live::pack_ref`] wrote stands for.
-static PACK_RESOLVE_HOOK: std::sync::OnceLock<fn(u16, u8, u32) -> Result<usize, String>> =
-    std::sync::OnceLock::new();
+static PACK_RESOLVE_HOOK: slean_base::sync::OnceLock<fn(u16, u8, u32) -> Result<usize, String>> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook a reader asks for the object a pack reference stands for ([`PACK_RESOLVE_HOOK`]).
 pub fn set_pack_resolve_hook(hook: fn(u16, u8, u32) -> Result<usize, String>) {
@@ -344,7 +345,8 @@ pub fn set_pack_resolve_hook(hook: fn(u16, u8, u32) -> Result<usize, String>) {
 /// spec 017 FR54: given the data section of a region holding pack references before the reader
 /// fixes its pointers, so that the rows they refer to can be built ahead (on threads) rather than
 /// one by one as the fixup meets them.
-static PACK_PREBUILD_HOOK: std::sync::OnceLock<fn(&[u8])> = std::sync::OnceLock::new();
+static PACK_PREBUILD_HOOK: slean_base::sync::OnceLock<fn(&[u8])> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook a reader gives a region's data before resolving its pack references
 /// ([`PACK_PREBUILD_HOOK`]).
@@ -567,7 +569,7 @@ pub unsafe fn read_bytes_with(
 
 /// The identities of the region files read so far (slean-olean's record, which an import's module
 /// summaries are keyed by too).
-fn identities() -> &'static std::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
+fn identities() -> &'static slean_base::sync::RwLock<rustc_hash::FxHashMap<u128, FileId>> {
     slean_olean::archive::read_identities()
 }
 
@@ -760,8 +762,8 @@ enum StartsOf {
 /// bytes are) and the views. Dropped when one of those regions is released ([`release`]).
 type DepCache = Option<(Vec<usize>, std::sync::Arc<Vec<Dep>>)>;
 
-fn dep_cache() -> &'static std::sync::Mutex<DepCache> {
-    static C: OnceLock<std::sync::Mutex<DepCache>> = OnceLock::new();
+fn dep_cache() -> &'static slean_base::sync::Mutex<DepCache> {
+    static C: OnceLock<slean_base::sync::Mutex<DepCache>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -836,8 +838,9 @@ fn starts_of(key: usize, r: &Validated) -> Result<Option<std::sync::Arc<Starts>>
 
 /// The validated regions, by where their bytes are (`RegionView::begin`); an entry goes with its
 /// region ([`release`]).
-fn validated() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
-    static V: OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> = OnceLock::new();
+fn validated() -> &'static slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>> {
+    static V: OnceLock<slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, Validated>>> =
+        OnceLock::new();
     V.get_or_init(Default::default)
 }
 

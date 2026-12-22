@@ -697,7 +697,8 @@ pub(crate) fn decode_command(j: &Json) -> Result<(CommandOptions, Option<Nat>, S
 }
 
 /// The socket of `slean repl --serve`.
-static SERVE_PATH: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+static SERVE_PATH: slean_base::sync::OnceLock<std::path::PathBuf> =
+    slean_base::sync::OnceLock::new();
 
 /// `slean repl --serve SOCKET`'s `main`: the search path, then the sessions (spec 034 FR6).
 fn serve_main(_args: Obj) -> Result<Obj, Obj> {

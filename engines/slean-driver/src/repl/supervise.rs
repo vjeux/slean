@@ -41,8 +41,8 @@ pub(super) fn connect_repl(sock: &std::path::Path) -> std::io::Result<ReplStream
         ReplStream::connect(addr.trim())
     }
 }
+use slean_base::sync::{Arc, Mutex, mpsc};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, mpsc};
 
 /// How often the worker's memory is read while a request with a memory limit runs.
 const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(20);

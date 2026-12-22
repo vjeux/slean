@@ -14,8 +14,8 @@
 //! a synchronous task ran between two checks that share a token.
 
 use lean_obj::Obj;
+use slean_base::sync::OnceLock;
 use std::cell::{Cell, RefCell};
-use std::sync::OnceLock;
 
 thread_local! {
     static HEARTBEAT: Cell<usize> = const { Cell::new(0) };

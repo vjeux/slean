@@ -15,28 +15,28 @@ use crate::{CheckError, CheckOptions, CheckReport};
 
 /// Whether `SLEAN_LOG=nbe-stats-decl` asks for the operation counts of each declaration.
 fn per_decl_stats() -> bool {
-    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::log("nbe-stats-decl").is_some())
 }
 
 /// Whether `SLEAN_LOG=nbe-heavy` asks for the declarations after which a worker holds
 /// [`heavy_bytes`] or more (spec 014 FR17).
 fn heavy_log() -> bool {
-    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::log("nbe-heavy").is_some())
 }
 
 /// The bytes a worker holds after a check that `SLEAN_LOG=nbe-heavy` reports
 /// (`SLEAN_TUNE=nbe-heavy-mib`, default 256 MiB).
 fn heavy_bytes() -> usize {
-    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<usize>("nbe-heavy-mib").unwrap_or(256) << 20)
 }
 
 /// Whether `SLEAN_DEBUG=decl` asks to print each declaration's type and value (read once:
 /// a lookup of the environment per declaration is measurable on Mathlib).
 fn debug_decl() -> bool {
-    static S: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::debug("decl"))
 }
 
@@ -1152,7 +1152,7 @@ fn check_nbe_impl<
     opts: &CheckOptions,
     make: &F,
 ) -> CheckReport {
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     let todo: Vec<usize> = match &opts.only {
         Some(v) => {
@@ -1564,7 +1564,7 @@ fn check_nbe_impl<
 
 /// `SLEAN_DEBUG=recheck` (spec 014 FR81).
 fn recheck() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("recheck"))
 }
 

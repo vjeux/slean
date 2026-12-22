@@ -185,7 +185,7 @@ fn now_ms() -> u64 {
     {
         #[cfg(target_os = "linux")]
         let id = {
-            use std::sync::OnceLock;
+            use slean_base::sync::OnceLock;
             static CLOCK: OnceLock<libc::clockid_t> = OnceLock::new();
             *CLOCK.get_or_init(|| {
                 let mut t = libc::timespec {

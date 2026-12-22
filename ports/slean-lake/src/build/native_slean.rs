@@ -10,9 +10,9 @@ use crate::config::module as md;
 use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use slean_base::sync::OnceLock;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 /// Whether this process builds natively.
 pub fn enabled() -> bool {
@@ -52,8 +52,8 @@ fn toolchain_lib_dir() -> Option<PathBuf> {
 /// the toolchain's. Listed once per library directory and process (spec 031 FR85 step 2.1: a
 /// build's packages do not change while it runs, and `held` asks for every module three times).
 fn search_dirs(lib: &Path) -> Vec<PathBuf> {
-    static DIRS: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, Vec<PathBuf>>>> =
-        std::sync::Mutex::new(None);
+    static DIRS: slean_base::sync::Mutex<Option<std::collections::HashMap<PathBuf, Vec<PathBuf>>>> =
+        slean_base::sync::Mutex::new(None);
     let mut g = DIRS.lock().unwrap_or_else(|e| e.into_inner());
     g.get_or_insert_with(Default::default)
         .entry(lib.to_path_buf())

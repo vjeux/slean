@@ -17,8 +17,8 @@
 //! twice, and takes a file still queued itself ([`before_walk`]). `import Lean` on an empty record:
 //! 0.55 s, from 1.04 s when each worker validated only what the walk had read (0.4 s warm).
 
+use slean_base::sync::{Condvar, Mutex, OnceLock};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Condvar, Mutex, OnceLock};
 
 /// Validates a chain of region files (a module's `.olean` parts, or its `.ir.sig` then `.ir`), each
 /// over the earlier ones, and records the ones that validate.

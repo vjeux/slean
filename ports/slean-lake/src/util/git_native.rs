@@ -127,7 +127,8 @@ pub struct ConfigFiles {
 /// [`ConfigFiles`] for this process: the system's file asked of git once (`None` when git cannot
 /// say, as before git 2.42: git then answers every query), the user's from the environment.
 pub fn config_files() -> Option<&'static ConfigFiles> {
-    static FILES: std::sync::OnceLock<Option<ConfigFiles>> = std::sync::OnceLock::new();
+    static FILES: slean_base::sync::OnceLock<Option<ConfigFiles>> =
+        slean_base::sync::OnceLock::new();
     FILES
         .get_or_init(|| {
             let out = std::process::Command::new("git")

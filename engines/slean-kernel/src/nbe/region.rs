@@ -35,7 +35,7 @@ use super::*;
 /// The values a region must have made to be rolled back (`SLEAN_TUNE=nbe-region-min`, default 8):
 /// below, the rollback costs more than the memory it gives back.
 pub(super) fn region_min() -> usize {
-    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<usize>("nbe-region-min").unwrap_or(8))
 }
 
@@ -66,7 +66,7 @@ const MAX_REGIONS: u32 = 256;
 /// computing again what their rollbacks forgot (the evaluation caches' entries for what they
 /// made), so regions stay off by default.
 pub(super) fn region_from() -> usize {
-    static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<usize>("nbe-region-from").unwrap_or(usize::MAX))
 }
 

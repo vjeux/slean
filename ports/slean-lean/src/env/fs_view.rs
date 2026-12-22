@@ -20,10 +20,10 @@
 //! package pack, answers for every module of it. A thread outside any import asks every time.
 
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::{Arc, Mutex, RwLock};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, RwLock};
 
 /// What tells a file replaced since it was read: its device, inode, size and modification time
 /// on Unix, its size and modification time elsewhere.
@@ -89,7 +89,7 @@ pub(crate) fn resolve_path<'a>(p: &'a Path) -> std::borrow::Cow<'a, Path> {
 
 /// An import begins on the calling thread, finding its modules in `roots`.
 pub fn begin_import_in(roots: Vec<PathBuf>) {
-    static READER: std::sync::Once = std::sync::Once::new();
+    static READER: crate::sync::Once = crate::sync::Once::new();
     READER.call_once(|| slean_olean_abi::reader::set_identity(reader_identity));
     let roots = roots
         .into_iter()

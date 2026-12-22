@@ -14,10 +14,10 @@ use super::ext::{SharedSnapshot, SharedStep};
 use super::share::{SharedCmdSnapshot, SharedCommand};
 use super::{Input, State, Uncaught, error_value, get_lines, index, parse, pretty, run_input};
 use lean_obj::{Nat, Obj, Value};
+use slean_base::sync::{Arc, Mutex};
 use std::collections::VecDeque;
 use std::io::Write;
 use std::sync::mpsc;
-use std::sync::{Arc, Mutex};
 
 /// What wakes the loop: a request read (`""` at the end of the input), or a check finished.
 enum Event {

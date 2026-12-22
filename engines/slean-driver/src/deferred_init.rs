@@ -113,7 +113,7 @@ pub fn initialize() {
 /// that reads a deferred global on the initializing thread gets it as it stands.
 pub fn ensure_frontend() {
     static DONE: AtomicBool = AtomicBool::new(false);
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     thread_local! {
         static INITIALIZING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }

@@ -14,7 +14,7 @@ use crate::abi;
 use crate::frame::{Borrowed, Owned};
 use core::cell::UnsafeCell;
 use core::sync::atomic::{AtomicI32, Ordering};
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 #[cfg(unix)]
 type RawRecMutex = libc::pthread_mutex_t;

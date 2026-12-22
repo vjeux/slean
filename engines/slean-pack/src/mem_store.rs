@@ -8,10 +8,10 @@ use crate::lake_traces::{self, Record, Records};
 use crate::local_pack::{self, COMPACT_THRESHOLD, DEFAULT_MEM_BUDGET_BYTES};
 use crate::raw::Pack;
 use rustc_hash::FxHashMap as HashMap;
+use slean_base::sync::{Arc, Mutex, OnceLock};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
 
 static IN_MEMORY_MODE: AtomicBool = AtomicBool::new(false);
 static NEXT_MEM_GEN: AtomicU64 = AtomicU64::new(1);

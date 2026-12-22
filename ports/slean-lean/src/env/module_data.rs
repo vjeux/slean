@@ -3107,7 +3107,7 @@ pub fn ir_decl_hashes(entries: &LArray<Obj>) -> Option<std::sync::Arc<[u64]>> {
         usize,
         (slean_olean::archive::FileId, Option<std::sync::Arc<[u64]>>),
     >;
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<Cache>> = std::sync::OnceLock::new();
+    static CACHE: crate::sync::OnceLock<crate::sync::Mutex<Cache>> = crate::sync::OnceLock::new();
     let at = entries.as_obj().addr();
     let (path, id) = slean_olean::archive::ir_region_of(at)?;
     let cache = CACHE.get_or_init(Default::default);

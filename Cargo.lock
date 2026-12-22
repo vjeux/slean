@@ -1072,6 +1072,7 @@ dependencies = [
  "cxx-build",
  "lean-obj",
  "sha2",
+ "slean-base",
  "slean-rt-core",
  "windows-sys 0.61.2",
 ]
@@ -1206,6 +1207,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-base",
  "slean-cadical",
  "slean-init",
  "slean-ir",

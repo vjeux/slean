@@ -12,8 +12,8 @@
 use lean_obj::Obj;
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::init::system::file_path::FilePathApi;
+use slean_base::sync::{LazyLock, Mutex};
 use std::collections::{HashMap, HashSet};
-use std::sync::{LazyLock, Mutex};
 
 /// Whether `SLEAN_TUNE=precompile=clang` asks for Lake's precompilation with clang.
 pub fn clang_wanted() -> bool {

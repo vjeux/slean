@@ -845,9 +845,9 @@ fn tree_value<'a>(r: &mut Reader<'a>, strings: &Spans<'a>) -> Option<Tree<'a>> {
 /// `f` over `items`, an item each on the threads the process's budget lends (spec 010 FR58), the
 /// results in order (each item dropped on the thread that took it).
 fn par_map<T: Send, R: Send>(items: Vec<T>, f: impl Fn(T) -> R + Sync) -> Vec<R> {
-    let items: Vec<std::sync::Mutex<Option<T>>> = items
+    let items: Vec<slean_base::sync::Mutex<Option<T>>> = items
         .into_iter()
-        .map(|t| std::sync::Mutex::new(Some(t)))
+        .map(|t| slean_base::sync::Mutex::new(Some(t)))
         .collect();
     slean_base::concurrency::par_map(items.len(), |k| {
         f(items[k]
@@ -1175,8 +1175,8 @@ type HeldCell = Option<std::sync::Arc<Section>>;
 
 /// The `Ilean` sections read so far, by pack path, with the stamp of the file they were read from
 /// (read by a build's every job: Lake asks about each module's `.ilean` six times).
-static HELD: std::sync::RwLock<Option<HashMap<std::path::PathBuf, (Stamp, HeldCell)>>> =
-    std::sync::RwLock::new(None);
+static HELD: slean_base::sync::RwLock<Option<HashMap<std::path::PathBuf, (Stamp, HeldCell)>>> =
+    slean_base::sync::RwLock::new(None);
 
 /// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
 const MAPPED_SECTION_MIN: usize = 32 << 20;
@@ -1200,7 +1200,7 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
         return c;
     }
     // One reader at a time: a build's jobs ask for a package pack's at once.
-    static LOADING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static LOADING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     let _one = LOADING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(c) = cached() {
         return c;

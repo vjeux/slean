@@ -83,14 +83,14 @@ const NATIVE_IMPORTS_VAR: &str = "SLEAN_INTERNAL_NATIVE_IMPORTS";
 
 /// The modules each file [`is_native_import`] read names, read once a process: Lake names a file
 /// after its contents and never writes other contents to it (`write_native_imports`).
-static NATIVE_IMPORTS: std::sync::LazyLock<
-    std::sync::Mutex<
+static NATIVE_IMPORTS: crate::sync::LazyLock<
+    crate::sync::Mutex<
         std::collections::HashMap<
             std::path::PathBuf,
             std::sync::Arc<std::collections::HashSet<String>>,
         >,
     >,
-> = std::sync::LazyLock::new(Default::default);
+> = crate::sync::LazyLock::new(Default::default);
 
 fn native_imports_of(
     file: std::path::PathBuf,
@@ -708,8 +708,8 @@ impl Idle {
     }
 }
 
-static IDLE: std::sync::LazyLock<std::sync::RwLock<Idle>> =
-    std::sync::LazyLock::new(Default::default);
+static IDLE: crate::sync::LazyLock<crate::sync::RwLock<Idle>> =
+    crate::sync::LazyLock::new(Default::default);
 
 /// The [`Idle`] key of the module at `mod_idx` of `env`'s header; `None` when its data is not
 /// persistent (a module data object that can be freed, whose address another may take).
@@ -751,7 +751,7 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
     fn lock(
-        m: &std::sync::Mutex<std::collections::BTreeSet<String>>,
+        m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
     ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -776,7 +776,7 @@ fn note_module_inits(module: &Name, init_runtime: bool) -> bool {
 /// (FR30: another closure's are at their initial state in an import, scoped ones included), and
 /// `interpretedModInits`, the record of the modules whose initializers ran.
 fn exempt_scoped_registries() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ONCE: crate::sync::Once = crate::sync::Once::new();
     ONCE.call_once(|| {
         use crate::lean_globals::lean as g;
         for cell in [
@@ -840,7 +840,7 @@ fn run_init_attr_for_mod_inits(
         return Ok(Ran::Something);
     }
     fn lock(
-        m: &std::sync::Mutex<std::collections::BTreeSet<String>>,
+        m: &crate::sync::Mutex<std::collections::BTreeSet<String>>,
     ) -> std::sync::MutexGuard<'_, std::collections::BTreeSet<String>> {
         m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -923,7 +923,7 @@ fn run_init_attr_for_mod_inits(
 /// sets, written by Mathlib's `declare_aesop_rule_sets`), which no environment scopes.
 /// Per session (spec 044 FR5): a session's import runs its modules' initializers itself.
 static INITIALIZED: lean_obj::session::SessionLocal<
-    std::sync::Mutex<std::collections::BTreeSet<String>>,
+    crate::sync::Mutex<std::collections::BTreeSet<String>>,
 > = lean_obj::session::SessionLocal::new();
 
 /// The toolchain's own libraries: their modules' initializers are taken as every process's (their
@@ -985,14 +985,14 @@ pub fn foreign_inits_of(env: &LeanEnvironment) -> Option<String> {
 /// ([`run_init_attr_for_mod`]), by their names: their runtime declarations' initializers wait for an
 /// import at compile time.
 static RUNTIME_ONLY: lean_obj::session::SessionLocal<
-    std::sync::Mutex<std::collections::BTreeSet<String>>,
+    crate::sync::Mutex<std::collections::BTreeSet<String>>,
 > = lean_obj::session::SessionLocal::new();
 
 /// The `[init]` declarations [`run_init_attr_for_mod`] ran in this process, by their names: an
 /// import that took a module for its runtime only ran some of them, and a later import of the module
 /// runs the others.
 static INITS_RUN: lean_obj::session::SessionLocal<
-    std::sync::Mutex<std::collections::BTreeSet<String>>,
+    crate::sync::Mutex<std::collections::BTreeSet<String>>,
 > = lean_obj::session::SessionLocal::new();
 
 /// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`

@@ -16,7 +16,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
-use std::sync::{Arc, Mutex};
+use slean_base::sync::{Arc, Mutex};
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -482,8 +482,8 @@ fn archived_lib_job(
 /// which is never loaded: a module's library one of whose imports' libraries it was linked without
 /// ([`module_rec_build_dynlib`]), a library's shared library some module of which imports an
 /// archive's module ([`crate::build::library::lean_lib_rec_build_shared`]). By path.
-static NEEDS_ARCHIVED: std::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
-    std::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
+static NEEDS_ARCHIVED: slean_base::sync::LazyLock<Mutex<std::collections::HashSet<String>>> =
+    slean_base::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
 
 /// spec 031 FR18: notes that the library at `file`, built from local sources, needs native code of
 /// a package whose build directory came from a downloaded archive ([`archived_lib`]).

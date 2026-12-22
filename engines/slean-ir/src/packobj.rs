@@ -27,7 +27,7 @@ pub struct PackSrc {
     key: usize,
     /// spec 047 FR1: the constant rows by their names' hashes, for a pack without an INDEX (a
     /// module pack), made once a declaration's facts are asked for.
-    const_hashes: std::sync::OnceLock<crate::code::FxMap<u64, Vec<u32>>>,
+    const_hashes: slean_base::sync::OnceLock<crate::code::FxMap<u64, Vec<u32>>>,
 }
 
 /// A mapped pack file, as the pack's bytes.

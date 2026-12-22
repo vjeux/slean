@@ -301,9 +301,9 @@ impl RowOrder {
 /// rows under the new ids.
 pub fn sections_renumbered<T: Terms + Sync>(t: &T, o: &RowOrder) -> Vec<Section> {
     use slean_base::concurrency::par_map;
+    use slean_base::sync::Mutex;
     use slean_term::{Cold, ExprKind};
     use std::convert::Infallible as Never;
-    use std::sync::Mutex;
     const CHUNK: usize = 1 << 16;
     let r = o.renumbering();
     // `f` of each row of `order`, in chunks on threads, joined in order.

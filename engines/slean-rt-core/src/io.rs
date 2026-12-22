@@ -1290,7 +1290,7 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
 /// first: background work that must finish before the process ends (slean-meta's library-search
 /// index saves, spec 027 FR7). Lean's shell ends with `IO.Process.exit`, so a dedicated task is
 /// otherwise cut off with the process.
-static EXIT_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new());
+static EXIT_HOOKS: slean_base::sync::Mutex<Vec<fn()>> = slean_base::sync::Mutex::new(Vec::new());
 
 /// Runs `f` before the process exits through `IO.Process.exit` (not `IO.Process.forceExit`).
 pub fn at_exit(f: fn()) {
@@ -1397,7 +1397,7 @@ pub(crate) fn fmt_g3(x: f64) -> String {
 /// The tool a multi-call binary runs as (`lake`, `leanchecker`, … as the name of the link in
 /// `bin/` it was started through): `IO.appPath` is then the executable's directory joined with
 /// that name, the path the tool's own executable has in Lean's toolchain (spec 004 FR26).
-static APP_NAME: std::sync::OnceLock<std::ffi::OsString> = std::sync::OnceLock::new();
+static APP_NAME: slean_base::sync::OnceLock<std::ffi::OsString> = slean_base::sync::OnceLock::new();
 
 /// Sets the tool this process runs as, for `IO.appPath` (see [`APP_NAME`]); the first call wins.
 pub fn set_app_name(name: &std::ffi::OsStr) {
@@ -1528,7 +1528,8 @@ pub struct VirtualFile {
 /// `need_size` false when only its existence matters (its size is then 0).
 pub type VirtualFileHook = fn(path: &[u8], need_size: bool) -> Option<VirtualFile>;
 
-static VIRTUAL_FILE_HOOK: std::sync::OnceLock<VirtualFileHook> = std::sync::OnceLock::new();
+static VIRTUAL_FILE_HOOK: slean_base::sync::OnceLock<VirtualFileHook> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook [`lean_io_realpath`] and `IO.FS.metadata` ask about a path the file system
 /// lacks (slean-env's store-held module parts; set once at startup).

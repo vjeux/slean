@@ -20,10 +20,10 @@ use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, PosRaw};
 use lean_types::prelude::*;
 use serde_json::{Value as Json, json};
+use slean_base::sync::{Arc, Mutex, OnceLock};
 use slean_snapshot::batch::header_key;
 use std::io::{BufRead, Write};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]

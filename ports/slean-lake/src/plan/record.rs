@@ -5,10 +5,10 @@ use super::{Command, Plan, Stamp};
 use rustc_hash::FxHashMap;
 use slean_base::observe::{self, Event};
 use slean_base::plan_file::{RACY_SECS, racy};
+use slean_base::sync::{Mutex, OnceLock};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 /// The file observations' shards (by the path's hash): Lake's threads observe tens of thousands
 /// of files at once.

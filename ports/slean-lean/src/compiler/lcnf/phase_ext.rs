@@ -191,7 +191,7 @@ fn find_entry_native<T: Value>(
                 }
             };
             let stale = IMPORTED.with_fresh(|c| {
-                static IDLE: std::sync::Once = std::sync::Once::new();
+                static IDLE: crate::sync::Once = crate::sync::Once::new();
                 IDLE.call_once(|| slean_rt::task::on_worker_idle(release_imported_cache));
                 let mut c = c.borrow_mut();
                 let stale = c

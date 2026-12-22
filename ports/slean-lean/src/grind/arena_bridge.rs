@@ -285,7 +285,7 @@ extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
 }
 
 fn ensure_cleanup_registered() {
-    static IDLE: std::sync::Once = std::sync::Once::new();
+    static IDLE: crate::sync::Once = crate::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release));
     if let Ok(false) = AT_THREAD_END.try_with(|c| c.replace(true)) {
         slean_rt::init::register_thread_finalizer(release_at_thread_end, std::ptr::null_mut());

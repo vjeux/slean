@@ -34,10 +34,10 @@ use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::declaration::{Declaration, DeclarationView, DefinitionSafety};
 use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Arc, Condvar, Mutex, OnceLock};
 use slean_leanobj::abi::{add_heartbeats, heartbeats, set_heartbeats};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
-use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
 /// The cap on speculation workers: `SLEAN_TUNE=par-kernel-workers=N` (0: none, no speculation),
 /// else [`default_workers`].

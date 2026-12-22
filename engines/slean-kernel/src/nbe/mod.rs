@@ -236,7 +236,7 @@ const MIN_SESSION_VALUES: usize = 1 << 14;
 
 /// `SLEAN_TUNE=nbe-session-log2`: a session of 2^k values for every worker, for experiments.
 fn tuned_session() -> Option<usize> {
-    static S: std::sync::OnceLock<Option<usize>> = std::sync::OnceLock::new();
+    static S: slean_base::sync::OnceLock<Option<usize>> = slean_base::sync::OnceLock::new();
     *S.get_or_init(|| slean_base::tune::<u32>("nbe-session-log2").map(|k| 1usize << k.min(30)))
 }
 

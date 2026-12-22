@@ -13,8 +13,8 @@
 //! up to 9 GiB a worker on the CFSG closure) a few at a time, rather than all at once past the
 //! machine's memory.
 
+use slean_base::sync::{Mutex, MutexGuard};
 use std::collections::BTreeSet;
-use std::sync::{Mutex, MutexGuard};
 
 /// The bytes from which a worker is heavy at the least (a Mathlib check's workers stay under
 /// 200 MiB).

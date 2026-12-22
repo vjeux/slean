@@ -118,7 +118,7 @@ enum Decision {
     Packages(Vec<String>, String),
 }
 
-static DECIDED: std::sync::Mutex<Decision> = std::sync::Mutex::new(Decision::None);
+static DECIDED: slean_base::sync::Mutex<Decision> = slean_base::sync::Mutex::new(Decision::None);
 static DECIDED_CV: std::sync::Condvar = std::sync::Condvar::new();
 
 /// The prefetch's decision given ([`prefetch_installs`]).
@@ -265,14 +265,14 @@ fn record_check(ws: &Path, toolchain: &str, reached: bool) {
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The prefetch [`prefetch`] started, until [`join_prefetch`] waits for it.
-static PREFETCH: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
-    std::sync::Mutex::new(None);
+static PREFETCH: slean_base::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
+    slean_base::sync::Mutex::new(None);
 
 /// spec 035 FR21: the install the prefetch prepared (the entry's object digest, and what it
 /// staged), until [`fill_from`] commits it or the build ends without it (dropped: its staging
 /// removed).
-static STAGED: std::sync::Mutex<Option<(String, slean_pack::cdn::install::Staged)>> =
-    std::sync::Mutex::new(None);
+static STAGED: slean_base::sync::Mutex<Option<(String, slean_pack::cdn::install::Staged)>> =
+    slean_base::sync::Mutex::new(None);
 
 /// spec 035 FR21: from the start of a `lake build` in `dir`, the channel's assets for the revisions
 /// its manifest pins are fetched in the background, verified into the cache, and their install

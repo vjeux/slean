@@ -10,8 +10,8 @@ use core::cell::{Cell, UnsafeCell};
 use core::ffi::c_void;
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
+use slean_base::sync::{Condvar, Mutex, MutexGuard};
 use std::collections::VecDeque;
-use std::sync::{Condvar, Mutex, MutexGuard};
 
 /// See `Task.Priority.max`.
 const LEAN_MAX_PRIO: u32 = 8;
@@ -1351,14 +1351,14 @@ pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
 /// as it goes idle, before it collects its heap, and by `collect_all`. A long-lived process (the
 /// language server's file worker) otherwise kept, in every idle worker, the environment of the
 /// document version that worker last elaborated, after an edit replaced it.
-static IDLE_HOOKS: [std::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
-    [const { std::sync::OnceLock::new() }; MAX_IDLE_HOOKS];
+static IDLE_HOOKS: [slean_base::sync::OnceLock<fn()>; MAX_IDLE_HOOKS] =
+    [const { slean_base::sync::OnceLock::new() }; MAX_IDLE_HOOKS];
 
 /// The idle hooks a process can register ([`on_worker_idle`]; a dozen today).
 const MAX_IDLE_HOOKS: usize = 64;
 
 /// Serializes [`on_worker_idle`]'s registrations, which fill [`IDLE_HOOKS`] in order.
-static IDLE_HOOKS_ADDED: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static IDLE_HOOKS_ADDED: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
 /// function registered twice runs once.

@@ -15,11 +15,11 @@
 //! code [`Session::run`] returns.
 
 use crate::lean::*;
+use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 /// spec 044 FR2: the bit of a reference cell's `m_other` that marks a global cell. A cell's header
 /// is otherwise `m_other = 0` (`lean_st_mk_ref`), and nothing reads a cell's `m_other`.

@@ -19,11 +19,11 @@
 //! turn. Anything not known fails closed: the module is elaborated as Lake elaborates it.
 //! `SLEAN_LOG=incr` says what was decided and why; `SLEAN_OFF=xfile-cutoff` turns it off.
 
+use slean_base::sync::{Arc, Mutex, OnceLock};
 use slean_lean::reuse::cross::{self, ExportDigest};
 use slean_lean::reuse::fast::Changed;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
 
 /// A module's outputs (the `outputs` of its trace), as JSON text.
 type Outputs = Option<Arc<str>>;

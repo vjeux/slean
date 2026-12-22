@@ -200,7 +200,9 @@ pub fn external_class<T: External>() -> *mut lean_external_class {
 }
 
 /// `External::class` with the class registered on first use in `cell` (a static of the type's).
-pub fn class_once<T: External>(cell: &std::sync::OnceLock<usize>) -> *mut lean_external_class {
+pub fn class_once<T: External>(
+    cell: &slean_base::sync::OnceLock<usize>,
+) -> *mut lean_external_class {
     *cell.get_or_init(|| external_class::<T>() as usize) as *mut lean_external_class
 }
 

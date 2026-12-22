@@ -2,11 +2,11 @@
 //! 2.0; authors Leonardo de Moura, Mac Malone): `Lean.Dynlib.load`, `get?` and
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 
+use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 #[cfg(unix)]
 use std::ffi::c_int;
 use std::ffi::{CStr, c_char, c_void};
-use std::sync::OnceLock;
 
 #[cfg(unix)]
 unsafe extern "C" {

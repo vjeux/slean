@@ -131,7 +131,7 @@ pub mod impl_entries {
     use lean_types::{Prod, ProdApi};
 
     fn closed<T: Value>(
-        cell: &'static std::sync::OnceLock<lean_obj::Shared<T>>,
+        cell: &'static crate::sync::OnceLock<lean_obj::Shared<T>>,
         init: impl FnOnce() -> T,
     ) -> T {
         cell.get_or_init(|| lean_obj::Shared::new(init()))
@@ -154,7 +154,7 @@ pub mod impl_entries {
         module = "Lean.Util.ReplaceLevel"
     )]
     pub fn not_an_expr() -> Obj {
-        static CELL: std::sync::OnceLock<lean_obj::Shared<Obj>> = std::sync::OnceLock::new();
+        static CELL: crate::sync::OnceLock<lean_obj::Shared<Obj>> = crate::sync::OnceLock::new();
         closed(&CELL, || {
             Prod::<Obj, Obj>::new(Obj::boxed(0), Obj::boxed(0)).into_obj()
         })
@@ -166,7 +166,7 @@ pub mod impl_entries {
         module = "Lean.Util.ReplaceLevel"
     )]
     pub fn init_cache() -> State {
-        static CELL: std::sync::OnceLock<lean_obj::Shared<State>> = std::sync::OnceLock::new();
+        static CELL: crate::sync::OnceLock<lean_obj::Shared<State>> = crate::sync::OnceLock::new();
         closed(&CELL, || {
             let key = Expr::from_obj(not_an_expr());
             let dummy = crate::data::vocab::expr::mk_const(

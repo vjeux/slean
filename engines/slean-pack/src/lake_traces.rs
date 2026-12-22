@@ -20,10 +20,10 @@
 
 use crate::format::{Codec, SectionKind};
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN, MAGIC as PACK_MAGIC, REVISION, SECTION_ALIGN};
+use slean_base::sync::{Arc, Mutex};
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// The section's first bytes (its layout's version in the last).
 pub const MAGIC: [u8; 8] = *b"SLNTRCS1";

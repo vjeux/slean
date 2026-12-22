@@ -1364,7 +1364,7 @@ fn lean_config_trivial(info: &Info) -> Tokens {
         #dflt
         impl #rt::LeanConfig for #rust {
             fn config_desc() -> &'static #rt::ConfigDesc {
-                static DESC: std::sync::OnceLock<#rt::ConfigDesc> = std::sync::OnceLock::new();
+                static DESC: #rt::OnceLock<#rt::ConfigDesc> = #rt::OnceLock::new();
                 DESC.get_or_init(|| #rt::ConfigDesc {
                     name: #name,
                     fields: <#pty as #rt::LeanConfig>::config_desc().fields,

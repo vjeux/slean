@@ -243,7 +243,7 @@ pub(crate) fn note_start(
 /// The module the bound session elaborates (`runFrontend`'s main module, [`set_importer`]),
 /// named at the end of env-loader's lines about its import (`SLEAN_LOG=env-loader`): a build's
 /// log then says which module took, extended or declined which base.
-static IMPORTER: lean_obj::session::SessionLocal<std::sync::Mutex<String>> =
+static IMPORTER: lean_obj::session::SessionLocal<crate::sync::Mutex<String>> =
     lean_obj::session::SessionLocal::new();
 
 /// The bound session elaborates `module` ([`IMPORTER`]).
@@ -274,9 +274,9 @@ struct Pin {
     modules: std::sync::atomic::AtomicUsize,
     /// The module the import takes as a stub ([`set_prepare_stub`]): its name and its own
     /// imports (module, `public`, `all`, `meta`).
-    stub: std::sync::Mutex<Option<(String, Vec<(String, bool, bool, bool)>)>>,
+    stub: crate::sync::Mutex<Option<(String, Vec<(String, bool, bool, bool)>)>>,
     /// Where its import ended ([`note_start`]), for its base.
-    start: std::sync::Mutex<Option<Start>>,
+    start: crate::sync::Mutex<Option<Start>>,
 }
 
 static PIN: lean_obj::session::SessionLocal<Pin> = lean_obj::session::SessionLocal::new();
@@ -373,7 +373,7 @@ pub fn release_pin(p: &Prefix) {
 struct Lazy {
     registries: Registries,
     inherited: HashSet<usize>,
-    facts: std::sync::OnceLock<Result<Vec<usize>, String>>,
+    facts: crate::sync::OnceLock<Result<Vec<usize>, String>>,
 }
 
 /// The clock of [`Base::used`].
@@ -383,7 +383,7 @@ fn tick() -> u64 {
     TICK.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
-static BASES: std::sync::Mutex<Vec<Base>> = std::sync::Mutex::new(Vec::new());
+static BASES: crate::sync::Mutex<Vec<Base>> = crate::sync::Mutex::new(Vec::new());
 
 /// FR17: how many bases a process keeps unless told: none. A cold build's sessions each import
 /// another header, so a whole base is almost never taken, and the prefixes extended and the bases
@@ -404,8 +404,8 @@ pub fn keep_bases(n: usize) {
 static REPEATED_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// How many sessions of the process made each import, by key, while [`REPEATED_ONLY`].
-static SEEN: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<u64, u32>>> =
-    std::sync::LazyLock::new(Default::default);
+static SEEN: crate::sync::LazyLock<crate::sync::Mutex<std::collections::HashMap<u64, u32>>> =
+    crate::sync::LazyLock::new(Default::default);
 
 /// FR17: the process keeps `n` bases, each an import that at least two of its sessions made: the
 /// second session making an import offers it, and the later ones take it. For Lake building a
@@ -614,7 +614,7 @@ struct Walk {
 /// arguments are the interpreter's context: the environment and options it runs on and the
 /// declaration (slean-ir's `stub_closure`), which the Lean code it runs never receives. Set by the
 /// interpreter's crate ([`set_stub_test`]).
-static STUB_TEST: std::sync::OnceLock<fn(usize) -> bool> = std::sync::OnceLock::new();
+static STUB_TEST: crate::sync::OnceLock<fn(usize) -> bool> = crate::sync::OnceLock::new();
 
 /// The fixed arguments of an interpreter stub's closure that are its context ([`STUB_TEST`]).
 const STUB_CONTEXT: usize = 3;
@@ -851,7 +851,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
     let lazy = std::sync::Arc::new(Lazy {
         registries,
         inherited,
-        facts: std::sync::OnceLock::new(),
+        facts: crate::sync::OnceLock::new(),
     });
     bases.push(Base {
         key,
@@ -930,14 +930,14 @@ impl Drop for Making {
 /// An import a session is making ([`Making`]): whether it ended, and its waiters' wake-up.
 #[derive(Default)]
 struct InFlight {
-    done: std::sync::Mutex<bool>,
+    done: crate::sync::Mutex<bool>,
     woken: std::sync::Condvar,
 }
 
 /// The imports sessions are making now, by key ([`Making`]).
-static IN_FLIGHT: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<InFlight>>>,
-> = std::sync::LazyLock::new(Default::default);
+static IN_FLIGHT: crate::sync::LazyLock<
+    crate::sync::Mutex<std::collections::HashMap<u64, std::sync::Arc<InFlight>>>,
+> = crate::sync::LazyLock::new(Default::default);
 
 /// The longest a session waits for another session making the same import ([`take`]) before
 /// making it itself.

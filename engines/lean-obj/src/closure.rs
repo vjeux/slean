@@ -11,6 +11,7 @@
 
 use crate::monad::{AbiArgs, FromArgs, MonadHandle};
 use crate::obj::{Obj, Value};
+use slean_base::sync::OnceLock;
 use slean_rt::lean::{
     lean_alloc_closure, lean_alloc_external, lean_apply_1, lean_apply_2, lean_apply_3,
     lean_apply_4, lean_apply_m, lean_box, lean_closure_set, lean_ctor_get, lean_ctor_set,
@@ -18,7 +19,6 @@ use slean_rt::lean::{
     lean_register_external_class, lean_unbox,
 };
 use std::ffi::c_void;
-use std::sync::OnceLock;
 
 /// A Lean closure value: a function, or a monadic action awaiting its context arguments.
 #[repr(transparent)]

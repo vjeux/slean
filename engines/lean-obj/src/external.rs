@@ -19,6 +19,7 @@
 //!   without one cannot be compacted, as any external.
 
 use crate::obj::Obj;
+use slean_base::sync::{Mutex, PoisonError};
 use slean_rt::lean::{
     LeanExternal, lean_alloc_external, lean_apply_1, lean_dec, lean_external_class,
     lean_get_external_class, lean_get_external_data, lean_inc, lean_is_scalar, lean_object,
@@ -27,7 +28,6 @@ use slean_rt::lean::{
 use std::any::TypeId;
 use std::ffi::c_void;
 use std::marker::PhantomData;
-use std::sync::{Mutex, PoisonError};
 
 /// A Rust value an external object can own (see the module documentation for the bounds).
 pub trait ExternalValue: Send + Sync + 'static {

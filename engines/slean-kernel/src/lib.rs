@@ -264,7 +264,7 @@ pub struct CheckReport {
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
 pub fn trace_delta() -> bool {
-    static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static T: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *T.get_or_init(|| slean_base::debug("trace-delta"))
 }
 

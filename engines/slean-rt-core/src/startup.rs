@@ -409,11 +409,12 @@ impl WinGetopt {
 }
 
 /// How long `initialize_impl` took in this process (the `initialization` line of `--profile`).
-static INIT_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
+static INIT_TIME: slean_base::sync::OnceLock<std::time::Duration> =
+    slean_base::sync::OnceLock::new();
 
 /// spec 031 FR85: what [`init_runtime`] initializes the packages with in place of every module's
 /// initializer ([`set_initializer`]).
-static INITIALIZER: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+static INITIALIZER: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
 
 /// spec 031 FR85: makes [`init_runtime`] initialize the packages with `init` (which defers some
 /// modules' initializers: the language server's watchdog defers Lean's frontend until it is first
@@ -575,7 +576,7 @@ unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
         let init_time = INIT_TIME.get().copied().unwrap_or_default();
         // The C library's option parser is the process's: shells running at once (sessions, spec
         // 044 FR1) parse one at a time.
-        static PARSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        static PARSING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
         let parsing = PARSING.lock().unwrap_or_else(|e| e.into_inner());
         let mut shell_opts = lean_shell_options_mk(lean_box(0));
         // the language server or one of its file workers: long-lived (`init::batch_elaboration`)

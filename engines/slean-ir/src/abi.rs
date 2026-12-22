@@ -10,9 +10,9 @@
 
 #![allow(non_camel_case_types, clippy::missing_safety_doc)]
 
+use slean_base::sync::OnceLock;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 /// `lean_object`: the header of every heap object.
 #[repr(C)]
@@ -276,7 +276,7 @@ fn cxx_fns() -> (
     Option<SetHeartbeats>,
     Option<RegisterThreadFinalizer>,
 ) {
-    static F: std::sync::OnceLock<(usize, usize, usize)> = std::sync::OnceLock::new();
+    static F: slean_base::sync::OnceLock<(usize, usize, usize)> = slean_base::sync::OnceLock::new();
     let &(g, s, r) = F.get_or_init(|| {
         // `uint64_t` is `unsigned long` (`m`) on Linux, `unsigned long long` (`y`) on macOS and
         // Windows (LLP64, spec 035 FR7, FR11).
@@ -410,9 +410,10 @@ pub fn open_library(path: &Path) -> Result<(), String> {
 
 /// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own
 /// (FxHash: SipHash on every symbol lookup cost more than the map's work, spec 015 FR34).
-fn registered_symbols() -> &'static std::sync::RwLock<crate::code::FxMap<String, usize>> {
-    static S: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<String, usize>>> =
-        std::sync::OnceLock::new();
+fn registered_symbols() -> &'static slean_base::sync::RwLock<crate::code::FxMap<String, usize>> {
+    static S: slean_base::sync::OnceLock<
+        slean_base::sync::RwLock<crate::code::FxMap<String, usize>>,
+    > = slean_base::sync::OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -536,8 +537,8 @@ pub fn package_symbols(p: &str) -> (Vec<String>, Vec<String>) {
 }
 
 /// The packages [`reveal_package`] revealed, as [`package_symbols`].
-static REVEALED: std::sync::RwLock<Vec<(Vec<String>, Vec<String>)>> =
-    std::sync::RwLock::new(Vec::new());
+static REVEALED: slean_base::sync::RwLock<Vec<(Vec<String>, Vec<String>)>> =
+    slean_base::sync::RwLock::new(Vec::new());
 
 /// spec 035 FR10: package `p`'s compiled code is visible to [`lookup_symbol`] again, whatever
 /// [`hide_symbols`] hid: the program loaded slean's own library under the package's name (Lake
@@ -611,9 +612,9 @@ fn open_global(path: &Path) -> Result<*mut c_void, String> {
 /// ([`lookup_native`]), by canonical path: the libraries slean-ir opened (sealed ahead-of-time
 /// libraries and shims, the toolchain's runtime library) and those the user named (`--plugin`,
 /// `--load-dynlib`, `Lean.loadDynlib`).
-fn native_objects() -> &'static std::sync::RwLock<crate::code::FxSet<PathBuf>> {
-    static S: std::sync::OnceLock<std::sync::RwLock<crate::code::FxSet<PathBuf>>> =
-        std::sync::OnceLock::new();
+fn native_objects() -> &'static slean_base::sync::RwLock<crate::code::FxSet<PathBuf>> {
+    static S: slean_base::sync::OnceLock<slean_base::sync::RwLock<crate::code::FxSet<PathBuf>>> =
+        slean_base::sync::OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -665,8 +666,8 @@ pub fn retired_variable(name: &str, init: &str) -> *mut c_void {
 }
 
 /// The module initializers of ahead-of-time libraries that ran in this process, by address.
-static INITIALIZERS_RUN: std::sync::Mutex<std::collections::BTreeSet<usize>> =
-    std::sync::Mutex::new(std::collections::BTreeSet::new());
+static INITIALIZERS_RUN: slean_base::sync::Mutex<std::collections::BTreeSet<usize>> =
+    slean_base::sync::Mutex::new(std::collections::BTreeSet::new());
 
 /// Whether the module initializer at `p` is this process's to run; else its module counts as
 /// having no native one, and its `[init]` declarations are interpreted.
@@ -722,7 +723,8 @@ fn surely_not_native(name: &str) -> bool {
 
 /// Whether the executable's own symbol table surely lacks a symbol: slean-ir-capi's, over
 /// lean-obj's `dynsym` (spec 004 FR36: slean-ir does not depend on lean-obj or the Lean crate).
-static OWN_SYMBOLS_LACK: std::sync::OnceLock<fn(&str) -> bool> = std::sync::OnceLock::new();
+static OWN_SYMBOLS_LACK: slean_base::sync::OnceLock<fn(&str) -> bool> =
+    slean_base::sync::OnceLock::new();
 
 /// Registers [`OWN_SYMBOLS_LACK`] (slean-ir-capi's `install`).
 pub fn set_own_symbols_lack(lacks: fn(&str) -> bool) {
@@ -731,8 +733,8 @@ pub fn set_own_symbols_lack(lacks: fn(&str) -> bool) {
 
 /// spec 015 FR65: whether a native object's own symbol table ([`native_objects`], by its file)
 /// surely lacks a symbol: slean-ir-capi's, over lean-obj's `dynsym` (spec 004 FR36).
-static NATIVE_SYMBOLS_LACK: std::sync::OnceLock<fn(&Path, &str) -> bool> =
-    std::sync::OnceLock::new();
+static NATIVE_SYMBOLS_LACK: slean_base::sync::OnceLock<fn(&Path, &str) -> bool> =
+    slean_base::sync::OnceLock::new();
 
 /// Registers [`NATIVE_SYMBOLS_LACK`] (slean-ir-capi's `install`).
 pub fn set_native_symbols_lack(lacks: fn(&Path, &str) -> bool) {
@@ -753,7 +755,7 @@ fn natives_lack(name: &str) -> bool {
 
 /// [`surely_not_native`], given whether the executable's symbol table surely lacks `name`.
 fn surely_not_native_given(name: &str, own_lacks: impl FnOnce() -> bool) -> bool {
-    static OWN_IS_EXE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static OWN_IS_EXE: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *OWN_IS_EXE.get_or_init(|| in_executable(lookup_symbol as *const () as usize))
         && !LIBM_NATIVES.contains(&name)
         && !crate::probe::enabled()
@@ -786,7 +788,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     let file = match mapped_file(p as usize, false) {
         Some(file) => file,
         None => {
-            static EXE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+            static EXE: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
             let exe =
                 *EXE.get_or_init(|| object_of(lookup_symbol as *const c_void).map_or(0, |o| o.1));
             let Some((file, base)) = object_of(p) else {
@@ -801,7 +803,7 @@ pub fn lookup_native(name: &str) -> *mut c_void {
     // The object holding slean's own code is as trusted as the executable: under a thin launcher
     // (`bin/lean` a small program over `lib/lean/libleanshared.so`, slean's shared library), the
     // declarations' compiled code is that library's, not the executable's.
-    static OWN: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
+    static OWN: slean_base::sync::OnceLock<Option<PathBuf>> = slean_base::sync::OnceLock::new();
     if OWN
         .get_or_init(|| mapped_file(lookup_symbol as *const () as usize, false))
         .as_ref()
@@ -828,8 +830,8 @@ pub fn lookup_native(name: &str) -> *mut c_void {
 }
 
 /// The process's file mappings as `/proc/self/maps` last gave them ([`mapped_file`]).
-static MAPPINGS: std::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
-    std::sync::RwLock::new(Vec::new());
+static MAPPINGS: slean_base::sync::RwLock<Vec<(usize, usize, PathBuf)>> =
+    slean_base::sync::RwLock::new(Vec::new());
 
 /// The file mapped at `addr` (its zero-initialized data included), from `/proc/self/maps`, read
 /// again when `addr` is in no mapping read before (a library loaded since); `None` without
@@ -897,7 +899,8 @@ fn file_mappings(maps: &str) -> Vec<(usize, usize, PathBuf)> {
 /// symbols in slean's binary: 6% of `core/interpreter`'s cycles when every native lookup asked
 /// it). Where neither applies, always false, and `dladdr` decides.
 fn in_executable(addr: usize) -> bool {
-    static RANGES: std::sync::OnceLock<Vec<(usize, usize)>> = std::sync::OnceLock::new();
+    static RANGES: slean_base::sync::OnceLock<Vec<(usize, usize)>> =
+        slean_base::sync::OnceLock::new();
     RANGES
         .get_or_init(|| {
             auxv_executable_ranges()
@@ -1111,8 +1114,8 @@ fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
 }
 
 /// The handles of the libraries [`load_library`] loaded, in load order.
-fn loaded_libraries() -> &'static std::sync::RwLock<Vec<usize>> {
-    static L: std::sync::RwLock<Vec<usize>> = std::sync::RwLock::new(Vec::new());
+fn loaded_libraries() -> &'static slean_base::sync::RwLock<Vec<usize>> {
+    static L: slean_base::sync::RwLock<Vec<usize>> = slean_base::sync::RwLock::new(Vec::new());
     &L
 }
 
@@ -1227,7 +1230,8 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
 /// a slean process never loads (it would bring a second runtime). Read once per file.
 pub fn is_slean_library(path: &Path) -> bool {
     use object::read::{Object, ObjectSymbol};
-    static SEEN: std::sync::Mutex<Vec<(PathBuf, bool)>> = std::sync::Mutex::new(Vec::new());
+    static SEEN: slean_base::sync::Mutex<Vec<(PathBuf, bool)>> =
+        slean_base::sync::Mutex::new(Vec::new());
     let Ok(real) = std::fs::canonicalize(path) else {
         return false;
     };

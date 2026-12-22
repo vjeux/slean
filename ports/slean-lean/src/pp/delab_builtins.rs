@@ -3236,7 +3236,7 @@ fn unresolve_name_global_avoiding_locals_q(
 /// `SLEAN_DEBUG=pp-unresolve-check`: each answer of [`crate::pp::unresolve`] is checked against the one
 /// `MetaM` computes (a panic on a difference).
 fn unresolve_check() -> bool {
-    static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static CHECK: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *CHECK.get_or_init(|| slean_base::debug("pp-unresolve-check"))
 }
 

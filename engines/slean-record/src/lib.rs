@@ -11,9 +11,9 @@
 //! `SLEAN_LOG=record=<file>`), `SLEAN_DEBUG=record-frameless` prints writes made outside frames.
 
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Arc, Mutex};
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
 
 /// A 128-bit fingerprint (BLAKE3-128 for anything persisted or shared).
 pub type Fp = u128;
@@ -28,7 +28,7 @@ pub enum NamePart<'a> {
 /// number as a `u64`): the key every keyed read and write of a declaration uses.
 pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
     // The anonymous name's fingerprint, the root of every name's.
-    static ROOT: std::sync::OnceLock<Fp> = std::sync::OnceLock::new();
+    static ROOT: slean_base::sync::OnceLock<Fp> = slean_base::sync::OnceLock::new();
     let mut fp = *ROOT.get_or_init(|| fp_bytes(b"N\0"));
     let hints = hints_enabled();
     let mut text = String::new();
@@ -721,7 +721,8 @@ pub fn push_frame() {
 type TypedNoopCheck = fn(&mut Recording, usize, &lean_obj::Obj) -> usize;
 
 #[cfg(feature = "keyed")]
-static TYPED_NOOP_CHECK: std::sync::OnceLock<TypedNoopCheck> = std::sync::OnceLock::new();
+static TYPED_NOOP_CHECK: slean_base::sync::OnceLock<TypedNoopCheck> =
+    slean_base::sync::OnceLock::new();
 
 #[cfg(feature = "keyed")]
 pub(crate) fn set_typed_noop_check(f: TypedNoopCheck) {
@@ -835,7 +836,7 @@ fn ext_version(ext: Fp) -> Fp {
 
 /// A fingerprint no other process produces, for state changed outside any frame.
 fn frameless_fp(key: Fp) -> Fp {
-    static NONCE: std::sync::OnceLock<u128> = std::sync::OnceLock::new();
+    static NONCE: slean_base::sync::OnceLock<u128> = slean_base::sync::OnceLock::new();
     static COUNT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let nonce = *NONCE.get_or_init(|| {
         let t = std::time::SystemTime::now()
@@ -880,7 +881,7 @@ pub fn record_ext_frame(ext: Fp) {
 /// `SLEAN_TUNE=record-trace-ext=<extension name>` (with `SLEAN_DEBUG=record-names`): prints where each
 /// recorded whole read of that extension comes from, to find reads a key would make precise.
 fn trace_whole_read(ext: Fp) {
-    static TRACED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    static TRACED: slean_base::sync::OnceLock<Option<String>> = slean_base::sync::OnceLock::new();
     let Some(name) = TRACED.get_or_init(|| slean_base::tune::<String>("record-trace-ext")) else {
         return;
     };
@@ -1527,7 +1528,8 @@ impl<K: std::hash::Hash + Eq + Clone, O: Clone> ActionCache<K, O> {
 /// Where command recordings are logged (`SLEAN_LOG=record[=<file>]`, one JSON line per command),
 /// which also turns recording on; `None` (the default) makes the command hooks identities.
 fn record_log() -> Option<&'static slean_base::LogTarget> {
-    static LOG: std::sync::OnceLock<Option<slean_base::LogTarget>> = std::sync::OnceLock::new();
+    static LOG: slean_base::sync::OnceLock<Option<slean_base::LogTarget>> =
+        slean_base::sync::OnceLock::new();
     LOG.get_or_init(|| slean_base::log("record")).as_ref()
 }
 
@@ -1537,7 +1539,7 @@ static HINTS: PerSession<Option<FxHashMap<Fp, String>>> = PerSession::new();
 
 /// Whether names are kept for the log (`SLEAN_DEBUG=record-names`).
 pub fn hints_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("record-names"))
 }
 

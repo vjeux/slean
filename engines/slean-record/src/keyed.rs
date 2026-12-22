@@ -245,7 +245,7 @@ pub fn write_entry(ext: Fp, entry: &lean_obj::Obj) {
 /// states (`None` out of range): what the end-of-command no-op check compares.
 pub type StateFn = fn(env: &lean_obj::Obj, idx: usize) -> Option<lean_obj::Obj>;
 
-static STATE_FN: std::sync::OnceLock<StateFn> = std::sync::OnceLock::new();
+static STATE_FN: slean_base::sync::OnceLock<StateFn> = slean_base::sync::OnceLock::new();
 
 /// Registers the [`StateFn`] of [`write_state`] (once; later calls are ignored), and with it the
 /// end-of-command check of the states it keeps ([`drop_noop_states`]), so that binaries without

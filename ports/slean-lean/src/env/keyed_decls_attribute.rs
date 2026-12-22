@@ -135,8 +135,8 @@ pub fn add_builtin(
 /// table is read (`mkInitial`, its only reader): the table read is the one the insertions build
 /// one by one. Each entry keeps its reference alive, so the reference's address is never reused
 /// while it has entries waiting.
-static PENDING: std::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
-    std::sync::Mutex::new(Vec::new());
+static PENDING: crate::sync::Mutex<Vec<(lean_obj::Shared<Obj>, Vec<lean_obj::Shared<Entry>>)>> =
+    crate::sync::Mutex::new(Vec::new());
 
 /// Inserts the entries waiting for the table in `table_ref` (spec 017 FR24), in their order: the
 /// table taken out of the reference is copied by the first insertion only (the rest update the
@@ -607,7 +607,7 @@ static S_BUILTIN_PREFIX: LeanLazy<lean_obj::LString> =
 /// spec 011 FR31: the names of the scoped extensions [`init`] registered: their import is a fold of
 /// `insert`s from the builtin table (`finalizeImport` is `id`, `ofOLeanEntry` evaluates its
 /// entry's declaration), so an extended import continues it from the base's state.
-static KEYED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+static KEYED: crate::sync::Mutex<Vec<String>> = crate::sync::Mutex::new(Vec::new());
 
 /// spec 011 FR31: whether `name` is the scoped extension of a keyed declarations attribute.
 pub fn is_keyed(name: &str) -> bool {

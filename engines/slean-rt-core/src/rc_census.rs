@@ -8,8 +8,8 @@
 use crate::lean::lean_object;
 use core::cell::Cell;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use slean_base::sync::Mutex;
 use std::collections::HashMap;
-use std::sync::Mutex;
 
 static ON: AtomicBool = AtomicBool::new(false);
 
@@ -466,7 +466,7 @@ impl Symbols {
     /// The process's symbols, loaded once (a census reporting at each request names its sites
     /// from them).
     pub(crate) fn shared() -> &'static Symbols {
-        static S: std::sync::OnceLock<Symbols> = std::sync::OnceLock::new();
+        static S: slean_base::sync::OnceLock<Symbols> = slean_base::sync::OnceLock::new();
         S.get_or_init(Symbols::load)
     }
 

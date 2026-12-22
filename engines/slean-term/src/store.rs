@@ -9,8 +9,8 @@ use crate::node::*;
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
 use num_bigint::BigUint;
+use slean_base::sync::{Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard};
 
 pub(crate) const K_NAME: usize = 0;
 pub(crate) const K_STR: usize = 1;
@@ -251,7 +251,7 @@ pub(crate) struct Data {
     /// nodes, frozen and thawed as they are.
     pub(crate) colds: Chunked<Cold>,
     /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
-    pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    pub(crate) bulk_colds: slean_base::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
     /// Whether a bulk load keeps binders' names and infos ([`Store::bulk_exprs`]): without them
     /// no cold field is a binder's, which [`Data::freeze_colds`] then knows without reading the
     /// nodes.
@@ -270,7 +270,7 @@ pub(crate) struct Data {
     pub(crate) bulk_built: AtomicU32,
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
-    pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
+    pub(crate) bulk_leaves: slean_base::sync::Mutex<Vec<u32>>,
     /// spec 014 FR26: the expressions from this id on are kept in a file
     /// ([`Store::reserve_exprs_backing_from`]; `u32::MAX`: none), and the deferred index of the
     /// leaves ([`Store::freeze_deferring_expr_index`]) leaves theirs out: an overlay's equal leaf
@@ -542,7 +542,7 @@ pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
     /// [`Frozen::memo`], kept while the store is thawed: its ids stay what they were.
-    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
+    pub(crate) memo: slean_base::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 impl Default for Store {
@@ -558,7 +558,7 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
-            memo: std::sync::OnceLock::new(),
+            memo: slean_base::sync::OnceLock::new(),
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -904,7 +904,7 @@ impl Store {
             n,
             threads: threads.max(1),
             leaf_ids: built.then_some(ids),
-            leaves: std::sync::OnceLock::new(),
+            leaves: slean_base::sync::OnceLock::new(),
         });
         f
     }
@@ -1243,7 +1243,7 @@ pub struct Frozen {
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
     /// [`Frozen::memo`].
-    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
+    pub(crate) memo: slean_base::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -1254,7 +1254,7 @@ pub(crate) struct DeferredIndex {
     /// The leaves among them, when the bulk load's builders listed them.
     pub(crate) leaf_ids: Option<Vec<u32>>,
     /// The leaves among them (constants, sorts, bound variables, literals) by hash.
-    pub(crate) leaves: std::sync::OnceLock<HashTable<u32>>,
+    pub(crate) leaves: slean_base::sync::OnceLock<HashTable<u32>>,
 }
 
 /// The expressions of a [`Frozen`] store by id, read without synchronization
@@ -1356,7 +1356,7 @@ impl Frozen {
     /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
     /// it, as they keep every id: a value made of ids stays valid, but one that says what the
     /// store does not hold may be out of date once the thawed store interned more.
-    pub fn memo(&self) -> &std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>> {
+    pub fn memo(&self) -> &slean_base::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>> {
         &self.memo
     }
 

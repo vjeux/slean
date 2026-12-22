@@ -413,7 +413,7 @@ fn zip_tasks(
             let ry = lean_obj::LTask::<Obj>::cast_ref(other.get()).get().clone();
             return lean_obj::LTask::pure(f(rx, ry)).into_obj();
         }
-        let rx = std::sync::Mutex::new(Some(lean_obj::Shared::new(rx)));
+        let rx = slean_base::sync::Mutex::new(Some(lean_obj::Shared::new(rx)));
         let f = f.clone();
         let map = Closure::from_fn(1, move |args| {
             let rx = rx

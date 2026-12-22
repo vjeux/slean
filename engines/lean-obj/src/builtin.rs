@@ -10,7 +10,7 @@
 //! `rt::builtin::run`) is reached from the `init!` steps alone.
 
 use crate::Obj;
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 /// What an entry registers: the kind of the `_regBuiltin…` init entry it replaces.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]

@@ -43,13 +43,13 @@ use lean_types::prelude::*;
 /// A Lean object the stores' threads share: multi-threaded or persistent (lean-obj's `Shared`).
 type SharedObj = lean_obj::Shared<Obj>;
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::{Mutex, OnceLock};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
     BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, MDataId,
     NameId, NameView, Store, TermsMut,
 };
 use slean_term::{Frozen, Terms};
-use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
 /// The fast kernel's verdict on a declaration.
@@ -295,7 +295,7 @@ enum Decided {
 
 /// `SLEAN_DEBUG=recheck` (spec 014 FR81).
 fn recheck() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("recheck"))
 }
 
@@ -714,7 +714,7 @@ impl KvTable {
 /// Shared handle to a store's [`KvTable`] so Meta queries (`with_meta_checker` /
 /// `with_persistent_meta_checker`) can resolve loaded-constant metadata markers without
 /// holding a mutable borrow on [`Known`].
-type SharedKvTable = std::sync::Arc<std::sync::Mutex<KvTable>>;
+type SharedKvTable = std::sync::Arc<slean_base::sync::Mutex<KvTable>>;
 
 /// The bit of the markers of a check's own metadata objects ([`Dec::mdatas`]): the others are
 /// [`KvTable`]'s.

@@ -834,7 +834,7 @@ impl SynthHost for MetaCtx<'_> {
 
 /// Whether the questions are counted (printed at exit).
 fn stats_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *ON.get_or_init(|| slean_base::debug("synth-native-stats"))
 }
 
@@ -848,13 +848,13 @@ struct Counts {
     max_steps: u64,
 }
 
-static COUNTS: std::sync::Mutex<Option<Counts>> = std::sync::Mutex::new(None);
+static COUNTS: crate::sync::Mutex<Option<Counts>> = crate::sync::Mutex::new(None);
 
 fn with_counts(f: impl FnOnce(&mut Counts)) {
     if !stats_enabled() {
         return;
     }
-    static HOOKED: std::sync::Once = std::sync::Once::new();
+    static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
             let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());

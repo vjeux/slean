@@ -804,18 +804,18 @@ fn unpack_lake_files(
         slean_base::concurrency::acquire_for_work(slean_base::concurrency::budget() + 1, 0);
     let writers = permits.helpers().max(1);
     let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(writers * 64);
-    let rx = std::sync::Mutex::new(rx);
+    let rx = slean_base::sync::Mutex::new(rx);
     // A writer's first error; the writers keep taking jobs after one, so that the reader never
     // waits on a full queue.
-    let failed: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let failed: slean_base::sync::Mutex<Option<String>> = slean_base::sync::Mutex::new(None);
     let mut out = Unpacked {
         modules: 0,
         files: vec![0; targets.len()],
         records: crate::lake_traces::Records::new(),
         ileans: Vec::new(),
     };
-    let ileans: std::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
-        std::sync::Mutex::new(Vec::new());
+    let ileans: slean_base::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
+        slean_base::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
         for _ in 0..writers {
             s.spawn(|| {

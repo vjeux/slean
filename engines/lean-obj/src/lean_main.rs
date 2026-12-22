@@ -7,9 +7,9 @@
 //! 1).
 
 use crate::obj::{Obj, Value};
+use slean_base::sync::OnceLock;
 use slean_rt::lean::lean_object;
 use std::ffi::{CString, c_char, c_int};
-use std::sync::OnceLock;
 
 unsafe extern "C-unwind" {
     fn lean_setup_args(argc: c_int, argv: *mut *mut c_char) -> *mut *mut c_char;

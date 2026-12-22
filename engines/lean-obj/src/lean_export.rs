@@ -11,7 +11,7 @@
 //! ([`crate::ffi::Global::get`]).
 
 #[cfg(windows)]
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 /// One port's Rust entry.
 #[derive(Clone, Copy, Debug)]
@@ -179,8 +179,8 @@ type FxMap<K, V> =
 
 /// The binary's constants (spec 002 FR5) by Lean module, indexed once from the section.
 fn constants_by_module() -> &'static FxMap<&'static str, Vec<&'static GlobalPort>> {
-    static BY_MODULE: std::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
-        std::sync::OnceLock::new();
+    static BY_MODULE: slean_base::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
+        slean_base::sync::OnceLock::new();
     BY_MODULE.get_or_init(|| {
         let globals: Vec<&'static GlobalPort> = entries().iter().filter_map(|e| e.global).collect();
         let mut m: FxMap<&'static str, Vec<&'static GlobalPort>> =
@@ -205,7 +205,8 @@ pub fn store_module_constants(module: &str, scheduled: &[&str]) {
 
 /// The forcer of the constant whose C global is at `addr`, if a `#[lean_export]` defines it.
 pub(crate) fn forcer_at(addr: usize) -> Option<fn()> {
-    static BY_ADDR: std::sync::OnceLock<FxMap<usize, fn()>> = std::sync::OnceLock::new();
+    static BY_ADDR: slean_base::sync::OnceLock<FxMap<usize, fn()>> =
+        slean_base::sync::OnceLock::new();
     BY_ADDR
         .get_or_init(|| {
             let globals = entries().iter().filter_map(|e| e.global);

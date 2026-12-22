@@ -154,8 +154,8 @@ pub(crate) fn run_session<R: Send + 'static>(
 /// (`"retire": true`), declines the requests it reads after it and ends once its input ends.
 /// Returns the exit code.
 fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once: usize) -> i32 {
+    use slean_base::sync::{Arc, Condvar, Mutex};
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Condvar, Mutex};
     let (Ok(input), Ok(out)) = (input.try_clone(), out.try_clone()) else {
         return 1;
     };
@@ -448,7 +448,8 @@ fn status_kib(field: &str) -> Option<u64> {
 /// freed where its last task ends, inside the task manager's lock, which freeing a module's whole
 /// environment there would hold up for every task of the process.
 fn forget_freed_session(id: u64) {
-    static FORGET: std::sync::OnceLock<std::sync::mpsc::Sender<u64>> = std::sync::OnceLock::new();
+    static FORGET: slean_base::sync::OnceLock<std::sync::mpsc::Sender<u64>> =
+        slean_base::sync::OnceLock::new();
     let tx = FORGET.get_or_init(|| {
         let (tx, rx) = std::sync::mpsc::channel::<u64>();
         let _ = std::thread::Builder::new()

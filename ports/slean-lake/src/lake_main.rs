@@ -34,7 +34,8 @@ lean_obj::import! {
 
 /// spec 044 DEC-8: `(prepare, init_lean, freeze)` lifecycle hooks installed by `slean-driver` so
 /// `lake build` runs module compilations directly as in-process sessions inside `lake`.
-static IN_PROCESS_HOOKS: std::sync::OnceLock<(fn(), fn(), fn())> = std::sync::OnceLock::new();
+static IN_PROCESS_HOOKS: slean_base::sync::OnceLock<(fn(), fn(), fn())> =
+    slean_base::sync::OnceLock::new();
 static IN_PROCESS_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Registers the in-process session lifecycle hooks (`prepare` before builtin init, `init_lean` to
@@ -152,7 +153,7 @@ static DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 fn ensure_frontend_core(log_lakefile: bool) {
     use std::sync::atomic::Ordering;
     static DONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     thread_local! {
         static INITIALIZING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     }

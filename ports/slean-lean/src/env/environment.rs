@@ -109,7 +109,7 @@ pub(crate) fn sink_ext_key(ext: &EnvExtension<Obj>, key: &Name) {
 /// `getModuleEntries`, which records them), by recording key (the fingerprint of the
 /// extension's name, the declaration that registers it: the same extension in every session,
 /// whatever index a session gives it).
-static LOCAL_ONLY: std::sync::RwLock<rustc_hash::FxHashSet<Fp>> = std::sync::RwLock::new(
+static LOCAL_ONLY: crate::sync::RwLock<rustc_hash::FxHashSet<Fp>> = crate::sync::RwLock::new(
     rustc_hash::FxHashSet::with_hasher(rustc_hash::FxBuildHasher),
 );
 
@@ -211,7 +211,7 @@ thread_local! {
     static ENTRY_WRITE: Cell<Option<Fp>> = const { Cell::new(None) };
 }
 
-static STATE_FN: std::sync::Once = std::sync::Once::new();
+static STATE_FN: crate::sync::Once = crate::sync::Once::new();
 
 /// Records a write of `ext`'s state: with the state before the write when the environment keeps
 /// it, so that a command's net no-op writes (a scope pushed and popped) are told at its end.
@@ -2737,7 +2737,7 @@ thread_local! {
 /// By position among the persistent extensions, the hash of the name of the module whose
 /// initializers registered each one; `None` for one registered outside a module's initializers
 /// (while the binary initialized: a builtin, part of every import closure).
-static DEFINED_BY: std::sync::Mutex<Vec<Option<u64>>> = std::sync::Mutex::new(Vec::new());
+static DEFINED_BY: crate::sync::Mutex<Vec<Option<u64>>> = crate::sync::Mutex::new(Vec::new());
 
 /// `Name.hash n`: the cached hash at scalar offset 0 (the anonymous name hashes to 1723).
 pub(crate) fn name_hash(n: &Name) -> u64 {
@@ -2806,7 +2806,7 @@ fn module_ranks(env: &LeanEnvironment) -> std::sync::Arc<rustc_hash::FxHashMap<u
         lean_obj::Shared<LArray<Name>>,
         std::sync::Arc<rustc_hash::FxHashMap<u64, usize>>,
     )>;
-    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
+    static KEPT: crate::sync::Mutex<Kept> = crate::sync::Mutex::new(Vec::new());
     let names = header(env).module_names().clone();
     let addr = names.as_obj().addr();
     if let Some((_, r)) = KEPT
@@ -2858,7 +2858,7 @@ pub fn visible_order(
 /// spec 011 FR32: a registry whose entries are a list or an array in registration order: the
 /// tag of each entry ([`initializing_module`]).
 pub struct ListTags {
-    tags: std::sync::Mutex<Vec<Option<u64>>>,
+    tags: crate::sync::Mutex<Vec<Option<u64>>>,
 }
 
 impl Default for ListTags {
@@ -2870,7 +2870,7 @@ impl Default for ListTags {
 impl ListTags {
     pub const fn new() -> Self {
         ListTags {
-            tags: std::sync::Mutex::new(Vec::new()),
+            tags: crate::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -2911,7 +2911,7 @@ impl ListTags {
 /// hashes of the names.
 pub struct KeyedTags {
     any: std::sync::atomic::AtomicBool,
-    keys: std::sync::RwLock<Option<rustc_hash::FxHashMap<u64, KeyRegistrations>>>,
+    keys: crate::sync::RwLock<Option<rustc_hash::FxHashMap<u64, KeyRegistrations>>>,
 }
 
 /// Who registered a key of a [`KeyedTags`] registry.
@@ -2931,7 +2931,7 @@ impl KeyedTags {
     pub const fn new() -> Self {
         KeyedTags {
             any: std::sync::atomic::AtomicBool::new(false),
-            keys: std::sync::RwLock::new(None),
+            keys: crate::sync::RwLock::new(None),
         }
     }
 
@@ -3021,8 +3021,8 @@ pub fn defined_outside(
 /// extension (when `DEFINED_BY[i]` is `None`), so `persistent_extensions_visible` orders builtin
 /// extensions by `initialize_Lean`'s canonical DFS order even when a driver defers frontend
 /// initializers (`begin_deferral`, spec 031 FR85).
-static BUILTIN_MODULE: std::sync::Mutex<Vec<Option<&'static str>>> =
-    std::sync::Mutex::new(Vec::new());
+static BUILTIN_MODULE: crate::sync::Mutex<Vec<Option<&'static str>>> =
+    crate::sync::Mutex::new(Vec::new());
 
 /// spec 011 FR32: a builtin module's rank in `initialize_Lean`'s canonical DFS init order.
 pub fn builtin_init_rank(module: &str) -> Option<usize> {
@@ -4364,7 +4364,7 @@ pub fn mk_empty_environment(trust_level: u32) -> Result<LeanEnvironment, ExtIoEr
 /// its own [`REALIZE_PARTS`] entry (the reference is read once), so a lookup touches neither the
 /// reference nor any object other threads count.
 struct RealizeParts {
-    parts: Box<[std::sync::Mutex<RealizePart>]>,
+    parts: Box<[crate::sync::Mutex<RealizePart>]>,
 }
 
 /// One part: the keys (with their type's name) and their tasks, by hash, and the `BEq` and
@@ -4403,7 +4403,7 @@ impl RealizeParts {
     fn new() -> Self {
         RealizeParts {
             parts: (0..REALIZE_PARTS_COUNT)
-                .map(|_| std::sync::Mutex::new(RealizePart::default()))
+                .map(|_| crate::sync::Mutex::new(RealizePart::default()))
                 .collect(),
         }
     }
@@ -4527,8 +4527,8 @@ impl RealizeParts {
 
 /// The class of the parts' external objects.
 fn realize_class() -> lean_obj::external::ExternalClass<RealizeParts> {
-    static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<RealizeParts>> =
-        std::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
+    static CLASS: crate::sync::LazyLock<lean_obj::external::ExternalClass<RealizeParts>> =
+        crate::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
     *CLASS
 }
 
@@ -4584,7 +4584,7 @@ pub fn realize_parts_of(r: &lean_types::init::system::st::Ref<Obj, Obj>) -> Opti
     } else {
         return None;
     };
-    static IDLE: std::sync::Once = std::sync::Once::new();
+    static IDLE: crate::sync::Once = crate::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release_thread_realize_parts));
     let old = REALIZE_PARTS.with_fresh(|c| {
         let mut c = c.try_borrow_mut().ok()?;

@@ -225,7 +225,7 @@ where
 {
     // a refused spawn drops the closure it was given: the function waits here for the one that
     // succeeds
-    let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
+    let slot = std::sync::Arc::new(slean_base::sync::Mutex::new(Some(f)));
     let mut size = thread_stack_size();
     loop {
         let s = slot.clone();
@@ -424,7 +424,7 @@ pub fn reset_heartbeat() {
 /// slean-kernel-lean's deterministic-timeout counter is reset wherever the task manager resets
 /// the heartbeat (lean-patches/0060's contract with Lean's runtime): the function it registers
 /// at start-up ([`set_kernel_reset_hook`]), none outside slean's binary.
-static KERNEL_RESET: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+static KERNEL_RESET: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
 
 /// Registers the function [`reset_heartbeat`] also runs: slean-kernel-lean's reset of its
 /// deterministic-timeout counter (the first registration stays).

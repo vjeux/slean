@@ -167,7 +167,7 @@ pub fn set_in6_bytes(s: &mut SockAddrIn6, b: [u8; 16]) {
 pub fn ensure_winsock() {
     #[cfg(windows)]
     {
-        static INIT: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+        static INIT: slean_base::sync::OnceLock<()> = slean_base::sync::OnceLock::new();
         INIT.get_or_init(|| {
             // SAFETY: initializes WinSock 2.2 once for the process.
             unsafe {

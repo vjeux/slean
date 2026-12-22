@@ -6,8 +6,8 @@
 //! observed no such value, and another checkout restores them only when each file the run read
 //! has the same content there. Std only.
 
+use slean_base::sync::Mutex;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// `IO.currentDir`.
@@ -44,7 +44,7 @@ struct ObserveState {
 static STATE: crate::session::SessionLocal<ObserveState> = crate::session::SessionLocal::new();
 
 #[cfg(not(feature = "runtime"))]
-static STATE: std::sync::OnceLock<ObserveState> = std::sync::OnceLock::new();
+static STATE: slean_base::sync::OnceLock<ObserveState> = slean_base::sync::OnceLock::new();
 
 /// Unique suffix for atomic `.json.tmp` renames when multiple sessions finish concurrently.
 static NEXT_TMP: AtomicU64 = AtomicU64::new(0);
@@ -248,7 +248,8 @@ pub fn current_dir() {
 /// slean-lean records it as a read of the command being elaborated, whose result then depends on
 /// more than its text and imports (`include_str`'s file, an `input_dir` a `#eval` lists). Set once
 /// at startup.
-static EFFECT_HOOK: std::sync::OnceLock<fn(Option<&[u8]>)> = std::sync::OnceLock::new();
+static EFFECT_HOOK: slean_base::sync::OnceLock<fn(Option<&[u8]>)> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook called with each file or directory Lean code reads and each process it spawns.
 pub fn set_effect_hook(hook: fn(Option<&[u8]>)) {

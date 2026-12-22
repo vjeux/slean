@@ -958,18 +958,19 @@ fn read_fast_with(
     // A chunk's ids and the ids it wrote.
     type Placed<'b> = (u32, u32, Option<Held<'b>>);
     let (btx, brx) = mpsc::channel::<(u32, Chunk, Placed<'_>)>();
-    let brx = std::sync::Mutex::new(brx);
+    let brx = slean_base::sync::Mutex::new(brx);
     // A range to build.
     let (jtx, jrx) = mpsc::channel::<(u32, u32)>();
-    let jrx = std::sync::Mutex::new(jrx);
+    let jrx = slean_base::sync::Mutex::new(jrx);
     // The rests of built ranges waiting for the ranges before, by first id, and whether a thread
     // is building rests.
     type Rests = (BTreeMap<u32, (u32, Vec<u32>)>, bool);
-    let rests: std::sync::Mutex<Rests> = std::sync::Mutex::new((BTreeMap::new(), false));
+    let rests: slean_base::sync::Mutex<Rests> =
+        slean_base::sync::Mutex::new((BTreeMap::new(), false));
     // spec 014 DEC-5: a worker parses a chunk only while it is fewer than `AHEAD` rounds of
     // chunks past the thread interning records, which wakes the waiting ones as it goes.
     let ahead = AHEAD * threads.max(1);
-    let gate = (std::sync::Mutex::new(()), std::sync::Condvar::new());
+    let gate = (slean_base::sync::Mutex::new(()), std::sync::Condvar::new());
     std::thread::scope(|s| {
         for _ in 0..threads {
             let (next, bail, store, maps, records_at, bulk, gate) =
@@ -1483,8 +1484,8 @@ fn read_slow(
 /// defined on one thread (the one interning records in file order) and may be read on
 /// others: the dense part is chunks of atomics, allocated once and never moved.
 struct IdMap {
-    dense: Box<[std::sync::OnceLock<Box<[AtomicU32]>>]>,
-    sparse: std::sync::Mutex<HashMap<u64, u32>>,
+    dense: Box<[slean_base::sync::OnceLock<Box<[AtomicU32]>>]>,
+    sparse: slean_base::sync::Mutex<HashMap<u64, u32>>,
 }
 
 const DENSE_LIMIT: u64 = 1 << 28;
@@ -1496,9 +1497,9 @@ impl IdMap {
     fn new() -> Self {
         IdMap {
             dense: (0..DENSE_LIMIT >> ID_CHUNK_BITS)
-                .map(|_| std::sync::OnceLock::new())
+                .map(|_| slean_base::sync::OnceLock::new())
                 .collect(),
-            sparse: std::sync::Mutex::new(HashMap::new()),
+            sparse: slean_base::sync::Mutex::new(HashMap::new()),
         }
     }
 
@@ -1553,7 +1554,7 @@ struct RawNames {
     pre: IdMap,
     comp: IdMap,
     /// The number components from [`RAW_BIG`] on (macro scopes'), by export id.
-    big: std::sync::Mutex<HashMap<u64, u64>>,
+    big: slean_base::sync::Mutex<HashMap<u64, u64>>,
 }
 
 /// [`RawNames::comp`]: a number component.

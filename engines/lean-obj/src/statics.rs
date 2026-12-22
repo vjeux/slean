@@ -78,14 +78,14 @@ impl<T: Value> Default for LeanStatic<T> {
 /// first use charging the allocation would make heartbeats depend on which computation came
 /// first), and marked persistent, so reads from any thread touch no reference count.
 pub struct LeanLazy<T: Value> {
-    cell: std::sync::OnceLock<Persistent<T>>,
+    cell: slean_base::sync::OnceLock<Persistent<T>>,
     init: fn() -> T,
 }
 
 impl<T: Value> LeanLazy<T> {
     pub const fn new(init: fn() -> T) -> Self {
         LeanLazy {
-            cell: std::sync::OnceLock::new(),
+            cell: slean_base::sync::OnceLock::new(),
             init,
         }
     }
@@ -100,7 +100,7 @@ impl<T: Value> LeanLazy<T> {
 /// builder (`LString::new`, a name's, a static formatter's) and its data, where a closure per
 /// static compiled to a function of its own (5,102 in slean-grammar's formatters).
 pub struct LeanLazyWith<A: Copy + 'static, T: Value> {
-    cell: std::sync::OnceLock<Persistent<T>>,
+    cell: slean_base::sync::OnceLock<Persistent<T>>,
     init: fn(A) -> T,
     arg: A,
 }
@@ -108,7 +108,7 @@ pub struct LeanLazyWith<A: Copy + 'static, T: Value> {
 impl<A: Copy + 'static, T: Value> LeanLazyWith<A, T> {
     pub const fn new(init: fn(A) -> T, arg: A) -> Self {
         LeanLazyWith {
-            cell: std::sync::OnceLock::new(),
+            cell: slean_base::sync::OnceLock::new(),
             init,
             arg,
         }

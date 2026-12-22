@@ -16,10 +16,10 @@
 //! One `Interp` runs per thread at a time ([`with_interpreter`]); native code can re-enter it, so
 //! its state sits behind an `UnsafeCell` and is never borrowed across a call that can re-enter.
 
+use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
-use std::sync::{Arc, OnceLock, RwLock};
 
 use crate::abi::{self, Obj};
 use crate::code::*;
@@ -113,7 +113,7 @@ pub extern "C" fn slean_ir_rt_stack_escape() {
 /// own, which needs no slean-ir entry (`Jit::heartbeats_helper`).
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn slean_ir_add_heartbeats(n: u64) {
-    static ADD: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static ADD: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     let add = *ADD.get_or_init(|| abi::lookup_symbol("lean_add_heartbeats") as usize);
     if add != 0 {
         // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`.
@@ -202,7 +202,7 @@ pub mod cxx {
     unsafe impl Sync for Abi {}
 
     fn abi() -> Option<&'static Abi> {
-        static ABI: std::sync::OnceLock<Option<Abi>> = std::sync::OnceLock::new();
+        static ABI: slean_base::sync::OnceLock<Option<Abi>> = slean_base::sync::OnceLock::new();
         ABI.get_or_init(|| {
             let sym = |s: &str| {
                 let p = crate::abi::lookup_symbol(s);
@@ -818,8 +818,8 @@ fn cache_native(f: FnId, n: Option<Native>) {
 }
 
 /// Held while a native symbol is looked up, so that each is looked up once.
-fn native_lookups() -> &'static std::sync::Mutex<()> {
-    static L: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn native_lookups() -> &'static slean_base::sync::Mutex<()> {
+    static L: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
     &L
 }
 
@@ -3449,7 +3449,7 @@ mod stock_library_tests {
 mod native_lookup_tests {
     use super::*;
     use crate::types::{Decl, DeclInfo, FnBody, IrType, Param, Terminal};
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
 
     /// Declarations named `….unary` take one parameter, the others none; each question about
     /// the native names of a declaration is recorded with whether it asked for the boxed one.

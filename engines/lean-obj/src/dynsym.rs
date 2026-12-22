@@ -16,13 +16,13 @@
 //! ([`dlsym_addr`]). On macOS (Mach-O: no GNU hash table, no `dl_iterate_phdr`) [`lookup`] finds
 //! nothing and every lookup is `dlsym`'s.
 
+#[cfg(any(target_os = "linux", windows))]
+use slean_base::sync::OnceLock;
 #[cfg(target_os = "linux")]
 use std::ffi::c_char;
 #[cfg(target_os = "linux")]
 use std::ffi::c_int;
 use std::ffi::{CStr, c_void};
-#[cfg(any(target_os = "linux", windows))]
-use std::sync::OnceLock;
 
 /// `RTLD_DEFAULT`, the handle `dlsym` searches the process's global symbols with: null with
 /// glibc, `(void *)-2` on macOS.
@@ -331,8 +331,9 @@ fn find(t: &Table, name: &[u8]) -> Option<usize> {
 /// table and on the object's symbols being the process's); the caller then asks `dlsym`.
 #[cfg(target_os = "linux")]
 pub fn object_lacks(path: &std::path::Path, name: &[u8]) -> Option<bool> {
-    type Tables =
-        std::sync::RwLock<std::collections::HashMap<std::path::PathBuf, Option<&'static Table>>>;
+    type Tables = slean_base::sync::RwLock<
+        std::collections::HashMap<std::path::PathBuf, Option<&'static Table>>,
+    >;
     static TABLES: OnceLock<Tables> = OnceLock::new();
     let tables = TABLES.get_or_init(Default::default);
     let known = tables

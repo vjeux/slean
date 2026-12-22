@@ -7,9 +7,9 @@
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 use crate::lean::*;
+use slean_base::sync::Mutex;
 use std::cell::Cell;
 use std::collections::BTreeMap;
-use std::sync::Mutex;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
@@ -75,8 +75,9 @@ fn exclude_profiling_time_from_current_task(secs: f64) {
 
 /// `report_task_get_blocked_time` (the `lean` executable's hook, `src/util/shell.cpp`).
 pub(crate) fn report_task_get_blocked_time(d: Duration) {
-    static TRACE: std::sync::LazyLock<bool> =
-        std::sync::LazyLock::new(|| std::env::var_os("LEAN_TRACE_TASK_GET_BLOCKED").is_some());
+    static TRACE: slean_base::sync::LazyLock<bool> = slean_base::sync::LazyLock::new(|| {
+        std::env::var_os("LEAN_TRACE_TASK_GET_BLOCKED").is_some()
+    });
     if has_no_block_profiling_task() {
         report_profiling_time("blocked (unaccounted)", d.as_secs_f64());
         exclude_profiling_time_from_current_task(d.as_secs_f64());

@@ -30,6 +30,7 @@ pub mod scoped;
 pub mod session_cache;
 /// spec 031 FR106: file stamps.
 pub mod stamp;
+pub mod sync;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 
@@ -62,7 +63,7 @@ fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -
 /// spec 017 FR44, spec 007 DEC-3: `SLEAN_PACK=0` (`--olean`): modules are read from `.olean` files
 /// only, never from a pack.
 pub fn olean_only() -> bool {
-    static O: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static O: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *O.get_or_init(|| packs_off(std::env::var_os("SLEAN_PACK").as_deref()))
 }
 

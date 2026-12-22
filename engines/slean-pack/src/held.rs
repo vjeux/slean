@@ -190,7 +190,8 @@ pub fn part_hashes_bytes(hashes: &[(&str, u64)]) -> Vec<u8> {
 /// package pack merged from module packs some of which had none).
 pub fn contents(path: &Path, id: [u64; 5]) -> Option<Contents> {
     type Memo = rustc_hash::FxHashMap<(PathBuf, [u64; 5]), Option<Contents>>;
-    static MEMO: std::sync::OnceLock<std::sync::Mutex<Memo>> = std::sync::OnceLock::new();
+    static MEMO: slean_base::sync::OnceLock<slean_base::sync::Mutex<Memo>> =
+        slean_base::sync::OnceLock::new();
     // An in-memory module pack (spec 017 DEC-13) is read where it is: it has no file to name.
     if crate::mem_store::is_enabled()
         && let Some((_, pack)) = crate::mem_store::global().get_by_path(path)

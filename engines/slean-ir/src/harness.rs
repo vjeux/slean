@@ -6,10 +6,10 @@
 //! prints before running), then `slean-ir run` interprets its `main`. Output (stdout and stderr
 //! together) and exit code are checked like `tests/util.sh` does.
 
+use slean_base::sync::Mutex;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::Mutex;
 use std::time::Duration;
 
 /// The outcome of one test.

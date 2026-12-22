@@ -513,12 +513,12 @@ pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
 /// twice for each import of each module (Mathlib: about 180,000 lookups of 9,117 names, each
 /// making every package's library targets and matching their globs).
 #[allow(clippy::type_complexity)]
-static FOUND: std::sync::Mutex<
+static FOUND: slean_base::sync::Mutex<
     Option<(
         lean_obj::Shared<Obj>,
         std::collections::HashMap<u64, Vec<(lean_obj::Shared<Obj>, lean_obj::Shared<Obj>)>>,
     )>,
-> = std::sync::Mutex::new(None);
+> = slean_base::sync::Mutex::new(None);
 
 fn found(ws: &Obj, m: &Name) -> Option<LArray<Obj>> {
     let memo = FOUND.lock().unwrap_or_else(|e| e.into_inner());

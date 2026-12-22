@@ -9,12 +9,12 @@ use crate::libs::{LibInfo, loaded_libs, used_libs};
 use crate::live::LiveGraph;
 use crate::reader::{read_file_with, release};
 use crate::{FLAGS, LEAN_SHORT_VERSION, RegionView};
+use slean_base::sync::OnceLock;
 use slean_olean::header::Header;
 use slean_olean::writer::{Child, Compactor, base_address};
 use slean_rt::lean::*;
 use std::ffi::{CStr, c_void};
 use std::io::Write;
-use std::sync::OnceLock;
 
 /// The state behind a Lean `Compactor` handle.
 pub struct SaveState {
@@ -342,7 +342,8 @@ pub struct ModuleRead<'a> {
 /// Called with each module an import reads, before any module initializer runs: slean decides from
 /// the imported modules which ahead-of-time libraries to load (slean-driver's `aot::note_import`).
 /// Set once at startup.
-static MODULE_READ_HOOK: std::sync::OnceLock<fn(&ModuleRead<'_>)> = std::sync::OnceLock::new();
+static MODULE_READ_HOOK: slean_base::sync::OnceLock<fn(&ModuleRead<'_>)> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook called with each module an import reads.
 pub fn set_module_read_hook(hook: fn(&ModuleRead<'_>)) {
@@ -400,8 +401,8 @@ fn olean_of(file: &std::path::Path) -> std::path::PathBuf {
 /// as an import of their modules would (slean-driver's `aot::set_up`: the library's compiler and
 /// seal checked). A snapshot (`--incr-load`) is read instead of importing, so nothing else loads
 /// the libraries the process that saved it had loaded for its import. Set once at startup.
-static REGION_LIBRARY_HOOK: std::sync::OnceLock<fn(&[&std::path::Path])> =
-    std::sync::OnceLock::new();
+static REGION_LIBRARY_HOOK: slean_base::sync::OnceLock<fn(&[&std::path::Path])> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the hook called with the libraries a region read needs and this process has not loaded.
 pub fn set_region_library_hook(hook: fn(&[&std::path::Path])) {

@@ -10,9 +10,9 @@
 //! the toolchain's IR as a plugin's is (spec 015 FR18), which the executable needs beside it.
 
 use crate::code::{FxMap, FxSet};
+use slean_base::sync::{Arc, Mutex};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// The argument that marks slean's static linker flags (`slean_leanc::LEANC_STATIC_LINKER_FLAGS`).
 const STATIC_MARK: &str = "-lslean_rt_static";

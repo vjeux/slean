@@ -14,7 +14,7 @@ use lean_obj::Obj;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterM, ParenthesizerM};
 use rustc_hash::FxHashMap;
-use std::sync::{OnceLock, RwLock};
+use slean_base::sync::{OnceLock, RwLock};
 
 /// The body of a persistent formatter closure.
 pub type DirectFormatter = fn(&mut FormatterM<'_>) -> Result<(), Exception>;

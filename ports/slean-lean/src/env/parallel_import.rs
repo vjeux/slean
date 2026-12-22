@@ -26,8 +26,8 @@ use lean_obj::graph::Walk;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Shared, Value};
 use lean_types::init::system::io::{BufferApi, Stream, StreamApi};
+use slean_base::sync::{Mutex, OnceLock};
 use std::collections::{HashMap as FxHashMap, HashSet as FxHashSet};
-use std::sync::{Mutex, OnceLock};
 
 /// What `SLEAN_DEBUG=parallel-import-check` asks for.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -5,9 +5,9 @@
 //! wait for the one opening it rather than opening it again.
 
 use crate::code::FxMap;
+use slean_base::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 use std::collections::VecDeque;
 use std::hash::Hash;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError, Weak};
 
 /// A cache of values of type `T` by key `K`, each opened from files whose identity is an `I`.
 pub(crate) struct OpenCache<K, I, T> {

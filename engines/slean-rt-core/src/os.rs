@@ -74,7 +74,7 @@ pub unsafe fn lookup_process_symbol(name: &CStr) -> *mut c_void {
     // the table's module is found from an address in its image (FROM_ADDRESS), without a
     // reference to release (UNCHANGED_REFCOUNT).
     unsafe {
-        use std::sync::OnceLock;
+        use slean_base::sync::OnceLock;
         use windows_sys::Win32::System::LibraryLoader::{
             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
             GetModuleHandleExW, GetModuleHandleW, GetProcAddress,

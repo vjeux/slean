@@ -6,8 +6,8 @@
 //! declaration of the module is asked about.
 
 use crate::code::FxSet;
+use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, OnceLock, RwLock};
 
 use slean_olean::{Image, ModuleData, Ptr};
 

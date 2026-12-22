@@ -1300,7 +1300,7 @@ pub(crate) fn report_snapshots_fast(
     fast: Option<fast_report::Pending>,
 ) -> ServerTask<Obj> {
     let (ctx, doc, cancel_tk) = (Shared::new(ctx), Shared::new(doc), Shared::new(cancel_tk));
-    let fast = std::sync::Mutex::new(fast);
+    let fast = crate::sync::Mutex::new(fast);
     let act = crate::server::support::closure_fn(1, move |_| {
         let (ctx, doc, cancel_tk) = (ctx.get(), doc.get(), cancel_tk.get());
         let fast = fast

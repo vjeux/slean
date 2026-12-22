@@ -17,8 +17,8 @@
 //! The counts here only bound how many threads work at once: no other memory is published through
 //! them, so their atomics are relaxed (the threads' joins order the work's own data).
 
+use crate::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
-use std::sync::{Mutex, OnceLock};
 
 /// A budget of threads: `cap` threads, the one asking included, `taken` lent out.
 pub struct Budget {

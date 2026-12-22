@@ -32,8 +32,8 @@ use lean_types::lean::server::file_worker::utils::EditableDocument;
 use lean_types::lean::server::server_task::ServerTask;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// A captured proof state (spec 032 FR2): the monad stack a candidate tactic runs on.

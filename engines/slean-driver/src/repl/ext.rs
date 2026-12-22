@@ -14,8 +14,8 @@ use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::OptionApi as _;
 use lean_types::init::prelude::ExceptView;
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
+use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The extension fields of a request (its `slean` object).

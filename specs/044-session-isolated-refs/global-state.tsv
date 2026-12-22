@@ -15,6 +15,11 @@ slean-base	olean_only	O	once	immutable	a setting read once from the process envi
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
 slean-base	replace::replace_file	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
+slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
+slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
+slean-base	sync	SPUN	atomic	process	how long a thread that spins has spun (spec 044 FR38), the process's machinery
+slean-base	sync	TAKEN	atomic	process	which places among the waits a thread has (spec 044 FR38), the process's machinery
+slean-base	sync	WAITS	atomic	process	since when each waiting thread waits (spec 044 FR38), the process's machinery
 slean-base	threads	KEPT	once	process	the threads kept for the process's life, its machinery
 slean-ir	abi	SESSION_HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-ir	interp	JIT	once	immutable	whether the JIT runs, read once from the process environment or configuration, before any session

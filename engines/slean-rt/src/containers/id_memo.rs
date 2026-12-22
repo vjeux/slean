@@ -178,7 +178,7 @@ thread_local! {
 /// releases it. The release runs when a task manager worker goes idle (registered once per process)
 /// and when a thread ends its Lean code (registered once per thread).
 fn note_filled<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
-    static IDLE: std::sync::Once = std::sync::Once::new();
+    static IDLE: slean_base::sync::Once = slean_base::sync::Once::new();
     IDLE.call_once(|| slean_rt_core::task::on_worker_idle(release_thread_memos));
     let addr = std::ptr::from_ref(memo) as usize;
     let _ = FILLED.try_with(|f| {

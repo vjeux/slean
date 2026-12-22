@@ -6,6 +6,7 @@
 // Generated code names the crate from outside and inside alike.
 extern crate self as slean_lean;
 
+pub(crate) use slean_base::sync;
 pub mod compiler;
 pub mod compiler_ir;
 pub mod core;

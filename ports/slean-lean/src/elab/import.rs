@@ -1037,7 +1037,7 @@ struct Frozen {
 }
 
 /// The process's kept imports, newest last.
-static FROZEN: std::sync::Mutex<Vec<Frozen>> = std::sync::Mutex::new(Vec::new());
+static FROZEN: crate::sync::Mutex<Vec<Frozen>> = crate::sync::Mutex::new(Vec::new());
 
 /// How many imports a process keeps (the oldest goes first; spec 011 FR32 Tier 1).
 const FROZEN_MAX: usize = 8;

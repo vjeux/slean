@@ -54,9 +54,10 @@ fn exit_code(status: c_int) -> u32 {
 /// On Windows, `IO.Process.Child` carries only `pid: u32`; keep each spawned child's Win32 process
 /// handle here until `wait` / `tryWait` reaps it.
 #[cfg(windows)]
-fn win_handles() -> &'static std::sync::Mutex<std::collections::HashMap<u32, isize>> {
-    static M: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u32, isize>>> =
-        std::sync::OnceLock::new();
+fn win_handles() -> &'static slean_base::sync::Mutex<std::collections::HashMap<u32, isize>> {
+    static M: slean_base::sync::OnceLock<
+        slean_base::sync::Mutex<std::collections::HashMap<u32, isize>>,
+    > = slean_base::sync::OnceLock::new();
     M.get_or_init(Default::default)
 }
 
@@ -371,7 +372,7 @@ type AddChdir = unsafe extern "C" fn(*mut libc::posix_spawn_file_actions_t, *con
 
 #[cfg(unix)]
 fn addchdir_np() -> Option<AddChdir> {
-    static F: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static F: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     let p = *F.get_or_init(|| {
         // SAFETY: a lookup of a NUL-terminated symbol name in the process.
         unsafe {

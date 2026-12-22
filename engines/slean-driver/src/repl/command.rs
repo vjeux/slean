@@ -25,7 +25,7 @@ pub struct CommandSnapshot {
 }
 
 /// Held while a request imports its header (`process_input`).
-static IMPORTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static IMPORTS: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 
 /// A sink for the language processor's first command (`process_input`), which a time limit
 /// cancels through (spec 034 FR9).

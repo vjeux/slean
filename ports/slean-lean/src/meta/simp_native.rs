@@ -1397,10 +1397,10 @@ fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
 
 /// How many calls ended each way (`promoted`, a step's, or the reason a run declined), printed
 /// when the process exits.
-static COUNTS: std::sync::Mutex<Option<FxHashMap<String, u64>>> = std::sync::Mutex::new(None);
+static COUNTS: crate::sync::Mutex<Option<FxHashMap<String, u64>>> = crate::sync::Mutex::new(None);
 
 fn count(why: String) {
-    static HOOKED: std::sync::Once = std::sync::Once::new();
+    static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
         slean_rt::io::at_exit(|| {
             let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());

@@ -26,8 +26,8 @@ crate::static_name! {
 
 /// The level questions' empty store and environment: the process's, made once (one per thread
 /// leaked a store each time a thread asked a level question).
-static EMPTY_STORE: std::sync::LazyLock<(Frozen, slean_kernel::Env)> =
-    std::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
+static EMPTY_STORE: crate::sync::LazyLock<(Frozen, slean_kernel::Env)> =
+    crate::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
 
 thread_local! {
     /// The overlay the last level question's checker left, with the ids it interned there (its

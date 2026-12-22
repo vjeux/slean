@@ -22,10 +22,10 @@
 //! and uses after a block left the quarantine.
 
 use crate::lean::lean_object;
+use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, c_char};
-use std::sync::{Mutex, OnceLock};
 
 /// What a freed block is filled with.
 pub const POISON_BYTE: u8 = 0xDB;

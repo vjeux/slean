@@ -33,8 +33,8 @@ pub(crate) fn enabled() -> bool {
 /// nothing. GitHub #3: every build with a read-only `$HOME` failed with `failed to cache artifact
 /// … Permission denied`, which stock Lake, writing no cache unless asked, never reports.
 pub(crate) fn cache_writable(cache: &std::path::Path) -> bool {
-    static SEEN: std::sync::Mutex<Vec<(std::path::PathBuf, bool)>> =
-        std::sync::Mutex::new(Vec::new());
+    static SEEN: slean_base::sync::Mutex<Vec<(std::path::PathBuf, bool)>> =
+        slean_base::sync::Mutex::new(Vec::new());
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((_, w)) = seen.iter().find(|(d, _)| d == cache) {
         return *w;
@@ -240,8 +240,9 @@ pub(crate) fn reads_match(jm: &crate::build::job_m::JobM<'_>, pkg: &Obj, input_h
 /// [`slean_rt::observe::content_hash`] of a file, remembered by its size and modification time
 /// (Mathlib's 400 modules read `Mathlib.lean`).
 fn content_hash(p: &std::path::Path) -> Option<u64> {
-    static SEEN: std::sync::Mutex<Vec<(std::path::PathBuf, u64, std::time::SystemTime, u64)>> =
-        std::sync::Mutex::new(Vec::new());
+    static SEEN: slean_base::sync::Mutex<
+        Vec<(std::path::PathBuf, u64, std::time::SystemTime, u64)>,
+    > = slean_base::sync::Mutex::new(Vec::new());
     let meta = std::fs::metadata(p).ok()?;
     let (len, mtime) = (meta.len(), meta.modified().ok()?);
     let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());

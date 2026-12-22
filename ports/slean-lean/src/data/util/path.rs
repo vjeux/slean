@@ -270,11 +270,11 @@ struct RootCacheEntry {
 }
 
 fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
-    use std::hash::{Hash as _, Hasher as _};
-    use std::sync::{
+    use slean_base::sync::{
         Arc, RwLock,
         atomic::{AtomicU64, Ordering},
     };
+    use std::hash::{Hash as _, Hasher as _};
     static ROOT_CACHE: RwLock<Option<rustc_hash::FxHashMap<u64, Arc<RootCacheEntry>>>> =
         RwLock::new(None);
     let pkg = root_string(m);

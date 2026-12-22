@@ -136,9 +136,9 @@ pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
 /// The functions that batches of hot code compile now, on any thread: a batch leaves out those
 /// another batch holds (calling them through their entry slots, patched once they are compiled),
 /// so that threads running the same code never compile a function twice (spec 015 FR10).
-fn claimed() -> &'static std::sync::Mutex<crate::code::FxSet<FnId>> {
-    static C: std::sync::OnceLock<std::sync::Mutex<crate::code::FxSet<FnId>>> =
-        std::sync::OnceLock::new();
+fn claimed() -> &'static slean_base::sync::Mutex<crate::code::FxSet<FnId>> {
+    static C: slean_base::sync::OnceLock<slean_base::sync::Mutex<crate::code::FxSet<FnId>>> =
+        slean_base::sync::OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -178,9 +178,11 @@ struct EntrySlot {
 }
 
 /// The entry slots, by the address of their code; never freed (compiled code refers to them).
-fn entry_slots() -> &'static std::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>> {
-    static S: std::sync::OnceLock<std::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>>> =
-        std::sync::OnceLock::new();
+fn entry_slots() -> &'static slean_base::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>>
+{
+    static S: slean_base::sync::OnceLock<
+        slean_base::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>>,
+    > = slean_base::sync::OnceLock::new();
     S.get_or_init(Default::default)
 }
 
@@ -412,7 +414,7 @@ fn hot_batch(
 fn keep(jit: Jit) {
     // Only the code and its handle: the compiler's environment is not kept (spec 044 OQ2: in a
     // process running sessions it is a session's, which ends).
-    static LIVE: std::sync::Mutex<Vec<Backend>> = std::sync::Mutex::new(Vec::new());
+    static LIVE: slean_base::sync::Mutex<Vec<Backend>> = slean_base::sync::Mutex::new(Vec::new());
     LIVE.lock().unwrap().push(jit.backend);
 }
 
@@ -498,9 +500,10 @@ impl BatchEnv {
 }
 
 /// The batches compiled quickly, by each of their functions.
-fn quick_batches() -> &'static std::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>> {
-    static B: std::sync::OnceLock<std::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>>> =
-        std::sync::OnceLock::new();
+fn quick_batches() -> &'static slean_base::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>> {
+    static B: slean_base::sync::OnceLock<
+        slean_base::sync::Mutex<crate::code::FxMap<FnId, Arc<QuickBatch>>>,
+    > = slean_base::sync::OnceLock::new();
     B.get_or_init(Default::default)
 }
 
@@ -564,7 +567,7 @@ mod rt {
     /// of the constants that code loaded (persistent).
     pub struct Handle {
         pub env: HandleEnv,
-        pub consts: std::sync::RwLock<crate::code::FxMap<u32, u64>>,
+        pub consts: slean_base::sync::RwLock<crate::code::FxMap<u32, u64>>,
     }
 
     /// The environment of the session that compiled the code: held outside sessions; in a
@@ -1055,7 +1058,7 @@ fn jit_isa(quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String
 /// (`SLEAN_TUNE=jit-tier2=<runs>`, default 16384; 0 compiles thoroughly from the start, in one
 /// tier).
 pub(crate) fn tier2_runs() -> u32 {
-    static T: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    static T: slean_base::sync::OnceLock<u32> = slean_base::sync::OnceLock::new();
     *T.get_or_init(|| slean_base::tune::<u32>("jit-tier2").unwrap_or(16384))
 }
 
@@ -1166,7 +1169,7 @@ struct RcHelpers {
 
 /// The [`RcHelpers`], compiled at the first use.
 fn rc_helpers() -> Option<&'static RcHelpers> {
-    static H: std::sync::OnceLock<Option<RcHelpers>> = std::sync::OnceLock::new();
+    static H: slean_base::sync::OnceLock<Option<RcHelpers>> = slean_base::sync::OnceLock::new();
     H.get_or_init(|| build_rc_helpers().ok()).as_ref()
 }
 
@@ -1176,7 +1179,7 @@ fn rc_helpers() -> Option<&'static RcHelpers> {
 /// and recursions of `#eval` programs among them. `SLEAN_TUNE=jit-rc-inline-max=<n>` moves the size
 /// bound (default 64; 0 counts through the helpers in every batch).
 fn rc_inline_for(size: usize) -> bool {
-    static M: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    static M: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     size <= *M.get_or_init(|| slean_base::tune::<usize>("jit-rc-inline-max").unwrap_or(64))
 }
 
@@ -2139,7 +2142,8 @@ fn register_win_unwind(
         MEM_COMMIT, MEM_RESERVE, PAGE_READWRITE, VirtualAlloc,
     };
     // Each slab: (base, used, cap), kept alive for the process lifetime (like JIT code).
-    static SLABS: std::sync::Mutex<Vec<(usize, usize, usize)>> = std::sync::Mutex::new(Vec::new());
+    static SLABS: slean_base::sync::Mutex<Vec<(usize, usize, usize)>> =
+        slean_base::sync::Mutex::new(Vec::new());
     let mut slabs = SLABS.lock().unwrap_or_else(|e| e.into_inner());
     let alloc_near = |slabs: &mut Vec<(usize, usize, usize)>,
                       code_ptr: usize,
@@ -2431,7 +2435,7 @@ enum NatOp {
 
 /// The [`NatOp`] a call of `f` is, if any.
 fn nat_op(f: &Name) -> Option<NatOp> {
-    static OPS: std::sync::OnceLock<[(FnId, NatOp); 5]> = std::sync::OnceLock::new();
+    static OPS: slean_base::sync::OnceLock<[(FnId, NatOp); 5]> = slean_base::sync::OnceLock::new();
     let ops = OPS.get_or_init(|| {
         [
             ("Nat.add", NatOp::Add),
@@ -5195,8 +5199,9 @@ mod frame_tests {
 /// resolve them to the system library's definition, which comes first in the process's scope,
 /// and run it. Such a declaration is compiled under its own symbol instead.
 fn refused_symbol(name: &str) -> bool {
-    static C: std::sync::OnceLock<std::sync::RwLock<crate::code::FxMap<String, bool>>> =
-        std::sync::OnceLock::new();
+    static C: slean_base::sync::OnceLock<
+        slean_base::sync::RwLock<crate::code::FxMap<String, bool>>,
+    > = slean_base::sync::OnceLock::new();
     let c = C.get_or_init(Default::default);
     if let Some(&r) = c.read().unwrap().get(name) {
         return r;
@@ -5523,7 +5528,7 @@ mod test_env {
     /// Each declaration's code is made once, so what the JIT records on it is there for the test.
     pub(super) struct Decls(
         FxMap<Name, Arc<Decl>>,
-        std::sync::Mutex<FxMap<FnId, Arc<Code>>>,
+        slean_base::sync::Mutex<FxMap<FnId, Arc<Code>>>,
     );
 
     impl Decls {
@@ -5797,7 +5802,7 @@ mod release_order_tests {
             .expect("load libleanshared");
         // The runtime's module initialization makes its registry of external classes; Lean's
         // own is not idempotent.
-        static INIT: std::sync::Once = std::sync::Once::new();
+        static INIT: slean_base::sync::Once = slean_base::sync::Once::new();
         // SAFETY: the loaded runtime's function, which takes no arguments, run once.
         INIT.call_once(|| unsafe { abi::lean_initialize_runtime_module() });
         let uset = Name::from_dotted("T.uset");

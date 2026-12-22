@@ -196,7 +196,8 @@ fn panic_eprintln(line: &[u8], force_stderr: bool) {
 /// symbol.
 pub type BacktraceDemangler = fn(&str) -> Option<String>;
 
-static BACKTRACE_DEMANGLER: std::sync::OnceLock<BacktraceDemangler> = std::sync::OnceLock::new();
+static BACKTRACE_DEMANGLER: slean_base::sync::OnceLock<BacktraceDemangler> =
+    slean_base::sync::OnceLock::new();
 
 /// Sets the [`BacktraceDemangler`] a panic's backtrace goes through (once; later calls do nothing).
 pub fn set_backtrace_demangler(demangle: BacktraceDemangler) {
@@ -898,6 +899,7 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
             }
             // Another thread is executing the closure: its value, once stored, or the closure
             // again, put back when its run unwound (spec 010 FR62), which this thread then runs.
+            let mut spinning = slean_base::sync::Spinning::new();
             loop {
                 let v = (*th).m_value.load(Ordering::SeqCst);
                 if !v.is_null() {
@@ -906,7 +908,7 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
                 if !(*th).m_closure.load(Ordering::SeqCst).is_null() {
                     break;
                 }
-                std::thread::yield_now();
+                spinning.pause_after(0);
             }
         }
     }
@@ -1110,13 +1112,14 @@ unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
     // contract); only its atomic lock word is touched.
     unsafe {
         let lock = &(*tok).lock;
+        let mut spinning = slean_base::sync::Spinning::new();
         // spec 010 FR69: the swap is tried only when the lock reads free
         while lock.load(Ordering::Relaxed) != 0
             || lock
                 .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
                 .is_err()
         {
-            std::thread::yield_now();
+            spinning.pause_after(0);
         }
     }
 }
@@ -1214,14 +1217,9 @@ fn mt_take(slot: &AtomicPtr<lean_object>) -> *mut lean_object {
 /// Waits until a multi-threaded reference's slot holds a value again (see [`mt_take`]).
 #[cold]
 fn mt_wait(slot: &AtomicPtr<lean_object>) {
-    let mut spins = 0u32;
+    let mut spinning = slean_base::sync::Spinning::new();
     while slot.load(Ordering::Relaxed).is_null() {
-        if spins < MT_SPINS {
-            core::hint::spin_loop();
-            spins += 1;
-        } else {
-            std::thread::yield_now();
-        }
+        spinning.pause_after(MT_SPINS);
     }
 }
 

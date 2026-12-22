@@ -46,9 +46,9 @@ use lean_types::lean::expr::{
 };
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::{List, ListApi, Prod, ProdApi};
+use slean_base::sync::OnceLock;
 use slean_leanobj::fx::FxHashMap;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -258,7 +258,7 @@ const MAGIC: &[u8] = b"slean-fr6-v7\n";
 /// them into its package pack, and no later build hit one (Dec 21). `None` when a file has no
 /// identity.
 fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u128> {
-    static MEMO: lean_obj::session::SessionLocal<std::sync::Mutex<Option<u128>>> =
+    static MEMO: lean_obj::session::SessionLocal<crate::sync::Mutex<Option<u128>>> =
         lean_obj::session::SessionLocal::new();
     if let Some(v) = *MEMO.get().lock().unwrap_or_else(|e| e.into_inner()) {
         return Some(v);
@@ -1882,7 +1882,7 @@ static WRITTEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 /// Whether this process looked at the directory's collection marker yet.
 static MARKER_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// One collection at a time in this process.
-static COLLECTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+static COLLECTING: crate::sync::Mutex<()> = crate::sync::Mutex::new(());
 
 /// After an entry of `len` bytes was written: once this process wrote a tenth of the bound since
 /// it last collected, it collects the directory (in the writing thread); the first time it
@@ -4133,7 +4133,7 @@ struct Pending {
     kind: PendingKind,
 }
 
-static PENDING: std::sync::Mutex<Vec<Pending>> = std::sync::Mutex::new(Vec::new());
+static PENDING: crate::sync::Mutex<Vec<Pending>> = crate::sync::Mutex::new(Vec::new());
 
 fn line_col(p: &lean_types::lean::data::position::Position) -> LineCol {
     use lean_types::lean::data::position::PositionApi as _;
@@ -4750,8 +4750,8 @@ impl lean_obj::external::ExternalValue for DeferredBody {
 }
 
 fn deferred_class() -> lean_obj::external::ExternalClass<DeferredBody> {
-    static CLASS: std::sync::LazyLock<lean_obj::external::ExternalClass<DeferredBody>> =
-        std::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
+    static CLASS: crate::sync::LazyLock<lean_obj::external::ExternalClass<DeferredBody>> =
+        crate::sync::LazyLock::new(lean_obj::external::ExternalClass::of);
     *CLASS
 }
 

@@ -17,10 +17,10 @@ use lean_obj::{Obj, Value};
 use lean_types::ProdApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::sync::Mutex;
 use slean_record::import_reads::{ImportReads, ReadsList};
 use slean_record::{ConstPart, Fp, Read, keyed};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 
 /// Set (to `1`) by Lake for a module's `lean`: the run leaves its reads and exports in the
 /// module's directory ([`module_dir`]). A flag, not the directory: Lake's trace logs the command

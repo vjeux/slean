@@ -62,7 +62,7 @@ mod unix_imp {
     use super::*;
     use crate::uv::{UV_E2BIG, UV_EINVAL, uv_errno};
     use core::ffi::c_char;
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
 
     /// # Safety
     /// `p` is null or a NUL-terminated string.
@@ -989,7 +989,7 @@ mod win_imp {
     use crate::io::win32_to_errno;
     use crate::uv::{UV_EINVAL, UV_ENOSPC};
     use core::ffi::c_char;
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
 
     fn err_of(e: std::io::Error) -> c_int {
         -win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)

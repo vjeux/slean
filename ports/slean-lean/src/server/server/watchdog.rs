@@ -2414,7 +2414,7 @@ pub fn run_client_task(ctx: &ServerContext) -> Result<ServerTask<ServerEvent>, I
 /// spec 031 FR124: the frontend a deferring start-up left, then the references, before the first
 /// message past the handshake.
 fn ensure_frontend(ctx: &ServerContext) -> Result<(), IoError> {
-    static STARTED: std::sync::Once = std::sync::Once::new();
+    static STARTED: crate::sync::Once = crate::sync::Once::new();
     let mut r = Ok(());
     if slean_leanobj::port::frontend_deferred() {
         slean_leanobj::port::frontend_needed();

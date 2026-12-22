@@ -15,9 +15,9 @@
 
 use crate::archive::FileId;
 use rustc_hash::FxHashMap;
+use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
 
 /// A component of a module's name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

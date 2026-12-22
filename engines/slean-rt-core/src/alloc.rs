@@ -1134,7 +1134,7 @@ impl WordLock {
     }
 
     pub(crate) fn lock(&self) -> WordGuard<'_> {
-        let mut spins = 0u32;
+        let mut spinning = slean_base::sync::Spinning::new();
         // spec 010 FR69: the swap is tried only when the lock reads free
         while self.locked.load(Ordering::Relaxed)
             || self
@@ -1142,12 +1142,7 @@ impl WordLock {
                 .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
                 .is_err()
         {
-            spins += 1;
-            if spins < 64 {
-                core::hint::spin_loop();
-            } else {
-                std::thread::yield_now();
-            }
+            spinning.pause();
         }
         WordGuard(self)
     }

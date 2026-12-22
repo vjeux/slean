@@ -456,9 +456,9 @@ static STX_CAT: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| b::name(&[
 /// The category antiquotation parsers' functions, by category name: `mkCategoryAntiquotParserFn
 /// catName` depends on the name alone, so it is built once per category instead of on every
 /// `categoryParser` call (multi-threaded objects, shared by every thread).
-static CATEGORY_ANTIQUOT_FNS: std::sync::Mutex<
+static CATEGORY_ANTIQUOT_FNS: crate::sync::Mutex<
     Vec<(lean_obj::Shared<Name>, lean_obj::Shared<Closure>)>,
-> = std::sync::Mutex::new(Vec::new());
+> = crate::sync::Mutex::new(Vec::new());
 
 /// `mkCategoryAntiquotParserFn catName`, memoized.
 fn category_antiquot_fn(cat_name: &Name) -> Closure {

@@ -48,7 +48,7 @@ pub fn entry_points() -> Vec<*const ()> {
 /// first call's allocations are taken back out of the heartbeat count, so no command sees them,
 /// as no command sees the C++ kernel's initialization.
 pub fn initialize() {
-    static INIT: std::sync::Once = std::sync::Once::new();
+    static INIT: slean_base::sync::Once = slean_base::sync::Once::new();
     INIT.call_once(|| {
         let before = slean_leanobj::abi::heartbeats();
         cases_on::initialize_cases_on();

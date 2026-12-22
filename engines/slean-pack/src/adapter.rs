@@ -1357,7 +1357,8 @@ pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64
 /// their hashes quadratic: seconds).
 fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
     type Starts = FxHashMap<[u8; 32], std::sync::Arc<Vec<u32>>>;
-    static CACHE: std::sync::OnceLock<std::sync::Mutex<Starts>> = std::sync::OnceLock::new();
+    static CACHE: slean_base::sync::OnceLock<slean_base::sync::Mutex<Starts>> =
+        slean_base::sync::OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     if let Some(s) = cache
         .lock()
@@ -1601,8 +1602,8 @@ type DirListing = (
     Vec<(std::path::PathBuf, std::sync::Arc<Pack>)>,
 );
 
-static DIR_PACKS_CACHE: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
-    std::sync::Mutex::new(None);
+static DIR_PACKS_CACHE: slean_base::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
+    slean_base::sync::Mutex::new(None);
 
 /// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called before and after
 /// compacting `<Pkg>.package.slean` so mapped handles are released before Windows rename and

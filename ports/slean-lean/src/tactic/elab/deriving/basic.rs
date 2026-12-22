@@ -85,7 +85,7 @@ lean_obj::global! {
 /// builtin one.
 type HandlerTags = rustc_hash::FxHashMap<u64, Vec<Option<u64>>>;
 
-static HANDLER_TAGS: std::sync::Mutex<Option<HandlerTags>> = std::sync::Mutex::new(None);
+static HANDLER_TAGS: crate::sync::Mutex<Option<HandlerTags>> = crate::sync::Mutex::new(None);
 
 fn handler_tags() -> std::sync::MutexGuard<'static, Option<HandlerTags>> {
     HANDLER_TAGS.lock().unwrap_or_else(|e| e.into_inner())

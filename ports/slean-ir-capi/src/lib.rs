@@ -12,7 +12,7 @@
 //! contexts and stub declarations) is the few audited blocks left.
 pub mod dynlib;
 
-use std::sync::{Arc, OnceLock, RwLock};
+use slean_base::sync::{Arc, OnceLock, RwLock};
 
 // spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
 #[cfg(test)]
@@ -523,7 +523,7 @@ pub struct LeanEnv<O: Objects = Borrowed> {
     /// The last function whose module [`LeanEnv::imported_module`] found, and that module: a
     /// symbol lookup asks it twice in a row (`module_has_native_code`, then `native_names`),
     /// and the search costs a query of the imports' map (spec 015 FR34).
-    module_memo: std::sync::Mutex<Option<(FnId, Option<(usize, ImportedModule)>)>>,
+    module_memo: slean_base::sync::Mutex<Option<(FnId, Option<(usize, ImportedModule)>)>>,
 }
 
 /// spec 003 FR21's positive control, checked as this crate compiles: a shared environment crosses

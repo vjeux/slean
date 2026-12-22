@@ -139,7 +139,7 @@ mod tests {
     use std::ffi::CString;
 
     /// Held by each test's parse: the C library's parse state is the process's.
-    static PARSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    static PARSING: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
 
     /// Parses `args` (the program's name first) as `lean` does, stopping at `--run`: the options
     /// seen and the arguments left.

@@ -10,6 +10,9 @@
 //! directories (a test may start the threads it tests with). Allowed: slean-rt-core's task manager
 //! until its own pool takes its threads from the budget (the second phase); and slean-oracle,
 //! which measures the machine rather than spreading work.
+//!
+//! And (spec 044 FR38) no crate whose code a session can run uses std's own `Mutex`, `RwLock`,
+//! `OnceLock`, `LazyLock` or `Once`: slean-base's `sync` has them, noting who waits for them.
 
 use std::path::{Path, PathBuf};
 
@@ -18,6 +21,68 @@ const ALLOWED_FILES: &[&str] = &["engines/slean-rt-core/src/task.rs"];
 
 /// The crates left out: slean-base (the budget itself) and the tools that measure the machine.
 const LEFT_OUT_CRATES: &[&str] = &["slean-base", "slean-oracle"];
+
+/// The files that may use std's locks: slean-base's own over them, and the allocator, whose
+/// settings are read as the process starts (noting a wait could allocate).
+const ALLOWED_STD_LOCKS: &[&str] = &[
+    "engines/slean-base/src/sync.rs",
+    "engines/slean-rt-core/src/alloc.rs",
+];
+
+/// The crates no session runs the code of: tools, and what runs in the Rust compiler.
+const NO_SESSION_CRATES: &[&str] = &[
+    "lean-abi",
+    "lean-obj-macros",
+    "slean-fuzz",
+    "slean-install",
+    "slean-oracle",
+];
+
+/// Each use of std's locks and one-time initializers in `text`'s code: its line and its name.
+fn std_locks(text: &str) -> Vec<(usize, String)> {
+    const LOCKS: &[&str] = &[
+        "LazyLock",
+        "Mutex",
+        "Once",
+        "OnceLock",
+        "ReentrantLock",
+        "RwLock",
+    ];
+    let code: Vec<&str> = text
+        .lines()
+        .map(|l| l.split("//").next().unwrap_or(""))
+        .collect();
+    let code = code.join("\n");
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out = Vec::new();
+    for (at, path) in code.match_indices("std::sync::") {
+        let from = at + path.len();
+        let rest = &code[from..];
+        // one name, or the names of an import's group
+        let mut depth = 0;
+        let names = rest.char_indices().find(|&(_, c)| {
+            match c {
+                '{' => depth += 1,
+                '}' => depth -= 1,
+                _ => {}
+            }
+            depth == 0 && !in_name(c)
+        });
+        let end = names.map_or(rest.len(), |(end, _)| end);
+        let mut start = 0;
+        for (i, c) in rest[..end].char_indices().chain([(end, ' ')]) {
+            if !in_name(c) {
+                let name = &rest[start..i];
+                if LOCKS.contains(&name) {
+                    let line = 1 + code[..from + start].matches('\n').count();
+                    out.push((line, name.to_string()));
+                }
+                start = i + c.len_utf8();
+            }
+        }
+    }
+    out
+}
 
 /// Each refused use in `text`'s code (comments left out): its line and what to do instead.
 fn refused(text: &str) -> Vec<(usize, String)> {
@@ -98,18 +163,36 @@ fn refused(text: &str) -> Vec<(usize, String)> {
 
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let n = check(&crate::util::repo_root())?;
-    eprintln!("concurrency-check: {n} files, every thread count from slean-base's budget");
+    eprintln!(
+        "concurrency-check: {n} files, every thread count from slean-base's budget, every lock its own"
+    );
     Ok(())
 }
 
 /// The number of files read; an error naming each refused use.
 pub fn check(root: &Path) -> Result<usize, String> {
+    let mut errors = vec![];
     let mut files = vec![];
     for r in crate::util::crate_roots(root) {
-        collect(&r, &mut files);
+        collect(&r, NO_SESSION_CRATES, &mut files);
     }
     files.sort();
-    let mut errors = vec![];
+    for f in &files {
+        let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
+        if ALLOWED_STD_LOCKS.contains(&rel.as_str()) {
+            continue;
+        }
+        for (line, name) in std_locks(&std::fs::read_to_string(f).unwrap_or_default()) {
+            errors.push(format!(
+                "{rel}:{line}: std's {name}: use slean_base::sync::{name}, which notes who waits for it (spec 044 FR38)"
+            ));
+        }
+    }
+    files.clear();
+    for r in crate::util::crate_roots(root) {
+        collect(&r, LEFT_OUT_CRATES, &mut files);
+    }
+    files.sort();
     for f in &files {
         let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
         if ALLOWED_FILES.contains(&rel.as_str()) {
@@ -126,15 +209,15 @@ pub fn check(root: &Path) -> Result<usize, String> {
         Ok(files.len())
     } else {
         Err(format!(
-            "concurrency-check (spec 010 FR58): thread counts outside slean-base's budget:\n  {}",
+            "concurrency-check (spec 010 FR58, spec 044 FR38): thread counts and locks outside slean-base:\n  {}",
             errors.join("\n  ")
         ))
     }
 }
 
 /// Every `.rs` file under `dir`, but its `tests/`, `benches/` and `target/` directories and the
-/// crates left out.
-fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
+/// crates `left_out`.
+fn collect(dir: &Path, left_out: &[&str], out: &mut Vec<PathBuf>) {
     let Ok(rd) = std::fs::read_dir(dir) else {
         return;
     };
@@ -145,10 +228,10 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
             if name == "tests" || name == "benches" || name == "target" || name.starts_with('.') {
                 continue;
             }
-            if LEFT_OUT_CRATES.contains(&name.as_str()) {
+            if left_out.contains(&name.as_str()) {
                 continue;
             }
-            collect(&p, out);
+            collect(&p, left_out, out);
         } else if name.ends_with(".rs") {
             out.push(p);
         }
@@ -184,7 +267,30 @@ mod tests {
         assert!(refused(fine).is_empty(), "{:?}", refused(fine));
     }
 
-    /// spec 010 FR58: the workspace passes the check.
+    /// spec 044 FR38: std's locks and one-time initializers are refused, named in full or
+    /// imported, on one line or several; what goes with them, slean-base's own and a comment are
+    /// not.
+    #[test]
+    fn std_s_locks_are_refused() {
+        let text = "use std::sync::Mutex; // yes\n\
+                    use std::sync::{Arc, MutexGuard, atomic::{AtomicBool, Ordering}, OnceLock};\n\
+                    use std::sync::{\n    Arc, Condvar,\n    RwLock,\n};\n\
+                    static A: Lazy = std::sync::LazyLock::new(|| Once);\n\
+                    let m = std::sync::Arc::new(slean_base::sync::Mutex::new(0));\n\
+                    use slean_base::sync::{Mutex, Once}; // std::sync::Mutex\n\
+                    use std::sync::{Barrier, Condvar, MutexGuard, OnceState};\n";
+        let named: Vec<(usize, &str)> = vec![
+            (1, "Mutex"),
+            (2, "OnceLock"),
+            (5, "RwLock"),
+            (7, "LazyLock"),
+        ];
+        let found = std_locks(text);
+        let found: Vec<(usize, &str)> = found.iter().map(|(l, n)| (*l, n.as_str())).collect();
+        assert_eq!(found, named);
+    }
+
+    /// spec 010 FR58, spec 044 FR38: the workspace passes the check.
     #[test]
     fn the_workspace_sizes_its_threads_from_the_budget() {
         check(&crate::util::repo_root()).unwrap();

@@ -14,7 +14,7 @@ use crate::abi;
 use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_char, c_int};
-use std::sync::Mutex;
+use slean_base::sync::Mutex;
 
 /// Work done on a worker thread whose completion runs on the loop thread.
 type Done = Box<dyn FnOnce() + Send>;

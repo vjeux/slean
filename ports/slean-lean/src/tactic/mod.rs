@@ -22,7 +22,7 @@ pub mod syntax;
 /// Builds every port's closed terms once (each module's `init`; a `ports.txt` `init` line runs it
 /// at module initialization once `export!` lands). The differential probes call it first.
 pub fn init_ports() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
+    static ONCE: crate::sync::Once = crate::sync::Once::new();
     ONCE.call_once(|| {
         meta::tactic::clear::init();
         meta::tactic::rename::init();

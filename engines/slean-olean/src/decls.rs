@@ -403,10 +403,11 @@ pub fn closure_infos_lazy_in(
         .collect();
     // The shared names' copies get their proofs; the other proofs, the constants they refer to
     // (for `order_decls`).
-    let cells: Vec<std::sync::Mutex<(Vec<CI>, Vec<(u32, Ptr)>)>> = std::mem::take(&mut decoded)
-        .into_iter()
-        .map(std::sync::Mutex::new)
-        .collect();
+    let cells: Vec<slean_base::sync::Mutex<(Vec<CI>, Vec<(u32, Ptr)>)>> =
+        std::mem::take(&mut decoded)
+            .into_iter()
+            .map(slean_base::sync::Mutex::new)
+            .collect();
     let proof_refs: Vec<FxHashMap<u32, Vec<NameId>>> =
         slean_base::concurrency::par_map_init_with_mem(
             closure.len(),

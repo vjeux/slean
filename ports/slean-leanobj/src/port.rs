@@ -6,9 +6,9 @@
 //! functions by C symbol ([`resolve`], spec 002 FR22): the ports' `#[lean_export]` entries, which
 //! any crate of the binary can define.
 
+use slean_base::sync::OnceLock;
 use slean_rt::lean::*;
 use std::ffi::{CString, c_void};
-use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 
 /// The address of the executable's symbol `name` (spec 002 FR22): its GNU hash table's, else

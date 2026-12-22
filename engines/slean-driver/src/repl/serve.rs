@@ -20,13 +20,13 @@
 use super::pipeline::{self, Out};
 use super::{State, Uncaught};
 use lean_obj::{Nat, Obj, Value as _};
+use slean_base::sync::{Arc, Mutex};
 use std::io::BufReader;
 #[cfg(windows)]
 use std::net::{TcpListener as ReplListener, TcpStream as ReplStream};
 #[cfg(unix)]
 use std::os::unix::net::{UnixListener as ReplListener, UnixStream as ReplStream};
 use std::path::Path;
-use std::sync::{Arc, Mutex};
 
 /// The first byte of the line that ends a session.
 pub const END_MARK: char = '\u{1}';

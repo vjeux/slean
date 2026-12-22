@@ -13,13 +13,13 @@
 //! directories are never written.
 
 use serde_json::{Value, json};
+use slean_base::sync::{Arc, Mutex};
 use slean_ir::fileenv::{FileEnv, ModuleInfo};
 use slean_ir::jit::JitEnv;
 use slean_ir::jit::aot;
 use slean_ir::name::{Comp, Name};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
 
 /// spec 015, spec 031 FR84: the workspace as the AOT library sees it, once slean's `lake build`
 /// (slean-lake, the one Lake) built it: its packages as its manifest lists them (the root first:

@@ -11,9 +11,9 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::sync::{Condvar, Mutex};
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Condvar, Mutex};
 
 #[path = "machine_lanes.rs"]
 mod machine_lanes;
@@ -89,9 +89,9 @@ pub fn shutdown() {
 /// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`).
 mod lean_runner {
     use super::{count, machine};
+    use slean_base::sync::{Condvar, Mutex};
     use std::cmp::Ordering;
     use std::collections::BinaryHeap;
-    use std::sync::{Condvar, Mutex};
 
     type Job = Box<dyn FnOnce() + Send + 'static>;
 
@@ -358,8 +358,8 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
 /// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
 /// directory of their own, with the memory unknown (admitting every lane).
 fn machine() -> Option<&'static machine_lanes::MachineLanes> {
-    static MACHINE: std::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
-        std::sync::OnceLock::new();
+    static MACHINE: slean_base::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
+        slean_base::sync::OnceLock::new();
     MACHINE
         .get_or_init(|| {
             #[cfg(not(test))]
@@ -446,7 +446,7 @@ pub const AT_ONCE: usize = 8;
 /// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes).
 pub type InProcessRunner = fn(&str, &[String], &[(String, String)]) -> Option<Ran>;
 
-static IN_PROCESS: std::sync::OnceLock<InProcessRunner> = std::sync::OnceLock::new();
+static IN_PROCESS: slean_base::sync::OnceLock<InProcessRunner> = slean_base::sync::OnceLock::new();
 
 /// Installs the in-process session runner for `lake` builds (spec 044 DEC-8).
 pub fn set_in_process_runner(f: InProcessRunner) {
@@ -541,11 +541,11 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
 /// last.
 mod muxed {
     use super::{Exchange, Ran, answer, request};
+    use slean_base::sync::{Arc, Condvar, Mutex, mpsc};
     use std::collections::HashMap;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::process::{Child, ChildStdin, Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    use std::sync::{Arc, Condvar, Mutex, mpsc};
 
     struct Muxed {
         child: Mutex<Child>,

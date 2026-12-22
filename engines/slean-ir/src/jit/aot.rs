@@ -888,7 +888,7 @@ pub fn signature_hash(env: &dyn JitEnv, f: &Name) -> Option<u64> {
 struct Recording {
     inner: Arc<dyn JitEnv>,
     local: crate::code::FxSet<Name>,
-    reads: std::sync::Mutex<std::collections::BTreeSet<Name>>,
+    reads: slean_base::sync::Mutex<std::collections::BTreeSet<Name>>,
 }
 
 impl Recording {
@@ -2456,7 +2456,7 @@ pub fn compile_modules(
         }
         Arc::new(super::escape::analyze(&own, &|f: &Name| env.decl(f)))
     });
-    let results = std::sync::Mutex::new(Vec::new());
+    let results = slean_base::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
         for _ in 0..jobs.max(1) {
             s.spawn(|| {
@@ -3174,7 +3174,7 @@ struct Lazy {
     unchecked: crate::code::FxSet<(PathBuf, Option<String>)>,
 }
 
-static LAZY: std::sync::Mutex<Option<Lazy>> = std::sync::Mutex::new(None);
+static LAZY: slean_base::sync::Mutex<Option<Lazy>> = slean_base::sync::Mutex::new(None);
 /// Some directory has a library ([`register`]).
 static REGISTERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Some library with an imported member is undecided.
