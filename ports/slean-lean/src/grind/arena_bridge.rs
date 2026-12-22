@@ -10,7 +10,6 @@
 //!   preprocessing flags (`MData` outside `Lam`/`Let`, `Proj`, unnormalized `Level`,
 //!   `PreMatchCond`, `simpMatchDiscrsOnly`) so `preprocessImpl` and `preprocessLight` skip
 //!   untouched passes in O(1).
-//! - [`has_same_type`]: O(1) pointer/structural equality fast paths before `isDefEqD`.
 
 use crate::core::rt::core_m::CoreOps as _;
 use crate::grind::handles::Res;
@@ -552,28 +551,6 @@ pub fn synth_instance_cached(
     });
     drop(stale);
     Ok(result)
-}
-
-/// Fast `Lean.Meta.Grind.hasSameType a b`: O(1) pointer equality on inputs and inferred types
-/// before calling `isDefEqD` (spec 027 FR26).
-pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    let tracing = m.inner().options().has_trace();
-    if !tracing && a.as_obj().addr() == b.as_obj().addr() {
-        return Ok(true);
-    }
-    let ta = crate::grind::meta_calls::infer_type(m, a)?;
-    let tb = crate::grind::meta_calls::infer_type(m, b)?;
-    if !tracing
-        && (ta.as_obj().addr() == tb.as_obj().addr()
-            || (!ta.has_expr_mvar()
-                && !ta.has_level_mvar()
-                && !tb.has_expr_mvar()
-                && !tb.has_level_mvar()
-                && slean_leanobj::expr_eq::expr_eqv(&ta, &tb)))
-    {
-        return Ok(true);
-    }
-    crate::grind::meta_calls::is_def_eq_d(m, ta, tb)
 }
 
 /// Metadata outside `fun` and `let` bodies (`eraseIrrelevantMData` has work to do).

@@ -628,7 +628,9 @@ pub fn push_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq
 
 /// `hasSameType a b`.
 pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
-    crate::grind::arena_bridge::has_same_type(m, a, b)
+    let ta = crate::grind::meta_calls::infer_type(m, a)?;
+    let tb = crate::grind::meta_calls::infer_type(m, b)?;
+    crate::grind::meta_calls::is_def_eq_d(m, ta, tb)
 }
 
 /// `pushPropagateUp e`.
