@@ -43,8 +43,8 @@ const MODULES: &[(&str, &str)] = &[
     ("Often", "import X.Elab\ndef w : Nat := often_value\n"),
 ];
 
-/// A module that raises a segmentation fault after 1.5 seconds.
-const CRASHES: &str = "unsafe def boom (n : Nat) : IO Unit := do\n  IO.sleep 1500\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n";
+/// A module that raises a segmentation fault once the module and the command beside it are at work.
+const CRASHES: &str = "unsafe def boom (n : Nat) : IO Unit := do\n  for _ in [0:6000] do\n    if (← System.FilePath.pathExists \"slow.log\") && (← System.FilePath.pathExists \"command.log\") then break\n    IO.sleep 50\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n";
 
 /// What `lake build` gives: its exit code, each module that failed with the code its `lean` ended with, and
 /// what the modules wrote to one file.
@@ -116,15 +116,21 @@ fn built(dir: &Path) -> BTreeSet<String> {
 /// done, a target's command ends with it, and a program that a target started and left goes on;
 /// the next one, the module repaired, leaves what a build from nothing does.
 fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<String>, String> {
+    // What a target or a module does until the test says so (five minutes at most): a build that ends on a
+    // busy machine ends no later than what ran beside it.
+    const UNTIL_TOLD: &str =
+        "i=0; while [ ! -e told ] && [ $i -lt 3000 ]; do sleep 0.1; i=$((i+1)); done";
     super::write(
         &dir.join("lakefile.lean"),
-        "import Lake\nopen Lake DSL\npackage crash\ntarget server : Unit := do\n  Job.async do\n    let _ ← IO.Process.spawn { cmd := \"sh\", args := #[\"-c\", \"sleep 4; echo alive >> alive\"], stdin := .null, stdout := .null, stderr := .null }\ntarget command : Unit := do\n  Job.async do\n    proc { cmd := \"sh\", args := #[\"-c\", \"echo start >> command.log; sleep 3; echo end >> command.log\"] }\n@[default_target] lean_lib Crash\n@[default_target] lean_lib Fine\n@[default_target] lean_lib Slow\n@[default_target] target all : Unit := do return (← server.fetch).mix (← command.fetch)\n",
+        &format!(
+            "import Lake\nopen Lake DSL\npackage crash\ntarget server : Unit := do\n  Job.async do\n    let _ ← IO.Process.spawn {{ cmd := \"sh\", args := #[\"-c\", \"{UNTIL_TOLD}; echo alive >> alive\"], stdin := .null, stdout := .null, stderr := .null }}\ntarget command : Unit := do\n  Job.async do\n    proc {{ cmd := \"sh\", args := #[\"-c\", \"echo start >> command.log; {UNTIL_TOLD}; echo end >> command.log\"] }}\n@[default_target] lean_lib Crash\n@[default_target] lean_lib Fine\n@[default_target] lean_lib Slow\n@[default_target] target all : Unit := do return (← server.fetch).mix (← command.fetch)\n"
+        ),
     )?;
     super::write(&dir.join("Crash.lean"), CRASHES)?;
     super::write(&dir.join("Fine.lean"), "theorem fine : 1 + 1 = 2 := rfl\n")?;
     super::write(
         &dir.join("Slow.lean"),
-        "theorem slow : 1 + 1 = 2 := rfl\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"slow.log\" .append\n  h.putStrLn \"ran\"\n  h.flush\n  IO.sleep 3000\n",
+        "import Fine\ntheorem slow : 1 + 1 = 2 := fine\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"slow.log\" .append\n  h.putStrLn \"ran\"\n  h.flush\n  for _ in [0:3000] do\n    if ← System.FilePath.pathExists \"told\" then break\n    IO.sleep 100\n",
     )?;
     let run = || {
         let out = Command::new(lake)
@@ -146,6 +152,15 @@ fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<Str
     if code != Some(1) || !named {
         wrong.push(format!("the first build: exit {code:?}: {text}"));
     }
+    super::write(&dir.join("told"), "")?;
+    let alive = (0..600).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        dir.join("alive").exists()
+    });
+    if !alive {
+        wrong.push("the program a target started was killed".into());
+    }
+    // (now, as one that had outlived the build would write its files only when told)
     for name in built(dir) {
         if ["Crash", "Slow"].iter().any(|m| name.contains(m))
             && [".trace", ".olean", ".slean", ".ilean"]
@@ -154,10 +169,6 @@ fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<Str
         {
             wrong.push(format!("after the first build there is {name}"));
         }
-    }
-    std::thread::sleep(std::time::Duration::from_secs(4));
-    if !dir.join("alive").exists() {
-        wrong.push("the program a target started was killed".into());
     }
     super::write(
         &dir.join("Crash.lean"),
