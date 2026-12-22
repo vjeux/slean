@@ -6,9 +6,9 @@
 //! record, whichever pass asks and whatever it does with the answer, and the only way to another
 //! module's code is to ask for its body.
 
-use crate::code::{Code, FnId, FxSet, name_of};
+use crate::code::{Code, FnId, FxSet, World, name_of};
 use crate::fileenv::ModuleInfo;
-use crate::interp::Env;
+use crate::interp::{Env, Kind};
 use crate::jit::JitEnv;
 use crate::name::Name;
 use crate::types::{Callable, Decl, Signature};
@@ -195,6 +195,16 @@ impl Env for Recording {
     fn stock_links(&self, f: &Name) -> bool {
         self.note(f, Question::Signature);
         self.env.stock_links(f)
+    }
+
+    fn own_object(
+        &self,
+        f: &Name,
+        world: Option<World>,
+        kind: Kind,
+    ) -> Option<Option<crate::abi::Object>> {
+        self.note(f, Question::Signature);
+        self.env.own_object(f, world, kind)
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {
