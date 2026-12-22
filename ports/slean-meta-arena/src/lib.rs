@@ -1002,6 +1002,9 @@ pub enum InferFailure {
     /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
     /// apply and the motive.
     InvalidMotive(&'static str, ExprId),
+    /// `SynthInstance.main`'s "failed to synthesize": the type whose search met a limit, an
+    /// ordinary error (`tryCatchRuntimeEx` makes it of the limit's).
+    FailedToSynthesize(ExprId, DefEqStop),
 }
 
 /// [`inst`]'s memo: each term's instantiation with the generation it holds for
@@ -2206,17 +2209,15 @@ pub enum RecordedRead {
     UnificationHints = 16,
 }
 
-/// A checker context with a native metavariable context and Meta's configuration: what the
-/// engine needs from whoever decoded the question.
-/// Runtime stop condition hit inside native `isDefEq` (throws Lean's exact runtime exception).
+/// Why a question stopped, where Lean throws.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DefEqStop {
     /// `maxRecDepth` exceeded (`throwMaxRecDepthAt`).
     MaxRecDepth,
-    /// `maxHeartbeats` exceeded in `isDefEq` (`deterministic timeout at 'definitional equality'`).
-    MaxHeartbeats,
-    /// `maxHeartbeats` exceeded in `whnf` (`deterministic timeout at 'whnf'`).
-    MaxHeartbeatsWhnf,
+    /// `maxHeartbeats` exceeded where Lean asks `checkSystem` with this name.
+    MaxHeartbeats(&'static str),
+    /// `synthInstance.maxHeartbeats` exceeded (`SynthInstance.checkSystem`).
+    SynthHeartbeats,
     /// `CancelToken` set (`interrupted`).
     Interrupted,
     /// `Nat.shiftLeft` on a nonzero base with shift past 32 bits or `MAX_META_NAT_BYTES`.
@@ -2229,8 +2230,15 @@ impl DefEqStop {
     pub fn passes_catch(self) -> bool {
         !matches!(self, DefEqStop::NatShiftLeftTooBig)
     }
+
+    /// `Exception.isRuntime`: a limit's.
+    pub fn is_runtime(self) -> bool {
+        !matches!(self, DefEqStop::NatShiftLeftTooBig | DefEqStop::Interrupted)
+    }
 }
 
+/// A checker context with a native metavariable context and Meta's configuration: what the
+/// engine needs from whoever decoded the question.
 /// Host callbacks required by `slean-meta-arena` (`defeq`, `assign`, `infer`, `synth`, `simp`, `elab`).
 pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
@@ -2356,6 +2364,12 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// Follows Meta's caches from here, or no longer ([`ArenaCtx::follows_lean_caches`]): whether
+    /// the question has them.
+    fn follow_lean_caches(&mut self, _follow: bool) -> bool {
+        false
+    }
+
     /// Whether the engine follows Meta's `funInfo` cache, computing a function's information where
     /// that cache misses: with [`ArenaCtx::follows_lean_caches`], and under `diagnostics`, whose
     /// counts include the unfoldings that computation does (`outParam` in a binder's type).
@@ -2378,11 +2392,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// Records that Meta's `inferType` cache gets `e ↦ ty` under the current configuration
     /// (`modifyInferTypeCache`), with the question's answer.
     fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) {}
-
-    /// Whether a custom `canUnfold?` predicate decides (`customCanUnfoldPredicate?`).
-    fn custom_can_unfold(&self) -> bool {
-        false
-    }
 
     /// Whether `realizeValue` computes values for `c` in a context of its own
     /// (`areRealizationsEnabledForConst`): its names are not the question's.
@@ -2554,9 +2563,9 @@ pub trait ArenaCtx: ReduceCtx {
     /// Runtime stop condition hit inside native `isDefEq` (spec 023 FR39, spec 027 FR20).
     fn record_defeq_stop(_chk: &mut Checker<'_, Self>, _stop: DefEqStop) {}
 
-    /// Maximum `isDefEq` recursion depth (`Core.Context.maxRecDepth`, defaulting to 512).
-    fn max_rec_depth(_chk: &Checker<'_, Self>) -> u32 {
-        512
+    /// The stop recorded, taken.
+    fn take_defeq_stop(_chk: &mut Checker<'_, Self>) -> Option<DefEqStop> {
+        None
     }
 
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local

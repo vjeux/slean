@@ -234,23 +234,27 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
-    /// One more definition unfolded by the same `whnf` (`steps` so far): Meta's `whnfImp` recurses
-    /// once per unfolding (`withIncRecDepth`), where the kernel's loops; a context counting
-    /// Meta's recursion depth may refuse it.
-    fn whnf_step(_chk: &mut Checker<'_, Self>, _steps: u32) -> R<()>
+    /// `checkSystem "whnf"` (`whnfImp`'s): the heartbeats or an interrupt may stop the reduction.
+    fn check_whnf(_chk: &mut Checker<'_, Self>) -> R<()>
     where
         Self: Sized,
     {
         Ok(())
     }
 
-    /// Called on entering a `whnf` / `whnf_core` frame (`depth` frames deep), matching Lean's
-    /// `withIncRecDepth` + `checkSystem "whnf"` in `whnfImp`.
-    fn whnf_enter(_chk: &mut Checker<'_, Self>, _depth: u32) -> R<()>
+    /// The recursion depth the question is asked at (`currRecDepth`) and the most it may reach
+    /// (`maxRecDepth`; `u32::MAX`: no limit): [`Checker::with_inc_rec_depth`]'s.
+    fn rec_depth(&self) -> (u32, u32) {
+        (0, u32::MAX)
+    }
+
+    /// The question's recursion reached `maxRecDepth`, or took the stack the thread has left
+    /// ([`crate::checker::stack_budget`]): Lean throws `maxRecDepth`'s error.
+    fn throw_max_rec_depth<T>(_chk: &mut Checker<'_, Self>) -> R<T>
     where
         Self: Sized,
     {
-        Ok(())
+        crate::decline(slean_kernel::nbe::OUT_OF_STACK)
     }
 
     /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose
@@ -273,6 +277,13 @@ pub trait ReduceCtx: Sized {
     /// must not depend on what its caches kept from earlier questions (spec 001 DEC-9).
     #[inline(always)]
     fn replays_every_hit(&self) -> bool {
+        false
+    }
+
+    /// Whether a custom `canUnfold?` predicate decides (`customCanUnfoldPredicate?`), under which
+    /// Meta keeps no reduction.
+    #[inline(always)]
+    fn custom_can_unfold(&self) -> bool {
         false
     }
 

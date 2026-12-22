@@ -50,14 +50,6 @@ macro_rules! when_undef {
     };
 }
 
-thread_local! {
-    /// The address of a local of the outermost question's frame (0: none running), and the stack
-    /// the question may use below it ([`crate::checker::stack_budget`]): deeper stops with
-    /// `maxRecDepth`'s error, as Lean's recursion would run out of its thread's stack.
-    static STACK_BASE: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
-    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-}
-
 /// `Meta.SavedState` but its caches and postponed constraints: what [`restore_state`] puts back.
 struct SavedState {
     mctx: crate::Checkpoint,
@@ -239,72 +231,41 @@ pub fn is_def_eq_question<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     check_point(chk, |chk| is_expr_def_eq_aux(chk, t, s))
 }
 
-/// `Meta.isExprDefEqAux t s`
+/// `Meta.isExprDefEqAux t s`: `isExprDefEqAuxImpl`, a frame of Meta's recursion.
 pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    C::check_heartbeats(chk)?;
-    let d = DEPTH.with(|d| {
-        let v = d.get();
-        d.set(v + 1);
-        v
-    });
-    struct Leave;
-    impl Drop for Leave {
-        fn drop(&mut self) {
-            DEPTH.with(|d| d.set(d.get() - 1));
+    chk.with_inc_rec_depth(|chk| {
+        C::check_heartbeats(chk)?;
+        chk.check_stack()?;
+        if crate::tracing() {
+            let (a, b, w) = (chk.pp(t), chk.pp(s), chk.rec_depth as usize);
+            crate::trace(|| format!("{:w$}{a} =?= {b}", ""));
+            let r = is_expr_def_eq_aux_go(chk, t, s);
+            crate::trace(|| format!("{:w$}=> {:?}", "", r.as_ref().map_err(|e| e.msg.clone())));
+            return r;
         }
-    }
-    let _leave = Leave;
-    if d > C::max_rec_depth(chk) {
-        C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
-        return decline("isDefEq: too deep");
-    }
-    let here = std::ptr::addr_of!(d) as usize;
-    let (base, budget) = STACK_BASE.with(|b| {
-        if d == 0 {
-            b.set((here, crate::checker::stack_budget::<C>()));
+        if C::defeq_tracing(chk) {
+            let tr = chk.ctx.config().transparency;
+            let ti = inst(chk, t);
+            let si = inst(chk, s);
+            C::defeq_trace_push(
+                chk,
+                crate::trace::DefEqTraceEvent::Enter {
+                    t: ti,
+                    s: si,
+                    transparency: tr,
+                },
+            );
+            let r = is_expr_def_eq_aux_go(chk, t, s);
+            let outcome = match &r {
+                Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+                Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+                Err(_) => crate::synth::SynthTraceOutcome::Stuck,
+            };
+            C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Exit { outcome });
+            return r;
         }
-        b.get()
-    });
-    if base.abs_diff(here) > budget {
-        C::record_defeq_stop(chk, crate::DefEqStop::MaxRecDepth);
-        return decline("isDefEq: the engine's stack budget");
-    }
-    if crate::tracing() {
-        let (a, b) = (chk.pp(t), chk.pp(s));
-        crate::trace(|| format!("{:w$}{a} =?= {b}", "", w = d as usize));
-        let r = is_expr_def_eq_aux_go(chk, t, s);
-        crate::trace(|| {
-            format!(
-                "{:w$}=> {r:?}",
-                "",
-                w = d as usize,
-                r = r.as_ref().map_err(|e| e.msg.clone())
-            )
-        });
-        return r;
-    }
-    if C::defeq_tracing(chk) {
-        let tr = chk.ctx.config().transparency;
-        let ti = inst(chk, t);
-        let si = inst(chk, s);
-        C::defeq_trace_push(
-            chk,
-            crate::trace::DefEqTraceEvent::Enter {
-                t: ti,
-                s: si,
-                transparency: tr,
-            },
-        );
-        let r = is_expr_def_eq_aux_go(chk, t, s);
-        let outcome = match &r {
-            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
-            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
-            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
-        };
-        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Exit { outcome });
-        return r;
-    }
-    is_expr_def_eq_aux_go(chk, t, s)
+        is_expr_def_eq_aux_go(chk, t, s)
+    })
 }
 
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {

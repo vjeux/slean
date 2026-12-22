@@ -211,7 +211,7 @@ fn in_lean<T>(
         slean_base::scoped::raise(&IN_CLOSURE),
         slean_base::scoped::raise(&DEPTH),
     );
-    let out = re.run(meta_ctx, simp_ctx, f);
+    let out = re.run(meta_ctx, simp_ctx, chk.rec_depth, f);
     (journal, out)
 }
 
@@ -395,14 +395,19 @@ impl Reentry {
         }
     }
 
-    /// `f` in that `SimpM`, at the Meta context `meta_ctx` and the `Simp.Context` `simp_ctx`.
+    /// `f` in that `SimpM`, at the Meta context `meta_ctx`, the `Simp.Context` `simp_ctx` and the
+    /// recursion depth `depth` the engine is at (`currRecDepth`).
     fn run<R>(
         &self,
         meta_ctx: &lean_types::lean::meta::basic::Context,
         simp_ctx: &SimpContext,
+        depth: u32,
         f: impl FnOnce(&mut crate::simp::runtime::SimpM<'_>) -> R,
     ) -> R {
-        Layer::with_state_ref(&self.core_ctx, &self.core_st, Io::new(), |core| {
+        use lean_types::lean::core_m::ContextApi as _;
+        let depth = lean_obj::Nat::small(depth as usize);
+        let core_ctx = crate::core::rt::core_m::copy_of(&self.core_ctx).with_curr_rec_depth(depth);
+        Layer::with_state_ref(&core_ctx, &self.core_st, Io::new(), |core| {
             Layer::with_state_ref(meta_ctx, &self.meta_st, core.reborrow(), |meta| {
                 Layer::with_state_ref(simp_ctx, &self.simp_st, meta.reborrow(), |simp| {
                     let mut sm = ReaderLayer::new(&self.methods, simp.reborrow());

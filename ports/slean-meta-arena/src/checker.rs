@@ -64,12 +64,12 @@ pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
     /// `whnfCore` and `whnf`: each result with the names its computation took, what it read that is
     /// not in a key in the two highest bits ([`UnkeyedReads::since`]: with an option read it holds
-    /// for this question), and its heartbeats.
-    whnf_core: FxHashMap<u32, (ExprId, u32, u64)>,
-    whnf: FxHashMap<u32, (ExprId, u32, u64)>,
+    /// for this question), and its heartbeats and frames.
+    whnf_core: FxHashMap<u32, (ExprId, u32, Cost)>,
+    whnf: FxHashMap<u32, (ExprId, u32, Cost)>,
     /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
-    /// for ([`ReduceCtx::reduction_generation`]), the names, steps and heartbeats its computation
-    /// took.
+    /// for ([`ReduceCtx::reduction_generation`]), the names, steps, heartbeats and frames its
+    /// computation took.
     whnf_mvars: FxHashMap<u32, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
@@ -95,7 +95,31 @@ struct KeptWhnf {
     generation: [u64; 3],
     names: u32,
     ticks: u64,
-    heartbeats: u64,
+    cost: Cost,
+}
+
+/// What a kept reduction took: its heartbeats, and the frames of Meta's recursion inside it
+/// ([`Checker::count_frames`]; the most there is room for stands for any more).
+#[derive(Clone, Copy)]
+struct Cost(u64);
+
+impl Cost {
+    fn new(heartbeats: u64, frames: u32) -> Cost {
+        Cost(heartbeats << 16 | u64::from(frames.min(0xffff)))
+    }
+
+    #[inline(always)]
+    fn heartbeats(self) -> u64 {
+        self.0 >> 16
+    }
+
+    #[inline(always)]
+    fn frames(self) -> u32 {
+        match self.0 as u16 {
+            u16::MAX => u32::MAX,
+            frames => frames.into(),
+        }
+    }
 }
 
 /// The most results [`Caches::whnf_mvars`] keeps before it starts again.
@@ -411,10 +435,13 @@ pub struct Checker<'a, C = Kernel> {
     /// A lookup found no constant where the loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
-    depth: u32,
-    /// Active `whnf` recursion depth (matching Lean's `whnfImp`'s `withIncRecDepth`, excluding
-    /// `whnf_core` and `infer_type` frames).
-    whnf_depth: u32,
+    /// Meta's recursion depth (`currRecDepth`), from the one the question is asked at, and the most
+    /// it may reach ([`ReduceCtx::rec_depth`]): [`Checker::with_inc_rec_depth`]'s.
+    pub rec_depth: u32,
+    max_rec_depth: u32,
+    /// The deepest `rec_depth` was in the kept computation under way
+    /// ([`Checker::count_frames`]).
+    deepest: u32,
     /// The heartbeats the `whnf` computations of terms Meta caches (`useWHNFCache`: no free
     /// variable, no expression metavariable) took, each counted once (an enclosing one's count
     /// stands for those inside it): what a recomputation of a term Meta does not cache finds in
@@ -528,6 +555,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
         };
         let zeta_track = ctx.tracks_zeta_delta().then(ZetaDeltaFVars::default);
+        let (rec_depth, max_rec_depth) = ctx.rec_depth();
         let mut c = Checker {
             ctx,
             st,
@@ -562,8 +590,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             own_consts: FxHashMap::default(),
             epoch: 0,
             missed: std::cell::Cell::new(false),
-            depth: 0,
-            whnf_depth: 0,
+            rec_depth,
+            max_rec_depth,
+            deepest: rec_depth,
             cached_beats: 0,
             stack_base: 0,
             stack_limit: 0,
@@ -1435,15 +1464,74 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.mk_binding(fvars, e, true, false)
     }
 
-    fn enter(&mut self) -> R<()> {
-        self.depth += 1;
+    /// Whether the thread's stack has room for the recursion to go on ([`Checker::set_stack_room`]).
+    pub(crate) fn check_stack(&mut self) -> R<()> {
         let marker = 0u8;
         let sp = std::hint::black_box(&marker) as *const u8 as usize;
         if self.stack_base.saturating_sub(sp) > self.stack_limit {
-            self.depth -= 1;
-            return decline(slean_kernel::nbe::OUT_OF_STACK);
+            return C::throw_max_rec_depth(self);
         }
         Ok(())
+    }
+
+    /// `withIncRecDepth k`: a frame of Meta's recursion, taken where Lean's `whnf`, `inferType`,
+    /// `isDefEq`, `synthPending` and `simp` take one; at `maxRecDepth`, Lean's error.
+    pub fn with_inc_rec_depth<T>(&mut self, k: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        self.inc_rec_depth()?;
+        let r = k(self);
+        self.rec_depth -= 1;
+        r
+    }
+
+    /// [`Checker::with_inc_rec_depth`]'s frame, which the caller gives back.
+    #[inline(always)]
+    fn inc_rec_depth(&mut self) -> R<()> {
+        self.check_rec_depth()?;
+        self.rec_depth += 1;
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn check_rec_depth(&mut self) -> R<()> {
+        if self.rec_depth >= self.max_rec_depth {
+            return C::throw_max_rec_depth(self);
+        }
+        self.deepest = self.deepest.max(self.rec_depth + 1);
+        Ok(())
+    }
+
+    /// Runs `k`, whose result is kept: with the frames it took from here.
+    fn count_frames<T>(&mut self, k: impl FnOnce(&mut Self) -> T) -> (T, u32) {
+        let outer = std::mem::replace(&mut self.deepest, self.rec_depth);
+        let r = k(self);
+        let frames = self.deepest - self.rec_depth;
+        self.deepest = self.deepest.max(outer);
+        (r, frames)
+    }
+
+    /// Runs `k`, whose result Meta's caches keep. One that took frames rests on `maxRecDepth`, an
+    /// option no key holds, and is noted as having read it ([`UnkeyedReads::OPTION`]): Meta's cache
+    /// alone gives it to a later question, as to Lean's, which takes its frames again where that
+    /// cache was emptied since.
+    pub(crate) fn noting_depth<T>(&mut self, k: impl FnOnce(&mut Self) -> T) -> T {
+        let (r, frames) = self.count_frames(k);
+        if frames != 0 {
+            self.ctx.note_unkeyed(UnkeyedReads::OPTION);
+        }
+        r
+    }
+
+    /// Whether a kept reduction that Lean makes again, as it keeps none like it, may answer: not
+    /// where its frames pass the limit from here (it is made again then: what Lean keeps inside it
+    /// takes none).
+    #[inline(always)]
+    fn fits(&mut self, frames: u32) -> bool {
+        let deepest = self.rec_depth.saturating_add(frames);
+        let fits = deepest <= self.max_rec_depth;
+        if fits {
+            self.deepest = self.deepest.max(deepest);
+        }
+        fits
     }
 
     /// Bounds the checks that follow: at most `steps` steps ([`Checker::tick`]), counted from
@@ -1587,10 +1675,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(r);
         }
         let reads = self.reads();
-        self.enter()?;
-        let r = self.infer_uncached(e, node, infer_only);
-        self.depth -= 1;
-        let r = r?;
+        self.check_stack()?;
+        let r = self.infer_uncached(e, node, infer_only)?;
         if cacheable && self.reads() == reads {
             if node.has_fvar() || node.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << (infer_only as u8);
@@ -1970,7 +2056,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && cacheable
             && !cheap_rec
             && !cheap_proj
-            && let Some(&(r, names, beats)) = self.caches.whnf_core.get(&e.raw())
+            && let Some(&(r, names, cost)) = self.caches.whnf_core.get(&e.raw())
+            && self.fits(cost.frames())
         {
             // Meta never caches `whnfCore`, but `whnf` caches closed terms (`useWHNFCache`):
             // replaying `beats` on closed `whnf_core` hits causes exponential `2^d` heartbeat
@@ -1980,18 +2067,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if names != 0 {
                 self.ctx.replay_names(names);
             }
-            if self.st.expr(e).has_fvar() && beats != 0 {
-                self.ctx.replay_heartbeats(beats);
-                C::whnf_enter(self, self.whnf_depth)?;
+            if self.st.expr(e).has_fvar() && cost.heartbeats() != 0 {
+                self.ctx.replay_heartbeats(cost.heartbeats());
+                C::check_whnf(self)?;
             }
             return Ok(r);
         }
         let before = self.ctx.name_counter();
         let (mark, reads) = (self.beats_mark(), self.mvar_reads);
         let unkeyed = self.ctx.unkeyed_reads();
-        self.enter()?;
-        let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
-        self.depth -= 1;
+        self.check_stack()?;
+        let (r, frames) = self.count_frames(|c| c.whnf_core_uncached(e, cheap_rec, cheap_proj));
         let (r, cache) = r?;
         if cacheable
             && cache
@@ -2000,13 +2086,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.mvar_reads == reads
             && let Some(names) = self.names_since(before)
         {
-            let beats = self.beats_again(mark);
+            let cost = Cost::new(self.beats_again(mark), frames);
             let names = names | self.ctx.unkeyed_reads().since(unkeyed);
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() || names & UnkeyedReads::OPTION != 0 {
                 self.caches.dirty_open_mask |= 1 << 2;
             }
-            self.caches.whnf_core.insert(e.raw(), (r, names, beats));
+            self.caches.whnf_core.insert(e.raw(), (r, names, cost));
         }
         Ok(r)
     }
@@ -2179,8 +2265,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// Weak head normal form (`whnf`).
+    /// Weak head normal form (`whnf`): `whnfImp`, a frame of Meta's recursion
+    /// ([`Checker::with_inc_rec_depth`]) from here, though its easy cases need none of their own.
     pub fn whnf(&mut self, e: ExprId) -> R<ExprId> {
+        self.check_rec_depth()?;
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
@@ -2209,7 +2297,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
         if cacheable
             && (!diag || self.repeats_run)
-            && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw())
+            && let Some(&(r, names, cost)) = self.caches.whnf.get(&e.raw())
+            && (!(self.st.expr(e).has_fvar() || self.ctx.custom_can_unfold())
+                || self.fits(cost.frames()))
         {
             // Meta caches `whnf` only for terms without free variables: replay names and
             // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5). A context that does not
@@ -2220,9 +2310,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 self.ctx.replay_names(names);
             }
             if self.st.expr(e).has_fvar() {
-                if beats != 0 {
-                    self.ctx.replay_heartbeats(beats);
-                    C::whnf_enter(self, self.whnf_depth)?;
+                if cost.heartbeats() != 0 {
+                    self.ctx.replay_heartbeats(cost.heartbeats());
+                    C::check_whnf(self)?;
                 }
             }
             return Ok(r);
@@ -2255,6 +2345,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let Some(g) = generation
             && let Some(&k) = self.caches.whnf_mvars.get(&e.raw())
             && k.generation == g
+            && self.fits(k.cost.frames())
         {
             self.mvar_reads += 1;
             self.ticks += k.ticks;
@@ -2265,8 +2356,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             if names != 0 {
                 self.ctx.replay_names(names);
             }
-            if k.heartbeats != 0 {
-                self.ctx.replay_heartbeats(k.heartbeats);
+            if k.cost.heartbeats() != 0 {
+                self.ctx.replay_heartbeats(k.cost.heartbeats());
             }
             return Ok(k.result);
         }
@@ -2274,12 +2365,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (ticks0, mark, reads) = (self.ticks, self.beats_mark(), self.mvar_reads);
         let unkeyed = self.ctx.unkeyed_reads();
         let lean_mark = (closed && !lean_cache && !reads_unkeyed).then(|| self.lean_mark());
-        self.enter()?;
-        let saved_whnf_depth = self.whnf_depth;
-        self.whnf_depth += 1;
-        let r = C::whnf_enter(self, self.whnf_depth).and_then(|()| self.whnf_loop(e));
-        self.whnf_depth = saved_whnf_depth;
-        self.depth -= 1;
+        self.check_stack()?;
+        let (r, frames) = self.count_frames(|c| {
+            let depth = c.rec_depth;
+            c.rec_depth += 1;
+            let r = C::check_whnf(c).and_then(|()| c.whnf_loop(e));
+            c.rec_depth = depth;
+            r
+        });
+        if closed && frames != 0 {
+            // As in [`Self::noting_depth`].
+            self.ctx.note_unkeyed(UnkeyedReads::OPTION);
+        }
         let unkeyed = self.ctx.unkeyed_reads().since(unkeyed);
         let read_option = unkeyed & UnkeyedReads::OPTION != 0;
         if let Some(mark) = lean_mark
@@ -2311,14 +2408,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let by_term = closed || cacheable && self.mvar_reads == reads;
         if by_term && let Some(names) = names {
-            let beats = again;
+            let cost = Cost::new(again, frames);
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() || read_option {
                 self.caches.dirty_open_mask |= 1 << 3;
             }
-            self.caches
-                .whnf
-                .insert(e.raw(), (r, names | unkeyed, beats));
+            self.caches.whnf.insert(e.raw(), (r, names | unkeyed, cost));
         }
         if let Some(g) = generation
             && !by_term
@@ -2335,7 +2430,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     generation: g,
                     names: names | unkeyed,
                     ticks: self.ticks - ticks0,
-                    heartbeats: again,
+                    cost: Cost::new(again, frames),
                 },
             );
         }
@@ -2369,8 +2464,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         if self.unfolds.is_some() {
                             return self.whnf(next);
                         }
-                        self.whnf_depth += 1;
-                        C::whnf_step(self, self.whnf_depth)?;
+                        self.whnf_again()?;
                         t = next;
                     } else {
                         return Ok(t1);
@@ -2380,13 +2474,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     if self.unfolds.is_some() {
                         return self.whnf(next);
                     }
-                    self.whnf_depth += 1;
-                    C::whnf_step(self, self.whnf_depth)?;
+                    self.whnf_again()?;
                     t = next;
                 }
                 crate::ctx::Delta::Stop => return Ok(t1),
             }
         }
+    }
+
+    /// `whnfImp`'s call of itself on a definition's unfolding, which [`Checker::whnf_loop`] goes on
+    /// with: its frame ([`Checker::with_inc_rec_depth`], [`Checker::whnf`] gives it back) and check.
+    fn whnf_again(&mut self) -> R<()> {
+        self.inc_rec_depth()?;
+        C::check_whnf(self)
     }
 
     fn reduce_recursor(
@@ -3517,10 +3617,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Definitional equality (`is_def_eq`).
     pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
         let reads = self.reads();
-        self.enter()?;
-        let r = self.is_def_eq_core(t, s);
-        self.depth -= 1;
-        let r = r?;
+        self.check_stack()?;
+        let r = self.is_def_eq_core(t, s)?;
         if r && self.cacheable_pair(t, s) && self.reads() == reads {
             let nt = self.st.expr(t);
             let ns = self.st.expr(s);
