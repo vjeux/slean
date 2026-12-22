@@ -1,12 +1,12 @@
 //! spec 004 FR49: the default-path canary. Three lean-bench programs run the way users run them,
 //! with the session server on (spec 044 FR23: no `SLEAN_INTERNAL_NO_SESSION_SERVER`) and the JIT
-//! and the kernel's threads as slean defaults them. Each run is watched whole
-//! (slean_oracle::tree): its wall time, the CPU time of its tree (the session server it starts
-//! included) and the tree's peak `Pss_Anon`. FR48's measurements count a `lean` that runs by
-//! itself, so they could not see what the default path does: Dec 18, a server process that skipped
-//! the frontend's startup hooks ran every served `lean` without parallel kernel checking
-//! (big-proof 3.3 s -> 11.4 s), and `leanchecker --fresh` went single-threaded (2.74 s ->
-//! 40.86 s), while every gate stayed green.
+//! as slean defaults it. Each run is watched whole (slean_oracle::tree): its wall time, the CPU time
+//! of its tree (the session server it starts included) and the tree's peak `Pss_Anon`. FR48's
+//! measurements count a `lean` that runs by itself, so they could not see what the default path
+//! does: Dec 18, a server process that skipped the frontend's startup hooks ran every served `lean`
+//! without the kernel's checks ahead of time (big-proof 3.3 s -> 11.4 s; spec 014 DEC-18 deleted
+//! them since), and `leanchecker --fresh` went single-threaded (2.74 s -> 40.86 s), while every gate
+//! stayed green.
 
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;

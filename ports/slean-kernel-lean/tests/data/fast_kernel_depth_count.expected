@@ -22,4 +22,4 @@ a term not met before (maxRecDepth 100): 798: accept, 800: deep recursion
 a function met before under another name (maxRecDepth 100): 1598: accept, 1599: deep recursion
 a term met before outside a binder (maxRecDepth 100): 1595: accept, 1596: deep recursion
 a term of another variable (maxRecDepth 100): 187: accept, 188: deep recursion
-`let`s and lambdas by turns (maxRecDepth 512): 500: accept, 6000: deep recursion
+`let`s and lambdas by turns (maxRecDepth 100): 228: accept, 229: deep recursion, 6000: deep recursion

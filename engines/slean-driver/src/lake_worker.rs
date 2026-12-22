@@ -82,7 +82,7 @@ pub(crate) fn set_up() -> Result<usize, String> {
     });
     // spec 011 FR32: the requests' imports share the regions of the files they read
     slean_olean_abi::reader::share_regions();
-    // What `lean` sets up before its shell (the kernel's speculative checks among it).
+    // What `lean` sets up before its shell (the kernel's heartbeat reset among it).
     slean_frontend::set_up_shell();
     // spec 015 FR4, FR37: the packages' native code, as `lean` takes it (spec 044 OQ1: each
     // session runs a package module's `[init]` declarations itself and reads its package

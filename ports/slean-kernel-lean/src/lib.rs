@@ -3,8 +3,8 @@
 //! every declaration and query (its evaluation-based kernel, and its port of Lean's type checker,
 //! [`nbe_bridge`]); this crate decodes Lean's objects for it, encodes what it generates and the
 //! exceptions it raises (`Kernel.Exception`, as Lean's kernel builds them), keeps Lean's kernel's
-//! limits (heartbeats, recursion depth, cancellation) and its speculative checks (spec 014 FR41),
-//! and builds `casesOn` (`library/constructions/cases_on.cpp`).
+//! limits (heartbeats, recursion depth, cancellation), and builds `casesOn`
+//! (`library/constructions/cases_on.cpp`).
 //!
 //! Each module names the C++ file it ports. Lean is Apache 2.0 (see NOTICE).
 
@@ -21,13 +21,10 @@ pub mod interrupt;
 pub mod local_ctx;
 pub mod name;
 pub mod nbe_bridge;
-pub mod spec;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
-/// the binary runs keeps them in the link. Also registers the speculative checks' hook with
-/// `addDecl` when they are on (spec 014 FR41).
+/// the binary runs keeps them in the link.
 pub fn entry_points() -> Vec<*const ()> {
-    spec::install();
     // The runtime resets the kernel's deterministic-timeout counter with its own heartbeat
     // (lean-patches/0060's contract).
     slean_rt::init::set_kernel_reset_hook(interrupt::reset_heartbeat);
