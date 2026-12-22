@@ -1646,8 +1646,7 @@ impl Core<'_> {
                 } else {
                     m.parts().clone()
                 };
-                let ir_read = needs_ir && m.ir_parts().is_empty();
-                let ir_parts = if ir_read {
+                let ir_parts = if needs_ir && m.ir_parts().is_empty() {
                     self.timed(1, || self.load_ir(i))?
                 } else {
                     m.ir_parts().clone()
@@ -1657,7 +1656,10 @@ impl Core<'_> {
                     || needs_ir_trans != m.needs_ir_trans()
                     || needs_data != mi.has_data()
                     || ir_phases != mi.ir_phases();
-                if bumped_flags || ir_read || closure_walk {
+                // IR needed only now comes with a flag that changed or with the first walk from a
+                // native import's code. IR not found is no reason: a module outside the module
+                // system never has any, and each way to reach it was a walk of all below it.
+                if bumped_flags || closure_walk {
                     let imp = mi.to_import();
                     let bumped = ImportedModule::mk(
                         EffectiveImport::mk(
