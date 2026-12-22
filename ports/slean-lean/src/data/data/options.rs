@@ -229,6 +229,15 @@ pub fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
         _ => lean_obj::Nat::from_u64(def),
     }
 }
+
+/// `opt.get o` (`Lean.Option.get`) at `Nat`: the value `o` gives the option, a number of any size, else
+/// its default.
+pub fn nat_of(o: &Options, opt: &LeanOption<lean_obj::Nat>) -> lean_obj::Nat {
+    match map(o).get(quick_cmp, opt.name()).map(|v| v.view()) {
+        Some(DataValueView::OfNat { v }) => v.clone(),
+        _ => opt.def_value().clone(),
+    }
+}
 /// `Std.Format.getWidth o` (Lean/Data/Format.lean): `format.width`, `defWidth` (120) by default.
 #[lean_obj::lean_export("Lean.Std.Format.getWidth", boxed)]
 pub fn format_get_width(o: &Options) -> lean_obj::Nat {

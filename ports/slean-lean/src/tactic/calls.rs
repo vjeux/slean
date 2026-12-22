@@ -658,12 +658,8 @@ pub fn qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
     xs
 }
 
-/// `stx.toNat`: a numeral's value, 0 otherwise (sizes in tactic syntax always fit).
-pub fn syntax_to_nat(stx: &lean_types::init::prelude::Syntax) -> usize {
-    slean_init::core_data::init::meta::defs::syntax_to_nat(stx)
-        .to_small()
-        .unwrap_or(usize::MAX)
-}
+/// `stx.toNat`: a numeral's value, 0 otherwise.
+pub use slean_init::core_data::init::meta::defs::syntax_to_nat;
 
 /// `stx.isStrLit?`.
 pub fn is_str_lit_q(stx: &lean_types::init::prelude::Syntax) -> Option<String> {

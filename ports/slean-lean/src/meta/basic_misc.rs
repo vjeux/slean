@@ -468,8 +468,6 @@ pub fn pp_context_run_core_m(
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let opts = pp.opts().clone();
-    let (rec_name, rec_default) = crate::core::rt::imports::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&opts, &rec_name, rec_default);
     let inherited: lean_types::lean_std::data::hash_set::basic::HashSet<Name> =
         lean_obj::Value::from_obj(lean_types::externs::init::system::st::r_ref_get_::<
             lean_obj::Obj,
@@ -483,7 +481,7 @@ pub fn pp_context_run_core_m(
             .get()
             .clone(),
         opts.clone(),
-        lean_obj::Nat::small(max_rec_depth),
+        crate::core::rt::options::max_rec_depth(&opts),
         pp.curr_namespace().clone(),
         pp.open_decls().clone(),
         lean_obj::Nat::small(0),

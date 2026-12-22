@@ -738,14 +738,13 @@ fn with_options_meta<T>(
         m.inner_mut()
             .modify_env(|env| lean::kernel_enable_diag(env, diag));
     }
-    let (n, default) = lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &n, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().ctx().clone();
     let cold = ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)
@@ -785,14 +784,13 @@ pub(crate) fn with_options_compiler<T>(
         m.inner_mut()
             .modify_env(|env| lean::kernel_enable_diag(env, diag));
     }
-    let (n, default) = lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &n, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().ctx().clone();
     let cold = ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let ctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     k(&mut m2)

@@ -680,7 +680,8 @@ pub fn elab_arg(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     ) else {
         return throw_unsupported_syntax();
     };
-    let n = calls::syntax_to_nat(&i) as i64;
+    // (a larger one is out of bounds too)
+    let n = i64::try_from(calls::syntax_to_nat(&i).saturating_usize()).unwrap_or(i64::MAX);
     let i = if neg.is_some() { -n } else { n };
     eval_arg(t, "arg", i, tk.is_some())
 }

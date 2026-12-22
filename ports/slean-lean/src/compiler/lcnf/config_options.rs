@@ -5,9 +5,9 @@ use lean_obj::Nat;
 use lean_types::lean::compiler::lcnf::config_options::ConfigOptions;
 use lean_types::lean::data::options::Options;
 
-fn opt_nat(opts: &Options, parts: &[&str], default: usize) -> Nat {
+fn opt_nat(opts: &Options, parts: &[&str], default: u64) -> Nat {
     let n = crate::core::rt::names::name(parts);
-    Nat::small(crate::core::rt::options::get_nat(opts, &n, default))
+    crate::core::rt::options::get_nat(opts, &n, default)
 }
 
 fn opt_bool(opts: &Options, parts: &[&str], default: bool) -> bool {

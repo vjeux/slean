@@ -27,6 +27,7 @@ use crate::core::rt::imports as core_lean;
 use crate::core::rt::message::{MessageData, indent_expr};
 use crate::core::rt::trace::{TraceM, add_trace, is_tracing_enabled_for};
 use crate::core::rt::views::*;
+use crate::env::core_m_ops::get_recorded_option_nat;
 use crate::m;
 
 crate::static_name! {
@@ -36,24 +37,9 @@ crate::static_name! {
     C_SYNTH_PENDING = "Meta.synthPending";
 }
 
-/// `SynthInstance.getMaxHeartbeats opts`.
+/// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`.
 pub fn get_max_heartbeats(opts: &Options) -> Nat {
-    get_max_heartbeats_ported(opts)
-}
-
-/// `SynthInstance.getMaxHeartbeats opts`: `synthInstance.maxHeartbeats.get opts * 1000`, the
-/// option read as `KVMap.get` does (`ofNat` values only, else the default). Its export; the Rust
-/// callers move to it when its batch switches on.
-pub fn get_max_heartbeats_ported(opts: &Options) -> Nat {
-    use lean_types::lean::data::options::OptionApi as _;
-    let opt = crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get();
-    let v = match crate::core::rt::imports::options_find(opts, opt.name()).get() {
-        Some(dv) => match dv.view() {
-            DataValueView::OfNat { v } => v.clone(),
-            _ => opt.def_value().clone(),
-        },
-        None => opt.def_value().clone(),
-    };
+    let v = crate::core::rt::options::nat_of(opts, lean::synth_instance_max_heartbeats_option());
     v.mul(&Nat::small(1000))
 }
 
@@ -305,7 +291,7 @@ fn throw_synth_stop(
         SynthStop::Interrupted => m.inner_mut().check_interrupted(),
         SynthStop::SynthHeartbeats => {
             let max_hb = get_max_heartbeats(m.options());
-            let opt_name = lean::synth_instance_max_heartbeats_name();
+            let opt_name = lean::synth_instance_max_heartbeats_option().name().clone();
             let hb = core_lean::get_num_heartbeats();
             let init = Nat::from_u64(
                 hb.to_u64()
@@ -351,19 +337,6 @@ fn throw_synth_stop(
 // The entry points: `synthInstanceCore?` (preprocessing, the cache with its recorded
 // dependencies, the search) and its wrappers. The cache helpers run Lean's compiled code.
 
-/// `getRecordedOption opt` for a `Nat` option.
-pub fn get_recorded_option_nat(
-    c: &mut CoreM<'_>,
-    name: &Name,
-    default: usize,
-) -> MetaResult<usize> {
-    let raw = get_recorded_option_raw(c, name)?;
-    Ok(match raw.get().map(|v| v.view()) {
-        Some(DataValueView::OfNat { v }) => v.to_small().unwrap_or(usize::MAX),
-        _ => default,
-    })
-}
-
 /// The raw lookup of `getRecordedOption` (Lean/CoreM.lean), with its `recordOptionAccess`.
 pub(crate) fn get_recorded_option_raw(
     c: &mut CoreM<'_>,
@@ -378,7 +351,7 @@ pub(crate) fn get_recorded_option_raw(
 pub fn synth_instance_core(
     m: &mut MetaM<'_>,
     ty: Expr,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Nat>,
 ) -> MetaResult<Option<Expr>> {
     synth_instance_core_v436(m, ty, max_result_size)
 }
@@ -395,14 +368,11 @@ fn opt_expr_message(o: &Option<Expr>) -> MessageData {
 fn synth_instance_core_v436(
     m: &mut MetaM<'_>,
     ty: Expr,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Nat>,
 ) -> MetaResult<Option<Expr>> {
     let max_result_size = match max_result_size {
         Some(n) => n,
-        None => {
-            let (name, default) = lean::synth_instance_max_size_option();
-            get_recorded_option_nat(m.inner_mut(), &name, default)?
-        }
+        None => get_recorded_option_nat(m.inner_mut(), lean::synth_instance_max_size_option())?,
     };
 
     {
@@ -445,7 +415,7 @@ fn synth_instance_core_v436(
 fn synth_instance_core_body(
     m: &mut MetaM<'_>,
     ty: &Expr,
-    max_result_size: usize,
+    max_result_size: Nat,
     parent_recording: bool,
 ) -> MetaResult<Option<Expr>> {
     let cctx = crate::core::rt::core_m::copy_of(m.inner().ctx());
@@ -464,7 +434,12 @@ fn synth_instance_core_body(
                         .with_keyed_config(keyed)
                         .with_in_type_class_resolution(true);
                     m.with_meta_ctx(&ctx, |m| {
-                        synth_instance_search(m, ty.clone(), max_result_size, parent_recording)
+                        synth_instance_search(
+                            m,
+                            ty.clone(),
+                            max_result_size.clone(),
+                            parent_recording,
+                        )
                     })
                 },
                 true,
@@ -504,7 +479,7 @@ fn query_config(_m: &MetaM<'_>) -> lean_types::lean::meta::basic::Config {
 fn synth_instance_search(
     m: &mut MetaM<'_>,
     ty: Expr,
-    max_result_size: usize,
+    max_result_size: Nat,
     parent_recording: bool,
 ) -> MetaResult<Option<Expr>> {
     let local_insts = m.local_instances().clone();
@@ -523,12 +498,13 @@ fn synth_instance_search(
             local_insts.clone(),
             cache_key_type.clone(),
             m.ctx().synth_pending_depth().clone(),
-            Nat::small(max_result_size),
+            max_result_size.clone(),
             m.inner().ctx().option_flags(),
             tracing,
             exporting,
             LArray::new(),
         );
+        let max_size = max_result_size.saturating_usize();
         let run_search = |m: &mut MetaM<'_>| -> MetaResult<Option<AbstractMVarsResult>> {
             m.with_new_mctx_depth(true, |m| {
                 let t = if kind == PreprocessKind::MvarsNoOutputParams {
@@ -541,7 +517,7 @@ fn synth_instance_search(
                 use crate::meta::arena::synth_shadow::{Native, native_main};
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
-                match native_main(m, &raw_key, &ty, &t, max_result_size, before, ngen)? {
+                match native_main(m, &raw_key, &ty, &t, max_size, before, ngen)? {
                     Native::Answer(res) => Ok(res),
                     Native::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
                     Native::Stop(stop) => throw_synth_stop(m, &t, stop),
@@ -676,7 +652,7 @@ fn synth_instance_search(
 pub fn synth_instance_opt(
     m: &mut MetaM<'_>,
     ty: Expr,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Nat>,
 ) -> MetaResult<Option<Expr>> {
     let opts = m.options().clone();
     if !lean::get_profiler(&opts) {
@@ -688,7 +664,7 @@ pub fn synth_instance_opt(
         .cloned()
         .unwrap_or_else(Name::anonymous);
     lean::profileit_meta(m, "typeclass inference", &opts, decl, move |m| {
-        synth_instance_core(m, ty.clone(), max_result_size)
+        synth_instance_core(m, ty.clone(), max_result_size.clone())
     })
 }
 
@@ -706,7 +682,7 @@ fn catch_def_eq_stuck<T>(
 pub fn try_synth_instance(
     m: &mut MetaM<'_>,
     ty: Expr,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Nat>,
 ) -> MetaResult<crate::meta::basic::LOption<Expr>> {
     use crate::meta::basic::LOption;
     catch_def_eq_stuck(
@@ -731,7 +707,7 @@ pub fn throw_failed_to_synthesize<T>(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult
 pub fn synth_instance(
     m: &mut MetaM<'_>,
     ty: Expr,
-    max_result_size: Option<usize>,
+    max_result_size: Option<Nat>,
 ) -> MetaResult<Expr> {
     catch_def_eq_stuck(
         m,
@@ -859,12 +835,11 @@ pub fn with_options_unrestricted_meta<R>(
         m.inner_mut()
             .modify_env(|env| core_lean::kernel_enable_diag(env, diag));
     }
-    let (name, default) = core_lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &name, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().ctx().clone();
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     m.with_inner(|c| c.rebind(&cctx), |m| k(m))
 }
@@ -882,13 +857,9 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
             if m.is_class(ty.clone())?.is_none() {
                 return Ok(false);
             }
-            let (name, default) = lean::max_synth_pending_depth_option();
-            let max = get_recorded_option_nat(m.inner_mut(), &name, default)?;
-            let depth = m
-                .ctx()
-                .synth_pending_depth()
-                .to_small()
-                .unwrap_or(usize::MAX);
+            let max =
+                get_recorded_option_nat(m.inner_mut(), lean::max_synth_pending_depth_option())?;
+            let depth = m.ctx().synth_pending_depth().clone();
             if depth > max {
                 trace_m(m, C_SYNTH_PENDING.get(), |_| {
                     m!("too many nested synthPending invocations")
@@ -898,7 +869,7 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
             }
             // `withIncSynthPending`.
             let ctx = crate::core::rt::core_m::copy_of(m.ctx())
-                .with_synth_pending_depth(Nat::small(depth + 1));
+                .with_synth_pending_depth(depth.add(&Nat::small(1)));
             m.with_meta_ctx(&ctx, |m| {
                 trace_m(m, C_SYNTH_PENDING.get(), |_| {
                     m!("synthPending ", Expr::mvar(mvar_id.clone()))
@@ -941,10 +912,6 @@ pub mod exports {
     use super::*;
     use lean_types::lean::data::l_option::LOption as LeanLOption;
 
-    fn max_size(o: lean_types::Option<Nat>) -> Option<usize> {
-        o.get().map(|n| n.to_small().unwrap_or(usize::MAX))
-    }
-
     /// `synthInstance? type maxResultSize?`.
     #[lean_obj::lean_export("Lean.Meta.synthInstance?", boxed)]
     pub fn synth_instance_q(
@@ -952,7 +919,8 @@ pub mod exports {
         ty: Expr,
         max_result_size: lean_types::Option<Nat>,
     ) -> MetaResult<lean_types::Option<Expr>> {
-        synth_instance_opt(m, ty, max_size(max_result_size)).map(lean_types::Option::from_option)
+        synth_instance_opt(m, ty, max_result_size.get().cloned())
+            .map(lean_types::Option::from_option)
     }
 
     /// `trySynthInstance type maxResultSize?`.
@@ -964,7 +932,7 @@ pub mod exports {
     ) -> MetaResult<LeanLOption<Expr>> {
         use crate::meta::basic::LOption;
         Ok(
-            match super::try_synth_instance(m, ty, max_size(max_result_size))? {
+            match super::try_synth_instance(m, ty, max_result_size.get().cloned())? {
                 LOption::None => LeanLOption::none(),
                 LOption::Undef => LeanLOption::undef(),
                 LOption::Some(e) => LeanLOption::some(e),
@@ -979,7 +947,7 @@ pub mod exports {
         ty: Expr,
         max_result_size: lean_types::Option<Nat>,
     ) -> MetaResult<Expr> {
-        super::synth_instance(m, ty, max_size(max_result_size))
+        super::synth_instance(m, ty, max_result_size.get().cloned())
     }
 
     /// `synthPendingImp mvarId` (`@[export lean_synth_pending]`).
