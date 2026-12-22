@@ -43,7 +43,8 @@ struct Known {
 #[derive(Clone, PartialEq, Eq, Debug)]
 enum Shape {
     Any(IrType),
-    Cell(CtorInfo, Vec<(u32, Shape)>),
+    /// A cell the function alone holds, its constructor if a path looked at it, and known fields.
+    Cell(Option<CtorInfo>, Vec<(u32, Shape)>),
 }
 
 impl Shape {
@@ -168,7 +169,13 @@ impl<'a> Pass<'a> {
                 check,
                 persistent: false,
             });
-            self.forget(s, x);
+            if s.known[&x].alone {
+                self.forget(s, x);
+            } else if let Some(k) = s.known.get_mut(&x) {
+                // (what still holds it, if anything does, can't change it while the code can see it)
+                k.delta = 0;
+                s.flags.retain(|_, o| *o != x);
+            }
         }
     }
 
@@ -244,7 +251,7 @@ impl<'a> Pass<'a> {
         };
         match s.known.get(&v) {
             Some(Known {
-                info: Some(c),
+                info,
                 alone: true,
                 slots,
                 delta: 0,
@@ -252,7 +259,10 @@ impl<'a> Pass<'a> {
             }) => {
                 // (any object may be there in a later round)
                 let of = |(w, _): &(Val, bool)| self.shape(s, *w, &IrType::TObject);
-                Shape::Cell(c.clone(), slots.iter().map(|(i, w)| (*i, of(w))).collect())
+                Shape::Cell(
+                    info.clone(),
+                    slots.iter().map(|(i, w)| (*i, of(w))).collect(),
+                )
             }
             _ => Shape::Any(t.clone()),
         }
@@ -268,7 +278,7 @@ impl<'a> Pass<'a> {
         let Some(k) = s.known.get(&v) else {
             return false;
         };
-        if !k.alone || k.delta != 0 || k.info.as_ref() != Some(c) {
+        if !k.alone || k.delta != 0 || (c.is_some() && k.info != *c) {
             return false;
         }
         for (i, f) in fields {
@@ -635,7 +645,7 @@ impl<'a> Pass<'a> {
                 slots.insert(*i, (self.given(s, f, false, ps), true));
             }
             let k = Known {
-                info: Some(c.clone()),
+                info: c.clone(),
                 alone: true,
                 slots,
                 ..Known::default()
