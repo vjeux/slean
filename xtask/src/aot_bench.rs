@@ -7,7 +7,9 @@
 //!   slean's static runtime.
 //!
 //! Each build's output at the test size MUST be the expected one, the two builds' outputs at the
-//! benchmark size MUST be equal, and both run interleaved, their median wall times compared.
+//! benchmark size MUST be equal, and both run interleaved, their median wall times compared, and their
+//! instructions where the machine counts them: those tell a difference under 10%, which a time does not
+//! (where a program's code lies in memory changes it by as much).
 
 use slean_oracle::toolchain::users_command;
 use std::path::{Path, PathBuf};
@@ -22,7 +24,8 @@ pub const USAGE: &str = "  aot-bench --lean-src <lean4 checkout> [--toolchain DI
       v4.36.0 (its C, clang -O3) and with slean's toolchain (default target/slean-toolchain:
       objects compiled from IR), check each build's output at the test size against the expected
       one and the builds' outputs at the benchmark size against each other, then run both
-      interleaved N times (default 5): median wall times, their ratio and its geometric mean.
+      interleaved N times (default 5): median wall times and instructions, their ratios and the
+      geometric means of those.
 ";
 
 /// One of the two builds.
@@ -117,8 +120,16 @@ fn build_exe(b: &Build, exe: &str) -> Result<PathBuf, String> {
     Ok(b.dir.join(".lake").join("build").join("bin").join(exe))
 }
 
+/// What a run took.
+#[derive(Clone, Copy)]
+struct Took {
+    seconds: f64,
+    /// Instructions in its own code, 0 where nothing counts them.
+    instructions: f64,
+}
+
 /// Runs `exe`, built by `b`, as the pile's test runner does (`init`'s arguments and environment,
-/// in the pile's directory): its wall time and output (stdout and stderr together).
+/// in the pile's directory): what it took and its output (stdout and stderr together).
 fn run_exe(
     b: &Build,
     exe: &Path,
@@ -126,8 +137,17 @@ fn run_exe(
     pile: &Path,
     out: &Path,
     timeout: Duration,
-) -> Result<(Duration, String), String> {
-    let mut cmd = Command::new(exe);
+    counted: bool,
+) -> Result<(Took, String), String> {
+    let count = b.dir.join("instructions.txt");
+    let mut cmd = if counted {
+        let mut cmd = Command::new("perf");
+        cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"]);
+        cmd.arg(&count).arg("--").arg(exe);
+        cmd
+    } else {
+        Command::new(exe)
+    };
     // As the pile's runner does: its toolchain's `lean` first on `PATH`, for programs that run it.
     let path = format!(
         "{}:{}",
@@ -143,14 +163,45 @@ fn run_exe(
     }
     let start = std::time::Instant::now();
     let (code, text) = run_capture(cmd, out, timeout, init.max_stack)?;
-    let t = start.elapsed();
+    let seconds = start.elapsed().as_secs_f64();
     let expected_code = init.exit.as_deref().unwrap_or("0");
     if code.to_string() != expected_code {
         return Err(format!(
             "exit code {code} (expected {expected_code}): {text}"
         ));
     }
-    Ok((t, text))
+    let instructions = if counted {
+        let text = std::fs::read_to_string(&count).map_err(|e| format!("perf stat: {e}"))?;
+        instructions(&text).ok_or_else(|| format!("perf stat counted nothing: {text}"))?
+    } else {
+        0.0
+    };
+    let took = Took {
+        seconds,
+        instructions,
+    };
+    Ok((took, text))
+}
+
+/// Whether this machine counts instructions (many virtual ones do not).
+fn counts_instructions(dir: &Path) -> bool {
+    let to = dir.join("counts.txt");
+    let mut cmd = Command::new("perf");
+    cmd.args(["stat", "-x,", "-e", "instructions:u", "-o"]);
+    let ran = cmd.arg(&to).args(["--", "true"]).output();
+    ran.is_ok_and(|o| o.status.success())
+        && std::fs::read_to_string(&to).is_ok_and(|t| instructions(&t).is_some())
+}
+
+/// The count in what `perf stat -x, -e instructions:u` writes.
+fn instructions(text: &str) -> Option<f64> {
+    let line = text.lines().find(|l| l.contains("instructions"))?;
+    line.split(',').next()?.parse().ok()
+}
+
+/// The geometric mean of `v`, 1 of none.
+fn geomean(v: &[f64]) -> f64 {
+    (v.iter().map(|r| r.ln()).sum::<f64>() / v.len().max(1) as f64).exp()
 }
 
 /// The median of `v`.
@@ -229,14 +280,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     let timeout = Duration::from_secs(1800);
+    let counted = counts_instructions(&work);
     println!(
-        "{:<28} {:>11} {:>11} {:>8}",
-        "benchmark", "lean (s)", "slean (s)", "ratio"
+        "{:<28} {:>11} {:>11} {:>8} {:>13}",
+        "benchmark", "lean (s)", "slean (s)", "ratio", "instructions"
     );
-    let mut ratios = Vec::new();
+    let (mut ratios, mut instruction_ratios) = (Vec::new(), Vec::new());
     let mut failed = 0;
     for (p, bench) in &programs {
-        let res = (|| -> Result<(f64, f64), String> {
+        let res = (|| -> Result<[Took; 2], String> {
             let exes = [
                 build_exe(&builds[0], &p.exe)?,
                 build_exe(&builds[1], &p.exe)?,
@@ -246,7 +298,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             if let Ok(expected) = std::fs::read_to_string(with_suffix(&test, ".out.expected")) {
                 let init = parse_init(&with_suffix(&test, ".init.sh"), false)?;
                 for (b, exe) in builds.iter().zip(&exes) {
-                    let (_, out) = run_exe(b, exe, &init, &pile, &b.dir.join("test.txt"), timeout)
+                    let to = b.dir.join("test.txt");
+                    let (_, out) = run_exe(b, exe, &init, &pile, &to, timeout, false)
                         .map_err(|e| format!("{}: {e}", b.name))?;
                     if normalize(&out) != normalize(&expected) {
                         return Err(format!(
@@ -257,38 +310,40 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 }
             }
             // The benchmark size, the builds against each other, interleaved.
-            let (mut tl, mut ts) = (Vec::new(), Vec::new());
+            let mut took = [Vec::new(), Vec::new()];
             for _ in 0..runs {
-                let (a, out_a) = run_exe(
-                    &builds[0],
-                    &exes[0],
-                    bench,
-                    &pile,
-                    &builds[0].dir.join("bench.txt"),
-                    timeout,
-                )?;
-                let (b, out_b) = run_exe(
-                    &builds[1],
-                    &exes[1],
-                    bench,
-                    &pile,
-                    &builds[1].dir.join("bench.txt"),
-                    timeout,
-                )?;
-                if normalize(&out_a) != normalize(&out_b) {
+                let mut outs = Vec::new();
+                for ((b, exe), took) in builds.iter().zip(&exes).zip(&mut took) {
+                    let to = b.dir.join("bench.txt");
+                    let (t, out) = run_exe(b, exe, bench, &pile, &to, timeout, counted)?;
+                    took.push(t);
+                    outs.push(out);
+                }
+                if normalize(&outs[0]) != normalize(&outs[1]) {
                     return Err(format!(
-                        "the builds' outputs differ:\n--- lean\n{out_a}--- slean\n{out_b}"
+                        "the builds' outputs differ:\n--- lean\n{}--- slean\n{}",
+                        outs[0], outs[1]
                     ));
                 }
-                tl.push(a.as_secs_f64());
-                ts.push(b.as_secs_f64());
             }
-            Ok((median(tl), median(ts)))
+            Ok(took.map(|t| Took {
+                seconds: median(t.iter().map(|t| t.seconds).collect()),
+                instructions: median(t.iter().map(|t| t.instructions).collect()),
+            }))
         })();
         match res {
-            Ok((l, s)) => {
-                println!("{:<28} {:>11.3} {:>11.3} {:>8.3}", p.file, l, s, s / l);
-                ratios.push(s / l);
+            Ok([l, s]) => {
+                let ratio = s.seconds / l.seconds;
+                ratios.push(ratio);
+                let count = counted.then(|| s.instructions / l.instructions);
+                instruction_ratios.extend(count);
+                println!(
+                    "{:<28} {:>11.3} {:>11.3} {ratio:>8.3} {:>13}",
+                    p.file,
+                    l.seconds,
+                    s.seconds,
+                    count.map_or("not counted".into(), |c| format!("{c:.3}"))
+                );
             }
             Err(e) => {
                 failed += 1;
@@ -304,10 +359,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(&work);
     }
     if !ratios.is_empty() {
-        let geo = (ratios.iter().map(|r| r.ln()).sum::<f64>() / ratios.len() as f64).exp();
+        let counted = match instruction_ratios.is_empty() {
+            true => String::new(),
+            false => format!(", instructions {:.3}", geomean(&instruction_ratios)),
+        };
         println!(
-            "geomean slean/lean over {} programs: {geo:.3}{}",
+            "geomean slean/lean over {} programs: {:.3}{counted}{}",
             ratios.len(),
+            geomean(&ratios),
             if failed > 0 {
                 format!(" ({failed} not measured)")
             } else {
@@ -389,6 +448,20 @@ mod tests {
         picked.sort();
         assert_eq!(picked, ["qsort.lean"]);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 004 FR60: the instructions are read from what `perf stat` writes, and a line that has no count
+    /// (a machine without counters) is none.
+    #[test]
+    fn the_instructions_perf_counted() {
+        let text = "# started on Tue Dec 22\n\n52458049442,,instructions:u,720182000,100.00,,\n";
+        assert_eq!(instructions(text), Some(52458049442.0));
+        assert_eq!(
+            instructions("<not supported>,,instructions:u,0,100.00,,\n"),
+            None
+        );
+        assert_eq!(instructions(""), None);
+        assert!((geomean(&[0.5, 2.0]) - 1.0).abs() < 1e-9);
     }
 
     /// spec 004 FR60: the median of the runs.
