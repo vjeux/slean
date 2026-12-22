@@ -387,7 +387,9 @@ fn tcb_checks() -> Result<(), String> {
     eprintln!("pre-push: the push touches the trusted kernel (spec 004 FR66)");
     cargo(&["clippy", "-q", "-p", "slean-kernel", "--lib", "--tests"])?;
     let stopped = |e: String| format!("pre-push: the kernel's checks: {e}");
-    crate::tcb::toolchain(&root).map_err(stopped)?;
+    // The kernel's checks read verdicts, not what a module's build makes: another compiler's library
+    // will do (spec 004 FR81), four minutes saved each time a source of the compiler moved.
+    crate::tcb::toolchain(&root, true).map_err(stopped)?;
     let budget =
         std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
     let tests = crate::tcb::tests(&root, crate::tcb::KERNEL_CRATES, budget).map_err(stopped)?;

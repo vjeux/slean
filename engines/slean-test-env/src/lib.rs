@@ -157,17 +157,23 @@ pub fn of_the_tree(dir: &Path, root: &Path) -> Result<(), String> {
 /// files under `crates/`, except the crates slean doesn't link (the oracle's and this one). Documentation, specs
 /// and tools outside them don't change it.
 pub fn source_key(root: &Path) -> Result<String, String> {
+    key_without(root, NOT_LINKED)
+}
+
+/// The oracle's harness and this crate, which slean doesn't link: changing them must not make the
+/// oracle refuse the toolchain it is about to test.
+const NOT_LINKED: &[&str] = &["engines/slean-oracle", "engines/slean-test-env"];
+
+/// [`source_key`], of every crate but those at `left_out` (from the tree's root).
+pub fn key_without(root: &Path, left_out: &[&str]) -> Result<String, String> {
     let git = |args: &[&str]| git(root, args);
-    // The oracle's harness and this crate, which slean doesn't link: changing them must not make
-    // the oracle refuse the toolchain it is about to test.
-    const NOT_LINKED: &[&str] = &["engines/slean-oracle", "engines/slean-test-env"];
     let mut bytes = vec![];
     for line in String::from_utf8_lossy(&git(&[
         "ls-tree", "HEAD", "--", "crates/", "engines/", "ports/",
     ])?)
     .lines()
     {
-        if !NOT_LINKED.iter().any(|n| line.ends_with(&format!("\t{n}"))) {
+        if !left_out.iter().any(|n| line.ends_with(&format!("\t{n}"))) {
             bytes.extend(line.as_bytes());
         }
     }
@@ -175,10 +181,7 @@ pub fn source_key(root: &Path) -> Result<String, String> {
         // A path missing from HEAD contributes its name only.
         bytes.extend(git(&["rev-parse", &format!("HEAD:{p}")]).unwrap_or_else(|_| p.into()));
     }
-    let excludes: Vec<String> = NOT_LINKED
-        .iter()
-        .map(|n| format!(":(exclude){n}"))
-        .collect();
+    let excludes: Vec<String> = left_out.iter().map(|n| format!(":(exclude){n}")).collect();
     let mut diff = vec![
         "diff",
         "HEAD",

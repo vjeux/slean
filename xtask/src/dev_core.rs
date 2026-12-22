@@ -1,9 +1,9 @@
 //! spec 004 FR31, spec 035 FR8: the Lean core of a `cargo xtask slean` toolchain, `lib/lean/core.slean`
 //! with no module file beside it (a release's layout), built from the vendored sources by a toolchain
 //! of this tree once and taken from the user's cache after that. A cached core is keyed by what it is
-//! built from: the sources, the Lean version, the library build's definition and the pack format,
-//! not by the binary that built it, so a build whose Rust code alone changed takes it in under a
-//! second; `--library-from-source` (a release's toolchain) builds it again with the new binary.
+//! built from: Lean's sources, the Lean version, the library build's definition, the pack format and the
+//! sources of the compiler that built it (spec 004 FR81: every crate of slean's a module's build runs), so
+//! a toolchain never gets another compiler's library but where its caller asks for a stand-in.
 
 use std::path::{Path, PathBuf};
 
@@ -34,9 +34,7 @@ pub(crate) enum Got {
 /// CDN's revision (a core, like the CDN's packs, serves every binary of its pack revision: a change
 /// that leaves older packs unreadable bumps one, spec 035 FR22), what the core pack holds
 /// (`release::CORE_PACK_LAYOUT`), the library build's definition (this module's and
-/// `library_src`'s code), and `compiler`, the tree digest of the compiler of the static archives'
-/// objects (spec 017 FR64: slean-ir compiles them from the modules' IR, so a change to its code
-/// generation is a change to the archives).
+/// `library_src`'s code), and `compiler`, the key of the sources of the compiler that builds it ([`compiler_key`]).
 fn key_of(stdlib: &str, headers: &str, compiler: &str) -> String {
     let mut h = slean_base::hash::FNV1A_OFFSET;
     for part in [
@@ -78,43 +76,32 @@ fn sources_of(stdlib: &str, headers: &str) -> String {
     format!("{h:016x}")
 }
 
-/// The sources of the compiler of the static archives' objects (relative to the repository):
-/// slean-ir's code generation (`jit`, whose `aot` writes ahead-of-time objects; `conv`, the passes
-/// over a unit's IR before it, spec 046) and its object files (`exe_object`, `packobj`).
-const COMPILER: [&str; 4] = [
-    "engines/slean-ir/src/jit",
-    "engines/slean-ir/src/conv",
-    "engines/slean-ir/src/exe_object.rs",
-    "engines/slean-ir/src/packobj.rs",
+/// spec 004 FR81: the crates no module's build runs: Lake, the exporter, the installer and the tests' own.
+/// Any other of slean's is part of the compiler that builds the core, a new one too.
+const NOT_THE_COMPILER: &[&str] = &[
+    "engines/slean-fuzz",
+    "engines/slean-install",
+    "engines/slean-oracle",
+    "engines/slean-test-env",
+    "ports/slean-lake",
+    "ports/slean-leanexport",
 ];
 
-/// The tree digest of [`COMPILER`]'s files in the repository at `root`.
-fn compiler_digest(root: &Path) -> Result<String, String> {
-    let mut files = Vec::new();
-    for rel in COMPILER {
-        let p = root.join(rel);
-        if p.is_dir() {
-            files.extend(
-                crate::lean_src::files_on_disk(&p)?
-                    .into_iter()
-                    .map(|(name, bytes)| (format!("{rel}/{name}"), bytes)),
-            );
-        } else {
-            let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-            files.push((rel.to_string(), bytes));
-        }
-    }
-    Ok(crate::lean_src::tree_digest(files))
+/// The key of the sources of the compiler that builds the core, in the repository at `root`: every
+/// crate's but [`NOT_THE_COMPILER`]. (Dec 21: it covered the code generation of slean-ir alone; a
+/// toolchain whose compiler had two rules fixed came with a library from before the fix.)
+fn compiler_key(root: &Path) -> Result<String, String> {
+    crate::util::key_without(root, NOT_THE_COMPILER)
 }
 
 /// The keys of the core of `toolchain`: [`key_of`] the vendored sources' digest, the toolchain's
-/// headers' (`include`) and the archives' compiler's ([`compiler_digest`]); the same key without
+/// headers' (`include`) and the compiler's key ([`compiler_key`]); the same key without
 /// the compiler, which every entry of those sources, headers and core layout shares ([`BASE`]);
 /// and [`sources_of`] them, which entries of earlier layouts share too ([`SOURCES`]).
 fn keys(toolchain: &Path) -> Result<(String, String, String), String> {
     let headers =
         crate::lean_src::tree_digest(crate::lean_src::files_on_disk(&toolchain.join("include"))?);
-    let compiler = compiler_digest(&crate::util::repo_root())?;
+    let compiler = compiler_key(&crate::util::repo_root())?;
     Ok((
         key_of(crate::lean_src::STDLIB_DIGEST, &headers, &compiler),
         key_of(crate::lean_src::STDLIB_DIGEST, &headers, ""),
@@ -132,7 +119,7 @@ const BASE: &str = "base-key";
 const SOURCES: &str = "sources-key";
 
 /// spec 004 FR53: the entry standing in for a missing one in `cache`: the newest whose key without
-/// the compiler is `base` (another compiler of the archives' objects built it from the same sources
+/// the compiler is `base` (another compiler built it from the same sources
 /// and headers, in the same pack format and layout), else the newest of the same `sources`, pack
 /// format and CDN revision (an earlier core layout or library build: a core reads the same; what
 /// it holds differs by the elaborator changes the layout's bumps record).
@@ -273,6 +260,32 @@ fn entry(cache: &Path, key: &str) -> PathBuf {
     cache.join(format!("{}-{key}", crate::lean_src::DEFAULT_LEAN_VERSION))
 }
 
+/// How many cores the cache keeps: each is a gigabyte, and each compiler has one of its own.
+const KEPT: usize = 4;
+
+/// Removes `cache`'s cores but the newest [`KEPT`], never `new`, which was just built. A toolchain that
+/// took one keeps it (its files are links).
+fn prune(cache: &Path, new: &Path) {
+    let prefix = format!("{}-", crate::lean_src::DEFAULT_LEAN_VERSION);
+    let mut cores: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(cache)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().starts_with(&prefix) && e.path() != new)
+        .filter_map(|e| {
+            Some((
+                e.path().join(PACK).metadata().ok()?.modified().ok()?,
+                e.path(),
+            ))
+        })
+        .collect();
+    cores.sort();
+    let extra = (cores.len() + 1).saturating_sub(KEPT);
+    for (_, core) in cores.into_iter().take(extra) {
+        let _ = std::fs::remove_dir_all(core);
+    }
+}
+
 /// Installs the Lean core in `toolchain`'s `lib/lean`: from the user's cache when an entry of its key
 /// is there, else built from the vendored sources with the toolchain (in `target/slean-library`),
 /// packed into one raw pack in place of the modules' `.slean` files, and kept in the cache, published
@@ -343,6 +356,7 @@ fn install_in(toolchain: &Path, cache: &Path, any_compiler: bool) -> Result<Got,
             return Err(format!("{}: the core could not be kept", entry.display()));
         }
     }
+    prune(cache, &entry);
     // The toolchain's core is the entry's, as a later build's is.
     transfer(&entry, &lib, true)?;
     Ok(Got::Built {
@@ -355,6 +369,72 @@ fn install_in(toolchain: &Path, cache: &Path, any_compiler: bool) -> Result<Got,
 #[cfg(test)]
 mod tests {
     use std::path::Path;
+
+    /// spec 004 FR81: the key of the core covers every crate a module's build runs: a change to the
+    /// elaborator or to a compiler pass changes it, one to Lake or to the oracle does not.
+    #[test]
+    fn a_core_is_its_own_compilers() {
+        let dir = std::env::temp_dir().join(format!("slean-core-compiler-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let git = |args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            let ok = std::process::Command::new("git")
+                .args([&who[..], args].concat())
+                .current_dir(&dir)
+                .status()
+                .is_ok_and(|s| s.success());
+            assert!(ok, "{args:?}");
+        };
+        let write = |file: &str, text: &str| {
+            let file = dir.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        };
+        let key = || super::compiler_key(&dir).unwrap();
+        for f in super::NOT_THE_COMPILER {
+            assert!(crate::util::repo_root().join(f).is_dir(), "{f}");
+            write(&format!("{f}/src/lib.rs"), "1");
+        }
+        write("Cargo.toml", "x");
+        write("ports/slean-lean/src/compiler/lcnf/arena/simp.rs", "1");
+        git(&["init", "-q", "."]);
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "first"]);
+        let first = key();
+        for f in super::NOT_THE_COMPILER {
+            write(&format!("{f}/src/lib.rs"), "2");
+        }
+        assert_eq!(key(), first);
+        write("ports/slean-lean/src/compiler/lcnf/arena/simp.rs", "2");
+        let changed = key();
+        assert_ne!(changed, first);
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "second"]);
+        assert_ne!(key(), first);
+        write("engines/a-new-crate/src/lib.rs", "1");
+        assert_ne!(key(), changed);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR81: the cache keeps the newest cores, the one just built whatever its time.
+    #[test]
+    fn the_cache_keeps_the_newest_cores() {
+        let cache = std::env::temp_dir().join(format!("slean-core-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&cache);
+        let core = |n: usize| {
+            let entry = super::entry(&cache, &format!("k{n}"));
+            std::fs::create_dir_all(&entry).unwrap();
+            let pack = std::fs::File::create(entry.join(super::PACK)).unwrap();
+            let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1000 * n as u64);
+            pack.set_modified(at).unwrap();
+            entry
+        };
+        let all: Vec<_> = (1..=super::KEPT + 2).map(core).collect();
+        super::prune(&cache, &all[0]);
+        let left: Vec<bool> = all.iter().map(|e| e.is_dir()).collect();
+        assert_eq!(left, [true, false, false, true, true, true]);
+        let _ = std::fs::remove_dir_all(&cache);
+    }
 
     /// spec 004 FR31: a cached core is keyed by the vendored sources it is built from, the C
     /// headers its archives are compiled against and the sources of the compiler of the archives'
@@ -387,11 +467,6 @@ mod tests {
             super::key_of("0000", "h", "c"),
             super::key_of("0000", "h", "c")
         );
-        // The compiler's digest reads its sources: a change to its code generation changes it.
-        let root = crate::util::repo_root();
-        let digest = super::compiler_digest(&root).unwrap();
-        assert_eq!(super::compiler_digest(&root).unwrap(), digest);
-        assert_eq!(digest.len(), 64);
         std::fs::write(&header, "/* lean.h, another ABI */\n").unwrap();
         assert_ne!(super::keys(&tc).unwrap().0, k);
         std::fs::write(&header, "/* lean.h */\n").unwrap();
@@ -417,29 +492,6 @@ mod tests {
             std::fs::read_to_string(lib.join("Init/Prelude.ilean")).unwrap(),
             "ilean"
         );
-        let _ = std::fs::remove_dir_all(&d);
-    }
-
-    /// spec 004 FR31: the core's key changes with every source of its archives' compiler, the
-    /// passes over a unit's IR before code generation (`conv`, spec 046 FR3) included: a core
-    /// cached by another compiler is never taken for this one's.
-    #[test]
-    fn the_compiler_digest_covers_the_passes_over_ir() {
-        let d = std::env::temp_dir().join(format!("slean-dev-core-digest-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        for (rel, text) in [
-            ("engines/slean-ir/src/jit/mod.rs", "jit"),
-            ("engines/slean-ir/src/conv/mv.rs", "conv"),
-            ("engines/slean-ir/src/exe_object.rs", "exe"),
-            ("engines/slean-ir/src/packobj.rs", "pack"),
-        ] {
-            let p = d.join(rel);
-            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-            std::fs::write(p, text).unwrap();
-        }
-        let before = super::compiler_digest(&d).unwrap();
-        std::fs::write(d.join("engines/slean-ir/src/conv/mv.rs"), "conv, changed").unwrap();
-        assert_ne!(super::compiler_digest(&d).unwrap(), before);
         let _ = std::fs::remove_dir_all(&d);
     }
 

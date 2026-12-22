@@ -94,18 +94,19 @@ pub const USAGE: &str =
       to it; include/lean, src/lean, share/lean/lean.mk and bin/leanmake from the
       vendored sources (`stdlib/`); slean's libleanshared and static runtime; and Lean's core,
       lib/lean/core.slean with no module file beside it (spec 004 FR31): built from the vendored
-      sources by the toolchain just linked once, kept in the user's cache under a key of the
-      sources, the library build and the pack format, and linked from there by every later build
-      (a change of Rust code alone builds no module). For `elan toolchain link slean
+      sources by the toolchain just linked once, kept in the user's cache under a key of those
+      sources, the library build, the pack format and slean's own sources but Lake's and the
+      tools' (spec 004 FR81: a compiler that changed builds it again, about 4 min), and linked
+      from there by every later build. For `elan toolchain link slean
       target/slean-toolchain`. bin/cadical is one of its links too (CaDiCaL's command-line App,
       spec 028 DEC-3). --library-from-source builds Lean's library (Init, Std, Lean, LeanExport,
       Lake, LakeMain, LeanChecker, LeanIR, Leanc) again with the toolchain just linked, in
       target/slean-library/<minor>, and installs each module's `.slean` and `.ilean` file in its
       lib/lean (`xtask release build` packs them into the release's core); --library-src DIR
       builds it from a release's `src` directory at hand instead (a toolchain's `src/lean`).
-      --core-of-any-compiler (spec 004 FR53, the lander's Lake smoke check) takes, when the
-      core of this compiler of the static archives' objects is not cached, the newest cached core
-      of the same sources, headers and pack format that another compiler built (else one of an
+      --core-of-any-compiler (spec 004 FR53, the lander's Lake smoke check; a quick look while
+      working) takes, when this compiler's core is not cached, the newest cached core of the same
+      sources, headers and pack format that another compiler built (else one of an
       earlier core layout: a layout bump changes what a core holds, not whether it reads),
       instead of building the library; the smoke check builds the exact core when it fails with
       one.
@@ -718,7 +719,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
                 )
             }
             crate::dev_core::Got::StandIn(entry) => eprintln!(
-                "library: Lean's core from {}, standing in: the same sources, headers and pack format, another compiler of the archives' objects or an earlier core layout (--core-of-any-compiler, spec 004 FR53)",
+                "library: Lean's core from {}, standing in: the same sources, headers and pack format, built by another compiler: no check of what this one makes of a module (--core-of-any-compiler, spec 004 FR53)",
                 entry.display()
             ),
             crate::dev_core::Got::Built {

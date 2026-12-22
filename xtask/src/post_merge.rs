@@ -464,6 +464,36 @@ fn bisect_base(state: &State) -> Option<String> {
         .or_else(|| state.last_green.clone())
 }
 
+/// The directories of slean's cache root that hold nothing slean itself concluded: the cores, and xtask's
+/// own (stock Lean's exports, the landing gates' results, Lean's sources, a release's pinned assets).
+const XTASKS: [&str; 5] = [
+    "dev-core",
+    "kernel-exports",
+    "landing-gates",
+    "lean-src",
+    "release-deps",
+];
+
+/// spec 004 FR81: a cycle starts without what an earlier slean concluded: removes slean's caches at
+/// `root` (the `.olean` files that passed its validation, module summaries, Lake configurations, proofs,
+/// plugin shims) but the cores, each its own compiler's. What xtask keeps there stays ([`XTASKS`], the
+/// lander's lists, the cycles' state).
+fn forget_earlier_slean(root: &Path) -> Result<(), String> {
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let (path, name) = (e.path(), e.file_name());
+        let name = name.to_string_lossy();
+        let gone = if path.is_dir() && !XTASKS.contains(&name.as_ref()) {
+            std::fs::remove_dir_all(&path)
+        } else if name.starts_with("olean-validated") {
+            std::fs::remove_file(&path)
+        } else {
+            continue;
+        };
+        gone.map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
+}
+
 fn state_path() -> std::path::PathBuf {
     std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
         .join(".cache/slean/post-merge.json")
@@ -628,7 +658,7 @@ fn executables_check(root: &Path, head: &str, state: &mut State) -> Result<Strin
 /// test or whose tests do not build.
 fn crates_check(root: &Path, head: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
-    crate::tcb::toolchain(root)?;
+    crate::tcb::toolchain(root, false)?;
     let mut crates: Vec<String> = crate::prepush::crate_graph()?
         .into_keys()
         .filter_map(|dir| dir.rsplit('/').next().map(str::to_string))
@@ -753,7 +783,7 @@ fn crates_line(
 /// with the cycle's toolchain); its line, failing on any wrong step.
 fn lake_check(root: &Path, head: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
-    crate::tcb::toolchain(root)?;
+    crate::tcb::toolchain(root, false)?;
     let (out, in_time) = crate::lander::run_with_budget(
         Command::new("cargo")
             .args(["xtask", "lake-slean-check"])
@@ -775,18 +805,24 @@ fn lake_check(root: &Path, head: &str) -> Result<String, String> {
     )
 }
 
-/// spec 004 FR76: Mathlib built again after each of six edits, with the cycle's toolchain
-/// (`cargo xtask mathlib-edit-check`); its line, failing with what the check said last.
+/// spec 004 FR76: Mathlib built whole by one `lake build`, and part of it again after each of six edits,
+/// with the cycle's toolchain (`cargo xtask mathlib-edit-check`).
 fn mathlib_edits_check(root: &Path, head: &str) -> Result<String, String> {
+    task_check(root, head, "mathlib-edits", "mathlib-edit-check", "FR76")
+}
+
+/// The line `name` of an xtask `task` run with the cycle's toolchain, required by spec 004's `fr`: PASS
+/// with what its last line says after `ok: `, or FAIL with its error.
+fn task_check(root: &Path, head: &str, name: &str, task: &str, fr: &str) -> Result<String, String> {
     let t = std::time::Instant::now();
-    crate::tcb::toolchain(root)?;
+    crate::tcb::toolchain(root, false)?;
     let (out, in_time) = crate::lander::run_with_budget(
         Command::new("cargo")
-            .args(["xtask", "mathlib-edit-check"])
+            .args(["xtask", task])
             .current_dir(root),
         std::time::Duration::from_secs(7200),
     )
-    .map_err(|e| format!("cargo xtask mathlib-edit-check: {e}"))?;
+    .map_err(|e| format!("cargo xtask {task}: {e}"))?;
     let text = String::from_utf8_lossy(&out.stdout);
     print!("{text}");
     let secs = t.elapsed().as_secs();
@@ -794,7 +830,7 @@ fn mathlib_edits_check(root: &Path, head: &str) -> Result<String, String> {
         let last = text.lines().last().unwrap_or("");
         let what = last.rsplit("ok: ").next().unwrap_or(last);
         return Ok(format!(
-            "post-merge: {head}: mathlib-edits PASS in {secs} s ({what}, spec 004 FR76)"
+            "post-merge: {head}: {name} PASS in {secs} s ({what}, spec 004 {fr})"
         ));
     }
     let why = String::from_utf8_lossy(&out.stderr);
@@ -803,7 +839,7 @@ fn mathlib_edits_check(root: &Path, head: &str) -> Result<String, String> {
         .map_or(why.trim(), |(_, w)| w.trim());
     let late = if in_time { "" } else { "killed; " };
     Err(format!(
-        "post-merge: {head}: mathlib-edits FAIL in {secs} s: {late}{} (spec 004 FR76)",
+        "post-merge: {head}: {name} FAIL in {secs} s: {late}{} (spec 004 {fr})",
         slean_oracle::slean::truncate(why, 1200)
     ))
 }
@@ -1344,6 +1380,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if state.last_run.as_deref() == Some(head.as_str()) {
         println!("post-merge: main is still {head}; nothing to run");
         return Ok(());
+    }
+    if let Some(caches) = slean_base::cache_root() {
+        forget_earlier_slean(&caches)?;
     }
     let t0 = std::time::Instant::now();
     let save = |s: &State| {
@@ -3311,6 +3350,37 @@ mod tests {
             "{fail}"
         );
         assert!(!fail.contains("soundness-corpus"), "{fail}");
+    }
+
+    /// spec 004 FR81: a cycle starts without an earlier slean's caches, directories and records of
+    /// validated files; the cores and files that are no cache's stay.
+    #[test]
+    fn a_cycle_forgets_what_an_earlier_slean_cached() {
+        let root = std::env::temp_dir().join(format!("slean-forget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for d in [
+            "dev-core/k",
+            "lake-config/k",
+            "module-summaries",
+            "lean-src",
+        ] {
+            std::fs::create_dir_all(root.join(d)).unwrap();
+        }
+        for f in [
+            "olean-validated-v4.00",
+            "olean-validated-v4.00.idx",
+            "lander-hold.txt",
+        ] {
+            std::fs::write(root.join(f), "x").unwrap();
+        }
+        super::forget_earlier_slean(&root).unwrap();
+        let left = std::fs::read_dir(&root).unwrap().flatten();
+        let mut left: Vec<_> = left.map(|e| e.file_name().into_string().unwrap()).collect();
+        left.sort();
+        assert_eq!(left, ["dev-core", "lander-hold.txt", "lean-src"]);
+        assert!(root.join("dev-core/k").is_dir());
+        let _ = std::fs::remove_dir_all(&root);
+        super::forget_earlier_slean(&root).unwrap();
     }
 
     /// spec 004 FR74: the crates check passes when every crate's tests do, counting them, and names

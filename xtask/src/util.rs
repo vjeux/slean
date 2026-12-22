@@ -141,7 +141,7 @@ pub fn base_rustflags() -> String {
     base_rustflags_from(std::env::var("RUSTFLAGS").ok())
 }
 
-pub use slean_test_env::{BUILD_STAMP, check_build_stamp, source_key};
+pub use slean_test_env::{BUILD_STAMP, check_build_stamp, key_without, source_key};
 
 /// Writes the build stamp of a toolchain just built from the tree at `root`, recording how its
 /// binary was linked (`link`, spec 002 FR28): `all-rust` (`hybrid`, with the originals of the

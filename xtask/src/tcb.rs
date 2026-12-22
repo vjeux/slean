@@ -38,17 +38,25 @@ const NO_TESTS: &[&str] = &["lean-glue", "slean-leanexport", "slean-rt-static"];
 /// The toolchain built from `root`'s sources, with stock Lean and Lean's own sources beside it (the
 /// tests compare with the one and read the other's test files): built now when `target/` holds
 /// another one, and an error when it still is not theirs.
-pub(crate) fn toolchain(root: &Path) -> Result<PathBuf, String> {
+pub(crate) fn toolchain(root: &Path, any_library: bool) -> Result<PathBuf, String> {
     let toolchain = root.join("target/slean-toolchain");
-    let from_these_sources = || {
-        crate::util::source_key(root)
-            .and_then(|key| crate::util::check_build_stamp(&toolchain, &key))
+    let fit = || {
+        crate::util::check_build_stamp(&toolchain, &crate::util::source_key(root)?)?;
+        match crate::dev_core::stood_in(&toolchain) {
+            Some(core) if !any_library => Err(format!(
+                "its library is another compiler's, {} (spec 004 FR81)",
+                core.display()
+            )),
+            _ => Ok(()),
+        }
     };
-    if let Err(why) = from_these_sources() {
-        eprintln!("building the toolchain the kernel's tests run: {why}");
-        cargo(root, &["xtask", "slean"])?;
+    if let Err(why) = fit() {
+        eprintln!("building the toolchain the checks run: {why}");
+        let any = any_library.then_some("--core-of-any-compiler");
+        let args: Vec<&str> = ["xtask", "slean"].into_iter().chain(any).collect();
+        cargo(root, &args)?;
     }
-    from_these_sources()?;
+    fit()?;
     crate::util::lean_sysroot()?;
     lean_sources(root)?;
     Ok(toolchain)
