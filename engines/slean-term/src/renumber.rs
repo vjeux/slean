@@ -1,50 +1,9 @@
-//! A store's rows under new ids. spec 014 FR26 moves a store's expressions to new ids (its other
-//! rows keep theirs); spec 017 DEC-13's package merge interns its module packs on threads, so a
-//! row's id in its store depends on which thread got to it first, and the pack it writes numbers
-//! each table's rows in the order one thread interning the packs in order would have (each row
-//! where it first occurs), so the same packs always give the same bytes.
+//! A store's rows under new ids. spec 017 DEC-13's package merge interns its module packs on
+//! threads, so a row's id in its store depends on which thread got to it first, and the pack it
+//! writes numbers each table's rows in the order one thread interning the packs in order would have
+//! (each row where it first occurs), so the same packs always give the same bytes.
 
 use crate::node::{Cold, ExprKind, ExprNode, LevelKind, LevelNode, NAME_NUM, NAME_STR, NameNode};
-
-/// New ids for a store's rows, by kind: each kind keeps its ids unless its method says otherwise.
-pub trait Renumber {
-    /// Expression `x`'s new id.
-    fn expr(&self, x: u32) -> u32 {
-        x
-    }
-    /// Name `x`'s new id.
-    fn name(&self, x: u32) -> u32 {
-        x
-    }
-    /// String `x`'s new id.
-    fn str(&self, x: u32) -> u32 {
-        x
-    }
-    /// Level `x`'s new id.
-    fn level(&self, x: u32) -> u32 {
-        x
-    }
-    /// Level list `x`'s new id.
-    fn list(&self, x: u32) -> u32 {
-        x
-    }
-    /// Big natural number `x`'s new id.
-    fn nat(&self, x: u32) -> u32 {
-        x
-    }
-    /// Metadata map `x`'s new id.
-    fn mdata(&self, x: u32) -> u32 {
-        x
-    }
-}
-
-/// spec 014 FR26: a function of expression ids renumbers the expressions alone.
-impl<F: Fn(u32) -> u32> Renumber for F {
-    #[inline(always)]
-    fn expr(&self, x: u32) -> u32 {
-        self(x)
-    }
-}
 
 /// The new id of each row of a store, by kind: row `i` of a kind becomes row `kind[i]`.
 pub struct Renumbering<'a> {
@@ -64,7 +23,7 @@ pub struct Renumbering<'a> {
     pub exprs: &'a [u32],
 }
 
-impl Renumber for Renumbering<'_> {
+impl Renumbering<'_> {
     fn expr(&self, x: u32) -> u32 {
         self.exprs[x as usize]
     }
@@ -90,7 +49,7 @@ impl Renumber for Renumbering<'_> {
 
 impl NameNode {
     /// This node with its prefix and string renumbered by `r` (its hash is the name's own).
-    pub fn renumbered(&self, r: &impl Renumber) -> NameNode {
+    pub fn renumbered(&self, r: &Renumbering<'_>) -> NameNode {
         match self.kind {
             NAME_STR => NameNode {
                 prefix: r.name(self.prefix),
@@ -108,7 +67,7 @@ impl NameNode {
 
 impl LevelNode {
     /// This node with the levels and names it holds renumbered by `r`.
-    pub fn renumbered(&self, r: &impl Renumber) -> LevelNode {
+    pub fn renumbered(&self, r: &Renumbering<'_>) -> LevelNode {
         match self.kind {
             LevelKind::Succ => LevelNode {
                 a: r.level(self.a),
@@ -133,7 +92,7 @@ impl ExprNode {
     /// `let`'s body and a projection's structure are cold fields: [`Cold::renumbered`]). Its
     /// cached data depends on no id.
     #[inline(always)]
-    pub fn renumbered(&self, r: &impl Renumber) -> ExprNode {
+    pub fn renumbered(&self, r: &Renumbering<'_>) -> ExprNode {
         let (a, b) = match self.kind {
             ExprKind::FVar | ExprKind::MVar => (r.name(self.a), self.b),
             ExprKind::Sort => (r.level(self.a), self.b),
@@ -155,7 +114,7 @@ impl Cold {
     /// The cold fields of a node of kind `kind` with the ids they hold renumbered by `r`: a
     /// binder's name (its info stays), a `let`'s name and body, a projection's structure.
     #[inline(always)]
-    pub fn renumbered(self, kind: ExprKind, r: &impl Renumber) -> Cold {
+    pub fn renumbered(self, kind: ExprKind, r: &Renumbering<'_>) -> Cold {
         match kind {
             ExprKind::Lam | ExprKind::Pi | ExprKind::Proj => Cold {
                 x: r.name(self.x),
@@ -232,18 +191,5 @@ mod tests {
             ExprView::Const(NameId(nn), LevelsId(lists[ls.0 as usize]))
         );
         assert_eq!(b.expr(v).renumbered(&r), *b.expr(v));
-        // A function of expression ids renumbers the expressions alone (spec 014 FR26).
-        let shift = |x: u32| x + 10;
-        assert_eq!(
-            b.expr(lam)
-                .renumbered(&shift)
-                .view(b.cold(lam).renumbered(ExprKind::Lam, &shift)),
-            ExprView::Lam(
-                n,
-                ExprId(c.0 + 10),
-                ExprId(app.0 + 10),
-                BinderInfo::Implicit
-            )
-        );
     }
 }

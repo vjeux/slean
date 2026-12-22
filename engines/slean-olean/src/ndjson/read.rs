@@ -70,8 +70,7 @@ pub use slean_term::decl::ExportDecl;
 
 /// A parsed export.
 pub struct Export {
-    /// Every name, level and expression of the file (with `ReadOptions::cold_proofs`, every
-    /// expression but those only theorems' values reach).
+    /// Every name, level and expression of the file.
     pub store: Frozen,
     /// The `meta` record, if the file has one.
     pub meta: Option<Meta>,
@@ -79,10 +78,6 @@ pub struct Export {
     pub decls: Vec<ExportDecl>,
     /// The number of lines read.
     pub lines: u64,
-    /// spec 014 FR26 ([`ReadOptions::cold_proofs`]): a file holds the expressions only theorems'
-    /// values reach, at the ids after the store's in file order, and declaration `k`'s own are
-    /// those from entry `k` to entry `k + 1` here.
-    pub slab: Option<Vec<u32>>,
     /// spec 014 FR57, found by the fast path as it reads: every declaration's terms name only
     /// constants declared before it (an inductive block's also its own), by the export's ids
     /// ([`EarlierOnly`]); false from the general path.
@@ -125,14 +120,6 @@ pub struct ReadOptions {
     /// An overlay then gives its compound terms their own ids, even where the store has the
     /// same term (spec 014 DEC-15).
     pub defer_index: bool,
-    /// spec 014 FR26: the store holds the expressions reachable from the declarations' terms
-    /// but theorems' values in memory, and the others after them, in file order, in a file no
-    /// name reaches (beside the export, or in the temporary directory), shared with the system's
-    /// page cache ([`Export::slab`]): the reader drops their pages from memory once built, and a
-    /// checker a declaration's once it is checked ([`slean_term::Frozen::evict_exprs`]); a read of
-    /// one reads its page again. Only for a file the fast path reads (with no `mdata`);
-    /// otherwise every expression is in memory.
-    pub cold_proofs: bool,
     /// The store keeps no binder name or binder info (of a `Lam`, a `Pi` or a `let`: they read
     /// back anonymous and the default, spec 014 DEC-20), for a checker, which reads neither;
     /// the names must still be names. An elaborator needs them (implicit arguments).
@@ -161,11 +148,7 @@ pub fn read_file_with(
             msg: format!("{}: {e}", path.display()),
         })?
         .len();
-    let dir = match path.parent() {
-        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
-        _ => std::path::PathBuf::from("."),
-    };
-    read_source(&FileSource(file, dir), size, threads, opts)
+    read_source(&FileSource(file), size, threads, opts)
 }
 
 /// Reads an export held in memory.
@@ -181,22 +164,12 @@ pub fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {
 trait Source: Sync {
     /// Reads up to `buf.len()` bytes at `offset`; returns the number read (0 at EOF).
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize>;
-
-    /// The directory of the file read, if it is one (spec 014 FR26: the file of the expressions
-    /// the store does not keep in memory goes there).
-    fn dir(&self) -> Option<&Path> {
-        None
-    }
 }
 
-/// A file read, and its directory.
-struct FileSource(File, std::path::PathBuf);
+/// A file read.
+struct FileSource(File);
 
 impl Source for FileSource {
-    fn dir(&self) -> Option<&Path> {
-        Some(&self.1)
-    }
-
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
         #[cfg(unix)]
         {
@@ -890,9 +863,8 @@ fn read_source(
 
 /// spec 014 DEC-5: how many rounds of chunks (one a worker) a worker parses ahead of the thread
 /// interning records. Unbounded, the workers ran all of the file ahead of it, holding every
-/// chunk's records and buffers (and, with cold proofs, its proofs' expressions before they are
-/// built and moved to the file): the Mathlib export at -j 64 read in 1.47 s with a peak of
-/// 2.9 GB, 0.95 s and 2.5 GB at four rounds (cold proofs: 3.9 GB, 2.9 GB).
+/// chunk's records and buffers: the Mathlib export at -j 64 read in 1.47 s with a peak of
+/// 2.9 GB, 0.95 s and 2.5 GB at four rounds.
 const AHEAD: usize = 4;
 
 fn chunking(size: u64, threads: usize) -> (u64, usize) {
@@ -926,7 +898,7 @@ fn read_fast_with(
     let t0 = std::time::Instant::now();
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
-    let mut store = Store::new();
+    let store = Store::new();
     // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
     // index's tables as they came cost 0.4 G instructions. Without binder names, a name for every
     // 7.6 KB is interned (spec 014 FR71): room for six times as many held 36 MB of table.
@@ -964,9 +936,6 @@ fn read_fast_with(
     let mut n_all: u64 = 0;
     // The names and levels defined by them (id 0 is the anonymous name, and level zero).
     let (mut names, mut levels) = (1u64, 1u64);
-    // spec 014 FR26 (`cold_proofs`): each declaration's position, the expression ids before its
-    // line.
-    let mut decl_pos: Vec<u64> = Vec::new();
     let mut earlier = EarlierOnly::new();
     let mut t_parsed = t0;
     let mut t_built = t0;
@@ -1162,9 +1131,6 @@ fn read_fast_with(
                     if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
                         let seen = n_all.saturating_add(before.next().copied().unwrap_or(u64::MAX));
                         load.dense_exprs = Some(u32::try_from(seen).unwrap_or(u32::MAX));
-                        if opts.cold_proofs {
-                            decl_pos.push(seen);
-                        }
                         earlier.decl(&r, |n| load.literal_type(n));
                     }
                     if load.record(r, &c.ar).is_err() {
@@ -1235,28 +1201,9 @@ fn read_fast_with(
     drop((rx, brx));
     drop(bulk);
     let Load {
-        mut decls,
-        meta,
-        line,
-        ..
+        decls, meta, line, ..
     } = load;
     let names_only_earlier = earlier.finish();
-    // spec 014 FR26 (`cold_proofs`): the expressions only theorems' values reach go to a file,
-    // after the others (`Export::slab`).
-    let t_split = std::time::Instant::now();
-    let slab_bounds = if opts.cold_proofs {
-        split_proofs(
-            &mut store,
-            &mut decls,
-            &decl_pos,
-            n as u32,
-            src.dir(),
-            threads,
-        )
-    } else {
-        None
-    };
-    let t_split = t_split.elapsed();
     let t3 = std::time::Instant::now();
     // The index takes as many threads as the pipeline before it ran (the parsers, the
     // records thread, the fixers and the builder), now or after the read.
@@ -1270,7 +1217,7 @@ fn read_fast_with(
     }
     if let Some(t) = &times {
         t.write(&format!(
-            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, proofs to the file {t_split:.2?}, index {:.2?}\n",
+            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}\n",
             t_parsed - t0,
             t_built.saturating_duration_since(t_parsed),
             t3.elapsed()
@@ -1286,46 +1233,8 @@ fn read_fast_with(
         meta,
         decls,
         lines: line,
-        slab: slab_bounds,
         names_only_earlier,
     })
-}
-
-/// spec 014 FR26 (`cold_proofs`): renumbers the store's expressions `0..n` (read at their export
-/// ids, built, not yet published), those [`cold::held_exprs`] finds first and the others after
-/// them, in a file (of `dir`, or of the temporary directory) whose pages leave memory, and the
-/// declarations' terms with them, on `threads` threads; returns each declaration's first id in the file and the end
-/// (`Export::slab`). `None`, every expression in memory at its export id, if the file's part
-/// cannot be told apart (an expression naming a later one) or no file takes it.
-fn split_proofs(
-    store: &mut Store,
-    decls: &mut [ExportDecl],
-    decl_pos: &[u64],
-    n: u32,
-    dir: Option<&Path>,
-    threads: usize,
-) -> Option<Vec<u32>> {
-    if decl_pos.len() != decls.len() {
-        return None;
-    }
-    let remap = cold::held_exprs(store, decls, n, threads)?;
-    let held = remap.held_count();
-    let new_id = |id: u32| remap.new_id(id);
-    if !dir.is_some_and(|d| store.split_exprs_to_file(n, held, &new_id, d, threads))
-        && !store.split_exprs_to_file(n, held, &new_id, &std::env::temp_dir(), threads)
-    {
-        return None;
-    }
-    // The declarations' terms are held (their roots marked them), theorems' values in the file
-    // or held: the translation cannot fail once the store is renumbered.
-    cold::translate_decls(decls, &remap, decl_pos, u64::from(held))
-        .expect("the declarations' terms renumber with the store");
-    let mut v = Vec::with_capacity(decl_pos.len() + 1);
-    v.push(held);
-    for &p in decl_pos {
-        v.push((u64::from(held) + p - remap.held_before(p)) as u32);
-    }
-    Some(v)
 }
 
 /// Translates the expressions of chunk `k` (`c`), which `held` holds (the ids its parser wrote),
@@ -1489,7 +1398,6 @@ fn read_slow(
         meta,
         decls,
         lines: line,
-        slab: None,
         names_only_earlier: false,
     })
 }
@@ -2100,16 +2008,13 @@ impl<'s, 'm> Load<'s, 'm> {
 #[cfg(test)]
 mod tests;
 
-pub(crate) mod cold;
-
 /// spec 014 FR57, found as the fast path reads ([`Export::names_only_earlier`]): whether every
 /// declaration's terms name only constants declared before it (an inductive block's also its
 /// own), by the export's ids in file order: the first expression naming each constant (a literal
 /// names its type, `Nat` or `String`; a projection its structure) comes after every root of the
 /// declarations up to the constant's own (up to the one before, for a block's), and every
 /// constant named is declared. The kernel's pass over the store's nodes finds the same of a store
-/// whose ids are the export's, but not of one whose proofs' ids come after every held one
-/// (`cold_proofs`, FR26).
+/// whose ids are the export's.
 struct EarlierOnly {
     ok: bool,
     /// By name (export ids): the first expression naming it (`u32::MAX`: none).
