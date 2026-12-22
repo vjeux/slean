@@ -76,6 +76,8 @@ pub mod session;
 #[cfg(feature = "runtime")]
 pub mod sharecommon;
 // the `lean` executable's (`startup`'s), and its tests
+#[cfg(feature = "runtime")]
+pub mod cell_reads;
 #[cfg(any(feature = "lean-lib", test))]
 pub(crate) mod shell_args;
 #[cfg(feature = "runtime")]

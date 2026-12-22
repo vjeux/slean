@@ -73,6 +73,9 @@ pub mod keyed;
 /// spec 043 FR13: a run's reads of the state its imports hold.
 pub mod import_reads;
 
+/// spec 043 FR19: what commands do with reference cells they did not make.
+pub mod cells;
+
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
 pub fn fp_bytes(bytes: &[u8]) -> Fp {
     let h = blake3::hash(bytes);
@@ -148,7 +151,8 @@ pub enum Read {
     IoFile { path: Fp },
     /// An environment variable.
     IoEnv { name: Fp },
-    /// A global mutable reference written by another frame.
+    /// A reference cell the command did not make, by its address, with how often it had been
+    /// written ([`cells`]).
     Global { ref_id: u64 },
     /// Time, randomness, processes, network: never matches, so the result is never reused.
     Volatile,
@@ -176,6 +180,8 @@ pub struct Recording {
     /// The extensions the query wrote other than key by key (any write but [`write_ext_key`]):
     /// their key-by-key readers depend on these too ([`record_ext_key`]).
     pub whole: Vec<Fp>,
+    /// The number of its frame ([`reader`]), 0 for another process's ([`cells::moved`]).
+    pub frame: u64,
 }
 
 impl Read {
@@ -439,9 +445,16 @@ impl FrameState {
     }
 }
 
+/// The number of the next frame.
+static NEXT_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+/// How many frames the process made: the number of the last one.
+pub(crate) fn frames_made() -> u64 {
+    NEXT_FRAME.load(std::sync::atomic::Ordering::Relaxed) - 1
+}
+
 impl Frame {
     fn new() -> Frame {
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let state = FrameState {
             reads: Vec::new(),
             marks: FxHashMap::default(),
@@ -457,7 +470,7 @@ impl Frame {
         };
         Frame(
             Arc::new(Mutex::new(state)),
-            NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            NEXT_FRAME.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         )
     }
 
@@ -471,6 +484,7 @@ impl Frame {
             opaque: st.opaque.clone(),
             key_writes: st.key_writes.clone(),
             whole: st.whole.clone(),
+            frame: self.1,
         }
     }
 }
@@ -1910,6 +1924,7 @@ mod encoding_tests {
             opaque: vec![41],
             key_writes: vec![(4, 99, 42)],
             whole: vec![43, 44],
+            frame: 0,
         };
         let mut bytes = Vec::new();
         rec.encode(&mut bytes);

@@ -27,7 +27,8 @@ pub fn set_hook(hook: Hook) {
     let _ = HOOK.set(hook);
 }
 
-/// `f`, whose maps and binds of tasks are a port's over an environment's own tasks: the port reads
+/// `f`, whose maps and binds of tasks are a port's over an environment's own tasks, and whose reads
+/// and writes of cells ([`crate::cell_reads`]) are a port's of a cell it keeps: the port reads
 /// nothing of the value, or records what it reads.
 pub fn by_ports<R>(f: impl FnOnce() -> R) -> R {
     /// Leaves the scope, also on unwinding.
@@ -42,10 +43,16 @@ pub fn by_ports<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// Whether this thread is in a [`by_ports`] scope.
+#[inline]
+pub(crate) fn in_port() -> bool {
+    BY_PORTS.with(Cell::get) != 0
+}
+
 /// Whether a map or bind made now tells the value its closure is applied to.
 #[inline]
 pub(crate) fn telling() -> bool {
-    HOOK.get().is_some() && BY_PORTS.with(Cell::get) == 0
+    HOOK.get().is_some() && !in_port()
 }
 
 /// Compiled code takes the value `v` out of a task.

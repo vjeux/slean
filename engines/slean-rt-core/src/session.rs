@@ -788,6 +788,15 @@ pub(crate) unsafe fn cell_of(r: *mut lean_object) -> *mut lean_object {
     cell_of_global(r)
 }
 
+/// Whether `r` is a global cell: one the builtin initializers made (spec 044 FR2).
+///
+/// # Safety
+/// `r` is a live reference cell.
+pub(crate) unsafe fn is_global_cell(r: *mut lean_object) -> bool {
+    // SAFETY: a live cell (the caller's contract), whose header is readable.
+    unsafe { (*r).m_other & GLOBAL_CELL != 0 }
+}
+
 fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
     match current() {
         Some(s) => s.cell(r),

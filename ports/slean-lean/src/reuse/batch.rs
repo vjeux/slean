@@ -56,6 +56,11 @@ pub fn install_read_hooks() {
     static ON: crate::sync::Once = crate::sync::Once::new();
     ON.call_once(|| {
         slean_rt::observe::set_effect_hook(record_effect);
+        slean_rt::cell_reads::set_hooks(slean_rt::cell_reads::Hooks {
+            read: slean_record::cells::read,
+            written: slean_record::cells::written,
+            shared: slean_record::cells::shared,
+        });
         crate::env::environment::record_task_reads();
     });
 }
@@ -450,6 +455,13 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
         log("no recordings in the snapshot: no cut-off");
         return;
     };
+    // spec 043 FR19: this process has the references as the initializers left them, not as the snapshot's
+    // commands did. A later command may have read one as they did (a builtin registry through a port,
+    // which tells no one): each is elaborated again, as stock Lean's is.
+    if recs.values().any(|r| r.wrote_a_cell()) {
+        log("a command of the snapshot wrote a global reference: no cut-off");
+        return;
+    }
     let Some(e) = fast::edit(&old_text, new_text) else {
         log("the text is the snapshot's");
         return;
@@ -702,7 +714,7 @@ fn splice(
     )?;
     let old_rec = merged(&replaced);
     let new_rec = merged(&new_recs);
-    let effects = rl::changes(
+    let mut effects = rl::changes(
         &oc.state_before(i),
         &oc.state_before(j),
         new_state,
@@ -714,6 +726,7 @@ fn splice(
     if rl::scope_syntax_moved(oc.state_before(j).scopes(), new_state.scopes()) {
         return Err("a variable or attribute of the edited commands moved".into());
     }
+    effects.changed.loaded = a.lsp.is_none();
     let changed = &effects.changed;
     if effects.names_moved {
         return Err("a name generator moved (later auxiliary names would differ)".into());
@@ -736,8 +749,8 @@ fn splice(
         if rec.is_volatile() {
             return Some("made a volatile read".into());
         }
-        if let Some(r) = fast::conflict(&rec.reads, changed) {
-            return Some(format!("read {}", fast::read_name(&r, changed)));
+        if let Some(why) = fast::conflict(rec, changed) {
+            return Some(why);
         }
         let alone = oc.cmds[at].clone().with_next_cmd_snap_q(LOption::none());
         let tree = rl::command_tree(&alone);
@@ -745,9 +758,8 @@ fn splice(
             Ok(p) => p,
             Err(why) => return Some(why),
         };
-        if let Some(r) = fast::conflict(&printing.reads, changed) {
-            let what = fast::read_name(&r, changed);
-            return Some(format!("has a message whose printing reads {what}"));
+        if let Some(why) = fast::conflict(&printing, changed) {
+            return Some(format!("has a message whose printing {why}"));
         }
         let text = &a.old_text[spans[at].0..spans[at].1];
         changed_by_its_place(a, dl, &tree, text, &shown).map(str::to_string)
