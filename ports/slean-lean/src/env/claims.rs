@@ -39,11 +39,18 @@ pub struct Claim {
     env: Shared<KernelEnvironment>,
 }
 
+/// Whose declarations a [`Record`] holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Scope {
+    /// Those made in environments with this table of derived facts ([`table_of`]).
+    Table(Option<usize>),
+    /// Every one of this session of the process ([`slean_rt::session`]; 0: no session).
+    Session(u64),
+}
+
 struct Record {
     id: u64,
-    /// The environments whose declarations it holds: those with this table of derived facts
-    /// ([`scope_of`]); `None`: every one of the process.
-    scope: Option<usize>,
+    scope: Scope,
     /// Whether anything is noted: what runs without being asked about has a record too, so that its
     /// declarations are not taken for another's.
     kept: bool,
@@ -59,7 +66,7 @@ static OPEN: AtomicUsize = AtomicUsize::new(0);
 /// The imports' table of derived facts of `env`: a REPL command's own
 /// ([`crate::env::environment::own_realizations`]), so what tells one command's environments from another's
 /// that runs beside it.
-fn scope_of(env: &LeanEnvironment) -> Option<usize> {
+fn table_of(env: &LeanEnvironment) -> Option<usize> {
     let ctx = env.import_realization_ctx_q().get()?;
     Some(ctx.realize_map_ref().as_obj().addr())
 }
@@ -68,7 +75,7 @@ fn scope_of(env: &LeanEnvironment) -> Option<usize> {
 pub struct Recording(u64);
 
 impl Recording {
-    fn open(scope: Option<usize>, kept: bool) -> Recording {
+    fn open(scope: Scope, kept: bool) -> Recording {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         RECORDS
@@ -85,15 +92,15 @@ impl Recording {
         Recording(id)
     }
 
-    /// Of everything the process elaborates.
-    pub fn of_process() -> Recording {
-        Recording::open(None, true)
+    /// Of everything the calling thread's session elaborates.
+    pub fn of_session() -> Recording {
+        Recording::open(Scope::Session(slean_rt::session::bound_session_id()), true)
     }
 
     /// Of what is elaborated on `env`, whose table of derived facts is its own; with `kept` false,
     /// nothing: only that it is no other recording's.
     pub fn of(env: &LeanEnvironment, kept: bool) -> Recording {
-        Recording::open(scope_of(env), kept)
+        Recording::open(Scope::Table(table_of(env)), kept)
     }
 
     /// The claims noted, in the order they were made.
@@ -120,16 +127,20 @@ impl Drop for Recording {
     }
 }
 
-/// `f` on the records what happens in `env` belongs to: the one with its table of derived facts, or
-/// every one when none has it (an environment a metaprogram imported itself).
+/// `f` on the records that what happens in `env` belongs to: the session's, and the one with its table of
+/// derived facts, or every such one when none has it (an environment a metaprogram imported itself).
 fn with_records(env: &LeanEnvironment, mut f: impl FnMut(&mut Record)) {
-    let scope = scope_of(env);
+    let table = Scope::Table(table_of(env));
+    // (0: a thread of no session, whose work is anyone's)
+    let session = slean_rt::session::bound_session_id();
     let mut records = RECORDS.lock().unwrap_or_else(|e| e.into_inner());
-    let known = records
-        .iter()
-        .any(|r| r.scope.is_some() && r.scope == scope);
+    let known = records.iter().any(|r| r.scope == table);
     for r in records.iter_mut() {
-        if r.kept && (!known || r.scope.is_none() || r.scope == scope) {
+        let its = match r.scope {
+            Scope::Table(_) => !known || r.scope == table,
+            Scope::Session(s) => s == session || session == 0,
+        };
+        if r.kept && its {
             f(r);
         }
     }

@@ -174,14 +174,14 @@ slean-driver	library_setup	ONCE	once	immutable	the library's setup, run once at 
 slean-driver	repl::command	IMPORTS	lock	subprocess-only	serializes the REPL's header imports, in the REPL's own process
 slean-driver	repl::ext	ABANDONED	atomic	subprocess-only	the REPL's abandoned computations, deciding how its own process exits
 slean-driver	verify_batch	FORBID_AXIOMS	atomic	subprocess-only	`slean verify-batch --forbid-axioms`, in verify-batch's own processes
-slean-driver	verify_batch	JOB	lock	subprocess-only	the job of a verify-batch worker process
+slean-driver	verify_batch	ALONE	lock	subprocess-only	the file of a verify-batch worker process that checks one
 slean-driver	verify_batch	KERNEL_REPLAY	atomic	subprocess-only	`slean verify-batch --kernel-replay`, in verify-batch's own processes
 slean-driver	verify_batch	MEMORY_LIMIT_KB	atomic	subprocess-only	`slean verify-batch --memory-limit-mb`, in verify-batch's own processes
 slean-driver	verify_batch	NONCE	once	subprocess-only	the nonce of a verify-batch worker process, from its parent
 slean-driver	verify_batch	RUNNING	lock	subprocess-only	the files a verify-batch worker process runs, for its watch of their time limit
 slean-driver	verify_batch	WORKERS	atomic	subprocess-only	the worker processes verify-batch started
 slean-driver	verify_batch	WORKER_TIMEOUT_MS	atomic	subprocess-only	`slean verify-batch --timeout-ms`, in its worker processes
-slean-driver	verify_batch::emit	OUT	lock	subprocess-only	serializes a verify-batch worker's report lines
+slean-driver	verify_batch	REPORTS	lock	subprocess-only	where a verify-batch worker process writes its report lines
 slean-fuzz	targets::slean_pack	CASE	atomic	process	monotone counter giving each fuzz pack case a distinct content id and filename
 slean-frontend	leanchecker::driver	INST_TO_STRING_STRING	static	immutable	global! reader of l_instToStringString: a builtin global its module initializer stores once, in the pristine phase
 slean-frontend	leanir::exts	CLASS_STATE_DEFAULT	static	immutable	global! reader of l_Lean_instInhabitedClassState_default: a builtin global its module initializer stores once, in the pristine phase
@@ -886,11 +886,9 @@ slean-lean	compiler::lcnf::phase_ext	MONO_TRANSPARENT_DECLS_EXT	static	immutable
 slean-lean	compiler::main_startup	COMPILE_DECLS_REF	static	session-scoped	a Lean global cell (l_Lean_compileDeclsRef, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler::phase_ext_startup	NAME_BEQ	static	immutable	global! reader of l_Lean_Name_instBEq: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	compiler::phase_ext_startup	NAME_HASHABLE	static	immutable	global! reader of l_Lean_instHashableName: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	compiler_ir::compiler::init_attr	INITIALIZED	lock	session-scoped	a SessionLocal: the modules whose initializers each session ran (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr	INITS_RUN	lock	session-scoped	a SessionLocal: the [init] declarations each session ran (spec 044 FR5)
 slean-lean	compiler_ir::compiler::init_attr	INTERPRETED_MOD_INITS	static	session-scoped	a Lean global cell (l_Lean_interpretedModInits, an IO.Ref, Std.Mutex for a lock) a builtin initializer made: FR3 (FR6 for a lock)
 slean-lean	compiler_ir::compiler::init_attr	RUNTIME_ONLY	lock	session-scoped	a SessionLocal: the modules each session's imports took for their runtime only (spec 044 FR5)
-slean-lean	compiler_ir::compiler::init_attr::exempt_scoped_registries	ONCE	once	immutable	exempts the scoped registries once, at start-up
 slean-lean	compiler_ir::compiler::lcnf::public_decls_ext	PUBLIC_DECLS_EXT	static	immutable	global! reader of l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	core::abi_selftest	INVALID_EXT_MSG	static	immutable	global! reader of l___private_Lean_Environment_0__Lean_EnvExtension_invalidExtMsg: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	core::abi_selftest	NAT_MK_INST_ADD	static	immutable	global! reader of l_Lean_Nat_mkInstAdd: a builtin global its module initializer stores once, in the pristine phase
@@ -2637,8 +2635,6 @@ slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	this thread's finalizer
 slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' default stack size, read from the environment at initialization (`--tstack` is declined by the session server: FR12)
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	immutable	a constant marker symbol (lean-patches/0060's contract)
 slean-rt-core	init::current_thread_stack_low	LOW	thread-local	thread	the low end of this thread's stack (spec 010 FR65): a property of the operating-system thread, the same for as long as it runs
-slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' cells no watch counts, registered by the pristine phase
-slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
 slean-rt-core	io	CUR_STREAMS	thread-local	thread	this thread's own streams (IO.setStdout and friends), as Lean's C++ keeps them thread_local; unset, the bound session's (spec 044 FR7)
 slean-rt-core	io	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
@@ -2791,7 +2787,6 @@ slean-meta-arena	crate	MEMO_POOL	thread-local	thread	emptied tables this thread'
 slean-meta-arena	crate	SEEN_PAIR_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the arena's seen pair sets)
 slean-meta-arena	crate	SEEN_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the arena's seen sets)
 slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines, while a trace is asked for
-slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)
 slean-rt-core	refs	ON	thread-local	thread	a flag of this thread, set and cleared around its own work: some journal of reference writes is open
 slean-rt-core	refs	RECORDS	thread-local	thread	this thread's reference-write records and open journals, each closed by its scope
 slean-rt-core	refs	UNWATCHED	thread-local	thread	how many spawns_unwatched scopes this thread is in

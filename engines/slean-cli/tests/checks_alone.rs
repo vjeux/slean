@@ -37,12 +37,21 @@ impl Drop for Server {
 
 /// The answers of `verify-batch --strict` with `options` to `files` (name and text), in order.
 fn verify(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec<Value> {
+    verify_in(toolchain, files, options).0
+}
+
+/// [`verify`]'s answers, and how many processes it took.
+fn verify_in(
+    toolchain: &Path,
+    files: &[(String, String)],
+    options: &[&str],
+) -> (Vec<Value>, usize) {
     let mut child = Command::new(toolchain.join("bin/lean"))
         .args(["verify-batch", "--strict"])
         .args(options)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
     let mut stdin = child.stdin.take().unwrap();
@@ -59,7 +68,10 @@ fn verify(toolchain: &Path, files: &[(String, String)], options: &[&str]) -> Vec
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
     assert_eq!(answers.len(), files.len(), "one answer a file");
-    answers
+    let said = String::from_utf8_lossy(&out.stderr);
+    let workers = said.split(" worker(s)").next().unwrap().rsplit(' ').next();
+    let workers = workers.and_then(|n| n.parse().ok());
+    (answers, workers.unwrap_or_else(|| panic!("{said}")))
 }
 
 /// An answer without the time it took.
@@ -135,11 +147,39 @@ fn a_file_of_a_batch_answers_as_it_does_alone() {
     for order in [forward, backward, mixed] {
         for jobs in ["1", "16"] {
             let batch: Vec<_> = order.iter().map(|&i| files[i].clone()).collect();
-            let got = verify(&toolchain, &batch, &["--jobs", jobs]);
+            let (got, workers) = verify_in(&toolchain, &batch, &["--jobs", jobs]);
             for (&i, g) in order.iter().zip(got) {
                 assert_eq!(untimed(g), alone[i], "{} ({jobs} jobs)", files[i].0);
             }
+            // One process for all of them, and one for each that needs its own: a stack overflow's and
+            // a native library's.
+            assert_eq!(workers, 3, "{jobs} jobs");
         }
+    }
+}
+
+/// spec 033 FR7: a program that a file starts and doesn't wait for holds no answer up, as `lean` doesn't wait
+/// for it: it has none of the checker's output open.
+#[test]
+fn a_program_left_behind_holds_no_answer_up() {
+    let Some(toolchain) = slean_test_env::slean_toolchain() else {
+        return;
+    };
+    let file = |id: &str, code: &str| (id.to_string(), code.to_string());
+    let files = [
+        file(
+            "starts",
+            "#eval show IO Unit from do\n  \
+             let _ ← IO.Process.spawn { cmd := \"sleep\", args := #[\"120\"] }\n",
+        ),
+        file("other", "theorem t : 1 = 1 := rfl\n"),
+    ];
+    for n in [1, 2] {
+        let begun = std::time::Instant::now();
+        let got = verify(&toolchain, &files[..n], &[]);
+        assert!(got.iter().all(ok), "{got:?}");
+        let took = begun.elapsed().as_secs();
+        assert!(took < 100, "{n} files: {took} s");
     }
 }
 

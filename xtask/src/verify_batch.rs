@@ -417,7 +417,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     check(
         "output without a final newline on the worker's stdout costs no report (no worker again)"
             .into(),
-        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("2 worker(s)"),
+        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("1 worker(s)"),
         format!("{pres:?} {perr}"),
     );
     // FR2: what a module's initializers did in one file's worker reaches no other file. `use` imports only `Base`, whose `initialize`
@@ -469,7 +469,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let (ires, _, ierr) = run_batch(&slean, &idir, &inits, &[], Some(&pkg.to_string_lossy()))?;
     check(
         "a file finds nothing of the modules another file's header initialized".into(),
-        ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("2 worker(s)"),
+        ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("1 worker(s)"),
         format!("{ires:?} {ierr}"),
     );
     // FR2: a file's header is what Lean's parser reads of it, whatever is on its lines beside it. The checker
@@ -645,7 +645,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
                 .is_some_and(|t| t.starts_with("timeout"))
             && ires[1]["ok"] == true
             && ires[2]["ok"] == true
-            && ierr.contains("3 worker(s)")
+            && ierr.contains("1 worker(s)")
             && took < std::time::Duration::from_secs(30),
         format!("{ires:?} in {took:?}: {ierr}"),
     );

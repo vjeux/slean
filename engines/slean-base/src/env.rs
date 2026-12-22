@@ -283,11 +283,11 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "lake-worker",
-        "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
+        "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, or `decline <module file> <why>`.",
     ),
     e(
         "own-process",
-        "Each module `lake build` runs in a `lean` of its own instead of its own process, and what for (spec 044 FR48): `<module file>: <what>`. A build of modules that load nothing and ask nothing of their process logs no line.",
+        "Each module `lake build` runs in a `lean` of its own instead of its own process, and what for (spec 044 FR48): `<module file>: <what>`; each file `verify-batch` checks in a process of its own that began in the shared one (spec 033 FR2). A build of modules that load nothing and ask nothing of their process logs no line.",
     ),
     e(
         "lake-share",

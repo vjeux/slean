@@ -1395,7 +1395,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
                     }
                 }
             };
-            crate::init_watch::note_write(r);
             if !old.is_null() {
                 lean_dec(old);
             }
@@ -1403,7 +1402,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
             // spec 010 FR59: the ref holds `a` before its old value is released, as the shared
             // ref's swap above has it.
             let old = (*lean_to_ref(r)).m_value;
-            crate::init_watch::note_write(r);
             (*lean_to_ref(r)).m_value = a;
             if !old.is_null() {
                 lean_dec(old);
@@ -1741,7 +1739,6 @@ impl Owned {
                 let o = lean_alloc_small_object(16);
                 lean_set_st_header(o, LeanRef as u32, 0);
                 (*lean_to_ref(o)).m_value = a;
-                crate::init_watch::note_create(o);
                 // spec 044 FR2: a cell of the builtin initialization, a global cell once it is frozen
                 if crate::session::tracking() {
                     lean_inc_ref(o);
@@ -1889,11 +1886,9 @@ impl Borrowed<'_> {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
                     TAKEN.with(|t| t.borrow_mut().push(r as usize));
-                    crate::init_watch::note_write(r);
                     v
                 } else {
                     let v = (*lean_to_ref(r)).m_value;
-                    crate::init_watch::note_write(r);
                     (*lean_to_ref(r)).m_value = core::ptr::null_mut();
                     v
                 }
@@ -1934,7 +1929,6 @@ impl Borrowed<'_> {
                             .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
                             .is_ok()
                         {
-                            crate::init_watch::note_write(r);
                             break 'raw old;
                         }
                     }
@@ -1943,7 +1937,6 @@ impl Borrowed<'_> {
                     if old.is_null() {
                         internal_panic(b"null reference read");
                     }
-                    crate::init_watch::note_write(r);
                     (*lean_to_ref(r)).m_value = a;
                     old
                 }

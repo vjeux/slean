@@ -1201,7 +1201,7 @@ unsafe def main (args : List String) : IO Unit := do
   let data ← mkModuleData env
   IO.println s!\"{data.entries.filterMap fun (n, _) => if n == `orderA || n == `orderB then some n else none}\"
 ";
-/// A module whose `initialize` makes an `IO.Ref` (the covering rule's steps, spec 011 FR32).
+/// A module whose `initialize` makes an `IO.Ref` (spec 011 FR32).
 const REF_BASE: &str = "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n";
 
 /// A module whose `initialize` pushes to [`REF_BASE`]'s reference.
