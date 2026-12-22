@@ -8013,6 +8013,26 @@ pub mod lean_consts {
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed", module = "Lean.Elab.Term.TermElabM")] pub c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpointed "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.FixedTermElabRefPointed" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.3685995036._hygCtx._hyg.12", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_3685995036_hygctx_hyg_12 "Lean.Elab.Term.instImpl._@.Lean.Elab.Term.TermElabM.3685995036._hygCtx._hyg.12" = {
+        let x_1 = c_l_lean_elab_term_instimpl_closed_1_00_x40_lean_elab_term_termelabm_3685995036_hygctx_hyg_12();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_term_instimpl_closed_0_00_x40_lean_elab_term_termelabm_3685995036_hygctx_hyg_12 "Lean.Elab.Term.instImpl._closed_0._@.Lean.Elab.Term.TermElabM.3685995036._hygCtx._hyg.12" = {
+        let x_1 = s("DeclValueInfo");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_term_instimpl_closed_1_00_x40_lean_elab_term_termelabm_3685995036_hygctx_hyg_12 "Lean.Elab.Term.instImpl._closed_1._@.Lean.Elab.Term.TermElabM.3685995036._hygCtx._hyg.12" = {
+        let x_1 = c_l_lean_elab_term_instimpl_closed_0_00_x40_lean_elab_term_termelabm_3685995036_hygctx_hyg_12();
+        let x_2 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_12();
+        let x_3 = c_l_lean_elab_term_withouttacticincrementality_redarg_lam_2_closed_1();
+        let x_4 = c_l_lean_elab_term_wrapasyncassnapshot_auto_1_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameDeclValueInfo", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_insttypenamedeclvalueinfo "Lean.Elab.Term.instTypeNameDeclValueInfo" = {
+        let x_1 = c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_3685995036_hygctx_hyg_12();
+        x_1
+    } }
 }
 
 pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;

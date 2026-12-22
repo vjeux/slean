@@ -2192,4 +2192,133 @@ pub mod lean_consts {
         let v1650_x_3 = boxed(2);
         ctor(1, [v1650_x_3.clone(), v1650_x_2.clone(), v1650_x_1.clone()], 0).finish()
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.doElemTrace[_]__", module = "Lean.Util.Trace")] pub c_l_lean_doelemtrace_x5b_x5d "Lean.doElemTrace[_]__" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_23();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_0 "Lean.doElemTrace[_]__._closed_0" = {
+        let x_1 = s("doElemTrace[_]__");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_1 "Lean.doElemTrace[_]__._closed_1" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_0();
+        let x_2 = c_l_lean_monadtrace_getinheritedtraceoptions_autoparam_closed_0();
+        let x_3 = f_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_10 "Lean.doElemTrace[_]__._closed_10" = {
+        let x_1 = s("]");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_11 "Lean.doElemTrace[_]__._closed_11" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_10();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_12 "Lean.doElemTrace[_]__._closed_12" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_11();
+        let x_2 = c_l_lean_doelemtrace_x5b_x5d_00_closed_9();
+        let x_3 = c_l_lean_doelemtrace_x5b_x5d_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_13 "Lean.doElemTrace[_]__._closed_13" = {
+        let x_1 = s("orelse");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_14 "Lean.doElemTrace[_]__._closed_14" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_13();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_15 "Lean.doElemTrace[_]__._closed_15" = {
+        let x_1 = s("interpolatedStr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_16 "Lean.doElemTrace[_]__._closed_16" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_15();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_17 "Lean.doElemTrace[_]__._closed_17" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_18 "Lean.doElemTrace[_]__._closed_18" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_17();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_19 "Lean.doElemTrace[_]__._closed_19" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_doelemtrace_x5b_x5d_00_closed_18();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_2 "Lean.doElemTrace[_]__._closed_2" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_20 "Lean.doElemTrace[_]__._closed_20" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_19();
+        let x_2 = c_l_lean_doelemtrace_x5b_x5d_00_closed_16();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_21 "Lean.doElemTrace[_]__._closed_21" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_19();
+        let x_2 = c_l_lean_doelemtrace_x5b_x5d_00_closed_20();
+        let x_3 = c_l_lean_doelemtrace_x5b_x5d_00_closed_14();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_22 "Lean.doElemTrace[_]__._closed_22" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_21();
+        let x_2 = c_l_lean_doelemtrace_x5b_x5d_00_closed_12();
+        let x_3 = c_l_lean_doelemtrace_x5b_x5d_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_23 "Lean.doElemTrace[_]__._closed_23" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_22();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_doelemtrace_x5b_x5d_00_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_3 "Lean.doElemTrace[_]__._closed_3" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_2();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_4 "Lean.doElemTrace[_]__._closed_4" = {
+        let x_1 = s("trace[");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_5 "Lean.doElemTrace[_]__._closed_5" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_4();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_6 "Lean.doElemTrace[_]__._closed_6" = {
+        let x_1 = s("ident");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_7 "Lean.doElemTrace[_]__._closed_7" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_6();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_8 "Lean.doElemTrace[_]__._closed_8" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_7();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_doelemtrace_x5b_x5d_00_closed_9 "Lean.doElemTrace[_]__._closed_9" = {
+        let x_1 = c_l_lean_doelemtrace_x5b_x5d_00_closed_8();
+        let x_2 = c_l_lean_doelemtrace_x5b_x5d_00_closed_5();
+        let x_3 = c_l_lean_doelemtrace_x5b_x5d_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
 }

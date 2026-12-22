@@ -1,7 +1,7 @@
 //! The compiled lambdas of hand-written instances in Lean v4.37.0's `src/Lean/Meta/
-//! AbstractMVars.lean`, `SynthInstance.lean` and `Instances.lean` (Copyright Microsoft
-//! Corporation, Apache 2.0). Their instance objects are FR46 generated constants (paps of these
-//! lambdas), so the all-Rust link needs the lambdas themselves (spec 016).
+//! AbstractMVars.lean`, `SynthInstance.lean`, `Instances.lean` and `Basic.lean` (Copyright
+//! Microsoft Corporation, Apache 2.0). Their instance objects are FR46 generated constants (paps
+//! of these lambdas), so the all-Rust link needs the lambdas themselves (spec 016).
 
 #![forbid(unsafe_code)]
 
@@ -53,6 +53,20 @@ pub fn mk_table_key_get_mctx(s: &Obj, s_owned: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._lam_1")]
 pub fn mk_table_key_modify_mctx(f: Obj, s: Obj) -> Obj {
     modify_mctx(f, s, 3)
+}
+
+/// `instBudgetedBEqExprConfigCacheKey._lam_0 a b budget` (Basic.lean:529): the instance's
+/// `beq`, a `BaseIO LBool` given as its constructor index (`false` 0, `true` 1, `undef` 2).
+#[lean_obj::lean_export("Lean.Meta.instBudgetedBEqExprConfigCacheKey._lam_0", world, boxed)]
+pub fn inst_budgeted_beq_expr_config_cache_key(a: &Obj, b: &Obj, budget: usize) -> u8 {
+    use crate::data::data::budgeted_cache::BudgetedBEq as _;
+    use lean_types::lean::data::l_bool::LBool;
+    use lean_types::lean::meta::basic::ExprConfigCacheKey;
+    match ExprConfigCacheKey::cast_ref(a).budgeted_beq(ExprConfigCacheKey::cast_ref(b), budget) {
+        LBool::False => 0,
+        LBool::True => 1,
+        LBool::Undef => 2,
+    }
 }
 
 /// `instBEqInstanceEntry._lam_0 e₁ e₂` (Instances.lean:67): `e₁.val == e₂.val` (Expr.eqv).

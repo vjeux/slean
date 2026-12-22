@@ -511,3 +511,179 @@ pub fn mk_unknown_identifier_message(
             .pure(tagged.into_obj())
     })
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.termThrowErrorAt____", module = "Lean.Exception")] pub c_l_lean_termthrowerrorat "Lean.termThrowErrorAt____" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_11();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_0 "Lean.termThrowErrorAt____._closed_0" = {
+        let x_1 = s("termThrowErrorAt____");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_1 "Lean.termThrowErrorAt____._closed_1" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_0();
+        let x_2 = c_l_lean_termthrowerror_00_closed_0();
+        let x_3 = f_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_10 "Lean.termThrowErrorAt____._closed_10" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_15();
+        let x_2 = c_l_lean_termthrowerrorat_00_closed_9();
+        let x_3 = c_l_lean_termthrowerror_00_closed_4();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_11 "Lean.termThrowErrorAt____._closed_11" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_10();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_termthrowerrorat_00_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_2 "Lean.termThrowErrorAt____._closed_2" = {
+        let x_1 = s("throwErrorAt ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_3 "Lean.termThrowErrorAt____._closed_3" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_4 "Lean.termThrowErrorAt____._closed_4" = {
+        let x_1 = boxed(1024);
+        let x_2 = c_l_lean_termthrowerror_00_closed_12();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_5 "Lean.termThrowErrorAt____._closed_5" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_4();
+        let x_2 = c_l_lean_termthrowerrorat_00_closed_3();
+        let x_3 = c_l_lean_termthrowerror_00_closed_4();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_6 "Lean.termThrowErrorAt____._closed_6" = {
+        let x_1 = s("ppSpace");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_7 "Lean.termThrowErrorAt____._closed_7" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_6();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_8 "Lean.termThrowErrorAt____._closed_8" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_7();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerrorat_00_closed_9 "Lean.termThrowErrorAt____._closed_9" = {
+        let x_1 = c_l_lean_termthrowerrorat_00_closed_8();
+        let x_2 = c_l_lean_termthrowerrorat_00_closed_5();
+        let x_3 = c_l_lean_termthrowerror_00_closed_4();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.termThrowError__", module = "Lean.Exception")] pub c_l_lean_termthrowerror "Lean.termThrowError__" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_17();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_0 "Lean.termThrowError__._closed_0" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_1 "Lean.termThrowError__._closed_1" = {
+        let x_1 = s("termThrowError__");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_10 "Lean.termThrowError__._closed_10" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_9();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_11 "Lean.termThrowError__._closed_11" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_12 "Lean.termThrowError__._closed_12" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_11();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_13 "Lean.termThrowError__._closed_13" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_termthrowerror_00_closed_12();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_14 "Lean.termThrowError__._closed_14" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_13();
+        let x_2 = c_l_lean_termthrowerror_00_closed_10();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_15 "Lean.termThrowError__._closed_15" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_13();
+        let x_2 = c_l_lean_termthrowerror_00_closed_14();
+        let x_3 = c_l_lean_termthrowerror_00_closed_8();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_16 "Lean.termThrowError__._closed_16" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_15();
+        let x_2 = c_l_lean_termthrowerror_00_closed_6();
+        let x_3 = c_l_lean_termthrowerror_00_closed_4();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_17 "Lean.termThrowError__._closed_17" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_16();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_termthrowerror_00_closed_2();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_2 "Lean.termThrowError__._closed_2" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_1();
+        let x_2 = c_l_lean_termthrowerror_00_closed_0();
+        let x_3 = f_l_lean_name_mkstr2(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_3 "Lean.termThrowError__._closed_3" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_4 "Lean.termThrowError__._closed_4" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_3();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_5 "Lean.termThrowError__._closed_5" = {
+        let x_1 = s("throwError ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_6 "Lean.termThrowError__._closed_6" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_5();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_7 "Lean.termThrowError__._closed_7" = {
+        let x_1 = s("orelse");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_8 "Lean.termThrowError__._closed_8" = {
+        let x_1 = c_l_lean_termthrowerror_00_closed_7();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_termthrowerror_00_closed_9 "Lean.termThrowError__._closed_9" = {
+        let x_1 = s("interpolatedStr");
+        x_1
+    } }
+}
