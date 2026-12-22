@@ -1541,6 +1541,16 @@ impl Owned {
         unsafe { Owned::from_raw(array_push_raw(self.into_raw(), v.into_raw())) }
     }
 
+    /// [`lean_copy_byte_array`]: a copy with the capacity of the original.
+    pub(crate) fn copy_sarray_whole(self) -> Owned {
+        // SAFETY: as `copy_sarray`; the capacity is read before the array is passed on.
+        unsafe {
+            let a = self.into_raw();
+            let cap = lean_sarray_capacity(a);
+            Owned::from_raw(copy_sarray_raw(a, cap))
+        }
+    }
+
     /// [`lean_copy_sarray`] (spec 003 FR19).
     #[inline(always)]
     pub(crate) fn copy_sarray(self, cap: usize) -> Owned {
@@ -1675,6 +1685,19 @@ pub fn lean_array_push(a: Owned, v: Owned) -> Owned {
 #[abi(frame)]
 pub fn lean_copy_sarray(a: Owned, cap: usize) -> Owned {
     a.copy_sarray(cap)
+}
+
+/// Lean v4.33 and v4.34's name for a byte array's copy: C that stock Lean's `lean.h` of those versions
+/// compiled calls it (slean's own `lean.h` calls [`lean_copy_sarray`]).
+#[abi(frame)]
+pub fn lean_copy_byte_array(a: Owned) -> Owned {
+    a.copy_sarray_whole()
+}
+
+/// [`lean_copy_byte_array`] of an array of floats.
+#[abi(frame)]
+pub fn lean_copy_float_array(a: Owned) -> Owned {
+    a.copy_sarray_whole()
 }
 
 #[abi(frame)]
