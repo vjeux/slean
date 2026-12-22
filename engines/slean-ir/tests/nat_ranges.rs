@@ -1,5 +1,5 @@
-//! spec 047: natural numbers whose kernel types bound them, compiled just in time without the
-//! tests a number of unknown size needs, and still safe when a false proof breaks the bound.
+//! spec 047: natural numbers the code itself bounds, compiled just in time without the tests a
+//! number of unknown size needs.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -7,7 +7,6 @@ use std::sync::{Arc, Once};
 
 use slean_ir::abi::{self, Obj};
 use slean_ir::code::{Code, FnId, intern, name_of};
-use slean_ir::facts::{DeclFacts, Range, ValFact};
 use slean_ir::interp::Env;
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
@@ -16,15 +15,12 @@ use slean_ir::types::{
     Terminal,
 };
 
-/// IR declarations, and the facts their kernel types would give.
-struct Decls {
-    decls: HashMap<Name, Arc<Decl>>,
-    facts: HashMap<Name, Arc<DeclFacts>>,
-}
+/// IR declarations.
+struct Decls(HashMap<Name, Arc<Decl>>);
 
 impl Env for Decls {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
-        self.decls
+        self.0
             .get(&name_of(f))
             .map(|d| Arc::new(slean_ir::code::compile(d).unwrap()))
     }
@@ -56,10 +52,7 @@ impl Env for Decls {
 
 impl JitEnv for Decls {
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {
-        self.decls.get(f).cloned()
-    }
-    fn facts(&self, f: &Name) -> Option<Arc<DeclFacts>> {
-        self.facts.get(f).cloned()
+        self.0.get(f).cloned()
     }
 }
 
@@ -161,8 +154,9 @@ fn lit(x: u32, n: u64) -> Instr {
     )
 }
 
-/// The declarations of the tests: `Test.add x y := x + y`, `Test.div x y := x / y`,
-/// `Test.mod x _ := x % 256`, `Test.mul3 x _ := x * 3`, and the externs they call.
+/// The declarations of the tests: `Test.add x y := x + y`, `Test.addMod x y := x % 256 + y % 256`,
+/// `Test.divMod x y := (x % 1000) / (y % 256)`, `Test.mod x _ := (x % 65536) % 256`, `Test.mul3 x _ :=
+/// x * 3`, and the externs they call.
 fn decls() -> HashMap<Name, Arc<Decl>> {
     HashMap::from([
         nat_extern("add"),
@@ -170,8 +164,37 @@ fn decls() -> HashMap<Name, Arc<Decl>> {
         nat_extern("mod"),
         nat_extern("mul"),
         function("Test.add", vec![op(3, "Nat.add", 1, 2)], 3),
-        function("Test.div", vec![op(3, "Nat.div", 1, 2)], 3),
-        function("Test.mod", vec![lit(3, 256), op(4, "Nat.mod", 1, 3)], 4),
+        function(
+            "Test.addMod",
+            vec![
+                lit(3, 256),
+                op(4, "Nat.mod", 1, 3),
+                op(5, "Nat.mod", 2, 3),
+                op(6, "Nat.add", 4, 5),
+            ],
+            6,
+        ),
+        function(
+            "Test.divMod",
+            vec![
+                lit(3, 1000),
+                lit(4, 256),
+                op(5, "Nat.mod", 1, 3),
+                op(6, "Nat.mod", 2, 4),
+                op(7, "Nat.div", 5, 6),
+            ],
+            7,
+        ),
+        function(
+            "Test.mod",
+            vec![
+                lit(3, 65536),
+                op(4, "Nat.mod", 1, 3),
+                lit(5, 256),
+                op(6, "Nat.mod", 4, 5),
+            ],
+            6,
+        ),
         function("Test.mul3", vec![lit(3, 3), op(4, "Nat.mul", 1, 3)], 4),
     ])
 }
@@ -193,10 +216,6 @@ fn compile(env: &Arc<Decls>, f: &str) -> (Jit, extern "C" fn(Obj, Obj) -> Obj) {
     (jit, unsafe { std::mem::transmute::<usize, _>(addr) })
 }
 
-fn below(n: u128) -> ValFact {
-    ValFact::Range(Range::below(n))
-}
-
 /// A big number: 2^70.
 fn big() -> Obj {
     // SAFETY: the runtime is loaded; a NUL-terminated decimal.
@@ -211,84 +230,43 @@ fn decimal(n: Obj) -> String {
         .to_decimal()
 }
 
-/// spec 047 FR3, FR4: with its parameters typed `Fin 256`, `x + y` adds tagged values with
-/// neither the tag test nor the overflow test, so no big-number fallback runs even when a false
-/// proof passes a big number, which then gives a scalar (a wrong number, never a pointer); without
-/// the facts (the positive control) the same code tests its operands and takes the runtime's
-/// big-number addition, which gives the right big number.
+/// spec 047 FR3: `x % 256 + y % 256` adds tagged values with neither the tag test nor the overflow
+/// test, so no big-number addition runs whatever `x` and `y` are; `x + y` alone tests its operands
+/// and takes the runtime's addition for a big one.
 #[test]
-fn typed_bounds_drop_the_tests_of_small_numbers() {
+fn numbers_the_code_bounds_add_without_tests() {
     setup();
-    let fin256 = Arc::new(DeclFacts {
-        params: vec![below(256), below(256)],
-        ret: ValFact::Any,
-        lens: vec![],
-        insts: vec![],
-    });
-    let typed = Arc::new(Decls {
-        decls: decls(),
-        facts: HashMap::from([(Name::from_dotted("Test.add"), fin256)]),
-    });
-    let (_jit, add) = compile(&typed, "Test.add");
-    assert_eq!(
-        abi::lean_unbox(add(abi::lean_box(200), abi::lean_box(55))),
-        255
-    );
-    assert_eq!(
-        abi::lean_unbox(add(abi::lean_box(255), abi::lean_box(255))),
-        510
-    );
+    let env = Arc::new(Decls(decls()));
+    let (_jit, add) = compile(&env, "Test.addMod");
     let before = big_adds();
-    let lie = add(big(), abi::lean_box(1));
-    assert!(abi::lean_is_scalar(lie), "a scalar under a false proof");
-    assert_eq!(big_adds(), before, "no fallback ran");
+    for (x, y) in [(200usize, 55usize), (255, 255), (256, 1), (70000, 3)] {
+        assert_eq!(
+            abi::lean_unbox(add(abi::lean_box(x), abi::lean_box(y))),
+            x % 256 + y % 256
+        );
+    }
+    assert_eq!(abi::lean_unbox(add(big(), abi::lean_box(1))), 1);
+    assert_eq!(big_adds(), before, "no big addition ran");
 
-    let untyped = Arc::new(Decls {
-        decls: decls(),
-        facts: HashMap::new(),
-    });
-    let (_jit, add) = compile(&untyped, "Test.add");
+    let (_jit, add) = compile(&env, "Test.add");
     assert_eq!(
         abi::lean_unbox(add(abi::lean_box(200), abi::lean_box(55))),
         255
     );
-    let before = big_adds();
     let sum = add(big(), abi::lean_box(1));
-    assert!(!abi::lean_is_scalar(sum), "the big sum");
     assert_eq!(decimal(sum), "1180591620717411303425", "the runtime's sum");
-    assert_eq!(big_adds(), before + 1, "the fallback ran");
+    assert_eq!(big_adds(), before + 1, "the big addition ran");
 }
 
-/// spec 047 FR5: a divisor typed `{ y : Nat // y ≠ 0 }` keeps its zero test, so that a false
-/// proof passing 0 still gives Lean's `x / 0 = 0`.
+/// spec 047 FR5: a divisor the code bounds, no literal, keeps its zero test: `x / (y % 256)` is 0
+/// where `y % 256` is.
 #[test]
-fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
+fn a_divisor_that_is_no_literal_keeps_its_zero_test() {
     setup();
-    let nonzero = Arc::new(DeclFacts {
-        params: vec![
-            below(1000),
-            ValFact::Range(Range {
-                lo: 1,
-                hi: Some(u128::MAX >> 66),
-            }),
-        ],
-        ret: ValFact::Any,
-        lens: vec![],
-        insts: vec![],
-    });
-    let env = Arc::new(Decls {
-        decls: decls(),
-        facts: HashMap::from([(Name::from_dotted("Test.div"), nonzero)]),
-    });
-    let (_jit, div) = compile(&env, "Test.div");
-    assert_eq!(
-        abi::lean_unbox(div(abi::lean_box(999), abi::lean_box(7))),
-        142
-    );
-    assert_eq!(
-        abi::lean_unbox(div(abi::lean_box(999), abi::lean_box(0))),
-        0
-    );
+    let env = Arc::new(Decls(decls()));
+    let (_jit, div) = compile(&env, "Test.divMod");
+    let at = |x: usize, y: usize| abi::lean_unbox(div(abi::lean_box(x), abi::lean_box(y)));
+    assert_eq!((at(999, 7), at(999, 0), at(999, 256)), (142, 0, 0));
 }
 
 /// spec 047 FR13, FR14: `x * 3` (by a literal, tested against `MAX_SMALL / 3`) and `x + y` (its
@@ -298,10 +276,7 @@ fn a_divisor_only_a_type_says_is_nonzero_keeps_its_zero_test() {
 #[test]
 fn multiplication_by_a_literal_and_addition_are_exact_at_the_bound() {
     setup();
-    let env = Arc::new(Decls {
-        decls: decls(),
-        facts: HashMap::new(),
-    });
+    let env = Arc::new(Decls(decls()));
     let max: u128 = (1 << 63) - 1;
     let lim = (max / 3) as usize;
     let (_jit, mul3) = compile(&env, "Test.mul3");
@@ -321,84 +296,21 @@ fn multiplication_by_a_literal_and_addition_are_exact_at_the_bound() {
     assert_eq!(decimal(r), (max + 1).to_string());
 }
 
-/// spec 047 FR3: `x % 256` with `x` typed `Fin 65536` is a mask, with neither the tag test nor
-/// the zero test, and gives Lean's remainders.
+/// spec 047 FR3: `(x % 65536) % 256` is a mask, with neither the tag test nor the zero test, and gives
+/// Lean's remainders, a big number's too.
 #[test]
 fn literal_divisors_drop_the_zero_test() {
     setup();
-    let fin = Arc::new(DeclFacts {
-        params: vec![below(65536), ValFact::Any],
-        ret: ValFact::Any,
-        lens: vec![],
-        insts: vec![],
-    });
-    let env = Arc::new(Decls {
-        decls: decls(),
-        facts: HashMap::from([(Name::from_dotted("Test.mod"), fin)]),
-    });
+    let env = Arc::new(Decls(decls()));
     let (_jit, m) = compile(&env, "Test.mod");
-    for x in [0usize, 1, 255, 256, 1000, 65535] {
+    for x in [0usize, 1, 255, 256, 1000, 65535, 65536, 65537] {
         assert_eq!(
             abi::lean_unbox(m(abi::lean_box(x), abi::lean_box(0))),
             x % 256,
             "{x} % 256"
         );
     }
-    let lie = m(big(), abi::lean_box(0));
-    assert!(abi::lean_is_scalar(lie), "a scalar under a false proof");
-}
-
-/// spec 047 FR6, spec 015 FR7: an executable's object records the facts it was compiled with, its
-/// own module's declarations' included, and is not current once they change, the IR the same. An
-/// object of the packages' library is compiled without them: what loads it compares its modules' IR
-/// alone, so it would go on running code made for a bound the module no longer has.
-#[test]
-fn an_object_is_not_current_once_the_facts_it_was_compiled_with_change() {
-    setup();
-    let f = Name::from_dotted("Test.add");
-    let with = |n: u128| {
-        let facts = DeclFacts {
-            params: vec![below(n), below(n)],
-            ret: ValFact::Any,
-            lens: vec![],
-            insts: vec![],
-        };
-        Arc::new(Decls {
-            decls: decls(),
-            facts: HashMap::from([(f.clone(), Arc::new(facts))]),
-        })
-    };
-    let dir = std::env::temp_dir().join(format!("slean-typed-facts-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let info = Arc::new(slean_ir::fileenv::ModuleInfo {
-        name: Name::from_dotted("Test"),
-        package: None,
-        is_module: false,
-        imports: vec![],
-        decls: vec![f.clone()],
-        inits: vec![],
-        meta: Default::default(),
-        uses_lean: false,
-    });
-    use slean_ir::jit::{aot, reads};
-    let current = |r: &reads::Reads, env: Arc<Decls>| r.hold(|n, q| reads::answer(&*env, n, q));
-    let program = aot::compile_executable_module(with(256), info.clone(), &dir.join("p.o"))
-        .expect("compiled")
-        .reads;
-    assert!(current(&program, with(256)));
-    assert!(!current(&program, with(512)), "its own function's bound");
-    let library = |n: u128| {
-        let out = dir.join(format!("l{n}.o"));
-        let stats = aot::compile_module(with(n), info.clone(), &out).expect("compiled");
-        (stats.reads, std::fs::read(&out).unwrap())
-    };
-    let (reads, code) = library(256);
-    assert!(current(&reads, with(512)));
-    assert!(
-        code == library(1 << 100).1,
-        "the same code whatever the bound"
-    );
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(abi::lean_unbox(m(big(), abi::lean_box(0))), 0);
 }
 
 /// spec 047 FR7: a loop whose accumulator its self tail calls keep below 1000003 runs in its copy
@@ -493,10 +405,7 @@ fn a_loop_runs_its_in_range_copy_with_the_same_results() {
             }),
         ),
     ]);
-    let env = Arc::new(Decls {
-        decls,
-        facts: HashMap::new(),
-    });
+    let env = Arc::new(Decls(decls));
     let _ = intern(&f);
     let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
     let compiled = jit
@@ -599,10 +508,7 @@ fn array_reads_at_known_small_indices_keep_their_bounds_test() {
             }),
         ),
     ]);
-    let env = Arc::new(Decls {
-        decls,
-        facts: HashMap::new(),
-    });
+    let env = Arc::new(Decls(decls));
     let _ = intern(&f);
     let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
     let compiled = jit
@@ -729,10 +635,7 @@ fn a_for_loop_over_a_range_gives_the_same_sums_inside_and_outside_its_guard() {
             }),
         ),
     ]);
-    let env = Arc::new(Decls {
-        decls,
-        facts: HashMap::new(),
-    });
+    let env = Arc::new(Decls(decls));
     let _ = intern(&f);
     let mut jit = Jit::new(env.clone(), env.clone()).expect("a JIT");
     let compiled = jit

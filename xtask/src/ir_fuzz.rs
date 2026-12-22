@@ -1740,8 +1740,109 @@ fn gen_freed_cells_case(rng: &mut Rng, idx: usize) -> String {
     )
 }
 
+/// Family 19: natural numbers behind the types that bound them (`Fin`, `BitVec`, the `UInt`s, `Char`,
+/// subtypes) at the edges of the small numbers, some past the bound by a false proof: compiled code
+/// must compute with the number that is there, whatever its type says of it.
+fn gen_bounds_of_types_case(rng: &mut Rng, idx: usize) -> String {
+    const BOUNDS: [&str; 8] = [
+        "10",
+        "256",
+        "(2 ^ 31)",
+        "(2 ^ 62)",
+        "(2 ^ 63)",
+        "(2 ^ 63 + 1)",
+        "(2 ^ 64)",
+        "(2 ^ 65)",
+    ];
+    const WIDTHS: [&str; 7] = ["1", "8", "32", "62", "63", "64", "65"];
+    /// A type, what makes one of the number `x` (or of one like it), and what gives the number back.
+    fn pick(rng: &mut Rng) -> (String, String, &'static str) {
+        let lie = rng.range(3) != 0;
+        let c = *rng.pick(&BOUNDS);
+        let make = |good: String| if lie { "⟨x, lie⟩".into() } else { good };
+        match rng.range(6) {
+            0 => (format!("Fin {c}"), make(format!("Fin.ofNat {c} x")), ".val"),
+            1 => {
+                let w = *rng.pick(&WIDTHS);
+                let good = format!("BitVec.ofNat {w} x");
+                let make = if lie {
+                    "⟨⟨x, lie⟩⟩".into()
+                } else {
+                    good
+                };
+                (format!("BitVec {w}"), make, ".toNat")
+            }
+            2 => (
+                format!("{{ n : Nat // n < {c} }}"),
+                make(format!("⟨x % {c}, lie⟩")),
+                ".val",
+            ),
+            3 => (
+                format!("{{ n : Nat // n ≤ {c} ∧ n ≠ 0 }}"),
+                make(format!("⟨x % {c} + 1, lie⟩")),
+                ".val",
+            ),
+            4 => ("Char".into(), "⟨x.toUInt32, lie⟩".into(), ".toNat"),
+            _ => {
+                let t = *rng.pick(&["UInt8", "UInt16", "UInt32", "UInt64", "USize"]);
+                (t.into(), format!("x.to{t}"), ".toNat")
+            }
+        }
+    }
+    fn term(rng: &mut Rng, vars: &[String], depth: usize) -> String {
+        if depth == 0 || rng.range(5) == 0 {
+            return match rng.range(4) {
+                0 => rng
+                    .pick(&["1", "2", "3", "7", "1000", "(2 ^ 62)", "(2 ^ 64)"])
+                    .to_string(),
+                _ => rng.pick(vars).clone(),
+            };
+        }
+        let (a, b) = (term(rng, vars, depth - 1), term(rng, vars, depth - 1));
+        let op = *rng.pick(&["+", "-", "*", "/", "%", "+", "*", "&&&", "|||", "^^^"]);
+        match rng.range(6) {
+            0 => format!("({a} >>> {})", rng.pick(&["1", "10", "62", "63", "64"])),
+            1 => format!("(if {a} < {b} then {a} else {b} + 1)"),
+            _ => format!("({a} {op} {b})"),
+        }
+    }
+    let mut src =
+        String::from("set_option linter.unusedVariables false\naxiom lie {p : Prop} : p\n");
+    let mut row = Vec::new();
+    for f in 0..3 {
+        let ((ta, ma, va), (tb, mb, vb)) = (pick(rng), pick(rng));
+        let vars = [format!("a{va}"), format!("b{vb}"), "k".into()];
+        let (once, bound) = (term(rng, &vars, 3), *rng.pick(&BOUNDS));
+        let (next, acc) = (term(rng, &vars, 2), term(rng, &vars, 2));
+        src.push_str(&format!(
+            "@[noinline] def a{f} (x : Nat) : {ta} := {ma}\n\
+             @[noinline] def b{f} (x : Nat) : {tb} := {mb}\n\
+             @[noinline] def once{f} (a : {ta}) (b : {tb}) (k : Nat) : Nat := {once}\n\
+             @[noinline] def loop{f} (n : Nat) (a : {ta}) (b : {tb}) (k : Nat) : Nat :=\n\
+             \x20 match n with\n  | 0 => {}\n  | n + 1 => loop{f} n (a{f} {next}) b ({acc} % {bound})\n\n",
+            term(rng, &vars, 1)
+        ));
+        row.push(format!("once{f} (a{f} x) (b{f} y) z"));
+        row.push(format!("loop{f} 5 (a{f} x) (b{f} y) z"));
+    }
+    let edges = "0, 1, 9, 10, 255, 256, 2 ^ 31, 2 ^ 32, 2 ^ 62, 2 ^ 63 - 1, 2 ^ 63, 2 ^ 63 + 1, 2 ^ 64 - 1, \
+                 2 ^ 64, 2 ^ 70, 2 ^ 130";
+    format!(
+        "{src}@[noinline] def edges (k : Nat) : Array Nat := #[{edges}].map (· + k)\n\
+         def main (args : List String) : IO Unit := do\n\
+         \x20 let xs := edges args.length\n\
+         \x20 for i in [0:xs.size] do\n\
+         \x20   let mut hs := #[0, 0, 0, 0, 0, 0]\n\
+         \x20   for j in [0:xs.size] do\n\
+         \x20     let (x, y, z) := (xs[i]!, xs[j]!, xs[(i * 5 + j * 3) % xs.size]!)\n\
+         \x20     hs := (hs.zip #[{}]).map fun (h, v) => (h * 31 + v) % (2 ^ 61 - 1)\n\
+         \x20   IO.println s!\"bounds_{idx}: {{i}} {{hs}}\"\n",
+        row.join(", ")
+    )
+}
+
 /// The families, by number.
-const FAMILIES: [fn(&mut Rng, usize) -> String; 19] = [
+const FAMILIES: [fn(&mut Rng, usize) -> String; 20] = [
     gen_nat_facts_case,
     gen_int_uint_float_case,
     gen_array_flat_string_case,
@@ -1761,6 +1862,7 @@ const FAMILIES: [fn(&mut Rng, usize) -> String; 19] = [
     gen_threads_case,
     gen_few_variables_case,
     gen_freed_cells_case,
+    gen_bounds_of_types_case,
 ];
 
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.

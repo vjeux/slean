@@ -30,8 +30,11 @@ def expr (c : String → Bool) (t : String) : IrOwnership.Expr → Option Expr
   | .unbox x => some (.scalar 0 x)
   -- (what a constant of C's is, only C knows: no signature is given for it)
   | .fap f [] => some (if c f then .call f [] else .const f)
-  -- a read of an array's element, which it does not count
-  | .fap "Array.getInternalBorrowed" [_, .var x, _, _] | .fap "Array.ugetBorrowed" [_, .var x, _, _] => some (.elem x)
+  -- a read of an array's element, which it does not count: Lean's, a C function, and none of the user's of
+  -- that name
+  | .fap f [a, .var x, i, h] =>
+    some (if c f && (f == "Array.getInternalBorrowed" || f == "Array.ugetBorrowed") then .elem x
+      else .call f ([a, .var x, i, h].map arg))
   | .fap f ys => some (.call f (ys.map arg))
   | .pap f ys => some (.pap f (ys.map arg))
   | .ap f ys => some (.ap f (ys.map arg))
