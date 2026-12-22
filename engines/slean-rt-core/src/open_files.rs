@@ -12,19 +12,34 @@ use crate::session::Session;
 use core::ffi::c_int;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use slean_base::sync::{Mutex, MutexGuard, OnceLock};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
+/// One descriptor a session has open.
 struct Open {
-    session: u64,
     /// The C stream over the descriptor, 0 for none.
     file: usize,
     /// Whether it was let go of: the descriptor is `/dev/null`'s.
     gone: bool,
+    /// Whether what the stream buffers is being written, to a program that may read it late: the
+    /// stream isn't closed meanwhile.
+    writing: bool,
 }
 
-/// What the sessions have open, by descriptor.
-static OPEN: Mutex<BTreeMap<c_int, Open>> = Mutex::new(BTreeMap::new());
-/// How many entries [`OPEN`] has.
+/// What one session has open, by descriptor.
+#[derive(Default)]
+pub(crate) struct OpenFiles(Mutex<BTreeMap<c_int, Open>>);
+
+impl OpenFiles {
+    fn lock(&self) -> MutexGuard<'_, BTreeMap<c_int, Open>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// Whose each noted descriptor is. Its lock is held for a look and no longer, by no one who holds
+/// a session's.
+static OWNERS: Mutex<Option<HashMap<c_int, Arc<Session>>>> = Mutex::new(None);
+/// How many entries [`OWNERS`] has.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 /// `/dev/null`, opened before anything runs: a process at its limit of open files could not later.
 static NULL: OnceLock<Option<std::fs::File>> = OnceLock::new();
@@ -44,8 +59,10 @@ pub(crate) fn prepare() {
     null();
 }
 
-fn open() -> MutexGuard<'static, BTreeMap<c_int, Open>> {
-    OPEN.lock().unwrap_or_else(|e| e.into_inner())
+/// `f` on whose each descriptor is.
+fn owners<R>(f: impl FnOnce(&mut HashMap<c_int, Arc<Session>>) -> R) -> R {
+    let mut owners = OWNERS.lock().unwrap_or_else(|e| e.into_inner());
+    f(owners.get_or_insert_default())
 }
 
 /// Points the descriptor `fd` at `/dev/null`; what it was open on is closed, unless another
@@ -67,52 +84,53 @@ pub(crate) fn point_at_null(fd: c_int) {
     };
 }
 
-fn insert(fd: c_int, entry: Open) {
-    if entry.gone {
-        point_at_null(fd);
-    }
-    if open().insert(fd, entry).is_none() {
+/// The descriptor `fd` is the session `s`'s, with the C stream `file` over it or 0.
+fn insert(s: &Arc<Session>, fd: c_int, file: usize) {
+    if owners(|o| o.insert(fd, s.clone())).is_none() {
         COUNT.fetch_add(1, Ordering::Release);
     }
+    let mut files = s.open_files().lock();
+    // (a session that ended meanwhile let go of what was noted then)
+    let gone = s.stop().gone();
+    if gone {
+        point_at_null(fd);
+    }
+    let writing = false;
+    files.insert(
+        fd,
+        Open {
+            file,
+            gone,
+            writing,
+        },
+    );
 }
 
 /// The session bound to this thread opened `fd`, with the C stream `file` over it or none.
 pub(crate) fn note(fd: c_int, file: *mut libc::FILE) {
-    let Some(s) = crate::stop::session_here().filter(|s| s.stop().ends_alone()) else {
-        return;
-    };
-    let entry = |gone| Open {
-        session: s.id(),
-        file: file as usize,
-        gone,
-    };
-    insert(fd, entry(false));
-    // (a session that ended meanwhile let go of what was noted then)
-    if s.stop().gone() {
-        insert(fd, entry(true));
+    if let Some(s) = crate::session::current().filter(|s| s.stop().ends_alone()) {
+        insert(&s, fd, file as usize);
     }
 }
 
 /// A connection to the socket `server` was accepted as `fd`: it is the same session's.
 pub(crate) fn note_accepted(server: c_int, fd: c_int) {
-    let of = open().get(&server).map(|o| (o.session, o.gone));
-    if let Some((session, gone)) = of {
-        let file = 0;
-        insert(
-            fd,
-            Open {
-                session,
-                file,
-                gone,
-            },
-        );
+    if let Some(s) = owners(|o| o.get(&server).cloned()) {
+        insert(&s, fd, 0);
     }
 }
 
 /// The descriptor `fd` is about to be closed.
 pub(crate) fn forget(fd: c_int) {
-    if COUNT.load(Ordering::Acquire) != 0 && open().remove(&fd).is_some() {
+    if COUNT.load(Ordering::Acquire) != 0
+        && let Some(s) = owners(|o| o.remove(&fd))
+    {
         COUNT.fetch_sub(1, Ordering::Release);
+        // (not a wait for a lock: the program may take its time, FR42)
+        while s.open_files().lock().get(&fd).is_some_and(|o| o.writing) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        s.open_files().lock().remove(&fd);
     }
 }
 
@@ -131,16 +149,25 @@ pub(crate) unsafe fn forget_file(file: *mut libc::FILE) {
 /// written first (`flush`), as `exit` writes it and an abort does not, but for a stream one of
 /// its threads holds.
 pub(crate) fn let_go(s: &Session, flush: bool) {
-    if COUNT.load(Ordering::Acquire) == 0 {
-        return;
-    }
-    for (&fd, o) in open().iter_mut() {
-        if o.session == s.id() && !o.gone {
-            if flush && o.file != 0 {
-                // SAFETY: a C stream noted here is open: its owner takes it out before it
-                // closes it, for which it needs the lock this holds.
-                unsafe { crate::io::flush_without_waiting(o.file as *mut libc::FILE) };
+    let mut streams = Vec::new();
+    if flush {
+        for (&fd, o) in s.open_files().lock().iter_mut() {
+            if !o.gone && o.file != 0 {
+                o.writing = true;
+                streams.push((fd, o.file));
             }
+        }
+    }
+    for (fd, file) in streams {
+        // SAFETY: a C stream noted here is open: its owner takes it out before it closes it, and waits
+        // while it is written.
+        unsafe { crate::io::flush_without_waiting(file as *mut libc::FILE) };
+        if let Some(o) = s.open_files().lock().get_mut(&fd) {
+            o.writing = false;
+        }
+    }
+    for (&fd, o) in s.open_files().lock().iter_mut() {
+        if !o.gone {
             point_at_null(fd);
             o.gone = true;
         }

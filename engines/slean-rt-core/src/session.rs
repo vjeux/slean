@@ -214,6 +214,8 @@ pub struct Session {
     #[cfg(target_os = "linux")]
     effects_at: AtomicUsize,
     own_files: crate::restart::OwnFiles,
+    #[cfg(unix)]
+    open_files: crate::open_files::OpenFiles,
 }
 
 thread_local! {
@@ -250,6 +252,8 @@ impl Session {
             #[cfg(target_os = "linux")]
             effects_at: AtomicUsize::new(0),
             own_files: crate::restart::OwnFiles::new(),
+            #[cfg(unix)]
+            open_files: Default::default(),
         })
     }
 
@@ -547,6 +551,12 @@ impl Session {
     #[cfg(target_os = "linux")]
     pub(crate) fn note_effects_at(&self, at: usize) {
         self.effects_at.store(at, Ordering::Release);
+    }
+
+    /// spec 044 FR46: what the session has open.
+    #[cfg(unix)]
+    pub(crate) fn open_files(&self) -> &crate::open_files::OpenFiles {
+        &self.open_files
     }
 
     pub(crate) fn own_files(&self) -> &crate::restart::OwnFiles {
