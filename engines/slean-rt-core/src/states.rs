@@ -17,13 +17,16 @@
 //! fills what it writes ([`take_up`], [`fill`]). The cells of the monad Lean's code runs in are filled
 //! before it runs (`lean_obj::states`), so that a C function may read `m_value` itself.
 
+use crate::cell_reads::marks;
 use crate::lean::*;
 use slean_base::sync::OnceLock;
+use std::sync::atomic::Ordering::Relaxed;
 
-/// The bits of a reference cell's `m_other` that hold its mark: the kind of the state slean's code
-/// left in it, or 0. (Bit 0 is [`crate::session::GLOBAL_CELL`].)
-const MARK: u8 = 0b1110;
-const SHIFT: u32 = 1;
+/// The bits of a reference cell's marks ([`crate::cell_reads::marks`]) that hold its state's: the kind of the
+/// state slean's code left in it, or 0.
+const MARK: u8 = 0b0011_1000;
+const SHIFT: u32 = 3;
+const _: () = assert!(MARK & (crate::session::GLOBAL_CELL | crate::cell_reads::KEPT) == 0);
 /// The largest kind.
 pub const KINDS: usize = 7;
 
@@ -67,8 +70,8 @@ pub fn take_up(kind: u8, v: lean_obj_arg) -> lean_obj_res {
 /// `r` is a live reference cell holding a state of kind `kind`, which nothing borrows.
 #[inline(always)]
 pub unsafe fn own(r: b_lean_obj_arg, kind: u8) {
-    // SAFETY: a live cell (the caller's contract), whose header is readable.
-    if unsafe { (*r).m_other } & MARK != kind << SHIFT {
+    // SAFETY: a live cell (the caller's contract).
+    if unsafe { mark_of(r) } != kind << SHIFT {
         // SAFETY: the caller's contract.
         unsafe { own_cell(r, kind) }
     }
@@ -86,7 +89,7 @@ unsafe fn own_cell(r: b_lean_obj_arg, kind: u8) {
         let slot = &raw mut (*lean_to_ref(r)).m_value;
         let v = slot.replace(core::ptr::null_mut());
         slot.write(take_up(kind, v));
-        (*r).m_other = (*r).m_other & !MARK | kind << SHIFT;
+        set_mark(r, kind << SHIFT);
     }
 }
 
@@ -96,8 +99,8 @@ unsafe fn own_cell(r: b_lean_obj_arg, kind: u8) {
 /// `r` is a live reference cell, which no other thread writes if it is marked.
 #[inline(always)]
 pub unsafe fn leave(r: b_lean_obj_arg) {
-    // SAFETY: a live cell (the caller's contract), whose header is readable.
-    if unsafe { (*r).m_other } & MARK != 0 {
+    // SAFETY: a live cell (the caller's contract).
+    if unsafe { mark_of(r) } != 0 {
         // SAFETY: the caller's contract.
         unsafe { leave_cell(r) }
     }
@@ -109,8 +112,8 @@ unsafe fn leave_cell(r: b_lean_obj_arg) {
     // SAFETY: a marked cell is one thread's ([`own_cell`]) or being marked as shared by that thread
     // (`push_children`): its slot and header are this thread's to write.
     unsafe {
-        let kind = ((*r).m_other & MARK) >> SHIFT;
-        (*r).m_other &= !MARK;
+        let kind = mark_of(r) >> SHIFT;
+        set_mark(r, 0);
         let slot = &raw mut (*lean_to_ref(r)).m_value;
         let v = slot.replace(core::ptr::null_mut());
         if !v.is_null() {
@@ -127,19 +130,20 @@ unsafe fn leave_cell(r: b_lean_obj_arg) {
 pub(crate) unsafe fn written(r: b_lean_obj_arg) {
     // SAFETY: a live cell (the caller's contract); a marked one is this thread's to write.
     unsafe {
-        if (*r).m_other & MARK != 0 {
-            (*r).m_other &= !MARK;
+        if mark_of(r) != 0 {
+            set_mark(r, 0);
         }
     }
 }
 
-/// The mark of the cell `r`, for a journal that puts its value back ([`crate::refs`]).
+/// The mark of the cell `r`: a journal that puts its value back ([`crate::refs`]) keeps it too.
 ///
 /// # Safety
 /// `r` is a live reference cell.
+#[inline(always)]
 pub(crate) unsafe fn mark_of(r: b_lean_obj_arg) -> u8 {
-    // SAFETY: a live cell (the caller's contract), whose header is readable.
-    unsafe { (*r).m_other & MARK }
+    // SAFETY: the caller's contract.
+    unsafe { marks(r) }.load(Relaxed) & MARK
 }
 
 /// Gives the cell `r` the mark that went with the value put back.
@@ -147,6 +151,7 @@ pub(crate) unsafe fn mark_of(r: b_lean_obj_arg) -> u8 {
 /// # Safety
 /// `r` is a live single-threaded reference cell of this thread's.
 pub(crate) unsafe fn set_mark(r: b_lean_obj_arg, mark: u8) {
-    // SAFETY: the caller's contract.
-    unsafe { (*r).m_other = (*r).m_other & !MARK | mark }
+    // SAFETY: the caller's contract: no other thread changes the marks.
+    let marks = unsafe { marks(r) };
+    marks.store(marks.load(Relaxed) & !MARK | mark, Relaxed);
 }

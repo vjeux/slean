@@ -100,7 +100,8 @@ pub enum Keeper {
 }
 
 const KEEPERS: [Keeper; 2] = [Keeper::BuiltinEntries, Keeper::RealizedValues];
-const MARKS: u8 = Keeper::BuiltinEntries as u8 | Keeper::RealizedValues as u8;
+/// The keepers' marks.
+pub(crate) const KEPT: u8 = Keeper::BuiltinEntries as u8 | Keeper::RealizedValues as u8;
 
 /// Has a cell's keeper put in it what Lean code should find.
 static SETTLE: OnceLock<fn(Keeper, b_lean_obj_arg)> = OnceLock::new();
@@ -142,7 +143,7 @@ pub unsafe fn is_unsettled(r: b_lean_obj_arg, by: Keeper) -> bool {
 pub(crate) unsafe fn settle(r: b_lean_obj_arg) {
     // SAFETY: the caller's contract.
     let marks = unsafe { marks(r) }.load(Ordering::SeqCst);
-    if marks & MARKS != 0 {
+    if marks & KEPT != 0 {
         settle_marked(r, marks);
     }
 }
@@ -157,12 +158,13 @@ fn settle_marked(r: b_lean_obj_arg, marks: u8) {
     }
 }
 
-/// The byte of the marks in the header of the cell `r`.
+/// The byte of the marks in the header of the cell `r`: [`crate::session::GLOBAL_CELL`], the keepers'
+/// ([`Keeper`]), and that of a state in slean's form ([`crate::states`]).
 ///
 /// # Safety
 /// `r` is a live reference cell.
 #[inline(always)]
-unsafe fn marks<'a>(r: b_lean_obj_arg) -> &'a AtomicU8 {
+pub(crate) unsafe fn marks<'a>(r: b_lean_obj_arg) -> &'a AtomicU8 {
     // SAFETY: a live cell (the caller's contract): its header's `m_other`, which a cell uses for its
     // marks alone. Threads change it while others read it only through this.
     unsafe { AtomicU8::from_ptr(&raw mut (*r).m_other) }
