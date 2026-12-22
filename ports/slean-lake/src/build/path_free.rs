@@ -191,12 +191,8 @@ pub(crate) fn write_reads(
         .iter()
         .map(|(p, h)| serde_json::json!([p, format!("{h:016x}")]))
         .collect();
-    let tmp = f.with_extension(format!("slean-reads.tmp{}", std::process::id()));
-    if std::fs::write(&tmp, serde_json::json!({ "reads": json }).to_string())
-        .and_then(|()| std::fs::rename(&tmp, &f))
-        .is_err()
-    {
-        let _ = std::fs::remove_file(&tmp);
+    let text = serde_json::json!({ "reads": json }).to_string();
+    if slean_base::replace::replace_file(&f, text.as_bytes()).is_err() {
         let _ = std::fs::remove_file(&f);
     }
 }

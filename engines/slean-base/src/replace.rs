@@ -2,13 +2,22 @@
 
 use std::path::Path;
 
-/// `bytes` written as the file at `path` (its directory created when missing) through a file
-/// beside it renamed into place: a reader meanwhile reads the old file or the new one whole. Each
-/// write has a name of its own (the process and a count), so that several threads (the modules a
-/// build runs at once) or processes may write the same file at once, the last rename winning; with
-/// one name per process, one thread's rename took the file another was about to rename (spec 015
-/// FR21: "writing the native imports: No such file or directory").
+/// `bytes` written as the file at `path`: [`replace_with`].
 pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    replace_with(path, |part| std::fs::write(part, bytes))
+}
+
+/// The file `write` makes under the name it is given, put at `path` (its directory created when
+/// missing): made beside it and renamed into place, so that a reader meanwhile reads the old file or
+/// the new one whole. Each write has a name of its own (the process and a count), so that several
+/// threads (the modules a build runs at once) or processes may write the same file at once, the last
+/// rename winning; with one name per process, one thread's rename took the file another was about to
+/// rename (spec 015 FR21: "writing the native imports: No such file or directory"; spec 017 FR69:
+/// "failed to write E.c").
+pub fn replace_with(
+    path: &Path,
+    write: impl FnOnce(&Path) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
@@ -16,10 +25,12 @@ pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let mut part = path.as_os_str().to_owned();
     part.push(format!(".{}.{n}.part", std::process::id()));
-    std::fs::write(&part, bytes)?;
-    std::fs::rename(&part, path).inspect_err(|_| {
-        let _ = std::fs::remove_file(&part);
-    })
+    let part = Path::new(&part);
+    write(part)
+        .and_then(|()| std::fs::rename(part, path))
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(part);
+        })
 }
 
 #[cfg(test)]
@@ -49,6 +60,14 @@ mod tests {
             .flatten()
             .collect();
         assert_eq!(left.len(), 1, "no write left beside it");
+        // A write that fails leaves nothing beside the file, which stays as it was.
+        let failed = super::replace_with(&file, |part| {
+            std::fs::write(part, b"half")?;
+            Err(std::io::Error::other("no more"))
+        });
+        assert_eq!(failed.unwrap_err().to_string(), "no more");
+        assert_eq!(std::fs::read(&file).unwrap(), got);
+        assert_eq!(std::fs::read_dir(d.join("sub")).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

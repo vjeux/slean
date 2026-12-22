@@ -3369,16 +3369,11 @@ fn cache_native_artifacts_in(
     let cached = crate::build::native_slean::cached_file(&dir, &module);
     if !crate::plan::obs::is_file(&cached) {
         crate::plan::obs::mutate("write", &cached);
-        let tmp = cached.with_extension(format!("slean.tmp{}", std::process::id()));
-        let r = std::fs::create_dir_all(&dir)
-            .and_then(|()| std::fs::copy(&own, &tmp))
-            .and_then(|_| std::fs::rename(&tmp, &cached));
-        if let Err(e) = r {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(jm
-                .log
-                .error(&format!("failed to cache artifact {}: {e}", own.display())));
-        }
+        slean_base::replace::replace_with(&cached, |part| std::fs::copy(&own, part).map(|_| ()))
+            .map_err(|e| {
+                jm.log
+                    .error(&format!("failed to cache artifact {}: {e}", own.display()))
+            })?;
     }
     Ok(arts)
 }
@@ -4556,17 +4551,12 @@ fn write_held_c(
     use crate::build::{common, trace};
     let at = std::path::PathBuf::from(c_file.to_string().as_str());
     if crate::plan::obs::read(c_file.to_string().as_str()).map_or(true, |b| *b != *text) {
-        jm.log
-            .io(crate::util::io::create_parent_dirs(c_file.clone()))?;
         crate::plan::obs::mutate("write", &at);
-        let tmp = at.with_extension(format!("c.tmp{}", std::process::id()));
-        let r = std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, &at));
-        if let Err(e) = r {
-            let _ = std::fs::remove_file(&tmp);
-            return Err(jm
-                .log
-                .error(&format!("failed to write {}: {e}", at.display())));
-        }
+        // (the module's two objects may each write it at once)
+        slean_base::replace::replace_file(&at, text).map_err(|e| {
+            jm.log
+                .error(&format!("failed to write {}: {e}", at.display()))
+        })?;
     }
     let hash = jm.log.io(trace::compute_file_hash(c_file, false))?;
     if common::load_hash_file(&format!("{}.hash", at.display())) != Some(hash) {
