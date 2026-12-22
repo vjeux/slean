@@ -857,16 +857,10 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
     }
     // spec 031 FR105: a process a lake worker's run spawned.
     crate::observe::spawn(cmd.unwrap_or_default());
-    crate::restart::effect();
-    // spec 044 FR47: a command of the build's own, when no module runs here
-    let command = if crate::stop::session_here().is_some_and(|s| s.stop().ends_alone()) {
-        None
-    } else {
-        let directory = crate::session::current_dir();
-        match crate::restart::command((&a.cmd, &a.args, &a.cwd, directory), &a.env) {
-            Ok(command) => command,
-            Err(why) => return Owned::io_user_error(why),
-        }
+    let directory = crate::session::current_dir();
+    let command = match crate::restart::command((&a.cmd, &a.args, &a.cwd, directory), &a.env) {
+        Ok(command) => command,
+        Err(why) => return Owned::io_user_error(why),
     };
     match spawn(&a, command) {
         Ok(r) => r,

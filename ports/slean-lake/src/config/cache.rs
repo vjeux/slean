@@ -361,6 +361,7 @@ pub fn write_outputs_core(
         return Ok(());
     }
     let file = own_outputs_file(cache, scope, input_hash);
+    let _again = slean_rt::restart::repeatable();
     crate::util::io::create_parent_dirs(file.clone())?;
     let output = Obj::new_ctor(
         0,

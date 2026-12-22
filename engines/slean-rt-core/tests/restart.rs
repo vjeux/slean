@@ -351,6 +351,80 @@ fn a_target_s_command_runs_once_though_the_build_starts_over() {
     wait();
 }
 
+/// spec 044 FR47: what a target's own code changed outside is not changed twice: a build that a module's
+/// run breaks after such a change doesn't start over, but ends as one whose module failed, saying
+/// which. It starts over when the code only read, when the target is done (its trace written),
+/// and when it was Lake's own work on a module.
+#[test]
+fn a_build_does_not_start_over_what_a_target_s_code_changed() {
+    let test = "a_build_does_not_start_over_what_a_target_s_code_changed";
+    let Some(how) = case() else {
+        for (how, starts_over) in [
+            ("reads", true),
+            ("traced", true),
+            ("module", true),
+            ("writes", false),
+            ("fails", false),
+            ("traced-then-writes", false),
+        ] {
+            let out = child(test, how, None);
+            assert_eq!(out.contains("started over"), starts_over, "{how}: {out}");
+            if !starts_over {
+                let why = "error: a: a module's run ended this build's process (signal 11)";
+                assert!(out.contains(why), "{how}: {out}");
+                assert!(out.ends_with("exit status: 1"), "{how}: {out}");
+            }
+        }
+        return;
+    };
+    restart::read_environment();
+    start();
+    if restart::replaced().is_some() {
+        println!("started over");
+        slean_rt_core::io::process_exit(0)
+    }
+    restart::set_up(|| ());
+    let file = std::env::temp_dir().join(format!("slean-target-{}", std::process::id()));
+    // (before the targets: reading the workspace)
+    write_to(&file);
+    restart::targets_run();
+    let writes = || write_to(&file);
+    let done = |f: &dyn Fn()| {
+        let _ = restart::until_traced(|| {
+            f();
+            Ok::<(), ()>(())
+        });
+    };
+    match how.as_str() {
+        "reads" => {
+            // SAFETY: a borrowed string and a mode.
+            on(file.to_str().unwrap().as_bytes(), |p| unsafe {
+                lean_io_prim_handle_mk(p, 0)
+            });
+        }
+        "traced" => done(&|| done(&writes)),
+        "module" => {
+            let _again = restart::repeatable();
+            done(&writes)
+        }
+        "writes" => writes(),
+        "fails" => {
+            let r = restart::until_traced(|| {
+                writes();
+                Err::<(), ()>(())
+            });
+            assert!(r.is_err());
+        }
+        "traced-then-writes" => {
+            done(&writes);
+            writes();
+        }
+        how => unreachable!("{how}"),
+    }
+    let _ = module("a", segfault).join();
+    wait();
+}
+
 /// spec 044 FR41: writing, making and deleting a file, starting a program and opening a socket are
 /// effects; reading is none, nor what the run is there to write, nor its temporary files. A process
 /// started for a run notes its effects for the build that started it.

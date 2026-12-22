@@ -42,6 +42,9 @@ const MODULES: &[(&str, &str)] = &[
     ("Often", "import X.Elab\ndef w : Nat := often_value\n"),
 ];
 
+/// A module that raises a segmentation fault after 1.5 seconds.
+const CRASHES: &str = "unsafe def boom (n : Nat) : IO Unit := do\n  IO.sleep 1500\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n";
+
 /// What `lake build` gives: its exit code, each module that failed with the code its `lean` ended with, and
 /// what the modules wrote to one file.
 fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String> {
@@ -89,6 +92,63 @@ fn build(dir: &Path, lake: &Path, env: &[(&str, &str)]) -> Result<String, String
     ))
 }
 
+/// What is wrong with a build of a workspace where a module segfaults after the code of a target wrote a file
+/// itself (it isn't started over: the file has one line for each build), or while one only reads (it
+/// is, and builds the healthy module).
+fn target_code_wrong(
+    dir: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for (name, code, starts_over) in [
+        (
+            "writes",
+            "let h ← IO.FS.Handle.mk \"log\" .append\n    h.putStrLn \"start\"\n    h.flush\n    IO.sleep 5000",
+            false,
+        ),
+        (
+            "reads",
+            "discard <| IO.FS.readFile \"lakefile.lean\"\n    IO.sleep 5000",
+            true,
+        ),
+        (
+            "is-done",
+            "discard <| buildFileUnlessUpToDate' \"made\" do\n      let h ← IO.FS.Handle.mk \"made\" .append\n      h.putStrLn \"start\"\n    IO.sleep 5000",
+            true,
+        ),
+    ] {
+        let dir = dir.join(name);
+        let text = format!(
+            "import Lake\nopen Lake DSL\npackage tgt\ntarget slow : Unit := do\n  Job.async do\n    {code}\n@[default_target] lean_lib Crash\n@[default_target] lean_lib Fine\n@[default_target] target all : Unit := do slow.fetch\n"
+        );
+        super::write(&dir.join("lakefile.lean"), &text)?;
+        super::write(&dir.join("Crash.lean"), CRASHES)?;
+        super::write(&dir.join("Fine.lean"), "import Lean\n#eval IO.sleep 6000\n")?;
+        let out = Command::new(lake)
+            .arg("build")
+            .current_dir(&dir)
+            .env("SLEAN_CDN", "0")
+            .envs([sysroot])
+            .output()
+            .map_err(|e| format!("{}: {e}", lake.display()))?;
+        let text = String::from_utf8_lossy(&out.stdout).into_owned()
+            + &String::from_utf8_lossy(&out.stderr);
+        let log = |f: &str| std::fs::read_to_string(dir.join(f)).unwrap_or_default();
+        let lines = log("log") + &log("made");
+        if lines != if name == "reads" { "" } else { "start\n" } {
+            wrong.push(format!("{name}: the target's code wrote {lines:?}: {text}"));
+        }
+        if text.contains("Built Fine") != starts_over || out.status.code() != Some(1) {
+            wrong.push(format!("{name}: {}: {text}", out.status));
+        }
+        if text.contains("Crash.lean: a module's run ended this build's process") == starts_over {
+            wrong.push(format!("{name}: why the build ended: {text}"));
+        }
+    }
+    Ok(wrong)
+}
+
 /// What is wrong with two builds of a workspace where a module segfaults while a target's command runs: each
 /// build runs the command once, from its start to its end, and builds the healthy module; the
 /// first says why the target isn't done.
@@ -97,10 +157,7 @@ fn target_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<St
         &dir.join("lakefile.lean"),
         "import Lake\nopen Lake DSL\npackage tgt\ntarget slow : Unit := do\n  Job.async do\n    proc { cmd := \"sh\", args := #[\"-c\", \"echo start >> log; sleep 5; echo end >> log\"] }\n@[default_target] lean_lib Crash\n@[default_target] lean_lib Fine\n@[default_target] target all : Unit := do slow.fetch\n",
     )?;
-    super::write(
-        &dir.join("Crash.lean"),
-        "unsafe def boom (n : Nat) : IO Unit := do\n  IO.sleep 1500\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n",
-    )?;
+    super::write(&dir.join("Crash.lean"), CRASHES)?;
     super::write(&dir.join("Fine.lean"), "theorem fine : 1 + 1 = 2 := rfl\n")?;
     let mut wrong = Vec::new();
     for round in 1..=2 {
@@ -140,6 +197,8 @@ pub(super) fn wrong(
     let _ = std::fs::remove_dir_all(scratch);
     let right = build(&scratch.join("stock"), &super::reference_lake()?, &[])?;
     let mut wrong = target_wrong(&scratch.join("target"), lake, sysroot)?;
+    let code = target_code_wrong(&scratch.join("target-code"), lake, sysroot)?;
+    wrong.extend(code);
     for (name, threads) in [("slean", None), ("one-thread", Some("1"))] {
         let mut env = vec![sysroot];
         env.extend(threads.map(|n| ("LEAN_NUM_THREADS", n)));

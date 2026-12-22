@@ -703,6 +703,7 @@ pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     ) {
         return Ok(());
     }
+    let _again = slean_rt::restart::repeatable();
     create_parent_dirs(hf.clone())?;
     slean_init::system::init::system::io::write_file(&hf, &text).map(|_| ())
 }
@@ -838,6 +839,7 @@ pub(crate) fn save_artifact_in(
     exe: bool,
     use_local: bool,
 ) -> Result<Obj, IoError> {
+    let _again = slean_rt::restart::repeatable();
     let (hash, contents) = if text {
         let contents = crate::util::io::read_file(file)?;
         let normalized = trace::crlf_to_lf(contents.as_str()).into_owned();
@@ -1230,7 +1232,7 @@ pub(crate) fn build_action_in(
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
     let start = lean_types::externs::init::system::io::mono_ms_now();
-    let r = (|| {
+    let r = slean_rt::restart::until_traced(|| {
         let ini = m.log.pos();
         let a = m.run(build)?;
         let log = crate::util::log::log_take_from(
@@ -1242,7 +1244,7 @@ pub(crate) fn build_action_in(
         m.log
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
-    })();
+    });
     let end = lean_types::externs::init::system::io::mono_ms_now();
     let elapsed = end.sub(&start).to_u64().unwrap_or(0);
     m.add_build_time(elapsed);

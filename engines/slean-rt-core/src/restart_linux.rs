@@ -2,7 +2,9 @@
 
 use super::Left;
 use core::ffi::{c_char, c_int};
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, Ordering};
+use core::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering,
+};
 use slean_base::sync::OnceLock;
 use std::ffi::{CString, OsString};
 
@@ -216,6 +218,10 @@ pub fn run(name: &str) -> Option<Run> {
                 .compare_exchange(0, key, Ordering::AcqRel, Ordering::Relaxed)
                 .is_ok()
         })?;
+    if let Ok(name) = CString::new(name) {
+        // (never freed: a signal handler's thread may read it)
+        NAMES[index].store(name.into_raw(), Ordering::Release);
+    }
     GOING_ON.fetch_add(1, Ordering::AcqRel);
     Some(Run {
         entry,
@@ -299,6 +305,10 @@ pub fn effect() {
         }
         None => OWN_RUN.load(Ordering::Acquire) as usize,
     };
+    if at == 0 && TARGETS_RUN.load(Ordering::Acquire) {
+        stay_if_ending();
+        effect_of_a_target();
+    }
     if at != 0 {
         stay_if_ending();
         // SAFETY: an entry of a table, which stays mapped.
@@ -317,6 +327,53 @@ static TARGETS_RUN: AtomicBool = AtomicBool::new(false);
 /// spec 044 FR47: from now on the commands the process itself starts are those of the build's targets.
 pub fn targets_run() {
     TARGETS_RUN.store(true, Ordering::Release);
+}
+
+/// How many changes outside the process itself made for a target that isn't done: by the code of a
+/// `lakefile.lean`, or of Lake's for it. A target is done once its trace is written.
+static TARGETS_EFFECTS: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// What this thread does for the build: how many of [`TARGETS_EFFECTS`] are of the target it works
+    /// on, or `None` for what counts as none ([`repeatable`]).
+    static EFFECTS_HERE: core::cell::Cell<Option<u64>> = const { core::cell::Cell::new(Some(0)) };
+}
+
+fn effect_of_a_target() {
+    if let Some(n) = EFFECTS_HERE.with(core::cell::Cell::get) {
+        TARGETS_EFFECTS.fetch_add(1, Ordering::SeqCst);
+        EFFECTS_HERE.with(|h| h.set(Some(n + 1)));
+    }
+}
+
+/// The calling thread does what counts as no effect of a target, until this is dropped.
+pub struct Repeatable(Option<u64>);
+
+/// spec 044 FR47: until the result is dropped, the calling thread does work of Lake's own that may be done
+/// again whatever it did: it builds a module, whose own run is noted for itself, or saves in a
+/// cache what is done.
+pub fn repeatable() -> Repeatable {
+    Repeatable(EFFECTS_HERE.with(|h| h.replace(None)))
+}
+
+impl Drop for Repeatable {
+    fn drop(&mut self) {
+        EFFECTS_HERE.with(|h| h.set(self.0));
+    }
+}
+
+/// spec 044 FR47: runs `f`, which builds a target and then writes its trace: once it did, another build
+/// finds the target done, and nothing it changed is changed again.
+pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
+    let before = EFFECTS_HERE.with(core::cell::Cell::get);
+    let Some(before) = before else { return f() };
+    EFFECTS_HERE.with(|h| h.set(Some(0)));
+    let r = f();
+    let here = EFFECTS_HERE.with(core::cell::Cell::get).unwrap_or(0);
+    let left = if r.is_ok() { 0 } else { here };
+    TARGETS_EFFECTS.fetch_sub(here - left, Ordering::SeqCst);
+    EFFECTS_HERE.with(|h| h.set(Some(before + left)));
+    r
 }
 
 /// The commands the targets started in the process this one replaces.
@@ -353,17 +410,22 @@ impl Drop for Starting {
     }
 }
 
-/// spec 044 FR47: the process itself is about to start the program `what` says (its command line,
-/// directory and environment): `None` when it is no target's command. `Err` when a target
-/// started the same command in the process this one replaces: it isn't started again.
+/// spec 044 FR41, FR47: the calling thread is about to start the program `what` says (its command line,
+/// directory and environment). When a module's run is, that is an [`effect`] of it. When one of
+/// the build's targets is, it is noted as that; `Err` when a target started the same command in
+/// the process this one replaces: it isn't started again.
 pub(crate) fn command(
     what: impl std::hash::Hash,
     environment: &[(Vec<u8>, Option<Vec<u8>>)],
 ) -> Result<Option<Starting>, &'static str> {
     use std::hash::{Hash as _, Hasher as _};
+    let of_a_module = crate::stop::session_here().is_some_and(|s| s.stop().ends_alone());
+    if of_a_module || !TARGETS_RUN.load(Ordering::Acquire) {
+        effect();
+        return Ok(None);
+    }
     // (a module's own process is a run, noted as one)
-    let is_run = |(name, _): &(Vec<u8>, _)| name == RUNS.as_bytes();
-    if !TARGETS_RUN.load(Ordering::Acquire) || environment.iter().any(is_run) {
+    if environment.iter().any(|(name, _)| name == RUNS.as_bytes()) {
         return Ok(None);
     }
     let Some(table) = *TABLE.get_or_init(new_table) else {
@@ -528,6 +590,49 @@ static SIGNAL: AtomicI32 = AtomicI32::new(0);
 /// Room for the next process's variable [`REPLACED`], whose signal is known only then.
 static mut VARIABLE: [u8; 64] = [0; 64];
 
+/// The entry of the run that broke the process, 0 for none in particular.
+static CRASHED: AtomicUsize = AtomicUsize::new(0);
+/// The name of the run each entry is of, a C string kept for the process's life.
+static NAMES: [AtomicPtr<c_char>; ENTRIES] =
+    [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
+
+/// spec 044 FR47: a target's own code had changed something, and isn't done: started over, the build would
+/// run it again. It ends here instead, as one of whose modules one fails.
+fn end_the_build(signal: c_int) -> ! {
+    let write = |b: &[u8]| {
+        // SAFETY: writes the bytes of a slice.
+        unsafe { libc::write(2, b.as_ptr().cast(), b.len()) };
+    };
+    let first = TABLE.get().copied().flatten();
+    let at = CRASHED.load(Ordering::Acquire);
+    let entry = first.and_then(|t| {
+        t.entries
+            .iter()
+            .position(|e| core::ptr::from_ref(e) as usize == at)
+    });
+    let name = entry.map(|i| NAMES[i].load(Ordering::Acquire));
+    write(b"error: ");
+    if let Some(name) = name.filter(|n| !n.is_null()) {
+        // SAFETY: a C string kept for the process's life.
+        write(unsafe { core::ffi::CStr::from_ptr(name) }.to_bytes());
+        write(b": ");
+    }
+    write(b"a module's run ended this build's process (signal ");
+    let mut digits = [0u8; 10];
+    let mut n = 0;
+    put_number(
+        &mut |b| {
+            digits[n] = b;
+            n += 1;
+        },
+        signal,
+    );
+    write(&digits[..n]);
+    write(b") after the code of a target that isn't done had changed files. The rest isn't built: the next `lake build` goes on from here.\n");
+    // SAFETY: ends the process at once.
+    unsafe { libc::_exit(1) }
+}
+
 /// Wakes [`replace`]'s thread; a semaphore, which a signal handler may post.
 static mut WAKE: core::mem::MaybeUninit<libc::sem_t> = core::mem::MaybeUninit::uninit();
 
@@ -629,6 +734,7 @@ pub(crate) fn fatal(signal: c_int, own: bool) {
         && let Some(at) = crate::stop::session_here().map(|s| s.effects_at())
         && at != 0
     {
+        CRASHED.store(at, Ordering::Release);
         // SAFETY: an entry of a table, which stays mapped.
         unsafe { &*(at as *const Entry) }
             .signal
@@ -689,6 +795,9 @@ fn replace() {
     // (for a process of a module's that was starting)
     before();
     crate::io::flush_stdout_without_waiting();
+    if TARGETS_EFFECTS.load(Ordering::SeqCst) != 0 {
+        end_the_build(SIGNAL.load(Ordering::Acquire))
+    }
     replace_now()
 }
 

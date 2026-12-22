@@ -3101,6 +3101,7 @@ fn build_lean_in(
             crate::build::module_artifacts::descrs(a.clone()),
         ))
     };
+    let _again = slean_rt::restart::repeatable();
     crate::build::common::build_action_in(
         jm,
         &descr_json,

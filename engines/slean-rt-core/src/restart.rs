@@ -57,6 +57,13 @@ mod imp {
     pub fn note_served(_: &crate::session::Session, _: usize) {}
     pub fn effect() {}
     pub fn targets_run() {}
+    pub struct Repeatable;
+    pub fn repeatable() -> Repeatable {
+        Repeatable
+    }
+    pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
+        f()
+    }
     pub(crate) struct Starting(());
     impl Starting {
         pub(crate) fn runs(self, _: i32, _: [i32; 2]) {}
@@ -73,8 +80,8 @@ mod imp {
 }
 
 pub use imp::{
-    Run, effect, left, note_served, read_environment, replaced, run, set_up, targets_run,
-    worker_variable,
+    Run, effect, left, note_served, read_environment, repeatable, replaced, run, set_up,
+    targets_run, until_traced, worker_variable,
 };
 pub(crate) use imp::{Starting, command, command_ended, fatal};
 
