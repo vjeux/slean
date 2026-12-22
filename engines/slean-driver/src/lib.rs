@@ -25,7 +25,6 @@ mod build_cli;
 mod cadical_search;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod deferred_init;
-mod export;
 mod gc;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod lake_worker;
@@ -310,13 +309,6 @@ pub fn main() {
                     1
                 }
             });
-        }
-        Some("export") => {
-            let rest: Vec<String> = args[2..]
-                .iter()
-                .map(|a| a.to_string_lossy().into_owned())
-                .collect();
-            std::process::exit(export::main(&rest));
         }
         Some("build") => {
             let rest: Vec<String> = args[2..]

@@ -336,6 +336,25 @@ pub fn module_payload_end(bytes: &[u8]) -> usize {
         .unwrap_or(bytes.len())
 }
 
+/// `bytes` without what Lake keeps in a module's raw pack, its times above all: the pack up to its
+/// [`SectionKind::LakeTraces`] slot, the slot's entry in the directory zeroed. Two builds of one module
+/// have the same (spec 040 FR9).
+pub fn without_lake_records(bytes: &[u8]) -> Vec<u8> {
+    let end = module_payload_end(bytes);
+    let mut out = bytes[..end].to_vec();
+    if end < bytes.len() {
+        for entry in out[HEADER_LEN..]
+            .chunks_exact_mut(DIR_ENTRY_LEN)
+            .take(u32_at(bytes, 84) as usize)
+        {
+            if u16::from_le_bytes([entry[0], entry[1]]) == SectionKind::LakeTraces as u16 {
+                entry.fill(0);
+            }
+        }
+    }
+    out
+}
+
 /// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
 /// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
 /// The section of [`TRAILING`] kind `kind` of the raw pack at `path`, mapped (the whole file
@@ -1020,6 +1039,33 @@ mod tests {
         }
         assert_eq!(c(&d.join("none.slean")), None);
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 040 FR11: two builds of a module are compared without what Lake keeps in its pack, whose
+    /// traces hold times and messages, and with everything else: another byte of a section shows. What
+    /// is no pack is compared whole.
+    #[test]
+    fn two_builds_of_a_module_differ_only_in_lakes_records() {
+        let d = std::env::temp_dir().join(format!("slean-pack-builds-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("M.slean");
+        std::fs::write(&p, module_pack_bytes()).unwrap();
+        let mut built = |trace: &[u8], at: (i64, u32)| {
+            let mut records = Records::new();
+            records.insert("lib/lean/M.trace".into(), rec(trace, at));
+            fill_pack(&p, &records).unwrap();
+            std::fs::read(&p).unwrap()
+        };
+        let first = built(b"{\"log\": []}", (5, 6));
+        let second = built(b"{\"log\": [], \"took\": 21}", (7, 8));
+        assert_ne!(first, second);
+        assert_eq!(without_lake_records(&first), without_lake_records(&second));
+        let mut other = second.clone();
+        let at = other.windows(100).position(|w| w == [7u8; 100]).unwrap();
+        other[at] = 8;
+        assert_ne!(without_lake_records(&other), without_lake_records(&second));
+        assert_eq!(without_lake_records(b"no pack"), b"no pack");
+        std::fs::remove_dir_all(&d).unwrap();
     }
 
     /// spec 017 DEC-10 item 4, FR60: a pack's slot is outside its content id, filled in place

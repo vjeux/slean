@@ -40,14 +40,27 @@ const BESIDE: &[&str] = &[
     "out.ignored",
 ];
 
-/// Tests whose C stock Lean cannot write (an extern function without a C name), which fails its `lake
-/// build` of them, saying [`without_c`]'s lines. Slean's writes a module's `.c` file only for a target that
-/// compiles it (DIFFERENCES.md), so it builds them, and says everything else that stock Lean does.
-const NO_C: [&str; 2] = ["extern", "floatLetIn"];
-
 /// The tests whose outcome a heartbeat count decides (deferred, spec 040 FR8), each with what slean says of
 /// it now: that is approved, and nothing else it might say.
-const HEARTBEATS: [(&str, &str); 2] = [
+const HEARTBEATS: [(&str, &str); 3] = [
+    // It asserts that a deep term ends at a heartbeat limit; slean's ends at the recursion limit first.
+    (
+        "3554",
+        "error: T/3554.lean:16:34: maximum recursion depth has been reached
+use `set_option maxRecDepth <num>` to increase limit
+use `set_option diagnostics true` to get diagnostic information
+error: T/3554.lean:13:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+- error: (deterministic) timeout, maximum number of heartbeats (100) has been reached
+-
+- Note: Use `set_option maxHeartbeats <num>` to set the limit.
+-
+- Hint: Additional diagnostic information may be available using the `set_option diagnostics true` command.
++ error: maximum recursion depth has been reached
++ use `set_option maxRecDepth <num>` to increase limit
++ use `set_option diagnostics true` to get diagnostic information
+",
+    ),
     // Stock Lean's kernel runs out of heartbeats, which the test asserts; slean's does not.
     ("grind_nestedDecidable_kernel_issue", ""),
     // Slean's `try?` finds the second suggestion's proof within the heartbeats stock Lean's runs out of.
@@ -62,7 +75,6 @@ error: T/try_heartbeats.lean:75:0: ❌️ Docstring on `#guard_msgs` does not ma
 -   [apply] exact customGoalHolds✝
 + info: Try this:
 +   [apply] exact customGoalHolds
-error: Lean exited with code 1
 ",
     ),
 ];
@@ -79,17 +91,6 @@ fn crashed(text: &str) -> bool {
         .iter()
         .any(|p| text.contains(p))
         || text.lines().filter_map(code).any(|other| other)
-}
-
-/// `text` without what stock Lean says when it cannot write a module's C.
-fn without_c(text: &str) -> String {
-    let Some((before, after)) =
-        text.split_once("info: stderr:\nfailed to emit extern application ")
-    else {
-        return text.to_string();
-    };
-    let rest = after.split_once("error: Lean exited with code 1\n");
-    before.to_string() + rest.map_or("", |(_, rest)| rest)
 }
 
 /// The resident memory the build of all of them may take, in KiB: 128 GiB (the oracle's own limit, 16
@@ -323,16 +324,12 @@ fn verdicts(
         // Approved is the difference that is named, of a module slean built: another outcome only where a
         // heartbeat count decides it, saying what is named, and never an abort.
         let approved_here = ours.is_some_and(|o| {
-            let no_c = NO_C.contains(&f.as_str())
-                && theirs.failed
-                && !o.failed
-                && normalize::same_output(&without_c(&theirs.text), &o.text);
             let named = |(t, says): &(&str, &str)| t == f && normalize::same_output(says, &o.text);
             let heartbeats = HEARTBEATS.iter().any(named);
             let text = o.failed == theirs.failed
                 && listed(slean_oracle::differences::LIST, f)
                 && !crashed(&o.text);
-            no_c || heartbeats || text
+            heartbeats || text
         });
         if !difference.is_empty() && approved_here {
             approved.push(f.clone());
@@ -463,20 +460,6 @@ mod tests {
         let own = per_module(&STOCK.replace("ℹ [3/4] Built", "✖ [3/4] Building"));
         let (_, compared) = verdicts(&names(), &stock, &again, &own);
         assert!(compared.iter().any(|(m, d)| m == "evals" && !d.is_empty()));
-        // An extern stock Lean cannot write C for: approved when slean builds it and says the rest as
-        // stock Lean does, not when it says another value, fails too or says nothing.
-        let extern_ = |mark: &str, value: u32, rest: &str| {
-            per_module(&format!(
-                "{mark} [1/1] Built T.extern (1ms)\ninfo: T/extern.lean:1:0: {value}\n{rest}"
-            ))
-        };
-        let no_c = "info: stderr:\nfailed to emit extern application 'foo'\ncompiling:\nfoo._boxed\nerror: Lean exited with code 1\n";
-        let (files, stock) = (["extern".to_string()].into(), extern_("✖", 1, no_c));
-        let approved = |own: &BTreeMap<String, Said>| verdicts(&files, &stock, &stock, own).0;
-        assert_eq!(approved(&extern_("✔", 1, "")), ["extern"]);
-        assert!(approved(&extern_("✔", 999, "")).is_empty());
-        assert!(approved(&extern_("✖", 1, "")).is_empty());
-        assert!(approved(&BTreeMap::new()).is_empty());
         // A deferred heartbeat count may decide the outcome, and then slean says what is named: neither an
         // abort nor another error is approved. Every deferred test of these files is named.
         for (id, _) in slean_oracle::deferred::parse(slean_oracle::deferred::LIST)

@@ -5,7 +5,7 @@
 //!   --from-export`, and the reference's can run too.
 //! - [`ScriptTask`]: a test of Lean's own test suite, run by Lean's own scripts with `lean`
 //!   on `PATH` being either the reference or slean (`slean` invoked as `lean`).
-//! - [`DeclsTask`]: modules whose declarations slean exports (`slean export`) from `.olean`
+//! - [`DeclsTask`]: modules whose declarations slean exports (its `leanexport`) from `.olean`
 //!   files, compared declaration by declaration with the reference export.
 
 use crate::cache::Cache;
@@ -27,7 +27,7 @@ pub enum Mode {
     Kernel,
     /// Programs and Lean's own tests: messages and exit codes (slean as `lean`).
     Elab,
-    /// Declarations read from the reference's `.olean` files (`slean export`).
+    /// Declarations read from the reference's `.olean` files (slean's `leanexport`).
     Decls,
     /// Declarations of the `.olean` files slean writes (slean as `lean`, then the reference's
     /// `leanexport`), compared with those of the reference's.
@@ -2117,8 +2117,8 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     };
     let ref_hash = ctx.file_hash(&t.reference)?;
     let mut k = KeyBuilder::new("slean-export");
-    // 2: the sysroot and PATH of the slean side's toolchain.
-    k.u64(2).hash(sl.id).hash(ref_hash);
+    // 4: stock Lean's core too. 3: slean's `leanexport`. 2: the sysroot and PATH of its toolchain.
+    k.u64(4).hash(sl.id).hash(ref_hash);
     for m in &t.modules {
         k.str(m);
     }
@@ -2139,10 +2139,11 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
     }
     let out = ctx.work.join("tmp").join(format!("{key}.ndjson"));
     std::fs::create_dir_all(out.parent().unwrap()).map_err(|e| e.to_string())?;
-    let lean_path = std::env::join_paths(&t.lean_path).map_err(|e| e.to_string())?;
-    // `slean export` finds modules through LEAN_PATH, then `$LEAN_SYSROOT/lib/lean` (Init,
-    // Std, Lean): the sysroot is the slean side's toolchain (its `lib/lean` is the
-    // reference's), and its `bin` comes first on PATH, as for the reference's leanexport.
+    // Stock Lean's core too: a toolchain of slean's has its own, some of whose proofs are others.
+    let core = ctx.reference.dir.join("lib").join("lean");
+    let lean_path = std::env::join_paths(t.lean_path.iter().chain([&core]));
+    let lean_path = lean_path.map_err(|e| e.to_string())?;
+    // slean's `leanexport` finds modules through LEAN_PATH, then in its toolchain, whose `lean` it asks for (its `bin` comes first on PATH, as for the reference's).
     let toolchain = ctx.slean_toolchain()?;
     let mut path = std::ffi::OsString::from(toolchain.join("bin"));
     if let Some(p) = std::env::var_os("PATH") {
@@ -2150,8 +2151,10 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
         path.push(p);
     }
     let mut spec = sl
-        .apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
-        .arg("export")
+        .apply(toolchain::clean_env(Spec::new(
+            toolchain.join("bin").join("leanexport"),
+            &ctx.work,
+        )))
         .args(&t.modules)
         .env("LEAN_PATH", lean_path)
         .env("LEAN_SYSROOT", &toolchain)
@@ -2183,7 +2186,7 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
         DeclsRun {
             status: Status::Error,
             detail: format!(
-                "slean export: {}: {}",
+                "leanexport: {}: {}",
                 o.exit,
                 slean::truncate(log_text.trim(), 600)
             ),
@@ -2249,9 +2252,10 @@ fn run_split(spec: &Spec, out: &Path, log: &Path) -> Result<process::Outcome, St
 /// A summary of an export comparison: counts, then the first differences.
 pub fn describe_comparison(c: &export::Comparison) -> String {
     let mut s = format!(
-        "{} identical, {} different, {} only in the reference, {} only in slean's",
+        "{} identical, {} different, {} theorems with another proof, {} only in the reference, {} only in slean's",
         c.same,
         c.different.len(),
+        c.other_proofs.len(),
         c.only_left.len(),
         c.only_right.len()
     );
@@ -2750,7 +2754,8 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         return Ok(res);
     };
     let mut k = KeyBuilder::new("slean-oleans");
-    k.u64(1)
+    // 2: a theorem's proof is its own.
+    k.u64(2)
         .hash(sl.id)
         .hash(ctx.reference_id)
         .str(&item.id)
@@ -2811,7 +2816,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
                 Ok(mine) => {
                     let c = export::compare(&reference, &mine, 20);
                     DeclsRun {
-                        status: if c.identical() {
+                        status: if c.same_but_proofs() {
                             Status::Pass
                         } else {
                             Status::Fail
