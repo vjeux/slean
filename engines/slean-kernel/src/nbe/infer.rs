@@ -144,6 +144,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The type of a value.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn type_of(&mut self, v: V) -> R<V> {
         let m = self.memo(v).ty;
         if !m.is_none() {
@@ -197,11 +198,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let xt = self.type_of(x)?;
                 self.proj_type(NameId(n.a), n.b, x, xt)?
             }
-            // spec 014 DEC-21: a `let`'s type is its body's, the variable bound to its value.
-            Tag::Let => {
-                let b = self.zeta(v)?;
-                self.type_of(b)?
-            }
+            Tag::Let => self.let_type(v, true)?,
             Tag::App => {
                 let t = self.type_of(V::of_field(n.a))?;
                 let args = self.args(v);
@@ -220,6 +217,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// of an application from the type of its head). Pi closures are walked as chains of Pi
     /// terms, as in `infer_app`: only the type after the last argument is made a value, and
     /// no domain is evaluated.
+    #[allow(clippy::indexing_slicing)] // `i` runs below the arguments' length
     fn inst_args(&mut self, mut ft: V, xs: &[V]) -> R<V> {
         let mut i = 0;
         while i < xs.len() {
@@ -258,6 +256,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The type of the projection `s.i x`, where `x` has type `xt` (Lean's `infer_proj`).
+    #[allow(clippy::indexing_slicing)] // one constructor, checked above
     pub(super) fn proj_type(&mut self, s: NameId, idx: u32, x: V, xt: V) -> R<V> {
         let ty = self.whnf(xt)?;
         let Some((i_name, i_levels, nargs)) = self.const_head(ty) else {

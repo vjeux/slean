@@ -42,6 +42,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
@@ -70,6 +71,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read, and `slot` its entry's
     /// in the cache it missed (`eval_closed`'s for a closed term, `eval_open`'s otherwise).
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub, slot: usize) -> R<V> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
@@ -121,130 +123,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(self.mk_apps(fv, &vs))
     }
 
-    /// spec 014 FR45: for a definition `c` of the shape of a `casesOn` ([`super::CasesShape`])
-    /// over the recursor `rec`, and the value `major` of its major premise: the argument of `c`
-    /// that is the minor premise of `major`'s constructor and the number of the constructor's
-    /// parameters (its fields follow them in `major`), when `major` is a constructor application
-    /// of the recursor's type whose rule selects its minor premise ([`Vk::rule_selects`]).
-    pub(super) fn cases_minor(&mut self, c: NameId, rec: NameId, major: V) -> Option<(u32, u32)> {
-        let (ctor, _, k) = self.const_head(major)?;
-        let (Some(ConstantInfo::Ctor(cv)), Some(ConstantInfo::Rec(r))) =
-            (self.decl(ctor), self.decl(rec))
-        else {
-            return None;
-        };
-        if k != cv.num_params + cv.num_fields || self.major_induct(r) != Some(cv.induct) {
-            return None;
-        }
-        let ri = self.rule_index(r, ctor)?;
-        if r.rules[ri].nfields != cv.num_fields || !self.rule_selects(r, ri) {
-            return None;
-        }
-        match self.cases_shapes.get(&c) {
-            Some(Some(s)) => Some((s.minors[ri], cv.num_params)),
-            _ => None,
-        }
-    }
-
-    /// The lambdas, recursor and major premise's argument of a definition of the shape of a
-    /// `casesOn` ([`super::CasesShape`]), found once a session.
-    pub(super) fn cases_shape(&mut self, c: NameId) -> R<Option<(u32, NameId, u32)>> {
-        let s = match self.cases_shapes.get(&c) {
-            Some(s) => s.as_ref(),
-            None => {
-                let s = self.cases_shape_of(c)?;
-                self.cases_shapes.insert(c, s);
-                self.cases_shapes[&c].as_ref()
-            }
-        };
-        Ok(s.map(|s| (s.arity, s.rec, s.major)))
-    }
-
-    /// [`Vk::cases_shape`], read from the definition's value.
-    fn cases_shape_of(&mut self, c: NameId) -> R<Option<super::CasesShape>> {
-        self.ensure_const(c)?;
-        let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
-            return Ok(None);
-        };
-        let mut e = if L::LOADS {
-            self.def_value(c, d.value)?
-        } else {
-            d.value
-        };
-        let mut arity = 0u32;
-        while let Shape::Lam(_, b) = self.ex(e).shape() {
-            arity += 1;
-            e = b;
-        }
-        let mut args: Vec<ExprId> = Vec::new();
-        while let Shape::App(f, a) = self.ex(e).shape() {
-            args.push(a);
-            e = f;
-        }
-        args.reverse();
-        let Shape::Const(rec, _) = self.ex(e).shape() else {
-            return Ok(None);
-        };
-        self.ensure_const(rec)?;
-        let Some(ConstantInfo::Rec(r)) = self.decl(rec) else {
-            return Ok(None);
-        };
-        let before_minors = (r.num_params + r.num_motives) as usize;
-        let minors_end = before_minors + r.num_minors as usize;
-        if args.len() != minors_end + r.num_indices as usize + 1 {
-            return Ok(None);
-        }
-        // The argument of `c` each of the recursor's arguments is.
-        let mut at: Vec<u32> = Vec::with_capacity(args.len());
-        for &a in &args {
-            match self.ex(a).shape() {
-                Shape::BVar(i) if i < arity => at.push(arity - 1 - i),
-                _ => return Ok(None),
-            }
-        }
-        Ok(Some(super::CasesShape {
-            arity,
-            rec,
-            major: at[args.len() - 1],
-            minors: at[before_minors..minors_end].to_vec(),
-        }))
-    }
-
-    /// Whether rule `ri` of `r` selects its minor premise: its right-hand side is
-    /// `fun params motives minors fields => minor fields`, the minor premise of its constructor
-    /// applied to the constructor's fields in order (no induction hypothesis), once a session.
-    fn rule_selects(&mut self, r: &RecursorVal, ri: usize) -> bool {
-        if let Some(&s) = self.rule_selects.get(&(r.cval.name, ri as u32)) {
-            return s;
-        }
-        let rule = &r.rules[ri];
-        let (nmin, nf) = (r.num_minors, rule.nfields);
-        let binders = r.num_params + r.num_motives + nmin + nf;
-        let mut e = rule.rhs;
-        let mut lams = 0;
-        while lams < binders
-            && let Shape::Lam(_, b) = self.ex(e).shape()
-        {
-            lams += 1;
-            e = b;
-        }
-        let mut fields: Vec<ExprId> = Vec::new();
-        while let Shape::App(f, a) = self.ex(e).shape() {
-            fields.push(a);
-            e = f;
-        }
-        fields.reverse();
-        let selects = lams == binders
-            && (ri as u32) < nmin
-            && matches!(self.ex(e).shape(), Shape::BVar(i) if i == nf + nmin - 1 - ri as u32)
-            && fields.len() == nf as usize
-            && fields.iter().enumerate().all(
-                |(j, &x)| matches!(self.ex(x).shape(), Shape::BVar(i) if i == nf - 1 - j as u32),
-            );
-        self.rule_selects.insert((r.cval.name, ri as u32), selects);
-        selects
-    }
-
+    #[allow(clippy::indexing_slicing)] // at most `SPINE` arguments, counted by the walk
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         Ok(match n.shape() {
             Shape::BVar(i) => self.env_get(env, i)?,
@@ -318,7 +197,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
-            Shape::MData(_, x) => self.eval(x, env, sub)?,
+            Shape::MData(_, x) => {
+                let v = self.eval(x, env, sub)?;
+                self.under_metadata(v)
+            }
             Shape::Proj(i, x) => {
                 let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
@@ -333,7 +215,23 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
+    /// The value of a term whose value without its metadata is `v`: `v`, but for `eagerReduce`
+    /// (spec 014 FR84). Lean's kernel sees `eagerReduce _ _` in an argument as it is written
+    /// (`is_eager_reduce`): metadata around it, or around its constant, hides it. Values hold no
+    /// metadata, so the constant under metadata is marked, a value of its own that means the same.
+    fn under_metadata(&mut self, v: V) -> V {
+        match self.const_head(v) {
+            Some((c, ls, _)) if c == self.names.eager_reduce => {
+                let h = self.intern(Node::new(Tag::Const, false, c.0, ls.0, HIDDEN, 0));
+                let args = self.args(v);
+                self.mk_apps(h, &args)
+            }
+            _ => v,
+        }
+    }
+
     /// `f a₁ … aₙ`: beta reduction for closures, a longer spine for neutral values.
+    #[allow(clippy::indexing_slicing)] // `from <= i <= args.len()`, counted by the walk
     pub(super) fn apply(&mut self, mut f: V, args: &[V]) -> R<V> {
         let mut i = 0;
         while i < args.len() {
@@ -375,6 +273,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `PiTyped`, the type of the lambda's body). The cache lookup is inlined; a miss calls
     /// [`Vk::inst_miss`].
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
         stat!(self.insts);
         let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
@@ -387,6 +286,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn inst_miss(&mut self, clo: V, x: V, slot: usize) -> R<V> {
         let n = self.node(clo);
         if n.tag == Tag::PiTyped
@@ -488,8 +388,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // In `usize`: an export's projection index can be near `u32::MAX` (spec 014 FR20).
             && (cv.num_params as usize) + (i as usize) < k as usize
         {
-            let args = self.args(x);
-            return Some(args[cv.num_params as usize + i as usize]);
+            return self
+                .args(x)
+                .get(cv.num_params as usize + i as usize)
+                .copied();
         }
         None
     }

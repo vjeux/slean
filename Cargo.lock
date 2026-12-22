@@ -1225,7 +1225,6 @@ dependencies = [
  "num-bigint",
  "num-integer",
  "num-traits",
- "rayon",
  "rustc-hash",
  "slean-base",
  "slean-olean",

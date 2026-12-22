@@ -73,8 +73,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// and `Err`). When the body does not read the binder, passes the placeholder (`w.dummy`) so
     /// no local is opened or closed.
     ///
-    /// Scoped API prevents closing a binder variable before body type inference finishes, which
-    /// otherwise let inner binders of the same domain reuse the same canonical `FVar` (spec 014
+    /// Scoped API prevents closing a binder variable before body type inference finishes (spec 014
     /// FR20).
     #[inline(always)]
     pub(super) fn with_binder_var<T>(
@@ -105,6 +104,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// [`Vk::check_v`] of `v` by its form, not memoized.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn check_node(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -137,7 +137,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::App => self.check_app_v(v),
             Tag::Lam => self.check_lam_v(v),
             Tag::Pi => self.check_pi_v(v),
-            Tag::Let => self.check_let_v(v),
+            Tag::Let => self.let_type(v, false),
             Tag::Proj => {
                 let (s, i, x) = (NameId(n.a), n.b, V::of_field(n.c));
                 self.ensure_const(s)?;
@@ -158,6 +158,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// The application value `v`: its head checked, then each argument against the domain of the
     /// head's type, through the chain of Pi terms under a Pi closure: a value is made only for the
     /// type after the last argument.
+    #[allow(clippy::indexing_slicing)] // `i` runs below the spine's length
     fn check_app_v(&mut self, v: V) -> R<V> {
         let (h, k) = self.head(v);
         let args = self.args(v);
@@ -236,6 +237,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let saved = std::mem::replace(&mut self.eager, true);
                 let r = self.def_eq(at, d);
                 self.eager = saved;
+                // The pairs it found equal answer comparisons that failed before.
+                self.turn += 1;
                 if !r? {
                     return reject("application type mismatch");
                 }
@@ -244,9 +247,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(())
     }
 
-    /// Whether `v` is `eagerReduce _ _`.
+    /// Lean's `is_eager_reduce`: whether `v`'s term is `eagerReduce _ _`, with no metadata around it
+    /// or its constant (spec 014 FR84).
     fn is_eager_reduce_v(&self, v: V) -> bool {
-        matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.eager_reduce)
+        let (h, k) = self.head(v);
+        let n = self.node(h);
+        k == 2 && n.tag == Tag::Const && n.a == self.names.eager_reduce.0 && n.c != HIDDEN
     }
 
     /// Checks the lambda value `v` against the Pi value `want` (Lean's `check` of a lambda against
@@ -412,9 +418,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(self.mk_sort(l))
     }
 
-    /// The `let` value `v`: its type a type, its value of that type, its body checked with the
-    /// variable free and bound to the value (as Lean's kernel checks it).
-    fn check_let_v(&mut self, v: V) -> R<V> {
+    /// The type of the `let` value `v` (Lean's `infer_let`): its type a type and its value of that type,
+    /// unless `infer_only`; its body's type under a new variable bound to the value, which it may name.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    pub(super) fn let_type(&mut self, v: V, infer_only: bool) -> R<V> {
         let n = self.node(v);
         let (e, env, sub) = (ExprId(n.a), EnvId::of_field(n.b), Sub(n.c));
         let Shape::Let(t, val) = self.ex(e).shape() else {
@@ -422,19 +429,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         };
         let (name, b) = (self.st.binder_name(e), self.st.let_body(e));
         let tv = self.eval(t, env, sub)?;
-        let s = self.check_v(tv)?;
-        if let Err(err) = self.ensure_sort(s) {
-            return self.type_expected_value(err, tv);
-        }
         let vv = self.eval(val, env, sub)?;
-        let vt = self.check_v(vv)?;
-        if vt != tv && !self.def_eq(vt, tv)? {
-            let msg = format!("let-declaration type mismatch '{}'", self.name_str(name));
-            return self.query_reject(&msg, |k, rb| {
-                let given = k.term_of(vt, rb)?;
-                let expected = k.term_of(tv, rb)?;
-                Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
-            });
+        if !infer_only {
+            let s = self.check_v(tv)?;
+            if let Err(err) = self.ensure_sort(s) {
+                return self.type_expected_value(err, tv);
+            }
+            let vt = self.check_v(vv)?;
+            if vt != tv && !self.def_eq(vt, tv)? {
+                let msg = format!("let-declaration type mismatch '{}'", self.name_str(name));
+                return self.query_reject(&msg, |k, rb| {
+                    let given = k.term_of(vt, rb)?;
+                    let expected = k.term_of(tv, rb)?;
+                    Ok(crate::error::Detail::LetTypeMismatch(name, given, expected))
+                });
+            }
         }
         self.with_local(tv, vv, |k, x| {
             let i = k.node(x).a as usize;
@@ -442,7 +451,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             k.lctx[i].bi = BinderInfo::Default;
             let env2 = k.push(env, x);
             let bv = k.eval(b, env2, sub)?;
-            k.check_v(bv)
+            if infer_only {
+                k.type_of(bv)
+            } else {
+                k.check_v(bv)
+            }
         })
     }
 
@@ -451,6 +464,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// type, the argument's.
     #[cold]
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // `i` is an argument of the spine the caller walked
     fn app_mismatch_v<T>(
         &mut self,
         err: Box<crate::error::KernelError>,

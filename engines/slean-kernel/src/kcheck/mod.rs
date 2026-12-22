@@ -205,12 +205,12 @@ pub fn check_export(
         checked,
         names_only_earlier,
     };
-    // The store's expression index is built beside the workers: a lookup before it is done
-    // waits for it.
-    let report = std::thread::scope(|s| {
-        s.spawn(|| store.build_deferred_index());
-        crate::nbe::check_export_nbe(&*store, &decls, &opts)
-    });
+    // The store's expression index is built beside the workers, on a helper the process's thread
+    // budget lends (spec 010 FR58), else first: a lookup before it is done waits for it.
+    let ((), report) = slean_base::concurrency::join(
+        || store.build_deferred_index(),
+        || crate::nbe::check_export_nbe(&*store, &decls, &opts),
+    );
     if run.stats {
         eprintln!(
             "checked in {:.2?} on {} of {threads} workers",
@@ -272,6 +272,8 @@ fn run() {
                     .next()
                     .and_then(|v| v.parse().ok())
                     .unwrap_or_else(|| usage("-j needs a thread count"));
+                // spec 010 FR58: the process's thread budget.
+                slean_base::concurrency::set_budget(threads);
             }
             "--stats" => stats = true,
             "--cold-proofs" => cold_proofs = true,

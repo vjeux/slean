@@ -307,12 +307,11 @@ fn the_anonymous_name_is_declared_but_never_resolves() {
     }
 }
 
-/// spec 014 FR17, FR20: argument-relevance masks for overlay (`LOCAL_BIT`) constants must not
-/// survive a session reset that clears the overlay's names; otherwise a later session's constant
-/// reusing the same local `NameId` inherits an irrelevant-argument mask (0) and accepts
-/// `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
+/// spec 014 FR20, FR83: every argument of two applications is compared: a later session's constant
+/// that takes the overlay `NameId` of an earlier one's does not inherit that one's unread argument and
+/// accept `BoxMk 0 = BoxMk 1 := Eq.refl (BoxMk 0)`.
 #[test]
-fn overlay_arg_masks_do_not_survive_a_session_reset() {
+fn an_argument_of_a_reused_overlay_name_is_compared() {
     use slean_term::decl::{
         ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, ReducibilityHints,
         TheoremVal,
@@ -561,17 +560,17 @@ fn overlay_arg_masks_do_not_survive_a_session_reset() {
     );
     assert!(
         r2.is_err(),
-        "stale arg_mask leaked across session reset and accepted `BoxMk 0 = BoxMk 1`"
+        "an argument was not compared: accepted `BoxMk 0 = BoxMk 1`"
     );
 }
 
-/// spec 014 FR20, FR23: kept values of closed constants (`Buffers::keep_closed_values`) must not
-/// key on overlay (`LOCAL_BIT`) `NameId`s or `LevelsId`s; otherwise a later worker reusing the
-/// same overlay `LevelsId` for different universe arguments (e.g. `poly.{1, 3}` reusing
-/// `poly.{0, 2}`'s local `LevelsId`) receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and
-/// accepts `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
+/// spec 014 FR20, FR85: the buffers one worker hands the next (`Worker::into_buffers`) hold nothing
+/// by an overlay (`LOCAL_BIT`) id; otherwise a later worker reusing the same overlay `LevelsId` for
+/// different universe arguments (e.g. `poly.{1, 3}` reusing `poly.{0, 2}`'s local `LevelsId`)
+/// receives `Sort 0 (Prop)` instead of `Sort 1 (Type 0)` and accepts
+/// `∀ (P : poly.{1, 3}) (a b : P), Eq.{0} P a b := fun _ a _ => Eq.refl.{0} P a`.
 #[test]
-fn closed_values_do_not_cache_overlay_levels() {
+fn buffers_hold_nothing_by_an_overlay_level_list() {
     use slean_term::decl::{
         ConstructorVal, DefinitionSafety, DefinitionVal, InductiveVal, RecursorRule, RecursorVal,
         ReducibilityHints, TheoremVal,
@@ -780,9 +779,6 @@ fn closed_values_do_not_cache_overlay_levels() {
         fn serial(&self, _: NameId) -> Option<u64> {
             Some(1)
         }
-        fn loaded_locals(&self) -> Option<Vec<(NameId, u64)>> {
-            Some(Vec::new())
-        }
     }
 
     std::thread::scope(|s| {
@@ -790,8 +786,7 @@ fn closed_values_do_not_cache_overlay_levels() {
             .stack_size(64 << 20)
             .spawn_scoped(s, || {
                 let loading = Loading::new(SerialLoader);
-                let mut bufs = Buffers::small();
-                bufs.keep_closed_values();
+                let bufs = Buffers::small();
 
                 // Session 1: valid theorem over `poly.{0, 2}` (overlay `LevelsId(LOCAL_BIT | 0)`).
                 let mut ls_s1 = LevelsId::EMPTY;
@@ -871,7 +866,7 @@ fn closed_values_do_not_cache_overlay_levels() {
                 assert_eq!(ls_s1, ls_s2, "overlay LevelsId must collide across sessions");
                 assert!(
                     r2.is_err(),
-                    "stale ClosedValues entry keyed by overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
+                    "an entry keyed by an overlay LevelsId accepted `∀ (P : Type 0) (a b : P), a = b`"
                 );
             })
             .expect("spawn")
@@ -2595,4 +2590,46 @@ fn inductive_with_loose_bvar_is_rejected() {
             err.msg
         );
     }
+}
+
+/// spec 014 FR82: a kernel question carries as many terms as it asks of (`whnf` and `check` one,
+/// `isDefEq` two); any other count is refused, never read past.
+#[test]
+fn a_kernel_question_with_the_wrong_number_of_terms_is_refused() {
+    use slean_kernel::Failure;
+    use slean_kernel::loader::{Loading, NoLoader};
+    use slean_kernel::nbe::{Buffers, Query, QueryTerms, Worker};
+    use slean_term::{ExprId, LevelId};
+
+    let store = Store::new();
+    let prop = store.builder().mk_sort(LevelId::ZERO);
+    let frozen = store.freeze();
+    let env = Env::new();
+    let loading = Loading::new(NoLoader);
+    let mut w: Worker<'_, false, false, NoLoader> =
+        Worker::with_loader(&frozen, &env, Buffers::small(), &loading);
+    let mut ask = |q: Query, args: Vec<ExprId>| {
+        w.query(q, |_| QueryTerms {
+            locals: vec![],
+            outside: vec![],
+            args,
+        })
+    };
+    for (q, args) in [
+        (Query::Whnf, vec![]),
+        (Query::Whnf, vec![prop, prop]),
+        (Query::Check, vec![]),
+        (Query::IsDefEq, vec![prop]),
+        (Query::IsDefEq, vec![prop, prop, prop]),
+    ] {
+        let n = args.len();
+        let r = ask(q, args);
+        assert!(
+            r.as_ref().is_err_and(|e| e.failure == Failure::Reject),
+            "{n} terms: {r:?}"
+        );
+    }
+    assert!(ask(Query::Whnf, vec![prop]).is_ok());
+    assert!(ask(Query::Check, vec![prop]).is_ok());
+    assert!(ask(Query::IsDefEq, vec![prop, prop]).is_ok());
 }

@@ -56,6 +56,7 @@ mod local;
 mod mapped;
 mod mdata;
 mod node;
+mod renumber;
 pub mod rows;
 pub mod rows_v2;
 mod store;
@@ -76,9 +77,10 @@ pub use mdata::{
 pub use node::{
     Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
-    SUPPORT_MAX_RANGE, Shape,
+    RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
+pub use renumber::{Renumber, Renumbering};
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};

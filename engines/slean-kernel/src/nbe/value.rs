@@ -7,7 +7,7 @@
 
 use slean_term::*;
 
-pub(crate) use super::arena::{EnvId, NO_UNFOLD, V};
+pub(crate) use super::arena::{CHEAP, EnvId, NO_UNFOLD, V};
 
 /// A universe level substitution id; [`Sub::ID`] is the identity.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -38,7 +38,8 @@ pub(crate) enum Tag {
     PiTyped,
     /// `fun x => body`: `a` = the `Lam` term, `b` = environment, `c` = substitution.
     Lam,
-    /// A constant: `a` = name, `b` = level list.
+    /// A constant: `a` = name, `b` = level list, `c` = [`HIDDEN`] for an `eagerReduce` its term
+    /// holds under metadata (0 for any other).
     Const,
     /// A free variable: `a` = its index in the local context.
     FVar,
@@ -55,6 +56,9 @@ pub(crate) enum Tag {
     /// `a` = the `Let` term, `b` = environment (trimmed to the term's support), `c` = substitution.
     Let,
 }
+
+/// The mark of an `eagerReduce` under metadata ([`Tag::Const`], spec 014 FR84).
+pub(crate) const HIDDEN: u32 = 1;
 
 /// A value node (20 bytes).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -103,7 +107,8 @@ pub(crate) fn mix2(x: u64, y: u64) -> u64 {
 /// Results cached on a value.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Memo {
-    /// `whnf_core`.
+    /// `whnf_core`: its full form, `V::NONE` if not found, [`CHEAP`] if a comparison met the value
+    /// first.
     pub whnf_core: V,
     /// `whnf`.
     pub whnf: V,
@@ -205,7 +210,7 @@ pub(crate) struct LocalDecl {
     pub ty: V,
     /// The value of a `let` variable, or `V::NONE`.
     pub val: V,
-    /// The name and binder info of the binder or `let` that opened it last, for the local context
+    /// The name and binder info of the binder or `let` that opened it, for the local context
     /// of an exception (spec 014 FR31) and the `let`s of a query's answer.
     pub name: NameId,
     pub bi: BinderInfo,
@@ -220,7 +225,7 @@ pub(crate) struct SubEntry {
 
 /// A base-store [`NameId`] proven not to carry `LOCAL_BIT` (safe to retain across session resets).
 /// Zero-cost `#[repr(transparent)]` wrapper: the only constructor rejects overlay IDs so
-/// cross-session caches cannot hold session-local names by construction (spec 014 FR20, FR23).
+/// cross-session caches cannot hold session-local names by construction (spec 014 FR20, FR85).
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 #[repr(transparent)]
 pub(crate) struct BaseNameId(NameId);
@@ -235,44 +240,6 @@ impl BaseNameId {
     /// The underlying base-store [`NameId`].
     #[inline(always)]
     pub(crate) fn get(self) -> NameId {
-        self.0
-    }
-}
-
-/// A base-store [`LevelsId`] proven not to carry `LOCAL_BIT` (safe across session resets).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct BaseLevelsId(LevelsId);
-
-impl BaseLevelsId {
-    /// Returns `Some` iff `id` is a base-store level list (not an overlay `LOCAL_BIT` id).
-    #[inline(always)]
-    pub(crate) fn new(id: LevelsId) -> Option<Self> {
-        (!id.is_local()).then_some(Self(id))
-    }
-
-    /// The underlying base-store [`LevelsId`].
-    #[inline(always)]
-    pub(crate) fn get(self) -> LevelsId {
-        self.0
-    }
-}
-
-/// A base-store [`LevelId`] proven not to carry `LOCAL_BIT` (safe across session resets).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct BaseLevelId(LevelId);
-
-impl BaseLevelId {
-    /// Returns `Some` iff `id` is a base-store level (not an overlay `LOCAL_BIT` id).
-    #[inline(always)]
-    pub(crate) fn new(id: LevelId) -> Option<Self> {
-        (!id.is_local()).then_some(Self(id))
-    }
-
-    /// The underlying base-store [`LevelId`].
-    #[inline(always)]
-    pub(crate) fn get(self) -> LevelId {
         self.0
     }
 }
@@ -294,23 +261,5 @@ impl BaseExprId {
     #[inline(always)]
     pub(crate) fn get(self) -> ExprId {
         self.0
-    }
-}
-
-/// A base-store constant [`NameId`] additionally proven not to be shadowed by this session's
-/// `own_consts`, so its cross-session caches (such as `arg_masks`) cannot alias a session-local
-/// declaration (spec 014 FR17, FR20).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-#[repr(transparent)]
-pub(crate) struct StableConstId(BaseNameId);
-
-impl StableConstId {
-    /// Returns `Some` iff `id` is a base-store name and `is_own` (`own_consts.contains_key`) is false.
-    #[inline(always)]
-    pub(crate) fn new(id: NameId, is_own: bool) -> Option<Self> {
-        if is_own {
-            return None;
-        }
-        BaseNameId::new(id).map(Self)
     }
 }

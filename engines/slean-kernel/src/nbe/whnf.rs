@@ -14,29 +14,28 @@ use crate::error::R;
 
 use crate::limits::{nat_bytes, nat_max_size};
 
-/// The steps a projection's structure may take to `whnf` under `cheap_proj` before it is left in
-/// `whnf_core` (spec 014 FR37).
-pub(super) const PROJ_PROBE: u64 = 1 << 12;
+/// What a K-like recursor makes of its major premise ([`Vk::ctor_when_k`]).
+enum KMajor {
+    /// The type's constructor without fields.
+    Ctor(V),
+    /// The major premise's type was not found equal to that constructor's.
+    Unequal,
+    /// The major premise's type is not the recursor's.
+    Other,
+}
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
-    /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
-    /// structure of a projection is brought to `whnf` (see [`Vk::whnf_core_cheap`] for Lean's
-    /// `cheap_proj`).
+    /// Lean's `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
+    /// structure of a projection is brought to `whnf`.
+    #[inline(always)]
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
-        let n = self.node(v);
-        match n.tag {
-            Tag::App | Tag::Proj | Tag::Let => {}
-            Tag::FVar => {
-                if self.lctx[n.a as usize].val.is_none() {
-                    return Ok(v);
-                }
-            }
-            _ => return Ok(v),
+        if !self.may_reduce_at_head(v) {
+            return Ok(v);
         }
         let m = self.memo(v).whnf_core;
-        if !m.is_none() {
+        if m.is_value() {
             return Ok(m);
         }
         self.whnf_core_fill(v)
@@ -48,51 +47,89 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn whnf_core_fill(&mut self, v: V) -> R<V> {
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
-        self.memo_mut(v).whnf_core = r;
+        if !std::mem::take(&mut self.k_refused) {
+            self.set_whnf_core(v, r);
+        }
         Ok(r)
     }
 
-    /// `whnf_core` with Lean's `cheap_proj`, as definitional equality reduces a side it unfolds
-    /// (spec 014 FR37): the structure of a projection is brought to `whnf` only when that takes
-    /// under [`PROJ_PROBE`] steps, else to `whnf_core`, so that a projection of a structure that
-    /// computes at length waits while the other side unfolds. `Prod.fst (orbLabels 4060
-    /// ruR0Arrs) =?= ruQLab`, where `ruQLab` unfolds to the left side, ran a 4,060-node graph
-    /// search for over 9 minutes and 135 GiB (a CFSG certificate, gruszka-verify, Dec 16).
-    /// (Lean's `cheap_proj` always stops at `whnf_core`: here that cost Mathlib 3% more
-    /// instructions, its instances' projections left stuck.) A result is memoized as the full
-    /// one when no structure was left in `whnf_core`. A recursor's major premise is brought to
-    /// `whnf` under the same bound (as with Lean's `cheap_rec`, which stops at `whnf_core`).
+    /// Records `r`, the full `whnf_core` of `v`. A comparison that met `v` stopped at a projection
+    /// ([`CHEAP`]) would now meet `r`: what it found is asked again ([`Vk::turn`]).
+    fn set_whnf_core(&mut self, v: V, r: V) {
+        let m = self.memo_mut(v);
+        let met = m.whnf_core == CHEAP;
+        m.whnf_core = r;
+        if met && r != v {
+            self.turn += 1;
+        }
+    }
+
+    /// Lean's `whnf_core` with `cheap_proj` (spec 014 FR37), as definitional equality reduces a side:
+    /// the structure of a projection is reduced by `whnf_core` alone, never unfolded, so that
+    /// `a.i =?= b.i` compares `a` with `b` before it unfolds either. (A recursor's major premise is
+    /// brought to `whnf`: Lean's `cheap_rec` is never set.)
+    ///
+    /// A value the declaration has reduced in full is its full form here too (spec 014 FR85): Lean's
+    /// one cache of `whnf_core`, which full reductions fill, answers in both modes.
+    #[inline(always)]
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
-        let n = self.node(v);
-        match n.tag {
-            Tag::App | Tag::Proj | Tag::Let => {}
-            Tag::FVar => {
-                if self.lctx[n.a as usize].val.is_none() {
-                    return Ok(v);
-                }
-            }
-            _ => return Ok(v),
+        if !self.may_reduce_at_head(v) {
+            return Ok(v);
         }
         let m = self.memo(v).whnf_core;
-        if !m.is_none() {
+        if m.is_value() {
             return Ok(m);
         }
+        if m == CHEAP
+            && let Some(&(r, turn)) = self.cheap_core.get(&v.0)
+            && turn == self.turn
+        {
+            self.cheap_left = true;
+            return Ok(r);
+        }
+        self.whnf_core_cheap_miss(v)
+    }
+
+    #[inline(never)]
+    fn whnf_core_cheap_miss(&mut self, v: V) -> R<V> {
         self.guard()?;
         let outer = std::mem::replace(&mut self.cheap_left, false);
         let r = self.whnf_core_miss(v, true);
         let left = self.cheap_left;
         self.cheap_left = outer || left;
         let r = r?;
+        if std::mem::take(&mut self.k_refused) {
+            return Ok(r);
+        }
         if !left {
-            self.memo_mut(v).whnf_core = r;
+            // No projection stopped it: the full result.
+            self.set_whnf_core(v, r);
+        } else if !self.memo(v).whnf_core.is_value() {
+            self.memo_mut(v).whnf_core = CHEAP;
+            self.cheap_core.insert(v.0, (r, self.turn));
+            self.log(super::region::Undo::CheapCore(v.0));
         }
         Ok(r)
     }
 
+    /// Whether `v`'s head may reduce without delta: an application, a projection, a `let`, or a
+    /// `let`'s variable.
+    #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    fn may_reduce_at_head(&self, v: V) -> bool {
+        let n = self.node(v);
+        match n.tag {
+            Tag::App | Tag::Proj | Tag::Let => true,
+            Tag::FVar => !self.lctx[n.a as usize].val.is_none(),
+            _ => false,
+        }
+    }
+
     /// `whnf_core` (`cheap`: of [`Vk::whnf_core_cheap`]) of `v`, not memoized.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn whnf_core_miss(&mut self, v: V, cheap: bool) -> R<V> {
         self.tick()?;
-        let (h, _) = self.head(v);
+        let (h, k) = self.head(v);
         let hn = self.node(h);
         match hn.tag {
             // spec 014 DEC-21: a lazy value's redexes, reduced here only: beta for a closure at
@@ -102,10 +139,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let r = self.apply(h, &args)?;
                 self.whnf_core_again(r, cheap)
             }
-            Tag::Let => {
-                let b = self.zeta(h)?;
+            // An application's head is reduced by itself, as in Lean, whose cache keeps its full
+            // form for every application of it.
+            Tag::Let | Tag::FVar | Tag::Proj if k > 0 => {
+                let f = self.whnf_core_again(h, cheap)?;
+                if f == h {
+                    return Ok(v);
+                }
                 let args = self.args(v);
-                let r = self.apply(b, &args)?;
+                let r = self.apply(f, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
+            Tag::Let => {
+                let r = self.zeta(h)?;
                 self.whnf_core_again(r, cheap)
             }
             Tag::FVar => {
@@ -113,50 +159,32 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 if val.is_none() {
                     return Ok(v);
                 }
-                let args = self.args(v);
-                let r = self.apply(val, &args)?;
-                self.whnf_core_again(r, cheap)
+                self.whnf_core_again(val, cheap)
             }
+            // Lean's `reduce_proj`.
             Tag::Proj => {
                 let s = V::of_field(hn.c);
                 let x = if cheap {
-                    // The structure in `whnf` when that takes few steps (an instance's, mostly),
-                    // else only in `whnf_core` (FR37).
-                    match self.probe(PROJ_PROBE, |k| k.whnf(s))? {
-                        Some(x) => x,
-                        None => {
-                            self.cheap_left = true;
-                            self.whnf_core_cheap(s)?
-                        }
-                    }
+                    self.whnf_core_cheap(s)?
                 } else {
                     self.whnf(s)?
                 };
                 let Some(f) = self.reduce_proj_core(NameId(hn.a), hn.b, x)? else {
+                    self.cheap_left |= cheap;
                     return Ok(v);
                 };
-                let args = self.args(v);
-                let r = self.apply(f, &args)?;
-                self.whnf_core_again(r, cheap)
+                self.whnf_core_again(f, cheap)
             }
             Tag::Const => {
-                // A recursor's major premise likewise (spec 014 FR37): to `whnf` when that takes
-                // under [`PROJ_PROBE`] steps, else the application waits (`Bool.and
-                // (enumOK 1100 …) … =?= cjOK`, where `cjOK` unfolds to the left side, ran a
-                // 1,100-point search for over 8 minutes and 135 GiB, a CFSG certificate,
-                // gruszka-verify, Dec 16).
-                let r = if cheap {
-                    match self.probe(PROJ_PROBE, |k| k.reduce_recursor(v))? {
-                        Some(r) => r,
-                        None => {
-                            self.cheap_left = true;
-                            None
-                        }
-                    }
-                } else {
-                    self.reduce_recursor(v)?
-                };
-                match r {
+                // Only a recursor or the quotient package's eliminators reduce at the head
+                // ([`Vk::reduce_recursor`]): any other constant's application is in `whnf_core`.
+                if !matches!(
+                    self.decl(NameId(hn.a)),
+                    Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
+                ) {
+                    return Ok(v);
+                }
+                match self.reduce_recursor(v)? {
                     Some(r) => {
                         if self.diag_unfolds.is_some() {
                             self.count_unfold(v);
@@ -189,6 +217,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Weak head normal form.
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf(&mut self, v: V) -> R<V> {
         let n = self.node(v);
         match n.tag {
@@ -210,17 +239,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
         // (Only where regions open: below, nothing is rolled back to forget.)
         if self.vals.len() >= self.region_from && self.whnf_forgotten(&n) {
-            return self.whnf_again(v, n);
+            return self.whnf_again(v);
         }
-        self.whnf_regions(v, n)
+        self.whnf_regions(v)
     }
 
     /// [`Vk::whnf_regions`] of a value a rollback forgot, measuring the steps it takes again.
     #[cold]
     #[inline(never)]
-    fn whnf_again(&mut self, v: V, n: Node) -> R<V> {
+    fn whnf_again(&mut self, v: V) -> R<V> {
         let s0 = self.step_count();
-        let r = self.whnf_regions(v, n);
+        let r = self.whnf_regions(v);
         self.recomputed(s0);
         r
     }
@@ -228,11 +257,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// A miss of [`Vk::whnf`], in a region once the session holds [`Vk::region_from`] values and
     /// `v` is closed: its values go when it ends (spec 014 FR30).
     #[inline(always)]
-    fn whnf_regions(&mut self, v: V, n: Node) -> R<V> {
+    fn whnf_regions(&mut self, v: V) -> R<V> {
         match self.region_open(v) {
-            None => self.whnf_miss(v, n),
+            None => self.whnf_miss(v),
             Some(m) => {
-                let r = self.whnf_miss(v, n);
+                let r = self.whnf_miss(v);
                 let r = self.region_close(m, r)?;
                 self.memo_mut(v).whnf = r;
                 Ok(r)
@@ -240,11 +269,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// A miss of [`Vk::whnf`]: `n` is the node of `v`.
-    fn whnf_miss(&mut self, v: V, n: Node) -> R<V> {
-        // A constant applied to nothing whose normal form takes many steps: its value may be kept
-        // for later checks (spec 014 FR23).
-        let closed_start = (self.closed.enabled && n.tag == Tag::Const).then(|| self.step_count());
+    /// A miss of [`Vk::whnf`].
+    fn whnf_miss(&mut self, v: V) -> R<V> {
         if self.debug {
             self.debug_stack.push(v);
         }
@@ -267,35 +293,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             if let Some(r) = self.reduce_nat(t1)? {
                 break r;
             }
-            // An exploration for a derived rule leaves a natural number operation on its
-            // variables alone: unfolding it would put a unary computation in the rule,
-            // where its arguments, once literals, reduce natively. (The value mentions the
-            // exploration's variables, so its memos serve only the exploration.)
-            if self.derived.exploring
-                && self.open(t1)
-                && let Some((c, _, 2)) = self.const_head(t1)
-                && self.nat_op(c).is_some()
-            {
-                break t1;
-            }
-            if let Some(next) = self.cases_unfold(t1)? {
-                let m = self.memo(next).whnf;
-                if !m.is_none() {
-                    break m;
-                }
-                t = next;
-                chain.push(next);
-                continue;
-            }
-            if let Some(next) = self.fire_rule(t1)? {
-                let m = self.memo(next).whnf;
-                if !m.is_none() {
-                    break m;
-                }
-                t = next;
-                chain.push(next);
-                continue;
-            }
             match self.unfold(t1)? {
                 Some(next) => {
                     let m = self.memo(next).whnf;
@@ -311,9 +308,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if self.debug {
             self.debug_stack.pop();
         }
-        if let Some(start) = closed_start {
-            self.note_closed(v, r, start);
-        }
         self.memo_mut(v).whnf = r;
         for &x in &chain {
             self.memo_mut(x).whnf = r;
@@ -325,16 +319,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn delta_info(&self, v: V) -> Option<(&'a ConstantInfo, ReducibilityHints)> {
         let (c, ls, _) = self.const_head(v)?;
         let d = self.decl(c)?;
-        let hints = match d {
-            ConstantInfo::Defn(x) => x.hints,
-            ConstantInfo::Thm(_) => ReducibilityHints::Opaque,
+        let (hints, params) = match d {
+            ConstantInfo::Defn(x) => (x.hints, x.cval.level_params.len()),
+            ConstantInfo::Thm(x) => (ReducibilityHints::Opaque, x.cval.level_params.len()),
             _ => return None,
         };
-        (self.st.levels(ls).len() == d.cval().level_params.len()).then_some((d, hints))
+        let levels = if ls == LevelsId::EMPTY {
+            0
+        } else {
+            self.st.levels(ls).len()
+        };
+        (levels == params).then_some((d, hints))
     }
 
     /// Delta: the value with its head definition unfolded (`unfold_definition`).
     pub(super) fn unfold(&mut self, v: V) -> R<Option<V>> {
+        self.unfold_with(v, None)
+    }
+
+    /// [`Vk::unfold`] of `v`; `known`: the declaration of its head, when the caller found it
+    /// ([`Vk::delta_info`] of `v`), which its unfolding then does not look up again.
+    pub(super) fn unfold_with(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<V>> {
         let m = self.memo(v).unfold;
         if m == NO_UNFOLD {
             return Ok(None);
@@ -345,7 +350,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             return Ok(Some(m));
         }
-        let r = self.unfold_miss(v)?;
+        let r = self.unfold_miss(v, known)?;
         stat!(self.unfolds);
         self.memo_mut(v).unfold = r.unwrap_or(NO_UNFOLD);
         Ok(r)
@@ -361,13 +366,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    fn unfold_miss(&mut self, v: V) -> R<Option<V>> {
+    fn unfold_miss(&mut self, v: V, known: Option<&'a ConstantInfo>) -> R<Option<V>> {
         self.tick()?;
         let Some((c, ls, _)) = self.const_head(v) else {
             return Ok(None);
         };
-        let Some((d, _)) = self.delta_info(v) else {
-            return Ok(None);
+        let d = match known {
+            Some(d) => d,
+            None => match self.delta_info(v) {
+                Some((d, _)) => d,
+                None => return Ok(None),
+            },
         };
         if self.diag_unfolds.is_some() {
             self.count_unfold(v);
@@ -410,19 +419,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,
             None => {
-                // A value an earlier check kept for this constant (spec 014 FR23).
-                let kept = if self.closed.enabled {
-                    self.closed_value(c, ls)?
-                } else {
-                    None
-                };
-                let f = match kept {
-                    Some(f) => f,
-                    None => {
-                        let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
-                        self.eval(value, EnvId::EMPTY, sub)?
-                    }
-                };
+                let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
+                let f = self.eval(value, EnvId::EMPTY, sub)?;
                 self.delta.insert((c, ls), f);
                 self.log(super::region::Undo::Delta(c, ls));
                 f
@@ -435,36 +433,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     // -------------------------------------------------------------------------------------
     // Recursors and quotients
     // -------------------------------------------------------------------------------------
-
-    /// spec 014 FR45: `v`, a wide application of a definition of the shape of a `casesOn`
-    /// ([`super::CasesShape`]) whose major premise reduces to a constructor whose rule selects its
-    /// minor premise ([`Vk::cases_minor`]), reduced to that minor premise applied to the
-    /// constructor's fields and the arguments past the definition's lambdas: the value unfolding
-    /// the definition and the rule's iota reduction make, without binding the arguments to the
-    /// definition's lambdas or making the recursor's application. `None`: `v` unfolds as before.
-    fn cases_unfold(&mut self, v: V) -> R<Option<V>> {
-        let Some((c, _, nargs)) = self.const_head(v) else {
-            return Ok(None);
-        };
-        if nargs <= RECURSOR_SCAN {
-            return Ok(None);
-        }
-        let Some((arity, rec, major_at)) = self.cases_shape(c)? else {
-            return Ok(None);
-        };
-        if nargs < arity {
-            return Ok(None);
-        }
-        let major = self.whnf(self.arg(v, major_at))?;
-        let Some((minor_at, params)) = self.cases_minor(c, rec, major) else {
-            return Ok(None);
-        };
-        let mut rest: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        rest.extend_from_slice(&self.spine_of(major)[params as usize..]);
-        rest.extend_from_slice(&self.spine_of(v)[arity as usize..]);
-        let minor = self.arg(v, minor_at);
-        Ok(Some(self.apply(minor, &rest)?))
-    }
 
     fn reduce_recursor(&mut self, v: V) -> R<Option<V>> {
         let Some((c, ls, nargs)) = self.const_head(v) else {
@@ -480,6 +448,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // `args.len() > mk_pos > arg_pos`, checked above
     fn reduce_quot(&mut self, kind: QuotKind, v: V) -> R<Option<V>> {
         let (mk_pos, arg_pos) = match kind {
             QuotKind::Lift => (5, 3),
@@ -540,6 +509,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    #[allow(clippy::indexing_slicing)] // the major premise below the spine's length, a rule found among the recursor's, and its fields below the constructor's arguments, checked above
     fn reduce_ind_rec(&mut self, r: &RecursorVal, ls: LevelsId, nargs: u32, v: V) -> R<Option<V>> {
         let major_idx = (r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize;
         if major_idx >= nargs as usize {
@@ -547,8 +517,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let args = self.args(v);
         let mut major = args[major_idx];
+        // Whether the major premise's type was found not to be the constructor's.
+        let mut refused = false;
         if r.k {
-            major = self.ctor_when_k(r, major)?;
+            match self.ctor_when_k(r, major)? {
+                KMajor::Ctor(c) => major = c,
+                KMajor::Unequal => refused = true,
+                KMajor::Other => {}
+            }
         }
         // Stock Lean v4.36.0's single `inductive_reduce_rec` order (`src/kernel/inductive.h`) for
         // both checks and queries: reduce the major premise to WHNF first, then structure-eta for
@@ -589,12 +565,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(Some(_)) => (self.names.nat_succ, 1),
             None => {
                 let Some((ctor, _, k)) = self.const_head(major) else {
+                    self.k_refused = refused;
                     return Ok(None);
                 };
                 (ctor, k)
             }
         };
         let Some(ri) = self.rule_index(r, ctor) else {
+            self.k_refused = refused;
             return Ok(None);
         };
         let rule = &r.rules[ri];
@@ -643,36 +621,38 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
     /// constructor when its type agrees.
-    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
+    #[allow(clippy::indexing_slicing)] // `targs.len() >= num_params`, checked above
+    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<KMajor> {
         let t = self.type_of(e)?;
         let app_type = self.whnf(t)?;
         let Some((i, ls, _)) = self.const_head(app_type) else {
-            return Ok(e);
+            return Ok(KMajor::Other);
         };
         if Some(i) != self.major_induct(r) {
-            return Ok(e);
+            return Ok(KMajor::Other);
         }
         let ctor = match self.decl(i) {
             Some(ConstantInfo::Induct(iv)) => match iv.ctors.first() {
                 Some(&c) => c,
-                None => return Ok(e),
+                None => return Ok(KMajor::Other),
             },
-            _ => return Ok(e),
+            _ => return Ok(KMajor::Other),
         };
         let targs = self.args(app_type);
         if targs.len() < r.num_params as usize {
-            return Ok(e);
+            return Ok(KMajor::Other);
         }
         let c = self.mk_const(ctor, ls);
         let new_ctor = self.mk_apps(c, &targs[..r.num_params as usize]);
         let new_type = self.type_of(new_ctor)?;
         if !self.def_eq(app_type, new_type)? {
-            return Ok(e);
+            return Ok(KMajor::Unequal);
         }
-        Ok(new_ctor)
+        Ok(KMajor::Ctor(new_ctor))
     }
 
     /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.
+    #[allow(clippy::indexing_slicing)] // one constructor, checked above
     pub(super) fn structure_ctor(&self, i: NameId) -> Option<&ConstructorVal> {
         match self.decl(i) {
             Some(ConstantInfo::Induct(v))
@@ -691,6 +671,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// matching stock Lean v4.36.0 (`src/kernel/inductive.h:to_cnstr_when_structure`). Propositions
     /// (including `And`) are never eta-expanded, so default slean acceptance and generated `.olean`
     /// files match stock Lean and stock `leanchecker` 100% (spec 014 DEC-13 reverted).
+    #[allow(clippy::indexing_slicing)] // sliced to at most the spine's length
     fn ctor_when_structure(&mut self, _r: &RecursorVal, induct: NameId, e: V) -> R<V> {
         let Some(cv) = self.structure_ctor(induct) else {
             return Ok(e);
@@ -754,25 +735,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let p = self.nat_ref(v).as_ref() - 1u32;
         Some(self.mk_nat_owned(p))
     }
-
-    pub(super) fn nat_to_ctor(&mut self, v: V) -> R<V> {
-        if !self.builtins().nat {
-            return crate::error::decline(
-                "a literal stands for `Nat.zero` or `Nat.succ` only for the built-in `Nat`",
-            );
-        }
-        if let Some(x) = self.nat_small(v) {
-            if x == 0 {
-                return Ok(self.w.nat_zero);
-            }
-            let p = self.mk_nat_small(x - 1);
-            return Ok(self.mk_app(self.w.nat_succ, p));
-        }
-        let p = self.nat_ref(v).as_ref() - 1u32;
-        let p = self.mk_nat_owned(p);
-        Ok(self.mk_app(self.w.nat_succ, p))
-    }
-
     /// `string_lit_to_constructor`
     pub(super) fn str_to_ctor(&mut self, v: V) -> R<V> {
         if !self.builtins().string_expand {
@@ -850,30 +812,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// `reduce_nat`: `Nat.succ` and the binary operations on literals.
-    /// Whether `v` applies a built-in `Nat` operation (spec 014 FR20) to its arguments: what
-    /// [`Vk::reduce_nat`] evaluates, told without evaluating them.
-    pub(super) fn is_nat_op_app(&mut self, v: V) -> bool {
-        let n = self.node(v);
-        if n.tag != Tag::App {
-            return false;
-        }
-        let f = V::of_field(n.a);
-        if n.c == 1 {
-            return f == self.w.nat_succ && self.builtins().nat;
-        }
-        if n.c != 2 {
-            return false;
-        }
-        let on = self.node(f);
-        if on.tag != Tag::Const || on.b != LevelsId::EMPTY.0 {
-            return false;
-        }
-        match self.nat_op(NameId(on.a)) {
-            Some(which) => self.builtins().nat_op(usize::from(which)),
-            None => false,
-        }
-    }
-
     pub(super) fn reduce_nat(&mut self, v: V) -> R<Option<V>> {
         let n = self.node(v);
         if n.tag != Tag::App {
@@ -1146,6 +1084,7 @@ fn gcd(mut a: u64, mut b: u64) -> u64 {
 /// multiplies the short operand into every digit of the long one, zeros included (the Lean
 /// Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200
 /// nonzero digits by 13-digit ones, 2 s of its 3 s).
+#[allow(clippy::indexing_slicing)] // limb positions below the product's length
 fn nat_mul(a: &BigUint, b: &BigUint) -> BigUint {
     let (long, short) = if a.bits() >= b.bits() { (a, b) } else { (b, a) };
     let (ll, sl) = (long.iter_u64_digits().len(), short.iter_u64_digits().len());

@@ -25,9 +25,8 @@
 //!
 //! A region is kept (its log stays for the regions around it) when it made little, when its
 //! result is a closure or a neutral term over what it made, after an error, or when it did
-//! something the log cannot undo (a derived rule, spec 014 FR22, or a free variable still in
-//! scope, or a free variable of a local declaration from before it that it opened and that is
-//! still in scope): then none of the regions around it rolls back either. `debug_assertions` builds check
+//! something the log cannot undo (a free variable still in
+//! scope): then none of the regions around it rolls back either. `debug_assertions` builds check
 //! after each rollback that no table, cache, memo or node names a value, environment or
 //! substitution past the arenas ([`Vk::verify_after_rollback`]).
 
@@ -80,7 +79,6 @@ pub(super) struct RegionMark {
     frame_vals: u32,
     bigs: u32,
     lctx: u32,
-    closed_noted: u32,
     undo: u32,
     big_bytes: usize,
     /// The mark of the region around it ([`Vk::region_vals`] while it is open).
@@ -96,6 +94,7 @@ pub(super) enum Undo {
     DeqMemo((u32, u32)),
     DeqFail((u32, u32)),
     SameTerms((u32, u32)),
+    CheapCore(u32),
     /// A slot of a direct-mapped cache.
     EvalOpen(u32),
     EvalClosed(u32),
@@ -106,8 +105,6 @@ pub(super) enum Undo {
     Delta(NameId, LevelsId),
     Rule(NameId, u32, LevelsId),
     Collapsed(u32, u32),
-    /// A local declaration pushed on `canon`'s list for its type and value.
-    Canon(V, V),
 }
 
 /// A region's result, kept across its rollback.
@@ -153,7 +150,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && (self.region_from == usize::MAX || self.big_bytes < REGION_BIG_FROM))
             || self.regions >= MAX_REGIONS
             || self.debug
-            || self.derived.exploring
             || self.open(v)
         {
             return None;
@@ -174,7 +170,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             frame_vals: self.frame_vals.len() as u32,
             bigs: self.big_nats.len() as u32,
             lctx: self.lctx.len() as u32,
-            closed_noted: self.closed_noted.len() as u32,
             undo: self.undo.len() as u32,
             big_bytes: self.big_bytes,
             outer_vals: self.region_vals,
@@ -188,6 +183,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// when it made [`region_min`] values and its result can be carried out. Returns the result,
     /// made again past the rollback if it was new.
     #[inline(never)]
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     pub(super) fn region_close(&mut self, m: RegionMark, r: R<V>) -> R<V> {
         let depth = self.regions;
         self.regions -= 1;
@@ -203,9 +199,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             && (self.vals.len() - m.vals as usize >= region_min()
                 || self.big_bytes.saturating_sub(m.big_bytes) >= REGION_BIG_MIN)
             && !kept
-            && !self.in_scope[m.lctx as usize..].iter().any(|&b| b)
-            // A free variable in scope that the region made (a local declaration from before it,
-            // opened again in it): its value would go.
+            // A free variable in scope that the region made: its value would go.
             && !self.scope.iter().any(|v| v.0 >= m.vals)
             && let Some(c) = self.carry(v, &m)
             && let Some(memos) = self.carry_memos(&m)
@@ -243,6 +237,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// computation) computed the value again, and again for each projection after (a Mathlib
     /// declaration of rational arithmetic, `E₆_qExpansion_coeff_one`, made 41.5 M values for
     /// its 42 k).
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn carry_memos(&self, m: &RegionMark) -> Option<Vec<(u32, u8, Carry)>> {
         let mut out = Vec::new();
         let mut seen: FxHashMap<u32, ()> = FxHashMap::default();
@@ -271,6 +266,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// What of `v` a rollback to `mark` values keeps, if it can.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn carry(&self, v: V, m: &RegionMark) -> Option<Carry> {
         let mark = m.vals;
         if v.0 < mark {
@@ -292,6 +288,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Takes the digits of the big number `c` carries out of the session, before the rollback
     /// drops them.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn take_big(&mut self, c: &Carry, moved: &mut Moved) {
         if let Carry::Big(i) = *c
             && !moved.iter().any(|e| e.0 == i)
@@ -328,6 +325,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Rolls back to `m`: undoes the log newest first, removes the index entries of what was
     /// made since, and truncates the arenas.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn rollback(&mut self, m: &RegionMark) {
         // A write this rollback keeps (it names only what was there before this region) may name
         // what a region around it made: it stays in the log for them.
@@ -384,8 +382,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             crate::alloc::trim_system_heap();
         }
         self.lctx.truncate(m.lctx as usize);
-        self.in_scope.truncate(m.lctx as usize);
-        self.closed_noted.truncate(m.closed_noted as usize);
         // Each rollback of a small session, and every 256th past it, is checked.
         #[cfg(debug_assertions)]
         if self.vals.len() < 1 << 16 || self.region_rollbacks % 256 == 0 {
@@ -394,6 +390,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Whether what write `u` left names a value past `bv` or an environment past `be`.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn names_fresh(&self, u: &Undo, bv: u32, be: u32) -> bool {
         let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= bv;
         match *u {
@@ -407,6 +404,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Undo::DeqMemo(k) => (k.0 >= bv || k.1 >= bv) && self.deq_memo.contains_key(&k),
             Undo::DeqFail(k) => (k.0 >= bv || k.1 >= bv) && self.deq_fail.contains_key(&k),
             Undo::SameTerms(k) => (k.0 >= bv || k.1 >= bv) && self.same_terms.contains_key(&k),
+            Undo::CheapCore(k) => self
+                .cheap_core
+                .get(&k)
+                .is_some_and(|&(r, _)| k >= bv || fresh(r)),
             Undo::EvalOpen(s) => {
                 let c = self.eval_open[s as usize];
                 c.0 != u32::MAX && (c.1 >= be || fresh(V::of_field(c.3)))
@@ -434,8 +435,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 .collapsed
                 .get(&(v, e))
                 .is_some_and(|r| v >= bv || e >= be || r.0 >= be),
-            // Undone whole.
-            Undo::Canon(..) => false,
         }
     }
 
@@ -443,6 +442,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// that names only what was there before stays (what the region found about older values is
     /// still true, and computing it again is what made checks that roll back many regions
     /// slow); one that names what the region made goes.
+    #[allow(clippy::indexing_slicing)] // the undo log names slots and ids this checker wrote
     fn undo_one(&mut self, u: Undo, nv: u32, ne: u32) {
         let fresh = |v: V| v != V::NONE && v != NO_UNFOLD && v.0 >= nv;
         match u {
@@ -485,6 +485,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Undo::SameTerms(k) => {
                 if k.0 >= nv || k.1 >= nv {
                     self.same_terms.remove(&k);
+                }
+            }
+            Undo::CheapCore(k) => {
+                if self
+                    .cheap_core
+                    .get(&k)
+                    .is_some_and(|&(r, _)| k >= nv || fresh(r))
+                {
+                    self.cheap_core.remove(&k);
                 }
             }
             Undo::EvalOpen(s) => {
@@ -536,21 +545,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.collapsed.remove(&(v, e));
                 }
             }
-            Undo::Canon(ty, val) => {
-                // The local declaration pushed is the region's: the local context goes back.
-                if let Some(list) = self.canon.get_mut(&(ty, val)) {
-                    list.pop();
-                    if list.is_empty() {
-                        self.canon.remove(&(ty, val));
-                    }
-                }
-            }
         }
     }
 
     /// spec 014 FR30: after a rollback, nothing names a value, environment, substitution, big
     /// number or local declaration past the arenas.
     #[cfg(debug_assertions)]
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     pub(super) fn verify_after_rollback(&self) {
         let (nv, ne, ns) = (
             self.vals.len() as u32,
@@ -619,11 +620,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for &v in &self.scope {
             val(v, "the scope");
             let n = self.vals[v.0 as usize];
-            assert!(
-                n.tag == Tag::FVar && self.in_scope[n.a as usize],
-                "the scope's free variable {}",
-                v.0
-            );
+            assert!(n.tag == Tag::FVar, "the scope's free variable {}", v.0);
         }
         for (&(_, en, s), &v) in self.eval_memo.entries() {
             env(en, "the evaluation memo");
@@ -641,6 +638,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for (&(a, b), _) in self.same_terms.entries() {
             val(V::of_field(a), "the pairs asked whether they are one term");
             val(V::of_field(b), "the pairs asked whether they are one term");
+        }
+        for (&k, &(r, _)) in self.cheap_core.entries() {
+            val(V::of_field(k), "the cheap weak head normal forms");
+            val(r, "the cheap weak head normal forms");
         }
         for &(e, en, s, v) in self.eval_open.iter() {
             if e != u32::MAX {
@@ -685,14 +686,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             env(e, "the collapsed environments");
             env(r.0, "the collapsed environments");
         }
-        for (&(ty, v), list) in &self.canon {
-            val(ty, "the local declarations by value");
-            val(v, "the local declarations by value");
-            assert!(
-                list.iter().all(|&i| i < nl),
-                "the local declarations by value"
-            );
-        }
         for &s in self.sub_index.values() {
             sub(s, "the substitution index");
         }
@@ -704,9 +697,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         for &i in self.big_index.iter() {
             assert!(i < nb, "the big-number index");
-        }
-        for n in &self.closed_noted {
-            val(n.whnf(), "a noted closed value");
         }
         for v in [
             self.w.nat,
@@ -735,6 +725,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// Records `h` (a node's hash, or an evaluation key's) as forgotten by a rollback.
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn forget(&mut self, h: u64) {
         if self.forgotten.is_empty() {
             self.forgotten = vec![0; FORGOTTEN_BITS / 64];
@@ -747,6 +738,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Whether `h` may have been forgotten by a rollback (a Bloom filter: a false positive only
     /// keeps regions).
+    #[allow(clippy::indexing_slicing)] // ids this checker minted index its own arenas
     fn forgotten_has(&self, h: u64) -> bool {
         !self.forgotten.is_empty()
             && [h, h.rotate_left(29).wrapping_mul(0x9e37_79b9_7f4a_7c15)]

@@ -44,6 +44,13 @@ impl V {
         self.0 == u32::MAX
     }
 
+    /// Whether it is a value's id: neither unset nor a mark a memo field holds ([`NO_UNFOLD`],
+    /// [`CHEAP`]).
+    #[inline(always)]
+    pub fn is_value(self) -> bool {
+        self.0 < u32::MAX - 1
+    }
+
     /// The id stored as `x` by a field, cache or log that holds an id one of the arenas made
     /// (the module's invariant).
     #[inline(always)]
@@ -54,6 +61,10 @@ impl V {
 
 /// The `unfold` memo of a value whose head does not unfold.
 pub(crate) const NO_UNFOLD: V = V(u32::MAX - 1, SEALED);
+
+/// The `whnf_core` memo of a value a comparison reduced with `cheap_proj` as far as a projection,
+/// its full form not found yet (spec 014 FR85).
+pub(crate) const CHEAP: V = V(u32::MAX - 1, SEALED);
 
 /// An environment id: a hash-consed list of values, the innermost bound variable first.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -250,6 +261,7 @@ pub(crate) struct EnvsView<'a>(&'a [EnvNode]);
 impl<'a> EnvsView<'a> {
     /// Environment `e`.
     #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // an id this arena minted
     pub fn get(self, e: EnvId) -> &'a EnvNode {
         &self.0[e.0 as usize]
     }
