@@ -50,6 +50,7 @@ mod lander;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
+mod layout_check;
 mod lean_types_check;
 mod library_src;
 mod lossy_check;
@@ -272,6 +273,7 @@ fn main() {
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
+        Some("layout-check") => layout_check::run(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("panic-positions") => panic_positions::run(args),
         Some("core-selftest") => core_selftest::run(args),

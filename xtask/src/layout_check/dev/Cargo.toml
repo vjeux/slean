@@ -1,0 +1,13 @@
+[package]
+name = "laydev"
+version = "0.1.0"
+edition = "2024"
+[workspace]
+[dependencies]
+syn = { version = "3", features = ["full", "visit", "extra-traits"] }
+proc-macro2 = { version = "1", features = ["span-locations"] }
+quote = "1"
+lean-abi = { path = "/tmp/mv2/lay-4.34.1/engines/lean-abi" }
+[profile.release]
+opt-level = 2
+debug = 1

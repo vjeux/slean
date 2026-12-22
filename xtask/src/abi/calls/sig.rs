@@ -115,6 +115,14 @@ fn instantiate_rev(st: &mut Local, e: ExprId, off: u32, subst: &[ExprId]) -> Exp
 /// One step of weak-head unfolding of a type: beta-reduces a `fun` head, or replaces a
 /// definition at the head by its value applied to the arguments. `None` when the head is
 /// neither (an inductive type, an opaque constant, a variable).
+pub(crate) fn unfold(
+    tdb: &crate::abi::types::TypeDb,
+    st: &mut Local,
+    e: ExprId,
+) -> Option<ExprId> {
+    unfold_step(tdb, st, e)
+}
+
 fn unfold_step(tdb: &crate::abi::types::TypeDb, st: &mut Local, e: ExprId) -> Option<ExprId> {
     let mut head = e;
     let mut args = Vec::new();
