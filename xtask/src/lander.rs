@@ -1253,25 +1253,48 @@ fn waits_first(dir: &Path, set: &[&Branch]) -> Option<String> {
 }
 
 /// spec 004 FR20: the branch of `all` that `first` names earliest and `held` does not.
-fn first_of<'a>(all: &'a [Branch], first: &[String], held: &[String]) -> Option<&'a Branch> {
-    first
-        .iter()
-        .filter(|h| !held.contains(h))
-        .find_map(|h| all.iter().find(|b| &b.holder == h))
+fn first_of<'a>(all: &'a [Branch], first: &[Listed], held: &[Listed]) -> Option<&'a Branch> {
+    all.iter()
+        .filter(|b| waits(held, b).is_none())
+        .filter_map(|b| Some((first.iter().position(|f| f.holder == b.holder)?, b)))
+        .min_by_key(|(at, _)| *at)
+        .map(|(_, b)| b)
 }
 
-/// The holders `~/.cache/slean/<name>` lists, one a line, `#` starting a comment (spec 004 FR20).
-fn read_list(name: &str) -> Vec<String> {
-    std::env::var_os("HOME")
-        .and_then(|h| {
-            std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name))
-                .ok()
-        })
-        .unwrap_or_default()
-        .lines()
-        .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
-        .filter(|l| !l.is_empty())
+/// A holder that one of the lander's lists names, and why: the rest of its line, after a `#`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Listed {
+    holder: String,
+    why: String,
+}
+
+/// What `b` waits for, when `held` names it.
+fn waits<'a>(held: &'a [Listed], b: &Branch) -> Option<&'a Listed> {
+    held.iter().find(|h| h.holder == b.holder)
+}
+
+/// The holders `~/.cache/slean/<name>` lists (spec 004 FR20).
+fn read_list(name: &str) -> Vec<Listed> {
+    let text = std::env::var_os("HOME").and_then(|h| {
+        std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name)).ok()
+    });
+    parse_list(&text.unwrap_or_default())
+}
+
+/// One holder a line, with why after a `#`; a line that starts with `#` is a comment.
+fn parse_list(text: &str) -> Vec<Listed> {
+    text.lines()
+        .map(|l| l.split_once('#').unwrap_or((l, "")))
+        .map(|(holder, why)| listed(holder.trim(), why.trim()))
+        .filter(|l| !l.holder.is_empty())
         .collect()
+}
+
+fn listed(holder: &str, why: &str) -> Listed {
+    Listed {
+        holder: holder.to_string(),
+        why: why.to_string(),
+    }
 }
 
 /// spec 004 FR66: the branches of `all` that wait because this machine lacks something the kernel's
@@ -1310,25 +1333,27 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 // land first, each alone (spec 004 FR20).
                 // Also the branches waiting because main itself failed them (spec 004 FR20).
                 let mut held = read_list("lander-hold.txt");
-                held.extend(main_held(&dir));
+                let red = main_held(&dir);
+                held.extend(red.iter().map(|h| listed(h, "main fails the same check")));
                 // Nor a change of the kernel, where the machine cannot check it (spec 004 FR66).
                 let missing = crate::tcb::missing(&dir);
-                held.extend(without_kernel_checks(&all, missing.as_deref(), |b| {
+                let kernel = without_kernel_checks(&all, missing.as_deref(), |b| {
                     let range = format!("origin/main...{}", b.tip);
                     git(&dir, &["diff", "--name-only", &range]).map_or(String::new(), |r| r.1)
-                }));
+                });
+                let why = "this machine cannot run the kernel's checks";
+                held.extend(kernel.iter().map(|h| listed(h, why)));
                 if let Some(why) = &missing {
                     println!("lander: the kernel's checks cannot run here: {why}");
                 }
                 let first = read_list("lander-first.txt");
-                let held_now: Vec<String> = all
+                let held_now: Vec<Listed> = all
                     .iter()
-                    .filter(|b| held.contains(&b.holder))
-                    .map(|b| b.holder.clone())
+                    .filter_map(|b| waits(&held, b).cloned())
                     .collect();
                 let set: Vec<Branch> = all
                     .into_iter()
-                    .filter(|b| !held.contains(&b.holder))
+                    .filter(|b| waits(&held, b).is_none())
                     .collect();
                 // spec 004 FR32, FR72: a branch the public repository must not have leaves the queue.
                 let set: Vec<Branch> = set
@@ -1357,7 +1382,8 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     if held_now.is_empty() {
                         String::new()
                     } else {
-                        format!(" (held: {})", held_now.join(", "))
+                        let names: Vec<&str> = held_now.iter().map(|h| h.holder.as_str()).collect();
+                        format!(" (held: {})", names.join(", "))
                     }
                 );
                 if !set.is_empty() {
@@ -1657,7 +1683,7 @@ pub fn is_doc_path(p: &str) -> bool {
 #[derive(Default)]
 struct Status {
     ready: Vec<String>,
-    held: Vec<String>,
+    held: Vec<Listed>,
     /// What the kernel's checks lack on this machine (spec 004 FR66).
     kernel_checks: Option<String>,
     set: Vec<String>,
@@ -1665,6 +1691,15 @@ struct Status {
     since: u64,
     budget: u64,
     last: String,
+}
+
+/// spec 004 FR20: the branches that wait, a line each with what for.
+fn held_text(held: &[Listed]) -> String {
+    let line = |h: &Listed| match h.why.as_str() {
+        "" => format!("held: {}, for no reason given\n", h.holder),
+        why => format!("held: {}: {why}\n", h.holder),
+    };
+    held.iter().map(line).collect()
 }
 
 static STATUS: std::sync::Mutex<Option<Status>> = std::sync::Mutex::new(None);
@@ -1712,9 +1747,7 @@ fn status_text(dir: &Path) -> String {
         s.ready.len(),
         s.ready.join(", ")
     ));
-    if !s.held.is_empty() {
-        t.push_str(&format!("held: {}\n", s.held.join(", ")));
-    }
+    t.push_str(&held_text(&s.held));
     if let Some(why) = &s.kernel_checks {
         t.push_str(&format!(
             "the kernel's checks cannot run here, so its branches wait: {why}\n"
@@ -1831,31 +1864,78 @@ fn publish_status(dir: &Path, text: &str) -> bool {
     .is_ok_and(|r| r.0)
 }
 
-/// The branches touching the spec a spec-check failure names (`error: spec <id> FR<n>: …`).
+/// The branches a spec-check failure names (`error: spec <id> FR<n>: `<what>`: …`): the one that adds
+/// a line of that spec with that requirement and what is wrong in it; when no branch does, every
+/// branch that touches the spec (Dec 21: a branch was bounced for another's line of the same spec).
 fn spec_culprits<'a>(dir: &Path, set: &[&'a Branch], out: &str) -> Vec<&'a Branch> {
-    let ids: Vec<String> = out
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("error: spec "))
-        .filter_map(|r| r.split_whitespace().next().map(str::to_string))
-        .filter(|id| !id.ends_with(':'))
-        .collect();
-    if ids.is_empty() {
+    let failures = spec_failures(out);
+    if failures.is_empty() {
         return vec![];
     }
-    set.iter()
-        .copied()
-        .filter(|b| {
-            git(
-                dir,
-                &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
-            )
-            .map(|r| {
-                r.1.lines()
-                    .any(|f| ids.iter().any(|id| f.starts_with(&format!("specs/{id}"))))
+    let diffs: Vec<(&'a Branch, String)> = set
+        .iter()
+        .map(|b| {
+            let range = format!("origin/main...{}", b.tip);
+            let d = git(dir, &["diff", "-U0", &range, "--", "specs"]);
+            (*b, d.map_or(String::new(), |r| r.1))
+        })
+        .collect();
+    let of = |by: &dyn Fn(&str, &SpecFailure) -> bool| -> Vec<&'a Branch> {
+        diffs
+            .iter()
+            .filter(|(_, d)| failures.iter().any(|f| by(d, f)))
+            .map(|(b, _)| *b)
+            .collect()
+    };
+    let wrote = of(&|d, f| adds_the_failing_line(d, f));
+    if wrote.is_empty() {
+        of(&|d, f| d.contains(&format!("+++ b/specs/{}", f.spec)))
+    } else {
+        wrote
+    }
+}
+
+/// What a spec-check error names: its spec, its requirement and the entry that is wrong.
+struct SpecFailure {
+    spec: String,
+    requirement: Option<String>,
+    entry: Option<String>,
+}
+
+fn spec_failures(out: &str) -> Vec<SpecFailure> {
+    out.lines()
+        .filter_map(|l| l.split_once("error: spec "))
+        .filter_map(|(_, r)| {
+            let (at, why) = r.split_once(": ")?;
+            let mut words = at.split_whitespace();
+            Some(SpecFailure {
+                spec: words.next()?.to_string(),
+                requirement: words.next().map(str::to_string),
+                entry: why
+                    .strip_prefix('`')
+                    .and_then(|w| w.split_once('`'))
+                    .map(|(e, _)| e.to_string()),
             })
-            .unwrap_or(false)
         })
         .collect()
+}
+
+/// Whether `diff` adds a line of `f`'s spec that names its requirement and holds its entry.
+fn adds_the_failing_line(diff: &str, f: &SpecFailure) -> bool {
+    let (Some(requirement), Some(entry)) = (&f.requirement, &f.entry) else {
+        return false;
+    };
+    let mut here = false;
+    diff.lines().any(|l| {
+        if let Some(file) = l.strip_prefix("+++ b/") {
+            here = file.starts_with(&format!("specs/{}", f.spec));
+            return false;
+        }
+        here && l.starts_with('+')
+            && l.split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|w| w == requirement)
+            && l.contains(&format!("`{entry}`"))
+    })
 }
 
 /// spec 004 FR19's circuit breaker: how often a set (holders at their tips) failed one way that
@@ -2027,7 +2107,7 @@ mod main_fault_tests {
     #[test]
     fn the_first_list_picks_the_earliest_ready_branch_that_is_not_held() {
         let all = [branch("a"), branch("b"), branch("c")];
-        let list = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let list = |names: &[&str]| super::parse_list(&names.join("\n"));
         let pick = |first: &[&str], held: &[&str]| {
             super::first_of(&all, &list(first), &list(held)).map(|b| b.holder.clone())
         };
@@ -2035,6 +2115,20 @@ mod main_fault_tests {
         assert_eq!(pick(&["x", "c", "a"], &["c"]).as_deref(), Some("a"));
         assert_eq!(pick(&["x"], &[]), None);
         assert_eq!(pick(&[], &[]), None);
+    }
+
+    /// spec 004 FR20: a held branch's line says what it waits for, which the status repeats; one
+    /// without says so, and a commented line names nobody.
+    #[test]
+    fn a_held_branch_says_what_it_waits_for() {
+        let held = super::parse_list("a  # the Mathlib check, about 18:25\n\nb\n# c\n");
+        assert_eq!(held.len(), 2);
+        assert!(super::waits(&held, &branch("a")).is_some());
+        assert!(super::waits(&held, &branch("c")).is_none());
+        assert_eq!(
+            super::held_text(&held),
+            "held: a: the Mathlib check, about 18:25\nheld: b, for no reason given\n"
+        );
     }
 
     /// spec 004 FR20: the halves of a failed union stop for a branch that lands first, and what has
@@ -2052,6 +2146,26 @@ mod main_fault_tests {
         let first = || (!tried.borrow().is_empty()).then(|| "fix".to_string());
         assert_eq!(super::in_turn([1, 2], first, land), 1);
         assert_eq!(*tried.borrow(), [1]);
+    }
+
+    /// spec 004 FR19: a spec-check failure is the branch's that wrote the failing entry of the failing
+    /// requirement, not another's that touches the same spec; a failure that names no entry leaves
+    /// the choice to the files (positive control).
+    #[test]
+    fn a_spec_failure_is_the_branchs_that_wrote_it() {
+        let out = "lander: \nerror: spec 027-meta-arena FR20: `let`: no #[test] function or doctest named \"let\"\nerror: spec-check: 1 error(s)\nerror: spec 031-lake: no Intent\n";
+        let f = super::spec_failures(out);
+        assert_eq!(f.len(), 2);
+        let diff =
+            |line: &str| format!("+++ b/specs/027-meta-arena/spec.md\n@@ -1 +1 @@\n{line}\n");
+        let wrote = |line: &str| super::adds_the_failing_line(&diff(line), &f[0]);
+        assert!(wrote("+| FR20 | `a_test` (`let`s stay `let`) | unit |"));
+        assert!(!wrote("+| FR20 | `another_test` | unit |"));
+        assert!(!wrote("+| FR201 | `let` | unit |"));
+        assert!(!wrote("-| FR20 | `let` | unit |"));
+        let other = diff("+| FR20 | `let` | unit |").replace("027-meta-arena", "031-lake");
+        assert!(!super::adds_the_failing_line(&other, &f[0]));
+        assert!(f[1].entry.is_none() && !super::adds_the_failing_line(&diff("+x"), &f[1]));
     }
 
     /// spec 004 FR66: on a machine that lacks what the kernel's checks need, the branches that touch

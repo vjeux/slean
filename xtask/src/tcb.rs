@@ -193,7 +193,10 @@ pub(crate) fn exports(root: &Path, mathlib: bool) -> Result<String, String> {
             "slean-kcheck",
         ],
     )?;
-    let kcheck = root.join("target/release/slean-kcheck");
+    let target = std::env::var_os("CARGO_TARGET_DIR");
+    let kcheck = target
+        .map_or_else(|| root.join("target"), |t| root.join(t))
+        .join("release/slean-kcheck");
     let many = std::thread::available_parallelism().map_or(16, |n| n.get());
     let mut checked = Vec::new();
     let libraries: &[(&str, Duration)] = &[
