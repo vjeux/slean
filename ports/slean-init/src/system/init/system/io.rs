@@ -521,9 +521,21 @@ fn dedicated_task(
 /// A process of [`bin_output`]'s, started.
 pub struct Started {
     /// The process, its standard input taken.
-    pub child: Child,
+    child: Child,
     /// The task that writes its standard input.
     written: std::option::Option<Task<Except<Error, Obj>>>,
+}
+
+impl Started {
+    /// The process's streams, its standard input taken (or null).
+    fn stdio() -> StdioConfig {
+        StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped)
+    }
+
+    /// `IO.Process.Child.pid`.
+    pub fn pid(&self) -> u32 {
+        lean_types::externs::init::system::io::child_pid(&Started::stdio(), &self.child)
+    }
 }
 
 /// `IO.Process.binOutput args input?`: the process run to completion with its exit code and its
@@ -577,14 +589,12 @@ fn spawn_for_bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<S
 /// What [`bin_output`]'s process wrote, once it ended.
 fn bin_output_of(started: Started) -> IoResult<BinOutput> {
     let Started { child, written } = started;
-    // The configuration of the child once its standard input is taken (or null).
-    let cfg = StdioConfig::mk(Stdio::Null, Stdio::Piped, Stdio::Piped);
     let stdout = dedicated_task(vec![child.stdout().clone()], |caps| {
         read_bin_to_end(&caps[0]).map(Value::into_obj)
     });
     // `child.stderr.readBinToEnd.toBaseIO`: its error is thrown after the others.
     let stderr = read_bin_to_end(child.stderr());
-    let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &child)?;
+    let exit_code = lean_types::externs::init::system::io::child_wait(&Started::stdio(), &child)?;
     if let Some(written) = &written {
         task_result(written)?;
     }
