@@ -355,7 +355,7 @@ pub fn set_pack_prebuild_hook(hook: fn(&[u8])) {
 }
 
 /// Load the region file `path`, whose pointers may refer to the regions `deps`, under `policy`
-/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir`, pickle and exact-index region,
+/// (spec 017 FR22: [`Policy::DATA`] for every `.olean`, `.ir` and pickle region,
 /// [`Policy::SEALED`] only for a snapshot this user's slean sealed). Errors carry the exact messages of
 /// Lean's C++ implementation; a region that fails validation is refused with [`REFUSED`] in its
 /// message. A file this process already read as data, unchanged since and with the same `deps`, is
@@ -777,8 +777,7 @@ pub fn dep_views_built() -> u64 {
 /// The dependency views of the regions `deps`, sorted by base, for validating a region read with
 /// them: each one's data section and object starts (walked on demand for one validated in an
 /// earlier process). Kept for the last list asked for while none of its regions is released: an
-/// import reads every part, and kernel-perf's library-search slices 11,000 regions, with the same
-/// `header.regions()` (spec 017 FR22). A dependency that was not validated is refused.
+/// import reads every part with the same `header.regions()` (spec 017 FR22). A dependency that was not validated is refused.
 fn dep_views(deps: &[RegionView]) -> Result<std::sync::Arc<Vec<Dep>>, String> {
     let cache = dep_cache();
     if let Some((k, v)) = cache.lock().unwrap().as_ref()

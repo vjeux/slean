@@ -38,7 +38,6 @@ mod env_pack_read;
 mod env_session_base;
 mod env_session_registries;
 mod grind_pool_safety;
-mod meta_exact_index;
 mod parser_safe_units;
 mod reuse_cross;
 mod reuse_fast;
