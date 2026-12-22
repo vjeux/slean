@@ -32,6 +32,7 @@ const EXCEPTION_ENV: &str = "fast_kernel_exception_env.lean";
 const WIDE_RECURSOR: &str = "fast_kernel_wide_recursor.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
+const MANY_CONSTANTS: &str = "fast_kernel_many_constants.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
 const WRONG_RECURSION: &str = "fast_kernel_wrong_recursion.lean";
@@ -657,6 +658,14 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
     assert!(reference.trim().is_empty(), "{reference}");
     let nbe = run_path(&lean, &path, &[]);
     assert_eq!(nbe, reference);
+}
+
+/// spec 014 FR74: each of 12,288 imported constants, three for each place of the cache a check finds them through,
+/// is found as itself, before and after the others of its place: a theorem gives every one to a function on its
+/// type, twice.
+#[test]
+fn a_constant_is_never_found_as_another_of_its_place() {
+    the_references_output(MANY_CONSTANTS);
 }
 
 /// spec 014 FR87: a proposition under 30,000 `∀`s whose body names all their variables, taken for itself
