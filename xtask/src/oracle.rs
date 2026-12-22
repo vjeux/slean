@@ -26,7 +26,8 @@ struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
     /// declaration by declaration; or `diff-builds <project> <build-a> <build-b>` to compare two
     /// build directories of a Lake project (files, and the declarations of differing .oleans); or
-    /// `library` to compare the core library of a slean toolchain with stock Lean's.
+    /// `library` to compare the core library of a slean toolchain with stock Lean's; or `calls` to
+    /// call the core library's functions on edge values, on both sides.
     corpus: String,
     /// The files of `diff` and `diff-builds`.
     files: Vec<PathBuf>,
@@ -153,10 +154,11 @@ struct OracleArgs {
     /// fail if there are any.
     #[arg(long)]
     baseline: Option<PathBuf>,
-    /// Fixed PRNG seed for `soundness-fuzz` and `ir-fuzz` (default deterministic seed; printed on failure).
+    /// Fixed PRNG seed for `soundness-fuzz`, `ir-fuzz` and `calls` (default deterministic seed; printed on failure).
     #[arg(long)]
     seed: Option<u64>,
-    /// Number of random programs to generate for `ir-fuzz` (default: 20).
+    /// Number of random programs to generate for `ir-fuzz` (default: 20), or of calls a function gets from
+    /// `calls` for each type (default: 60).
     #[arg(long)]
     cases: Option<usize>,
     /// `ir-fuzz`: every program of this family (its number, from 0), not of each by turns.
@@ -330,6 +332,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         );
         println!(
             "{:<12} {}",
+            "calls",
+            "The core library's functions called on edge values: every answer must be stock Lean's"
+        );
+        println!(
+            "{:<12} {}",
             "soundness-corpus",
             "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)"
         );
@@ -442,6 +449,32 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "{}",
             slean_oracle::library::check(&reference, &slean, &work, a.rerun)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR99.
+    if a.corpus == "calls" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::calls::Options {
+            modules: "Init,Std".into(),
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            types: vec!["Nat".into(), "String".into()],
+            calls: a.cases.unwrap_or(60),
+            seed: a.seed.unwrap_or(0),
+            jobs: a.jobs.unwrap_or_else(slean_oracle::machine::cpus),
+            rerun: a.rerun,
+            whole: a.filter.is_empty() && a.cases.is_none() && a.seed.is_none(),
+        };
+        let slean = Slean::new(&bin)?;
+        println!(
+            "{}",
+            slean_oracle::calls::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }

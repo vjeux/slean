@@ -1,0 +1,825 @@
+import Lean
+import Std
+
+/-!
+Calls the core library's functions on edge values, for `cargo xtask oracle calls` (spec 040 FR99): what each
+call answers, on both sides, must be the same.
+
+- `calls.lean list INIT,STD`: the definitions below those modules whose results are plain data, a name a line.
+- `calls.lean run NAMES TYPE CALLS SEED FIRST FROM SKIP`: the calls of each function in the file `NAMES`, its
+  type parameters all `TYPE`, from the function `FIRST` and its call `FROM` on, but for the ones in the file
+  `SKIP` (a function's index and a call a line).
+
+It writes `= <index> <name>` for each function, `! <index> <why>` for one it cannot call, and for each call
+`> <call> <arguments>` before it and `< <call> <answer>` after it, so that the caller knows which call ended
+the process or never came back.
+
+A call is made as compiled code makes it: the function a closure, its arguments objects, held by nobody else in
+even calls (so that it may change them in place) and by the caller too in odd ones. The arguments are the values
+where a machine number, an index or a decoder ends (`table`), and values built of them, so that some cancel each
+other. Every condition on them is one that Lean decides, and holds. A type parameter is `TYPE`, or another type where
+that one lacks an instance (`others`). A type class in place of a result is called by its methods, a function by what it
+gives for some values, an iterator by its elements.
+-/
+
+open Lean Meta Elab
+
+namespace Calls
+
+/-- Any object, a small number included. -/
+abbrev Any := Nat
+
+@[noinline] def hide {α : Sort u} (a : α) : α := a
+
+axiom proof (p : Prop) : p
+
+/-- The library's environment, as a term. -/
+axiom env : Environment
+
+set_option linter.unusedVariables false
+
+/-- Values by type, as terms: the ones where a machine number, an index or a decoder ends. -/
+def table : List (String × List String) := [
+  ("Nat", ["0", "1", "2", "3", "7", "8", "31", "32", "33", "63", "64", "65", "255", "256", "65535", "65536",
+    "2147483647", "2147483648", "4294967295", "4294967296", "4294967297", "9223372036854775807",
+    "9223372036854775808", "18446744073709551615", "18446744073709551616", "18446744073709551617",
+    "340282366920938463463374607431768211457"]),
+  ("Int", ["0", "1", "-1", "2", "-2", "7", "-7", "64", "-64", "2147483647", "2147483648", "-2147483648", "-2147483649",
+    "4294967296", "4611686018427387904", "9223372036854775807", "9223372036854775808", "-9223372036854775808",
+    "-9223372036854775809", "18446744073709551616", "-18446744073709551617", "-4294967296", "-4611686018427387905", "20000", "-20000", "60", "86400000000000", "170141183460469231731687303715884105728", "-170141183460469231731687303715884105729", "340282366920938463463374607431768211456", "-340282366920938463463374607431768211457", "680564733841876926926749214863536422912"]),
+  ("Char", ["'a'", "'Z'", "'0'", "' '", "'\\n'", "'\\x00'", "'é'", "'∀'", "'😀'", "Char.ofNat 1114111", "Char.ofNat 57344"]),
+  ("String", ["\"\"", "\"a\"", "\"abc\"", "\"  a b\\n\"", "\"0\"", "\"123\"", "\"-5\"", "\"1_000\"", "\"99999999999999999999999\"",
+    "\"1e10\"", "\"0x1F\"", "\"héé∀😀b\"", "\"a,b,,c\"", "\"\\x00\"", "\"/a/b.c\"", "\"nan\"", "\"aXbXaXb\""]),
+  ("UInt8", ["0", "1", "7", "8", "9", "127", "128", "255"]),
+  ("UInt16", ["0", "1", "15", "16", "17", "32767", "32768", "65535"]),
+  ("UInt32", ["0", "1", "31", "32", "33", "55296", "1114112", "2147483647", "2147483648", "4294967295"]),
+  ("UInt64", ["0", "1", "63", "64", "65", "2147483648", "4294967296", "9223372036854775807", "9223372036854775808",
+    "18446744073709551615"]),
+  ("USize", ["0", "1", "2", "63", "64", "65", "4294967296", "9223372036854775808", "18446744073709551615"]),
+  ("Int8", ["0", "1", "-1", "7", "8", "127", "-128"]),
+  ("Int16", ["0", "1", "-1", "15", "16", "32767", "-32768"]),
+  ("Int32", ["0", "1", "-1", "31", "32", "2147483647", "-2147483648"]),
+  ("Int64", ["0", "1", "-1", "63", "64", "9223372036854775807", "-9223372036854775808"]),
+  ("ISize", ["0", "1", "-1", "63", "64", "9223372036854775807", "-9223372036854775808"]),
+  ("Float", ["0.0", "-0.0", "1.0", "-1.5", "0.1", "1e22", "1e100", "1e308", "5e-324", "4503599627370497.5",
+    "9007199254740993.0", "9223372036854775808.0", "18446744073709551616.0", "0.0/0.0", "1.0/0.0", "-1.0/0.0", "2.5", "-2.5",
+    "123456789.125"]),
+  ("Float32", ["0.0", "-0.0", "1.0", "-1.5", "0.1", "1e10", "3e38", "1e-45", "16777217.0", "4294967296.0", "0.0/0.0", "1.0/0.0",
+    "-1.0/0.0", "2.5"]),
+  ("ByteArray", ["⟨#[]⟩", "⟨#[1, 2, 3]⟩", "⟨#[255, 254, 0, 128, 1, 2, 3, 4, 5]⟩", "⟨#[97, 195, 169, 98]⟩", "⟨#[240, 159, 152, 128]⟩",
+    "⟨#[97, 240, 159]⟩"]),
+  ("FloatArray", ["⟨#[]⟩", "⟨#[1.5, -2.0, 0.1]⟩"]),
+  ("String.Pos.Raw", ["⟨0⟩", "⟨1⟩", "⟨2⟩", "⟨3⟩", "⟨5⟩", "⟨100⟩", "⟨2147483648⟩", "⟨4294967296⟩", "⟨9223372036854775807⟩",
+    "⟨9223372036854775808⟩", "⟨18446744073709551615⟩", "⟨18446744073709551616⟩", "⟨18446744073709551617⟩"]),
+  ("Lean.Name", ["Name.anonymous", "`a", "`a.b", "Name.num `a 5", "Name.num `a 18446744073709551616",
+    "Name.str Name.anonymous \"\"", "Name.num Name.anonymous 4294967296", "Name.num (`a._hyg) 3", "mkPrivateNameCore `M `f", "`a.«b c»"]),
+  ("Lean.Level", ["Level.zero", "Level.succ .zero", "Level.param `u", "Level.max (.param `u) (.param `v)",
+    "Level.imax (.param `u) (.succ (.param `v))", "Level.mvar ⟨`m⟩", "Level.succ (.succ (.max (.succ .zero) (.param `u)))"]),
+  ("Lean.Expr", ["Expr.bvar 0", "Expr.bvar 1", "Expr.bvar 70000", "Expr.fvar ⟨`x⟩", "Expr.mvar ⟨`m⟩", "Expr.sort (.param `u)",
+    "Expr.const `Nat.succ []", "Expr.app (.const `f [.param `u]) (.bvar 0)",
+    "Expr.app (.app (.const `Nat.add []) (.lit (.natVal 2))) (.lit (.natVal 3))",
+    "Expr.lam `x (.const `Nat []) (.app (.bvar 0) (.bvar 1)) .default", "Expr.forallE `x (.const `Nat []) (.bvar 0) .implicit",
+    "Expr.letE `x (.const `Nat []) (.lit (.natVal 3)) (.bvar 0) false", "Expr.lit (.natVal 18446744073709551616)",
+    "Expr.lit (.strVal \"a\")", "Expr.mdata {} (.bvar 2)", "Expr.proj `Prod 1 (.bvar 0)"]),
+  ("Lean.Syntax", ["Syntax.missing", "Syntax.atom .none \"a\"", "(mkIdent `a.b : Syntax)", "Syntax.node .none `k #[.missing, .atom .none \"x\"]",
+    "(Syntax.mkNumLit \"0x1F\" : Syntax)", "(Syntax.mkNumLit \"99999999999999999999\" : Syntax)", "(Syntax.mkStrLit \"a\\nb\" : Syntax)",
+    "(Syntax.mkScientificLit \"1.5e400\" : Syntax)", "(Syntax.mkCharLit 'x' : Syntax)", "(Syntax.mkNameLit \"`a.b\" : Syntax)"]),
+  ("Lean.Json", ["Json.null", "Json.num 5", "Json.num ⟨15, 1⟩", "Json.num ⟨-3, 70⟩", "Json.str \"a\\n\"", "Json.arr #[.null, .bool true]",
+    "Json.mkObj [(\"a\", .null), (\"b\", 1)]"]),
+  ("Std.Format", ["Format.nest 18446744073709551616 (.nest (-18446744073709551614) (.text \"x\" ++ .line ++ .text \"y\"))",
+    "Format.nest (-9223372036854775809) (.nest 9223372036854775812 (.group (.text \"x\" ++ .line ++ .text \"y\")))",
+    "Format.nest (-18446744073709551612) (.text \"x\" ++ .line ++ .text \"y\")", "Format.align true", "Format.tag 18446744073709551616 (.text \"x\")",
+    "Format.nil", "Format.text \"a\\nb\"", "Format.nest 2 (.text \"x\" ++ .line ++ .text \"y\")",
+    "Format.group (.text \"x\" ++ .line ++ .text \"y\")"]),
+  ("Std.Time.PlainDate", ["Std.Time.PlainDate.ofYearMonthDayClip 2024 2 29", "Std.Time.PlainDate.ofYearMonthDayClip 1969 12 31",
+    "Std.Time.PlainDate.ofYearMonthDayClip (-5) 1 1", "Std.Time.PlainDate.ofYearMonthDayClip 18446744073709553640 2 30",
+    "Std.Time.PlainDate.ofYearMonthDayClip 9223372036854775807 12 31", "Std.Time.PlainDate.ofYearMonthDayClip (-9223372036854775809) 6 15",
+    "Std.Time.PlainDate.ofYearMonthDayClip 25252734927768524 7 27", "Std.Time.PlainDate.ofYearMonthDayClip 0 1 1",
+    "Std.Time.PlainDate.ofYearMonthDayClip 1361129467683753853853498429727072845824 2 30", "Std.Time.PlainDate.ofYearMonthDayClip (-1361129467683753853853498429727072845825) 11 5"]),
+  ("Std.Time.PlainTime", ["⟨0, 0, 0, 0⟩", "⟨23, 59, 59, 999999999⟩", "⟨1, 2, 3, 4⟩", "⟨12, 0, 60, 500000000⟩"]),
+  ("Std.HashMap Nat Nat", ["{}", "Std.HashMap.ofList [(1, 2), (3, 4), (18446744073709551616, 5)]",
+    "Std.HashMap.ofList ((List.range 100).map fun i => (i * 4611686018427387904, i))"]),
+  ("Std.HashSet Nat", ["{}", "Std.HashSet.ofList [1, 3, 18446744073709551616]"]),
+  ("Nat → Nat", ["(· + 1)", "(· % 3)", "fun n => n * 4294967296", "fun _ => 18446744073709551616", "Nat.pred"]),
+  ("Nat → Bool", ["fun n => n % 2 == 0", "(· > 32)", "fun _ => true", "fun _ => false"]),
+  ("Nat → Option Nat", ["fun n => if n % 2 == 0 then some (n / 2) else none", "some", "fun _ => none"]),
+  ("Nat → List Nat", ["fun n => [n, n + 1]", "fun _ => []"]),
+  ("Nat → Nat → Nat", ["(· + ·)", "(· - ·)", "fun a _ => a", "fun _ b => b", "fun a b => a * 2 + b % 7"]),
+  ("Nat → Nat → Bool", ["(· < ·)", "(· ≤ ·)", "(· == ·)", "(· > ·)"]),
+  ("String → String", ["(· ++ \"é\")", "String.toUpper", "id"]),
+  ("String → Bool", ["String.isEmpty", "fun s => s.length > 2"]),
+  ("Char → Char", ["Char.toUpper", "fun _ => 'é'", "id"]),
+  ("Char → Bool", ["Char.isDigit", "Char.isWhitespace", "(· == 'a')", "(· != 'X')", "fun _ => true", "fun _ => false"]),
+  ("Std.Time.DateFormatSymbols", ["Std.Time.DateFormatSymbols.enUS"]),
+  ("Std.Time.DateTime", ["Std.Time.DateTime.ofTimestampWithZone (Std.Time.Timestamp.ofSecondsSinceUnixEpoch ⟨1709164800⟩) .UTC",
+    "Std.Time.DateTime.ofTimestampWithZone (Std.Time.Timestamp.ofSecondsSinceUnixEpoch ⟨-1⟩) .UTC",
+    "Std.Time.DateTime.ofTimestampWithZone (Std.Time.Timestamp.ofSecondsSinceUnixEpoch ⟨9223372036854775808⟩) .UTC",
+    "Std.Time.DateTime.ofTimestampWithZone (Std.Time.Timestamp.ofSecondsSinceUnixEpoch ⟨-582103845710023200000000⟩) .UTC"]),
+  ("Std.Sat.AIG Nat", ["Std.Sat.AIG.empty", "(Std.Sat.AIG.empty.mkAtomCached 3).aig",
+    "((Std.Sat.AIG.empty.mkAtomCached 3).aig.mkAtomCached 18446744073709551616).aig"]),
+  ("Std.Http.Config", ["{}"]),
+  ("Lean.Environment", ["Calls.env"]),
+  ("Std.TreeMap Nat Nat compare", ["{}", "Std.TreeMap.ofList [(1, 2), (3, 4), (18446744073709551616, 5)] compare"]),
+  ("Std.TreeSet Nat compare", ["{}", "Std.TreeSet.ofList [1, 3, 18446744073709551616] compare"]),
+  ("Lean.PersistentArray Nat", ["{}", "(List.range 40).toPArray'", "(List.range 1100).toPArray'"]),
+  ("Lean.PersistentHashMap Nat Nat", ["{}", "(List.range 100).foldl (fun m i => m.insert (i * 4611686018427387904) i) {}"]),
+  ("Lean.NameSet", ["{}", "NameSet.empty.insert `a |>.insert `b.c"]),
+  ("Lean.Options", ["{}", "({} : Options).insert `a true"])]
+
+/-- The types a type parameter may be where the run's lacks an instance. -/
+def others : List String := ["Char", "String", "Char → Bool", "String.Slice", "Std.Iterators.Types.ListIterator Nat", "Int", "UInt8",
+  "BitVec 8", "List Nat", "Array Nat", "List (Nat × Nat)", "List ((_ : Nat) × Nat)", "Nat"]
+
+def functors : List String := ["Option", "Id", "StateM Nat", "Except String", "List", "Array"]
+
+structure State where
+  /-- what gives the elements of an iterator, by its type, and their list's type -/
+  lists : Std.HashMap Expr (Option ((Any → Any) × Expr)) := {}
+  /-- a type's values, by how deep their constructors go: another order of calls finds the same ones -/
+  values : Std.HashMap (Expr × Nat) (Array Expr) := {}
+  thunks : Std.HashMap Expr (Unit → Any) := {}
+  texts : Std.HashMap Expr String := {}
+  shows : Std.HashMap Expr (Option (Any → String)) := {}
+  views : Std.HashMap Expr (Option ((Any → Nat × Array Any) × Array (Name × Array (Option Expr)))) := {}
+  truths : Std.HashMap Expr (Option Bool) := {}
+  /-- why functions were left out -/
+  missing : Std.HashMap String Nat := {}
+
+structure Ctx where
+  /-- What a type parameter may be: the run's type, and others for a function whose instances it lacks. -/
+  types : Array Expr
+  /-- What a parameter that takes a type to a type may be. -/
+  functors : Array Expr
+  table : Array (Expr × Array Expr)
+
+abbrev M := ReaderT Ctx (StateRefT State MetaM)
+
+/-- `value`, compiled and run. -/
+unsafe def eval (value : Expr) : M Any :=
+  withOptions (fun o => (o.setBool `compiler.extract_closed false).setBool `linter.all false) do
+    evalExprCore Any value (fun _ => pure ()) (safety := .unsafe) (checkMeta := false)
+
+def closed (e : Expr) : MetaM Expr := do
+  let e ← instantiateMVars e
+  let e := e.replaceLevel fun | .mvar _ => some .zero | _ => none
+  return e
+
+/-- A function that makes `e` anew at each call. -/
+unsafe def thunk (e : Expr) : M (Unit → Any) := do
+  if let some t := (← get).thunks[e]? then return t
+  let t : Unit → Any ← if e.isConstOf ``env then do
+      let env ← getEnv
+      pure fun _ => unsafeCast env
+    else pure (unsafeCast (← eval (.lam `u (mkConst ``Unit) e .default)))
+  modify fun s => { s with thunks := s.thunks.insert e t }
+  return t
+
+def text (e : Expr) : M String := do
+  if let some t := (← get).texts[e]? then return t
+  let t := (toString (← ppExpr e)).replace "\n" " "
+  modify fun s => { s with texts := s.texts.insert e t }
+  return t
+
+/-- Whether `p` holds, where Lean can decide it. -/
+unsafe def holds (p : Expr) : M (Option Bool) := do
+  if let some r := (← get).truths[p]? then return r
+  let r ← try
+      match ← trySynthInstance (← mkAppM ``Decidable #[p]) with
+      | .some i =>
+        let v ← closed (mkApp2 (mkConst ``Decidable.decide) p i)
+        let f : Unit → Bool := unsafeCast (← eval (.lam `u (mkConst ``Unit) v .default))
+        pure (some (f ()))
+      | _ => pure none
+    catch _ => pure none
+  modify fun s => { s with truths := s.truths.insert p r }
+  return r
+
+
+/-- What shows a value of `type` through an instance. -/
+unsafe def instShower (type : Expr) : M (Option (Any → String)) := do
+  let make (cls : Name) (body : Expr → Expr → MetaM Expr) : MetaM (Option Expr) := do
+    try
+      let c ← mkAppM cls #[type]
+      match ← trySynthInstance c with
+      | .some i => withLocalDeclD `x type fun x => do return some (← closed (← mkLambdaFVars #[x] (← body i x)))
+      | _ => return none
+    catch _ => return none
+  try
+    let fn ← if type.isConstOf ``Float then
+        some <$> withLocalDeclD `x type fun x => do
+          mkLambdaFVars #[x] (← mkAppM ``String.append #[← mkAppM ``Float.toString #[x], ← mkAppM ``Nat.repr #[← mkAppM ``UInt64.toNat #[← mkAppM ``Float.toBits #[x]]]])
+      else if type.isConstOf ``Float32 then
+        some <$> withLocalDeclD `x type fun x => do
+          mkLambdaFVars #[x] (← mkAppM ``String.append #[← mkAppM ``Float32.toString #[x], ← mkAppM ``Nat.repr #[← mkAppM ``UInt32.toNat #[← mkAppM ``Float32.toBits #[x]]]])
+      else match ← make ``Repr fun i x => do mkAppOptM ``reprStr #[none, some i, some x] with
+        | some f => pure (some f)
+        | none => match ← make ``ToString fun i x => do mkAppOptM ``toString #[none, some i, some x] with
+          | some f => pure (some f)
+          | none => make ``ToFormat fun i x => do mkAppM ``Std.Format.pretty #[← mkAppOptM ``format #[none, some i, some x], mkNatLit 100, mkNatLit 0, mkNatLit 0]
+    match fn with
+    | some f => pure (some (unsafeCast (← eval f) : Any → String))
+    | none => pure none
+  catch _ => pure none
+
+/-- What runs an iterator of type `t` to its end, and the type of the list that gives. -/
+unsafe def lister (t : Expr) : M (Option ((Any → Any) × Expr)) := do
+  if let some r := (← get).lists[t]? then return r
+  let r ← try
+      let f ← withLocalDeclD `x t fun x => do mkLambdaFVars #[x] (← mkAppM ``Std.Iter.toList #[x])
+      let f ← closed f
+      pure (some (unsafeCast (← eval f), (← inferType f).bindingBody!))
+    catch _ => pure none
+  modify fun s => { s with lists := s.lists.insert t r }
+  return r
+
+/-- What takes a value of an inductive type apart, and its fields' types by constructor (`none`: a type, a
+proof, or a type that depends on an earlier field). -/
+unsafe def viewer (t : Expr) : M (Option ((Any → Nat × Array Any) × Array (Name × Array (Option Expr)))) := do
+  let some n := t.getAppFn.constName? | return none
+  let some (.inductInfo info) := (← getEnv).find? n | return none
+  if info.numIndices != 0 || info.isUnsafe then return none
+  try
+    let params := t.getAppArgs
+    let us := t.getAppFn.constLevels!
+    let mut ctors := #[]
+    let mut minors := #[]
+    for c in info.ctors do
+      let cty ← whnf (← inferType (mkAppN (mkConst c us) params))
+      let (tys, minor) ← forallTelescopeReducing cty fun xs _ => do
+        let mut tys := #[]
+        let mut parts := #[]
+        for x in xs do
+          let ty ← inferType x
+          if ty.hasFVar || (← isProp ty) || (← isType x) || (← isClass? ty).isSome then tys := tys.push none
+          else
+            tys := tys.push (some ty)
+            parts := parts.push (mkApp3 (mkConst ``unsafeCast [.succ .zero, .succ .zero]) ty (mkConst ``Nat) x)
+        let arr ← mkListLit (mkConst ``Nat) parts.toList
+        let v := mkApp4 (mkConst ``Prod.mk [.zero, .zero]) (mkConst ``Nat) (mkApp (mkConst ``Array [.zero]) (mkConst ``Nat)) (mkRawNatLit ctors.size) (mkApp2 (mkConst ``List.toArray [.zero]) (mkConst ``Nat) arr)
+        return (tys, ← mkLambdaFVars xs v)
+      ctors := ctors.push (c, tys)
+      minors := minors.push minor
+    let f ← withLocalDeclD `x t fun x => do
+      let motive ← mkLambdaFVars #[x] (mkApp2 (mkConst ``Prod [.zero, .zero]) (mkConst ``Nat) (mkApp (mkConst ``Array [.zero]) (mkConst ``Nat)))
+      mkLambdaFVars #[x] (mkAppN (mkConst (mkCasesOnName n) ((.succ .zero) :: us)) (params ++ #[motive, x] ++ minors))
+    let g : Any → Nat × Array Any := unsafeCast (← eval (← closed f))
+    return some (g, ctors)
+  catch _ => return none
+
+/-- A value of `type` as text: by its instance, else by its constructors, `fuel` deep. -/
+unsafe def showIt (few : Expr → Nat → M (Array Expr)) (type : Expr) (x : Any) (fuel : Nat := 40) : M String := do
+  let showIt (t : Expr) (x : Any) (fuel : Nat) := showIt few t x fuel
+  if fuel == 0 then return "…"
+  let type ← instantiateMVars type
+  let sh ← match (← get).shows[type]? with
+    | some s => pure s
+    | none => do
+      let s ← instShower type
+      modify fun s' => { s' with shows := s'.shows.insert type s }
+      pure s
+  if let some sh := sh then return sh x
+  if type.isConstOf ``Environment then return "an environment"
+  let t ← whnf type
+  if t != type then
+    let s ← showIt t x (fuel - 1)
+    return s
+  match t.getAppFn.constName?, t.getAppArgs with
+  -- a class of equal values is one of them
+  | some ``Quot, #[a, _] => return ← showIt a x (fuel - 1)
+  | some ``Thunk, #[a] => return ← showIt a (unsafeCast (unsafeCast x : Thunk Any).get) (fuel - 1)
+  | some ``Task, #[a] => return ← showIt a (unsafeCast (unsafeCast x : Task Any).get) (fuel - 1)
+  | some ``Std.Iter, _ => if let some (f, l) ← lister t then return ← showIt l (f x) (fuel - 1)
+  | _, _ => pure ()
+  if let .forallE _ d r _ := t then
+    -- a function: what it gives for some values
+    if r.hasLooseBVars || (← isClass? d).isSome || (← isProp d) then throwError "no way to show: function"
+    let vs ← few d 3
+    if vs.isEmpty then throwError "no value: {d.getAppFn.constName?.getD `other}"
+    let mut out := "{"
+    for v in vs do
+      let a ← thunk v
+      out := out ++ s!"{← text v} ↦ {← showIt r ((unsafeCast x : Any → Any) (a ())) (fuel - 1)}; "
+    return out ++ "}"
+  let v ← match (← get).views[t]? with
+    | some v => pure v
+    | none => do
+      let v ← viewer t
+      modify fun s => { s with views := s.views.insert t v }
+      pure v
+  let some (g, ctors) := v | throwError "no way to show: {t.getAppFn.constName?.getD (if t.isForall then `function else `other)}"
+  let (ctor, fields) := g x
+  let (c, tys) := ctors[ctor]!
+  let mut out := s!"({c}"
+  let mut k := 0
+  for ty in tys do
+    match ty with
+    | none => out := out ++ " _"
+    | some ty => out := out ++ " " ++ (← showIt ty fields[k]! (fuel - 1)); k := k + 1
+  return out ++ ")"
+
+def leave {α : Type} (why : String) : M α := do
+  modify fun s => { s with missing := s.missing.insert why ((s.missing.getD why 0) + 1) }
+  throwError why
+
+partial def strip (t : Expr) : Expr :=
+  let t := t.cleanupAnnotations
+  if t.isAppOfArity ``optParam 2 || t.isAppOfArity ``autoParam 2 then strip t.appFn!.appArg! else t
+
+/-- The definitions of `Init` and `Std` (or of the modules below `root`) whose results are plain values. -/
+def callable (roots : List Name) : MetaM (Array Name) := do
+  let env ← getEnv
+  let mut out := #[]
+  for m in env.header.moduleNames, d in env.header.moduleData do
+    unless roots.any (·.isPrefixOf m) do continue
+    for n in d.constNames, c in d.constants do
+      if n.isInternalDetail && !isPrivateName n then continue
+      unless c matches .defnInfo _ | .opaqueInfo _ do continue
+      if c.isUnsafe || isNoncomputable env n then continue
+      let ok ← try forallTelescopeReducing c.type fun _ r => do
+          if r.isSort then return false
+          if ← isProp r then return false
+          if (← isClass? r).isSome then return false
+          let f := r.getAppFn
+          for bad in [``EIO, ``BaseIO, ``IO, ``ST, ``EST, ``CoreM, ``MetaM, ``Elab.TermElabM, ``Elab.Tactic.TacticM, ``Elab.Command.CommandElabM] do
+            if f.isConstOf bad then return false
+          return true
+        catch _ => pure false
+      if ok then out := out.push n
+  return out
+
+/-- Terms of type `t`, closed. `depth`: how many constructors deep. -/
+unsafe def valuesOf (t : Expr) (depth : Nat := 3) : M (Array Expr) := do
+  let t ← closed (strip t)
+  if let some vs := (← get).values[(t, depth)]? then return vs
+  let vs ← make t
+  modify fun s => { s with values := s.values.insert (t, depth) vs }
+  return vs
+where
+  few (t : Expr) (n : Nat) : M (Array Expr) := do
+    let vs ← valuesOf t (depth - 1)
+    -- spread over the list: its first, and others at even steps
+    if vs.size ≤ n then return vs
+    return (Array.range n).map fun i => vs[i * vs.size / n]!
+  make (t : Expr) : M (Array Expr) := do
+    for (ty, vs) in (← read).table do
+      if ← withReducible (isDefEq ty t) then return vs
+    let t ← whnfR t
+    for (ty, vs) in (← read).table do
+      if ← withReducible (isDefEq ty t) then return vs
+    if t.isSort then
+      if t.isProp then return #[mkConst ``True, mkConst ``False]
+      return (← read).types.extract 0 1
+    if ← isProp t then return #[mkApp (mkConst ``proof) t]
+    if t.isForall then
+      -- a constant function, and the identity or a projection where the types allow one
+      return ← forallTelescope t fun xs r => do
+        let mut out := #[]
+        if r.isConstOf ``Ordering && xs.size == 2 then
+          try out := out.push (← mkLambdaFVars xs (← mkAppM ``compare xs)).eta catch _ => pure ()
+          return out
+        for x in xs do
+          if ← withReducible (isDefEq (← inferType x) r) then out := out.push (← mkLambdaFVars xs x)
+        if r.isConstOf ``Bool then
+          for x in xs do
+            try out := out.push (← mkLambdaFVars xs (← mkAppM ``BEq.beq #[x, x])) catch _ => pure ()
+        if !r.hasFVar && depth > 0 then
+          for v in ← few r 3 do out := out.push (← mkLambdaFVars xs v)
+        return out
+    let t ← whnf t
+    for (ty, vs) in (← read).table do
+      if ← withReducible (isDefEq ty t) then return vs
+    if depth == 0 then
+      try return #[← closed (← mkDefault t)] catch _ => return #[]
+    let some n := t.getAppFn.constName? | return #[]
+    let args := t.getAppArgs
+    match n, args with
+    | ``Std.DHashMap, #[a, b, i, j] | ``Std.DHashMap.Raw, #[a, b, i, j] | ``Std.ExtDHashMap, #[a, b, i, j] =>
+      let ps ← few (← mkAppM ``Sigma #[b]) 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, some i, some j, some (← mkListLit (← mkAppM ``Sigma #[b]) l.toList)])
+      return out
+    | ``Std.DHashMap.Raw, #[a, b] =>
+      let pair ← mkAppM ``Sigma #[b]
+      let ps ← few pair 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, none, none, some (← mkListLit pair l.toList)])
+      return out
+    | ``Std.HashMap.Raw, #[a, b] =>
+      let pair ← mkAppM ``Prod #[a, b]
+      let ps ← few pair 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, none, none, some (← mkListLit pair l.toList)])
+      return out
+    | ``Std.HashSet.Raw, #[a] =>
+      let ps ← few a 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, none, none, some (← mkListLit a l.toList)])
+      return out
+    | ``Std.DTreeMap, #[a, b, c] | ``Std.DTreeMap.Raw, #[a, b, c] | ``Std.ExtDTreeMap, #[a, b, c] =>
+      let pair ← mkAppM ``Sigma #[b]
+      let ps ← few pair 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, some (← mkListLit pair l.toList), some c])
+      return out
+    | ``Std.DTreeMap.Internal.Impl, #[a, b] =>
+      let pair ← mkAppM ``Sigma #[b]
+      let ps ← few pair 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, none, some (← mkListLit pair l.toList)])
+      return out
+    | ``Std.Internal.IndexMultiMap, #[a, b, i, j] =>
+      let pair ← mkAppM ``Prod #[a, b]
+      let ps ← few pair 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, some i, some j, none, none, some (← mkListLit pair l.toList)])
+      return out
+    | ``PersistentHashMap, #[a, b, i, j] =>
+      let empty ← mkAppOptM ``PersistentHashMap.empty #[some a, some b, some i, some j]
+      let vs ← few b 4
+      let mut out := #[empty]
+      let mut m := empty
+      let mut n := 0
+      for k in ← few a 4 do
+        let some v := vs[n % vs.size]? | break
+        m ← mkAppM ``PersistentHashMap.insert #[m, k, v]
+        n := n + 1
+      return if n == 0 then out else out.push m
+    | ``PersistentArray, #[a] =>
+      let vs ← few a 5
+      let mut out := #[]
+      for l in [#[], vs, (Array.range 40).filterMap fun i => vs[i % (max vs.size 1)]?] do
+        out := out.push (← mkAppM ``List.toPArray' #[← mkListLit a l.toList])
+      return out
+    | ``Vector, #[a, k] =>
+      let some k := (← whnf k).rawNatLit? <|> (← whnf k).nat? | return #[]
+      if k > 300 then return #[]
+      let vs ← few a 5
+      if vs.isEmpty && k > 0 then return #[]
+      let mut out := #[]
+      for o in [0, 2] do
+        let l := (List.range k).map fun i => vs[(i * (o + 1) + o) % vs.size]!
+        let l ← mkAppM ``List.toArray #[← mkListLit a l]
+        let size ← mkEq (← mkAppM ``Array.size #[l]) (mkRawNatLit k)
+        out := out.push (← mkAppOptM ``Vector.mk #[some a, some (mkRawNatLit k), some l, some (mkApp (mkConst ``proof) size)])
+      return out
+    | ``Std.HashMap, #[a, b, i, j] | ``Std.ExtHashMap, #[a, b, i, j] =>
+      let ps ← few (← mkAppM ``Prod #[a, b]) 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, some i, some j, some (← mkListLit (← mkAppM ``Prod #[a, b]) l.toList)])
+      return out
+    | ``Std.HashSet, #[a, i, j] | ``Std.ExtHashSet, #[a, i, j] =>
+      let ps ← few a 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some i, some j, some (← mkListLit a l.toList)])
+      return out
+    | ``Std.TreeMap, #[a, b, c] | ``Std.TreeMap.Raw, #[a, b, c] | ``Std.ExtTreeMap, #[a, b, c] =>
+      let ps ← few (← mkAppM ``Prod #[a, b]) 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some b, some (← mkListLit (← mkAppM ``Prod #[a, b]) l.toList), some c])
+      return out
+    | ``Std.TreeSet, #[a, c] | ``Std.TreeSet.Raw, #[a, c] | ``Std.ExtTreeSet, #[a, c] =>
+      let ps ← few a 4
+      let mut out := #[]
+      for l in [#[], ps, ps ++ ps] do
+        out := out.push (← mkAppOptM (n ++ `ofList) #[some a, some (← mkListLit a l.toList), some c])
+      return out
+    | ``BitVec, #[w] =>
+      let mut out := #[]
+      for v in ["0", "1", "2", "255", "2147483648", "18446744073709551615", "18446744073709551616", "340282366920938463463374607431768211455"] do
+        out := out.push (← mkAppM ``BitVec.ofNat #[w, mkRawNatLit v.toNat!])
+      return out
+    | ``Fin, #[k] =>
+      let some k := (← whnf k).rawNatLit? <|> (← whnf k).nat? | return #[]
+      if k == 0 then return #[]
+      let mut is : Array Nat := #[]
+      for i in [0, 1, 2, k / 2, k - 2, k - 1] do
+        if i < k && !is.contains i then is := is.push i
+      return is.map fun i => mkApp3 (mkConst ``Fin.mk) (mkRawNatLit k) (mkRawNatLit i) (mkApp (mkConst ``proof) (mkNatLT (mkRawNatLit i) (mkRawNatLit k)))
+    | ``Subtype, #[a, p] =>
+      let mut out := #[]
+      for v in ← valuesOf a (depth - 1) do
+        let c ← closed (mkApp p v).headBeta
+        if (← holds c) == some true then out := out.push (← closed (mkApp4 (mkConst ``Subtype.mk t.getAppFn.constLevels!) a p v (mkApp (mkConst ``proof) c)))
+      return out
+    | ``List, #[a] | ``Array, #[a] =>
+      let vs ← few a 5
+      let lists := #[#[], vs.extract 0 1, vs.extract 0 3, vs ++ vs, vs.reverse]
+      let mut out := #[]
+      for l in lists do
+        if l.isEmpty && !out.isEmpty then continue
+        let l ← mkListLit a l.toList
+        out := out.push (← if n == ``List then pure l else mkAppM ``List.toArray #[l])
+      return out
+    | _, _ =>
+      let some (.inductInfo info) := (← getEnv).find? n | return #[]
+      if info.numIndices != 0 || info.isUnsafe then return #[]
+      let mut out := #[]
+      for c in info.ctors do
+        let mut c := mkAppN (mkConst c t.getAppFn.constLevels!) args[:info.numParams]
+        let cty ← whnf (← inferType c)
+        -- the constructor's arguments: up to eight ways, conditions that can be decided holding
+        for pick in [:24] do
+          if out.size ≥ 12 then break
+          let mut e := c
+          let mut ty := cty
+          let mut ok := true
+          let mut nth := 0
+          while ty.isForall do
+            let a := ty.bindingDomain!
+            let v ← if ← isProp a then
+                match ← holds a with
+                | some true => pure (some (mkApp (mkConst ``proof) a))
+                | _ => pure none
+              else if ty.bindingInfo!.isInstImplicit then
+                match ← trySynthInstance a with
+                | .some i => pure (some i)
+                | _ => pure none
+              else
+                let vs ← valuesOf a (depth - 1)
+                pure (if vs.isEmpty then none else some vs[(pick * 5 + pick * nth * 3) % vs.size]!)
+            match v with
+            | some v => e := mkApp e v; ty ← whnf (ty.bindingBody!.instantiate1 v)
+            | none => ok := false; break
+            nth := nth + 1
+          if ok then
+            let e' ← closed e
+            if !out.contains e' then out := out.push e'
+      return out
+  mkNatLT (a b : Expr) : Expr := mkApp4 (mkConst ``LT.lt [.zero]) (mkConst ``Nat) (mkConst ``instLTNat) a b
+
+/-- Whether the bound variable 0 occurs in the types of the arguments that follow. -/
+def usedInDomains (e : Expr) (i : Nat := 0) : Bool :=
+  match e with
+  | .forallE _ d b bi => (bi.isExplicit && d.hasLooseBVar i) || usedInDomains b (i + 1)
+  | _ => false
+
+/-- What a parameter that is a type, a family of types or a predicate may be; empty for any other parameter. -/
+def families (a : Expr) : M (Array Expr) := do
+  let ctx ← read
+  if a.isSort then return if a.isProp then #[mkConst ``True] else ctx.types
+  unless a.isForall do return #[]
+  forallTelescopeReducing a fun xs r => do
+    unless r.isSort do return #[]
+    if r.isProp then return #[← mkLambdaFVars xs (mkConst ``True)]
+    if xs.size == 1 && (← inferType xs[0]!).isSort then return ctx.functors
+    return #[← mkLambdaFVars xs (mkConst ``Nat)]
+
+/-- A parameter of a function. -/
+structure Place where
+  /-- how many types it may be; 0 for one that is no type -/
+  types : Nat := 0
+  /-- an instance gives it -/
+  out : Bool := false
+  /-- the parameters before it that are types and that its own type names -/
+  uses : Array Nat := #[]
+  deriving Inhabited
+
+def places (type : Expr) : M (Array Place) :=
+  forallTelescopeReducing type fun xs _ => do
+    let ds ← xs.mapM fun x => do whnfR (strip (← inferType x))
+    let mut ps : Array Place := #[]
+    for d in ds do
+      let mut uses := #[]
+      for h : i in [:ps.size] do
+        if ps[i].types > 0 && d.containsFVar xs[i]!.fvarId! then uses := uses.push i
+      ps := ps.push { types := (← families d).size, uses }
+      if let some cls ← isClass? d then
+        for k in (getOutParamPositions? (← getEnv) cls).getD #[] do
+          let some v := (← forallTelescopeReducing d fun _ r => pure r).getAppArgs[k]? | continue
+          for i in [:ps.size] do
+            if v == xs[i]! then ps := ps.modify i fun p => { p with out := true }
+    return ps
+
+/-- Why a call cannot be made, and the parameters that another type may help. -/
+structure Lack where
+  why : String
+  types : Array Nat := #[]
+
+/-- The next choice of types for the parameters `of`: the last one, which is about the others, goes first. -/
+def next (ps : Array Place) (choice : Array Nat) (of : Array Nat) : Option (Array Nat) := Id.run do
+  let mut choice := choice
+  for i in of.qsort (· > ·) do
+    if ps[i]!.out then continue
+    if choice[i]! + 1 < ps[i]!.types then return some (choice.set! i (choice[i]! + 1))
+    choice := choice.set! i 0
+  return none
+
+/-- The arguments of one call, and its type. -/
+unsafe def pick (type : Expr) (ps : Array Place) (choice : Array Nat) (seed : UInt64) (call : Nat) :
+    M (Except Lack (Array Expr × Expr)) := do
+  let mut ty ← whnfForall type
+  let mut args := #[]
+  let mut later := #[]
+  let mut i := 0
+  let lacking (a : Expr) (place : Place) : M Lack := do
+    let cls ← forallTelescopeReducing a fun _ r => pure (r.getAppFn.constName?.getD `other)
+    return { why := s!"no instance: {cls}", types := place.uses }
+  while ty.isForall do
+    let a ← closed (strip ty.bindingDomain!)
+    let place := ps[i]?.getD {}
+    let v ← do
+      if place.types > 0 then
+        if place.out then mkFreshExprMVar a else
+        let fs ← families (← whnfR a)
+        let some f := fs[choice[i]!]? | return .error { why := "no type" }
+        pure f
+      else if ty.bindingInfo!.isInstImplicit || (← isClass? a).isSome then
+        match ← trySynthInstance a with
+        | .some e => closed e
+        | _ =>
+          -- a type in it that a later instance gives
+          if a.hasExprMVar then
+            let v ← mkFreshExprMVar a .syntheticOpaque
+            later := later.push (v, place)
+            pure v
+          else return .error (← lacking a place)
+      else if ← isProp a then
+        match ← holds a with
+        | some true => pure ()
+        | some false => return .error { why := "a condition that does not hold" }
+        | none => return .error { why := s!"a condition nothing decides: {a.getAppFn.constName?.getD `other}" }
+        pure (mkApp (mkConst ``proof) a)
+      else
+        let vs ← valuesOf a
+        -- a width, a length or a bound of later arguments' types: small, most of the time
+        let sizes := if a.isConstOf ``Nat && call % 8 != 7 && usedInDomains ty.bindingBody! then
+            vs.filter fun v => (v.nat?.getD 0) ≤ 256 else vs
+        let vs := if sizes.isEmpty then vs else sizes
+        if vs.isEmpty then
+          return .error { why := s!"no value: {a.getAppFn.constName?.getD (if a.isForall then `function else `other)}", types := place.uses }
+        let h := mixHash (mixHash seed (hash i)) (hash (call * 7919 + i))
+        -- the first calls go through the longest list in order
+        pure (if call < vs.size && i % 2 == call % 2 then vs[(call + i) % vs.size]! else vs[h.toNat % vs.size]!)
+    args := args.push v
+    ty ← whnfForall (ty.bindingBody!.instantiate1 v)
+    i := i + 1
+  while !later.isEmpty do
+    let mut rest := #[]
+    for (v, place) in later do
+      match ← trySynthInstance (← instantiateMVars (← inferType v)) with
+      | .some e => v.mvarId!.assign e
+      | _ => rest := rest.push (v, place)
+    if h : rest.size = later.size ∧ 0 < rest.size then
+      let l ← lacking (← inferType rest[0].1) rest[0].2
+      return .error { l with types := rest.foldl (fun of (_, p) => of ++ p.uses) #[] }
+    later := rest
+  return .ok (← args.mapM (closed ·), ← closed ty)
+
+/-- `f` applied to `args`, objects as compiled code passes them. -/
+unsafe def applyAll (f : Any) (args : Array Any) : Any := Id.run do
+  let mut f := f
+  for a in args do f := (unsafeCast f : Any → Any) a
+  return f
+
+unsafe def callOne (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ base : Nat) (skip : Std.HashSet Nat) (f type : Expr) :
+    M Unit := do
+  let r ← forallTelescopeReducing type fun _ r => pure r.getAppFn
+  if r.isSort then leave "makes a type"
+  if ← forallTelescopeReducing type fun _ r => isProp r then leave "a proof"
+  for bad in [``EIO, ``BaseIO, ``IO, ``ST, ``EST, ``CoreM, ``MetaM, ``Elab.TermElabM, ``Elab.Tactic.TacticM, ``Elab.Command.CommandElabM] do
+    if r.isConstOf bad then leave "runs in a monad"
+  let ps ← places type
+  let seed := mixHash name.hash seed
+  -- the types the calls take in turn: the run's own; where an instance or a value is missing, up to four others
+  let mut choices := #[]
+  let mut why := "no call's conditions hold"
+  let mut choice := ps.map fun _ => 0
+  let mut probe := 0
+  let mut of := #[]
+  for _ in [:400] do
+    match ← pick type ps choice seed probe with
+    | .ok _ =>
+      choices := choices.push choice
+      if of.isEmpty || choices.size == 4 then break
+    | .error l =>
+      if l.types.isEmpty then
+        -- another call's arguments
+        why := l.why
+        probe := probe + 1
+        if probe < 24 then continue
+        if choices.isEmpty then leave why else break
+      if choices.isEmpty then why := l.why
+      of := l.types.foldl (fun of i => if of.contains i then of else of.push i) of
+    let some c := next ps choice of | break
+    choice := c
+  if choices.isEmpty then leave why
+  let fn ← eval (← closed f)
+  for n in [from_ - base:calls] do
+    let call := base + n
+    if skip.contains call then continue
+    let .ok (args, ty) ← pick type ps choices[n % choices.size]! seed n | continue
+    let line := s!"{name} #{call} {" ".intercalate (← args.toList.mapM fun a => do return s!"({← text a})")}"
+    let mut objs := #[]
+    for a in args do
+      objs := objs.push (← if ← isTypeFormer a <||> isProof a then pure (hide 0 : Any) else do let t ← thunk a; pure (t ()))
+    out.putStrLn s!"> {call}\t{line}"; out.flush
+    let kept := if n % 2 == 1 then objs else #[]
+    let answer ← showIt (fun t n => return (← valuesOf t).extract 0 n) ty (applyAll fn objs)
+    let answer := if answer.length > 4000 then s!"{answer.take 4000}… {answer.length} {hash answer}" else answer
+    out.putStrLn s!"< {call}\t{(answer.replace "\\" "\\\\").replace "\n" "\\n"}"; out.flush
+    if (hide kept).size > 1000 then out.putStrLn "never"
+
+/-- The calls of `name`, or of the methods of the class it makes. -/
+unsafe def callAll (name : Name) (seed : UInt64) (out : IO.FS.Stream) (calls from_ : Nat) (skip : Std.HashSet Nat) : M Unit := do
+  let info ← getConstInfo name
+  -- a parameter that is itself a type's sort is `Type`, not `Prop`
+  let us := info.levelParams.map fun u =>
+    if (info.type.find? (· == .sort (.param u))).isSome then Level.succ .zero else .zero
+  let f := mkConst name us
+  let type ← instantiateTypeLevelParams info.toConstantVal us
+  let methods ← forallTelescopeReducing type fun xs r => do
+    let some cls ← isClass? r | return #[]
+    let some info := getStructureInfo? (← getEnv) cls | return #[]
+    let e := mkAppN f xs
+    let mut out := #[]
+    for field in info.fieldNames do
+      try
+        let m ← mkProjection e field
+        if ← isProof m then continue
+        if ← isType m then continue
+        out := out.push (← closed (← mkLambdaFVars xs m))
+      catch _ => pure ()
+    return out
+  if !methods.isEmpty then
+    let mut k := 0
+    for m in methods do
+      callOne name seed out calls from_ (k * 100000) skip m (← closed (← inferType m))
+      k := k + 1
+    return
+  callOne name seed out calls from_ 0 skip f type
+
+unsafe def terms (l : List (String × List String)) : Elab.TermElabM (Array (Expr × Array Expr)) := do
+  let mut out := #[]
+  for (ty, vs) in l do
+    let parse (s : String) : Elab.TermElabM Syntax := do
+      match Parser.runParserCategory (← getEnv) `term s with
+      | .ok s => return s
+      | .error e => throwError "{s}: {e}"
+    let t ← Elab.Term.elabType (← parse ty)
+    let mut es := #[]
+    for v in vs do
+      let e ← Elab.Term.elabTermEnsuringType (← parse v) t
+      Elab.Term.synthesizeSyntheticMVarsNoPostponing
+      let e ← closed e
+      if e.hasSorry then throwError "{ty}: {v}: {(← getThe Core.State).messages.toList.map (·.data)}"
+      es := es.push e
+    out := out.push (← closed t, es)
+  return out
+
+end Calls
+
+open Calls in
+unsafe def main (args : List String) : IO UInt32 := do
+  let some root := (← IO.appPath).parent >>= (·.parent) | throw (.userError "no toolchain")
+  initSearchPath root
+  enableInitializersExecution
+  let env ← importModules #[`Lean, `Std] {} (trustLevel := 1024) (loadExts := true)
+  let ctx : Core.Context :=
+    { fileName := "calls", fileMap := default, maxHeartbeats := 0, maxRecDepth := 4096
+      openDecls := [.simple `Lean [], .simple `Std []] }
+  let out ← IO.getStdout
+  if let ["list", roots] := args then
+    let (names, _) ← (callable ((roots.splitOn ",").map String.toName)).run' {} |>.toIO ctx { env }
+    for n in names do out.putStrLn (toString n)
+    return 0
+  let ["run", list, param, calls, seed, first, from_, skip] := args
+    | throw (.userError "calls.lean list MODULES | run NAMES TYPE CALLS SEED FIRST FROM SKIP")
+  let names := (← IO.FS.lines list).map String.toName
+  let mut skips : Std.HashMap Nat (Std.HashSet Nat) := {}
+  for l in ← IO.FS.lines skip do
+    let [i, c] := l.splitOn " " | continue
+    skips := skips.insert i.toNat! ((skips.getD i.toNat! {}).insert c.toNat!)
+  let go : Elab.TermElabM Unit := do
+    addDecl (.axiomDecl
+      { name := ``proof, levelParams := [], type := .forallE `p (.sort .zero) (.bvar 0) .default, isUnsafe := false })
+    addDecl (.axiomDecl { name := ``env, levelParams := [], type := mkConst ``Environment, isUnsafe := false })
+    let table ← terms table
+    let types := (← terms [("Type", param :: others)])[0]!.2
+    let functors := (← terms [("Type → Type", functors)])[0]!.2
+    let mut st : Calls.State := {}
+    for h : i in [first.toNat!:names.size] do
+      let n := names[i]
+      out.putStrLn s!"= {i}\t{n}"; out.flush
+      let from_ := if i == first.toNat! then from_.toNat! else 0
+      -- an error logged for the function before would make the interpreter refuse this one's code
+      modifyThe Core.State fun s => { s with messages := {} }
+      let act : M (Option String) := tryCatchRuntimeEx
+        (do callAll n seed.toNat!.toUInt64 out calls.toNat! from_ (skips.getD i {}); pure none)
+        (fun e => do return some (← e.toMessageData.toString))
+      let (r, st') ← act.run { types, functors, table } |>.run st
+      st := st'
+      if let some e := r then out.putStrLn s!"! {i}\t{(e.replace "\n" " ").take 200}"
+    out.putStrLn "."
+    out.flush
+  let _ ← (go.run' {}).run' {} |>.toIO ctx { env }
+  return 0
