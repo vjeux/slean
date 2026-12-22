@@ -829,7 +829,7 @@ pub fn set_imported_ir_entries(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_seen(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, usize::MAX)
     {
@@ -873,7 +873,7 @@ pub fn on_disk(p: &FilePath) -> bool {
 /// [`read_module_data_parts_of_mod`] up to its first `limit` parts (spec 017 FR65: those the
 /// import reads), with the parts' summaries (none for a module read from a `.slean`).
 fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSummaries), IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_seen(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds, read once (asking whether the
     // pack holds it reads the parts).
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, limit) {
@@ -995,7 +995,7 @@ fn name_of_components<'a>(
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_seen(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true, usize::MAX)
     {
@@ -1337,7 +1337,7 @@ impl Core<'_> {
             if pack.extension().is_none_or(|x| x != "slean") || self.find_arts(m).is_some() {
                 continue;
             }
-            let olean = crate::data::util::path::find_olean(m.clone())?;
+            let olean = crate::data::util::path::find_olean_seen(m.clone())?;
             if slean_pack::held::tried_since(olean.to_string().as_str().as_ref(), pack) {
                 return Err(no_object_file(&olean, m));
             }
@@ -1513,7 +1513,8 @@ impl Core<'_> {
                 ]
             }
             None => {
-                let Ok(m_file) = crate::data::util::path::find_olean(i.module().clone()) else {
+                let Ok(m_file) = crate::data::util::path::find_olean_seen(i.module().clone())
+                else {
                     return Vec::new();
                 };
                 let exists = |f: &FilePath| {
@@ -2687,7 +2688,7 @@ pub fn import_modules(
 ) -> Result<LeanEnvironment, IoError> {
     slean_rt::observe::outside();
     // spec 044 FR22: what earlier imports saw of the files is checked again
-    let _import = crate::env::fs_view::begin_import();
+    crate::env::fs_view::begin_import();
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
     // loaded, initializers on) goes through it: the process's kept imports and the extension of a
     // kept base, each giving the environment this import makes.
