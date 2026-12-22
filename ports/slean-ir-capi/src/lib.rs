@@ -1239,7 +1239,7 @@ impl<O: Objects> LeanEnv<O> {
 /// spec 047 FR12: a constant the compiler reads without waiting for any task: an imported one from
 /// the imported environment (`imports`: `env.base`'s constants), one of the module being elaborated
 /// from its kernel-checked environment (`checked`, `Environment.toKernelEnv`, a `Task.get`) only
-/// once that task is done (`checked_state` 2), as [`slean_ir::jit::JitEnv::decl`] takes its code
+/// once that task is done (`checked_state` 2), as [`slean_ir::jit::JitEnv::body`] takes its code
 /// (spec 015 FR10). The running code may be what produces that environment (a tactic's code,
 /// compiled while it elaborates): waiting for it there deadlocks.
 fn constant_without_wait<C>(
@@ -1260,7 +1260,7 @@ fn constant_without_wait<C>(
 /// spec 003 FR21: only an environment of multi-threaded objects compiles code, which any thread
 /// runs and the JIT's threads keep.
 impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
-    fn decl(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<slean_ir::types::Decl>> {
         // spec 015 FR10: the declarations of the module being elaborated are read from its
         // kernel-checked environment, which the running code may itself be producing (a
         // tactic's code, say): the compiler waits for none of them, leaving such a function to
@@ -1301,7 +1301,8 @@ impl slean_ir::jit::JitEnv for LeanEnv<SharedObjs> {
 
     fn facts(&self, f: &Name) -> Option<Arc<slean_ir::facts::DeclFacts>> {
         // spec 047 FR1: from the type of `f`'s constant ([`LeanEnv::kernel_constant`]).
-        let arity = slean_ir::jit::JitEnv::decl(self, f)?.params().len();
+        use slean_ir::types::Callable as _;
+        let arity = slean_ir::jit::JitEnv::signature(self, f)?.params().len();
         let ci = self.kernel_constant(f)?;
         let ty = slean_ir::facts::constant_type(LiveObj(raw(&ci))).ok()?;
         let mut dec = Decoder::new();

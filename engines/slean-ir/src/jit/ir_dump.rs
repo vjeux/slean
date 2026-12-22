@@ -272,12 +272,13 @@ impl Out {
     }
 }
 
-/// The line for `d`, compiled on `path` with `notes`, its callees' signatures from `decl`.
+/// The line for `d`, compiled on `path` with `notes`; `body_of` reads its callees (a constant's body says
+/// what it holds).
 pub(super) fn line(
     d: &Decl,
     path: Path,
     notes: &Notes,
-    decl: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
 ) -> String {
     let Decl::Fdecl {
         name,
@@ -323,7 +324,7 @@ pub(super) fn line(
     o.t(called.len());
     for (s, f) in &called {
         o.word(s);
-        match decl(f) {
+        match body_of(f) {
             Some(g) => {
                 o.t(match &*g {
                     Decl::Fdecl { .. } => "code",

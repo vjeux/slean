@@ -14,7 +14,9 @@ use crate::code::{Code, FnId, name_of};
 use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::Name;
-use crate::types::{Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Terminal, VarId};
+use crate::types::{
+    Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, Param, Signature, Terminal, VarId,
+};
 
 /// A `JitEnv` with the declarations the passes over a module made or rewrote (such as the copies
 /// `<f>._slean_spec_0.<closure>`, spec 046 FR7) in front of `base`'s.
@@ -87,11 +89,18 @@ impl Env for OverlayEnv {
 }
 
 impl JitEnv for OverlayEnv {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.extra.get(f) {
             return Some(d.clone());
         }
-        self.base.decl(f)
+        self.base.body(f)
+    }
+
+    fn signature(&self, f: &Name) -> Option<Signature> {
+        if let Some(d) = self.extra.get(f) {
+            return Some(Signature::new(d.clone()));
+        }
+        self.base.signature(f)
     }
 
     fn jitted(&self, f: &Name) -> Option<usize> {

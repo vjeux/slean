@@ -5,6 +5,7 @@
 //! instructions followed by one terminal, so long bodies need no deep recursion.
 
 use crate::name::Name;
+use std::sync::Arc;
 
 /// Variable index (`VarId.idx`). Lean numbers variables from 1.
 pub type VarId = u32;
@@ -337,6 +338,61 @@ impl Decl {
         match self {
             Decl::Fdecl { ty, .. } | Decl::Extern { ty, .. } => ty,
         }
+    }
+}
+
+/// What code calling a declaration needs of it: a [`Decl`] has it, and so has a [`Signature`],
+/// which has nothing more.
+pub trait Callable {
+    fn name(&self) -> &Name;
+    fn params(&self) -> &[Param];
+    fn result_type(&self) -> &IrType;
+    /// An `extern`'s entries; `None` for a function with a body.
+    fn ext(&self) -> Option<&[ExternEntry]>;
+}
+
+impl Callable for Decl {
+    fn name(&self) -> &Name {
+        self.name()
+    }
+    fn params(&self) -> &[Param] {
+        self.params()
+    }
+    fn result_type(&self) -> &IrType {
+        self.result_type()
+    }
+    fn ext(&self) -> Option<&[ExternEntry]> {
+        match self {
+            Decl::Fdecl { .. } => None,
+            Decl::Extern { ext, .. } => Some(ext),
+        }
+    }
+}
+
+/// spec 015 FR7: a declaration without its body: what [`crate::jit::JitEnv::signature`] gives. No
+/// method reaches the body, which only [`crate::jit::JitEnv::body`] hands out, so that a pass
+/// cannot compile another module's code into an object that does not say so.
+#[derive(Clone)]
+pub struct Signature(Arc<Decl>);
+
+impl Signature {
+    pub fn new(d: Arc<Decl>) -> Signature {
+        Signature(d)
+    }
+}
+
+impl Callable for Signature {
+    fn name(&self) -> &Name {
+        self.0.name()
+    }
+    fn params(&self) -> &[Param] {
+        self.0.params()
+    }
+    fn result_type(&self) -> &IrType {
+        self.0.result_type()
+    }
+    fn ext(&self) -> Option<&[ExternEntry]> {
+        self.0.ext()
     }
 }
 

@@ -365,6 +365,8 @@ struct Attrs {
     exports: FxMap<Name, String>,
     /// Declarations marked `meta` (`Lean.metaExt`).
     meta: FxSet<Name>,
+    /// The `.olean` they were read from, when not a pack ([`FileEnv::files`]).
+    file: Option<(PathBuf, Option<FileId>)>,
 }
 
 impl Module {
@@ -481,10 +483,12 @@ impl Module {
 
     fn read_attrs(&self) -> Result<Attrs, String> {
         let opened;
+        let mut file = None;
         let o = match &self.olean {
             Olean::Missing => return Ok(Attrs::default()),
             Olean::Open(img) => img,
             Olean::Path(p) => {
+                file = Some((p.clone(), file_id(p)));
                 opened = Image::open_chain(&[p]).map_err(err(p))?;
                 &opened
             }
@@ -507,7 +511,9 @@ impl Module {
         };
         let m = &self.name;
         let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
-        Self::attrs_in(&Md::File(o, &omd))
+        let mut a = Self::attrs_in(&Md::File(o, &omd))?;
+        a.file = file;
+        Ok(a)
     }
 
     /// The attributes in the module data `md` (its `.olean`'s).
@@ -586,6 +592,8 @@ pub struct FileEnv {
     /// that each module looked it up again (compfiles' 121 parallel `:c.o` jobs opened each of
     /// their ten dependencies' packs 5,548 times, 139 s of the build's time).
     packs: FxMap<PathBuf, Arc<PackSrc>>,
+    /// The other files the modules' IR was read from ([`FileEnv::rebuilt`]).
+    files: Files,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -615,7 +623,7 @@ pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
 
 /// What identifies a file's contents between two opens: its device, inode, size and modification
 /// time; `None` for a path that is not a file (a region archive's part).
-pub(crate) fn file_id(path: &Path) -> Option<(u64, u64, u64, std::time::SystemTime)> {
+pub(crate) fn file_id(path: &Path) -> Option<FileId> {
     #[cfg(unix)]
     use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(path).ok()?;
@@ -626,19 +634,28 @@ pub(crate) fn file_id(path: &Path) -> Option<(u64, u64, u64, std::time::SystemTi
     Some((dev, ino, m.len(), m.modified().ok()?))
 }
 
+/// [`file_id`]'s answer.
+type FileId = (u64, u64, u64, std::time::SystemTime);
+
+/// Files and what each was ([`file_id`]).
+type Files = Vec<(PathBuf, Option<FileId>)>;
+
 /// The image of the files `paths` (a chain [`Image::open_chain`] opens), opened once for every
 /// environment of the process that holds it at the same time (spec 035 FR10: Lake links a
 /// package's executables at once, each shim opening `Lean`'s 2,600 IR files, 350 MB mapped and
 /// read once per executable), outside the lock of the images (spec 015 FR55). An image is kept
 /// while an environment holds it, and opened again once a file of it changed (a rebuilt module).
+/// What each file was just before goes to `files`.
 fn shared_image(
     paths: &[PathBuf],
+    files: &mut Files,
     open: impl FnOnce() -> Result<Image, String>,
 ) -> Result<Arc<Image>, String> {
-    type Id = Vec<Option<(u64, u64, u64, std::time::SystemTime)>>;
+    type Id = Vec<Option<FileId>>;
     static IMAGES: crate::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
         crate::open_cache::OpenCache::new(0);
     let id: Id = paths.iter().map(|p| file_id(p)).collect();
+    files.extend(paths.iter().cloned().zip(id.iter().copied()));
     // A part that is no file (read out of an archive) has no identity to check: not shared.
     if id.iter().any(Option::is_none) {
         return open().map(Arc::new);
@@ -647,10 +664,9 @@ fn shared_image(
 }
 
 /// [`open_ir`] through [`shared_image`].
-fn open_ir_shared(ir: &Path) -> Result<Arc<Image>, String> {
-    shared_image(&[ir.with_extension("ir.sig"), ir.to_path_buf()], || {
-        open_ir(ir)
-    })
+fn open_ir_shared(ir: &Path, files: &mut Files) -> Result<Arc<Image>, String> {
+    let paths = [ir.with_extension("ir.sig"), ir.to_path_buf()];
+    shared_image(&paths, files, || open_ir(ir))
 }
 
 /// The entries of extension `ext` of the module data in `img`.
@@ -761,7 +777,27 @@ impl FileEnv {
             reg: OnceLock::new(),
             me: OnceLock::new(),
             packs: FxMap::default(),
+            files: Vec::new(),
         }
+    }
+
+    /// spec 015 FR7: a file this environment read a module from (its IR, or its attributes) that
+    /// is another now: the module was built again since. The environment keeps what it read, which
+    /// is no longer what the module's hashes on disk are of.
+    pub fn rebuilt(&self) -> Option<&Path> {
+        let same_pack = |p: &Path, src: &PackSrc| {
+            PackSrc::open(p).is_ok_and(|now| now.content_id() == src.content_id())
+        };
+        let packs = self.packs.iter().map(|(p, src)| (p, same_pack(p, src)));
+        let attrs = self.mods.iter().filter_map(|m| {
+            let a = m.attrs.get()?.as_ref().ok()?;
+            a.file.as_ref()
+        });
+        let files = self.files.iter().chain(attrs);
+        packs
+            .chain(files.map(|(p, id)| (p, file_id(p) == *id)))
+            .find(|(_, same)| !same)
+            .map(|(p, _)| p.as_path())
     }
 
     /// Loads the IR of the module in `main` (an `.olean` of a non-module file, or a module's
@@ -880,9 +916,9 @@ impl FileEnv {
                 Some(p) => Olean::Path(p),
                 None => Olean::Missing,
             };
-            (open_ir_shared(&ir)?, olean)
+            (open_ir_shared(&ir, &mut self.files)?, olean)
         } else if let Some(p) = &olean {
-            let img = shared_image(std::slice::from_ref(p), || {
+            let img = shared_image(std::slice::from_ref(p), &mut self.files, || {
                 Image::open_chain(&[p]).map_err(err(p))
             })?;
             (img, Olean::Path(p.clone()))
@@ -1186,7 +1222,7 @@ impl FileEnv {
 }
 
 impl crate::jit::JitEnv for FileEnv {
-    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+    fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.decoded.read().unwrap().get(f) {
             return d.clone();
         }
@@ -1348,7 +1384,7 @@ mod tests {
         // included.
         let mut insts = 0;
         for n in env.module_infos().unwrap().last().unwrap().decls.iter() {
-            let Some(d) = crate::jit::JitEnv::decl(&env, n) else {
+            let Some(d) = crate::jit::JitEnv::body(&env, n) else {
                 continue;
             };
             let from_olean = env.facts(n).map(|f| (*f).clone());
@@ -1385,7 +1421,7 @@ mod tests {
         let holds_the_second = || {
             let search = [d.clone(), lib.clone()];
             let env = FileEnv::open_modules(std::slice::from_ref(&m), &search).unwrap();
-            crate::jit::JitEnv::decl(&env, &Name::from_dotted("Fin.add")).is_some()
+            crate::jit::JitEnv::body(&env, &Name::from_dotted("Fin.add")).is_some()
         };
         assert!(!holds_the_second());
         std::fs::create_dir_all(d.join("P")).unwrap();
@@ -1429,6 +1465,71 @@ mod tests {
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));
         assert!(weak.upgrade().is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 015 FR71: an environment tells that a module it read was built again since: its IR, or
+    /// the `.olean` it read the attributes from later, or the pack holding it, by the pack's
+    /// contents (Lake fills its records into a pack in place). The library's update took a module
+    /// it had read, built again while it ran, for current: old code under the new IR's hash.
+    #[test]
+    fn a_module_built_again_since_it_was_read_is_noticed() {
+        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+            return;
+        };
+        let init = sysroot.join("lib").join("lean").join("Init");
+        if !init.join("Prelude.ir").is_file() {
+            return;
+        }
+        let d = std::env::temp_dir().join(format!("slean-rebuilt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (files, pack) = (d.join("files"), d.join("pack"));
+        for dir in [&files, &pack] {
+            std::fs::create_dir_all(dir.join("Init")).unwrap();
+        }
+        for f in ["Prelude.ir", "Prelude.ir.sig", "Prelude.olean"] {
+            std::fs::copy(init.join(f), files.join("Init").join(f)).unwrap();
+        }
+        let prelude = Name::from_dotted("Init.Prelude");
+        let open = |dir: &PathBuf| {
+            FileEnv::open_modules(std::slice::from_ref(&prelude), std::slice::from_ref(dir))
+                .unwrap()
+        };
+        // Built again: another file in its place.
+        let replace = |f: &Path, bytes: &[u8]| {
+            let new = f.with_extension("new");
+            std::fs::write(&new, bytes).unwrap();
+            std::fs::rename(&new, f).unwrap();
+        };
+        let (ir, olean) = (
+            files.join("Init").join("Prelude.ir"),
+            files.join("Init").join("Prelude.olean"),
+        );
+        let env = open(&files);
+        assert_eq!(env.rebuilt(), None);
+        replace(&olean, &std::fs::read(&olean).unwrap());
+        assert_eq!(env.rebuilt(), None, "an `.olean` it has not read");
+        env.module_infos().unwrap();
+        assert_eq!(env.rebuilt(), None);
+        replace(&olean, &std::fs::read(&olean).unwrap());
+        assert_eq!(env.rebuilt(), Some(olean.as_path()));
+        let env = open(&files);
+        replace(&ir, &std::fs::read(&ir).unwrap());
+        assert_eq!(env.rebuilt(), Some(ir.as_path()));
+
+        let packed = |module: &str| {
+            let olean = init.join(format!("{module}.olean"));
+            let parts = Image::open_chain(&[&olean]).unwrap();
+            slean_pack::adapter::module_pack("Init.Prelude", &parts, None, vec![]).unwrap()
+        };
+        let held = pack.join("Init").join("Prelude.slean");
+        std::fs::write(&held, packed("Prelude")).unwrap();
+        let env = open(&pack);
+        assert_eq!(env.rebuilt(), None);
+        replace(&held, &packed("Prelude"));
+        assert_eq!(env.rebuilt(), None, "the same contents");
+        replace(&held, &packed("Core"));
+        assert_eq!(env.rebuilt(), Some(held.as_path()));
         let _ = std::fs::remove_dir_all(&d);
     }
 }
