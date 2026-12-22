@@ -1,10 +1,11 @@
 //! spec 035 FR10: how a program that Lean's compiler compiled links against slean's toolchain
 //! (Lake's `compileExe`, leanc, `slean build`'s executables). Lean's static linker flags, slean's
 //! on Linux, link it on Lean's `Init` and `Std` over slean's runtime (`libslean_rt_static.a`): a
-//! self-contained executable. A program whose objects import Lean or Lake (they call a module
-//! initializer `initialize_Lean…` or `initialize_Lake…` none of them defines, or `lean_initialize`)
-//! links against slean's `libleanshared` instead, which holds Lean, Lake and the process's one
-//! runtime. Lean's
+//! self-contained executable. A program that needs more of Lean links against slean's `libleanshared`
+//! instead, which holds Lean, Lake and the process's one runtime: one whose objects import Lean or Lake
+//! (they call a module initializer `initialize_Lean…` or `initialize_Lake…` none of them defines, or
+//! `lean_initialize`), one whose C, in an object or in a library, calls a function of Lean's modules by its
+//! symbol, and one with a library that is linked against `libleanshared` itself. Lean's
 //! compiler lets user code call compiled-only functions of Lean's modules (specializations, private
 //! helpers) that slean's Rust ports never define: those come from the program's shim, compiled from
 //! the toolchain's IR as a plugin's is (spec 015 FR18), which the executable needs beside it.
@@ -69,8 +70,41 @@ fn windows_library_symbols(lib_dir: &Path) -> Result<FxSet<String>, String> {
     Ok(all)
 }
 
+/// The names that the static flags' libraries, in the toolchain's `lib_dir`, define: those of their indexes,
+/// read once per process.
+fn static_symbols(lib_dir: &Path) -> Result<Arc<FxSet<String>>, String> {
+    static CACHE: Mutex<Option<FxMap<PathBuf, Arc<FxSet<String>>>>> = Mutex::new(None);
+    let mut kept = CACHE.lock().unwrap();
+    let kept = kept.get_or_insert_with(FxMap::default);
+    if let Some(s) = kept.get(lib_dir) {
+        return Ok(s.clone());
+    }
+    let mut all = FxSet::default();
+    for flag in STATIC_LIBS {
+        let path = lib_dir.join(format!("lib{}.a", flag.trim_start_matches("-l")));
+        let why = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
+        let file = std::fs::File::open(&path).map_err(|e| why(&e))?;
+        let cache = object::read::ReadCache::new(file);
+        let archive = object::read::archive::ArchiveFile::parse(&cache).map_err(|e| why(&e))?;
+        let index = archive.symbols().map_err(|e| why(&e))?;
+        for s in index.ok_or_else(|| why(&"no index"))? {
+            let s = s.map_err(|e| why(&e))?;
+            let name = String::from_utf8_lossy(s.name());
+            // (a Mach-O file's names carry a leading underscore)
+            let name = match cfg!(target_vendor = "apple") {
+                true => name.strip_prefix('_').unwrap_or(&name),
+                false => &name,
+            };
+            all.insert(name.to_string());
+        }
+    }
+    let all = Arc::new(all);
+    kept.insert(lib_dir.to_path_buf(), all.clone());
+    Ok(all)
+}
+
 /// The arguments of a link (`args`, the C compiler driver's) as slean's toolchain runs it: as they
-/// are, unless they carry slean's static flags and the program imports Lean or Lake; then on
+/// are, unless they carry slean's static flags and the program needs what the libraries they name lack; then on
 /// `libleanshared` (found with the `-L` that names the toolchain's `lib/lean`, which the executable
 /// keeps as its run path), with the program's shim beside the output when it calls functions the
 /// library lacks. An executable linked against `libleanshared` by its own flags (`leanc
@@ -89,36 +123,52 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
     if !shared.is_file() {
         return Ok(args.to_vec());
     }
-    let inputs = inputs(args);
-    let (undefined, defined, own) = object_symbols(&inputs)?;
+    let Symbols {
+        undefined,
+        asked,
+        defined,
+        taken,
+        own,
+        on_lean,
+        ..
+    } = symbols(&link_inputs(args, &lib_dir))?;
     if let Some(s) = OWN_WEAK.iter().find(|s| own.contains(**s)) {
         return Err(format!(
             "multiple definition of `{s}': the program's, and that of slean"
         ));
     }
-    let needed: Vec<String> = undefined
-        .iter()
-        .filter(|s| !defined.contains(*s))
-        .cloned()
-        .collect();
+    let mut needed: Vec<String> = undefined.difference(&defined).cloned().collect();
     let lib: Arc<FxSet<String>> = if cfg!(windows) {
         Arc::new(windows_library_symbols(&lib_dir)?)
     } else {
         library_symbols(&shared)?
     };
-    // The program imports Lean or Lake: it initializes one of their modules (umbrella modules
-    // such as `Lake.All` included, whose initializers only the shim has) or Lean's runtime
-    // with Lean (`lean_initialize`, which Lean's compiler emits for a program using Lean).
-    let imports_lean = needed.iter().any(|s| {
-        s.starts_with("initialize_Lean")
-            || s.starts_with("initialize_Lake")
-            || s == "lean_initialize"
-    });
-    if static_flags && !imports_lean {
-        return Ok(args.to_vec());
+    // The toolchain's IR: its `lib/lean`'s module files, or a release's package pack holding
+    // them, read module by module (spec 015 FR34, spec 017 FR56).
+    let search = std::slice::from_ref(&lib_dir);
+    if static_flags && !on_lean {
+        // A program that needs nothing of Lean's beyond the static libraries links as it is. (One that imports
+        // Lean needs `lean_initialize` and the initializers of its modules. A function that C calls by its symbol
+        // is looked for in all of Lean's modules: nothing says which one it's of.)
+        let there = static_symbols(&lib_dir)?;
+        let of_lean =
+            |s: &&String| (["l_", "lean_", "initialize_"].iter()).any(|p| s.starts_with(p));
+        let beyond = needed.iter().chain(asked.difference(&defined));
+        let beyond = beyond.filter(|s| of_lean(s) && !there.contains(*s));
+        let beyond: BTreeSet<String> = beyond.cloned().collect();
+        if !beyond.iter().any(|s| lib.contains(s))
+            && crate::jit::shim::of_leans(&beyond, search)?.is_empty()
+        {
+            return Ok(args.to_vec());
+        }
     }
-    let modules =
-        crate::jit::shim::defined_twice(&needed, defined.iter(), std::slice::from_ref(&lib_dir))?;
+    // (a library may ask for other libraries' functions too, which the loader finds)
+    let asked = asked.difference(&defined).filter(|s| !lib.contains(*s));
+    needed.extend(crate::jit::shim::of_leans(
+        &asked.cloned().collect(),
+        search,
+    )?);
+    let modules = crate::jit::shim::defined_twice(&needed, taken.iter(), search)?;
     let modules = modules
         .into_iter()
         .map(|(s, m)| (s, format!("{m}, which it imports")));
@@ -169,9 +219,6 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             _ => PathBuf::from("."),
         };
         let what = exe.display().to_string();
-        // The toolchain's IR: its `lib/lean`'s module files, or a release's package pack holding
-        // them, read module by module (spec 015 FR34, spec 017 FR56).
-        let search: Vec<PathBuf> = vec![lib_dir.clone()];
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {
             shared_link_flags(&lib_dir.display().to_string(), true)
@@ -179,7 +226,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             vec![]
         };
         let built = crate::jit::shim::in_cache(|cache, key| {
-            crate::jit::shim::build_exe_shim(&needed, &what, &search, cache, &has, key, &link)
+            crate::jit::shim::build_exe_shim(&needed, &what, search, cache, &has, key, &link)
         })?;
         if let Some((shim, name)) = built {
             let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
@@ -200,7 +247,9 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
                         .to_string(),
                 );
             } else {
+                // (compilers of some systems leave out a library that only another library asks for)
                 out.extend([
+                    "-Wl,--no-as-needed".to_string(),
                     "-L".to_string(),
                     exe_dir.display().to_string(),
                     format!("-l:{file}"),
@@ -371,22 +420,288 @@ pub fn plan_leanc(cc: &str, args: &[String]) -> Result<Vec<String>, String> {
     plan(&linked)
 }
 
-/// The toolchain's `lib/lean` among the `-L` directories of `args` (`-L dir` or `-Ldir`).
-fn lean_lib_dir(args: &[String]) -> Option<PathBuf> {
+/// The values that `args` give the option `option` (`-L dir` or `-Ldir`).
+fn values<'a>(args: &'a [String], option: &'a str) -> impl Iterator<Item = &'a str> {
     let mut it = args.iter();
-    while let Some(a) = it.next() {
-        let dir = if a == "-L" {
-            it.next().map(String::as_str)
-        } else {
-            a.strip_prefix("-L")
+    std::iter::from_fn(move || {
+        loop {
+            match it.next()?.strip_prefix(option) {
+                Some("") => return it.next().map(String::as_str),
+                Some(value) => return Some(value),
+                None => {}
+            }
+        }
+    })
+}
+
+/// The toolchain's `lib/lean` among the `-L` directories of `args`.
+fn lean_lib_dir(args: &[String]) -> Option<PathBuf> {
+    let dir = values(args, "-L").map(Path::new);
+    dir.into_iter()
+        .find(|d| d.ends_with("lib/lean"))
+        .map(Path::to_path_buf)
+}
+
+/// One file a link is given, in its place among the others.
+#[derive(Clone)]
+struct Input {
+    path: PathBuf,
+    /// Named by its file, rather than by `-l`.
+    named: bool,
+    /// Every member of it goes into the program, if it's an archive.
+    whole: bool,
+}
+
+/// A link's files in order, and the symbols it needs before any of them (the C start files' `main`, and
+/// those that `-u` and `-e` name, with `--undefined-glob`'s patterns).
+#[derive(Default)]
+struct Link {
+    inputs: Vec<Input>,
+    forced: BTreeSet<String>,
+    patterns: Vec<String>,
+}
+
+struct Parser<'a> {
+    dirs: Vec<PathBuf>,
+    lib_dir: &'a Path,
+    link: Link,
+    whole: bool,
+    static_only: bool,
+    startfiles: bool,
+}
+
+impl Parser<'_> {
+    fn add(&mut self, path: PathBuf, named: bool, whole: bool) {
+        self.link.inputs.push(Input { path, named, whole });
+    }
+
+    /// The library `-l` names, looked for in the `-L` directories, but for the toolchain's own: in each
+    /// directory the linker takes the shared one first, unless `-Bstatic` is in force. (The system's
+    /// libraries are in no such directory. On Windows `-l` names import libraries, whose own link says
+    /// where each function comes from; they aren't read.)
+    fn library(&mut self, name: &str) {
+        if cfg!(windows) {
+            return;
+        }
+        let files = match name.strip_prefix(':') {
+            Some(file) => vec![file.to_string()],
+            None if self.static_only => vec![format!("lib{name}.a")],
+            None => vec![
+                format!("lib{name}{}", std::env::consts::DLL_SUFFIX),
+                format!("lib{name}.a"),
+            ],
         };
-        if let Some(d) = dir.map(Path::new)
-            && d.ends_with("lib/lean")
-        {
-            return Some(d.to_path_buf());
+        let found = self
+            .dirs
+            .iter()
+            .flat_map(|d| files.iter().map(move |f| d.join(f)))
+            .find(|p| p.is_file() && p.parent() != Some(self.lib_dir));
+        if let Some(path) = found {
+            self.add(path, false, self.whole);
         }
     }
-    None
+
+    /// Linker options, as `-Wl,` gives them (one of them may take the next as its value).
+    fn linker(&mut self, parts: &[&str]) {
+        let mut i = 0;
+        while i < parts.len() {
+            let a = parts[i];
+            i += 1;
+            let mut value = || {
+                let v = parts.get(i).copied();
+                i += usize::from(v.is_some());
+                v
+            };
+            match a {
+                "--whole-archive" | "-whole-archive" | "-all_load" => self.whole = true,
+                "--no-whole-archive" | "-no-whole-archive" | "-noall_load" => self.whole = false,
+                // A group changes nothing here: the toolchain's linker keeps every archive it has
+                // seen and pulls a member in whenever something later needs it (see `symbols`).
+                "--start-group" | "-(" | "--end-group" | "-)" => {}
+                "-Bstatic" => self.static_only = true,
+                "-Bdynamic" | "-Bshared" => self.static_only = false,
+                "-u" | "-undefined" | "--undefined" | "-e" | "-entry" | "--entry" => {
+                    self.link.forced.extend(value().map(str::to_string));
+                }
+                "-undefined-glob" | "--undefined-glob" => {
+                    self.link.patterns.extend(value().map(str::to_string));
+                }
+                "-force_load" => {
+                    if let Some(path) = value().map(Path::new).filter(|p| p.is_file()) {
+                        self.add(path.to_path_buf(), true, true);
+                    }
+                }
+                "-l" | "-library" | "--library" => {
+                    if let Some(name) = value() {
+                        self.library(name);
+                    }
+                }
+                _ => {
+                    // A symbol glued to `-u` or `-e`. The linker takes its long options with one
+                    // dash too, and those aren't symbols: a C symbol has no `-` in it, and the
+                    // ones without a dash of their own are named above, but for `-unique`.
+                    let short = |option: &str| {
+                        (!a.starts_with("--"))
+                            .then(|| a.strip_prefix(option))
+                            .flatten()
+                            .filter(|v| !v.is_empty() && !v.contains('-') && *v != "nique")
+                    };
+                    let long = |options: &[&str]| {
+                        options
+                            .iter()
+                            .find_map(|o| a.strip_prefix(o)?.strip_prefix('='))
+                    };
+                    if let Some(v) = long(&["-undefined-glob", "--undefined-glob"]) {
+                        self.link.patterns.push(v.to_string());
+                    } else if let Some(v) =
+                        long(&["-undefined", "--undefined", "-entry", "--entry"])
+                            .or_else(|| short("-u"))
+                            .or_else(|| short("-e"))
+                    {
+                        self.link.forced.insert(v.to_string());
+                    } else if let Some(name) = long(&["-library", "--library"]).or_else(|| {
+                        // (`-lto` and its kin are the linker's, not libraries)
+                        a.strip_prefix("-l")
+                            .filter(|v| !v.is_empty() && !a.starts_with("--"))
+                            .filter(|_| {
+                                !["-lto", "-library-path", "-load-pass-plugin"]
+                                    .iter()
+                                    .any(|o| {
+                                        a == *o
+                                            || a.starts_with(&format!("{o}="))
+                                            || a.starts_with(&format!("{o}-"))
+                                    })
+                            })
+                    }) {
+                        self.library(name);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether a linker option takes the next argument as its value.
+fn takes_value(option: &str) -> bool {
+    matches!(
+        option,
+        "-u" | "-undefined"
+            | "--undefined"
+            | "-undefined-glob"
+            | "--undefined-glob"
+            | "-e"
+            | "-entry"
+            | "--entry"
+            | "-force_load"
+            | "-l"
+            | "-library"
+            | "--library"
+    )
+}
+
+/// The directories `-L` names, wherever they stand (the linker searches them for a `-l` that came
+/// before them too), in the driver's form and in `-Wl,`'s and `-Xlinker`'s.
+fn lib_dirs(args: &[String]) -> Vec<PathBuf> {
+    let mut tokens: Vec<&str> = Vec::new();
+    for a in args {
+        match a.strip_prefix("-Wl,") {
+            Some(parts) => tokens.extend(parts.split(',')),
+            None => tokens.push(a),
+        }
+    }
+    let mut dirs = Vec::new();
+    let mut it = tokens.into_iter().peekable();
+    while let Some(a) = it.next() {
+        let a = if a == "-Xlinker" {
+            match it.next() {
+                Some(a) => a,
+                None => break,
+            }
+        } else {
+            a
+        };
+        match a.strip_prefix("-L") {
+            Some("") => {
+                let next = if it.peek() == Some(&"-Xlinker") {
+                    it.next();
+                    it.next()
+                } else {
+                    it.next()
+                };
+                dirs.extend(next.map(PathBuf::from));
+            }
+            Some(dir) => dirs.push(PathBuf::from(dir)),
+            None => {}
+        }
+    }
+    dirs
+}
+
+/// The files `args` gives a link, in order: object files, archives and shared libraries named as arguments
+/// or by `-l`, with what `--whole-archive`, `-force_load`, `-all_load` and `-Bstatic` say of
+/// each, in the driver's forms and in `-Wl,`'s and `-Xlinker`'s.
+fn link_inputs(args: &[String], lib_dir: &Path) -> Link {
+    let mut p = Parser {
+        dirs: lib_dirs(args),
+        lib_dir,
+        link: Link::default(),
+        whole: false,
+        static_only: false,
+        startfiles: true,
+    };
+    let mut i = 0;
+    while i < args.len() {
+        let a = args[i].as_str();
+        i += 1;
+        if a == "-Xlinker" {
+            let Some(option) = args.get(i).map(String::as_str) else {
+                break;
+            };
+            i += 1;
+            let mut parts = vec![option];
+            if takes_value(option) {
+                if args.get(i).is_some_and(|a| a == "-Xlinker") {
+                    i += 1;
+                }
+                if let Some(value) = args.get(i) {
+                    parts.push(value);
+                    i += 1;
+                }
+            }
+            p.linker(&parts);
+        } else if let Some(parts) = a.strip_prefix("-Wl,") {
+            p.linker(&parts.split(',').collect::<Vec<_>>());
+        } else if a == "-force_load" || a == "-u" || a == "-e" || takes_value(a) {
+            let parts: Vec<&str> = [Some(a), args.get(i).map(String::as_str)]
+                .into_iter()
+                .flatten()
+                .collect();
+            i += 1;
+            p.linker(&parts);
+        } else if WITH_VALUE.contains(&a) {
+            i += 1;
+        } else if a == "-static" {
+            p.static_only = true;
+        } else if a == "-nostartfiles" || a == "-nostdlib" || a == "-nodefaultlibs" {
+            p.startfiles = a == "-nodefaultlibs";
+        } else if a.starts_with('-') && a != "-" {
+            // (the driver's own forms of the linker's options, and `-l`)
+            p.linker(&[a]);
+        } else if !a.starts_with('@') && Path::new(a).is_file() {
+            p.add(PathBuf::from(a), true, p.whole);
+        }
+    }
+    if p.startfiles {
+        p.link.forced.insert("main".to_string());
+    }
+    p.link
+}
+
+/// Whether the shared library `path` is linked against one of Lean's.
+fn linked_on_lean(path: &Path) -> bool {
+    let needs = loads(path).0;
+    let leans = crate::jit::shim::LEAN_SONAMES;
+    needs.iter().any(|l| leans.contains(&l.as_str()))
 }
 
 /// The output `-o` names.
@@ -416,91 +731,285 @@ const WITH_VALUE: &[&str] = &[
     "--target",
 ];
 
-/// The input files of `args`: object files, archives and shared libraries named as arguments.
-fn inputs(args: &[String]) -> Vec<PathBuf> {
-    let mut v = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if WITH_VALUE.contains(&a.as_str()) {
-            it.next();
-            continue;
-        }
-        if a.starts_with('-') || a.starts_with('@') {
-            continue;
-        }
-        let p = Path::new(a);
-        if p.is_file() {
-            v.push(p.to_path_buf());
-        }
-    }
-    v
+/// The global symbols of one object file, archive member or shared library.
+#[derive(Default)]
+struct Unit {
+    /// What it needs, but for a weak reference, which neither pulls an archive member in nor needs an answer.
+    undefined: BTreeSet<String>,
+    /// What it defines, weak and common definitions included: either satisfies a need, and an archive member
+    /// with one is pulled in for it.
+    defined: BTreeSet<String>,
+    /// Those of its definitions that aren't weak.
+    strong: BTreeSet<String>,
 }
 
-/// The global symbols the inputs need (undefined) and define, by name: object files' and archive
-/// members' symbol tables, shared libraries' dynamic ones (definitions only); and those of them that
-/// the object files define, which are in the program whatever it uses.
-fn object_symbols(
-    inputs: &[PathBuf],
-) -> Result<(BTreeSet<String>, FxSet<String>, BTreeSet<String>), String> {
+/// What a file of a link holds.
+enum Loaded {
+    Object(Unit),
+    /// A shared library, and whether it's linked against one of Lean's.
+    Shared(Unit, bool),
+    Archive(Vec<Unit>),
+    /// A script of the linker's, which is left to it.
+    Ignored,
+}
+
+/// The global symbols of the files that go into a program, by name.
+#[derive(Default)]
+struct Symbols {
+    /// What its object files and the archive members in it need.
+    undefined: BTreeSet<String>,
+    /// What its shared libraries need.
+    asked: BTreeSet<String>,
+    /// What all of them define.
+    defined: BTreeSet<String>,
+    /// What the object files and archive members that are named by their files define.
+    taken: BTreeSet<String>,
+    /// What the object files define, which are in the program whatever it uses.
+    own: BTreeSet<String>,
+    /// Whether one of the shared libraries is linked against Lean's.
+    on_lean: bool,
+    /// What nothing in the program yet defines, which is what an archive is searched for.
+    unresolved: BTreeSet<String>,
+}
+
+impl Symbols {
+    fn add(&mut self, unit: &Unit, shared: bool, archived: bool, named: bool) {
+        for d in &unit.defined {
+            self.defined.insert(d.clone());
+            self.unresolved.remove(d);
+        }
+        if !shared && named {
+            self.taken.extend(unit.defined.iter().cloned());
+        }
+        if !shared && !archived {
+            self.own.extend(unit.strong.iter().cloned());
+        }
+        let needs = if shared {
+            &mut self.asked
+        } else {
+            &mut self.undefined
+        };
+        needs.extend(unit.undefined.iter().cloned());
+        self.unresolved.extend(
+            unit.undefined
+                .iter()
+                .filter(|s| !self.defined.contains(*s))
+                .cloned(),
+        );
+    }
+}
+
+/// The symbols of one object file or shared library, and whether it's a shared library.
+fn unit(data: &[u8], file: &Path) -> Result<(Unit, bool), String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    use object::read::archive::ArchiveFile;
-    let mut undefined = BTreeSet::new();
-    let mut defined = FxSet::default();
-    let mut own = BTreeSet::new();
-    let mut add = |data: &[u8], file: &Path, archived: bool| -> Result<(), String> {
-        let f = cranelift_object::object::File::parse(data)
-            .map_err(|e| format!("{}: {e}", file.display()))?;
-        // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
-        // exports), and its names carry a leading underscore (spec 035 FR7).
-        let macho = f.format() == BinaryFormat::MachO;
-        let shared = matches!(f.kind(), cranelift_object::object::ObjectKind::Dynamic);
-        let syms: Vec<_> = if shared && !macho {
-            f.dynamic_symbols().collect()
-        } else {
-            f.symbols().collect()
+    let f = cranelift_object::object::File::parse(data)
+        .map_err(|e| format!("{}: {e}", file.display()))?;
+    // A Mach-O file has no table of dynamic symbols (its symbol table holds its imports and
+    // exports), and its names carry a leading underscore (spec 035 FR7).
+    let macho = f.format() == BinaryFormat::MachO;
+    let shared = matches!(f.kind(), cranelift_object::object::ObjectKind::Dynamic);
+    let syms: Vec<_> = if shared && !macho {
+        f.dynamic_symbols().collect()
+    } else {
+        f.symbols().collect()
+    };
+    let mut unit = Unit::default();
+    for s in syms {
+        if !s.is_global() {
+            continue;
+        }
+        let Ok(name) = s.name() else { continue };
+        let name = match name.strip_prefix('_') {
+            Some(c) if macho => c,
+            _ => name,
         };
-        for s in syms {
-            if !s.is_global() {
-                continue;
+        if s.is_undefined() {
+            if !s.is_weak() {
+                unit.undefined.insert(name.to_string());
             }
-            let Ok(name) = s.name() else { continue };
-            let name = match name.strip_prefix('_') {
-                Some(c) if macho => c,
-                _ => name,
-            };
-            if s.is_undefined() {
-                if !shared {
-                    undefined.insert(name.to_string());
-                }
-            } else {
-                if !shared && !archived && !s.is_weak() {
-                    own.insert(name.to_string());
-                }
-                defined.insert(name.to_string());
+        } else {
+            unit.defined.insert(name.to_string());
+            if !s.is_weak() {
+                unit.strong.insert(name.to_string());
             }
         }
-        Ok(())
+    }
+    Ok((unit, shared))
+}
+
+/// What the file `input` holds.
+fn load(input: &Input) -> Result<Loaded, String> {
+    use object::read::archive::ArchiveFile;
+    let p = &input.path;
+    // (mapped, not read: a library of hundreds of megabytes has a small table of symbols)
+    let Some(data) = slean_olean::archive::map_readonly(p) else {
+        return match input.named {
+            true => Err(format!("{}: cannot be mapped", p.display())),
+            false => Ok(Loaded::Ignored),
+        };
     };
-    for p in inputs {
-        let data = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
-        match ArchiveFile::parse(&*data) {
-            Ok(archive) => {
-                for m in archive.members() {
-                    let m = m.map_err(|e| format!("{}: {e}", p.display()))?;
-                    let bytes = m
-                        .data(&*data)
-                        .map_err(|e| format!("{}: {e}", p.display()))?;
-                    // An archive's index and string table are members without an object.
-                    if cranelift_object::object::File::parse(bytes).is_ok() {
-                        add(bytes, p, true)?;
+    if let Ok(archive) = ArchiveFile::parse(&*data) {
+        let mut members = Vec::new();
+        for m in archive.members() {
+            let m = m.map_err(|e| format!("{}: {e}", p.display()))?;
+            // A thin archive names its members instead of holding them, by paths from its own directory.
+            let held;
+            let bytes = if m.is_thin() {
+                let name = Path::new(&*String::from_utf8_lossy(m.name())).to_path_buf();
+                let path = match name.is_absolute() {
+                    true => name,
+                    false => p.parent().unwrap_or(Path::new("")).join(name),
+                };
+                held = slean_olean::archive::map_readonly(&path)
+                    .ok_or_else(|| format!("{}: cannot be mapped", path.display()))?;
+                &*held
+            } else {
+                m.data(&*data)
+                    .map_err(|e| format!("{}: {e}", p.display()))?
+            };
+            // An archive's index and string table are members without an object.
+            if cranelift_object::object::File::parse(bytes).is_ok() {
+                members.push(unit(bytes, p)?.0);
+            }
+        }
+        return Ok(Loaded::Archive(members));
+    }
+    match unit(&data, p) {
+        Ok((unit, true)) => Ok(Loaded::Shared(unit, linked_on_lean(p))),
+        Ok((unit, false)) => Ok(Loaded::Object(unit)),
+        Err(why) if input.named => Err(why),
+        Err(_) => Ok(Loaded::Ignored),
+    }
+}
+
+/// Whether `name` fits a `--undefined-glob` pattern (`*` and `?`, as the linker reads them).
+fn fits(pattern: &str, name: &str) -> bool {
+    let (mut p, mut n) = (pattern.as_bytes(), name.as_bytes());
+    let (mut star, mut back) = (None, 0usize);
+    while !n.is_empty() {
+        match p.first() {
+            Some(b'*') => {
+                p = &p[1..];
+                star = Some(p);
+                back = n.len();
+            }
+            Some(b'?') => {
+                p = &p[1..];
+                n = &n[1..];
+            }
+            Some(c) if *c == n[0] => {
+                p = &p[1..];
+                n = &n[1..];
+            }
+            _ => match star {
+                Some(rest) if back > 0 => {
+                    p = rest;
+                    back -= 1;
+                    n = &name.as_bytes()[name.len() - back..];
+                }
+                _ => return false,
+            },
+        }
+    }
+    p.iter().all(|c| *c == b'*')
+}
+
+/// The archive members that go into the program now: `lazy` holds, for each name, the members of
+/// the archives seen so far that define it, in the order the link gave them. The earliest member
+/// defining something nothing in the program yet defines goes in first, again and again, since a
+/// member's own needs may be another archive's.
+fn pull(
+    all: &mut Symbols,
+    link: &Link,
+    loaded: &[Loaded],
+    selected: &mut [Vec<bool>],
+    lazy: &FxMap<String, Vec<(usize, usize)>>,
+) {
+    loop {
+        // (a pattern asks for every name it fits that nothing yet defines)
+        let patterned: Vec<&(usize, usize)> = match link.patterns.is_empty() {
+            true => Vec::new(),
+            false => lazy
+                .iter()
+                .filter(|(name, _)| {
+                    !all.defined.contains(*name) && link.patterns.iter().any(|p| fits(p, name))
+                })
+                .flat_map(|(_, members)| members)
+                .collect(),
+        };
+        let next = all
+            .unresolved
+            .iter()
+            .filter_map(|s| lazy.get(s))
+            .flatten()
+            .chain(patterned)
+            .copied()
+            .filter(|&(i, m)| !selected[i][m])
+            .min();
+        let Some((i, m)) = next else { return };
+        selected[i][m] = true;
+        let Loaded::Archive(members) = &loaded[i] else {
+            unreachable!("only an archive's members are lazy")
+        };
+        all.add(&members[m], false, true, link.inputs[i].named);
+    }
+}
+
+/// spec 035 FR10: the symbols of what the linker puts into a program. An archive contributes only the members it
+/// pulls in, so a member that nothing needs — a module of a dependency that the program doesn't use, calling
+/// Lean's functions — doesn't send the program to `libleanshared`; `--whole-archive` and `-force_load` put in
+/// every member.
+///
+/// The files count in order, as the toolchain's own linker has them (`ld.lld`, which Lake runs directly on
+/// Linux and clang runs elsewhere; stock Lean's toolchain bundles the same one). It keeps every archive it has
+/// seen and pulls a member in whenever something later needs what it defines, so an archive before the object
+/// that needs it still links, and a group changes nothing. What order does decide is who answers a name first:
+/// a shared library that defines it before the archive is asked keeps the member out, and one that comes after
+/// doesn't. A shared library counts whether the program uses it or not, `--as-needed` included — `ld.lld`
+/// still pulls in what its undefined symbols need, and errors on one of them that nothing answers — and its
+/// needs pull archive members in as an object's do. (A host linker that searches an archive once, where it
+/// stands, refuses the links this reads more of, rather than making a different program of them.)
+fn symbols(link: &Link) -> Result<Symbols, String> {
+    let loaded: Vec<Loaded> = link.inputs.iter().map(load).collect::<Result<_, _>>()?;
+    let mut selected: Vec<Vec<bool>> = loaded
+        .iter()
+        .map(|l| match l {
+            Loaded::Archive(members) => vec![false; members.len()],
+            _ => Vec::new(),
+        })
+        .collect();
+    let mut all = Symbols {
+        undefined: link.forced.clone(),
+        unresolved: link.forced.clone(),
+        ..Symbols::default()
+    };
+    let mut lazy: FxMap<String, Vec<(usize, usize)>> = FxMap::default();
+    for (i, file) in loaded.iter().enumerate() {
+        match file {
+            Loaded::Object(unit) => all.add(unit, false, false, link.inputs[i].named),
+            Loaded::Shared(unit, on_lean) => {
+                all.on_lean |= *on_lean;
+                all.add(unit, true, false, link.inputs[i].named);
+            }
+            Loaded::Archive(members) if link.inputs[i].whole => {
+                for (m, member) in members.iter().enumerate() {
+                    selected[i][m] = true;
+                    all.add(member, false, true, link.inputs[i].named);
+                }
+            }
+            Loaded::Archive(members) => {
+                for (m, member) in members.iter().enumerate() {
+                    for name in &member.defined {
+                        lazy.entry(name.clone()).or_default().push((i, m));
                     }
                 }
             }
-            Err(_) => add(&data, p, false)?,
+            Loaded::Ignored => {}
         }
+        pull(&mut all, link, &loaded, &mut selected, &lazy);
     }
-    Ok((undefined, defined, own))
+    Ok(all)
 }
 
 /// The symbols the shared library `path` defines and exports, read once per process (Lake links
@@ -628,6 +1137,39 @@ mod tests {
         std::fs::write(path, o.write().unwrap()).unwrap();
     }
 
+    /// An archive of the object files `members`, in that order.
+    fn archive(path: &Path, members: &[&Path]) {
+        let mut out = b"!<arch>\n".to_vec();
+        for (i, member) in members.iter().enumerate() {
+            let data = std::fs::read(member).unwrap();
+            out.extend(
+                format!(
+                    "{:<16}{:<12}{:<6}{:<6}{:<8}{:<10}`\n",
+                    format!("m{i}.o/"),
+                    0,
+                    0,
+                    0,
+                    "100644",
+                    data.len()
+                )
+                .bytes(),
+            );
+            out.extend(&data);
+            if data.len() % 2 == 1 {
+                out.push(b'\n');
+            }
+        }
+        std::fs::write(path, out).unwrap();
+    }
+
+    fn paths(link: &Link) -> Vec<PathBuf> {
+        link.inputs.iter().map(|i| i.path.clone()).collect()
+    }
+
+    fn linked(args: &[&str]) -> Symbols {
+        symbols(&link_inputs(&strs(args), Path::new("/t/lib/lean"))).unwrap()
+    }
+
     /// spec 035 FR10: an object's needs are what it calls and defines nowhere; inputs are the
     /// arguments that name files, not the values of options (`-o`, `-L`).
     #[test]
@@ -658,12 +1200,13 @@ mod tests {
             d.display().to_string(),
         ];
         // `helper` follows `-o`: the output, not an input.
-        assert_eq!(inputs(&args), vec![main.clone()]);
-        let both = vec![main.clone(), helper.clone()];
-        let (undefined, defined, own) = object_symbols(&both).unwrap();
-        let needed: Vec<&String> = undefined.iter().filter(|s| !defined.contains(*s)).collect();
         assert_eq!(
-            needed,
+            paths(&link_inputs(&args, Path::new("/t/lib/lean"))),
+            [main.clone()]
+        );
+        let all = linked(&[&main.display().to_string(), &helper.display().to_string()]);
+        assert_eq!(
+            all.undefined.difference(&all.defined).collect::<Vec<_>>(),
             vec![
                 "initialize_Init",
                 "initialize_Lean_Elab_Frontend",
@@ -671,7 +1214,211 @@ mod tests {
             ]
         );
         let names = ["initialize_Helper", "initialize_Main", "l_Helper_f", "main"];
-        assert_eq!(own.iter().collect::<Vec<_>>(), names);
+        assert_eq!(all.own.iter().collect::<Vec<_>>(), names);
+        // One that `-l` names is looked for in the `-L` directories; a script of the linker's is left to it.
+        std::fs::write(d.join("libscript.a"), "INPUT(-lhelper)").unwrap();
+        std::fs::copy(&helper, d.join("libhelper.a")).unwrap();
+        let dir = d.display().to_string();
+        let named = strs(&[
+            &main.display().to_string(),
+            "-L",
+            &dir,
+            "-lhelper",
+            "-l",
+            "script",
+            "-lnowhere",
+            "-lm",
+        ]);
+        let found = link_inputs(&named, Path::new("/t/lib/lean"));
+        if cfg!(not(windows)) {
+            assert_eq!(
+                paths(&found),
+                [main.clone(), d.join("libhelper.a"), d.join("libscript.a")]
+            );
+            assert_eq!(paths(&link_inputs(&named, &d)), [main.clone()]);
+        }
+        let all = symbols(&found).unwrap();
+        assert_eq!(all.defined.contains("l_Helper_f"), cfg!(not(windows)));
+        assert!(!all.taken.contains("l_Helper_f"));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 035 FR10: an archive gives a program only the members that something in it needs, found again and
+    /// again within the archive; a member that nothing needs, calling Lean's functions, is none of the program's.
+    /// A whole archive, `-u` and a shared library's needs pull in what they should. The order is the
+    /// toolchain's linker's, measured on its `ld.lld`: an archive before what needs it still gives
+    /// its members, a group changes nothing, and a shared library defining a name first keeps the
+    /// archive's member out.
+    #[test]
+    fn an_archive_gives_only_the_members_a_program_needs() {
+        let d = std::env::temp_dir().join(format!("slean-exe-archive-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let f = |n: &str| d.join(n);
+        object(&f("main.o"), &["main"], &["used"]);
+        object(&f("used.o"), &["used"], &["helper"]);
+        object(&f("helper.o"), &["helper"], &[]);
+        object(&f("unused.o"), &["unused"], &["l_Lean_Json_isNull"]);
+        archive(
+            &f("libcontrol.a"),
+            &[&f("unused.o"), &f("helper.o"), &f("used.o")],
+        );
+        let (main, control, dir) = (
+            f("main.o").display().to_string(),
+            f("libcontrol.a").display().to_string(),
+            d.display().to_string(),
+        );
+        let wl = format!("-Wl,-L{dir}");
+        let mut cases = vec![vec![main.as_str(), control.as_str()]];
+        if cfg!(not(windows)) {
+            // `-l`, with `-L` before it, after it, and inside `-Wl,`
+            cases.push(vec![main.as_str(), "-L", dir.as_str(), "-lcontrol"]);
+            cases.push(vec![main.as_str(), "-lcontrol", "-L", dir.as_str()]);
+            cases.push(vec![main.as_str(), wl.as_str(), "-lcontrol"]);
+        }
+        for args in cases {
+            let all = linked(&args);
+            assert!(
+                all.defined.contains("used") && all.defined.contains("helper"),
+                "{args:?}"
+            );
+            assert!(!all.defined.contains("unused"), "{args:?}");
+            assert!(!all.undefined.contains("l_Lean_Json_isNull"), "{args:?}");
+        }
+        // The linker's long options with one dash, which aren't symbols glued to `-u` or `-e`:
+        // `-undefined` and `-entry` name one, and the others name none.
+        for args in [
+            vec![main.as_str(), "-Wl,-undefined,unused", control.as_str()],
+            vec![main.as_str(), "-Wl,-undefined=unused", control.as_str()],
+            vec![main.as_str(), "-Wl,--undefined-glob=un*", control.as_str()],
+            vec![main.as_str(), "-Wl,-entry,unused", control.as_str()],
+        ] {
+            assert!(linked(&args).defined.contains("unused"), "{args:?}");
+        }
+        let none = linked(&[
+            &main,
+            "-Wl,-exclude-libs,ALL",
+            "-Wl,-export-dynamic",
+            "-Wl,-eh-frame-hdr",
+            "-Wl,-unique",
+            "-Wl,-lto",
+            "-Wl,--init=unused",
+            "-Wl,--export-dynamic-symbol=unused",
+            &control,
+        ]);
+        assert!(none.defined.contains("used") && !none.defined.contains("unused"));
+        assert_eq!(none.unresolved, BTreeSet::new());
+        let force = format!("-Wl,-force_load,{control}");
+        for args in [
+            vec![
+                main.as_str(),
+                "-Wl,--whole-archive",
+                control.as_str(),
+                "-Wl,--no-whole-archive",
+            ],
+            vec![main.as_str(), force.as_str()],
+            vec![
+                main.as_str(),
+                "-Xlinker",
+                "--whole-archive",
+                control.as_str(),
+                "-Xlinker",
+                "--no-whole-archive",
+            ],
+            vec![main.as_str(), "-Wl,-u,unused", control.as_str()],
+            vec![
+                main.as_str(),
+                "-Wl,--start-group",
+                control.as_str(),
+                "-Wl,--end-group",
+            ],
+        ] {
+            let all = linked(&args);
+            assert!(
+                args[1].contains("start-group") || all.undefined.contains("l_Lean_Json_isNull"),
+                "{args:?}"
+            );
+            assert!(all.defined.contains("used"), "{args:?}");
+        }
+        // The archive before the object that needs it, in a group or not: the same members.
+        for args in [
+            vec![control.as_str(), main.as_str()],
+            vec![
+                "-Wl,--start-group",
+                control.as_str(),
+                main.as_str(),
+                "-Wl,--end-group",
+            ],
+        ] {
+            let all = linked(&args);
+            assert!(
+                all.defined.contains("used") && all.defined.contains("helper"),
+                "{args:?}"
+            );
+            assert!(!all.defined.contains("unused"), "{args:?}");
+        }
+        #[cfg(unix)]
+        {
+            object(&f("main2.o"), &["main"], &["foo"]);
+            std::fs::write(
+                f("shared.c"),
+                "int used(void);\nint foo(void) { return used(); }\n",
+            )
+            .unwrap();
+            let shared = f("libshared.so");
+            let st = std::process::Command::new("cc")
+                .args(["-shared", "-fPIC"])
+                .arg(f("shared.c"))
+                .arg("-o")
+                .arg(&shared)
+                .status()
+                .unwrap();
+            assert!(st.success());
+            let (main2, shared) = (
+                f("main2.o").display().to_string(),
+                shared.display().to_string(),
+            );
+            // A shared library's needs pull archive members in, on either side of it.
+            for args in [
+                vec![main2.as_str(), shared.as_str(), control.as_str()],
+                vec![main2.as_str(), control.as_str(), shared.as_str()],
+            ] {
+                let all = linked(&args);
+                assert!(
+                    all.defined.contains("used") && all.defined.contains("helper"),
+                    "{args:?}"
+                );
+                assert!(!all.defined.contains("unused"), "{args:?}");
+            }
+            // Order decides who answers a name: the library defines `foo` too, and the archive's
+            // `foo` calls Lean's function.
+            object(&f("foo.o"), &["foo"], &["l_Lean_Json_isNull"]);
+            archive(&f("libfoo.a"), &[&f("foo.o")]);
+            let foo = f("libfoo.a").display().to_string();
+            let shared_first = linked(&[&main2, &shared, &foo]);
+            assert!(!shared_first.undefined.contains("l_Lean_Json_isNull"));
+            for args in [
+                vec![main2.as_str(), foo.as_str(), shared.as_str()],
+                vec![foo.as_str(), main2.as_str(), shared.as_str()],
+            ] {
+                assert!(
+                    linked(&args).undefined.contains("l_Lean_Json_isNull"),
+                    "{args:?}"
+                );
+            }
+        }
+        #[cfg(unix)]
+        {
+            let st = std::process::Command::new("ar")
+                .args(["rcs", "--thin"])
+                .arg(f("libthin.a"))
+                .args([f("unused.o"), f("helper.o"), f("used.o")])
+                .status()
+                .unwrap();
+            assert!(st.success());
+            let all = linked(&[&main, &f("libthin.a").display().to_string()]);
+            assert!(all.defined.contains("used") && !all.defined.contains("unused"));
+        }
         std::fs::remove_dir_all(&d).unwrap();
     }
 

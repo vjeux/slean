@@ -11,6 +11,7 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod artifact_cache;
+mod c_by_symbol;
 mod directories;
 mod git_answers;
 mod gone_directory;
@@ -7328,6 +7329,20 @@ fn step_123(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 124 of [`run`].
+fn step_124(check: &Check) -> Result<(), String> {
+    // 124. Programs whose C calls Lean's functions by their symbols (spec 035 FR10): see [`c_by_symbol`].
+    let dir = check.scratch.join("c-by-symbol");
+    let wrong = c_by_symbol::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        124,
+        "programs whose C calls functions of Lean's by their symbols (spec 035 FR10)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7801,6 +7816,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (121, step_121),
     (122, step_122),
     (123, step_123),
+    (124, step_124),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

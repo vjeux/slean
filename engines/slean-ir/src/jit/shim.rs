@@ -90,6 +90,40 @@ fn symbol(env: &FileEnv, f: &Name) -> String {
     env.export_name(f).unwrap_or_else(|| env.symbol_stem(f))
 }
 
+/// The declaration of `env` whose symbol is `s`. A function's symbol is its name mangled (`l_` and
+/// `Name.mangle`) unless an `@[export]` names it otherwise, so a symbol demangled is the declaration's name, looked
+/// up by its hash (spec 015 FR34): no other declaration is decoded.
+fn of_symbol(env: &FileEnv, s: &str) -> Option<Name> {
+    let n = s.strip_prefix("l_").and_then(Name::demangle)?;
+    (env.decl(&n).is_some() && symbol(env, &n) == s).then_some(n)
+}
+
+/// Those of the symbols `asked` that are functions and initializers of Lean's modules, found on `search_path`.
+pub fn of_leans(
+    asked: &BTreeSet<String>,
+    search_path: &[PathBuf],
+) -> Result<BTreeSet<String>, String> {
+    let is_module = |s: &str| {
+        let name = s.strip_prefix("initialize_").map(|m| m.replace('_', "."));
+        name.is_some_and(|m| FileEnv::has_module(search_path, &Name::from_dotted(&m)))
+    };
+    let (functions, others): (BTreeSet<&String>, BTreeSet<&String>) =
+        asked.iter().partition(|s| s.starts_with("l_"));
+    let mut leans: BTreeSet<String> = others
+        .into_iter()
+        .filter(|s| is_module(s))
+        .cloned()
+        .collect();
+    if !functions.is_empty() {
+        let mut modules = Vec::new();
+        and_all_of_leans(&mut modules, search_path);
+        let env = FileEnv::open_modules(&modules, search_path)?;
+        let functions = functions.into_iter();
+        leans.extend(functions.filter(|s| of_symbol(&env, s).is_some()).cloned());
+    }
+    Ok(leans)
+}
+
 /// spec 015 FR81: the functions of the toolchain's modules that a program imports (the modules whose
 /// initializers its objects need, `undefined`) and that its own objects define too, under the same
 /// symbol (one of `defined`): each symbol with the toolchain's module. A link with Lean's static
@@ -132,18 +166,10 @@ pub fn shim_decls(
     whole: &BTreeSet<Name>,
     has: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<Name>, String> {
-    let mut found: FxMap<String, Name> = FxMap::default();
-    // A function's symbol is its name mangled (`l_` and `Name.mangle`) unless an `@[export]`
-    // names it otherwise, so a wanted symbol demangled is the declaration's name, looked up by its
-    // hash (spec 015 FR34): no other declaration is decoded.
-    for s in wanted {
-        if let Some(n) = s.strip_prefix("l_").and_then(Name::demangle)
-            && env.decl(&n).is_some()
-            && symbol(env, &n) == *s
-        {
-            found.insert(s.clone(), n);
-        }
-    }
+    let mut found: FxMap<String, Name> = wanted
+        .iter()
+        .filter_map(|s| Some((s.clone(), of_symbol(env, s)?)))
+        .collect();
     // An `@[export]` name or a package's symbol: every declaration's symbol.
     if found.len() < wanted.len() {
         for f in env.decl_names()? {
