@@ -848,7 +848,6 @@ fn compile_module_with(
         alloc_charges: Default::default(),
         single_threaded,
         rc_ann: Default::default(),
-        flat_ann: Default::default(),
     };
     let mut stats = Stats::default();
     let regular_init: std::collections::HashSet<&Name> = info
@@ -938,23 +937,6 @@ fn compile_module_with(
         for clone in &cp.clones {
             overlay_decls.insert(clone.name().clone(), clone.clone());
             mid_funcs.push(clone.clone());
-        }
-    }
-    // Deliverable 3a (`opt::flat_layout::flatten_nested_structs`): inline flat non-recursive
-    // scalar sub-structs directly into closed-world enclosing structs (standard IR, before RC opt).
-    // Only sound in a closed-world executable root module (one defining `main`): dependency
-    // library `.c.o` objects export functions and global constants whose constructors cross
-    // module boundaries.
-    if executable && info.decls.contains(&Name::from_dotted("main")) {
-        let mut const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
-        if crate::opt::flat_layout::flatten_nested_structs(&mut mid_funcs, &mut const_decls) > 0 {
-            for ((slot, _, _), updated) in consts.iter_mut().zip(const_decls.into_iter()) {
-                overlay_decls.insert(updated.name().clone(), updated.clone());
-                *slot = updated;
-            }
-            for d in &mid_funcs {
-                overlay_decls.insert(d.name().clone(), d.clone());
-            }
         }
     }
     if !overlay_decls.is_empty() {
@@ -1099,37 +1081,6 @@ fn compile_module_with(
         });
     }
 
-    // Deliverable 3b (`opt::flat_layout::flatten_monomorphic_arrays`): specialize closed-world
-    // monomorphic `Array Struct` onto contiguous `lean_sarray_object` right before lowering!
-    let flat_arr_plan = if executable {
-        let post_rc_funcs: Vec<Arc<Decl>> = prepared.iter().map(|p| p.decl.clone()).collect();
-        let const_decls: Vec<Arc<Decl>> = consts.iter().map(|(d, _, _)| d.clone()).collect();
-        let fp = crate::opt::flat_layout::flatten_monomorphic_arrays(
-            &post_rc_funcs,
-            &const_decls,
-            &|f: &Name| env.facts(f),
-        );
-        if !fp.clones.is_empty() {
-            for clone in &fp.clones {
-                clone_map.insert(clone.name().clone(), clone.clone());
-            }
-            jit.env = Arc::new(crate::opt::OverlayEnv::new(env.clone(), clone_map.clone()));
-            for clone in &fp.clones {
-                jit.declare_defined(clone, Linkage::Local)?;
-            }
-        }
-        Some(fp)
-    } else {
-        None
-    };
-
-    if let Some(fp) = &flat_arr_plan {
-        for pf in &mut prepared {
-            if let Some(rw) = fp.rewritten.get(pf.decl.name()) {
-                pf.decl = Arc::new(rw.clone());
-            }
-        }
-    }
     // spec 046 FR3: in an executable, the functions returning a constructor in registers, from
     // the bodies as they are compiled.
     if executable {
@@ -1145,11 +1096,6 @@ fn compile_module_with(
         jit.declare_mv(plans)?;
     }
     for pf in prepared {
-        if let Some(fp) = &flat_arr_plan
-            && let Some(fann) = fp.annotations.get(pf.decl.name())
-        {
-            jit.flat_ann = fann.clone();
-        }
         jit.alloc_charges = pf.alloc_charges;
         jit.stack_ctors = pf.stack_ctors;
         jit.stack_checks = pf.stack_checks;
@@ -1159,20 +1105,8 @@ fn compile_module_with(
         jit.stack_checks.clear();
         jit.alloc_charges.clear();
         jit.rc_ann = Default::default();
-        jit.flat_ann = Default::default();
         r?;
         stats.functions += 1;
-    }
-    if let Some(fp) = &flat_arr_plan {
-        for clone in &fp.clones {
-            if let Some(fann) = fp.annotations.get(clone.name()) {
-                jit.flat_ann = fann.clone();
-            }
-            let r = jit.define(clone);
-            jit.flat_ann = Default::default();
-            r?;
-            stats.functions += 1;
-        }
     }
     for (d, init, sig) in &consts {
         jit.define_as(d, *init, sig.clone())?;

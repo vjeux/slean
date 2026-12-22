@@ -67,7 +67,7 @@ The standard entry exists for every function and behaves as before, so closures,
 ### DEC-4 — The split with IR, multi-version and perf-meta
 
 - IR (spec 015): Cranelift lowering of every IR operation, instruction selection, inlined runtime fast paths, how objects and libraries are linked. This spec adds only the lowering of `struct`/`union` values, multi-value signatures and the calls and returns of internal entries.
-- multi-version: cross-module inlining (`opt/cross_inline.rs`), heap layouts (`opt/flat_layout.rs`), RC elimination (`opt/rc_opt.rs`); cloning keyed on unique ownership and constants. The order is `opt::cross_inline`, then this spec's passes (`conv/`), then `opt::flat_layout`, then `opt::rc_opt`. One shared helper clones a declaration (`opt/`).
+- multi-version: cross-module inlining (`opt/cross_inline.rs`), RC elimination (`opt/rc_opt.rs`); cloning keyed on unique ownership and constants. The order is `opt::cross_inline`, then this spec's passes (`conv/`), then `opt::rc_opt`. One shared helper clones a declaration (`opt/`).
 - perf-meta: typed LCNF. Once its types reach slean-ir, plans read field types from them instead of inferring scalar leaves from `box`/`unbox`.
 Agreed by message, Dec 20, 2026.
 
