@@ -120,6 +120,9 @@ pub struct Limits<'a> {
     pub stop: Option<&'a (dyn Fn() -> Option<&'static str> + Sync)>,
     /// The counted steps from one poll to the next ([`Vk::poll`]).
     pub poll_every: u32,
+    /// The most nested calls of `infer_type_core` Lean's kernel makes ([`crate::depth`]). (An inductive
+    /// type's checks count them; a declaration's terms are counted before its check.)
+    pub rec_depth: Option<usize>,
 }
 
 impl Default for Limits<'_> {
@@ -128,6 +131,7 @@ impl Default for Limits<'_> {
             steps: None,
             stop: None,
             poll_every: 4096,
+            rec_depth: None,
         }
     }
 }
@@ -756,6 +760,10 @@ pub const OUT_OF_MEMORY: &str = "out of memory";
 /// A check's decline at its stack room ([`Worker::set_stack_room`]), which Lean's kernel reports
 /// as `deepRecursion` where its stack runs out.
 pub const OUT_OF_STACK: &str = "deep recursion";
+/// The decline of a check whose calls Lean's kernel nests past the scope's recursion depth
+/// ([`crate::depth`], spec 014 FR31): `deepRecursion`. (spec 001 DEC-6: slean-kernel may meet its own
+/// stack's end sooner, or pass where Lean's kernel's reductions meet the limit.)
+pub const PAST_REC_DEPTH: &str = "a term nested past the scope's recursion depth";
 /// The decline of a check that holds more values, arguments, environments or their slots than have
 /// numbers ([`Vk::number`], spec 014 FR82), which Lean's kernel, whose terms are pointers, has no
 /// limit for: reported as its `excessiveMemory`.

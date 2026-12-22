@@ -154,6 +154,7 @@ pub(crate) fn limits() -> slean_kernel::nbe::Limits<'static> {
             Some(_) => MEMORY_EVERY,
             None => unlimited.poll_every,
         },
+        rec_depth: rec_depth_budget(),
     }
 }
 

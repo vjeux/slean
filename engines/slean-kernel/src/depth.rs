@@ -3,24 +3,25 @@
 //! Lean counts the nested calls of `infer_type_core`, `whnf_core` and `is_def_eq_core`
 //! (src/kernel/type_checker.cpp, v4.36.0) and raises `deepRecursion` past `maxRecDepth × 16`
 //! (`scope_rec_depth`, src/runtime/interrupt.cpp). slean-kernel makes other calls, but those of
-//! `infer_type_core` on a declaration's own terms follow from the terms alone, and are counted
-//! here: in Lean's order, with its cache, a chain of binders in one call. Lean's kernel nests at
-//! least as deep (it also reduces and compares types), so a term past the limit here is
-//! `deepRecursion` there, and no declaration Lean accepts is refused for its depth.
+//! `infer_type_core` on the terms a `type_checker` is given to check, a declaration's own or what an
+//! inductive type generates, follow from the terms alone, and are counted here: in Lean's order, with
+//! its cache, a chain of binders in one call. Lean's kernel nests at least as deep (it also reduces and
+//! compares types), so a term past the limit here is `deepRecursion` there, and no declaration Lean
+//! accepts is refused for its depth.
 
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::{BinderInfo, ExprId, ExprView, FVarId, NameId, TermsMut};
 
-/// Whether checking the closed terms `roots`, one after the other, nests more than `limit` calls of
-/// `infer_type_core`.
-pub(crate) fn past_limit<T: TermsMut>(st: &mut T, roots: &[ExprId], limit: usize) -> bool {
-    // A term nested less deep makes no more calls, and most are: no count then.
-    roots.iter().any(|&e| nested_past(st, e, limit)) && infer_type_depth(st, roots, limit) > limit
+/// Whether one `type_checker` that checks the terms `roots`, one after the other, nests more than `limit`
+/// calls of `infer_type_core`. Their free variables have numbers below `first`. (To be asked where one of
+/// them is nested so deep, [`nested_past`]: most are not, and need no count.)
+pub fn past_limit<T: TermsMut>(st: &mut T, roots: &[ExprId], limit: usize, first: u32) -> bool {
+    infer_type_depth(st, roots, limit, first) > limit
 }
 
-/// Whether a term of `root` is under `limit` others or more. (No recursion here nor below: the terms
-/// are nested deep.)
-fn nested_past<T: TermsMut>(st: &T, root: ExprId, limit: usize) -> bool {
+/// Whether a term of `root` is under `limit` others or more: one nested less deep makes no more calls than
+/// that. (No recursion here nor below: the terms are nested deep.)
+pub fn nested_past<T: TermsMut>(st: &T, root: ExprId, limit: usize) -> bool {
     let mut heights: FxHashMap<ExprId, usize> = FxHashMap::default();
     let mut stack = vec![root];
     while let Some(&e) = stack.last() {
@@ -50,13 +51,14 @@ fn nested_past<T: TermsMut>(st: &T, root: ExprId, limit: usize) -> bool {
     false
 }
 
-/// The most nested calls of `infer_type_core` that checking the closed terms `roots` makes, one after
-/// the other; past `limit`, how many the first call past it makes, where Lean's kernel stops too: a
-/// term whose binders of two kinds alternate is opened again at each level, which on a deep one takes
-/// both kernels seconds up to the limit, and would take minutes to its end.
-fn infer_type_depth<T: TermsMut>(st: &mut T, roots: &[ExprId], limit: usize) -> usize {
+/// The most nested calls of `infer_type_core` that checking the terms `roots` makes, one after the
+/// other, each binder a local of its own, numbered from `first`; past `limit`, how many the first call
+/// past it makes, where Lean's kernel stops too: a term whose binders of two kinds alternate is opened
+/// again at each level, which on a deep one takes both kernels seconds up to the limit, and would take
+/// minutes to its end.
+fn infer_type_depth<T: TermsMut>(st: &mut T, roots: &[ExprId], limit: usize, first: u32) -> usize {
     let mut cached: FxHashSet<ExprId> = FxHashSet::default();
-    let (mut locals, mut deepest) = (0, 0);
+    let (mut locals, mut deepest) = (first, 0);
     for &root in roots {
         let mut calls = vec![(opened(st, root, &[]), 1)];
         while let Some((e, depth)) = calls.pop() {
@@ -191,9 +193,12 @@ mod tests {
             e
         };
         let check = |st: &mut _, what: &str, roots: &[ExprId], depth: usize| {
-            assert_eq!(infer_type_depth(st, roots, usize::MAX), depth, "{what}");
-            assert!(!past_limit(st, roots, depth), "{what}");
-            assert!(past_limit(st, roots, depth - 1), "{what}");
+            assert_eq!(infer_type_depth(st, roots, usize::MAX, 0), depth, "{what}");
+            let past = |st: &mut _, limit| {
+                roots.iter().any(|&e| nested_past(st, e, limit)) && past_limit(st, roots, limit, 0)
+            };
+            assert!(!past(st, depth), "{what}");
+            assert!(past(st, depth - 1), "{what}");
         };
         check(st, "a constant", &[c], 1);
         let deep = nest(st, 100, c);

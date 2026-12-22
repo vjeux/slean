@@ -2444,7 +2444,7 @@ fn check_with<P: cache_access::CachePolicy>(
         Err(p) => std::panic::resume_unwind(p),
     };
     if too_deep.get() {
-        return Verdict::Decline(TOO_DEEP.into());
+        return Verdict::Decline(slean_kernel::nbe::PAST_REC_DEPTH.into());
     }
     if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
         return Verdict::Unsupported(why);
@@ -2617,7 +2617,7 @@ fn decode_own<B: TermsMut>(
 
 impl<B: TermsMut> Dec<'_, B> {
     /// Whether Lean's kernel's calls to check `own`, the declaration just decoded, are nested past the
-    /// scope's recursion depth ([`crate::depth`]): its types, then its values, as Lean checks them.
+    /// scope's recursion depth ([`slean_kernel::depth`]): its types, then its values, as Lean checks them.
     fn past_the_depth_limit(&mut self, own: &[ExportDecl]) -> bool {
         let Some(limit) = crate::interrupt::rec_depth_budget() else {
             return false;
@@ -2634,7 +2634,10 @@ impl<B: TermsMut> Dec<'_, B> {
         let types = constants().map(|c| c.cval().ty);
         let mut terms: Vec<ExprId> = types.chain(constants().filter_map(|c| c.value())).collect();
         terms.retain(|&e| e != ExprId::NONE);
-        crate::depth::past_limit(self.b, &terms, limit)
+        terms
+            .iter()
+            .any(|&e| slean_kernel::depth::nested_past(self.b, e, limit))
+            && slean_kernel::depth::past_limit(self.b, &terms, limit, 0)
     }
 }
 
@@ -2697,11 +2700,6 @@ fn mutual_rejection(defns: &List<LDefn>) -> Option<&'static str> {
         Some(_) => None,
     }
 }
-
-/// A declaration whose check by Lean's kernel goes past the scope's recursion depth
-/// ([`Dec::past_the_depth_limit`], spec 014 FR31): `deepRecursion`. (spec 001 DEC-6: slean-kernel
-/// may meet its own stack's end sooner, or pass where Lean's kernel's reductions meet the limit.)
-const TOO_DEEP: &str = "a term nested past the scope's recursion depth";
 
 fn decode_with<B: TermsMut>(
     env: &Environment,
@@ -3799,7 +3797,9 @@ fn decode_query(
 /// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
 fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
-    use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
+    use slean_kernel::nbe::{
+        CANCELLED, OUT_OF_MEMORY, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS, PAST_REC_DEPTH,
+    };
     if why == OUT_OF_STEPS {
         if let Some(max) = crate::interrupt::heartbeat_budget() {
             crate::interrupt::set_ticks(crate::interrupt::ticks().max(max));
@@ -3809,7 +3809,7 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
         Some(Box::new(K::Interrupted))
     } else if why == OUT_OF_MEMORY {
         Some(Box::new(K::ExcessiveMemory))
-    } else if why == OUT_OF_STACK || why == TOO_DEEP {
+    } else if why == OUT_OF_STACK || why == PAST_REC_DEPTH {
         Some(Box::new(K::DeepRecursion))
     } else if why == OUT_OF_NUMBERS {
         Some(Box::new(K::ExcessiveMemory))
@@ -4187,7 +4187,9 @@ mod tests {
     #[test]
     fn the_checkers_limits_are_lean_s_exceptions() {
         use crate::exception::KernelError as K;
-        use slean_kernel::nbe::{CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS};
+        use slean_kernel::nbe::{
+            CANCELLED, OUT_OF_NUMBERS, OUT_OF_STACK, OUT_OF_STEPS, PAST_REC_DEPTH,
+        };
         let e = |r: slean_kernel::R<()>| r.expect_err("an error");
         let stop = |r| stopped_at_limit(&e(r)).map(|b| *b);
         assert!(matches!(
@@ -4203,7 +4205,7 @@ mod tests {
             Some(K::DeepRecursion)
         ));
         assert!(matches!(
-            stop(slean_kernel::error::decline(TOO_DEEP)),
+            stop(slean_kernel::error::decline(PAST_REC_DEPTH)),
             Some(K::DeepRecursion)
         ));
         assert!(matches!(

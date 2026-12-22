@@ -11,7 +11,6 @@
 #![forbid(unsafe_code)]
 
 pub mod cases_on;
-mod depth;
 pub mod environment;
 pub mod exception;
 /// An export file's constants as Lean's objects (`lake check`'s and `lake comparator`'s).

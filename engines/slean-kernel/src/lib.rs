@@ -22,6 +22,7 @@
 
 pub mod alloc;
 pub mod builtins;
+pub mod depth;
 pub mod env;
 pub mod error;
 pub mod expr;
