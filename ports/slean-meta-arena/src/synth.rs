@@ -2478,34 +2478,6 @@ fn try_synth_instance<C: SynthHost>(
     }
 }
 
-/// The elaborator's `synthesizeInstMVarCore m` (`Lean/Elab/SyntheticMVars.lean`), in the current
-/// context: the instance of `m`'s type unified with `m` (`true`), or `false` for a search stuck on
-/// metavariables, to try later (`.undef`). No instance, or one that does not unify with `m`'s
-/// value, declines: Meta throws.
-pub fn synthesize_inst_mvar_core<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
-    crate::ensure_mvar(chk, m);
-    let Some(d) = chk.ctx.mctx().decl(m) else {
-        return decline("synthesizeInstMVarCore: an undeclared metavariable");
-    };
-    let (ty, lctx) = (d.ty, d.lctx.clone());
-    let ty = inst(chk, ty);
-    match try_synth_instance(chk, ty, None, Some(lctx), false)? {
-        None => Ok(false),
-        Some(None) => decline("synthesizeInstMVarCore: failed to synthesize"),
-        Some(Some(v)) => {
-            let lhs = if chk.ctx.mctx().value(m).is_some() {
-                inst(chk, m)
-            } else {
-                m
-            };
-            if !crate::defeq::is_def_eq(chk, lhs, v)? {
-                return decline("synthesizeInstMVarCore: an instance that does not unify");
-            }
-            Ok(true)
-        }
-    }
-}
-
 /// A nested resolution's raw cache key (`SynthInstanceCacheKey`): the local instances, the type
 /// with its output parameters erased, `synthPendingDepth` and `maxResultSize`.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

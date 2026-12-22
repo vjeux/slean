@@ -751,7 +751,7 @@ pub(crate) fn try_elab_term(
         lowered.fvar_objs(),
         lowered.info_enabled(),
         lowered.binders(),
-        lowered.aux_full_names(),
+        lowered.scope(),
         |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
     )?;
     let Some(arena) = arena_res else {
@@ -843,7 +843,17 @@ pub(crate) struct Lowered {
     term: LoweredTerm,
     ctx: LowerCtx,
     saved_macro_scope: Nat,
-    aux_full_names: Vec<Name>,
+    scope: TermScope,
+}
+
+/// What a native elaboration reads of `TermElabM` besides the term's variables.
+#[derive(Clone)]
+pub(crate) struct TermScope {
+    /// The full names of the auxiliary declarations in scope, for the dot-notation lookups'
+    /// local recursive calls ([`lval::aux_decl_full_names`]).
+    pub(crate) aux_full_names: Vec<Name>,
+    /// Whether `pendingMVars` has any: `synthesizeSyntheticMVars` tries those too.
+    pub(crate) pending_mvars: bool,
 }
 
 impl Lowered {
@@ -878,10 +888,8 @@ impl Lowered {
         self.ctx.binders_opened
     }
 
-    /// The full names of the auxiliary declarations in scope, for the dot-notation lookups'
-    /// local recursive calls ([`lval::aux_decl_full_names`]).
-    pub(crate) fn aux_full_names(&self) -> Vec<Name> {
-        self.aux_full_names.clone()
+    pub(crate) fn scope(&self) -> TermScope {
+        self.scope.clone()
     }
 
     /// The term as the native elaborator's, its variables `fvars` (decoded `fvar_objs`).
@@ -1276,7 +1284,10 @@ pub(crate) fn lower_term(
         term: lowered,
         ctx: lctx,
         saved_macro_scope,
-        aux_full_names: lval::aux_decl_full_names(m),
+        scope: TermScope {
+            aux_full_names: lval::aux_decl_full_names(m),
+            pending_mvars: !synthetic_mvars_empty,
+        },
     }))
 }
 

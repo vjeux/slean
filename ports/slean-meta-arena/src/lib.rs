@@ -26,6 +26,7 @@ pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod elab;
+mod elab_app;
 pub mod elab_binders;
 pub mod elab_lval;
 mod elab_op;
@@ -2470,6 +2471,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// ...): the host may cache this struct once per overlay so `elab_term` interns zero names.
     fn elab_names(chk: &mut Checker<'_, Self>) -> crate::elab::ElabNames {
         crate::elab::ElabNames::intern(&mut chk.st)
+    }
+
+    /// Whether Lean has metavariables pending (`pendingMVars`) that the term being elaborated did
+    /// not leave: `synthesizeSyntheticMVars` tries those too.
+    fn other_pending_mvars(&self) -> bool {
+        false
     }
 
     /// `getDefaultInstances class`: the names of the default instances (`@[default_instance]`) of

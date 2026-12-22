@@ -10,6 +10,7 @@
 //! subset (coercions, macros, named arguments, `autoParam`/`optParam`, postponement, or errors)
 //! rolls back the metavariable context cleanly and declines so the caller falls back cleanly.
 
+use crate::elab_app::{App, Arg, NamedArg, elab_app_args};
 use crate::{ArenaCtx, Checker, MVarKind, decline, defeq, infer, inst, level};
 use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
@@ -265,12 +266,6 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
-    /// An already elaborated argument (`Arg.expr`): dot notation's value. Its type is checked
-    /// where it is used; it never propagates the expected type (`shouldPropagateExpectedTypeFor`).
-    Expr {
-        /// The elaborated expression.
-        id: ExprId,
-    },
     /// Dot notation `base.f₁.….fₙ a₁ … aₘ` (`elabAppLValsAux`, [`crate::elab_lval`]): the
     /// accesses applied to the elaborated `base` one by one, the last one to `args`.
     LVals {
@@ -469,16 +464,11 @@ pub struct ElabOut {
 pub struct ElabState {
     names: ElabNames,
     record_info: bool,
-    inst_mvars: Vec<ExprId>,
-    inst_resolved: Vec<bool>,
-    /// Whether the last search for each instance argument found no instance (Lean's
-    /// `failed to synthesize`), not a stuck one.
-    inst_failed: Vec<bool>,
     /// The instances left pending for Lean's `synthesizeSyntheticMVars`
     /// (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`, [`ElabErrInfo::PendingInst`])
     /// in the order Lean registers them: a literal's (`mkInstMVar`), dot notation's, and each
     /// application's own instance arguments its `synthesizeAppInstMVars` does not assign.
-    pending: Vec<PendingInst>,
+    pending: Vec<ExprId>,
     /// The pending instances a synthesis pass here assigned (Lean's `synthesizeSyntheticMVars`
     /// drops them from its pending list): not registered for Lean.
     pending_done: crate::FxHashSet<ExprId>,
@@ -495,14 +485,6 @@ pub struct ElabState {
     bound: Vec<ExprId>,
 }
 
-/// An instance left pending ([`ElabState::pending`]): its metavariable, and its place among the
-/// session's instance arguments (`ElabState::inst_mvars`) when it is one (a literal's is not).
-#[derive(Clone, Copy, Debug)]
-struct PendingInst {
-    mvar: ExprId,
-    arg: Option<usize>,
-}
-
 /// Where [`ElabState::mark`] was: the binders opened since are closed by
 /// [`ElabState::restore`].
 #[derive(Clone, Copy, Debug)]
@@ -517,9 +499,6 @@ impl ElabState {
         ElabState {
             names: ElabNames::intern(st),
             record_info,
-            inst_mvars: Vec::new(),
-            inst_resolved: Vec::new(),
-            inst_failed: Vec::new(),
             pending: Vec::new(),
             pending_done: crate::FxHashSet::default(),
             scope_from: 0,
@@ -538,9 +517,6 @@ impl ElabState {
         ElabState {
             names: C::elab_names(chk),
             record_info,
-            inst_mvars: Vec::new(),
-            inst_resolved: Vec::new(),
-            inst_failed: Vec::new(),
             pending: Vec::new(),
             pending_done: crate::FxHashSet::default(),
             scope_from: 0,
@@ -554,56 +530,39 @@ impl ElabState {
         }
     }
 
-    /// The metavariables' error contexts, in the order Lean registers them, emptied. Only a
-    /// metavariable still unassigned can be reported: the others' error contexts are never read
-    /// (`logUnassignedUsingErrorInfos` skips an assigned one), and their metavariables need no
-    /// declaring in Meta. A literal's pending instance is a problem `synthesizeSyntheticMVars`
-    /// solves, not an error context: it stays while its value is still a metavariable, the one
-    /// it is now. Unifying the literal into a metavariable of a smaller local context (a binder's
-    /// type, from `b[i + 1]'h` in `∀ h, …`) assigns it one there (`checkAssignment`'s
-    /// `mkAuxMVar`), which Lean's registered instance reaches through its assignment
-    /// (`synthesizeInstMVarCore` unifies the instance found with it); dropped, that one was
-    /// never synthesized (Init/Data/String/Decode.lean).
-    pub fn take_errs<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> R<Vec<ElabErrInfo>> {
-        let mut out = Vec::new();
-        for err in std::mem::take(&mut self.errs) {
-            match err {
-                // Each error context and pending instance goes to Lean under its own metavariable,
-                // assigned since or not, as Lean registered it: the engine's metavariables are
-                // all declared there with their assignments (`write_back`). Lean's
-                // `synthesizeSyntheticMVars` runs `synthesizeInstMVarCore` on a pending instance a
-                // unification assigned since (an instance synthesized for its type, unified with
-                // the value: `?n x` where closing a binder abstracted it, `elimMVarDeps`), and
-                // `logUnassignedUsingErrorInfos` reports an error context whose value still has a
-                // metavariable. A pending instance a synthesis pass here assigned is no longer in
-                // Lean's list.
-                ElabErrInfo::PendingInst { mvar, .. } if self.pending_done.contains(&mvar) => {}
-                ElabErrInfo::ImplicitArg { mvar, slot, app } => {
-                    out.push(ElabErrInfo::ImplicitArg {
-                        mvar,
-                        slot,
-                        app: inst(chk, app),
-                    });
-                }
-                other => out.push(other),
-            }
-        }
-        Ok(out)
+    /// The metavariables' error contexts and the pending instances, in the order Lean registers
+    /// them, emptied: each under its own metavariable, assigned since or not. (Lean's
+    /// `synthesizeSyntheticMVars` unifies the instance it finds for one a unification assigned since
+    /// with its value, `?n x` where closing a binder abstracted it; dropped, that instance was never
+    /// synthesized: Init/Data/String/Decode.lean.) An instance synthesized here since it was left
+    /// pending is no longer in Lean's list.
+    pub fn take_errs(&mut self) -> Vec<ElabErrInfo> {
+        let mut errs = std::mem::take(&mut self.errs);
+        errs.retain(|e| {
+            !matches!(e, ElabErrInfo::PendingInst { mvar, .. } if self.pending_done.contains(mvar))
+        });
+        errs
     }
 
-    /// The instance metavariables the elaboration made, the literals' still pending included,
-    /// emptied.
-    pub fn take_inst_mvars(&mut self) -> Vec<ExprId> {
-        self.inst_resolved.clear();
-        self.inst_failed.clear();
-        let mut all = std::mem::take(&mut self.inst_mvars);
-        all.extend(
-            std::mem::take(&mut self.pending)
-                .into_iter()
-                .filter(|p| p.arg.is_none())
-                .map(|p| p.mvar),
-        );
-        all
+    /// `registerSyntheticMVarWithCurrRef mvarId (.typeClass none)`: the instance `mvar` left pending
+    /// at the syntax slot `slot`.
+    pub(crate) fn register_pending_inst(&mut self, mvar: ExprId, slot: u32) {
+        self.pending.push(mvar);
+        self.errs.push(ElabErrInfo::PendingInst { mvar, slot });
+    }
+
+    /// The instances still pending, in the order they were registered.
+    pub(crate) fn pending_insts(&self) -> Vec<ExprId> {
+        let pending = self.pending.iter().copied();
+        pending.filter(|m| !self.pending_done.contains(m)).collect()
+    }
+
+    /// `_` for an instance argument of `@f`, at the syntax slot `slot`, taken as the instance
+    /// metavariable `m : ty` (`addTermInfo' stx arg ty`): its own elaborator, and the macro scope
+    /// that takes, do not run.
+    pub(crate) fn skip_hole(&mut self, slot: u32, m: ExprId, ty: ExprId) {
+        self.skipped_hole_scopes += 1;
+        self.record_head(slot, m, Some(ty));
     }
 
     /// The `_` holes taken as instance arguments ([`ElabOut::skipped_hole_scopes`]).
@@ -621,20 +580,6 @@ impl ElabState {
     /// The session's well-known names.
     pub(crate) fn names(&self) -> ElabNames {
         self.names
-    }
-
-    /// Queues the instance metavariable `m` for the session's synthesis passes: its place.
-    pub(crate) fn push_inst_mvar(&mut self, m: ExprId) -> usize {
-        self.inst_mvars.push(m);
-        self.inst_resolved.push(false);
-        self.inst_failed.push(false);
-        self.inst_mvars.len() - 1
-    }
-
-    /// The instance metavariables queued so far (where [`synthesize_inst_mvars_fixpoint`] starts
-    /// for those queued after).
-    pub(crate) fn inst_mvar_count(&self) -> usize {
-        self.inst_mvars.len()
     }
 
     /// Opens a `withSynthesize` scope ([`ElabState::scope_from`]): the enclosing scope's start, which
@@ -657,7 +602,7 @@ impl ElabState {
     /// Whether `m` is an instance left pending for Lean ([`ElabState::pending`]) that no synthesis
     /// pass here has assigned.
     pub(crate) fn is_pending_inst(&self, m: ExprId) -> bool {
-        !self.pending_done.contains(&m) && self.pending.iter().any(|p| p.mvar == m)
+        !self.pending_done.contains(&m) && self.pending.contains(&m)
     }
 
     /// Records an error context Lean's elaborator registers ([`ElabErrInfo`]).
@@ -910,33 +855,6 @@ pub fn elab_term_with_state<C: ArenaCtx>(
     elab_term_go(chk, es, term, expected_ty)
 }
 
-/// Elaborates an application of an already-elaborated arena head `f` (with optional precomputed
-/// `f_type`) to positional `args` inside an existing [`ElabState`] and open `Checker` session;
-/// `ref_slot` is the application's syntax slot (its implicit arguments' error context).
-#[allow(clippy::too_many_arguments)]
-pub fn elab_app_args_with_state<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    f: ExprId,
-    f_type: Option<ExprId>,
-    args: &[ElabTerm],
-    expected_ty: Option<ExprId>,
-    explicit: bool,
-    ref_slot: u32,
-) -> R<ExprId> {
-    elab_app_args_core(
-        chk,
-        es,
-        f,
-        f_type,
-        &[],
-        args,
-        expected_ty,
-        explicit,
-        ref_slot,
-    )
-}
-
 /// Elaborates `term` against optional `expected_ty` completely inside `chk`'s native arena.
 ///
 /// On any unsupported construct, coercion need, instance Lean fails to synthesize, or type error,
@@ -970,7 +888,7 @@ pub fn elab_term<C: ArenaCtx>(
                 );
             }
         }
-        let errs = es.take_errs(chk)?;
+        let errs = es.take_errs();
         Ok(ElabOut {
             expr: e,
             infos: es.infos,
@@ -1025,8 +943,7 @@ fn blocks_implicit_lambda(term: &ElabTerm) -> bool {
         | ElabTerm::AppNamed { explicit: true, .. }
         | ElabTerm::Hole { .. }
         | ElabTerm::SyntheticHole { .. }
-        | ElabTerm::TypeAscription { .. }
-        | ElabTerm::Expr { .. } => true,
+        | ElabTerm::TypeAscription { .. } => true,
         ElabTerm::Fun { binders, .. } => binders
             .iter()
             .any(|b| matches!(b.bi, BinderInfo::Implicit | BinderInfo::InstImplicit)),
@@ -1034,9 +951,8 @@ fn blocks_implicit_lambda(term: &ElabTerm) -> bool {
     }
 }
 
-/// Whether `expected_ty` reduces to a `forall` whose binder triggers `useImplicitLambda`
-/// (`BinderInfo::Implicit | BinderInfo::InstImplicit`, matching `TermElabM.lean:1779`).
-#[inline]
+/// Whether `useImplicitLambda` opens a term against the expected type `expected_ty` with implicit
+/// lambdas: `whnfForall` of it has an implicit or an instance binder.
 fn expects_implicit_lambda<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     expected_ty: Option<ExprId>,
@@ -1044,45 +960,17 @@ fn expects_implicit_lambda<C: ArenaCtx>(
     let Some(et) = expected_ty else {
         return Ok(false);
     };
-    let et = inst(chk, et);
-    match chk.st.expr_view(et) {
-        ExprView::Pi(_, _, _, bi) => {
-            return Ok(matches!(
-                bi,
-                BinderInfo::Implicit | BinderInfo::InstImplicit
-            ));
-        }
-        ExprView::Sort(_)
-        | ExprView::BVar(_)
-        | ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
-        | ExprView::Str(_)
-        | ExprView::Lam(..) => return Ok(false),
-        _ => {}
-    }
-    let w = chk.whnf(et)?;
+    let et = whnf_forall(chk, et)?;
     Ok(matches!(
-        chk.st.expr_view(w),
-        ExprView::Pi(_, _, _, bi) if matches!(bi, BinderInfo::Implicit | BinderInfo::InstImplicit)
+        chk.st.expr_view(et),
+        ExprView::Pi(_, _, _, BinderInfo::Implicit | BinderInfo::InstImplicit)
     ))
 }
 
-/// `shouldPropagateExpectedTypeFor` (`src/Lean/Elab/App.lean:516-523`): do not propagate expected
-/// type before an already-elaborated expression, `_` hole, or `?_` synthetic hole.
+/// `whnfForall e` (Lean/Meta/Basic.lean): `e` in weak head normal form when that is a function type,
+/// else `e`.
 #[inline]
-fn should_propagate_expected_type_for(arg: &ElabTerm) -> bool {
-    !matches!(
-        arg,
-        ElabTerm::Expr { .. } | ElabTerm::Hole { .. } | ElabTerm::SyntheticHole { .. }
-    )
-}
-
-/// `Lean.Meta.whnfForall e` (`src/Lean/Meta/Basic.lean:1050`): reduces `e` to WHNF and keeps
-/// the reduct only when it is a `Pi`. Used by `elabAppArgs`'s `fTypeIsForall` (`App.lean:247`)
-/// even when all explicit arguments are consumed, so trailing `{x}` / `[inst]` parameters behind
-/// a `let`/`have` or type alias (e.g. `Equiv.algebra` in `TransferInstance.lean`) are applied.
-#[inline]
-fn whnf_forall<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+pub(crate) fn whnf_forall<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
     match chk.st.expr_view(e) {
         ExprView::Pi(..)
         | ExprView::Sort(_)
@@ -1159,7 +1047,7 @@ fn elab_term_inner<C: ArenaCtx>(
         ElabTerm::FVar { id, info_idx } => {
             let slot = es.enter_info(*info_idx, expected_ty);
             es.record_head(*info_idx, *id, expected_ty);
-            let r = elab_app_args(chk, es, *id, &[], expected_ty, false, *info_idx);
+            let r = elab_app_args(chk, es, App::atom(*id, *info_idx), expected_ty);
             es.leave_info(slot, &r);
             r
         }
@@ -1171,7 +1059,7 @@ fn elab_term_inner<C: ArenaCtx>(
             let f = elab_const_head_elab(chk, *name, levels.as_deref())?;
             let slot = es.enter_info(*info_idx, expected_ty);
             es.record_head(*info_idx, f, expected_ty);
-            let r = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx);
+            let r = elab_app_args(chk, es, App::atom(f, *info_idx), expected_ty);
             es.leave_info(slot, &r);
             r
         }
@@ -1182,7 +1070,7 @@ fn elab_term_inner<C: ArenaCtx>(
         } => {
             let f = elab_dot_ident_head(chk, es, *field, levels.as_deref(), expected_ty)?;
             es.record(*info_idx, f, expected_ty);
-            let e = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx)?;
+            let e = elab_app_args(chk, es, App::atom(f, *info_idx), expected_ty)?;
             if e != f {
                 es.record(*info_idx, e, expected_ty);
             }
@@ -1194,8 +1082,14 @@ fn elab_term_inner<C: ArenaCtx>(
             explicit,
             info_idx,
         } => {
-            let f_expr = elab_app_head(chk, es, f, expected_ty)?;
-            elab_app_args(chk, es, f_expr, args, expected_ty, *explicit, *info_idx)
+            let f = elab_app_head(chk, es, f, expected_ty)?;
+            let args: Vec<Arg<'_>> = args.iter().map(Arg::Stx).collect();
+            let app = App {
+                args: &args,
+                explicit: *explicit,
+                ..App::atom(f, *info_idx)
+            };
+            elab_app_args(chk, es, app, expected_ty)
         }
         ElabTerm::AppNamed {
             f,
@@ -1204,18 +1098,20 @@ fn elab_term_inner<C: ArenaCtx>(
             explicit,
             info_idx,
         } => {
-            let f_expr = elab_app_head(chk, es, f, expected_ty)?;
-            elab_app_args_core(
-                chk,
-                es,
-                f_expr,
-                None,
-                named_args,
-                args,
-                expected_ty,
-                *explicit,
-                *info_idx,
-            )
+            let f = elab_app_head(chk, es, f, expected_ty)?;
+            let args: Vec<Arg<'_>> = args.iter().map(Arg::Stx).collect();
+            let named_args = named_args.iter().map(|(name, val)| NamedArg {
+                name: *name,
+                val: Arg::Stx(val),
+                num_implicit_params: 0,
+            });
+            let app = App {
+                named_args: named_args.collect(),
+                args: &args,
+                explicit: *explicit,
+                ..App::atom(f, *info_idx)
+            };
+            elab_app_args(chk, es, app, expected_ty)
         }
         ElabTerm::NatLit { val, info_idx } => {
             let e = elab_nat_lit(chk, es, *val, expected_ty, *info_idx)?;
@@ -1284,8 +1180,7 @@ fn elab_term_inner<C: ArenaCtx>(
             let Some(et) = expected_ty else {
                 return decline("elab_anonymous_ctor: no expected type");
             };
-            let et_i = inst(chk, et);
-            let et_whnf = chk.whnf(et_i)?;
+            let et_whnf = chk.whnf(et)?;
             let head = app_head(chk, et_whnf);
             let ExprView::Const(ind_name, _) = chk.st.expr_view(head) else {
                 return decline("elab_anonymous_ctor: expected type head is not a constant");
@@ -1313,7 +1208,12 @@ fn elab_term_inner<C: ArenaCtx>(
             // around the constructor's own.
             let slot = es.enter_expansion(*info_idx, Some(et));
             es.record_expansion_head(*info_idx, ctor, Some(et));
-            let r = elab_app_args(chk, es, ctor, args, Some(et), false, *info_idx);
+            let args: Vec<Arg<'_>> = args.iter().map(Arg::Stx).collect();
+            let app = App {
+                args: &args,
+                ..App::atom(ctor, *info_idx)
+            };
+            let r = elab_app_args(chk, es, app, Some(et));
             es.leave_info(slot, &r);
             r
         }
@@ -1325,24 +1225,16 @@ fn elab_term_inner<C: ArenaCtx>(
             // `elabStructInst`: `withSynthesize (postpone := .yes) <| elabStructInstView ..`.
             let outer_scope = es.enter_synth_scope();
             let et = if let Some(ty_term) = explicit_ty {
-                // `{ .. : T }` is `({ .. } : T)` (`expandStructInstExpectedType`): `elabType T`.
-                let ty_expr = crate::elab_binders::elab_type(chk, es, ty_term)?;
-                if let Some(outer_et) = expected_ty {
-                    let outer_inst = inst(chk, outer_et);
-                    let ty_inst = inst(chk, ty_expr);
-                    if !defeq::is_def_eq(chk, outer_inst, ty_inst)? {
-                        return decline("elab_struct_inst: explicit type annotation mismatch");
-                    }
-                }
-                ty_expr
+                // `{ .. : T }` is `({ .. } : T)` (`expandStructInstExpectedType`): `elabType T`, the
+                // expected type left to what elaborated the term.
+                crate::elab_binders::elab_type(chk, es, ty_term)?
             } else {
                 let Some(et) = expected_ty else {
                     return decline("elab_struct_inst: no expected type");
                 };
                 et
             };
-            let et_i = inst(chk, et);
-            let et_whnf = chk.whnf(et_i)?;
+            let et_whnf = chk.whnf(et)?;
             let head = app_head(chk, et_whnf);
             let ExprView::Const(struct_name, _) = chk.st.expr_view(head) else {
                 return decline("elab_struct_inst: expected type head is not a constant");
@@ -1353,16 +1245,20 @@ fn elab_term_inner<C: ArenaCtx>(
             if fields.len() != direct_fields.len() {
                 return decline("elab_struct_inst: missing or extra fields");
             }
-            // Reorder supplied fields to match the constructor's exact parameter order.
-            let mut order: Vec<usize> = Vec::with_capacity(direct_fields.len());
+            // The fields in the constructor's order.
+            let mut args = Vec::with_capacity(direct_fields.len());
             for &fname in &direct_fields {
-                let Some(pos) = fields.iter().position(|(n, _)| *n == fname) else {
+                let Some((_, val)) = fields.iter().find(|(n, _)| *n == fname) else {
                     return decline("elab_struct_inst: required field not supplied");
                 };
-                order.push(pos);
+                args.push(Arg::Stx(val));
             }
             let ctor = elab_const_head(chk, ctor_name, None)?;
-            let e = elab_struct_ctor_args(chk, es, ctor, fields, &order, et, *info_idx)?;
+            let app = App {
+                args: &args,
+                ..App::atom(ctor, *info_idx)
+            };
+            let e = elab_app_args(chk, es, app, Some(et))?;
             synthesize_pending_insts(chk, es, es.scope_from, false)?;
             es.leave_synth_scope(outer_scope);
             Ok(e)
@@ -1375,7 +1271,6 @@ fn elab_term_inner<C: ArenaCtx>(
         } => crate::elab_op::elab_bin_rel(chk, es, f, args, *info_idx, expected_ty),
         ElabTerm::Op { .. } => crate::elab_op::elab_op(chk, es, term, expected_ty),
         ElabTerm::OpMacro { .. } => decline("elab_term: an operator tree's macro on its own"),
-        ElabTerm::Expr { id } => Ok(*id),
         ElabTerm::Bound { idx, info_idx } => {
             let id = es.bound(*idx)?;
             elab_term_go(
@@ -1455,59 +1350,23 @@ fn elab_term_inner<C: ArenaCtx>(
     }
 }
 
-/// `elabAndAddNewArg`'s expected type for an argument: `fType`'s domain as it stands, taken
-/// before the application loop instantiates `fType` (`raw_dom`), its `optParam`/`autoParam`
-/// annotation peeled; `dom` (the normalized type's domain) when `fType` had to be normalized.
-fn arg_expected_type<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &ElabState,
-    raw_dom: Option<ExprId>,
-    dom: ExprId,
-) -> ExprId {
-    match raw_dom {
-        Some(d) => unwrap_opt_or_auto_param(chk, &es.names, d).0,
-        None => dom,
-    }
-}
-
-/// `Expr.cleanupAnnotations`: metadata and `optParam`/`autoParam`/`outParam` wrappers peeled,
-/// as often as they nest.
+/// `Expr.cleanupAnnotations` (Lean/Expr.lean): metadata and [`consume_type_annotations`]' annotations
+/// around `e` removed, as often as they nest.
 pub(crate) fn cleanup_annotations<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    names: &ElabNames,
-    mut t: ExprId,
-) -> ExprId {
-    loop {
-        let before = t;
-        while let ExprView::MData(_, x) = chk.st.expr_view(t) {
-            t = x;
-        }
-        t = unwrap_opt_or_auto_param(chk, names, t).0;
-        if let ExprView::App(op, a) = chk.st.expr_view(t) {
-            if matches!(chk.st.expr_view(op), ExprView::Const(n, _) if n == names.out_param) {
-                t = a;
-            }
-        }
-        if t == before {
-            return t;
-        }
-    }
-}
-
-/// Whether `f_type` has any remaining `optParam`/`autoParam` binder in its `Pi` telescope (which
-/// Lean's `processExplicitArg` / `fTypeHasOptAutoParams` eta-expands when explicit args run out).
-fn f_type_has_opt_auto_params<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     names: &ElabNames,
-    mut ty: ExprId,
-) -> bool {
-    while let ExprView::Pi(_, dom, body, _) = chk.st.expr_view(ty) {
-        if unwrap_opt_or_auto_param(chk, names, dom).1 {
-            return true;
+    mut e: ExprId,
+) -> ExprId {
+    loop {
+        let before = e;
+        while let ExprView::MData(_, x) = chk.st.expr_view(e) {
+            e = x;
         }
-        ty = body;
+        e = consume_type_annotations(chk, names, e);
+        if e == before {
+            return e;
+        }
     }
-    false
 }
 
 /// Builds `Lean.Name.toExprAux n` in the arena (`Lean.Name.mkStr1..8` for 1..=8 pure string
@@ -1634,15 +1493,7 @@ pub(crate) fn eval_elab_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: &ElabLev
         ElabLevel::IMax(a, b) => {
             let v = eval_elab_level(chk, b);
             let u = eval_elab_level(chk, a);
-            if crate::level::is_never_zero(chk, v) {
-                slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
-            } else if v == LevelId::ZERO || u == LevelId::ZERO {
-                v
-            } else if u == v {
-                u
-            } else {
-                chk.st.mk_imax(u, v)
-            }
+            slean_kernel::mk_level_imax_prime(&mut chk.st, u, v)
         }
         ElabLevel::Param(name) => chk.st.mk_param(*name),
         ElabLevel::Hole => chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st),
@@ -1736,39 +1587,15 @@ fn elab_nat_lit<C: ArenaCtx>(
     let lit = chk.st.mk_nat_small(val);
     let of_nat_c = chk.st.mk_const(es.names.of_nat, us);
     let inst_ty = chk.st.mk_apps(of_nat_c, &[ty, lit]);
-    let lctx = chk.ctx.mctx().current_lctx();
-    let inst_mvar = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-        &mut chk.st,
-        inst_ty,
-        MVarKind::Synthetic,
-        lctx,
-        0,
-    );
-    // `mkInstMVar`: `synthesizeInstMVarCore` at once, its metavariables and all
-    // (`OfNat (?n → MyUnit) 1` has its instance); left pending
-    // (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`) for Lean's next
-    // `synthesizeSyntheticMVars` only when that search does not assign it, stuck on the type's
-    // metavariables (`OfNat ?α 1`). Neither an enclosing application's end (its
-    // `synthesizeAppInstMVars` takes only its own instance arguments) nor this term's end
-    // synthesizes it: what elaborates on may abstract it over the context first, as `wlog`'s
-    // revert does (Mathlib's `RiemannMapping`: the hypothesis it then depends on stays).
-    // A search that fails (`.none`, not stuck: `OfNat (List ?α) 2`, whose only candidate
-    // `Grind.Semiring.ofNat` fails whatever `?α` is) throws `failed to synthesize` there: in an
-    // overloaded notation, that alternative fails.
-    match synthesize_inst_core(chk, inst_mvar)? {
-        InstOutcome::Resolved => {}
-        InstOutcome::Failed => return decline("elab_nat_lit: no OfNat instance"),
-        InstOutcome::Stuck => {
-            es.pending.push(PendingInst {
-                mvar: inst_mvar,
-                arg: None,
-            });
-            es.errs.push(ElabErrInfo::PendingInst {
-                mvar: inst_mvar,
-                slot: info_idx,
-            });
-        }
-    }
+    // `mkInstMVar`: synthesized at once, its metavariables and all (`OfNat (?n → MyUnit) 1` has its
+    // instance), and left pending only when that search is stuck on the type's metavariables
+    // (`OfNat ?α 1`). Neither an enclosing application's end (its `synthesizeAppInstMVars` takes only
+    // its own instance arguments) nor this term's end synthesizes it: what elaborates on may
+    // abstract it over the context first, as `wlog`'s revert does (Mathlib's `RiemannMapping`: the
+    // hypothesis it then depends on stays). A search that fails (`OfNat (List ?α) 2`, whose only
+    // candidate `Grind.Semiring.ofNat` fails whatever `?α` is) throws `failed to synthesize` there:
+    // in an overloaded notation, that alternative fails.
+    let inst_mvar = mk_inst_mvar(chk, es, inst_ty, info_idx)?;
     let of_nat_fn = chk.st.mk_const(es.names.of_nat_of_nat, us);
     let r = chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]);
     // `registerMVarErrorImplicitArgInfo mvar.mvarId! stx r`.
@@ -1795,35 +1622,33 @@ fn mk_fresh_type_mvar_kind<C: ArenaCtx>(chk: &mut Checker<'_, C>, kind: MVarKind
         .mk_fresh_expr_mvar_in(&mut chk.st, sort_u, kind, lctx, 0)
 }
 
-/// `Meta.getDecLevel`: infers `ty : Sort (u + 1)` and returns `u`.
+/// `getDecLevel type` (Lean/Meta/DecLevel.lean): `u` for `type : Sort (u + 1)`.
 fn get_dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
-    let sort_ty = infer::infer_type(chk, ty)?;
-    let sort_ty = inst(chk, sort_ty);
-    let sort_whnf = chk.whnf(sort_ty)?;
-    let ExprView::Sort(lvl) = chk.st.expr_view(sort_whnf) else {
-        return decline("get_dec_level: type does not have Sort type");
-    };
-    match level::dec_level(chk, lvl)? {
+    let l = infer::get_level(chk, ty)?;
+    // `normalizeLevel`.
+    let l = crate::inst_level(chk, l);
+    let l = level::normalize(chk, l);
+    match level::dec_level(chk, l)? {
         Some(u) => Ok(u),
-        None => decline("get_dec_level: level is not a successor (e.g. Prop)"),
+        None => decline("getDecLevel: not a successor (`Prop`)"),
     }
 }
 
-/// Verifies `infer_type(e)` reduces to a `Sort`.
+/// `ensureType e` (Lean/Elab/Term/TermElabM.lean) where `e` is a type (`isType`); what needs a
+/// unification with `Sort ?u` or a coercion is declined.
 pub(crate) fn ensure_is_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     let ty = infer::infer_type(chk, e)?;
-    let ty = inst(chk, ty);
-    let ty = chk.whnf(ty)?;
+    let ty = crate::funinfo::default_whnf(chk, ty)?;
     match chk.st.expr_view(ty) {
         ExprView::Sort(_) => Ok(()),
-        _ => decline("ensure_is_type: not a Sort"),
+        _ => decline("ensureType: not a type yet, or a coercion"),
     }
 }
 
 /// Checks Lean's `Expr.isProp e` (`e == Sort 0`, i.e. the sort `Prop` itself — matching
 /// `Lean.Elab.Term.ElabAppArgs.propagateExpectedType` which disables propagation only when the
 /// expected type is literally `Prop`, NOT when it is a proposition `p : Prop`).
-fn is_prop_sort<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+pub(crate) fn is_prop_sort<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     if let ExprView::Sort(l) = chk.st.expr_view(e) {
         let l = inst_level_of(chk, l);
         matches!(chk.st.level_view(l), LevelView::Zero)
@@ -1854,39 +1679,42 @@ pub(crate) fn ensure_has_type<C: ArenaCtx>(
     Ok(())
 }
 
-/// Matches `Lean.Expr.consumeTypeAnnotations` (`app.rs:582`, `expr2.rs:482`): strips outer
-/// `outParam α`, `semiOutParam α`, `optParam α default`, and `autoParam α tac` wrappers; returns
-/// `(inner_dom, had_opt_or_auto)` so `outParam`/`semiOutParam` never leak into auto-implicit or
-/// metavariable types (fixing `Init.Data.Iterators.Consumers.Monadic.Loop` ->
-/// `Init.Data.Slice.InternalLemmas`).
-fn unwrap_opt_or_auto_param<C: ArenaCtx>(
+/// `Expr.isOptParam` or `Expr.isAutoParam` (Lean/Expr.lean), for `n` the constant's name.
+pub(crate) fn is_param_annotation<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, n: NameId) -> bool {
+    matches!(chk.st.expr_view(e), ExprView::App(f, _)
+        if matches!(chk.st.expr_view(f), ExprView::App(h, _)
+            if matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == n)))
+}
+
+/// `Expr.consumeTypeAnnotations` (Lean/Expr.lean): the `optParam`, `autoParam`, `outParam` and
+/// `semiOutParam` applications around `e` removed.
+pub(crate) fn consume_type_annotations<C: ArenaCtx>(
     chk: &Checker<'_, C>,
     names: &ElabNames,
-    mut dom: ExprId,
-) -> (ExprId, bool) {
-    let mut had_opt_or_auto = false;
-    loop {
-        let ExprView::App(f, a) = chk.st.expr_view(dom) else {
-            return (dom, had_opt_or_auto);
+    mut e: ExprId,
+) -> ExprId {
+    while let ExprView::App(f, a) = chk.st.expr_view(e) {
+        e = match chk.st.expr_view(f) {
+            ExprView::Const(c, _) if c == names.out_param || c == names.semi_out_param => a,
+            ExprView::App(_, ty)
+                if is_param_annotation(chk, e, names.opt_param)
+                    || is_param_annotation(chk, e, names.auto_param) =>
+            {
+                ty
+            }
+            _ => break,
         };
-        match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == names.out_param || c == names.semi_out_param => {
-                dom = a;
-            }
-            ExprView::App(head, ty_arg) => {
-                if matches!(
-                    chk.st.expr_view(head),
-                    ExprView::Const(c, _) if c == names.opt_param || c == names.auto_param
-                ) {
-                    had_opt_or_auto = true;
-                    dom = ty_arg;
-                } else {
-                    return (dom, had_opt_or_auto);
-                }
-            }
-            _ => return (dom, had_opt_or_auto),
-        }
     }
+    e
+}
+
+/// `isMVarApp e` (Lean/Elab/Term/TermElabM.lean): `e` is `?m ..`, reducible definitions unfolded.
+pub(crate) fn is_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = crate::Transparency::Reducible;
+    let e = C::with_config(chk, cfg, |chk| chk.whnf(e))?;
+    let head = app_head(chk, e);
+    Ok(matches!(chk.st.expr_view(head), ExprView::MVar(_)))
 }
 
 /// Resolves `.field` (`resolveDottedIdentFn`, `src/Lean/Elab/App.lean`) against `expected_ty`'s
@@ -1905,7 +1733,7 @@ fn elab_dot_ident_head<C: ArenaCtx>(
     for _ in 0..16 {
         // `whnfCoreUnfoldingAnnotations` + non-dependent `withForallBody`.
         loop {
-            let (unwrapped, _) = unwrap_opt_or_auto_param(chk, &es.names, rt);
+            let unwrapped = consume_type_annotations(chk, &es.names, rt);
             let w = chk.whnf_core(unwrapped, false, false)?;
             rt = inst(chk, w);
             match chk.st.expr_view(rt) {
@@ -1980,799 +1808,9 @@ fn elab_app_head<C: ArenaCtx>(
     }
 }
 
-fn elab_struct_ctor_args<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    ctor: ExprId,
-    fields: &[(NameId, ElabTerm)],
-    order: &[usize],
-    expected_ty: ExprId,
-    ref_slot: u32,
-) -> R<ExprId> {
-    // Pass ordered field arguments by reference using `elab_app_args_ordered` (zero cloning of
-    // `ElabTerm` trees): reuse `elab_app_args_core` directly when already in constructor order.
-    let in_order = order.iter().enumerate().all(|(i, &p)| i == p);
-    if in_order && order.is_empty() {
-        return elab_app_args(chk, es, ctor, &[], Some(expected_ty), false, ref_slot);
-    }
-    let ordered: Vec<&ElabTerm> = order.iter().map(|&p| &fields[p].1).collect();
-    elab_app_args_refs(chk, es, ctor, &ordered, expected_ty, ref_slot)
-}
-
-/// Elaborates a constructor application against `expected_ty` from borrowed argument references
-/// (used by `ElabTerm::StructInst` so field terms can be reordered without cloning).
-fn elab_app_args_refs<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    mut f: ExprId,
-    args: &[&ElabTerm],
-    expected_ty: ExprId,
-    ref_slot: u32,
-) -> R<ExprId> {
-    let ft = infer::infer_type(chk, f)?;
-    let mut f_type = inst(chk, ft);
-    let mut own: Vec<usize> = Vec::new();
-    let mut arg_idx = 0usize;
-    let mut propagated = false;
-    let cur_lctx = chk.ctx.mctx().current_lctx();
-    let mut implicits = Vec::new();
-
-    loop {
-        // The domain as it stands, metavariables in place (an argument's expected type).
-        let raw_dom = match chk.st.expr_view(f_type) {
-            ExprView::Pi(_, d, _, _) => Some(d),
-            _ => None,
-        };
-        f_type = inst(chk, f_type);
-        if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            f_type = whnf_forall(chk, f_type)?;
-            if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                if arg_idx < args.len() {
-                    try_synthesize_app_inst_mvars(chk, es, &own)?;
-                    synthesize_pending_insts(chk, es, es.scope_from, false)?;
-                    let ft_i = inst(chk, f_type);
-                    f_type = chk.whnf(ft_i)?;
-                    if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                        return decline("elab_struct_inst: non-function constructor type");
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
-            unreachable!("checked Pi above");
-        };
-        let (dom_unwrapped, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
-        match bi {
-            BinderInfo::Implicit => {
-                if is_opt_or_auto {
-                    return decline("elab_struct_inst: implicit autoParam/optParam");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Natural,
-                    cur_lctx.clone(),
-                    0,
-                );
-                implicits.push(m);
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::InstImplicit => {
-                if is_opt_or_auto {
-                    return decline("elab_struct_inst: inst-implicit autoParam/optParam");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Synthetic,
-                    cur_lctx.clone(),
-                    0,
-                );
-                own.push(es.push_inst_mvar(m));
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::StrictImplicit => {
-                if arg_idx >= args.len() {
-                    break;
-                }
-                if is_opt_or_auto {
-                    return decline("elab_struct_inst: strict-implicit autoParam/optParam");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Natural,
-                    cur_lctx.clone(),
-                    0,
-                );
-                implicits.push(m);
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::Default => {
-                if arg_idx >= args.len() {
-                    if is_opt_or_auto || f_type_has_opt_auto_params(chk, &es.names, f_type) {
-                        return decline("elab_struct_inst: omitted autoParam/optParam");
-                    }
-                    break;
-                }
-                if !propagated && should_propagate_expected_type_for(args[arg_idx]) {
-                    if propagate_expected_type(
-                        chk,
-                        es,
-                        &own,
-                        f_type,
-                        args.len() - arg_idx,
-                        &[],
-                        0,
-                        false,
-                        expected_ty,
-                    )? {
-                        propagated = true;
-                    }
-                }
-                let dom_inst = inst(chk, dom_unwrapped);
-                let arg_et = arg_expected_type(chk, es, raw_dom, dom_unwrapped);
-                let arg_expr = elab_term_go(chk, es, args[arg_idx], Some(arg_et))?;
-                let arg_ty = infer::infer_type(chk, arg_expr)?;
-                if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
-                    return decline("elab_struct_inst: field type mismatch or coercion");
-                }
-                f = chk.st.mk_app(f, arg_expr);
-                note_arg(chk, es, arg_expr, bname);
-                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
-                arg_idx += 1;
-            }
-        }
-    }
-    register_implicits(es, implicits, ref_slot, f);
-    try_synthesize_app_inst_mvars(chk, es, &own)?;
-    let e_ty = infer::infer_type(chk, f)?;
-    let et_inst = inst(chk, expected_ty);
-    if !defeq::is_def_eq(chk, et_inst, e_ty)? {
-        return decline("elab_struct_inst: resulting type mismatch");
-    }
-    synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
-    Ok(f)
-}
-
-pub(crate) fn elab_app_args<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    f: ExprId,
-    args: &[ElabTerm],
-    expected_ty: Option<ExprId>,
-    explicit: bool,
-    ref_slot: u32,
-) -> R<ExprId> {
-    elab_app_args_core(chk, es, f, None, &[], args, expected_ty, explicit, ref_slot)
-}
-
-/// `addNewArg argName arg`'s `registerMVarArgName` when `arg` is a metavariable.
-fn note_arg<C: ArenaCtx>(chk: &Checker<'_, C>, es: &mut ElabState, arg: ExprId, name: NameId) {
-    if matches!(chk.st.expr_view(arg), ExprView::MVar(_)) {
-        es.errs.push(ElabErrInfo::ArgName { mvar: arg, name });
-    }
-}
-
-/// `ElabAppArgs.finalize`'s first step: each implicit argument's error context, the application
-/// as it stands ([`ElabErrInfo::ImplicitArg`]).
-fn register_implicits(es: &mut ElabState, implicits: Vec<ExprId>, ref_slot: u32, app: ExprId) {
-    for mvar in implicits {
-        es.errs.push(ElabErrInfo::ImplicitArg {
-            mvar,
-            slot: ref_slot,
-            app,
-        });
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn elab_app_args_core<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    mut f: ExprId,
-    known_f_type: Option<ExprId>,
-    named_args: &[(NameId, ElabTerm)],
-    args: &[ElabTerm],
-    expected_ty: Option<ExprId>,
-    explicit: bool,
-    ref_slot: u32,
-) -> R<ExprId> {
-    if named_args.len() > 64 {
-        return decline("elab_app_args: > 64 named arguments");
-    }
-    let mut f_type = match known_f_type {
-        Some(ft) => ft,
-        None => infer::infer_type(chk, f)?,
-    };
-    f_type = inst(chk, f_type);
-    if (!args.is_empty() || !named_args.is_empty())
-        && matches!(chk.st.expr_view(f_type), ExprView::MVar(_))
-    {
-        return decline("elab_app_args: function type is unassigned metavariable");
-    }
-
-    let mut own: Vec<usize> = Vec::new();
-    let mut arg_idx = 0usize;
-    let mut used_named: u64 = 0;
-    let mut remaining_named = named_args.len();
-    let mut propagated = false;
-    let cur_lctx = chk.ctx.mctx().current_lctx();
-    let mut implicits = Vec::new();
-    // `resultTypeOutParam?`: the implicit argument the result type is, when it is an output
-    // parameter of a later instance argument.
-    let mut result_out_param: Option<ExprId> = None;
-
-    loop {
-        // The domain as it stands, metavariables in place (a `fun` argument's expected type).
-        let raw_dom = match chk.st.expr_view(f_type) {
-            ExprView::Pi(_, d, _, _) => Some(d),
-            _ => None,
-        };
-        f_type = inst(chk, f_type);
-        if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            f_type = whnf_forall(chk, f_type)?;
-            if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                if arg_idx < args.len() || remaining_named > 0 {
-                    // Normalize function type (synthesizing any pending instance mvars first so
-                    // polymorphic heads like `HAdd.hAdd` / `CoeFun` expose their `Pi`).
-                    try_synthesize_app_inst_mvars(chk, es, &own)?;
-                    synthesize_pending_insts(chk, es, es.scope_from, false)?;
-                    let ft_i = inst(chk, f_type);
-                    f_type = chk.whnf(ft_i)?;
-                    if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                        return decline(
-                            "elab_app_args: non-function head with remaining arguments",
-                        );
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-
-        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
-            unreachable!("checked Pi above");
-        };
-
-        let (dom_unwrapped, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
-
-        // Match Lean's `elabAppArgs.main` (`app.rs:1102`): check named arguments by binder name
-        // before dispatching on `BinderInfo`.
-        if remaining_named > 0 {
-            if let Some(nidx) = named_args
-                .iter()
-                .enumerate()
-                .position(|(i, (nm, _))| (used_named & (1u64 << i)) == 0 && *nm == bname)
-            {
-                let named_val = &named_args[nidx].1;
-                if !propagated && should_propagate_expected_type_for(named_val) {
-                    if let Some(et) = expected_ty {
-                        if propagate_expected_type(
-                            chk,
-                            es,
-                            &own,
-                            f_type,
-                            args.len() - arg_idx,
-                            named_args,
-                            used_named,
-                            explicit,
-                            et,
-                        )? {
-                            propagated = true;
-                        }
-                    }
-                }
-                used_named |= 1u64 << nidx;
-                remaining_named -= 1;
-                let dom_inst = inst(chk, dom_unwrapped);
-                let arg_et = arg_expected_type(chk, es, raw_dom, dom_unwrapped);
-                let arg_expr = elab_term_go(chk, es, named_val, Some(arg_et))?;
-                let arg_ty = infer::infer_type(chk, arg_expr)?;
-                if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
-                    return decline("elab_app_args: named argument type mismatch or coercion");
-                }
-                f = chk.st.mk_app(f, arg_expr);
-                note_arg(chk, es, arg_expr, bname);
-                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
-                continue;
-            }
-        }
-
-        let effective_bi = if explicit { BinderInfo::Default } else { bi };
-
-        match effective_bi {
-            BinderInfo::Implicit => {
-                if is_opt_or_auto {
-                    return decline("elab_app_args: implicit autoParam/optParam");
-                }
-                if arg_idx == args.len()
-                    && remaining_named == 0
-                    && expected_type_has_implicit_pi(chk, expected_ty)?
-                {
-                    return decline("elab_app_args: higher-order implicit expected type");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Natural,
-                    cur_lctx.clone(),
-                    0,
-                );
-                // `addImplicitArg`'s `isNextOutParamOfLocalInstanceAndResult`: the result type is
-                // this argument, an output parameter of a later instance argument (`γ` of
-                // `HShiftLeft.hShiftLeft`): the expected type is not propagated (it would assign
-                // the output parameter before its instance, e.g. as `@& Nat`'s `mdata`).
-                // `resultIsOutParamSupport`: once `Lean.Internal.coeM` is declared.
-                if result_out_param.is_none()
-                    && chk.find_or_load_const(es.names.coe_m).is_some()
-                    && is_next_out_param_result(chk, &es.names, body)
-                {
-                    result_out_param = Some(m);
-                    propagated = true;
-                }
-                implicits.push(m);
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::InstImplicit => {
-                if is_opt_or_auto {
-                    return decline("elab_app_args: inst-implicit autoParam/optParam");
-                }
-                if arg_idx == args.len()
-                    && remaining_named == 0
-                    && expected_type_has_implicit_pi(chk, expected_ty)?
-                {
-                    return decline("elab_app_args: higher-order inst-implicit expected type");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Synthetic,
-                    cur_lctx.clone(),
-                    0,
-                );
-                own.push(es.push_inst_mvar(m));
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::StrictImplicit => {
-                if arg_idx >= args.len() && remaining_named == 0 {
-                    break;
-                }
-                if is_opt_or_auto {
-                    return decline("elab_app_args: strict-implicit autoParam/optParam");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Natural,
-                    cur_lctx.clone(),
-                    0,
-                );
-                implicits.push(m);
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::Default => {
-                if arg_idx >= args.len() {
-                    if remaining_named > 0 {
-                        return decline("elab_app_args: named argument needs eta-expansion");
-                    }
-                    if is_opt_or_auto
-                        || (!explicit && f_type_has_opt_auto_params(chk, &es.names, f_type))
-                    {
-                        return decline("elab_app_args: omitted autoParam/optParam");
-                    }
-                    break;
-                }
-                // `shouldPropagateExpectedTypeFor`: never at an already-elaborated arg or hole.
-                if !propagated && should_propagate_expected_type_for(&args[arg_idx]) {
-                    if let Some(et) = expected_ty {
-                        if propagate_expected_type(
-                            chk,
-                            es,
-                            &own,
-                            f_type,
-                            args.len() - arg_idx,
-                            named_args,
-                            used_named,
-                            explicit,
-                            et,
-                        )? {
-                            propagated = true;
-                        }
-                    }
-                }
-                let dom_inst = inst(chk, dom_unwrapped);
-                // Match Lean's `processInstImplicitArg` under `@` (`explicit = true`): a `_` hole
-                // supplied for an `[inst]` parameter creates a synthetic instance metavariable and
-                // queues it for type class synthesis (e.g. `@foo _ _ l a`).
-                if explicit && bi == BinderInfo::InstImplicit {
-                    if let ElabTerm::Hole { info_idx } = args[arg_idx] {
-                        let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                            &mut chk.st,
-                            dom_inst,
-                            MVarKind::Synthetic,
-                            cur_lctx.clone(),
-                            0,
-                        );
-                        own.push(es.push_inst_mvar(m));
-                        es.skipped_hole_scopes += 1;
-                        // `processInstImplicitArg`'s `addTermInfo`: no elaborator.
-                        es.record_head(info_idx, m, Some(dom_inst));
-                        f = chk.st.mk_app(f, m);
-                        note_arg(chk, es, m, bname);
-                        f_type = chk.instantiate_body(body, m);
-                        arg_idx += 1;
-                        continue;
-                    }
-                }
-                // `elabAndAddNewArg`: the argument's expected type is `fType`'s domain as it
-                // stands. A `fun` unfolds it with its metavariables in place, so a function
-                // assigned to one is beta-reduced by `instantiateMVars` once applied
-                // (Lake's `recFetchMemoize`: `β (keyOf a)`, not `(fun a => β (keyOf a)) a`).
-                let arg_et = arg_expected_type(chk, es, raw_dom, dom_unwrapped);
-                let arg_expr = elab_term_go(chk, es, &args[arg_idx], Some(arg_et))?;
-                let arg_ty = infer::infer_type(chk, arg_expr)?;
-                if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
-                    return decline("elab_app_args: argument type mismatch or coercion");
-                }
-                f = chk.st.mk_app(f, arg_expr);
-                note_arg(chk, es, arg_expr, bname);
-                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
-                arg_idx += 1;
-            }
-        }
-    }
-
-    register_implicits(es, implicits, ref_slot, f);
-    if remaining_named > 0 {
-        return decline("elab_app_args: unused named argument");
-    }
-    // Match Lean's `elabAppArgs.finalize` (`src/Lean/Elab/App.lean:629, 648-657`): compute
-    // `eType ← inferType e` (not unfolded `f_type`), synthesize ready instances before and after
-    // `isDefEq expectedType eType`.
-    let e_ty = infer::infer_type(chk, f)?;
-    if let Some(om) = result_out_param {
-        // `finalize` with `resultTypeOutParam?`: the instances synthesized, the result is not
-        // unified with the expected type (the caller's `ensureHasType` is).
-        synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
-        let v = inst(chk, om);
-        if matches!(chk.st.expr_view(v), ExprView::MVar(_)) {
-            return decline("elab_app_args: output parameter result type not synthesized");
-        }
-        return Ok(f);
-    }
-    if let Some(et) = expected_ty {
-        try_synthesize_app_inst_mvars(chk, es, &own)?;
-        let e_ty = inst(chk, e_ty);
-        let et_inst = inst(chk, et);
-        if !defeq::is_def_eq(chk, et_inst, e_ty)? {
-            return decline("elab_app_args: resulting type mismatch or coercion");
-        }
-    }
-    synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
-
-    Ok(f)
-}
-
-/// `isNextOutParamOfLocalInstanceAndResult` (`Lean.Elab.Term.ElabAppArgs`): `body`, the function
-/// type under the implicit binder just taken (bound variable 0 there), ends in that binder
-/// (`isResultType`), and a later instance binder's class takes it as an output parameter
-/// (`isOutParamOfLocalInstance`).
-fn is_next_out_param_result<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    names: &ElabNames,
-    body: ExprId,
-) -> bool {
-    let mut t = body;
-    let mut depth = 0u32;
-    let mut out_param = false;
-    loop {
-        match chk.st.expr_view(t) {
-            ExprView::Pi(_, dom, b, bi) => {
-                if bi == BinderInfo::InstImplicit && !out_param {
-                    out_param = is_out_param_of(chk, names, dom, depth);
-                }
-                t = b;
-                depth += 1;
-            }
-            ExprView::BVar(i) => return out_param && i == depth,
-            _ => return false,
-        }
-    }
-}
-
-/// `isOutParamOf x 0 args cType` for an instance binder's type `C args`: bound variable `depth`
-/// (the implicit binder, seen from that type) is an argument at one of `C`'s output parameters.
-fn is_out_param_of<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    names: &ElabNames,
-    inst_ty: ExprId,
-    depth: u32,
-) -> bool {
-    let mut args = Vec::new();
-    let mut h = inst_ty;
-    while let ExprView::App(f, a) = chk.st.expr_view(h) {
-        args.push(a);
-        h = f;
-    }
-    args.reverse();
-    let ExprView::Const(c, _) = chk.st.expr_view(h) else {
-        return false;
-    };
-    let Some(ci) = chk.find_or_load_const(c) else {
-        return false;
-    };
-    let mut c_ty = ci.cval().ty;
-    for a in args {
-        let ExprView::Pi(_, d, b, _) = chk.st.expr_view(c_ty) else {
-            return false;
-        };
-        let is_out = matches!(chk.st.expr_view(d), ExprView::App(op, _)
-            if matches!(chk.st.expr_view(op), ExprView::Const(n, _) if n == names.out_param));
-        if is_out && matches!(chk.st.expr_view(a), ExprView::BVar(i) if i == depth) {
-            return true;
-        }
-        c_ty = b;
-    }
-    false
-}
-
-/// Applies `f` to already-elaborated positional arguments `pre_args` (an operator's), inserting
-/// implicit and instance-implicit metavariables, checking each argument type via `isDefEq`, running
-/// best-effort instance synthesis, and unifying with `expected_ty`.
-pub(crate) fn elab_app_pre_elab_args<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    mut f: ExprId,
-    pre_args: &[ExprId],
-    expected_ty: Option<ExprId>,
-    ref_slot: u32,
-) -> R<ExprId> {
-    let mut f_type = infer::infer_type(chk, f)?;
-    f_type = inst(chk, f_type);
-    if !pre_args.is_empty() && matches!(chk.st.expr_view(f_type), ExprView::MVar(_)) {
-        return decline("elab_app_pre_elab_args: function type is unassigned metavariable");
-    }
-
-    let mut own: Vec<usize> = Vec::new();
-    let mut arg_idx = 0usize;
-    let cur_lctx = chk.ctx.mctx().current_lctx();
-    let mut implicits = Vec::new();
-
-    loop {
-        f_type = inst(chk, f_type);
-        if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-            f_type = whnf_forall(chk, f_type)?;
-            if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                if arg_idx < pre_args.len() {
-                    try_synthesize_app_inst_mvars(chk, es, &own)?;
-                    synthesize_pending_insts(chk, es, es.scope_from, false)?;
-                    let ft_i = inst(chk, f_type);
-                    f_type = chk.whnf(ft_i)?;
-                    if !matches!(chk.st.expr_view(f_type), ExprView::Pi(..)) {
-                        return decline(
-                            "elab_app_pre_elab_args: non-function head with remaining args",
-                        );
-                    }
-                } else {
-                    break;
-                }
-            }
-        }
-        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
-            unreachable!("checked Pi above");
-        };
-        let (dom_unwrapped, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
-        match bi {
-            BinderInfo::Implicit => {
-                if is_opt_or_auto {
-                    return decline("elab_app_pre_elab_args: implicit autoParam/optParam");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Natural,
-                    cur_lctx.clone(),
-                    0,
-                );
-                implicits.push(m);
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::InstImplicit => {
-                if is_opt_or_auto {
-                    return decline("elab_app_pre_elab_args: inst-implicit autoParam/optParam");
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Synthetic,
-                    cur_lctx.clone(),
-                    0,
-                );
-                own.push(es.push_inst_mvar(m));
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::StrictImplicit => {
-                if arg_idx >= pre_args.len() {
-                    break;
-                }
-                let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                    &mut chk.st,
-                    dom_unwrapped,
-                    MVarKind::Natural,
-                    cur_lctx.clone(),
-                    0,
-                );
-                implicits.push(m);
-                f = chk.st.mk_app(f, m);
-                note_arg(chk, es, m, bname);
-                f_type = chk.instantiate_body(body, m);
-            }
-            BinderInfo::Default => {
-                if arg_idx >= pre_args.len() {
-                    if is_opt_or_auto {
-                        return decline("elab_app_pre_elab_args: omitted autoParam/optParam");
-                    }
-                    break;
-                }
-                let arg_expr = pre_args[arg_idx];
-                let arg_ty = infer::infer_type(chk, arg_expr)?;
-                let dom_inst = inst(chk, dom_unwrapped);
-                if !defeq::is_def_eq(chk, arg_ty, dom_inst)? {
-                    return decline("elab_app_pre_elab_args: arg type mismatch or coercion");
-                }
-                f = chk.st.mk_app(f, arg_expr);
-                note_arg(chk, es, arg_expr, bname);
-                f_type = crate::infer::instantiate_beta_rev_range(chk, body, 0, 1, &[arg_expr]);
-                arg_idx += 1;
-            }
-        }
-    }
-
-    register_implicits(es, implicits, ref_slot, f);
-    let e_ty = infer::infer_type(chk, f)?;
-    if let Some(et) = expected_ty {
-        try_synthesize_app_inst_mvars(chk, es, &own)?;
-        let e_ty = inst(chk, e_ty);
-        let et_inst = inst(chk, et);
-        if !defeq::is_def_eq(chk, et_inst, e_ty)? {
-            return decline("elab_app_pre_elab_args: resulting type mismatch or coercion");
-        }
-    }
-    synthesize_app_inst_mvars(chk, es, &own, ref_slot, f)?;
-    Ok(f)
-}
-
-/// Checks if `expected_ty` reduces to a `Pi` with a non-default (implicit/inst/strict) binder.
-fn expected_type_has_implicit_pi<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    expected_ty: Option<ExprId>,
-) -> R<bool> {
-    let Some(et) = expected_ty else {
-        return Ok(false);
-    };
-    let et_i = inst(chk, et);
-    let et_whnf = chk.whnf(et_i)?;
-    Ok(matches!(
-        chk.st.expr_view(et_whnf),
-        ExprView::Pi(_, _, _, bi) if bi != BinderInfo::Default
-    ))
-}
-
-/// `propagateExpectedType` (`Lean.Elab.Term.ElabAppArgs.propagateExpectedType`): before the first
-/// explicit argument, if `expected_ty` is not `Prop` and the application's resulting type after
-/// `remaining_explicit` explicit arguments does not depend on un-elaborated bound arguments,
-/// unifies `resulting_ty =?= expected_ty` (rolling back on failure so propagation is best-effort).
-#[allow(clippy::too_many_arguments)]
-fn propagate_expected_type<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    own: &[usize],
-    mut f_type: ExprId,
-    mut remaining_explicit: usize,
-    named_args: &[(NameId, ElabTerm)],
-    mut used_named: u64,
-    explicit: bool,
-    expected_ty: ExprId,
-) -> R<bool> {
-    let et = inst(chk, expected_ty);
-    if is_prop_sort(chk, et) {
-        return Ok(false);
-    }
-    let mut binders_crossed = 0u32;
-    let mut remaining_named = named_args.len() - used_named.count_ones() as usize;
-    loop {
-        let f_type_view = if matches!(chk.st.expr_view(f_type), ExprView::Pi(..))
-            || chk.st.expr(f_type).loose_bvar_range() > 0
-        {
-            f_type
-        } else {
-            whnf_forall(chk, f_type)?
-        };
-        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type_view) else {
-            break;
-        };
-        if remaining_named > 0 {
-            if let Some(nidx) = named_args
-                .iter()
-                .enumerate()
-                .position(|(i, (nm, _))| (used_named & (1u64 << i)) == 0 && *nm == bname)
-            {
-                used_named |= 1u64 << nidx;
-                remaining_named -= 1;
-                f_type = body;
-                binders_crossed += 1;
-                continue;
-            }
-        }
-        let is_exp = explicit || bi == BinderInfo::Default;
-        if is_exp {
-            if remaining_explicit == 0 {
-                let (_, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
-                if !explicit
-                    && (is_opt_or_auto || f_type_has_opt_auto_params(chk, &es.names, f_type_view))
-                {
-                    // `elab_app_args` always declines on omitted `optParam`/`autoParam` once all
-                    // explicit args are consumed; declining here avoids elaborating those explicit
-                    // args without expected-type propagation (which can blow up `whnf` heartbeats
-                    // on unconstrained metavariables before reaching the decline).
-                    return decline("elab_app_args: omitted autoParam/optParam");
-                }
-                break;
-            }
-            remaining_explicit -= 1;
-            f_type = body;
-            binders_crossed += 1;
-        } else {
-            // Trailing implicit/inst-implicit after all explicit args or between explicit args.
-            if remaining_explicit == 0 && remaining_named == 0 && bi == BinderInfo::StrictImplicit {
-                break;
-            }
-            f_type = body;
-            binders_crossed += 1;
-        }
-    }
-    if remaining_explicit != 0 || remaining_named != 0 {
-        return Ok(false);
-    }
-    // Only propagate if `f_type` has no loose bound variables referring to the skipped binders.
-    if binders_crossed > 0 && chk.st.expr(f_type).loose_bvar_range() > 0 {
-        return Ok(false);
-    }
-    try_synthesize_app_inst_mvars(chk, es, own)?;
-    let et = inst(chk, et);
-    let f_type = inst(chk, f_type);
-    let cp = chk.ctx.mctx().checkpoint();
-    match defeq::is_def_eq(chk, et, f_type) {
-        Ok(true) => Ok(true),
-        _ => {
-            chk.ctx.mctx_mut().rollback(cp);
-            Ok(false)
-        }
-    }
-}
-
 /// What [`synthesize_inst_core`] made of an instance metavariable.
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum InstOutcome {
+pub(crate) enum InstOutcome {
     /// Synthesized, and unified with the metavariable.
     Resolved,
     /// The search is stuck: tried again later.
@@ -2787,7 +1825,10 @@ enum InstOutcome {
 /// (`oldVal =?= val`, which solves the metavariables inside the value): `propagateExpectedType`, an
 /// argument's unification or closing a binder assigned it. Where they do not unify, Lean throws, or
 /// tries again later when either waits on a pending metavariable: declined.
-fn synthesize_inst_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<InstOutcome> {
+pub(crate) fn synthesize_inst_core<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+) -> R<InstOutcome> {
     let val = match C::synth_inst_value(chk, m)? {
         crate::InstSynth::Found(val) => val,
         crate::InstSynth::Stuck => return Ok(InstOutcome::Stuck),
@@ -2802,208 +1843,66 @@ fn synthesize_inst_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<I
     Ok(InstOutcome::Resolved)
 }
 
-/// [`synthesize_inst_core`] on the session's instance argument `es.inst_mvars[i]`, unless resolved:
-/// whether it is now.
-fn try_synthesize_inst_at<C: ArenaCtx>(
+/// `mkInstMVar type` (Lean/Elab/Term/TermElabM.lean): an instance metavariable, synthesized at once
+/// (`synthesizeInstMVarCore`), else registered pending at the syntax slot `slot`
+/// (`registerSyntheticMVarWithCurrRef`).
+pub(crate) fn mk_inst_mvar<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
-    i: usize,
-) -> R<bool> {
-    if es.inst_resolved[i] {
-        return Ok(false);
-    }
-    let m = es.inst_mvars[i];
-    match synthesize_inst_core(chk, m)? {
-        InstOutcome::Resolved => {
-            es.inst_resolved[i] = true;
-            es.pending_done.insert(m);
-            Ok(true)
-        }
-        outcome => {
-            es.inst_failed[i] = outcome == InstOutcome::Failed;
-            Ok(false)
-        }
-    }
-}
-
-/// Each of the session's instance arguments from `from` on tried once ([`try_synthesize_inst_at`]):
-/// whether one was resolved.
-fn try_synthesize_inst_mvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    from: usize,
-) -> R<bool> {
-    let mut progress = false;
-    let mut i = from;
-    while i < es.inst_mvars.len() {
-        progress |= try_synthesize_inst_at(chk, es, i)?;
-        i += 1;
-    }
-    Ok(progress)
-}
-
-/// `trySynthesizeAppInstMVars` (`App.lean:355`): an application's own instance arguments (`own`,
-/// their places in `es.inst_mvars`) each tried once, the ones still unassigned staying its own. Not
-/// those of the applications elaborated as its arguments: those are pending already, Lean's
-/// `synthesizeSyntheticMVars`' to synthesize.
-fn try_synthesize_app_inst_mvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    own: &[usize],
-) -> R<()> {
-    for &i in own {
-        try_synthesize_inst_at(chk, es, i)?;
-    }
-    Ok(())
-}
-
-/// `synthesizeAppInstMVars` (`App.lean:368`, `Term.synthesizeAppInstMVars`), at an application's
-/// end: each of its own instance arguments tried once more, one still unassigned registered
-/// pending (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`, then
-/// `registerMVarErrorImplicitArgInfo mvarId ref app`) for Lean's next `synthesizeSyntheticMVars`.
-fn synthesize_app_inst_mvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    own: &[usize],
-    ref_slot: u32,
-    app: ExprId,
-) -> R<()> {
-    for &i in own {
-        try_synthesize_inst_at(chk, es, i)?;
-        if !es.inst_resolved[i] {
-            if es.inst_failed[i] {
-                return decline(
-                    "synthesizeAppInstMVars: an instance argument Lean fails to synthesize",
-                );
-            }
-            let mvar = es.inst_mvars[i];
-            es.pending.push(PendingInst { mvar, arg: Some(i) });
-            es.errs.push(ElabErrInfo::PendingInst {
-                mvar,
-                slot: ref_slot,
-            });
-            es.errs.push(ElabErrInfo::ImplicitArg {
-                mvar,
-                slot: ref_slot,
-                app,
-            });
-        }
-    }
-    Ok(())
-}
-
-/// `mkInstMVar` (`TermElabM.lean`) on the instance metavariable `m` just made: synthesized at once
-/// (`synthesizeInstMVarCore`), else registered pending (`registerSyntheticMVarWithCurrentRef`).
-pub(crate) fn mk_inst_mvar_pending<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    m: ExprId,
+    ty: ExprId,
     slot: u32,
-) -> R<()> {
-    let i = es.push_inst_mvar(m);
-    try_synthesize_inst_at(chk, es, i)?;
-    if !es.inst_resolved[i] {
-        if es.inst_failed[i] {
-            return decline("mkInstMVar: an instance Lean fails to synthesize");
-        }
-        es.pending.push(PendingInst {
-            mvar: m,
-            arg: Some(i),
-        });
-        es.errs.push(ElabErrInfo::PendingInst { mvar: m, slot });
+) -> R<ExprId> {
+    let lctx = chk.ctx.mctx().current_lctx();
+    let m = chk
+        .ctx
+        .mctx_mut()
+        .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, lctx, 0);
+    match synthesize_inst_core(chk, m)? {
+        InstOutcome::Resolved => {}
+        InstOutcome::Stuck => es.register_pending_inst(m, slot),
+        InstOutcome::Failed => return decline("mkInstMVar: failed to synthesize an instance"),
     }
-    Ok(())
+    Ok(m)
 }
 
-/// Whether the pending instance `es.pending[k]` is assigned now.
-fn pending_resolved(es: &ElabState, k: usize) -> bool {
-    let p = es.pending[k];
-    match p.arg {
-        Some(i) => es.inst_resolved[i],
-        None => es.pending_done.contains(&p.mvar),
-    }
-}
-
-/// `synthesizeSyntheticMVars` over the instances left pending from `from` on
-/// (a place in `ElabState::pending`), in the order they were registered, while one gets assigned;
-/// with `all`, a `withSynthesize` point that declines when one stays pending (where Lean's
-/// `postpone := .partial` keeps it).
+/// `synthesizeSyntheticMVars` over the instances registered pending from the place `from` on
+/// (`ElabState::pending`): each tried, in the order they were registered, as long as one gets
+/// synthesized. With `all`, one left pending is declined (a `withSynthesize` point, whose default
+/// instances the native elaborator does not apply).
 pub(crate) fn synthesize_pending_insts<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     from: usize,
     all: bool,
 ) -> R<()> {
-    let ks: Vec<usize> = (from..es.pending.len()).collect();
-    synthesize_pending_at(chk, es, &ks, all)
-}
-
-/// [`synthesize_pending_insts`] over the pending instances at `ks` (places in `es.pending`, in
-/// order).
-fn synthesize_pending_at<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    ks: &[usize],
-    all: bool,
-) -> R<()> {
     loop {
         let mut progress = false;
-        for &k in ks {
-            if pending_resolved(es, k) {
+        let mut left = false;
+        for k in from..es.pending.len() {
+            let m = es.pending[k];
+            if es.pending_done.contains(&m) {
                 continue;
             }
-            let p = es.pending[k];
-            match p.arg {
-                Some(i) => {
-                    progress |= try_synthesize_inst_at(chk, es, i)?;
-                    if !es.inst_resolved[i] && es.inst_failed[i] {
-                        return decline(
-                            "synthesizeSyntheticMVars: an instance Lean fails to synthesize",
-                        );
-                    }
+            match synthesize_inst_core(chk, m)? {
+                InstOutcome::Resolved => {
+                    es.pending_done.insert(m);
+                    progress = true;
                 }
-                // A literal's (`mkInstMVar`), assigned since or not (closing a binder abstracts
-                // it, `?n x`).
-                None => match synthesize_inst_core(chk, p.mvar)? {
-                    InstOutcome::Resolved => {
-                        es.pending_done.insert(p.mvar);
-                        progress = true;
-                    }
-                    InstOutcome::Failed => {
-                        return decline(
-                            "synthesizeSyntheticMVars: a literal's instance Lean fails to synthesize",
-                        );
-                    }
-                    InstOutcome::Stuck => {}
-                },
+                InstOutcome::Stuck => left = true,
+                InstOutcome::Failed => {
+                    return decline("synthesizeSyntheticMVars: failed to synthesize an instance");
+                }
             }
+        }
+        if !left {
+            return Ok(());
         }
         if !progress {
             break;
         }
     }
-    if all && ks.iter().any(|&k| !pending_resolved(es, k)) {
-        return decline("synthesize_pending_insts: an instance left pending");
-    }
-    Ok(())
-}
-
-/// Fixpoint synthesis over `es.inst_mvars[from..]`: repeats until no further instance metavariables
-/// can be resolved, then declines if any remain unresolved.
-pub(crate) fn synthesize_inst_mvars_fixpoint<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    es: &mut ElabState,
-    from: usize,
-) -> R<()> {
-    loop {
-        if !try_synthesize_inst_mvars(chk, es, from)? {
-            break;
-        }
-    }
-    for i in from..es.inst_mvars.len() {
-        if !es.inst_resolved[i] {
-            return decline("synthesize_inst_mvars: instance synthesis did not resolve mvar");
-        }
+    if all {
+        return decline("synthesizeSyntheticMVars: an instance left pending");
     }
     Ok(())
 }
@@ -3695,7 +2594,7 @@ pub(crate) mod tests {
         });
     }
 
-    /// spec 027 DEC-2: `unwrap_opt_or_auto_param` matches `Lean.Expr.consumeTypeAnnotations`,
+    /// spec 027 DEC-2: `consume_type_annotations` matches `Lean.Expr.consumeTypeAnnotations`,
     /// stripping `outParam` and `semiOutParam` (as well as `optParam`/`autoParam`) so class output
     /// parameter annotations never leak into auto-implicit or metavariable types
     /// (`Init.Data.Iterators.Consumers.Monadic.Loop` -> `Init.Data.Slice.InternalLemmas`).
@@ -3710,16 +2609,13 @@ pub(crate) mod tests {
             let opt_c = chk.st.mk_const(names.opt_param, LevelsId::EMPTY);
             let out_t = chk.st.mk_app(out_c, t_ty);
             let semi_out_t = chk.st.mk_app(semi_c, out_t);
-            assert_eq!(unwrap_opt_or_auto_param(chk, &names, out_t), (t_ty, false));
-            assert_eq!(
-                unwrap_opt_or_auto_param(chk, &names, semi_out_t),
-                (t_ty, false)
-            );
             let opt_out_t = chk.st.mk_apps(opt_c, &[out_t, t_ty]);
-            assert_eq!(
-                unwrap_opt_or_auto_param(chk, &names, opt_out_t),
-                (t_ty, true)
-            );
+            for t in [out_t, semi_out_t, opt_out_t, t_ty] {
+                assert_eq!(consume_type_annotations(chk, &names, t), t_ty);
+            }
+            assert!(is_param_annotation(chk, opt_out_t, names.opt_param));
+            assert!(!is_param_annotation(chk, opt_out_t, names.auto_param));
+            assert!(!is_param_annotation(chk, out_t, names.opt_param));
         });
     }
 
@@ -3984,34 +2880,6 @@ pub(crate) mod tests {
             let m = mvar(chk, ty);
             chk.ctx.mctx_mut().assign(m, u);
             assert!(synthesize_inst_core(chk, m).is_err());
-        });
-    }
-
-    /// spec 027 FR28: `propagate_expected_type` declines immediately when a trailing `optParam` or
-    /// `autoParam` is omitted, instead of returning `Ok(false)` and letting `elab_app_args`
-    /// elaborate earlier explicit arguments against unconstrained metavariables before declining.
-    #[test]
-    fn arena_elab_propagate_declines_early_on_omitted_autoparam() {
-        with_test_checker(|chk| {
-            let names = ElabNames::intern(&mut chk.st);
-            let t_nm = chk.st.mk_name_from_dotted("T");
-            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
-            let auto_c = chk.st.mk_const(names.auto_param, LevelsId::EMPTY);
-            // `autoParam T T`
-            let auto_dom = chk.st.mk_apps(auto_c, &[t_ty, t_ty]);
-            // `f_type = (x : T) → (hf : autoParam T T) → T`
-            let x_nm = chk.st.mk_name_from_dotted("x");
-            let hf_nm = chk.st.mk_name_from_dotted("hf");
-            let inner = chk.st.mk_pi(hf_nm, auto_dom, t_ty, BinderInfo::Default);
-            let f_type = chk.st.mk_pi(x_nm, t_ty, inner, BinderInfo::Default);
-            let mut es = ElabState::new(&mut chk.st, false);
-            let err = propagate_expected_type(chk, &mut es, &[], f_type, 1, &[], 0, false, t_ty)
-                .expect_err("omitted autoParam must decline during propagate_expected_type");
-            assert!(
-                err.msg.contains("omitted autoParam/optParam"),
-                "unexpected error: {}",
-                err.msg
-            );
         });
     }
 }

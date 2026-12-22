@@ -9,9 +9,9 @@ use slean_term::{ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
 
 use crate::elab::{
     ElabInfoRecord, ElabState, ElabTerm, OpKind, app_head, cleanup_annotations,
-    elab_app_pre_elab_args, elab_const_head_elab, elab_term_go, ensure_has_type,
-    synthesize_pending_insts,
+    elab_const_head_elab, elab_term_go, ensure_has_type, synthesize_pending_insts,
 };
+use crate::elab_app::{App, Arg, elab_app_args};
 use crate::{ArenaCtx, Checker, InstSynth, MVarKind, decline, defeq, infer, inst};
 
 /// `Tree`: an operator tree, its operators resolved and its leaves elaborated.
@@ -95,7 +95,7 @@ pub(crate) fn elab_bin_rel<C: ArenaCtx>(
             let rhs = to_expr_core(chk, es, *rhs)?;
             let lhs_ty = infer::infer_type(chk, lhs)?;
             ensure_has_type(chk, rhs, Some(lhs_ty))?;
-            elab_app_pre_elab_args(chk, es, f, &[lhs, rhs], expected_ty, slot)?
+            elab_op_args(chk, es, slot, f, &[lhs, rhs], expected_ty)?
         }
         _ => unreachable!("the relation's own tree"),
     };
@@ -328,16 +328,24 @@ fn analyze_go<C: ArenaCtx>(
     }
 }
 
-/// `mkBinOp f lhs rhs`/`mkUnOp f arg` for the operator at the info slot `slot`: `elabAppArgs` with
-/// no expected type (`resultIsOutParamSupport := false`).
-fn mk_op<C: ArenaCtx>(
+/// `elabAppArgs f #[] args expectedType? (resultIsOutParamSupport := false)` on the elaborated
+/// operands `args`, for the notation at the info slot `slot` (`mkBinOp`, `mkUnOp`: with no expected
+/// type).
+fn elab_op_args<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     slot: u32,
     f: ExprId,
     args: &[ExprId],
+    expected_ty: Option<ExprId>,
 ) -> R<ExprId> {
-    elab_app_pre_elab_args(chk, es, f, args, None, slot)
+    let args: Vec<Arg<'_>> = args.iter().map(|&a| Arg::Expr(a)).collect();
+    let app = App {
+        args: &args,
+        result_is_out_param_support: false,
+        ..App::atom(f, slot)
+    };
+    elab_app_args(chk, es, app, expected_ty)
 }
 
 /// `toExprCore`: each operator applied inside its own node, each leaf's info put back at its place.
@@ -355,10 +363,10 @@ fn to_expr_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &mut ElabState, t: Tr
         }
         Tree::BinOp { slot, f, lhs, rhs } => to_expr_core(chk, es, *lhs).and_then(|lhs| {
             let rhs = to_expr_core(chk, es, *rhs)?;
-            mk_op(chk, es, slot, f, &[lhs, rhs])
+            elab_op_args(chk, es, slot, f, &[lhs, rhs], None)
         }),
         Tree::UnOp { slot, f, arg } => {
-            to_expr_core(chk, es, *arg).and_then(|arg| mk_op(chk, es, slot, f, &[arg]))
+            to_expr_core(chk, es, *arg).and_then(|arg| elab_op_args(chk, es, slot, f, &[arg], None))
         }
         Tree::MacroExpansion { nested, .. } => to_expr_core(chk, es, *nested),
     };
@@ -465,7 +473,7 @@ fn apply_coe<C: ArenaCtx>(
                 let lhs = to_expr(chk, es, start, *lhs, None)?;
                 let rhs = to_expr(chk, es, start, *rhs, None)?;
                 Tree::Term {
-                    val: mk_op(chk, es, slot, op, &[lhs, rhs])?,
+                    val: elab_op_args(chk, es, slot, op, &[lhs, rhs], None)?,
                     infos: es.take_infos_from(start),
                 }
             }

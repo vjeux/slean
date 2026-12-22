@@ -12,7 +12,7 @@
 
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::views::*;
-use crate::elab::arena_elab::{ArenaErr, ArenaInfo};
+use crate::elab::arena_elab::{ArenaErr, ArenaInfo, TermScope};
 use crate::meta::basic::{MetaM, MetaOps};
 use lean_obj::{Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -646,7 +646,7 @@ struct MetaCtx<'a> {
     lval_scope: Option<(
         lean_types::lean::data::options::Options,
         lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
-        Vec<Name>,
+        TermScope,
     )>,
     /// The `FVarId` of each binder a native elaboration opened (`fun x => …`), by the checker's
     /// own variable number: how [`encode`] writes those variables.
@@ -1505,6 +1505,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         Some(chk.ctx.name_id(&mut chk.st, &c))
     }
 
+    fn other_pending_mvars(&self) -> bool {
+        let scope = self.lval_scope.as_ref();
+        scope.is_some_and(|(_, _, scope)| scope.pending_mvars)
+    }
+
     fn lval_target(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         s: Option<NameId>,
@@ -1512,7 +1517,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     ) -> slean_meta_arena::elab_lval::LValLookup {
         use crate::elab::arena_elab::lval::{ObjKey, ObjLookup, ObjTarget};
         use slean_meta_arena::elab_lval::{LValKey, LValLookup, LValTarget};
-        let Some((opts, open_decls, aux_full_names)) = chk.ctx.lval_scope.clone() else {
+        let Some((opts, open_decls, scope)) = chk.ctx.lval_scope.clone() else {
             return LValLookup::Decline;
         };
         let s = s.map(|s| chk.ctx.name_obj(&chk.st, s));
@@ -1525,7 +1530,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
             &env,
             &opts,
             &open_decls,
-            &aux_full_names,
+            &scope.aux_full_names,
             s.as_ref(),
             &key,
         ) {
@@ -5029,7 +5034,7 @@ pub(crate) fn rewrite_rule(
     e: &Expr,
     symm: bool,
     config: &lean_types::init::meta::defs::Config,
-    aux_full_names: Vec<Name>,
+    scope: TermScope,
 ) -> crate::meta::imports::MetaResult<Option<RuleRewritten>> {
     let cfg = rewrite_config(config);
     let r = run_arena_term(
@@ -5037,7 +5042,7 @@ pub(crate) fn rewrite_rule(
         None,
         fvar_objs,
         &[goal, e],
-        aux_full_names,
+        scope,
         build_term,
         |chk, term, _, extra| {
             slean_meta_arena::rewrite::rewrite_rule(
@@ -5113,7 +5118,7 @@ pub(crate) fn run_arena_elab(
     fvar_objs: &[Expr],
     record_info: bool,
     binders: u32,
-    aux_full_names: Vec<Name>,
+    scope: TermScope,
     build_term: impl FnOnce(
         &mut slean_term::Local<'_>,
         &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
@@ -5127,21 +5132,16 @@ pub(crate) fn run_arena_elab(
         expected_ty,
         fvar_objs,
         &[],
-        aux_full_names,
+        scope,
         build_term,
         |chk, term, expected_id, _| {
             let out = slean_meta_arena::elab::elab_term(chk, term, expected_id, record_info)?;
-            // The binders' types (and `let`/`have` values), instantiated now (the encoding only
-            // reads the checker).
+            // The binders' types (and `let`/`have` values) as Lean's local context has them: their
+            // metavariables in place, assigned since or not.
             let locals_meta: Vec<Option<(ExprId, Option<(ExprId, bool)>)>> = out
                 .locals
                 .iter()
-                .map(|l| {
-                    let ty = chk.local_decl(l.fvar)?.ty;
-                    let ty = slean_meta_arena::inst(chk, ty);
-                    let val = l.value.map(|(v, nd)| (slean_meta_arena::inst(chk, v), nd));
-                    Some((ty, val))
-                })
+                .map(|l| Some((chk.local_decl(l.fvar)?.ty, l.value)))
                 .collect();
             Ok((out, locals_meta))
         },
@@ -5315,7 +5315,7 @@ fn run_arena_term<U, T>(
     expected_ty: Option<&Expr>,
     fvar_objs: &[Expr],
     extra: &[&Expr],
-    aux_full_names: Vec<Name>,
+    scope: TermScope,
     build_term: impl FnOnce(
         &mut slean_term::Local<'_>,
         &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
@@ -5392,7 +5392,7 @@ fn run_arena_term<U, T>(
         ctx.lval_scope = Some({
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let c = m.inner().ctx().to_cold();
-            (c.options().clone(), c.open_decls().clone(), aux_full_names)
+            (c.options().clone(), c.open_decls().clone(), scope)
         });
         // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
         // caches to reproduce exact `Core.ngen` increments).
