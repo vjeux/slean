@@ -438,10 +438,7 @@ impl Using {
                 meta(t),
                 m!(
                     "default value contains metavariables",
-                    crate::data::vocab::message_inline::inline_expr_trailing(
-                        val.clone(),
-                        Nat::small(30)
-                    )
+                    crate::data::vocab::message_inline::inline_expr_trailing(val.clone())
                 ),
             );
         }
@@ -469,7 +466,7 @@ impl Using {
             trace(t, || {
                 m!(
                     "inhabited instance using",
-                    crate::data::vocab::message_inline::inline_expr(val2.clone(), Nat::small(30)),
+                    crate::data::vocab::message_inline::inline_expr(val2.clone()),
                     tail
                 )
             })?;
@@ -724,10 +721,7 @@ pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
                 move |_, _| {
                     Ok(m!(
                         "synthesizing Inhabited instance for",
-                        crate::data::vocab::message_inline::inline_expr_trailing(
-                            ty2.clone(),
-                            Nat::small(30)
-                        )
+                        crate::data::vocab::message_inline::inline_expr_trailing(ty2.clone())
                     ))
                 },
                 |t| {
@@ -736,10 +730,7 @@ pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
                     trace(t, || {
                         m!(
                             "value:",
-                            crate::data::vocab::message_inline::inline_expr_trailing(
-                                val.clone(),
-                                Nat::small(30)
-                            )
+                            crate::data::vocab::message_inline::inline_expr_trailing(val.clone())
                         )
                     })
                 },

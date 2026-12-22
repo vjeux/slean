@@ -1177,7 +1177,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
                             "mkNoConfusion: unexpected equality `",
                             of_expr(&eq),
                             "` as next argument to",
-                            crate::data::vocab::message_inline::inline_expr(te, Nat::small(30))
+                            crate::data::vocab::message_inline::inline_expr(te)
                         ),
                     );
                 }

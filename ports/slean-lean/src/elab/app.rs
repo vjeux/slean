@@ -2150,7 +2150,7 @@ pub fn elab_app_args(
                 crate::data::vocab::message::message_join_sep(List::from_vec(msgs), text(" "));
             Ok(MessageData::compose(
                 MessageData::compose(text("elabAppArgs "), joined),
-                crate::data::vocab::message_inline::inline_expr_trailing(f2, Nat::from_u64(30)),
+                crate::data::vocab::message_inline::inline_expr_trailing(f2),
             ))
         },
         move |m| {
@@ -4255,8 +4255,7 @@ pub fn resolve_lval_aux(
             .reduce(MessageData::compose)
             .expect("nonempty")
     };
-    let inline =
-        |t: &Expr| crate::data::vocab::message_inline::inline_expr(t.clone(), Nat::from_u64(30));
+    let inline = |t: &Expr| crate::data::vocab::message_inline::inline_expr(t.clone());
     let throw = |m: &mut TermM<'_>, msg: MessageData| -> Result<LValResolution> {
         return crate::core::rt::monad_env::throw_error(m, msg);
     };
@@ -4579,10 +4578,7 @@ pub fn resolve_lval_aux(
                 text("Invalid projection: Projections cannot be used on functions, and"),
                 crate::data::vocab::message_format::indent_expr_port(e.clone()),
                 text("\nhas function type"),
-                crate::data::vocab::message_inline::inline_expr_trailing(
-                    e_type.clone(),
-                    Nat::from_u64(30),
-                ),
+                crate::data::vocab::message_inline::inline_expr_trailing(e_type.clone()),
             ]);
             throw(m, msg)
         }
@@ -5534,7 +5530,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         text("` from an expression"),
         crate::data::vocab::message_format::indent_expr_port(e),
         text("\nof type"),
-        crate::data::vocab::message_inline::inline_expr_trailing(e_type, Nat::from_u64(30)),
+        crate::data::vocab::message_inline::inline_expr_trailing(e_type),
     ]
     .into_iter()
     .reduce(MessageData::compose)
@@ -5836,7 +5832,7 @@ pub fn add_lval_arg_go(
             text(" does not have a usable parameter of type `"),
             ty_ctor_msg,
             text("` for which to substitute"),
-            crate::data::vocab::message_inline::inline_expr_trailing(e, Nat::from_u64(30)),
+            crate::data::vocab::message_inline::inline_expr_trailing(e),
         ]
         .into_iter()
         .reduce(MessageData::compose)
