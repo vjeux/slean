@@ -9,7 +9,7 @@ use crate::abi;
 use crate::frame::Owned;
 use crate::lean::*;
 use core::cmp::Ordering as Ord;
-use core::ffi::c_char;
+use core::ffi::{c_char, c_int, c_void};
 
 mod div;
 
@@ -685,6 +685,98 @@ pub unsafe fn free_mpz(o: *mut lean_object) {
         } else {
             crate::alloc::dealloc(o, sz)
         }
+    }
+}
+
+/// What an `mpz_t` of GMP's points to (`__mpz_struct`): `size`'s sign is the number's, its magnitude
+/// the limbs in use.
+#[repr(C)]
+pub struct mpz_struct {
+    alloc: c_int,
+    size: c_int,
+    limbs: *mut u64,
+}
+
+/// `lean_gmp.h`'s `lean_alloc_mpz`: a big-number object of `v`'s value, for C code that computes with
+/// GMP. As with Lean's, a value a scalar holds is the caller's to box.
+///
+/// # Safety
+/// `v` is an initialized `mpz_t` (read only).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_alloc_mpz(v: *const mpz_struct) -> lean_obj_res {
+    // SAFETY: the caller's: `size` limbs are there.
+    unsafe {
+        let n = (*v).size.unsigned_abs() as usize;
+        let mag = if n == 0 {
+            Vec::new()
+        } else {
+            core::slice::from_raw_parts((*v).limbs, n).to_vec()
+        };
+        alloc_mpz(&Big {
+            neg: (*v).size < 0,
+            mag,
+        })
+    }
+}
+
+/// GMP's functions for a number's memory, as `mp_get_memory_functions` gives them.
+type GmpAllocate = unsafe extern "C" fn(usize) -> *mut c_void;
+type GmpReallocate = unsafe extern "C" fn(*mut c_void, usize, usize) -> *mut c_void;
+
+/// The two of the GMP the program links, where a symbol lookup finds it; else those GMP starts with
+/// (`malloc` and `realloc`), which a program changes with `mp_set_memory_functions` alone.
+fn gmp_memory() -> (GmpAllocate, GmpReallocate) {
+    unsafe extern "C" fn allocate(n: usize) -> *mut c_void {
+        // SAFETY: a request for memory.
+        unsafe { libc::malloc(n) }
+    }
+    unsafe extern "C" fn reallocate(p: *mut c_void, _: usize, n: usize) -> *mut c_void {
+        // SAFETY: a block of `malloc`'s, the caller's (GMP's own default).
+        unsafe { libc::realloc(p, n) }
+    }
+    type Get = unsafe extern "C" fn(
+        *mut Option<GmpAllocate>,
+        *mut Option<GmpReallocate>,
+        *mut Option<unsafe extern "C" fn(*mut c_void, usize)>,
+    );
+    // SAFETY: a question about a symbol's address.
+    let get = unsafe { crate::os::lookup_process_symbol(c"__gmp_get_memory_functions") };
+    let (mut a, mut r) = (None, None);
+    if !get.is_null() {
+        // SAFETY: GMP's function of that name, which stores through the pointers that are not null.
+        unsafe {
+            core::mem::transmute::<*mut c_void, Get>(get)(&mut a, &mut r, core::ptr::null_mut());
+        }
+    }
+    (a.unwrap_or(allocate), r.unwrap_or(reallocate))
+}
+
+/// `lean_gmp.h`'s `lean_extract_mpz_value`: sets `v` to the big number `o`'s value (`mpz_set`).
+///
+/// # Safety
+/// `o` is a live big-number object (borrowed) and `v` an initialized `mpz_t`.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_extract_mpz_value(o: b_lean_obj_arg, v: *mut mpz_struct) {
+    // SAFETY: the caller's; `v`'s block has room for `alloc` limbs, none of its own when that is 0
+    // (`mpz_init`'s), and grows by GMP's functions.
+    unsafe {
+        let limbs = mpz_limbs(o);
+        let len = mpz_len(limbs.len());
+        if (*v).alloc < len {
+            let (allocate, reallocate) = gmp_memory();
+            let bytes = 8 * limbs.len();
+            let block = match (*v).alloc {
+                0 => allocate(bytes),
+                old => reallocate((*v).limbs as *mut c_void, 8 * old as usize, bytes),
+            };
+            if block.is_null() {
+                crate::object::lean_internal_panic_out_of_memory();
+            }
+            (*v).limbs = block as *mut u64;
+            (*v).alloc = len;
+        }
+        core::ptr::copy_nonoverlapping(limbs.as_ptr(), (*v).limbs, limbs.len());
+        (*v).size = if mpz_is_neg(o) { -len } else { len };
     }
 }
 
