@@ -10,7 +10,8 @@
 //! out, but for what `main`'s file had since then: that came early from `main`. It is undone where nothing but
 //! `main`'s text stands in its place, and it isn't as often elsewhere, beyond `main`'s, as it was. Texts are
 //! compared without white space and comment lines. Two kinds are left out, since other checks find them: tests,
-//! which ask the branch's own stock Lean, and attributes (`abi-verify`, `byname-check`).
+//! which ask the branch's own stock Lean, and attributes (`abi-verify`, `byname-check`). A whole file of the
+//! branch's own that is gone is said, a test's too.
 
 use crate::push::git_out;
 use sha2::{Digest, Sha256};
@@ -87,10 +88,6 @@ impl Wanted {
             between: format!("{}{text}{}", side(before), side(after)),
             alone: (text.len() >= SAYS_ENOUGH).then_some(text),
         }
-    }
-
-    fn is_in(&self, text: &str) -> bool {
-        text.contains(&self.between) || self.alone.as_ref().is_some_and(|t| text.contains(t))
     }
 }
 
@@ -359,8 +356,57 @@ fn places_in(m: &Merge, path: &str, everywhere: &dyn Fn(&str) -> [isize; 4]) -> 
     found
 }
 
+/// The files of the branch's own, of any kind, that `head` has not, under another name neither: `main` never had
+/// them.
+fn files_gone(dir: &Path, [base, before, main, head]: [&str; 4]) -> Result<Vec<Place>, String> {
+    let tree = |rev: &str| -> Result<BTreeMap<String, String>, String> {
+        let all = git_out(dir, &["-c", "core.quotePath=false", "ls-tree", "-r", rev])?;
+        // `<mode> <type> <object>\t<path>`
+        let row = |l: &str| {
+            let (meta, path) = l.split_once('\t')?;
+            Some((path.to_string(), meta.split(' ').nth(2)?.to_string()))
+        };
+        Ok(all.lines().filter_map(row).collect())
+    };
+    let (was, had, has) = (tree(base)?, tree(before)?, tree(head)?);
+    let there: BTreeSet<&String> = has.values().collect();
+    let gone = had.iter().filter(|(path, id)| {
+        !was.contains_key(*path) && !has.contains_key(*path) && !there.contains(id)
+    });
+    let gone: Vec<(&String, &String)> = gone.collect();
+    if gone.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut args = vec![
+        "-c",
+        "core.quotePath=false",
+        "log",
+        "--name-only",
+        "--format=",
+        main,
+        "--",
+    ];
+    args.extend(gone.iter().map(|(path, _)| path.as_str()));
+    let mains = git_out(dir, &args)?;
+    let mains: BTreeSet<&str> = mains.lines().collect();
+    let own = gone
+        .into_iter()
+        .filter(|(path, _)| !mains.contains(path.as_str()));
+    own.map(|(path, id)| {
+        Ok(Place {
+            path: path.clone(),
+            function: "-".into(),
+            line: 1,
+            had: git_out(dir, &["cat-file", "blob", id])?,
+            has: String::new(),
+            same: 0,
+        })
+    })
+    .collect()
+}
+
 /// The places where the branch at `before` had a change of its own, and `head`, after a merge of `main`, has
-/// `main`'s text.
+/// `main`'s text; and its own files that are gone.
 fn places(dir: &Path, before: &str, head: &str, main: &str) -> Result<Vec<Place>, String> {
     let base = git_out(dir, &["merge-base", before, main])?;
     let merged = git_out(dir, &["merge-base", head, main])?;
@@ -387,9 +433,11 @@ fn places(dir: &Path, before: &str, head: &str, main: &str) -> Result<Vec<Place>
         [0, 1, 2, 3].map(in_all)
     };
     let of_code = m.own.keys().filter(|p| !p.contains("/tests/"));
-    Ok(of_code
-        .flat_map(|path| places_in(&m, path, &everywhere))
-        .collect())
+    let mut found = files_gone(dir, [&base, before, main, head])?;
+    let gone: BTreeSet<String> = found.iter().map(|p| p.path.clone()).collect();
+    let of_code = of_code.filter(|p| !gone.contains(*p));
+    found.extend(of_code.flat_map(|path| places_in(&m, path, &everywhere)));
+    Ok(found)
 }
 
 /// The reasons in `list` ([`LIST`]'s text) by [`Place::id`], when it is of the branch's commit `before`.
@@ -444,9 +492,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let reason = why.get(&id).map_or("?", String::as_str);
         rows.push_str(&format!("{}\t{}\t{id}\t{reason}\n", p.path, p.function));
         println!("== {}:{} {} [{id}] {reason}", p.path, p.line, p.function);
-        println!("the branch had:\n{}\nit has main's:", p.had);
-        // (a whole file that the branch had left out may be back)
-        p.has.lines().take(200).for_each(|l| println!("{l}"));
+        // (a whole file may be gone, or be back that the branch had left out)
+        let shown = |t: &str| t.lines().take(200).for_each(|l| println!("{l}"));
+        println!("the branch had:");
+        shown(&p.had);
+        println!("it has main's:");
+        shown(&p.has);
         println!();
     }
     if args.has("write") {
@@ -578,11 +629,18 @@ mod tests {
         let line = "    a_step_of_mains_release();\n";
         r.commit(file, &text([main; 5], "false", line, ""), "the port");
         r.commit(gone, "fn of_mains_release_alone() {}\n", "one more file");
+        let mains = "ports/p/tests/mains.rs";
+        r.commit(mains, "fn once_mains() {}\n", "a test");
+        git(&w, &["rm", "-q", mains]);
+        git(&w, &["commit", "-q", "-m", "main drops it"]);
         git(&w, &["push", "-q", "origin", "main"]);
         git(&w, &["checkout", "-q", "-b", "version"]);
         r.commit(file, &text([own; 5], "true", "", ""), "this release's");
         git(&w, &["rm", "-q", gone]);
         git(&w, &["commit", "-q", "-m", "this release has none of it"]);
+        let (own_test, its) = ("tests/lean/own.lean", "#eval thisReleasesOwn\n");
+        r.commit(own_test, its, "a test of this release's");
+        r.commit(mains, "fn once_mains() {}\n", "a test that main had once");
         let before = git(&w, &["rev-parse", "HEAD"]);
         git(&w, &["checkout", "-q", "main"]);
         r.commit("ports/p/src/other.rs", "fn other() {}\n", "main goes on");
@@ -609,6 +667,20 @@ mod tests {
         assert_eq!(with([own; 5], "false", ""), ["flag"]);
         assert_eq!(with([own; 5], "true", line), ["line"]);
         assert_eq!(of(&[(gone, "fn of_mains_release_alone() {}\n")]), ["-"]);
+        // A file of its own gone, moved elsewhere, and one that main dropped before.
+        let without = |file: &str, moved: Option<&str>| {
+            of(&[]);
+            git(&w, &["rm", "-q", file]);
+            git(&w, &["commit", "-q", "-m", "merged"]);
+            if let Some(to) = moved {
+                r.commit(to, its, "moved");
+            }
+            let all = places(&w, &before, "HEAD", "origin/main").unwrap();
+            all.into_iter().map(|p| p.path).collect::<Vec<_>>()
+        };
+        assert_eq!(without(own_test, None), [own_test]);
+        assert_eq!(without(own_test, Some("tests/lean/new/own.lean")), [""; 0]);
+        assert_eq!(without(mains, None), [""; 0]);
         let both = lost(&[(file, &text([own, own, main, main, own], "true", "", ""))]);
         let [(a, one), (b, two)] = &both[..] else {
             panic!("{both:?}")
