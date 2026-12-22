@@ -474,10 +474,7 @@ pub fn synth_instance_cached(
     let with_cache = |f: &mut dyn FnMut(&mut SymSynthCache)| {
         let _ = SYNTH_CACHE.try_with_fresh(|cell| {
             if let Ok(mut k) = cell.try_borrow_mut() {
-                if k.get_mut().is_none() {
-                    let _ = k.replace(SymSynthCache::default());
-                }
-                f(k.get_mut().expect("just set"));
+                f(k.get_or_insert_with(SymSynthCache::default));
             }
         });
     };
