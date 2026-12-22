@@ -1,49 +1,19 @@
 import Lean
+import Lake
 /-!
-spec 002 FR24: a `register_builtin_option` ported to Rust registers the declaration name Lean's
-own `decl_name%` gives, private ones included: an option declared outside a `public section` of
-a `module` file is `_private.<M>.0.<namespace>.<name>` (`doc.verso.suggestions`,
-`showTacticDiff`), and the language server's references (`.ilean`) to `set_option` name it.
+spec 002 FR24: each option that Lean and Lake register at start-up, whole: its name, default, description and
+deprecation, and the declaration name Lean's own `decl_name%` gives, a private one for an option declared outside a
+`public section` of a `module` file (`_private.<M>.0.<namespace>.<name>`), which the language server's references
+(`.ilean`) to `set_option` name too. `mvcgen.warning` had no deprecation, so that `set_option` gave no warning, and
+`tactic.tryOnEmptyBy` a public name.
 -/
 open Lean
 
 #eval show IO Unit from do
-  let decls ← getOptionDecls
-  for n in [`doc.verso, `doc.verso.module, `doc.verso.suggestions, `linter.doc.deferred,
-      `internal.parseQuotWithCurrentStage, `showTacticDiff, `genCtorIdx,
-      `backward.linearNoConfusionType, `tactic.customEliminators,
-      `tactic.fun_induction.unfolding, `autoTry.onEmptyProof, `experimental.vcgen] do
-    match decls.find? n with
-    | some d => IO.println s!"{n}: {d.declName}"
-    | none => IO.println s!"{n}: not registered"
+  for (n, d) in (← getOptionDecls).toList do
+    let deprecation := match d.deprecation? with
+      | some p => s!", deprecated since {p.since} (text {p.text?}, new name {p.newName?})"
+      | none => ""
+    IO.println s!"{n} = {repr d.defValue} [{d.name}, {d.declName}] {repr d.descr}{deprecation}"
 
-/-! The options of the tactics share's modules, with their defaults and descriptions (spec 002
-FR24: names and descriptions as the compiled closed terms spell them). -/
-#eval show IO Unit from do
-  let decls ← getOptionDecls
-  for n in [`experimental.module, `linter.ambiguousOpen,
-      `deriving.beq.linear_construction_threshold, `deriving.decEq.linear_construction_threshold,
-      `deriving.ord.linear_construction_threshold, `linter.unusedRCasesPattern, `tactic.hygienic,
-      `linter.unnecessaryRwa, `linter.unnecessarySimpa, `cbv.warning, `cbv.maxSteps] do
-    match decls.find? n with
-    | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
-    | none => IO.println s!"{n}: not registered"
-
-/-! TopDownAnalyze's trace classes, registered by one `builtin_initialize` block under its
-initFn's name. -/
-#eval show IO Unit from do
-  let decls ← getOptionDecls
-  for n in [`trace.pp.analyze, `trace.pp.analyze.annotate, `trace.pp.analyze.tryUnify,
-      `trace.pp.analyze.error] do
-    match decls.find? n with
-    | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
-    | none => IO.println s!"{n}: not registered"
-
-
-/-! Lets' `linter.tactic.unusedName` (its `register_builtin_option` initFn in Rust). -/
-#eval show IO Unit from do
-  let decls ← getOptionDecls
-  for n in [`linter.tactic.unusedName] do
-    match decls.find? n with
-    | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
-    | none => IO.println s!"{n}: not registered"
+set_option mvcgen.warning false

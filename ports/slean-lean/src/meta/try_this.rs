@@ -38,7 +38,7 @@ pub fn get_indent_and_column(map: &FileMap, range: &Range) -> (usize, usize) {
 }
 
 /// `getInputWidth o`.
-pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> usize {
+pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> Nat {
     crate::core::rt::options::get_nat(o, O_INPUT_WIDTH.get(), 100)
 }
 
@@ -55,7 +55,7 @@ pub fn pretty_extra(
             let (kind, stx) = (kind.clone(), a1.raw().clone());
             let w = match w {
                 Some(n) => n,
-                None => Nat::small(get_input_width(&m.options())),
+                None => get_input_width(&m.options()),
             };
             let f = crate::pp::pretty_printer::entries2::pp_category(m, kind, stx)?;
             Ok(slean_init::core_data::init::data::format::basic::pretty(
@@ -112,9 +112,6 @@ pub mod exports {
 
     use super::*;
 
-    pub fn get_input_width(o: &lean_types::lean::data::options::Options) -> Nat {
-        Nat::small(super::get_input_width(o))
-    }
     pub fn process_edit(m: &mut CoreM<'_>, s: Suggestion, range: Range) -> CoreResult<TextEdit> {
         super::process_edit(m, &s, &range)
     }

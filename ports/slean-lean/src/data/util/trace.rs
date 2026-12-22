@@ -10,6 +10,7 @@ use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
 use lean_types::lean::data::options::{OptionDecl, OptionDeclApi, Options, OptionsApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
+use slean_init::core_data::init::data::of_scientific::float_of_nat;
 use slean_rt::containers::HashSetExt;
 
 type IoError = lean_types::init::system::io_error::Error;
@@ -78,15 +79,7 @@ pub fn profiler_is_exporting(opts: &Options) -> bool {
 /// `trace.profiler.threshold.unitAdjusted o`: heartbeats, or milliseconds as seconds.
 #[lean_obj::lean_export("Lean.trace.profiler.threshold.unitAdjusted", boxed)]
 pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
-    let t = get_nat(o, PROFILER_THRESHOLD.get(), 10);
-    let t = match t.to_u64() {
-        Some(v) => v as f64,
-        None => t.limbs().map_or(0.0, |l| {
-            l.iter()
-                .rev()
-                .fold(0.0, |acc, &x| acc * 18446744073709551616.0 + x as f64)
-        }),
-    };
+    let t = float_of_nat(get_nat(o, PROFILER_THRESHOLD.get(), 10));
     if get_bool(o, PROFILER_USE_HEARTBEATS.get(), false) {
         t
     } else {
@@ -759,18 +752,6 @@ fn monad_lift(inst_lift: &Obj, act: Obj) -> Obj {
         .apply2(Obj::boxed(0), act)
 }
 
-/// `Float.ofNat n`.
-fn float_of_nat(n: &Nat) -> f64 {
-    match n.to_u64() {
-        Some(v) => v as f64,
-        None => n.limbs().map_or(0.0, |l| {
-            l.iter()
-                .rev()
-                .fold(0.0, |acc, &x| acc * 18446744073709551616.0 + x as f64)
-        }),
-    }
-}
-
 /// `withStartStop opts act`: the action's value and its start and stop times (heartbeats, or
 /// seconds of `IO.monoNanosNow`), as `(a, start, stop)`.
 #[lean_obj::lean_export("_private.Lean.Util.Trace.0.Lean.withStartStop", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
@@ -802,7 +783,7 @@ pub fn with_start_stop(
                     vec![c[0].clone(), c[2].clone(), a, c[3].clone()],
                     |c, stop| {
                         let to_time = |n: &Obj| {
-                            let f = float_of_nat(Nat::cast_ref(n));
+                            let f = float_of_nat(Nat::cast_ref(n).clone());
                             if lean_types::Boxed::<bool>::cast_ref(&c[3]).get() {
                                 f
                             } else {

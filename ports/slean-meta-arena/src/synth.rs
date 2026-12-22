@@ -48,7 +48,7 @@ pub struct InstanceEntry {
     /// metavariables).
     pub num_levels: u32,
     /// `priority`
-    pub priority: u32,
+    pub priority: crate::Priority,
     /// `synthOrder`
     pub synth_order: std::rc::Rc<[u32]>,
 }

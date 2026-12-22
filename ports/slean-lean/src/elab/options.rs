@@ -2,7 +2,7 @@
 //! stored under the option's name when it has the option's type, else the default.
 
 pub(crate) use crate::core::rt::names::name as name_of;
-use lean_obj::{Nat, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::{DataValue, DataValueView};
 use lean_types::lean::data::options::{Options, OptionsApi};
@@ -17,14 +17,6 @@ pub(crate) fn option_value(opts: &Options, name: &Name) -> Option<DataValue> {
             std::cmp::Ordering::Greater => t = c.field(4),
             std::cmp::Ordering::Equal => return Some(DataValue::cast_ref(c.field(2)).clone()),
         }
-    }
-}
-
-/// `opt.get opts` for a natural number option.
-pub(crate) fn get_nat_option(opts: &Options, name: &Name, default: u64) -> Nat {
-    match option_value(opts, name).as_ref().map(|v| v.view()) {
-        Some(DataValueView::OfNat { v }) => v.clone(),
-        _ => Nat::from_u64(default),
     }
 }
 

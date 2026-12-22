@@ -56,8 +56,6 @@ static ELAB_LINT: LeanLazy<Name> = LeanLazy::new(|| name(&["Elab", "lint"]));
 static TRACE_PROFILER: LeanLazy<Name> = LeanLazy::new(|| name(&["trace", "profiler"]));
 static TRACE_PROFILER_USE_HEARTBEATS: LeanLazy<Name> =
     LeanLazy::new(|| name(&["trace", "profiler", "useHeartbeats"]));
-static TRACE_PROFILER_THRESHOLD: LeanLazy<Name> =
-    LeanLazy::new(|| name(&["trace", "profiler", "threshold"]));
 
 fn compose(a: MessageData, b: MessageData) -> MessageData {
     MessageData::compose(a, b)
@@ -124,15 +122,6 @@ fn now(opts: &Options) -> f64 {
     }
 }
 
-fn threshold(opts: &Options) -> f64 {
-    let t = crate::core::rt::options::get_nat(opts, TRACE_PROFILER_THRESHOLD.get(), 10) as f64;
-    if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
-        t
-    } else {
-        t / 1000.0
-    }
-}
-
 /// `addMessageContext msg` (`addMessageContextPartial`).
 fn add_message_context(m: &mut CommandM<'_>, msg: MessageData) -> R<MessageData> {
     m.log_add_message_context(msg)
@@ -167,7 +156,8 @@ pub fn with_trace_node<T>(
     let start = now(&opts);
     let res = k(m);
     let stop = now(&opts);
-    let above = profiler && stop - start > threshold(&opts);
+    let above = profiler
+        && stop - start > crate::data::util::trace::profiler_threshold_unit_adjusted(&opts);
     if !(cls_enabled || above) {
         modify_traces(m, |t| crate::data::data::persistent_array::append(old, &t));
         return res;

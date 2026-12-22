@@ -2328,7 +2328,8 @@ pub fn with_trace_node_cmd<T>(
     let start = crate::core::rt::trace::now(&opts);
     let res = k(m);
     let stop = crate::core::rt::trace::now(&opts);
-    let above = profiler && stop - start > crate::core::rt::trace::threshold(&opts);
+    let above = profiler
+        && stop - start > crate::data::util::trace::profiler_threshold_unit_adjusted(&opts);
     if !(cls_enabled || above) {
         let t = traces(m);
         set_traces(

@@ -310,10 +310,10 @@ fn msg_to_interactive_aux_go_trace(
                 .collect();
             let def = crate::lean_globals::lean::message::MAX_TRACE_CHILDREN.get();
             let block_size = match ctx {
-                Some(c) => support::get_nat(c.opts(), def.name(), def.def_value()),
+                Some(c) => crate::core::rt::options::nat_of(c.opts(), def),
                 None => def.def_value().clone(),
             };
-            let block_size = block_size.to_u64().map_or(usize::MAX, |n| n as usize);
+            let block_size = block_size.saturating_usize();
             let chopped = msg_to_interactive_aux_chop_up_children(data.cls(), block_size, &wrapped);
             StrictOrLazy::lazy(LArray::from_vec(chopped))
         } else {

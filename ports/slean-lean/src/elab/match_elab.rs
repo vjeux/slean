@@ -1528,12 +1528,11 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
             .inner_mut()
             .modify_env(|env| core_lean::kernel_enable_diag(env, diag));
     }
-    let (name, default) = core_lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &name, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().inner().ctx().clone();
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
     m.with_inner(|meta| meta.map_inner(|c| c.rebind(&cctx)), |m| x(m))
 }
@@ -3298,13 +3297,8 @@ pub fn report_matcher_result_errors(
     let cexs = result.counter_examples().clone();
     if !cexs.is_empty() {
         let opt = crate::lean_globals::lean::meta::r#match::r#match::MAX_COUNTER_EXAMPLES.get();
-        let default = opt
-            .def_value()
-            .to_u64()
-            .map(|v| v as usize)
-            .unwrap_or(usize::MAX);
         let max_cex =
-            crate::core::rt::options::get_nat(m.inner().inner().options(), opt.name(), default);
+            crate::core::rt::options::nat_of(m.inner().inner().options(), opt).saturating_usize();
         let (shown, truncated) = if cexs.len() > max_cex {
             (
                 LArray::from_vec(cexs.iter().take(max_cex).cloned().collect()),

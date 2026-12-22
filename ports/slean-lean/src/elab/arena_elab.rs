@@ -2361,9 +2361,9 @@ fn lower_level(m: &TermM<'_>, stx: &Syntax) -> Option<LoweredLevel> {
     use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
     let max_offset = {
         let opts = m.inner().inner().ctx().to_cold().options();
-        crate::elab::options::get_nat_option(opts, OPT_MAX_UNIVERSE_OFFSET.get(), 32)
+        crate::core::rt::options::get_nat(opts, OPT_MAX_UNIVERSE_OFFSET.get(), 32)
             .to_u64()
-            .unwrap_or(32)
+            .unwrap_or(u64::MAX)
     };
     let level_names = m.with_state(|s| s.level_names().clone());
     lower_level_go(stx, max_offset, &level_names)

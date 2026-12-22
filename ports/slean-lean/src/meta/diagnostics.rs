@@ -49,10 +49,10 @@ pub fn trace_msg(
 
 /// `diagnostics.threshold.get opts`.
 pub fn threshold(m: &mut MetaM<'_>) -> Nat {
-    let (name, def) =
-        crate::core::rt::imports::nat_option(crate::lean_globals::lean::core_m::THRESHOLD.get());
-    let opts = m.options().clone();
-    Nat::small(crate::core::rt::options::get_nat(&opts, &name, def))
+    crate::core::rt::options::nat_of(
+        m.options(),
+        crate::lean_globals::lean::core_m::THRESHOLD.get(),
+    )
 }
 
 /// `collectAboveThreshold counters threshold p Name.lt` (compiled; `p` and `Name.lt` as closures):
@@ -268,11 +268,10 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
                 |_, _| true,
             )?
         };
-        let max_pending = {
-            let (name, def) = crate::meta::imports::max_synth_pending_depth_option();
-            let opts = m.options().clone();
-            crate::core::rt::options::get_nat(&opts, &name, def)
-        };
+        let max_pending = crate::core::rt::options::nat_of(
+            m.options(),
+            crate::meta::imports::max_synth_pending_depth_option(),
+        );
         let msgs = Vec::new();
         let msgs = append_section(
             msgs,
