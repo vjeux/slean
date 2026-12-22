@@ -27,8 +27,7 @@ pub(super) const WIDE: usize = 64;
 
 #[inline(always)]
 fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
-    let h = mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0));
-    (h as usize) & (EVAL_OPEN - 1)
+    mix2(u64::from(e.0) | (u64::from(sub.0) << 32), u64::from(env.0)) as usize
 }
 
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
@@ -42,7 +41,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
     #[inline(always)]
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
@@ -51,15 +49,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         stat!(self.evals);
         stat!(self.evals_by_kind[(n.kind() as usize).min(15)]);
         let slot = if env == EnvId::EMPTY {
-            let slot = (e.0 as usize) & (EVAL_CLOSED - 1);
-            let c = self.eval_closed[slot];
+            let slot = e.0 as usize;
+            let c = self.eval_closed.get(slot);
             if c.0 == e.0 && c.1 == sub.0 {
                 return Ok(V::of_field(c.2));
             }
             slot
         } else {
             let slot = open_slot(e, env, sub);
-            let c = self.eval_open[slot];
+            let c = self.eval_open.get(slot);
             if c.0 == e.0 && c.1 == env.0 && c.2 == sub.0 {
                 return Ok(V::of_field(c.3));
             }
@@ -71,13 +69,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// A miss of [`Vk::eval_node`]: `n` is the node of `e`, already read, and `slot` its entry's
     /// in the cache it missed (`eval_closed`'s for a closed term, `eval_open`'s otherwise).
     #[inline(never)]
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn eval_slow(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub, slot: usize) -> R<V> {
         if env == EnvId::EMPTY
             && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
         {
-            self.eval_closed[slot] = (e.0, sub.0, v.0);
-            self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
+            self.eval_closed.put(slot, (e.0, sub.0, v.0));
             return Ok(v);
         }
         stat!(self.eval_misses);
@@ -86,11 +82,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
-            self.eval_closed[slot] = (e.0, sub.0, v.0);
-            self.dirty[super::D_EVAL_CLOSED].mark(slot, EVAL_CLOSED);
+            self.eval_closed.put(slot, (e.0, sub.0, v.0));
         } else {
-            self.eval_open[slot] = (e.0, env.0, sub.0, v.0);
-            self.dirty[super::D_EVAL_OPEN].mark(slot, EVAL_OPEN);
+            self.eval_open.put(slot, (e.0, env.0, sub.0, v.0));
         }
         Ok(v)
     }
@@ -251,11 +245,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// `PiTyped`, the type under it with `x` in its variable's place). The cache lookup is inlined; a
     /// miss calls [`Vk::inst_miss`].
     #[inline(always)]
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     pub(super) fn inst(&mut self, clo: V, x: V) -> R<V> {
         stat!(self.insts);
-        let slot = (mix2(u64::from(clo.0), u64::from(x.0)) as usize) & (INST_CACHE - 1);
-        let c = self.inst_cache[slot];
+        let slot = mix2(u64::from(clo.0), u64::from(x.0)) as usize;
+        let c = self.inst_cache.get(slot);
         if c.0 == clo.0 && c.1 == x.0 {
             stat!(self.inst_hits);
             return Ok(V::of_field(c.2));
@@ -264,7 +257,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     #[inline(never)]
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn inst_miss(&mut self, clo: V, x: V, slot: usize) -> R<V> {
         let n = self.node(clo);
         let r = if n.tag == Tag::PiTyped {
@@ -276,8 +268,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let body = self.ex(ExprId(n.a)).binder_body();
             self.eval(body, env, Sub(n.c))?
         };
-        self.inst_cache[slot] = (clo.0, x.0, r.0);
-        self.dirty[super::D_INST].mark(slot, INST_CACHE);
+        self.inst_cache.put(slot, (clo.0, x.0, r.0));
         Ok(r)
     }
 

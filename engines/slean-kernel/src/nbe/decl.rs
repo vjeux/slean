@@ -469,6 +469,8 @@ pub struct Worker<
 > {
     pub(crate) vk: Vk<'a, OVERLAY, FLAT, L>,
     blk: Option<Box<Vk<'a, true, FLAT, L>>>,
+    /// The buffers of an earlier worker's block checker, for this one's.
+    blk_buffers: Option<Box<super::Buffers>>,
     store: &'a Frozen,
     env: &'a Env<'a>,
     /// What the block checker is made with ([`Worker::set_limits`], [`Worker::set_stack_room`],
@@ -507,18 +509,20 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub fn with_loader(
         store: &'a Frozen,
         env: &'a Env,
-        buffers: super::Buffers,
+        mut buffers: super::Buffers,
         loading: &'a crate::loader::Loading<L>,
     ) -> Worker<'a, OVERLAY, FLAT, L> {
         assert!(
             OVERLAY || !L::LOADS,
             "a worker whose loader loads reads overlay terms"
         );
+        let blk_buffers = buffers.block.take();
         let mut vk = Vk::with_buffers(store, env, buffers);
         vk.loading = Some(loading);
         Worker {
             vk,
             blk: None,
+            blk_buffers,
             store,
             env,
             limits: super::Limits::default(),
@@ -531,11 +535,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The block checker, made the first time.
     fn blk(&mut self) -> &mut Vk<'a, true, FLAT, L> {
         if self.blk.is_none() {
-            let mut b = Box::new(Vk::with_buffers(
-                self.store,
-                self.env,
-                super::Buffers::small(),
-            ));
+            let buffers = match self.blk_buffers.take() {
+                Some(b) => *b,
+                None => super::Buffers::small(),
+            };
+            let mut b = Box::new(Vk::with_buffers(self.store, self.env, buffers));
             b.loading = self.vk.loading;
             b.set_limits(self.limits);
             if let Some(room) = self.stack_room {
@@ -597,9 +601,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         &self.blk().st
     }
 
-    /// The worker's large allocations, for the next worker.
+    /// The worker's large allocations, for the next worker: its own and its block checker's.
     pub fn into_buffers(self) -> super::Buffers {
-        self.vk.into_buffers()
+        let mut b = self.vk.into_buffers();
+        b.block = match self.blk {
+            Some(k) => Some(Box::new(k.into_buffers())),
+            None => self.blk_buffers,
+        };
+        b
     }
 
     /// The terms of the worker's overlay: a query's decoded terms and its answer

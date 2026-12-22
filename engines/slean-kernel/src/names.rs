@@ -5,7 +5,7 @@ use slean_term::*;
 macro_rules! names {
     ($($field:ident = $s:literal),* $(,)?) => {
         /// The well-known names of one store view.
-        #[derive(Clone, Debug)]
+        #[derive(Clone, Debug, PartialEq, Eq)]
         pub struct Names {
             $(
                 #[doc = $s]
@@ -17,6 +17,11 @@ macro_rules! names {
             /// Interns the names into `st` (an overlay's: those its base holds are the base's).
             pub fn new(st: &mut impl TermsMut) -> Names {
                 Names { $($field: st.mk_name_from_dotted($s),)* }
+            }
+
+            /// Whether the overlay they were interned into found every one in its base.
+            pub(crate) fn in_base(&self) -> bool {
+                true $(&& !self.$field.is_local())*
             }
         }
     };

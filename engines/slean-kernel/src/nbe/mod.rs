@@ -55,6 +55,7 @@ mod prelude;
 mod quot;
 mod rules;
 mod same;
+mod slots;
 mod terms;
 mod value;
 mod whnf;
@@ -74,6 +75,7 @@ use crate::error::{R, decline, reject};
 use crate::names::Names;
 use memomap::MemoMap;
 use slean_term::IdTable;
+use slots::Slots;
 use value::*;
 
 /// Runs `$e` with `$label` on the diagnostic context stack (`SLEAN_DEBUG=unfold`).
@@ -228,9 +230,6 @@ impl Stats {
 /// the arena Mathlib export at -j 1 85.0 against 92.4 s; p11 at -j 1 7.3-7.6 against 7.7-8.2 s
 /// (376 against 410 MB) and at -j 4 8.3-8.6 against 8.8 s (430-450 against 574 MB); 2^20 is
 /// slower still and holds more (p11 -j 4: 860 MB); 2^15 about as fast as 2^16.
-/// The entries of [`Vk::level_ok`].
-const LEVEL_OK: usize = 1 << 10;
-
 const SESSION_VALUES: usize = 1 << 16;
 
 /// The values all the workers of one check keep together before their sessions restart: each
@@ -262,8 +261,14 @@ fn push_spine(spine: &mut Vec<V>, args: &[V]) {
     }
 }
 
+/// The entries of [`Vk::level_ok`].
+const LEVEL_OK: usize = 1 << 10;
+
 /// The slots of [`Vk::decl_cache`]: 64 KiB a worker.
 const DECL_CACHE: usize = 1 << 12;
+/// The lookups a worker makes before it makes itself that table: one that checks a small declaration makes
+/// fewer, and takes less time over them than over the table.
+const DECL_CACHE_FROM: u32 = 512;
 
 /// The smallest session a worker gets, however many check.
 const MIN_SESSION_VALUES: usize = 1 << 14;
@@ -745,13 +750,8 @@ fn spine_hash_from<'a>(mut h: u32, args: impl Iterator<Item = &'a V>) -> u32 {
     h
 }
 
-/// A direct-mapped table of `N` copies of `x`, on the heap.
-fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
-    match vec![x; N].into_boxed_slice().try_into() {
-        Ok(t) => t,
-        Err(_) => unreachable!("a vector of N elements"),
-    }
-}
+/// An entry of [`Vk::decl_cache`]: a name, and the environment's constant of it with its order.
+type FoundDecl<'a> = std::cell::Cell<(u32, u32, Option<&'a ConstantInfo>)>;
 
 /// One worker of the evaluation-based checker. With `FLAT`, its store's expressions are in
 /// one contiguous block and are read from it with no test of the table's layout.
@@ -806,7 +806,9 @@ pub(crate) struct Vk<
     env: &'a Env<'a>,
     /// The environment's constants by name, as [`Vk::decl`] last found them (spec 014 FR74): a
     /// direct-mapped cache of (name, order, constant) in front of the environment's index.
-    decl_cache: Box<[std::cell::Cell<(u32, u32, Option<&'a ConstantInfo>)>]>,
+    decl_cache: std::cell::OnceCell<Box<[FoundDecl<'a>]>>,
+    /// The lookups made without it ([`DECL_CACHE_FROM`]).
+    decl_lookups: std::cell::Cell<u32>,
     /// Constants of order `< limit` are visible.
     limit: u32,
     /// The inductive types of the declaration of this order are visible too (`u32::MAX`:
@@ -863,15 +865,12 @@ pub(crate) struct Vk<
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
     /// substitution, value). The direct-mapped tables are fixed-size arrays: a slot masked
     /// to their length needs no bounds check.
-    eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
+    eval_open: Slots<(u32, u32, u32, u32), { eval::EVAL_OPEN }>,
     /// Closed evaluations, direct-mapped by term ([`eval::EVAL_CLOSED`]): term,
     /// substitution, value.
-    eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
+    eval_closed: Slots<(u32, u32, u32), { eval::EVAL_CLOSED }>,
     /// Closure instantiations, direct-mapped by (closure, argument): result.
-    inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
-    /// The slots of `eval_open`, `eval_closed` and `inst_cache` written since each was last
-    /// cleared ([`Dirty`]).
-    dirty: [Dirty; 3],
+    inst_cache: Slots<(u32, u32, u32), { eval::INST_CACHE }>,
     /// The entries each array of the check may hold in a test, for [`MOST`].
     #[cfg(test)]
     most: u32,
@@ -910,7 +909,7 @@ pub(crate) struct Vk<
     /// them at each session; a direct-mapped cache in front of both.
     support_memo: FxHashMap<BaseExprId, u64>,
     support_local: FxHashMap<u32, u64>,
-    support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
+    support_cache: Slots<(u32, u64), SUPPORT_CACHE>,
     /// The loose bound variables of terms a 64-bit mask does not hold (a variable past 63 in
     /// them or in a subterm: [`Vk::support_wide`]), as bit sets interned for the session
     /// (`wide_sets[i]`, with no trailing zero word), by term (`wide_of`).
@@ -918,7 +917,7 @@ pub(crate) struct Vk<
     wide_index: FxHashMap<Box<[u64]>, u32>,
     wide_of: FxHashMap<u32, u32>,
     /// Trimmed environments by environment and support ([`Vk::trim_node`]), direct-mapped.
-    trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
+    trim_cache: Slots<(u32, u64, u32), TRIM_CACHE>,
     /// Same-head applications whose arguments were found different (lazy delta), which Lean's kernel
     /// never compares again in a check (`m_failure`).
     deq_fail: MemoMap<(u32, u32), ()>,
@@ -970,7 +969,7 @@ pub(crate) struct Vk<
     /// The levels [`Vk::check_level`] found to name only universe parameters of the list it
     /// was given (its pairs `(uparams, level)`, direct-mapped): a declaration's checks meet the
     /// same levels again and again.
-    level_ok: Box<[(u32, u32); LEVEL_OK]>,
+    level_ok: Slots<(u32, u32), LEVEL_OK>,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
     eager: bool,
     debug_unfolds: u64,
@@ -1019,44 +1018,6 @@ struct WellKnown {
     sort1: V,
 }
 
-/// The slots of a direct-mapped cache written since it was last cleared: clearing it after a
-/// small session costs what the session wrote, not the table's size (a worker per declaration,
-/// spec 014 FR15). Past a quarter of the table, the whole table is cleared.
-#[derive(Default)]
-pub(crate) struct Dirty {
-    slots: Vec<u32>,
-    full: bool,
-}
-
-impl Dirty {
-    /// Records a write to `slot` of a table of `len` slots.
-    #[inline(always)]
-    pub(crate) fn mark(&mut self, slot: usize, len: usize) {
-        if !self.full {
-            if self.slots.len() < len / 4 {
-                self.slots.push(slot as u32);
-            } else {
-                self.full = true;
-            }
-        }
-    }
-
-    /// Empties every slot written since the last clear.
-    #[allow(clippy::indexing_slicing)] // the dirty list holds slots of this table
-    fn clear<T>(&mut self, table: &mut [T], empty: impl Fn(&mut T)) {
-        if self.full {
-            table.iter_mut().for_each(empty);
-        } else {
-            for &s in &self.slots {
-                empty(&mut table[s as usize]);
-            }
-        }
-        self.slots.clear();
-        self.full = false;
-    }
-}
-
-/// [`Vk::dirty`] indexes.
 /// A check's decline past its step budget ([`Worker::set_limits`]), which Lean's kernel reports as a
 /// deterministic timeout where its heartbeats run out (spec 014 FR31, spec 001 DEC-6).
 pub const OUT_OF_STEPS: &str = "step budget exhausted";
@@ -1094,14 +1055,15 @@ fn number_below(at: usize, most: u32) -> u32 {
     slean_term::number(at, most).expect("a check holds more than 32 bits can number")
 }
 
-pub(crate) const D_EVAL_OPEN: usize = 0;
-pub(crate) const D_EVAL_CLOSED: usize = 1;
-pub(crate) const D_INST: usize = 2;
-
 /// The large allocations of a worker ([`Vk`]): its value, spine and environment arenas, their
 /// indexes and its direct-mapped caches, handed from one worker to the next
 /// ([`Vk::into_buffers`], [`Vk::with_buffers`]) where workers are made per declaration.
 pub struct Buffers {
+    /// The store ([`Frozen::id`]) whose terms and constants `support_cache`, `names` and `verified` are
+    /// about (0: none).
+    store: u64,
+    /// The buffers of the worker's block checker ([`Worker::blk`]), once it had one.
+    block: Option<Box<Buffers>>,
     /// The size the value and environment indexes go back to between sessions.
     keep: usize,
     /// The values a session holds before the next one starts ([`session_values_for`]).
@@ -1114,15 +1076,17 @@ pub struct Buffers {
     envs: arena::Envs,
     frame_vals: arena::FrameVals,
     env_index: IdTable,
-    eval_open: Box<[(u32, u32, u32, u32); eval::EVAL_OPEN]>,
-    eval_closed: Box<[(u32, u32, u32); eval::EVAL_CLOSED]>,
-    inst_cache: Box<[(u32, u32, u32); eval::INST_CACHE]>,
-    dirty: [Dirty; 3],
-    support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
-    trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
+    eval_open: Slots<(u32, u32, u32, u32), { eval::EVAL_OPEN }>,
+    eval_closed: Slots<(u32, u32, u32), { eval::EVAL_CLOSED }>,
+    inst_cache: Slots<(u32, u32, u32), { eval::INST_CACHE }>,
+    support_cache: Slots<(u32, u64), SUPPORT_CACHE>,
+    level_ok: Slots<(u32, u32), LEVEL_OK>,
+    trim_cache: Slots<(u32, u64, u32), TRIM_CACHE>,
     /// The memo maps, emptied by the next session rather than made again for each worker (spec
     /// 014 FR60).
     memos: MemoMaps,
+    /// The kernel's own names, when the store has them all.
+    names: Option<Names>,
     /// The native operations' verdicts kept from one check to the next (spec 014 FR63).
     verified: Option<prelude::Verified>,
 }
@@ -1177,6 +1141,8 @@ impl Buffers {
         // worker's first session end gave back past four sessions' (`give_back`), was memory
         // made only to be freed.
         Buffers {
+            store: 0,
+            block: None,
             keep: session,
             session,
             vals: arena::Values::with_capacity(session),
@@ -1187,13 +1153,14 @@ impl Buffers {
             envs: arena::Envs::with_capacity(session / 2),
             frame_vals: arena::FrameVals::with_capacity(session),
             env_index: IdTable::with_capacity(session),
-            eval_open: table((u32::MAX, 0, 0, 0)),
-            eval_closed: table((u32::MAX, 0, 0)),
-            inst_cache: table((u32::MAX, 0, 0)),
-            dirty: Default::default(),
-            support_cache: table((u32::MAX, 0)),
-            trim_cache: table((u32::MAX, 0, 0)),
+            eval_open: Slots::new((u32::MAX, 0, 0, 0)),
+            eval_closed: Slots::new((u32::MAX, 0, 0)),
+            inst_cache: Slots::new((u32::MAX, 0, 0)),
+            support_cache: Slots::new((u32::MAX, 0)),
+            level_ok: Slots::new((u32::MAX, u32::MAX)),
+            trim_cache: Slots::new((u32::MAX, 0, 0)),
             memos: MemoMaps::new(),
+            names: None,
             verified: None,
         }
     }
@@ -1204,6 +1171,8 @@ impl Buffers {
     /// from [`Buffers::new`]: its arrays, megabytes each, were made and dropped for every one.)
     pub fn small() -> Buffers {
         Buffers {
+            store: 0,
+            block: None,
             keep: SMALL_VALUES,
             session: session_values(),
             vals: arena::Values::with_capacity(SMALL_VALUES),
@@ -1214,13 +1183,14 @@ impl Buffers {
             envs: arena::Envs::with_capacity(SMALL_VALUES / 2),
             frame_vals: arena::FrameVals::with_capacity(SMALL_VALUES),
             env_index: IdTable::with_capacity(SMALL_VALUES / 2),
-            eval_open: table((u32::MAX, 0, 0, 0)),
-            eval_closed: table((u32::MAX, 0, 0)),
-            inst_cache: table((u32::MAX, 0, 0)),
-            dirty: Default::default(),
-            support_cache: table((u32::MAX, 0)),
-            trim_cache: table((u32::MAX, 0, 0)),
+            eval_open: Slots::new((u32::MAX, 0, 0, 0)),
+            eval_closed: Slots::new((u32::MAX, 0, 0)),
+            inst_cache: Slots::new((u32::MAX, 0, 0)),
+            support_cache: Slots::new((u32::MAX, 0)),
+            level_ok: Slots::new((u32::MAX, u32::MAX)),
+            trim_cache: Slots::new((u32::MAX, 0, 0)),
             memos: MemoMaps::new(),
+            names: None,
             verified: None,
         }
     }
@@ -1245,6 +1215,9 @@ impl Buffers {
         }
         self.val_index.shrink_to(self.keep);
         self.env_index.shrink_to(self.keep / 2);
+        if let Some(b) = &mut self.block {
+            b.trim();
+        }
     }
 }
 
@@ -1263,9 +1236,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// [`Vk::new`] over the buffers of an earlier worker ([`Vk::into_buffers`]): their memory is
     /// already the process's, so a worker for one declaration does not fault in megabytes of
     /// fresh pages (spec 014 FR15).
-    pub fn with_buffers(base: &'a Frozen, env: &'a Env, b: Buffers) -> Vk<'a, OVERLAY, FLAT, L> {
+    pub fn with_buffers(
+        base: &'a Frozen,
+        env: &'a Env,
+        mut b: Buffers,
+    ) -> Vk<'a, OVERLAY, FLAT, L> {
+        if b.store != 0 && b.store != base.id() {
+            // Another store's terms have these ids.
+            b.support_cache.clear_all();
+            b.names = None;
+            b.verified = None;
+        }
         let mut st = base.local();
-        let names = Names::new(&mut st);
+        let names = b.names.unwrap_or_else(|| Names::new(&mut st));
         let exprs = base.expr_table();
         let flat = if FLAT {
             exprs
@@ -1280,9 +1263,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             flat,
             st,
             env,
-            decl_cache: (0..DECL_CACHE)
-                .map(|_| std::cell::Cell::new((0, 0, None)))
-                .collect(),
+            decl_cache: std::cell::OnceCell::new(),
+            decl_lookups: std::cell::Cell::new(0),
             limit: u32::MAX,
             block_types: u32::MAX,
             names,
@@ -1308,7 +1290,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             eval_open: b.eval_open,
             eval_closed: b.eval_closed,
             inst_cache: b.inst_cache,
-            dirty: b.dirty,
             #[cfg(test)]
             most: MOST,
             keep: b.keep,
@@ -1349,7 +1330,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             safety: DefinitionSafety::Safe,
             mode_uses: 0,
             scoped: 0,
-            level_ok: Box::new([(u32::MAX, u32::MAX); LEVEL_OK]),
+            level_ok: b.level_ok,
             eager: false,
             debug_unfolds: 0,
             diag_unfolds: None,
@@ -1515,9 +1496,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.lctx.restart();
         self.budget = u64::MAX;
         self.budget_hit = false;
-        self.dirty[D_EVAL_OPEN].clear(&mut self.eval_open[..], |e| e.0 = u32::MAX);
-        self.dirty[D_EVAL_CLOSED].clear(&mut self.eval_closed[..], |e| e.0 = u32::MAX);
-        self.dirty[D_INST].clear(&mut self.inst_cache[..], |e| e.0 = u32::MAX);
+        self.eval_open.clear();
+        self.eval_closed.clear();
+        self.inst_cache.clear();
         self.deq_fail.reset(self.keep / 4);
         self.term_hashes.reset(self.keep / 4);
         self.keys.clear();
@@ -1529,11 +1510,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.wide_sets.clear();
         self.wide_index.clear();
         self.wide_of.clear();
-        for c in self.support_cache.iter_mut() {
-            if c.0 & LOCAL_BIT != 0 && c.0 != u32::MAX {
-                *c = (u32::MAX, 0);
-            }
-        }
+        self.support_cache.clear();
         // Tables grown by a large session go back to the size of a normal one: a probe
         // into a sparse table of many megabytes misses the caches however few its entries.
         let keep = self.keep;
@@ -1542,9 +1519,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.eval_memo.reset(keep / 2);
         self.deq_memo.reset(keep / 2);
         self.eta_equal.clear();
-        for e in self.trim_cache.iter_mut() {
-            e.0 = u32::MAX;
-        }
+        self.trim_cache.clear();
         self.const_ty.clear();
         self.delta.clear();
         self.rules.clear();
@@ -1553,7 +1528,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if !keep_levels {
             self.sub_level.clear();
             // The levels' ids are handed out again.
-            self.level_ok.fill((u32::MAX, u32::MAX));
+            self.level_ok.clear();
             self.sub_levels.clear();
             self.level_eq.clear();
         }
@@ -1654,6 +1629,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The worker's large allocations, for the next worker ([`Vk::with_buffers`]).
     pub fn into_buffers(self) -> Buffers {
         Buffers {
+            store: self.base.id(),
+            block: None,
             vals: self.vals,
             memo: self.memo,
             spine: self.spine,
@@ -1665,10 +1642,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             eval_open: self.eval_open,
             eval_closed: self.eval_closed,
             inst_cache: self.inst_cache,
-            dirty: self.dirty,
             keep: self.keep,
             session: self.session,
             support_cache: self.support_cache,
+            level_ok: self.level_ok,
             trim_cache: self.trim_cache,
             memos: MemoMaps {
                 eval: self.eval_memo,
@@ -1677,6 +1654,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 term_hashes: self.term_hashes,
                 cheap_core: self.cheap_core,
             },
+            names: self.names.in_base().then_some(self.names),
             verified: self.verified,
         }
     }
@@ -2127,16 +2105,31 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn env_entry(&self, n: NameId) -> Option<(&'a ConstantInfo, u32)> {
         let slot = (n.0.wrapping_mul(0x9e37_79b9) >> (32 - DECL_CACHE.ilog2())) as usize;
-        let c = &self.decl_cache[slot];
-        if let (name, order, Some(info)) = c.get()
+        let cache = self.decl_cache.get();
+        if let Some(c) = cache
+            && let (name, order, Some(info)) = c[slot].get()
             && name == n.0
         {
             return Some((info, order));
         }
         let env: &'a Env<'a> = self.env;
         let e = env.get(n)?;
-        c.set((n.0, e.order, Some(e.info)));
+        match cache {
+            Some(c) => c[slot].set((n.0, e.order, Some(e.info))),
+            None => self.count_decl_lookup(),
+        }
         Some((e.info, e.order))
+    }
+
+    /// Counts a lookup made without [`Vk::decl_cache`], and makes the table past [`DECL_CACHE_FROM`].
+    #[inline(never)]
+    fn count_decl_lookup(&self) {
+        let n = self.decl_lookups.get() + 1;
+        self.decl_lookups.set(n);
+        if n == DECL_CACHE_FROM {
+            let empty = std::cell::Cell::new((0, 0, None));
+            let _ = self.decl_cache.set(vec![empty; DECL_CACHE].into());
+        }
     }
 
     /// [`Vk::decl`] of a constant the environment does not hold: the one this session loaded
@@ -3223,15 +3216,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// [`Vk::support`] of a term whose node does not keep it.
     #[inline(never)]
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; wide sets are ids this checker minted
+    #[allow(clippy::indexing_slicing)] // wide sets are ids this checker minted
     fn support_slow(&mut self, e: ExprId, n: &ExprNode, k: u32) -> u64 {
         const UNKNOWN: u64 = u64::MAX;
         if k > 63 {
             return UNKNOWN;
         }
         stat!(self.support_slow);
-        let slot = (e.0 as usize) & (SUPPORT_CACHE - 1);
-        let (id, m) = self.support_cache[slot];
+        let slot = e.0 as usize;
+        let (id, m) = self.support_cache.get(slot);
         if id == e.0 {
             return m;
         }
@@ -3241,7 +3234,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             None => self.support_local.get(&e.0).copied(),
         };
         if let Some(m) = cached {
-            self.support_cache[slot] = (e.0, m);
+            self.keep_support(e, m);
             return m;
         }
         let or = |a: u64, b: u64| {
@@ -3287,14 +3280,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.support_local.insert(e.0, m);
             }
         }
-        self.support_cache[slot] = (e.0, m);
+        self.keep_support(e, m);
         m
+    }
+
+    /// Puts `e`'s support in its slot: a store's term's stays, the overlay's ids are given out again.
+    fn keep_support(&mut self, e: ExprId, m: u64) {
+        let slot = e.0 as usize;
+        if e.is_local() {
+            self.support_cache.put(slot, (e.0, m));
+        } else {
+            self.support_cache.keep(slot, (e.0, m));
+        }
     }
 
     /// The environment a closure of `e` (whose node `n` the caller has read) keeps: the slots
     /// `e` reads, with a placeholder in the others and nothing beyond, so closures of the same
     /// term over the same values are the same value.
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments are ids this checker minted
+    #[allow(clippy::indexing_slicing)] // environments are ids this checker minted
     pub(super) fn trim_node(&mut self, env: EnvId, e: ExprId, n: &ExprNode) -> R<EnvId> {
         if n.is_closed() {
             return Ok(EnvId::EMPTY);
@@ -3309,8 +3312,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         if n0.len == k && mask == full {
             return Ok(env);
         }
-        let slot = (mix2(u64::from(env.0), mask) as usize) & (TRIM_CACHE - 1);
-        let (ce, cm, cr) = self.trim_cache[slot];
+        let slot = mix2(u64::from(env.0), mask) as usize;
+        let (ce, cm, cr) = self.trim_cache.get(slot);
         if ce == env.0 && cm == mask {
             return Ok(EnvId::of_field(cr));
         }
@@ -3361,7 +3364,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         stat!(self.trim_builds);
         stat!(self.trim_pushes += k as usize);
         let out = self.frame_at_hashed(start, h.finish(), EnvId::EMPTY)?;
-        self.trim_cache[slot] = (env.0, mask, out.0);
+        self.trim_cache.put(slot, (env.0, mask, out.0));
         Ok(out)
     }
 
@@ -3370,7 +3373,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// closures of a term in a context of many binders (64 to 200 in the RH and FLT exports)
     /// distinct values over every slot they do not read, and their values grew tenfold and more.
     #[inline(never)]
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size; environments and wide sets are ids this checker minted
+    #[allow(clippy::indexing_slicing)] // environments and wide sets are ids this checker minted
     fn trim_wide(&mut self, env: EnvId, e: ExprId, k: u32) -> R<EnvId> {
         // Past so many variables, or a term that reads more than a sparse frame counts, the
         // environment stays whole: the sets of the terms in such a context, and a frame for each
@@ -3387,8 +3390,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         // A key no 64-bit mask has (theirs leave bit 63 clear: their terms read under 64 slots).
         let key = (1u64 << 63) | u64::from(s);
-        let slot = (mix2(u64::from(env.0), key) as usize) & (TRIM_CACHE - 1);
-        let (ce, cm, cr) = self.trim_cache[slot];
+        let slot = mix2(u64::from(env.0), key) as usize;
+        let (ce, cm, cr) = self.trim_cache.get(slot);
         if ce == env.0 && cm == key {
             return Ok(EnvId::of_field(cr));
         }
@@ -3414,7 +3417,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         stat!(self.trim_builds);
         let out = self.sparse_frame_at(s, k, start)?;
-        self.trim_cache[slot] = (env.0, key, out.0);
+        self.trim_cache.put(slot, (env.0, key, out.0));
         Ok(out)
     }
 
@@ -3582,15 +3585,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// Rejects a level that mentions a universe parameter the declaration does not have.
-    #[allow(clippy::indexing_slicing)] // slots are hashes masked to the table's size
     fn check_level(&mut self, l: LevelId) -> R<()> {
         if !self.st.level(l).has_param() || self.query {
             return Ok(());
         }
         self.scoped += 1;
         let key = (self.uparams.0, l.0);
-        let slot = (mix2(u64::from(key.0), u64::from(key.1)) as usize) & (LEVEL_OK - 1);
-        if self.level_ok[slot] == key {
+        let slot = mix2(u64::from(key.0), u64::from(key.1)) as usize;
+        if self.level_ok.get(slot) == key {
             return Ok(());
         }
         if let Some(p) = crate::level::LevelOps::undef_param(&self.st, l, &self.uparam_names) {
@@ -3599,7 +3601,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.name_str(p)
             ));
         }
-        self.level_ok[slot] = key;
+        self.level_ok.put(slot, key);
         Ok(())
     }
 
@@ -4186,6 +4188,42 @@ mod buffers_tests {
         assert!(w.poll().is_ok());
         w.most -= 8;
         assert!(declines(w.poll().expect_err("past seven eighths")));
+    }
+
+    /// spec 014 FR85: buffers a worker of one store leaves tell nothing to a worker of another, whose terms
+    /// and names have the same ids: which variables a term reads and the kernel's own names, kept from check
+    /// to check, are asked again. (A variable taken for one the term does not read was the placeholder.)
+    #[test]
+    fn buffers_of_another_store_s_worker_know_none_of_its_terms() {
+        let store = |i: u32| {
+            let store = slean_term::Store::new();
+            let e = {
+                let mut b = store.builder();
+                for k in 0..u64::from(i) {
+                    b.mk_name_num(NameId::ANONYMOUS, k);
+                }
+                Names::new(&mut b);
+                let (x, far) = (b.mk_bvar(i), b.mk_bvar(40));
+                b.mk_app(x, far)
+            };
+            (store.freeze(), e)
+        };
+        let ((a, e), (b, f)) = (store(0), store(1));
+        assert_eq!(e, f, "one id");
+        assert_ne!(a.id(), b.id());
+        let env = crate::env::Env::new();
+        let mut bufs = Buffers::small();
+        for (base, i) in [(&a, 0), (&b, 1), (&b, 1), (&a, 0)] {
+            let mut w: Vk<'_> = Vk::with_buffers(base, &env, bufs);
+            assert_eq!(w.support(e), 1 << i | 1 << 40);
+            assert_eq!(w.names, Names::new(&mut base.local()));
+            bufs = w.into_buffers();
+            assert!(bufs.names.is_some(), "the store has them all");
+        }
+        // A store thawed and frozen again is the same one.
+        let id = a.id();
+        let again = a.thaw().ok().expect("a store in memory").freeze();
+        assert_eq!(again.id(), id);
     }
 
     /// spec 014 FR28: a worker holding room of the heavy gate (a deferred declaration checked
