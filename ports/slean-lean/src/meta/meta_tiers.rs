@@ -209,7 +209,7 @@ fn cached(
         let x = lean_term(chk, e, &mut t.memo)?;
         let k = ExprConfigCacheKey::mk(x, key.0);
         let r = tier(&mut t).meta.find(&k)?.clone();
-        let r = chk.ctx.dec.expr(&mut chk.st, r.as_obj())?;
+        let r = chk.ctx.dec.expr(&mut chk.st, r.as_obj());
         tier(&mut t).known.insert(key, r);
         Some(r)
     });
