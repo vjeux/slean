@@ -17,7 +17,8 @@ use slean_ir::interp::{Env, SharedEnv};
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
-    Arg, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal, Param, Terminal,
+    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal,
+    Param, Terminal,
 };
 
 thread_local! {
@@ -926,5 +927,177 @@ fn a_closure_runs_its_functions_compiled_code_whenever_it_was_made() {
         let of_native = native(abi::lean_box(10));
         assert_eq!(function_of(of_native), entry, "compiled code's");
         assert_eq!(apply(of_native), 10);
+    });
+}
+
+/// The boxed version of `<name>.between c`, an extern in Rust that applies the closure `c` to 1, or to 0 for a
+/// number in its place.
+extern "C-unwind" fn between_boxed(c: Obj) -> Obj {
+    if abi::lean_is_scalar(c) {
+        return c;
+    }
+    // SAFETY: a closure of arity one, owned, given a scalar.
+    unsafe { abi::lean_apply_n(c, 1, [abi::lean_box(1)].as_mut_ptr()) }
+}
+
+/// Functions in an environment of their own, each `<name>.<f>`, whose first parameter is `x`:
+///
+/// - `bad x := match x with | 0 => x | _ => unreachable`, `bad8`, the same of eight parameters, and
+///   `other x := match x with | 0 => x`, which only the interpreter runs;
+/// - `calls x := let y := bad x; y`, `cases x := let y := other x; y`, `twice x := let y := calls x; y`,
+///   and `jumps x := calls x`, a call in the tail;
+/// - `applies x := let c := (bad : _); let y := c x; y`, `applies8` of `bad8`, and `applied x`, where the closure
+///   is over `calls`, compiled too;
+/// - `many x … := let y := bad x; y`, of 17 parameters, and its boxed version, as Lean gives each such one;
+/// - `ends x := unreachable` in the code compiled itself, for any `x` other than 0;
+/// - `through x := let c := (bad : _); let y := between c; y`, and `under`, where the closure is over `calls`.
+fn failing(name: &str) -> (Arc<Registered>, impl Fn(&str) -> Name) {
+    let base = name.to_string();
+    let named = move |f: &str| Name::from_dotted(&format!("{base}.{f}"));
+    let n = &named;
+    // (a number or an object)
+    let obj = || IrType::TObject;
+    let params = |k: u32| {
+        let param = |x| Param {
+            x,
+            borrow: false,
+            ty: obj(),
+        };
+        (1..=k).map(param).collect::<Vec<_>>()
+    };
+    let fun = |f: &str, k: u32, lets: Vec<Expr>, term: Option<Terminal>| {
+        let last = k + lets.len() as u32;
+        let ret = || Terminal::Ret(Arg::Var(last));
+        let d = Decl::Fdecl {
+            name: n(f),
+            params: params(k),
+            ty: obj(),
+            body: FnBody {
+                instrs: (k + 1..)
+                    .zip(lets)
+                    .map(|(x, e)| Instr::Vdecl(x, obj(), e))
+                    .collect(),
+                term: term.unwrap_or_else(ret),
+            },
+            info: info(last),
+        };
+        (n(f), Arc::new(d))
+    };
+    // `match x with | 0 => x | _ => unreachable`, or without the second
+    let unless_zero = |k: u32, others: bool| {
+        let zero = CtorInfo {
+            name: Name::from_dotted("Bool.false"),
+            cidx: 0,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let body = |term| FnBody {
+            instrs: vec![],
+            term,
+        };
+        let mut alts = vec![Alt::Ctor(zero, body(Terminal::Ret(Arg::Var(1))))];
+        alts.extend(others.then(|| Alt::Default(body(Terminal::Unreachable))));
+        let case = Terminal::Case {
+            tid: Name::from_dotted("Bool"),
+            x: 1,
+            x_ty: obj(),
+            alts,
+        };
+        (k, vec![], Some(case))
+    };
+    let call = |f: &str, x: u32| Expr::Fap(n(f), vec![Arg::Var(x)]);
+    let over = |f: &str| Expr::Pap(n(f), vec![]);
+    let ap = |k: usize| Expr::Ap(2, vec![Arg::Var(1); k]);
+    let failing = |f: &str, (k, lets, term)| fun(f, k, lets, term);
+    let between = Decl::Extern {
+        name: n("between"),
+        params: params(1),
+        ty: obj(),
+        ext: vec![ExternEntry::Standard(
+            Name::from_dotted("c"),
+            "no_c_function".to_string(),
+        )],
+    };
+    let env = Registered::new(HashMap::from([
+        failing("bad", unless_zero(1, true)),
+        failing("bad8", unless_zero(8, true)),
+        failing("other", unless_zero(1, false)),
+        failing("ends", unless_zero(1, true)),
+        fun("calls", 1, vec![call("bad", 1)], None),
+        fun("cases", 1, vec![call("other", 1)], None),
+        fun("twice", 1, vec![call("calls", 1)], None),
+        fun("jumps", 1, vec![call("calls", 1)], None),
+        fun("applies", 1, vec![over("bad"), ap(1)], None),
+        fun("applies8", 1, vec![over("bad8"), ap(8)], None),
+        fun("applied", 1, vec![over("calls"), ap(1)], None),
+        fun("many", 17, vec![call("bad", 1)], None),
+        fun(
+            "many._boxed",
+            17,
+            vec![Expr::Fap(n("many"), (1..=17).map(Arg::Var).collect())],
+            None,
+        ),
+        (n("between"), Arc::new(between)),
+        fun("through", 1, vec![over("bad"), call("between", 2)], None),
+        fun("under", 1, vec![over("calls"), call("between", 2)], None),
+    ]));
+    (env, named)
+}
+
+/// spec 015 FR89: an interpreter error under code compiled just in time goes back to the interpreter, which
+/// returns it, through any number of functions compiled here and whichever way it came: a call, a call in the
+/// tail, a closure of the interpreter's or of compiled code, more parameters than registers. Afterwards
+/// everything runs as before. With a function in Rust between, it is raised as it is without one (here it
+/// unwinds; a release build ends).
+#[test]
+fn an_error_goes_past_compiled_code_and_nothing_else() {
+    setup();
+    bind(0);
+    let (env, named) = failing("Past");
+    let between = named("between").mangle("l_") + "___boxed";
+    abi::register_symbol(&between, between_boxed as *const () as usize);
+    let compiled = [
+        "calls", "cases", "twice", "jumps", "applies", "applies8", "applied", "many", "ends",
+        "through", "under",
+    ];
+    for f in compiled {
+        entry_of(&env, &named(f));
+    }
+    slean_ir::interp::with_interpreter(env.clone(), None, |i| {
+        let run = |f: &str, x: usize| {
+            let arity = if f == "many" { 17 } else { 1 };
+            i.call_values(intern(&named(f)), &vec![abi::lean_box(x) as u64; arity])
+        };
+        for _ in 0..3 {
+            for f in &compiled[..9] {
+                let mut returned = false;
+                let e = i.catch(|| {
+                    let r = run(f, 1);
+                    returned = r.is_err();
+                    r
+                });
+                let why = if *f == "cases" {
+                    "incomplete case"
+                } else {
+                    "unreachable code"
+                };
+                assert_eq!((e, returned), (Err(why.to_string()), true), "{f}");
+                assert_eq!(run(f, 0).ok(), Some(abi::lean_box(0) as u64), "{f}");
+            }
+            for f in ["through", "under"] {
+                let mut returned = false;
+                let e = i.catch(|| {
+                    let r = run(f, 1);
+                    returned = true;
+                    r
+                });
+                assert_eq!(
+                    (e, returned),
+                    (Err("unreachable code".to_string()), false),
+                    "{f}"
+                );
+            }
+        }
     });
 }
