@@ -428,7 +428,7 @@ fn lib_name(m: &Obj) -> Name {
 /// name) with the trace of its recorded hash (the `.hash` file Lake wrote beside it, which
 /// unpacking keeps; its `.trace` file's modification time), so that importers' traces, the
 /// archive's own modules' included, are Lake's and the archive's modules replay. Nothing is built,
-/// and [`compute_module_deps`] leaves it out of the `lean` run's libraries ([`archived_lib`]).
+/// and [`compute_module_deps`] leaves it out of the `lean` run's libraries ([`Archived`]).
 /// `None` when no hash was recorded: the import contributes nothing (its importers' traces then
 /// differ from Lake's, and they are built again).
 fn archived_lib_job(
@@ -486,7 +486,7 @@ static NEEDS_ARCHIVED: slean_base::sync::LazyLock<Mutex<std::collections::HashSe
     slean_base::sync::LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
 
 /// spec 031 FR18: notes that the library at `file`, built from local sources, needs native code of
-/// a package whose build directory came from a downloaded archive ([`archived_lib`]).
+/// a package whose build directory came from a downloaded archive ([`Archived`]).
 pub(crate) fn note_needs_archived(file: &lean_types::init::system::file_path::FilePath) {
     NEEDS_ARCHIVED
         .lock()
@@ -494,23 +494,37 @@ pub(crate) fn note_needs_archived(file: &lean_types::init::system::file_path::Fi
         .insert(file.to_string().as_str().to_string());
 }
 
-/// spec 031 FR18: whether the `Dynlib` `lib` is never loaded (`--load-dynlib`, `--plugin`): a
-/// library of a package whose build directory came from a downloaded archive, or one whose native
-/// code needs such a library's (its initializers call the archive's, which are not there: Duper's
-/// `Duper_Duper_Interface.so` failed on `initialize_auto_Auto_Tactic`), noted or through a library it
-/// was linked with; their modules' IR runs in the interpreter, as the archive's does.
-fn archived_lib(lib: &Obj) -> bool {
-    let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
-    let path = path.to_string().as_str().to_string();
-    crate::build::archive::in_archive(std::path::Path::new(&path))
-        || crate::build::native_precompile::never_loaded(&path)
-        || NEEDS_ARCHIVED
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .contains(&path)
-        || LArray::<Obj>::cast_ref(field(lib, 2))
-            .iter()
-            .any(|d| archived_lib(d))
+/// spec 031 FR18: which `Dynlib`s are never loaded (`--load-dynlib`, `--plugin`), by path, as they
+/// are asked for ([`Archived::has`]).
+#[derive(Default)]
+struct Archived(std::collections::HashMap<String, bool>);
+
+impl Archived {
+    /// Whether `lib` is never loaded: a library of a package whose build directory came from a
+    /// downloaded archive, or one whose native code needs such a library's (its initializers call the
+    /// archive's, which are not there: Duper's `Duper_Duper_Interface.so` failed on
+    /// `initialize_auto_Auto_Tactic`), noted or through a library it was linked with; their modules'
+    /// IR runs in the interpreter, as the archive's does. A library is looked at once, however many
+    /// others were linked with it: 30 modules each importing the two before it reach the first in a
+    /// million ways.
+    fn has(&mut self, lib: &Obj) -> bool {
+        let path = lean_types::init::system::file_path::FilePath::cast_ref(field(lib, 0));
+        let path = path.to_string().as_str().to_string();
+        if let Some(&known) = self.0.get(&path) {
+            return known;
+        }
+        let archived = crate::build::archive::in_archive(std::path::Path::new(&path))
+            || crate::build::native_precompile::never_loaded(&path)
+            || NEEDS_ARCHIVED
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .contains(&path)
+            || LArray::<Obj>::cast_ref(field(lib, 2))
+                .iter()
+                .any(|d| self.has(d));
+        self.0.insert(path, archived);
+        archived
+    }
 }
 
 /// spec 031 FR18: whether one of `imps` belongs to a package whose build directory came from a
@@ -823,7 +837,8 @@ pub fn compute_module_deps(
         ds.extend(dynlibs.iter().cloned());
         let mut ps: Vec<Obj> = plugins.iter().cloned().collect();
         // spec 031 FR18: an archive's libraries are in importers' traces, never loaded.
-        for lib in order.into_iter().filter(|l| !archived_lib(l)) {
+        let mut archived = Archived::default();
+        for lib in order.into_iter().filter(|l| !archived.has(l)) {
             if lib.ctor().expect("a Dynlib").u8(0) != 0 {
                 ps.push(lib);
             } else {
@@ -1367,7 +1382,8 @@ fn module_deps(
     ds.extend(dynlibs.iter().cloned());
     let mut ps: Vec<Obj> = plugins.iter().cloned().collect();
     // spec 031 FR18: an archive's libraries are in importers' traces, never loaded.
-    for lib in order.into_iter().filter(|l| !archived_lib(l)) {
+    let mut archived = Archived::default();
+    for lib in order.into_iter().filter(|l| !archived.has(l)) {
         if lib.ctor().expect("a Dynlib").u8(0) != 0 {
             ps.push(lib);
         } else {
@@ -6503,3 +6519,37 @@ pub mod lean_consts {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "module_imports/derived.rs"]
 pub mod derived;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 031 FR18: a library linked with others is asked about once for each of them, not once for
+    /// each way to reach it (64 libraries, each linked with the two before it), and is never loaded
+    /// when one of them, however far below, needs an archive's.
+    #[test]
+    fn each_library_below_a_module_is_looked_at_once() {
+        let of = |tag: &str| {
+            let mut libs: Vec<Obj> = Vec::new();
+            for i in 0..64usize {
+                let deps: Vec<Obj> = libs[i.saturating_sub(2)..].to_vec();
+                libs.push(crate::build::common::dynlib(
+                    LString::new(&format!("{tag}{i}")),
+                    LString::new(&format!("/no/such/{tag}{i}.so")).into_obj(),
+                    LArray::from_vec(deps).into_obj(),
+                    true,
+                ));
+            }
+            libs
+        };
+        let (kept, needing) = (of("kept"), of("needing"));
+        note_needs_archived(&lean_types::init::system::file_path::FilePath::mk(
+            LString::new("/no/such/needing0.so"),
+        ));
+        let mut archived = Archived::default();
+        assert!(!archived.has(&kept[63]));
+        assert_eq!(archived.0.len(), 64);
+        assert!(needing.iter().rev().all(|l| archived.has(l)));
+        assert_eq!(archived.0.len(), 128);
+    }
+}
