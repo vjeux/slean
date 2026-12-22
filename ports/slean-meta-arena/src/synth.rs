@@ -336,15 +336,6 @@ pub trait SynthHost: ArenaCtx {
         tier: NestedTier,
     ) -> &'c mut FxHashMap<NestedKey, (Option<AbstractResult>, u8)>;
 
-    /// Records a resolution's answer in [`SynthHost::nested_cache`] (a question the engine declines
-    /// drops the answers it recorded: Lean answers it, filling its own cache).
-    fn nested_insert(
-        chk: &mut Checker<'_, Self>,
-        tier: NestedTier,
-        key: NestedKey,
-        v: (Option<AbstractResult>, u8),
-    );
-
     /// `findCachedResult?` in Meta's resolution cache for a nested query of kind `kind` whose key
     /// `key` mentions the question's variables only: the entry for its raw key, else, for a query
     /// without metavariables, for its `SynthNorm` key (whose entries outlive the declaration that
@@ -1895,44 +1886,6 @@ pub fn main<C: SynthHost>(
     })
 }
 
-/// [`main`] for a question asked from outside, through the cache of the resolutions nested in
-/// questions ([`SynthHost::nested_cache`], [`synth_instance`]): Lean's `synthInstance?` keeps every
-/// query's answer in one cache, the outermost queries' and the nested ones', so a question finds
-/// what a nested query of an earlier question found (its answer, binders included) and the nested
-/// queries after it find its answer. `key_ty` is the question's type before `preprocessOutParam`,
-/// `ty` after it.
-pub fn main_cached<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    key_ty: ExprId,
-    ty: ExprId,
-    max_result_size: usize,
-) -> R<Option<AbstractResult>> {
-    // The native cache's key: the question's key type preprocessed as a nested query's is. Lean
-    // computed the question's key before it (its telescope took the generator's names there):
-    // this one takes none.
-    let idx = mctx(chk).ngen.idx;
-    let (_, key, _) = preprocess(chk, key_ty)?;
-    mctx(chk).ngen.idx = idx;
-    // Only an answer without metavariables holds for later questions ([`synth_instance`]).
-    let insts = C::local_instances(chk).clone();
-    if chk.st.expr(key).has_mvar() || mentions_checker_fvar(chk, key, &insts) {
-        return main(chk, ty, max_result_size);
-    }
-    let nkey = NestedKey {
-        local_insts: insts,
-        ty: eqv_key_of(chk, key),
-        synth_pending_depth: chk.ctx.config().synth_pending_depth,
-        max_result_size,
-        fvars: Vec::new(),
-    };
-    // Meta's cache was asked first (the question is one it does not hold): the answer only goes
-    // in, as Meta's does.
-    let r = main(chk, ty, max_result_size)?;
-    let reads = chk.ctx.recorded_reads();
-    C::nested_insert(chk, NestedTier::Closed, nkey, (r.clone(), reads));
-    Ok(r)
-}
-
 // ---------------------------------------------------------------------------------------------
 // `synthInstance?` and `synthPending` for a resolution nested in this one (an instance-typed
 // metavariable `isDefEq` is stuck on): the query preprocessed, resolved at a new metavariable
@@ -2199,15 +2152,11 @@ fn synth_instance_inner<C: SynthHost>(
     let fvars = checker_fvar_decls(chk, key, &insts);
     let cached = fvars.is_some();
     let fvars = fvars.unwrap_or_default();
-    // A key without metavariables has an answer without them: it holds for the questions after
-    // this one too, or for this question's when it mentions the checker's variables. Another (an
-    // outer metavariable in it, which an answer can mention) holds for this resolution only.
-    let tier = if chk.st.expr(key).has_mvar() {
-        NestedTier::Open
-    } else if fvars.is_empty() {
-        NestedTier::Closed
-    } else {
-        NestedTier::Telescope
+    // A key without metavariables has an answer without them, which holds for the question. Another
+    // (an outer metavariable in it, which an answer can mention) holds for this resolution only.
+    let tier = match chk.st.expr(key).has_mvar() {
+        true => NestedTier::Resolution,
+        false => NestedTier::Question,
     };
     let nkey = NestedKey {
         local_insts: insts,
@@ -2240,7 +2189,7 @@ fn synth_instance_inner<C: SynthHost>(
     if let Some((r, reads)) = C::lean_cache_find(chk, key, kind)? {
         chk.ctx.set_recorded_reads(chk.ctx.recorded_reads() | reads);
         if cached {
-            C::nested_insert(chk, tier, nkey, (r.clone(), reads));
+            C::nested_cache(chk, tier).insert(nkey, (r.clone(), reads));
         }
         let out = apply_abstract_result(chk, ty, r)?;
         if tracing {
@@ -2277,7 +2226,7 @@ fn synth_instance_inner<C: SynthHost>(
     chk.ctx.set_recorded_reads(outer_reads | reads);
     let r = r?;
     if cached {
-        C::nested_insert(chk, tier, nkey, (r.clone(), reads));
+        C::nested_cache(chk, tier).insert(nkey, (r.clone(), reads));
     }
     C::lean_cache_add(chk, key, &r, reads);
     let out = apply_abstract_result(chk, ty, r)?;
@@ -2445,16 +2394,13 @@ pub struct NestedKey {
     pub fvars: Vec<(u32, ExprId, Option<ExprId>)>,
 }
 
-/// Where a nested resolution's answer is kept ([`SynthHost::nested_cache`]).
+/// How long a nested resolution's answer is kept ([`SynthHost::nested_cache`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum NestedTier {
-    /// A key without metavariables or variables of the checker's own: kept across questions.
-    Closed,
-    /// A key mentioning variables of the checker's own ([`NestedKey::fvars`]) and no
-    /// metavariables: kept for the question (spec 023 FR89).
-    Telescope,
-    /// A key with metavariables: the resolution's only.
-    Open,
+    /// Of a key without metavariables: for the question (spec 023 FR89).
+    Question,
+    /// Of a key with metavariables: for the resolution.
+    Resolution,
 }
 
 /// Whether `trySynthInstance ty` at the current position names a variable of the checker's own (in

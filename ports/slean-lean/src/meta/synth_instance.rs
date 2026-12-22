@@ -463,7 +463,7 @@ fn synth_instance_search(
                 use crate::meta::arena::synth_shadow::{Native, native_main};
                 let before = m.mctx();
                 let ngen = m.inner().with_state(|s| s.ngen().clone());
-                match native_main(m, &raw_key, &ty, &t, max_size, before, ngen)? {
+                match native_main(m, &raw_key, &t, max_size, before, ngen)? {
                     Native::Answer(res) => Ok(res),
                     Native::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
                     // spec 023 FR34: Lean's own `getInstances` throws it, with its message.

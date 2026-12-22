@@ -3163,6 +3163,14 @@ impl MetaArena {
     }
 }
 
+/// Whether every question of Meta's engine starts on an empty overlay (`SLEAN_DEBUG=drop-native-caches`),
+/// as one does after another thread's kernel check thawed the store: whether an overlay is kept depends
+/// on the threads' timing, so nothing a question answers or leaves may (spec 023 FR83, spec 027 FR43).
+fn drop_native_caches() -> bool {
+    static ON: slean_base::sync::OnceLock<bool> = slean_base::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_base::debug("drop-native-caches"))
+}
+
 /// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
 /// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
 /// loader that decodes `env`'s other constants when the checker needs them, asking `fallback` for a
@@ -3204,7 +3212,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
-        let same = arena.store == (known.id, known.thaws);
+        let same = arena.store == (known.id, known.thaws) && !drop_native_caches();
         let (kept, st, seed) = match arena.parts.take() {
             Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
             // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up

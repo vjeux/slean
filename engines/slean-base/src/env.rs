@@ -466,7 +466,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "drop-native-caches",
-        "Every native question starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 027 FR43.",
+        "Every native question of Meta's starts on a fresh overlay, its kept caches dropped, as after another thread's kernel check thawed the store: the test of spec 023 FR83 and spec 027 FR43.",
     ),
     e(
         "simp-native-stats",
