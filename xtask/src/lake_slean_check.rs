@@ -10,6 +10,7 @@ mod after_an_edit;
 mod another_lean;
 mod another_slean;
 mod git_answers;
+mod gone_directory;
 mod left_tasks;
 #[cfg(unix)]
 mod long_names;
@@ -7256,6 +7257,19 @@ fn step_119(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 120 of [`run`].
+fn step_120(check: &Check) -> Result<(), String> {
+    // 120. The directory `lake` runs in goes away (spec 031 FR66): see [`gone_directory`].
+    let dir = check.scratch.join("gone-directory");
+    let wrong = gone_directory::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        120,
+        "a build goes on when the directory it was started in is removed (spec 031 FR66)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
 
 
 
@@ -7728,6 +7742,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (118, step_118),
     #[cfg(unix)]
     (119, step_119),
+    (120, step_120),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
