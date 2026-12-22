@@ -41,7 +41,7 @@ struct Known {
 
 /// The state the copy of a loop is for: of one argument, or field.
 #[derive(Clone, PartialEq, Eq, Debug)]
-enum Shape {
+pub enum Shape {
     Any(IrType),
     /// A cell the function alone holds, its constructor if a path looked at it, and known fields:
     /// whether the store of each may wait, and what it holds.
@@ -49,6 +49,30 @@ enum Shape {
 }
 
 impl Shape {
+    /// For the checker's prototype: `any`, or `cell`, its constructor, and its fields.
+    pub fn text(&self, out: &mut String) {
+        use std::fmt::Write as _;
+        match self {
+            Shape::Any(_) => out.push_str(" any"),
+            Shape::Cell(c, fs) => {
+                match c {
+                    None => out.push_str(" cell _"),
+                    Some(c) => {
+                        let l = ((u64::from(c.size) << 16) + u64::from(c.usize) << 16)
+                            + u64::from(c.ssize)
+                            + 1;
+                        let _ = write!(out, " cell {} {}", c.cidx, if c.is_ref() { l } else { 0 });
+                    }
+                }
+                let _ = write!(out, " {}", fs.len());
+                for (i, w, f) in fs {
+                    let _ = write!(out, " {i} {}", u8::from(*w));
+                    f.text(out);
+                }
+            }
+        }
+    }
+
     fn cells(&self) -> usize {
         match self {
             Shape::Any(_) => 0,
@@ -658,7 +682,8 @@ impl<'a> Pass<'a> {
                     s.env.insert(x, Val::Num(0));
                     return Some(());
                 }
-                self.sync_one(s, v, out);
+                // (of any object: two variables may hold the same one)
+                self.sync(s, out);
                 let n = self.fresh();
                 s.flags.insert(n, v);
                 s.env.insert(x, Val::Var(n));
@@ -787,7 +812,7 @@ impl<'a> Pass<'a> {
 }
 
 /// `d` with the copy of its loop, and how many cells' contents it keeps in variables.
-pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
+pub fn unpack(d: &Decl) -> Option<(Decl, usize, Vec<Shape>)> {
     let Decl::Fdecl {
         name,
         params,
@@ -888,7 +913,8 @@ pub fn unpack(d: &Decl) -> Option<(Decl, usize)> {
             body: b,
             info,
         };
-        return Some((new, cells(&want)));
+        let n = cells(&want);
+        return Some((new, n, want));
     }
     None
 }

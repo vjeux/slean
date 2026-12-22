@@ -378,6 +378,23 @@ pub(super) fn damaged(
     out
 }
 
+/// EXPERIMENT: `old`, its copy `new` with a loop, and what state the loop is for.
+pub(super) fn loops(
+    old: &Decl,
+    new: &Decl,
+    shapes: &[crate::opt::loops::Shape],
+    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+) -> String {
+    let notes = Notes::default();
+    let mut s = String::from("shapes");
+    shapes.iter().for_each(|x| x.text(&mut s));
+    format!(
+        "was {}\n{}\n{s}\n",
+        line(old, Path::Executable, &notes, body_of),
+        line(new, Path::Executable, &notes, body_of)
+    )
+}
+
 /// The line for `d`, compiled on `path` with `notes`; `body_of` reads its callees (a constant's body says
 /// what it holds).
 fn line(

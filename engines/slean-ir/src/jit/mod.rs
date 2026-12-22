@@ -2084,7 +2084,10 @@ impl Jit {
             }))
         .then(|| crate::opt::loops::unpack(d))
         .flatten();
-        if let Some((_, n)) = &unpacked {
+        if let Some((new, n, shapes)) = &unpacked {
+            if let Some(log) = slean_base::log("ir-loops") {
+                log.write(&ir_dump::loops(d, new, shapes, &|f| self.env.body(f)));
+            }
             let is_extern = |f: &Name| {
                 self.env
                     .signature(f)
