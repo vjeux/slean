@@ -1047,7 +1047,7 @@ impl SimpHost for MetaCtx<'_> {
         }
         let name = chk.ctx.name_obj(&chk.st, n);
         let base = crate::core::modifiers::mk_private_name(&chk.ctx.env, name.clone());
-        let splitter = Name::str(base, lean_obj::LString::new("splitter"));
+        let splitter = crate::meta_match::match_::match_eqs::splitter_name(&base);
         if !crate::env::environment::contains_on_branch(&chk.ctx.env, &splitter) {
             // `Match.getEquationsFor` realizes them here (`realizeConst`), at each use while the
             // splitter is not on this branch, and then reads them from the extension's state: a

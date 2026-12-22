@@ -2887,7 +2887,7 @@ impl Probe {
                 log("skip-realize-unreserved", &self.decl, us);
                 return;
             }
-            if is_matcher_realization(n) {
+            if is_matcher_realization(&env_after, n) {
                 log("skip-realize-matcher", &self.decl, us);
                 return;
             }
@@ -3489,23 +3489,19 @@ impl Scratch<'_> {
     }
 }
 
-/// Whether `n` is a matcher's splitter or equation (`…match_i.splitter`, `…match_i.eq_j`): the
-/// split tactic realizes those itself, and a replay through the reserved-name action does not
-/// reproduce it (the splitter is a compiled definition), so a body that realized one is not
-/// stored.
-fn is_matcher_realization(n: &Name) -> bool {
-    let NameView::Str { pre, str } = n.view() else {
-        return false;
-    };
-    let last = str.as_str();
-    if last == "splitter" {
-        return true;
-    }
-    let NameView::Str { str: parent, .. } = pre.view() else {
-        return false;
-    };
-    parent.as_str().starts_with("match_")
-        && (last.starts_with("eq_") || last.starts_with("congr_eq_"))
+/// Whether `n` is a matcher's splitter or equation in `env` (`isMatchEqName?`,
+/// `isMatchCongrEqName?`): the split tactic realizes those itself, and a replay through the
+/// reserved-name action does not reproduce it (the splitter is a compiled definition), so a body
+/// that realized one is not stored.
+fn is_matcher_realization(env: &lean_types::lean::environment::LeanEnvironment, n: &Name) -> bool {
+    use crate::meta_match::match_::match_eqs::private_entries as entries;
+    use lean_types::OptionApi as _;
+    entries::is_match_eq_name_q(env.clone(), n.clone())
+        .get()
+        .is_some()
+        || entries::is_match_congr_eq_name_q(env.clone(), n.clone())
+            .get()
+            .is_some()
 }
 
 // -------------------------------------------------------------------------------------------------

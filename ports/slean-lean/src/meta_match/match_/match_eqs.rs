@@ -835,6 +835,12 @@ fn with_local_decls_dnd<T>(
     go(m, decls, 0, Vec::new(), k)
 }
 
+/// The splitter's name, `` baseName ++ `splitter `` (`base_name`: the matcher's, made private).
+/// `Name.append` puts it before the macro scopes of a matcher a macro or a deriving handler named.
+pub fn splitter_name(base_name: &Name) -> Name {
+    name_append(base_name, &crate::data::names::name(&["splitter"]))
+}
+
 /// `getEquationsForImpl matchDeclName` (`@[export lean_get_match_equations_for]`): realizes the
 /// equations and splitter of `matchDeclName` and reads them back from `matchEqnsExt`.
 pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<MatchEqns> {
@@ -845,7 +851,7 @@ pub fn get_equations_for_impl(m: &mut MetaM<'_>, match_decl_name: &Name) -> R<Ma
             MatchEqnsExtState, MatchEqnsExtStateApi,
         };
         let base_name = crate::core::modifiers::mk_private_name(&m.env(), match_decl_name.clone());
-        let splitter_name = Name::str(base_name.clone(), lean_obj::LString::new("splitter"));
+        let splitter_name = splitter_name(&base_name);
         let (a, b, c) = (
             lean_obj::Shared::new(match_decl_name.clone()),
             lean_obj::Shared::new(base_name),
