@@ -375,7 +375,10 @@ impl Fetcher {
             .map_err(|e| format!("{}: {e}", self.cache.display()))?;
         // spec 035 FR39: one download of an asset at a time: a build that began it first is waited for.
         let shared = self.cache.join(format!("{}.part", asset.name));
-        let lock = hold(&self.cache.join(format!("{}.lock", asset.name)), &shared);
+        // (longer than all the tries of a holder that gets nothing)
+        let patience = Duration::from_secs(TRIES * (STALL_SECS + 5));
+        let lock = self.cache.join(format!("{}.lock", asset.name));
+        let lock = hold(&lock, &shared, patience);
         if let Some(kept) = kept(&dst, asset) {
             return Ok(kept);
         }
@@ -446,8 +449,8 @@ fn kept(dst: &Path, asset: &Asset) -> Option<PathBuf> {
 }
 
 /// spec 035 FR39: `lock` held, once no other build downloads into `part`; `None` when the one that
-/// does has got no further for a while (its process is stopped, say), or there are no locks here.
-fn hold(lock: &Path, part: &Path) -> Option<File> {
+/// does has got no further for `patience` (its process is stopped, say), or there are no locks here.
+fn hold(lock: &Path, part: &Path, patience: Duration) -> Option<File> {
     let file = File::options()
         .create(true)
         .truncate(false)
@@ -466,8 +469,7 @@ fn hold(lock: &Path, part: &Path) -> Option<File> {
         if now != last.0 {
             last = (now, Instant::now());
         }
-        // (longer than all the tries of a holder that gets nothing)
-        if last.1.elapsed() > Duration::from_secs(TRIES * (STALL_SECS + 5)) {
+        if last.1.elapsed() > patience {
             return None;
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -1168,6 +1170,36 @@ mod tests {
                 "{err}, some of it there: {some}"
             );
         }
+    }
+
+    /// spec 035 FR39: a download waits for another of the same file as long as that one gets further, and
+    /// no longer: then it is made apart, in a file no other writes.
+    #[test]
+    fn a_download_waits_for_one_that_gets_further() {
+        let d = scratch("hold");
+        let (lock, part) = (d.join("x.lock"), d.join("x.part"));
+        let ms = Duration::from_millis;
+        let held = hold(&lock, &part, ms(300)).expect("nobody holds it");
+        let t = Instant::now();
+        assert!(
+            hold(&lock, &part, ms(300)).is_none(),
+            "its holder gets nothing"
+        );
+        assert!(t.elapsed() >= ms(300));
+        slean_base::sync::scope(|s| {
+            s.spawn(|| {
+                for n in 1..=8 {
+                    std::fs::write(&part, vec![0u8; n]).unwrap();
+                    std::thread::sleep(ms(100));
+                }
+                drop(held);
+            });
+            assert!(
+                hold(&lock, &part, ms(300)).is_some(),
+                "its holder gets further, then ends"
+            );
+        });
+        let _ = std::fs::remove_dir_all(d);
     }
 
     /// spec 035 FR39: threads that want one asset at once download it once; one that finds the lock held
