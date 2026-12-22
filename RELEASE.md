@@ -30,7 +30,7 @@ Before triggering any release workflow:
    - `cargo xtask slean --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
    - `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` reports `0` errors.
    - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
-   - **Fill that channel FIRST (critical):** with a toolchain of the cut commit, build and publish each project's objects (`cargo xtask cdn build`, then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib. Otherwise everybody who upgrades compiles all of it.
+   - **Fill that channel FIRST (critical):** otherwise everybody who upgrades compiles all of Mathlib. The objects hold what **stock Lean** compiled: in a checkout of each project at its tag, run `lake exe cache get` and then `lake build` with stock Lean, which compiles the few modules that Mathlib's cache lacks. `cargo xtask cdn build` with a toolchain of the cut commit packs them under the release's number (about 3 minutes for Mathlib) and refuses a module that slean compiled, and an object that names a path of the machine. Then `cargo xtask cdn publish --repo vjeux/slean-cdn`, `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib.
    - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
 
 ---
@@ -91,7 +91,7 @@ Never report sub-phase or single-file numbers without leading with these full en
 
 ### Track D — CDN Packs (`vjeux/slean-cdn`)
 
-If the pack format or core changed, build and publish each channel's packs in parallel using `cargo xtask cdn build` and `cargo xtask cdn publish --repo vjeux/slean-cdn` (`spec 035 FR18/FR22/FR23`).
+If the number, the pack format or the core changed, build and publish each channel's packs in parallel, from modules that stock Lean compiled (Stage 1, "Fill that channel FIRST"; `spec 035 FR18/FR22/FR23`).
 
 ---
 
