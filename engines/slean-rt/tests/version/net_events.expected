@@ -1,0 +1,104 @@
+== accept-not-listening
+threw invalid argument (error code: 22, socket is not listening)
+== accept-twice
+threw parallel accept is not allowed! consider binding multiple sockets to the same address and accepting on them instead (error code: 114)
+== try-accept-not-listening
+threw invalid argument (error code: 22, socket is not listening)
+== try-accept-none
+none
+== accept-after-two-connects
+0: client
+1: client
+2: waiting
+== recv-0
+threw invalid argument (error code: 22, receive buffer size must be positive)
+== recv-parts
+3: (some hel)
+100: (some (lo world))
+4: none
+after end: none
+== send-nothing
+sent
+== send-unconnected
+threw invalid argument (error code: 9, bad file descriptor)
+== cancel-accept
+waiting
+client
+== listen-twice
+ok
+== signal-between
+first: done (some 10)
+sent before asking: done
+sent after asking: done
+== signal-cancel-repeating
+cancelled: waiting
+next: done
+== signal-cancel-once
+cancelled: waiting
+next: done
+after it came: done
+== signal-bad
+threw invalid argument (error code: 22, invalid argument)
+== signal-stop
+waiting
+waiting
+== timer-0-repeating
+0: done
+1: done
+2: done
+== timer-repeating
+0: done done
+1: waiting done
+2: waiting done
+after cancel: waiting
+done
+after stop: done waiting
+== timer-once
+reset: waiting
+done
+again: done
+cancelled: waiting
+done
+stopped first: done
+== udp
+second recv threw connection already in progress (error code: 114)
+data true
+error resource exhausted (error code: 90, message too long)
+waiting
+recv 0 threw connection already in progress (error code: 114)
+== keepalive
+1 5: ok
+0 0: ok
+1 0: threw invalid argument (error code: 22, invalid argument)
+-1 5: ok
+1 32768: threw invalid argument (error code: 22, invalid argument)
+nodelay ok
+== shutdown-twice
+error invalid argument (error code: 107, socket is not connected)
+later threw shutdown already requested (error code: 114)
+== shutdown-unconnected
+threw invalid argument (error code: 107, socket is not connected)
+again threw invalid argument (error code: 107, socket is not connected)
+== signal-bad-twice
+0: threw invalid argument (error code: 22, invalid argument)
+1: threw invalid argument (error code: 22, invalid argument)
+== connect-refused
+error no such thing (error code: 111, connection refused)
+peer threw invalid argument (error code: 107, socket is not connected)
+== bind-taken
+bound
+listens
+== loop
+alive: false
+configure: done
+alive with a timer: true
+alive after it: false
+== system
+group: false
+chdir: threw no such file or directory (error code: 2)
+  file: /no/such
+priority of none: threw no such thing (error code: 3, no such process)
+set priority: threw invalid argument (error code: 22, invalid argument)
+getenv: none
+setenv: threw invalid argument (error code: 22, invalid argument)
+unsetenv: threw invalid argument (error code: 22, invalid argument)

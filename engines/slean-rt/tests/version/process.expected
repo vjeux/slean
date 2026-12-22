@@ -1,0 +1,26 @@
+missing command: error: no such file or directory (error code: 2)
+  file: no-such-command-xyz
+missing path: error: no such file or directory (error code: 2)
+  file: /no/such/file
+not executable: error: permission denied (error code: 13)
+  file: /etc/passwd
+missing dir: error: no such file or directory (error code: 2)
+  file: /no/such/dir
+dir is a file: error: inappropriate type (error code: 20, not a directory)
+  file: /etc/passwd
+nul in arg: error: invalid argument (error code: 22, string contains NUL bytes)
+  file: a\0b
+env: 0 "1--none\n" ""
+exit code: 7 "" "e\n"
+signal: 137 "" ""
+SIGPIPE: 141 "" ""
+tryWait running: none
+wait after term: 143
+wait again: 143
+tryWait after: some 143
+kill after: ok
+group: 137
+getEnv "PV=x": none
+getEnv "": none
+getEnv "PV": some "x=1"
+zombie left: false
