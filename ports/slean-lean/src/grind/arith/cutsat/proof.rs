@@ -288,7 +288,7 @@ fn with_goal_at_depth<R>(
             ),
         );
     };
-    let s = entry.snd().clone().with_goal_stack(stack);
+    let s = crate::grind::goal_fields::take_up_state(entry.snd().clone()).with_goal_stack(stack);
     goal(m).state().update(move |cur| cur.with_to_goal_state(s));
     let c2 = m.ctx().clone().with_depth(depth.clone());
     let r = m.with_ctx(&c2, |m| k(m));

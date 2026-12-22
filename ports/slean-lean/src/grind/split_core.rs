@@ -285,6 +285,8 @@ fn split_core_body(
         num_subgoals.saturating_sub(1)
     };
     modify_num_branches(m, |n| n.add(&Nat::small(created)));
+    // What is on the goal stack is Lean's all the time (`goal_fields`).
+    let goal = crate::grind::goal_fields::fill(goal);
     let gs0 = goal.to_goal_state();
     let goal_stack = {
         let mut v: Vec<lean_types::Prod<MVarId, GoalState>> =

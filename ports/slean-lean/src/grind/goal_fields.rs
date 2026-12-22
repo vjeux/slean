@@ -9,6 +9,10 @@
 //!   put there by Lean's code, which reuses the objects around it, the store's own field included, and
 //!   the store is made again from the fields ([`EGraphSlot::of_fields`]).
 //!
+//! The states in `goalStack`, those of the case splits a goal is in, are Lean's all the time: slean's
+//! code fills one before it pushes it, and takes it up where it goes back to it. The store holds no
+//! reference to that array, which slean's code changes itself.
+//!
 //! What Lean's code puts in a field and a run of `grind` doesn't (a term in `exprs` that has no node)
 //! stays there: [`fill`] only adds, changes and removes entries of its own.
 
@@ -118,49 +122,71 @@ impl KeyOps for CongrOps<'_> {
 }
 
 /// `goal`, its state changed by `f` (in place where nothing else holds it).
-fn edit(goal: Goal, f: impl FnOnce(&mut GoalStateMut)) -> Goal {
-    let mut o = goal.into_obj();
-    let mut m = o.make_mut().expect("a goal");
-    let mut gs = GoalStateMut::of(m.take(0));
-    f(&mut gs);
-    m.set(0, gs.into_obj());
-    drop(m);
-    Goal::from_obj(o)
+fn edit(goal: Goal, f: impl FnOnce(GoalState) -> GoalState) -> Goal {
+    let state = |gs| f(GoalState::from_obj(gs)).into_obj();
+    Goal::from_obj(change(goal.into_obj(), 0, state))
 }
 
 /// `goal` with every Lean field as Lean's `grind` would have it.
 pub(crate) fn fill(goal: Goal) -> Goal {
-    match store_in(goal.to_goal_state().enode_map()) {
-        Some(s) if s.is_behind() => {}
-        _ => return goal,
+    match is_filled(goal.to_goal_state()) {
+        true => goal,
+        false => edit(goal, fill_state),
     }
-    edit(goal, |gs| {
-        let mut map = Obj::boxed(0);
-        gs.modify_field(gs_field::ENODE_MAP, enode_map, |m| {
-            std::mem::replace(&mut map, m)
-        });
-        let (map, ()) = with_store(map, |entries, s| s.fill_fields(gs, entries));
-        gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map);
-    })
+}
+
+/// Whether the store of `gs`, if it has one, has nothing that its Lean fields haven't.
+fn is_filled(gs: &GoalState) -> bool {
+    store_in(gs.enode_map()).is_none_or(|s| !s.is_behind())
+}
+
+/// [`fill`] for a goal's state.
+fn fill_state(gs: GoalState) -> GoalState {
+    if is_filled(&gs) {
+        return gs;
+    }
+    let mut gs = GoalStateMut::of(gs.into_obj());
+    let mut map = Obj::boxed(0);
+    gs.modify_field(gs_field::ENODE_MAP, enode_map, |m| {
+        std::mem::replace(&mut map, m)
+    });
+    let (map, ()) = with_store(map, |entries, s| s.fill_fields(&mut gs, entries));
+    gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map);
+    GoalState::from_obj(gs.into_obj())
 }
 
 /// `goal` with a store that says what its Lean fields do.
 pub(crate) fn take_up(goal: Goal) -> Goal {
-    let check = states::crosses_always();
-    let goal = if check { fill(goal) } else { goal };
-    let gs = goal.to_goal_state();
-    let kept = store_in(gs.enode_map()).filter(|s| s.holds(gs));
-    if kept.is_some() && !check {
-        return goal;
+    match is_taken_up(goal.to_goal_state()) {
+        true => goal,
+        false => edit(goal, take_up_state),
     }
-    let made = EGraphSlot::of_fields(gs);
-    if let Some(kept) = kept {
+}
+
+/// Whether `gs` can stay as it is: its store says what its Lean fields do, and nobody asks for a check
+/// of that.
+fn is_taken_up(gs: &GoalState) -> bool {
+    !states::crosses_always() && store_in(gs.enode_map()).is_some_and(|s| s.holds(gs))
+}
+
+/// [`take_up`] for a goal's state, such as one of the case splits the goal is in.
+pub(crate) fn take_up_state(gs: GoalState) -> GoalState {
+    if is_taken_up(&gs) {
+        return gs;
+    }
+    let gs = if states::crosses_always() {
+        fill_state(gs)
+    } else {
+        gs
+    };
+    let made = EGraphSlot::of_fields(&gs);
+    if let Some(kept) = store_in(gs.enode_map()).filter(|s| s.holds(&gs)) {
         super::goal_check::assert_same(kept, &made);
     }
     let map = root_with(entries_of(gs.enode_map()).clone(), made);
-    edit(goal, |gs| {
-        gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map)
-    })
+    let mut gs = GoalStateMut::of(gs.into_obj());
+    gs.modify_field(gs_field::ENODE_MAP, enode_map, |_| map);
+    GoalState::from_obj(gs.into_obj())
 }
 
 fn enode_map(gs: &GoalState) -> &Obj {
