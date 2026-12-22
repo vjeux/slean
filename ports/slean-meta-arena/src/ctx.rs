@@ -171,6 +171,12 @@ pub trait ReduceCtx: Sized {
         self.zeta_delta()
     }
 
+    /// Whether the question notes the `let` variables that reduce to their values
+    /// (`Meta.Context.trackZetaDelta`, [`Checker::zeta_track`]).
+    fn tracks_zeta_delta(&self) -> bool {
+        false
+    }
+
     /// Whether universe parameters are instantiated as Meta does (`instantiateTypeLevelParams`,
     /// `instantiateValueLevelParams`: `mkLevelMax'`) rather than as the kernel does.
     const META_LEVELS: bool = false;

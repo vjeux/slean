@@ -2607,18 +2607,7 @@ fn promoted(
             use slean_meta_arena::ArenaCtx as _;
             chk.ctx.recorded_reads()
         },
-        zeta_delta: {
-            let ks = std::mem::take(&mut *chk.ctx.tracked_zeta_delta.borrow_mut());
-            ks.into_iter()
-                .filter_map(|k| {
-                    chk.ctx
-                        .dec
-                        .fvar_objs
-                        .get(k as usize)
-                        .map(|o| <lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone())
-                })
-                .collect()
-        },
+        zeta_delta: super::take_zeta_delta_fvars(chk),
         exponents: std::mem::take(&mut *chk.ctx.exponent_warnings.borrow_mut()),
     }))
 }

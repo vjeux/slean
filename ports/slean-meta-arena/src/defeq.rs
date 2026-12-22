@@ -58,6 +58,32 @@ thread_local! {
     static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+/// `Meta.SavedState` but its caches and postponed constraints: what [`restore_state`] puts back.
+struct SavedState {
+    mctx: crate::Checkpoint,
+    env: usize,
+    zeta_delta: usize,
+}
+
+/// `saveState`
+fn save_state<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> SavedState {
+    SavedState {
+        mctx: chk.ctx.mctx().checkpoint(),
+        env: C::env_mark(chk),
+        zeta_delta: chk.zeta_track.as_ref().map_or(0, |z| z.as_slice().len()),
+    }
+}
+
+/// `s.restore`: the metavariables, the environment and the `let` variables noted unfolded
+/// (`zetaDeltaFVarIds`) as `s` has them.
+fn restore_state<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: SavedState) {
+    chk.ctx.mctx_mut().rollback(s.mctx);
+    C::env_rollback(chk, s.env);
+    if let Some(z) = &mut chk.zeta_track {
+        z.truncate(s.zeta_delta);
+    }
+}
+
 /// `checkpointDefEq x (mayPostpone := true)` (Lean/Meta/Basic.lean): clears `defEqTrans` and
 /// `postponed`, runs `f`, re-checks newly postponed level constraints via `processPostponed`,
 /// prepends the saved postponed list on `true`, and rolls back `MCtx` + `postponed` + `env` on
@@ -69,8 +95,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
     chk.ctx.mctx_mut().def_eq_trans.clear();
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
-    let cp = chk.ctx.mctx().checkpoint();
-    let env = C::env_mark(chk);
+    let saved = save_state(chk);
     let r = (|| -> R<bool> {
         if f(chk)? && crate::level::process_postponed(chk, true)? {
             return Ok(true);
@@ -84,18 +109,11 @@ pub(crate) fn check_point<C: ArenaCtx>(
                 .restore_prepend_postponed(saved_postponed);
             Ok(true)
         }
-        Ok(false) => {
-            chk.ctx.mctx_mut().rollback(cp);
+        // `catch ex => s.restore; throw ex`
+        r => {
+            restore_state(chk, saved);
             chk.ctx.mctx_mut().set_postponed(saved_postponed);
-            C::env_rollback(chk, env);
-            Ok(false)
-        }
-        Err(e) => {
-            // `catch ex => s.restore; throw ex`
-            chk.ctx.mctx_mut().rollback(cp);
-            chk.ctx.mctx_mut().set_postponed(saved_postponed);
-            C::env_rollback(chk, env);
-            Err(e)
+            r
         }
     }
 }
@@ -1002,11 +1020,11 @@ fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     // the failure did is undone back to a checkpoint of the trails: a snapshot copied everything
     // the question had assigned so far, on every call (in one `simp` call, a question as long as
     // the call, that made the failed matches cost as much as the rewrites before them).
-    let saved = chk.ctx.mctx().checkpoint();
+    let saved = save_state(chk);
     let r = match is_def_eq_on_failure(chk, t, s) {
         Ok(b) => Some(b),
         Err(e) if crate::is_stuck(&e) => {
-            chk.ctx.mctx_mut().rollback(saved);
+            restore_state(chk, saved);
             None
         }
         Err(e) => return Err(e),
