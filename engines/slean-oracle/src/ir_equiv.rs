@@ -255,70 +255,61 @@ impl Canon {
             .unwrap_or_else(|| (0..n).collect())
     }
 
-    /// `b`'s instructions, the casts that end a block before a jump in the order of the
-    /// arguments they make (in the join point's order): Lean's boxing pass casts a jump's arguments
-    /// in the order of the join point's parameters, which a renumbering reorders
-    /// (Mathlib.Tactic.Linter.OverlappingInstances under DEC-9: two `unbox`es, each followed by the
-    /// `dec` of what it read, the other way round). Each cast is a `Vdecl` of a `box` or `unbox`
-    /// whose result only the jump reads, with the reference-count instructions on what it read
-    /// that follow it; distinct casts read distinct variables, so they commute.
+    /// `b`'s instructions, the casts that end a block before a jump put before the reference-count
+    /// instructions among them, in the order of the arguments they make (in the join point's order).
+    /// Lean's boxing pass casts a jump's arguments in the order of the join point's parameters, which a
+    /// renumbering reorders, and its RC pass gives up what an `unbox` read after the last that reads it
+    /// and then counts the jump's other arguments (Mathlib.Tactic.Linter.OverlappingInstances,
+    /// Lean.PrettyPrinter.Delaborator.TopDownAnalyze and Lean.Compiler.IR.EmitLLVM under DEC-9).
+    ///
+    /// A cast is a `Vdecl` of a `box` or `unbox` whose result only the jump reads. An `unbox` moves over
+    /// the `dec` of another object only when a `dec` further on gives up what it reads: that reference
+    /// is held at both places, whatever the other `dec` frees. One without may read what the `dec`
+    /// before it freed; it stays where it is, with everything before it.
     fn instrs<'b>(&self, b: &'b FnBody) -> std::borrow::Cow<'b, [Instr]> {
         use std::borrow::Cow;
         let Terminal::Jmp(j, args) = &b.term else {
             return Cow::Borrowed(&b.instrs);
         };
-        let rc_of = |i: &Instr| match i {
-            Instr::Inc { x, .. } | Instr::Dec { x, .. } => Some(*x),
-            _ => None,
-        };
-        // The trailing casts, last first: (start, end, result, source).
-        let mut groups: Vec<(usize, usize, VarId, VarId)> = vec![];
-        let mut end = b.instrs.len();
-        loop {
-            let mut start = end;
-            while start > 0 && rc_of(&b.instrs[start - 1]).is_some() {
-                start -= 1;
-            }
-            let Some(Instr::Vdecl(y, _, Expr::Box(_, x) | Expr::Unbox(x))) =
-                start.checked_sub(1).map(|s| &b.instrs[s])
-            else {
-                break;
-            };
-            if !b.instrs[start..end].iter().all(|i| rc_of(i) == Some(*x)) {
-                break;
-            }
-            groups.push((start - 1, end, *y, *x));
-            end = start - 1;
-        }
-        if groups.len() < 2 {
-            return Cow::Borrowed(&b.instrs);
-        }
-        groups.reverse();
         let order = self.order_of(*j, args.len());
         let position = |y: VarId| order.iter().position(|&k| args[k] == Arg::Var(y));
-        let mut sources: Vec<VarId> = groups.iter().map(|g| g.3).collect();
-        sources.sort_unstable();
-        sources.dedup();
-        let suffix_reads = |y: VarId| {
-            b.instrs[groups[0].0..].iter().any(|i| match i {
-                Instr::Vdecl(_, _, e) => operands(e).iter().any(|(_, v)| *v == y),
-                other => rc_of(other) == Some(y),
-            })
-        };
-        if sources.len() != groups.len()
-            || groups
-                .iter()
-                .any(|g| position(g.2).is_none() || suffix_reads(g.2))
-        {
+        let gives_up = |i: &Instr| matches!(i, Instr::Dec { .. });
+        // The casts from the last up, each with the place of the argument it makes; what the
+        // instructions below read or count, and what those give up.
+        let mut casts: Vec<(usize, usize)> = vec![];
+        let (mut used, mut given_up): (Vec<VarId>, Vec<VarId>) = (vec![], vec![]);
+        for (at, i) in b.instrs.iter().enumerate().rev() {
+            match i {
+                Instr::Inc { x, .. } => used.push(*x),
+                Instr::Dec { x, .. } => {
+                    used.push(*x);
+                    given_up.push(*x);
+                }
+                Instr::Vdecl(y, _, Expr::Box(_, x) | Expr::Unbox(x)) if !used.contains(y) => {
+                    let Some(place) = position(*y) else { break };
+                    let above = b.instrs[..at].iter().rev();
+                    let mut above = above.take_while(|i| {
+                        rc_kind(i) != 0
+                            || matches!(i, Instr::Vdecl(_, _, Expr::Box(..) | Expr::Unbox(_)))
+                    });
+                    let unbox = matches!(i, Instr::Vdecl(_, _, Expr::Unbox(_)));
+                    if unbox && !given_up.contains(x) && above.any(gives_up) {
+                        break;
+                    }
+                    used.push(*x);
+                    casts.push((place, at));
+                }
+                _ => break,
+            }
+        }
+        let Some(&(_, first)) = casts.last().filter(|_| casts.len() > 1) else {
             return Cow::Borrowed(&b.instrs);
-        }
-        let mut sorted = groups.clone();
-        sorted.sort_by_key(|g| position(g.2));
-        let mut out = b.instrs[..groups[0].0].to_vec();
-        for (s, e, _, _) in sorted {
-            out.extend_from_slice(&b.instrs[s..e]);
-        }
-        Cow::Owned(out)
+        };
+        casts.sort_unstable();
+        let counts = b.instrs[first..].iter().filter(|i| rc_kind(i) != 0);
+        let casts = casts.iter().map(|&(_, at)| &b.instrs[at]);
+        let all = b.instrs[..first].iter().chain(casts).chain(counts);
+        Cow::Owned(all.cloned().collect())
     }
 
     fn bind(&mut self, v: VarId) -> VarId {
@@ -792,5 +783,74 @@ mod tests {
         // x1 now feeds the second parameter read.
         let other = casting([4, 3], [(5, 1), (6, 2)], [5, 6]);
         assert_ne!(canonical(&base), canonical(&other));
+    }
+
+    /// A function of three objects: its block ends with `tail`, then jumps to a join point that reads the bytes
+    /// x3 and x4 and the object x7 (declared in the order `declared`) with `jump`.
+    fn ending(declared: [VarId; 3], tail: Vec<Instr>, jump: [VarId; 3]) -> Decl {
+        let mk = slean_ir::name::Name::from_dotted("mk");
+        let read = Expr::Fap(mk, vec![var(3), var(4), var(7)]);
+        let jb = FnBody {
+            instrs: vec![Instr::Vdecl(9, IrType::Object, read)],
+            term: Terminal::Ret(var(9)),
+        };
+        let param = |x| if x == 7 { p(7) } else { byte(x) };
+        let mut instrs = vec![Instr::Jdecl(1, declared.map(param).to_vec(), jb)];
+        instrs.extend(tail);
+        let term = Terminal::Jmp(1, jump.map(var).to_vec());
+        f("e", vec![p(1), p(2), p(10)], FnBody { instrs, term })
+    }
+
+    fn unbox(y: VarId, x: VarId) -> Instr {
+        Instr::Vdecl(y, IrType::UInt8, Expr::Unbox(x))
+    }
+
+    /// spec 001 DEC-9 (Lean.PrettyPrinter.Delaborator.TopDownAnalyze, Lean.Compiler.IR.EmitLLVM): the casts
+    /// before a jump compare in any order where each object unboxed is given up after its last cast, with the
+    /// jump's other arguments counted after them, and an object unboxed twice given up once.
+    #[test]
+    fn ir_jump_casts_compare_whatever_is_counted_among_them() {
+        let inc = |x| Instr::Inc {
+            x,
+            n: 1,
+            check: true,
+            persistent: false,
+        };
+        let one = vec![unbox(5, 1), dec(1), unbox(6, 2), dec(2), inc(10)];
+        let two = vec![unbox(6, 2), dec(2), unbox(5, 1), dec(1), inc(10)];
+        assert_eq!(
+            canonical(&ending([3, 4, 7], one.clone(), [5, 6, 10])),
+            canonical(&ending([4, 3, 7], two, [6, 5, 10]))
+        );
+        let twice = vec![unbox(5, 1), unbox(6, 1), dec(1), inc(10)];
+        let other = vec![unbox(6, 1), unbox(5, 1), dec(1), inc(10)];
+        assert_eq!(
+            canonical(&ending([3, 4, 7], twice, [5, 6, 10])),
+            canonical(&ending([4, 3, 7], other, [6, 5, 10]))
+        );
+        // Another object counted, or given up.
+        let counted = vec![unbox(5, 1), dec(1), unbox(6, 2), dec(2), inc(1)];
+        assert_ne!(
+            canonical(&ending([3, 4, 7], one, [5, 6, 10])),
+            canonical(&ending([3, 4, 7], counted, [5, 6, 10]))
+        );
+    }
+
+    /// The order of a cast and a `dec` matters where the object unboxed is not given up after it: it may be
+    /// borrowed from the one the `dec` frees. Such a pair the other way round is another function.
+    #[test]
+    fn ir_an_unbox_of_a_borrowed_object_keeps_its_place() {
+        let before = vec![unbox(6, 2), unbox(5, 1), dec(1)];
+        let after = vec![unbox(5, 1), dec(1), unbox(6, 2)];
+        assert_ne!(
+            canonical(&ending([3, 4, 7], before.clone(), [5, 6, 10])),
+            canonical(&ending([3, 4, 7], after, [5, 6, 10]))
+        );
+        // Two casts with nothing given up between them.
+        let swapped = vec![unbox(5, 1), unbox(6, 2), dec(1)];
+        assert_eq!(
+            canonical(&ending([3, 4, 7], before, [5, 6, 10])),
+            canonical(&ending([3, 4, 7], swapped, [5, 6, 10]))
+        );
     }
 }
