@@ -6226,7 +6226,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         turns_wrong.is_empty(),
         turns_wrong.join("\n"),
     );
-    // 94. A module with no outputs is not imported, whatever pack holds an older version of it, and
+    // 102. A module with no outputs is not imported, whatever pack holds an older version of it, and
     // one stock Lean built is read (spec 017 DEC-12, FR61). Red first, each: a module whose rebuild
     // failed was read from its package's pack, and one stock Lake's failed on from its own; `boom`
     // followed from its old version and the new one of what it imports, with no axiom. An edit
@@ -6339,7 +6339,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     drop(open_repl);
     step(
-        94,
+        102,
         "a module with no outputs is not imported, and stock Lean's are read (spec 017 DEC-12)",
         removed_wrong.is_empty(),
         removed_wrong.join("\n"),
@@ -6714,7 +6714,7 @@ fn checkouts_share_nothing(
     Ok(wrong)
 }
 
-/// A REPL of the toolchain kept open while its workspace is built again (steps 94 and 97).
+/// A REPL of the toolchain kept open while its workspace is built again (steps 97 and 102).
 struct OpenRepl {
     child: std::process::Child,
     answers: std::io::BufReader<std::process::ChildStdout>,
