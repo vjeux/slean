@@ -49,12 +49,13 @@ impl Dict {
         self.pure.apply2(Obj::boxed(0), a)
     }
 
-    /// `x >>= f`: `f` gets `caps` (the continuation's Lean values) borrowed and the result.
+    /// `x >>= f`: `f` gets `caps` (the continuation's Lean values), to take or to look at, and the
+    /// result.
     pub fn bind_with(
         &self,
         x: Obj,
         caps: Vec<Obj>,
-        f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+        f: impl Fn(&mut [Obj], Obj) -> Obj + Send + Sync + 'static,
     ) -> Obj {
         let k = Closure::from_fn_with(caps, 1, move |c, mut args| f(c, args.remove(0)));
         self.bind

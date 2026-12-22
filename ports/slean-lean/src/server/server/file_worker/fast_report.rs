@@ -808,7 +808,7 @@ fn json_set(meta: &DocumentMeta, diags: &[DiagnosticWith<LString>]) -> Vec<Strin
             .clone();
     let j = lean_types::lean::data::json::basic::Json::from_obj(
         lean_obj::closure::Closure::from_obj(to_json.into_obj())
-            .apply1(n.param().clone().into_obj()),
+            .into_apply1(n.param().clone().into_obj()),
     );
     let s = crate::data::data::json::compress(j);
     let v: serde_json::Value = serde_json::from_str(s.as_str()).unwrap_or_default();

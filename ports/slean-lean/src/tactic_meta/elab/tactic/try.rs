@@ -1306,8 +1306,8 @@ pub fn eval_suggest_exact(t: &mut TacticM<'_>) -> TacticResult<TSyntax> {
     t.with_mvar_context_tactic(&g, |t| {
         let tactic = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(
             1,
-            |m, args| {
-                let goals = List::<lean_types::lean::expr::MVarId>::from_obj(args[0].clone());
+            |m, mut args| {
+                let goals = List::<lean_types::lean::expr::MVarId>::from_obj(args[0].take());
                 crate::tactic::meta::tactic::library_search::discharger_exports::solve_by_elim(
                     m,
                     List::nil(),
@@ -1871,7 +1871,7 @@ fn eval_suggest_impl_eval(
             t.with_elaborator(decl_name, |t| {
                 use lean_obj::Value as _;
                 let f = lean_obj::closure::Closure::from_obj(value);
-                f.call(
+                f.into_call(
                     t,
                     vec![
                         lean_obj::Value::into_obj(tac.clone()),
@@ -2408,10 +2408,10 @@ fn expand_user_tactic(
                 let mut acc: Vec<TSyntax> = Vec::new();
                 for i in initial_tree_size..PersistentArrayExt::size(&trees) {
                     let tree = PersistentArrayExt::get(&trees, i).expect("in bounds").clone();
-                    let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, args| {
+                    let f = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |caps, mut args| {
                         let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[0]);
-                        let mut acc = LArray::<TSyntax>::from_obj(args[2].clone());
-                        let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].clone());
+                        let mut acc = LArray::<TSyntax>::from_obj(args[2].take());
+                        let info = lean_types::lean::elab::info_tree::types::Info::from_obj(args[1].take());
                         if let InfoView::OfCustomInfo { i } = info.view() {
                             if let Some(v) = crate::elab::linter::info_util::dynamic_get(i.value(), N_TRY_THIS_INFO.get()) {
                                 let tti = TryThisInfo::from_obj(v);
@@ -2525,7 +2525,7 @@ fn mk_try_eval_suggest_stx_unsafe(
             };
             let generator = lean_obj::closure::Closure::from_obj(generator);
             let suggestions = generator
-                .call(
+                .into_call(
                     m,
                     vec![
                         lean_obj::Value::into_obj(goal.clone()),
@@ -3079,11 +3079,11 @@ fn eval_try_trace_with(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// A `TryTacticM` computation `x` run at `m`.
 fn call_try(
     m: &mut lean_types::monad::TryTacticM<'_>,
-    x: &lean_obj::Obj,
+    x: lean_obj::Obj,
 ) -> TacticResult<lean_obj::Obj> {
     use lean_obj::Value as _;
-    lean_obj::closure::Closure::cast_ref(x)
-        .call(m, vec![])
+    lean_obj::closure::Closure::from_obj(x)
+        .into_call(m, vec![])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -3622,7 +3622,7 @@ pub mod exports {
     ) -> TacticResult<Obj> {
         crate::tactic_meta::init_ports();
         let ctx = super::with_non_terminal(m.ctx());
-        m.with_ctx(&ctx, |m| super::call_try(m, &x))
+        m.with_ctx(&ctx, |m| super::call_try(m, x))
     }
 
     /// `focus x` (`fun ctx => Tactic.focus (x ctx)`).
@@ -3632,7 +3632,7 @@ pub mod exports {
         let ctx = m.ctx().clone();
         crate::tactic::elab::tactic::basic::focus(m.inner_mut(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
-            super::call_try(&mut m, &x)
+            super::call_try(&mut m, x)
         })
     }
 
@@ -3653,7 +3653,7 @@ pub mod exports {
         let ctx = m.ctx().clone();
         let r = super::observing(m.inner_mut(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
-            super::call_try(&mut m, &x)
+            super::call_try(&mut m, x)
         })?;
         Ok(match r {
             Ok((e, s)) => EResult::ok(e, s),
@@ -3671,7 +3671,7 @@ pub mod exports {
         let ctx = m.ctx().clone();
         super::with_original_heartbeats(m.inner_mut(), &ctx.clone(), |t| {
             let mut m = lean_obj::monad::ReaderLayer::new(&ctx, t.reborrow());
-            super::call_try(&mut m, &x)
+            super::call_try(&mut m, x)
         })
     }
 

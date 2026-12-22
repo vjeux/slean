@@ -325,7 +325,7 @@ pub fn to_expr_io(
 ) -> Result<lean_types::lean::expr::Expr, lean_types::init::system::io_error::Error> {
     use lean_obj::closure::{Closure, decode_est_out};
     use lean_types::lean::to_expr::ToExprApi;
-    let a = decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)))
+    let a = decode_est_out(Closure::from_obj(x).into_apply1(Obj::boxed(0)))
         .map_err(lean_types::init::system::io_error::Error::from_obj)?;
     Ok(lean_types::lean::expr::Expr::from_obj(
         Closure::cast_ref(inst.to_expr()).apply1(a),

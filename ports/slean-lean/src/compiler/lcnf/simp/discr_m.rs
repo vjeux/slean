@@ -151,7 +151,7 @@ pub fn with_discr_ctor_imp(
     let ctx = with_discr_ctor_imp_update_ctx(d, discr, ctor_name, ctor_fields)?;
     d.with_ctx(&ctx, |d| {
         Closure::from_obj(x.clone())
-            .call(d, vec![])
+            .into_call(d, vec![])
             .map_err(Exception::from_obj)
     })
 }
@@ -203,7 +203,7 @@ pub mod entries {
             ctor_name.into_obj(),
             ctor_fields.into_obj(),
         );
-        Closure::from_obj(inst.into_obj()).apply(vec![Obj::boxed(0), f.into_obj(), x])
+        Closure::from_obj(inst.into_obj()).into_apply(vec![Obj::boxed(0), f.into_obj(), x])
     }
 
     /// `withDiscrCtor._lam_0 discr ctorName ctorFields x`: `withDiscrCtorImp discr ctorName ctorFields x`.

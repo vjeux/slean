@@ -288,7 +288,7 @@ pub fn inst_monad_ref_lam_1(
     s: lean_obj::Obj,
 ) -> lean_obj::Obj {
     let ctx = Context::from_obj(ctx.clone()).with_ref(Syntax::from_obj(r));
-    lean_obj::closure::Closure::cast_ref(&x).apply2(ctx.into_obj(), s)
+    lean_obj::closure::Closure::from_obj(x).into_apply2(ctx.into_obj(), s)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

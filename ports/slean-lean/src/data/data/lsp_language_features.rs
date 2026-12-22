@@ -341,7 +341,8 @@ pub fn from_json_inlay_hint_tooltip(j: Obj) -> Obj {
                 .get()
                 .clone();
             let r = Except::<LString, Obj>::from_obj(
-                lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj()),
+                lean_obj::closure::Closure::from_obj(inst.into_obj())
+                    .into_apply1(j.clone().into_obj()),
             );
             match r.view() {
                 ExceptView::Ok { a0 } => {
@@ -366,7 +367,8 @@ pub fn to_json_inlay_hint_tooltip(t: Obj) -> Obj {
             let inst = crate::lean_globals::lean::data::lsp::basic::INST_TO_JSON_MARKUP_CONTENT
                 .get()
                 .clone();
-            lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(markup.clone().into_obj())
+            lean_obj::closure::Closure::from_obj(inst.into_obj())
+                .into_apply1(markup.clone().into_obj())
         }
         _ => unreachable!(),
     }

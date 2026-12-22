@@ -60,7 +60,7 @@ pub fn parse(ictx: &InputContext, ps: &ModuleParserState, st: &State, log: Messa
         log.into_obj(),
     ];
     let parse = Closure::from_fn_with(caps, 1, |c, _| {
-        let (i, m, p, l) = (c[0].clone(), c[1].clone(), c[2].clone(), c[3].clone());
+        let (i, m, p, l) = (c[0].take(), c[1].take(), c[2].take(), c[3].take());
         let (i, m, p, l) = (
             Value::from_obj(i),
             Value::from_obj(m),

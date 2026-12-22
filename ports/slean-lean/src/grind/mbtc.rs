@@ -47,24 +47,32 @@ pub trait MbtcCtx {
 /// A Lean `MBTC.Context`: its closures called in `GoalM`.
 struct LeanCtx(MbtcContext);
 
-fn call_bool(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<bool> {
-    let r = Closure::cast_ref(f)
-        .call(g, args)
+fn call_bool(g: &mut GoalM<'_>, f: Obj, args: Vec<Obj>) -> Res<bool> {
+    let r = Closure::from_obj(f)
+        .into_call(g, args)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
 }
 
 impl MbtcCtx for LeanCtx {
     fn is_interpreted(&self, g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-        call_bool(g, self.0.is_interpreted(), vec![e.clone().into_obj()])
+        call_bool(
+            g,
+            self.0.is_interpreted().clone(),
+            vec![e.clone().into_obj()],
+        )
     }
     fn has_theory_var(&self, g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-        call_bool(g, self.0.has_theory_var(), vec![e.clone().into_obj()])
+        call_bool(
+            g,
+            self.0.has_theory_var().clone(),
+            vec![e.clone().into_obj()],
+        )
     }
     fn eq_assignment(&self, g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
         call_bool(
             g,
-            self.0.eq_assignment(),
+            self.0.eq_assignment().clone(),
             vec![a.clone().into_obj(), b.clone().into_obj()],
         )
     }

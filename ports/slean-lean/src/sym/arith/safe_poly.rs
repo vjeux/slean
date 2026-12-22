@@ -477,7 +477,7 @@ pub fn entry_poly_m_run(
     cfg: PolyConfig,
 ) -> Res<LOption<lean_obj::Obj>> {
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-        .call(s, vec![cfg.into_obj()])
+        .into_call(s, vec![cfg.into_obj()])
         .map(LOption::from_obj)
         .map_err(Exception::from_obj)
 }

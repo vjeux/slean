@@ -61,7 +61,7 @@ pub fn modify_data(t: TraceTree, f: Obj) -> TraceTree {
             children,
             wrap,
         } => {
-            let data = Closure::cast_ref(&f).apply1(data.clone().into_obj());
+            let data = Closure::from_obj(f).into_apply1(data.clone().into_obj());
             TraceTree::node(
                 TraceData::from_obj(data),
                 msg.clone(),
@@ -193,9 +193,9 @@ fn to_message_data_ref(t: &TraceTree) -> MessageData {
 }
 
 /// `p t` for a `TracePattern` (`TraceTree → CoreM Bool`).
-fn pattern(m: &mut CoreM<'_>, p: &Obj, t: &TraceTree) -> CoreResult<bool> {
-    let r = Closure::cast_ref(p)
-        .call(m, vec![t.clone().into_obj()])
+fn pattern(m: &mut CoreM<'_>, p: Obj, t: &TraceTree) -> CoreResult<bool> {
+    let r = Closure::from_obj(p)
+        .into_call(m, vec![t.clone().into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(r.unbox() == Some(1))
 }
@@ -209,7 +209,7 @@ pub fn collect_subtrees(
     t: TraceTree,
     acc: LArray<TraceTree>,
 ) -> CoreResult<LArray<TraceTree>> {
-    if pattern(m, &p, &t)? {
+    if pattern(m, p.clone(), &t)? {
         return Ok(acc.push(t));
     }
     let mut acc = acc;
@@ -227,7 +227,7 @@ pub fn filter_subtrees(
     p: Obj,
     t: TraceTree,
 ) -> CoreResult<lean_types::Option<TraceTree>> {
-    if pattern(m, &p, &t)? {
+    if pattern(m, p.clone(), &t)? {
         return Ok(lean_types::Option::some(t));
     }
     let mut kept = Vec::new();
@@ -322,15 +322,15 @@ pub fn postprocess_message(
     };
     let rebuild = c.fst().clone();
     let roots: Vec<TraceTree> = c.snd().iter().map(|r| of_message_data(r.clone())).collect();
-    let roots = Closure::cast_ref(&post)
-        .call(m, vec![LArray::from_vec(roots).into_obj()])
+    let roots = Closure::from_obj(post)
+        .into_call(m, vec![LArray::from_vec(roots).into_obj()])
         .map_err(Exception::from_obj)?;
     let roots = <LArray<TraceTree> as Value>::cast_ref(&roots);
     if roots.is_empty() {
         return Ok(lean_types::Option::none());
     }
     let msgs: Vec<MessageData> = roots.iter().map(to_message_data_ref).collect();
-    let data = Closure::cast_ref(&rebuild).apply1(LArray::from_vec(msgs).into_obj());
+    let data = Closure::from_obj(rebuild).into_apply1(LArray::from_vec(msgs).into_obj());
     Ok(lean_types::Option::some(
         msg.with_data(MessageData::from_obj(data)),
     ))
@@ -503,7 +503,7 @@ pub fn hoist(
 /// `exposeSubtrees.go p t`: the tree with every ancestor of a match uncollapsed, and whether it
 /// holds one.
 fn expose_go(m: &mut CoreM<'_>, p: &Obj, t: TraceTree) -> CoreResult<(TraceTree, bool)> {
-    if pattern(m, p, &t)? {
+    if pattern(m, p.clone(), &t)? {
         return Ok((t, true));
     }
     let mut kids = Vec::new();
@@ -824,7 +824,7 @@ pub fn eval_postprocessor_top_level(
         |m, caps, _| {
             eval_postprocessor(
                 m,
-                lean_types::init::prelude::TSyntax::from_obj(caps[0].clone()),
+                lean_types::init::prelude::TSyntax::from_obj(caps[0].take()),
             )
             .map_err(Value::into_obj)
         },
@@ -941,7 +941,7 @@ pub fn elab_postprocess_traces(m: &mut CommandM<'_>, stx: Syntax) -> CoreResult<
             caps,
             0,
             |m, caps, _| {
-                postprocess_message(m, caps[0].clone(), Message::from_obj(caps[1].clone()))
+                postprocess_message(m, caps[0].take(), Message::from_obj(caps[1].take()))
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
             },

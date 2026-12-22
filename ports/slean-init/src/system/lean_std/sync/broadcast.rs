@@ -22,7 +22,7 @@ pub fn inst_to_string_broadcast_error_lam_0(e: u8) -> Obj {
 /// `IO.userError` of its message.
 #[lean_obj::lean_export("Std.instMonadLiftBroadcastIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_broadcast_io_lam_0(x: Obj) -> Obj {
-    let r = lean_obj::closure::decode_est_out(Closure::cast_ref(&x).apply1(Obj::boxed(0)));
+    let r = lean_obj::closure::decode_est_out(Closure::from_obj(x).into_apply1(Obj::boxed(0)));
     lean_obj::closure::est_out(r.map_err(|e| {
         let index = e.unbox().expect("a Broadcast.Error") as u8;
         let msg = lean_obj::LString::from_obj(inst_to_string_broadcast_error_lam_0(index));

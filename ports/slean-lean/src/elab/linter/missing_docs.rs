@@ -104,7 +104,7 @@ pub fn simple_handler_to_handler(
 ) -> R<()> {
     if enabled {
         lean_obj::closure::Closure::from_obj(h)
-            .call(m, vec![stx.into_obj()])
+            .into_call(m, vec![stx.into_obj()])
             .map_err(Exception::from_obj)?;
     }
     Ok(())
@@ -935,7 +935,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let lo = run_imports::get_linter_options(m)?;
     let enabled = get_linter_missing_docs(&lo);
     lean_obj::closure::Closure::from_obj(h)
-        .call(
+        .into_call(
             m,
             vec![Obj::boxed(enabled as usize), stx.clone().into_obj()],
         )

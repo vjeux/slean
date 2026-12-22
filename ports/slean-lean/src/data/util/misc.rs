@@ -92,7 +92,8 @@ pub fn has_unused_forall_binders_where(p: Obj, e: Expr) -> bool {
                 ..
             } => {
                 let hit = p
-                    .apply2(
+                    .clone()
+                    .into_apply2(
                         Obj::boxed(binder_info as usize),
                         binder_type.clone().into_obj(),
                     )

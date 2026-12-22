@@ -2614,7 +2614,7 @@ pub fn rewrite_post(f: lean_obj::Obj, h: Html) -> Html {
             )),
             _ => h,
         };
-        Html::from_obj(f.apply1(h.into_obj()))
+        Html::from_obj(f.clone().into_apply1(h.into_obj()))
     }
     go(&f, h)
 }
@@ -2639,7 +2639,7 @@ pub fn of_collection(
     });
     // `ForIn` has one field (`forIn {β} x b f`); in `Id`, its result is the value.
     Html::from_obj(
-        lean_obj::closure::Closure::from_obj(inst.into_obj()).apply4(
+        lean_obj::closure::Closure::from_obj(inst.into_obj()).into_apply4(
             lean_obj::Obj::boxed(0),
             hs,
             empty().into_obj(),
@@ -2677,11 +2677,11 @@ fn rewrite_post_m_go(d: &crate::data::monad::Dict, f: &lean_obj::Obj, h: Html) -
                 caps,
                 |c, children| {
                     let e = Html::element(
-                        lean_obj::Value::from_obj(c[1].clone()),
-                        lean_obj::Value::from_obj(c[2].clone()),
+                        lean_obj::Value::from_obj(c[1].take()),
+                        lean_obj::Value::from_obj(c[2].take()),
                         Html::from_obj(children),
                     );
-                    Closure::cast_ref(&c[0]).apply1(e.into_obj())
+                    Closure::from_obj(c[0].take()).into_apply1(e.into_obj())
                 },
             )
         }
@@ -2693,14 +2693,9 @@ fn rewrite_post_m_go(d: &crate::data::monad::Dict, f: &lean_obj::Obj, h: Html) -
                 };
                 let caps = vec![d.inst(), f.clone(), items.into_obj(), acc.into_obj()];
                 d.bind_with(rewrite_post_m_go(d, f, item), caps, move |c, h2| {
-                    let acc = LArray::<Html>::from_obj(c[3].clone()).push(Html::from_obj(h2));
-                    go(
-                        &Dict::of(&c[0]),
-                        &c[1],
-                        LArray::from_obj(c[2].clone()),
-                        i + 1,
-                        acc,
-                    )
+                    let items = LArray::from_obj(c[2].take());
+                    let acc = LArray::<Html>::from_obj(c[3].take()).push(Html::from_obj(h2));
+                    go(&Dict::of(&c[0]), &c[1], items, i + 1, acc)
                 })
             }
             go(d, f, a0.clone(), 0, LArray::new())

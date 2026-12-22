@@ -81,7 +81,7 @@ fn rewrite_simproc_value(cache: &LeanRef<OpCache>) -> Obj {
         1,
         |d, caps, mut args| {
             let e = Expr::from_obj(args.pop().expect("one argument"));
-            let cache = LeanRef::<OpCache>::new(caps[0].clone()).expect("an ST.Ref");
+            let cache = LeanRef::<OpCache>::new(caps[0].take()).expect("an ST.Ref");
             super::simproc::rewrite_simproc(d, &cache, &e)
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
@@ -99,11 +99,12 @@ fn theorems_rewrite_with(
         vec![thms.into_obj(), discharger],
         1,
         |d, caps, mut args| {
+            let discharger = caps[1].take();
             let e = Expr::from_obj(args.pop().expect("one argument"));
             crate::sym::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
-                caps[1].clone(),
+                discharger,
                 e,
             )
             .map(Value::into_obj)

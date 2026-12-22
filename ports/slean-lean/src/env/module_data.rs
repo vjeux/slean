@@ -2809,7 +2809,7 @@ pub fn import_modules(
                 caps[5].unbox() == Some(1),
                 caps[6].unbox() == Some(1),
                 level,
-                caps[3].clone(),
+                caps[3].take(),
             );
             lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
         },
@@ -2925,7 +2925,7 @@ pub fn with_import_modules(
         Obj::boxed(1),
     )?;
     let r = lean_obj::closure::decode_est_out(
-        Closure::cast_ref(&act).apply2(env.clone().into_obj(), Obj::boxed(0)),
+        Closure::from_obj(act).into_apply2(env.clone().into_obj(), Obj::boxed(0)),
     );
     // `finally env.freeRegions`: its error wins
     crate::env::free_regions::free_regions(env)?;

@@ -196,7 +196,7 @@ fn document_fn(block_context: BlockCtxt) -> Obj {
         let c = Value::from_obj(args.next().unwrap());
         let s = Value::from_obj(args.next().unwrap());
 
-        crate::parser::safe::doc_entries::document_fn(BlockCtxt::from_obj(caps[0].clone()), c, s)
+        crate::parser::safe::doc_entries::document_fn(BlockCtxt::from_obj(caps[0].take()), c, s)
             .into_obj()
     })
     .into_obj()
@@ -207,7 +207,7 @@ fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
     use lean_types::lean::log::MonadLogApi;
     let inst = crate::lean_globals::lean::core_m::INST_MONAD_LOG_CORE_M.get();
     Closure::from_obj(inst.log_message().clone())
-        .call(core, vec![message.into_obj()])
+        .into_call(core, vec![message.into_obj()])
         .map(drop)
         .map_err(Exception::from_obj)
 }

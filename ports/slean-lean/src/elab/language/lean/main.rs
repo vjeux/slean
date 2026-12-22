@@ -149,7 +149,7 @@ pub fn lean_processing_m_run(
         None => LOption::none(),
     };
     let lctx = LeanProcessingContext::mk(ctx.clone(), first_diff_pos_q);
-    Closure::cast_ref(&act).apply2(lctx.into_obj(), Obj::boxed(0))
+    Closure::from_obj(act).into_apply2(lctx.into_obj(), Obj::boxed(0))
 }
 
 /// `isBeforeEditPos pos`: whether there was a previous run and `pos` is before the first textual
@@ -165,11 +165,11 @@ pub fn is_before_edit_pos(pos: &PosRaw, ctx: &LeanProcessingContext) -> bool {
 /// `act`'s exception as a header error.
 #[lean_obj::lean_export("_private.Lean.Language.Lean.0.Lean.Language.Lean.withHeaderExceptions", erased = [0], world, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
 pub fn with_header_exceptions(ex: Obj, act: Obj, ctx: &LeanProcessingContext) -> Obj {
-    let r = Closure::cast_ref(&act).apply2(ctx.clone().into_obj(), Obj::boxed(0));
+    let r = Closure::from_obj(act).into_apply2(ctx.clone().into_obj(), Obj::boxed(0));
     // not a Lean exception: the action's `IO` error (`(act ctx).toBaseIO`).
     match decode_est_out(r) {
         Ok(a) => a,
-        Err(e) => Closure::cast_ref(&ex).apply1(header_error_snapshot(e, ctx).into_obj()),
+        Err(e) => Closure::from_obj(ex).into_apply1(header_error_snapshot(e, ctx).into_obj()),
     }
 }
 
@@ -792,31 +792,31 @@ fn parse_cmd_unchanged(
             let old_result = CommandResultSnapshot::cast_ref(&args[0]).clone();
             let k2 = Closure::from_fn_with(
                 vec![
-                    caps[1].clone(),
+                    caps[1].take(),
                     old_result.cmd_state().clone().into_obj(),
-                    caps[2].clone(),
-                    caps[3].clone(),
-                    caps[4].clone(),
-                    caps[5].clone(),
-                    caps[6].clone(),
+                    caps[2].take(),
+                    caps[3].take(),
+                    caps[4].take(),
+                    caps[5].take(),
+                    caps[6].take(),
                 ],
                 2,
                 |caps, args| {
                     process_parse_cmd(
                         LOption::some(CommandParsedSnapshot::cast_ref(&args[0]).clone()),
-                        Value::from_obj(caps[0].clone()),
-                        Value::from_obj(caps[1].clone()),
-                        Value::from_obj(caps[2].clone()),
+                        Value::from_obj(caps[0].take()),
+                        Value::from_obj(caps[1].take()),
+                        Value::from_obj(caps[2].take()),
                         caps[3].unbox() == Some(1),
-                        Value::from_obj(caps[4].clone()),
-                        Value::from_obj(caps[5].clone()),
+                        Value::from_obj(caps[4].take()),
+                        Value::from_obj(caps[5].take()),
                         LeanProcessingContext::cast_ref(&caps[6]),
                     );
                     Obj::boxed(0)
                 },
             );
             slean_init::system::init::system::io::base_io_chain_task(
-                Value::from_obj(caps[0].clone()),
+                Value::from_obj(caps[0].take()),
                 k2.into_obj(),
                 Nat::small(0),
                 true,
@@ -1476,10 +1476,10 @@ fn tree_task_of<T: Value>(
     prom: &lean_types::init::system::promise::Promise<T>,
     inst: Obj,
 ) -> SnapshotTask<SnapshotTree> {
-    let f = Closure::from_fn_with(vec![inst], 1, |caps, args| {
+    let f = Closure::from_fn_with(vec![inst], 1, |caps, mut args| {
         crate::elab::language::basic::to_snapshot_tree(
-            Value::from_obj(caps[0].clone()),
-            args[0].clone(),
+            Value::from_obj(caps[0].take()),
+            args[0].take(),
         )
         .into_obj()
     });
@@ -1546,7 +1546,7 @@ fn parse_cmd_trace_task(
                 .to_input_context()
                 .clone();
             let core_ctx = core_context_of(&ictx, Options::cast_ref(&caps[2]));
-            let st = core_state_of(Value::from_obj(caps[3].clone()));
+            let st = core_state_of(Value::from_obj(caps[3].take()));
             let (r, s) = lean_obj::monad::Layer::run_io(&core_ctx, st, |m| {
                 crate::elab::language::util::entries::trace(m, tree)
             });
@@ -1651,13 +1651,14 @@ pub fn process_process_header(
         ],
         1,
         |caps, _| {
+            let (stx, orig_stx, parser_state) = (caps[1].take(), caps[2].take(), caps[3].take());
             let ctx = LeanProcessingContext::cast_ref(&caps[4]);
             // re-enter reader in new task; `withHeaderExceptions`
             let r = process_header_body(
                 &caps[0],
-                Value::from_obj(caps[1].clone()),
-                Value::from_obj(caps[2].clone()),
-                Value::from_obj(caps[3].clone()),
+                Value::from_obj(stx),
+                Value::from_obj(orig_stx),
+                Value::from_obj(parser_state),
                 ctx,
             );
             match r {
@@ -1915,13 +1916,14 @@ fn parse_header_unchanged(
             let act2 = Closure::from_fn_with(
                 vec![
                     caps[0].clone(),
-                    caps[1].clone(),
-                    caps[3].clone(),
+                    caps[1].take(),
+                    caps[3].take(),
                     old_processed.clone().into_obj(),
                     old_proc_success.clone().into_obj(),
                 ],
                 2,
                 |caps, args| {
+                    let parser_state = Value::from_obj(caps[1].take());
                     let old_cmd = CommandParsedSnapshot::cast_ref(&args[0]).clone();
                     let new_stx = Syntax::cast_ref(&caps[0]).clone();
                     let ctx = LeanProcessingContext::cast_ref(&caps[2]);
@@ -1931,7 +1933,7 @@ fn parse_header_unchanged(
                     let cancel_tk = slean_init::system::init::system::cancel_token::new();
                     process_parse_cmd(
                         LOption::some(old_cmd),
-                        Value::from_obj(caps[1].clone()),
+                        parser_state,
                         old_proc_success.cmd_state().clone(),
                         prom.clone(),
                         true,
@@ -2192,7 +2194,7 @@ pub fn process_commands(
 #[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT._redArg._lam_0", erased = [0])]
 pub fn inst_monad_lift_processing_t_lean_processing_t_lam_0(act: Obj, ctx: Obj) -> Obj {
     let lctx = LeanProcessingContext::cast_ref(&ctx);
-    Closure::cast_ref(&act).apply1(lctx.to_processing_context().clone().into_obj())
+    Closure::from_obj(act).into_apply1(lctx.to_processing_context().clone().into_obj())
 }
 
 mod lift_paps {
@@ -2219,7 +2221,7 @@ mod lift_io_paps {
 /// action run under the context, its value as `IO`'s result.
 #[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftLeanProcessingMLeanProcessingTIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io_lam_0(act: Obj, ctx: Obj) -> Obj {
-    let v = Closure::cast_ref(&act).apply2(ctx, Obj::boxed(0));
+    let v = Closure::from_obj(act).into_apply2(ctx, Obj::boxed(0));
     lean_obj::closure::est_out(Ok(v))
 }
 

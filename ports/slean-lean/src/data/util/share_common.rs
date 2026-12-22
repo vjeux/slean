@@ -250,9 +250,9 @@ pub fn p_share_common_t_with_share_common(inst_monad: Monad<Obj>, a: Obj, s: Obj
 
 /// `MonadShareCommon.mk withShareCommon`: `{α} → α → StateT ..`.
 fn monad_share_common(persistent: bool, inst_monad: Monad<Obj>) -> Obj {
-    Closure::from_fn_with(vec![inst_monad.into_obj()], 3, move |c, a| {
-        let inst = Monad::<Obj>::from_obj(c[0].clone());
-        with_share_common_at(persistent, inst, a[1].clone(), a[2].clone())
+    Closure::from_fn_with(vec![inst_monad.into_obj()], 3, move |c, mut a| {
+        let inst = Monad::<Obj>::from_obj(c[0].take());
+        with_share_common_at(persistent, inst, a[1].take(), a[2].take())
     })
     .into_obj()
 }
@@ -275,7 +275,7 @@ fn run_at(persistent: bool, inst_monad: Monad<Obj>, x: Obj) -> Obj {
     let fst = Closure::from_fn(1, |p| {
         lean_types::Prod::<Obj, Obj>::cast_ref(&p[0]).fst().clone()
     });
-    let r = Closure::cast_ref(&x).apply1(initial_state(persistent));
+    let r = Closure::from_obj(x).into_apply1(initial_state(persistent));
     Closure::cast_ref(inst_monad.to_applicative().to_functor().map()).apply4(
         Obj::boxed(0),
         Obj::boxed(0),
@@ -298,7 +298,7 @@ pub fn p_share_common_t_run(inst_monad: Monad<Obj>, x: Obj) -> Obj {
 
 /// `ShareCommonM.run x`: `ShareCommonT.run` in `Id`.
 fn run_m_at(persistent: bool, x: Obj) -> Obj {
-    let r = Closure::cast_ref(&x).apply1(initial_state(persistent));
+    let r = Closure::from_obj(x).into_apply1(initial_state(persistent));
     lean_types::Prod::<Obj, Obj>::cast_ref(&r).fst().clone()
 }
 

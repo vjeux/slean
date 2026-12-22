@@ -159,7 +159,7 @@ pub fn find_declaration_ranges_q(
                 ],
                 1,
                 |c, _| {
-                    LeanRef::<Obj>::new(c[0].clone())
+                    LeanRef::<Obj>::new(c[0].take())
                         .expect("builtinDeclRanges: an IO.Ref")
                         .get()
                 },

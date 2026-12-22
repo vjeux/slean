@@ -95,7 +95,7 @@ pub fn is_incremental_elab_contains(decl: &Obj, to_pure: Obj, s: &Obj) -> Obj {
         Value::cast_ref(s),
         Name::cast_ref(decl),
     );
-    Closure::cast_ref(&to_pure).apply(vec![Obj::boxed(0), Obj::boxed(b as usize)])
+    Closure::from_obj(to_pure).into_apply(vec![Obj::boxed(0), Obj::boxed(b as usize)])
 }
 
 /// `isIncrementalElab`'s `return incrementalAttr.hasTag env decl` (its `_lam_2`).
@@ -106,7 +106,7 @@ pub fn is_incremental_elab_has_tag(decl: Obj, to_pure: Obj, env: Obj) -> Obj {
         Value::from_obj(env),
         Name::from_obj(decl),
     );
-    Closure::cast_ref(&to_pure).apply(vec![Obj::boxed(0), Obj::boxed(b as usize)])
+    Closure::from_obj(to_pure).into_apply(vec![Obj::boxed(0), Obj::boxed(b as usize)])
 }
 
 /// `isIncrementalElab`'s `<||>` (its `_lam_3`): `true` when builtin, else the tag check.
@@ -120,10 +120,10 @@ pub fn is_incremental_elab_or_tagged(
 ) -> Obj {
     use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
     if b != 0 {
-        return Closure::cast_ref(&to_pure).apply(vec![Obj::boxed(0), Obj::boxed(1)]);
+        return Closure::from_obj(to_pure).into_apply(vec![Obj::boxed(0), Obj::boxed(1)]);
     }
     let get_env = MonadEnv::<Obj>::cast_ref(&inst_env).get_env().clone();
-    Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), get_env, f])
+    Closure::from_obj(to_bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), get_env, f])
 }
 
 /// `isIncrementalElab decl` without its erased monad (its `_redArg`): whether `decl` is a builtin
@@ -146,12 +146,12 @@ pub fn is_incremental_elab_red_arg(
             .get()
             .clone(),
     );
-    let x = Closure::cast_ref(&inst_lift_io).apply(vec![Obj::boxed(0), read.into_obj()]);
+    let x = Closure::from_obj(inst_lift_io).into_apply(vec![Obj::boxed(0), read.into_obj()]);
     let k1 = incremental_paps::contains(decl.clone(), to_pure.clone());
     let y = Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k1.into_obj()]);
     let f2 = incremental_paps::has_tag(decl, to_pure.clone());
     let k3 = incremental_paps::or_tagged(inst_env, to_bind.clone(), f2.into_obj(), to_pure);
-    Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), y, k3.into_obj()])
+    Closure::from_obj(to_bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), y, k3.into_obj()])
 }
 
 /// `isIncrementalElab decl` (its erased monad dropped).

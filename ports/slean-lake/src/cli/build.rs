@@ -581,7 +581,8 @@ pub fn build_spec_query(
     );
     match eresult_ok(r) {
         Ok((job, log)) => {
-            let f = lean_obj::closure::Closure::cast_ref(&format).apply1(Obj::boxed(fmt as usize));
+            let f =
+                lean_obj::closure::Closure::from_obj(format).into_apply1(Obj::boxed(fmt as usize));
             let job = crate::build::job_monad::job_map(
                 <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
                 )

@@ -5,7 +5,7 @@
 //! code: each instance is built from partial applications of them over the base monad's dictionary.
 
 use super::dict::{
-    app_bind, app_e1, app_pure, app1, bind_fn, erased, pap, proj, pure_fn, some, unit,
+    app_bind, app_e1, app_pure, app1, app2, bind_fn, erased, pap, proj, pure_fn, some, unit,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value as _};
@@ -65,14 +65,10 @@ fn pair(a: Obj, b: Obj) -> Obj {
     Obj::new_ctor(0, [a, b], 0).finish()
 }
 
-/// The components of the pair `p`.
-fn unpair(p: &Obj) -> (Obj, Obj) {
-    (proj(p, 0), proj(p, 1))
-}
-
-/// `f a b`.
-fn app2(f: &Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(f).apply2(a, b)
+/// The components of the pair `p`, which is let go of: a state held by nothing else is updated in
+/// place by what runs next, as in compiled code.
+fn unpair(p: Obj) -> (Obj, Obj) {
+    (proj(&p, 0), proj(&p, 1))
 }
 
 /// The base monad's `Applicative` (its first field).
@@ -83,7 +79,7 @@ fn applicative_of(monad: &Obj) -> Obj {
 /// `StateT.mk x := x`, eta-expanded by the compiler: `x s`.
 #[lean_obj::lean_export("StateT.mk", erased = [0, 1, 2], red_arg(x3, x4))]
 pub fn mk(x: Obj, s: Obj) -> Obj {
-    app1(&x, s)
+    app1(x, s)
 }
 
 /// `(·.1)` of `StateT.run'` (its `_redArg._lam_0`).
@@ -95,15 +91,15 @@ pub fn run2_lam_0(p: &Obj) -> Obj {
 /// `StateT.bind`'s continuation (its `_redArg._lam_0`): `f a s`.
 #[lean_obj::lean_export("StateT.bind._redArg._lam_0")]
 pub fn bind_lam_0(f: Obj, p: Obj) -> Obj {
-    let (a, s) = unpair(&p);
-    app2(&f, a, s)
+    let (a, s) = unpair(p);
+    app2(f, a, s)
 }
 
 /// `StateT.map`'s continuation (its `_redArg._lam_0`): `pure (f a, s)`.
 #[lean_obj::lean_export("StateT.map._redArg._lam_0")]
 pub fn map_lam_0(f: Obj, pure: Obj, p: Obj) -> Obj {
-    let (a, s) = unpair(&p);
-    app_pure(&pure, pair(app1(&f, a), s))
+    let (a, s) = unpair(p);
+    app_pure(&pure, pair(app1(f, a), s))
 }
 
 /// The `Applicative (StateT σ m)` the `Monad` and `Alternative` instances share.
@@ -146,20 +142,20 @@ pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
 pub fn or_else(alternative: Alternative<Obj>, x1: Obj, x2: Obj, s: Obj) -> Obj {
     let or_else = proj(&alternative.into_obj(), 2);
     let k = pap(p_or_else_lam_0(), vec![x2, s.clone()]);
-    Closure::from_obj(or_else).apply(vec![erased(), app1(&x1, s), k])
+    Closure::from_obj(or_else).into_apply(vec![erased(), app1(x1, s), k])
 }
 
 /// `StateT.orElse`'s second branch (its `_redArg._lam_0`): `x₂ () s`.
 #[lean_obj::lean_export("StateT.orElse._redArg._lam_0")]
 pub fn or_else_lam_0(x2: Obj, s: Obj, _u: Obj) -> Obj {
-    app2(&x2, unit(), s)
+    app2(x2, unit(), s)
 }
 
 /// `StateT.failure := fun _ => failure`.
 #[lean_obj::lean_export("StateT.failure", erased = [0, 1, 3], boxed, red_arg(x2))]
 pub fn failure(alternative: Alternative<Obj>, _s: &Obj) -> Obj {
     let failure = proj(&alternative.into_obj(), 1);
-    Closure::from_obj(failure).apply1(erased())
+    Closure::from_obj(failure).into_apply1(erased())
 }
 
 /// `instance [Alternative m] : Alternative (StateT σ m)`.
@@ -202,7 +198,7 @@ pub fn inst_monad_functor() -> MonadFunctor<Obj> {
 /// `fun f x s => f (x s)` (its `_redArg._lam_0`).
 #[lean_obj::lean_export("StateT.instMonadFunctor._redArg._lam_0", erased = [0])]
 pub fn inst_monad_functor_lam_0(f: Obj, x: Obj, s: Obj) -> Obj {
-    app_e1(&f, app1(&x, s))
+    app_e1(&f, app1(x, s))
 }
 
 /// `instance [MonadExceptOf ε m] : MonadExceptOf ε (StateT σ m)` (`throw := StateT.lift ∘
@@ -233,7 +229,7 @@ pub fn for_m_for_in(monad: Monad<Obj>, for_m: ForM<Obj, Obj>, x: Obj, b: Obj, f:
     let k0 = pap(p_for_in_lam_0(), vec![pure.clone()]);
     let g = pap(p_for_in_lam_1(), vec![f, bind.clone(), k0]);
     let k2 = pap(p_for_in_lam_2(), vec![pure]);
-    let r = Closure::from_obj(for_m.into_obj()).apply(vec![x, g, b]);
+    let r = Closure::from_obj(for_m.into_obj()).into_apply(vec![x, g, b]);
     app_bind(&bind, r, k2)
 }
 
@@ -241,9 +237,8 @@ pub fn for_m_for_in(monad: Monad<Obj>, for_m: ForM<Obj, Obj>, x: Obj, b: Obj, f:
 /// `.done b'` stops with `.error b'`.
 #[lean_obj::lean_export("ForM.forIn._redArg._lam_0")]
 pub fn for_m_for_in_lam_0(pure: Obj, step: Obj) -> Obj {
-    let c = step.ctor().expect("a ForInStep");
-    let b = c.field(0).clone();
-    let r = if c.tag() == 0 {
+    let (done, b) = crate::core_data::init::data::list::control::for_in_step(step);
+    let r = if done {
         Obj::new_ctor(0, [b], 0).finish()
     } else {
         Obj::new_ctor(1, [pair(unit(), b)], 0).finish()
@@ -254,16 +249,16 @@ pub fn for_m_for_in_lam_0(pure: Obj, step: Obj) -> Obj {
 /// `g a b := .mk do match ← f a b with ...` (its `_redArg._lam_1`).
 #[lean_obj::lean_export("ForM.forIn._redArg._lam_1")]
 pub fn for_m_for_in_lam_1(f: Obj, bind: Obj, k: Obj, a: Obj, b: Obj) -> Obj {
-    app_bind(&bind, app2(&f, a, b), k)
+    app_bind(&bind, app2(f, a, b), k)
 }
 
 /// `ForM.forIn`'s result (its `_redArg._lam_2`): `.ok a ↦ a.2`, `.error a ↦ a`.
 #[lean_obj::lean_export("ForM.forIn._redArg._lam_2")]
 pub fn for_m_for_in_lam_2(pure: Obj, r: Obj) -> Obj {
-    let c = r.ctor().expect("an Except");
-    let v = c.field(0).clone();
-    let out = if c.tag() == 0 { v } else { proj(&v, 1) };
-    app_pure(&pure, out)
+    let is_ok = r.ctor().expect("an Except").tag() == 1;
+    let v = proj(&r, 0);
+    drop(r);
+    app_pure(&pure, if is_ok { unpair(v).1 } else { v })
 }
 
 /// `instance StateT.monadControl σ m [Monad m] : MonadControl m (StateT σ m)` (`liftWith f := do let
@@ -288,7 +283,7 @@ pub fn monad_control(monad: Monad<Obj>) -> MonadControl<Obj> {
 /// `fun x => x.run s` (its `_redArg._lam_0`).
 #[lean_obj::lean_export("StateT.monadControl._redArg._lam_0", erased = [1])]
 pub fn monad_control_lam_0(s: Obj, x: Obj) -> Obj {
-    app1(&x, s)
+    app1(x, s)
 }
 
 /// `liftM`'s continuation (its `_redArg._lam_1`): `pure (a, s)`.
@@ -300,8 +295,8 @@ pub fn monad_control_lam_1(s: Obj, pure: Obj, a: Obj) -> Obj {
 /// `liftWith`'s continuation after `get` (its `_redArg._lam_2`).
 #[lean_obj::lean_export("StateT.monadControl._redArg._lam_2")]
 pub fn monad_control_lam_2(f: Obj, pure: Obj, bind: Obj, p: Obj) -> Obj {
-    let (s, s2) = unpair(&p);
-    let r = app1(&f, pap(p_control_lam_0(), vec![s]));
+    let (s, s2) = unpair(p);
+    let r = app1(f, pap(p_control_lam_0(), vec![s]));
     app_bind(&bind, r, pap(p_control_lam_1(), vec![s2, pure]))
 }
 
@@ -317,13 +312,15 @@ pub fn monad_control_lam_3(monad: Obj, f: Obj, s: Obj) -> Obj {
 /// `restoreM`'s final `pure a` (its `_redArg._lam_4`).
 #[lean_obj::lean_export("StateT.monadControl._redArg._lam_4")]
 pub fn monad_control_lam_4(a: Obj, pure: Obj, p: Obj) -> Obj {
-    app_pure(&pure, pair(a, proj(&p, 1)))
+    let (_, s) = unpair(p);
+    app_pure(&pure, pair(a, s))
 }
 
 /// `restoreM`'s `set s; pure a` (its `_redArg._lam_5`), over `((a, s), _)`.
 #[lean_obj::lean_export("StateT.monadControl._redArg._lam_5")]
 pub fn monad_control_lam_5(monad: Obj, p: Obj) -> Obj {
-    let (a, s) = unpair(&proj(&p, 0));
+    let (a_s, _) = unpair(p);
+    let (a, s) = unpair(a_s);
     let bind = bind_fn(&monad);
     let pure = pure_fn(&monad);
     let k = pap(p_control_lam_4(), vec![a, pure.clone()]);
@@ -359,9 +356,9 @@ pub fn try_finally(finally: MonadFinally<Obj>, monad: Monad<Obj>) -> MonadFinall
 /// `tryFinally'`'s final `pure ((a, b), s'')` (its `_redArg._lam_0`).
 #[lean_obj::lean_export("StateT.tryFinally._redArg._lam_0")]
 pub fn try_finally_lam_0(pure: Obj, p: Obj) -> Obj {
-    let (a_s, b_s) = unpair(&p);
-    let a = proj(&a_s, 0);
-    let (b, s) = unpair(&b_s);
+    let (a_s, b_s) = unpair(p);
+    let (a, _) = unpair(a_s);
+    let (b, s) = unpair(b_s);
     app_pure(&pure, pair(pair(a, b), s))
 }
 
@@ -370,10 +367,12 @@ pub fn try_finally_lam_0(pure: Obj, p: Obj) -> Obj {
 #[lean_obj::lean_export("StateT.tryFinally._redArg._lam_1")]
 pub fn try_finally_lam_1(h: Obj, s: Obj, r: Obj) -> Obj {
     match r.ctor() {
-        None => app2(&h, Obj::boxed(0), s),
+        None => app2(h, Obj::boxed(0), s),
         Some(c) => {
-            let (a, s2) = unpair(c.field(0));
-            app2(&h, some(a), s2)
+            let p = c.field(0).clone();
+            drop(r);
+            let (a, s2) = unpair(p);
+            app2(h, some(a), s2)
         }
     }
 }
@@ -382,7 +381,7 @@ pub fn try_finally_lam_1(h: Obj, s: Obj, r: Obj) -> Obj {
 #[lean_obj::lean_export("StateT.tryFinally._redArg._lam_2", erased = [3, 4])]
 pub fn try_finally_lam_2(finally: Obj, bind: Obj, k: Obj, x: Obj, h: Obj, s: Obj) -> Obj {
     let handler = pap(p_try_finally_lam_1(), vec![h, s.clone()]);
-    let r = Closure::from_obj(finally).apply(vec![erased(), erased(), app1(&x, s), handler]);
+    let r = Closure::from_obj(finally).into_apply(vec![erased(), erased(), app1(x, s), handler]);
     app_bind(&bind, r, k)
 }
 
@@ -403,15 +402,15 @@ pub fn inst_monad_attach_state_t_of_monad(
 /// `fun ⟨⟨a, s'⟩, h⟩ => ⟨⟨a, s, s', h⟩, s'⟩` (its `_redArg._lam_0`; the proofs are erased).
 #[lean_obj::lean_export("instMonadAttachStateTOfMonad._redArg._lam_0")]
 pub fn inst_monad_attach_lam_0(p: Obj) -> Obj {
-    let (a, s) = unpair(&p);
+    let (a, s) = unpair(p);
     pair(a, s)
 }
 
 /// `attach x s` (its `_redArg._lam_1`).
 #[lean_obj::lean_export("instMonadAttachStateTOfMonad._redArg._lam_1", erased = [3])]
 pub fn inst_monad_attach_lam_1(functor: Obj, attach: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
-    let attached = app_e1(&attach, app1(&x, s));
-    Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, attached])
+    let attached = app_e1(&attach, app1(x, s));
+    Closure::from_obj(proj(&functor, 0)).into_apply(vec![erased(), erased(), f, attached])
 }
 
 /// `instance [Monad m] : MonadStateOf σ (StateT σ m) := ⟨StateT.get, StateT.set, StateT.modifyGet⟩`
@@ -445,8 +444,8 @@ fn pure_bind(inst: &Obj) -> (Obj, Obj) {
 /// `mapConst`'s continuation (`_redArg._lam_0`): `pure (a, s)` of the result `(_, s)`.
 #[lean_obj::lean_export("StateT.instMonad._redArg._lam_0")]
 pub fn state_monad_lam_0(a: Obj, pure: Obj, p: Obj) -> Obj {
-    let (_, s) = unpair(&p);
-    ap2(&pure, e(), pair(a, s))
+    let (_, s) = unpair(p);
+    ap2(pure, e(), pair(a, s))
 }
 
 /// `mapConst a x s` (`_redArg._lam_1`): `x s >>= fun (_, s) => pure (a, s)`.
@@ -454,27 +453,27 @@ pub fn state_monad_lam_0(a: Obj, pure: Obj, p: Obj) -> Obj {
 pub fn state_monad_lam_1(inst: Obj, a: Obj, x: Obj, s: Obj) -> Obj {
     let (pure, bind) = pure_bind(&inst);
     let k = super::plumbing::pap(vec![a, pure], 1, |c, mut a| {
-        state_monad_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("p"))
+        state_monad_lam_0(c[0].take(), c[1].take(), a.pop().expect("p"))
     });
-    ap4(&bind, e(), e(), ap1(&x, s), k)
+    ap4(&bind, e(), e(), ap1(x, s), k)
 }
 
 /// `seq`'s inner continuation (`_redArg._lam_2`): `pure (g a, s)` of the result `(a, s)`.
 #[lean_obj::lean_export("StateT.instMonad._redArg._lam_2")]
 pub fn state_monad_lam_2(g: Obj, pure: Obj, q: Obj) -> Obj {
-    let (a, s) = unpair(&q);
-    ap2(&pure, e(), pair(ap1(&g, a), s))
+    let (a, s) = unpair(q);
+    ap2(pure, e(), pair(ap1(g, a), s))
 }
 
 /// `seq`'s outer continuation (`_redArg._lam_3`): `x () s >>= lam_2 g` of the result `(g, s)`.
 #[lean_obj::lean_export("StateT.instMonad._redArg._lam_3")]
 pub fn state_monad_lam_3(app: Obj, x: Obj, bind: Obj, p: Obj) -> Obj {
-    let (g, s) = unpair(&p);
+    let (g, s) = unpair(p);
     let pure = field(&app, 1);
     let k = super::plumbing::pap(vec![g, pure], 1, |c, mut a| {
-        state_monad_lam_2(c[0].clone(), c[1].clone(), a.pop().expect("q"))
+        state_monad_lam_2(c[0].take(), c[1].take(), a.pop().expect("q"))
     });
-    ap4(&bind, e(), e(), ap2(&x, e(), s), k)
+    ap4(&bind, e(), e(), ap2(x, e(), s), k)
 }
 
 /// `seq f x s` (`_redArg._lam_4`): `f s >>= lam_3`.
@@ -482,32 +481,27 @@ pub fn state_monad_lam_3(app: Obj, x: Obj, bind: Obj, p: Obj) -> Obj {
 pub fn state_monad_lam_4(inst: Obj, f: Obj, x: Obj, s: Obj) -> Obj {
     let (app, bind) = (field(&inst, 0), field(&inst, 1));
     let k = super::plumbing::pap(vec![app, x, bind.clone()], 1, |c, mut a| {
-        state_monad_lam_3(
-            c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            a.pop().expect("p"),
-        )
+        state_monad_lam_3(c[0].take(), c[1].take(), c[2].take(), a.pop().expect("p"))
     });
-    ap4(&bind, e(), e(), ap1(&f, s), k)
+    ap4(&bind, e(), e(), ap1(f, s), k)
 }
 
 /// `seqLeft`'s inner continuation (`_redArg._lam_5`): `pure (a, s)` of the result `(_, s)`.
 #[lean_obj::lean_export("StateT.instMonad._redArg._lam_5")]
 pub fn state_monad_lam_5(app: Obj, a: Obj, q: Obj) -> Obj {
-    let (_, s) = unpair(&q);
-    ap2(&field(&app, 1), e(), pair(a, s))
+    let (_, s) = unpair(q);
+    ap2(field(&app, 1), e(), pair(a, s))
 }
 
 /// `seqLeft`'s outer continuation (`_redArg._lam_6`): `y () s >>= lam_5 a` of the result
 /// `(a, s)`.
 #[lean_obj::lean_export("StateT.instMonad._redArg._lam_6")]
 pub fn state_monad_lam_6(app: Obj, y: Obj, bind: Obj, p: Obj) -> Obj {
-    let (a, s) = unpair(&p);
+    let (a, s) = unpair(p);
     let k = super::plumbing::pap(vec![app, a], 1, |c, mut v| {
-        state_monad_lam_5(c[0].clone(), c[1].clone(), v.pop().expect("q"))
+        state_monad_lam_5(c[0].take(), c[1].take(), v.pop().expect("q"))
     });
-    ap4(&bind, e(), e(), ap2(&y, e(), s), k)
+    ap4(&bind, e(), e(), ap2(y, e(), s), k)
 }
 
 /// `seqLeft x y s` (`_redArg._lam_7`): `x s >>= lam_6`.
@@ -515,21 +509,16 @@ pub fn state_monad_lam_6(app: Obj, y: Obj, bind: Obj, p: Obj) -> Obj {
 pub fn state_monad_lam_7(inst: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     let (app, bind) = (field(&inst, 0), field(&inst, 1));
     let k = super::plumbing::pap(vec![app, y, bind.clone()], 1, |c, mut a| {
-        state_monad_lam_6(
-            c[0].clone(),
-            c[1].clone(),
-            c[2].clone(),
-            a.pop().expect("p"),
-        )
+        state_monad_lam_6(c[0].take(), c[1].take(), c[2].take(), a.pop().expect("p"))
     });
-    ap4(&bind, e(), e(), ap1(&x, s), k)
+    ap4(&bind, e(), e(), ap1(x, s), k)
 }
 
 /// `seqRight`'s continuation (`_redArg._lam_8`): `y () s` of the result `(_, s)`.
 #[lean_obj::lean_export("StateT.instMonad._redArg._lam_8")]
 pub fn state_monad_lam_8(y: Obj, p: Obj) -> Obj {
-    let (_, s) = unpair(&p);
-    ap2(&y, e(), s)
+    let (_, s) = unpair(p);
+    ap2(y, e(), s)
 }
 
 /// `seqRight x y s` (`_redArg._lam_9`): `x s >>= lam_8 y`.
@@ -537,24 +526,24 @@ pub fn state_monad_lam_8(y: Obj, p: Obj) -> Obj {
 pub fn state_monad_lam_9(inst: Obj, x: Obj, y: Obj, s: Obj) -> Obj {
     let bind = field(&inst, 1);
     let k = super::plumbing::pap(vec![y], 1, |c, mut a| {
-        state_monad_lam_8(c[0].clone(), a.pop().expect("p"))
+        state_monad_lam_8(c[0].take(), a.pop().expect("p"))
     });
-    ap4(&bind, e(), e(), ap1(&x, s), k)
+    ap4(&bind, e(), e(), ap1(x, s), k)
 }
 
 /// `throw`'s continuation (`StateT.instMonadExceptOf._redArg._lam_0`): `pure (a, s)`.
 #[lean_obj::lean_export("StateT.instMonadExceptOf._redArg._lam_0")]
 pub fn state_except_lam_0(s: Obj, pure: Obj, a: Obj) -> Obj {
-    ap2(&pure, e(), pair(a, s))
+    ap2(pure, e(), pair(a, s))
 }
 
 /// `throw e s` (`_redArg._lam_1`): `StateT.lift (throwThe ε e) s`.
 #[lean_obj::lean_export("StateT.instMonadExceptOf._redArg._lam_1", erased = [2])]
 pub fn state_except_lam_1(exc: Obj, inst: Obj, err: Obj, s: Obj) -> Obj {
     let (pure, bind) = pure_bind(&inst);
-    let thrown = ap2(&field(&exc, 0), e(), err);
+    let thrown = ap2(field(&exc, 0), e(), err);
     let k = super::plumbing::pap(vec![s, pure], 1, |c, mut a| {
-        state_except_lam_0(c[0].clone(), c[1].clone(), a.pop().expect("a"))
+        state_except_lam_0(c[0].take(), c[1].take(), a.pop().expect("a"))
     });
     ap4(&bind, e(), e(), thrown, k)
 }
@@ -562,14 +551,14 @@ pub fn state_except_lam_1(exc: Obj, inst: Obj, err: Obj, s: Obj) -> Obj {
 /// `tryCatch`'s handler (`_redArg._lam_2`): `c e s`.
 #[lean_obj::lean_export("StateT.instMonadExceptOf._redArg._lam_2")]
 pub fn state_except_lam_2(c: Obj, s: Obj, err: Obj) -> Obj {
-    ap2(&c, err, s)
+    ap2(c, err, s)
 }
 
 /// `tryCatch x c s` (`_redArg._lam_3`): `tryCatchThe ε (x s) (fun e => c e s)`.
 #[lean_obj::lean_export("StateT.instMonadExceptOf._redArg._lam_3", erased = [1])]
 pub fn state_except_lam_3(exc: Obj, x: Obj, c: Obj, s: Obj) -> Obj {
     let h = super::plumbing::pap(vec![c, s.clone()], 1, |cs, mut a| {
-        state_except_lam_2(cs[0].clone(), cs[1].clone(), a.pop().expect("e"))
+        state_except_lam_2(cs[0].take(), cs[1].take(), a.pop().expect("e"))
     });
-    ap3(&field(&exc, 1), e(), ap1(&x, s), h)
+    ap3(field(&exc, 1), e(), ap1(x, s), h)
 }

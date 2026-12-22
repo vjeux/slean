@@ -1723,7 +1723,8 @@ pub fn mk_fresh_id(
         let set = MonadNameGenerator::<lean_obj::Obj>::cast_ref(&c[1]).set_n_gen();
         let x = Closure::cast_ref(set).apply1(name_generator_next(ngen).into_obj());
         let then = Closure::from_fn_with(vec![c[0].clone(), r.into_obj()], 1, |c, _| {
-            monad_pure(Monad::cast_ref(&c[0]), c[1].clone())
+            let r = c[1].take();
+            monad_pure(Monad::cast_ref(&c[0]), r)
         });
         monad_bind(Monad::cast_ref(&c[0]), x, then)
     });
@@ -2226,8 +2227,8 @@ pub fn inst_quote_of_coe_htct(
     coe: lean_types::init::coe::CoeHTCT<TSyntax, TSyntax>,
 ) -> lean_types::init::meta::defs::Quote<lean_obj::Obj> {
     let f = Closure::from_fn_with(vec![quote.into_obj(), coe.into_obj()], 1, |c, mut a| {
-        let q = Closure::cast_ref(&c[0]).apply1(a.pop().expect("a"));
-        Closure::cast_ref(&c[1]).apply1(q)
+        let q = Closure::from_obj(c[0].take()).into_apply1(a.pop().expect("a"));
+        Closure::from_obj(c[1].take()).into_apply1(q)
     });
     lean_types::init::meta::defs::Quote::from_obj(f.into_obj())
 }

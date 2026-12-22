@@ -13,19 +13,19 @@ pub(crate) fn field(o: &Obj, i: usize) -> Obj {
         .clone()
 }
 
-/// `f a`.
-pub(crate) fn ap1(f: &Obj, a: Obj) -> Obj {
-    Closure::cast_ref(f).apply1(a)
+/// `f a`, `f` consumed (as below), so that what it alone captures is `f`'s to update in place.
+pub(crate) fn ap1(f: Obj, a: Obj) -> Obj {
+    Closure::from_obj(f).into_apply1(a)
 }
 
 /// `f a b`.
-pub(crate) fn ap2(f: &Obj, a: Obj, b: Obj) -> Obj {
-    Closure::cast_ref(f).apply2(a, b)
+pub(crate) fn ap2(f: Obj, a: Obj, b: Obj) -> Obj {
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `f a b c`.
-pub(crate) fn ap3(f: &Obj, a: Obj, b: Obj, c: Obj) -> Obj {
-    Closure::cast_ref(f).apply3(a, b, c)
+pub(crate) fn ap3(f: Obj, a: Obj, b: Obj, c: Obj) -> Obj {
+    Closure::from_obj(f).into_apply3(a, b, c)
 }
 
 /// `f a b c d`.
@@ -42,7 +42,7 @@ pub(crate) fn e() -> Obj {
 pub(crate) fn pap(
     caps: Vec<Obj>,
     arity: usize,
-    f: impl Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
+    f: impl Fn(&mut [Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
 ) -> Obj {
     Closure::from_fn_with(caps, arity, f).into_obj()
 }

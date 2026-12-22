@@ -823,7 +823,7 @@ pub mod exports {
         let (e, gs) = super::with_collecting_new_goals_from(
             t,
             |t| {
-                k.call(t, Vec::new())
+                k.into_call(t, Vec::new())
                     .map(Expr::from_obj)
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },
@@ -867,7 +867,7 @@ pub mod exports {
         super::eval_apply_like_tactic(
             t,
             |m, g, e| {
-                tac.call(m, vec![g.into_obj(), e.into_obj()])
+                tac.into_call(m, vec![g.into_obj(), e.into_obj()])
                     .map(List::<MVarId>::from_obj)
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },
@@ -886,7 +886,7 @@ pub mod exports {
         let k = Closure::from_obj(k);
         super::run_term_elab(
             t,
-            |term| k.call(term, vec![]).map_err(Exception::from_obj),
+            |term| k.into_call(term, vec![]).map_err(Exception::from_obj),
             may_postpone,
         )
     }
@@ -936,7 +936,7 @@ pub mod exports {
             t,
             &tac_name,
             |t, ty, tag| {
-                x.call(t, vec![ty.into_obj(), tag.into_obj()])
+                x.into_call(t, vec![ty.into_obj(), tag.into_obj()])
                     .map(Expr::from_obj)
                     .map_err(Exception::from_obj)
             },

@@ -1326,10 +1326,10 @@ pub fn perm_forall_telescope_generic(
     let f = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         vec![perm.into_obj(), ty.into_obj()],
         2,
-        |m, caps, args| {
+        |m, caps, mut args| {
             let perm = LArray::<LOption<Nat>>::cast_ref(&caps[0]).clone();
             let ty = lean_types::lean::expr::Expr::cast_ref(&caps[1]).clone();
-            let k = args[1].clone();
+            let k = args[1].take();
             perm_forall_telescope_impl(m, perm, ty, k).map_err(|e| e.into_obj())
         },
     );

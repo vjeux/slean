@@ -236,8 +236,8 @@ fn simple_add_imported_globals(initial: Obj, add_imported_entry: Obj) -> Obj {
     use lean_obj::Value as _;
     use lean_obj::closure::{Closure, est_out};
     Closure::from_fn_with(vec![initial, add_imported_entry], 3, |c, a| {
+        let mut s = c[0].take();
         let add = Closure::cast_ref(&c[1]);
-        let mut s = c[0].clone();
         for m in LArray::<Obj>::cast_ref(&a[0]).iter() {
             for e in LArray::<Obj>::cast_ref(m).iter() {
                 let ec = e.ctor().expect("a ScopedEnvExtension.Entry");

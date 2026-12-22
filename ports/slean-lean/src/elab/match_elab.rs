@@ -114,8 +114,8 @@ pub fn with_pattern_elab_config(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
         .with_err_to_sorry(false)
         .with_in_pattern(true);
     m.with_ctx(&ctx, |m| {
-        Closure::cast_ref(&x)
-            .call(m, Vec::new())
+        Closure::from_obj(x)
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -604,7 +604,7 @@ pub fn with_pattern_vars_loop(
     let idx = i.to_u64().map(|v| v as usize).unwrap_or(usize::MAX);
     let Some(p) = p_vars.get(idx).cloned() else {
         return Closure::from_obj(k)
-            .call(m, vec![decls.into_obj()])
+            .into_call(m, vec![decls.into_obj()])
             .map_err(Exception::from_obj);
     };
     let ty = crate::meta::meta_basic::exports::mk_fresh_type_mvar(
@@ -888,7 +888,7 @@ pub fn with_mvar(
 ) -> Result<Obj> {
     with_mvar_core(m, mvar_id, |m| {
         Closure::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -1494,7 +1494,7 @@ pub fn main(
                     pats.push(to_pattern(m.inner_mut(), p.clone())?);
                 }
                 Closure::from_obj(k.clone())
-                    .call(
+                    .into_call(
                         m,
                         vec![
                             LArray::from_vec(local_decls).into_obj(),
@@ -1587,7 +1587,7 @@ pub fn unpack_go(
         pattern_vars,
         &mut |m, pattern_vars, patterns, match_type| {
             Closure::from_obj(k.clone())
-                .call(
+                .into_call(
                     m,
                     vec![
                         pattern_vars.into_obj(),
@@ -1682,7 +1682,7 @@ pub fn with_to_clear(
 ) -> Result<Obj> {
     let run_k = |m: &mut TermM<'_>| {
         Closure::from_obj(k.clone())
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     };
     if to_clear.is_empty() {
@@ -1773,7 +1773,7 @@ pub fn with_eqs_go(
     let (p, rest) = match ps.view() {
         ListView::Nil => {
             return Closure::from_obj(k)
-                .call(m, vec![eqs.into_obj()])
+                .into_call(m, vec![eqs.into_obj()])
                 .map_err(Exception::from_obj);
         }
         ListView::Cons { head, tail } => (head.clone(), tail.clone()),
@@ -1781,7 +1781,7 @@ pub fn with_eqs_go(
     let idx = nat_usize_m(&i);
     let Some(discr) = discrs.get(idx).cloned() else {
         return Closure::from_obj(k)
-            .call(m, vec![eqs.into_obj()])
+            .into_call(m, vec![eqs.into_obj()])
             .map_err(Exception::from_obj);
     };
     let next = Nat::from_u64(idx as u64 + 1);
@@ -2366,7 +2366,7 @@ pub fn elab_match_aux(
             matcher_result.clone(),
         )?;
         Closure::from_obj(matcher_result.add_matcher().clone())
-            .call(m.inner_mut(), Vec::new())
+            .into_call(m.inner_mut(), Vec::new())
             .map_err(Exception::from_obj)?;
         let (ctx, xs, body) = telescope_ctx(m.inner_mut(), |mm, k| {
             crate::meta::scoped::exports::forall_bounded_telescope_imp(
@@ -2994,7 +2994,7 @@ pub fn with_elaborated_lhs(
                 LList::from_vec(local_decls.iter().cloned().collect()),
                 LList::from_vec(patterns.iter().cloned().collect()),
             );
-            Closure::from_obj(k.clone()).call(m, vec![alt_lhs.into_obj(), match_type])
+            Closure::from_obj(k.clone()).into_call(m, vec![alt_lhs.into_obj(), match_type])
         },
     );
     let r = with_dep_elim_patterns(m, pattern_var_decls, patterns, match_type, kk.into_obj())?;
@@ -4642,7 +4642,7 @@ fn with_existing_local_decls_t(
         .with_existing_local_decls(&ds, |mm| Ok(mm.ctx().clone()))?;
     tem::with_meta_ctx(m, &ctx, |m| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, vec![])
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)
     })
 }

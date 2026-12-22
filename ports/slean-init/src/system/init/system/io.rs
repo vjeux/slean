@@ -123,9 +123,9 @@ pub fn of_handle(h: Obj) -> Stream {
     let flush = Closure::from_fn_with(vec![h.clone()], 1, move |caps, _| {
         unit(lean_types::externs::init::system::io::flush(&caps[0]))
     });
-    let read = Closure::from_fn_with(vec![h.clone()], 2, move |caps, args| {
+    let read = Closure::from_fn_with(vec![h.clone()], 2, move |caps, mut args| {
         // a `USize` arrives boxed in a closure application (`lean_box_usize`)
-        let n = usize::from_boxed(args[0].clone());
+        let n = usize::from_boxed(args[0].take());
         est_out(
             lean_types::externs::init::system::io::handle_read(&caps[0], n)
                 .map(Value::into_obj)
@@ -294,15 +294,15 @@ fn to_except(r: Obj) -> Obj {
 /// `fun w => act.toBaseIO w`: `act` run, its result as an `Except` (a `BaseIO` closure).
 fn to_base_io_closure(act: Obj) -> Closure {
     Closure::from_fn_with(vec![act], 1, |caps, _| {
-        to_except(Closure::cast_ref(&caps[0]).apply1(Obj::boxed(0)))
+        to_except(Closure::from_obj(caps[0].take()).into_apply1(Obj::boxed(0)))
     })
 }
 
 /// `fun a w => (f a).toBaseIO w` (a `BaseIO` closure).
 fn map_to_base_io_closure(f: Obj) -> Closure {
-    Closure::from_fn_with(vec![f], 2, |caps, args| {
-        let a = args[0].clone();
-        to_except(Closure::cast_ref(&caps[0]).apply2(a, Obj::boxed(0)))
+    Closure::from_fn_with(vec![f], 2, |caps, mut args| {
+        let a = args.remove(0);
+        to_except(Closure::from_obj(caps[0].take()).into_apply2(a, Obj::boxed(0)))
     })
 }
 
@@ -327,9 +327,9 @@ pub fn eio_map_task(f: Obj, t: Task<Obj>, prio: Nat, sync: bool) -> Task<Except<
 /// e => return Task.pure (.error e)) prio sync`.
 #[lean_obj::lean_export("EIO.bindTask", erased = [0, 1, 2], world, boxed, red_arg(x3, x4, x5, x6, void), red_arg_boxed)]
 pub fn eio_bind_task(t: Task<Obj>, f: Obj, prio: Nat, sync: bool) -> Task<Except<Obj, Obj>> {
-    let k = Closure::from_fn_with(vec![f], 2, |caps, args| {
-        let a = args[0].clone();
-        match decode_est_out(Closure::cast_ref(&caps[0]).apply2(a, Obj::boxed(0))) {
+    let k = Closure::from_fn_with(vec![f], 2, |caps, mut args| {
+        let f = Closure::from_obj(caps[0].take());
+        match decode_est_out(f.into_apply2(args.remove(0), Obj::boxed(0))) {
             Ok(task) => task,
             Err(e) => Task::pure(Except::<Obj, Obj>::error(e).into_obj()).into_obj(),
         }
@@ -386,10 +386,11 @@ pub fn wait_any_prime(tasks: List<Task<Obj>>) -> Prod<Obj, List<Task<Obj>>> {
         .iter()
         .enumerate()
         .map(|(i, t)| {
-            let k =
-                Closure::from_fn_with(vec![Nat::from_u64(i as u64).into_obj()], 2, |caps, args| {
-                    Prod::<Obj, Obj>::new(caps[0].clone(), args[0].clone()).into_obj()
-                });
+            let k = Closure::from_fn_with(
+                vec![Nat::from_u64(i as u64).into_obj()],
+                2,
+                |caps, mut args| Prod::<Obj, Obj>::new(caps[0].take(), args[0].take()).into_obj(),
+            );
             lean_types::externs::init::system::io::base_io_map_task(
                 k.into_obj(),
                 t.clone(),
@@ -731,7 +732,7 @@ pub fn walk_dir(p: FilePath, enter: Obj) -> IoResult<LArray<FilePath>> {
 /// `unsafeIO fn` (`unsafeEIO fn`): the action run now, its result as an `Except`.
 #[lean_obj::lean_export("unsafeIO", erased = [0], red_arg(x1))]
 pub fn unsafe_io(f: Obj) -> Except<Error, Obj> {
-    match decode_est_out(Closure::cast_ref(&f).apply1(Obj::boxed(0))) {
+    match decode_est_out(Closure::from_obj(f).into_apply1(Obj::boxed(0))) {
         Ok(a) => Except::ok(a),
         Err(e) => Except::error(Error::from_obj(e)),
     }
@@ -777,51 +778,52 @@ pub fn inst_monad_eio() -> lean_types::init::prelude::Monad<Obj> {
     INST_MONAD_EIO.get().clone()
 }
 
-/// Runs an EIO action.
-fn run_eio(x: &Obj) -> Result<Obj, Obj> {
-    decode_est_out(Closure::cast_ref(x).apply1(Obj::boxed(0)))
+/// Runs an EIO action, which is given up, as compiled code gives it up: what it alone holds is its own
+/// to update in place (spec 002 FR34).
+fn run_eio(x: Obj) -> Result<Obj, Obj> {
+    decode_est_out(Closure::from_obj(x).into_apply1(Obj::boxed(0)))
 }
 
-/// Runs an EIO action of the unit argument (`Seq`'s second argument).
-fn run_eio_thunk(x: &Obj) -> Result<Obj, Obj> {
-    decode_est_out(Closure::cast_ref(x).apply2(Obj::boxed(0), Obj::boxed(0)))
+/// Runs an EIO action of the unit argument (`Seq`'s second argument), as [`run_eio`].
+fn run_eio_thunk(x: Obj) -> Result<Obj, Obj> {
+    decode_est_out(Closure::from_obj(x).into_apply2(Obj::boxed(0), Obj::boxed(0)))
 }
 
 /// `instMonadEIO`'s `map` (`instMonadEIO._aux_1`).
 #[lean_obj::lean_export("instMonadEIO._aux_1", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_map(f: Obj, x: Obj) -> Result<Obj, Obj> {
-    let a = run_eio(&x)?;
-    Ok(Closure::cast_ref(&f).apply1(a))
+    let a = run_eio(x)?;
+    Ok(Closure::from_obj(f).into_apply1(a))
 }
 
 /// `instMonadEIO`'s `mapConst` (`instMonadEIO._aux_3`).
 #[lean_obj::lean_export("instMonadEIO._aux_3", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_map_const(b: Obj, x: Obj) -> Result<Obj, Obj> {
-    run_eio(&x)?;
+    run_eio(x)?;
     Ok(b)
 }
 
 /// `instMonadEIO`'s `seq` (`instMonadEIO._aux_7`).
 #[lean_obj::lean_export("instMonadEIO._aux_7", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_seq(mf: Obj, mx: Obj) -> Result<Obj, Obj> {
-    let f = run_eio(&mf)?;
-    let a = run_eio_thunk(&mx)?;
-    Ok(Closure::cast_ref(&f).apply1(a))
+    let f = run_eio(mf)?;
+    let a = run_eio_thunk(mx)?;
+    Ok(Closure::from_obj(f).into_apply1(a))
 }
 
 /// `instMonadEIO`'s `seqLeft` (`instMonadEIO._aux_9`).
 #[lean_obj::lean_export("instMonadEIO._aux_9", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_seq_left(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
-    let a = run_eio(&ma)?;
-    run_eio_thunk(&mb)?;
+    let a = run_eio(ma)?;
+    run_eio_thunk(mb)?;
     Ok(a)
 }
 
 /// `instMonadEIO`'s `seqRight` (`instMonadEIO._aux_11`).
 #[lean_obj::lean_export("instMonadEIO._aux_11", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_seq_right(ma: Obj, mb: Obj) -> Result<Obj, Obj> {
-    run_eio(&ma)?;
-    run_eio_thunk(&mb)
+    run_eio(ma)?;
+    run_eio_thunk(mb)
 }
 
 /// `instMonadEIO`'s `pure` (`instMonadEIO._aux_5`): `fun a => EStateM.pure a`.
@@ -834,77 +836,79 @@ pub fn inst_monad_eio_pure(a: Obj) -> Result<Obj, Obj> {
 /// stops there.
 #[lean_obj::lean_export("instMonadEIO._aux_13", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, void), red_arg_boxed)]
 pub fn inst_monad_eio_bind(x: Obj, f: Obj) -> Result<Obj, Obj> {
-    let a = run_eio(&x)?;
-    decode_est_out(Closure::cast_ref(&f).apply2(a, Obj::boxed(0)))
+    let a = run_eio(x)?;
+    decode_est_out(Closure::from_obj(f).into_apply2(a, Obj::boxed(0)))
 }
 
-/// Runs a BaseIO action: its value comes back as it is (`BaseIO` has no error to carry).
-fn run_base_io(x: &Obj) -> Obj {
-    Closure::cast_ref(x).apply1(Obj::boxed(0))
+/// Runs a BaseIO action, which is given up ([`run_eio`]): its value comes back as it is (`BaseIO` has
+/// no error to carry).
+fn run_base_io(x: Obj) -> Obj {
+    Closure::from_obj(x).into_apply1(Obj::boxed(0))
 }
 
 /// Runs a BaseIO action of the unit argument (`Seq`'s second argument, `fun _ => mx`).
-fn run_base_io_thunk(x: &Obj) -> Obj {
-    Closure::cast_ref(x).apply2(Obj::boxed(0), Obj::boxed(0))
+fn run_base_io_thunk(x: Obj) -> Obj {
+    Closure::from_obj(x).into_apply2(Obj::boxed(0), Obj::boxed(0))
 }
 
 /// `instMonadBaseIO`'s `map` (`instMonadBaseIO._aux_1`): `f` on `x`'s value.
 #[lean_obj::lean_export("instMonadBaseIO._aux_1", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_map(f: Obj, x: Obj) -> Obj {
-    let a = run_base_io(&x);
-    Closure::cast_ref(&f).apply1(a)
+    let a = run_base_io(x);
+    Closure::from_obj(f).into_apply1(a)
 }
 
 /// `instMonadBaseIO`'s `mapConst` (`instMonadBaseIO._aux_3`): runs `x`, then `b`.
 #[lean_obj::lean_export("instMonadBaseIO._aux_3", erased = [0, 1], world, boxed, red_arg(x2 borrowed, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_map_const(b: &Obj, x: Obj) -> Obj {
-    drop(run_base_io(&x));
+    drop(run_base_io(x));
     b.clone()
 }
 
 /// `instMonadBaseIO`'s `seq` (`instMonadBaseIO._aux_7`): `mf`'s function on `mx ()`'s value.
 #[lean_obj::lean_export("instMonadBaseIO._aux_7", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_seq(mf: Obj, mx: Obj) -> Obj {
-    let f = run_base_io(&mf);
-    let a = run_base_io_thunk(&mx);
-    Closure::cast_ref(&f).apply1(a)
+    let f = run_base_io(mf);
+    let a = run_base_io_thunk(mx);
+    Closure::from_obj(f).into_apply1(a)
 }
 
 /// `instMonadBaseIO`'s `seqLeft` (`instMonadBaseIO._aux_9`): `ma`'s value, after `mb ()`.
 #[lean_obj::lean_export("instMonadBaseIO._aux_9", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_seq_left(ma: Obj, mb: Obj) -> Obj {
-    let a = run_base_io(&ma);
-    drop(run_base_io_thunk(&mb));
+    let a = run_base_io(ma);
+    drop(run_base_io_thunk(mb));
     a
 }
 
 /// `instMonadBaseIO`'s `seqRight` (`instMonadBaseIO._aux_11`): `mb ()`'s value, after `ma`.
 #[lean_obj::lean_export("instMonadBaseIO._aux_11", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_seq_right(ma: Obj, mb: Obj) -> Obj {
-    drop(run_base_io(&ma));
-    run_base_io_thunk(&mb)
+    drop(run_base_io(ma));
+    run_base_io_thunk(mb)
 }
 
 /// `instMonadBaseIO`'s `bind` (`instMonadBaseIO._aux_13`): runs `x`, then `f` on its value.
 #[lean_obj::lean_export("instMonadBaseIO._aux_13", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_base_io_bind(x: Obj, f: Obj) -> Obj {
-    let a = run_base_io(&x);
-    Closure::cast_ref(&f).apply2(a, Obj::boxed(0))
+    let a = run_base_io(x);
+    Closure::from_obj(f).into_apply2(a, Obj::boxed(0))
 }
 
 /// `instMonadAttachBaseIO`'s `attach` (`instMonadAttachBaseIO._aux_3`): `x`'s value (its proof
 /// erased).
 #[lean_obj::lean_export("instMonadAttachBaseIO._aux_3", erased = [0], world, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn inst_monad_attach_base_io_attach(x: Obj) -> lean_types::init::prelude::Subtype<Obj, Obj> {
-    Value::from_obj(run_base_io(&x))
+    Value::from_obj(run_base_io(x))
 }
 
 /// `instMonadFinallyBaseIO`'s `tryFinally'` (`instMonadFinallyBaseIO._aux_1`): `x`'s value `a`,
 /// then `f (some a)`'s, as the pair `(a, b)` (`BaseIO` cannot fail, so `f` always sees `some`).
 #[lean_obj::lean_export("instMonadFinallyBaseIO._aux_1", erased = [0, 1], world, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_finally_base_io_try_finally(x: Obj, f: Obj) -> Prod<Obj, Obj> {
-    let a = run_base_io(&x);
-    let b = Closure::cast_ref(&f).apply2(Option::<Obj>::some(a.clone()).into_obj(), Obj::boxed(0));
+    let a = run_base_io(x);
+    let b =
+        Closure::from_obj(f).into_apply2(Option::<Obj>::some(a.clone()).into_obj(), Obj::boxed(0));
     Prod::new(a, b)
 }
 
@@ -939,13 +943,13 @@ pub fn eprintln_aux(s: LString) -> IoResult<()> {
 /// it has no error to carry).
 #[lean_obj::lean_export("BaseIO.toIO", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn base_io_to_io(act: Obj) -> IoResult<Obj> {
-    Ok(run_base_io(&act))
+    Ok(run_base_io(act))
 }
 
 /// `EIO.toBaseIO act`: `act` run, its result or error as an `Except`.
 #[lean_obj::lean_export("EIO.toBaseIO", erased = [0, 1], world, boxed, red_arg(x2, void), red_arg_boxed)]
 pub fn eio_to_base_io(act: Obj) -> Except<Obj, Obj> {
-    match run_eio(&act) {
+    match run_eio(act) {
         Ok(a) => Except::ok(a),
         Err(e) => Except::error(e),
     }
@@ -977,9 +981,9 @@ pub fn inst_monad_except_of_eio_throw(e: Obj) -> Result<Obj, Obj> {
 /// error `handler` run on it.
 #[lean_obj::lean_export("instMonadExceptOfEIO._aux_3", erased = [0, 1], io, boxed, red_arg(x2, x3, void), red_arg_boxed)]
 pub fn inst_monad_except_of_eio_try_catch(body: Obj, handler: Obj) -> Result<Obj, Obj> {
-    match run_eio(&body) {
+    match run_eio(body) {
         Ok(a) => Ok(a),
-        Err(e) => decode_est_out(Closure::from_obj(handler).apply2(e, Obj::boxed(0))),
+        Err(e) => decode_est_out(Closure::from_obj(handler).into_apply2(e, Obj::boxed(0))),
     }
 }
 
@@ -1044,14 +1048,14 @@ pub fn inst_min_task_state_lam(x: u8, y: u8) -> u8 {
 /// `IO.instMonadLiftSTRealWorldBaseIO`'s `monadLift mx` (`_lam_0`): `mx` run on the world.
 #[lean_obj::lean_export("IO.instMonadLiftSTRealWorldBaseIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_st_real_world_base_io_lam(mx: Obj) -> Obj {
-    Closure::cast_ref(&mx).apply1(Obj::boxed(0))
+    Closure::from_obj(mx).into_apply1(Obj::boxed(0))
 }
 
 /// `instance : MonadLift BaseIO (EIO ε) := ⟨BaseIO.toEIO⟩` (`_redArg._lam_0`): the action's value,
 /// as a successful result.
 #[lean_obj::lean_export("instMonadLiftBaseIOEIO._redArg._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_base_io_eio_lam(x: Obj) -> Obj {
-    Obj::new_ctor(0, [Closure::cast_ref(&x).apply1(Obj::boxed(0))], 0).finish()
+    Obj::new_ctor(0, [Closure::from_obj(x).into_apply1(Obj::boxed(0))], 0).finish()
 }
 
 #[cfg(test)]

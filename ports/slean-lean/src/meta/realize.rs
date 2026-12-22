@@ -140,9 +140,9 @@ pub(super) fn io_error_exception(
 }
 
 /// Runs the Lean action `k : MetaM α`.
-fn run_action(m: &mut MetaM<'_>, k: &Obj) -> MetaResult<Obj> {
-    Closure::cast_ref(k)
-        .call(m, Vec::new())
+fn run_action(m: &mut MetaM<'_>, k: Obj) -> MetaResult<Obj> {
+    Closure::from_obj(k)
+        .into_call(m, Vec::new())
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -247,7 +247,7 @@ pub fn realize_value(
     use lean_types::lean::meta::basic::RealizeValueResultApi as _;
     let env = m.env();
     if !crate::env::environment::are_realizations_enabled_for_const(&env, &for_const) {
-        return run_action(m, &realize);
+        return run_action(m, realize);
     }
     let core_ctx = realization_core_context(m);
     // `.mk <$> realize`: the realization's value as a `Dynamic` (run on the realizing thread, so
@@ -256,7 +256,7 @@ pub fn realize_value(
         vec![realize, inst_type_name_val.clone().into_obj()],
         0,
         |m, caps, _| {
-            let b = Closure::cast_ref(&caps[0]).call(m, Vec::new())?;
+            let b = Closure::from_obj(caps[0].take()).into_call(m, Vec::new())?;
             let inst = lean_types::init::dynamic::TypeName::<Obj>::cast_ref(&caps[1]).clone();
             Ok(slean_init::system::init::dynamic::mk_impl(inst, b))
         },
@@ -559,7 +559,7 @@ fn add_trace_as_messages(m: &mut MetaM<'_>) -> MetaResult<()> {
             .clone(),
     );
     Closure::from_obj(act)
-        .call(m.inner_mut(), vec![])
+        .into_call(m.inner_mut(), vec![])
         .map(drop)
         .map_err(Value::from_obj)
 }
@@ -577,7 +577,7 @@ fn run_realization(
         0,
         |core, caps, _| {
             let inner = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-                vec![caps[0].clone()],
+                vec![caps[0].take()],
                 0,
                 |core, caps, _| {
                     let mctx =
@@ -589,7 +589,7 @@ fn run_realization(
                         .clone();
                     crate::meta::basic_misc::exports::meta_m_run_prime(
                         core,
-                        caps[0].clone(),
+                        caps[0].take(),
                         mctx,
                         mst,
                     )
@@ -642,11 +642,11 @@ pub mod exports {
 
     /// `realizeValue.realizeAndReport`'s MetaM body: `realize` with isolated streams, caught,
     /// outside the exported view, then `addTraceAsMessages`; the output and the caught result.
-    fn realize_value_act(m: &mut MetaM<'_>, realize: &Obj, isolate: bool) -> MetaResult<Obj> {
+    fn realize_value_act(m: &mut MetaM<'_>, realize: Obj, isolate: bool) -> MetaResult<Obj> {
         let (out, r) = super::with_isolated_streams(m, isolate, |m| {
             let r = crate::meta::imports::without_exporting(m, |m| {
-                Closure::cast_ref(realize)
-                    .call(m, vec![])
+                Closure::from_obj(realize)
+                    .into_call(m, vec![])
                     .map_err(Value::from_obj)
             });
             Ok(observing(r))
@@ -676,7 +676,8 @@ pub mod exports {
             vec![realize, Obj::boxed(isolate as usize)],
             0,
             |m, caps, _| {
-                realize_value_act(m, &caps[0], caps[1].unbox() == Some(1)).map_err(Value::into_obj)
+                realize_value_act(m, caps[0].take(), caps[1].unbox() == Some(1))
+                    .map_err(Value::into_obj)
             },
         );
         let (res, st) = super::run_realization(act.into_obj(), &ctx, env.clone());
@@ -751,7 +752,7 @@ pub mod exports {
     fn realize_const_act(
         m: &mut MetaM<'_>,
         const_name: &Name,
-        realize: &Obj,
+        realize: Obj,
         env0: &lean_types::lean::environment::LeanEnvironment,
         isolate: bool,
     ) -> MetaResult<Obj> {
@@ -767,8 +768,8 @@ pub mod exports {
                     // `withoutExporting (when := isPrivateName constName)`.
                     let exporting = if private { false } else { m_is_exporting(m) };
                     crate::meta::imports::with_exporting(m, exporting, |m| {
-                        Closure::cast_ref(realize)
-                            .call(m, vec![])
+                        Closure::from_obj(realize)
+                            .into_call(m, vec![])
                             .map_err(Value::from_obj)
                     })
                 })?;
@@ -825,10 +826,11 @@ pub mod exports {
             ],
             0,
             |m, caps, _| {
+                let realize = caps[1].take();
                 realize_const_act(
                     m,
                     Name::cast_ref(&caps[0]),
-                    &caps[1],
+                    realize,
                     lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[2]),
                     caps[3].unbox() == Some(1),
                 )

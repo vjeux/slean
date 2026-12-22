@@ -327,7 +327,7 @@ pub fn list_map_tr_loop_usize_repr_spec(xs: Obj, acc: Obj) -> Obj {
 /// `instReprTupleOfRepr`'s `reprTuple a xs` (`_redArg._lam_0`): `repr a :: xs`.
 #[lean_obj::lean_export("instReprTupleOfRepr._redArg._lam_0")]
 pub fn inst_repr_tuple_of_repr_lam(inst: Obj, a: Obj, xs: Obj) -> Obj {
-    let r = Closure::cast_ref(&inst).apply2(a, Nat::small(0).into_obj());
+    let r = Closure::from_obj(inst).into_apply2(a, Nat::small(0).into_obj());
     Obj::new_ctor(1, [r, xs], 0).finish()
 }
 

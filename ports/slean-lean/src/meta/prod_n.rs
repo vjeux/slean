@@ -299,7 +299,8 @@ pub fn gen_mk_closure(
             .cloned()
             .unwrap_or_else(|| lean_obj::Obj::boxed(0));
         acc = f
-            .call(m, vec![x, acc])
+            .clone()
+            .into_call(m, vec![x, acc])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
     }
     Ok(acc)

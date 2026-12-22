@@ -758,8 +758,8 @@ pub fn set_ctor_layout_fill_cache(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<Ct
     let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         vec![name.into_obj(), cidx.into_obj()],
         2,
-        move |meta, caps, a| {
-            let params = LArray::<Expr>::from_obj(a[0].clone());
+        move |meta, caps, mut a| {
+            let params = LArray::<Expr>::from_obj(a[0].take());
             let (name, cidx) = (Name::cast_ref(&caps[0]), Nat::cast_ref(&caps[1]));
             fill_cache_layout(meta, name, cidx, &params, num_params, num_fields)
                 .map(Value::into_obj)

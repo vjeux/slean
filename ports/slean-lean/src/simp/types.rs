@@ -885,8 +885,8 @@ pub fn simp_m_run(
     lean_types::lean::meta::tactic::simp::types::State,
 )> {
     simp_m_run_with(m, ctx, s, methods, |sm| {
-        lean_obj::closure::Closure::cast_ref(&k)
-            .call(sm, vec![])
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(sm, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

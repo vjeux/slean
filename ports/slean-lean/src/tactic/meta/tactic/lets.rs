@@ -816,7 +816,7 @@ pub fn extract_lets_imp(
                 names.into_obj(),
             ];
             Closure::from_obj(k)
-                .call(m, args)
+                .into_call(m, args)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         },
     )

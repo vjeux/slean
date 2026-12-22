@@ -185,7 +185,7 @@ pub mod entries {
     )]
     pub fn modify_subst_lam(s: &mut LcnfSimpM<'_>, f: lean_obj::Obj) -> Res<lean_obj::Obj> {
         s.state().update(|st| {
-            let v = lean_obj::closure::Closure::cast_ref(&f).apply1(st.subst().clone());
+            let v = lean_obj::closure::Closure::from_obj(f).into_apply1(st.subst().clone());
             st.with_subst(v)
         });
         Ok(lean_obj::Obj::boxed(0))

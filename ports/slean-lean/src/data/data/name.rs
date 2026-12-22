@@ -284,7 +284,7 @@ pub fn any_s(n: Name, f: Obj) -> bool {
     loop {
         match cur.view() {
             NameView::Str { pre, str } => {
-                if f.apply1(str.clone().into_obj()).unbox() == Some(1) {
+                if f.clone().into_apply1(str.clone().into_obj()).unbox() == Some(1) {
                     return true;
                 }
                 cur = pre;

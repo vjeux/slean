@@ -174,7 +174,9 @@ pub fn elab_with_reassignments(
         m,
         let_or_reassign,
         vars,
-        std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?))),
+        std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
+            Ok(Expr::from_obj(dm::run(m, k.clone(), vec![])?))
+        }),
     )
 }
 
@@ -288,7 +290,7 @@ pub fn elab_do_let_or_reassign(
         });
         return Ok(Expr::from_obj(
             crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, inner, decl_new, |m| {
-                crate::elab_decl::dm::run(m, k.as_obj(), vec![])
+                crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
             })?,
         ));
     }
@@ -436,7 +438,7 @@ pub fn elab_do_let_or_reassign(
                     .into_obj())
                 });
                 crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, r, term, |m| {
-                    crate::elab_decl::dm::run(m, k.as_obj(), vec![])
+                    crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
                 })
             },
             &Syntax::missing(),

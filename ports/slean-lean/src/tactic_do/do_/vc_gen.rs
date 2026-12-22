@@ -442,7 +442,7 @@ fn run_alt_ctx(
 ) -> MetaResult<Expr> {
     match alt_ctx {
         AltCtx::Default => <Closure as Value>::from_obj(do_goal)
-            .call(v, vec![])
+            .into_call(v, vec![])
             .map(Expr::from_obj)
             .map_err(Exception::from_obj),
         AltCtx::JoinPoint {
@@ -469,7 +469,7 @@ fn run_alt_ctx(
             ))
         }
         AltCtx::Lean(f) => <Closure as Value>::from_obj(f.clone())
-            .call(
+            .into_call(
                 v,
                 vec![
                     Value::into_obj(Nat::small(idx)),
@@ -552,7 +552,7 @@ pub fn on_split(
         .map_err(Value::into_obj)
     })
     .into_obj();
-    split_with_vcgen(v, info, &goal_expr, &on_alt, true)
+    split_with_vcgen(v, info, &goal_expr, on_alt, true)
 }
 
 /// `info.splitWith resTy onAlt useSplitter` at `VCGenM` (the specialization at `genVCs.onSplit`):
@@ -562,7 +562,7 @@ pub(crate) fn split_with_vcgen(
     v: &mut DoVCGenM<'_>,
     info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
     res_ty: &Expr,
-    on_alt: &lean_obj::Obj,
+    on_alt: lean_obj::Obj,
     use_splitter: bool,
 ) -> MetaResult<Expr> {
     use lean_obj::monad::MonadHandle as _;
@@ -574,7 +574,7 @@ pub(crate) fn split_with_vcgen(
         res_ty,
         &|m, name, ty, idx, fvars| {
             lean_obj::monad::Layer::with_state_ref(&ctx, &st, m.reborrow(), |v| {
-                lean_obj::closure::Closure::cast_ref(on_alt)
+                lean_obj::closure::Closure::cast_ref(&on_alt)
                     .call(
                         v,
                         vec![
@@ -780,7 +780,7 @@ pub fn on_join_point(
                 Ok(Value::into_obj(mk_app_n(h, &xs)))
             })
             .into_obj();
-            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), &on_alt, false)?;
+            let phi = split_with_vcgen(v, info, &Expr::sort(Level::zero()), on_alt, false)?;
             let h_name = calls::mk_fresh_user_name(meta(v), H.get().clone())?;
             let (ctx, h) = meta(v).with_local_decl(h_name, BinderInfo::Default, phi, |m, h| {
                 Ok((m.ctx().clone(), h))

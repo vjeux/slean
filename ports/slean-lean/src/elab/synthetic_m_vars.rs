@@ -104,9 +104,9 @@ fn synthesize_after(postpone: u8) -> impl FnOnce(&mut TermM<'_>) -> TermResult<(
     }
 }
 
-fn run(m: &mut TermM<'_>, k: &Obj) -> TermResult<Obj> {
-    Closure::cast_ref(k)
-        .call(m, Vec::new())
+fn run(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
+    Closure::from_obj(k)
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -118,7 +118,7 @@ pub fn with_synthesize_imp(
     k: Obj,
     postpone: PostponeBehavior,
 ) -> TermResult<Obj> {
-    with_pending_saved(m, |m| run(m, &k), synthesize_after(postpone as u8))
+    with_pending_saved(m, |m| run(m, k), synthesize_after(postpone as u8))
 }
 
 /// `withSynthesizeLightImp k`: as `withSynthesizeImp k .yes`, without `synthesizeUsingDefault`.
@@ -126,7 +126,7 @@ pub fn with_synthesize_imp(
 pub fn with_synthesize_light_imp(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
     with_pending_saved(
         m,
-        |m| run(m, &k),
+        |m| run(m, k),
         |m| {
             crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
                 m,
@@ -350,8 +350,8 @@ pub(crate) mod typed {
         use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
         use lean_types::lean::language::basic::{SnapshotBundleApi as _, SyntaxGuardedApi as _};
         let run = |t: &mut lean_types::monad::TacticM<'_>| {
-            Closure::cast_ref(&act)
-                .call(t, vec![])
+            Closure::from_obj(act)
+                .into_call(t, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         };
         let ctx = t.inner().ctx().clone();
@@ -393,8 +393,8 @@ pub(crate) mod typed {
     pub(super) fn with_exporting(m: &mut TermM<'_>, x: Obj, is_exporting: bool) -> TermResult<Obj> {
         use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
         let run = |m: &mut TermM<'_>| {
-            Closure::cast_ref(&x)
-                .call(m, vec![])
+            Closure::from_obj(x)
+                .into_call(m, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         };
         let env = lean_env(m);
@@ -1435,8 +1435,8 @@ pub fn report_stuck_synthetic_mvar(
             );
             crate::elab::term::term_elab_m::with_mvar_context(m, &mvar_id.clone(), move |m| {
                 if let Some(mk) = mk.get().cloned() {
-                    let msg = Closure::cast_ref(&mk)
-                        .call(
+                    let msg = Closure::from_obj(mk)
+                        .into_call(
                             m.inner_mut(),
                             vec![
                                 mvar_id.clone().into_obj(),
@@ -1885,8 +1885,8 @@ pub fn maybe_without_recovery(
     x: Obj,
 ) -> TermResult<Obj> {
     maybe_without_recovery_r(t, kind, |t| {
-        Closure::cast_ref(&x)
-            .call(t, Vec::new())
+        Closure::from_obj(x)
+            .into_call(t, Vec::new())
             .map_err(Exception::from_obj)
     })
 }

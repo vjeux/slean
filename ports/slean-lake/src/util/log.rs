@@ -876,7 +876,7 @@ pub fn default_log_config() -> Obj {
 /// the log (every entry when it failed: the action failed or logged at `failLv` or above) and
 /// returns its value unless it failed.
 pub fn log_io_to_base_io_with(x: Obj, cfg: &Obj) -> std::option::Option<Obj> {
-    let r = lean_obj::closure::Closure::cast_ref(&x).apply(vec![log_empty(), Obj::boxed(0)]);
+    let r = lean_obj::closure::Closure::from_obj(x).into_apply(vec![log_empty(), Obj::boxed(0)]);
     let c = r.ctor().expect("an EResult");
     let a = if c.tag() == 0 {
         Some(c.field(0).clone())

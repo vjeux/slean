@@ -122,7 +122,7 @@ pub fn name_phash_map_find(_alpha: Obj, m: &PMap, k: &Name) -> LOption {
 /// through the safe twin.
 pub fn name_phash_map_alter(_alpha: Obj, m: PMap, k: Name, f: lean_obj::closure::Closure) -> PMap {
     m.alter(k, move |o| {
-        let r = f.apply1(LOption::from_option(o).into_obj());
+        let r = f.into_apply1(LOption::from_option(o).into_obj());
         LOption::from_obj(r).get().cloned()
     })
 }

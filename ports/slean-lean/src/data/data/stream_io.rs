@@ -100,7 +100,7 @@ fn from_json_message(j: &Json) -> Result<Message, LString> {
     let inst = crate::lean_globals::lean::data::json_rpc::INST_FROM_JSON_MESSAGE
         .get()
         .clone();
-    let r = Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj());
+    let r = Closure::from_obj(inst.into_obj()).into_apply1(j.clone().into_obj());
     let r = lean_types::init::prelude::Except::<LString, Message>::from_obj(r);
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -111,7 +111,7 @@ fn to_json_message(m: Message) -> Json {
     let inst = crate::lean_globals::lean::data::json_rpc::INST_TO_JSON_MESSAGE
         .get()
         .clone();
-    Json::from_obj(Closure::from_obj(inst.into_obj()).apply1(m.into_obj()))
+    Json::from_obj(Closure::from_obj(inst.into_obj()).into_apply1(m.into_obj()))
 }
 /// `IO.FS.Stream.readMessage h nBytes`.
 #[lean_obj::lean_export("Lean.IO.FS.Stream.readMessage", io, boxed)]

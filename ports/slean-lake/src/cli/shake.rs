@@ -1897,7 +1897,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         0,
     )
     .finish();
-    let r = lean_obj::closure::Closure::cast_ref(&add_imported).apply(vec![
+    let r = lean_obj::closure::Closure::from_obj(add_imported).into_apply(vec![
         imported.clone(),
         ctx,
         Obj::boxed(0),
@@ -2093,7 +2093,7 @@ pub fn needs_empty() -> Obj {
 #[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.modify", boxed)]
 pub fn needs_modify(needs: Obj, k: &Obj, f: Obj) -> Obj {
     let old = needs_get_port(&needs, k);
-    let new = lean_obj::closure::Closure::cast_ref(&f).apply1(old);
+    let new = lean_obj::closure::Closure::from_obj(f).into_apply1(old);
     needs_set_port(needs, k, new)
 }
 

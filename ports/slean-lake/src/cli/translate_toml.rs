@@ -569,7 +569,7 @@ fn pattern_descr_to_toml(inst: &Obj, p: &Obj) -> Option<Obj> {
         2 => singleton("any", pattern_array_to_toml(inst, c.field(0))),
         _ => {
             let leaf =
-                lean_obj::closure::Closure::from_obj(inst.clone()).apply1(c.field(0).clone());
+                lean_obj::closure::Closure::from_obj(inst.clone()).into_apply1(c.field(0).clone());
             lean_types::Option::<Obj>::from_obj(leaf).get().cloned()
         }
     }

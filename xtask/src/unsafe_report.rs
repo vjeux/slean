@@ -528,6 +528,8 @@ fn check_tier1() -> Result<(), String> {
     errors.extend(crate::catch_check::check(Path::new("."))?);
     // spec 003 FR21: manual Send/Sync implementations are listed, with why each may cross threads.
     errors.extend(crate::send_sync_check::check(Path::new("."))?);
+    // spec 002 FR34: the ports hand on what they own.
+    errors.extend(crate::handed_on::check(Path::new("."))?);
     if errors.is_empty() {
         println!("unsafe-report --check: OK");
         Ok(())

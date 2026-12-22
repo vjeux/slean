@@ -50,7 +50,7 @@ fn mk(items: LArray<Prod<Obj, Obj>>, indices: Indices) -> Obj {
 /// The dictionary's comparison closure, as a Rust order (`Ordering`: 0 `lt`, 1 `eq`, 2 `gt`).
 fn order(cmp: &Obj) -> impl Fn(&Obj, &Obj) -> Ordering + '_ {
     move |a, b| {
-        let r = Closure::from_obj(cmp.clone()).apply2(a.clone(), b.clone());
+        let r = Closure::from_obj(cmp.clone()).into_apply2(a.clone(), b.clone());
         match r.unbox() {
             Some(0) => Ordering::Less,
             Some(1) => Ordering::Equal,
@@ -100,7 +100,8 @@ pub fn beq(
     let f = Closure::from_obj(inst.into_obj());
     xs.len() == ys.len()
         && xs.iter().zip(ys.iter()).all(|(x, y)| {
-            f.apply2(x.clone().into_obj(), y.clone().into_obj())
+            f.clone()
+                .into_apply2(x.clone().into_obj(), y.clone().into_obj())
                 .unbox()
                 .is_some_and(|r| r != 0)
         })
@@ -227,7 +228,7 @@ pub fn alter(cmp: Obj, k: Obj, f: Obj, t: Obj) -> Obj {
     alter_by(
         &order(&cmp),
         k,
-        |v| f.apply1(LOption::from_option(v).into_obj()),
+        |v| f.into_apply1(LOption::from_option(v).into_obj()),
         t,
     )
 }
@@ -277,7 +278,7 @@ pub fn map(_cmp: &Obj, f: Obj, t: Obj) -> Obj {
         .iter()
         .map(|kv| {
             let k = kv.fst().clone();
-            Prod::new(k.clone(), f.apply2(k, kv.snd().clone()))
+            Prod::new(k.clone(), f.clone().into_apply2(k, kv.snd().clone()))
         })
         .collect();
     mk(items, indices)
@@ -320,7 +321,7 @@ pub fn filter_map(cmp: Obj, f: Obj, t: Obj) -> Obj {
 pub fn fold(_cmp: &Obj, f: Obj, init: Obj, t: Obj) -> Obj {
     let f = Closure::from_obj(f);
     parts(&t).0.iter().fold(init, |s, kv| {
-        f.apply3(s, kv.fst().clone(), kv.snd().clone())
+        f.clone().into_apply3(s, kv.fst().clone(), kv.snd().clone())
     })
 }
 
@@ -454,7 +455,7 @@ pub fn fold_m(
             .expect("an Applicative")
             .field(1)
             .clone();
-        return lean_obj::closure::Closure::cast_ref(&pure).apply(vec![Obj::boxed(0), init]);
+        return lean_obj::closure::Closure::from_obj(pure).into_apply(vec![Obj::boxed(0), init]);
     }
     let k = fold_m_lam_0_pap(f).into_obj();
     foldl_m_unsafe_fold(
@@ -475,7 +476,7 @@ pub fn fold_m(
 pub fn fold_m_lam_0(f: Obj, s: Obj, kv: Obj) -> Obj {
     let c = kv.ctor().expect("a pair");
     let (k, v) = (c.field(0).clone(), c.field(1).clone());
-    lean_obj::closure::Closure::cast_ref(&f).apply(vec![s, k, v])
+    lean_obj::closure::Closure::from_obj(f).into_apply(vec![s, k, v])
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

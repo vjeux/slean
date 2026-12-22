@@ -308,7 +308,7 @@ pub fn eval_check(
     pp: impl FnOnce(&mut SymM<'_>, &Goal) -> Res<lean_types::Option<MessageData>>,
 ) -> Res<()> {
     if t.ctx().sym() {
-        match lift_action_core(t, &intros_assert_all(Nat::small(0)))? {
+        match lift_action_core(t, intros_assert_all(Nat::small(0)))? {
             LiftActionCoreResult::Closed => return Ok(()),
             LiftActionCoreResult::Subgoals => {}
         }
@@ -456,12 +456,12 @@ pub fn ematch_thms(
             ),
         );
     }
-    lift_action_core(t, &assert_all_action()).map(drop)
+    lift_action_core(t, assert_all_action()).map(drop)
 }
 
 /// `drainRawFacts`: the pending raw facts asserted; `true` when that closed the goal.
 pub fn drain_raw_facts(t: &mut GrindTacticM<'_>) -> Res<bool> {
-    match lift_action_core(t, &assert_all_action())? {
+    match lift_action_core(t, assert_all_action())? {
         LiftActionCoreResult::Closed => Ok(true),
         LiftActionCoreResult::Subgoals => Ok(false),
     }
@@ -481,7 +481,7 @@ pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
     let split_next = action(|g, goal, kna, kp| {
         crate::grind::split_core::entry_split_next(g, false, true, goal, kna, kp)
     });
-    lift_action_core(t, &split_next).map(drop)
+    lift_action_core(t, split_next).map(drop)
 }
 
 /// `evalFocus`.
@@ -1882,7 +1882,7 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                         0,
                         move |tac, caps, _| {
                             let k = Closure::from_monadic_fn_with::<lean_types::monad::TacticFamily>(
-                                vec![caps[2].clone()],
+                                vec![caps[2].take()],
                                 0,
                                 move |tac, caps, _| {
                                     // `Tactic.withRecover recover (evalTactic seq)`
@@ -1890,14 +1890,14 @@ pub fn eval_nested_tactic(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                                     let mut tac2 = tac.rebind(&ctx);
                                     crate::tactic::elab::tactic::basic::exports::eval_tactic_obj(
                                         &mut tac2,
-                                        Syntax::from_obj(caps[0].clone()),
+                                        Syntax::from_obj(caps[0].take()),
                                     )
                                     .map_err(|e| e.into_obj())
                                 },
                             );
                             let (tk, arr) = (
-                                Syntax::from_obj(caps[0].clone()),
-                                Syntax::from_obj(caps[1].clone()),
+                                Syntax::from_obj(caps[0].take()),
+                                Syntax::from_obj(caps[1].take()),
                             );
                             crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
                                 tac,

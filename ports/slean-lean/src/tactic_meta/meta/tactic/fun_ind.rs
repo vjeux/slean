@@ -3964,7 +3964,7 @@ fn matcher_app_transform_meta(
     use lean_types::lean::meta::r#match::matcher_app::transform::TransformAltFVars;
     fn call(m: &mut MetaM<'_>, f: &Obj, args: Vec<Obj>) -> MetaResult<Obj> {
         Closure::from_obj(f.clone())
-            .call(m, args)
+            .into_call(m, args)
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     let p = |m: &mut MetaM<'_>, e: &Expr| -> MetaResult<Expr> {
@@ -4039,7 +4039,7 @@ fn call_m2(
     args.push(cases.into_obj());
     args.push(ihs.into_obj());
     let r = Closure::from_obj(f.clone())
-        .call(m, args)
+        .into_call(m, args)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let r = Prod::<Obj, Obj>::from_obj(r);
     let inner = Prod::<Obj, Obj>::from_obj(r.fst().clone());

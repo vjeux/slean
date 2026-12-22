@@ -84,18 +84,18 @@ fn is_builtin_solver(id: &Nat) -> bool {
     i < 64 && (BUILTIN_SOLVER_IDS.load(std::sync::atomic::Ordering::Relaxed) & (1u64 << i)) != 0
 }
 
-fn call(g: &mut GoalM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
-    Closure::cast_ref(f)
-        .call(g, args)
+fn call(g: &mut GoalM<'_>, f: Obj, args: Vec<Obj>) -> Res<Obj> {
+    Closure::from_obj(f)
+        .into_call(g, args)
         .map_err(Exception::from_obj)
 }
 
 fn call_ext(g: &mut GoalM<'_>, ext: &SolverExtension<Obj>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
     if is_builtin_solver(ext.id()) {
-        return call(g, f, args);
+        return call(g, f.clone(), args);
     }
     let nested = crate::grind::egraph_store::enter_user_solver(g);
-    let r = call(g, f, args);
+    let r = call(g, f.clone(), args);
     if !nested {
         crate::grind::egraph_store::leave_user_solver(g);
     }
@@ -473,8 +473,8 @@ pub fn entry_mk_action_core_go(
     } else {
         goal
     };
-    let r = Closure::cast_ref(&acc)
-        .call(m, vec![goal.into_obj(), kna, kp])
+    let r = Closure::from_obj(acc)
+        .into_call(m, vec![goal.into_obj(), kna, kp])
         .map_err(Exception::from_obj)?;
     Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
 }
@@ -698,7 +698,7 @@ pub fn default_action_lam(
     kna: Obj,
     _kp: &Obj,
 ) -> Res<Obj> {
-    lean_obj::closure::Closure::cast_ref(&kna)
-        .call(m, vec![goal])
+    lean_obj::closure::Closure::from_obj(kna)
+        .into_call(m, vec![goal])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }

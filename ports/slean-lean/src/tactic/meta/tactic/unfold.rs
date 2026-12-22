@@ -253,8 +253,8 @@ pub fn unfold(
             let p = lean_obj::closure::Closure::from_fn_with(
                 vec![decl_name.clone().into_obj()],
                 1,
-                |caps, args| {
-                    let k = Name::from_obj(args[0].clone());
+                |caps, mut args| {
+                    let k = Name::from_obj(args[0].take());
                     let n = Name::cast_ref(&caps[0]);
                     lean_obj::Obj::boxed(
                         lean_types::externs::init::prelude::name_beq(&k, n) as usize

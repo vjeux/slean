@@ -17,7 +17,7 @@ pub fn purity_with_assert_purity(
     k: Obj,
 ) -> Obj {
     if is == should {
-        return Closure::cast_ref(&k).apply1(erased());
+        return Closure::from_obj(k).into_apply1(erased());
     }
     let name = |p: Purity| match p {
         Purity::Pure => "pure",

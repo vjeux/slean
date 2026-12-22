@@ -47,7 +47,7 @@ pub(super) fn to_expr(c: u32) -> Expr {
         .get()
         .to_expr()
         .clone();
-    Expr::from_obj(Closure::from_obj(inst).apply1(lean_types::Boxed::new(c).into_obj()))
+    Expr::from_obj(Closure::from_obj(inst).into_apply1(lean_types::Boxed::new(c).into_obj()))
 }
 
 /// `toExpr s` through the compiled `ToExpr String`.
@@ -56,7 +56,7 @@ pub(super) fn string_to_expr(s: &str) -> Expr {
         .get()
         .to_expr()
         .clone();
-    Expr::from_obj(Closure::from_obj(inst).apply1(lean_obj::LString::new(s).into_obj()))
+    Expr::from_obj(Closure::from_obj(inst).into_apply1(lean_obj::LString::new(s).into_obj()))
 }
 
 fn to_expr_u32(v: u32) -> Expr {
@@ -64,7 +64,7 @@ fn to_expr_u32(v: u32) -> Expr {
         .get()
         .to_expr()
         .clone();
-    Expr::from_obj(Closure::from_obj(inst).apply1(lean_types::Boxed::new(v).into_obj()))
+    Expr::from_obj(Closure::from_obj(inst).into_apply1(lean_types::Boxed::new(v).into_obj()))
 }
 
 fn is_upper(c: u32) -> bool {

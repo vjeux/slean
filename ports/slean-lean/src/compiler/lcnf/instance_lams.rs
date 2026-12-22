@@ -14,7 +14,7 @@ fn ok(v: Obj) -> Obj {
 /// `app f args` with the world as the last argument.
 fn app(f: &Obj, mut args: Vec<Obj>) -> Obj {
     args.push(Obj::boxed(0));
-    lean_obj::closure::Closure::from_obj(f.clone()).apply(args)
+    lean_obj::closure::Closure::from_obj(f.clone()).into_apply(args)
 }
 
 /// `instMonadFVarSubstMPureFalse`'s `getSubst` (`_lam_0`): the first slot's field 1.

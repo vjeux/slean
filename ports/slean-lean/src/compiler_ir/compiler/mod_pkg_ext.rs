@@ -127,7 +127,7 @@ pub fn register_module_env_extension_red_arg(
 /// `IO` action applied to the world).
 #[lean_obj::lean_export("Lean.registerModuleEnvExtension._redArg._lam_0", world, boxed)]
 pub fn register_module_env_extension_lam_0(mk_initial: Obj, _env: &Obj, _entries: &Obj) -> Obj {
-    lean_obj::closure::Closure::from_obj(mk_initial).apply1(Obj::boxed(0))
+    lean_obj::closure::Closure::from_obj(mk_initial).into_apply1(Obj::boxed(0))
 }
 
 /// `registerModuleEnvExtension`'s `addEntryFn := fun s _ => s`.

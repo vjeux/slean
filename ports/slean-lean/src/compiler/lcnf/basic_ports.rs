@@ -1529,7 +1529,7 @@ pub mod entries {
         let call = |f: &Obj, a: Obj| -> lean_types::Option<Obj> {
             lean_types::Option::from_obj(
                 lean_obj::closure::Closure::from_obj(f.clone())
-                    .apply(vec![a, decl_name.clone().into_obj()]),
+                    .into_apply(vec![a, decl_name.clone().into_obj()]),
             )
         };
         // A lookup of `declName` only: spec 043 FR13, sunk as a read of that key of the imports'

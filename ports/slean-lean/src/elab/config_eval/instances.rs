@@ -74,7 +74,7 @@ pub fn eval_term_with_info<T>(
 fn to_expr<T: Value>(inst: &lean_types::lean::to_expr::ToExpr<T>, v: T) -> Expr {
     use lean_types::lean::to_expr::ToExprApi as _;
     Expr::from_obj(
-        lean_obj::closure::Closure::from_obj(inst.to_expr().clone()).apply1(v.into_obj()),
+        lean_obj::closure::Closure::from_obj(inst.to_expr().clone()).into_apply1(v.into_obj()),
     )
 }
 
@@ -185,7 +185,7 @@ pub fn eval_string_stx(m: &mut TermM<'_>, stx: &Syntax) -> R<(LString, Expr)> {
 /// Calls an evaluator closure `Term → TermElabM (α × Expr)`.
 fn call_ev(m: &mut TermM<'_>, ev: &Obj, stx: Syntax) -> R<(Obj, Expr)> {
     let r = lean_obj::closure::Closure::from_obj(ev.clone())
-        .call(m, vec![stx.into_obj()])
+        .into_call(m, vec![stx.into_obj()])
         .map_err(Exception::from_obj)?;
     let p: Prod<Obj, Expr> = Prod::from_obj(r);
     Ok((p.fst().clone(), p.snd().clone()))
@@ -551,7 +551,7 @@ fn or_else_meta<T>(
 /// Calls an evaluator closure `Expr → MetaM α`.
 fn call_eval(m: &mut MetaM<'_>, ev: &Obj, e: Expr) -> R<Obj> {
     lean_obj::closure::Closure::from_obj(ev.clone())
-        .call(m, vec![e.into_obj()])
+        .into_call(m, vec![e.into_obj()])
         .map_err(Exception::from_obj)
 }
 

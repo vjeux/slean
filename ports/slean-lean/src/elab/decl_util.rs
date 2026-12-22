@@ -100,8 +100,8 @@ pub fn forall_telescope_compatible_aux(
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     if i.is_zero() {
-        return lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![xs.into_obj(), type1.into_obj(), type2.into_obj()])
+        return lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![xs.into_obj(), type1.into_obj(), type2.into_obj()])
             .map_err(Exception::from_obj);
     }
     let i1 = i.sub(&Nat::from_u64(1));

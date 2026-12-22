@@ -45,7 +45,7 @@ fn cmp_nat(a: &Nat, b: &Nat) -> Ordering {
 /// `Lean.Server.Watchdog.parseParams paramType params` (IO).
 pub fn parse_params(inst: FromJson<Obj>, params: Json) -> Result<Obj, IoError> {
     let r = Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst.into_obj()).apply1(params.clone().into_obj()),
+        Closure::from_obj(inst.into_obj()).into_apply1(params.clone().into_obj()),
     );
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -669,7 +669,9 @@ pub fn handle_ilean_info_final(
                     crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
                         .get()
                         .clone();
-                let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(Obj::boxed(0)));
+                let j = Json::from_obj(
+                    Closure::from_obj(to_json.into_obj()).into_apply1(Obj::boxed(0)),
+                );
                 write_message(Message::response(w.id().clone(), j), ctx)?;
             }
         }
@@ -895,7 +897,7 @@ pub fn find_definitions(
 
 /// `fromJson? j` at the instance `inst`.
 fn from_json_with(inst: &FromJson<Obj>, j: Json) -> Except<LString, Obj> {
-    Except::from_obj(Closure::from_obj(inst.clone().into_obj()).apply1(j.into_obj()))
+    Except::from_obj(Closure::from_obj(inst.clone().into_obj()).into_apply1(j.into_obj()))
 }
 
 /// The message a serialized JSON-RPC message parses to.
@@ -1087,7 +1089,7 @@ pub fn handle_response_special_cases(
                             .into_obj(),
                     );
                     Ok(crate::data::data::json::compress(Json::from_obj(
-                        to_json.apply1(msg.into_obj()),
+                        to_json.into_apply1(msg.into_obj()),
                     )))
                 }
                 None => Ok(resp),
@@ -1473,8 +1475,10 @@ fn to_structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Stru
         crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
             .get()
             .clone();
-    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
-        .view()
+    match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst.into_obj()).into_apply1(j.into_obj()),
+    )
+    .view()
     {
         ExceptView::Ok { a0 } => {
             LOption::some(lean_types::lean::data::json::basic::Structured::cast_ref(a0).clone())
@@ -1485,7 +1489,7 @@ fn to_structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Stru
 
 /// `toJson x` at the instance global `inst`.
 fn to_json_at(inst: Obj, x: Obj) -> Json {
-    Json::from_obj(Closure::from_obj(inst).apply1(x))
+    Json::from_obj(Closure::from_obj(inst).into_apply1(x))
 }
 
 /// A `Notification α` as a message (`CoeOut`), its parameters encoded by `to_json`.
@@ -1762,7 +1766,7 @@ pub fn call_hierarchy_item_data_from_item_q(
         .get()
         .clone();
     match Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst.into_obj()).apply1(data.clone().into_obj()),
+        Closure::from_obj(inst.into_obj()).into_apply1(data.clone().into_obj()),
     )
     .view()
     {
@@ -2105,7 +2109,8 @@ pub fn forward_notification(
     params: Obj,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    let uri = LString::from_obj(Closure::from_obj(file_source.into_obj()).apply1(params.clone()));
+    let uri =
+        LString::from_obj(Closure::from_obj(file_source.into_obj()).into_apply1(params.clone()));
     let j = to_json_at(to_json.into_obj(), params);
     try_write_message(uri, notification_message(method, j), ctx)
 }
@@ -2137,7 +2142,7 @@ pub fn forward_request_to_worker(
             crate::lean_globals::lean::server::file_source::INST_FILE_SOURCE_RPC_CONNECT_PARAMS
                 .get()
                 .clone();
-        LString::from_obj(Closure::from_obj(fs.into_obj()).apply1(ps))
+        LString::from_obj(Closure::from_obj(fs.into_obj()).into_apply1(ps))
     } else if crate::server::snapshot_rpc::is_snapshot_method(method.as_str()) {
         // slean's proof-state snapshot RPC (spec 032 FR6): routed by its `textDocument.uri`.
         match crate::server::snapshot_rpc::route(method.as_str(), &params) {

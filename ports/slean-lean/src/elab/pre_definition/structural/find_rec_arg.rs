@@ -573,7 +573,8 @@ pub fn try_candidates(
     let v: Vec<Expr> = values.iter().cloned().collect();
     let k = lean_obj::closure::Closure::from_obj(k);
     crate::meta::structural_find_rec_arg::try_candidates(m, &f, &x, &v, &candidates, |m, comb| {
-        k.call(m, vec![LArray::from_vec(comb.to_vec()).into_obj()])
+        k.clone()
+            .into_call(m, vec![LArray::from_vec(comb.to_vec()).into_obj()])
             .map_err(Exception::from_obj)
     })
 }

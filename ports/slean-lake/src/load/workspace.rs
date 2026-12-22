@@ -167,7 +167,7 @@ fn catalog_check(native: super::native::Loaded, config: Obj, logger: &Obj) -> Re
             recorded.lock().unwrap().push((c.u8(0), msg));
         }
         let f = lean_obj::closure::Closure::from_obj(real.get().clone());
-        f.apply2(a[0].clone(), a[1].clone())
+        f.into_apply2(a[0].clone(), a[1].clone())
     })
     .into_obj();
     let r = lake_load_workspace(config, &recording);

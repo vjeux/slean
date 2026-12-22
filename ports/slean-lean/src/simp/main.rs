@@ -1280,7 +1280,7 @@ pub mod exports {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         let c = lean_obj::closure::Closure::from_obj(f);
         super::with_new_lemmas(m, &xs, |m| {
-            c.call(m, vec![])
+            c.into_call(m, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }

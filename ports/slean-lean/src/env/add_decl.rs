@@ -313,8 +313,8 @@ fn find_sorries(
         .clone();
     let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
-        lean_obj::closure::Closure::cast_ref(&act)
-            .call(&mut m3, Vec::new())
+        lean_obj::closure::Closure::from_obj(act)
+            .into_call(&mut m3, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     });
     r?;
@@ -766,9 +766,9 @@ pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj,
     let eio =
         lean_obj::closure::Closure::from_fn_with(vec![act.into_obj()], n + 1, |caps, mut args| {
             args.pop();
-            lean_obj::closure::est_out(Ok(lean_obj::closure::Closure::cast_ref(&caps[0])
-                .clone()
-                .apply(args)))
+            lean_obj::closure::est_out(Ok(
+                lean_obj::closure::Closure::from_obj(caps[0].take()).into_apply(args)
+            ))
         })
         .call(m, Vec::new())
         .unwrap_or_else(|_| unreachable!("a partial application"));

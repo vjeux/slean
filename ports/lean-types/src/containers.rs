@@ -184,6 +184,9 @@ pub trait OptionApi<T: Value>: Sized {
     fn some(v: T) -> Self;
     fn from_option(v: std::option::Option<T>) -> Self;
     fn get(&self) -> std::option::Option<&T>;
+    /// The value taken out, the option let go of: what `T` is then no one else's is the caller's to
+    /// update in place.
+    fn into_option(self) -> std::option::Option<T>;
 }
 
 impl<T: Value> OptionApi<T> for Option<T> {
@@ -198,6 +201,9 @@ impl<T: Value> OptionApi<T> for Option<T> {
     }
     fn get(&self) -> std::option::Option<&T> {
         self.view()
+    }
+    fn into_option(self) -> std::option::Option<T> {
+        self.get().cloned()
     }
 }
 
@@ -225,6 +231,8 @@ pub trait ProdApi<A: Value, B: Value>: Sized {
     fn new(a: A, b: B) -> Self;
     fn fst(&self) -> &A;
     fn snd(&self) -> &B;
+    /// Both, the pair let go of ([`OptionApi::into_option`]).
+    fn into_pair(self) -> (A, B);
 }
 
 impl<A: Value, B: Value> ProdApi<A, B> for Prod<A, B> {
@@ -236,6 +244,10 @@ impl<A: Value, B: Value> ProdApi<A, B> for Prod<A, B> {
     }
     fn snd(&self) -> &B {
         self.view().1
+    }
+    fn into_pair(self) -> (A, B) {
+        let (a, b) = self.view();
+        (a.clone(), b.clone())
     }
 }
 

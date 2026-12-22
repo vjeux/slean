@@ -106,7 +106,7 @@ pub fn commit_when_some_q(
     d.bind_with(save, caps, |c, s| {
         let d = Dict::of(&c[0]);
         let body = d.bind_with(
-            c[3].clone(),
+            c[3].take(),
             vec![c[0].clone(), c[1].clone(), s.clone()],
             |c, r| match lean_types::Option::<Obj>::cast_ref(&r).get() {
                 Some(a) => Dict::of(&c[0]).pure(lean_types::Option::some(a.clone()).into_obj()),
@@ -154,7 +154,7 @@ pub fn commit_when(
     d.bind_with(save, caps, |c, s| {
         let d = Dict::of(&c[0]);
         let body = d.bind_with(
-            c[3].clone(),
+            c[3].take(),
             vec![c[0].clone(), c[1].clone(), s.clone()],
             |c, b| {
                 if b.unbox() == Some(1) {
@@ -186,8 +186,8 @@ pub fn commit_if_no_ex(
         x,
     ];
     d.bind_with(save, caps, |c, s| {
-        let caps = vec![c[0].clone(), c[1].clone(), c[2].clone(), s];
-        Except::of(&c[2]).try_catch(c[3].clone(), caps, restore_and_rethrow)
+        let caps = vec![c[0].take(), c[1].take(), c[2].clone(), s];
+        Except::of(&c[2]).try_catch(c[3].take(), caps, restore_and_rethrow)
     })
 }
 
@@ -207,13 +207,13 @@ pub fn without_modifying_state(
     let caps = vec![d.inst(), inst_backtrack.into_obj(), try_finally, x];
     d.bind_with(save, caps, |c, s| {
         // `tryFinally x f := do let (a, _) ← tryFinally' x (fun _ => f); pure a`.
-        let f = Closure::from_fn_with(vec![c[1].clone(), s], 1, |c, _| {
-            Backtrack::of(&c[0]).restore_state(c[1].clone())
+        let f = Closure::from_fn_with(vec![c[1].take(), s], 1, |c, _| {
+            Backtrack::of(&c[0]).restore_state(c[1].take())
         });
-        let r = Closure::cast_ref(&c[2]).apply4(
+        let r = Closure::from_obj(c[2].take()).into_apply4(
             Obj::boxed(0),
             Obj::boxed(0),
-            c[3].clone(),
+            c[3].take(),
             f.into_obj(),
         );
         Dict::of(&c[0]).bind_with(r, vec![c[0].clone()], |c, p| {
@@ -241,10 +241,10 @@ pub fn observing_q(
     ];
     d.bind_with(save, caps, |c, s| {
         let d = Dict::of(&c[0]);
-        let body = d.bind_with(c[3].clone(), vec![c[0].clone()], |c, a| {
+        let body = d.bind_with(c[3].take(), vec![c[0].clone()], |c, a| {
             Dict::of(&c[0]).pure(lean_types::Option::some(a).into_obj())
         });
-        let caps = vec![c[0].clone(), c[1].clone(), s];
+        let caps = vec![c[0].clone(), c[1].take(), s];
         Except::of(&c[2]).try_catch(body, caps, |c, _| {
             restore_then_pure(c, lean_types::Option::<Obj>::none().into_obj())
         })

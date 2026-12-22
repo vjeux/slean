@@ -44,7 +44,7 @@ fn dn(x: &str) -> Name {
 /// `p.fn c s`.
 fn run(p: &Parser, c: &ParserContext, st: ParserState) -> ParserState {
     ParserState::from_obj(
-        Closure::from_obj(p.r#fn().clone()).apply(vec![c.clone().into_obj(), st.into_obj()]),
+        Closure::from_obj(p.r#fn().clone()).into_apply(vec![c.clone().into_obj(), st.into_obj()]),
     )
 }
 
@@ -266,7 +266,7 @@ pub fn atom_of(lit: LString) -> Parser {
     let scan = Closure::from_fn_with(vec![lit.into_obj()], 2, |caps, mut args| {
         let st = ParserState::from_obj(args.pop().expect("the parser state"));
         let c = ParserContext::from_obj(args.pop().expect("the parser context"));
-        atom_of_scan(&LString::from_obj(caps[0].clone()), &c, st).into_obj()
+        atom_of_scan(&LString::from_obj(caps[0].take()), &c, st).into_obj()
     });
     let raw = raw_fn_pap(scan.into_obj(), Obj::boxed(1));
     token_with_antiquot(quot_parser(raw))
@@ -406,7 +406,7 @@ pub fn metadata_contents_lit() -> Parser {
             let st = ParserState::from_obj(args.pop().expect("the parser state"));
             let c = ParserContext::from_obj(args.pop().expect("the parser context"));
             crate::parser::safe::entries::adapt_uncacheable_context_fn(
-                caps[0].clone(),
+                caps[0].take(),
                 METADATA_CONTENTS.get().r#fn().clone(),
                 c,
                 st,
@@ -633,9 +633,9 @@ fn matching(delim: Parser, ch: char, contents: Parser) -> Parser {
         let st = ParserState::from_obj(args.pop().expect("the parser state"));
         let c = ParserContext::from_obj(args.pop().expect("the parser context"));
         matching_delimiter_lengths(
-            &Parser::from_obj(caps[0].clone()),
+            &Parser::from_obj(caps[0].take()),
             ch as u32,
-            &Parser::from_obj(caps[1].clone()),
+            &Parser::from_obj(caps[1].take()),
             &c,
             st,
         )

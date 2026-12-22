@@ -424,7 +424,7 @@ pub mod handler {
         )
         .apply1(msg.into_obj());
         let msg = lean_obj::closure::Closure::from_obj(act)
-            .call(m, vec![])
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)?;
         Err(Exception::error(r, MessageData::from_obj(msg)))
     }

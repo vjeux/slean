@@ -438,7 +438,7 @@ pub fn proj_set_obj(v: Obj, mut cfg: Obj, i: usize) -> Obj {
 pub fn proj_modify_obj(f: Obj, mut cfg: Obj, i: usize) -> Obj {
     let mut m = cfg.make_mut().expect("a configuration");
     let old = m.take(i);
-    let new = lean_obj::closure::Closure::cast_ref(&f).apply(vec![old]);
+    let new = lean_obj::closure::Closure::from_obj(f).into_apply(vec![old]);
     m.set(i, new);
     drop(m);
     cfg
@@ -459,7 +459,7 @@ pub fn proj_set_u8(v: u8, mut cfg: Obj, off: usize) -> Obj {
 /// boxed).
 pub fn proj_modify_u8(f: Obj, cfg: Obj, off: usize) -> Obj {
     let old = proj_get_u8(&cfg, off);
-    let new = lean_obj::closure::Closure::cast_ref(&f).apply(vec![Obj::boxed(old as usize)]);
+    let new = lean_obj::closure::Closure::from_obj(f).into_apply(vec![Obj::boxed(old as usize)]);
     proj_set_u8(new.unbox().expect("a boxed byte") as u8, cfg, off)
 }
 

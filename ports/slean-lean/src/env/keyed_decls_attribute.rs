@@ -345,8 +345,8 @@ pub fn kda_add_lam(
         decl.clone(),
         lean_types::lean::attributes::AttributeKind::from_repr(kind),
     )?;
-    let key = lean_obj::closure::Closure::cast_ref(&eval_key)
-        .call(m, vec![Obj::boxed(b0 as usize), stx])
+    let key = lean_obj::closure::Closure::from_obj(eval_key)
+        .into_call(m, vec![Obj::boxed(b0 as usize), stx])
         .map_err(Exception::from_obj)?;
     let env = m.with_state(|s| s.env().clone());
     if crate::compiler_ir::compiler::ir::compiler_m::get_sorry_dep(env, decl.clone())
@@ -384,8 +384,8 @@ pub fn kda_add_lam(
             lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty(),
         ))
     });
-    lean_obj::closure::Closure::cast_ref(&on_added)
-        .call(
+    lean_obj::closure::Closure::from_obj(on_added)
+        .into_call(
             m,
             vec![Obj::boxed(b0 as usize), decl.into_obj(), key.into_obj()],
         )
@@ -515,8 +515,8 @@ pub fn kda_builtin_add_lam(
     if kind != 0 {
         crate::env::attributes::throw_attr_must_be_global::<()>(m, &builtin_name, kind)?;
     }
-    let key = lean_obj::closure::Closure::cast_ref(&eval_key)
-        .call(m, vec![Obj::boxed(b1 as usize), stx])
+    let key = lean_obj::closure::Closure::from_obj(eval_key)
+        .into_call(m, vec![Obj::boxed(b1 as usize), stx])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let decl_name = Name::from_obj(decl);
     let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
@@ -538,8 +538,8 @@ pub fn kda_builtin_add_lam(
                 .into_iter()
                 .fold(cnst(N_ADD_BUILTIN.get().clone()), Expr::app);
             crate::compiler_ir::compiler::init_attr::declare_builtin(m, decl_name.clone(), val)?;
-            lean_obj::closure::Closure::cast_ref(&on_added)
-                .call(m, vec![Obj::boxed(b1 as usize), decl_name.into_obj(), key])
+            lean_obj::closure::Closure::from_obj(on_added)
+                .into_call(m, vec![Obj::boxed(b1 as usize), decl_name.into_obj(), key])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         }
         _ => {
@@ -743,8 +743,8 @@ pub fn eval_ident_key(
                 kind.clone(),
                 lean_types::Option::none(),
             );
-            lean_obj::closure::Closure::cast_ref(&act)
-                .call(m, Vec::new())
+            lean_obj::closure::Closure::from_obj(act)
+                .into_call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
         }
     }

@@ -90,7 +90,7 @@ pub fn request_error_to_lsp_response_error(id: RequestID, e: &RequestError) -> R
 /// error naming the parameters on failure.
 pub fn parse_request_params(inst: FromJson<Obj>, params: Json) -> Except<RequestError, Obj> {
     let r = Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst.into_obj()).apply1(params.clone().into_obj()),
+        Closure::from_obj(inst.into_obj()).into_apply1(params.clone().into_obj()),
     );
     match r.view() {
         ExceptView::Ok { a0 } => Except::ok(a0.clone()),
@@ -142,7 +142,7 @@ pub fn request_m_run_in_io(x: Obj, ctx: RequestContext) -> Result<Obj, IoError> 
 
 /// `t rc`: the `EIO RequestError` action of a `RequestM` action in `rc`.
 fn eio_of(t: Obj, rc: &RequestContext) -> Obj {
-    Closure::from_obj(t).apply1(rc.clone().into_obj())
+    Closure::from_obj(t).into_apply1(rc.clone().into_obj())
 }
 
 /// `(f · rc)`: the `α → EIO RequestError β` of a continuation `α → RequestM β`.
@@ -150,7 +150,7 @@ fn cont_of(f: Obj, rc: &RequestContext) -> Obj {
     let (f, rc) = (Shared::new(f), Shared::new(rc.clone()));
     crate::server::support::closure_fn(2, move |args| {
         let (a, w) = support::arg2(args);
-        Closure::from_obj(f.get().clone()).apply(vec![a, rc.get().clone().into_obj(), w])
+        Closure::from_obj(f.get().clone()).into_apply(vec![a, rc.get().clone().into_obj(), w])
     })
     .into_obj()
 }
@@ -217,7 +217,7 @@ fn on_ok(f: Obj) -> Obj {
         match Except::<Obj, Obj>::cast_ref(&x).view() {
             ExceptView::Error { a0 } => est_out(Err(a0.clone())),
             ExceptView::Ok { a0 } => {
-                Closure::from_obj(f.get().clone()).apply(vec![a0.clone(), rc, w])
+                Closure::from_obj(f.get().clone()).into_apply(vec![a0.clone(), rc, w])
             }
             _ => unreachable!(),
         }
@@ -650,7 +650,7 @@ pub fn route_lsp_request(
         }
     };
     Ok(Except::from_obj(
-        Closure::from_obj(file_source).apply1(params.into_obj()),
+        Closure::from_obj(file_source).into_apply1(params.into_obj()),
     ))
 }
 
@@ -673,12 +673,12 @@ fn io_user_error(s: String) -> IoError {
 
 /// `fromJson? j` with the instance `inst` (`Json → Except String α`).
 fn from_json_with(inst: &Obj, j: Obj) -> Except<LString, Obj> {
-    Except::from_obj(Closure::from_obj(inst.clone()).apply1(j))
+    Except::from_obj(Closure::from_obj(inst.clone()).into_apply1(j))
 }
 
 /// `toJson a` with the instance `inst` (`α → Json`).
 fn to_json_with(inst: &Obj, a: Obj) -> Json {
-    Json::from_obj(Closure::from_obj(inst.clone()).apply1(a))
+    Json::from_obj(Closure::from_obj(inst.clone()).into_apply1(a))
 }
 
 /// `fun j => parseRequestParams paramType j |>.map Lsp.fileSource`.
@@ -688,7 +688,7 @@ fn file_source_closure(from_json: Shared<Obj>, file_source: Shared<Obj>) -> Obj 
         let r = parse_request_params(FromJson::from_obj(from_json.get().clone()), j);
         match r.view() {
             ExceptView::Ok { a0 } => Except::<RequestError, Obj>::ok(
-                Closure::from_obj(file_source.get().clone()).apply1(a0.clone()),
+                Closure::from_obj(file_source.get().clone()).into_apply1(a0.clone()),
             )
             .into_obj(),
             ExceptView::Error { a0 } => Except::<RequestError, Obj>::error(a0.clone()).into_obj(),
@@ -766,7 +766,7 @@ pub fn register_lsp_request_handler(
                 match LOption::<Obj>::cast_ref(serialize.get()).get() {
                     Some(ser) => SerializedLspResponse::mk(
                         LOption::none(),
-                        LString::from_obj(Closure::from_obj(ser.clone()).apply1(r)),
+                        LString::from_obj(Closure::from_obj(ser.clone()).into_apply1(r)),
                         true,
                     )
                     .into_obj(),

@@ -19,23 +19,24 @@ pub fn try_catch(
     cerror: Obj,
     it: Obj,
 ) -> ParseResult<Obj, Obj> {
-    let r = ParseResult::<Obj, Obj>::from_obj(Closure::cast_ref(&p).apply1(it.clone()));
-    match r.view() {
-        ParseResultView::Success { pos, res } => {
-            let (rem, a) = (pos.clone(), res.clone());
-            ParseResult::from_obj(Closure::cast_ref(&csuccess).apply2(a, rem))
-        }
+    let r = ParseResult::<Obj, Obj>::from_obj(Closure::from_obj(p).into_apply1(it.clone()));
+    // (what comes next holds the input and the value alone: `r` is let go of first)
+    let (rem, a) = match r.view() {
+        ParseResultView::Success { pos, res } => (pos.clone(), Some(res.clone())),
         ParseResultView::Error { pos, .. } => {
-            let rem = pos.clone();
             let pos_of = Closure::cast_ref(input.pos());
-            let (p0, p1) = (pos_of.apply1(it), pos_of.apply1(rem.clone()));
-            if Closure::cast_ref(&dec_eq).apply2(p0, p1).unbox() == Some(1) {
-                ParseResult::from_obj(Closure::cast_ref(&cerror).apply2(Obj::boxed(0), rem))
-            } else {
-                r
+            let (p0, p1) = (pos_of.apply1(it), pos_of.apply1(pos.clone()));
+            if Closure::from_obj(dec_eq).into_apply2(p0, p1).unbox() != Some(1) {
+                return r;
             }
+            (pos.clone(), None)
         }
-    }
+    };
+    drop(r);
+    ParseResult::from_obj(match a {
+        Some(a) => Closure::from_obj(csuccess).into_apply2(a, rem),
+        None => Closure::from_obj(cerror).into_apply2(Obj::boxed(0), rem),
+    })
 }
 
 /// `instance : ToString Error` (Basic.lean)'s `toString` (`instToStringError._lam_0`):

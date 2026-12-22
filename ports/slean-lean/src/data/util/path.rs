@@ -932,7 +932,7 @@ pub fn for_each_module_in_dir_red_arg(
             lean_obj::LArray::<lean_obj::Obj>::from_obj(entries),
             0,
             lean_obj::Obj::boxed(0),
-            vec![c[1].clone(), c[2].clone()],
+            vec![c[1].take(), c[2].take()],
             module_entry_step,
         )
     })
@@ -969,10 +969,10 @@ fn module_entry_step(
             let g = Closure::from_fn_with(vec![f.clone(), n.into_obj()], 1, |c, mut args| {
                 let x = Name::from_obj(args.remove(0));
                 let m = slean_init::core_data::init::prelude::name_append(
-                    Name::from_obj(c[1].clone()),
+                    Name::from_obj(c[1].take()),
                     x,
                 );
-                Closure::cast_ref(&c[0]).apply1(m.into_obj())
+                Closure::from_obj(c[0].take()).into_apply1(m.into_obj())
             });
             for_each_module_in_dir_red_arg(
                 c[0].clone(),

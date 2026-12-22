@@ -389,13 +389,13 @@ fn get_env_m(c: &[Obj]) -> Obj {
 fn modify_env_add_entry(c: &[Obj], ext: Obj, entry: Obj) -> Obj {
     let f = Closure::from_fn_with(vec![ext, entry], 1, |caps, args| {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
-        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(caps[0].clone());
+        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(caps[0].take());
         let mode = pext.to_env_extension().async_mode().clone();
         let env = LeanEnvironment::from_obj(args.into_iter().next().expect("an environment"));
         crate::env::environment::add_entry(
             pext,
             env,
-            caps[1].clone(),
+            caps[1].take(),
             &mode,
             Name::anonymous(),
             lean_types::compat::write_log_missing(),
@@ -430,7 +430,7 @@ fn trace_then(c: &[Obj], then: Obj, msg: fn(&[Obj]) -> MessageData) -> Obj {
             EXTRA_MOD_USES_CLS.get().clone(),
             msg(&c[..c.len() - 1]),
         );
-        Dict::of(&c[I_MONAD]).bind_with(t, vec![then], |c, _| c[0].clone())
+        Dict::of(&c[I_MONAD]).bind_with(t, vec![then], |c, _| c[0].take())
     })
 }
 

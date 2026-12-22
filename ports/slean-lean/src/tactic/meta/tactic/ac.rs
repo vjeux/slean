@@ -609,7 +609,8 @@ pub mod exports {
                     lean_types::Prod::new(a.clone(), lean_types::Option::from_option(b.clone()))
                 })
                 .collect();
-            k.call(m, vec![LArray::from_vec(arr).into_obj()])
+            k.clone()
+                .into_call(m, vec![LArray::from_vec(arr).into_obj()])
                 .map(Expr::from_obj)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })

@@ -544,7 +544,7 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.AlphaEqv.withFVar", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed), red_arg_boxed)]
     pub fn with_fvar(f1: FVarId, f2: FVarId, x: Obj, ctx: &Obj) -> Obj {
         let m = TreeMap::<FVarId, FVarId>::from_obj(ctx.clone()).insert(fvar_cmp, f2, f1);
-        Closure::from_obj(x).apply1(m.into_obj())
+        Closure::from_obj(x).into_apply1(m.into_obj())
     }
 
     /// `withParams ps1 ps2 x`: `false` for different sizes, else its `go 0`.
@@ -588,7 +588,7 @@ pub mod entries {
             m = m.insert(fvar_cmp, p2.fvar_id().clone(), p1.fvar_id().clone());
             i += 1;
         }
-        let r = Closure::from_obj(x).apply1(m.into_obj());
+        let r = Closure::from_obj(x).into_apply1(m.into_obj());
         (r.unbox() != Some(0)) as u8
     }
 

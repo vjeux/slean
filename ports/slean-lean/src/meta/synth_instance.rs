@@ -1196,7 +1196,7 @@ pub mod cache {
                         .clone()
                         .into_obj(),
                 );
-                let r = beq.apply2(x.clone().into_obj(), y.clone().into_obj());
+                let r = beq.into_apply2(x.clone().into_obj(), y.clone().into_obj());
                 r.unbox() == Some(1)
             }
             _ => false,
@@ -1292,7 +1292,7 @@ pub mod cache {
                 .clone()
                 .into_obj(),
         );
-        beq.apply2(a.clone().into_obj(), b.clone().into_obj())
+        beq.into_apply2(a.clone().into_obj(), b.clone().into_obj())
             .unbox()
             == Some(1)
     }

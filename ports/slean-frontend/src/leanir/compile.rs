@@ -31,7 +31,7 @@ fn add_trace_as_messages(m: &mut CoreM<'_>) -> Result<Obj, Exception> {
         c::INST_MONAD_TRACE_CORE_M.get().clone(),
     );
     lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)
 }
 

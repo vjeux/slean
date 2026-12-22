@@ -580,7 +580,7 @@ fn subst(u: &Level, s: &dyn Fn(&Name) -> Option<Level>) -> Level {
 pub fn subst_params(u: Level, s: Obj) -> Level {
     let s = Closure::from_obj(s);
     subst(&u, &|n: &Name| {
-        LOption::<Level>::from_obj(s.apply1(n.clone().into_obj()))
+        LOption::<Level>::from_obj(s.clone().into_apply1(n.clone().into_obj()))
             .get()
             .cloned()
     })

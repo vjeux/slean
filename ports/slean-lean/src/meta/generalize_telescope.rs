@@ -125,7 +125,7 @@ pub mod exports {
 
     fn call_k(m: &mut MetaM<'_>, k: &Obj, fvars: Vec<Expr>) -> R<Obj> {
         Closure::from_obj(k.clone())
-            .call(m, vec![LArray::from_vec(fvars).into_obj()])
+            .into_call(m, vec![LArray::from_vec(fvars).into_obj()])
             .map_err(Exception::from_obj)
     }
 

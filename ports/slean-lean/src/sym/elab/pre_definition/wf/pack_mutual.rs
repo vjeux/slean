@@ -332,7 +332,7 @@ pub fn entry_with_app_n(m: &mut MetaM<'_>, n: Nat, e: Expr, k: lean_obj::Obj) ->
     let n = n.to_small().unwrap_or(usize::MAX);
     with_app_n(m, n, &e, |m, args| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, vec![args.into_obj()])
+            .into_call(m, vec![args.into_obj()])
             .map(Expr::from_obj)
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })

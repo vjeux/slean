@@ -656,8 +656,8 @@ pub fn with_ring_m<R>(
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.withRingM", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_with_ring_m(m: &mut LinearM<'_>, x: Obj) -> Res<Obj> {
     with_ring_m(m, |r| {
-        Closure::cast_ref(&x)
-            .call(r, vec![])
+        Closure::from_obj(x)
+            .into_call(r, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

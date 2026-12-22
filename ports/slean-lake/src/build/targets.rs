@@ -148,7 +148,7 @@ pub fn extern_lib_rec_build_static(
         ctx,
         log,
         |log| match fetch_info(info, &fetch, pkg, stack, store, ctx, log) {
-            Ok((job, log)) => eresult(0, Closure::cast_ref(&get_path).apply1(job), log),
+            Ok((job, log)) => eresult(0, Closure::from_obj(get_path).into_apply1(job), log),
             Err(r) => r,
         },
     )

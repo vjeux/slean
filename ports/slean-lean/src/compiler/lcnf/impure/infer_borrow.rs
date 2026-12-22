@@ -1369,13 +1369,13 @@ pub fn inst_monad_scope_infer_m_lam_1(
 ) -> Obj {
     use lean_types::lean::compiler::lcnf::infer_borrow::{Ctx, CtxApi as _};
     let c0 = Ctx::cast_ref(ctx);
-    let ps = lean_obj::closure::Closure::cast_ref(&f).apply1(c0.param_set().clone().into_obj());
+    let ps = lean_obj::closure::Closure::from_obj(f).into_apply1(c0.param_set().clone().into_obj());
     let ctx2 = Ctx::mk(
         c0.decls().clone(),
         c0.curr_decl().clone(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(ps),
     );
-    lean_obj::closure::Closure::cast_ref(&mx).apply(vec![
+    lean_obj::closure::Closure::from_obj(mx).into_apply(vec![
         ctx2.into_obj(),
         s.clone(),
         cc.clone(),

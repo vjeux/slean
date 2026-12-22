@@ -340,7 +340,7 @@ pub mod exports {
     use super::*;
 
     fn apply(f: &Obj, x: Obj) -> Obj {
-        Closure::from_obj(f.clone()).apply(vec![x])
+        Closure::from_obj(f.clone()).into_apply(vec![x])
     }
 
     pub fn modify_cache(m: &mut MetaM<'_>, f: Obj) -> MetaResult<()> {

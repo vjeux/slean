@@ -27,9 +27,9 @@ pub fn inst_monad_exit_of_monad_lift(lift: MonadLift<Obj>, exit: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.exitIfErrorCode", erased = [0], boxed)]
 pub fn exit_if_error_code(pure: Pure<Obj>, exit: Obj, rc: u32) -> Obj {
     if rc != 0 {
-        Closure::from_obj(exit).apply2(Obj::boxed(0), Obj::boxed(rc as usize))
+        Closure::from_obj(exit).into_apply2(Obj::boxed(0), Obj::boxed(rc as usize))
     } else {
-        Closure::from_obj(pure.into_obj()).apply2(Obj::boxed(0), Obj::boxed(0))
+        Closure::from_obj(pure.into_obj()).into_apply2(Obj::boxed(0), Obj::boxed(0))
     }
 }
 

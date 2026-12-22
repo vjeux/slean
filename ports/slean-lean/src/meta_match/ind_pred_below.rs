@@ -976,7 +976,7 @@ pub fn mk_below_matcher(
                 &input.clone().with_matcher_name(matcher_name),
             )?;
             lean_obj::closure::Closure::from_obj(res.add_matcher().clone())
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             crate::meta::check::exports::check(
                 m,
@@ -1087,12 +1087,13 @@ pub mod exports {
             small(&nreal_params),
             &ctx,
             &mut |m, rc, e| {
-                k.call(
-                    m,
-                    vec![lean_obj::Value::into_obj(rc), lean_obj::Value::into_obj(e)],
-                )
-                .map(lean_obj::Value::from_obj)
-                .map_err(lean_obj::Value::from_obj)
+                k.clone()
+                    .into_call(
+                        m,
+                        vec![lean_obj::Value::into_obj(rc), lean_obj::Value::into_obj(e)],
+                    )
+                    .map(lean_obj::Value::from_obj)
+                    .map_err(lean_obj::Value::from_obj)
             },
         )?;
         Ok(lean_types::Option::from_option(r.map(|(e, a)| pair(e, a))))
@@ -1129,7 +1130,7 @@ pub fn mk_aux_decl_name(m: &mut MetaM<'_>, kind: &Name) -> R<Name> {
         kind.clone(),
     );
     lean_obj::closure::Closure::from_obj(act)
-        .call(m.inner_mut(), Vec::new())
+        .into_call(m.inner_mut(), Vec::new())
         .map(lean_obj::Value::from_obj)
         .map_err(lean_obj::Value::from_obj)
 }

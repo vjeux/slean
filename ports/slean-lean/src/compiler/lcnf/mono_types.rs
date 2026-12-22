@@ -372,9 +372,9 @@ pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr>
         1,
         |caps, a| {
             let s = a[0].ctor().expect("a PersistentEnvExtensionState");
-            let entry = lean_obj::Obj::new_ctor(0, [caps[0].clone(), caps[1].clone()], 0).finish();
-            let state = lean_obj::closure::Closure::cast_ref(&caps[2])
-                .apply(vec![s.field(1).clone(), entry]);
+            let entry = lean_obj::Obj::new_ctor(0, [caps[0].take(), caps[1].take()], 0).finish();
+            let state = lean_obj::closure::Closure::from_obj(caps[2].take())
+                .into_apply(vec![s.field(1).clone(), entry]);
             lean_obj::Obj::new_ctor(0, [s.field(0).clone(), state], 0).finish()
         },
     );

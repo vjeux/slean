@@ -1096,7 +1096,7 @@ pub mod fix_point_entries {
         _ctx: &LArray<FVarId>,
         st: FixState,
     ) -> lean_obj::Obj {
-        let map = lean_obj::closure::Closure::from_obj(f).apply1(st.used_f_vars_map().clone());
+        let map = lean_obj::closure::Closure::from_obj(f).into_apply1(st.used_f_vars_map().clone());
         out(unit(), st.with_used_f_vars_map(map))
     }
     /// `merge s₁ s₂`.

@@ -80,8 +80,8 @@ pub fn with_isolated_streams<H: MonadHandle>(
 ) -> Result<lean_obj::Obj, Exception> {
     use lean_obj::Value as _;
     let (out, r) = with_isolated_streams_with(m, isolate_stderr != 0, |m| {
-        lean_obj::closure::Closure::cast_ref(&act)
-            .call(m, vec![])
+        lean_obj::closure::Closure::from_obj(act)
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)
     })?;
     Ok(lean_obj::Obj::new_ctor(0, [out.into_obj(), r], 0).finish())

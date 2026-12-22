@@ -617,7 +617,9 @@ pub fn adapt_cacheable_context_fn(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(&c).clone().into_obj()));
+    let cc = CacheableParserContext::from_obj(
+        f.clone().into_apply1(cacheable_of(&c).clone().into_obj()),
+    );
     drop(f);
     run_owned(p, with_cacheable(&c, cc), s)
 }
@@ -678,9 +680,10 @@ pub fn adapt_uncacheable_context_fn(
             // entries for `open … in` inside a term): its changes are no command's writes, so they
             // are not recorded (spec 031 FR95).
             let core = slean_record::unrecorded(|| {
-                ParserContextCore::from_obj(f.apply1(c.to_parser_context_core().clone().into_obj()))
+                ParserContextCore::from_obj(
+                    f.into_apply1(c.to_parser_context_core().clone().into_obj()),
+                )
             });
-            drop(f);
             run(p, &ParserContext::mk(core), s)
         },
         c,

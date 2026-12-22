@@ -69,7 +69,10 @@ pub fn iterate_lookaround_entry(f: Obj, string: LString) -> LArray<Obj> {
         None => LOption::<Boxed<u32>>::none().into_obj(),
     };
     LArray::from_vec(iterate_lookaround(
-        |p, c, n| f.apply3(opt(p), Boxed::new(c as u32).into_obj(), opt(n)),
+        |p, c, n| {
+            f.clone()
+                .into_apply3(opt(p), Boxed::new(c as u32).into_obj(), opt(n))
+        },
         string.as_str(),
     ))
 }
@@ -285,7 +288,7 @@ pub fn score_is_awful_entry(x: u16) -> bool {
 pub fn score_map_entry(x: u16, f: Obj) -> u16 {
     let f = lean_obj::closure::Closure::from_obj(f);
     score_map(x as i16, |y| {
-        Boxed::<u16>::from_obj(f.apply1(Boxed::new(y as u16).into_obj())).get() as i16
+        Boxed::<u16>::from_obj(f.into_apply1(Boxed::new(y as u16).into_obj())).get() as i16
     }) as u16
 }
 

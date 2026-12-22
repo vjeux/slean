@@ -33,8 +33,8 @@ pub fn mvar_id_with_context_term(t: &mut TermM<'_>, mvar_id: Obj, x: Obj) -> Tac
     t.with_inner(
         |m| m.rebind(&ctx),
         |t| {
-            Closure::cast_ref(&x)
-                .call(t, Vec::new())
+            Closure::from_obj(x)
+                .into_call(t, Vec::new())
                 .map_err(Exception::from_obj)
         },
     )
@@ -48,8 +48,8 @@ pub fn mvar_id_with_context_term(t: &mut TermM<'_>, mvar_id: Obj, x: Obj) -> Tac
 )]
 pub fn mvar_id_with_context_tactic(t: &mut TacticM<'_>, mvar_id: Obj, x: Obj) -> TacticResult<Obj> {
     t.with_mvar_context_tactic(MVarId::cast_ref(&mvar_id), |t| {
-        Closure::cast_ref(&x)
-            .call(t, Vec::new())
+        Closure::from_obj(x)
+            .into_call(t, Vec::new())
             .map_err(Exception::from_obj)
     })
 }

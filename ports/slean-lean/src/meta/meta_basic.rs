@@ -673,7 +673,7 @@ pub mod exports {
     /// Runs the Lean action `k : MetaM α`.
     fn run_action(m: &mut MetaM<'_>, k: lean_obj::Obj) -> MetaResult<lean_obj::Obj> {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
 

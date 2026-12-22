@@ -77,9 +77,9 @@ pub fn delta_lhs_until_fix(
             decl_name.clone().into_obj(),
             decl_name_non_rec.clone().into_obj(),
         ];
-        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, mut args| {
             let (a, b) = (Name::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
-            let n = Name::from_obj(args[0].clone());
+            let n = Name::from_obj(args[0].take());
             let hit = lean_types::externs::init::prelude::name_beq(&n, a)
                 || lean_types::externs::init::prelude::name_beq(&n, b);
             lean_types::Boxed::new(hit).into_obj()
@@ -188,9 +188,9 @@ pub fn rw_fix_eq_with(
             decl_name_non_rec.clone().into_obj(),
             num_fixed.clone().into_obj(),
         ];
-        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, mut args| {
             let (n, k) = (Name::cast_ref(&caps[0]), Nat::cast_ref(&caps[1]).clone());
-            let e = Expr::from_obj(args[0].clone());
+            let e = Expr::from_obj(args[0].take());
             lean_types::Boxed::new(crate::data::vocab::expr::is_app_of_arity(&e, n, k)).into_obj()
         });
         let found = crate::data::util::find_expr::find_q(&p.into_obj(), &lhs);

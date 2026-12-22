@@ -1100,7 +1100,7 @@ pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
     if n.as_obj().unbox() == Some(0) {
         return match lean_types::Option::<Obj>::cast_ref(c.field(2)).get() {
             Some(d) => lean_types::Option::from_obj(
-                lean_obj::closure::Closure::from_obj(inst).apply1(d.clone()),
+                lean_obj::closure::Closure::from_obj(inst).into_apply1(d.clone()),
             ),
             None => lean_types::Option::none(),
         };
@@ -1142,7 +1142,7 @@ pub fn beq_file_path(a: Obj, b: Obj) -> u8 {
     "_private.Lake.CLI.Translate.Lean.0.Lake.instToLean?OfToLeanMkStr1._redArg._lam_0"
 )]
 pub fn to_lean_q_of_to_lean(inst: Obj, a: Obj) -> Obj {
-    let t = lean_obj::closure::Closure::from_obj(inst).apply1(a);
+    let t = lean_obj::closure::Closure::from_obj(inst).into_apply1(a);
     Obj::new_ctor(1, [t], 0).finish()
 }
 
@@ -1151,7 +1151,7 @@ pub fn to_lean_q_of_to_lean(inst: Obj, a: Obj) -> Obj {
     "_private.Lake.CLI.Translate.Lean.0.Lake.instToLeanArrayMkStr1._redArg._lam_0"
 )]
 pub fn to_lean_array_elem(inst: Obj, x: Obj) -> Obj {
-    lean_obj::closure::Closure::from_obj(inst).apply1(x)
+    lean_obj::closure::Closure::from_obj(inst).into_apply1(x)
 }
 
 /// `instToLeanArrayMkStr1`'s `toLean xs`: `#[$(xs.map toLean),*]`.
@@ -1162,7 +1162,7 @@ pub fn to_lean_array(f: Obj, xs: Obj) -> Obj {
     let f = lean_obj::closure::Closure::from_obj(f);
     let items: Vec<Syntax> = LArray::<Obj>::from_obj(xs)
         .iter()
-        .map(|x| Syntax::from_obj(f.apply1(x.clone())))
+        .map(|x| Syntax::from_obj(f.clone().into_apply1(x.clone())))
         .collect();
     array_lit(items).into_obj()
 }
@@ -1214,7 +1214,7 @@ pub fn pattern_descr_to_lean_q(inst: Obj, p: Obj) -> Obj {
         0 => quote_singleton("not", pattern(c.field(0))),
         1 => quote_singleton("all", patterns(c.field(0))),
         2 => quote_singleton("any", patterns(c.field(0))),
-        _ => return lean_obj::closure::Closure::from_obj(inst).apply1(c.field(0).clone()),
+        _ => return lean_obj::closure::Closure::from_obj(inst).into_apply1(c.field(0).clone()),
     };
     match r {
         Some(t) => Obj::new_ctor(1, [t.into_obj()], 0).finish(),

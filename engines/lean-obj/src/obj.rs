@@ -49,6 +49,12 @@ impl Obj {
         unsafe { Obj::from_raw(lean_box(n)) }
     }
 
+    /// This value, leaving `box(0)` in its place.
+    #[inline]
+    pub fn take(&mut self) -> Obj {
+        std::mem::replace(self, Obj::boxed(0))
+    }
+
     /// The scalar a boxed value holds, `None` for an object.
     #[inline]
     pub fn unbox(&self) -> Option<usize> {

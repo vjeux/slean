@@ -59,7 +59,7 @@ pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
     let ctx = ctx.with_to_cold(cold);
     let mut core2 = core.reborrow_with_ctx(&ctx);
     Closure::from_obj(act)
-        .call(&mut core2, Vec::new())
+        .into_call(&mut core2, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -74,7 +74,7 @@ fn deferred_check_ext() -> &'static lean_types::lean::environment::PersistentEnv
 
 /// `inPackage mod`.
 fn in_package_of(in_package: &Obj, m: &Name) -> bool {
-    let r = Closure::from_obj(in_package.clone()).apply1(m.clone().into_obj());
+    let r = Closure::from_obj(in_package.clone()).into_apply1(m.clone().into_obj());
     lean_types::Boxed::<bool>::from_obj(r).get()
 }
 
@@ -174,7 +174,7 @@ pub fn run(
     for e in collect(env, in_package).iter() {
         let (m, c) = (e.fst().clone(), e.snd().clone());
         let check = Closure::from_obj(should_check.clone())
-            .call(core, vec![c.clone().into_obj()])
+            .into_call(core, vec![c.clone().into_obj()])
             .map_err(Exception::from_obj)?;
         if !lean_types::Boxed::<bool>::from_obj(check).get() {
             continue;
@@ -220,7 +220,7 @@ pub fn run(
                 failures.push(Prod::new(m, Prod::new(c, msg)));
             }
             Some(handler) => {
-                let act = Closure::from_obj(handler).apply1(c.check().clone());
+                let act = Closure::from_obj(handler).into_apply1(c.check().clone());
                 let r = lean_obj::except::try_catch(
                     core,
                     |core| with_scope(core, &c, act).map(|_| None),

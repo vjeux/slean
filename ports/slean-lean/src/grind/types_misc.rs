@@ -158,8 +158,8 @@ pub fn get_ext_theorems(g: &mut GoalM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
 /// `propagateUp e`: the `propagateUp` method on `e`.
 pub fn propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let f = g.inner().ctx().propagate_up().clone();
-    lean_obj::closure::Closure::cast_ref(&f)
-        .call(g, vec![e.into_obj()])
+    lean_obj::closure::Closure::from_obj(f)
+        .into_call(g, vec![e.into_obj()])
         .map(|_| ())
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
@@ -167,8 +167,8 @@ pub fn propagate_up(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 /// `propagateDown e`: the `propagateDown` method on `e`.
 pub fn propagate_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let f = g.inner().ctx().propagate_down().clone();
-    lean_obj::closure::Closure::cast_ref(&f)
-        .call(g, vec![e.into_obj()])
+    lean_obj::closure::Closure::from_obj(f)
+        .into_call(g, vec![e.into_obj()])
         .map(|_| ())
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }

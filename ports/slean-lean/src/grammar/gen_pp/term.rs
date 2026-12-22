@@ -36,7 +36,7 @@ fn frun(m: &mut FormatterM<'_>, p: &Obj) -> Result<(), Exception> {
         return d(m);
     }
     Closure::from_obj(p.clone())
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
 }
@@ -55,7 +55,7 @@ fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
         return d(m);
     }
     Closure::from_obj(p.clone())
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(drop)
         .map_err(Exception::from_obj)
 }

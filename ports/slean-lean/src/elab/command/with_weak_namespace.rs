@@ -119,8 +119,8 @@ pub fn with_weak_namespace_red_arg(
     x: lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
     with_weak_namespace(m, Name::from_obj(ns), |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, Vec::new())
+        lean_obj::closure::Closure::from_obj(x)
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

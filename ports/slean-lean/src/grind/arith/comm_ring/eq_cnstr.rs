@@ -1561,7 +1561,7 @@ fn profileit_goal(
         |caps, mut args| {
             args.pop();
             lean_obj::closure::est_out(Ok(
-                <Closure as lean_obj::Value>::cast_ref(&caps[0]).apply(args)
+                <Closure as lean_obj::Value>::from_obj(caps[0].take()).into_apply(args)
             ))
         },
     );

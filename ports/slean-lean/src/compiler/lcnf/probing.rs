@@ -35,7 +35,7 @@ lean_obj::import! {
 
 fn call(m: &mut CompilerM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Obj> {
     Closure::from_obj(f.clone())
-        .call(m, args)
+        .into_call(m, args)
         .map_err(Exception::from_obj)
 }
 

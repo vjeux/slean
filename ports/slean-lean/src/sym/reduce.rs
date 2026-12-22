@@ -168,7 +168,7 @@ pub fn entry_reduce_zeta_delta_q(
 ) -> Res<LOption<Expr>> {
     let unfold = Closure::from_obj(unfold);
     reduce_zeta_delta_q(s, &e, |fvar_id| {
-        unfold.apply1(fvar_id.clone().into_obj()).unbox() == Some(1)
+        unfold.into_apply1(fvar_id.clone().into_obj()).unbox() == Some(1)
     })
 }
 

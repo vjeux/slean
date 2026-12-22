@@ -1091,9 +1091,9 @@ pub mod private_entries {
     use super::*;
     use lean_obj::{LArray, Obj, Value};
 
-    fn call(m: &mut MetaM<'_>, k: &Obj, args: Vec<Obj>) -> R<Obj> {
-        lean_obj::closure::Closure::cast_ref(k)
-            .call(m, args)
+    fn call(m: &mut MetaM<'_>, k: Obj, args: Vec<Obj>) -> R<Obj> {
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, args)
             .map_err(Value::from_obj)
     }
     fn arr(xs: Vec<Expr>) -> Obj {
@@ -1118,8 +1118,8 @@ pub mod private_entries {
             &p,
             &e1,
             &e2,
-            |m, h| call(m, &then_, vec![h.into_obj()]).map(Expr::from_obj),
-            |m, h| call(m, &else_, vec![h.into_obj()]).map(Expr::from_obj),
+            |m, h| call(m, then_, vec![h.into_obj()]).map(Expr::from_obj),
+            |m, h| call(m, else_, vec![h.into_obj()]).map(Expr::from_obj),
         )
     }
     /// `withEqTelescope xs ys k`.
@@ -1132,7 +1132,7 @@ pub mod private_entries {
         k: Obj,
     ) -> R<Obj> {
         super::with_eq_telescope(m, &vec_e(&xs), &vec_e(&ys), move |m, eqs| {
-            call(m, &k, vec![arr(eqs)])
+            call(m, k, vec![arr(eqs)])
         })
     }
     /// `withEqTelescope.go xs k xs' ys' eqs`.
@@ -1152,7 +1152,7 @@ pub mod private_entries {
             &a,
             &b,
             vec_e(&eqs),
-            Box::new(move |m, eqs| call(m, &k, vec![arr(eqs)])),
+            Box::new(move |m, eqs| call(m, k, vec![arr(eqs)])),
         )
     }
     /// `withNeededEqTelescope xs ys k`.
@@ -1165,7 +1165,7 @@ pub mod private_entries {
         k: Obj,
     ) -> R<Obj> {
         super::with_needed_eq_telescope(m, &vec_e(&xs), &vec_e(&ys), move |m, vs, eqs| {
-            call(m, &k, vec![arr(vs), arr(eqs)])
+            call(m, k, vec![arr(vs), arr(eqs)])
         })
     }
     /// `withNeededEqTelescope.go xs k xs' ys' vs eqs`.
@@ -1187,7 +1187,7 @@ pub mod private_entries {
             &b,
             vec_e(&vs),
             vec_e(&eqs),
-            Box::new(move |m, vs, eqs| call(m, &k, vec![arr(vs), arr(eqs)])),
+            Box::new(move |m, vs, eqs| call(m, k, vec![arr(vs), arr(eqs)])),
         )
     }
     /// `mkNoConfusionEnum.mkNoConfusionType enumName`.

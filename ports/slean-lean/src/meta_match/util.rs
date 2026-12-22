@@ -269,7 +269,7 @@ pub fn name_get_prefix(n: &Name) -> Name {
 /// Runs a `MetaM` action built by a generic compiled function at `MetaM`'s instances.
 pub fn run_meta<T: Value>(m: &mut MetaM<'_>, act: Obj) -> R<T> {
     Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map(T::from_obj)
         .map_err(Exception::from_obj)
 }

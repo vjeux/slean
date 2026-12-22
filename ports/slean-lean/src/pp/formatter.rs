@@ -1341,7 +1341,9 @@ pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
     fold_with(
         m,
         |fs| {
-            Format::from_obj(Closure::from_obj(f).apply1(LArray::from_vec(fs.to_vec()).into_obj()))
+            Format::from_obj(
+                Closure::from_obj(f).into_apply1(LArray::from_vec(fs.to_vec()).into_obj()),
+            )
         },
         |m| run(m, &closure(&x)),
     )
@@ -1620,8 +1622,8 @@ fn one_line_close_tags(line: Format, tags: &[Obj]) -> Format {
 /// first line break, then `throw ()`.
 fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::MonadPrettyFormat<Obj> {
     use lean_types::init::data::format::basic::{MonadPrettyFormat, MonadPrettyFormatApi as _};
-    let push_output = Closure::from_fn_with(vec![], 2, move |_, a| {
-        let s = LString::from_obj(a[0].clone());
+    let push_output = Closure::from_fn_with(vec![], 2, move |_, mut a| {
+        let s = LString::from_obj(a[0].take());
         let (line, column, tags) = one_line_state(&a[1]);
         let text = |s: &str| Format::text(LString::new(s));
         match s.as_str().find('\n') {
@@ -1648,14 +1650,14 @@ fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::Mona
         let (_, column, _) = one_line_state(&a[0]);
         estate_result(true, column.into_obj(), a[0].clone())
     });
-    let start_tag = Closure::from_fn_with(vec![], 2, |_, a| {
+    let start_tag = Closure::from_fn_with(vec![], 2, |_, mut a| {
         let (line, column, tags) = one_line_state(&a[1]);
-        let pair = Obj::new_ctor(0, [a[0].clone(), line.into_obj()], 0).finish();
+        let pair = Obj::new_ctor(0, [a[0].take(), line.into_obj()], 0).finish();
         let st = one_line_mk_state(Format::nil(), column, lean_types::List::cons(pair, tags));
         estate_result(true, Obj::boxed(0), st)
     });
-    let end_tags = Closure::from_fn_with(vec![], 2, |_, a| {
-        let num = Nat::from_obj(a[0].clone())
+    let end_tags = Closure::from_fn_with(vec![], 2, |_, mut a| {
+        let num = Nat::from_obj(a[0].take())
             .to_u64()
             .map_or(usize::MAX, |n| n as usize);
         let (line, column, tags) = one_line_state(&a[1]);
@@ -1686,7 +1688,7 @@ pub fn one_line_pretty(f: Format, width: &Nat) -> Format {
         one_line_monad_pretty_format(),
     );
     let init = one_line_mk_state(Format::nil(), Nat::small(0), lean_types::List::nil());
-    let r = Closure::from_obj(m).apply1(init);
+    let r = Closure::from_obj(m).into_apply1(init);
     let s = r.ctor().expect("EStateM.Result").field(1).clone();
     let (line, _, tags) = one_line_state(&s);
     let all: Vec<Obj> = tags.iter().cloned().collect();
@@ -1705,7 +1707,7 @@ pub mod entries_or_else {
             m,
             |m| run(m, &closure(&p1)),
             |m| {
-                let p = Closure::cast_ref(&p2).apply1(Obj::boxed(0));
+                let p = Closure::from_obj(p2).into_apply1(Obj::boxed(0));
                 run(m, &closure(&p))
             },
         )

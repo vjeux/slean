@@ -103,7 +103,7 @@ fn to_expr_prime(m: &mut SimpM<'_>, n: &Nat, a: &BitVec) -> R<Expr> {
         let inst = crate::data::vocab::to_expr::instances::inst_to_expr_bit_vec(n.clone());
         let f = inst.to_expr().clone();
         Ok(Expr::from_obj(
-            Closure::from_obj(f).apply1(a.clone().into_obj()),
+            Closure::from_obj(f).into_apply1(a.clone().into_obj()),
         ))
     } else {
         let ty = Expr::app(
@@ -1146,7 +1146,7 @@ pub mod exports {
         let inst = crate::data::vocab::to_expr::instances::inst_to_expr_fin(size);
         let f = inst.to_expr().clone();
         Ok(TransformStep::done(Expr::from_obj(
-            Closure::from_obj(f).apply1(v.into_obj()),
+            Closure::from_obj(f).into_apply1(v.into_obj()),
         )))
     }
     #[lean_obj::builtin_simproc(

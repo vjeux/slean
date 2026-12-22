@@ -422,7 +422,7 @@ fn nat_to_rat(n: Nat) -> lean_types::init::data::rat::basic::Rat {
             .get()
             .clone(),
     ));
-    lean_obj::Value::from_obj(f.apply1(n.into_obj()))
+    lean_obj::Value::from_obj(f.into_apply1(n.into_obj()))
 }
 
 /// `getRatValue?.getRatValueNum? e`: an `OfNat` literal of `Rat`, or `Neg.neg` of one.

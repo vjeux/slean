@@ -201,7 +201,7 @@ pub fn positions_map_m_with(
                         .unwrap_or_else(|| inh.default().clone())
                 })
                 .collect();
-            Closure::cast_ref(&caps[0]).apply2(y, LArray::from_vec(picked).into_obj())
+            Closure::from_obj(caps[0].take()).into_apply2(y, LArray::from_vec(picked).into_obj())
         },
     );
     slean_init::core_data::init::data::array::basic::array_zip_with_m(

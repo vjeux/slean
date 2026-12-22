@@ -21,7 +21,8 @@ pub fn cmp_ref_ident(a: &RefIdent, b: &RefIdent) -> Ordering {
     let ord = crate::lean_globals::lean::data::lsp::internal::INST_ORD_REF_IDENT
         .get()
         .clone();
-    let r = Closure::from_obj(ord.into_obj()).apply2(a.clone().into_obj(), b.clone().into_obj());
+    let r =
+        Closure::from_obj(ord.into_obj()).into_apply2(a.clone().into_obj(), b.clone().into_obj());
     match r.unbox() {
         Some(0) => Ordering::Less,
         Some(1) => Ordering::Equal,
@@ -291,7 +292,7 @@ pub fn ilean_load(path: &lean_types::init::system::file_path::FilePath) -> Resul
                 .get()
                 .clone();
             match Except::<LString, Obj>::from_obj(
-                Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj()),
+                Closure::from_obj(inst.into_obj()).into_apply1(j.clone().into_obj()),
             )
             .view()
             {
@@ -1312,7 +1313,7 @@ pub mod combine {
                 LOption::none(),
                 t.clone(),
             );
-            let out = Closure::from_obj(act).apply1(id_map);
+            let out = Closure::from_obj(act).into_apply1(id_map);
             id_map = Prod::<Obj, Obj>::from_obj(out).snd().clone();
         }
         id_map

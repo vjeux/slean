@@ -285,7 +285,7 @@ pub mod generic {
         d.bind_with(get_info, c.to_vec(), after_ind_info)
     }
 
-    fn after_ind_info(c: &[Obj], ci: Obj) -> Obj {
+    fn after_ind_info(c: &mut [Obj], ci: Obj) -> Obj {
         let d = Dict::of(&c[0]);
         let ci = ConstantInfo::from_obj(ci);
         let ConstantInfoView::InductInfo { val: info } = ci.view() else {
@@ -339,8 +339,8 @@ pub mod generic {
                 Nat::small(params.len()),
                 Nat::small(discrs.len()),
                 LArray::from_obj(alt_infos),
-                Value::from_obj(c[8].clone()),
-                Value::from_obj(c[9].clone()),
+                Value::from_obj(c[8].take()),
+                Value::from_obj(c[9].take()),
                 overlaps_empty(),
             );
             Dict::of(&c[0]).pure(
@@ -369,7 +369,7 @@ pub mod generic {
             Name::cast_ref(ctor).clone(),
         );
         d.bind_with(get, vec![d.inst(), acc], |c, ci| {
-            let mut acc: Vec<AltParamInfo> = vec_of_array(&LArray::from_obj(c[1].clone()));
+            let mut acc: Vec<AltParamInfo> = vec_of_array(&LArray::from_obj(c[1].take()));
             let ci = ConstantInfo::from_obj(ci);
             let alt = match ci.view() {
                 ConstantInfoView::CtorInfo { val } => {

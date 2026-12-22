@@ -202,8 +202,8 @@ pub fn run_at_goal(
 ) -> Res<Obj> {
     grind_m_run(m, &params, &eval_tactic_q, |g| {
         run_at_goal_body(g, &mvar_id, &params, |g, goal| {
-            Closure::cast_ref(&k)
-                .call(g, vec![goal.into_obj()])
+            Closure::from_obj(k)
+                .into_call(g, vec![goal.into_obj()])
                 .map_err(Exception::from_obj)
         })
     })
@@ -653,8 +653,8 @@ pub fn entry_grind_m_run(
     eval_tactic_q: LOption<Obj>,
 ) -> Res<Obj> {
     grind_m_run(m, &params, &eval_tactic_q, |g| {
-        Closure::cast_ref(&x)
-            .call(g, vec![])
+        Closure::from_obj(x)
+            .into_call(g, vec![])
             .map_err(Exception::from_obj)
     })
 }

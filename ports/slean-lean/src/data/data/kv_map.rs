@@ -195,7 +195,7 @@ pub fn set_syntax(m: KVMap, k: Name, v: Syntax) -> KVMap {
 pub fn update_string(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_string(&m, &k, &LString::new(""));
-    let v = LString::from_obj(f.apply1(old.into_obj()));
+    let v = LString::from_obj(f.into_apply1(old.into_obj()));
     insert(m, k, DataValue::of_string(v))
 }
 /// `KVMap.updateNat m k f`.
@@ -203,7 +203,7 @@ pub fn update_string(m: KVMap, k: Name, f: Obj) -> KVMap {
 pub fn update_nat(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_nat(&m, &k, &Nat::from_u64(0));
-    let v = Nat::from_obj(f.apply1(old.into_obj()));
+    let v = Nat::from_obj(f.into_apply1(old.into_obj()));
     insert(m, k, DataValue::of_nat(v))
 }
 /// `KVMap.updateInt m k f`.
@@ -211,7 +211,7 @@ pub fn update_nat(m: KVMap, k: Name, f: Obj) -> KVMap {
 pub fn update_int(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_int(&m, &k, &Int::from_i64(0));
-    let v = Int::from_obj(f.apply1(old.into_obj()));
+    let v = Int::from_obj(f.into_apply1(old.into_obj()));
     insert(m, k, DataValue::of_int(v))
 }
 /// `KVMap.updateBool m k f`.
@@ -219,7 +219,7 @@ pub fn update_int(m: KVMap, k: Name, f: Obj) -> KVMap {
 pub fn update_bool(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_bool(&m, &k, false);
-    let v = f.apply1(Obj::boxed(old as usize)).unbox() == Some(1);
+    let v = f.into_apply1(Obj::boxed(old as usize)).unbox() == Some(1);
     insert(m, k, DataValue::of_bool(v))
 }
 /// `KVMap.updateName m k f`.
@@ -227,7 +227,7 @@ pub fn update_bool(m: KVMap, k: Name, f: Obj) -> KVMap {
 pub fn update_name(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_name(&m, &k, &Name::anonymous());
-    let v = Name::from_obj(f.apply1(old.into_obj()));
+    let v = Name::from_obj(f.into_apply1(old.into_obj()));
     insert(m, k, DataValue::of_name(v))
 }
 /// `KVMap.updateSyntax m k f`: the default is `Syntax.missing`.
@@ -235,7 +235,7 @@ pub fn update_name(m: KVMap, k: Name, f: Obj) -> KVMap {
 pub fn update_syntax(m: KVMap, k: Name, f: Obj) -> KVMap {
     let f = Closure::from_obj(f);
     let old = get_syntax(&m, &k, &Syntax::from_obj(Obj::boxed(0)));
-    let v = Syntax::from_obj(f.apply1(old.into_obj()));
+    let v = Syntax::from_obj(f.into_apply1(old.into_obj()));
     insert(m, k, DataValue::of_syntax(v))
 }
 /// `DataValue`'s derived `==` (Lean's).
@@ -270,7 +270,7 @@ pub fn merge_by(merge_fn: Obj, l: KVMap, r: &KVMap) -> KVMap {
     for p in entries(r).iter() {
         let (k, vr) = (p.fst(), p.snd());
         let v = match find_in(entries(&result), k) {
-            Some(vl) => DataValue::from_obj(merge_fn.apply3(
+            Some(vl) => DataValue::from_obj(merge_fn.clone().into_apply3(
                 k.clone().into_obj(),
                 vl.clone().into_obj(),
                 vr.clone().into_obj(),
@@ -367,7 +367,7 @@ pub fn kv_update(
     f: Obj,
 ) -> KVMap {
     let cur = kv_get_q(inst.clone(), &m, &k);
-    let r = Closure::from_obj(f).apply1(cur);
+    let r = Closure::from_obj(f).into_apply1(cur);
     match lean_types::Option::<Obj>::cast_ref(&r).get() {
         Some(a) => kv_set(inst, m, k, a.clone()),
         None => erase(m, &k),

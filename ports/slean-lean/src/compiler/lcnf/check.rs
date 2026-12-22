@@ -665,10 +665,10 @@ pub mod check_m_entries {
         r
     }
 
-    fn run(c: &mut LcnfCheckM<'_>, ctx: &Context, x: &Obj) -> Res<Obj> {
+    fn run(c: &mut LcnfCheckM<'_>, ctx: &Context, x: Obj) -> Res<Obj> {
         c.with_ctx(ctx, |c| {
-            Closure::cast_ref(x)
-                .call(c, vec![])
+            Closure::from_obj(x)
+                .into_call(c, vec![])
                 .map_err(Exception::from_obj)
         })
     }
@@ -683,8 +683,8 @@ pub mod check_m_entries {
         let st = State::mk(lean_types::lean_std::data::hash_set::basic::HashSet::empty());
         let (res, _) = lean_obj::monad::Layer::run(&ctx, st, r.reborrow(), |c| {
             let mut c = c.reborrow();
-            Closure::cast_ref(&x)
-                .call(&mut c, vec![])
+            Closure::from_obj(x)
+                .into_call(&mut c, vec![])
                 .map_err(Exception::from_obj)
         });
         res
@@ -754,7 +754,7 @@ pub mod check_m_entries {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
         let ctx = Context::mk(ctx.jps().clone(), ctx.vars().clone().insert(fcmp, f));
-        run(c, &ctx, &x)
+        run(c, &ctx, x)
     }
 
     /// `withJp fvarId x`.
@@ -763,7 +763,7 @@ pub mod check_m_entries {
         add_fvar_id(c, f.clone())?;
         let ctx = c.ctx().clone();
         let ctx = Context::mk(ctx.jps().clone().insert(fcmp, f), ctx.vars().clone());
-        run(c, &ctx, &x)
+        run(c, &ctx, x)
     }
 
     /// `withParams params x`.
@@ -777,7 +777,7 @@ pub mod check_m_entries {
             v.insert(fcmp, p.fvar_id().clone())
         });
         let ctx = Context::mk(ctx.jps().clone(), vars);
-        run(c, &ctx, &x)
+        run(c, &ctx, x)
     }
 
     /// `checkFunDeclCore declName params type value`.

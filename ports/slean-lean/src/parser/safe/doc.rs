@@ -4906,13 +4906,13 @@ fn formatter_or_else(
     use lean_types::lean::exception::Exception;
     let s = m.get_state();
     match lean_obj::closure::Closure::from_obj(f1)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
     {
         Err(e) if is_pp_backtrack(&e) => {
             m.state().set(s);
             lean_obj::closure::Closure::from_obj(f2)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         }
         r => r,
@@ -4928,13 +4928,13 @@ fn parenthesizer_or_else(
     use lean_types::lean::exception::Exception;
     let s = m.get_state();
     match lean_obj::closure::Closure::from_obj(p1)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
     {
         Err(e) if is_pp_backtrack(&e) => {
             m.state().set(s);
             lean_obj::closure::Closure::from_obj(p2)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         }
         r => r,

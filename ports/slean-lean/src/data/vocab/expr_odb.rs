@@ -473,7 +473,7 @@ pub mod app_spine_entries {
         i: lean_obj::Nat,
     ) -> lean_obj::Obj {
         let (f, as_) = super::spine_into(e, as_, i);
-        lean_obj::closure::Closure::from_obj(k).apply2(f.into_obj(), as_.into_obj())
+        lean_obj::closure::Closure::from_obj(k).into_apply2(f.into_obj(), as_.into_obj())
     }
 
     /// `updateApp!Impl e newFn newArg` (private): `e` itself when both parts are pointer-equal,

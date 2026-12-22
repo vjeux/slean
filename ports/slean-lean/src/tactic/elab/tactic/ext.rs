@@ -1382,7 +1382,7 @@ pub fn ext_attr_erase(
     }
     let s = crate::tactic_meta::meta::tactic::ext::exports::ext_theorems_erase_core(s, decl);
     let f =
-        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].clone())
+        lean_obj::closure::Closure::from_fn_with(vec![s.into_obj()], 1, |caps, _| caps[0].take())
             .into_obj();
     crate::core::rt::core_m::CoreOps::modify_env(c, move |env| {
         crate::env::scoped_env_extension::modify_state(

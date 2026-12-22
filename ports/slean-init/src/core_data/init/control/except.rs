@@ -87,6 +87,22 @@ fn view(x: &Obj) -> Result<Obj, Obj> {
     if c.tag() == 0 { Err(v) } else { Ok(v) }
 }
 
+/// [`view`] of an `Except` let go of: what runs next holds its value alone, as in compiled code, and
+/// updates it in place when nothing else does.
+fn own(x: Obj) -> Result<Obj, Obj> {
+    view(&x)
+}
+
+/// The value of an `.ok`, as [`own`] gives it; an `.error` itself.
+fn ok_of(x: Obj) -> Result<Obj, Obj> {
+    view(&x).map_err(|_| x)
+}
+
+/// The error of an `.error`, as [`own`] gives it; an `.ok` itself.
+fn error_of(x: Obj) -> Result<Obj, Obj> {
+    view(&x).map(|_| x)
+}
+
 /// `(a, b)`.
 fn pair(a: Obj, b: Obj) -> Obj {
     Obj::new_ctor(0, [a, b], 0).finish()
@@ -118,9 +134,9 @@ pub fn except_pure(a: Obj) -> Except<Obj, Obj> {
 pub fn except_map(f: Obj, x: Except<Obj, Obj>) -> Except<Obj, Obj> {
     let x = x.into_obj();
     Except::from_obj({
-        match view(&x) {
-            Err(_) => x,
-            Ok(v) => ok(app1(&f, v)),
+        match ok_of(x) {
+            Err(x) => x,
+            Ok(v) => ok(app1(f, v)),
         }
     })
 }
@@ -130,9 +146,9 @@ pub fn except_map(f: Obj, x: Except<Obj, Obj>) -> Except<Obj, Obj> {
 pub fn except_map_error(f: Obj, x: Except<Obj, Obj>) -> Except<Obj, Obj> {
     let x = x.into_obj();
     Except::from_obj({
-        match view(&x) {
-            Err(e) => error(app1(&f, e)),
-            Ok(_) => x,
+        match error_of(x) {
+            Err(e) => error(app1(f, e)),
+            Ok(x) => x,
         }
     })
 }
@@ -142,9 +158,9 @@ pub fn except_map_error(f: Obj, x: Except<Obj, Obj>) -> Except<Obj, Obj> {
 pub fn except_bind(ma: Except<Obj, Obj>, f: Obj) -> Except<Obj, Obj> {
     let ma = ma.into_obj();
     Except::from_obj({
-        match view(&ma) {
-            Err(_) => ma,
-            Ok(v) => app1(&f, v),
+        match ok_of(ma) {
+            Err(ma) => ma,
+            Ok(v) => app1(f, v),
         }
     })
 }
@@ -180,9 +196,9 @@ pub fn except_to_option(x: Except<Obj, Obj>) -> LOption<Obj> {
 pub fn except_try_catch(ma: Except<Obj, Obj>, handle: Obj) -> Except<Obj, Obj> {
     let ma = ma.into_obj();
     Except::from_obj({
-        match view(&ma) {
-            Err(e) => app1(&handle, e),
-            Ok(_) => ma,
+        match error_of(ma) {
+            Err(e) => app1(handle, e),
+            Ok(ma) => ma,
         }
     })
 }
@@ -193,7 +209,7 @@ pub fn except_or_else_lazy(x: &Except<Obj, Obj>, y: Obj) -> Except<Obj, Obj> {
     let x = x.obj();
     Except::from_obj({
         match view(x) {
-            Err(_) => app1(&y, unit()),
+            Err(_) => app1(y, unit()),
             Ok(_) => x.clone(),
         }
     })
@@ -203,9 +219,9 @@ pub fn except_or_else_lazy(x: &Except<Obj, Obj>, y: Obj) -> Except<Obj, Obj> {
 #[lean_obj::lean_export("_private.Init.Control.Except.0.Except.map.match_1.splitter", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn except_map_match_1_splitter(x: Except<Obj, Obj>, on_error: Obj, on_ok: Obj) -> Obj {
     let x = x.into_obj();
-    match view(&x) {
-        Err(e) => app1(&on_error, e),
-        Ok(v) => app1(&on_ok, v),
+    match own(x) {
+        Err(e) => app1(on_error, e),
+        Ok(v) => app1(on_ok, v),
     }
 }
 
@@ -250,13 +266,13 @@ pub fn except_inst_monad_lam_0(a: Obj, x: Obj) -> Obj {
 /// `seq mf thunk` (`_lam_1`).
 #[lean_obj::lean_export("Except.instMonad._redArg._lam_1", erased = [0, 1])]
 pub fn except_inst_monad_lam_1(mf: Obj, thunk: Obj) -> Obj {
-    match view(&mf) {
-        Err(_) => mf,
+    match ok_of(mf) {
+        Err(mf) => mf,
         Ok(f) => {
-            let x = app1(&thunk, unit());
-            match view(&x) {
-                Err(_) => x,
-                Ok(v) => ok(app1(&f, v)),
+            let x = app1(thunk, unit());
+            match ok_of(x) {
+                Err(x) => x,
+                Ok(v) => ok(app1(f, v)),
             }
         }
     }
@@ -268,7 +284,7 @@ pub fn except_inst_monad_lam_2(x: &Obj, thunk: Obj) -> Obj {
     match view(x) {
         Err(_) => x.clone(),
         Ok(_) => {
-            let y = app1(&thunk, unit());
+            let y = app1(thunk, unit());
             match view(&y) {
                 Err(_) => y,
                 Ok(_) => x.clone(),
@@ -280,9 +296,9 @@ pub fn except_inst_monad_lam_2(x: &Obj, thunk: Obj) -> Obj {
 /// `seqRight x thunk` (`_lam_3`).
 #[lean_obj::lean_export("Except.instMonad._redArg._lam_3", erased = [0, 1])]
 pub fn except_inst_monad_lam_3(x: Obj, thunk: Obj) -> Obj {
-    match view(&x) {
-        Err(_) => x,
-        Ok(_) => app1(&thunk, unit()),
+    match ok_of(x) {
+        Err(x) => x,
+        Ok(_) => app1(thunk, unit()),
     }
 }
 
@@ -311,9 +327,9 @@ pub fn run_k(monad: Monad<Obj>, x: Obj, on_ok: Obj, on_error: Obj) -> Obj {
 /// `runK`'s case split (its `_redArg._lam_0`).
 #[lean_obj::lean_export("ExceptT.runK._redArg._lam_0")]
 pub fn run_k_lam_0(on_error: Obj, on_ok: Obj, r: Obj) -> Obj {
-    match view(&r) {
-        Err(e) => app1(&on_error, e),
-        Ok(a) => app1(&on_ok, a),
+    match own(r) {
+        Err(e) => app1(on_error, e),
+        Ok(a) => app1(on_ok, a),
     }
 }
 
@@ -328,7 +344,8 @@ pub fn run_catch(monad: Monad<Obj>, x: Obj) -> Obj {
 /// `runCatch`'s `pure` of either case (its `_redArg._lam_0`).
 #[lean_obj::lean_export("ExceptT.runCatch._redArg._lam_0")]
 pub fn run_catch_lam_0(pure: Obj, r: Obj) -> Obj {
-    app_pure(&pure, proj(&r, 0))
+    let (Ok(v) | Err(v)) = own(r);
+    app_pure(&pure, v)
 }
 
 /// `ExceptT.pure a := pure (.ok a)`.
@@ -343,9 +360,9 @@ pub fn pure_(monad: Monad<Obj>, a: Obj) -> Obj {
 pub fn bind_cont(monad: Monad<Obj>, f: Obj, r: Except<Obj, Obj>) -> Obj {
     let monad = monad.into_obj();
     let r = r.into_obj();
-    match view(&r) {
-        Err(_) => app_pure(&pure_fn(&monad), r),
-        Ok(a) => app1(&f, a),
+    match ok_of(r) {
+        Err(r) => app_pure(&pure_fn(&monad), r),
+        Ok(a) => app1(f, a),
     }
 }
 
@@ -368,9 +385,9 @@ pub fn map(monad: Monad<Obj>, f: Obj, x: Obj) -> Obj {
 /// `ExceptT.map`'s continuation (its `_redArg._lam_0`).
 #[lean_obj::lean_export("ExceptT.map._redArg._lam_0")]
 pub fn map_lam_0(pure: Obj, f: Obj, r: Obj) -> Obj {
-    match view(&r) {
-        Err(_) => app_pure(&pure, r),
-        Ok(a) => app_pure(&pure, ok(app1(&f, a))),
+    match ok_of(r) {
+        Err(r) => app_pure(&pure, r),
+        Ok(a) => app_pure(&pure, ok(app1(f, a))),
     }
 }
 
@@ -378,7 +395,12 @@ pub fn map_lam_0(pure: Obj, f: Obj, r: Obj) -> Obj {
 #[lean_obj::lean_export("ExceptT.lift", erased = [0, 1, 3], red_arg(x2, x4))]
 pub fn lift(monad: Monad<Obj>, t: Obj) -> Obj {
     let monad = monad.into_obj();
-    Closure::from_obj(map_of(&monad)).apply(vec![erased(), erased(), p_lift_lam_0().into_obj(), t])
+    Closure::from_obj(map_of(&monad)).into_apply(vec![
+        erased(),
+        erased(),
+        p_lift_lam_0().into_obj(),
+        t,
+    ])
 }
 
 /// `Except.ok` (`ExceptT.lift`'s `_redArg._lam_0`).
@@ -398,9 +420,9 @@ pub fn try_catch(monad: Monad<Obj>, ma: Obj, handle: Obj) -> Obj {
 /// `ExceptT.tryCatch`'s continuation (its `_redArg._lam_0`).
 #[lean_obj::lean_export("ExceptT.tryCatch._redArg._lam_0")]
 pub fn try_catch_lam_0(handle: Obj, pure: Obj, r: Obj) -> Obj {
-    match view(&r) {
-        Err(e) => app1(&handle, e),
-        Ok(_) => app_pure(&pure, r),
+    match error_of(r) {
+        Err(e) => app1(handle, e),
+        Ok(r) => app_pure(&pure, r),
     }
 }
 
@@ -409,7 +431,7 @@ pub fn try_catch_lam_0(handle: Obj, pure: Obj, r: Obj) -> Obj {
 pub fn adapt(monad: Monad<Obj>, f: Obj, x: Obj) -> Obj {
     let monad = monad.into_obj();
     let g = pap(p_except_map_error(), vec![erased(), erased(), erased(), f]);
-    Closure::from_obj(map_of(&monad)).apply(vec![erased(), erased(), g, x])
+    Closure::from_obj(map_of(&monad)).into_apply(vec![erased(), erased(), g, x])
 }
 
 /// `instance : Monad (ExceptT ε m)` (`pure`, `bind`, `map`; the rest derived).
@@ -446,8 +468,8 @@ pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
 /// `mapConst`'s continuation (`_lam_0`).
 #[lean_obj::lean_export("ExceptT.instMonad._redArg._lam_0")]
 pub fn inst_monad_lam_0(pure: Obj, a: Obj, r: Obj) -> Obj {
-    match view(&r) {
-        Err(_) => app_pure(&pure, r),
+    match ok_of(r) {
+        Err(r) => app_pure(&pure, r),
         Ok(_) => app_pure(&pure, ok(a)),
     }
 }
@@ -462,9 +484,9 @@ pub fn inst_monad_lam_1(monad: Obj, a: Obj, x: Obj) -> Obj {
 /// `seq`'s inner continuation (`_lam_2`): applies the function to the argument's value.
 #[lean_obj::lean_export("ExceptT.instMonad._redArg._lam_2")]
 pub fn inst_monad_lam_2(pure: Obj, f: Obj, r: Obj) -> Obj {
-    match view(&r) {
-        Err(_) => app_pure(&pure, r),
-        Ok(v) => app_pure(&pure, ok(app1(&f, v))),
+    match ok_of(r) {
+        Err(r) => app_pure(&pure, r),
+        Ok(v) => app_pure(&pure, ok(app1(f, v))),
     }
 }
 
@@ -472,7 +494,7 @@ pub fn inst_monad_lam_2(pure: Obj, f: Obj, r: Obj) -> Obj {
 #[lean_obj::lean_export("ExceptT.instMonad._redArg._lam_3")]
 pub fn inst_monad_lam_3(applicative: Obj, thunk: Obj, bind: Obj, f: Obj) -> Obj {
     let k = pap(p_monad_lam_2(), vec![proj(&applicative, 1), f]);
-    app_bind(&bind, app1(&thunk, unit()), k)
+    app_bind(&bind, app1(thunk, unit()), k)
 }
 
 /// `seq mf thunk` (`_lam_4`).
@@ -493,7 +515,7 @@ pub fn inst_monad_lam_5(applicative: Obj, a: Obj, _b: &Obj) -> Obj {
 #[lean_obj::lean_export("ExceptT.instMonad._redArg._lam_6")]
 pub fn inst_monad_lam_6(applicative: Obj, thunk: Obj, monad: Obj, bind: Obj, a: Obj) -> Obj {
     let k = pap(p_monad_lam_5_boxed(), vec![applicative, a]);
-    app_bind(&bind, app1(&thunk, unit()), bind_cont_pap(&monad, k))
+    app_bind(&bind, app1(thunk, unit()), bind_cont_pap(&monad, k))
 }
 
 /// `seqLeft ma thunk` (`_lam_7`).
@@ -510,7 +532,7 @@ pub fn inst_monad_lam_7(monad: Obj, ma: Obj, thunk: Obj) -> Obj {
 /// `seqRight`'s continuation (`_lam_8`): the second action.
 #[lean_obj::lean_export("ExceptT.instMonad._redArg._lam_8", boxed)]
 pub fn inst_monad_lam_8(thunk: Obj, _a: &Obj) -> Obj {
-    app1(&thunk, unit())
+    app1(thunk, unit())
 }
 
 /// `seqRight ma thunk` (`_lam_9`).
@@ -578,7 +600,7 @@ pub fn inst_monad_except_of_except_t_lam_0(base: Obj, e: Obj) -> Obj {
 /// `tryCatch x handle := ExceptT.mk <| tryCatchThe ε₁ x handle` (its `_redArg._lam_1`).
 #[lean_obj::lean_export("instMonadExceptOfExceptT._redArg._lam_1", erased = [1])]
 pub fn inst_monad_except_of_except_t_lam_1(base: Obj, x: Obj, handle: Obj) -> Obj {
-    Closure::from_obj(proj(&base, 1)).apply(vec![erased(), x, handle])
+    Closure::from_obj(proj(&base, 1)).into_apply(vec![erased(), x, handle])
 }
 
 /// `instance (m ε) [Monad m] : MonadExceptOf ε (ExceptT ε m)` (`throw e := pure (.error e)`,
@@ -655,7 +677,7 @@ pub fn monad_except_orelse(dict: MonadExcept<Obj>, t1: Obj, t2: Obj, use_first_e
             t2,
         ],
     );
-    Closure::from_obj(try_catch).apply(vec![erased(), t1, k])
+    Closure::from_obj(try_catch).into_apply(vec![erased(), t1, k])
 }
 
 /// `fun e₂ => throw (if useFirstEx then e₁ else e₂)` (its `_redArg._lam_0`).
@@ -677,7 +699,7 @@ pub fn monad_except_orelse_lam_1(
         p_orelse_lam_0_boxed(),
         vec![Obj::boxed(use_first_ex as usize), throw, e1],
     );
-    Closure::from_obj(try_catch).apply(vec![erased(), t2, k])
+    Closure::from_obj(try_catch).into_apply(vec![erased(), t2, k])
 }
 
 /// `observing x := tryCatch (do let a ← x; pure (.ok a)) (fun ex => pure (.error ex))`.
@@ -692,7 +714,7 @@ pub fn observing(monad: Monad<Obj>, except: MonadExcept<Obj>, x: Obj) -> Obj {
         pap(p_observing_lam_0(), vec![pure.clone()]),
     );
     let k = pap(p_observing_lam_1(), vec![pure]);
-    Closure::from_obj(proj(&except, 1)).apply(vec![erased(), t, k])
+    Closure::from_obj(proj(&except, 1)).into_apply(vec![erased(), t, k])
 }
 
 /// `fun a => pure (.ok a)` (its `_redArg._lam_0`).
@@ -713,7 +735,7 @@ pub fn lift_except(except: MonadExceptOf<Obj>, pure: Pure<Obj>, x: Except<Obj, O
     let except = except.into_obj();
     let pure = pure.into_obj();
     let x = x.into_obj();
-    match view(&x) {
+    match own(x) {
         Err(e) => app_e1(&proj(&except, 0), e),
         Ok(a) => app_e1(&pure, a),
     }
@@ -752,8 +774,8 @@ pub fn inst_monad_control_lam_1(x: &Obj) -> Obj {
 /// `liftWith f` (its `_redArg._lam_2`): `Except.ok <$> f run`.
 #[lean_obj::lean_export("instMonadControlExceptTOfMonad._redArg._lam_2", erased = [3])]
 pub fn inst_monad_control_lam_2(monad: Obj, run: Obj, ok_fn: Obj, f: Obj) -> Obj {
-    let x = app1(&f, run);
-    Closure::from_obj(map_of(&monad)).apply(vec![erased(), erased(), ok_fn, x])
+    let x = app1(f, run);
+    Closure::from_obj(map_of(&monad)).into_apply(vec![erased(), erased(), ok_fn, x])
 }
 
 /// `tryFinally x finalizer := (·.1) <$> tryFinally' x (fun _ => finalizer)`.
@@ -767,8 +789,8 @@ pub fn try_finally(
     let finally = finally.into_obj();
     let functor = functor.into_obj();
     let k = pap(p_try_finally_lam_0_boxed(), vec![finalizer]);
-    let y = Closure::from_obj(finally).apply(vec![erased(), erased(), x, k]);
-    Closure::from_obj(proj(&functor, 0)).apply(vec![
+    let y = Closure::from_obj(finally).into_apply(vec![erased(), erased(), x, k]);
+    Closure::from_obj(proj(&functor, 0)).into_apply(vec![
         erased(),
         erased(),
         p_try_finally_lam_1_boxed().into_obj(),
@@ -791,7 +813,7 @@ pub fn try_finally_lam_1(p: &Obj) -> Obj {
 /// `Id.finally`'s `tryFinally' x h := let a := x; let b := h (some x); pure (a, b)` (its `_lam_0`).
 #[lean_obj::lean_export("Id.finally._lam_0", erased = [0, 1])]
 pub fn id_finally_lam_0(x: Obj, h: Obj) -> Obj {
-    let b = app1(&h, some(x.clone()));
+    let b = app1(h, some(x.clone()));
     pair(x, b)
 }
 
@@ -810,8 +832,9 @@ pub fn finally(finally: MonadFinally<Obj>, monad: Monad<Obj>) -> MonadFinally<Ob
 /// error first, then the first.
 #[lean_obj::lean_export("ExceptT.finally._redArg._lam_0")]
 pub fn finally_lam_0(pure: Obj, p: Obj) -> Obj {
-    let (r1, r2) = (proj(&p, 0), proj(&p, 1));
-    let r = match (view(&r1), view(&r2)) {
+    let (r1, r2) = (view(&proj(&p, 0)), view(&proj(&p, 1)));
+    drop(p);
+    let r = match (r1, r2) {
         (_, Err(e)) => error(e),
         (Err(e), Ok(_)) => error(e),
         (Ok(a), Ok(b)) => ok(pair(a, b)),
@@ -830,14 +853,15 @@ pub fn finally_lam_1(h: Obj, e: Obj) -> Obj {
         },
         None => none(),
     };
-    app1(&h, arg)
+    drop(e);
+    app1(h, arg)
 }
 
 /// `ExceptT.finally`'s `tryFinally' x h` (its `_redArg._lam_2`).
 #[lean_obj::lean_export("ExceptT.finally._redArg._lam_2", erased = [3, 4])]
 pub fn finally_lam_2(finally: Obj, bind: Obj, k: Obj, x: Obj, h: Obj) -> Obj {
     let handler = pap(p_finally_lam_1(), vec![h]);
-    let r = Closure::from_obj(finally).apply(vec![erased(), erased(), x, handler]);
+    let r = Closure::from_obj(finally).into_apply(vec![erased(), erased(), x, handler]);
     app_bind(&bind, r, k)
 }
 
@@ -885,7 +909,7 @@ pub fn inst_monad_attach_lam_0(x: Obj) -> Obj {
 #[lean_obj::lean_export("instMonadAttachExceptTOfMonad._redArg._lam_1", erased = [3])]
 pub fn inst_monad_attach_lam_1(functor: Obj, attach: Obj, f: Obj, x: Obj) -> Obj {
     let attached = app_e1(&attach, x);
-    Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, attached])
+    Closure::from_obj(proj(&functor, 0)).into_apply(vec![erased(), erased(), f, attached])
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

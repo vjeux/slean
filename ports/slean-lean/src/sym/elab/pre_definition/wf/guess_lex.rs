@@ -1323,7 +1323,7 @@ pub fn saved_local_context_run(
 ) -> Res<lean_obj::Obj> {
     saved_local_context_run_with(m, &slc, |m| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
@@ -1357,7 +1357,7 @@ pub fn collect_headers(
     use lean_types::{Prod, ProdApi};
     let init = Prod::new(Nat::small(0), lean_obj::LString::new(""));
     let r = lean_obj::closure::Closure::from_obj(a)
-        .call(m, vec![init.into_obj()])
+        .into_call(m, vec![init.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let r = Prod::<lean_obj::Obj, Prod<Nat, lean_obj::LString>>::from_obj(r);
     Ok(Prod::new(r.fst().clone(), r.snd().snd().clone()))
@@ -1829,7 +1829,8 @@ pub fn with_rec_apps(
     let k = lean_obj::closure::Closure::from_obj(k);
     let n = fixed_prefix_size.to_u64().unwrap_or(u64::MAX) as usize;
     let out = with_rec_apps_with(m, &rec_fn_name, n, param, e, &mut |m, p, args| {
-        k.call(m, vec![p.into_obj(), args.into_obj()])
+        k.clone()
+            .into_call(m, vec![p.into_obj(), args.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })?;
     Ok(LArray::from_vec(out))
@@ -2465,7 +2466,7 @@ pub fn entry_with_user_names(
     let xs: Vec<Expr> = xs.iter().cloned().collect();
     with_user_names(m, &xs, &ns, |m| {
         lean_obj::closure::Closure::from_obj(k)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
@@ -2536,7 +2537,7 @@ fn solve_calls(
         .get(idx)
         .cloned()
         .expect("the measure index is in range");
-    let x = lean_obj::closure::Closure::cast_ref(&call).apply1(measure);
+    let x = lean_obj::closure::Closure::from_obj(call).into_apply1(measure);
     let inst = st[0].clone();
     let mut caps: Vec<lean_obj::Obj> = st.to_vec();
     caps.extend([

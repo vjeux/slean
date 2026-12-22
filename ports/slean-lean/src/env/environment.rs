@@ -498,7 +498,7 @@ pub fn modify_state_core(
                 {
                     let mut a = exts.make_mut();
                     let s = crate::env::lazy_import::force(idx, a.take(idx));
-                    a.set(idx, f.apply1(s));
+                    a.set(idx, f.into_apply1(s));
                 }
                 exts
             })
@@ -574,7 +574,7 @@ fn modify_state_core_slow(
         AsyncModeView::MainOnly | AsyncModeView::Local => env.update_base(|base| {
             base.update_private(|k| {
                 k.update_extensions(|exts| {
-                    modify_state_impl_port(&ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+                    modify_state_impl_port(&ext, exts, |s| Closure::from_obj(f).into_apply1(s))
                 })
             })
         }),
@@ -651,7 +651,7 @@ pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
     let ext = EnvExtension::<Obj>::cast_ref(ext);
     KernelEnvironment::from_obj(kenv)
         .update_extensions(|exts| {
-            modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+            modify_state_impl_port(ext, exts, |s| Closure::from_obj(f).into_apply1(s))
         })
         .into_obj()
 }
@@ -3612,7 +3612,7 @@ pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> 
     };
     type St = PersistentEnvExtensionState<Obj, Obj>;
     let s = St::from_obj(s);
-    let new_state = Closure::cast_ref(&replay).apply4(
+    let new_state = Closure::from_obj(replay).into_apply4(
         St::cast_ref(&old).state().clone(),
         St::cast_ref(&new).state().clone(),
         consts,
@@ -3669,7 +3669,7 @@ pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     })
     .update_base(|base| {
         base.update_private(|private| {
-            KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
+            KernelEnvironment::from_obj(Closure::from_obj(f).into_apply1(private.into_obj()))
         })
     })
 }
@@ -3983,7 +3983,7 @@ pub fn pea_lam_0(add: Obj, b: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(add).apply2(s.state().clone(), b);
+    let st = Closure::from_obj(add).into_apply2(s.state().clone(), b);
     s.with_state(st).into_obj()
 }
 
@@ -3994,7 +3994,7 @@ pub fn pems_lam_0(f: Obj, s: Obj) -> Obj {
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
     };
     let s = PersistentEnvExtensionState::<Obj, Obj>::from_obj(s);
-    let st = Closure::from_obj(f).apply1(s.state().clone());
+    let st = Closure::from_obj(f).into_apply1(s.state().clone());
     s.with_state(st).into_obj()
 }
 
@@ -5373,8 +5373,11 @@ pub fn rc_lam_3(
         },
         t,
     );
-    let r =
-        Closure::cast_ref(&realize).apply3(renv.clone().into_obj(), opts.into_obj(), Obj::boxed(0));
+    let r = Closure::from_obj(realize).into_apply3(
+        renv.clone().into_obj(),
+        opts.into_obj(),
+        Obj::boxed(0),
+    );
     let r = Prod::<LeanEnvironment, Obj>::from_obj(r);
     let (env2, dyn_v) = (r.fst().clone(), r.snd().clone());
     let new_of = |after: &AsyncConsts, before: &AsyncConsts| -> List<AsyncConst> {
@@ -5448,7 +5451,7 @@ pub fn rc_lam_4(ex_promise: &Obj, kenv: &Obj, r: Obj) -> Obj {
 #[lean_obj::lean_export("Lean.Environment.realizeConst._lam_5", world, boxed)]
 pub fn rc_lam_5(ex_promise: Obj, replay: Obj, kenv: Obj) -> Obj {
     let f = rc_lam_4_pap(ex_promise, kenv.clone());
-    let t = Closure::cast_ref(&replay).apply1(kenv);
+    let t = Closure::from_obj(replay).into_apply1(kenv);
     lean_types::externs::init::system::io::base_io_map_task::<Obj, Obj>(
         f.into_obj(),
         Task::from_obj(t),
@@ -5715,7 +5718,7 @@ pub fn replay_kernel_port(
             let s_new = get_state_impl_port(inh, e, new.extensions());
             let f = Closure::cast_ref(replay).apply3(s_old, s_new, names.clone().into_obj());
             let exts2 = modify_state_impl_port(e, kenv.extensions().clone(), |s| {
-                Closure::cast_ref(&f).apply1(s)
+                Closure::from_obj(f).into_apply1(s)
             });
             kenv = kenv.with_extensions(exts2);
         }
@@ -6078,7 +6081,7 @@ fn forced_slot(s: Obj) -> Obj {
 fn forcing(f: Obj, force: fn(Obj) -> Obj) -> Obj {
     Closure::from_fn_with(vec![f], 1, move |caps, mut args| {
         let s = args.pop().expect("one argument");
-        Closure::cast_ref(&caps[0]).apply1(force(s))
+        Closure::from_obj(caps[0].take()).into_apply1(force(s))
     })
     .into_obj()
 }
@@ -6312,7 +6315,7 @@ pub fn with_exporting(
         let env = LeanEnvironment::from_obj(env);
         let old = env.is_exporting();
         if !header(&env).is_module() || old == is_exporting {
-            return c[3].clone();
+            return c[3].take();
         }
         let monad = Monad::<Obj>::cast_ref(&c[0]).clone();
         let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[1]).clone();
@@ -6320,20 +6323,21 @@ pub fn with_exporting(
         let set = modify.apply1(set_exporting_fn(is_exporting));
         let restore = modify.apply1(set_exporting_fn(old));
         let mfin = MonadFinally::<Obj>::cast_ref(&c[2]).clone();
-        let x = c[3].clone();
+        let x = c[3].take();
         let d = crate::data::monad::Dict::new(&monad);
         d.bind_with(
             set,
             vec![monad.into_obj(), mfin.into_obj(), x, restore],
             |c, _| {
+                let (x, restore) = (c[2].take(), c[3].take());
                 let monad = Monad::<Obj>::cast_ref(&c[0]);
                 let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
                 // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
-                let finalizer = Closure::from_fn_with(vec![c[3].clone()], 1, |c, _| c[0].clone());
+                let finalizer = Closure::from_fn_with(vec![restore], 1, |c, _| c[0].take());
                 let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
                     Obj::boxed(0),
                     Obj::boxed(0),
-                    c[2].clone(),
+                    x,
                     finalizer.into_obj(),
                 );
                 Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
@@ -6414,8 +6418,8 @@ lean_obj::import! {
 /// f : m Unit)`.
 #[lean_obj::lean_export("Lean.instMonadEnvOfMonadLift._redArg._lam_0")]
 pub fn monad_env_lift_modify_l(modify_env: Obj, lift: Obj, f: Obj) -> Obj {
-    let x = Closure::cast_ref(&modify_env).apply1(f);
-    Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
+    let x = Closure::from_obj(modify_env).into_apply1(f);
+    Closure::from_obj(lift).into_apply2(Obj::boxed(0), x)
 }
 
 /// `instMonadEnvOfMonadLift`: `getEnv := liftM (getEnv : m Environment)`, `modifyEnv := fun f =>

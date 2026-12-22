@@ -334,8 +334,8 @@ pub fn with_fun_local_decls_loop(
     let (mut i, fvars) = (i, fvars);
     loop {
         let Some(header) = i.to_u64().and_then(|j| headers.get(j as usize)).cloned() else {
-            return Closure::cast_ref(&k)
-                .call(m, vec![fvars.into_obj()])
+            return Closure::from_obj(k)
+                .into_call(m, vec![fvars.into_obj()])
                 .map_err(Exception::from_obj);
         };
         if crate::elab::decl_modifiers::modifiers_is_nonrec(header.to_def_view().modifiers()) {
@@ -574,8 +574,8 @@ pub fn with_used(
         insts,
     );
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
-        Closure::cast_ref(&k)
-            .call(m, vec![vars.into_obj()])
+        Closure::from_obj(k)
+            .into_call(m, vec![vars.into_obj()])
             .map_err(Exception::from_obj)
     })
 }
@@ -1152,7 +1152,7 @@ pub fn with_header_sec_vars(
     );
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
         Closure::from_obj(k.clone())
-            .call(m, vec![vars.into_obj()])
+            .into_call(m, vec![vars.into_obj()])
             .map_err(Exception::from_obj)
     })
 }
@@ -4099,7 +4099,7 @@ pub fn elab_mutual_def_elab_async(
         })?;
     use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
     let unit_act =
-        lean_obj::closure::Closure::from_obj(act.into_obj()).apply1(lean_obj::Obj::boxed(0));
+        lean_obj::closure::Closure::from_obj(act.into_obj()).into_apply1(lean_obj::Obj::boxed(0));
     let task = lean_types::externs::init::system::io::base_io_as_task::<
         lean_types::lean::language::basic::SnapshotTree,
     >(unit_act.into_obj(), Nat::from_u64(0));
@@ -4509,7 +4509,7 @@ pub fn with_exporting_cmd<T>(
 /// A `TermElabM` action (a Lean closure) run.
 fn run_term_action(m: &mut TermM<'_>, x: Obj) -> Result<Obj> {
     Closure::from_obj(x)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)
 }
 
@@ -4531,7 +4531,7 @@ fn profileit_term(
     let n = <TermM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![act], n + 1, |caps, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&caps[0]).clone().apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(caps[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(m, Vec::new())

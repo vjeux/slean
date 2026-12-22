@@ -511,8 +511,8 @@ pub mod private_entries {
     )]
     pub fn with_mk_pulift_up_e(m: &mut MetaM<'_>, t: Expr, k: Obj) -> R<Expr> {
         super::with_mk_pulift_up(m, &t, move |m, t2| {
-            lean_obj::closure::Closure::cast_ref(&k)
-                .call(m, vec![t2.into_obj()])
+            lean_obj::closure::Closure::from_obj(k)
+                .into_call(m, vec![t2.into_obj()])
                 .map(Expr::from_obj)
                 .map_err(Value::from_obj)
         })

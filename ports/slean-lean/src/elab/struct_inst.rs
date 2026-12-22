@@ -40,9 +40,9 @@ fn with_ref<R>(
     )
 }
 
-fn run(m: &mut StructInstM<'_>, x: &Obj) -> Result<Obj> {
-    Closure::cast_ref(x)
-        .call(m, Vec::new())
+fn run(m: &mut StructInstM<'_>, x: Obj) -> Result<Obj> {
+    Closure::from_obj(x)
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
 }
 
@@ -84,7 +84,7 @@ pub fn initialize_state(m: &mut StructInstM<'_>) -> Result<()> {
 #[lean_obj::lean_export("_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.withViewRef", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn with_view_ref(m: &mut StructInstM<'_>, x: Obj) -> Result<Obj> {
     let r = m.ctx().view_().r#ref().clone();
-    with_ref(m, &r, |m| run(m, &x))
+    with_ref(m, &r, |m| run(m, x))
 }
 
 /// `isFieldNotSolved? fieldName`: the metavariable of a visited field not solved yet.
@@ -2282,7 +2282,7 @@ pub fn process_field(
                         field_type.clone(),
                     )?;
                     add_struct_field(m, field.clone(), e)?;
-                    run(m, &r#loop)
+                    run(m, r#loop)
                 })
             }
             ExpandedFieldValView::Nested {
@@ -2308,7 +2308,7 @@ pub fn process_field(
                     field_type.clone(),
                 )?;
                 add_struct_field(m, field.clone(), e)?;
-                run(m, &r#loop)
+                run(m, r#loop)
             }
             ExpandedFieldValView::Source { fvar } => {
                 let e = crate::meta::app_builder::exports::mk_projection(
@@ -2324,7 +2324,7 @@ pub fn process_field(
                     LOption::none(),
                 )?;
                 add_struct_field_aux(m, field.name().clone(), e)?;
-                run(m, &r#loop)
+                run(m, r#loop)
             }
             ExpandedFieldValView::Proj {
                 fvar_id,
@@ -2410,7 +2410,7 @@ fn process_proj_aux(
         }
         Err(ex) => return Err(ex),
     }
-    run(m, r#loop)
+    run(m, r#loop.clone())
 }
 
 /// `throwError msg` in `StructInstM`, as the exception it throws.
@@ -2602,7 +2602,7 @@ pub fn process_no_field(
             let mvar_id = crate::data::vocab::expr::mvar_id_bang(&e);
             m.state()
                 .update(|s| s.update_inst_m_vars(|v| v.push(mvar_id)));
-            return run(m, &r#loop);
+            return run(m, r#loop);
         } else if let Some(ExprView::Const {
             decl_name: tactic_decl,
             ..
@@ -2663,7 +2663,7 @@ pub fn process_no_field(
                 false,
             )?;
             add_struct_field_aux(m, field_name, mvar)?;
-            return run(m, &r#loop);
+            return run(m, r#loop);
         }
     }
     let field_type = crate::data::vocab::expr2::consume_type_annotations(field_type);
@@ -2682,7 +2682,7 @@ pub fn process_no_field(
             ))
         })
     });
-    run(m, &r#loop)
+    run(m, r#loop)
 }
 
 /// The state [`SelfProjs`] reads, from the handle.

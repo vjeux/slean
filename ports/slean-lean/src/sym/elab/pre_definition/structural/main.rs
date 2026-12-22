@@ -244,7 +244,7 @@ pub fn elim_mutual_recursion(
                 // `matchers.forM (·)`: each recorded `MetaM Unit` action, in order.
                 for action in matchers.iter() {
                     lean_obj::closure::Closure::from_obj(action.clone())
-                        .call(m, Vec::new())
+                        .into_call(m, Vec::new())
                         .map_err(Exception::from_obj)?;
                 }
                 f_args.push(f_arg);

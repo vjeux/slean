@@ -285,6 +285,6 @@ fn elab_wf_rel_body(
     );
     let rel = m.inner_mut().instantiate_mvars(rel);
     lean_obj::closure::Closure::from_obj(k.clone())
-        .call(m, vec![rel.into_obj()])
+        .into_call(m, vec![rel.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }

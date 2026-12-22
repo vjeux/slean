@@ -272,14 +272,14 @@ pub fn elab_spec_args(
     let k = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         vec![decl_name.into_obj(), args.into_obj()],
         2,
-        |meta, caps, a| {
+        |meta, caps, mut a| {
             let decl_name = Name::cast_ref(&caps[0]);
             let args = LArray::<Syntax>::cast_ref(&caps[1]);
             spec_args_body(
                 meta,
                 decl_name,
                 args,
-                &LArray::<lean_types::lean::expr::Expr>::from_obj(a[0].clone()),
+                &LArray::<lean_types::lean::expr::Expr>::from_obj(a[0].take()),
             )
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())

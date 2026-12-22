@@ -35,8 +35,8 @@ pub fn with_aux_local_decls_loop(
 ) -> Result<Obj> {
     let idx = i.to_u64().map(|v| v as usize).unwrap_or(usize::MAX);
     let Some(view) = views.get(idx).cloned() else {
-        return Closure::cast_ref(&k)
-            .call(m, vec![fvars.into_obj()])
+        return Closure::from_obj(k)
+            .into_call(m, vec![fvars.into_obj()])
             .map_err(Exception::from_obj);
     };
     let (views2, k2) = (views.clone(), k.clone());

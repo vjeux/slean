@@ -48,13 +48,13 @@ pub fn inst_ord_nat_lam(a: &Obj, b: &Obj) -> u8 {
 /// `gt` 2).
 #[lean_obj::lean_export("compareLex", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5), red_arg_boxed, ret_repr = u8)]
 pub fn compare_lex(cmp1: Obj, cmp2: Obj, a: Obj, b: Obj) -> u8 {
-    let r = Closure::cast_ref(&cmp1)
-        .apply2(a.clone(), b.clone())
+    let r = Closure::from_obj(cmp1)
+        .into_apply2(a.clone(), b.clone())
         .unbox()
         .expect("an Ordering") as u8;
     if r == 1 {
-        Closure::cast_ref(&cmp2)
-            .apply2(a, b)
+        Closure::from_obj(cmp2)
+            .into_apply2(a, b)
             .unbox()
             .expect("an Ordering") as u8
     } else {

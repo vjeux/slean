@@ -54,7 +54,7 @@ pub fn mk_ordered_decl_set_ext() -> Result<
     )
     .into_obj();
     let mk_initial = Closure::from_fn_with(vec![initial], 1, |caps, _world| {
-        lean_obj::closure::est_out(Ok(caps[0].clone()))
+        lean_obj::closure::est_out(Ok(caps[0].take()))
     });
     let replay = Closure::from_fn(4, |args| {
         let mut args = args.into_iter();

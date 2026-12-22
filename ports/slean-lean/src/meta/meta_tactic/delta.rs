@@ -87,7 +87,7 @@ fn name_pred(p: &Obj) -> impl Fn(&Name) -> bool + '_ {
     move |n: &Name| {
         use lean_obj::Value;
         let c = lean_obj::closure::Closure::from_obj(p.clone());
-        c.apply1(n.clone().into_obj()).unbox() == Some(1)
+        c.into_apply1(n.clone().into_obj()).unbox() == Some(1)
     }
 }
 

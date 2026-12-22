@@ -16,7 +16,7 @@ pub fn array_compare_lex_go_red_arg(cmp: Obj, a1: &Obj, a2: &Obj, i: Obj) -> u8 
             (None, None) => return 1,
             (None, Some(_)) => return 0,
             (Some(_), None) => return 2,
-            (Some(x), Some(y)) => match cmp.apply2(x.clone(), y.clone()).unbox() {
+            (Some(x), Some(y)) => match cmp.clone().into_apply2(x.clone(), y.clone()).unbox() {
                 Some(0) => return 0,
                 Some(1) => i += 1,
                 _ => return 2,

@@ -1042,7 +1042,7 @@ pub fn curry_param(
         let ty = instantiate_forall(m, ty, std::slice::from_ref(&motive))?;
         let value = Expr::app(value, motive);
         lean_obj::closure::Closure::from_obj(k)
-            .call(
+            .into_call(
                 m,
                 vec![
                     LArray::from_vec(motives).into_obj(),

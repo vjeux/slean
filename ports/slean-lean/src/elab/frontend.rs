@@ -899,7 +899,9 @@ fn run_frontend_setup(
             all_plugins.extend(setup.plugins().iter().cloned());
             // override cmdline options with setup options
             let keep_second =
-                lean_obj::closure::Closure::from_fn_with(Vec::new(), 3, |_, args| args[2].clone());
+                lean_obj::closure::Closure::from_fn_with(Vec::new(), 3, |_, mut args| {
+                    args[2].take()
+                });
             let opts = crate::data::data::options::merge_by(
                 keep_second.into_obj(),
                 opts,
@@ -1419,11 +1421,12 @@ pub(crate) fn run_frontend_with_c(
             ],
             1,
             |caps, _| {
+                let env = Value::from_obj(caps[2].take());
                 let command_lints =
                     LArray::<Prod<LOption<Syntax>, MessageLog>>::cast_ref(&caps[0]).clone();
                 let env = crate::elab::linter::persistent_lint_log::entries::record_lints(
                     lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
-                    Value::from_obj(caps[2].clone()),
+                    env,
                     &command_lints,
                 );
                 let write_ir = !bool_option(
@@ -1579,7 +1582,7 @@ fn run_command_elab<R>(
 pub fn frontend_run_command_elab_m(m: &mut FrontendM<'_>, x: Obj) -> Result<Obj, IoError> {
     let x = lean_obj::closure::Closure::from_obj(x);
     run_command_elab(m, |cm| {
-        x.call(cm, vec![])
+        x.into_call(cm, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

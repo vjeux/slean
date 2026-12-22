@@ -40,7 +40,7 @@ impl Monad {
         &self,
         x: Obj,
         caps: Vec<Obj>,
-        f: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+        f: impl Fn(&mut [Obj], Obj) -> Obj + Send + Sync + 'static,
     ) -> Obj {
         let map = closure(self.0.to_applicative().to_functor().map());
         map.apply(vec![
@@ -57,7 +57,7 @@ impl Monad {
         &self,
         x: Obj,
         caps: Vec<Obj>,
-        k: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+        k: impl Fn(&mut [Obj], Obj) -> Obj + Send + Sync + 'static,
     ) -> Obj {
         let bind = closure(self.0.to_bind().bind());
         bind.apply(vec![
@@ -73,7 +73,7 @@ impl Monad {
 /// arguments, spec 003 FR13).
 pub fn continuation(
     caps: Vec<Obj>,
-    k: impl Fn(&[Obj], Obj) -> Obj + Send + Sync + 'static,
+    k: impl Fn(&mut [Obj], Obj) -> Obj + Send + Sync + 'static,
 ) -> Closure {
     Closure::from_fn_with(caps, 1, move |c, mut args: Vec<Obj>| {
         k(c, args.pop().expect("a continuation takes one argument"))

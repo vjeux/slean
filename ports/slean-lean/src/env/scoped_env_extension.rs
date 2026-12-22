@@ -1138,26 +1138,23 @@ pub fn add(
     ];
     d.bind_with(get_ns, caps, |c, ns| {
         use lean_types::lean::environment::MonadEnvApi as _;
+        let (ext, b, kind) = (c[1].take(), c[2].take(), c[3].take());
         let menv = lean_types::lean::environment::MonadEnv::<Obj>::cast_ref(&c[0]);
-        let f = Closure::from_fn_with(
-            vec![c[1].clone(), c[2].clone(), c[3].clone(), ns],
-            1,
-            |c, a| {
-                let kind = match c[2].unbox() {
-                    Some(0) => AttributeKind::Global,
-                    Some(1) => AttributeKind::Local,
-                    _ => AttributeKind::Scoped,
-                };
-                add_core(
-                    LeanEnvironment::from_obj(a[0].clone()),
-                    Ext::from_obj(c[0].clone()),
-                    c[1].clone(),
-                    kind,
-                    Name::from_obj(c[3].clone()),
-                )
-                .into_obj()
-            },
-        );
+        let f = Closure::from_fn_with(vec![ext, b, kind, ns], 1, |c, mut a| {
+            let kind = match c[2].unbox() {
+                Some(0) => AttributeKind::Global,
+                Some(1) => AttributeKind::Local,
+                _ => AttributeKind::Scoped,
+            };
+            add_core(
+                LeanEnvironment::from_obj(a[0].take()),
+                Ext::from_obj(c[0].take()),
+                c[1].take(),
+                kind,
+                Name::from_obj(c[3].take()),
+            )
+            .into_obj()
+        });
         Closure::cast_ref(menv.modify_env()).apply1(f.into_obj())
     })
 }
