@@ -2599,7 +2599,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::compiler::lcnf::to_impure_type::{"Lean.Compiler.LCNF.CtorFieldInfo", "Lean.Compiler.LCNF.CtorLayout"} in "Lean.Compiler.LCNF.ToImpureType";
     derived ::lean_types::lean::compiler::lcnf::to_lcnf::{"_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.CacheKey", "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element"} in "Lean.Compiler.LCNF.ToLCNF";
     derived ::lean_types::lean::compiler::specialize::{"Lean.Compiler.SpecializeAttributeKind"} in "Lean.Compiler.Specialize";
-    derived ::lean_types::lean::core_m::{"Lean.Core.Cache", "Lean.DeclNameGenerator", "Lean.RecordedDeps"} in "Lean.CoreM";
+    derived ::lean_types::lean::core_m::{"Lean.Core.Cache", "Lean.DeclNameGenerator", "Lean.InstanceChange", "Lean.RecordedDeps"} in "Lean.CoreM";
     derived ::lean_types::lean::data::assoc_list::{"Lean.AssocList"} in "Lean.Data.AssocList";
     derived ::lean_types::lean::data::declaration_range::{"Lean.DeclarationLocation", "Lean.DeclarationRange", "Lean.DeclarationRanges"} in "Lean.Data.DeclarationRange";
     derived ::lean_types::lean::data::fuzzy_matching::{"Lean.FuzzyMatching.CharRole", "Lean.FuzzyMatching.CharType"} in "Lean.Data.FuzzyMatching";
@@ -2739,7 +2739,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageData", "Lean.MessageLog", "Lean.MessageSeverity", "Lean.SerialMessage", "Lean.TraceResult"} in "Lean.Message";
     derived ::lean_types::lean::meta::ac_lt::{"Lean.Meta.ACLt.ReduceMode"} in "Lean.Meta.ACLt";
     derived ::lean_types::lean::meta::args_packer::basic::{"Lean.Meta.ArgsPacker"} in "Lean.Meta.ArgsPacker.Basic";
-    derived ::lean_types::lean::meta::basic::{"Lean.Meta.AbstractMVarsResult", "Lean.Meta.Cache", "Lean.Meta.Config", "Lean.Meta.Context", "Lean.Meta.DefEqCacheKey", "Lean.Meta.Diagnostics", "Lean.Meta.ExprConfigCacheKey", "Lean.Meta.ExprParamInfo", "Lean.Meta.InfoCacheKey", "Lean.Meta.ParamInfo", "Lean.Meta.PostponedEntry", "Lean.Meta.ProjReductionKind", "Lean.Meta.State", "Lean.Meta.SynthInstanceCache", "Lean.Meta.UnfoldCache"} in "Lean.Meta.Basic";
+    derived ::lean_types::lean::meta::basic::{"Lean.Meta.AbstractMVarsResult", "Lean.Meta.Cache", "Lean.Meta.Config", "Lean.Meta.Context", "Lean.Meta.DefEqCacheKey", "Lean.Meta.Diagnostics", "Lean.Meta.ExprConfigCacheKey", "Lean.Meta.ExprParamInfo", "Lean.Meta.InfoCacheKey", "Lean.Meta.ParamInfo", "Lean.Meta.PostponedEntry", "Lean.Meta.ProjReductionKind", "Lean.Meta.State", "Lean.Meta.SynthInstanceCache", "Lean.Meta.SynthInstanceRelevantLocalInsts", "Lean.Meta.UnfoldCache"} in "Lean.Meta.Basic";
     derived ::lean_types::lean::meta::canonicalizer::{"Lean.Meta.Canonicalizer.ExprVisited"} in "Lean.Meta.Canonicalizer";
     derived ::lean_types::lean::meta::cases_info::{"Lean.CasesAltInfo"} in "Lean.Meta.CasesInfo";
     derived ::lean_types::lean::meta::closure::{"Lean.Meta.Closure.ToProcessElement"} in "Lean.Meta.Closure";

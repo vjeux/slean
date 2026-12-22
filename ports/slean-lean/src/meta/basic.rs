@@ -855,7 +855,19 @@ impl Telescope {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
+    lean_obj::import! {
+        pap fn p_l_lean_meta_instbudgetedbeqexprconfigcachekey_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBudgetedBEqExprConfigCacheKey___lam__0___boxed" / 4;
+    }
+    use lean_obj::cst::obj;
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_instimpl_lean_meta_basic_819381015_hygctx_hyg_12 "_private.Lean.Meta.Basic.0.Lean.Meta.instImpl._@.Lean.Meta.Basic.819381015._hygCtx._hyg.12" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizeconstantresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeConstantResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult")) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult", module = "Lean.Meta.Basic")] pub c_private_lean_meta_basic_0_lean_meta_insttypenamerealizevalueresult "_private.Lean.Meta.Basic.0.Lean.Meta.instTypeNameRealizeValueResult" = { lean_obj::Value::into_obj(crate::data::names::printed_name("_private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBudgetedBEqExprConfigCacheKey", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instbudgetedbeqexprconfigcachekey "Lean.Meta.instBudgetedBEqExprConfigCacheKey" = {
+        let x_1 = c_l_lean_meta_instbudgetedbeqexprconfigcachekey_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instbudgetedbeqexprconfigcachekey_closed_0 "Lean.Meta.instBudgetedBEqExprConfigCacheKey._closed_0" = {
+        let x_1 = obj(p_l_lean_meta_instbudgetedbeqexprconfigcachekey_lam_0_boxed_0());
+        x_1
+    } }
 }

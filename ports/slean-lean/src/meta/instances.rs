@@ -1033,9 +1033,32 @@ pub mod exports {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::obj;
+    use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::import! {
         pap fn p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed" / 2;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instBEqInstanceEntry", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instbeqinstanceentry "Lean.Meta.instBEqInstanceEntry" = { obj(p_l_lean_meta_instbeqinstanceentry_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedInstanceModuleSummary", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instinhabitedinstancemodulesummary "Lean.Meta.instInhabitedInstanceModuleSummary" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default();
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedInstanceModuleSummary.default", module = "Lean.Meta.Instances")] pub c_l_lean_meta_instinhabitedinstancemodulesummary_default "Lean.Meta.instInhabitedInstanceModuleSummary.default" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_2();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_0 "Lean.Meta.instInhabitedInstanceModuleSummary.default._closed_0" = {
+        let x_2 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_1 "Lean.Meta.instInhabitedInstanceModuleSummary.default._closed_1" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_0();
+        let x_2 = ctor(0, [x_1.clone(), x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_2 "Lean.Meta.instInhabitedInstanceModuleSummary.default._closed_2" = {
+        let x_1 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_1();
+        let x_2 = c_l_lean_meta_instinhabitedinstancemodulesummary_default_closed_0();
+        let x_3 = ctor(0, [x_2.clone(), x_1.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
 }
