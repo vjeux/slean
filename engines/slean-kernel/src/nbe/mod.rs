@@ -2506,8 +2506,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     }
 
     /// The value of a variable just made: there is one for each.
-    fn mk_fvar(&mut self, x: locals::New) -> V {
-        self.intern(Node::new(Tag::FVar, true, x.number(), 0, 0, 0))
+    fn mk_fvar(&mut self, x: locals::New, open: bool) -> V {
+        self.intern(Node::new(Tag::FVar, open, x.number(), 0, 0, 0))
     }
 
     /// The value of a term with metadata `m` around it, whose value is `x`.
@@ -3623,10 +3623,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// found about another variable answers for it (spec 014 FR85). Close it with [`Vk::close`]
     /// (prefer [`Vk::with_local`] for single-variable scopes).
     fn open_local(&mut self, ty: V, val: V) -> V {
+        self.open_variable(ty, val, true)
+    }
+
+    /// [`Vk::open_local`] of a variable that Lean's `has_fvar` finds in a term, or of a query's term that
+    /// is no variable to it ([`Stranger::is_fvar`]).
+    fn open_variable(&mut self, ty: V, val: V, fvar: bool) -> V {
         // A term read back names it by its number past `LOCAL_FVAR_BASE`, in 32 bits too.
         let most = self.most().min(u32::MAX - terms::LOCAL_FVAR_BASE);
         let new = self.lctx.add(ty, val, most);
-        let fv = self.mk_fvar(new);
+        let fv = self.mk_fvar(new, fvar);
         self.lctx.open(fv);
         fv
     }
