@@ -433,8 +433,8 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `withoutExporting f`: `f` sees what a `module` keeps to itself, also where others wouldn't.
     fn simp_without_exporting<T>(
         chk: &mut Checker<'_, Self>,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
-    ) -> T;
+        f: impl FnOnce(&mut Checker<'_, Self>) -> R<T>,
+    ) -> R<T>;
     /// `recordSimpTheorem (.decl n)`
     fn simp_record_decl(chk: &mut Checker<'_, Self>, n: NameId);
     /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or

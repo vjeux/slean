@@ -308,7 +308,6 @@ mod switching {
             crate::task::note(),
             crate::task_reads::note(),
             crate::observe::note(),
-            crate::refs::note(),
             crate::time_task::note(),
             crate::io::note(),
             crate::object::note_taken(),

@@ -2203,7 +2203,7 @@ fn left_check(root: &Path, found: &Scan, globals: &Table) -> Result<Vec<String>,
         // another crate's `crate::noted!` would otherwise vouch for it; any other's by its whole
         // module path, which a list in another crate prefixes with the crate and one in its own
         // with `crate`. The function is named as its file names it (`note`, `note_actions`), and a
-        // call ends it, so `refs::note_write` doesn't stand in for `refs::note`.
+        // call ends it, so a longer name that begins with it doesn't stand in for it.
         let functions = note_functions(&text);
         let everywhere = |path: &str| {
             called

@@ -343,10 +343,6 @@ pub const LOG_AREAS: &[Entry] = &[
         "The language server's fast reports: each version's decision and why (spec 031 FR100).",
     ),
     e(
-        "simp-journal",
-        "A native `simp` run whose closures spawned a task before it declined: its rollback could not put back what the task may have written (spec 027 FR27).",
-    ),
-    e(
         "proof-cache",
         "Each theorem's outcome in the proof-term cache: hit, miss, stored, skipped (spec 017 FR48).",
     ),
