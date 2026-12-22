@@ -129,12 +129,27 @@ fn own_process_note(args: &[String]) -> Option<PathBuf> {
 
 /// spec 044 FR48: the module's run was refused what it would have in a process of its own, for which it
 /// can't leave this one any more: it says so for the module's next run. `false` when it can't.
-pub fn note_needs_own_process() -> bool {
+fn note_needs_own_process() -> bool {
     own_files(|own| {
         own.note
             .get()
             .is_some_and(|n| std::fs::write(n, "").is_ok())
     })
+}
+
+/// spec 044 FR48: the error of a run that `does` what needs a process of its own (`loads a library`), and
+/// can't leave the one it shares: its next run has one ([`note_needs_own_process`]).
+pub fn too_late(does: &str) -> String {
+    match note_needs_own_process() {
+        true => format!(
+            "a module that {does} runs in a process of its own, and this one has already written a \
+             file or started a program. Run `lake build` again: it then runs in one from the start"
+        ),
+        false => format!(
+            "a file that {does} needs a process of its own, and this one runs in one process with \
+             others. `lean` runs it by itself"
+        ),
+    }
 }
 
 /// spec 044 FR48: whether an earlier run of the module that `lean args` runs said so

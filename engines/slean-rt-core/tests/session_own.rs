@@ -11,12 +11,20 @@ use slean_rt as _;
 use slean_rt_core::frame::Owned;
 use slean_rt_core::lean::*;
 use slean_rt_core::session::{self, Ended, Session};
-use slean_rt_core::stop::run_apart;
+use slean_rt_core::stop::{Stop, run_apart};
 use slean_rt_core::{io, uv};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+
+/// `test` of this binary, to run as a child.
+fn child(test: &str) -> std::process::Command {
+    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+    c.args(["--exact", test, "--nocapture", "--test-threads=1"]);
+    c.env("SLEAN_OWN_CASE", "1");
+    c
+}
 
 /// Runs `test` of this binary, whose body is `body`, as a child.
 fn in_a_child(test: &str, body: impl FnOnce()) {
@@ -25,16 +33,13 @@ fn in_a_child(test: &str, body: impl FnOnce()) {
         unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
         session::enable();
         session::freeze();
+        slean_rt_core::own_pid::set_idle(|| std::process::Command::new("cat"));
         slean_rt_core::task::lean_init_task_manager_using(1);
         body();
         println!("all well");
         slean_rt_core::io::process_exit(0);
     }
-    let out = std::process::Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", test, "--nocapture", "--test-threads=1"])
-        .env("SLEAN_OWN_CASE", "1")
-        .output()
-        .unwrap();
+    let out = child(test).output().unwrap();
     let (said, erred) = (
         String::from_utf8_lossy(&out.stdout),
         String::from_utf8_lossy(&out.stderr),
@@ -157,6 +162,80 @@ fn a_run_leaves_while_it_has_changed_nothing() {
             let _ = std::fs::remove_dir_all(&dir);
         }
     });
+}
+
+fn process_id() -> u32 {
+    // SAFETY: no argument.
+    unsafe { io::lean_io_process_get_pid() }
+}
+
+/// spec 044 FR49: a run that can't leave has a process id that no other run has, that of a process which
+/// is there as long as the run, and the run ends with it: killed, as its own process would be.
+#[test]
+fn a_run_s_process_id_is_its_own() {
+    in_a_child("a_run_s_process_id_is_its_own", || {
+        let exists = |id: u32| Path::new(&format!("/proc/{id}")).exists();
+        let ids = Mutex::new(Vec::new());
+        for _ in 0..3 {
+            let s = sharing(false);
+            let id = run_apart(&s, move || (process_id(), exists(process_id())));
+            let (id, there) = id.unwrap().unwrap();
+            assert!(there && id != std::process::id(), "{id}");
+            ids.lock().unwrap().push(id);
+            // (the session is still held)
+            assert!(wait(|| !exists(id)), "{id} ends with the run");
+        }
+        let killed = run_apart(&sharing(false), || {
+            let id = process_id();
+            // SAFETY: a signal to the process that stands for this run.
+            unsafe { libc::kill(id as i32, libc::SIGKILL) };
+            std::thread::sleep(Duration::from_secs(600));
+        });
+        assert_eq!(killed.unwrap(), Err(Ended::Stopped(Stop::Signal(9))));
+        let own = run_apart(&Session::new(), process_id);
+        assert_eq!(own.unwrap(), Ok(std::process::id()));
+    });
+}
+
+/// spec 044 FR49: that process ends too when the build is killed, whatever program the build had started
+/// goes on.
+#[test]
+fn the_process_of_a_run_s_id_ends_with_a_killed_build() {
+    use std::io::BufRead as _;
+    let test = "the_process_of_a_run_s_id_ends_with_a_killed_build";
+    if std::env::var_os("SLEAN_OWN_CASE").is_some() {
+        in_a_child(test, || {
+            let _ = run_apart(&sharing(false), || {
+                let id = process_id();
+                let other = std::process::Command::new("sleep").arg("600").spawn();
+                println!("\nprocesses {id} {}", other.unwrap().id());
+                std::thread::sleep(Duration::from_secs(600));
+            });
+        });
+    }
+    /// Whether the process `id` runs. (One that ended stays until its new parent has asked for it.)
+    fn runs(id: &str) -> bool {
+        let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
+        let state = stat.rsplit_once(") ").and_then(|(_, s)| s.chars().next());
+        state.is_some_and(|s| s != 'Z' && s != 'X')
+    }
+    let mut build = child(test)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let said = std::io::BufReader::new(build.stdout.take().unwrap()).lines();
+    let ids = said
+        .map_while(Result::ok)
+        .find_map(|l| Some(l.strip_prefix("processes ")?.to_string()));
+    let ids = ids.expect("the run said its id");
+    let (id, other) = ids.split_once(' ').unwrap();
+    assert!(runs(id) && runs(other));
+    build.kill().unwrap();
+    build.wait().unwrap();
+    assert!(wait(|| !runs(id)), "{id} outlives the build");
+    assert!(runs(other));
+    // SAFETY: a signal to the program started above.
+    unsafe { libc::kill(other.parse().unwrap(), libc::SIGKILL) };
 }
 
 /// A closure that runs `f` once (its argument the unit value), for a task.
@@ -286,6 +365,48 @@ fn what_a_task_sets_of_its_thread_stays_in_its_session() {
             assert_ne!(FIRST.load(Ordering::Relaxed), NEXT.load(Ordering::Relaxed));
             let beats = BEATS.load(Ordering::Relaxed);
             assert!(beats < 1 << 30, "{beats}");
+        },
+    );
+}
+
+/// spec 044 FR49: a run that shares a process is its child, as Lake's process has started it in stock Lean's
+/// build. Its priority is its own, by the id it was told too, and it is refused a signal to wait for,
+/// whose handler would be every run's.
+#[test]
+fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
+    in_a_child(
+        "a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal",
+        || {
+            /// The `UInt64` of the `IO` result `r`.
+            unsafe fn number(r: *mut lean_object) -> u64 {
+                // SAFETY: an owned `IO` result, a boxed `UInt64`'s, which is released.
+                unsafe {
+                    assert!(lean_io_result_is_ok(r));
+                    let n = lean_unbox_uint64(lean_io_result_get_value(r));
+                    lean_dec(r);
+                    n
+                }
+            }
+            let r = run_apart(&sharing(false), move || {
+                // SAFETY: owned results, read and released; the signal is owned.
+                unsafe {
+                    let parent = number(uv::system::lean_uv_os_getppid());
+                    assert_eq!(parent, u64::from(std::process::id()));
+                    let id = number(uv::system::lean_uv_os_getpid());
+                    assert_eq!(id, u64::from(process_id()));
+                    let before = libc::getpriority(libc::PRIO_PROCESS, 0);
+                    lean_dec(uv::system::lean_uv_os_setpriority(id, 7));
+                    assert_eq!(number(uv::system::lean_uv_os_getpriority(id)), 7);
+                    assert_eq!(libc::getpriority(libc::PRIO_PROCESS, 0), before);
+                    let signal = uv::signal::lean_uv_signal_mk(libc::SIGUSR1 as u32, 0);
+                    assert!(lean_io_result_is_ok(signal));
+                    let waits = uv::signal::lean_uv_signal_next(lean_io_result_get_value(signal));
+                    assert!(!lean_io_result_is_ok(waits));
+                    lean_dec(waits);
+                    lean_dec(signal);
+                }
+            });
+            r.unwrap().unwrap();
         },
     );
 }
