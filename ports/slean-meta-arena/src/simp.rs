@@ -14,6 +14,7 @@
 //! `arith` and `ground`.
 
 use crate::Checker;
+use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
 use crate::synth::SynthHost;
 use crate::{ArenaCtx, Config, Transparency, decline, inst};
 use rustc_hash::FxHashMap;
@@ -377,31 +378,6 @@ pub mod simproc;
 /// (`simp [Nat.add_comm]` on `a + b = b + a`: 2,400 heartbeats over 29 steps; on three
 /// variables, 6,600 over 67). Stock Lean allocates about four times as much.
 const STEP_HEARTBEATS: u64 = 90;
-
-/// `mkLambdaFVars xs e` as Meta's `simp` makes it: `elimMVarDeps xs e` first, a metavariable
-/// with one of `xs` in its local context (one a closure made under the engine's binders, or
-/// the engine's own) replaced by a new one applied to them, then `mkBinding`
-/// ([`crate::synth::mk_lambda_fvars`], whose own `elimMVarDeps` relies on type class
-/// resolution making none such).
-pub(crate) fn mk_lambda_fvars<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    e: ExprId,
-    eta_reduce: bool,
-) -> R<ExprId> {
-    let e = crate::assign::elim_mvar_deps(chk, xs, e)?;
-    crate::synth::mk_lambda_fvars(chk, xs, e, eta_reduce)
-}
-
-/// `mkForallFVars xs e` likewise ([`mk_lambda_fvars`]).
-pub(crate) fn mk_forall_fvars<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    e: ExprId,
-) -> R<ExprId> {
-    let e = crate::assign::elim_mvar_deps(chk, xs, e)?;
-    crate::synth::mk_forall_fvars(chk, xs, e)
-}
 
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
@@ -939,7 +915,7 @@ fn arrow_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, 
             if crate::assign::has_loose_bvar(chk, b, 0) {
                 None
             } else {
-                Some((d, crate::assign::lower_loose_bvars(chk, b)))
+                Some((d, chk.lower_loose_bvars(b, 1, 1)))
             }
         }
         _ => None,
@@ -1887,7 +1863,7 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
     let r = (|| -> R<ExprId> {
         let mut t = e;
         let mut xs = Vec::new();
-        let mut decls = Vec::new();
+        let mut decls: Vec<Var> = Vec::new();
         while let ExprView::Let(name, ty, v, b, nondep) = chk.st.expr_view(t) {
             let ty2 = dsimp_visit(chk, s, ty)?;
             let v2 = dsimp_visit(chk, s, v)?;
@@ -1902,50 +1878,28 @@ fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprI
             chk.ctx.mctx_mut().open_locals.push(c);
             crate::synth::with_new_local_instances(chk, &[x])?;
             xs.push(x);
-            decls.push((name, ty2, v2, nondep));
+            decls.push(Var {
+                name,
+                ty: ty2,
+                bi: slean_term::BinderInfo::Default,
+                value: Some((v2, nondep)),
+            });
             t = chk.instantiate_body(b, x);
         }
         let body = dsimp_visit(chk, s, t)?;
-        Ok(mk_let_fvars(
-            chk,
-            &xs,
-            &decls,
-            body,
-            s.cfg.zeta || s.cfg.zeta_unused,
-        ))
+        // `mkLetFVars xs body (usedLetOnly := cfg.zeta || cfg.zetaUnused) (generalizeNondepLet := false)`
+        let how = Binding {
+            lambda: true,
+            used_let_only: s.cfg.zeta || s.cfg.zeta_unused,
+            eta_reduce: false,
+            generalize_nondep_let: false,
+        };
+        mk_binding(chk, &xs, &decls, body, how)
     })();
     chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
-}
-
-/// `mkLetFVars xs e (usedLetOnly := used_let_only) (generalizeNondepLet := false)` for the `let`
-/// variables `xs` [`dsimp_visit_let`] declared, `decls` their names, types, values and
-/// nondependence (`MkBinding.mkBinding`'s `ldecl` case: an unused one dropped under
-/// `usedLetOnly`; `abstractRange`'s `elimMVarDeps` instantiates, as in [`crate::elim_inst`]).
-fn mk_let_fvars<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    decls: &[(NameId, ExprId, ExprId, bool)],
-    e: ExprId,
-    used_let_only: bool,
-) -> ExprId {
-    let e = crate::elim_inst(chk, e);
-    let mut r = chk.abstract_fvars(e, xs);
-    for i in (0..xs.len()).rev() {
-        let (name, ty, v, nondep) = decls[i];
-        if used_let_only && !chk.has_loose_bvar(r, 0) {
-            r = chk.lower_loose_bvars(r, 1, 1);
-        } else {
-            let ty = crate::elim_inst(chk, ty);
-            let ty = chk.abstract_fvars(ty, &xs[..i]);
-            let v = crate::elim_inst(chk, v);
-            let v = chk.abstract_fvars(v, &xs[..i]);
-            r = chk.st.mk_let(name, ty, v, r, nondep);
-        }
-    }
-    r
 }
 
 /// `visitPost e`

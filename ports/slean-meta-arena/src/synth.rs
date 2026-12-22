@@ -18,6 +18,7 @@
 
 use crate::Checker;
 use crate::ctx::FOREIGN_FVAR;
+use crate::mk_binding::{mk_forall_fvars, mk_lambda_fvars};
 use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key_of, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
@@ -651,89 +652,6 @@ pub(crate) fn with_local_decl<C: ArenaCtx, T>(
         open_binders(chk, &[x])?;
         k(chk, x)
     })
-}
-
-/// `elimMVarDeps xs e` for the metavariables type class resolution makes (none of them has one
-/// of `xs` in its local context: they are made outside the telescopes): the assigned ones
-/// instantiated ([`crate::elim_inst`]).
-fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    crate::elim_inst(chk, e)
-}
-
-/// `mkBinding isLambda lctx xs e (usedOnly := false) (usedLetOnly := true) etaReduce
-/// (generalizeNondepLet := true)`, `xs` the checker's own variables.
-fn mk_binding<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    lambda: bool,
-    xs: &[ExprId],
-    e: ExprId,
-    eta_reduce: bool,
-) -> R<ExprId> {
-    let e = elim_mvar_deps(chk, e);
-    let mut r = chk.abstract_fvars(e, xs);
-    for i in (0..xs.len()).rev() {
-        let Some(decl) = chk.local_decl(xs[i]) else {
-            return decline("mkBinding: a variable the checker does not declare");
-        };
-        if let Some(value) = decl.value {
-            // A `let` variable: nondependent ones are generalized, the others kept when used.
-            let _ = value;
-            return decline("mkBinding: a let variable");
-        }
-        let ty = crate::assign::head_beta(chk, decl.ty);
-        let ty = elim_mvar_deps(chk, ty);
-        let ty = chk.abstract_fvars(ty, &xs[..i]);
-        r = if lambda {
-            mk_lambda_eta(chk, decl.name, decl.bi, ty, r, eta_reduce)
-        } else {
-            chk.st.mk_pi(decl.name, ty, r, decl.bi)
-        };
-    }
-    Ok(r)
-}
-
-/// `mkLambda' x bi t b etaReduce`.
-fn mk_lambda_eta<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    x: NameId,
-    bi: BinderInfo,
-    t: ExprId,
-    b: ExprId,
-    eta_reduce: bool,
-) -> ExprId {
-    if eta_reduce
-        && let ExprView::App(f, a) = chk.st.expr_view(b)
-        && matches!(chk.st.expr_view(a), ExprView::BVar(0))
-        && !chk.has_loose_bvar(f, 0)
-    {
-        return chk.lower_loose_bvars(f, 1, 1);
-    }
-    chk.st.mk_lam(x, t, b, bi)
-}
-
-/// `mkForallFVars xs e` (type class resolution's flags: not `usedOnly`, `usedLetOnly`, eta).
-pub fn mk_forall_fvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    e: ExprId,
-) -> R<ExprId> {
-    if xs.is_empty() {
-        return Ok(e);
-    }
-    mk_binding(chk, false, xs, e, false)
-}
-
-/// `mkLambdaFVars xs e (etaReduce := eta_reduce)`.
-pub fn mk_lambda_fvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    e: ExprId,
-    eta_reduce: bool,
-) -> R<ExprId> {
-    if xs.is_empty() {
-        return Ok(e);
-    }
-    mk_binding(chk, true, xs, e, eta_reduce)
 }
 
 /// `abstractMVars e (levels := true)`: the metavariables at the context's depth abstracted, each

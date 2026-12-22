@@ -9,6 +9,7 @@
 
 use crate::Checker;
 use crate::ctx::UnkeyedReads;
+use crate::mk_binding::{Binding, Var, mk_binding};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
@@ -401,48 +402,23 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
             crate::synth::with_new_local_instances(chk, &xs)?;
         }
         let body = infer_part(chk, t)?;
-        mk_forall_fvars(chk, &xs, &lets, body)
-    })
-}
-
-/// `mkForallFVars (generalizeNondepLet := false) xs e` (`usedOnly := false`,
-/// `usedLetOnly := true`) over the checker's local declarations: a `let` or `have` the body
-/// uses stays one.
-fn mk_forall_fvars<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    xs: &[ExprId],
-    lets: &[Option<(ExprId, bool)>],
-    e: ExprId,
-) -> R<ExprId> {
-    // `abstractRange` runs `elimMVarDeps` on the body, binder types and values: the assigned
-    // expression metavariables instantiated ([`crate::elim_inst`]).
-    let e = crate::elim_inst(chk, e);
-    let mut r = chk.abstract_fvars(e, xs);
-    for i in (0..xs.len()).rev() {
-        let Some(d) = chk.local_decl(xs[i]) else {
-            return decline("mkForallFVars: an unknown free variable");
-        };
-        match lets[i] {
-            Some((v, nondep)) => {
-                if crate::assign::has_loose_bvar(chk, r, 0) {
-                    let ty = crate::elim_inst(chk, d.ty);
-                    let ty = chk.abstract_fvars(ty, &xs[..i]);
-                    let v = crate::elim_inst(chk, v);
-                    let v = chk.abstract_fvars(v, &xs[..i]);
-                    r = chk.st.mk_let(d.name, ty, v, r, nondep);
-                } else {
-                    r = crate::assign::lower_loose_bvars(chk, r);
-                }
-            }
-            None => {
-                let ty = crate::assign::head_beta(chk, d.ty);
-                let ty = crate::elim_inst(chk, ty);
-                let ty = chk.abstract_fvars(ty, &xs[..i]);
-                r = chk.st.mk_pi(d.name, ty, r, d.bi);
-            }
+        // `mkForallFVars (generalizeNondepLet := false) xs body`: a `let` or `have` the body uses
+        // stays one.
+        let mut vars = Vec::with_capacity(xs.len());
+        for (&x, &value) in xs.iter().zip(&lets) {
+            vars.push(Var {
+                value,
+                ..Var::of(chk, x)?
+            });
         }
-    }
-    Ok(r)
+        let how = Binding {
+            lambda: false,
+            used_let_only: true,
+            eta_reduce: false,
+            generalize_nondep_let: false,
+        };
+        mk_binding(chk, &xs, &vars, body, how)
+    })
 }
 
 /// `inferProjType structName idx e`
