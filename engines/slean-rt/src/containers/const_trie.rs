@@ -18,12 +18,12 @@ use lean_obj::{LArray, LString, LThunk, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 
 /// `Name.hash`: the hash a `str`/`num` name stores, 1723 for `anonymous`.
-fn name_hash(n: &Obj) -> u64 {
+pub fn name_hash(n: &Obj) -> u64 {
     n.ctor().map_or(1723, |c| c.u64(0))
 }
 
 /// `lastPartEq a b`: whether the final components agree (both prefixes known to be equal).
-fn last_part_eq(a: &Obj, b: &Obj) -> bool {
+pub fn last_part_eq(a: &Obj, b: &Obj) -> bool {
     match (a.ctor(), b.ctor()) {
         (None, None) => true,
         (Some(ca), Some(cb)) if ca.tag() == cb.tag() => {
@@ -76,7 +76,7 @@ fn prefixes_of(n: &Name) -> Vec<&Obj> {
 }
 
 /// `ConstTrie.key`.
-fn trie_key(t: &Obj) -> &Obj {
+pub fn trie_key(t: &Obj) -> &Obj {
     t.ctor().expect("a ConstTrie").field(0)
 }
 

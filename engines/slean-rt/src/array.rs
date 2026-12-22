@@ -1,6 +1,6 @@
 //! Arrays and scalar arrays: the out-of-line entries of Lean's runtime that read or build elements
 //! (conversions to and from lists, `mkArray`, `ByteArray`/`FloatArray` conversions, comparisons
-//! and hashing). Ported from `src/runtime/object.cpp` of Lean v4.36.0 (Copyright Microsoft
+//! and hashing). Ported from `src/runtime/object.cpp` of Lean v4.37.0 (Copyright Microsoft
 //! Corporation, Apache 2.0), as slean-rt had them (engines/slean-rt/src/object.rs). Capacity
 //! management (`lean_copy_expand_array`, `lean_sarray_ensure_capacity`) is layout work and stays
 //! in slean-rt.

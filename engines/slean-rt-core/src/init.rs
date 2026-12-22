@@ -16,6 +16,9 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
     if INITIALIZED.swap(true, Ordering::SeqCst) {
         return;
     }
+    // thread.cpp `initialize_thread` (#16365): `LEAN_STACK_SIZE_KB` applies to the threads the
+    // runtime starts while it initializes too (the event loop thread), not only from `main` on.
+    set_thread_stack_size_from_env();
     // SAFETY: once, at runtime initialization, before any Lean code runs.
     unsafe { crate::io::initialize_io() };
     crate::stack_overflow::initialize_stack_overflow();
@@ -376,8 +379,8 @@ pub fn lean_system_platform_emscripten(_unit: Owned) -> bool {
     false
 }
 
-/// The commit of Lean v4.36.0.
-pub const LEAN_GITHASH: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
+/// The commit of the Lean release this branch implements (`lean --githash`).
+pub const LEAN_GITHASH: &str = slean_base::lean_release::GITHASH;
 
 #[abi(frame)]
 pub fn lean_get_githash(_unit: Owned) -> Owned {
@@ -404,11 +407,11 @@ pub fn lean_internal_get_build_type(_unit: Owned) -> Owned {
     Owned::string(b"Release")
 }
 #[abi(frame)]
-pub fn lean_internal_get_default_max_heartbeat() -> Owned {
+pub fn lean_internal_get_default_max_heartbeat(_unit: Owned) -> Owned {
     Owned::boxed(0)
 }
 #[abi(frame)]
-pub fn lean_internal_get_default_max_memory() -> Owned {
+pub fn lean_internal_get_default_max_memory(_unit: Owned) -> Owned {
     Owned::boxed(0)
 }
 
@@ -473,10 +476,10 @@ pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
 /// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
 #[abi(frame)]
 pub fn lean_internal_enable_debug(_tag: Borrowed<'_>) {}
-/// The libuv version Lean v4.36.0 bundles: 1.48.0.
-const LIBUV_VERSION: u32 = 0x013000;
-/// The OpenSSL version Lean v4.36.0 bundles: 3.6.0.
-const OPENSSL_VERSION: u32 = 0x30600000;
+/// The libuv version Lean v4.37.0 bundles: 1.53.0.
+const LIBUV_VERSION: u32 = 0x013500;
+/// The OpenSSL version Lean v4.37.0 bundles: 4.1.0.
+const OPENSSL_VERSION: u32 = 0x40100000;
 
 /// `Lean.libUVVersionFn`: the version of the libuv Lean bundles.
 #[abi(frame)]
@@ -487,6 +490,15 @@ pub fn lean_libuv_version(_unit: Owned) -> Owned {
 #[abi(frame)]
 pub fn lean_openssl_version(_unit: Owned) -> Owned {
     Owned::nat(OPENSSL_VERSION as u64)
+}
+/// `Lean.openSSLLinkedVersionFn` (v4.37): the version of the OpenSSL linked at run time, the
+/// bundled one's in Lean's releases (slean links none).
+///
+/// # Safety
+/// None beyond Lean's `IO` ABI.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_openssl_linked_version(_: lean_obj_arg) -> lean_obj_res {
+    lean_unsigned_to_nat(OPENSSL_VERSION)
 }
 
 // ---------------------------------------------------------------------------------------------

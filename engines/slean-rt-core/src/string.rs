@@ -91,21 +91,6 @@ pub fn push_unicode_scalar(s: &mut Vec<u8>, c: u32) {
 }
 
 /// # Safety
-/// `str` is a NUL-terminated byte string.
-#[abi]
-pub unsafe extern "C-unwind" fn lean_utf8_strlen(str: *const c_char) -> usize {
-    unsafe {
-        let mut p = str as *const u8;
-        let mut r = 0;
-        while *p != 0 {
-            r += 1;
-            p = p.add(get_utf8_size(*p));
-        }
-        r
-    }
-}
-
-/// # Safety
 /// `str` points to `sz` readable bytes.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_utf8_n_strlen(str: *const c_char, sz: usize) -> usize {
@@ -306,8 +291,8 @@ unsafe fn check_string_linearity(s: b_lean_obj_arg) {
     unsafe {
         if lean_string_is_marked_linear(s) && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
         {
-            lean_internal_panic(
-                c"string marked by `String.markLinear` was used non-linearly".as_ptr(),
+            crate::object::nonlinear_panic(
+                b"string marked by `String.markLinear` was used non-linearly",
             );
         }
     }
@@ -446,7 +431,6 @@ unsafe extern "C-unwind" {
     pub fn lean_string_utf8_prev(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_utf8_set(s: lean_obj_arg, i0: b_lean_obj_arg, c: u32) -> lean_obj_res;
     pub fn lean_slice_hash(s: b_lean_obj_arg) -> u64;
-    pub fn lean_slice_dec_lt(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8;
     pub fn lean_string_mk(cs: lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_utf8_get_opt(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_utf8_extract_fast(

@@ -44,8 +44,7 @@ def main : IO Unit := do
       if hb : (String.Pos.Raw.mk b).IsValid s then if he : (String.Pos.Raw.mk e).IsValid s then
         if h : (⟨_, hb⟩ : s.Pos) ≤ ⟨_, he⟩ then ⟨s, ⟨_, hb⟩, ⟨_, he⟩, h⟩ else "".toSlice else "".toSlice else "".toSlice
     for (b, e) in slices do
-      let less := String.join (slices.toList.map fun (b', e') => bit (decide (slice b e < slice b' e')))
-      IO.println s!"{dbg s} {b}..{e}: extract_fast {shown (slice b e).copy} slice_hash {hash (slice b e)} slice_lt {less}"
+      IO.println s!"{dbg s} {b}..{e}: extract_fast {shown (slice b e).copy} slice_hash {hash (slice b e)}"
   for n in [0, 7, 10, 12345, 2 ^ 64 - 1] do
     IO.println s!"of_usize {n}: {shown (toString (USize.ofNat n))}"
   for bad in [[0xff], [0xc0, 0x80], [0xed, 0xa0, 0x80], [0xf4, 0x90, 0x80, 0x80], [97, 0xe2, 0x82]] do

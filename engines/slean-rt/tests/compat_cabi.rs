@@ -3,6 +3,7 @@
 //! exports in <= v4.35, `lean_get_max_ctor_fields`, and runtime version constants.
 
 use lean_obj::{LByteArray, LString};
+use lean_types::lean::data::options::MonadOptionsApi as _;
 
 #[unsafe(no_mangle)]
 extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_void {
@@ -10,13 +11,13 @@ extern "C" fn lean_io_eprintln(_s: *mut std::ffi::c_void) -> *mut std::ffi::c_vo
 }
 
 #[test]
-fn runtime_version_consts_match_v4_36() {
+fn runtime_version_consts_match_v4_37() {
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_MAJOR, 4);
-    assert_eq!(slean_rt_core::lean::LEAN_VERSION_MINOR, 36);
+    assert_eq!(slean_rt_core::lean::LEAN_VERSION_MINOR, 37);
     assert_eq!(slean_rt_core::lean::LEAN_VERSION_PATCH, 0);
     assert_eq!(
         slean_rt_core::lean::LEAN_MANUAL_ROOT,
-        "https://lean-lang.org/doc/reference/4.36.0/"
+        "https://lean-lang.org/doc/reference/4.37.0/"
     );
     let max_fields =
         slean_rt_core::lean::lean_get_max_ctor_fields(slean_rt_core::lean::lean_box(0));
@@ -42,7 +43,7 @@ fn checker_limits_match_lean_h() {
 }
 
 #[test]
-fn c_abi_string_shims_match_v4_36() {
+fn c_abi_string_shims_match_lean() {
     lean_obj::import! {
         fn to_utf8_owned(s: LString) -> LByteArray = "lean_string_to_utf8";
     }
@@ -52,12 +53,14 @@ fn c_abi_string_shims_match_v4_36() {
 }
 
 #[test]
-fn monad_options_adapter_matches_v4_36_layout() {
+fn monad_options_adapter_matches_leans_layout() {
     use lean_obj::Value as _;
     let a = LString::new("restricted").into_obj();
     let b = LString::new("unrestricted").into_obj();
-    let inst = lean_types::compat::monad_options_mk(a, b);
-    let got = LString::cast_ref(lean_types::compat::monad_options_get_unrestricted(&inst));
+    let inst = lean_types::lean::data::options::MonadOptions::<lean_obj::Obj>::mk(a, b);
+    let got = LString::cast_ref(
+        lean_types::lean::data::options::MonadOptionsApi::get_options_unrestricted(&inst),
+    );
     assert_eq!(got.as_str(), "unrestricted");
 }
 

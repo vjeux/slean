@@ -1,5 +1,5 @@
 //! `profileit`, the profiler's cumulative times and the time `Task.get` blocks. Ported from Lean
-//! v4.36.0's `src/library/time_task.cpp`, `src/library/profiling.cpp`, `src/util/timeit.cpp`
+//! v4.37.0's `src/library/time_task.cpp`, `src/library/profiling.cpp`, `src/util/timeit.cpp`
 //! (`display_profiling_time`) and the blocked-time report of `src/util/shell.cpp` (Copyright
 //! Microsoft Corporation, Apache 2.0).
 

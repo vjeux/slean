@@ -1,10 +1,10 @@
 //! Child processes: `IO.Process.spawn`, `wait`, `tryWait`, `kill`, `takeStdin`, pid. Ported from
-//! `src/runtime/process.cpp` (Lean 4, Apache 2.0): `posix_spawn` on Unix (spec 010 FR50; `fork`
-//! and `execvp` for a child that fails, which reports it as Lean's does) and `CreateProcessW` (via
+//! `src/runtime/uv/process.cpp` (Lean v4.37.0, Apache 2.0): `posix_spawn` on Unix (spec 010 FR50;
+//! `fork` and `execvp` for a child that did not start, which says why) and `CreateProcessW` (via
 //! `std::process::Command`) on Windows.
 
 use crate::abi;
-use crate::frame::{Borrowed, Owned};
+use crate::frame::{Borrowed, External, Owned, class_once, errno_of};
 #[cfg(unix)]
 use crate::io::errno;
 use crate::io::io_wrap_handle;
@@ -12,6 +12,7 @@ use crate::lean::*;
 #[cfg(unix)]
 use core::ffi::c_char;
 use core::ffi::c_int;
+use slean_base::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 #[cfg(unix)]
 use std::ffi::{CStr, CString};
 
@@ -36,9 +37,111 @@ unsafe extern "C" {
     static mut environ: *mut *mut c_char;
 }
 
-/// A borrowed `IO.Process.Child`'s process id: its `UInt32` after its three handle fields.
-fn pid_of(child: Borrowed<'_>) -> Pid {
-    child.ctor_u32(3 * 8) as Pid
+/// v4.37's child process (uv/process.cpp's `lean_uv_process_object`, spec 036 FR3): a thread of its own
+/// waits for it and reaps it as soon as it has ended, whether or not anyone asks. So no child lingers as a
+/// zombie once its `Child` is dropped (v4.37's `spawn` says so), a second `wait` has the same exit code,
+/// and `kill` after the end signals nobody.
+struct Proc {
+    pid: Pid,
+    #[cfg(windows)]
+    handle: std::os::windows::io::OwnedHandle,
+    /// Whether it leads a session of its own, whose processes `kill` ends together. (Windows ignores
+    /// `setsid`.)
+    #[cfg(unix)]
+    setsid: bool,
+    exit: Mutex<Exit>,
+    exited: Condvar,
+}
+
+/// What is known of a child's end.
+struct Exit {
+    code: Option<u32>,
+    /// Whether a thread waits for it. When none started, `wait` does what it would have, and `tryWait` asks
+    /// the system.
+    watched: bool,
+}
+
+/// The process object of a `Child`, its fourth field.
+struct Held(Arc<Proc>);
+
+impl External for Held {
+    fn class() -> *mut lean_external_class {
+        static C: OnceLock<usize> = OnceLock::new();
+        class_once::<Self>(&C)
+    }
+}
+
+/// A borrowed `IO.Process.Child`'s process.
+fn proc_of(child: Borrowed<'_>) -> &Proc {
+    let held = child.field(3).external::<Held>();
+    &held.expect("a Child's process object").0
+}
+
+impl Proc {
+    fn exit(&self) -> MutexGuard<'_, Exit> {
+        self.exit.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The process object of `p`, with the thread that waits for it: one that runs no Lean code, on a
+    /// small stack.
+    fn watched(p: Proc) -> Owned {
+        let p = Arc::new(p);
+        let its = p.clone();
+        let thread = std::thread::Builder::new()
+            .name("child-watch".into())
+            .stack_size(256 * 1024)
+            .spawn(move || its.watch());
+        p.exit().watched = thread.is_ok();
+        Owned::external(Held(p))
+    }
+
+    /// The body of that thread. The child is reaped with the lock held that `kill` takes: until then its
+    /// number is its own.
+    #[cfg(unix)]
+    fn watch(&self) {
+        until_ended(self.pid);
+        let mut exit = self.exit();
+        if exit.code.is_none() {
+            // (somebody else reaped it, a `waitpid(-1)` of the program's: its status is lost)
+            exit.code = self.ask(false).ok().flatten().or(Some(255));
+        }
+        self.exited.notify_all();
+    }
+
+    #[cfg(windows)]
+    fn watch(&self) {
+        let code = self.ask(true).ok().flatten().or(Some(255));
+        self.exit().code = code;
+        self.exited.notify_all();
+    }
+
+    /// The child's exit code as the system has it, `None` while it runs; with `block`, once it has ended.
+    fn ask(&self, block: bool) -> Result<Option<u32>, c_int> {
+        #[cfg(unix)]
+        return crate::os::wait_child(self.pid, block).map(|s| s.map(exit_code));
+        #[cfg(windows)]
+        // SAFETY: the child's process handle, open for as long as this object.
+        return unsafe {
+            win_wait_handle(
+                std::os::windows::io::AsRawHandle::as_raw_handle(&self.handle) as isize,
+                block,
+            )
+        };
+    }
+}
+
+/// Waits until the child `pid` has ended, without reaping it.
+#[cfg(unix)]
+fn until_ended(pid: Pid) {
+    // SAFETY: `waitid` writes the local, plain bytes.
+    unsafe {
+        let mut info: libc::siginfo_t = core::mem::zeroed();
+        let flags = libc::WEXITED | libc::WNOWAIT;
+        // fits: a process id
+        while libc::waitid(libc::P_PID, pid as libc::id_t, &mut info, flags) != 0
+            && errno() == libc::EINTR
+        {}
+    }
 }
 
 /// The exit code, with bash's `128 + signal` convention for a child killed by a signal.
@@ -49,16 +152,6 @@ fn exit_code(status: c_int) -> u32 {
     } else {
         128 + libc::WTERMSIG(status) as u32
     }
-}
-
-/// On Windows, `IO.Process.Child` carries only `pid: u32`; keep each spawned child's Win32 process
-/// handle here until `wait` / `tryWait` reaps it.
-#[cfg(windows)]
-fn win_handles() -> &'static slean_base::sync::Mutex<std::collections::HashMap<u32, isize>> {
-    static M: slean_base::sync::OnceLock<
-        slean_base::sync::Mutex<std::collections::HashMap<u32, isize>>,
-    > = slean_base::sync::OnceLock::new();
-    M.get_or_init(Default::default)
 }
 
 #[cfg(windows)]
@@ -85,113 +178,110 @@ unsafe fn win_wait_handle(handle: isize, blocking: bool) -> Result<Option<u32>, 
     }
 }
 
-#[cfg(windows)]
-/// The exit code of the child `pid`, waited for and reaped (its process handle closed).
-fn win_child_wait(pid: Pid) -> Result<u32, c_int> {
-    let Some(h) = win_handles().lock().unwrap().remove(&pid) else {
-        return Err(libc::ECHILD);
-    };
-    // SAFETY: the child's process handle, which this call took from the table: waited on, then
-    // closed once.
-    unsafe {
-        let res = win_wait_handle(h, true);
-        windows_sys::Win32::Foundation::CloseHandle(h as _);
-        match res {
-            Ok(Some(code)) => Ok(code),
-            Ok(None) => Err(libc::EIO),
-            Err(e) => Err(e),
-        }
-    }
-}
-
-#[cfg(windows)]
-/// The exit code of the child `pid` if it has exited (then reaped: its process handle closed).
-fn win_child_try_wait(pid: Pid) -> Result<Option<u32>, c_int> {
-    let Some(h) = win_handles().lock().unwrap().get(&pid).copied() else {
-        return Err(libc::ECHILD);
-    };
-    // SAFETY: the child's process handle, still in the table: polled; once it has exited, taken
-    // from the table and closed once.
-    unsafe {
-        let r = win_wait_handle(h, false)?;
-        if r.is_some()
-            && let Some(h) = win_handles().lock().unwrap().remove(&pid)
-        {
-            windows_sys::Win32::Foundation::CloseHandle(h as _);
-        }
-        Ok(r)
-    }
-}
-
-#[cfg(windows)]
-/// The child `pid` terminated (`TerminateProcess`).
-fn win_child_kill(pid: Pid) -> Result<(), c_int> {
-    use windows_sys::Win32::Foundation::GetLastError;
-    use windows_sys::Win32::System::Threading::TerminateProcess;
-    let Some(h) = win_handles().lock().unwrap().get(&pid).copied() else {
-        return Err(libc::ESRCH);
-    };
-    // SAFETY: the child's process handle, still in the table.
-    if unsafe { TerminateProcess(h as _, 1) } == 0 {
-        return Err(crate::io::win32_to_errno(unsafe { GetLastError() }));
-    }
-    Ok(())
-}
-
 /// `IO.Process.Child.wait`: the child's exit code once it exits (bash's `128 + signal` for one a
 /// signal killed).
 #[abi(frame)]
 pub fn lean_io_process_child_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
     // (how it ends is the process's own, whose start was told)
     crate::observe::outside().known();
-    #[cfg(unix)]
-    let code =
-        crate::os::wait_child(pid_of(child), true).and_then(|s| s.map(exit_code).ok_or(libc::EIO));
-    #[cfg(windows)]
-    let code = win_child_wait(pid_of(child));
-    match code {
-        Ok(code) => Owned::io_ok(Owned::uint32(code)),
-        Err(e) => Owned::io_os_error(e, None),
+    let p = proc_of(child);
+    let mut exit = p.exit();
+    if exit.code.is_none() {
+        // (in Lean that thread notes the exit: a wait there would never end)
+        if crate::uv::event_loop::on_loop_thread() {
+            return Owned::io_user_error(
+                "cannot wait for a child process on the event loop thread",
+            );
+        }
+        // spec 044 FR40: noted with the lock held, so that it is gone once the child is reaped
+        #[cfg(unix)]
+        crate::runs::needs(p.pid);
+        if !exit.watched {
+            drop(exit);
+            p.watch();
+            exit = p.exit();
+        }
+        // (not noted as a wait for a thread of this process, spec 044 FR42: a program may take its time)
+        exit = p
+            .exited
+            .wait_while(exit, |e| e.code.is_none())
+            .unwrap_or_else(PoisonError::into_inner);
     }
+    Owned::io_ok(Owned::uint32(exit.code.expect("the child has ended")))
 }
 
 /// `IO.Process.Child.tryWait`: `some` exit code once the child has exited, else `none`.
 #[abi(frame)]
 pub fn lean_io_process_child_try_wait(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
     crate::observe::outside();
-    #[cfg(unix)]
-    let code = crate::os::wait_child(pid_of(child), false).map(|s| s.map(exit_code));
-    #[cfg(windows)]
-    let code = win_child_try_wait(pid_of(child));
-    match code {
-        Ok(Some(code)) => Owned::io_ok(Owned::some(Owned::uint32(code))),
-        Ok(None) => Owned::io_ok(Owned::none()),
-        Err(e) => Owned::io_os_error(e, None),
+    let p = proc_of(child);
+    let mut exit = p.exit();
+    if exit.code.is_none() && !exit.watched {
+        match p.ask(false) {
+            Ok(code) => exit.code = code,
+            Err(e) => return Owned::io_os_error(e, None),
+        }
     }
+    let code = exit.code.map(Owned::uint32);
+    Owned::io_ok(code.map_or_else(Owned::none, Owned::some))
 }
 
-/// `IO.Process.Child.kill`: `SIGKILL` on Unix (to its process group under `setsid`: the child's
-/// `Bool` after its pid), `TerminateProcess` on Windows.
+/// `IO.Process.Child.kill (force := true)`: `SIGKILL`, or `SIGTERM` without `force`, to its process group
+/// under `setsid`, which outlives the child as long as it has members; `TerminateProcess` on Windows. A
+/// child that has ended already is no error.
 #[abi(frame)]
-pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> Owned {
+pub fn lean_io_process_child_kill(_cfg: Borrowed<'_>, child: Borrowed<'_>, force: u8) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
     crate::observe::outside();
+    let p = proc_of(child);
+    let exit = p.exit();
     #[cfg(unix)]
-    let r = crate::os::signal_child(pid_of(child), libc::SIGKILL, child.ctor_u8(3 * 8 + 4) != 0);
+    let r = if exit.code.is_none() || p.setsid {
+        let signal = if force != 0 {
+            libc::SIGKILL
+        } else {
+            libc::SIGTERM
+        };
+        crate::os::signal_child(p.pid, signal, p.setsid)
+    } else {
+        Ok(())
+    };
     #[cfg(windows)]
-    let r = win_child_kill(pid_of(child));
+    let r = {
+        let _ = force;
+        if exit.code.is_none() {
+            win_child_kill(p)
+        } else {
+            Ok(())
+        }
+    };
     match r {
-        Ok(()) => Owned::io_unit(),
+        Ok(()) | Err(libc::ESRCH) => Owned::io_unit(),
         Err(e) => Owned::io_os_error(e, None),
+    }
+}
+
+/// The child `p`, which hadn't ended when it was asked last, terminated.
+#[cfg(windows)]
+fn win_child_kill(p: &Proc) -> Result<(), c_int> {
+    use windows_sys::Win32::Foundation::GetLastError;
+    use windows_sys::Win32::System::Threading::TerminateProcess;
+    let handle = std::os::windows::io::AsRawHandle::as_raw_handle(&p.handle);
+    // SAFETY: the child's process handle, open for as long as `p`; the calling thread's last error.
+    let error = unsafe { (TerminateProcess(handle, 1) == 0).then(|| GetLastError()) };
+    match error {
+        // (refused for one that ended meanwhile)
+        Some(e) if p.ask(false).ok().flatten().is_none() => Err(crate::io::win32_to_errno(e)),
+        _ => Ok(()),
     }
 }
 
 #[abi(frame)]
 pub fn lean_io_process_child_pid(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> u32 {
     crate::observe::outside();
-    pid_of(child) as u32
+    proc_of(child).pid as u32
 }
 
 /// `takeStdin : Child cfg → IO (cfg.stdin.toHandleType × Child {cfg with stdin := .null})`
@@ -199,51 +289,59 @@ pub fn lean_io_process_child_pid(_cfg: Borrowed<'_>, child: Borrowed<'_>) -> u32
 pub fn lean_io_process_child_take_stdin(_cfg: Borrowed<'_>, child: Owned) -> Owned {
     crate::observe::outside().known();
     let c = child.borrow();
-    // the same layout: three handles (the first none now), the pid, the `setsid` flag
-    let mut scalars = c.ctor_u32(3 * 8).to_ne_bytes().to_vec();
-    scalars.push(c.ctor_u8(3 * 8 + 4));
-    let child2 = Owned::ctor(
-        0,
-        vec![
-            Owned::boxed(0),
-            c.field(1).to_owned(),
-            c.field(2).to_owned(),
-        ],
-        &scalars,
-    );
+    // the same three handles, the first none now, and the process object
+    let rest = [1, 2, 3].map(|i| c.field(i).to_owned());
+    let rest = [Owned::boxed(0)].into_iter().chain(rest).collect();
     let stdin = c.field(0).to_owned();
-    Owned::io_ok(Owned::ctor(0, vec![stdin, child2], &[]))
+    Owned::io_ok(Owned::ctor(0, vec![stdin, Owned::ctor(0, rest, &[])], &[]))
 }
 
+/// The child's end of a pipe to one of its standard streams, closed here once the child has it.
 #[cfg(unix)]
-struct Pipe {
-    read: c_int,
-    write: c_int,
-}
+struct End(c_int);
 
 #[cfg(unix)]
-fn setup_stdio(mode: u8) -> Result<Option<Pipe>, c_int> {
-    if mode != PIPED {
-        return Ok(None);
+impl Drop for End {
+    fn drop(&mut self) {
+        crate::open_files::forget(self.0);
+        // SAFETY: the descriptor `setup_stdio` made, which nothing else closes.
+        unsafe { libc::close(self.0) };
     }
-    let mut fds = [0; 2];
-    let e = crate::os::pipe_cloexec(&mut fds, false);
+}
+
+/// The child's standard stream `fd` in `mode`: for a pipe, the child's end and this process's handle.
+#[cfg(unix)]
+fn setup_stdio(fd: usize, mode: u8) -> Result<(Option<End>, Owned), c_int> {
+    if mode != PIPED {
+        return Ok((None, Owned::boxed(0)));
+    }
+    let mut ends = [0; 2];
+    let e = crate::os::pipe_cloexec(&mut ends, false);
     if e != 0 {
         return Err(-e);
     }
-    for fd in fds {
-        crate::open_files::note(fd, core::ptr::null_mut());
+    let (its, ours, how) = match fd {
+        0 => (ends[0], ends[1], c"w"),
+        _ => (ends[1], ends[0], c"r"),
+    };
+    crate::open_files::note(its, core::ptr::null_mut());
+    let its = End(its);
+    // SAFETY: a descriptor made above, whose stream the fresh handle closes, or this when there is none.
+    unsafe {
+        let file = libc::fdopen(ours, how.as_ptr());
+        if file.is_null() {
+            let e = errno();
+            libc::close(ours);
+            return Err(e);
+        }
+        crate::open_files::note(ours, file);
+        Ok((Some(its), Owned::from_raw(io_wrap_handle(file))))
     }
-    Ok(Some(Pipe {
-        read: fds[0],
-        write: fds[1],
-    }))
 }
 
 /// `IO.Process.SpawnArgs` as `spawn` reads it: its stdio config's three modes, the command, its
 /// arguments, the working directory, the environment's entries (`none`: the variable unset), and
-/// the `inheritEnv` and `setsid` flags. A string is its bytes up to its first NUL: what the C
-/// library sees of Lean's `string.data()`.
+/// the `inheritEnv` and `setsid` flags.
 struct SpawnArgs {
     modes: [u8; 3],
     cmd: Vec<u8>,
@@ -256,35 +354,39 @@ struct SpawnArgs {
 
 impl SpawnArgs {
     /// The `SpawnArgs` object `a`: its five object fields (the stdio config, `cmd`, `args`, `cwd`,
-    /// `env`), then its two `Bool`s.
-    fn read(a: Borrowed<'_>) -> SpawnArgs {
+    /// `env`), then its two `Bool`s. The error about its first string with a NUL byte, which no child can
+    /// be given (uv/process.cpp's `find_nul`).
+    fn read(a: Borrowed<'_>) -> Result<SpawnArgs, Owned> {
         let cfg = a.field(0);
-        SpawnArgs {
+        Ok(SpawnArgs {
             modes: [cfg.ctor_u8(0), cfg.ctor_u8(1), cfg.ctor_u8(2)],
-            cmd: c_text(a.field(1)),
+            cmd: text(a.field(1))?,
             args: a
                 .field(2)
                 .array_items()
                 .iter()
-                .map(|s| c_text(*s))
-                .collect(),
-            cwd: some(a.field(3)).map(c_text),
+                .map(|s| text(*s))
+                .collect::<Result<_, _>>()?,
+            cwd: some(a.field(3)).map(text).transpose()?,
             env: a
                 .field(4)
                 .array_items()
                 .iter()
-                .map(|kv| (c_text(kv.field(0)), some(kv.field(1)).map(c_text)))
-                .collect(),
+                .map(|kv| Ok((text(kv.field(0))?, some(kv.field(1)).map(text).transpose()?)))
+                .collect::<Result<_, _>>()?,
             inherit_env: a.ctor_u8(5 * 8) != 0,
             setsid: a.ctor_u8(5 * 8 + 1) != 0,
-        }
+        })
     }
 }
 
-/// A `String`'s bytes up to its first NUL.
-fn c_text(s: Borrowed<'_>) -> Vec<u8> {
+/// A `String`'s bytes, or the error that one of them is NUL.
+fn text(s: Borrowed<'_>) -> Result<Vec<u8>, Owned> {
     let b = s.str_bytes().expect("a String");
-    b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())].to_vec()
+    if b.contains(&0) {
+        return Err(Owned::io_embedded_nul(s));
+    }
+    Ok(b.to_vec())
 }
 
 /// An `Option`'s value (`none` is a scalar).
@@ -295,7 +397,7 @@ fn some(o: Borrowed<'_>) -> Option<Borrowed<'_>> {
 /// A NUL-free string's C string.
 #[cfg(unix)]
 fn cstring(b: &[u8]) -> CString {
-    CString::new(b).expect("no NUL (`c_text`)")
+    CString::new(b).expect("no NUL (`text`)")
 }
 
 /// A path as the C string `posix_spawn` and `chdir` take (spec 044 FR8: a session's directory).
@@ -316,43 +418,14 @@ fn session_streams() -> SessionStreams {
     std::array::from_fn(|i| session.as_ref().and_then(|s| s.file(i)))
 }
 
-/// Writes `msg` to the child's stderr and exits with 255 without running exit handlers. As in
-/// Lean, where the message goes through `std::cerr` (tied to `std::cout`, synchronized with C
-/// stdio), the inherited stdout buffer (`own`'s) is flushed first: whatever the parent had buffered
-/// lands in the child's stdout.
 #[cfg(unix)]
-unsafe fn child_fail(own: &SessionStreams, parts: &[&[u8]]) -> ! {
-    // SAFETY: in the forked child: flushes the inherited standard output's stream (a session's once
-    // its descriptor is the child's standard output), writes the message's byte slices to fd 2,
-    // then `_exit`s without running the parent's exit handlers.
+unsafe fn redirect(mode: u8, end: &Option<End>, own: &SessionStreams, target: c_int) {
+    // SAFETY: in the forked child, on descriptors it owns: a pipe's end made before the fork, a session's
+    // stream, standard descriptor `target`, and `/dev/null` opened here. (What the child shall not have is
+    // closed as the program starts.)
     unsafe {
-        match own[1] {
-            Some(f) => {
-                libc::dup2(1, libc::fileno(f.as_ptr()));
-                libc::fflush(f.as_ptr());
-            }
-            None => _ = libc::fflush(crate::io::stdio_out()),
-        }
-        for p in parts {
-            libc::write(2, p.as_ptr() as *const libc::c_void, p.len());
-        }
-        libc::_exit(-1)
-    }
-}
-
-#[cfg(unix)]
-unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, own: &SessionStreams, target: c_int) {
-    // SAFETY: in the forked child, on descriptors it owns: the pipe ends `spawn` made before the
-    // fork, a session's stream, standard descriptor `target`, and `/dev/null` opened here.
-    unsafe {
-        if let Some(p) = pipe {
-            if target == 0 {
-                libc::dup2(p.read, 0);
-                libc::close(p.write);
-            } else {
-                libc::dup2(p.write, target);
-                libc::close(p.read);
-            }
+        if let Some(end) = end {
+            libc::dup2(end.0, target);
         } else if mode == NUL {
             let fd = libc::open(
                 c"/dev/null".as_ptr(),
@@ -367,6 +440,13 @@ unsafe fn redirect(mode: u8, pipe: &Option<Pipe>, own: &SessionStreams, target: 
             libc::dup2(libc::fileno(f.as_ptr()), target);
         }
     }
+}
+
+/// The signals a child starts with their default action (libuv's `uv__process_child_init`): all but
+/// `SIGKILL` and `SIGSTOP`, which have no other.
+#[cfg(unix)]
+fn defaulted_signals() -> impl Iterator<Item = c_int> {
+    (1..32).filter(|&s| s != libc::SIGKILL && s != libc::SIGSTOP)
 }
 
 /// spec 010 FR50, FR73: the environment a child gets: this process's (when `inherit`) with `vars`
@@ -476,10 +556,10 @@ fn addchdir_np() -> Option<AddChdir> {
 /// spec 010 FR50: the child of [`spawn`] started by `posix_spawnp` (glibc: `clone` with
 /// `CLONE_VM | CLONE_VFORK`), which copies none of this process's memory, its page tables
 /// included: its standard streams, directory, environment, session and signals set up as the forked
-/// child has them (Lean's: the spawning thread's mask, `SIGPIPE` ignored). `None` when it did not start:
-/// a program that cannot run or that only the child finds ([`program`]), a directory that cannot be
-/// entered, an environment entry with a NUL byte, a session on macOS (no `POSIX_SPAWN_SETSID`
-/// there); [`spawn`] then forks a child that runs it or reports it, as Lean's runtime does.
+/// child has them (Lean's: every signal at its default action, none blocked). `None` when it did not
+/// start: a program that cannot run or that only the child finds ([`program`]), one without a shebang,
+/// which `execvp` runs with the shell, a directory that cannot be entered, a session on macOS (no
+/// `POSIX_SPAWN_SETSID` there); [`fork_child`] then runs it or says why it can't.
 #[cfg(unix)]
 #[allow(clippy::too_many_arguments)]
 unsafe fn posix_spawn_child(
@@ -487,7 +567,7 @@ unsafe fn posix_spawn_child(
     env: &[(CString, Option<CString>)],
     inherit_env: bool,
     modes: [u8; 3],
-    pipes: &[Option<Pipe>; 3],
+    ends: &[Option<End>; 3],
     own: &SessionStreams,
     cwd: &Option<CString>,
     do_setsid: bool,
@@ -515,14 +595,10 @@ unsafe fn posix_spawn_child(
             return None;
         }
         let mut ready = true;
-        for (target, (mode, pipe)) in modes.iter().zip(pipes).enumerate() {
+        for (target, (mode, end)) in modes.iter().zip(ends).enumerate() {
             let target = target as c_int;
-            let r = match pipe {
-                Some(p) => libc::posix_spawn_file_actions_adddup2(
-                    &mut fa,
-                    if target == 0 { p.read } else { p.write },
-                    target,
-                ),
+            let r = match end {
+                Some(end) => libc::posix_spawn_file_actions_adddup2(&mut fa, end.0, target),
                 None if *mode == NUL => libc::posix_spawn_file_actions_addopen(
                     &mut fa,
                     target,
@@ -548,12 +624,20 @@ unsafe fn posix_spawn_child(
         if let Some(dir) = cwd {
             ready &= addchdir_np().is_some_and(|f| f(&mut fa, dir.as_ptr()) == 0);
         }
-        // Signals as a forked child has them: the spawning thread's mask, and the dispositions
-        // `exec` keeps (an ignored `SIGPIPE`, as Lean's runtime leaves it, stays ignored).
+        let mut flags = libc::POSIX_SPAWN_SETSIGDEF | libc::POSIX_SPAWN_SETSIGMASK;
         #[cfg(target_os = "linux")]
         if do_setsid {
-            ready &= libc::posix_spawnattr_setflags(&mut attr, libc::POSIX_SPAWN_SETSID) == 0;
+            flags |= libc::POSIX_SPAWN_SETSID as c_int;
         }
+        let (mut defaults, mut mask): (libc::sigset_t, libc::sigset_t) = core::mem::zeroed();
+        libc::sigemptyset(&mut defaults);
+        libc::sigemptyset(&mut mask);
+        for signal in defaulted_signals() {
+            libc::sigaddset(&mut defaults, signal);
+        }
+        ready &= libc::posix_spawnattr_setsigdefault(&mut attr, &defaults) == 0
+            && libc::posix_spawnattr_setsigmask(&mut attr, &mask) == 0
+            && libc::posix_spawnattr_setflags(&mut attr, flags as _) == 0;
         let mut pid: Pid = 0;
         let r = if ready {
             let (start, file): (PosixSpawn, _) = match &program {
@@ -578,15 +662,127 @@ unsafe fn posix_spawn_child(
     }
 }
 
+/// The child of [`spawn`] by `fork` and `execvp`, which runs a file without a shebang with the shell, as
+/// Lean's `retry_spawn_with_shell` does: the `errno` of the step that failed when it did not start, which
+/// the child writes to a pipe that `exec` closes. Such a child is reaped here.
 #[cfg(unix)]
-fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
+#[allow(clippy::too_many_arguments)]
+unsafe fn fork_child(
+    argv: &[*const c_char],
+    env: &[(CString, Option<CString>)],
+    inherit_env: bool,
+    modes: [u8; 3],
+    ends: &[Option<End>; 3],
+    own: &SessionStreams,
+    cwd: &Option<CString>,
+    do_setsid: bool,
+) -> Result<Pid, c_int> {
+    let mut start = [-1; 2];
+    let e = crate::os::pipe_cloexec(&mut start, false);
+    if e != 0 {
+        return Err(-e);
+    }
+    // SAFETY: the forked child calls only what sets up its signals, environment, descriptors,
+    // directory and session, on strings and arrays built before the fork, then `execvp`s or
+    // `_exit`s; the parent reads the child's four bytes into a local and closes its own descriptors.
+    unsafe {
+        let fail = || -> ! {
+            let e = errno();
+            libc::write(start[1], (&raw const e).cast(), 4);
+            libc::_exit(127)
+        };
+        let pid = libc::fork();
+        if pid == 0 {
+            for signal in defaulted_signals() {
+                libc::signal(signal, libc::SIG_DFL);
+            }
+            let mut mask: libc::sigset_t = core::mem::zeroed();
+            libc::sigemptyset(&mut mask);
+            libc::sigprocmask(libc::SIG_SETMASK, &mask, core::ptr::null_mut());
+            if !inherit_env {
+                #[cfg(target_os = "linux")]
+                clearenv();
+                #[cfg(target_os = "macos")]
+                {
+                    environ = core::ptr::null_mut();
+                }
+            }
+            for (k, v) in env {
+                // (both refuse a name that is empty or holds `=`)
+                match v {
+                    Some(v) => libc::setenv(k.as_ptr(), v.as_ptr(), 1),
+                    None => libc::unsetenv(k.as_ptr()),
+                };
+            }
+            redirect(modes[0], &ends[0], own, 0);
+            redirect(modes[1], &ends[1], own, 1);
+            redirect(modes[2], &ends[2], own, 2);
+            if let Some(dir) = cwd
+                && libc::chdir(dir.as_ptr()) < 0
+            {
+                fail();
+            }
+            if do_setsid && libc::setsid() < 0 {
+                fail();
+            }
+            libc::execvp(argv[0], argv.as_ptr());
+            fail();
+        }
+        let mut e = errno();
+        libc::close(start[1]);
+        // (nothing comes once the program started)
+        let failed = pid < 0
+            || loop {
+                let n = libc::read(start[0], (&raw mut e).cast(), 4);
+                if n != -1 || errno() != libc::EINTR {
+                    break n == 4;
+                }
+            };
+        libc::close(start[0]);
+        if failed {
+            if pid > 0 {
+                libc::waitpid(pid, core::ptr::null_mut(), 0);
+            }
+            return Err(e);
+        }
+        Ok(pid)
+    }
+}
+
+/// The error of a child that did not start (uv/process.cpp's `mk_spawn_error`): about its directory when that
+/// is none (a missing directory and a missing program have the same `errno`), else about its command.
+fn spawn_error(e: c_int, a: &SpawnArgs) -> Owned {
+    if e == libc::ENOMEM {
+        return Owned::io_os_error(e, None);
+    }
+    if let Some(given) = &a.cwd {
+        let path = std::path::PathBuf::from(String::from_utf8_lossy(given).into_owned());
+        // spec 044 FR8: a relative directory is in the bound session's own
+        let path = crate::session::resolve(&path).unwrap_or(path);
+        let e = match std::fs::metadata(path) {
+            Ok(m) if m.is_dir() => None,
+            Ok(_) => Some(libc::ENOTDIR),
+            Err(e) => Some(errno_of(&e)),
+        };
+        if let Some(e) = e {
+            return Owned::io_os_error(e, Some(&Owned::string(given)));
+        }
+    }
+    Owned::io_os_error(e, Some(&Owned::string(&a.cmd)))
+}
+
+/// The child that `a` asks for, a `Child` or the error.
+#[cfg(unix)]
+fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
     let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
     let own = session_streams();
-    let pipes = [
-        setup_stdio(modes[0])?,
-        setup_stdio(modes[1])?,
-        setup_stdio(modes[2])?,
-    ];
+    let mut ends = [const { None }; 3];
+    let mut fields = Vec::with_capacity(4);
+    for fd in 0..3 {
+        let (end, ours) = setup_stdio(fd, modes[fd]).map_err(|e| Owned::io_os_error(e, None))?;
+        ends[fd] = end;
+        fields.push(ours);
+    }
     // Everything the child needs is prepared before `fork`.
     let mut argv_c = vec![cstring(&a.cmd)];
     argv_c.extend(a.args.iter().map(|s| cstring(s)));
@@ -617,6 +813,40 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             None => Some(cstring(given)),
         },
     };
+    // SAFETY: every C string and argv pointer is built (above) before `posix_spawnp` or `fork`, and
+    // outlives them; the C stream flushed is this process's or its session's.
+    let pid = unsafe {
+        if modes[0] == INHERIT {
+            libc::fflush(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
+        }
+        // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes). It does
+        // not say why a child did not start: the forked child does.
+        let spawned = posix_spawn_child(
+            &argv,
+            &env_c,
+            inherit_env,
+            modes,
+            &ends,
+            &own,
+            &cwd_c,
+            do_setsid,
+        );
+        match spawned {
+            Some(pid) => pid,
+            None => fork_child(
+                &argv,
+                &env_c,
+                inherit_env,
+                modes,
+                &ends,
+                &own,
+                &cwd_c,
+                do_setsid,
+            )
+            .map_err(|e| spawn_error(e, a))?,
+        }
+    };
+    // spec 031 FR106: once it runs: of one that didn't start nothing is known
     let argv_b: Vec<&[u8]> = argv_c.iter().map(|s| s.as_bytes()).collect();
     seen.is(|| slean_base::observe::Event::Spawn {
         argv: &argv_b,
@@ -624,117 +854,69 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         same_env: inherit_env && env_c.is_empty(),
         prints: modes[1] == INHERIT || modes[2] == INHERIT,
     });
-    // SAFETY: every C string and argv pointer is built (above) before `posix_spawnp` or `fork`;
-    // a forked child only sets up its signals, environment, descriptors, directory and session,
-    // then `execvp`s or `_exit`s. The parent closes its pipe ends and wraps the others in fresh
-    // handles, and the `Child` cell it returns is fresh, with every field set.
-    unsafe {
-        if modes[0] == INHERIT {
-            libc::fflush(own[1].map_or_else(|| crate::io::stdio_out(), |f| f.as_ptr()));
-        }
-        // spec 010 FR50: `posix_spawn`, which copies nothing of this process (Lake's gigabytes).
-        // It cannot reproduce a failed child: a program that does not run, a directory that
-        // cannot be entered, or a session it cannot express (macOS): the forked child below
-        // reports those as Lean's runtime does.
-        let spawned = posix_spawn_child(
-            &argv,
-            &env_c,
-            inherit_env,
-            modes,
-            &pipes,
-            &own,
-            &cwd_c,
-            do_setsid,
-        );
-        let pid = match spawned {
-            Some(pid) => pid,
-            None => libc::fork(),
-        };
-        if pid == 0 {
-            if !inherit_env {
-                #[cfg(target_os = "linux")]
-                clearenv();
-                #[cfg(target_os = "macos")]
-                {
-                    environ = core::ptr::null_mut();
-                }
-            }
-            for (k, v) in &env_c {
-                match v {
-                    Some(v) => libc::setenv(k.as_ptr(), v.as_ptr(), 1),
-                    None => libc::unsetenv(k.as_ptr()),
-                };
-            }
-            redirect(modes[0], &pipes[0], &own, 0);
-            redirect(modes[1], &pipes[1], &own, 1);
-            redirect(modes[2], &pipes[2], &own, 2);
-            if let Some(dir) = &cwd_c
-                && libc::chdir(dir.as_ptr()) < 0
-            {
-                child_fail(
-                    &own,
-                    &[b"could not change directory to ", dir.as_bytes(), b"\n"],
-                );
-            }
-            if do_setsid && libc::setsid() < 0 {
-                child_fail(&own, &[b"setsid failed\n"]);
-            }
-            libc::execvp(argv[0], argv.as_ptr());
-            child_fail(
-                &own,
-                &[
-                    b"could not execute external process '",
-                    argv_c[0].as_bytes(),
-                    b"'\n",
-                ],
-            );
-        } else if pid == -1 {
-            return Err(errno());
-        }
+    drop(ends);
+    if modes[1] == PIPED || modes[2] == PIPED {
+        crate::runs::needs(pid);
+    }
+    fields.push(Proc::watched(Proc {
+        pid,
+        setsid: do_setsid,
+        exit: Mutex::new(Exit {
+            code: None,
+            watched: true,
+        }),
+        exited: Condvar::new(),
+    }));
+    Ok(Owned::io_ok(Owned::ctor(0, fields, &[])))
+}
 
-        if modes[1] == PIPED || modes[2] == PIPED {
-            crate::runs::needs(pid);
+/// uv/process.cpp's `find_command`: the file that a command without a directory names, looked for where
+/// `CreateProcess` looks for it (in this program's directory, the working directory and the system's), and
+/// only then in `PATH`, with `.exe` added to a name without an extension. `None` for a command with a
+/// directory, or when there is none.
+#[cfg(windows)]
+fn find_command(cmd: &str) -> Option<std::path::PathBuf> {
+    use windows_sys::Win32::Storage::FileSystem::SearchPathW;
+    if cmd.contains(['/', '\\', ':']) {
+        return None;
+    }
+    let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<u16>>();
+    let (name, extension) = (wide(cmd), wide(".exe"));
+    let mut buf = vec![0u16; 260];
+    loop {
+        // SAFETY: `name` and `extension` end with a NUL; `SearchPathW` writes at most `buf.len()` units to
+        // `buf`, and returns the length the path and its NUL need when that is more.
+        let n = unsafe {
+            SearchPathW(
+                core::ptr::null(),
+                name.as_ptr(),
+                extension.as_ptr(),
+                buf.len() as u32,
+                buf.as_mut_ptr(),
+                core::ptr::null_mut(),
+            )
+        } as usize;
+        match n {
+            0 => return None,
+            n if n < buf.len() => return Some(String::from_utf16_lossy(&buf[..n]).into()),
+            n => buf.resize(n + 1, 0),
         }
-        let mut handles = [lean_box(0); 3];
-        for (i, p) in pipes.iter().enumerate() {
-            if let Some(p) = p {
-                let (keep, close, mode) = if i == 0 {
-                    (p.write, p.read, c"w")
-                } else {
-                    (p.read, p.write, c"r")
-                };
-                crate::open_files::forget(close);
-                libc::close(close);
-                let file = libc::fdopen(keep, mode.as_ptr());
-                crate::open_files::note(keep, file);
-                handles[i] = io_wrap_handle(file);
-            }
-        }
-        let r = lean_alloc_ctor(0, 3, 4 + 1);
-        for (i, h) in handles.into_iter().enumerate() {
-            // fits: three handles
-            lean_ctor_set(r, i as u32, h);
-        }
-        lean_ctor_set_uint32(r, 3 * 8, pid as u32);
-        lean_ctor_set_uint8(r, 3 * 8 + 4, do_setsid as u8);
-        Ok(Owned::from_raw(lean_io_result_mk_ok(r)))
     }
 }
 
 #[cfg(windows)]
-fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
+fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, Owned> {
+    use crate::io::win32_to_errno;
+    use std::os::windows::io::IntoRawHandle;
     // (no plan is kept on Windows, spec 031 FR106)
     drop(seen);
-    use std::os::windows::io::IntoRawHandle;
-    use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
     unsafe extern "C" {
         fn _open_osfhandle(osfhandle: isize, flags: c_int) -> c_int;
         fn _fdopen(fd: c_int, mode: *const core::ffi::c_char) -> *mut libc::FILE;
     }
     const O_BINARY: c_int = 0x8000;
-    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-    let (modes, inherit_env, do_setsid) = (a.modes, a.inherit_env, a.setsid);
+    let (modes, inherit_env) = (a.modes, a.inherit_env);
     let to_stdio = |m: u8| match m {
         PIPED => Stdio::piped(),
         INHERIT => Stdio::inherit(),
@@ -747,7 +929,8 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         if modes[0] == INHERIT {
             libc::fflush(crate::io::stdio_out());
         }
-        let mut c = Command::new(text(&a.cmd));
+        let cmd = text(&a.cmd);
+        let mut c = Command::new(find_command(&cmd).unwrap_or_else(|| cmd.into()));
         for arg in &a.args {
             c.arg(text(arg));
         }
@@ -778,6 +961,10 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             }
         }
         for (k, v) in &a.env {
+            // (as an entry, such a name would set another variable or none)
+            if !std::ffi::CString::new(&k[..]).is_ok_and(|k| crate::io::is_env_var_name(&k)) {
+                continue;
+            }
             match v {
                 Some(v) => {
                     c.env(text(k), text(v));
@@ -790,17 +977,10 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
         c.stdin(to_stdio(modes[0]))
             .stdout(to_stdio(modes[1]))
             .stderr(to_stdio(modes[2]));
-        if do_setsid {
-            c.creation_flags(CREATE_NEW_PROCESS_GROUP);
-        }
-        let mut child = match c.spawn() {
-            Ok(ch) => ch,
-            Err(e) => {
-                return Err(crate::io::win32_to_errno(
-                    e.raw_os_error().unwrap_or(2) as u32
-                ));
-            }
-        };
+        // (`setsid` is ignored: it would detach the child from the console)
+        // (`std` finds no program: an error of its own)
+        let error = |e: std::io::Error| win32_to_errno(e.raw_os_error().unwrap_or(2) as u32);
+        let mut child = c.spawn().map_err(|e| spawn_error(error(e), a))?;
         let wrap_pipe = |raw: *mut core::ffi::c_void, mode: &core::ffi::CStr| -> lean_obj_res {
             let fd = _open_osfhandle(raw as isize, O_BINARY);
             if fd < 0 {
@@ -825,16 +1005,18 @@ fn spawn(a: &SpawnArgs, seen: crate::observe::Outside) -> Result<Owned, c_int> {
             handles[2] = wrap_pipe(s.into_raw_handle(), c"rb");
         }
         let pid = child.id();
-        let proc_handle = child.into_raw_handle() as isize;
-        win_handles().lock().unwrap().insert(pid, proc_handle);
-        let r = lean_alloc_ctor(0, 3, 4 + 1);
-        for (i, h) in handles.into_iter().enumerate() {
-            // fits: three handles
-            lean_ctor_set(r, i as u32, h);
-        }
-        lean_ctor_set_uint32(r, 3 * 8, pid);
-        lean_ctor_set_uint8(r, 3 * 8 + 4, do_setsid as u8);
-        Ok(Owned::from_raw(lean_io_result_mk_ok(r)))
+        // (each made above, given up here)
+        let mut fields: Vec<Owned> = handles.into_iter().map(|h| Owned::from_raw(h)).collect();
+        fields.push(Proc::watched(Proc {
+            pid,
+            handle: child.into(),
+            exit: Mutex::new(Exit {
+                code: None,
+                watched: true,
+            }),
+            exited: Condvar::new(),
+        }));
+        Ok(Owned::io_ok(Owned::ctor(0, fields, &[])))
     }
 }
 
@@ -844,17 +1026,13 @@ pub fn lean_io_process_spawn(args: Owned) -> Owned {
     if let Some(e) = crate::io::refused() {
         return e;
     }
-    let a = SpawnArgs::read(args.borrow());
-    // the command as a path (`io::c_path`'s: none when it holds a NUL byte)
-    let cmd = args.borrow().field(1).c_str().map(|c| c.to_bytes());
-    if let Some(cmd) = cmd {
-        // spec 035 FR21: a program under a build directory being installed waits for it.
-        slean_base::fsgate::wait_bytes(cmd);
-    }
+    let a = match SpawnArgs::read(args.borrow()) {
+        Ok(a) => a,
+        Err(e) => return e,
+    };
+    // spec 035 FR21: a program under a build directory being installed waits for it.
+    slean_base::fsgate::wait_bytes(&a.cmd);
     let seen = crate::observe::spawn();
     crate::runs::effect();
-    match spawn(&a, seen) {
-        Ok(r) => r,
-        Err(e) => Owned::io_os_error(e, None),
-    }
+    spawn(&a, seen).unwrap_or_else(|e| e)
 }

@@ -218,19 +218,38 @@ impl Drop for Guard {
 }
 
 thread_local! {
-    /// Whether this is the loop's thread.
-    static HERE: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+    /// Whether this is the loop's thread, or one that stands for it.
+    static HERE: core::cell::Cell<Here> = const { core::cell::Cell::new(Here::No) };
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Here {
+    No,
+    Loop,
+    /// Runs what a session's code has the loop's thread do (spec 044 FR44).
+    Beside,
 }
 
 /// Whether the calling thread is the loop's, which every session shares.
 pub(crate) fn here() -> bool {
-    HERE.with(core::cell::Cell::get)
+    HERE.with(core::cell::Cell::get) == Here::Loop
+}
+
+/// The calling thread runs, for one session, what the loop's thread would.
+pub(crate) fn stands_for_the_loop() {
+    HERE.with(|h| h.set(Here::Beside));
+}
+
+/// Whether the calling thread is the event loop's to the code that runs on it (uv/event_loop.h's
+/// `on_loop_thread`): what waits there for the loop never ends.
+pub(crate) fn on_loop_thread() -> bool {
+    HERE.with(core::cell::Cell::get) != Here::No
 }
 
 /// The loop thread's body.
 fn run(ev: &EventLoop) {
     let _guard = crate::stack_overflow::StackGuard::new();
-    HERE.with(|h| h.set(true));
+    HERE.with(|h| h.set(Here::Loop));
     // a session's code that stops this thread stops every session's timers, sockets and signals
     let _held = slean_base::sync::unseen();
     loop {

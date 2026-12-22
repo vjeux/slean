@@ -1,4 +1,4 @@
-//! Rust mirror of Lean v4.36.0's `lean.h`: the object layout and the `static inline` functions,
+//! Rust mirror of Lean v4.37.0's `lean.h`: the object layout and the `static inline` functions,
 //! with the same names and semantics, plus re-exports of every runtime function `lean.h` declares.
 //! Ported from `src/include/lean/lean.h` (Lean 4, Apache 2.0).
 
@@ -537,10 +537,16 @@ pub unsafe fn lean_to_external(o: *mut lean_object) -> *mut lean_external_object
 pub unsafe fn lean_is_exclusive(o: *mut lean_object) -> bool {
     unsafe { lean_internal_get_rc(o) == 1 }
 }
+/// `isExclusiveUnsafe`: a scalar (a small `Nat`, a constructor without fields, `()`) is exclusive
+/// (lean.h, #15677).
+///
 /// # Safety
-/// `o` is a live heap object.
+/// `o` is a live Lean object (a scalar or a heap object).
 #[inline(always)]
 pub unsafe fn lean_is_exclusive_obj(o: *mut lean_object) -> u8 {
+    if lean_is_scalar(o) {
+        return 1;
+    }
     // SAFETY: `o` is a live heap object.
     unsafe { lean_is_exclusive(o) as u8 }
 }
