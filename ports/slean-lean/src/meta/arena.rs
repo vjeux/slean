@@ -166,6 +166,7 @@ enum InferThrow {
     UnknownFVar(Expr),
     UnknownMVar(Expr),
     InvalidMotive(&'static str, Expr),
+    FailedToSynthesize(Expr, slean_meta_arena::DefEqStop),
 }
 
 /// What Meta throws where a question stops at a constant, of the names `N`.
@@ -204,7 +205,8 @@ type InferFailed = (InferThrow, lean_types::lean::local_context::LocalContext);
 
 /// Meta's `inferType` error for `t` (Lean v4.36.0 `src/Lean/Meta/InferType.lean`:
 /// `throwFunctionExpected`, `throwIncorrectNumberOfLevels`, `inferProjType`'s, `throwTypeExpected`,
-/// `inferTypeImp.infer`'s bound variable, `getConstInfo`'s unknown constant).
+/// `inferTypeImp.infer`'s bound variable, `getConstInfo`'s unknown constant), or
+/// `SynthInstance.main`'s for the type whose search met a limit (spec 023 FR39).
 fn throw_infer<T>(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::MetaResult<T> {
     use crate::core::rt::message::indent_expr;
     let msg = match t {
@@ -236,6 +238,16 @@ fn throw_infer<T>(m: &mut MetaM<'_>, t: InferThrow) -> crate::meta::imports::Met
             }
             _ => unreachable!("a metavariable"),
         },
+        InferThrow::FailedToSynthesize(ty, stop) => {
+            let limit = throw_stop(m, stop).expect_err("a limit's error");
+            crate::m!(
+                "failed to synthesize",
+                indent_expr(&ty),
+                "\n",
+                crate::core::rt::imports::exception_to_message_data(limit),
+                crate::meta::imports::use_diagnostic_msg()
+            )
+        }
     };
     crate::meta::imports::throw_error_meta(m, msg)
 }
@@ -308,6 +320,7 @@ fn infer_throw(
         F::UnknownFVar(x) => InferThrow::UnknownFVar(enc(chk, x)?),
         F::UnknownMVar(x) => InferThrow::UnknownMVar(enc(chk, x)?),
         F::InvalidMotive(op, x) => InferThrow::InvalidMotive(op, enc(chk, x)?),
+        F::FailedToSynthesize(x, stop) => InferThrow::FailedToSynthesize(enc(chk, x)?, stop),
     };
     Some((t, lctx))
 }
@@ -597,9 +610,10 @@ struct MetaCtx<'a> {
     /// `kv_slots`, `collected_fvars`, and `delayed` — eliminating `std::mem::take` lending dances
     /// and making `_sleanKV` / `fvar_objs` desynchronization impossible by construction.
     pub(super) dec: &'a mut Dec,
-    /// The heartbeat count past which the question declines ([`ArenaCtx::check_heartbeats`]): the
-    /// elaboration's `initHeartbeats + maxHeartbeats` (`None`: no limit).
-    heartbeat_limit: Option<u64>,
+    /// `Core.Context`'s `initHeartbeats`, which a type class search counts anew from its start
+    /// (`withCurrHeartbeats`), and `maxHeartbeats` (0: no limit).
+    init_heartbeats: u64,
+    max_heartbeats: u64,
     /// The elaboration's cancellation token (`Core.Context.cancelTk?`), read with the session's
     /// cancel ([`MetaCtx::interrupted`]).
     cancel_tk: Option<lean_types::init::system::cancel_token::CancelToken>,
@@ -748,11 +762,9 @@ struct MetaCtx<'a> {
     /// Exponents that exceeded `exponentiation.threshold` during native `reduce_nat` / `eval_nat`,
     /// flushed through `check_exponent` to emit Lean's warning.
     exponent_warnings: RefCell<Vec<Vec<u64>>>,
-    /// Maximum recursion depth for native `isDefEq` (`Core.Context.maxRecDepth`).
-    max_rec_depth: u32,
-    /// Remaining recursion budget for `whnf` unfolding chains (`maxRecDepth - currRecDepth`, or
-    /// `u32::MAX` when `maxRecDepth == 0`), matching `whnfImp`'s per-unfold `withIncRecDepth`.
-    whnf_rec_budget: u32,
+    /// `currRecDepth` where the question is asked, and `maxRecDepth` (`u32::MAX` for 0, no limit:
+    /// the thread's stack bounds the engine as it bounds Lean).
+    rec_depth: (u32, u32),
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
     pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
 }
@@ -1181,6 +1193,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         self.meta_tiers.as_ref().is_some_and(|t| t.infer_follow)
     }
 
+    fn follow_lean_caches(&mut self, follow: bool) -> bool {
+        let tiers = self.meta_tiers.as_mut();
+        tiers.map(|t| t.infer_follow = follow).is_some()
+    }
+
     fn follows_lean_fun_info(&self) -> bool {
         self.meta_tiers.as_ref().is_some_and(|t| t.fun_info_follow)
     }
@@ -1198,10 +1215,6 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
 
     fn lean_infer_insert(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, ty: ExprId) {
         meta_tiers::lean_infer_insert(chk, e, ty)
-    }
-
-    fn custom_can_unfold(&self) -> bool {
-        self.custom_can_unfold.is_some() && !self.acfg.can_unfold_at_matcher
     }
 
     fn realizes_values(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
@@ -1237,7 +1250,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
-                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeats));
+                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeats("isDefEq")));
             return slean_meta_arena::decline("isDefEq: maxHeartbeats");
         }
         if chk.ctx.interrupted() {
@@ -1258,8 +1271,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         }
     }
 
-    fn max_rec_depth(chk: &slean_meta_arena::Checker<'_, Self>) -> u32 {
-        chk.ctx.max_rec_depth
+    fn take_defeq_stop(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    ) -> Option<slean_meta_arena::DefEqStop> {
+        chk.ctx.defeq_stop.take()
     }
 
     fn note_recorded_read(&self, read: slean_meta_arena::RecordedRead) {
@@ -2030,11 +2045,15 @@ impl MetaCtx<'_> {
                 .is_some_and(slean_init::system::init::system::cancel_token::is_set)
     }
 
-    /// Whether the elaboration's heartbeats are past its `maxHeartbeats`
-    /// ([`MetaCtx::heartbeat_limit`]).
+    /// `checkMaxHeartbeatsCore`'s test: more than `max` heartbeats (0: no limit) since
+    /// `initHeartbeats`.
+    pub(crate) fn heartbeats_past(&self, max: u64) -> bool {
+        max != 0 && slean_leanobj::abi::heartbeats().saturating_sub(self.init_heartbeats) > max
+    }
+
+    /// `checkMaxHeartbeats`'s: past the elaboration's own limit.
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
-        self.heartbeat_limit
-            .is_some_and(|l| slean_leanobj::abi::heartbeats() > l)
+        self.heartbeats_past(self.max_heartbeats)
     }
 
     /// The index (`LocalDecl.index`) of free variable `k`'s declaration in the question's local
@@ -2219,6 +2238,10 @@ impl ReduceCtx for MetaCtx<'_> {
 
     fn replay_names(&mut self, n: u32) {
         self.arena.replay_names(n);
+    }
+
+    fn custom_can_unfold(&self) -> bool {
+        self.custom_can_unfold.is_some() && !self.acfg.can_unfold_at_matcher
     }
 
     fn replays_every_hit(&self) -> bool {
@@ -2719,22 +2742,13 @@ impl ReduceCtx for MetaCtx<'_> {
         }
     }
 
-    /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth` + `checkSystem "whnf"`):
-    /// exceeding `maxRecDepth - currRecDepth` records `DefEqStop::MaxRecDepth`, and exceeding
-    /// `maxHeartbeats` records `DefEqStop::MaxHeartbeatsWhnf`.
-    fn whnf_step(chk: &mut slean_meta_arena::Checker<'_, Self>, steps: u32) -> slean_kernel::R<()> {
+    fn check_whnf(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         lean_obj::charge(8);
         if chk.ctx.past_heartbeat_limit() {
             chk.ctx
                 .defeq_stop
-                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf));
+                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeats("whnf")));
             return slean_meta_arena::decline("whnf: maxHeartbeats");
-        }
-        if steps > chk.ctx.whnf_rec_budget {
-            chk.ctx
-                .defeq_stop
-                .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
-            return slean_meta_arena::decline("whnf: as deep as Meta's maxRecDepth");
         }
         if chk.ctx.interrupted() {
             chk.ctx
@@ -2745,30 +2759,19 @@ impl ReduceCtx for MetaCtx<'_> {
         Ok(())
     }
 
-    fn whnf_enter(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        depth: u32,
-    ) -> slean_kernel::R<()> {
-        lean_obj::charge(8);
-        if chk.ctx.past_heartbeat_limit() {
-            chk.ctx
-                .defeq_stop
-                .set(Some(slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf));
-            return slean_meta_arena::decline("whnf: maxHeartbeats");
+    fn rec_depth(&self) -> (u32, u32) {
+        self.rec_depth
+    }
+
+    fn throw_max_rec_depth<T>(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<T> {
+        use slean_meta_arena::simp::{SimpHost as _, SimpThrow};
+        // In a type class search, the search's to report ([`slean_meta_arena::synth::main`]).
+        if chk.ctx.simp.is_some() && chk.ctx.synth.is_none() {
+            return Err(Self::simp_throw(chk, SimpThrow::MaxRecDepth));
         }
-        if depth > chk.ctx.whnf_rec_budget {
-            chk.ctx
-                .defeq_stop
-                .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
-            return slean_meta_arena::decline("whnf: maxRecDepth");
-        }
-        if chk.ctx.interrupted() {
-            chk.ctx
-                .defeq_stop
-                .set(Some(slean_meta_arena::DefEqStop::Interrupted));
-            return slean_meta_arena::decline("whnf: interrupted");
-        }
-        Ok(())
+        use slean_meta_arena::ArenaCtx as _;
+        Self::record_defeq_stop(chk, slean_meta_arena::DefEqStop::MaxRecDepth);
+        slean_meta_arena::decline("maxRecDepth")
     }
 
     /// `whnfImp`'s `reduceNat?`, not the kernel's literal reduction (`withNatValue` leaves an
@@ -5331,13 +5334,14 @@ fn run_arena_term<U, T>(
             spare_mctx,
         } = &mut *persist;
         let mut ctx = new_meta_ctx(m, dec, spare_mctx);
+        ctx.rec_depth.0 = ctx.rec_depth.0.saturating_add(scope.frames);
         ctx.lval_scope = Some({
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             let c = m.inner().ctx().to_cold();
             (c.options().clone(), c.open_decls().clone(), scope)
         });
-        // spec 001 DEC-9: a term's elaboration follows no inference cache of Meta's (only its names
-        // would differ).
+        // spec 001 DEC-9: a term's elaboration follows Meta's inference cache only for the types
+        // whose inference takes names.
         ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, false));
         ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
             mctx: mctx.clone(),
@@ -5369,14 +5373,7 @@ fn run_arena_term<U, T>(
                 chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(
-                    chk,
-                    if kept && chk.ctx.custom_can_unfold.is_none() {
-                        kept_caches.take()
-                    } else {
-                        None
-                    },
-                );
+                take_kept_caches(chk, kept_caches.take());
 
                 let ans = (|| -> Option<(T, WriteBack)> {
                     chk.ctx.dec.begin(lctx.clone(), Some(mctx.clone()));
@@ -5527,9 +5524,7 @@ fn run_arena_term<U, T>(
                 meta_out = chk.ctx.meta_tiers.take();
                 *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-                if chk.ctx.custom_can_unfold.is_none() {
-                    *kept_caches = Some(keep_caches(chk));
-                }
+                *kept_caches = Some(keep_caches(chk));
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
                     || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
@@ -5600,6 +5595,38 @@ struct NativeEffects {
     infer_throw: Option<InferFailed>,
 }
 
+/// The exception Lean throws where the engine stopped for `stop`.
+fn throw_stop(
+    m: &mut MetaM<'_>,
+    stop: slean_meta_arena::DefEqStop,
+) -> crate::meta::imports::MetaResult<()> {
+    use crate::core::rt::imports::throw_max_heartbeat_at;
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use slean_meta_arena::DefEqStop as S;
+    match stop {
+        S::MaxRecDepth => Err(crate::core::rt::core_m::max_rec_depth_error(
+            m.inner().ctx().r#ref().clone(),
+        )),
+        S::MaxHeartbeats(place) => {
+            let max = m.inner().ctx().to_cold().max_heartbeats().clone();
+            let opt = Name::str(Name::anonymous(), lean_obj::LString::new("maxHeartbeats"));
+            throw_max_heartbeat_at(m.inner_mut(), place, &opt, &max)
+        }
+        S::SynthHeartbeats => {
+            let max = crate::meta::synth_instance::get_max_heartbeats(m.options());
+            let opt = crate::meta::imports::synth_instance_max_heartbeats_option();
+            throw_max_heartbeat_at(m.inner_mut(), "typeclass", opt.name(), &max)
+        }
+        S::Interrupted => m.inner_mut().check_interrupted(),
+        S::NatShiftLeftTooBig => {
+            let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(
+                "Nat.shiftLeft exponent is too big",
+            ));
+            crate::meta::imports::throw_error_meta(m, msg)
+        }
+    }
+}
+
 fn flush_native_effects(
     m: &mut MetaM<'_>,
     eff: Option<NativeEffects>,
@@ -5621,29 +5648,7 @@ fn flush_native_effects(
         return m.with_lctx(lctx, |m| throw_infer(m, t));
     }
     if let Some(stop) = eff.defeq_stop {
-        match stop {
-            slean_meta_arena::DefEqStop::MaxRecDepth => {
-                return Err(crate::core::rt::core_m::max_rec_depth_error(
-                    m.inner().ctx().r#ref().clone(),
-                ));
-            }
-            slean_meta_arena::DefEqStop::MaxHeartbeatsWhnf => {
-                crate::core::rt::imports::core_check_system(m.inner_mut(), "whnf")?;
-            }
-            slean_meta_arena::DefEqStop::MaxHeartbeats
-            | slean_meta_arena::DefEqStop::Interrupted => {
-                crate::core::rt::imports::core_check_system(
-                    m.inner_mut(),
-                    "definitional equality",
-                )?;
-            }
-            slean_meta_arena::DefEqStop::NatShiftLeftTooBig => {
-                let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(
-                    "Nat.shiftLeft exponent is too big",
-                ));
-                return crate::meta::imports::throw_error_meta(m, msg);
-            }
-        }
+        throw_stop(m, stop)?;
     }
     if !eff.trace.is_empty() {
         synth_shadow::replay_arena_trace_with_mvars(
@@ -6636,6 +6641,26 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
     }
 }
 
+/// `currRecDepth` and the limit on it: `maxRecDepth`, which `withIncRecDepth` stops at when the depth
+/// is the same, or `u32::MAX` for none: a limit of 0, one the depth is past already
+/// (`set_option maxRecDepth 5 in` deep in a proof) and one no recursion reaches.
+pub(crate) fn rec_depth(c: &lean_types::lean::core_m::Context) -> (u32, u32) {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let depth = limit_u32(c.curr_rec_depth());
+    let max = limit_u32(c.to_cold().max_rec_depth());
+    let limit = if max == 0 || depth > max {
+        u32::MAX
+    } else {
+        max
+    };
+    (depth, limit)
+}
+
+/// Room for the frames of Meta's recursion Lean takes where slean asks nothing (the type of a term
+/// the native elaborator knows, a search whose outcome it kept): within it of the limit slean does
+/// as Lean, whose frames decide.
+pub(crate) const FRAMES_BELOW: u32 = 64;
+
 fn new_meta_ctx<'a>(
     m: &MetaM<'_>,
     dec: &'a mut Dec,
@@ -6649,16 +6674,11 @@ fn new_meta_ctx<'a>(
     acfg.univ_approx = m.context().univ_approx();
     acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth());
     acfg.max_synth_pending_depth = opts.max_synth_pending_depth;
-    let heartbeat_limit = {
+    let (init_heartbeats, max_heartbeats) = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().ctx().to_cold();
-        let max = cold.max_heartbeats().to_u64().unwrap_or(u64::MAX);
-        (max != 0).then(|| {
-            cold.init_heartbeats()
-                .to_u64()
-                .unwrap_or(u64::MAX)
-                .saturating_add(max)
-        })
+        let big = |n: &lean_obj::Nat| n.to_u64().unwrap_or(u64::MAX);
+        (big(cold.init_heartbeats()), big(cold.max_heartbeats()))
     };
     let cancel_tk = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
@@ -6666,7 +6686,8 @@ fn new_meta_ctx<'a>(
     };
     MetaCtx {
         dec,
-        heartbeat_limit,
+        init_heartbeats,
+        max_heartbeats,
         cancel_tk,
         steps_unchecked: std::cell::Cell::new(0),
         matcher_fvars: Vec::new(),
@@ -6739,23 +6760,7 @@ fn new_meta_ctx<'a>(
             }),
         defeq_stop: Cell::new(None),
         exponent_warnings: RefCell::new(Vec::new()),
-        max_rec_depth: {
-            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            let max = limit_u32(m.inner().ctx().to_cold().max_rec_depth());
-            // `maxRecDepth` itself (0: no limit): the engine's stack budget bounds it as the
-            // thread's stack bounds Lean (`slean_meta_arena::checker::stack_budget`).
-            if max == 0 { u32::MAX } else { max.max(512) }
-        },
-        whnf_rec_budget: {
-            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            let c = m.inner().ctx();
-            let max = limit_u32(c.to_cold().max_rec_depth());
-            if max == 0 {
-                u32::MAX
-            } else {
-                max.saturating_sub(limit_u32(c.curr_rec_depth()))
-            }
-        },
+        rec_depth: rec_depth(&m.inner().ctx()),
         synth_memo: None,
     }
 }
@@ -6917,14 +6922,7 @@ fn shadow_at(
                 chk.ctx.synth_memo = synth_memo.take();
                 *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
                 chk.ctx.spare_caches = std::mem::take(spare);
-                take_kept_caches(
-                    chk,
-                    if kept && chk.ctx.custom_can_unfold.is_none() {
-                        kept_caches.take()
-                    } else {
-                        None
-                    },
-                );
+                take_kept_caches(chk, kept_caches.take());
                 let out = shadow_question(
                     chk,
                     session,
@@ -6942,9 +6940,7 @@ fn shadow_at(
                 *synth_memo = chk.ctx.synth_memo.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
-                if chk.ctx.custom_can_unfold.is_none() {
-                    *kept_caches = Some(keep_caches(chk));
-                }
+                *kept_caches = Some(keep_caches(chk));
                 *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 too_big = chk.st.num_local_exprs() > ARENA_EXPRS_MAX
                     || chk.ctx.dec.roots.len() > ARENA_ROOTS_MAX;
@@ -7046,8 +7042,14 @@ fn shadow_at(
 /// depend on ([`slean_meta_arena::Config::reduction_key`]).
 fn cache_key(ctx: &MetaCtx) -> u32 {
     use slean_meta_arena::ArenaCtx as _;
-    ctx.config().reduction_key() | (ctx.env.is_exporting() as u32) << 25
+    let custom = (ctx.custom_can_unfold() as u32) * CUSTOM_CAN_UNFOLD;
+    ctx.config().reduction_key() | (ctx.env.is_exporting() as u32) << 25 | custom
 }
+
+/// The bit of [`cache_key`] for a custom `canUnfold?` predicate, which no key names: that set is
+/// its question's alone. The others are Meta's, a matcher's discriminant's among them
+/// (`whnfMatcher` reduces it without the predicate, and Meta's cache keeps the result).
+const CUSTOM_CAN_UNFOLD: u32 = 1 << 26;
 
 /// The checker's caches for the settings keyed `from` parked, those for `to` taken out (empty
 /// the first time): settings that reduce alike share theirs.
@@ -7129,15 +7131,15 @@ fn take_kept_caches(
 }
 
 /// The question's cache sets, their facts about closed terms kept for the next questions
-/// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
+/// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped, and a custom predicate's.
 fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCaches {
     let key = cache_key(&chk.ctx);
     let mut current = chk.ctx.spare_caches.pop().unwrap_or_default();
     chk.swap_caches(&mut current);
     let mut sets = vec![(key, current)];
     sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
-    sets.retain_mut(|(_, c)| {
-        if c.room() > KEPT_ROOM {
+    sets.retain_mut(|(k, c)| {
+        if c.room() > KEPT_ROOM || *k & CUSTOM_CAN_UNFOLD != 0 {
             return false;
         }
         c.retain_closed(&chk.st);
@@ -7278,7 +7280,7 @@ fn in_realization<'c, T>(
         diag_on = false,
         track_zeta_delta = false,
         cache_infer_type = true,
-        heartbeat_limit = None,
+        max_heartbeats = 0,
         recorded_reads = Cell::new(0),
         cache_sets = Vec::new(),
         env = env,
@@ -7886,14 +7888,16 @@ fn shadow_question(
                 TExprView::Const(c, _) => unfold_proj_inst(chk, id, c).map(some),
                 _ => Ok(Err(0)),
             },
+            // `whnfImp`'s and `inferTypeImp`'s own `withIncRecDepth` ran before the question: the
+            // engine's outermost frame is that one.
             Class::Whnf => {
-                // `whnfImp`'s own `withIncRecDepth` ran before the question, so the engine's
-                // outermost `whnf` is that frame: it may go one frame deeper than a `whnf` made
-                // inside another question, whose own frame is still to count.
-                chk.ctx.whnf_rec_budget = chk.ctx.whnf_rec_budget.saturating_add(1);
+                chk.rec_depth = chk.rec_depth.saturating_sub(1);
                 chk.whnf(id).map(|r| Ok((0, r)))
             }
-            Class::Infer => slean_meta_arena::infer::infer_type(chk, id).map(|r| Ok((0, r))),
+            Class::Infer => {
+                chk.rec_depth = chk.rec_depth.saturating_sub(1);
+                slean_meta_arena::infer::infer_type(chk, id).map(|r| Ok((0, r)))
+            }
             _ => chk.whnf_core(id, false, false).map(|r| Ok((0, r))),
         };
         finish_native(chk, &res, prev);
