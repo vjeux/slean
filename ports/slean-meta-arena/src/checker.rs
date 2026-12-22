@@ -51,13 +51,6 @@ impl Session {
     }
 }
 
-/// A delta step's result ([`Checker::unfold_definition_ctx_parts`]): the context's term, or the
-/// kernel's unfolding apart (the head's value, the arguments).
-pub(crate) enum Unfolded {
-    Term(ExprId),
-    Parts(ExprId, crate::SpineArgs),
-}
-
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
@@ -1282,30 +1275,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `e.lowerLooseBVars s d`.
     pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
         lower_loose_bvars(&mut self.st, e, s, d)
-    }
-
-    /// One delta step at the head of `e` under the context's rules ([`ReduceCtx::delta`], else
-    /// the kernel's unfolding when [`ReduceCtx::unfold_ok`] allows it): Meta's
-    /// `unfoldDefinition?` for a context that implements Meta's delta.
-    pub fn unfold_definition_ctx(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        Ok(match C::delta(self, e)? {
-            crate::ctx::Delta::Kernel => self.unfold_definition(e),
-            crate::ctx::Delta::To(next) => Some(next),
-            crate::ctx::Delta::Stop => None,
-        })
-    }
-
-    /// [`Checker::unfold_definition_ctx`] with the kernel's unfolding given apart: its head's
-    /// value and `e`'s arguments ([`Checker::unfold_definition_parts`]), for a caller that
-    /// beta-reduces them at once.
-    pub(crate) fn unfold_definition_ctx_parts(&mut self, e: ExprId) -> R<Option<Unfolded>> {
-        Ok(match C::delta(self, e)? {
-            crate::ctx::Delta::Kernel => self
-                .unfold_definition_parts(e)
-                .map(|(f, args)| Unfolded::Parts(f, args)),
-            crate::ctx::Delta::To(next) => Some(Unfolded::Term(next)),
-            crate::ctx::Delta::Stop => None,
-        })
     }
 
     /// Ends the scopes of free variables opened by `open_binder`.
@@ -2826,33 +2795,25 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its
-    /// value at the head's universe levels, applied to `e`'s arguments (not beta-reduced).
-    /// Meta's `deltaBetaDefinition` of auxiliary recursors and matchers, which unfold at every
-    /// transparency (spec 027 FR22). `None`: no definition with a value at the head.
-    pub fn unfold_head_definition(&mut self, e: ExprId) -> Option<ExprId> {
-        let mut args = Vec::new();
-        let f = self.unfold_head_value(e, &mut args)?;
-        Some(self.st.mk_apps(f, &args))
-    }
-
-    /// [`Checker::unfold_head_definition`]'s value at the head's universe levels, `e`'s
-    /// arguments in `args`, without applying it to them (a caller that beta-reduces the
-    /// application builds no spine to take apart again).
-    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> Option<ExprId> {
+    /// value at the head's universe levels, `e`'s arguments in `args`: the parts of Meta's
+    /// `deltaBetaDefinition`. `None`: no definition with a value at the head.
+    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> R<Option<ExprId>> {
         let f0 = self.st.app_spine(e, args);
         let ExprView::Const(c, us) = self.view(f0) else {
-            return None;
+            return Ok(None);
         };
-        self.ensure_head(f0).ok()?;
-        let d = self.find_const(c)?;
-        if !matches!(&*d, ConstantInfo::Defn(_)) {
-            return None;
-        }
+        self.ensure_head(f0)?;
+        let Some(d) = self.find_const(c) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Defn(v) = &*d else {
+            return Ok(None);
+        };
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         if ls.len() != d.cval().level_params.len() {
-            return None;
+            return Ok(None);
         }
-        let value = self.def_value(d.name(), d.value()?).ok()?;
+        let value = self.def_value(d.name(), v.value)?;
         if let Some(u) = self.unfolds.as_mut() {
             *u.entry(d.name()).or_insert(0) += 1;
         }
@@ -2866,7 +2827,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.unfold_cache.insert(f0.raw(), r);
             r
         };
-        Some(f)
+        Ok(Some(f))
     }
 
     /// The constant `n`, loaded when the environment has it and the checker has not decoded it
@@ -2898,7 +2859,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// [`Checker::unfold_definition`] apart: the head's value and `e`'s arguments, the arguments
     /// collected only once the head unfolds (most heads asked about do not).
-    fn unfold_definition_parts(&mut self, e: ExprId) -> Option<(ExprId, crate::SpineArgs)> {
+    pub(crate) fn unfold_definition_parts(
+        &mut self,
+        e: ExprId,
+    ) -> Option<(ExprId, crate::SpineArgs)> {
         let f0 = self.st.app_head(e);
         let f = self.unfold_definition_core(f0)?;
         let args = if f0 == e {
