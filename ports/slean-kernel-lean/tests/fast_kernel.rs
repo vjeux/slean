@@ -1300,6 +1300,14 @@ fn a_verdict_depends_on_the_declaration_s_own_history_alone() {
     });
 }
 
+/// spec 014 FR85: one theorem given to the kernel again and again gets one verdict, though it names a
+/// constant whose value takes thousands of steps (kept from the third check on, the value's fields
+/// were no longer as the constant's definition writes them, and the comparison failed).
+#[test]
+fn a_theorem_checked_again_gets_the_same_verdict() {
+    verdicts_are_lean_s("kept");
+}
+
 /// spec 014 FR83: a definition unfolded 0 to 100 times in one declaration gives its last comparison
 /// Lean's verdict each time (past 31, a rule derived for it lost how its argument was written, and
 /// the comparison failed).

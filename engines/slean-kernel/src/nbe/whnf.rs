@@ -239,17 +239,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         // What a rollback forgot, asked for again: how much computing it again costs (spec 014 FR30).
         // (Only where regions open: below, nothing is rolled back to forget.)
         if self.vals.len() >= self.region_from && self.whnf_forgotten(&n) {
-            return self.whnf_again(v, n);
+            return self.whnf_again(v);
         }
-        self.whnf_regions(v, n)
+        self.whnf_regions(v)
     }
 
     /// [`Vk::whnf_regions`] of a value a rollback forgot, measuring the steps it takes again.
     #[cold]
     #[inline(never)]
-    fn whnf_again(&mut self, v: V, n: Node) -> R<V> {
+    fn whnf_again(&mut self, v: V) -> R<V> {
         let s0 = self.step_count();
-        let r = self.whnf_regions(v, n);
+        let r = self.whnf_regions(v);
         self.recomputed(s0);
         r
     }
@@ -257,11 +257,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// A miss of [`Vk::whnf`], in a region once the session holds [`Vk::region_from`] values and
     /// `v` is closed: its values go when it ends (spec 014 FR30).
     #[inline(always)]
-    fn whnf_regions(&mut self, v: V, n: Node) -> R<V> {
+    fn whnf_regions(&mut self, v: V) -> R<V> {
         match self.region_open(v) {
-            None => self.whnf_miss(v, n),
+            None => self.whnf_miss(v),
             Some(m) => {
-                let r = self.whnf_miss(v, n);
+                let r = self.whnf_miss(v);
                 let r = self.region_close(m, r)?;
                 self.memo_mut(v).whnf = r;
                 Ok(r)
@@ -269,11 +269,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
-    /// A miss of [`Vk::whnf`]: `n` is the node of `v`.
-    fn whnf_miss(&mut self, v: V, n: Node) -> R<V> {
-        // A constant applied to nothing whose normal form takes many steps: its value may be kept
-        // for later checks (spec 014 FR23).
-        let closed_start = (self.closed.enabled && n.tag == Tag::Const).then(|| self.step_count());
+    /// A miss of [`Vk::whnf`].
+    fn whnf_miss(&mut self, v: V) -> R<V> {
         if self.debug {
             self.debug_stack.push(v);
         }
@@ -319,9 +316,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         };
         if self.debug {
             self.debug_stack.pop();
-        }
-        if let Some(start) = closed_start {
-            self.note_closed(v, r, start);
         }
         self.memo_mut(v).whnf = r;
         for &x in &chain {
@@ -434,19 +428,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,
             None => {
-                // A value an earlier check kept for this constant (spec 014 FR23).
-                let kept = if self.closed.enabled {
-                    self.closed_value(c, ls)?
-                } else {
-                    None
-                };
-                let f = match kept {
-                    Some(f) => f,
-                    None => {
-                        let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
-                        self.eval(value, EnvId::EMPTY, sub)?
-                    }
-                };
+                let sub = self.mk_sub(c, &d.cval().level_params, ls)?;
+                let f = self.eval(value, EnvId::EMPTY, sub)?;
                 self.delta.insert((c, ls), f);
                 self.log(super::region::Undo::Delta(c, ls));
                 f
