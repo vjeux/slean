@@ -322,7 +322,7 @@ impl Walk {
 
     /// Digests with XXH3-128 instead of BLAKE3: for digests compared only inside this process
     /// (slean-record's versions of extension entries and states), never for one that is stored
-    /// (proof-cache keys, exact-index entries keep [`digest`]'s layout, spec 031 FR90).
+    /// (proof-cache keys keep [`digest`]'s layout, spec 031 FR90).
     pub fn in_memory(mut self) -> Walk {
         self.hash = fast_digest;
         self
@@ -849,7 +849,7 @@ mod tests {
 
     /// spec 031 FR90: a digest is BLAKE3 over the node's tag, field count, fields' digests and
     /// scalars (a boxed scalar's over its word), whatever the walk caches or reuses on the way:
-    /// digests that outlive a process (proof-cache keys, exact-index entries) keep their values.
+    /// digests that outlive a process (proof-cache keys) keep their values.
     #[test]
     fn digests_keep_their_layout() {
         let b3 = |bytes: &[u8]| {
