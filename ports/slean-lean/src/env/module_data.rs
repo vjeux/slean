@@ -387,7 +387,7 @@ fn write_module_parts_unrecorded(
             }
             parts = parts.push(Prod::new(adjust_file_name(fname.clone(), level), data));
         }
-        save_module_data_parts(&main, &parts)?;
+        save_module_data_parts_own(&main, &parts)?;
         if write_ir {
             let ir_data = mk_ir_data(env.clone());
             let default =
@@ -404,13 +404,13 @@ fn write_module_parts_unrecorded(
                     ir_data,
                 ),
             ]);
-            save_module_data_parts(&Name::str(main, lean_obj::LString::new("ir")), &ir_parts)?;
+            save_module_data_parts_own(&Name::str(main, lean_obj::LString::new("ir")), &ir_parts)?;
         }
         Ok(Obj::boxed(0))
     } else {
         let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
         crate::reuse::cross::note_exports(&data);
-        save_module_data(&fname, &main, &data)
+        save_module_data_own(&fname, &main, &data)
     }
 }
 
@@ -423,6 +423,14 @@ pub fn save_module_data_parts(
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
+    save_module_data_parts_own(m, parts)
+}
+
+/// [`save_module_data_parts`], for slean's own code.
+pub(crate) fn save_module_data_parts_own(
+    m: &Name,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+) -> Result<Obj, IoError> {
     #[allow(unreachable_code)]
     let mut cs: LOption<Obj> = LOption::none();
     for p in parts.iter() {
@@ -438,6 +446,13 @@ pub fn read_module_data_parts(
     fnames: &LArray<FilePath>,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     slean_rt::observe::outside();
+    read_module_data_parts_own(fnames)
+}
+
+/// [`read_module_data_parts`], for slean's own code.
+pub(crate) fn read_module_data_parts_own(
+    fnames: &LArray<FilePath>,
+) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let mut dep_regions: LArray<CompactedRegion> = LArray::new();
     let mut result = LArray::new();
     for fname in fnames.iter() {
@@ -451,12 +466,29 @@ pub fn read_module_data_parts(
 #[lean_obj::lean_export("Lean.saveModuleData", io, boxed, types(ret = "()"))]
 pub fn save_module_data(fname: &FilePath, m: &Name, data: &ModuleData) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
+    save_module_data_own(fname, m, data)
+}
+
+/// [`save_module_data`], for slean's own code.
+pub(crate) fn save_module_data_own(
+    fname: &FilePath,
+    m: &Name,
+    data: &ModuleData,
+) -> Result<Obj, IoError> {
     region::save(fname, m, data, &LArray::new(), LOption::none(), 0).map(|_| Obj::boxed(0))
 }
 /// `readModuleData fname`.
 #[lean_obj::lean_export("Lean.readModuleData", io, boxed)]
 pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
     slean_rt::observe::outside();
+    read_module_data_own(fname)
+}
+
+/// [`read_module_data`], for slean's own code: Lake's, which reads a configuration's `.olean` (the
+/// region's reader says which file it reads).
+pub fn read_module_data_own(
+    fname: &FilePath,
+) -> Result<Prod<ModuleData, CompactedRegion>, IoError> {
     region::read(fname, &LArray::new())
 }
 
@@ -825,7 +857,7 @@ pub fn set_imported_ir_entries(
 pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, usize::MAX)
     {
@@ -869,7 +901,7 @@ pub fn on_disk(p: &FilePath) -> bool {
 /// [`read_module_data_parts_of_mod`] up to its first `limit` parts (spec 017 FR65: those the
 /// import reads), with the parts' summaries (none for a module read from a `.slean`).
 fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSummaries), IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds, read once (asking whether the
     // pack holds it reads the parts).
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false, limit) {
@@ -991,7 +1023,7 @@ fn name_of_components<'a>(
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = crate::data::util::path::find_olean(m.clone())?;
+    let m_file = crate::data::util::path::find_olean_own(m.clone())?;
     // spec 017 FR54: a module a package pack of its directory holds.
     if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true, usize::MAX)
     {
@@ -1293,7 +1325,7 @@ impl Core<'_> {
             (_, Some(files)) => {
                 let files =
                     LArray::from_vec(files.iter().take(reads(files.len())).cloned().collect());
-                let parts = read_module_data_parts(&files)?;
+                let parts = read_module_data_parts_own(&files)?;
                 let sums = files
                     .iter()
                     .zip(parts.iter())
@@ -1333,7 +1365,7 @@ impl Core<'_> {
             if pack.extension().is_none_or(|x| x != "slean") || self.find_arts(m).is_some() {
                 continue;
             }
-            let olean = crate::data::util::path::find_olean(m.clone())?;
+            let olean = crate::data::util::path::find_olean_own(m.clone())?;
             if slean_pack::held::tried_since(olean.to_string().as_str().as_ref(), pack) {
                 return Err(no_object_file(&olean, m));
             }
@@ -1400,7 +1432,7 @@ impl Core<'_> {
             // module compiled later (`compiler.postponeCompile`), whatever holds its data.
             Some(ir) => match crate::env::native_slean::setup_slean(ir.get(0)) {
                 Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, ir.len()),
-                None => read_module_data_parts(&ir),
+                None => read_module_data_parts_own(&ir),
             },
             None => read_ir_parts_of_mod(i.module().clone()),
         }
@@ -1509,7 +1541,7 @@ impl Core<'_> {
                 ]
             }
             None => {
-                let Ok(m_file) = crate::data::util::path::find_olean(i.module().clone()) else {
+                let Ok(m_file) = crate::data::util::path::find_olean_own(i.module().clone()) else {
                     return Vec::new();
                 };
                 let exists = |f: &FilePath| {
@@ -1745,6 +1777,18 @@ pub fn import_modules_core(
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
     slean_rt::observe::outside();
+    import_modules_core_own(imports, global_level, arts, is_exported, load_ir_sig, st)
+}
+
+/// [`import_modules_core`], for slean's own code.
+pub(crate) fn import_modules_core_own(
+    imports: &LArray<Import>,
+    global_level: OLeanLevel,
+    arts: Obj,
+    is_exported: bool,
+    load_ir_sig: bool,
+    st: &Ref<Obj, ImportState>,
+) -> Result<Obj, IoError> {
     let _reading = crate::env::pack_read::reading();
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
@@ -2737,6 +2781,32 @@ pub fn import_modules(
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
     slean_rt::observe::outside();
+    import_modules_own(
+        imports,
+        opts,
+        trust_level,
+        plugins,
+        leak_env,
+        load_exts,
+        level,
+        arts,
+    )
+}
+
+/// [`import_modules`], for slean's own code: Lake's, which imports what a configuration does, the
+/// toolchain's modules. Lean code that imports reads files nobody lists (spec 031 FR106): which of the
+/// search path's directories has a module, and what each holds.
+#[allow(clippy::too_many_arguments)]
+pub fn import_modules_own(
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    plugins: LArray<lean_types::lean::setup::Plugin>,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
     // spec 044 FR22: what earlier imports saw of the files is checked again
     crate::env::fs_view::begin_import();
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
@@ -2863,7 +2933,7 @@ fn import_modules_body(
             .into_obj(),
         );
         let st_ref = Ref::<Obj, ImportState>::from_obj(st);
-        import_modules_core(
+        import_modules_core_own(
             &imports,
             level,
             arts,
@@ -2904,7 +2974,8 @@ pub fn with_import_modules(
     act: Obj,
     trust_level: u32,
 ) -> Result<Obj, IoError> {
-    let env = import_modules(
+    slean_rt::observe::outside();
+    let env = import_modules_own(
         imports,
         opts,
         trust_level,

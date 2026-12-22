@@ -17,10 +17,11 @@ const ALLOWED: &[&[&str]] = &[
 ];
 
 /// The repository directory of an allowed git query (`argv` started in `cwd`, `root` when
-/// `None`), or `None` when the command is not one.
+/// `None`), or `None` when the command is not one: the program `git` that `PATH` finds, not another file of
+/// that name.
 pub(crate) fn allowed(argv: &[&[u8]], cwd: Option<&[u8]>, root: &Path) -> Option<PathBuf> {
     let (program, args) = argv.split_first()?;
-    if Path::new(&*String::from_utf8_lossy(program)).file_name()? != "git" {
+    if *program != b"git" {
         return None;
     }
     let args: Vec<&str> = args
@@ -366,5 +367,7 @@ mod tests {
         assert_eq!(allowed(&fetch, None, root), None);
         let lean: Vec<&[u8]> = vec![b"lean", b"--version"];
         assert_eq!(allowed(&lean, None, root), None);
+        let another: Vec<&[u8]> = vec![b"tools/git", b"rev-parse", b"HEAD"];
+        assert_eq!(allowed(&another, None, root), None);
     }
 }

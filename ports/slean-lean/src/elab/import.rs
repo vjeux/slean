@@ -88,7 +88,7 @@ fn import_modules_kept_core(
 ) -> Result<LeanEnvironment, IoError> {
     let kept = leak_env && crate::data::util::importing_flag::is_initializer_execution_enabled();
     if !kept {
-        return crate::env::module_data::import_modules(
+        return crate::env::module_data::import_modules_own(
             imports,
             opts,
             trust_level,
@@ -173,7 +173,7 @@ fn import_modules_kept_core(
                         LArray::new(),
                     ),
                 });
-                crate::env::module_data::import_modules_core(
+                crate::env::module_data::import_modules_core_own(
                     &imports,
                     lean_types::lean::environment::OLeanLevel::from_repr(level),
                     arts.clone(),
@@ -1013,7 +1013,7 @@ pub fn parse_imports(
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
-        let fname = crate::data::util::path::find_olean(dep.module().clone())?;
+        let fname = crate::data::util::path::find_olean_own(dep.module().clone())?;
         let fname = crate::env::native_slean::deps_file(dep.module(), &fname);
         crate::elab::parse_imports_fast::println(fname.to_string().clone())?;
     }
@@ -1257,7 +1257,7 @@ pub(crate) fn stale_file(
         {
             return None;
         }
-        let now = crate::data::util::path::find_olean(m.clone())
+        let now = crate::data::util::path::find_olean_own(m.clone())
             .ok()
             .and_then(|olean| {
                 let file = crate::env::native_slean::deps_file(m, &olean);
