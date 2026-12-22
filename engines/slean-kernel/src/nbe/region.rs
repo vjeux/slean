@@ -96,6 +96,7 @@ pub(super) enum Undo {
     DeqMemo((u32, u32)),
     DeqFail((u32, u32)),
     SameTerms((u32, u32)),
+    CheapCore(u32),
     /// A slot of a direct-mapped cache.
     EvalOpen(u32),
     EvalClosed(u32),
@@ -413,6 +414,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Undo::DeqMemo(k) => (k.0 >= bv || k.1 >= bv) && self.deq_memo.contains_key(&k),
             Undo::DeqFail(k) => (k.0 >= bv || k.1 >= bv) && self.deq_fail.contains_key(&k),
             Undo::SameTerms(k) => (k.0 >= bv || k.1 >= bv) && self.same_terms.contains_key(&k),
+            Undo::CheapCore(k) => self
+                .cheap_core
+                .get(&k)
+                .is_some_and(|&(r, _)| k >= bv || fresh(r)),
             Undo::EvalOpen(s) => {
                 let c = self.eval_open[s as usize];
                 c.0 != u32::MAX && (c.1 >= be || fresh(V::of_field(c.3)))
@@ -492,6 +497,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Undo::SameTerms(k) => {
                 if k.0 >= nv || k.1 >= nv {
                     self.same_terms.remove(&k);
+                }
+            }
+            Undo::CheapCore(k) => {
+                if self
+                    .cheap_core
+                    .get(&k)
+                    .is_some_and(|&(r, _)| k >= nv || fresh(r))
+                {
+                    self.cheap_core.remove(&k);
                 }
             }
             Undo::EvalOpen(s) => {
@@ -649,6 +663,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         for (&(a, b), _) in self.same_terms.entries() {
             val(V::of_field(a), "the pairs asked whether they are one term");
             val(V::of_field(b), "the pairs asked whether they are one term");
+        }
+        for (&k, &(r, _)) in self.cheap_core.entries() {
+            val(V::of_field(k), "the cheap weak head normal forms");
+            val(r, "the cheap weak head normal forms");
         }
         for &(e, en, s, v) in self.eval_open.iter() {
             if e != u32::MAX {

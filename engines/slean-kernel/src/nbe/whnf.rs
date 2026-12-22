@@ -14,28 +14,16 @@ use crate::error::R;
 
 use crate::limits::{nat_bytes, nat_max_size};
 
-/// The steps a projection's structure may take to `whnf` under `cheap_proj` before it is left in
-/// `whnf_core` (spec 014 FR37).
-pub(super) const PROJ_PROBE: u64 = 1 << 12;
-
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
-    /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
-    /// structure of a projection is brought to `whnf` (see [`Vk::whnf_core_cheap`] for Lean's
-    /// `cheap_proj`).
+    /// Lean's `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
+    /// structure of a projection is brought to `whnf`.
     #[inline(always)]
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
-        let n = self.node(v);
-        match n.tag {
-            Tag::App | Tag::Proj | Tag::Let => {}
-            Tag::FVar => {
-                if self.lctx[n.a as usize].val.is_none() {
-                    return Ok(v);
-                }
-            }
-            _ => return Ok(v),
+        if !self.may_reduce_at_head(v) {
+            return Ok(v);
         }
         let m = self.memo(v).whnf_core;
         if !m.is_none() {
@@ -54,32 +42,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(r)
     }
 
-    /// `whnf_core` with Lean's `cheap_proj`, as definitional equality reduces a side it unfolds
-    /// (spec 014 FR37): the structure of a projection is brought to `whnf` only when that takes
-    /// under [`PROJ_PROBE`] steps, else to `whnf_core`, so that a projection of a structure that
-    /// computes at length waits while the other side unfolds. `Prod.fst (orbLabels 4060
-    /// ruR0Arrs) =?= ruQLab`, where `ruQLab` unfolds to the left side, ran a 4,060-node graph
-    /// search for over 9 minutes and 135 GiB (a CFSG certificate, gruszka-verify, Dec 16).
-    /// (Lean's `cheap_proj` always stops at `whnf_core`: here that cost Mathlib 3% more
-    /// instructions, its instances' projections left stuck.) A result is memoized as the full
-    /// one when no structure was left in `whnf_core`. A recursor's major premise is brought to
-    /// `whnf` under the same bound (as with Lean's `cheap_rec`, which stops at `whnf_core`).
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    /// Lean's `whnf_core` with `cheap_proj` (spec 014 FR37), as definitional equality reduces a side:
+    /// the structure of a projection is reduced by `whnf_core` alone, never unfolded, so that
+    /// `a.i =?= b.i` compares `a` with `b` before it unfolds either. (A recursor's major premise is
+    /// brought to `whnf`: Lean's `cheap_rec` is never set.)
+    ///
+    /// It is a function of the value alone: [`Memo::whnf_core`](super::value::Memo), whose
+    /// structures were unfolded, answers only for a value it left as it was. (Lean's own cache of
+    /// full results answers here too, but it lives for one declaration, and a session's memos for
+    /// many: read here, they would make a verdict depend on the declarations checked before.)
+    #[inline(always)]
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
-        let n = self.node(v);
-        match n.tag {
-            Tag::App | Tag::Proj | Tag::Let => {}
-            Tag::FVar => {
-                if self.lctx[n.a as usize].val.is_none() {
-                    return Ok(v);
-                }
-            }
-            _ => return Ok(v),
+        if !self.may_reduce_at_head(v) || self.memo(v).whnf_core == v {
+            return Ok(v);
         }
-        let m = self.memo(v).whnf_core;
-        if !m.is_none() {
-            return Ok(m);
+        if let Some(&(r, left)) = self.cheap_core.get(&v.0) {
+            self.cheap_left |= left;
+            return Ok(r);
         }
+        self.whnf_core_cheap_miss(v)
+    }
+
+    #[inline(never)]
+    fn whnf_core_cheap_miss(&mut self, v: V) -> R<V> {
         self.guard()?;
         let outer = std::mem::replace(&mut self.cheap_left, false);
         let r = self.whnf_core_miss(v, true);
@@ -87,9 +72,27 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.cheap_left = outer || left;
         let r = r?;
         if !left {
+            // No projection stopped it: the full result.
             self.memo_mut(v).whnf_core = r;
         }
+        if left || r != v {
+            self.cheap_core.insert(v.0, (r, left));
+            self.log(super::region::Undo::CheapCore(v.0));
+        }
         Ok(r)
+    }
+
+    /// Whether `v`'s head may reduce without delta: an application, a projection, a `let`, or a
+    /// `let`'s variable.
+    #[inline(always)]
+    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
+    fn may_reduce_at_head(&self, v: V) -> bool {
+        let n = self.node(v);
+        match n.tag {
+            Tag::App | Tag::Proj | Tag::Let => true,
+            Tag::FVar => !self.lctx[n.a as usize].val.is_none(),
+            _ => false,
+        }
     }
 
     /// `whnf_core` (`cheap`: of [`Vk::whnf_core_cheap`]) of `v`, not memoized.
@@ -121,22 +124,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let r = self.apply(val, &args)?;
                 self.whnf_core_again(r, cheap)
             }
+            // Lean's `reduce_proj`.
             Tag::Proj => {
                 let s = V::of_field(hn.c);
                 let x = if cheap {
-                    // The structure in `whnf` when that takes few steps (an instance's, mostly),
-                    // else only in `whnf_core` (FR37).
-                    match self.probe(PROJ_PROBE, |k| k.whnf(s))? {
-                        Some(x) => x,
-                        None => {
-                            self.cheap_left = true;
-                            self.whnf_core_cheap(s)?
-                        }
-                    }
+                    self.whnf_core_cheap(s)?
                 } else {
                     self.whnf(s)?
                 };
                 let Some(f) = self.reduce_proj_core(NameId(hn.a), hn.b, x)? else {
+                    self.cheap_left |= cheap;
                     return Ok(v);
                 };
                 let args = self.args(v);
@@ -145,31 +142,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             Tag::Const => {
                 // Only a recursor or the quotient package's eliminators reduce at the head
-                // ([`Vk::reduce_recursor`]): any other constant's application is in `whnf_core`,
-                // with no probe set up for a major premise.
+                // ([`Vk::reduce_recursor`]): any other constant's application is in `whnf_core`.
                 if !matches!(
                     self.decl(NameId(hn.a)),
                     Some(ConstantInfo::Rec(_) | ConstantInfo::Quot(_))
                 ) {
                     return Ok(v);
                 }
-                // A recursor's major premise likewise (spec 014 FR37): to `whnf` when that takes
-                // under [`PROJ_PROBE`] steps, else the application waits (`Bool.and
-                // (enumOK 1100 …) … =?= cjOK`, where `cjOK` unfolds to the left side, ran a
-                // 1,100-point search for over 8 minutes and 135 GiB, a CFSG certificate,
-                // gruszka-verify, Dec 16).
-                let r = if cheap {
-                    match self.probe(PROJ_PROBE, |k| k.reduce_recursor(v))? {
-                        Some(r) => r,
-                        None => {
-                            self.cheap_left = true;
-                            None
-                        }
-                    }
-                } else {
-                    self.reduce_recursor(v)?
-                };
-                match r {
+                match self.reduce_recursor(v)? {
                     Some(r) => {
                         if self.diag_unfolds.is_some() {
                             self.count_unfold(v);
