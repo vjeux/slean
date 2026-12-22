@@ -61,8 +61,10 @@ struct Layer {
 #[derive(Default)]
 struct DsimpLayer {
     found: FxHashMap<ExprId, ExprId>,
-    /// The terms filed since the last hand-over, in order.
+    /// As [`Layer::order`].
     order: Vec<ExprId>,
+    /// As [`Layer::later`].
+    later: Vec<ExprId>,
     below: Below,
 }
 
@@ -339,7 +341,7 @@ pub(super) fn hand_over(
     if to != For::Stats {
         binders(chk);
         hand_over_cache(chk, &re, to);
-        hand_over_dsimp(chk, &re);
+        hand_over_dsimp(chk, &re, to);
     }
     let (used, diag) = records(chk);
     let st = &mut seed(chk).state;
@@ -383,7 +385,8 @@ pub(super) fn reach(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Vec
     for l in &st.cache {
         terms.extend(l.later.iter().chain(&l.order));
     }
-    out.extend(st.dsimp.order.iter().flat_map(|e| [*e, st.dsimp.found[e]]));
+    let dsimps = st.dsimp.later.iter().chain(&st.dsimp.order);
+    out.extend(dsimps.flat_map(|e| [*e, st.dsimp.found[e]]));
     for e in terms {
         let k = slean_meta_arena::simp::eqv_key(chk, e);
         out.push(e);
@@ -455,7 +458,7 @@ fn hand_over_cache(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Re
     st.lean_empty = lean_empty;
 }
 
-fn hand_over_dsimp(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry) {
+fn hand_over_dsimp(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry, to: For) {
     let empty = || slean_rt::containers::hash_map::raw::empty(8);
     let st = &mut seed(chk).state;
     for l in &mut st.dsimps {
@@ -472,13 +475,19 @@ fn hand_over_dsimp(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Re
         Below::Nothing => update_dsimp_cache(re, |_| empty()),
         Below::Taken(m) => update_dsimp_cache(re, |_| m),
     }
-    let mut new = Vec::with_capacity(l.order.len());
-    for e in std::mem::take(&mut l.order) {
-        let Some(&r) = l.found.get(&e) else { continue };
-        if known_to_lean(chk, re, e)
-            && known_to_lean(chk, re, r)
-            && let (Some(x), Some(y)) = (encoded(chk, e), encoded(chk, r))
-        {
+    let mut terms = std::mem::take(&mut l.order);
+    if to == For::End {
+        terms.splice(0..0, std::mem::take(&mut l.later));
+    }
+    // From here on the state's map has them, and what the code does to it counts.
+    let found = std::mem::take(&mut l.found);
+    let mut new = Vec::with_capacity(terms.len());
+    for e in terms.into_iter().chain(std::mem::take(&mut l.later)) {
+        let Some(&r) = found.get(&e) else { continue };
+        if to != For::End && !(known_to_lean(chk, re, e) && known_to_lean(chk, re, r)) {
+            l.later.push(e);
+            l.found.insert(e, r);
+        } else if let (Some(x), Some(y)) = (encoded(chk, e), encoded(chk, r)) {
             new.push((x, y));
         }
     }

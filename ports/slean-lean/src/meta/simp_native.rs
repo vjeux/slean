@@ -1956,11 +1956,17 @@ fn run(
 
 /// The run threw: what it did to the state until then stays there, as in Lean (a `StateRefT` keeps
 /// what was written before an exception; `checkLoops` reads the used theorems after the one it
-/// catches, `Simp.main`'s `reportDiag` the diagnostics), and the messages it traced.
+/// catches, `Simp.main`'s `reportDiag` the diagnostics), and the messages it traced. (Lean gets no
+/// metavariables of such a run's, nor the caches' entries that name them.)
 fn threw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     end: state::For,
 ) -> Option<Box<Traces>> {
+    let end = if end == state::For::End {
+        state::For::Call
+    } else {
+        end
+    };
     if let Err(ex) = state::hand_over(chk, end) {
         foreign::keep_thrown(ex);
     }
