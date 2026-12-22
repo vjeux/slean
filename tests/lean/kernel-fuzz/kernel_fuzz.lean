@@ -688,6 +688,98 @@ def questions (env : Environment) (bad : Bool) : M (Expr × Expr) := do
   let (a, b) := (← form a, ← form b)
   if bad then return (← spoil a, ← if ← oneIn 2 then spoil b else pure b) else return (a, b)
 
+/-- `e` with its `k`-th piece, for a random `k`, made `x`. -/
+def plug (x e : Expr) (most : Nat := 40) : M Expr := do
+  let k ← rnd most
+  let step (_ : Expr) : StateM Nat (Option Expr) := do
+    let n ← get
+    set (n + 1)
+    return if n == k then some x else none
+  return ((Lean.Expr.replaceM' step e).run 0).1
+
+/-- A declaration of any kind but an inductive one: every safety, blocks of up to three members that name
+each other, and often something Lean's kernel refuses: a name taken or given twice, a universe parameter
+given twice or missing, a type that is none, a free variable, a metavariable, a variable of no binder. -/
+def declaration (env : Environment) (i : Nat) : M Declaration := do
+  let fresh (k : Nat) : Name := .num (.num `fuzz i) k
+  let name (k : Nat) : M Name := do
+    match ← rnd 16 with
+    | 0 => choose [``Nat.add, ``S, ``Q, ``g1, ``S.mk, .anonymous]
+    | 1 => return fresh 0
+    | _ => return fresh k
+  let levels : M (List Name) := choose [[`u, `v], [`u, `v], [`u, `v], [`u, `v], [`u, `v], [`u, `v], [`u, `v, `u], [`v], []]
+  let pTy := mkApp3 (mkConst ``Acc [1]) (mkConst ``Unit) (mkConst ``R) (mkConst ``Unit.unit)
+  -- a statement with its proof, or a type with a term of it, for every `p` or for one of no context
+  let typed (members : List Name) : M (Expr × Expr) := do
+    let mut (t, v) ← (do
+      if ← oneIn 2 then statement env
+      else
+        let ty ← choose [Ty.nat, .s, .fn, .bool, .pn, .ty, .str, .u]
+        let (a, _) ← pair env [] ty (← choose [0, 1, 2])
+        if ← oneIn 8 then pure (ty.expr, a)
+        else pure (mkForall `p .default pTy ty.expr, mkLambda `p .default pTy (a.abstract #[pv])))
+    if ← oneIn 4 then v ← spoil v
+    if ← oneIn 10 then t ← spoil t
+    if ← oneIn 6 then
+      let x ← choose [.bvar 0, .bvar 7, mkMVar ⟨`m⟩, mkFVar ⟨`nowhere⟩, mkSort (.mvar ⟨`l⟩), mkSort (.param `w), mkConst ``Nat [.zero], mkApp (mkConst `nothing) (.bvar 3)]
+      if ← oneIn 4 then t ← plug x t else v ← plug x v
+    if !members.isEmpty then
+      if ← oneIn 2 then v ← plug (mkConst (← choose members) (← choose [[.param `u, .param `v], [.param `u, .param `v], []])) v 12
+      if ← oneIn 8 then t ← plug (mkConst (← choose members) [.param `u, .param `v]) t 12
+    match ← rnd 24 with
+    | 0 => return (v, v)
+    | 1 => return (v, t)
+    | _ => return (t, v)
+  let hints ← choose [ReducibilityHints.abbrev, .opaque, .regular 1, .regular 7]
+  match ← rnd 12 with
+  | 0 | 1 =>
+    let (type, value) ← typed []
+    return .thmDecl { name := ← name 0, levelParams := ← levels, type, value }
+  | 2 | 3 | 4 =>
+    let n ← name 0
+    let safety ← choose [DefinitionSafety.safe, .safe, .unsafe, .partial]
+    let (type, value) ← typed (if ← oneIn 2 then [n] else [])
+    return .defnDecl { name := n, levelParams := ← levels, type, value, hints, safety }
+  | 5 | 6 =>
+    let n ← name 0
+    let (type, value) ← typed (if ← oneIn 4 then [n] else [])
+    return .opaqueDecl { name := n, levelParams := ← levels, type, value, isUnsafe := ← oneIn 3, all := [n] }
+  | 7 =>
+    let (type, _) ← typed []
+    return .axiomDecl { name := ← name 0, levelParams := ← levels, type, isUnsafe := ← oneIn 3 }
+  | _ =>
+    let size ← choose [0, 1, 2, 2, 2, 3, 3, 3]
+    let mut names := []
+    for k in [0 : size] do names := names ++ [← name k]
+    let safety ← choose [DefinitionSafety.unsafe, .partial, .unsafe, .partial, .unsafe, .partial, .unsafe, .partial, .safe]
+    let lps ← levels
+    let mut defs := []
+    for n in names do
+      let (type, value) ← typed names
+      let other ← levels
+      let levelParams := if ← oneIn 12 then other else lps
+      let safety := if ← oneIn 16 then .safe else safety
+      defs := defs ++ [{ name := n, levelParams, type, value, hints, safety }]
+    return .mutualDefnDecl defs
+
+/-- The declaration's names, and what a record of the environment says. -/
+def namesOf : Declaration → List Name
+  | .axiomDecl v => [v.name] | .defnDecl v => [v.name] | .thmDecl v => [v.name] | .opaqueDecl v => [v.name]
+  | .mutualDefnDecl l => l.map (·.name) | _ => []
+def recordOf (c : ConstantInfo) : UInt64 :=
+  let kind := match c with
+    | .axiomInfo v => s!"axiom {v.isUnsafe}" | .thmInfo v => s!"thm {v.all}"
+    | .defnInfo v => s!"def {match v.hints with | .opaque => "opaque" | .abbrev => "abbrev" | .regular n => toString n} {match v.safety with | .safe => 0 | .unsafe => 1 | .partial => 2} {v.all}"
+    | .opaqueInfo v => s!"opaque {v.isUnsafe} {v.all}" | _ => "other"
+  mixHash (hash (kind, c.name, c.levelParams)) (mixHash (full c.type) (((c.value? (allowOpaque := true)).map full).getD 0))
+
+/-- The environment an exception carries. -/
+def envOf : Kernel.Exception → Option Kernel.Environment
+  | .unknownConstant e _ | .alreadyDeclared e _ | .declTypeMismatch e .. | .declHasMVars e .. | .declHasFVars e ..
+  | .funExpected e .. | .typeExpected e .. | .letTypeMismatch e .. | .exprTypeMismatch e .. | .appTypeMismatch e ..
+  | .invalidProj e .. | .thmTypeIsNotProp e .. => some e
+  | _ => none
+
 /-- An exception's constructor, and the names in the local context it carries. -/
 def kindOf : Kernel.Exception → String
   | .unknownConstant .. => "unknownConstant" | .alreadyDeclared .. => "alreadyDeclared"
@@ -766,6 +858,28 @@ run_meta do
         for e in [a, b] do
           if let .ok r := Kernel.whnf env lctx e then IO.println s!"  whnf {r}"
           if let .ok r := Kernel.check env lctx e then IO.println s!"  check {r}"
+    return
+  if (← IO.getEnv "KP_DECLS").isSome then
+    for i in [first : first + count] do
+      let d := ((declaration env i).run { s := (UInt64.ofNat (i * 2654435761 + 88172645463325252)), noMData, closed }).1
+      match env.addDeclCore 200000000 10000 d none with
+      | .ok e => IO.println s!"{i}: accept {(namesOf d).map fun n => (e.find? n).map recordOf}"
+      | .error x =>
+        -- which of its names the exception's environment has
+        let held := match envOf x with
+          | some e => s!" {(namesOf d).map fun n => (e.find? n).map recordOf}"
+          | none => ""
+        IO.println s!"{i}: {match x with | .deterministicTimeout | .deepRecursion => "limit" | _ => "reject"}{← whyOf x}{if (← IO.getEnv "KP_WHY").isSome then held else ""}"
+      if show? then
+        let safe (s : DefinitionSafety) := match s with | .safe => "safe" | .unsafe => "unsafe" | .partial => "partial"
+        let one (v : ConstantVal) (x : Option Expr) := s!"    {v.name}.{v.levelParams} : {v.type}\n      := {x}"
+        match d with
+        | .axiomDecl v => IO.println s!"  axiom {v.isUnsafe}\n{one v.toConstantVal none}"
+        | .thmDecl v => IO.println s!"  theorem\n{one v.toConstantVal v.value}"
+        | .opaqueDecl v => IO.println s!"  opaque {v.isUnsafe}\n{one v.toConstantVal v.value}"
+        | .defnDecl v => IO.println s!"  def {safe v.safety}\n{one v.toConstantVal v.value}"
+        | .mutualDefnDecl l => for v in l do IO.println s!"  mutual def {safe v.safety}\n{one v.toConstantVal v.value}"
+        | _ => pure ()
     return
   let mut again : Array (Nat × Expr × Expr × String) := #[]
   for i in [first : first + count] do
