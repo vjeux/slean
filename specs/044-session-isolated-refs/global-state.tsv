@@ -264,7 +264,6 @@ slean-kernel-lean	interrupt	STACK_THRESHOLD	thread-local	thread	the kernel's sta
 slean-kernel-lean	interrupt::runtime_resets	ON	once	immutable	whether the runtime resets the kernel's heartbeat (a symbol of the binary), read once
 slean-kernel-lean	nbe_bridge	ACTIVE_META_KVT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the Meta checker store's KVMap table while with_meta_checker runs)
 slean-kernel-lean	nbe_bridge	DECODE_PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
-slean-kernel-lean	nbe_bridge	DEPTH_LIMIT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the recursion depth Lean's kernel allows the current check)
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	KEPT	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	KNOWNS	lock	session-scoped	a SessionLocal: each session's fast-kernel stores (spec 044 FR3), a store holding one set of imports' constants

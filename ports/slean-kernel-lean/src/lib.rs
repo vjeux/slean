@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cases_on;
+mod depth;
 pub mod environment;
 pub mod exception;
 pub mod ffi;

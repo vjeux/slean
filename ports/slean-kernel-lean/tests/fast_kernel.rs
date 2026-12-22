@@ -33,6 +33,7 @@ const WIDE_RECURSOR: &str = "fast_kernel_wide_recursor.lean";
 const NAT_SIZE: &str = "fast_kernel_nat_size.lean";
 const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
+const DEPTH_COUNT: &str = "fast_kernel_depth_count.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const NATIVE: &str = "fast_kernel_native.lean";
 const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
@@ -542,6 +543,50 @@ fn run(lean: &PathBuf, file: &str, env: &[(&str, String)]) -> String {
 
 /// `lean`'s output on the file at `path`, with `env` set, run from the file's directory on its name
 /// (so its messages name the file as Lean's expected outputs do).
+/// What `lean` prints on the test's `file` in at most `secs` seconds and `gib` GiB of memory; past
+/// either, it is killed and the test fails. (The memory is read where the system tells it: Linux.)
+fn run_within(lean: &PathBuf, file: &str, secs: u64, gib: u64) -> String {
+    let out = std::env::temp_dir().join(format!("slean-fk-{}-{file}.out", std::process::id()));
+    let to = std::fs::File::create(&out).expect("the output's file");
+    let start = std::time::Instant::now();
+    let mut child = Command::new(lean)
+        .env("SLEAN_PROOF_CACHE", "0")
+        .arg(file)
+        .current_dir(data(file).parent().expect("the test's directory"))
+        .stderr(to.try_clone().expect("the output's file"))
+        .stdout(to)
+        .spawn()
+        .expect("run lean");
+    let status = format!("/proc/{}/status", child.id());
+    let peak_kib = || -> Option<u64> {
+        let s = std::fs::read_to_string(&status).ok()?;
+        let l = s.lines().find(|l| l.starts_with("VmHWM:"))?;
+        l.split_whitespace().nth(1)?.parse().ok()
+    };
+    let over = loop {
+        if peak_kib().is_some_and(|k| k > gib << 20) {
+            break Some(format!("more than {gib} GiB"));
+        }
+        if start.elapsed().as_secs() >= secs {
+            break Some(format!("more than {secs} s"));
+        }
+        if child.try_wait().expect("wait for lean").is_some() {
+            break None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    if over.is_some() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+    let text = std::fs::read_to_string(&out).expect("the output");
+    let _ = std::fs::remove_file(&out);
+    if let Some(over) = over {
+        panic!("{file}: {over}: {text}");
+    }
+    text
+}
+
 fn run_path(lean: &PathBuf, path: &std::path::Path, env: &[(&str, String)]) -> String {
     run_path_with(lean, path, &[], env)
 }
@@ -1092,6 +1137,24 @@ fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
             "{census}"
         );
     }
+}
+
+/// spec 014 FR31: a term is `deepRecursion` where Lean's kernel's own calls are past the limit, not
+/// where it is only nested as deep: chains of 100,000 `let`s, lambdas and function types, which
+/// Lean checks in one call each, are accepted, and nested arguments and functions, and terms met
+/// before, one step under the limit are accepted and at it refused, for two values of
+/// `maxRecDepth`: Lean's output. The count ends at the limit: on 6,000 `let`s and lambdas, each
+/// under one of the other kind, going on to the end took 90 s and 12 GB, Lean's kernel 14 s.
+#[test]
+fn deep_recursion_is_counted_as_lean_counts_it() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    assert_eq!(
+        run_within(&lean, DEPTH_COUNT, 120, 10),
+        expected(DEPTH_COUNT)
+    );
 }
 
 /// spec 014 FR31: a declaration that names a constant added with a `sorry` type (after its own
