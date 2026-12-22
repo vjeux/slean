@@ -487,7 +487,10 @@ fn builds(
         Ok(())
     };
     settle();
-    for _ in 0..3 {
+    run(&[], "")?;
+    // (What the first build made is as young as that for the second, which makes the plan.)
+    settle();
+    for _ in 0..2 {
         run(&[], "")?;
     }
     // Three changes only the ways that ask see: when a file was last read, and what two hold.
