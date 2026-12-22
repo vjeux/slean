@@ -173,6 +173,32 @@ mod tests {
         assert_eq!((r.at("main"), r.at("lean-4.0.0")), (tip.clone(), tip));
     }
 
+    /// spec 004 FR72: what git cannot read is refused, not taken for clean, and a binary file is looked
+    /// into: one that holds a name is refused by its place, another is not (positive control).
+    #[test]
+    fn an_unreadable_range_and_a_name_in_a_binary_file_are_refused() {
+        let r = Repo::new("bytes");
+        let w = r.dir();
+        r.commit("c.txt", "c\n", "a commit");
+        assert!(refuse(&w, "HEAD~1", "HEAD", "x").is_ok());
+        let gone = "0123456789012345678901234567890123456789";
+        for (base, tip) in [(gone, "HEAD"), ("HEAD~1", gone)] {
+            let e = refuse(&w, base, tip, "x").unwrap_err();
+            assert!(e.starts_with("git diff "), "{e}");
+        }
+        std::fs::write(w.join("a.olean"), b"olean\0\xff/srv/quiet/A.lean").unwrap();
+        git(&w, &["add", "-A"]);
+        git(&w, &["commit", "-q", "-m", "a build's file"]);
+        assert!(refuse(&w, "HEAD~1", "HEAD", "x").is_ok());
+        let mut bytes = b"olean\0\xff/srv/".to_vec();
+        bytes.extend(TEST_TERM.to_uppercase().bytes());
+        std::fs::write(w.join("b.olean"), bytes).unwrap();
+        git(&w, &["add", "-A"]);
+        git(&w, &["commit", "-q", "-m", "another"]);
+        let e = refuse(&w, "HEAD~1", "HEAD", "x").unwrap_err();
+        assert!(e.contains("changed file #1, a binary one"), "{e}");
+    }
+
     /// spec 004 FR72: push-branch only moves a branch forward: a HEAD without the branch's commits is
     /// refused.
     #[test]

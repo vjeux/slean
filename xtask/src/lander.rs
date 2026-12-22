@@ -308,6 +308,15 @@ pub fn deny_terms(path: &Path) -> Vec<String> {
         .collect()
 }
 
+/// What git answers in `dir`: an error when it fails, not an empty answer. What a check asks of commits
+/// it goes through this: a range git cannot read holds what nobody looked at.
+fn asked(dir: &Path, args: &[&str]) -> Result<String, String> {
+    match git(dir, args)? {
+        (true, out) => Ok(out),
+        (false, out) => Err(format!("git {}: {}", args.join(" "), out.trim())),
+    }
+}
+
 /// spec 004 FR32: the places where a submission matches a local deny rule: an added line of
 /// `diff` (`git diff -U0`) as `file:line`, an added or changed file name (`names`, one per line),
 /// the branch names and a commit message line. Places only: never the rule, nor a name that
@@ -416,9 +425,9 @@ fn range_deny_hits_with(
         return Ok(vec![]);
     }
     let range = format!("{base}..{tip}");
-    let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
-    let (_, names) = git(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
-    let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
+    let diff = asked(dir, &["diff", "-U0", "--no-color", &range])?;
+    let names = asked(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
+    let messages = asked(dir, &["log", "--format=%B", &range])?;
     let prefix = format!("{}/", crate::lean_src::STDLIB);
     let (diff, names) = if vendored_is_upstream(dir, tip, stdlib_digest) {
         let names: Vec<&str> = names.lines().filter(|n| !n.starts_with(&prefix)).collect();
@@ -426,7 +435,28 @@ fn range_deny_hits_with(
     } else {
         (diff, names)
     };
-    Ok(deny_hits(terms, &diff, &names, branches, &messages))
+    let mut hits = deny_hits(terms, &diff, &names, branches, &messages);
+    // A diff shows nothing of a binary file (an `.olean` holds the paths of the machine that made it).
+    let changes = asked(dir, &["diff", "--numstat", "--diff-filter=AMRC", &range])?;
+    for file in changes.lines().filter_map(|l| l.strip_prefix("-\t-\t")) {
+        let bytes = Command::new("git")
+            .args(["cat-file", "blob", &format!("{tip}:{file}")])
+            .current_dir(dir)
+            .output()
+            .map_err(|e| format!("git cat-file: {e}"))?;
+        if !bytes.status.success() {
+            return Err(format!(
+                "git cat-file: {}",
+                String::from_utf8_lossy(&bytes.stderr).trim()
+            ));
+        }
+        let text = String::from_utf8_lossy(&bytes.stdout).to_lowercase();
+        if terms.iter().any(|t| text.contains(t)) {
+            let n = names.lines().position(|f| f == file).map_or(0, |n| n + 1);
+            hits.push(format!("changed file #{n}, a binary one"));
+        }
+    }
+    Ok(hits)
 }
 
 /// Whether the commit `rev`'s `stdlib/` is the tree whose digest is `digest` (spec 036 FR7).
@@ -522,7 +552,7 @@ pub(crate) fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Res
     }
     // spec 006 FR14: every non-documentation bug-fix commit must carry a `Sweep:` line naming
     // the sibling sites audited.
-    let (_, raw_commits) = git(
+    let raw_commits = asked(
         dir,
         &["log", "--no-merges", "--format=%h%x1f%B%x1e", &range],
     )?;
@@ -536,7 +566,7 @@ pub(crate) fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Res
         let Some((sha, msg)) = rec.split_once('\x1f') else {
             continue;
         };
-        let (_, files) = git(
+        let files = asked(
             dir,
             &["diff-tree", "--no-commit-id", "--name-only", "-r", sha],
         )?;
@@ -1244,6 +1274,8 @@ fn in_turn<T>(
     landed
 }
 
+const MAIN_FAILS: &str = "main fails the same check";
+
 /// The branches of `all` that wait, with what for: those `lander-hold.txt` names (spec 004 FR20), a
 /// change of the kernel where the machine cannot check it (`missing`, FR66), what adds to DIFFERENCES.md
 /// without approval (FR80), and a commit that has not passed its full checks or was read by nobody
@@ -1278,7 +1310,10 @@ fn waiting(dir: &Path, all: &[Branch], missing: Option<&str>) -> Vec<Listed> {
 fn waits_first(dir: &Path, set: &[&Branch]) -> Option<String> {
     let all = ready(dir).ok()?;
     let first = read_list("lander-first.txt");
-    let b = first_of(&all, &first, &waiting(dir, &all, None))?;
+    let missing = crate::tcb::missing(dir);
+    let mut held = waiting(dir, &all, missing.as_deref());
+    held.extend(main_held(dir).iter().map(|h| listed(h, MAIN_FAILS)));
+    let b = first_of(&all, &first, &held)?;
     (!set.iter().any(|s| s.holder == b.holder)).then(|| b.holder.clone())
 }
 
@@ -1486,7 +1521,7 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 let missing = crate::tcb::missing(&dir);
                 let mut held = waiting(&dir, &all, missing.as_deref());
                 let red = main_held(&dir);
-                held.extend(red.iter().map(|h| listed(h, "main fails the same check")));
+                held.extend(red.iter().map(|h| listed(h, MAIN_FAILS)));
                 if let Some(why) = &missing {
                     println!("lander: the kernel's checks cannot run here: {why}");
                 }

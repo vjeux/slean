@@ -45,6 +45,42 @@ const BESIDE: &[&str] = &[
 /// compiles it (DIFFERENCES.md), so it builds them, and says everything else that stock Lean does.
 const NO_C: [&str; 2] = ["extern", "floatLetIn"];
 
+/// The tests whose outcome a heartbeat count decides (deferred, spec 040 FR8), each with what slean says of
+/// it now: that is approved, and nothing else it might say.
+const HEARTBEATS: [(&str, &str); 2] = [
+    // Stock Lean's kernel runs out of heartbeats, which the test asserts; slean's does not.
+    ("grind_nestedDecidable_kernel_issue", ""),
+    // Slean's `try?` finds the second suggestion's proof within the heartbeats stock Lean's runs out of.
+    (
+        "try_heartbeats",
+        "info: T/try_heartbeats.lean:78:2: Try this:
+  [apply] exact customGoalHolds
+error: T/try_heartbeats.lean:75:0: ❌️ Docstring on `#guard_msgs` does not match generated message:
+
+- info: Try these:
+-   [apply] expensive_meta_tactic
+-   [apply] exact customGoalHolds✝
++ info: Try this:
++   [apply] exact customGoalHolds
+error: Lean exited with code 1
+",
+    ),
+];
+
+/// Whether a build says that a module's `lean` ended without an answer: a panic, or an exit code that is
+/// not an elaboration's.
+fn crashed(text: &str) -> bool {
+    let code = |l: &str| {
+        l.split("Lean exited with code ")
+            .nth(1)
+            .map(|c| c.trim() != "1")
+    };
+    ["Rust panic", "INTERNAL PANIC", "PANIC at"]
+        .iter()
+        .any(|p| text.contains(p))
+        || text.lines().filter_map(code).any(|other| other)
+}
+
 /// `text` without what stock Lean says when it cannot write a module's C.
 fn without_c(text: &str) -> String {
     let Some((before, after)) =
@@ -285,15 +321,18 @@ fn verdicts(
             Some(ours) => normalize::line_diff(&theirs.text, &ours.text, 12),
         };
         // Approved is the difference that is named, of a module slean built: another outcome only where a
-        // heartbeat count decides it (deferred, spec 040 FR8), and never an abort.
+        // heartbeat count decides it, saying what is named, and never an abort.
         let approved_here = ours.is_some_and(|o| {
             let no_c = NO_C.contains(&f.as_str())
                 && theirs.failed
                 && !o.failed
                 && normalize::same_output(&without_c(&theirs.text), &o.text);
-            let deferred = listed(slean_oracle::deferred::LIST, f);
-            let text = o.failed == theirs.failed && listed(slean_oracle::differences::LIST, f);
-            no_c || !o.text.contains("Rust panic") && (deferred || text)
+            let named = |(t, says): &(&str, &str)| t == f && normalize::same_output(says, &o.text);
+            let heartbeats = HEARTBEATS.iter().any(named);
+            let text = o.failed == theirs.failed
+                && listed(slean_oracle::differences::LIST, f)
+                && !crashed(&o.text);
+            no_c || heartbeats || text
         });
         if !difference.is_empty() && approved_here {
             approved.push(f.clone());
@@ -438,23 +477,45 @@ mod tests {
         assert!(approved(&extern_("✔", 999, "")).is_empty());
         assert!(approved(&extern_("✖", 1, "")).is_empty());
         assert!(approved(&BTreeMap::new()).is_empty());
-        // A deferred heartbeat count may decide the outcome; an abort is no such thing.
-        let deferred = slean_oracle::deferred::parse(slean_oracle::deferred::LIST)
+        // A deferred heartbeat count may decide the outcome, and then slean says what is named: neither an
+        // abort nor another error is approved. Every deferred test of these files is named.
+        for (id, _) in slean_oracle::deferred::parse(slean_oracle::deferred::LIST)
             .into_keys()
-            .find_map(|(corpus, id)| {
-                let name = id.strip_prefix("tests/elab/")?.strip_suffix(".lean")?;
-                (corpus == "lean-tests").then(|| name.to_string())
-            })
-            .expect("a deferred test");
-        let said = |mark: &str, text: &str| {
-            per_module(&format!("{mark} [1/1] Built T.{deferred} (1ms)\n{text}"))
-        };
-        let (files, stock) = ([deferred.clone()].into(), said("✔", ""));
-        let approved = |own: &BTreeMap<String, Said>| verdicts(&files, &stock, &stock, own).0;
-        assert_eq!(
-            approved(&said("✖", "error: T/x.lean:1:0: heartbeats\n")),
-            [deferred.as_str()]
+            .map(|(c, id)| (id, c))
+        {
+            if let Some(f) = id
+                .strip_prefix("tests/elab/")
+                .and_then(|f| f.strip_suffix(".lean"))
+            {
+                assert!(HEARTBEATS.iter().any(|(t, _)| *t == f), "{f}");
+            }
+        }
+        for (test, says) in HEARTBEATS {
+            let said = |failed: bool, text: &str| {
+                let text = text.to_string();
+                BTreeMap::from([(test.to_string(), Said { failed, text })])
+            };
+            let files = [test.to_string()].into();
+            let stock = said(
+                says.is_empty(),
+                "error: T/x.lean:1:0: (deterministic) timeout\n",
+            );
+            let approved = |own: &BTreeMap<String, Said>| verdicts(&files, &stock, &stock, own).0;
+            assert_eq!(approved(&said(!says.is_empty(), says)), [test]);
+            for other in [
+                "error: Lean exited with code 139\n",
+                "INTERNAL PANIC: x\n",
+                "error: unknown identifier 'x'\n",
+            ] {
+                assert!(approved(&said(true, other)).is_empty(), "{test}: {other}");
+            }
+        }
+        assert!(
+            crashed("a\nerror: Lean exited with code 134\n")
+                && crashed("slean: Rust panic in thread 'x'\n")
         );
-        assert!(approved(&said("✖", "slean: Rust panic in thread 'x'\n")).is_empty());
+        assert!(!crashed(
+            "error: T/x.lean:1:0: no\nerror: Lean exited with code 1\n"
+        ));
     }
 }
