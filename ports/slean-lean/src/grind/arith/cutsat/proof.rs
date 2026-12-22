@@ -2621,7 +2621,6 @@ pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<E
             HashMap::from_obj(e8()),
             HashMap::from_obj(e8()),
             HashMap::from_obj(e8()),
-<<<<<<< branch
         )
     };
     let init = PState::mk(
@@ -2638,110 +2637,6 @@ pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<E
         unsat_to_expr_proof_core(&mut pm, h)
     });
     mk_proof(g, r?, &s)
-||||||| base
-        );
-        let (r, _) = StateLayer::run(init, g.reborrow(), |sl| {
-            let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
-            let m = &mut pm;
-            let mut h = x(m)?;
-            h = mk_ring_context(m, h)?;
-            let ctxs = m.ctx().ctxs().clone();
-            let history =
-                PersistentArray::<Prod<Vars, VarMap>>::cast_ref(get(goal(m))?.vars_history())
-                    .clone();
-            let n = PersistentArrayExt::size(&history);
-            for i in 0..n {
-                let Some(c) = ctxs.get(i).cloned() else {
-                    return panic_m(
-                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                    );
-                };
-                let vars = at(&history, i).fst().clone();
-                let Some(ds) = proof_st(m).decls().get(i).cloned() else {
-                    return panic_m(
-                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                    );
-                };
-                h = mk_context(m, &c, Some(i), &vars, &ds, h)?;
-            }
-            let back = ctxs
-                .get(ctxs.len().wrapping_sub(1))
-                .cloned()
-                .unwrap_or_else(|| {
-                    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-                        .get()
-                        .default()
-                        .clone()
-                });
-            let vars = Vars::cast_ref(get(goal(m))?.vars()).clone();
-            let ds = proof_st(m)
-                .decls()
-                .iter()
-                .last()
-                .cloned()
-                .unwrap_or_else(empty_decls);
-            mk_context(m, &back, None, &vars, &ds, h)
-        });
-        r
-    }
-}
-
-/// `UnsatProof.toExprProof h`: the proof of `False` for the unsatisfiability witness `h`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProof", boxed)]
-pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<Expr> {
-    with_proof_context(g, |pm| unsat_to_expr_proof_core(pm, h))
-=======
-        );
-        let (r, _) = StateLayer::run(init, g.reborrow(), |sl| {
-            let mut pm = ReaderLayer::new(&pctx, sl.reborrow());
-            let m = &mut pm;
-            let mut h = x(m)?;
-            h = mk_ring_context(m, h)?;
-            let ctxs = m.ctx().ctxs().clone();
-            let history =
-                PersistentArray::<Prod<Vars, VarMap>>::cast_ref(get(goal(m))?.vars_history())
-                    .clone();
-            let n = PersistentArrayExt::size(&history);
-            for i in 0..n {
-                let Some(c) = ctxs.get(i).cloned() else {
-                    return panic_m(
-                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                    );
-                };
-                let vars = at(&history, i).fst().clone();
-                let Some(ds) = proof_st(m).decls().get(i).cloned() else {
-                    return panic_m(
-                        "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                    );
-                };
-                h = mk_context(m, &c, Some(i), &vars, &ds, h)?;
-            }
-            let back = ctxs
-                .get(ctxs.len().wrapping_sub(1))
-                .cloned()
-                .unwrap_or_else(|| {
-                    crate::lean_globals::lean::expr::INST_INHABITED_EXPR
-                        .get()
-                        .default()
-                        .clone()
-                });
-            let vars = Vars::cast_ref(get(goal(m))?.vars()).clone();
-            let ds = proof_st(m)
-                .decls()
-                .iter()
-                .last()
-                .cloned()
-                .unwrap_or_else(empty_decls);
-            mk_context(m, &back, None, &vars, &ds, h)
-        });
-        r
-    }
-}
-
-/// `UnsatProof.toExprProof h`: the proof of `False` for the unsatisfiability witness `h`.
-pub fn unsat_proof_to_expr_proof_safe(g: &mut GoalM<'_>, h: UnsatProof) -> Res<Expr> {
-    with_proof_context(g, |pm| unsat_to_expr_proof_core(pm, h))
->>>>>>> main
 }
 
 /// `setInconsistent h`: the conflict recorded while case splits are active, else the goal closed.

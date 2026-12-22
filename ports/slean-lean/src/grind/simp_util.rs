@@ -677,18 +677,10 @@ pub fn get_simp_context(
 }
 
 /// `registerNormTheorems preDeclNames postDeclNames` (tactic-meta track): the `grind`
-<<<<<<< branch
 /// normalizer's pre and post theorems, registered once (`init_grind_norm`) in `normExt` and
 /// `normSymExt`, with the `Sym.simp` normalizer's `Nat.not_le_eq`/`Int.not_le_eq` rewrite rules
 /// (the legacy `pushNot` simproc uses them only as proofs) and the declarations
 /// `getNormTheorems` unfolds.
-#[lean_obj::lean_export("Lean.Meta.Grind.registerNormTheorems", boxed)]
-||||||| base
-/// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
-#[lean_obj::lean_export("Lean.Meta.Grind.registerNormTheorems", boxed)]
-=======
-/// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
->>>>>>> main
 pub fn register_norm_theorems(
     m: &mut MetaM<'_>,
     pre_decl_names: &lean_obj::LArray<Name>,

@@ -561,25 +561,9 @@ pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat)
     Ok(())
 }
 
-<<<<<<< branch
 /// `addEdge.update`: the paths through the new edge `u -(k)-> v`. A new edge shortening the path
 /// from `i` to `j` also shortens the paths from `i` to `v` and from `u` to `j`, so only the sources
 /// of `u` and the targets of `v` whose distance improves are combined.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.addEdge.update",
-    boxed
-)]
-||||||| base
-/// `addEdge.update`: the paths through the new edge `u -(k)-> v`.
-#[allow(unreachable_code)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.addEdge.update",
-    boxed
-)]
-=======
-/// `addEdge.update`: the paths through the new edge `u -(k)-> v`.
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
     let mut ts = Vec::new();
     for (j, k2) in targets_of(m, &v)? {

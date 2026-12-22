@@ -114,24 +114,8 @@ pub fn get_type_q(e: &Expr) -> Option<Expr> {
 
 /// `isForbiddenParent parent?`: linarith's virtual parent, an arithmetic parent other than an
 /// equality, or `•`/casts/`OfNatModule.toQ`.
-<<<<<<< branch
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.isForbiddenParent",
-    boxed
-)]
 pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     if crate::grind::arith::util::is_int_module_virtual_parent(parent) {
-||||||| base
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.isForbiddenParent",
-    boxed
-)]
-pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    if crate::grind::arith::util::is_int_module_virtual_parent(&parent) {
-=======
-pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    if crate::grind::arith::util::is_int_module_virtual_parent(&parent) {
->>>>>>> main
         return true;
     }
     let Some(p) = parent.get() else {
@@ -295,25 +279,10 @@ pub fn entry_to_nat_term_q(e: &Expr) -> LOption<Expr> {
 }
 
 /// `mkNode.getOriginal? e`: the original of an auxiliary term, recording a natural cast of an
-<<<<<<< branch
 /// internalized term on the way, else the `Nat` term `natToInt` translated to `e`
 /// (`getNatTerm?`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode.getOriginal?",
-    boxed
-)]
 pub fn get_original_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<Expr>> {
     let s = get_prime(m.inner_mut())?;
-||||||| base
-/// internalized term on the way.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode.getOriginal?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    let s = get_prime(g)?;
-=======
-/// internalized term on the way.
-pub fn get_original_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    let s = get_prime(g)?;
->>>>>>> main
     if let Some(p) = PersistentHashMap::<ExprPtr, Prod<Expr, Expr>>::cast_ref(s.term_map_inv())
         .find(&ExprPtr::mk(e.clone()))
     {

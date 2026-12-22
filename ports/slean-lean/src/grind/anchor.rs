@@ -57,17 +57,7 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     g.inner_mut().inner_mut().inner_mut()
 }
 
-<<<<<<< branch
 /// `getAnchor e`: `e`'s anchor, or `0` when anchors are disabled (`Context.anchors`).
-#[lean_obj::lean_export("Lean.Meta.Grind.getAnchor", boxed)]
-||||||| base
-/// `getAnchor e`: `e`'s anchor, cached in the grind state. From v4.37, `0` when anchors are
-/// disabled (`Context.anchors`).
-#[lean_obj::lean_export("Lean.Meta.Grind.getAnchor", boxed)]
-=======
-/// `getAnchor e`: `e`'s anchor, cached in the grind state. From v4.37, `0` when anchors are
-/// disabled (`Context.anchors`).
->>>>>>> main
 pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     use lean_types::lean::meta::tactic::grind::types::ContextApi as _;
     if !g.inner().ctx().anchors() {

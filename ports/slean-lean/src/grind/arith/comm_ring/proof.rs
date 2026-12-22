@@ -1949,7 +1949,6 @@ fn mk_let_of_map(
     e
 }
 
-<<<<<<< branch
 /// `SharedExprCache` (private): the expressions of the monomials and coefficients of a proof's
 /// polynomials, built once each. The polynomials of a proof have few distinct monomials and
 /// coefficients, but they are separate objects; without the caches their expressions would be
@@ -2025,17 +2024,6 @@ fn poly_to_expr_shared(cache: &mut SharedExprCache, p: &Poly) -> Expr {
 /// `mkContext h` (private): the declarations of the ring's polynomials, monomials, packed
 /// polynomials and expressions as `let`s over `h`, their variables renamed densely, and the
 /// variable context bound when used.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkContext", monad = CommRingProofM, boxed)]
-||||||| base
-/// `mkContext h` (private): the declarations of the ring's polynomials, monomials and
-/// expressions as `let`s over `h`, their variables renamed densely, and the variable context
-/// bound when used.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkContext", monad = CommRingProofM, boxed)]
-=======
-/// `mkContext h` (private): the declarations of the ring's polynomials, monomials and
-/// expressions as `let`s over `h`, their variables renamed densely, and the variable context
-/// bound when used.
->>>>>>> main
 pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
     let st = pm.inner_mut().with_state(|s| s.clone());
     let used = lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty();

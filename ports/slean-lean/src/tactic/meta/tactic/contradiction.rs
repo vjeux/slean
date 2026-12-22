@@ -468,15 +468,7 @@ pub mod exports {
     }
 
     /// `elimEmptyInductive mvarId fvarId fuel`.
-<<<<<<< branch
     #[lean_obj::lean_export("Lean.Meta.elimEmptyInductive", boxed)]
-||||||| base
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive",
-        boxed
-    )]
-=======
->>>>>>> main
     pub fn elim_empty_inductive(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -502,36 +494,12 @@ pub mod exports {
     }
 
     /// `isGenDiseq e`.
-<<<<<<< branch
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq",
-        boxed
-    )]
     pub fn is_gen_diseq(e: &Expr) -> bool {
         super::is_gen_diseq(e)
-||||||| base
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.isGenDiseq",
-        boxed
-    )]
-    pub fn is_gen_diseq(e: Expr) -> bool {
-        super::is_gen_diseq(&e)
-=======
-    pub fn is_gen_diseq(e: Expr) -> bool {
-        super::is_gen_diseq(&e)
->>>>>>> main
     }
 
     /// `processGenDiseq mvarId localDecl`.
-<<<<<<< branch
     #[lean_obj::lean_export("Lean.Meta.processGenDiseq", boxed)]
-||||||| base
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq",
-        boxed
-    )]
-=======
->>>>>>> main
     pub fn process_gen_diseq(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

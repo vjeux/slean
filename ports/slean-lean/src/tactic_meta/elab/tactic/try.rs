@@ -3673,18 +3673,9 @@ pub mod exports {
         })
     }
 
-<<<<<<< branch
     /// `withCandidateLimits x`.
     #[lean_obj::lean_export("Lean.Elab.Tactic.Try.withCandidateLimits", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn with_candidate_limits(
-||||||| base
-    /// `withOriginalHeartbeats x`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Try.withOriginalHeartbeats", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    pub fn with_original_heartbeats(
-=======
-    /// `withOriginalHeartbeats x`.
-    pub fn with_original_heartbeats(
->>>>>>> main
         m: &mut lean_types::monad::TryTacticM<'_>,
         x: Obj,
     ) -> TacticResult<Obj> {

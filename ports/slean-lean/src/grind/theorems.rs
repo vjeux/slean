@@ -103,16 +103,8 @@ fn modify_field(s: Theorems<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> Theor
     Theorems::from_obj(o)
 }
 
-<<<<<<< branch
 /// `Theorems.insert s thm`: `thm` under its origin with all its symbols, and under its first
 /// symbol with that symbol dropped from it.
-#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.insert", erased = [0], red_arg(x1, x2, x3))]
-||||||| base
-/// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
-#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.insert", erased = [0], red_arg(x1, x2, x3))]
-=======
-/// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
->>>>>>> main
 pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
     let syms =
         List::<HeadIndex>::from_obj(Closure::cast_ref(inst.get_symbols()).apply1(thm.clone()));

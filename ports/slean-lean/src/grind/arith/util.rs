@@ -46,23 +46,7 @@ fn of_nat_inst(e: &Expr) -> Option<Expr> {
 }
 
 /// `isNatNum e`: `e` is `@OfNat.ofNat _ _ (instOfNatNat _)`.
-<<<<<<< branch
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatNum", boxed)]
 pub fn is_nat_num(e: &Expr) -> bool {
-||||||| base
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isNatNum", boxed)]
-pub fn is_nat_num(e: Expr) -> bool {
-    nat_num(&e)
-}
-
-fn nat_num(e: &Expr) -> bool {
-=======
-pub fn is_nat_num(e: Expr) -> bool {
-    nat_num(&e)
-}
-
-fn nat_num(e: &Expr) -> bool {
->>>>>>> main
     let Some(inst) = of_nat_inst(e) else {
         return false;
     };
@@ -93,23 +77,7 @@ fn nonneg_int_num(e: &Expr) -> bool {
 }
 
 /// `isIntNum e`: a nonnegative `Int` numeral, or one negated with `Int.instNegInt`.
-<<<<<<< branch
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isIntNum", boxed)]
 pub fn is_int_num(e: &Expr) -> bool {
-||||||| base
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isIntNum", boxed)]
-pub fn is_int_num(e: Expr) -> bool {
-    int_num(&e)
-}
-
-fn int_num(e: &Expr) -> bool {
-=======
-pub fn is_int_num(e: Expr) -> bool {
-    int_num(&e)
-}
-
-fn int_num(e: &Expr) -> bool {
->>>>>>> main
     let (head, args) = spine(e);
     match app_of(&head, &args, NEG_NEG.get(), 3) {
         Some([_, inst, a]) => {
@@ -211,23 +179,7 @@ pub fn is_nat_add(e: Expr) -> bool {
 =======
 >>>>>>> main
 /// `isArithTerm e`: `e` is an application of an arithmetic operation, a numeral or a cast.
-<<<<<<< branch
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isArithTerm", boxed)]
 pub fn is_arith_term(e: &Expr) -> bool {
-||||||| base
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isArithTerm", boxed)]
-pub fn is_arith_term(e: Expr) -> bool {
-    arith_term(&e)
-}
-
-fn arith_term(e: &Expr) -> bool {
-=======
-pub fn is_arith_term(e: Expr) -> bool {
-    arith_term(&e)
-}
-
-fn arith_term(e: &Expr) -> bool {
->>>>>>> main
     let (head, args) = spine(e);
     let six = [
         HADD.get(),

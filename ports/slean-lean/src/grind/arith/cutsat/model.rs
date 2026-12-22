@@ -291,8 +291,6 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
 }
 
 /// `isInterpreted e` (private).
-<<<<<<< branch
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted", boxed, red_arg(x0 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn is_interpreted(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     // cutsat interprets `NatCast.natCast` only into the types it supports (e.g., not into
     // `ZMod n`), and never interprets `IntCast.intCast`, which is not in `isInterpretedTerm`.
@@ -300,16 +298,6 @@ pub fn is_interpreted(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     if let Some([ty, _, _]) = app_of(&head, &args, NAT_CAST.get(), 3) {
         let ty = ty.clone();
         return crate::grind::arith::cutsat::util::is_supported_type(g, ty);
-||||||| base
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn is_interpreted(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(&e) {
-        return Ok(!is_nonlinear_term(g, &e)?);
-=======
-pub fn is_interpreted(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(&e) {
-        return Ok(!is_nonlinear_term(g, &e)?);
->>>>>>> main
     }
     if is_interpreted_term(e) {
         return Ok(!is_nonlinear_term(g, e)?);

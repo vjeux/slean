@@ -1897,23 +1897,6 @@ pub fn names_taken(
     slean_olean_abi::import::taken_in(const2mod).unwrap_or_default()
 }
 
-<<<<<<< branch
-||||||| base
-/// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
-/// `importedExtraConsts` instead).
-#[lean_obj::lean_export("Lean.Environment.const2ModIdx")]
-pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
-    env.checked().get().const2_mod_idx().clone()
-}
-
-=======
-/// `Environment.const2ModIdx env`: the kernel's (blocks on `checked`; v4.37 has
-/// `importedExtraConsts` instead).
-pub fn const2_mod_idx(env: LeanEnvironment) -> HashMap<Name, Nat> {
-    env.checked().get().const2_mod_idx().clone()
-}
-
->>>>>>> main
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.
 #[lean_obj::lean_export("Lean.Environment.hasExposedBody", boxed)]
 pub fn has_exposed_body(env: LeanEnvironment, n: Name) -> bool {

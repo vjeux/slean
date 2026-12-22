@@ -300,28 +300,8 @@ pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 }
 
 /// `isInterpreted e` (private).
-<<<<<<< branch
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.isInterpreted",
-    boxed,
-    red_arg(x0 borrowed, void),
-    red_arg_boxed
-)]
 pub fn is_interpreted(_g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     if is_interpreted_term(e) {
-||||||| base
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.isInterpreted",
-    boxed,
-    red_arg(x0, void),
-    red_arg_boxed
-)]
-pub fn is_interpreted(_g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(&e) {
-=======
-pub fn is_interpreted(_g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(&e) {
->>>>>>> main
         return Ok(true);
     }
     let mut f = e;

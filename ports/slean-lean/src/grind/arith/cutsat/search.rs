@@ -322,7 +322,6 @@ pub fn tight_using_dvds(m: &mut SearchM<'_>, c: LeCnstr, dec_free_only: bool) ->
     Ok(c)
 }
 
-<<<<<<< branch
 /// `Bound.update b? val c val₀ c₀ better` (private): the best bound so far, its two halves
 /// (all divisibility constraints, decision-free ones) updated independently.
 fn bound_update(
@@ -335,25 +334,6 @@ fn bound_update(
 ) -> Option<Bound> {
     let Some(b) = b else {
         return Some(Bound::mk(val, c, val0, c0));
-||||||| base
-/// `tightUsingDvd c dvd?`: `c`'s constant tightened by a divisibility constraint with the same
-/// (or opposite) coefficients.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.Cutsat.tightUsingDvd",
-    boxed,
-    red_arg(x0, x1, void),
-    red_arg_boxed
-)]
-pub fn tight_using_dvd(_g: &mut GoalM<'_>, c: LeCnstr, dvd: LOption<DvdCnstr>) -> Res<LeCnstr> {
-    let Some(dvd) = dvd.get().cloned() else {
-        return Ok(c);
-=======
-/// `tightUsingDvd c dvd?`: `c`'s constant tightened by a divisibility constraint with the same
-/// (or opposite) coefficients.
-pub fn tight_using_dvd(_g: &mut GoalM<'_>, c: LeCnstr, dvd: LOption<DvdCnstr>) -> Res<LeCnstr> {
-    let Some(dvd) = dvd.get().cloned() else {
-        return Ok(c);
->>>>>>> main
     };
     let b = if better(&val, b.val()) {
         b.with_val(val).with_c(c)
@@ -416,54 +396,14 @@ fn get_best(m: &mut SearchM<'_>, x: &Nat, lower: bool) -> Res<LOption<Bound>> {
     Ok(LOption::from_option(best))
 }
 
-<<<<<<< branch
 /// `getBestLower? x`: the best lower bound of `x` under the partial assignment.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestLower?", boxed)]
 pub fn get_best_lower_q(m: &mut SearchM<'_>, x: &Nat) -> Res<LOption<Bound>> {
     get_best(m, x, true)
-||||||| base
-/// `getBestLower? x dvd?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestLower?", boxed)]
-pub fn get_best_lower_q(
-    g: &mut GoalM<'_>,
-    x: &Nat,
-    dvd: LOption<DvdCnstr>,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    get_best(g, x, &dvd, true)
-=======
-/// `getBestLower? x dvd?`.
-pub fn get_best_lower_q(
-    g: &mut GoalM<'_>,
-    x: &Nat,
-    dvd: LOption<DvdCnstr>,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    get_best(g, x, &dvd, true)
->>>>>>> main
 }
 
-<<<<<<< branch
 /// `getBestUpper? x`: the best upper bound of `x` under the partial assignment.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestUpper?", boxed)]
 pub fn get_best_upper_q(m: &mut SearchM<'_>, x: &Nat) -> Res<LOption<Bound>> {
     get_best(m, x, false)
-||||||| base
-/// `getBestUpper? x dvd?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getBestUpper?", boxed)]
-pub fn get_best_upper_q(
-    g: &mut GoalM<'_>,
-    x: &Nat,
-    dvd: LOption<DvdCnstr>,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    get_best(g, x, &dvd, false)
-=======
-/// `getBestUpper? x dvd?`.
-pub fn get_best_upper_q(
-    g: &mut GoalM<'_>,
-    x: &Nat,
-    dvd: LOption<DvdCnstr>,
-) -> Res<LOption<Prod<Rat, LeCnstr>>> {
-    get_best(g, x, &dvd, false)
->>>>>>> main
 }
 
 type Diseqs = PersistentArray<PersistentArray<DiseqCnstr>>;
@@ -501,24 +441,11 @@ pub fn get_diseq_values(m: &mut SearchM<'_>, x: &Nat) -> Res<DiseqVals> {
     Ok(LArray::from_vec(r))
 }
 
-<<<<<<< branch
 /// `DvdCnstr.getSolutions c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
 /// assignment, `.unsat` when there are none, `.skip` when `b` is not an integer (the search is
 /// then imprecise).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.getSolutions", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn dvd_get_solutions(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<DvdSolutionResult> {
-||||||| base
-/// `DvdCnstr.getSolutions? c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
-/// assignment, `none` when there are none (or `b` is not an integer, which makes the search
-/// imprecise).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.getSolutions?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn dvd_get_solutions_q(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<LOption<DvdSolution>> {
-=======
-/// `DvdCnstr.getSolutions? c`: the solutions `{ d, b }` of `d ∣ a*x + b` for the current
-/// assignment, `none` when there are none (or `b` is not an integer, which makes the search
-/// imprecise).
-pub fn dvd_get_solutions_q(m: &mut SearchM<'_>, c: DvdCnstr) -> Res<LOption<DvdSolution>> {
->>>>>>> main
     let d = c.d().clone();
     let g = goal(m);
     let PolyView::Add { k: a, p, .. } = c.p().view() else {
@@ -1375,16 +1302,8 @@ pub fn search_assignment_main(m: &mut SearchM<'_>) -> Res<()> {
     }
 }
 
-<<<<<<< branch
 /// `resetDecisionStack` (private): the cutsat state of the first decision restored
 /// (`restoreState`), the assignment kept.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.resetDecisionStack", boxed, red_arg(x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
-||||||| base
-/// `resetDecisionStack` (private): the cutsat state of the first decision, the assignment kept.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.resetDecisionStack", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-=======
-/// `resetDecisionStack` (private): the cutsat state of the first decision, the assignment kept.
->>>>>>> main
 pub fn reset_decision_stack(m: &mut SearchM<'_>) -> Res<()> {
     let cases = m
         .inner_mut()
@@ -1521,22 +1440,8 @@ pub fn search_q_lia_assignment(g: &mut GoalM<'_>) -> Res<bool> {
 }
 
 /// `searchLiaAssignment` (private): the active constraints traced around the variable reordering,
-<<<<<<< branch
 /// then the search with integer assignments (`.int`, Cooper splits) from the empty search state,
 /// restarted after reordering the variables whenever it requests it (`requestReorder`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment",
-    boxed
-)]
-||||||| base
-/// then the search with integer assignments (`.int`, Cooper splits) from the empty search state.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Search.0.Lean.Meta.Grind.Arith.Cutsat.searchLiaAssignment",
-    boxed
-)]
-=======
-/// then the search with integer assignments (`.int`, Cooper splits) from the empty search state.
->>>>>>> main
 pub fn search_lia_assignment(g: &mut GoalM<'_>) -> Res<()> {
     use lean_obj::monad::MonadHandle as _;
     trace_active_cnstrs(g)?;

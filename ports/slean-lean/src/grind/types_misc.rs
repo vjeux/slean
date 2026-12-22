@@ -32,34 +32,10 @@ name! {
     FALSE = "False",
 }
 
-<<<<<<< branch
 /// `isInterpreted e`: `True`, `False`, a string or raw natural literal, or a literal in the normal
 /// form `grind` treats as a value.
-#[lean_obj::lean_export("Lean.Meta.Grind.isInterpreted", boxed)]
 pub fn entry_is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
     is_interpreted(m, &e)
-||||||| base
-/// `isInterpreted e`: `True`, `False` or a literal value.
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.isInterpreted", boxed)]
-pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
-
-    if expr_is_true(&e) || expr_is_false(&e) {
-        return Ok(true);
-    }
-    crate::meta::lit_values::exports::is_lit_value(m, e)
-=======
-/// `isInterpreted e`: `True`, `False` or a literal value.
-#[allow(unreachable_code)]
-pub fn is_interpreted(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    // spec 036 FR4: v4.37 rewrote this function (lit_kind_v437).
-
-    if expr_is_true(&e) || expr_is_false(&e) {
-        return Ok(true);
-    }
-    crate::meta::lit_values::exports::is_lit_value(m, e)
->>>>>>> main
 }
 
 /// `ENode.isRoot n`.

@@ -99,16 +99,8 @@ pub fn bmod_coeffs(c: DvdCnstr) -> DvdCnstr {
 }
 
 /// `DvdCnstr.norm c`: the polynomial sorted, then the constraint divided by the gcd of its
-<<<<<<< branch
 /// coefficients and `d` (sign of `d`) when that divides the constant, then its coefficients
 /// reduced modulo `d` (`bmodCoeffs`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.norm")]
-||||||| base
-/// coefficients and `d` (sign of `d`) when that divides the constant.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.DvdCnstr.norm")]
-=======
-/// coefficients and `d` (sign of `d`) when that divides the constant.
->>>>>>> main
 pub fn norm(c: DvdCnstr) -> DvdCnstr {
     let c = if super::util::poly_is_sorted(c.p()) {
         c

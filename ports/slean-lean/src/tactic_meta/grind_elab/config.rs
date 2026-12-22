@@ -246,16 +246,8 @@ pub fn elab_grobner_config(
     )
 }
 
-<<<<<<< branch
 /// `elabConfigItems init items`: the items applied to `init`, nothing logged, then
 /// `elabDeprecatedSplits`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabConfigItems", boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-||||||| base
-/// `elabConfigItems init items`: the items applied to `init`, nothing logged.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabConfigItems", boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-=======
-/// `elabConfigItems init items`: the items applied to `init`, nothing logged.
->>>>>>> main
 pub fn elab_config_items(m: &mut TermM<'_>, init: Config, items: LArray<Syntax>) -> Res<Config> {
     let cfg = slean_init::core_data::init::prelude::mk_null_node(items);
     let config = elab_grind_config_core(

@@ -88,7 +88,6 @@ fn call_bool(g: &mut GoalM<'_>, f: &Obj) -> Res<bool> {
     Ok(call(g, f, Vec::new())?.unbox() == Some(1))
 }
 
-<<<<<<< branch
 /// `(← readThe Context).activeSolvers`.
 fn active_solvers(g: &GoalM<'_>) -> Vec<Nat> {
     crate::grind::handles::grind_ctx(g)
@@ -99,15 +98,6 @@ fn active_solvers(g: &GoalM<'_>) -> Vec<Nat> {
 }
 
 /// `Solvers.internalize e parent?`: the active solvers' `internalize`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.internalize", boxed)]
-||||||| base
-/// `Solvers.internalize e parent?`: every solver's `internalize`.
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.internalize", boxed)]
-=======
-/// `Solvers.internalize e parent?`: every solver's `internalize`.
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
     let exts = extensions();
     for id in active_solvers(g) {
@@ -121,17 +111,7 @@ pub fn solvers_internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) ->
     Ok(())
 }
 
-<<<<<<< branch
 /// `Solvers.checkInvariants`: the active solvers' `checkInv`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.checkInvariants", boxed)]
-||||||| base
-/// `Solvers.checkInvariants`.
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.checkInvariants", boxed)]
-=======
-/// `Solvers.checkInvariants`.
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     let exts = extensions();
     for id in active_solvers(g) {
@@ -141,17 +121,7 @@ pub fn solvers_check_invariants(g: &mut GoalM<'_>) -> Res<()> {
     Ok(())
 }
 
-<<<<<<< branch
 /// `Solvers.check?`: the active solvers that made progress (the to-do queue processed after them).
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check?", boxed)]
-||||||| base
-/// `Solvers.check?`: the solvers that made progress (the to-do queue processed after them).
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check?", boxed)]
-=======
-/// `Solvers.check?`: the solvers that made progress (the to-do queue processed after them).
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
     let exts = extensions();
     let mut result: Vec<Nat> = Vec::new();
@@ -172,28 +142,7 @@ pub fn solvers_check_q(g: &mut GoalM<'_>) -> Res<LOption<LArray<Nat>>> {
     }
 }
 
-<<<<<<< branch
 /// `Solvers.mbtc`: the active solvers' model-based theory combination.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mbtc", boxed)]
-||||||| base
-/// `Solvers.check`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.check", boxed)]
-pub fn solvers_check(g: &mut GoalM<'_>) -> Res<bool> {
-    Ok(solvers_check_q(g)?.get().is_some())
-}
-
-/// `Solvers.mbtc`: every solver's model-based theory combination.
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mbtc", boxed)]
-=======
-/// `Solvers.check`.
-pub fn solvers_check(g: &mut GoalM<'_>) -> Res<bool> {
-    Ok(solvers_check_q(g)?.get().is_some())
-}
-
-/// `Solvers.mbtc`: every solver's model-based theory combination.
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn solvers_mbtc(g: &mut GoalM<'_>) -> Res<bool> {
     let exts = extensions();
     let mut result = false;
@@ -571,14 +520,6 @@ pub fn solvers_merge_terms(
 }
 
 /// `PendingSolverPropagations.propagate p`.
-<<<<<<< branch
-#[lean_obj::lean_export("Lean.Meta.Grind.PendingSolverPropagations.propagate", boxed)]
-||||||| base
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.PendingSolverPropagations.propagate", boxed)]
-=======
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn pending_solver_propagations_propagate(
     g: &mut GoalM<'_>,
     p: PendingSolverPropagations,
@@ -640,21 +581,9 @@ lean_obj::import! {
     pap fn not_applicable() -> Closure = "l_Lean_Meta_Grind_Action_notApplicable___boxed" / 13;
 }
 
-<<<<<<< branch
 /// `Solvers.mkActionCore`: the action combining the active solvers' actions with
 /// `Action.andAlso` (`Action.notApplicable` when no solver is active). The extensions are read
 /// once; the active solvers are read from the context each time the action runs.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkActionCore", io, boxed)]
-||||||| base
-/// `Solvers.mkActionCore`: the registered solvers' actions combined by `Action.andAlso`
-/// (`Action.notApplicable` without solvers).
-#[allow(unreachable_code)]
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mkActionCore", io, boxed)]
-=======
-/// `Solvers.mkActionCore`: the registered solvers' actions combined by `Action.andAlso`
-/// (`Action.notApplicable` without solvers).
-#[allow(unreachable_code)]
->>>>>>> main
 pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error> {
     let exts = extensions();
     let action = Closure::from_monadic_fn_with::<lean_types::monad::GrindFamily>(
@@ -820,12 +749,6 @@ pub fn register_solver_extension(
 
 /// `SolverExtension.setMethods ext enabled internalize newEq newDiseq mbtc action check checkInv`.
 #[allow(clippy::too_many_arguments)]
-<<<<<<< branch
-#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, x9, void), red_arg_boxed)]
-||||||| base
-#[lean_obj::lean_export("Lean.Meta.Grind.SolverExtension.setMethods", erased = [0], io, boxed, red_arg(x1 borrowed, x2, x3, x4, x5, x6, x7, x8, void), red_arg_boxed)]
-=======
->>>>>>> main
 pub fn solver_extension_set_methods(
     ext: &SolverExtension<Obj>,
     enabled: Obj,

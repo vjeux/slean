@@ -62,64 +62,6 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
 }
 
-<<<<<<< branch
-||||||| base
-/// `mkNatDiv a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatDiv"
-)]
-pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
-    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
-        .get()
-        .clone();
-    app_n(
-        Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
-        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
-    )
-}
-=======
-/// `mkNatDiv a b` (private).
-pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
-    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_DIV
-        .get()
-        .clone();
-    app_n(
-        Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
-        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
-    )
-}
->>>>>>> main
-<<<<<<< branch
-||||||| base
-
-/// `mkNatMod a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatMod"
-)]
-pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
-    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_MOD
-        .get()
-        .clone();
-    app_n(
-        Expr::r#const(HMOD_HMOD.get().clone(), levels(3)),
-        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
-    )
-}
-
-=======
-
-/// `mkNatMod a b` (private).
-pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
-    let inst = crate::lean_globals::lean::expr::NAT_MK_INST_H_MOD
-        .get()
-        .clone();
-    app_n(
-        Expr::r#const(HMOD_HMOD.get().clone(), levels(3)),
-        &[nat_ty(), nat_ty(), nat_ty(), inst, a, b],
-    )
-}
-
->>>>>>> main
 /// `mkNatEqRefl a` (private).
 pub fn mk_nat_eq_refl(a: Expr) -> Expr {
     let one = lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero());
@@ -155,18 +97,8 @@ fn simp_meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut lean_types::monad::MetaM<'
 }
 
 /// `andMaskSimproc e` (private): `x &&& c` with `c` a mask of ones (and zeros) as `%`/`/`/`*`.
-<<<<<<< branch
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.andMaskSimproc", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn and_mask_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let Some(args) = app_of(e, HAND_HAND.get(), 6) else {
-||||||| base
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.andMaskSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
-=======
-pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
->>>>>>> main
         return Ok(rfl());
     };
     let (alpha, inst, a, b) = (&args[0], &args[3], &args[4], &args[5]);
@@ -242,18 +174,8 @@ pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `mulLargeCoeffSimproc e` (private): `(c * x) % m` with `c < m < 2c` as `(m - ((m - c) * x) % m) % m`.
-<<<<<<< branch
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mulLargeCoeffSimproc", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let Some(args) = app_of(e, HMOD_HMOD.get(), 6) else {
-||||||| base
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mulLargeCoeffSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let Some(args) = app_of(&e, HMOD_HMOD.get(), 6) else {
-=======
-pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let Some(args) = app_of(&e, HMOD_HMOD.get(), 6) else {
->>>>>>> main
         return Ok(rfl());
     };
     let (alpha, inst_mod, p, m_e) = (&args[0], &args[3], &args[4], &args[5]);

@@ -305,17 +305,9 @@ fn to_semiring_expr_q(
 }
 
 /// `Mon.findSimp? k m`: an equation of the basis whose leading monomial divides `m` (and, with
-<<<<<<< branch
 /// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient is at most `|k|` in
 /// absolute value). Among them, the first of those whose leading coefficient divides `k`, then
 /// of those with the fewest terms.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findSimp?", boxed)]
-||||||| base
-/// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findSimp?", boxed)]
-=======
-/// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
->>>>>>> main
 pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
     let check_coeff = check_coeff_dvd(m)?;
     let no_zero_div = no_zero_divisors(m)?;

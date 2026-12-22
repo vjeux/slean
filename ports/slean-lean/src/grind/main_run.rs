@@ -307,18 +307,8 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
     )
 }
 
-<<<<<<< branch
 /// `mkResult params failure?`: the run's identity, issues, counters, diagnostics, ring records and
 /// branch count (the diagnostics logged on success when `diagnostics` is on).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkResult", boxed)]
-||||||| base
-/// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
-/// diagnostics logged on success when `diagnostics` is on).
-#[lean_obj::lean_export("Lean.Meta.Grind.mkResult", boxed)]
-=======
-/// `mkResult params failure?`: the run's issues, counters, diagnostics and ring records (the
-/// diagnostics logged on success when `diagnostics` is on).
->>>>>>> main
 pub fn mk_result(
     m: &mut GrindM<'_>,
     params: &Params,
@@ -368,18 +358,8 @@ pub fn mk_result(
 
 /// `mkGoalCore mvarId`: a new goal for the metavariable (its names exposed under
 /// `Config.clean`), every `GoalState` field its default but the theorem sets of the extensions,
-<<<<<<< branch
 /// the clean state and the solvers' initial states; the local variables' anchors registered, then
 /// `False`, `True`, `true`, `false`, `0` and `Ordering.eq` internalized.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGoalCore", boxed)]
-||||||| base
-/// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
-/// `Ordering.eq` internalized.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkGoalCore", boxed)]
-=======
-/// the clean state and the solvers' initial states; `False`, `True`, `true`, `false`, `0` and
-/// `Ordering.eq` internalized.
->>>>>>> main
 pub fn mk_goal_core(m: &mut GrindM<'_>, mvar_id: MVarId) -> Res<Goal> {
     use lean_types::List;
     use lean_types::init::data::queue::{Queue, QueueApi};

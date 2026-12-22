@@ -663,28 +663,10 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
     Map2::cast_ref(st.map2()).foldl(acc, step)
 }
 
-<<<<<<< branch
 /// `registerReservedNamePredicate isCandidate isReserved`, only during initialization (otherwise
 /// an IO error): `isReserved` appended to `reservedNamePredicatesRef` (what `isReservedName`
 /// asks), and the pair to the private `reservedNamePredsRef` (`ReservedNamePredicate`:
 /// `isCandidate` filters on a name's last component).
-#[lean_obj::lean_export("Lean.registerReservedNamePredicate", io, boxed, types(ret = "()"))]
-||||||| base
-/// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during
-/// initialization (otherwise an IO error). From v4.37 Lean also files each predicate with a filter
-/// on the name's last component (`isCandidate`) in its private `reservedNamePredsRef`, which name
-/// resolution reads: this registration goes through v4.37's own function with a filter every
-/// component passes, so `p` alone decides as before. A port of a v4.37 registration passes its
-/// filter to `register_reserved_name_predicate_with`.
-#[lean_obj::lean_export("Lean.registerReservedNamePredicate", io, boxed, types(ret = "()"))]
-=======
-/// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during
-/// initialization (otherwise an IO error). From v4.37 Lean also files each predicate with a filter
-/// on the name's last component (`isCandidate`) in its private `reservedNamePredsRef`, which name
-/// resolution reads: this registration goes through v4.37's own function with a filter every
-/// component passes, so `p` alone decides as before. A port of a v4.37 registration passes its
-/// filter to `register_reserved_name_predicate_with`.
->>>>>>> main
 pub fn register_reserved_name_predicate(
     is_candidate: Obj,
     is_reserved: Obj,

@@ -371,21 +371,7 @@ fn get_type_q(e: &Expr) -> Option<Expr> {
 
 /// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
 /// or `OfNatModule.toQ`.
-<<<<<<< branch
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent",
-    boxed
-)]
 pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
-||||||| base
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent",
-    boxed
-)]
-pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
-=======
-pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
->>>>>>> main
     let Some(p) = parent.get() else {
         return true;
     };

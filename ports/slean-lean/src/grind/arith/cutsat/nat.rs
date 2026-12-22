@@ -228,18 +228,8 @@ fn neg_var_poly(x: Nat) -> Poly {
 
 /// `assertNatCast e x`: when `e` is `↑a` (`instNatCastInt`, `a` not a numeral or a defined
 /// `Nat` variable), asserts `-x ≤ 0`.
-<<<<<<< branch
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.assertNatCast", boxed)]
 pub fn assert_nat_cast(g: &mut GoalM<'_>, e: &Expr, x: Nat) -> Res<()> {
     let (head, args) = spine(e);
-||||||| base
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.assertNatCast", boxed)]
-pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
-    let (head, args) = spine(&e);
-=======
-pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
-    let (head, args) = spine(&e);
->>>>>>> main
     let Some([_, inst, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
         return Ok(());
     };
