@@ -103,7 +103,7 @@ impl Environment {
     /// `find`: `Kernel.Environment.find?` (`lean_environment_find`), which records nothing here:
     /// what of the constant a check reads, its statement or its value, is the check's to record
     /// ([`crate::nbe_bridge`]'s loader).
-    pub(crate) fn find(&self, n: &Name) -> Option<ConstantInfo> {
+    pub fn find(&self, n: &Name) -> Option<ConstantInfo> {
         use slean_rt::containers::const_map::ConstMapExt as _;
         KernelEnvironment::cast_ref(&self.0)
             .constants_unrecorded()
