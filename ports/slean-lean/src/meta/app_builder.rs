@@ -1354,6 +1354,11 @@ pub fn mk_lt(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
     mk_app_m(m, N_LT_LT.get(), &[a, b])
 }
 
+/// `mkLe a b`.
+pub fn mk_le(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+    mk_app_m(m, N_LE_LE.get(), &[a, b])
+}
+
 /// `mkDefault α`.
 pub fn mk_default(m: &mut MetaM<'_>, alpha: Expr) -> MetaResult<Expr> {
     mk_app_opt_m(m, N_DEFAULT.get(), &[Some(alpha), None])

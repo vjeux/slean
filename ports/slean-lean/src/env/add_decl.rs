@@ -38,32 +38,6 @@ fn kernel_max_rec_depth(opts: &Options) -> usize {
     n.to_u64().map_or(0, |v| v as usize)
 }
 
-
-/// Tells the kernel's hook, if any, that a task now checks `decl` against `env.checked`.
-fn kernel_check_started(
-    env: &LeanEnvironment,
-    decl: &Declaration,
-    cancel_tk: &CancelToken,
-    opts: &Options,
-) {
-    use lean_types::lean::environment::LeanEnvironmentApi;
-    let Some(hook) = slean_kernel_lean::spec::kernel_check_hook() else {
-        return;
-    };
-    if skip_kernel_tc(opts) {
-        return;
-    }
-    let checked = env.checked();
-    let kenv = slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(checked))
-        .then(|| checked.get());
-    hook(
-        decl.as_obj(),
-        kenv.map(|k| k.as_obj()),
-        cancel_tk.as_obj(),
-        max_heartbeats(opts),
-        kernel_max_rec_depth(opts),
-    );
-}
 /// `Environment.addDeclAux env opts decl cancelTk?`.
 pub fn add_decl_aux(
     env: LeanEnvironment,

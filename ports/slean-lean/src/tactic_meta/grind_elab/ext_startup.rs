@@ -7,6 +7,9 @@
 
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::{
+    SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+};
 
 /// `toArrayFn es := es.toArray` (`initFn._lam_0` of `skipExt`'s `initFn`, the three extensions'
 /// shared closed term).

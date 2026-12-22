@@ -16,7 +16,7 @@ use lean_types::lean::declaration::{
 };
 use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, HeaderApi};
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::monad::MetaM;
+use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 
 macro_rules! names {

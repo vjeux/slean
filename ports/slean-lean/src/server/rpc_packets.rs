@@ -46,7 +46,7 @@ fn struct_to_json(p: &Obj, fields: &[Field]) -> Json {
 
 /// A structure packet's `fromJson?`.
 fn struct_from_json(j: &Json, fields: &[Field]) -> Except<LString, Obj> {
-    let vals = fields
+    let vals: Vec<Obj> = fields
         .iter()
         .map(|&(k, opt)| {
             let v = Rt::get_obj_val_d(j, k);
@@ -117,7 +117,7 @@ fn msg_embed_from_json(j: &Json, highlighted: bool) -> Except<LString, Obj> {
     match Rt::parse_ctor_fields(j, tag.as_str(), n, names) {
         Ok(vals) => {
             // `vals[i]!` with `null` as the default.
-            let fields = (0..n)
+            let fields: Vec<Obj> = (0..n)
                 .map(|i| vals.get(i).cloned().unwrap_or_else(Json::null).into_obj())
                 .collect();
             Except::ok(Obj::new_ctor_from(ctor as u8, fields, &[]))

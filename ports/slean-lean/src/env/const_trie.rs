@@ -284,6 +284,107 @@ fn collect_dups_aux(covered: &[u64], key: Obj, cands: &[Cand], acc: &mut Vec<Obj
     }
 }
 
+/// spec 015 FR73: a name of a module that the environment gives to another one
+/// (`Environment.getModuleIdxFor?`), so that the environment finds that module's declaration under
+/// it, or none, where the first one's code means its own: a helper the compiler named, which
+/// nothing reserves (`P.word._closed_0`), when another module declares it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Taken {
+    /// The module whose name it is, by its index.
+    pub module: u32,
+    /// Its place among the module's constants, or (`ir`) among its IR's `extraConstNames`.
+    pub ir: bool,
+    pub at: u32,
+    /// The index of the module it is found in.
+    pub by: u32,
+}
+
+/// A module's node for one name prefix in [`taken_names`]' walk: of its constants' tree, or (`ir`)
+/// of its IR's extra names'.
+#[derive(Clone, Copy)]
+struct Side<'a> {
+    module: u32,
+    ir: bool,
+    node: &'a Obj,
+}
+
+/// The names that several modules have and the environment gives to one ([`Taken`]): `consts` are
+/// the modules' trees over their constants and `extra` those over their IR's extra names (`(index,
+/// tree)` pairs, in module order), `at` a name's place in a module's constants or its IR's extra
+/// names. A name is the first module's that has it as a constant, else the first one's that has it
+/// among its extra names; the other way round when it looks like one the code generator makes
+/// (`looksLikeCodegenName`). A constant two modules declare alike is not taken: a theorem or an
+/// axiom (`subsumesInfo`), which has no code. Only the prefixes that several modules share are
+/// walked, where one of them has an extra name below.
+pub fn taken_names(
+    consts: &[Obj],
+    extra: &[Obj],
+    at: impl Fn(u32, bool, &Name) -> u32,
+) -> Vec<Taken> {
+    let root = |tree: &'_ Obj, ir: bool| {
+        let (i, node) = unpair(tree);
+        (i.unbox().expect("a module's index") as u32, ir, node)
+    };
+    let roots: Vec<(u32, bool, Obj)> = (consts.iter().map(|t| root(t, false)))
+        .chain(extra.iter().map(|t| root(t, true)))
+        .collect();
+    let side = |r: &'_ (u32, bool, Obj)| (r.0, r.1);
+    let mut work: Vec<Vec<Side<'_>>> = vec![
+        (roots.iter())
+            .map(|r| {
+                let (module, ir) = side(r);
+                Side { module, ir, node: &r.2 }
+            })
+            .collect(),
+    ];
+    let mut taken = Vec::new();
+    while let Some(sides) = work.pop() {
+        let named = |s: &&Side<'_>| trie_val(s.node).is_some();
+        if sides.iter().filter(named).nth(1).is_some() {
+            let name = Name::cast_ref(rt::trie_key(sides[0].node));
+            let first = |ir: bool| sides.iter().filter(named).filter(|s| s.ir == ir).min_by_key(|s| s.module);
+            let by = if slean_rt::containers::const_map::looks_like_codegen_name(name) {
+                first(true).or(first(false))
+            } else {
+                first(false).or(first(true))
+            };
+            let by = by.expect("a module with the name");
+            for s in sides.iter().filter(named) {
+                if s.module != by.module && (s.ir || by.ir) {
+                    taken.push(Taken {
+                        module: s.module,
+                        ir: s.ir,
+                        at: at(s.module, s.ir, name),
+                        by: by.module,
+                    });
+                }
+            }
+        }
+        let mut below: Vec<(u64, Side<'_>)> = Vec::new();
+        for s in &sides {
+            let node = |node| (rt::name_hash(rt::trie_key(node)), Side { node, ..*s });
+            below.extend(trie_children(s.node).iter().map(node));
+        }
+        below.sort_unstable_by_key(|(hash, s)| (*hash, s.module, s.ir));
+        for run in below.chunk_by(|a, b| a.0 == b.0) {
+            let mut run: Vec<Side<'_>> = run.iter().map(|(_, s)| *s).collect();
+            while let Some(first) = run.first() {
+                let key = rt::trie_key(first.node);
+                let same = |s: &Side<'_>| rt::last_part_eq(rt::trie_key(s.node), key);
+                let (group, others): (Vec<Side<'_>>, Vec<Side<'_>>) =
+                    run.iter().partition(|s| same(s));
+                let several = group.iter().any(|s| s.module != group[0].module);
+                if several && group.iter().any(|s| s.ir) {
+                    work.push(group);
+                }
+                run = others;
+            }
+        }
+    }
+    taken.sort_unstable();
+    taken
+}
+
 /// `mergeLazy resolve key cands`: a single candidate's own node (`mod`), else a `lazy` node whose
 /// entry `resolve` picks among the candidates' (when there are several) and whose children merge
 /// on first access.

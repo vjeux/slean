@@ -6,7 +6,7 @@
 use super::doc as d;
 use super::types::pos_usize;
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::parser::types::{ParserContext, ParserState};
 
@@ -107,6 +107,7 @@ pub fn block_ctxt_for_doc_string(
 /// `minContentIndent?`.
 #[lean_obj::lean_export("Lean.Doc.Parser.minContentIndent?")]
 pub fn min_content_indent_q(text: FileMap, start: PosRaw, end: PosRaw) -> lean_types::Option<Nat> {
+    use lean_types::OptionApi as _;
     lean_types::Option::from_option(
         d::min_content_indent(&text, pos_usize(&start), pos_usize(&end)).map(Nat::small),
     )

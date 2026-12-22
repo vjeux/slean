@@ -100,6 +100,20 @@ fn with_config_with_key<T>(
     f(&mut m2)
 }
 
+/// `withMetaCtx ctx x` seen from `SimpM`: `x` with the `MetaM` layer's context replaced.
+pub(crate) fn with_meta_ctx<T>(
+    m: &mut SimpM<'_>,
+    ctx: &lean_types::lean::meta::basic::Context,
+    f: impl FnOnce(&mut SimpM<'_>) -> T,
+) -> T {
+    let methods = m.ctx();
+    let mut m2 = lean_obj::monad::ReaderLayer::new(
+        methods,
+        m.inner_mut().map_inner(|meta| meta.rebind(ctx)),
+    );
+    f(&mut m2)
+}
+
 /// `withFreshCache x`: `x` with an empty cache, the old one put back afterwards.
 pub fn with_fresh_cache<T>(m: &mut SimpM<'_>, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
     use slean_rt::containers::SMapExt;

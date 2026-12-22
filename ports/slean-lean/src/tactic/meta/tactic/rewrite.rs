@@ -280,3 +280,21 @@ fn rewrite_result(
         List::from_vec(new_mvar_ids),
     ))
 }
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    #[lean_obj::lean_export("Lean.MVarId.rewrite", boxed)]
+    pub fn rewrite(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        e: Expr,
+        heq: Expr,
+        symm: bool,
+        config: RewriteConfig,
+    ) -> MetaResult<RewriteResult> {
+        crate::tactic::init_ports();
+        super::rewrite(m, &mvar_id, e, heq, symm, &config)
+    }
+}

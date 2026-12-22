@@ -569,7 +569,7 @@ pub fn elab_simp_theorems(
     for arg in args {
         let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg.clone());
         if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_T.get()) {
-            return crate::elab::log::term_throw_error_at(
+            return crate::core::rt::monad_env::throw_error_at(
                 m,
                 arg,
                 m!("`vcgen simp [...]` cannot erase a theorem"),
@@ -587,7 +587,7 @@ pub fn elab_simp_theorems(
             ) && slean_init::core_data::init::meta::defs::syntax_is_none(
                 &crate::tactic_do::util::arg(arg, 1),
             )) {
-                return crate::elab::log::term_throw_error_at(
+                return crate::core::rt::monad_env::throw_error_at(
                     m,
                     arg,
                     m!("`vcgen simp [...]` takes no `←`, `↑` or `↓` modifier"),
@@ -617,7 +617,7 @@ pub fn elab_simp_theorems(
                         continue;
                     };
                     if !level_params.is_empty() {
-                        return crate::elab::log::term_throw_error_at(
+                        return crate::core::rt::monad_env::throw_error_at(
                             m,
                             &term,
                             m!("`vcgen simp [...]` takes no universe-polymorphic proof term"),
@@ -1389,7 +1389,7 @@ pub fn parse_args(
             } else if simp_args.is_empty() {
                 None
             } else {
-                return crate::elab::log::term_throw_error_at(
+                return crate::core::rt::monad_env::throw_error_at(
                     m,
                     &a6,
                     m!("`vcgen simp [...]` conflicts with the config option `simp := false`"),

@@ -140,6 +140,10 @@ pub mod nat_structural {
         };
         is_inst_pow_nat(m, &a[2])
     }
+    /// `Structural.isInstLENat e`.
+    pub fn is_inst_l_e_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
+        Ok(app_args_m(m, e, N_INSTLENAT.get(), 0).is_some())
+    }
     /// `Structural.isInstDvdNat e`.
     pub fn is_inst_dvd_nat(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
         Ok(app_args_m(m, e, N_NAT_INSTDVD.get(), 0).is_some())
@@ -412,6 +416,9 @@ pub mod exports {
     }
     pub fn nat_s_is_inst_h_pow_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_h_pow_nat(m, &e)
+    }
+    pub fn nat_s_is_inst_l_e_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::nat_structural::is_inst_l_e_nat(m, &e)
     }
     pub fn nat_s_is_inst_dvd_nat(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
         super::nat_structural::is_inst_dvd_nat(m, &e)

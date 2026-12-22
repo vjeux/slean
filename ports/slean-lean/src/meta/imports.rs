@@ -236,6 +236,11 @@ pub fn expr_instantiate_rev(e: &Expr, subst: &LArray<Expr>) -> Expr {
     slean_leanobj::instantiate::instantiate_rev(e, subst)
 }
 
+/// `Lean.Expr.hasLooseBVar e i`.
+pub fn expr_has_loose_bvar(e: &Expr, i: usize) -> bool {
+    slean_leanobj::loose_bvars::has_loose_bvar_at(e, &Nat::small(i))
+}
+
 /// `Lean.mkAppN f args`.
 pub fn mk_app_n(f: Expr, args: &LArray<Expr>) -> Expr {
     crate::data::vocab::expr::mk_app_n(f, args)
@@ -258,6 +263,27 @@ pub fn mk_fresh_expr_mvar(
         lean_types::Option::from_option(ty),
         lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
         user_name,
+    )
+}
+
+/// `Lean.Meta.mkFreshExprMVarAt lctx localInsts type kind userName numScopeArgs`.
+pub fn mk_fresh_expr_mvar_at(
+    m: &mut MetaM<'_>,
+    lctx: LocalContext,
+    local_insts: LArray<LocalInstance>,
+    ty: Expr,
+    kind: MetavarKind,
+    user_name: Name,
+    num_scope_args: usize,
+) -> MetaResult<Expr> {
+    crate::meta::meta_basic::exports::mk_fresh_expr_mvar_at(
+        m,
+        lctx,
+        local_insts,
+        ty,
+        lean_types::lean::metavar_context::MetavarKind::from_repr(kind as u8),
+        user_name,
+        Nat::small(num_scope_args),
     )
 }
 

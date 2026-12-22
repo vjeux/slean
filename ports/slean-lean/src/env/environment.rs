@@ -1778,6 +1778,13 @@ pub fn set_recording_deps(env: LeanEnvironment, recording: bool) -> LeanEnvironm
 pub fn async_prefix_q(env: LeanEnvironment) -> LOption<Name> {
     LOption::from_option(env.async_ctx_q().get().map(|c| c.decl_prefix().clone()))
 }
+/// `Environment.isRealizing env`: inside `realizeConst`'s `realize`.
+#[lean_obj::lean_export("Lean.Environment.isRealizing", boxed)]
+pub fn is_realizing(env: &LeanEnvironment) -> bool {
+    env.async_ctx_q()
+        .get()
+        .is_some_and(|c| c.realizing_stack().iter().next().is_some())
+}
 /// `Environment.importEnv? env`: the environment just after importing.
 #[lean_obj::lean_export("Lean.Environment.importEnv?")]
 pub fn import_env_q(env: LeanEnvironment) -> LOption<LeanEnvironment> {
@@ -1807,13 +1814,14 @@ pub fn constants_up_to(env: &LeanEnvironment, part: ConstPart) -> &ConstMap {
     env.checked().get().constants_unrecorded()
 }
 
-/// spec 015 FR73: the names of `env`'s imported modules that `const2ModIdx` gives to another of them
-/// ([`slean_olean_abi::import::Taken`]).
+/// spec 015 FR73: the names of `env`'s imported modules that [`module_idx_for`] gives to another of
+/// them.
 pub fn names_taken(
     env: &LeanEnvironment,
-) -> slean_base::sync::Arc<[slean_olean_abi::import::Taken]> {
-    let const2mod = env.base().private().const2_mod_idx().as_obj().addr();
-    slean_olean_abi::import::taken_in(const2mod).unwrap_or_default()
+) -> slean_base::sync::Arc<[crate::env::const_trie::Taken]> {
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    let extra = env.base().private().imported_extra_consts().as_obj().addr();
+    crate::env::module_data::taken_in(extra).unwrap_or_default()
 }
 
 /// `Environment.hasExposedBody env n`: a body visible in the public scope.

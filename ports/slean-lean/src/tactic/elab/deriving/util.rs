@@ -830,7 +830,7 @@ pub(crate) mod cmd {
         // `idxOfBlock`: the index in `blocks` of each block's first type.
         let mut idx_of_block: Vec<(Name, usize)> = Vec::new();
         for n in decl_names {
-            let ind_val = super::get_const_info_induct_cmd(c, n)?;
+            let ind_val = super::get_const_info_induct(c, n.clone())?;
             let head = match ind_val.all().iter().next() {
                 Some(h) => h.clone(),
                 None => {

@@ -418,6 +418,10 @@ enum F {
     MulLhsShiftUSize,
     First(Vec<F>),
     NatPow,
+    /// v4.37's `foldNatShiftLeft` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean): `Nat.shiftLeft`
+    /// of two literals, folded only when the shift is below `natShiftLeftThreshold` (65536); the
+    /// runtime's `Nat.shiftLeft` aborts on a shift that does not fit in 32 bits.
+    NatShiftLeft,
     OfNat(fn(&Nat) -> LitValue),
     OfNatLT(fn(&Nat) -> LitValue),
     CharOfNat,
@@ -879,6 +883,22 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             } else {
                 Ok(None)
             }
+        }
+        F::NatShiftLeft => {
+            let Some((a, b)) = args2(args) else {
+                return Ok(None);
+            };
+            let Some(x) = get_nat_lit(fm.m, &a)? else {
+                return Ok(None);
+            };
+            let Some(y) = get_nat_lit(fm.m, &b)? else {
+                return Ok(None);
+            };
+            // `natShiftLeftThreshold`
+            if y >= Nat::from_u64(65536) {
+                return Ok(None);
+            }
+            Ok(Some(LetValue::lit(LitValue::nat(nat_shiftl(&x, &y)))))
         }
         F::OfNat(mk) => {
             let Some(a) = args1(args) else {

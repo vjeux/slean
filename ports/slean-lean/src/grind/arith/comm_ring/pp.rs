@@ -13,6 +13,7 @@ use super::types::{
 use crate::grind::handles::Res;
 use crate::m;
 use lean_obj::{LArray, Nat, Obj};
+use lean_types::init::grind::config::{Config, ConfigApi};
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::exception::{Exception, ExceptionApi};

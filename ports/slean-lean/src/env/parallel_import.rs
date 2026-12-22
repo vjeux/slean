@@ -330,11 +330,8 @@ pub(crate) fn graph_diff(a: &Obj, b: &Obj) -> Option<String> {
             }
             // thunks by their values
             (Some(251), Some(251)) => {
-                todo.push((
-                    thunk_get_boxed(Obj::boxed(0), x.clone()),
-                    thunk_get_boxed(Obj::boxed(0), y.clone()),
-                    depth + 1,
-                ));
+                let value = |t: &Obj| lean_obj::LThunk::<Obj>::cast_ref(t).get().clone();
+                todo.push((value(&x), value(&y), depth + 1));
             }
             (t, u) => return differ(format!("objects of kinds {t:?} and {u:?}")),
         }

@@ -109,7 +109,10 @@ fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 }
 
 /// `alreadyGenerated? declName`.
-fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
+pub(crate) fn already_generated_q(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+) -> R<Option<Vec<Name>>> {
     let env = m.env();
     let eq1 = mk_eq_like_name_for(&env, decl_name, EQN1_THM_SUFFIX);
     if !crate::env::environment::contains(env.clone(), eq1.clone(), true) {

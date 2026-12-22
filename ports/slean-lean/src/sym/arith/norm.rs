@@ -385,7 +385,7 @@ pub fn is_cast_pushable(is_nat: bool, a: &Expr) -> bool {
     let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
         return false;
     };
-    let Some(n) = name_str(decl_name) else {
+    let Some(n) = lean_constant_text(decl_name) else {
         return false;
     };
     match (n.as_str(), args.len()) {

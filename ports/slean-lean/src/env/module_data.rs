@@ -4,6 +4,7 @@
 //! compiled helpers Lean's compiler splits them into.
 
 use crate::data::vocab::declaration::to_constant_val;
+use crate::env::const_trie::Taken;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -21,6 +22,8 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use rustc_hash::FxHashMap;
+use slean_base::sync::{Arc, OnceLock, RwLock};
 
 type Entries = LArray<Prod<Name, LArray<Obj>>>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -412,18 +415,9 @@ pub(crate) fn setup_tries(data: &ModuleData) -> ModuleData {
         .with_extra_const_trie_q(LOption::some(ConstTrie::from_obj(extra)))
 }
 
-/// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
-/// v4.37 first adds each part's constant tries (`ModuleData.setupTries`): there Lean's compiled
-/// function runs (held by ports-compat).
-#[lean_obj::lean_export(
-    "Lean.saveModuleDataParts",
-    io,
-    boxed,
-    types(
-        x1 = "lean_obj::LArray<lean_types::Prod<lean_types::init::system::file_path::FilePath, lean_types::lean::environment::ModuleData>>",
-        ret = "()"
-    )
-)]
+/// `saveModuleDataParts mod parts`: each part, its constants' prefix trees added
+/// (`ModuleData.setupTries`), saved after the previous ones (`Compactor` chain).
+#[lean_obj::lean_export("Lean.saveModuleDataParts", io, boxed, types(ret = "()"))]
 pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
@@ -2395,7 +2389,8 @@ fn import_const_maps(
     use crate::env::const_trie as ct;
     check_import_conflicts(s, imports, parts)?;
     let with_cache = |t: Obj| if leak_env { t } else { ct::with_cache(&t) };
-    let private = with_cache(merge_resolved(&const_trees(&parts.module_data)));
+    let trees = const_trees(&parts.module_data);
+    let private = with_cache(merge_resolved(&trees));
     let extra_trees: Vec<Obj> = parts
         .ir_data
         .iter()
@@ -2409,6 +2404,19 @@ fn import_const_maps(
         &extra_trees,
         &ct::first_entry(),
     ));
+    let place = |module: u32, ir: bool, name: &Name| {
+        use slean_rt::containers::key::Key as _;
+        let (data, ir_data) = (&parts.module_data[module as usize], &parts.ir_data);
+        let names = if ir {
+            ir_data[module as usize].extra_const_names()
+        } else {
+            data.const_names()
+        };
+        let at = names.iter().position(|n| n.key_eq(name));
+        at.expect("a name of the module's tree") as u32
+    };
+    let taken = ct::taken_names(&trees, &extra_trees, place);
+    note_taken(extra.addr(), taken);
     let mut public_trees = Vec::new();
     if is_module {
         for (i, m) in parts.modules.iter().enumerate() {
@@ -2426,6 +2434,36 @@ fn import_const_maps(
         ImportedConsts::from_obj(public),
         ImportedConsts::from_obj(extra),
     ))
+}
+
+/// The names taken in the constants an import made ([`crate::env::const_trie::Taken`]), by the
+/// address of its `importedExtraConsts`: what the last import whose object is there has, none when
+/// it has none. (An address is another one's once the first is freed, and every import is noted.)
+fn taken_in_imports() -> &'static RwLock<FxHashMap<usize, Arc<[Taken]>>> {
+    static T: OnceLock<RwLock<FxHashMap<usize, Arc<[Taken]>>>> = OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// Notes the names `taken` in the import whose `importedExtraConsts` is at `extra`
+/// ([`taken_in`]).
+fn note_taken(extra: usize, taken: Vec<Taken>) {
+    let noted = taken_in_imports();
+    if taken.is_empty() {
+        let stale = noted.read().unwrap().contains_key(&extra);
+        if stale {
+            noted.write().unwrap().remove(&extra);
+        }
+        return;
+    }
+    slean_base::logln!("env-loader", "{} names are another module's", taken.len());
+    noted.write().unwrap().insert(extra, taken.into());
+}
+
+/// spec 015 FR73: the names other modules took in the environment whose `importedExtraConsts` is at
+/// `extra`, in the order of the modules that have them. None for an environment read from a snapshot
+/// (spec 043), which no import made: its process has no other.
+pub(crate) fn taken_in(extra: usize) -> Option<Arc<[Taken]>> {
+    taken_in_imports().read().unwrap().get(&extra).cloned()
 }
 
 /// `mergeModuleTreesLazy trees (resolveImportedEntry find?)`, where `find?` finds the first
