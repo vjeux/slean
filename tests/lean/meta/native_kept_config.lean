@@ -32,6 +32,9 @@ def idl (α : Type) : Type := α
 
 /-- The questions, on terms with fresh metavariables each time. -/
 def questions (x z hz h₁ h₂ p α : Expr) : MetaM (Array (String × MetaM String)) := do
+  -- (for the names that are drawn before the loops are compiled: which of two equal programs stock Lean
+  -- v4.35.0 makes of them follows from those, spec 001 DEC-9)
+  let _drawn : Nat := 0
   let n := mkConst ``Nat
   let c (f : Name) (a : Expr) := mkApp (mkConst f) a
   let two := mkNatLit 2

@@ -54,7 +54,8 @@ def main : IO Unit := do
     show' "getpriority" (fun p => s!"{p}") (osGetPriority 0)
   show' "uname" (fun u => s!"{u.sysname} {u.release} {u.version} {u.machine}") osUname
   show' "hrtime" (fun (a, b) => s!"{decide (a ≤ b)}") (do return (← hrtime, ← hrtime))
-  for n in [0, 1, 1000, 2147483648, 1099511627776] do
+  -- (sizes past what the system gives: `uv_random_sizes`)
+  for n in [0, 1, 1000] do
     show' s!"random {n}" id (do
       let p ← random n
       match ← IO.wait p.result! with

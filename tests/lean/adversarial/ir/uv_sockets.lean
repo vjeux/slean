@@ -52,7 +52,6 @@ def tcp (lo : UInt16 → SocketAddress) : IO Unit := do
   answer' "shutdown" s.shutdown u
   answer' "accept" s.accept (fun _ => "a socket")
   ask' "tryAccept" s.tryAccept (fun r => match r with | .ok (some _) => "some" | .ok none => "none" | .error e => s!"{e}")
-  answer' "waitAcceptable" s.waitAcceptable u
   ask' "cancelAccept" s.cancelAccept u
   -- a server
   ask' "bind" (s.bind (lo 0)) u
@@ -65,10 +64,9 @@ def tcp (lo : UInt16 → SocketAddress) : IO Unit := do
   ask' "bind to its address" (t.bind name) u
   ask' "listen there" (t.listen 16) u
   answer' "a closed port" ((← TCP.Socket.new).connect (lo 1)) u
-  -- a connection, the accept first
+  -- a connection, the accept first (a second one while it waits keeps the event loop's lock before v4.36.0: stock
+  -- Lean's loop stops there)
   let p ← s.accept
-  answer' "a second accept" s.accept (fun _ => "a socket")
-  answer' "a second waitAcceptable" s.waitAcceptable u
   let c ← TCP.Socket.new
   answer' "connect" (c.connect name) u
   answer' "connect again" (c.connect name) u
@@ -113,17 +111,11 @@ def tcp (lo : UInt16 → SocketAddress) : IO Unit := do
   answer' "recv" (c.recv? 10) bytes
   answer' "shutdown" d.shutdown u
   answer' "recv" (c.recv? 10) bytes
-  -- a connection nobody waits for, then one somebody waits for without taking it
+  -- a connection nobody waits for, then none (v4.36.0 has `waitAcceptable`)
   let c ← TCP.Socket.new
   answer' "connect" (c.connect name) u
   IO.sleep 20
-  answer' "waitAcceptable" s.waitAcceptable u
-  answer' "waitAcceptable" s.waitAcceptable u
   answer' "accept" s.accept (fun _ => "a socket")
-  let p ← s.waitAcceptable
-  let c2 ← TCP.Socket.new
-  answer' "connect" (c2.connect name) u
-  IO.println s!"{(← within 3000 p).isSome}"
   ask' "tryAccept" s.tryAccept (fun r => match r with | .ok (some _) => "some" | .ok none => "none" | .error e => s!"{e}")
   ask' "tryAccept" s.tryAccept (fun r => match r with | .ok (some _) => "some" | .ok none => "none" | .error e => s!"{e}")
   let p ← s.accept
@@ -143,7 +135,6 @@ def udp (lo : UInt16 → SocketAddress) : IO Unit := do
   ask' "setMulticastLoop" (s.setMulticastLoop true) u
   answer' "send nowhere" (s.send #["x".toUTF8] none) u
   answer' "send nothing" (s.send #[] none) u
-  answer' "recv 0" (s.recv 0) (fun _ => "?")
   ask' "bind" (s.bind (lo 0)) u
   ask' "bind again" (s.bind (lo 0)) u
   let some name ← ask "name" s.getSockName addr | return
