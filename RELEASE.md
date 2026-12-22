@@ -29,7 +29,8 @@ Before triggering any release workflow:
    - Latest post-merge cycle has `0` panics, `0` killed clients, `0` `.ilean` diffs, `0` unexplained `lean-tests`/`slean-tests`/Mathlib regressions, and `--memcheck` green.
    - `cargo xtask slean --library-from-source` builds `100%` of vendored `stdlib/` from raw `.lean` sources with zero stock Lean.
    - `cargo check --workspace --all-targets --target x86_64-pc-windows-gnullvm` reports `0` errors.
-   - **CDN channel bump order (critical):** if `cdn::REVISION` is bumped (e.g. `pk2.1 -> pk2.2`), build and publish the new CDN objects FIRST (`cargo xtask cdn build` then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check` passes `10/10`, and ONLY THEN land the `cdn::REVISION` bump commit before cutting the release.
+   - **What users built before is built again (spec 017 FR73):** the commit that is cut has `release X.Y.Z` as the last line of `engines/slean-base/rebuilds.txt` (`release cut` refuses another). A release after any `Soundness-Fix:` or `Correctness-Fix:` has another number than the last one, and so reads another CDN channel, as it does after a bump of `cdn::REVISION`.
+   - **Fill that channel FIRST (critical):** with a toolchain of the cut commit, build and publish each project's objects (`cargo xtask cdn build`, then `cargo xtask cdn publish --repo vjeux/slean-cdn`), verify `cargo xtask lake-cdn-check`, and check on a machine without any cache that a new Mathlib project's `lake build` compiles none of Mathlib. Otherwise everybody who upgrades compiles all of it.
    - Record the **full 40-character commit SHA** (`git rev-parse origin/main`). Never pass a short SHA to `release.yml` (`actions/checkout@v7` rejects short SHAs).
 
 ---

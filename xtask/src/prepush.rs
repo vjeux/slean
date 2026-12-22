@@ -680,6 +680,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     eprintln!("pre-push: spec-check");
     crate::specs::run(std::iter::empty())?;
     crate::stage5_ratchet::pre_push(&base_ref)?;
+    crate::rebuilds::pre_push(&base_ref)?;
     // The other checks that take seconds run beside the build (spec 004 DEC-7: their 15 s off every
     // land's wall time), and the push fails on either.
     let touched: Vec<String> = changed.lines().map(str::to_string).collect();

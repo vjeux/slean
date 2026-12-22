@@ -17,8 +17,9 @@ pub const USAGE: &str =
       else lean-<version>), with the tag v<lean>-slean.X.Y.Z, that commit's full hash and
       --platforms (default: all five), after checking that no such tag exists, that X.Y.Z is newer
       than each Lean version's latest release, that each branch builds its Lean version (its
-      xtask's LEAN_VERSION), and that each commit holds main's soundness fixes (FR35: fetches
-      origin's main and the branches first). It also starts post-merge CI (ci.yml) on each branch
+      xtask's LEAN_VERSION), that each commit holds main's soundness fixes (FR35: fetches
+      origin's main and the branches first), and that `release X.Y.Z` is the last line of its
+      engines/slean-base/rebuilds.txt (spec 017 FR73). It also starts post-merge CI (ci.yml) on each branch
       (FR37: `release publish --finalize` requires it green at the commit). Then
       watches every run's jobs until all have ended and fails if one did not succeed
       (--no-watch: returns once the runs started). --local-platforms leaves those platforms to
@@ -618,6 +619,7 @@ pub fn cut(args: &Args) -> Result<(), String> {
     crate::release::git(&root, &fetch)?;
     for d in &dispatches {
         crate::release_gate::soundness_covered(&root, "origin/main", &d.tag, &d.commit)?;
+        crate::rebuilds::cut(&root, &d.commit, version)?;
     }
     for d in &dispatches {
         for p in &local {
