@@ -1240,8 +1240,7 @@ fn conversion_verdict(lean: &PathBuf, name: &str, label: &str) -> String {
 
 /// spec 014 FR83: on declarations whose verdict depends on the order in which definitional equality
 /// compares two terms (a proof that reduces on one side and is stuck on the other), the kernel's
-/// verdicts are stock Lean's, what it accepts and what it rejects alike. `conversion_differs.txt`
-/// names each declaration that still gets the other verdict, with Lean's.
+/// verdicts are stock Lean's, what it accepts and what it rejects alike.
 #[test]
 fn conversion_verdicts_are_lean_s() {
     let Some(lean) = lean() else {
@@ -1266,8 +1265,10 @@ fn conversion_verdicts_are_lean_s() {
         }
     }
     assert_eq!(seen, 276);
-    let known = std::fs::read_to_string(data("conversion_differs.txt")).expect("the known list");
-    assert_eq!(differs, known);
+    assert_eq!(
+        differs, "",
+        "Lean's verdicts on the declarations that differ"
+    );
 }
 
 /// spec 014 FR83: a pair one comparison found equal is equal under `eagerReduce` too, as Lean's
