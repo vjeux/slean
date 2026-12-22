@@ -71,6 +71,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
     let saved_postponed = chk.ctx.mctx_mut().take_postponed();
     let cp = chk.ctx.mctx().checkpoint();
     let env = C::env_mark(chk);
+    let log = C::log_mark(chk);
     let r = (|| -> R<bool> {
         if f(chk)? && crate::level::process_postponed(chk, true)? {
             return Ok(true);
@@ -88,6 +89,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
             chk.ctx.mctx_mut().rollback(cp);
             chk.ctx.mctx_mut().set_postponed(saved_postponed);
             C::env_rollback(chk, env);
+            C::log_rollback(chk, log);
             Ok(false)
         }
         Err(e) => {
@@ -95,6 +97,7 @@ pub(crate) fn check_point<C: ArenaCtx>(
             chk.ctx.mctx_mut().rollback(cp);
             chk.ctx.mctx_mut().set_postponed(saved_postponed);
             C::env_rollback(chk, env);
+            C::log_rollback(chk, log);
             Err(e)
         }
     }
@@ -457,9 +460,9 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     eta_expanded(chk, t).is_some_and(|t| eqv(chk, t, s))
 }
 
-/// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`). Like C++
-/// `expr_eq_fn`, pairs are recorded only once the comparison is past its first steps (most
-/// comparisons stop at once).
+/// Lean's `==` on terms: structural, metadata included, binder names and infos aside
+/// (`Expr.eqv`). Like C++ `expr_eq_fn`, pairs are recorded only once the comparison is past its
+/// first steps (most comparisons stop at once).
 pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     fn go<C: ArenaCtx>(
         chk: &Checker<'_, C>,
@@ -502,11 +505,11 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
                     && (v1 == v2 || go(chk, v1, v2, seen))
                     && (b1 == b2 || go(chk, b1, b2, seen))
             }
-            (Shape::MData(_, x1), Shape::MData(_, x2)) => {
+            (Shape::MData(m1, x1), Shape::MData(m2, x2)) => {
                 if !seen.first((a, b)) {
                     return true;
                 }
-                x1 == x2 || go(chk, x1, x2, seen)
+                (x1 == x2 || go(chk, x1, x2, seen)) && (m1 == m2 || C::mdata_eq(chk, m1, m2))
             }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
                 if i1 != i2 || chk.st.proj_struct(a) != chk.st.proj_struct(b) {
@@ -997,10 +1000,12 @@ fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
     // the question had assigned so far, on every call (in one `simp` call, a question as long as
     // the call, that made the failed matches cost as much as the rewrites before them).
     let saved = chk.ctx.mctx().checkpoint();
+    let log = C::log_mark(chk);
     let r = match is_def_eq_on_failure(chk, t, s) {
         Ok(b) => Some(b),
         Err(e) if crate::is_stuck(&e) => {
             chk.ctx.mctx_mut().rollback(saved);
+            C::log_rollback(chk, log);
             None
         }
         Err(e) => return Err(e),

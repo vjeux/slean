@@ -690,7 +690,7 @@ pub(super) fn simp_eq<C: ArithHost>(
     if p.mons.len() == 2 && p.mons[0].0 == one && p.mons[1].0 == -one.clone() && is_zero(&p.c) {
         let (x, y) = (p.mons[0].1, p.mons[1].1);
         let r = mk_int_eq(chk, atoms[x], atoms[y]);
-        if slean_kernel::expr_eqv(&chk.st, r, e) {
+        if crate::defeq::eqv(chk, r, e) {
             return Ok(None);
         }
         let xe = mk_nat_lit(chk, &BigUint::from(x));
@@ -709,7 +709,7 @@ pub(super) fn simp_eq<C: ArithHost>(
         let nk = -p.c.clone();
         let nke = int_to_expr(chk, &nk);
         let r = mk_int_eq(chk, atoms[x], nke);
-        if slean_kernel::expr_eqv(&chk.st, r, e) {
+        if crate::defeq::eqv(chk, r, e) {
             return Ok(None);
         }
         let xe = mk_nat_lit(chk, &BigUint::from(x));

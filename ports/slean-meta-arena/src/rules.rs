@@ -3,7 +3,7 @@
 //! this file and the same callers, so that merging main into a branch cannot change one of them
 //! unseen (spec 036 FR11): a rule that starts to differ moves here.
 
-use crate::defeq::{LB, implicit_config_traced, is_expr_def_eq_aux};
+use crate::defeq::{implicit_config_traced, is_expr_def_eq_aux};
 use crate::infer::{ArrowProp, is_never_zero};
 use crate::{ArenaCtx, Checker, Config, Transparency};
 use slean_kernel::R;
