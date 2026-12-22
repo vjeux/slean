@@ -53,17 +53,18 @@ pub(crate) fn raw_stderr(bytes: &[u8]) {
 /// Writes `bytes` as Lean's runtime writes to `std::cerr`: the C library's `stdout` flushed first
 /// (`std::cerr` is tied to `std::cout`, which shares `stdout`'s buffer), so output merged from both
 /// streams keeps the order of the writes (spec 010 FR15: under `-Dprofiler=true` the cumulative
-/// profiling times came before every buffered "took" line of stdout).
+/// profiling times came before every buffered "took" line of stdout), and an abort that follows
+/// loses none of it.
 pub(crate) fn cerr(bytes: &[u8]) {
     crate::io::flush_std_streams();
     raw_stderr(bytes);
 }
 
-/// `lean_internal_panic` as a Rust function (usable without the `abi` feature).
+/// `lean_internal_panic` as a Rust function (usable without the `abi` feature). Lean's runtime
+/// writes the message with `fprintf`, which flushes nothing: what `stdout` buffers comes after it,
+/// written as the process exits (spec 010 FR15).
 pub fn internal_panic(msg: &[u8]) -> ! {
-    cerr(b"INTERNAL PANIC: ");
-    raw_stderr(msg);
-    raw_stderr(b"\n");
+    raw_stderr(&[b"INTERNAL PANIC: ", msg, b"\n"].concat());
     abort_on_panic();
     crate::io::flush_std_streams();
     std::process::exit(1);
@@ -115,11 +116,9 @@ pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
     internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
 }
 
-pub use crate::alloc::out_of_memory;
-
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_out_of_memory() -> ! {
-    out_of_memory()
+    crate::alloc::size_too_big()
 }
 
 #[abi]
@@ -182,9 +181,9 @@ pub extern "C-unwind" fn lean_set_panic_messages(flag: bool) {
 
 fn panic_eprintln(line: &[u8], force_stderr: bool) {
     if force_stderr || EXIT_ON_PANIC.load(Ordering::Relaxed) || should_abort_on_panic() {
-        // If we are about to kill the process, we should skip the Lean stderr buffer
-        raw_stderr(line);
-        raw_stderr(b"\n");
+        // If we are about to kill the process, we should skip the Lean stderr buffer. `std::cerr`,
+        // as in Lean: `stdout` is flushed first, since an abort would lose what it buffers.
+        cerr(&[line, b"\n"].concat());
     } else {
         // SAFETY: a fresh string passed owned to Lean's stderr printer.
         unsafe { crate::io::io_eprintln(crate::string::mk_string_from_bytes(line)) };
@@ -219,7 +218,8 @@ pub fn backtrace_line(line: &[u8], raw: bool) -> std::borrow::Cow<'_, [u8]> {
 }
 
 /// object.cpp's `print_backtrace`, where it has one (`__GLIBC__ || __APPLE__`): the native stack's
-/// frames, each through [`backtrace_line`].
+/// frames, each through [`backtrace_line`], at most 100. (Lean's `...` after a cut stack never
+/// prints: it compares the number of frames with its buffer's size in bytes.)
 fn print_backtrace(force_stderr: bool) {
     #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
     // SAFETY: `backtrace` fills at most `buf.len()` frames; `backtrace_symbols` returns null or
@@ -236,9 +236,6 @@ fn print_backtrace(force_stderr: bool) {
                 panic_eprintln(&backtrace_line(line, raw), force_stderr);
             }
             libc::free(symbols as *mut c_void);
-            if n as usize == buf.len() {
-                panic_eprintln(b"...", force_stderr);
-            }
         }
     }
     #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
