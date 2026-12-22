@@ -8,12 +8,11 @@
 //! first, `expand`'s reinsertion order, `AssocList.filter`'s reversal), so maps built on either
 //! side iterate the same way.
 
+use crate::core_data::init::data::array::basic::array_for_m;
+use crate::core_data::lean_std::data::d_hash_map::internal::assoc_list::basic::assoc_list_foldl_m;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    ApplicativeApi, BEq, BEqApi, BindApi, Hashable, HashableApi, Inhabited, Monad, MonadApi,
-    PureApi,
-};
+use lean_types::init::prelude::{BEq, BEqApi, Hashable, HashableApi, Inhabited, Monad};
 use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
     AssocList, AssocListApi, AssocListView,
 };
@@ -447,32 +446,8 @@ pub fn array_group_by_key(
     HashMap::from_obj(m.into_obj())
 }
 
-/// `forM`'s step `i`: `f k v` for the `i`th entry (a pair of `entries`), bound to the rest.
-fn for_m_from(inst: Obj, f: Obj, entries: Obj, i: usize) -> Obj {
-    let m = Monad::<Obj>::cast_ref(&inst);
-    let es = LArray::<Obj>::cast_ref(&entries);
-    if i >= es.len() {
-        let pure = m.to_applicative().to_pure().pure();
-        return Closure::cast_ref(pure).apply2(Obj::boxed(0), Obj::boxed(0));
-    }
-    let p = Prod::<Obj, Obj>::cast_ref(&es.as_slice()[i]);
-    let x = Closure::cast_ref(&f).apply2(p.fst().clone(), p.snd().clone());
-    let bind = m.to_bind().bind().clone();
-    let caps = vec![
-        inst.clone(),
-        f,
-        entries.clone(),
-        Nat::small(i + 1).into_obj(),
-    ];
-    let next = Closure::from_fn_with(caps, 1, |c, _| {
-        let i = Nat::cast_ref(&c[3]).to_small().unwrap_or(usize::MAX);
-        for_m_from(c[0].clone(), c[1].clone(), c[2].clone(), i)
-    });
-    Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, next.into_obj())
-}
-
-/// `Std.HashMap.forM f m`: `f k v` for each entry in `fold`'s order, through the instance's
-/// `bind`.
+/// `Std.HashMap.forM f m`: `buckets.forM (AssocList.forM f)`, each of which is a `foldlM` of `fun _
+/// => f`: one `bind` for each bucket and one for each entry, which a `Monad` that keeps no law sees.
 #[lean_obj::lean_export("Std.HashMap.forM", erased = [0, 1, 4], boxed, red_arg(x5, x6, x7))]
 pub fn hash_map_for_m(
     _beq: &BEq<Obj>,
@@ -481,11 +456,21 @@ pub fn hash_map_for_m(
     f: Obj,
     m: HashMap<Obj, Obj>,
 ) -> Obj {
-    let entries: Vec<Obj> = fold_entries(raw_ref(&m))
-        .into_iter()
-        .map(|(k, v)| Prod::new(k, v).into_obj())
-        .collect();
-    for_m_from(inst.into_obj(), f, LArray::from_vec(entries).into_obj(), 0)
+    let buckets = raw_ref(&m).buckets();
+    let entry = Closure::from_fn_with(vec![f], 3, |c, a| {
+        Closure::cast_ref(&c[0]).apply2(a[1].clone(), a[2].clone())
+    });
+    let bucket = Closure::from_fn_with(
+        vec![inst.clone().into_obj(), entry.into_obj()],
+        1,
+        |c, mut a| {
+            let (inst, entry) = (Monad::from_obj(c[0].clone()), c[1].clone());
+            assoc_list_foldl_m(inst, entry, Obj::boxed(0), Al::from_obj(a.remove(0)))
+        },
+    );
+    let n = Nat::small(buckets.len());
+    let buckets = buckets.as_objs().clone();
+    array_for_m(inst, bucket.into_obj(), buckets, &Nat::small(0), &n)
 }
 
 /// `Std.HashMap.toArray`'s step (`_redArg._lam_0 acc k v`, untyped): `acc.push (k, v)`.
