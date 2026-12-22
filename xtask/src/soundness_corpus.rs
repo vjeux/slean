@@ -423,6 +423,14 @@ fn matches_filters(name: &str, filters: &[String]) -> bool {
     filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()))
 }
 
+/// Exports named `bad_*` that a version of Lean accepts since a change of its kernel's rules: stock
+/// Lean v4.37.0's kernel takes eta for a structure in `Prop` before it reduces a recursor, which
+/// v4.36.0's doesn't.
+fn accepted_since(id: &str, version: (u32, u32, u32)) -> bool {
+    const SINCE: &[(&str, (u32, u32, u32))] = &[("bad_dec13_eta_and", (4, 37, 0))];
+    SINCE.iter().any(|&(i, v)| i == id && version >= v)
+}
+
 /// P1-1: Permanent fast adversarial soundness corpus (`cargo xtask oracle soundness-corpus`).
 pub fn run_corpus(
     slean_arg: Option<&Path>,
@@ -520,7 +528,7 @@ pub fn run_corpus(
                 .unwrap_or("ndjson")
                 .to_string();
             if matches_filters(&id, filters) {
-                let expect_accept = !id.starts_with("bad_");
+                let expect_accept = !id.starts_with("bad_") || accepted_since(&id, stock_ver);
                 ndjson_cases.push((id, p, expect_accept));
             }
         }
