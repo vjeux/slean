@@ -12,6 +12,9 @@ writes a line for:
 - each compiled function: its parameters by name, with their types and borrow marks, and its result.
   `function` is one that other modules' compiled code can call, `internal function` any other.
 
+The constants, imports and entries are written again as `public`: what a file that starts with `module`
+sees of the library. There a definition whose body is not exposed is an axiom, and a private one is absent.
+
 A line is a name, a tab and what the library says of it.
 
 The hashes are of the whole terms: binder names and annotations and metadata, which `Expr.hash`
@@ -88,25 +91,36 @@ def functions (env : Environment) (i : Nat) (module : Name) : String := Id.run d
     text := text ++ line s!"{kind} {s.name}\t{module} ({", ".intercalate params}) : {s.type}" ++ "\n"
   return text
 
-def main (args : List String) : IO Unit := do
-  let [out] := args | throw <| IO.userError "usage: lean --run library.lean <output file>"
-  let env ← importModules #[`Lean, `Std, `Lake] {} (loadExts := false)
+/-- A line of `kind` for each constant of `env`, a few thousand a task. -/
+def constants (env : Environment) (kind : String) : Array (Task String) :=
   let modules := env.header.moduleNames
   let constants := env.constants.map₁.toArray
-  -- A few thousand constants a task.
   let size := 4000
-  let tasks := Array.range ((constants.size + size - 1) / size) |>.map fun k =>
+  Array.range ((constants.size + size - 1) / size) |>.map fun k =>
     Task.spawn fun _ => Id.run do
       let mut text := ""
       for (n, c) in constants.extract (k * size) ((k + 1) * size) do
         let some i := env.getModuleIdxFor? n | continue
-        text := text ++ line s!"constant {n}\t{modules[i]!} {c.levelParams} {term c.type} {rest c}" ++ "\n"
+        text := text ++ line s!"{kind} {n}\t{modules[i]!} {c.levelParams} {term c.type} {rest c}" ++ "\n"
       return text
-  let functions := modules.mapIdx fun i m => Task.spawn fun _ => functions env i m
+
+/-- Each module's imports, and how many entries each extension stores in it. -/
+def modules (env : Environment) (kind : String) : String := Id.run do
+  let mut text := ""
+  for m in env.header.moduleNames, d in env.header.moduleData do
+    text := text ++ line s!"{kind}imports {m}\t{d.imports.map fun i => s!"{i.module} all={i.importAll} exported={i.isExported} meta={i.isMeta}"} module={d.isModule}" ++ "\n"
+    for (ext, es) in d.entries do
+      if es.size > 0 then text := text ++ line s!"{kind}entries {m} {ext}\t{es.size}" ++ "\n"
+  return text
+
+def main (args : List String) : IO Unit := do
+  let [out] := args | throw <| IO.userError "usage: lean --run library.lean <output file>"
+  let imports : Array Import := #[`Lean, `Std, `Lake]
+  let env ← importModules imports {} (loadExts := false)
+  let publicEnv ← importModules imports {} (loadExts := false) (level := .exported)
+  let functions := env.header.moduleNames.mapIdx fun i m => Task.spawn fun _ => functions env i m
+  let tasks := constants env "constant" ++ constants publicEnv "public constant" ++ functions
   IO.FS.withFile out .write fun h => do
     for t in tasks do h.putStr t.get
-    for t in functions do h.putStr t.get
-    for m in modules, d in env.header.moduleData do
-      h.putStrLn <| line s!"imports {m}\t{d.imports.map fun i => s!"{i.module} all={i.importAll} exported={i.isExported} meta={i.isMeta}"} module={d.isModule}"
-      for (ext, es) in d.entries do
-        if es.size > 0 then h.putStrLn <| line s!"entries {m} {ext}\t{es.size}"
+    h.putStr (modules env "")
+    h.putStr (modules publicEnv "public ")
