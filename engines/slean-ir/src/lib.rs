@@ -4,6 +4,7 @@
 //! Targets Lean v4.36.0. Ported Lean code names its source file in each module.
 
 pub mod abi;
+pub mod c_types;
 pub mod code;
 pub mod conv;
 pub mod decode;
@@ -28,5 +29,5 @@ pub mod leanc;
 pub mod types;
 
 pub use name::Name;
-pub use precompile::{custom_externs, custom_externs_in_sources};
+pub use precompile::{custom_externs, custom_externs_in_sources, misdeclared_externs};
 pub use types::*;

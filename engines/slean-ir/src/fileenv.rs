@@ -37,23 +37,23 @@ impl<T: AsRef<[PathBuf]> + ?Sized> ModuleDirs for T {
 
 /// spec 017 FR54: the pack holding module `m`, as every reader finds it (`slean_pack::held::find`:
 /// the module's own, its last build's, before its package's), and its row: the first search-path
-/// directory's that has one, opened by `open`.
-fn held_by_pack(
-    search_path: &[PathBuf],
+/// directory's that has one, opened by `open`; and that directory.
+fn held_by_pack<'a>(
+    search_path: &'a [PathBuf],
     m: &Name,
     open: &mut dyn FnMut(&Path) -> Option<Arc<PackSrc>>,
-) -> Option<(Arc<PackSrc>, u32)> {
+) -> Option<(Arc<PackSrc>, u32, &'a PathBuf)> {
     let key = module_key_of(m);
     search_path.iter().find_map(|dir| {
         let held = slean_pack::held::find_unobserved(dir, &key)?;
         let src = open(held.path())?;
         let row = src.module_row(m)?;
-        Some((src, row))
+        Some((src, row, dir))
     })
 }
 
 /// The key of module `m` ([`slean_base::modname`]), which names its files and its row in a pack.
-pub(crate) fn module_key_of(m: &Name) -> String {
+pub fn module_key_of(m: &Name) -> String {
     let comp = |c: &Comp| match c {
         Comp::Str(s) => s.to_string(),
         Comp::Num(k) => k.to_string(),
@@ -63,6 +63,8 @@ pub(crate) fn module_key_of(m: &Name) -> String {
 
 struct Module {
     name: Name,
+    /// Whether it is of Lean's own library ([`FileEnv::library`]).
+    library: bool,
     /// Its IR (or `.olean`) image, shared by every environment of the process that loads the same
     /// file ([`shared_image`]), or the pack holding it (spec 017 FR54).
     img: Src,
@@ -509,6 +511,9 @@ pub struct FileEnv {
     packs: FxMap<PathBuf, Arc<PackSrc>>,
     /// The other files the modules' IR was read from ([`FileEnv::rebuilt`]).
     files: Files,
+    /// spec 015 FR74: the directory of Lean's own library, the one `Init.Prelude` is in: its modules are the
+    /// library's, whatever a package calls its own.
+    library: Option<PathBuf>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -684,6 +689,37 @@ impl FileEnv {
             || held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok()).is_some()
     }
 
+    /// The `extern` declarations of the module `m` of the library directory `dir`, as
+    /// [`FileEnv::open_modules`] finds it there; none when it is not built.
+    pub fn externs_of(dir: &Path, m: &Name) -> Result<Vec<Decl>, String> {
+        let dirs = [dir.to_path_buf()];
+        let file = |ext| find_module_file(&dirs, m, ext);
+        let img = if let Some(ir) = file("ir") {
+            Src::Image(Arc::new(open_ir(&ir)?))
+        } else if let Some(olean) = file("olean") {
+            Src::Image(Arc::new(Image::open_chain(&[&olean]).map_err(err(&olean))?))
+        } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut |p| PackSrc::open(p).ok()) {
+            Src::Pack(src, row)
+        } else {
+            return Ok(Vec::new());
+        };
+        let externs = img.with_md(|md| {
+            let mut dec = Decoder::new();
+            let mut out = Vec::new();
+            for at in md.entries("Lean.IR.declMapExt")? {
+                let d = md.obj(at, |o| match o.tag() {
+                    // `Decl.extern`
+                    Ok(1) => dec.decl(o, None).map(Some),
+                    Ok(_) => Ok(None),
+                    Err(e) => Err(e),
+                })?;
+                out.extend(d.map_err(|e| e.to_string())?);
+            }
+            Ok(out)
+        });
+        externs.map_err(|e| format!("{m}: {e}"))
+    }
+
     fn empty() -> FileEnv {
         FileEnv {
             mods: Vec::new(),
@@ -698,6 +734,7 @@ impl FileEnv {
             me: OnceLock::new(),
             packs: FxMap::default(),
             files: Vec::new(),
+            library: None,
         }
     }
 
@@ -760,6 +797,7 @@ impl FileEnv {
         };
         env.add_module(
             Name::from_dotted("_main"),
+            None,
             Src::Image(Arc::new(ir_img)),
             olean,
             &mut dec,
@@ -823,15 +861,20 @@ impl FileEnv {
         };
         if olean.is_none()
             && ir.is_none()
-            && let Some((src, row)) = held_by_pack(own, m, &mut open)
+            && let Some((src, row, dir)) = held_by_pack(own, m, &mut open)
         {
             let img = Src::Pack(src.clone(), row);
             let imports = img.with_md(|md| md.imports_with_meta(dec))?;
             for (i, _) in imports {
                 self.load_module(&i, dirs, seen, dec)?;
             }
-            return self.add_module(m.clone(), img, Olean::Pack(src, row), dec);
+            return self.add_module(m.clone(), Some(dir), img, Olean::Pack(src, row), dec);
         }
+        // (its directory, the file's path without the module's)
+        let file = ir.as_ref().or(olean.as_ref()).cloned();
+        let dir = file
+            .as_deref()
+            .and_then(|p| p.ancestors().nth(m.comps().len()));
         let (img, olean) = if let Some(ir) = ir {
             let olean = match olean {
                 Some(p) => Olean::Path(p),
@@ -850,12 +893,14 @@ impl FileEnv {
         for i in Self::imports(&img, &md, dec)? {
             self.load_module(&i, dirs, seen, dec)?;
         }
-        self.add_module(m.clone(), Src::Image(img), olean, dec)
+        self.add_module(m.clone(), dir, Src::Image(img), olean, dec)
     }
 
+    /// Adds the module `m`, whose IR is `img`, found in the directory `dir`.
     fn add_module(
         &mut self,
         m: Name,
+        dir: Option<&Path>,
         img: Src,
         olean: Olean,
         dec: &mut Decoder,
@@ -896,8 +941,14 @@ impl FileEnv {
             self.init.insert(d.clone(), i.clone());
         }
         self.module_order.push((m.clone(), inits.clone()));
+        // (dependencies first: every other module of the library imports it)
+        if m == Name::from_dotted("Init.Prelude") {
+            self.library = dir.map(Path::to_path_buf);
+        }
+        let library = dir.is_some() && dir == self.library.as_deref();
         self.mods.push(Module {
             name: m,
+            library,
             img,
             olean,
             package,
@@ -1197,8 +1248,7 @@ impl Env for FileEnv {
     }
 
     fn stock_links(&self, f: &Name) -> bool {
-        self.module_of(f)
-            .is_some_and(|m| crate::interp::stock_library_module(&m.name))
+        self.module_of(f).is_some_and(|m| m.library)
     }
 
     fn has_init_attr(&self, f: &Name) -> bool {

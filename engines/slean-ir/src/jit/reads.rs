@@ -18,7 +18,7 @@ use std::collections::BTreeSet;
 /// What is asked of a declaration.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Question {
-    /// How it is called, by which symbol, and what initializes it: all but its body.
+    /// How it is called, by which symbol, whether it is Lean's own, and what initializes it: all but its body.
     Signature,
     /// All of it.
     Body,
@@ -41,6 +41,7 @@ pub fn answer(env: &dyn JitEnv, f: &Name, q: Question) -> Answer {
             env.export_name(f),
             env.has_init_attr(f),
             env.regular_init_fn_name(f),
+            env.stock_links(f),
         )),
         Question::Body => hash_of(&env.body(f)),
     }

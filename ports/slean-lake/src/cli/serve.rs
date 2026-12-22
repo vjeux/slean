@@ -302,7 +302,14 @@ pub fn setup_file_entry(
             // spec 015 FR78: for the language server's worker (slean's `lean` alone reads it).
             use lean_types::lean::data::json::basic::{Json, JsonApi as _};
             let name = lean_file.to_string();
-            let natives = crate::build::native_precompile::native_imports(name.as_str());
+            let natives =
+                match crate::build::native_precompile::checked_native_imports(name.as_str()) {
+                    Ok(natives) => natives,
+                    Err(e) => {
+                        setup_file_eprint(LString::new(&format!("error: {e}\n")));
+                        return 1;
+                    }
+                };
             let json = match natives.is_empty() {
                 true => json,
                 false => {

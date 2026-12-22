@@ -396,12 +396,13 @@ pub trait Env {
         None
     }
 
-    /// Whether `f` is a function of Lean's library, whose native code stock Lean's `lean` links, so that its
-    /// interpreter finds the boxed wrapper of each of its externs. Only such an extern is its C function
-    /// here: it runs its boxed version compiled just in time when the wrapper is missing
-    /// ([`Env::extern_boxed`]), and compiled code calls the C function ([`crate::jit`]). Any other is the
-    /// wrapper a loaded library has; without one Lean reports the missing native implementation, and so
-    /// does slean (spec 015 FR79).
+    /// Whether `f` is a function whose native code is part of stock Lean's process though it is not of
+    /// slean's, so that stock Lean's interpreter finds the boxed wrapper of each such extern: one of Lean's
+    /// library, or of a precompiled library that slean runs without its C, where `f` has the types of the C
+    /// function it names (spec 003 FR26). Only such an extern is its C function here: it runs its boxed
+    /// version compiled just in time when the wrapper is missing ([`Env::extern_boxed`]), and compiled code
+    /// calls the C function ([`crate::jit`]). Any other is the wrapper a loaded library has; without one
+    /// Lean reports the missing native implementation, and so does slean (spec 015 FR79).
     fn stock_links(&self, _f: &Name) -> bool {
         false
     }

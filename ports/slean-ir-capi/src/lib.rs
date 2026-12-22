@@ -1593,8 +1593,17 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn stock_links(&self, f: &Name) -> bool {
+        let Some((_, m)) = self.imported_module(f) else {
+            return false;
+        };
         // (by the module's place: a package may have a `Std.Extra`)
-        self.gives(Scope::Library, f)
+        match self.imports().scopes[m.idx as usize] {
+            Scope::Library => true,
+            Scope::Module(_) => (self.find_decl_at(intern(f), false, Some(m.idx)))
+                .and_then(|d| decoded_decl(d.as_obj()))
+                .is_some_and(|d| slean_ir::c_types::links(&*d)),
+            Scope::Env => false,
+        }
     }
 
     fn owned(&self) -> Option<Arc<dyn Env>> {

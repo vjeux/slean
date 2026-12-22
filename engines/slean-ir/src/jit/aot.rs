@@ -334,6 +334,21 @@ impl Jit {
         if let Some(ext) = decl.ext() {
             match c_extern_entry(ext) {
                 Some(ExternEntry::Standard(_, sym)) => {
+                    let executable = self.unit().executable;
+                    let stem = self.env.symbol_stem(f);
+                    let bsym = crate::name::mangled_boxed_name(&stem);
+                    // As the interpreter's error when it is called (`call` in ir_interpreter.cpp).
+                    let missing = format!(
+                        "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
+                    );
+                    // spec 003 FR26: a user's extern is C code. Whether the function it names has the
+                    // types it is declared with here, only the C compiler can say.
+                    if !self.env.stock_links(f) {
+                        return match executable {
+                            true => Err(format!("the extern {f} is C code")),
+                            false => Ok(Callee::Missing(missing)),
+                        };
+                    }
                     if ops::has_inline(sym) {
                         return Ok(Callee::Inline {
                             cname: sym.clone(),
@@ -342,15 +357,8 @@ impl Jit {
                     }
                     // A C function: exported by the runtime, else (a static-inline function of
                     // `lean.h` without an inline lowering in `ops`) the boxed wrapper Lean's
-                    // libraries compiled for the extern.
+                    // libraries compiled for the extern, else (Lake's own) the linker's to bind.
                     if crate::abi::lookup_native(sym).is_null() {
-                        let stem = self.env.symbol_stem(f);
-                        let bsym = crate::name::mangled_boxed_name(&stem);
-                        // An executable's linker binds a C function the program links (an
-                        // `extern_lib`'s), as it binds Lean's C backend's call to it (spec 017
-                        // DEC-10); one named as `lean.h`'s (`lean_`), which may be a static inline
-                        // function with no symbol, is left to the C compiler.
-                        let linked = self.unit().executable && !sym.starts_with("lean_");
                         if !crate::abi::lookup_declared(&bsym).is_null() {
                             let n = decl.params().len();
                             let mut sig = self.m().make_signature();
@@ -363,12 +371,8 @@ impl Jit {
                             let func = self.declare_import(&bsym, &sig)?;
                             return Ok(Callee::Boxed { func, decl });
                         }
-                        if !linked {
-                            // Lean's C backend could not link this; the interpreter raises an
-                            // error when it is called (`call` in ir_interpreter.cpp).
-                            return Ok(Callee::Missing(format!(
-                                "Could not find native implementation of external declaration '{f}' (symbols '{bsym}' or '{stem}').\nFor declarations from `Init`, `Std`, or `Lean`, you need to set `supportInterpreter := true` in the relevant `lean_exe` statement in your `lakefile.lean`."
-                            )));
+                        if !executable || sym.starts_with("lean_") {
+                            return Ok(Callee::Missing(missing));
                         }
                     }
                     let sig = self.signature(&decl, true);

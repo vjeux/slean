@@ -8,8 +8,8 @@
 //! precompilation with clang, stock Lake's `.so` files and traces (the oracle's Lake parity, spec
 //! 040 FR50).
 
-use lean_obj::Obj;
-use lean_types::init::prelude::{Name, NameView};
+use lean_obj::{Obj, Value as _};
+use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePathApi;
 use slean_base::sync::{LazyLock, Mutex};
 use std::collections::{HashMap, HashSet};
@@ -32,9 +32,12 @@ static NATIVE: LazyLock<Mutex<HashMap<String, bool>>> =
 static NEVER_LOADED: LazyLock<Mutex<HashSet<String>>> =
     LazyLock::new(|| Mutex::new(HashSet::new()));
 
+/// A module whose native initializers a `lean` run runs: its library directory and its name.
+pub type NativeImport = (std::path::PathBuf, slean_ir::name::Name);
+
 /// The modules whose native initializers each module's `lean` runs, by the module's setup file
 /// ([`set_native_imports`]).
-static IMPORTS: LazyLock<Mutex<HashMap<String, Vec<String>>>> =
+static IMPORTS: LazyLock<Mutex<HashMap<String, Vec<NativeImport>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Whether the `LeanLib` `lib`, which Lake precompiles, runs natively: unless clang is asked
@@ -74,17 +77,13 @@ fn pure_lean(lib: &Obj) -> bool {
     let path = |f: lean_types::init::system::file_path::FilePath| {
         std::path::PathBuf::from(f.to_string().as_str())
     };
-    let mut sources = Vec::new();
-    let mut built = Vec::new();
-    for m in mods.iter() {
-        sources.push(path(crate::config::module::lean_file(m.clone())));
-        let ir = path(crate::config::module::ir_file(m.clone()));
-        let olean = path(crate::config::module::olean_file(m.clone()));
-        built.extend([ir, olean].into_iter().find(|f| f.is_file()));
-    }
+    let sources: Vec<_> = (mods.iter())
+        .map(|m| path(crate::config::module::lean_file(m.clone())))
+        .collect();
+    let modules: Vec<_> = mods.iter().map(native_import).collect();
     let externs = slean_ir::custom_externs_in_sources(&sources)
         .and_then(|mut e| {
-            e.extend(slean_ir::custom_externs(&built)?);
+            e.extend(slean_ir::custom_externs(&modules)?);
             Ok(e)
         })
         .unwrap_or_else(|e| vec![e]);
@@ -107,42 +106,57 @@ pub fn never_loaded(path: &str) -> bool {
         .contains(path)
 }
 
-/// `n`'s module key ([`slean_base::modname::join`] of its components): a module name as
-/// slean-compiler-ir reads it from `SLEAN_INTERNAL_NATIVE_IMPORTS`.
-pub fn dotted(n: &Name) -> String {
-    let mut comps = Vec::new();
-    let mut cur = n.clone();
-    loop {
-        let next = match cur.view() {
-            NameView::Str { pre, str } => {
-                comps.push(str.as_str().to_string());
-                pre.clone()
-            }
-            NameView::Num { pre, i } => {
-                comps.push(i.to_string());
-                pre.clone()
-            }
-            NameView::Anonymous => break,
-        };
-        cur = next;
-    }
-    comps.reverse();
-    slean_base::modname::join(&comps)
+/// The module `m` as a [`NativeImport`].
+pub fn native_import(m: &Obj) -> NativeImport {
+    let dir = crate::config::package::lean_lib_dir(crate::config::module::module_pkg(m));
+    let name = Name::cast_ref(m.ctor().expect("a Module").field(1));
+    (
+        std::path::PathBuf::from(dir.to_string().as_str()),
+        crate::build::module_imports::ir_name(name),
+    )
 }
 
-/// Records the modules (`names`, dotted) whose native initializers Lake would load for the module
-/// whose setup file is `setup_file`.
-pub fn set_native_imports(setup_file: &str, names: Vec<String>) {
+/// Records the modules whose native initializers Lake would load for the module whose setup file is
+/// `setup_file`.
+pub fn set_native_imports(setup_file: &str, modules: Vec<NativeImport>) {
     let mut m = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
-    if names.is_empty() {
+    if modules.is_empty() {
         m.remove(setup_file);
     } else {
-        m.insert(setup_file.to_string(), names);
+        m.insert(setup_file.to_string(), modules);
     }
+}
+
+/// What is wrong with the externs of the modules that [`checked_native_imports`] looked at.
+static MISDECLARED: LazyLock<Mutex<HashMap<NativeImport, Vec<String>>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
+
+/// The modules [`set_native_imports`] recorded for the module whose setup file is `setup_file`, all of
+/// them built now, as its `lean` is told them (their keys). spec 003 FR26: an error where one has an
+/// extern that the C compiler refuses, in stock Lean: it then has no library for that `lean` to load.
+pub fn checked_native_imports(setup_file: &str) -> Result<Vec<String>, String> {
+    let checked = || MISDECLARED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut names = Vec::new();
+    for import in native_imports(setup_file) {
+        let known = checked().get(&import).cloned();
+        let wrong = match known {
+            Some(wrong) => wrong,
+            None => {
+                let wrong = slean_ir::misdeclared_externs(&import.0, &import.1)?;
+                checked().insert(import.clone(), wrong.clone());
+                wrong
+            }
+        };
+        if !wrong.is_empty() {
+            return Err(format!("{}: {}", import.1, wrong.join("\n")));
+        }
+        names.push(slean_ir::fileenv::module_key_of(&import.1));
+    }
+    Ok(names)
 }
 
 /// The modules [`set_native_imports`] recorded for the module whose setup file is `setup_file`.
-pub fn native_imports(setup_file: &str) -> Vec<String> {
+pub fn native_imports(setup_file: &str) -> Vec<NativeImport> {
     IMPORTS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -189,10 +203,19 @@ mod tests {
     /// file, and written one per line for `SLEAN_INTERNAL_NATIVE_IMPORTS`.
     #[test]
     fn native_imports_are_kept_per_module_and_written_one_per_line() {
-        super::set_native_imports("/w/A.setup.json", vec!["Foo.Bar".into(), "Lib".into()]);
-        assert_eq!(super::native_imports("/w/A.setup.json"), ["Foo.Bar", "Lib"]);
+        let modules = |names: &[&str]| {
+            let module = |n: &&str| ("/lib".into(), slean_ir::name::Name::from_dotted(n));
+            names
+                .iter()
+                .map(module)
+                .collect::<Vec<super::NativeImport>>()
+        };
+        super::set_native_imports("/w/A.setup.json", modules(&["Foo.Bar", "Lib"]));
+        // (neither is built: nothing is wrong with them)
+        let names = super::checked_native_imports("/w/A.setup.json").unwrap();
+        assert_eq!(names, ["Foo.Bar", "Lib"]);
         assert!(super::native_imports("/w/B.setup.json").is_empty());
-        let f = super::write_native_imports(&super::native_imports("/w/A.setup.json")).unwrap();
+        let f = super::write_native_imports(&names).unwrap();
         assert_eq!(std::fs::read_to_string(&f).unwrap(), "Foo.Bar\nLib\n");
         // the same modules, the same file; others, another.
         assert_eq!(

@@ -465,7 +465,8 @@ pub fn compile_lean_module(
         args.push("--json".to_string());
         // spec 015 FR21: the imports whose native initializers Lake would have loaded from
         // shared libraries that slean does not build (a pure-Lean precompiled library's).
-        let natives = crate::build::native_precompile::native_imports(&s(&setup_file));
+        let natives = crate::build::native_precompile::checked_native_imports(&s(&setup_file))
+            .map_err(|e| log.error(&e))?;
         let natives_file = if natives.is_empty() {
             None
         } else {

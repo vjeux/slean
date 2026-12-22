@@ -1,0 +1,20 @@
+# spec 015 FR79: an extern whose wrapper has the name of another module's function. `Meant.f` is an extern in
+# `Extern`, a library that the precompiled `Calls` imports and does not show, and an ordinary function in `Other`, whose
+# library the C compiler builds: `lean` loads that one, and it has a function under the wrapper's symbol.
+name = "extern_names"
+defaultTargets = ["Extern", "Calls", "Other"]
+
+[[lean_lib]]
+name = "Extern"
+
+[[lean_lib]]
+name = "Calls"
+precompileModules = true
+
+[[lean_lib]]
+name = "Other"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckOther", "CheckAlone"]

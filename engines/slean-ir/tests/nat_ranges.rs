@@ -24,11 +24,11 @@ impl Env for Decls {
             .get(&name_of(f))
             .map(|d| Arc::new(slean_ir::code::compile(d).unwrap()))
     }
-    fn stock_links(&self, _: &Name) -> bool {
-        true
-    }
     fn symbol_stem(&self, f: &Name) -> String {
         f.mangle("l_")
+    }
+    fn stock_links(&self, _: &Name) -> bool {
+        true
     }
     fn export_name(&self, _: &Name) -> Option<String> {
         None
