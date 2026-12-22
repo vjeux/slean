@@ -1979,25 +1979,20 @@ fn resolution_in<T>(
                 "synthPending: synthInstance.maxHeartbeats below Lean's default",
             );
         }
-        let lean_id = m.and_then(|m| {
-            chk.ctx
-                .mvar_ids
-                .iter()
-                .find(|(t, _)| *t == m)
-                .map(|(_, id)| id.clone())
+        // Lean's declaration of a metavariable the question came with. One made since is not in the
+        // question's context, known to Lean's code or not (a closure the native `simp` calls sees
+        // the engine's, and makes some): the engine's declaration says where it was made.
+        let declared = m.and_then(|m| {
+            let (_, id) = chk.ctx.mvar_ids.iter().find(|(t, _)| *t == m)?;
+            crate::meta::meta_basic::mctx_find_decl(&seed.mctx, id)
         });
         // The local instances of the engine's own binders in the metavariable's context, after
         // the question's.
         let mut binder_insts: Vec<(NameId, ExprId)> = Vec::new();
-        let lean_insts: Vec<lean_types::lean::metavar_context::LocalInstance> = match lean_id {
-            Some(id) => {
-                let Some(d) = crate::meta::meta_basic::mctx_find_decl(&seed.mctx, &id) else {
-                    return slean_meta_arena::decline("synthPending: an undeclared metavariable");
-                };
-                d.local_instances().iter().cloned().collect()
-            }
-            // A metavariable the engine made: Lean's declaration has the local instances of the
-            // context it was made in, the question's own when that is the question's context.
+        let lean_insts: Vec<lean_types::lean::metavar_context::LocalInstance> = match declared {
+            Some(d) => d.local_instances().iter().cloned().collect(),
+            // Lean's declaration would have the local instances of the context it was made in, the
+            // question's own when that is the question's context.
             None => {
                 let Some(base) = seed.base_local_instances.as_ref() else {
                     return slean_meta_arena::decline(
