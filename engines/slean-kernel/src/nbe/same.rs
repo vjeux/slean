@@ -889,6 +889,41 @@ mod tests {
         );
     }
 
+    /// spec 014 FR87: the type of a chain of Pis is found with nothing looked up for the Pis inside it, as
+    /// in Lean's `infer_pi`, whether a term is the chain or the type the checker made of a lambda. (A key
+    /// for each read the rest of the chain: 16,000 binders took 33 s, Lean 0.1 s.)
+    #[test]
+    fn a_chain_of_binders_asks_for_no_key_inside_it() {
+        let d = BinderInfo::Default;
+        const N: u32 = 400;
+        with(
+            |b| {
+                let prop = b.mk_sort(LevelId::ZERO);
+                let first = b.mk_bvar(N - 1);
+                // `(x₁ … xₙ : Prop) → x₁`, and `fun x₁ … xₙ : Prop => x₁`, of type `(x₁ … xₙ : Prop) → Prop`.
+                let (mut pi, mut lam) = (first, first);
+                for _ in 0..N {
+                    pi = b.mk_pi(NameId::ANONYMOUS, prop, pi, d);
+                    lam = b.mk_lam(NameId::ANONYMOUS, prop, lam, d);
+                }
+                (pi, lam)
+            },
+            |w, (pi, lam)| {
+                let pi = w.eval(pi, EnvId::EMPTY, Sub::ID).expect("a value");
+                assert_eq!(w.type_of(pi).ok(), Some(w.w.sort0), "a proposition");
+                assert_eq!(w.check_v(pi).ok(), Some(w.w.sort0));
+                let lam = w.eval(lam, EnvId::EMPTY, Sub::ID).expect("a value");
+                let t = w.check_v(lam).expect("a type");
+                assert_eq!(w.tag(t), Tag::PiTyped);
+                let s = w.type_of(t).expect("a sort");
+                let one = w.st.mk_succ(LevelId::ZERO);
+                assert_eq!(s, w.mk_sort(one));
+                assert!(w.lctx.opened().is_empty(), "every variable is closed");
+                assert!(w.keys.len() < 10, "{} keys", w.keys.len());
+            },
+        );
+    }
+
     /// spec 014 FR87: a chain of a million terms, each a binder around the one before, has a million hashes
     /// (one of 32 bits came back to one of its own after some 80,000).
     #[test]

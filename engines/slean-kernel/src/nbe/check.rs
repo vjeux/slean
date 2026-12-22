@@ -66,29 +66,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
     }
 
-    /// Runs `f` with a binder variable for binder term `e` (a `Lam` or `Pi`, its domain `d`) open
-    /// for the entire duration of `f`, closing it unconditionally when `f` returns (on both `Ok`
-    /// and `Err`). When the body does not read the binder, passes the placeholder (`w.dummy`) so
-    /// no local is opened or closed.
-    ///
-    /// Scoped API prevents closing a binder variable before body type inference finishes (spec 014
-    /// FR20).
-    #[inline(always)]
-    pub(super) fn with_binder_var<T>(
-        &mut self,
-        e: ExprId,
-        d: V,
-        f: impl FnOnce(&mut Self, V) -> T,
-    ) -> T {
-        let x = self.open_binder_var(e, d);
-        let r = f(self, x);
-        if x != self.w.dummy {
-            self.close(x);
-        }
-        r
-    }
-
-    /// The variable of [`Vk::with_binder_var`] and of [`Vk::lambda_type`]'s binders.
+    /// The variable of the binder term `e` (a `Lam` or `Pi`, its domain `d`), open until the caller,
+    /// which has the types of what stands under it by then, closes it ([`Vk::lambda_type`],
+    /// [`Vk::pi_type`]: on an error too, spec 014 FR20); or the placeholder (`w.dummy`), with nothing to
+    /// close, when the body does not read the binder.
     pub(super) fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
@@ -128,7 +109,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::FVar => self.local_type(v),
             Tag::App => self.check_app_v(v),
             Tag::Lam => self.lambda_type(v, false),
-            Tag::Pi => self.check_pi_v(v),
+            Tag::Pi => self.pi_type(v, false),
             Tag::Let => self.let_type(v, false),
             Tag::Proj => {
                 self.ensure_const(NameId(n.a))?;
@@ -243,34 +224,6 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// or its constant (spec 014 FR84).
     fn is_eager_reduce_v(&self, v: V) -> bool {
         matches!(self.const_head(v), Some((c, _, 2)) if c == self.names.eager_reduce)
-    }
-
-    /// The Pi value `v`: its domain a type, its body a type under a local of the domain.
-    fn check_pi_v(&mut self, v: V) -> R<V> {
-        let n = self.node(v);
-        let (e, env, sub, d) = (
-            ExprId(n.a),
-            EnvId::of_field(n.b),
-            Sub(n.c),
-            V::of_field(n.d),
-        );
-        let s = self.check_v(d)?;
-        let u = match self.ensure_sort(s) {
-            Ok(u) => u,
-            Err(err) => return self.type_expected_value(err, d),
-        };
-        let body = self.ex(e).binder_body();
-        let w = self.with_binder_var(e, d, |k, x| {
-            let env2 = k.push(env, x)?;
-            let bv = k.eval(body, env2, sub)?;
-            let s2 = k.check_v(bv)?;
-            match k.ensure_sort(s2) {
-                Ok(w) => Ok(w),
-                Err(err) => k.type_expected_value(err, bv),
-            }
-        })?;
-        let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, w);
-        Ok(self.mk_sort(l))
     }
 
     /// `err`, or, for argument `i` of the application of `h` to `args` that does not fit the

@@ -12,6 +12,7 @@ const ADD_DECL: &str = "fast_kernel_add_decl.lean";
 const QUOT: &str = "fast_kernel_quot.lean";
 const LAZY: &str = "fast_kernel_lazy.lean";
 const OWN_TERMS: &str = "fast_kernel_own_terms.lean";
+const MANY_BINDERS: &str = "fast_kernel_many_binders.lean";
 const BIG_NUMERAL: &str = "fast_kernel_big_numeral.lean";
 const NEGATIVE_LITERAL: &str = "fast_kernel_negative_literal.lean";
 const BIG_NAME_NUMBER: &str = "fast_kernel_big_name_number.lean";
@@ -655,6 +656,18 @@ fn a_block_that_declares_a_name_twice_is_the_references() {
     assert!(reference.trim().is_empty(), "{reference}");
     let nbe = run_path(&lean, &path, &[]);
     assert_eq!(nbe, reference);
+}
+
+/// spec 014 FR87: a proposition under 30,000 `∀`s whose body names all their variables, taken for itself
+/// and for another one, gets Lean's verdicts in seconds: a key asked for at each `∀` read the rest of the
+/// proposition, for some two minutes.
+#[test]
+fn a_chain_of_binders_is_walked_once() {
+    let Some(lean) = lean() else { return };
+    assert_eq!(
+        run_within(&lean, MANY_BINDERS, 60, 6),
+        expected(MANY_BINDERS)
+    );
 }
 
 /// spec 014 FR15: with the fast kernel deciding, no declaration of Lean's tests that build

@@ -898,7 +898,7 @@ pub(crate) struct Vk<
     /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
     /// block's checks ([`block::BlockTc`]), whose binders' names are kept for them.
     exceptions: bool,
-    /// Every binder opens a local ([`Vk::with_binder_var`]): the check that builds an exception again.
+    /// Every binder opens a local ([`Vk::open_binder_var`]): the check that builds an exception again.
     holes_off: bool,
     /// A binder was checked under the placeholder since [`Vk::check_constant`] started.
     holed: bool,
