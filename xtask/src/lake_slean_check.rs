@@ -8373,6 +8373,9 @@ fn a_dot_in_a_module_name(
         let theorem = format!("theorem t : Ver.twice 0 = {value} := by native_decide\n");
         write(&ws.join("V1.2.lean"), &add(n))?;
         write(&ws.join("Use.lean"), &format!("import Twice\n{theorem}"))?;
+        // (first by itself: asked for `Use`, stock Lake often builds the library of `«V1.2»` twice at once, and
+        // now and then one of the two finds the file gone)
+        run(&["build", "+Twice:dynlib"], then, "")?;
         run(&["build", "Use"], then, "")?;
         run(&["exe", "says"], then, &value.to_string())?;
         run(&["env", "leanchecker", "«V1.2»", "Twice"], then, "")?;
