@@ -14,6 +14,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cache;
+pub mod calls;
 pub mod corpora;
 pub mod corpus;
 pub mod deferred;

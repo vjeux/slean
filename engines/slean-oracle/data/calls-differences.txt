@@ -1,0 +1,2 @@
+# The functions `cargo xtask oracle calls` may find to differ from stock Lean's (spec 040 FR102): a name
+# and, after `  # `, the reason, a line each. One that no longer differs fails a whole run.
