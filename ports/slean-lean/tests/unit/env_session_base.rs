@@ -190,12 +190,6 @@ fn a_fresh_realization_context_is_the_importers() {
         any(),
         Value::from_obj(any()),
         false,
-        false,
-        LOption::none(),
-        Value::from_obj(any()),
-        lean_obj::Nat::from_u64(0),
-        any(),
-        lean_obj::Nat::from_u64(0),
     );
     let env = slean_lean::elab::import::fresh_realizations(env);
     let ctx = env
