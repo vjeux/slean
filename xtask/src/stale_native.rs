@@ -637,8 +637,7 @@ impl Workspace<'_> {
         if !self.packs {
             c.env("SLEAN_PACK", "0");
         }
-        // (Lake's artifact cache as it is by default, on for slean: with `.olean` files a build
-        // reads the workspace's modules there, spec 031 FR105)
+        // (Lake's artifact cache as it is by default)
         c.env_remove("LAKE_ARTIFACT_CACHE").env("SLEAN_CDN", "0");
         c.env(
             "XDG_CACHE_HOME",
