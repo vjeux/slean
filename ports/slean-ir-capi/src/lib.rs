@@ -2059,6 +2059,9 @@ pub fn install() {
         let stub = unsafe { interp::stub_of_compiled(o as Obj) };
         stub.map(|s| unsafe { lean_obj::ffi::from_raw::<LObj>(s as RawLean) })
     });
+    // spec 003 FR27: `grind`'s goals, and a stub is code of Lean's to them
+    lean_obj::states::set_stub_test(slean_ir::interp::is_stub_fn);
+    slean_lean::grind::goal_fields::register_states();
 }
 
 /// Has slean-ir tell slean-lean's `raw_fields` of the reads of `fields`. Code compiled before that reads

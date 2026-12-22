@@ -202,6 +202,11 @@ pub fn compact_as(o: &Obj) -> Option<Obj> {
 pub trait ManagedValue: Clone + 'static {
     /// Visits every Lean [`Obj`] held inside `self` for Lean's `m_foreach` traversal.
     fn visit_objs(&self, f: &mut dyn FnMut(&Obj));
+
+    /// [`ExternalValue::compact_as`]: what a compactor writes in this value's place.
+    fn compact_as(&self) -> Option<Obj> {
+        None
+    }
 }
 
 /// The class of managed external objects owning a `T: ManagedValue` (spec 003 FR22).
@@ -255,12 +260,14 @@ unsafe extern "C-unwind" fn foreach_managed<T: ManagedValue>(
     }
 }
 
-/// Compaction refuses managed externals (same as `ExternalValue::compact_as`'s default `None`).
+/// [`ManagedValue::compact_as`] of the value of a managed external of `T`'s class.
 ///
 /// # Safety
-/// Matches `Registered::compact`'s signature; does not dereference `_data`.
-unsafe fn compact_none(_data: *mut c_void) -> Option<Obj> {
-    None
+/// `data` is the data of a live external object of `T`'s class.
+unsafe fn compact_managed<T: ManagedValue>(data: *mut c_void) -> Option<Obj> {
+    // SAFETY: the data of a managed external of `T`'s class points to a live `T` (`ManagedClass::wrap`).
+    let v = unsafe { &*(data as *const T) };
+    v.compact_as()
 }
 
 impl<T: ManagedValue> ManagedClass<T> {
@@ -278,7 +285,7 @@ impl<T: ManagedValue> ManagedClass<T> {
                 classes.push(Registered {
                     type_id: id,
                     class,
-                    compact: compact_none,
+                    compact: compact_managed::<T>,
                 });
                 class
             }
