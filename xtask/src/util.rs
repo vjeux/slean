@@ -18,6 +18,41 @@ pub fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// A checkout of `root`'s HEAD at `tree`, a worktree, whatever was there (uncommitted changes are not in it),
+/// for a check that builds slean another way: with the Lean sources a build reads (`target/lean4`), `root`'s
+/// own.
+pub fn worktree_of_head(root: &Path, tree: &Path) -> Result<(), String> {
+    let git = |args: &[&str]| -> Result<String, String> {
+        let o = std::process::Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .stderr(std::process::Stdio::inherit())
+            .output()
+            .map_err(|e| format!("git {}: {e}", args.join(" ")))?;
+        if o.status.success() {
+            Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
+        } else {
+            Err(format!("git {} failed ({})", args.join(" "), o.status))
+        }
+    };
+    let t = tree.to_string_lossy();
+    if tree.exists() {
+        let head = git(&["rev-parse", "HEAD"])?;
+        git(&[
+            "-C", &t, "checkout", "--quiet", "--detach", "--force", &head,
+        ])?;
+    } else {
+        git(&["worktree", "add", "--quiet", "--detach", &t, "HEAD"])?;
+    }
+    let (lean4, linked) = (root.join("target/lean4"), tree.join("target/lean4"));
+    if lean4.exists() && !linked.exists() {
+        let failed = |e: std::io::Error| format!("{}: {e}", linked.display());
+        std::fs::create_dir_all(tree.join("target")).map_err(failed)?;
+        symlink_any(&lean4, &linked).map_err(failed)?;
+    }
+    Ok(())
+}
+
 /// Creates a symbolic link `dst -> src` on Unix, or a Windows file/directory link (falling back
 /// to a directory junction or hard link/copy when unprivileged Windows refuses symlinks).
 pub fn symlink_any(src: &Path, dst: &Path) -> std::io::Result<()> {
