@@ -225,30 +225,147 @@ fn defer(path: Arc<Path>, pack: Arc<Pack>, row: u32, len: usize) -> LArray<Obj> 
 /// Whether no entries are left to be built, on this thread: the process has native code, which reads them
 /// without telling (spec 017 FR72), and no import on this thread builds them at its end ([`Reading`]).
 fn defers_nothing() -> bool {
-    slean_base::natives::foreign_code() && !READING.with(std::cell::Cell::get)
+    slean_base::natives::foreign_code() && READING.with(|r| r.borrow().is_none())
 }
 
 thread_local! {
-    /// Whether this thread reads the modules of an import ([`Reading`]).
-    static READING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The import whose modules this thread reads ([`Reading`]).
+    static READING: std::cell::RefCell<Option<Ahead>> = const { std::cell::RefCell::new(None) };
 }
 
-/// spec 017 FR72: an import reads its modules on this thread while it lives. In a process with native code,
-/// the entries they hold are built at its end, on threads, rather than module after module.
+/// spec 017 FR72: an import at a level reads its modules on this thread while it lives. In a process with
+/// native code, the entries they hold are built at its end, on threads, rather than module after module.
 pub struct Reading {
-    before: bool,
+    before: Option<Ahead>,
 }
 
 /// [`Reading`], from now on.
-pub fn reading() -> Reading {
+pub fn reading(level: OLeanLevel) -> Reading {
+    let ahead = Ahead {
+        level,
+        found: 0,
+        thread: None,
+    };
     Reading {
-        before: READING.with(|r| r.replace(true)),
+        before: READING.with(|r| r.replace(Some(ahead))),
     }
+}
+
+/// spec 017 FR58: what an import builds ahead of its walk once it walks. What a pack holds of its header is
+/// built before ([`preload_imports`]), with all it imports; what a module's own `.olean` file imports is
+/// known when the walk reads the file.
+struct Ahead {
+    level: OLeanLevel,
+    /// How many modules the walk found that a package's pack holds, and that were not built.
+    found: usize,
+    thread: Option<AheadThread>,
+}
+
+/// The thread that builds, with the helpers the process's budget lends, the modules sent to it and all
+/// they import.
+struct AheadThread {
+    modules: std::sync::mpsc::Sender<(PathBuf, u32)>,
+    /// The walk ended.
+    over: Arc<std::sync::atomic::AtomicBool>,
+    handle: std::thread::JoinHandle<()>,
+}
+
+impl Ahead {
+    /// The walk found module `row` of the package pack at `path` not built, and builds it itself.
+    fn found(&mut self, path: &Path, row: u32) {
+        self.found += 1;
+        // (a few are built sooner than by a thread)
+        if self.found < 4 {
+            return;
+        }
+        // (on idle cores only: threads beside a machine's other work cost it more than they save)
+        if self.thread.is_none() && crate::env::parallel_import::idle_cores() > Some(0) {
+            self.thread = AheadThread::start(self.level);
+        }
+        if let Some(t) = &self.thread {
+            let _ = t.modules.send((path.to_path_buf(), row));
+        }
+    }
+}
+
+impl AheadThread {
+    /// None while the process's budget has no place left.
+    fn start(level: OLeanLevel) -> Option<AheadThread> {
+        let place = slean_base::concurrency::acquire_worker()?;
+        let (modules, sent) = std::sync::mpsc::channel::<(PathBuf, u32)>();
+        let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let ended = over.clone();
+        let work = move || {
+            let _place = place;
+            let mut seen = HashSet::default();
+            // (its place lent while it waits: spec 010 FR58)
+            while let Ok((path, row)) = slean_base::concurrency::yielding(|| sent.recv()) {
+                // What fails here, the walk reads and reports itself.
+                let _ = build_below(&path, row, level, &mut seen, &ended);
+            }
+            release_open();
+        };
+        let handle = std::thread::Builder::new()
+            .name("slean-ahead".into())
+            .spawn(work)
+            .ok()?;
+        Some(AheadThread {
+            modules,
+            over,
+            handle,
+        })
+    }
+
+    /// Ends it: what it reads is the import's, and the program's to change once the import returned
+    /// (spec 003 FR17).
+    fn end(self) {
+        self.over.store(true, std::sync::atomic::Ordering::Relaxed);
+        drop(self.modules);
+        if let Err(p) = self.handle.join()
+            && !std::thread::panicking()
+        {
+            std::panic::resume_unwind(p);
+        }
+    }
+}
+
+/// spec 017 FR58: builds, for an import at `level`, module `row` of the package pack at `path` and every
+/// module of the pack that it imports, however far away, on this thread and the helpers the process's
+/// budget lends on idle cores, in the order a walk comes to them, until `over`: those not `seen` before.
+/// How many of them were not built.
+pub fn build_below(
+    path: &Path,
+    row: u32,
+    level: OLeanLevel,
+    seen: &mut HashSet<([u8; 32], u32)>,
+    over: &std::sync::atomic::AtomicBool,
+) -> Result<usize, IoError> {
+    let pack = PackMat::open(path)?;
+    let id = pack.pack.content_id;
+    let (mut todo, mut jobs) = (vec![row], Vec::new());
+    while let Some(row) = todo.pop() {
+        if !seen.insert((id, row)) {
+            continue;
+        }
+        if preloaded_parts(id, row, false, reads_ahead(level, usize::MAX)).is_none() {
+            jobs.push((path.to_path_buf(), row));
+        }
+        let imports = pack.imports_of(row).map_err(|e| fail(path, &e))?;
+        for m in imports.iter().rev() {
+            todo.extend(pack.module_row(m).map_err(|e| fail(path, &e))?);
+        }
+    }
+    let threads = 1 + crate::env::parallel_import::idle_cores().unwrap_or(0);
+    build_on_threads(&jobs, threads, level, over)?;
+    Ok(jobs.len())
 }
 
 impl Drop for Reading {
     fn drop(&mut self) {
-        READING.with(|r| r.set(self.before));
+        let ahead = READING.with(|r| r.replace(self.before.take()));
+        if let Some(thread) = ahead.and_then(|a| a.thread) {
+            thread.end();
+        }
         if defers_nothing() {
             build_all();
         }
@@ -1456,6 +1573,11 @@ pub fn read_package(
                     Ok(p) => return Some(Ok(p)),
                     Err(g) => g,
                 };
+                READING.with(|r| {
+                    if let Some(ahead) = r.borrow_mut().as_mut() {
+                        ahead.found(path, row);
+                    }
+                });
                 let parts = match parts_to(&pack, path, row, ir, need, total) {
                     Ok(p) => p,
                     Err(e) => return Some(Err(e)),
@@ -2650,31 +2772,7 @@ fn build_jobs(
             build_ahead(path, *row, level)?;
         }
     } else {
-        // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`
-        // by `content_id`, and concurrent imports cooperate through `try_claim_part`; the helpers
-        // come from the process's budget (spec 010 FR58), which concurrent imports share.
-        use std::sync::atomic::Ordering::Relaxed;
-        let (next, failed) = (
-            std::sync::atomic::AtomicUsize::new(0),
-            crate::sync::Mutex::new(None),
-        );
-        let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
-            while let Some((path, row)) = jobs.get(next.fetch_add(1, Relaxed)) {
-                if let Err(e) = build_ahead(path, *row, level) {
-                    *failed.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(format!("{}: {e:?}", path.display()));
-                }
-                w.done();
-            }
-            if w.is_helper() {
-                // This helper's packs, opened for the build, go now: its thread is the pool's.
-                release_open();
-            }
-        };
-        slean_base::concurrency::spread_with_mem(n, PRELOAD_WORKER_BYTES, run_worker);
-        if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
-            return Err(crate::env::module_data::user_error(&e));
-        }
+        build_on_threads(&jobs, n, level, &std::sync::atomic::AtomicBool::new(false))?;
     }
     PRELOADED
         .lock()
@@ -2682,6 +2780,57 @@ fn build_jobs(
         .insert(done_key);
     Ok(n)
 }
+
+/// Builds `jobs` ([`build_ahead`]) on this thread and the helpers the process's budget lends, `threads` at
+/// most, until `over`.
+fn build_on_threads(
+    jobs: &[(PathBuf, u32)],
+    threads: usize,
+    level: OLeanLevel,
+    over: &std::sync::atomic::AtomicBool,
+) -> Result<(), IoError> {
+    // Every `PackMat::open` for a package pack already shares the process-wide `SharedMemo`
+    // by `content_id`, and concurrent imports cooperate through `try_claim_part`; the helpers
+    // come from the process's budget (spec 010 FR58), which concurrent imports share.
+    use std::sync::atomic::Ordering::Relaxed;
+    let (next, failed) = (
+        std::sync::atomic::AtomicUsize::new(0),
+        crate::sync::Mutex::new(None),
+    );
+    let run_worker = |w: &slean_base::concurrency::Worker<'_, '_>| {
+        while !over.load(Relaxed)
+            && let Some((path, row)) = jobs.get(next.fetch_add(1, Relaxed))
+        {
+            if let Err(e) = build_ahead(path, *row, level) {
+                *failed.lock().unwrap_or_else(|e| e.into_inner()) =
+                    Some(format!("{}: {e:?}", path.display()));
+            }
+            w.done();
+        }
+        if w.is_helper() {
+            // This helper's packs, opened for the build, go now: its thread is the pool's.
+            release_open();
+        }
+    };
+    // (native code has every entry built with its module: twice the work)
+    let most = if slean_base::natives::foreign_code() {
+        usize::MAX
+    } else {
+        MOST_BUILDING
+    };
+    let threads = threads.min(jobs.len().div_ceil(16)).min(most);
+    slean_base::concurrency::spread_with_mem(threads, PRELOAD_WORKER_BYTES, run_worker);
+    match failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        Some(e) => Err(crate::env::module_data::user_error(&e)),
+        None => Ok(()),
+    }
+}
+
+/// The most threads that build an import's modules ([`build_on_threads`]). More of them wait for one
+/// another's rows and memory: `import Lean` took 0.32 s and 4.8 s of CPU on 160 threads, 0.34 s and 2.1 s
+/// on 16. In a process with native code, whose entries are built too, no limit but the machine's: a
+/// program's took 0.26 s on 160, 0.39 s on 16.
+const MOST_BUILDING: usize = 16;
 
 /// The most modules [`preload_imports`] builds on its own thread; more are built on threads of their
 /// own (a first request's whole closure: Mathlib's 9,000 modules in 6 s on 8 threads).
