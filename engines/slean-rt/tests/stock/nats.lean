@@ -1,4 +1,3 @@
-import Init.Data.Nat.PowMod
 /-! What stock Lean's `Nat` and `Int` functions give, for slean-rt's tests/nat_as_stock.rs. -/
 
 unsafe def boxedUnsafe {α : Type} (a : α) : Bool := ptrAddrUnsafe a % 2 == 1
@@ -38,7 +37,7 @@ def main : IO Unit := do
     for s in [0, 1, 5, 63, 64, 65, 130] do
       IO.println s!"{sn a} shift {s}: left {sn (a <<< s)} right {sn (a >>> s)}"
     for e in [0, 1, 2, 3, 17] do
-      IO.println s!"{sn a} ^ {e}: {sn (a ^ e)} powmod {",".intercalate (values.map fun m => sn (a.powMod e m))}"
+      IO.println s!"{sn a} ^ {e}: {sn (a ^ e)}"
   for (x, y) in [(2 ^ 64 - 1, 2), (2 ^ 40, 2 ^ 40), (2 ^ 64 - 1, 2 ^ 64 - 1)] do
     IO.println s!"overflow_mul {x} {y}: {sn (x * y)}"
   for x in [2 ^ 63, 2 ^ 64 - 1] do

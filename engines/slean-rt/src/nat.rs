@@ -226,15 +226,11 @@ pub fn big_shiftr(a: &Nat, b: &Nat) -> Nat {
     of(&shr_mag(&m, s))
 }
 
-/// `a ^ b` (`lean_nat_pow`): an exponent above `u32::MAX` aborts unless `a` is 0 or 1.
+/// `a ^ b` (`lean_nat_pow`): an exponent above `u32::MAX` aborts, whatever `a` is (v4.35 answers for 0 and 1).
 pub fn pow(a: &Nat, b: &Nat) -> Nat {
     let e = match b.to_small() {
         Some(e) if e <= u32::MAX as usize => e,
-        _ => match a.to_small() {
-            Some(0) => return Nat::small(0),
-            Some(1) => return Nat::small(1),
-            _ => slean_rt_core::object::internal_panic(b"Nat.pow exponent is too big"),
-        },
+        _ => slean_rt_core::object::internal_panic(b"Nat.pow exponent is too big"),
     };
     // a boxed base whose power fits 128 bits: by machine arithmetic, no big-number buffers (Lean
     // #16014's fast path); the same number, built the same way, as through `pow_mag`

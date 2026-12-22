@@ -135,14 +135,31 @@ pub fn from_utf8_unchecked(a: LByteArray) -> LString {
     from_valid(a.as_slice())
 }
 
-/// `lean_decode_lossy_utf8` (<= v4.35 `Lean.Shell.lean` / `runtime/object.cpp`, spec 036 FR3).
+/// `lean_decode_lossy_utf8` (v4.35.0 `Lean.Shell.lean` / `runtime/object.cpp`, spec 036 FR3):
+/// matches `lean_mk_string_lossy_recover` — where decoding fails at a byte, that byte and every
+/// continuation byte (`0x80..=0xBF`) immediately after it become one `�` (U+FFFD).
 pub fn decode_lossy_utf8(a: &LByteArray) -> LString {
-    LString::new(&String::from_utf8_lossy(a.as_slice()))
-}
-
-/// `lean_get_max_ctor_fields` (<= v4.35, `LEAN_MAX_CTOR_FIELDS = 256`, spec 036 FR3).
-pub fn get_max_ctor_fields(_u: lean_obj::Obj) -> Nat {
-    Nat::small(256)
+    let b = a.as_slice();
+    let mut out = String::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match std::str::from_utf8(&b[i..]) {
+            Ok(s) => {
+                out.push_str(s);
+                break;
+            }
+            Err(e) => {
+                let valid = e.valid_up_to();
+                out.push_str(std::str::from_utf8(&b[i..i + valid]).unwrap_or_default());
+                out.push('\u{FFFD}');
+                i += valid + 1;
+                while i < b.len() && b[i] & 0xC0 == 0x80 {
+                    i += 1;
+                }
+            }
+        }
+    }
+    LString::new(&out)
 }
 
 /// `lean_get_max_ctor_scalars_size` (`lean.h`'s `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`; spec 036
@@ -166,6 +183,21 @@ pub fn get_usize_size(_u: lean_obj::Obj) -> Nat {
 /// `String.toUTF8 s` (`lean_string_to_utf8`, owned in >= v4.36).
 pub fn to_utf8(s: LString) -> LByteArray {
     LByteArray::from_slice(s.as_bytes())
+}
+
+/// `String.toUTF8 s` (`lean_string_to_utf8`, borrowed in <= v4.35; spec 036 FR3).
+pub fn to_utf8_borrowed(s: &LString) -> LByteArray {
+    LByteArray::from_slice(s.as_bytes())
+}
+
+/// `String.data s` (`lean_string_data`, <= v4.35; spec 036 FR3): owned `String` to `List Char`.
+pub fn data(s: LString) -> lean_types::List<lean_types::Boxed<u32>> {
+    use lean_types::prelude::*;
+    let mut list = lean_types::List::nil();
+    for c in s.as_str().chars().rev() {
+        list = lean_types::List::cons(lean_types::Boxed::new(c as u32), list);
+    }
+    list
 }
 
 /// `String.push s c` (`lean_string_push`).
