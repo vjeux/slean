@@ -1220,6 +1220,17 @@ fn the_bound_variables_of_an_answer_have_lean_s_names() {
     output_is_lean_s("kernel_query_names.lean");
 }
 
+/// spec 014 FR29: a metavariable and a variable of no binder are no free variables to Lean's kernel, which
+/// computes the numbers of a comparison that holds one. Taken for free variables, they had the numbers
+/// counted up one by one instead (10,000,000,000 is never reached), and another part of the terms refused
+/// first. The variables of an exception's local context are Lean's too, around a variable of no binder.
+#[test]
+fn numbers_are_computed_around_a_metavariable() {
+    const FILE: &str = "kernel_query_numbers.lean";
+    let Some(lean) = lean() else { return };
+    assert_eq!(run_within(&lean, FILE, 30, 6), expected(FILE));
+}
+
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
 /// label and the kernel's verdict, and `<file>.expected` holds what stock Lean v4.36.0 prints.
 const CONVERSIONS: [&str; 6] = [
