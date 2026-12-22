@@ -1011,7 +1011,18 @@ pub enum InferFailure {
 #[derive(Default, Debug)]
 pub(crate) struct InstMemo {
     generation: u64,
-    map: FxHashMap<ExprId, (ExprId, u64)>,
+    /// What the first pass makes of a term, and whether it leaves a delayed assignment in it for
+    /// the second.
+    map: FxHashMap<ExprId, (ExprId, bool, u64)>,
+    /// What the second pass makes of a term of the first's.
+    resolved: FxHashMap<ExprId, (ExprId, u64)>,
+    /// Whether the terms the first pass met so far leave the second something to do.
+    delayed: bool,
+    /// Whether the second pass saved a value.
+    saved: bool,
+    /// The second pass's terms, and pending metavariables, known to be left without a metavariable,
+    /// or not ([`resolvable`]); of one call.
+    resolvable: FxHashMap<ExprId, bool>,
     /// The nodes with metavariables the current call visits, a term the memo holds counting one
     /// (spec 001 FR5's charge).
     visits: u64,
@@ -1021,23 +1032,48 @@ impl InstMemo {
     /// The most entries the memo keeps before it starts over (stale generations' included).
     const ROOM: usize = 1 << 16;
 
-    /// `e`'s instantiation in this generation, the visit counted.
-    #[inline]
-    fn get(&mut self, e: ExprId) -> Option<ExprId> {
-        match self.map.get(&e) {
-            Some(&(r, g)) if g == self.generation => {
-                self.visits += 1;
-                Some(r)
-            }
-            _ => None,
+    /// A call of [`inst`] starts, in `generation`.
+    fn begin(&mut self, generation: u64) {
+        if self.map.len() > Self::ROOM {
+            self.map.clear();
         }
+        if self.resolved.len() > Self::ROOM {
+            self.resolved.clear();
+        }
+        self.generation = generation;
+        self.delayed = false;
+        self.saved = false;
+        self.visits = 0;
+    }
+
+    /// `e`'s instantiation in this generation, the visit counted: the first pass's, or the second's
+    /// (`DELAYED`) of a term of the first's.
+    #[inline]
+    fn get<const DELAYED: bool>(&mut self, e: ExprId) -> Option<ExprId> {
+        let r = if DELAYED {
+            let &(r, g) = self.resolved.get(&e)?;
+            (g == self.generation).then_some(r)
+        } else {
+            let &(r, delayed, g) = self.map.get(&e)?;
+            (g == self.generation).then(|| {
+                self.delayed |= delayed;
+                r
+            })
+        };
+        self.visits += u64::from(r.is_some());
+        r
     }
 
     #[inline]
-    fn insert(&mut self, e: ExprId, r: ExprId) {
-        self.map.insert(e, (r, self.generation));
+    fn insert<const DELAYED: bool>(&mut self, e: ExprId, r: ExprId) {
+        if DELAYED {
+            self.resolved.insert(e, (r, self.generation));
+            return;
+        }
+        let entry = (r, self.delayed, self.generation);
+        self.map.insert(e, entry);
         if r != e {
-            self.map.insert(r, (r, self.generation));
+            self.map.insert(r, entry);
         }
     }
 }
@@ -1309,6 +1345,7 @@ impl MCtx {
         self.side_gen = 0;
         self.inst_memo.generation = 0;
         clear_map!(self.inst_memo.map);
+        clear_map!(self.inst_memo.resolved);
         self.inst_memo.visits = 0;
         clear_map!(self.fvar_ngen);
     }
@@ -3018,19 +3055,19 @@ pub(crate) fn inst_if_mvar_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId)
 
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
 /// its arguments (C++ `apply_beta` with zeta, metadata not preserved), as Meta's is, and
-/// universes are instantiated by [`inst_level`].
+/// universes are instantiated by [`inst_level`]. Two passes, as Lean's ([`inst_rec`]).
 pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.ctx.mctx().nothing_assigned() || !chk.st.expr(e).has_mvar() {
         return e;
     }
     let m = chk.ctx.mctx_mut();
     let mut memo = std::mem::take(&mut m.inst_memo);
-    if memo.map.len() > InstMemo::ROOM {
-        memo.map.clear();
+    memo.begin(m.assign_gen);
+    let mut r = inst_rec::<C, false>(chk, e, &mut memo);
+    if memo.delayed {
+        memo.resolvable.clear();
+        r = inst_rec::<C, true>(chk, r, &mut memo);
     }
-    memo.generation = m.assign_gen;
-    memo.visits = 0;
-    let r = inst_rec(chk, e, &mut memo);
     // spec 001 FR5: C++ `instantiateMVars` records each node with metavariables it visits in its
     // cache, which this walk does not allocate for: one heartbeat per node visited, a term the
     // generation's memo holds counting one (counting the nodes under it again overcharged shared
@@ -3039,47 +3076,64 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     // of `Inhabited (Fin (succⁿ ?x))`) under Lean's count (about 54) and over the bound runaway
     // searches need.
     chk.ctx.charge_heartbeats(memo.visits);
-    chk.ctx.mctx_mut().inst_memo = memo;
+    let m = chk.ctx.mctx_mut();
+    // (a pending metavariable's value saved now can be all another one's lacked)
+    m.assign_gen += u64::from(memo.saved);
+    m.inst_memo = memo;
     r
 }
 
-/// `inst_rec`'s term: `e` itself when nothing under it changed (`instantiateMVars` keeps an
-/// unchanged term as it is, `updateApp!` and the like), else interned from its new children.
-fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMemo) -> ExprId {
-    if !chk.st.expr(e).has_mvar() {
+/// The value of the metavariable `m` as this pass leaves it, saved as its value; `None` when it has none.
+fn inst_value<C: ArenaCtx, const DELAYED: bool>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+    memo: &mut InstMemo,
+) -> Option<ExprId> {
+    ensure_mvar(chk, m);
+    let v = chk.ctx.mctx().value(m)?;
+    let w = inst_rec::<C, DELAYED>(chk, v, memo);
+    if w != v {
+        chk.ctx.mctx_mut().compress(m, w);
+        memo.saved |= DELAYED;
+    }
+    Some(w)
+}
+
+/// One of `instantiateMVars`'s two passes (Lean's src/library/instantiate_mvars.cpp): `e` itself when
+/// nothing under it changed (`updateApp!` and the like), else interned from its new children.
+///
+/// The first puts in the values of assigned metavariables and of universes, and saves a metavariable's
+/// value as it leaves it. A delayed assignment stays: the value of its pending metavariable is
+/// instantiated and saved alone. The second (`DELAYED`) goes over what the first made: a delayed
+/// assignment whose pending metavariable is [`resolvable`] gives way to that one's value, which isn't
+/// saved; the value of another's is saved with what could be put in. So Meta reads the same values as in
+/// Lean later on (`whnf` of an assigned metavariable is its value as saved).
+fn inst_rec<C: ArenaCtx, const DELAYED: bool>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    memo: &mut InstMemo,
+) -> ExprId {
+    let node = chk.st.expr(e);
+    if !node.has_mvar() || (DELAYED && !node.has_expr_mvar()) {
         return e;
     }
-    if let Some(r) = memo.get(e) {
+    if let Some(r) = memo.get::<DELAYED>(e) {
         return r;
     }
     memo.visits += 1;
+    let outer = std::mem::replace(&mut memo.delayed, false);
     let r = match chk.st.expr_view(e) {
-        ExprView::MVar(_) => {
-            ensure_mvar(chk, e);
-            match chk.ctx.mctx().value(e) {
-                Some(v) => {
-                    let w = inst_rec(chk, v, memo);
-                    if w != v {
-                        chk.ctx.mctx_mut().compress(e, w);
-                    }
-                    w
+        // (what the first pass left unassigned)
+        ExprView::MVar(_) if DELAYED => e,
+        ExprView::MVar(_) => match inst_value::<C, false>(chk, e, memo) {
+            Some(w) => w,
+            None => {
+                if let Some(pending) = chk.ctx.mctx().delayed(e).map(|d| d.pending) {
+                    memo.delayed |= inst_value::<C, false>(chk, pending, memo).is_some();
                 }
-                None => {
-                    if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
-                        && d.fvars.is_empty()
-                    {
-                        let new_val = inst_rec(chk, d.pending, memo);
-                        if !chk.st.expr(new_val).has_expr_mvar() {
-                            new_val
-                        } else {
-                            e
-                        }
-                    } else {
-                        e
-                    }
-                }
+                e
             }
-        }
+        },
         ExprView::Sort(l) => {
             let l2 = inst_level(chk, l);
             if l2 == l { e } else { chk.st.mk_sort(l2) }
@@ -3112,63 +3166,47 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             // The arguments instantiated in place; the first one that changed.
             let mut first_changed = args.len();
             for (i, a) in args.iter_mut().enumerate() {
-                let a2 = inst_rec(chk, *a, memo);
+                let a2 = inst_rec::<C, DELAYED>(chk, *a, memo);
                 if a2 != *a {
                     first_changed = first_changed.min(i);
                     *a = a2;
                 }
             }
-            if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+            let is_mvar = matches!(chk.st.expr_view(f), ExprView::MVar(_));
+            if is_mvar {
                 ensure_mvar(chk, f);
             }
-            if let Some(v) = chk.ctx.mctx().value(f) {
-                let w = inst_rec(chk, v, memo);
-                if w != v {
-                    chk.ctx.mctx_mut().compress(f, w);
-                }
-                beta_rev(chk, w, &args, true)
-            } else if let Some(d) = chk.ctx.mctx().delayed(f).cloned()
-                && d.fvars.len() <= args.len()
-            {
-                let new_val = inst_rec(chk, d.pending, memo);
-                if !chk.st.expr(new_val).has_expr_mvar() {
-                    let abs = chk.abstract_fvars(new_val, &d.fvars);
-                    let res = chk.instantiate_rev(abs, &args[..d.fvars.len()]);
-                    chk.st.mk_apps(res, &args[d.fvars.len()..])
-                } else {
-                    let kept = first_changed;
-                    if kept == args.len() {
-                        e
-                    } else {
-                        let mut h = e;
-                        for _ in kept..args.len() {
-                            h = chk.st.expr(h).app_fn();
+            if DELAYED && is_mvar {
+                let d = chk.ctx.mctx().delayed(f).cloned();
+                match d.filter(|d| d.fvars.len() <= args.len()) {
+                    Some(d) if resolvable_pending(chk, d.pending, &mut memo.resolvable) => {
+                        let v = chk.ctx.mctx().value(d.pending).expect("a resolvable one's");
+                        let v = inst_rec::<C, true>(chk, v, memo);
+                        let abs = chk.abstract_fvars(v, &d.fvars);
+                        let (vars, more) = args.split_at(d.fvars.len());
+                        let v = chk.instantiate_rev(abs, vars);
+                        beta_rev(chk, v, more, true)
+                    }
+                    d => {
+                        if let Some(d) = d {
+                            inst_value::<C, true>(chk, d.pending, memo);
                         }
-                        chk.st.mk_apps(h, &args[kept..])
+                        rebuild_app(chk, e, f, &args, first_changed)
                     }
                 }
+            } else if is_mvar && let Some(w) = inst_value::<C, false>(chk, f, memo) {
+                beta_rev(chk, w, &args, true)
             } else {
-                let f2 = inst_rec(chk, f, memo);
+                // (a metavariable without a value: its delayed assignment's is instantiated)
+                let f2 = inst_rec::<C, DELAYED>(chk, f, memo);
                 // The spine's applications before the first argument that changed are kept.
                 let kept = if f2 == f { first_changed } else { 0 };
-                if kept == args.len() {
-                    e
-                } else {
-                    let head = if kept == 0 {
-                        f2
-                    } else {
-                        let mut h = e;
-                        for _ in kept..args.len() {
-                            h = chk.st.expr(h).app_fn();
-                        }
-                        h
-                    };
-                    chk.st.mk_apps(head, &args[kept..])
-                }
+                rebuild_app(chk, e, f2, &args, kept)
             }
         }
         ExprView::Lam(n, t, b, bi) => {
-            let (t2, b2) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            let t2 = inst_rec::<C, DELAYED>(chk, t, memo);
+            let b2 = inst_rec::<C, DELAYED>(chk, b, memo);
             if (t2, b2) == (t, b) {
                 e
             } else {
@@ -3176,7 +3214,8 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             }
         }
         ExprView::Pi(n, t, b, bi) => {
-            let (t2, b2) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            let t2 = inst_rec::<C, DELAYED>(chk, t, memo);
+            let b2 = inst_rec::<C, DELAYED>(chk, b, memo);
             if (t2, b2) == (t, b) {
                 e
             } else {
@@ -3184,11 +3223,9 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             }
         }
         ExprView::Let(n, t, v, b, nd) => {
-            let (t2, v2, b2) = (
-                inst_rec(chk, t, memo),
-                inst_rec(chk, v, memo),
-                inst_rec(chk, b, memo),
-            );
+            let t2 = inst_rec::<C, DELAYED>(chk, t, memo);
+            let v2 = inst_rec::<C, DELAYED>(chk, v, memo);
+            let b2 = inst_rec::<C, DELAYED>(chk, b, memo);
             if (t2, v2, b2) == (t, v, b) {
                 e
             } else {
@@ -3196,11 +3233,11 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
             }
         }
         ExprView::MData(m, x) => {
-            let x2 = inst_rec(chk, x, memo);
+            let x2 = inst_rec::<C, DELAYED>(chk, x, memo);
             if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
         }
         ExprView::Proj(sn, i, x) => {
-            let x2 = inst_rec(chk, x, memo);
+            let x2 = inst_rec::<C, DELAYED>(chk, x, memo);
             if x2 == x {
                 e
             } else {
@@ -3209,7 +3246,91 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
         }
         _ => e,
     };
-    memo.insert(e, r);
+    memo.insert::<DELAYED>(e, r);
+    memo.delayed |= outer;
+    r
+}
+
+/// The application `e` with the head `f` and the arguments `args`, its first `kept` arguments (and with
+/// them its head) unchanged: `e`'s own applications up to there.
+fn rebuild_app<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    f: ExprId,
+    args: &[ExprId],
+    kept: usize,
+) -> ExprId {
+    if kept == args.len() {
+        return e;
+    }
+    let mut head = f;
+    if kept > 0 {
+        head = e;
+        for _ in kept..args.len() {
+            head = chk.st.expr(head).app_fn();
+        }
+    }
+    chk.st.mk_apps(head, &args[kept..])
+}
+
+/// `is_resolvable_pending`: whether the pending metavariable `m` has a value, and that one is
+/// [`resolvable`].
+fn resolvable_pending<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    m: ExprId,
+    known: &mut FxHashMap<ExprId, bool>,
+) -> bool {
+    if let Some(&r) = known.get(&m) {
+        return r;
+    }
+    ensure_mvar(chk, m);
+    let v = chk.ctx.mctx().value(m);
+    let r = v.is_some_and(|v| resolvable(chk, v, known));
+    known.insert(m, r);
+    r
+}
+
+/// `is_resolvable_expr`: whether no metavariable is left in `e`, a term of the first pass, once the values
+/// of its delayed assignments are put in. An argument of one counts also where its value drops it.
+fn resolvable<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    known: &mut FxHashMap<ExprId, bool>,
+) -> bool {
+    if !chk.st.expr(e).has_expr_mvar() {
+        return true;
+    }
+    let view = chk.st.expr_view(e);
+    if matches!(view, ExprView::MVar(_)) {
+        return false;
+    }
+    if let Some(&r) = known.get(&e) {
+        return r;
+    }
+    let r = match view {
+        ExprView::App(..) => {
+            let mut args = Vec::new();
+            let f = chk.st.app_spine(e, &mut args);
+            let head = if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+                ensure_mvar(chk, f);
+                let d = chk.ctx.mctx().delayed(f);
+                let d = d.filter(|d| d.fvars.len() <= args.len()).map(|d| d.pending);
+                d.is_some_and(|pending| resolvable_pending(chk, pending, known))
+            } else {
+                resolvable(chk, f, known)
+            };
+            head && args.iter().all(|&a| resolvable(chk, a, known))
+        }
+        ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+            resolvable(chk, t, known) && resolvable(chk, b, known)
+        }
+        ExprView::Let(_, t, v, b, _) => {
+            resolvable(chk, t, known) && resolvable(chk, v, known) && resolvable(chk, b, known)
+        }
+        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => resolvable(chk, x, known),
+        _ => true,
+    };
+    known.insert(e, r);
     r
 }
 
@@ -3613,12 +3734,13 @@ mod tests {
             generation: a.assign_gen,
             ..Default::default()
         };
-        memo.insert(m, ty);
-        assert_eq!((memo.get(m), memo.get(ty)), (Some(ty), Some(ty)));
+        memo.insert::<false>(m, ty);
+        let both = |memo: &mut InstMemo| (memo.get::<false>(m), memo.get::<false>(ty));
+        assert_eq!(both(&mut memo), (Some(ty), Some(ty)));
         // spec 001 FR5: a hit counts one visit.
         assert_eq!(memo.visits, 2);
         memo.generation += 1;
-        assert_eq!((memo.get(m), memo.get(ty)), (None, None));
+        assert_eq!(both(&mut memo), (None, None));
     }
 
     /// spec 027 FR20: a `SyntheticOpaque` metavariable from an outer `MCtx` depth remains
