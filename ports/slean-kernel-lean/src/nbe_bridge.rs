@@ -748,9 +748,8 @@ impl KvTable {
     }
 }
 
-/// Shared handle to a store's [`KvTable`] so Meta queries (`with_meta_checker` /
-/// `with_persistent_meta_checker`) can resolve loaded-constant metadata markers without
-/// holding a mutable borrow on [`Known`].
+/// Shared handle to a store's [`KvTable`] so Meta queries ([`with_persistent_meta_checker`]) can
+/// resolve loaded-constant metadata markers without holding a mutable borrow on [`Known`].
 type SharedKvTable = std::sync::Arc<slean_base::sync::Mutex<KvTable>>;
 
 /// The bit of the markers of a check's own metadata objects ([`Dec::mdatas`]): the others are
@@ -1585,11 +1584,9 @@ struct Loader<'e> {
     /// The store's memo ([`Known::memo`], [`Dec::base`]).
     memo: &'e Memo,
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
-    /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
+    /// environment, whose constants the kernel has not received yet:
+    /// [`with_persistent_meta_checker`]).
     fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
-    /// This file's constants loaded (and those whose values were), with the objects they were
-    /// decoded from ([`take_meta_locals`]).
-    locals_loaded: std::cell::RefCell<Vec<(NameId, Obj)>>,
 }
 
 impl Loader<'_> {
@@ -1598,6 +1595,15 @@ impl Loader<'_> {
         self.env
             .find(n)
             .or_else(|| self.fallback.and_then(|f| f(n.obj())).map(LInfo::from_obj))
+    }
+
+    /// Notes that a Meta checker loaded this file's constant `name` (or its value) from `ci`, at
+    /// once: what a question runs in another environment ([`swap_meta_locals`]) has a record of its
+    /// own, which the question's end is too late for.
+    fn note_meta_local(&self, name: NameId, ci: &Obj) {
+        if self.fallback.is_some() {
+            META_LOCALS.with(|v| v.borrow_mut().push((name, ci.clone())));
+        }
     }
 }
 
@@ -1629,7 +1635,6 @@ impl<'e> Loader<'e> {
             values: Default::default(),
             asked: Default::default(),
             fallback: None,
-            locals_loaded: Default::default(),
         }
     }
 }
@@ -1762,9 +1767,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(ci.obj())
         {
-            self.locals_loaded
-                .borrow_mut()
-                .push((name, ci.obj().clone()));
+            self.note_meta_local(name, ci.obj());
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
@@ -1792,7 +1795,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         if local_const {
             let ci = ci.into_obj();
-            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+            self.note_meta_local(name, &ci);
             self.fresh.borrow_mut().push((n.into_obj(), ci));
         } else {
             // An imported constant is the same for the life of the process.
@@ -1848,7 +1851,7 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         let ci = ci.into_obj();
         if local_const {
-            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+            self.note_meta_local(name, &ci);
         }
         self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
@@ -3291,47 +3294,6 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 }
 
-/// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
-/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
-/// fresh overlay, and a loader that decodes `env`'s other constants when the checker needs them,
-/// asking `fallback` for a constant `env` lacks (one Meta's environment has that the kernel has
-/// not received yet).
-/// Nothing `f` decodes outlives it: the store is left as it was (nothing thawed, nothing kept for
-/// the next check), and goes back to the pool. Used by slean-meta's shadow of its `whnf`.
-pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
-    env: &Environment,
-    fallback: &dyn Fn(&Obj) -> Option<Obj>,
-    ctx: C,
-    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>) -> R,
-) -> R {
-    with_known_for(env, |known| {
-        reset_for(known, env);
-        if known.store.is_none() {
-            *known = Known::new(known.theorems);
-            known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
-        }
-        let skip = FxHashSet::default();
-        let frozen = known.store.as_ref().expect("a frozen store");
-        let mut loader = Loader::new(
-            env,
-            known.theorems,
-            &skip,
-            &known.locals_held,
-            &known.serials,
-            &known.objs,
-            &known.names,
-            &known.kvt,
-            &known.memo,
-        );
-        loader.fallback = Some(fallback);
-        let loading = slean_kernel::Loading::new(loader);
-        let mut chk = slean_meta_arena::Checker::with_ctx(frozen, &known.env, ctx);
-        chk.set_loader(&loading);
-        let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
-        f(&mut chk)
-    })
-}
-
 /// The room an emptied arena keeps for the next store's terms ([`with_persistent_meta_checker`]).
 const ARENA_ROOM: usize = 1 << 16;
 
@@ -3351,10 +3313,14 @@ impl MetaArena {
     }
 }
 
-/// [`with_meta_checker`] on the overlay `arena` kept from earlier calls on the same store (a new
-/// one when the store is another, was reset, or was thawed since: interning finds an object in
-/// the store first, so an overlay must not hold what the store gained): what earlier calls
-/// interned stays, with its ids.
+/// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
+/// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
+/// loader that decodes `env`'s other constants when the checker needs them, asking `fallback` for a
+/// constant `env` lacks (one Meta's environment has that the kernel has not received yet), and the
+/// overlay `arena` kept from earlier calls on the same store (a new one when the store is another,
+/// was reset, or was thawed since: interning finds an object in the store first, so an overlay must
+/// not hold what the store gained): what earlier calls interned stays, with its ids. The store goes
+/// back to the pool with nothing thawed.
 /// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
 pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
@@ -3412,8 +3378,6 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         // The imported constants and the values this call decoded into the overlay go to the store
         // at the next check's thaw (which empties the overlay): the overlays after it find them
         // there instead of decoding them again.
-        let locals = std::mem::take(&mut *loading.loader().locals_loaded.borrow_mut());
-        META_LOCALS.with(|v| v.borrow_mut().extend(locals));
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
@@ -3462,9 +3426,10 @@ fn thaw_for(known: &mut Known, env: &Environment) -> Store {
     }
 }
 
-/// What `known` drops before it serves `env` (a check's [`thaw_for`], or [`with_meta_checker`]):
-/// everything, when regions were freed since it was made or `env` is of other imports; else this
-/// file's constants the last check decoded, which may be another elaboration branch's.
+/// What `known` drops before it serves `env` (a check's [`thaw_for`], or
+/// [`with_persistent_meta_checker`]): everything, when regions were freed since it was made or `env`
+/// is of other imports; else this file's constants the last check decoded, which may be another
+/// elaboration branch's.
 fn reset_for(known: &mut Known, env: &Environment) {
     // Regions freed since: start afresh (the old cache forgets its objects, [`Known`]'s drop).
     if known.epoch != regions_epoch() {
@@ -4613,12 +4578,12 @@ mod tests {
 }
 
 thread_local! {
-    /// This file's constants the Meta checker loaded since [`take_meta_locals`] last ran, with the
-    /// objects they were decoded from.
+    /// This file's constants the Meta checker loaded since [`take_meta_locals`] or
+    /// [`swap_meta_locals`] last ran, with the objects they were decoded from.
     static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
         const { std::cell::RefCell::new(Vec::new()) };
-    /// The active Meta checker store's [`KvTable`], set while [`with_meta_checker`] or
-    /// [`with_persistent_meta_checker`] runs on this thread.
+    /// The active Meta checker store's [`KvTable`], set while [`with_persistent_meta_checker`] runs
+    /// on this thread.
     static ACTIVE_META_KVT: std::cell::RefCell<Option<SharedKvTable>> =
         const { std::cell::RefCell::new(None) };
 }
@@ -4639,9 +4604,9 @@ impl Drop for MetaKvtGuard {
 }
 
 /// Looks up the original Lean `KVMap` object recorded in the active Meta store's [`KvTable`] for a
-/// loaded constant's `[(NameId::ANONYMOUS, Nat(slot))]` marker (`with_meta_checker` /
-/// `with_persistent_meta_checker`). Returns `None` outside a Meta checker call or for local/unknown
-/// slots.
+/// loaded constant's `[(NameId::ANONYMOUS, Nat(slot))]` marker
+/// ([`with_persistent_meta_checker`]). Returns `None` outside a Meta checker call or for
+/// local/unknown slots.
 pub fn meta_kv_obj(slot: u64) -> Option<Obj> {
     if slot & LOCAL_KV != 0 {
         return None;
@@ -4672,7 +4637,8 @@ pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
 
 /// Replaces this thread's `META_LOCALS` buffer with `locals`, returning the previous buffer.
 /// Used by `Persist` so re-entrant Meta arena overlays on the same thread never mix their
-/// overlay-local `NameId`s into another overlay's `GlueSession`.
+/// overlay-local `NameId`s into another overlay's `GlueSession`, and by a question's part that
+/// runs in another environment, whose constants are not the question's.
 pub fn swap_meta_locals(locals: Vec<(NameId, Obj)>) -> Vec<(NameId, Obj)> {
     META_LOCALS.with(|v| std::mem::replace(&mut *v.borrow_mut(), locals))
 }
