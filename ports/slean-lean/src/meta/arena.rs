@@ -5268,9 +5268,17 @@ fn encode_errs(
                 mvar: encode(chk, mvar, memo)?,
                 name: chk.ctx.name_obj(&chk.st, name),
             },
-            ElabErrInfo::PendingInst { mvar, slot } => ArenaErr::PendingInst {
+            ElabErrInfo::PendingInst {
+                mvar,
+                slot,
+                numeral,
+            } => ArenaErr::PendingInst {
                 mvar: encode(chk, mvar, memo)?,
                 slot,
+                numeral: match numeral {
+                    Some(n) => Some((n.val, encode(chk, n.ty, memo)?)),
+                    None => None,
+                },
             },
             ElabErrInfo::TypeLevels {
                 ty,

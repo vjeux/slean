@@ -460,7 +460,7 @@ impl<'a> AppElab<'a> {
             match synthesize_inst_core(chk, mvar)? {
                 InstOutcome::Resolved => {}
                 InstOutcome::Stuck => {
-                    es.register_pending_inst(mvar, self.app.ref_slot);
+                    es.register_pending_inst(mvar, self.app.ref_slot, None);
                     es.push_err(ElabErrInfo::ImplicitArg {
                         mvar,
                         slot: self.app.ref_slot,

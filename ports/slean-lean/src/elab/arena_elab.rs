@@ -509,9 +509,13 @@ pub(crate) enum ArenaErr {
     ImplicitArg { mvar: Expr, slot: u32, app: Expr },
     /// `registerMVarArgName mvar name`.
     ArgName { mvar: Expr, name: Name },
-    /// `registerSyntheticMVar stx[slot] mvar (.typeClass none)`: a literal's instance left
-    /// pending.
-    PendingInst { mvar: Expr, slot: u32 },
+    /// `registerSyntheticMVar stx[slot] mvar (.typeClass extraErrorMsg?)`: an instance left pending,
+    /// a numeral's with its value and type ([`slean_meta_arena::elab::Numeral`]).
+    PendingInst {
+        mvar: Expr,
+        slot: u32,
+        numeral: Option<(u64, Expr)>,
+    },
     /// A binder's or a `let`'s type (`slean_meta_arena::elab::ElabErrInfo::TypeLevels`).
     TypeLevels {
         ty: Expr,
@@ -1174,17 +1178,16 @@ impl Lowered {
                     tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
                 }
                 ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
-                ArenaErr::PendingInst { slot, .. } => {
+                ArenaErr::PendingInst { slot, numeral, .. } => {
                     use lean_types::lean::elab::term::term_elab_m::{
                         SyntheticMVarKind, SyntheticMVarKindApi as _,
                     };
                     let stx = lctx.slot_refs[slot as usize].clone();
-                    tem::register_synthetic_mvar(
-                        m,
-                        stx,
-                        mvar_id,
-                        SyntheticMVarKind::type_class(LOption::none()),
-                    )?;
+                    let extra = numeral.map(|(val, ty)| {
+                        crate::elab::builtin_term::numeral_extra_msg(&Nat::from_u64(val), ty)
+                    });
+                    let kind = SyntheticMVarKind::type_class(LOption::from_option(extra));
+                    tem::register_synthetic_mvar(m, stx, mvar_id, kind)?;
                 }
                 // Registered above.
                 ArenaErr::TypeLevels { .. } => {}

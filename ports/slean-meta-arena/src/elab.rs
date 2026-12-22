@@ -432,14 +432,26 @@ pub enum ElabErrInfo {
         /// A `have`'s type rather than a `let`'s.
         nondep: bool,
     },
-    /// A literal's instance `mkInstMVar` could not synthesize yet, left pending at the literal's
-    /// syntax slot (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`).
+    /// An instance that could not be synthesized yet, left pending at a syntax slot
+    /// (`registerSyntheticMVarWithCurrRef mvarId (.typeClass extraErrorMsg?)`).
     PendingInst {
         /// The instance metavariable.
         mvar: ExprId,
-        /// The literal's syntax slot.
+        /// The syntax slot.
         slot: u32,
+        /// A numeral's instance.
+        numeral: Option<Numeral>,
     },
+}
+
+/// What the extra message of a numeral's pending instance says (`elabNumLit`'s `extraMsg`, shown
+/// when the instance cannot be synthesized).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Numeral {
+    /// The numeral.
+    pub val: u64,
+    /// Its type (`typeMVar`).
+    pub ty: ExprId,
 }
 
 /// Output of [`elab_term`].
@@ -465,7 +477,7 @@ pub struct ElabState {
     names: ElabNames,
     record_info: bool,
     /// The instances left pending for Lean's `synthesizeSyntheticMVars`
-    /// (`registerSyntheticMVarWithCurrentRef mvarId (.typeClass none)`, [`ElabErrInfo::PendingInst`])
+    /// (`registerSyntheticMVarWithCurrRef mvarId (.typeClass _)`, [`ElabErrInfo::PendingInst`])
     /// in the order Lean registers them: a literal's (`mkInstMVar`), dot notation's, and each
     /// application's own instance arguments its `synthesizeAppInstMVars` does not assign.
     pending: Vec<ExprId>,
@@ -544,11 +556,20 @@ impl ElabState {
         errs
     }
 
-    /// `registerSyntheticMVarWithCurrRef mvarId (.typeClass none)`: the instance `mvar` left pending
-    /// at the syntax slot `slot`.
-    pub(crate) fn register_pending_inst(&mut self, mvar: ExprId, slot: u32) {
+    /// `registerSyntheticMVarWithCurrRef mvarId (.typeClass extraErrorMsg?)`: the instance `mvar`
+    /// left pending at the syntax slot `slot`, a numeral's when `numeral` is given.
+    pub(crate) fn register_pending_inst(
+        &mut self,
+        mvar: ExprId,
+        slot: u32,
+        numeral: Option<Numeral>,
+    ) {
         self.pending.push(mvar);
-        self.errs.push(ElabErrInfo::PendingInst { mvar, slot });
+        self.errs.push(ElabErrInfo::PendingInst {
+            mvar,
+            slot,
+            numeral,
+        });
     }
 
     /// The instances still pending, in the order they were registered.
@@ -1595,7 +1616,7 @@ fn elab_nat_lit<C: ArenaCtx>(
     // hypothesis it then depends on stays). A search that fails (`OfNat (List ?α) 2`, whose only
     // candidate `Grind.Semiring.ofNat` fails whatever `?α` is) throws `failed to synthesize` there:
     // in an overloaded notation, that alternative fails.
-    let inst_mvar = mk_inst_mvar(chk, es, inst_ty, info_idx)?;
+    let inst_mvar = mk_inst_mvar(chk, es, inst_ty, info_idx, Some(Numeral { val, ty }))?;
     let of_nat_fn = chk.st.mk_const(es.names.of_nat_of_nat, us);
     let r = chk.st.mk_apps(of_nat_fn, &[ty, lit, inst_mvar]);
     // `registerMVarErrorImplicitArgInfo mvar.mvarId! stx r`.
@@ -1843,14 +1864,15 @@ pub(crate) fn synthesize_inst_core<C: ArenaCtx>(
     Ok(InstOutcome::Resolved)
 }
 
-/// `mkInstMVar type` (Lean/Elab/Term/TermElabM.lean): an instance metavariable, synthesized at once
-/// (`synthesizeInstMVarCore`), else registered pending at the syntax slot `slot`
-/// (`registerSyntheticMVarWithCurrRef`).
+/// `mkInstMVar type extraErrorMsg?` (Lean/Elab/Term/TermElabM.lean): an instance metavariable,
+/// synthesized at once (`synthesizeInstMVarCore`), else registered pending at the syntax slot `slot`
+/// (`registerSyntheticMVarWithCurrRef`) with `numeral`'s extra message.
 pub(crate) fn mk_inst_mvar<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     ty: ExprId,
     slot: u32,
+    numeral: Option<Numeral>,
 ) -> R<ExprId> {
     let lctx = chk.ctx.mctx().current_lctx();
     let m = chk
@@ -1859,7 +1881,7 @@ pub(crate) fn mk_inst_mvar<C: ArenaCtx>(
         .mk_fresh_expr_mvar_in(&mut chk.st, ty, MVarKind::Synthetic, lctx, 0);
     match synthesize_inst_core(chk, m)? {
         InstOutcome::Resolved => {}
-        InstOutcome::Stuck => es.register_pending_inst(m, slot),
+        InstOutcome::Stuck => es.register_pending_inst(m, slot, numeral),
         InstOutcome::Failed => return decline("mkInstMVar: failed to synthesize an instance"),
     }
     Ok(m)
