@@ -126,14 +126,14 @@ impl Model {
             std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))
         };
         put("lakefile.lean", &self.lakefile())?;
-        put("lean-toolchain", "leanprover/lean4:v4.36.0\n")?;
+        put("lean-toolchain", crate::util::TOOLCHAIN_FILE)?;
         put("Fz.lean", &self.root())?;
         put("Probe.lean", &self.probe())?;
         put(
             "vendor/dep/lakefile.lean",
             "import Lake\nopen Lake DSL\n\npackage dep\n\n@[default_target]\nlean_lib Dep\n",
         )?;
-        put("vendor/dep/lean-toolchain", "leanprover/lean4:v4.36.0\n")?;
+        put("vendor/dep/lean-toolchain", crate::util::TOOLCHAIN_FILE)?;
         put("vendor/dep/Dep.lean", "import Dep.X\n")?;
         put(
             "vendor/dep/Dep/X.lean",

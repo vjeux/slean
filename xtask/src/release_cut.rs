@@ -9,11 +9,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
-    "  release cut --version X.Y.Z [--leans 4.36.0,4.37.0,...] [--platforms linux,windows,...]
+    "  release cut --version X.Y.Z [--leans LEAN,LEAN,...] [--platforms linux,windows,...]
               [--local-platforms linux] [--pgo-profile-url URL | --pgo-profiles-from X.Y.Z]
               [--repo OWNER/NAME] [--no-watch] [--dry-run]
       spec 035 FR25: starts the release workflow (release.yml) of each Lean version (--leans,
-      default: those of the latest release) at the head of its branch (main for Lean v4.36.0,
+      default: those of the latest release) at the head of its branch (main for its own Lean,
       else lean-<version>), with the tag v<lean>-slean.X.Y.Z, that commit's full hash and
       --platforms (default: all five), after checking that no such tag exists, that X.Y.Z is newer
       than each Lean version's latest release, that each branch builds its Lean version (its
@@ -30,7 +30,7 @@ pub const USAGE: &str =
       so they skip their instrumented build and training (FR29); --pgo-profiles-from X.Y.Z gives
       each Lean version's run the profiles its X.Y.Z release made (`release ship` keeps them in the
       CDN repository's pgo-profiles release). --dry-run prints the dispatches instead.
-  release ship --version X.Y.Z --notes FILE [--leans 4.36.0,...] [--platforms linux,windows,...]
+  release ship --version X.Y.Z --notes FILE [--leans LEAN,...] [--platforms linux,windows,...]
                [--repo OWNER/NAME] [--work DIR] [--local DIR] [--dry-run]
       spec 035 FR26, FR31: for each Lean version (--leans as for cut), downloads into DIR (default
       target/slean-ship/X.Y.Z) the archives and bootstrappers of the newest successful release

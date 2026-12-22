@@ -340,7 +340,7 @@ fn install_in(toolchain: &Path, cache: &Path, any_compiler: bool) -> Result<Got,
         return Ok(Got::StandIn(other));
     }
     let src = crate::lean_src::ensure()?.join("src");
-    let out = crate::util::repo_root().join("target/slean-library/4.36");
+    let out = crate::library_src::out_dir(&crate::util::repo_root());
     let b = crate::library_src::build_and_install(toolchain, &src, &out)?;
     crate::release::core_pack_raw(toolchain)?;
     // Not a release's library (its per-module `.slean` files are packed): `release build` refuses it.

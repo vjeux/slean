@@ -392,7 +392,7 @@ fn a_bignum_past_64_kib_reads_back() {
         .write_part(
             &Big(limbs.clone()),
             Child::Obj(0),
-            "4.36.0",
+            slean_base::lean_release::VERSION,
             &"0".repeat(40),
             slean_olean::header::FLAG_GMP,
             2,

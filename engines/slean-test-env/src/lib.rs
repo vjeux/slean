@@ -20,8 +20,9 @@ pub const MAY_SKIP: &str = "SLEAN_TESTS_MAY_SKIP";
 /// The lines of the tests that skipped, one each, from the tree's root.
 pub const SKIPPED: &str = "target/skipped-tests.txt";
 
-/// The version of stock Lean the tests compare with.
-const LEAN_VERSION: &str = "4.36.0";
+/// The version of stock Lean the tests compare with, and its name as a project's `lean-toolchain` and elan
+/// have it.
+pub use slean_base::lean_release::{TOOLCHAIN, VERSION as LEAN_VERSION};
 
 /// The file in a slean toolchain that `cargo xtask slean` writes last, naming the sources it was
 /// built from (spec 040 FR19): a failed build leaves none, and the oracle refuses a toolchain
@@ -91,9 +92,7 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
     let found = FOUND.get_or_init(|| {
         let dir = match std::env::var_os("LEAN_SYSROOT") {
             Some(dir) => PathBuf::from(dir),
-            None => PathBuf::from(std::env::var_os("HOME").ok_or("LEAN_SYSROOT is not set")?).join(
-                format!(".elan/toolchains/leanprover--lean4---v{LEAN_VERSION}"),
-            ),
+            None => elans(TOOLCHAIN)?,
         };
         let (_, version) = ask(&dir, "--version").map_err(|e| format!("{e} (set LEAN_SYSROOT)"))?;
         if !version.contains(&format!("version {LEAN_VERSION},")) {
@@ -102,6 +101,18 @@ pub fn stock_toolchain() -> Result<PathBuf, String> {
         refuse_slean(&dir).map(|()| dir)
     });
     found.clone()
+}
+
+/// Where elan keeps the toolchain `name` (`leanprover/lean4:v4.33.1` in `leanprover--lean4---v4.33.1`).
+fn elans(name: &str) -> Result<PathBuf, String> {
+    let elan = match std::env::var_os("ELAN_HOME") {
+        Some(dir) => PathBuf::from(dir),
+        None => {
+            PathBuf::from(std::env::var_os("HOME").ok_or("LEAN_SYSROOT is not set")?).join(".elan")
+        }
+    };
+    let dir = name.replace('/', "--").replace(':', "---");
+    Ok(elan.join("toolchains").join(dir))
 }
 
 /// An error where the toolchain at `dir` is slean's and stock Lean's is wanted: both say the same version, and a

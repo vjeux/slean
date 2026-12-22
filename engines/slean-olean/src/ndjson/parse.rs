@@ -836,11 +836,11 @@ pub fn parse_line(line: &[u8], ar: &mut Arenas) -> JResult<Rec> {
 /// kernel slean does not have (slean targets Lean v4.36.0 alone, spec 036 DEC-4).
 fn no_ind_flags(p: &P<'_>, f: &DeclFields) -> JResult<()> {
     if f.flags.iter().any(Option::is_some) {
-        return p.err(
+        return p.err(format!(
             "an inductive type has Lean 4.38's flags (isImpredicative, isK, hasProjections, hasEta, \
-             hasLargeElim): an export of a Lean version slean does not check (Lean v4.36.0)"
-                .to_string(),
-        );
+             hasLargeElim): an export of a Lean version slean does not check (Lean {})",
+            slean_base::lean_release::TAG
+        ));
     }
     Ok(())
 }

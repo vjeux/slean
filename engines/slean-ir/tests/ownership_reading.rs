@@ -62,7 +62,7 @@ impl JitEnv for Decls {
 fn setup() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
             .expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.
         unsafe { abi::lean_initialize_runtime_module() };

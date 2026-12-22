@@ -74,7 +74,7 @@ fn built(
                 "name = \"{package}\"\ndefaultTargets = [\"{lib}\"]\n{requires}[[lean_lib]]\nname = \"{lib}\"\nglobs = [\"{lib}.+\"]\n{args}"
             ),
         )?;
-        write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         for k in 0..8 {
             let imports = if lib == "T" {
                 format!("import A.M{k}\nimport B.M{k}\n")

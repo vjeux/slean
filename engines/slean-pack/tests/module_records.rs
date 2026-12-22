@@ -33,7 +33,7 @@ fn image() -> (Image, Vec<u8>) {
         .write_part(
             &Empty,
             Child::Obj(0),
-            "4.36.0",
+            slean_base::lean_release::VERSION,
             &"0".repeat(40),
             slean_olean::header::FLAG_GMP,
             2,

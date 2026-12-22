@@ -42,7 +42,7 @@ fn outcome(exe: &Path, args: &[&str]) -> (Option<i32>, String, String) {
 /// for `A`'s.
 #[test]
 fn a_module_whose_imports_share_a_name_is_compiled_from_its_c() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-one-name-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -84,7 +84,7 @@ fn a_module_whose_imports_share_a_name_is_compiled_from_its_c() {
 /// that this module does not call.
 #[test]
 fn an_object_in_which_a_symbol_is_two_functions_is_not_written() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exported-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -178,7 +178,7 @@ fn an_object_in_which_a_symbol_is_two_functions_is_not_written() {
 /// `main`).
 #[test]
 fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-object-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
@@ -265,7 +265,7 @@ fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
 /// defines the internal entries.
 #[test]
 fn results_returned_in_registers_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-mv-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -345,7 +345,7 @@ fn results_returned_in_registers_run_as_the_c_built_ones() {
 /// the object holds the closure in its data.
 #[test]
 fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-cls-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -418,7 +418,7 @@ fn closures_capturing_nothing_are_static_and_run_as_the_c_built_ones() {
 /// the program prints what the reference build's prints, and the object defines the copy.
 #[test]
 fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-spec-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -535,7 +535,7 @@ fn a_known_closure_specializes_its_callee_and_runs_as_the_c_built_one() {
 /// prints.
 #[test]
 fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-scalar-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -626,7 +626,7 @@ fn scalar_constants_are_read_as_literals_and_run_as_the_c_built_ones() {
 /// field it reads (`sub`) stays its own; the program prints what the C-built one prints.
 #[test]
 fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-arms-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -711,7 +711,7 @@ fn matches_with_arms_of_the_same_code_run_as_the_c_built_ones() {
 /// read before for every element); the program prints what the C-built one prints.
 #[test]
 fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-kinds-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -820,7 +820,7 @@ fn cases_test_for_a_scalar_before_a_tag_and_run_as_the_c_built_ones() {
 /// and the program prints what the C-built one prints.
 #[test]
 fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-loops-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -908,7 +908,7 @@ fn loops_inlined_into_their_callers_run_as_the_c_built_ones() {
 /// counting dropped: it prints what the C-built one prints.
 #[test]
 fn constants_shared_without_counting_run_as_the_c_built_ones() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-pers-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -977,7 +977,7 @@ fn constants_shared_without_counting_run_as_the_c_built_ones() {
 /// answered 70000 for a number that the definition says is 4464.
 #[test]
 fn a_users_extern_is_left_to_the_c_compiler() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-own-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Lean")).unwrap();
@@ -1032,7 +1032,7 @@ fn a_users_extern_is_left_to_the_c_compiler() {
 /// `clang -###` prints): the same start files, runtime, search directories and inputs, in order.
 #[test]
 fn ld_lld_runs_the_link_clang_would_run() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let cc = sysroot.join("bin").join("clang");
     let s = |p: &Path| p.to_string_lossy().into_owned();
     // Inputs the driver finds (it leaves out those it does not).
@@ -1108,7 +1108,7 @@ fn names_symbol(path: &Path, name: &str) -> bool {
 /// executable's object calls the runtime directly, the shim's through the GOT.
 #[test]
 fn an_executables_object_charges_no_heartbeat() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-boxing-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
@@ -1215,7 +1215,7 @@ fn tree_module_object(tag: &str) -> (PathBuf, PathBuf) {
 /// The executable object of the module `Tpkg.T`, whose source is `src`, of a package built in a
 /// fresh directory named for `tag` with Lean's toolchain.
 fn module_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
@@ -1315,7 +1315,7 @@ fn a_box_made_before_a_case_unboxes_in_its_alternatives() {
 #[test]
 fn a_shims_object_raises_through_a_weak_reference() {
     use object::{Object, ObjectSymbol};
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-throw-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
@@ -1383,7 +1383,7 @@ fn shims_object(
 /// The object of module `Tpkg.T` (source `src`) for a shim, built in a fresh Lake package; the
 /// package's directory and the object.
 fn shims_object_of(tag: &str, src: &str) -> (PathBuf, PathBuf) {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-lib-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
@@ -1807,7 +1807,7 @@ fn small_integer_products_and_negations_are_inline() {
 /// The outcomes of the program whose only module is `src`, built by the reference (its C file,
 /// compiled by cc) and from its IR by the AOT compiler.
 fn reference_and_ir_outcomes(tag: &str, src: &str) -> [(Option<i32>, String, String); 2] {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-program-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -1968,7 +1968,7 @@ fn initializers_run_in_the_order_they_are_written() {
 /// naming the two.
 #[test]
 fn an_order_a_modules_files_leave_open_is_refused() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-order-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -2008,7 +2008,7 @@ fn a_modules_initializer_runs_as_the_one_in_its_c() {
          builtin_initialize IO.println \"builtin, no constant\"\n\n\
          initialize IO.println s!\"last {← Tpkg.other.get}\"\n",
     );
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let driver = dir.join("driver.c");
     std::fs::write(
         &driver,
@@ -2337,7 +2337,7 @@ fn outcome_within(
 /// with some. (A pass that moved a loop's calls of invariant arguments to its entry ran them all.)
 #[test]
 fn calls_a_loop_does_not_reach_never_run() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-reach-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -2453,7 +2453,7 @@ fn calls_a_loop_does_not_reach_never_run() {
 /// a number was read as an object.)
 #[test]
 fn a_loops_state_is_read_as_what_it_is() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-exe-state-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -2583,7 +2583,7 @@ fn two_module_outcomes(
     other: &str,
     main: &str,
 ) -> [Option<(Option<i32>, String, String)>; 2] {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-two-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

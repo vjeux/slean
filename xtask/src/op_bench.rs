@@ -21,7 +21,7 @@ use crate::util::{Args, repo_root};
 
 pub const USAGE: &str = "  op-bench [--toolchain DIR] [--filter TEXT] [--rounds N] [--keep DIR] [--write]
       Time each operation of tests/op-bench/*.lean (strings, lists, arrays, maps, numbers, ...) in
-      stock Lean v4.36.0's build and in slean's toolchain's (default target/slean-toolchain): compiled,
+      stock Lean's build and in slean's toolchain's (default target/slean-toolchain): compiled,
       compiled with `import Lean`, and with `lean --run`; in turns (default 2 rounds, more for the
       slow ones). Fails on an operation that is more than a tenth slower than Lean's and than its line
       in perf/op-bench.tsv, which --write writes.
@@ -256,7 +256,7 @@ fn build(work: &Path, slean: PathBuf, filter: &str) -> Result<([Build; 2], Vec<P
         };
         std::fs::create_dir_all(&b.dir).map_err(|e| format!("{}: {e}", b.dir.display()))?;
         write("lakefile.toml", lakefile.as_bytes())?;
-        write("lean-toolchain", b"leanprover/lean4:v4.36.0\n")?;
+        write("lean-toolchain", crate::util::TOOLCHAIN_FILE.as_bytes())?;
         for s in &stems {
             let file = format!("{s}.lean");
             let source =

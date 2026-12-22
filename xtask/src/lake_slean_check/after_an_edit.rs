@@ -711,7 +711,7 @@ fn builds(
     let _ = std::fs::remove_dir_all(dir);
     let w = dir.join("w");
     let io = |e: std::io::Error| format!("{}: {e}", w.display());
-    write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     write(&w.join(".gitignore"), "/.lake\n")?;
     for (f, text) in of.files {
         write(&w.join(f), &whole(text))?;

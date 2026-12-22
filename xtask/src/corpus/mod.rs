@@ -36,7 +36,7 @@ use std::time::Duration;
 
 pub const USAGE: &str =
     "  corpus [run] [--tier smoke|reservoir|mega | --manifest FILE] [--slean DIR] [--filter S]...
-      Build real-world Lake packages end to end with the reference Lean v4.36.0 and with slean's
+      Build real-world Lake packages end to end with stock Lean and with slean's
       toolchain from the same prepared tree (spec 040); compare exit codes, messages and every
       file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
@@ -52,7 +52,7 @@ const RESULT_VERSION: u64 = 5;
 #[derive(Parser)]
 #[command(
     name = "cargo xtask corpus",
-    about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 040)"
+    about = "Build real-world Lake packages with stock Lean and with slean, and compare (spec 040)"
 )]
 struct CorpusArgs {
     /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
@@ -862,8 +862,9 @@ fn run_package(
     }
     if let Some(r) = &prepared.mathlib_retargeted_from {
         res.notes.push(format!(
-            "the workspace pins Mathlib {}; both sides build with Mathlib v4.36.0 ({}) and its cache",
+            "the workspace pins Mathlib {}; both sides build with Mathlib {} ({}) and its cache",
             &r[..12.min(r.len())],
+            slean_base::lean_release::TAG,
             &prepare::MATHLIB_REV[..12]
         ));
     }

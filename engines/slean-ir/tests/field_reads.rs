@@ -139,7 +139,7 @@ fn object(tag: u32, fields: u32, scalars: u32) -> Obj {
 
 #[test]
 fn reads_of_a_watched_field_are_told() {
-    abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+    abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
         .expect("load libleanshared");
     // SAFETY: the runtime is loaded; initialized once.
     unsafe { abi::lean_initialize_runtime_module() };

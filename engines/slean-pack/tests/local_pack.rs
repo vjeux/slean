@@ -52,7 +52,7 @@ fn make_module_pack(
         .write_part(
             &EmptyModule,
             Child::Obj(0),
-            "4.36.0",
+            slean_base::lean_release::VERSION,
             &githash,
             slean_olean::header::FLAG_GMP,
             2,
@@ -338,7 +338,7 @@ fn compact_package_preserves_ilean_and_lake_traces_and_serves_both() {
                 .write_part(
                     &EmptyModule,
                     Child::Obj(0),
-                    "4.36.0",
+                    slean_base::lean_release::VERSION,
                     &githash,
                     slean_olean::header::FLAG_GMP,
                     2,

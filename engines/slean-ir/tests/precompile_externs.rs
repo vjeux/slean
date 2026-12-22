@@ -12,7 +12,7 @@ use std::process::Command;
 /// declared with.
 #[test]
 fn built_modules_need_c_for_the_externs_slean_cannot_call() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-fr21-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
