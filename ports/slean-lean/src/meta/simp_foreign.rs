@@ -1196,7 +1196,7 @@ fn decode_term(
 ) -> Option<ExprId> {
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), x.clone());
     let x = p.fst().clone();
-    let id = with_locals(chk, names, &x, &mut FxHashMap::default())?;
+    let id = with_locals(chk, names, &x, &mut FxHashMap::default());
     import_mvars(chk, mctx, names, id).then_some(id)
 }
 
@@ -1208,17 +1208,17 @@ fn with_locals(
     names: &FxHashMap<NameId, ExprId>,
     x: &Expr,
     memo: &mut FxHashMap<usize, ExprId>,
-) -> Option<ExprId> {
+) -> ExprId {
     use lean_types::expr_data::ExprDataApi as _;
     use lean_types::lean::expr::{BinderInfo as LBI, ExprView as V, FVarIdApi as _};
-    let decode = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-                  x: &Expr|
-     -> Option<ExprId> { chk.ctx.dec.expr(&mut chk.st, x.as_obj()) };
+    let decode = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, x: &Expr| -> ExprId {
+        chk.ctx.dec.expr(&mut chk.st, x.as_obj())
+    };
     if names.is_empty() || !x.has_fvar() {
         return decode(chk, x);
     }
     if let Some(&id) = memo.get(&x.as_obj().addr()) {
-        return Some(id);
+        return id;
     }
     let bi = |b: &LBI| match b {
         LBI::Default => TBinderInfo::Default,
@@ -1231,12 +1231,12 @@ fn with_locals(
             let n = chk.ctx.name_id(&mut chk.st, fvar_id.name());
             match names.get(&n) {
                 Some(&v) => v,
-                None => decode(chk, x)?,
+                None => decode(chk, x),
             }
         }
         V::App { r#fn, arg } => {
-            let f = with_locals(chk, names, r#fn, memo)?;
-            let a = with_locals(chk, names, arg, memo)?;
+            let f = with_locals(chk, names, r#fn, memo);
+            let a = with_locals(chk, names, arg, memo);
             chk.st.mk_app(f, a)
         }
         V::Lam {
@@ -1246,8 +1246,8 @@ fn with_locals(
             binder_info,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let d = with_locals(chk, names, binder_type, memo)?;
-            let b = with_locals(chk, names, body, memo)?;
+            let d = with_locals(chk, names, binder_type, memo);
+            let b = with_locals(chk, names, body, memo);
             chk.st.mk_lam(n, d, b, bi(&binder_info))
         }
         V::ForallE {
@@ -1257,8 +1257,8 @@ fn with_locals(
             binder_info,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let d = with_locals(chk, names, binder_type, memo)?;
-            let b = with_locals(chk, names, body, memo)?;
+            let d = with_locals(chk, names, binder_type, memo);
+            let b = with_locals(chk, names, body, memo);
             chk.st.mk_pi(n, d, b, bi(&binder_info))
         }
         V::LetE {
@@ -1269,19 +1269,19 @@ fn with_locals(
             nondep,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, decl_name);
-            let t = with_locals(chk, names, r#type, memo)?;
-            let v = with_locals(chk, names, value, memo)?;
-            let b = with_locals(chk, names, body, memo)?;
+            let t = with_locals(chk, names, r#type, memo);
+            let v = with_locals(chk, names, value, memo);
+            let b = with_locals(chk, names, body, memo);
             chk.st.mk_let(n, t, v, b, nondep)
         }
         V::Mdata { data_0, expr } => {
             // The map as the decoder numbers it (by its object), over the term rebuilt here.
             let shell = Expr::mdata(data_0.clone(), Expr::bvar(lean_obj::Nat::small(0)));
-            let s = decode(chk, &shell)?;
+            let s = decode(chk, &shell);
             let TExprView::MData(m, _) = chk.st.expr_view(s) else {
-                return None;
+                unreachable!("annotated");
             };
-            let b = with_locals(chk, names, expr, memo)?;
+            let b = with_locals(chk, names, expr, memo);
             chk.st.mk_mdata(m, b)
         }
         V::Proj {
@@ -1290,14 +1290,14 @@ fn with_locals(
             r#struct,
         } => {
             let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let s = with_locals(chk, names, r#struct, memo)?;
-            let i = chk.ctx.dec.proj_idx(idx)?;
+            let s = with_locals(chk, names, r#struct, memo);
+            let i = chk.ctx.dec.proj_idx(idx);
             chk.st.mk_proj(n, i, s)
         }
-        _ => decode(chk, x)?,
+        _ => decode(chk, x),
     };
     memo.insert(x.as_obj().addr(), id);
-    Some(id)
+    id
 }
 
 /// A metavariable the engine made, declared to Lean before a call hands it a term naming it
@@ -1785,10 +1785,10 @@ fn import_mvar(
             use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
             let mut fvars = Vec::with_capacity(da.fvars().len());
             for fv in da.fvars().iter() {
-                fvars.push(with_locals(chk, names, fv, &mut FxHashMap::default())?);
+                fvars.push(with_locals(chk, names, fv, &mut FxHashMap::default()));
             }
             let pending = Expr::mvar(da.mvar_id_pending().clone());
-            let pending = with_locals(chk, names, &pending, &mut FxHashMap::default())?;
+            let pending = with_locals(chk, names, &pending, &mut FxHashMap::default());
             Some(slean_meta_arena::DelayedAssign { fvars, pending })
         }
     };
@@ -1814,7 +1814,7 @@ fn import_mvar(
         (lctx, scope)
     };
     let p = crate::meta::imports::instantiate_mvars_core(mctx.clone(), d.r#type().clone());
-    let ty = with_locals(chk, names, p.fst(), &mut FxHashMap::default())?;
+    let ty = with_locals(chk, names, p.fst(), &mut FxHashMap::default());
     chk.ctx.arena.add_decl(
         slean_meta_arena::MVarDecl {
             term: m,
