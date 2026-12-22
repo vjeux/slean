@@ -440,12 +440,13 @@ fn verify_ndjson_case(
     Ok(())
 }
 
-/// Resolves slean & stock toolchains for `soundness-corpus` and `soundness-fuzz`.
 /// The toolchain's directory: the one `bin/lean` is in.
 fn root_of(t: &ToolchainBins) -> Option<&Path> {
     t.lean.parent()?.parent()
 }
 
+/// Slean's and stock Lean's toolchains for the checks that compare the two (spec 004 FR71: slean is not
+/// taken for stock Lean).
 pub(crate) fn resolve_pair(
     slean_arg: Option<&Path>,
     stock_arg: Option<&Path>,
@@ -465,6 +466,9 @@ pub(crate) fn resolve_pair(
             resolve_toolchain(Some(&r.dir), r.dir.clone(), "stock")?
         }
     };
+    if !allow_other_reference && let Some(dir) = root_of(&stock) {
+        slean_test_env::refuse_slean(dir)?;
+    }
     let ver = detect_lean_version(&stock.lean)?;
     Ok((slean, stock, ver))
 }

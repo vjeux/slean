@@ -78,7 +78,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // perf.
     let lib = match args.value("lib") {
         Some(l) => PathBuf::from(l),
-        None => crate::util::reference_sysroot()?.join("lib").join("lean"),
+        None => crate::util::lean_sysroot()?.join("lib").join("lean"),
     };
     let symbols = Symbols::load(&lib, jobs)?;
     let aggs = util::par_map(&perfs, jobs, |p| read_perf(p, &symbols));
