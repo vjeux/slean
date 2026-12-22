@@ -736,12 +736,9 @@ fn a_module_written_into_a_directory_a_compaction_pruned_is_written() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// spec 015 FR4, spec 017 FR50: a module part's hash where a pack holds it (`held_part_hash`, the
-/// key slean's ahead-of-time libraries record for a module's IR) is Lake's hash of the part: the
-/// same in the module's own pack and once that pack is compacted into its package pack. The
-/// package pack's identity (`held_part_identity`, the key before) changes with the compaction, so
-/// every module of a compacted package (Mathlib's) was stale in its library and it never loaded.
-/// slean-ir's IR hash of a held module (`held_ir_hash`, its pack looked up once) is that hash.
+/// spec 015 FR18, spec 017 FR50: a module part's hash where a pack holds it (`held_part_hash`) is
+/// Lake's hash of the part: the same in the module's own pack and once that pack is compacted into
+/// its package pack, whose identity (`held_part_identity`) changes with the compaction. slean-ir's IR hash of a held module (`held_ir_hash`, its pack looked up once) is that hash.
 #[test]
 fn a_held_parts_hash_survives_compaction_into_its_package_pack() {
     let lib = tmp_dir("held-hash");

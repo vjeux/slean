@@ -966,20 +966,7 @@ unsafe fn finish(
                     });
                 }
             }
-            // The ones this process has not loaded: the packages' ahead-of-time libraries load as
-            // for an import of their modules (`externs::set_region_library_hook`).
-            let mut current = loaded_libs();
-            let missing: Vec<&std::path::Path> = table
-                .iter()
-                .filter(|(_, path, _)| !current.iter().any(|l| l.id == *path))
-                .map(|(_, path, _)| std::path::Path::new(path.as_str()))
-                .collect();
-            if !missing.is_empty()
-                && let Some(hook) = crate::externs::region_library_hook()
-            {
-                hook(&missing);
-                current = loaded_libs();
-            }
+            let current = loaded_libs();
             for (old, path, _) in &table {
                 let Some(lib) = current.iter().find(|l| l.id == *path) else {
                     return fail(format!(
@@ -1513,37 +1500,6 @@ mod tests {
         b[80..88].copy_from_slice(&(u64::MAX - 16).to_le_bytes());
         let e = refused(&b, Policy::DATA);
         assert!(e.contains("base address out of range"), "{e}");
-    }
-
-    static HOOK_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-    fn count_hook(_: &[&std::path::Path]) {
-        HOOK_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    }
-
-    /// spec 017 FR22, spec 043 FR10: a version 3 region (closures) that this user's slean did not
-    /// save is refused before its library table is read: the libraries the table names are not
-    /// asked of the region-library hook, which loads them.
-    #[test]
-    fn a_region_with_closures_is_refused_before_its_libraries_load() {
-        crate::externs::set_region_library_hook(count_hook);
-        let v3 = readable(3);
-        let data = data_section(&v3, 4).unwrap();
-        let mut b = v3[..data.end].to_vec();
-        b.extend_from_slice(&1u32.to_le_bytes());
-        b.extend_from_slice(&8u64.to_le_bytes());
-        b.extend_from_slice(&1u32.to_le_bytes());
-        let lib = b"/nonexistent/libcrafted.slean.so";
-        b.extend_from_slice(&0x1000u64.to_le_bytes());
-        b.extend_from_slice(&(lib.len() as u32).to_le_bytes());
-        b.extend_from_slice(lib);
-        let e = refused(&b, Policy::DATA);
-        assert!(e.contains(REFUSED) && e.contains("closures"), "{e}");
-        assert_eq!(
-            HOOK_CALLS.load(std::sync::atomic::Ordering::Relaxed),
-            0,
-            "the crafted region's library was asked for"
-        );
     }
 
     /// spec 017 FR22: a closure table's offset near the end of the address space is out of

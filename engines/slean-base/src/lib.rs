@@ -109,8 +109,7 @@ pub fn config_root() -> Option<PathBuf> {
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
-/// The purpose of the key that seals the shared libraries slean-ir caches (AOT libraries,
-/// plugin shims).
+/// The purpose of the key that seals the shared libraries slean-ir caches (plugin shims).
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
 /// The purpose of the key that seals the record of validated `.olean` files (slean-olean).
 pub const OLEAN_VALIDATED_KEY: &str = "slean 2026-12-14 validated olean record";

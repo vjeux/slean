@@ -442,8 +442,7 @@ fn files_with(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
 }
 
 /// Each module's trace under `dir` (a `.trace` file in a `lib/lean`, or a record a pack holds,
-/// spec 031 FR117), with its text, by path: not the native objects' (`build/slean/*.o.trace`,
-/// which the background `--aot-update` writes once the build has ended).
+/// spec 031 FR117), with its text, by path.
 fn trace_texts(dir: &Path) -> Result<std::collections::BTreeMap<PathBuf, String>, String> {
     let mut files = Vec::new();
     files_with(dir, "trace", &mut files);
@@ -6062,76 +6061,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         "each workspace elaborates its own configuration, as stock Lake (FR120)",
         own_configs.is_empty(),
         own_configs.join("\n"),
-    );
-    // 90. A package's ahead-of-time library, asked for with `SLEAN_AOT=1`, is what is built now
-    // (spec 015 FR4, FR37): a workspace requiring `dep` (a dependency is what makes `lake` link a
-    // library, which leaves the update's log) whose module holds `initialize counter : IO.Ref Nat`
-    // and a command bumping it. With the library linked (`lean build --aot`), each run counts 1
-    // then 2: a run's `[init]` values are its own. Once `dep`'s command changed and was built
-    // again, the next run prints the new message.
-    let aot_env = [native_env[0], ("SLEAN_AOT", "1")];
-    let sa = scratch.join("session-aot");
-    let _ = std::fs::remove_dir_all(&sa);
-    let mut sa_wrong = Vec::new();
-    self::write(
-        &sa.join("dep/lakefile.toml"),
-        "name = \"dep\"\ndefaultTargets = [\"Dep\"]\n[[lean_lib]]\nname = \"Dep\"\n",
-    )?;
-    self::write(&sa.join("dep/lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-    let dep_src = |version: u32| {
-        format!(
-            "import Lean\nopen Lean Elab Command\n\ninitialize counter : IO.Ref Nat ← IO.mkRef 0\n\n\
-             elab \"#bump\" : command => do\n  let v ← counter.modifyGet fun c => (c + 1, c + 1)\n  \
-             logInfo m!\"counter {{v}} version {version}\"\n"
-        )
-    };
-    self::write(&sa.join("dep/Dep.lean"), &dep_src(1))?;
-    self::write(
-        &sa.join("lakefile.toml"),
-        "name = \"w\"\ndefaultTargets = [\"M\"]\n[[require]]\nname = \"dep\"\npath = \"dep\"\n[[lean_lib]]\nname = \"M\"\n",
-    )?;
-    self::write(&sa.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-    self::write(&sa.join("M.lean"), "import Dep\n")?;
-    self::write(&sa.join("U.lean"), "import Dep\n\n#bump\n#bump\n")?;
-    let built = run_in(&sa, &lake, &["build"], &aot_env)?;
-    let updates = sa.join(".lake/build/slean/aot.log").exists();
-    let linked = run_in(&sa, &lean, &["build", "--aot"], &aot_env)?;
-    if built.code != 0 || linked.code != 0 || !updates {
-        sa_wrong.push(format!(
-            "lake build: exit {}, the library's update started: {updates}\n{}{}\nlean build --aot: \
-             exit {}\n{}{}",
-            built.code, built.out, built.err, linked.code, linked.out, linked.err
-        ));
-    } else {
-        let counts = |o: &Outcome, version: u32| {
-            o.code == 0
-                && o.out.contains(&format!("counter 1 version {version}"))
-                && o.out.contains(&format!("counter 2 version {version}"))
-                && !o.out.contains("counter 3")
-        };
-        let runs: Vec<Outcome> = (0..3)
-            .map(|_| run_in(&sa, &lake, &["env", "lean", "U.lean"], &aot_env))
-            .collect::<Result<_, _>>()?;
-        for (i, o) in runs.iter().enumerate() {
-            if !counts(o, 1) {
-                sa_wrong.push(format!("run {i}: exit {}\n{}{}", o.code, o.out, o.err));
-            }
-        }
-        self::write(&sa.join("dep/Dep.lean"), &dep_src(2))?;
-        let rebuilt = run_in(&sa, &lake, &["build"], &aot_env)?;
-        let again = run_in(&sa, &lake, &["env", "lean", "U.lean"], &aot_env)?;
-        if rebuilt.code != 0 || !counts(&again, 2) {
-            sa_wrong.push(format!(
-                "after Dep changed: build exit {}\nrun: exit {}\n{}{}",
-                rebuilt.code, again.code, again.out, again.err
-            ));
-        }
-    }
-    step(
-        90,
-        "a package's AOT library runs with each run's own `[init]` values, and as built now once a module of it is rebuilt (spec 015 FR4)",
-        sa_wrong.is_empty(),
-        sa_wrong.join("\n"),
     );
     #[cfg(target_os = "linux")]
     {

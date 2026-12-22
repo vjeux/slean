@@ -295,9 +295,6 @@ slean-ir	interp::last_session_env	C	lock	immutable	a cache whose results are the
 slean-ir	interp::library_values	V	lock	session-scoped	spec 015 FR77: the values each session's loaded libraries have, by session, forgotten when it ends
 slean-ir	interp::session_envs	C	lock	session-scoped	each session's last top-level interpreter environment (spec 044 FR27), forgotten when it ends
 slean-ir	interp::stub_envs	S	lock	session-scoped	the environments of the stub closures each session made (spec 044 FR32), by number, forgotten when it ends
-slean-ir	jit::aot	LAZY	lock	process	the ahead-of-time libraries' lazy loading, the process's (each library keyed by its own directory)
-slean-ir	jit::aot	PENDING	atomic	process	whether some ahead-of-time library is undecided, the process's machinery
-slean-ir	jit::aot	REGISTERED	atomic	process	whether some directory has an ahead-of-time library, the process's machinery
 slean-ir	jit::aot::unique_tag	N	atomic	process	a counter making tags unique
 slean-ir	jit::claimed	C	lock	process	the functions batches compile now, released when each batch is done: coordination only
 slean-ir	jit::entry_slots	S	lock	immutable	compiled code's entry slots by the address of their code, each code held: the same slot whatever ran before
@@ -611,7 +608,6 @@ slean-lake	cli::init::initialize	MAIN_FILE_NAME	static	immutable	global! reader 
 slean-lake	cli::init::initialize	MATH_BUILD_ACTION_WORKFLOW	static	immutable	global! reader of l___private_Lake_CLI_Init_0__Lake_mathBuildActionWorkflowContents: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::init::initialize	MATH_UPDATE_ACTION_WORKFLOW	static	immutable	global! reader of l___private_Lake_CLI_Init_0__Lake_mathUpdateActionWorkflowContents: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::init::initialize	OPTIONS_EMPTY	static	immutable	global! reader of l_Lean_Options_empty: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	cli::main	AOT_UPDATE	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-lake	cli::main	CACHE_PLATFORM_NONE	static	immutable	global! reader of l_Lake_CachePlatform_none: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::main	CACHE_PLATFORM_SYSTEM	static	immutable	global! reader of l_Lake_CachePlatform_system: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	cli::main	CACHE_TOOLCHAIN_NONE	static	immutable	global! reader of l_Lake_CacheToolchain_none: a builtin global its module initializer stores once, in the pristine phase
@@ -2798,10 +2794,7 @@ slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thre
 slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task this thread ran last, which decides when the session-switch hooks run (spec 044 FR3): the runtime's machinery
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before
 slean-rt-core	session	THREAD_TRACKING	thread-local	thread	a flag of this thread, set and cleared around its own work: the pristine phase's tracking of new cells
-slean-ir	abi	slean_aot_sessions	atomic	process	whether this process runs sessions, a flag set once; holds no Lean object or session state (IR, Dec 20)
-slean-ir	interp::slean_aot_session_const	READ	lock	process	spec 015 FR75: by where a package's library has a constant's name, its function id and the number its values are kept by: ids only
 slean-ir	interp::slean_ir_add_heartbeats	ADD	once	immutable	the address of lean_add_heartbeats, set once (IR, Dec 20)
-slean-ir	jit::aot	RETIRED	atomic	process	whether a loaded ahead-of-time library was retired, a flag (IR, Dec 20)
 slean-ir	jit::nat_op	OPS	once	immutable	five (FnId, NatOp) pairs, set once (IR, Dec 20)
 lean-obj	ffi	UNSET_HOOK	once	immutable	registered once at start-up, before any session, by a program that deferred some modules' initializers (spec 031 FR85): the same whatever ran before
 slean-driver	deferred_init	DEFERRED	atomic	process	a deferring process's own start-up (the watchdog, spec 031 FR124; a program, spec 035 FR33), outside any session

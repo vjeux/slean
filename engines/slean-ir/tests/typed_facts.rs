@@ -348,12 +348,12 @@ fn literal_divisors_drop_the_zero_test() {
     assert!(abi::lean_is_scalar(lie), "a scalar under a false proof");
 }
 
-/// spec 047 FR6, spec 015 FR7: an executable's object records the facts it was compiled with, its
-/// own module's declarations' included, and is not current once they change, the IR the same. An
-/// object of the packages' library is compiled without them: what loads it compares its modules' IR
-/// alone, so it would go on running code made for a bound the module no longer has.
+/// spec 047 FR6: a shim's object is compiled without the facts its declarations' types give: its name
+/// says the IR it was compiled from alone, so it would go on running code made for a bound the
+/// module no longer has. An executable's, whose trace has every part of what it imports, is compiled
+/// with them.
 #[test]
-fn an_object_is_not_current_once_the_facts_it_was_compiled_with_change() {
+fn a_shims_object_is_compiled_without_facts() {
     setup();
     let f = Name::from_dotted("Test.add");
     let with = |n: u128| {
@@ -380,27 +380,22 @@ fn an_object_is_not_current_once_the_facts_it_was_compiled_with_change() {
         meta: Default::default(),
         uses_lean: false,
     });
-    use slean_ir::jit::{aot, reads};
-    let current = |r: &reads::Reads, env: Arc<Decls>| r.hold(|n, q| reads::answer(&*env, n, q));
-    let program = aot::compile_executable_module(
-        with(256),
-        info.clone(),
-        &dir.join("p.o"),
-        aot::Order::Files,
-    )
-    .expect("compiled")
-    .reads;
-    assert!(current(&program, with(256)));
-    assert!(!current(&program, with(512)), "its own function's bound");
-    let library = |n: u128| {
-        let out = dir.join(format!("l{n}.o"));
-        let stats = aot::compile_module(with(n), info.clone(), &out).expect("compiled");
-        (stats.reads, std::fs::read(&out).unwrap())
+    use slean_ir::jit::aot;
+    let program = |n: u128| {
+        let out = dir.join(format!("p{n}.o"));
+        aot::compile_executable_module(with(n), info.clone(), &out, aot::Order::Files)
+            .expect("compiled");
+        std::fs::read(&out).unwrap()
     };
-    let (reads, code) = library(256);
-    assert!(current(&reads, with(512)));
+    let shim = |n: u128| {
+        let out = dir.join(format!("l{n}"));
+        let (objs, _) =
+            aot::compile_modules(with(n), std::slice::from_ref(&info), &out, 1).expect("compiled");
+        std::fs::read(&objs[0]).unwrap()
+    };
+    assert!(program(256) != program(1 << 100), "made for the bound");
     assert!(
-        code == library(1 << 100).1,
+        shim(256) == shim(1 << 100),
         "the same code whatever the bound"
     );
     let _ = std::fs::remove_dir_all(&dir);

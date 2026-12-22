@@ -54,10 +54,6 @@ pub const USER_VARS: &[Entry] = &[
         "`0`: interpreted code is never compiled to native code just in time.",
     ),
     e(
-        "SLEAN_AOT",
-        "`1`: Lake compiles a workspace's packages ahead of time, in the background, and the Lean code that runs there uses that library; unset, neither (spec 015 FR4).",
-    ),
-    e(
         "SLEAN_REPL_SERVER",
         "A socket: `slean repl` sends its session to the shared REPL server there.",
     ),
@@ -108,10 +104,6 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_PRINT_PREFIX_PROBE",
         "Set in the `lean --print-prefix` slean-ir runs to find the toolchain, which then runs none in turn.",
-    ),
-    e(
-        "SLEAN_INTERNAL_IR_COMMIT",
-        "slean-ir's source hash, which its build script gives the compiler (AOT libraries record it).",
     ),
     e(
         "SLEAN_INTERNAL_LLVM_NATIVES_CHILD",
@@ -192,10 +184,6 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "library",
         "The precompiled libraries a run loads in memory (spec 015 FR77): how many modules were opened, and each list of them as its plugins' initializers ran, with their times.",
-    ),
-    e(
-        "aot",
-        "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
     ),
     e(
         "lake-plan",
@@ -871,6 +859,7 @@ pub const RETIRED: &[&str] = &[
     "SLEAN_PAR_KERNEL",
     "SLEAN_PAR_KERNEL_LOG",
     "SLEAN_SPEC_FREEZE",
+    "SLEAN_AOT",
     "SLEAN_AOT_CHARGE",
     "SLEAN_AOT_LOG",
     "SLEAN_AOT_VERBOSE",

@@ -95,7 +95,6 @@ pub fn read_package_held(
     }
     let dir = search_dir(m, olean.as_str())?;
     let parts = crate::env::pack_read::read_package(Path::new(dir), m, ir, limit)?;
-    slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()), ir);
     Some(parts)
 }
 
@@ -147,7 +146,6 @@ pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result
         return None;
     }
     note_held(&own);
-    slean_olean_abi::externs::note_olean_read(&olean, ir);
     Some(crate::env::pack_read::read_parts(&own, ir, limit))
 }
 
@@ -177,13 +175,6 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
     p.as_str()
         .ends_with(".slean")
         .then(|| PathBuf::from(p.as_str()))
-}
-
-/// spec 015 FR4: notes that the import read module `m` from `first`, the first file its setup names.
-pub fn note_artifact(m: &Name, first: Option<&FilePath>) {
-    if let (Some(m), Some(f)) = (dotted(m), first) {
-        slean_olean_abi::externs::note_artifact_read(Path::new(f.to_string().as_str()), &m);
-    }
 }
 
 /// spec 017 FR44: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)

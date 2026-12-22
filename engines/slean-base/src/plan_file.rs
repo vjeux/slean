@@ -36,8 +36,6 @@ pub struct Plan {
     pub code: i32,
     /// Whether its standard output (bit 0) and standard error (bit 1) were terminals.
     pub ttys: u8,
-    /// The workspace directory it started the ahead-of-time library update for (spec 015 FR37).
-    pub aot: Option<Vec<u8>>,
     /// When (Unix seconds) an answer it observed stops holding: the plan is not taken after.
     pub expires: Option<u64>,
     /// Environment variables, by name: their values, `None` when unset.
@@ -52,7 +50,7 @@ pub struct Plan {
     pub realpaths: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     /// What it printed, in order: standard output (1) or error (2), and the bytes.
     pub output: Vec<(u8, Vec<u8>)>,
-    /// Whether the run can be replayed (its output, exit code and ahead-of-time update): it
+    /// Whether the run can be replayed (its output and exit code): it
     /// changed nothing and built nothing (spec 031 FR106).
     pub replay: bool,
     /// The root package's module sources a later build may find changed and still reuse the
@@ -114,7 +112,7 @@ pub fn racy(s: &Stamp, start: (i64, u32)) -> bool {
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
 /// every `lake build`): a plan whose bytes do not match is not read.
@@ -250,7 +248,6 @@ impl Writer {
         self.u32(p.start.1);
         self.u32(p.code as u32);
         self.u8(p.ttys);
-        self.opt_bytes(p.aot.as_deref());
         match p.expires {
             Some(at) => {
                 self.u8(1);
@@ -382,7 +379,6 @@ impl<'a> Reader<'a> {
         p.start = (self.i64()?, self.u32()?);
         p.code = self.u32()? as i32;
         p.ttys = self.u8()?;
-        p.aot = self.opt_bytes()?;
         p.expires = match self.u8()? {
             0 => None,
             1 => Some(self.u64()?),
@@ -478,7 +474,6 @@ mod tests {
             start: (1_800_000_000, 123),
             code: 0,
             ttys: 1,
-            aot: Some(b"/ws".to_vec()),
             expires: Some(1_800_003_600),
             env: vec![
                 (b"LEAN_PATH".to_vec(), None),

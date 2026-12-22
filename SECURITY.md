@@ -33,7 +33,7 @@ Files slean loads from disk are data, never code ([spec 003](specs/003-memory-sa
   [CDN](https://github.com/vjeux/slean-cdn) serves) hold no pointers, and are validated when opened
   ([spec 017](specs/017-storage-and-format/spec.md)).
 - **Authenticated caches.** The caches slean writes and reads back (the record of validated
-  files, the libraries its own ahead-of-time compiler built, `--incr-save` snapshots) are authenticated with a
+  files, the shared libraries its own compiler built, `--incr-save` snapshots) are authenticated with a
   keyed MAC under a per-user key kept outside the cache directories (mode 0600): write access to a
   cache directory is not enough to make slean trust a file, and a library without a valid seal is
   never loaded ([spec 011](specs/011-env-loader/spec.md) FR11, spec 003 FR14).

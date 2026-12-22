@@ -22,7 +22,7 @@ pub mod jobs;
 pub mod obs;
 mod record;
 
-pub use record::{saw_aot_update, saw_job, unobserved, unrecordable};
+pub use record::{saw_job, unrecordable};
 pub use slean_base::observe::Stamp;
 pub(crate) use slean_base::plan_file::{FileObs, Plan};
 
@@ -134,7 +134,7 @@ pub fn try_replay(args: &[CString]) -> Option<i32> {
     }
 }
 
-/// Prints what the plan's run printed and starts the ahead-of-time update it started.
+/// Prints what the plan's run printed.
 fn replay(plan: &Plan) {
     use std::io::Write;
     let (mut out, mut err) = (std::io::stdout().lock(), std::io::stderr().lock());
@@ -146,10 +146,6 @@ fn replay(plan: &Plan) {
             let _ = err.write_all(bytes);
             let _ = err.flush();
         }
-    }
-    drop((out, err));
-    if let Some(dir) = &plan.aot {
-        crate::cli::main::aot_update(Path::new(&*String::from_utf8_lossy(dir)));
     }
 }
 

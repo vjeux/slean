@@ -76,10 +76,10 @@ fn an_extern_naming_a_c_library_function_is_refused() {
 }
 
 /// spec 003 FR14 (gap 6): a declaration whose `@[export]` name a function of the C library has
-/// (`getpid`; `system` or `execve` would do the same) is compiled ahead of time under its own
-/// symbol. Exported names stay preemptible in object code (spec 015 FR13), so under the export
-/// name, the dynamic loader bound the library's own calls to the C library's function, which
-/// comes first in the process's scope: `main` printed this process's pid instead of 7.
+/// (`getpid`; `system` or `execve` would do the same) is compiled to an object under its own
+/// symbol. Under the export name, the dynamic loader bound the library's own calls to the C
+/// library's function, which comes first in the process's scope: `main` printed this process's pid
+/// instead of 7.
 #[test]
 fn an_export_named_like_a_c_library_function_is_not_bound_to_it() {
     let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");

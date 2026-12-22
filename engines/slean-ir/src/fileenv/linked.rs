@@ -251,13 +251,12 @@ impl FileEnv {
                     .ok_or_else(|| e(format!("not in {}", m.file.display())))?;
                 (Src::Pack(src.clone(), row), Olean::Pack(src, row))
             } else if let Some(ir) = &m.ir {
-                let img = open_ir_shared(ir, &mut env.files).map_err(e)?;
+                let img = open_ir_shared(ir).map_err(e)?;
                 (Src::Image(img), Olean::Path(m.file.clone()))
             } else {
                 let file = &m.file;
                 let open = || Image::open_chain(&[file]).map_err(err(file));
-                let img =
-                    shared_image(std::slice::from_ref(file), &mut env.files, open).map_err(e)?;
+                let img = shared_image(std::slice::from_ref(file), open).map_err(e)?;
                 (Src::Image(img), Olean::Path(file.clone()))
             };
             linked.places.insert(m.name.clone(), env.mods.len());

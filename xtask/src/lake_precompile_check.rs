@@ -501,7 +501,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let o = run_in(&lakeown, &reference, &["build", target], &[])?;
         first.push((o.code, messages(&o.out, &lakeown)));
     }
-    let mut slean = || {
+    let slean = || {
         let (mut ran, mut rebuilt) = (Vec::new(), Vec::new());
         for target in TARGETS {
             let o = run_in(

@@ -1788,8 +1788,6 @@ pub unsafe extern "C-unwind" fn slean_library_has(library: u32, module: Obj) -> 
 /// Called by Lean's compiled code with a valid borrowed string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
-    // Imports are read: load the ahead-of-time libraries of the imported modules, if current.
-    slean_ir::jit::aot::ensure_loaded();
     init();
     let sym = sym as RawLean;
     // SAFETY: a valid borrowed string (Lean's C++ entry point's signature).
@@ -1808,7 +1806,7 @@ pub unsafe extern "C-unwind" fn lean_run_mod_init_core(sym: Obj) -> Obj {
 /// The addresses of the C entry points, for binaries that link Lean's C code statically: a
 /// reference from code the binary uses makes the linker keep them (they replace the C++
 /// definitions, which the link renames out of the way).
-pub fn entry_points() -> [*const (); 13] {
+pub fn entry_points() -> [*const (); 10] {
     [
         lean_eval_const as *const (),
         lean_eval_main as *const (),
@@ -1817,13 +1815,10 @@ pub fn entry_points() -> [*const (); 13] {
         slean_library_load as *const (),
         slean_library_init as *const (),
         slean_library_has as *const (),
-        // Called by object code (`--aot` libraries) only.
+        // Called by object code only.
         slean_ir::interp::slean_ir_throw as *const (),
-        slean_ir::jit::aot::slean_aot_resolve as *const (),
         slean_ir::interp::slean_ir_rt_stack_escape as *const (),
         slean_ir::interp::slean_ir_add_heartbeats as *const (),
-        slean_ir::interp::slean_aot_session_const as *const (),
-        &raw const slean_ir::abi::slean_aot_sessions as *const (),
     ]
 }
 

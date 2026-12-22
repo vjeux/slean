@@ -4,7 +4,6 @@
 //! compiled helpers Lean's compiler splits them into.
 
 use crate::data::vocab::declaration::to_constant_val;
-use crate::env::native_slean::note_artifact;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -1270,8 +1269,6 @@ impl Core<'_> {
             .as_ref()
             .and_then(|a| crate::env::native_slean::setup_slean(art(a, 0, 0).as_ref()));
         let noted = slean.is_none();
-        arts.iter()
-            .for_each(|a| note_artifact(i.module(), art(a, 0, 0).as_ref()));
         // spec 017 FR65: the parts `getData` reads: the exported part, the server's in the server, and
         // the private part only for an import of it `all` (or at the importer's private level).
         let reads = |n: usize| {
@@ -1392,7 +1389,6 @@ impl Core<'_> {
         if ir.as_ref().is_some_and(|ir| ir.is_empty()) {
             return Ok(LArray::new());
         }
-        note_artifact(i.module(), ir.as_ref().and_then(|ir| ir.get(0)));
         match ir {
             // spec 017 FR44, FR45: the IR in the `.slean` its list names; `leanir`'s own files for a
             // module compiled later (`compiler.postponeCompile`), whatever holds its data.
