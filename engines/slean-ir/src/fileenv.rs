@@ -5,6 +5,8 @@
 //! provides the `[builtin_init]` and `[export]` attributes the interpreter consults, read once a
 //! declaration of the module is asked about.
 
+mod initializers;
+
 use crate::code::FxSet;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::path::{Path, PathBuf};
@@ -96,6 +98,71 @@ enum Olean {
     Open(Image),
     /// Module `row` of a pack: its first data part (spec 017 FR54).
     Pack(Arc<PackSrc>, u32),
+}
+
+impl Olean {
+    /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
+    /// last, which holds what a module of the module system does not export too. `None` without an
+    /// `.olean`.
+    fn with<T>(
+        &self,
+        m: &Name,
+        whole: bool,
+        k: impl FnOnce(&Md<'_>) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        let opened;
+        let o = match self {
+            Olean::Missing => return Ok(None),
+            Olean::Open(img) => img,
+            Olean::Path(p) => {
+                opened = if whole {
+                    Image::open_module(p)
+                } else {
+                    Image::open_chain(&[p])
+                }
+                .map_err(err(p))?;
+                &opened
+            }
+            Olean::Pack(src, row) => {
+                let part = if whole {
+                    src.whole_part(*row)
+                } else {
+                    src.olean_part(*row)
+                }
+                .ok_or_else(|| format!("{m}: no data part"))?;
+                let (tt, values) = src.views()?;
+                let md = Md::Pack(
+                    PackObj {
+                        src,
+                        tt: &tt,
+                        values: &values,
+                        r: Ref::Value(part.entries),
+                    },
+                    part,
+                );
+                return k(&md).map(Some);
+            }
+        };
+        let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
+        k(&Md::File(o, &omd)).map(Some)
+    }
+
+    /// Where the module's declarations start in its source (`Lean.declRangeExt`). An error when some were
+    /// compiled after the module (`compiler.postponeCompile`): each after what it calls, wherever that
+    /// starts.
+    fn starts(&self, m: &Name) -> Result<Places, String> {
+        let mut dec = Decoder::new();
+        let read = self.with(m, true, |md| {
+            let later = md.entries("Lean.Compiler.LCNF.postponedCompileDeclsExt")?;
+            if !later.is_empty() {
+                return Err("its declarations were compiled in another order".to_string());
+            }
+            let entries = md.entries("Lean.declRangeExt")?.into_iter();
+            let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
+            entries.map(|at| md.obj(at, &mut place)?).collect()
+        })?;
+        Ok(read.unwrap_or_default())
+    }
 }
 
 /// Where a module's objects are: its files' image, or a pack's rows (module `row` of it: spec
@@ -412,67 +479,13 @@ impl Module {
         Ok(attrs)
     }
 
-    /// `k` of the module data of the module's `.olean`: of its first part, or with `whole` of its
-    /// last, which holds what a module of the module system does not export too. `None` without an
-    /// `.olean`.
+    /// [`Olean::with`] of its `.olean`.
     fn with_olean<T>(
         &self,
         whole: bool,
         k: impl FnOnce(&Md<'_>) -> Result<T, String>,
     ) -> Result<Option<T>, String> {
-        let opened;
-        let o = match &self.olean {
-            Olean::Missing => return Ok(None),
-            Olean::Open(img) => img,
-            Olean::Path(p) => {
-                opened = if whole {
-                    Image::open_module(p)
-                } else {
-                    Image::open_chain(&[p])
-                }
-                .map_err(err(p))?;
-                &opened
-            }
-            Olean::Pack(src, row) => {
-                let part = if whole {
-                    src.whole_part(*row)
-                } else {
-                    src.olean_part(*row)
-                }
-                .ok_or_else(|| format!("{}: no data part", self.name))?;
-                let (tt, values) = src.views()?;
-                let md = Md::Pack(
-                    PackObj {
-                        src,
-                        tt: &tt,
-                        values: &values,
-                        r: Ref::Value(part.entries),
-                    },
-                    part,
-                );
-                return k(&md).map(Some);
-            }
-        };
-        let m = &self.name;
-        let omd = ModuleData::read(o, o.root()).map_err(|e| format!("{m}: {e}"))?;
-        k(&Md::File(o, &omd)).map(Some)
-    }
-
-    /// Where the module's declarations start in its source (`Lean.declRangeExt`). An error when some were
-    /// compiled after the module (`compiler.postponeCompile`): each after what it calls, wherever that
-    /// starts.
-    fn starts(&self) -> Result<Places, String> {
-        let mut dec = Decoder::new();
-        let read = self.with_olean(true, |md| {
-            let later = md.entries("Lean.Compiler.LCNF.postponedCompileDeclsExt")?;
-            if !later.is_empty() {
-                return Err("its declarations were compiled in another order".to_string());
-            }
-            let entries = md.entries("Lean.declRangeExt")?.into_iter();
-            let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
-            entries.map(|at| md.obj(at, &mut place)?).collect()
-        })?;
-        Ok(read.unwrap_or_default())
+        self.olean.with(&self.name, whole, k)
     }
 
     /// The attributes in the module data `md` (its `.olean`'s).
@@ -1287,7 +1300,7 @@ impl crate::jit::JitEnv for FileEnv {
 
     fn places(&self, m: &Name) -> Result<Places, String> {
         let module = self.mods.iter().find(|x| x.name == *m);
-        module.map_or_else(|| Ok(Places::default()), Module::starts)
+        module.map_or_else(|| Ok(Places::default()), |x| x.olean.starts(m))
     }
 }
 
