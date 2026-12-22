@@ -159,8 +159,13 @@ impl Ilp<'_> {
     }
 }
 
-/// The hook's Rust side: `e.instantiateLevelParams ps us` (the lists non-empty).
+/// The hook's Rust side: `e.instantiateLevelParams ps us`, which is `e` itself when either list is
+/// empty: the walk simplifies the levels it meets (`max 1 (u+1)`), also where it replaces nothing
+/// (spec 023 FR99).
 pub fn instantiate(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
+    if ps.is_nil() || us.is_nil() {
+        return e.clone();
+    }
     thread_local! {
         /// One cache per thread, reused by every call (cleared after each); a nested call on the
         /// same thread finds it taken and uses its own.
@@ -193,12 +198,9 @@ pub mod exports {
     use super::*;
     use lean_obj::LArray;
 
-    /// `e.instantiateLevelParams ps us`: `e` itself when either list is empty.
+    /// `e.instantiateLevelParams ps us`.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParams", boxed)]
     pub fn instantiate_level_params(e: &Expr, ps: List<Name>, us: List<Level>) -> Expr {
-        if ps.iter().next().is_none() || us.iter().next().is_none() {
-            return e.clone();
-        }
         instantiate(e, ps, us)
     }
 
@@ -206,18 +208,12 @@ pub mod exports {
     /// nodes, which changes no result.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsNoCache")]
     pub fn instantiate_level_params_no_cache(e: Expr, ps: List<Name>, us: List<Level>) -> Expr {
-        if ps.iter().next().is_none() || us.iter().next().is_none() {
-            return e;
-        }
         instantiate(&e, ps, us)
     }
 
     /// `e.instantiateLevelParamsArray ps us`.
     #[lean_obj::lean_export("Lean.Expr.instantiateLevelParamsArray", boxed)]
     pub fn instantiate_level_params_array(e: &Expr, ps: LArray<Name>, us: LArray<Level>) -> Expr {
-        if ps.is_empty() || us.is_empty() {
-            return e.clone();
-        }
         let ps = List::from_vec(ps.iter().cloned().collect());
         let us = List::from_vec(us.iter().cloned().collect());
         instantiate(e, ps, us)

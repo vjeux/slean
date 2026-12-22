@@ -1004,31 +1004,6 @@ fn rw_homo_step(
     mul_large_coeff_simproc(d, e.clone())
 }
 
-/// Returns `true` iff `thms` (both primary and fallback discrimination trees) has zero matching
-/// theorems for `e`.
-#[inline]
-fn thms_has_no_match(
-    thms: &lean_types::lean::meta::sym::simp::theorems::Theorems,
-    mctx: &lean_types::lean::metavar_context::MetavarContext,
-    e: &Expr,
-) -> bool {
-    use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
-    use lean_types::lean::meta::sym::simp::theorems::TheoremsApi as _;
-    use slean_rt::containers::PersistentHashMapExt as _;
-    if !thms.thms().root().is_empty()
-        && !crate::sym::simp::theorems::theorems_get_match_with_extra(thms, mctx, e).is_empty()
-    {
-        return false;
-    }
-    if !thms.fallback().root().is_empty()
-        && !crate::sym::simp::theorems::theorems_get_fallback_match_with_extra(thms, mctx, e)
-            .is_empty()
-    {
-        return false;
-    }
-    true
-}
-
 /// `mkRewriter`'s `_lam_0`: `evalGround { bitVecOfNat := false } <|> thms.rewrite <|>
 /// andMaskSimproc <|> mulLargeCoeffSimproc` (`<|>` right-associative); an `rfl` result becomes
 /// `.rfl` marked done when `e` is already in the E-graph.
@@ -1087,27 +1062,11 @@ fn mk_rewriter(g: &mut GoalM<'_>) -> Res<Obj> {
 /// `Sym.simp` over the rewriter (the extension's persistent cache carried across runs);
 /// `(e', h)` when a rule applied.
 pub fn apply_homo_q(g: &mut GoalM<'_>, e: Expr) -> Res<lean_types::Option<Prod<Expr, Expr>>> {
-    use crate::meta::basic::MetaOps as _;
     use lean_types::lean::meta::sym::simp::simp_m::{
         Config, ConfigApi as _, Methods, MethodsApi as _, ResultView, State as SState,
         StateApi as _,
     };
     use slean_rt::containers::PersistentHashMapExt as _;
-    // Fast path for already-internalized terms: when `e` is in `enode_map` and neither
-    // `evalGround` (which covers `andMaskSimproc`/`mulLargeCoeffSimproc` heads too) nor any
-    // `[grind hom]` theorem matches `e`, `pre(e)` is guaranteed to return `.rfl (done := true)`
-    // immediately without recursing into subterms. Skip allocating `Methods`, `Closure`, and
-    // `Simp.State` altogether.
-    let goal = crate::grind::handles::get_goal(g);
-    let in_egraph = crate::grind::egraph_store::goal_contains_expr(&goal, &e).unwrap_or(false);
-    if in_egraph && !crate::sym::simp::eval_ground::is_eval_ground_candidate(&e) {
-        let thms = get_thms(g)?;
-        let mctx = crate::grind::handles::meta(g).mctx();
-        if thms_has_no_match(&thms, &mctx, &e) {
-            return Ok(lean_types::Option::none());
-        }
-    }
-    drop(goal);
     let rw = mk_rewriter(g)?;
     let methods = Methods::mk(rw.clone(), rw);
     let persistent_cache = get_state(g)?.cache().clone();
