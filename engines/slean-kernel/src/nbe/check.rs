@@ -238,6 +238,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let saved = std::mem::replace(&mut self.eager, true);
                 let r = self.def_eq(at, d);
                 self.eager = saved;
+                // The pairs it found equal answer comparisons that failed before.
+                self.turn += 1;
                 if !r? {
                     return reject("application type mismatch");
                 }

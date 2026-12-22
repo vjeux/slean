@@ -14,19 +14,28 @@ use crate::error::R;
 
 use crate::limits::{nat_bytes, nat_max_size};
 
+/// What a K-like recursor makes of its major premise ([`Vk::ctor_when_k`]).
+enum KMajor {
+    /// The type's constructor without fields.
+    Ctor(V),
+    /// The major premise's type was not found equal to that constructor's.
+    Unequal,
+    /// The major premise's type is not the recursor's.
+    Other,
+}
+
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// Lean's `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
     /// structure of a projection is brought to `whnf`.
     #[inline(always)]
-    #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn whnf_core(&mut self, v: V) -> R<V> {
         if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
         let m = self.memo(v).whnf_core;
-        if !m.is_none() {
+        if m.is_value() {
             return Ok(m);
         }
         self.whnf_core_fill(v)
@@ -38,8 +47,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn whnf_core_fill(&mut self, v: V) -> R<V> {
         self.guard()?;
         let r = self.whnf_core_miss(v, false)?;
-        self.memo_mut(v).whnf_core = r;
+        if !std::mem::take(&mut self.k_refused) {
+            self.set_whnf_core(v, r);
+        }
         Ok(r)
+    }
+
+    /// Records `r`, the full `whnf_core` of `v`. A comparison that met `v` stopped at a projection
+    /// ([`CHEAP`]) would now meet `r`: what it found is asked again ([`Vk::turn`]).
+    fn set_whnf_core(&mut self, v: V, r: V) {
+        let m = self.memo_mut(v);
+        let met = m.whnf_core == CHEAP;
+        m.whnf_core = r;
+        if met && r != v {
+            self.turn += 1;
+        }
     }
 
     /// Lean's `whnf_core` with `cheap_proj` (spec 014 FR37), as definitional equality reduces a side:
@@ -47,17 +69,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `a.i =?= b.i` compares `a` with `b` before it unfolds either. (A recursor's major premise is
     /// brought to `whnf`: Lean's `cheap_rec` is never set.)
     ///
-    /// It is a function of the value alone: [`Memo::whnf_core`](super::value::Memo), whose
-    /// structures were unfolded, answers only for a value it left as it was. (Lean's own cache of
-    /// full results answers here too, but it lives for one declaration, and a session's memos for
-    /// many: read here, they would make a verdict depend on the declarations checked before.)
+    /// A value the declaration has reduced in full is its full form here too (spec 014 FR85): Lean's
+    /// one cache of `whnf_core`, which full reductions fill, answers in both modes.
     #[inline(always)]
     pub(super) fn whnf_core_cheap(&mut self, v: V) -> R<V> {
-        if !self.may_reduce_at_head(v) || self.memo(v).whnf_core == v {
+        if !self.may_reduce_at_head(v) {
             return Ok(v);
         }
-        if let Some(&(r, left)) = self.cheap_core.get(&v.0) {
-            self.cheap_left |= left;
+        let m = self.memo(v).whnf_core;
+        if m.is_value() {
+            return Ok(m);
+        }
+        if m == CHEAP
+            && let Some(&(r, turn)) = self.cheap_core.get(&v.0)
+            && turn == self.turn
+        {
+            self.cheap_left = true;
             return Ok(r);
         }
         self.whnf_core_cheap_miss(v)
@@ -71,12 +98,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         let left = self.cheap_left;
         self.cheap_left = outer || left;
         let r = r?;
+        if std::mem::take(&mut self.k_refused) {
+            return Ok(r);
+        }
         if !left {
             // No projection stopped it: the full result.
-            self.memo_mut(v).whnf_core = r;
-        }
-        if left || r != v {
-            self.cheap_core.insert(v.0, (r, left));
+            self.set_whnf_core(v, r);
+        } else if !self.memo(v).whnf_core.is_value() {
+            self.memo_mut(v).whnf_core = CHEAP;
+            self.cheap_core.insert(v.0, (r, self.turn));
             self.log(super::region::Undo::CheapCore(v.0));
         }
         Ok(r)
@@ -99,7 +129,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     fn whnf_core_miss(&mut self, v: V, cheap: bool) -> R<V> {
         self.tick()?;
-        let (h, _) = self.head(v);
+        let (h, k) = self.head(v);
         let hn = self.node(h);
         match hn.tag {
             // spec 014 DEC-21: a lazy value's redexes, reduced here only: beta for a closure at
@@ -109,10 +139,19 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let r = self.apply(h, &args)?;
                 self.whnf_core_again(r, cheap)
             }
-            Tag::Let => {
-                let b = self.zeta(h)?;
+            // An application's head is reduced by itself, as in Lean, whose cache keeps its full
+            // form for every application of it.
+            Tag::Let | Tag::FVar | Tag::Proj if k > 0 => {
+                let f = self.whnf_core_again(h, cheap)?;
+                if f == h {
+                    return Ok(v);
+                }
                 let args = self.args(v);
-                let r = self.apply(b, &args)?;
+                let r = self.apply(f, &args)?;
+                self.whnf_core_again(r, cheap)
+            }
+            Tag::Let => {
+                let r = self.zeta(h)?;
                 self.whnf_core_again(r, cheap)
             }
             Tag::FVar => {
@@ -120,9 +159,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 if val.is_none() {
                     return Ok(v);
                 }
-                let args = self.args(v);
-                let r = self.apply(val, &args)?;
-                self.whnf_core_again(r, cheap)
+                self.whnf_core_again(val, cheap)
             }
             // Lean's `reduce_proj`.
             Tag::Proj => {
@@ -136,9 +173,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     self.cheap_left |= cheap;
                     return Ok(v);
                 };
-                let args = self.args(v);
-                let r = self.apply(f, &args)?;
-                self.whnf_core_again(r, cheap)
+                self.whnf_core_again(f, cheap)
             }
             Tag::Const => {
                 // Only a recursor or the quotient package's eliminators reduce at the head
@@ -559,8 +594,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         let args = self.args(v);
         let mut major = args[major_idx];
+        // Whether the major premise's type was found not to be the constructor's.
+        let mut refused = false;
         if r.k {
-            major = self.ctor_when_k(r, major)?;
+            match self.ctor_when_k(r, major)? {
+                KMajor::Ctor(c) => major = c,
+                KMajor::Unequal => refused = true,
+                KMajor::Other => {}
+            }
         }
         // Stock Lean v4.36.0's single `inductive_reduce_rec` order (`src/kernel/inductive.h`) for
         // both checks and queries: reduce the major premise to WHNF first, then structure-eta for
@@ -601,12 +642,14 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Some(Some(_)) => (self.names.nat_succ, 1),
             None => {
                 let Some((ctor, _, k)) = self.const_head(major) else {
+                    self.k_refused = refused;
                     return Ok(None);
                 };
                 (ctor, k)
             }
         };
         let Some(ri) = self.rule_index(r, ctor) else {
+            self.k_refused = refused;
             return Ok(None);
         };
         let rule = &r.rules[ri];
@@ -656,33 +699,33 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary
     /// constructor when its type agrees.
     #[allow(clippy::indexing_slicing)] // `targs.len() >= num_params`, checked above
-    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<V> {
+    fn ctor_when_k(&mut self, r: &RecursorVal, e: V) -> R<KMajor> {
         let t = self.type_of(e)?;
         let app_type = self.whnf(t)?;
         let Some((i, ls, _)) = self.const_head(app_type) else {
-            return Ok(e);
+            return Ok(KMajor::Other);
         };
         if Some(i) != self.major_induct(r) {
-            return Ok(e);
+            return Ok(KMajor::Other);
         }
         let ctor = match self.decl(i) {
             Some(ConstantInfo::Induct(iv)) => match iv.ctors.first() {
                 Some(&c) => c,
-                None => return Ok(e),
+                None => return Ok(KMajor::Other),
             },
-            _ => return Ok(e),
+            _ => return Ok(KMajor::Other),
         };
         let targs = self.args(app_type);
         if targs.len() < r.num_params as usize {
-            return Ok(e);
+            return Ok(KMajor::Other);
         }
         let c = self.mk_const(ctor, ls);
         let new_ctor = self.mk_apps(c, &targs[..r.num_params as usize]);
         let new_type = self.type_of(new_ctor)?;
         if !self.def_eq(app_type, new_type)? {
-            return Ok(e);
+            return Ok(KMajor::Unequal);
         }
-        Ok(new_ctor)
+        Ok(KMajor::Ctor(new_ctor))
     }
 
     /// Lean's `is_non_rec_structure`... as `is_structure_like` with no recursion.

@@ -66,6 +66,13 @@ impl ReadBack {
             binders: Default::default(),
         }
     }
+
+    /// Forgets what it read back, at a new session: the terms go by the ids of its values.
+    pub(super) fn forget(&mut self) {
+        self.done.clear();
+        self.lets.clear();
+        self.binders.clear();
+    }
 }
 
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>

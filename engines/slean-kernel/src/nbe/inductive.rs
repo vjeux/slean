@@ -513,27 +513,32 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
         // In the local context of the parameters, as Lean's kernel checks them (spec 014 FR31:
         // its exception's), then in an empty one.
         tc.set_ambient(&res.params);
-        for &(_, nested) in &res.aux2nested {
-            tc.check(nested, &d.lparams)?;
-        }
+        tc.with_one_checker(|tc| {
+            for &(_, nested) in &res.aux2nested {
+                tc.check(nested, &d.lparams)?;
+            }
+            Ok(())
+        })?;
         tc.set_ambient(&[]);
-        for t in &d.types {
-            for c in &t.ctors {
-                let ty = tc.get_const(c.name)?.cval().ty;
-                tc.check(ty, &d.lparams)?;
+        tc.with_one_checker(|tc| {
+            for t in &d.types {
+                for c in &t.ctors {
+                    let ty = tc.get_const(c.name)?.cval().ty;
+                    tc.check(ty, &d.lparams)?;
+                }
             }
-        }
-        for &rn in &new_rec_names {
-            let info = tc.get_const(rn)?;
-            let ConstantInfo::Rec(rv) = &*info else {
-                return reject("recursor expected");
-            };
-            tc.check(rv.cval.ty, &rv.cval.level_params)?;
-            for rule in &rv.rules {
-                tc.check(rule.rhs, &rv.cval.level_params)?;
+            for &rn in &new_rec_names {
+                let info = tc.get_const(rn)?;
+                let ConstantInfo::Rec(rv) = &*info else {
+                    return reject("recursor expected");
+                };
+                tc.check(rv.cval.ty, &rv.cval.level_params)?;
+                for rule in &rv.rules {
+                    tc.check(rule.rhs, &rv.cval.level_params)?;
+                }
             }
-        }
-        Ok(())
+            Ok(())
+        })
     })();
     tc.set_safety(saved_safety);
     r?;
