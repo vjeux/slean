@@ -364,9 +364,11 @@ pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc.set_ambient(&[]);
     for t in &d.types {
         check_no_mvar_no_fvar(tc, t.name, t.ty)?;
+        super::rules::check_block_type(tc, t.ty)?;
         check_no_nested_aux(tc, t.name, t.ty)?;
         for c in &t.ctors {
             check_no_mvar_no_fvar(tc, c.name, c.ty)?;
+            super::rules::check_block_type(tc, c.ty)?;
             check_no_nested_aux(tc, c.name, c.ty)?;
         }
     }
