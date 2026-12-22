@@ -1,12 +1,8 @@
-//! slean-rt-std's `Nat` and `Int` functions against their recorded results
-//! (tests/golden/nats.txt), on boxed and big numbers around every boundary: 0, 1, the largest
-//! boxed number, one limb, two limbs and many. Each result shows whether it is boxed, and `mod`
-//! whether it returns its argument itself. The results were recorded when these functions matched
-//! slean-rt's C entries, the code they replaced (nat_parity.rs held that comparison).
-//! `SLEAN_BLESS=1` rewrites the file from the current functions.
+//! slean-rt's `Nat` and `Int` functions against stock Lean's (tests/stock/nats.lean, which prints the
+//! same lines), on boxed and big numbers around every boundary: 0, 1, the largest boxed number, one
+//! limb, two limbs and many. Each result shows whether it is boxed.
 
 // This crate's C entries, which the core's inline arithmetic calls.
-use lean_obj::ffi::as_raw;
 use lean_obj::{Int, Nat};
 use slean_rt::nat as n;
 use std::fmt::Write;
@@ -102,11 +98,10 @@ fn render() -> String {
         let big = a.limbs().is_some();
         let _ = writeln!(
             out,
-            "{}: succ {} log2 {} size {}",
+            "{}: succ {} log2 {}",
             sn(a),
             if big { sn(&n::big_succ(a)) } else { "-".into() },
-            sn(&n::log2(a)),
-            n::size_in_bytes(a)
+            sn(&n::log2(a))
         );
         if big {
             let _ = writeln!(
@@ -145,8 +140,9 @@ fn render() -> String {
             }
             if big {
                 let r = n::big_mod(a, b);
-                let _ = write!(line, " mod {} same {}", sn(&r), as_raw(&r) == as_raw(a));
-                if b.to_small() != Some(0) {
+                let _ = write!(line, " mod {}", sn(&r));
+                // (of a multiple: anything else is no use of it)
+                if b.to_small() != Some(0) && r.to_small() == Some(0) {
                     let _ = write!(line, " divExact {}", sn(&n::big_div_exact(a, b)));
                 }
             }
@@ -214,9 +210,9 @@ fn render() -> String {
             if a.parts().is_none() && b.parts().is_none() {
                 continue;
             }
-            let (m, e) = (n::int_big_mod(a, b), n::int_big_emod(a, b));
+            let m = n::int_big_mod(a, b);
             let mut line = format!(
-                "{} {}: add {} sub {} mul {} div {} ediv {} mod {} same {} emod {} same {} eq {} le {} lt {}",
+                "{} {}: add {} sub {} mul {} div {} ediv {} mod {} emod {} eq {} le {} lt {}",
                 si(a),
                 si(b),
                 si(&n::int_big_add(a, b)),
@@ -225,14 +221,12 @@ fn render() -> String {
                 si(&n::int_big_div(a, b)),
                 si(&n::int_big_ediv(a, b)),
                 si(&m),
-                as_raw(&m) == as_raw(a),
-                si(&e),
-                as_raw(&e) == as_raw(a),
+                si(&n::int_big_emod(a, b)),
                 n::int_big_eq(a, b),
                 n::int_big_le(a, b),
                 n::int_big_lt(a, b)
             );
-            if b.to_i64() != Some(0) {
+            if b.to_i64() != Some(0) && m.to_i64() == Some(0) {
                 let _ = write!(line, " divExact {}", si(&n::int_big_div_exact(a, b)));
             }
             let _ = writeln!(out, "{line}");
@@ -247,18 +241,8 @@ fn render() -> String {
     out
 }
 
-/// spec 010 FR2: the safe `Nat` and `Int` functions give the recorded results (Lean's, through
-/// slean-rt's C entries when recorded), boxed where they box.
+/// spec 010 FR2: the safe `Nat` and `Int` functions give what stock Lean's give, objects where those are objects.
 #[test]
-fn nats_match_the_recorded_results() {
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/nats.txt");
-    let got = render();
-    if std::env::var_os("SLEAN_BLESS").is_some() {
-        std::fs::write(path, &got).unwrap();
-    }
-    let want = std::fs::read_to_string(path).unwrap();
-    for (n, (g, w)) in got.lines().zip(want.lines()).enumerate() {
-        assert_eq!(g, w, "line {}", n + 1);
-    }
-    assert_eq!(got.lines().count(), want.lines().count(), "line count");
+fn nats_are_as_in_stock_lean() {
+    slean_test_env::as_in_stock("engines/slean-rt/tests/stock/nats.lean", &render());
 }

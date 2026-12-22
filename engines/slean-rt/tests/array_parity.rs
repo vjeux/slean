@@ -1,6 +1,6 @@
 //! slean-rt-std's byte-array equality against the C entry still in slean-rt-core
-//! (`lean_sarray_eq_cold`). The array entries that moved here are checked against their recorded
-//! results (array_golden.rs).
+//! (`lean_sarray_eq_cold`). The array entries that moved here are checked against stock
+//! Lean (array_as_stock.rs).
 
 // This crate's C entries, which the core's inline arithmetic calls.
 use lean_obj::LByteArray;
