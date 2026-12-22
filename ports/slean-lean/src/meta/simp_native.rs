@@ -14,6 +14,8 @@ use slean_meta_arena::simp::{OriginRef, SimpCand, SimpConfig, SimpHost, SimpThm,
 
 #[path = "simp_foreign.rs"]
 pub(crate) mod foreign;
+#[path = "simp_state.rs"]
+mod state;
 
 use slean_base::session_cache::Fresh as _;
 slean_base::session_cache! {
@@ -64,42 +66,23 @@ pub(crate) struct Before {
     tiers: Box<meta_tiers::MetaTiers>,
     /// Meta's resolution cache, for the engine's `synthPending`s.
     lean: Box<synth_shadow::LeanTiers>,
-    num_steps: u64,
-    /// The state's cache (`Simp.State.cache`) as the call found it.
-    cache: Vec<(Expr, SimpResult)>,
 }
 
 impl Before {
     /// `sm`'s state before the engine runs the call.
     fn of(sm: &mut crate::simp::runtime::SimpM<'_>) -> Before {
         use crate::simp::runtime::SimpOps as _;
-        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
         let m = sm.meta_m();
         let mctx = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
         let tiers = meta_tiers::MetaTiers::of(m, true, true);
         let lean =
             synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
-        let (num_steps, cache) = sm.with_simp_state(|s| {
-            use slean_rt::containers::smap::SMapExt as _;
-            let cache = <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(
-                s.cache(),
-            );
-            (
-                s.num_steps().to_u64().unwrap_or(u64::MAX),
-                cache.fold(Vec::new(), |mut v, k, r| {
-                    v.push((k.clone(), r.clone()));
-                    v
-                }),
-            )
-        });
         Before {
             mctx,
             ngen,
             tiers,
             lean,
-            num_steps,
-            cache,
         }
     }
 }
@@ -120,16 +103,16 @@ pub(crate) struct SimpSeed {
     /// [`SimpHost::simp_thm_proof`]'s answers, by theorem: a theorem the engine rewrites with
     /// again and again is decoded once.
     thm_proofs: FxHashMap<u32, ExprId>,
-    /// The question's free variables (`MetaCtx::fvar_objs`, the first `fvar_indexed` of them) by
-    /// their names' hashes, for [`decode_proof`].
-    fvar_index: FxHashMap<u64, Vec<u32>>,
-    fvar_indexed: usize,
     origins: Vec<Origin>,
     /// The origins by their hash (`Origin`'s `Hashable`), for [`origin_ref`].
     origin_index: FxHashMap<u64, Vec<u32>>,
     /// [`SimpHost::simp_erased`]'s answers, by tree and origin.
     erased: FxHashMap<(usize, u32), bool>,
-    used: Vec<OriginRef>,
+    /// The hypotheses `simp +contextual` added the theorems of ([`SimpHost::simp_local_origin`]),
+    /// each with the index of its name in Meta's generator.
+    local_origins: Vec<(u64, ExprId)>,
+    /// The call's `Simp.State`.
+    state: state::RunState,
     /// Under `diagnostics`, what the call recorded for the counters (`modifyDiag`).
     diag: Option<SeedDiag>,
     /// Under a `trace.Meta.Tactic.simp.*` class, the messages the call traced, in order, each
@@ -137,7 +120,6 @@ pub(crate) struct SimpSeed {
     trace: Option<Vec<(slean_meta_arena::simp::SimpTrace, TraceAt)>>,
     /// The binder names of the telescope metavariables the messages may print.
     trace_names: Vec<(ExprId, NameId)>,
-    congr_none: Vec<ExprId>,
     /// Whether a trace option is set (`Options.hasTrace`): the type class searches are Lean's, as
     /// outside simp (spec 023 FR83), and trace as Lean's do.
     has_trace: bool,
@@ -153,9 +135,6 @@ pub(crate) struct SimpSeed {
     reentry: Option<std::rc::Rc<foreign::Reentry>>,
     /// The `proc` of each simproc a candidate search found, by name.
     procs: FxHashMap<NameId, Obj>,
-    /// What the closures wrote into the `Simp.State` the engine shares with them, for the engine
-    /// to take in ([`slean_meta_arena::simp::SimpHost::simp_imported`]).
-    imported: Option<slean_meta_arena::simp::Imported>,
     /// The `withNewMCtxDepth`s the engine is under, outermost first: what each puts back in Lean's
     /// state when it ends, where code of Lean's ran in it.
     mctx_scopes: Vec<Option<foreign::MCtxScope>>,
@@ -190,7 +169,7 @@ struct SeedDiag {
 impl SimpSeed {
     /// `recordSimpTheorem o`: `usedTheorems`, and the use counter under `diagnostics`.
     fn record_used(&mut self, o: OriginRef) {
-        self.used.push(o);
+        self.state.record_used(o);
         if let Some(d) = &mut self.diag {
             d.used.push(o);
         }
@@ -377,174 +356,6 @@ fn with_tree<T>(
     r
 }
 
-/// A level of a theorem's proof (its universe parameters and constants).
-fn decode_level(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    l: &lean_types::lean::level::Level,
-) -> Option<LevelId> {
-    use lean_types::lean::level::LevelView as L;
-    use slean_term::LevelView as T;
-    Some(match l.view() {
-        L::Zero => chk.st.intern_level(T::Zero),
-        L::Succ { a0 } => {
-            let a = decode_level(chk, a0)?;
-            chk.st.intern_level(T::Succ(a))
-        }
-        L::Max { a0, a1 } => {
-            let (a, b) = (decode_level(chk, a0)?, decode_level(chk, a1)?);
-            chk.st.intern_level(T::Max(a, b))
-        }
-        L::Imax { a0, a1 } => {
-            let (a, b) = (decode_level(chk, a0)?, decode_level(chk, a1)?);
-            chk.st.intern_level(T::IMax(a, b))
-        }
-        L::Param { a0 } => {
-            let n = chk.ctx.name_id(&mut chk.st, a0);
-            chk.st.intern_level(T::Param(n))
-        }
-        L::Mvar { .. } => return None,
-    })
-}
-
-/// A theorem's proof: a term over constants (at universe parameters), the question's free
-/// variables, sorts, literals, binders and projections; metavariables, `let` and metadata are
-/// declined. Each object is decoded once (`memo`, by address: `p` keeps them alive), so a proof
-/// that shares its subterms costs its graph, not its tree (one of FLT's `AdeleRing` took
-/// 33,000 visits a decoding).
-fn decode_proof(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    p: &Expr,
-    memo: &mut FxHashMap<usize, ExprId>,
-) -> slean_kernel::R<ExprId> {
-    if let Some(&e) = memo.get(&p.as_obj().addr()) {
-        return Ok(e);
-    }
-    let e = decode_proof_node(chk, p, memo)?;
-    memo.insert(p.as_obj().addr(), e);
-    Ok(e)
-}
-
-/// [`decode_proof`] of `p`'s own node, its children through the memo.
-fn decode_proof_node(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    p: &Expr,
-    memo: &mut FxHashMap<usize, ExprId>,
-) -> slean_kernel::R<ExprId> {
-    use lean_types::lean::expr::BinderInfo as L;
-    use slean_term::BinderInfo as B;
-    let bi = |b: &L| match b {
-        L::Default => B::Default,
-        L::Implicit => B::Implicit,
-        L::StrictImplicit => B::StrictImplicit,
-        L::InstImplicit => B::InstImplicit,
-    };
-    Ok(match p.view() {
-        ExprView::Bvar { de_bruijn_index } => match de_bruijn_index.to_small() {
-            Some(i) => chk.st.mk_bvar(i as u32),
-            None => return slean_meta_arena::decline("simp: a theorem's proof term"),
-        },
-        ExprView::Sort { u } => match decode_level(chk, u) {
-            Some(l) => chk.st.mk_sort(l),
-            None => return slean_meta_arena::decline("simp: a theorem's universe"),
-        },
-        ExprView::Const { decl_name, us } => {
-            let n = chk.ctx.name_id(&mut chk.st, decl_name);
-            let mut ls = Vec::new();
-            for u in us.iter() {
-                match decode_level(chk, u) {
-                    Some(l) => ls.push(l),
-                    None => return slean_meta_arena::decline("simp: a theorem's universe"),
-                }
-            }
-            let ls = chk.st.intern_levels(&ls);
-            chk.st.mk_const(n, ls)
-        }
-        ExprView::Fvar { fvar_id } => {
-            let pos = foreign_fvar_pos(chk, fvar_id);
-            match pos {
-                Some(i) => chk.st.mk_fvar(FVarId(FOREIGN_FVAR | i as u32)),
-                None => return slean_meta_arena::decline("simp: a theorem's free variable"),
-            }
-        }
-        ExprView::App { r#fn, arg } => {
-            let (f, a) = (
-                decode_proof(chk, r#fn, memo)?,
-                decode_proof(chk, arg, memo)?,
-            );
-            chk.st.mk_app(f, a)
-        }
-        ExprView::Lam {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let (t, b) = (
-                decode_proof(chk, binder_type, memo)?,
-                decode_proof(chk, body, memo)?,
-            );
-            chk.st.mk_lam(n, t, b, bi(&binder_info))
-        }
-        ExprView::ForallE {
-            binder_name,
-            binder_type,
-            body,
-            binder_info,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, binder_name);
-            let (t, b) = (
-                decode_proof(chk, binder_type, memo)?,
-                decode_proof(chk, body, memo)?,
-            );
-            chk.st.mk_pi(n, t, b, bi(&binder_info))
-        }
-        ExprView::Lit { a0 } => match a0.view() {
-            lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
-                Some(v) => chk.st.mk_nat_small(v),
-                None => return slean_meta_arena::decline("simp: a theorem's literal"),
-            },
-            lean_types::lean::expr::LiteralView::StrVal { val } => chk.st.mk_str_lit(val.as_str()),
-            _ => return slean_meta_arena::decline("simp: a theorem's literal"),
-        },
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let n = chk.ctx.name_id(&mut chk.st, type_name);
-            let Some(i) = chk.ctx.dec.proj_idx(idx) else {
-                return slean_meta_arena::decline("simp: a theorem's proof term");
-            };
-            let b = decode_proof(chk, r#struct, memo)?;
-            chk.st.mk_proj(n, i, b)
-        }
-        _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
-    })
-}
-
-/// The position of `x` among the question's free variables (`MetaCtx::fvar_objs`), found by its
-/// name's hash (the variables decoded since the last lookup indexed first).
-fn foreign_fvar_pos(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    x: &lean_types::lean::expr::FVarId,
-) -> Option<usize> {
-    use lean_types::lean::expr::{FVarId, FVarIdApi as _};
-    let hash = |x: &FVarId| slean_rt::containers::name::hash_of(x.name().as_obj());
-    let objs = &chk.ctx.dec.fvar_objs;
-    let s = chk.ctx.simp.as_mut().expect("a simp question's seed");
-    for (i, o) in objs.iter().enumerate().skip(s.fvar_indexed) {
-        let h = hash(<FVarId as Value>::cast_ref(o));
-        s.fvar_index.entry(h).or_default().push(i as u32);
-    }
-    s.fvar_indexed = objs.len();
-    s.fvar_index
-        .get(&hash(x))?
-        .iter()
-        .map(|&i| i as usize)
-        .find(|&i| <FVarId as Value>::cast_ref(&objs[i]) == x)
-}
-
 /// `Expr.lt` orders free variables by their names (`simpArith`'s atoms): a foreign one's, from
 /// the question's local context; one the engine opened has none it knows (declined).
 impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
@@ -717,13 +528,6 @@ impl SimpHost for MetaCtx<'_> {
             return Ok(p);
         }
         let thm = seed(chk).thms[t.0 as usize].clone();
-        if let Ok(p) = decode_proof(chk, thm.proof(), &mut FxHashMap::default()) {
-            seed(chk).thm_proofs.insert(t.0, p);
-            return Ok(p);
-        }
-        // Metavariables, universe metavariables or metadata: the question's single decoder decodes
-        // the proof as it decoded the input (its metavariables and `_sleanKV` metadata registered
-        // directly in `chk.ctx.dec`).
         match chk.ctx.dec.expr(&mut chk.st, thm.proof().as_obj()) {
             Some(p) => {
                 seed(chk).thm_proofs.insert(t.0, p);
@@ -948,42 +752,69 @@ impl SimpHost for MetaCtx<'_> {
         chk.ctx.fvar_index((i & !FOREIGN_FVAR) as usize)
     }
 
-    fn simp_imported(
+    fn simp_cached(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId) -> Option<Res> {
+        state::cached(chk, e)
+    }
+
+    fn simp_cache(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, r: Res) {
+        state::cache(chk, e, r);
+    }
+
+    fn simp_cache_enter(chk: &mut slean_meta_arena::Checker<'_, Self>, fresh: bool) {
+        state::enter_cache(chk, fresh);
+    }
+
+    fn simp_cache_leave(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        state::leave_cache(chk);
+    }
+
+    fn simp_dsimp_enter(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        state::enter_dsimp(chk);
+    }
+
+    fn simp_dsimp_leave(chk: &mut slean_meta_arena::Checker<'_, Self>, done: bool) {
+        state::leave_dsimp(chk, done);
+    }
+
+    fn simp_dsimp_cached(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-    ) -> Option<slean_meta_arena::simp::Imported> {
-        seed(chk).imported.take()
+        e: ExprId,
+    ) -> Option<ExprId> {
+        state::dsimp_cached(chk, e)
     }
 
-    type CacheMark = Option<Obj>;
-
-    fn simp_cache_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
-        foreign::lean_cache(chk)
+    fn simp_dsimp_cache(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, r: ExprId) {
+        state::dsimp_cache(chk, e, r);
     }
 
-    fn simp_cache_restore(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::CacheMark) {
-        if let Some(imp) = &mut seed(chk).imported {
-            imp.cache.clear();
-        }
-        if let Some(cache) = mark {
-            foreign::set_lean_cache(chk, cache);
-        }
+    fn simp_used_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) {
+        state::mark_used(chk);
     }
 
-    type UsedMark = (
-        usize,
-        Option<lean_types::lean::meta::tactic::simp::types::UsedSimps>,
-    );
-
-    fn simp_used_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::UsedMark {
-        let lean = foreign::lean_used(chk);
-        (seed(chk).used.len(), lean)
+    fn simp_used_unmark(chk: &mut slean_meta_arena::Checker<'_, Self>, failed: bool) {
+        state::unmark_used(chk, failed);
     }
 
-    fn simp_used_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::UsedMark) {
-        seed(chk).used.truncate(mark.0);
-        if let Some(used) = mark.1 {
-            foreign::set_lean_used(chk, used);
-        }
+    fn simp_num_steps<'c>(chk: &'c mut slean_meta_arena::Checker<'_, Self>) -> &'c mut u64 {
+        &mut seed(chk).state.num_steps
+    }
+
+    fn simp_local_origin(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        x: ExprId,
+    ) -> slean_kernel::R<OriginRef> {
+        use slean_meta_arena::ArenaCtx as _;
+        let name = match chk.st.expr_view(x) {
+            TExprView::FVar(FVarId(i)) => chk.ctx.mctx().fvar_ngen.get(&i).copied(),
+            _ => None,
+        };
+        let Some(name) = name else {
+            return slean_meta_arena::decline("simp: a hypothesis without a name");
+        };
+        let origins = &mut seed(chk).local_origins;
+        origins.push((name, x));
+        let i = origins.len() as u32 - 1;
+        Ok(OriginRef(slean_meta_arena::simp::LOCAL_ORIGIN | i))
     }
 
     fn simp_record(chk: &mut slean_meta_arena::Checker<'_, Self>, o: OriginRef) {
@@ -1174,10 +1005,6 @@ impl SimpHost for MetaCtx<'_> {
         let s = seed(chk);
         let i = origin_ref(s, &origin);
         s.record_used(OriginRef(i));
-    }
-
-    fn simp_congr_cache_none(chk: &mut slean_meta_arena::Checker<'_, Self>, f: ExprId) {
-        seed(chk).congr_none.push(f);
     }
 
     fn simp_is_irreducible(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
@@ -1472,18 +1299,8 @@ pub(crate) struct Promoted {
     /// The answer: a `Simp.Result`, or a step's `Simp.Step`.
     answer: Obj,
     write_back: WriteBack,
-    /// The entries the call added to `Simp.State.cache`, in Lean's order (those under a binder of
-    /// the call left out: their variables are never made again, so no later call finds them).
-    cache: Vec<(Expr, SimpResult)>,
-    /// The entries the call's `dsimp`s added to `Simp.State.dsimpCache`, likewise.
-    dsimp: Vec<(Expr, Expr)>,
-    /// The theorems and declarations used, in Lean's order (`recordSimpTheorem`).
-    used: Vec<Origin>,
-    /// Under `diagnostics`, what the call adds to Meta's and the simp state's counters.
-    diag: Option<Box<Diag>>,
     /// Under simp's trace classes, the messages the call traced.
     traces: Option<Box<Traces>>,
-    num_steps: u64,
     /// The reads the engine noted for an enclosing type class search's cache entry.
     reads: u8,
     /// The `let` variables of the call's local context its reductions unfolded under
@@ -1538,17 +1355,6 @@ enum TraceNode {
     ),
 }
 
-/// What a run that threw had recorded, as Lean's state holds it when its run throws there (a
-/// `StateRefT` keeps what was written before the exception): the theorems it used, its
-/// diagnostics, its traces and its step count. `checkLoops` reads the used theorems after the
-/// exception it catches, `Simp.main`'s `reportDiag` the diagnostics.
-struct Thrown {
-    used: Vec<Origin>,
-    diag: Option<Box<Diag>>,
-    traces: Option<Box<Traces>>,
-    num_steps: u64,
-}
-
 /// What a promoted call under `diagnostics` adds to the counters (`modifyDiag`, `recordUnfold`,
 /// `recordInstance`), each in the order the call recorded it.
 struct Diag {
@@ -1566,13 +1372,14 @@ struct Diag {
     bad_keys: Vec<SimpTheorem>,
 }
 
-/// The engine's answer to the `Simp.main` call `simp e` of `sm`, from the state as it is; `None`:
-/// Meta answers (the engine declined, or its result or effects cannot be written).
+/// The engine's answer to the call `simp e` of `sm`, from the state as it is. `keep`: someone goes
+/// on with the state's caches (`Simp.main` gives back its statistics only).
 pub(crate) fn promote(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
+    keep: bool,
 ) -> crate::meta::imports::MetaResult<Box<Promoted>> {
-    promote_at(sm, e, Entry::Simp)
+    promote_at(sm, e, Entry::Simp, keep)
 }
 
 /// [`promote`] for one of simp's steps a tactic's code takes at `e` ([`apply_op`]).
@@ -1581,7 +1388,7 @@ pub(crate) fn promote_op(
     e: &Expr,
     op: Op,
 ) -> crate::meta::imports::MetaResult<Box<Promoted>> {
-    promote_at(sm, e, Entry::Op(op))
+    promote_at(sm, e, Entry::Op(op), true)
 }
 
 /// The engine's run of the step `op` at `id`.
@@ -1640,18 +1447,20 @@ pub(super) fn forget_thrown() {
     foreign::forget_thrown();
 }
 
-/// [`promote`] for a `Simp.dsimpMain` call.
+/// [`promote`] for a call `dsimp e`.
 pub(crate) fn promote_dsimp(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
+    keep: bool,
 ) -> crate::meta::imports::MetaResult<Box<Promoted>> {
-    promote_at(sm, e, Entry::Dsimp)
+    promote_at(sm, e, Entry::Dsimp, keep)
 }
 
 fn promote_at(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
     entry: Entry,
+    keep: bool,
 ) -> crate::meta::imports::MetaResult<Box<Promoted>> {
     // `sevalGround`'s equation theorems realized for an earlier top-level call are found again
     // (the environment may have moved on).
@@ -1662,21 +1471,13 @@ fn promote_at(
         foreign::forget_thrown();
     }
     let before = Before::of(sm);
-    match run(sm, e, before, &entry) {
+    let end = if keep { state::For::End } else { state::For::Stats };
+    match run(sm, e, before, &entry, end) {
         Ran::Answer(p) => Ok(p),
-        Ran::Threw { why, record, stop } => {
-            if let Some(t) = record {
-                let Thrown {
-                    used,
-                    diag,
-                    traces,
-                    num_steps,
-                } = *t;
-                if let Some(t) = traces {
-                    use crate::simp::runtime::SimpOps as _;
-                    replay_traces(sm.meta_m(), *t)?;
-                }
-                apply_records(sm, used, diag, num_steps)?;
+        Ran::Threw { why, traces, stop } => {
+            if let Some(t) = traces {
+                use crate::simp::runtime::SimpOps as _;
+                replay_traces(sm.meta_m(), *t)?;
             }
             if let Some(ex) = foreign::take_thrown() {
                 return Err(ex);
@@ -1710,10 +1511,10 @@ enum Ran {
     Answer(Box<Promoted>),
     /// It stopped where Lean's run throws: an exception kept for the caller
     /// ([`foreign::take_thrown`]) or the stop the engine recorded ([`native_stop`]), and what the
-    /// run had recorded until then.
+    /// run had traced until then.
     Threw {
         why: String,
-        record: Option<Box<Thrown>>,
+        traces: Option<Box<Traces>>,
         stop: Option<Box<NativeEffects>>,
     },
     /// Why it declined.
@@ -1729,8 +1530,8 @@ pub(crate) fn apply_dsimp(
     Ok(apply(sm, p)?.expr().clone())
 }
 
-/// `p`'s effects written into Lean's state (Meta's caches, metavariables and name generator; the
-/// call's `Simp.State`), and its answer.
+/// `p`'s effects written into Lean's state (Meta's caches, metavariables and name generator), and its
+/// answer.
 pub(crate) fn apply(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     p: Box<Promoted>,
@@ -1756,12 +1557,7 @@ fn apply_answer(
     let Promoted {
         answer,
         write_back,
-        cache,
-        dsimp,
-        used,
-        diag,
         traces,
-        num_steps,
         reads,
         zeta_delta,
         exponents,
@@ -1785,25 +1581,6 @@ fn apply_answer(
             crate::env::safe_exponentiation::check_exponent(m.inner_mut(), n, true)?;
         }
     }
-    apply_records(sm, used, diag, num_steps)?;
-    // A call answered in the `Simp.State` a native run shares with the closure it runs (a step
-    // of its methods, `Simp.simp` from Lean's code): that run takes the entries in.
-    foreign::note_nested_cache(sm, &cache);
-    sm.modify_simp_state(|st| {
-        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
-        use slean_rt::containers::smap::SMapExt as _;
-        let mut c =
-            <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
-                .clone();
-        for (k, r) in cache {
-            c = c.insert(k, r);
-        }
-        let mut d = st.dsimp_cache().clone();
-        for (k, v) in &dsimp {
-            d = crate::simp::dsimp::dsimp_cache_insert(d, k, v);
-        }
-        st.with_cache(c.into_obj()).with_dsimp_cache(d)
-    });
     Ok(answer)
 }
 
@@ -1854,13 +1631,20 @@ fn apply_records(
     Ok(())
 }
 
-/// The native run of `simp e` from `before`, for `entry`.
-fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry: &Entry) -> Ran {
+/// The native run of `simp e` from `before`, for `entry`; its end hands the state over for `end`.
+fn run(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+    before: Before,
+    entry: &Entry,
+    end: state::For,
+) -> Ran {
     use crate::simp::runtime::SimpOps as _;
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     let methods = sm.methods().clone();
     let ctx: SimpContext = sm.simp_ctx().clone();
     let reentry = std::rc::Rc::new(foreign::Reentry::of(sm));
+    let run_state = state::RunState::of(sm);
     // Methods `mkMethods` did not make (a tactic's own: `norm_num`'s, `ring_nf`'s, ...) are
     // Lean's to run, on the terms the engine hands over ([`foreign::methods_step`]).
     let (simprocs, default_discharge, custom_methods, seval) =
@@ -1975,16 +1759,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         thm_index: FxHashMap::default(),
         thm_data: FxHashMap::default(),
         thm_proofs: FxHashMap::default(),
-        fvar_index: FxHashMap::default(),
-        fvar_indexed: 0,
         origins: Vec::new(),
         origin_index: FxHashMap::default(),
         erased: FxHashMap::default(),
-        used: Vec::new(),
+        local_origins: Vec::new(),
+        state: run_state,
         diag: diag_on.then(SeedDiag::default),
         trace: traces_on(&traces).then(Vec::new),
         trace_names: Vec::new(),
-        congr_none: Vec::new(),
         has_trace,
         skip_assigned_instances,
         use_backward_defeq,
@@ -1995,23 +1777,13 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         }),
         reentry: Some(reentry.clone()),
         procs: FxHashMap::default(),
-        imported: None,
         mctx_scopes: Vec::new(),
     }));
     let fallback = mctx_new.constants();
-    // The local context's declarations, whose free variables a theorem's proof may be.
-    let lctx_fvars: Vec<Expr> = {
-        use slean_rt::containers::PersistentArrayExt;
-        let ds = lctx.decls();
-        (0..PersistentArrayExt::size(ds))
-            .filter_map(|i| PersistentArrayExt::get(ds, i).and_then(|d| d.get().cloned()))
-            .map(|d| match d.view() {
-                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
-                    Expr::fvar(fvar_id.clone())
-                }
-                LocalDeclView::_Phantom(..) => unreachable!(),
-            })
-            .collect()
+    let local_insts: Vec<Expr> = {
+        use lean_types::lean::metavar_context::LocalInstanceApi as _;
+        let insts = m.local_instances();
+        insts.iter().map(|i| i.fvar().clone()).collect()
     };
     let mut too_big = false;
     let _locals_guard = super::guard_persist_locals(meta_locals);
@@ -2047,106 +1819,15 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                         None => return Ran::Declined("decoding the context's parent".to_string()),
                     },
                 };
-                // The local context's variables, decoded.
-                let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
-                    rustc_hash::FxHashSet::default();
-                for x in &lctx_fvars {
-                    if let Some(f) = chk.ctx.dec.expr(&mut chk.st, x.as_obj()) {
-                        scope_fvars.insert(f);
-                    }
-                }
-                // The cache the call starts with, decoded (its entries answer as in Lean).
-                let mut cache = Vec::with_capacity(before.cache.len());
-                let mut within = rustc_hash::FxHashSet::default();
-                let key = scope_key(&scope_fvars);
-                let mut in_scope = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-                                    e: slean_term::ExprId| {
-                    if !chk.st.expr(e).has_fvar() {
-                        return true;
-                    }
-                    match chk.ctx.dec.scope_verdicts.get(&e) {
-                        Some(&(k, b)) if k == key => b,
-                        _ => {
-                            let b = fvars_within(chk, e, &scope_fvars, &mut within);
-                            chk.ctx.dec.scope_verdicts.insert(e, (key, b));
-                            b
-                        }
-                    }
-                };
-                for (k, v) in &before.cache {
-                    // A key the question cannot decode, or with a variable not in this local
-                    // context (an earlier call's binder: its id is never made again), matches no
-                    // term of this call.
-                    let Some(dk) = chk.ctx.dec.expr(&mut chk.st, k.as_obj()) else {
-                        continue;
-                    };
-                    if !in_scope(chk, dk) {
-                        continue;
-                    }
-                    // A result with a variable out of this local context (an earlier call's
-                    // hypothesis, where calls share their state) answers a hit as it is, as in
-                    // Lean.
-                    let Some(dv) = chk.ctx.dec.expr(&mut chk.st, v.expr().as_obj()) else {
-                        return Ran::Declined("decoding the cache".to_string());
-                    };
-                    let dp = match v.proof_q().get() {
-                        Some(p) => match chk.ctx.dec.expr(&mut chk.st, p.as_obj()) {
-                            Some(p) => Some(p),
-                            None => return Ran::Declined("decoding the cache".to_string()),
-                        },
-                        None => None,
-                    };
-                    cache.push((dk, dv, dp, v.cache()));
-                }
-                let mut roots = vec![id];
-                // An entry without metavariables reaches only the local context's variables, which
-                // are roots already.
-                for &(k, v, p, _) in &cache {
-                    if [Some(k), Some(v), p]
-                        .into_iter()
-                        .flatten()
-                        .any(|x| chk.st.expr(x).has_mvar())
-                    {
-                        roots.push(k);
-                        roots.push(v);
-                        roots.extend(p);
-                    }
-                }
-                roots.extend(scope_fvars.iter().copied());
-                if chk.ctx.dec.collect(&mut chk.st, &roots).is_none() {
-                    return Ran::Declined("collecting the context".to_string());
+                // The rest of the local context, the metavariables and the state's caches are read
+                // where the run asks for them.
+                for x in &local_insts {
+                    let _ = chk.ctx.dec.expr(&mut chk.st, x.as_obj());
                 }
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,
                 ));
                 let scope = chk.ctx.dec.lctx_list(&mut chk.st, &lctx);
-                let mut mdecls = Vec::with_capacity(chk.ctx.dec.mvars.len());
-                let mut ids = Vec::new();
-                for i in std::mem::take(&mut chk.ctx.dec.mvars) {
-                    let (mlctx, mscope) = chk.ctx.dec.lctx_scope(&mut chk.st, &i.lctx);
-                    mdecls.push(slean_meta_arena::MVarDecl {
-                        term: i.term,
-                        ty: i.ty,
-                        lctx: mlctx,
-                        scope: mscope,
-                        kind: match i.kind {
-                            0 => slean_meta_arena::MVarKind::Natural,
-                            1 => slean_meta_arena::MVarKind::Synthetic,
-                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
-                        },
-                        depth: i.depth,
-                        num_scope_args: i.num_scope_args,
-                        instance_typed: i.instance_typed,
-                    });
-                    ids.push((i.term, i.id));
-                }
-                let ldecls = std::mem::take(&mut chk.ctx.dec.lmvars)
-                    .into_iter()
-                    .map(|i| slean_meta_arena::LMVarDecl {
-                        level: i.level,
-                        depth: i.depth,
-                    })
-                    .collect();
                 let (depth, level_assign_depth) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
@@ -2157,32 +1838,18 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 chk.ctx.dec.sync_fvar_decls_len();
                 ran = true;
                 continue_session(chk, session);
-                *chk.ctx.arena = slean_meta_arena::MCtx::new(
-                    depth,
-                    level_assign_depth,
-                    mdecls,
-                    ldecls,
-                    std::mem::take(&mut chk.ctx.dec.eassigned),
-                    std::mem::take(&mut chk.ctx.dec.lassigned),
-                );
-                // The delayed assignments the collection read (a local hypothesis's type naming
-                // one, say): without them such a metavariable is one nothing assigned, which a
-                // rewrite at a deeper depth cannot unify (`expandDelayedAssigned?`).
-                for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
-                    chk.ctx.arena.add_delayed(m, da);
-                }
-                chk.ctx.mvar_ids = ids;
-                chk.ctx.arena.base_lctx = scope;
-                {
+                let ngen = {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
-                    let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
-                    chk.ctx.arena.ngen = slean_meta_arena::NameGen {
-                        prefix,
+                    slean_meta_arena::NameGen {
+                        prefix: chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix()),
                         idx: before.ngen.idx().to_u64().unwrap_or(0),
-                    };
-                }
-                let mut s =
-                    slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, before.num_steps);
+                    }
+                };
+                chk.ctx
+                    .arena
+                    .reset_for_question(depth, level_assign_depth, scope, Some(ngen));
+                chk.ctx.read_mctx(before.mctx.clone());
+                let mut s = slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg);
                 s.enter(discharge_depth, parent, in_dsimp);
                 s.default_discharge = default_discharge;
                 s.well_behaved_discharge = well_behaved;
@@ -2194,19 +1861,6 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 // (`recordUnfold`), for Meta's counter.
                 if diag_on {
                     chk.unfolds = Some(Default::default());
-                }
-                let cache_start = cache.len();
-                for (k, v, p, c) in cache {
-                    let key = slean_meta_arena::simp::eqv_key(chk, k);
-                    s.cache.insert(
-                        key,
-                        slean_meta_arena::simp::Res {
-                            expr: v,
-                            proof: p,
-                            cache: c,
-                        },
-                    );
-                    s.cache_order.push(k);
                 }
                 let res = match entry {
                     Entry::Simp => {
@@ -2228,7 +1882,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     foreign::keep_thrown(ex);
                     return Ran::Threw {
                         why: "a custom canUnfold's exception".to_string(),
-                        record: thrown_record(chk, &mut s),
+                        traces: threw(chk, end),
                         stop: None,
                     };
                 }
@@ -2243,14 +1897,14 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                         if threw || stop.is_some() {
                             Ran::Threw {
                                 why: err.msg.clone(),
-                                record: thrown_record(chk, &mut s),
+                                traces: threw(chk, end),
                                 stop,
                             }
                         } else {
                             Ran::Declined(err.msg.clone())
                         }
                     }
-                    Ok(res) => match promoted(chk, &mut s, res, cache_start) {
+                    Ok(res) => match promoted(chk, res, end) {
                         Ok(p) => Ran::Answer(p),
                         Err(why) => Ran::Declined(why.to_string()),
                     },
@@ -2301,18 +1955,17 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
     out
 }
 
-/// What the run had recorded when it threw ([`Thrown`]).
-fn thrown_record(
+/// The run threw: what it did to the state until then stays there, as in Lean (a `StateRefT` keeps
+/// what was written before an exception; `checkLoops` reads the used theorems after the one it
+/// catches, `Simp.main`'s `reportDiag` the diagnostics), and the messages it traced.
+fn threw(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &mut slean_meta_arena::simp::Simp,
-) -> Option<Box<Thrown>> {
-    let (used, diag, traces) = records(chk, s).ok()?;
-    Some(Box::new(Thrown {
-        used,
-        diag,
-        traces,
-        num_steps: s.num_steps,
-    }))
+    end: state::For,
+) -> Option<Box<Traces>> {
+    if let Err(ex) = state::hand_over(chk, end) {
+        foreign::keep_thrown(ex);
+    }
+    traces(chk).ok()?
 }
 
 /// The stop the engine recorded before its decline (`DefEqStop`: the maximum recursion depth, the
@@ -2348,20 +2001,17 @@ fn native_stop(
     }))
 }
 
-/// A native answer's terms and effects as Lean's ([`Promoted`]): its result, the cache entries the
-/// call added and the terms its `dsimp`s left (those with a variable of one of the call's binders
-/// left out), the theorems used. `Err`: Meta answers (a metavariable the engine made under a
-/// binder, a term the encoding cannot express).
+/// A native answer's terms and effects as Lean's ([`Promoted`]), what the run did to the state handed
+/// over for `end`. `Err`: the run declines (a metavariable the engine made under a binder, a term the
+/// encoding cannot express).
 fn promoted(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &mut slean_meta_arena::simp::Simp,
     answer: Answer,
-    cache_start: usize,
+    end: state::For,
 ) -> Result<Box<Promoted>, &'static str> {
     use lean_types::lean::meta::tactic::simp::types::{Step as LStep, StepApi as _};
     use slean_meta_arena::simp::Step;
-    // What is written besides the metavariables: the answer, the kept cache and dsimp entries.
-    let mut clean = rustc_hash::FxHashSet::default();
+    // What is written besides the metavariables: the answer and the caches' new entries.
     let answered: Option<slean_meta_arena::simp::Res> = match &answer {
         Answer::Result(r) | Answer::OptResult(Some(r)) => Some(*r),
         Answer::Step(Step::Done(r) | Step::Visit(r) | Step::Continue(Some(r))) => Some(*r),
@@ -2386,23 +2036,8 @@ fn promoted(
     {
         reach.push(x);
     }
-    for i in cache_start..s.cache_order.len() {
-        let k = s.cache_order[i];
-        if has_local_fvar(chk, k, &mut clean) {
-            continue;
-        }
-        let key = slean_meta_arena::simp::eqv_key(chk, k);
-        if let Some(&r) = s.cache.get(&key) {
-            reach.push(k);
-            reach.push(r.expr);
-            reach.extend(r.proof);
-        }
-    }
-    for (k, v) in s.dsimp_cached() {
-        if !has_local_fvar(chk, k, &mut clean) && !has_local_fvar(chk, v, &mut clean) {
-            reach.push(k);
-            reach.push(v);
-        }
+    if end == state::For::End {
+        reach.extend(state::reach(chk));
     }
     // Each value the run assigned, instantiated as `instantiateMVars` saves it (`MCtx::compress`):
     // a metavariable the engine's `elimMVarDeps` abstracted under several of its binders is
@@ -2470,43 +2105,15 @@ fn promoted(
             .into_obj()
         }
     };
-    let mut cache = Vec::new();
-    for i in cache_start..s.cache_order.len() {
-        let k = s.cache_order[i];
-        if has_local_fvar(chk, k, &mut clean) {
-            continue;
-        }
-        let key = slean_meta_arena::simp::eqv_key(chk, k);
-        let Some(&r) = s.cache.get(&key) else {
-            return Err("promotion: a cache entry");
-        };
-        let ke = enc(chk, k, "promotion: a cache key")?;
-        let re = enc(chk, r.expr, "promotion: a cached result")?;
-        let rp = match r.proof {
-            Some(p) => Some(enc(chk, p, "promotion: a cached proof")?),
-            None => None,
-        };
-        cache.push((ke, crate::simp::types::mk_result(re, rp, r.cache)));
+    let traces = traces(chk)?;
+    if let Err(ex) = state::hand_over(chk, end) {
+        foreign::keep_thrown(ex);
+        return Err("promotion: an exception recording the run");
     }
-    let mut dsimp = Vec::new();
-    for (k, v) in s.dsimp_cached() {
-        if has_local_fvar(chk, k, &mut clean) || has_local_fvar(chk, v, &mut clean) {
-            continue;
-        }
-        let ke = enc(chk, k, "promotion: a dsimp cache entry")?;
-        let ve = enc(chk, v, "promotion: a dsimp cache result")?;
-        dsimp.push((ke, ve));
-    }
-    let (used, diag, traces) = records(chk, s)?;
     Ok(Box::new(Promoted {
         answer,
         write_back,
-        cache,
-        dsimp,
-        used,
-        diag,
         traces,
-        num_steps: s.num_steps,
         reads: {
             use slean_meta_arena::ArenaCtx as _;
             chk.ctx.recorded_reads()
@@ -2516,79 +2123,40 @@ fn promoted(
     }))
 }
 
-/// The run's records as Lean's: the theorems it used, its diagnostics and its traces.
-#[allow(clippy::type_complexity)]
-fn records(
+/// The messages the run traced.
+fn traces(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &mut slean_meta_arena::simp::Simp,
-) -> Result<(Vec<Origin>, Option<Box<Diag>>, Option<Box<Traces>>), &'static str> {
-    let refs = seed(chk).used.clone();
-    let used = origins_of(chk, s, &refs)?;
-    let diag = match seed(chk).diag.take() {
-        None => None,
-        Some(d) => {
-            let bad_keys: Vec<SimpTheorem> = {
-                let thms = &seed(chk).thms;
-                d.bad_keys
-                    .iter()
-                    .map(|t| thms[t.0 as usize].clone())
-                    .collect()
-            };
-            Some(Box::new(Diag {
-                bad_keys,
-                used: origins_of(chk, s, &d.used)?,
-                tried: origins_of(chk, s, &d.tried)?,
-                congr: d
-                    .congr
-                    .iter()
-                    .map(|&n| chk.ctx.name_obj(&chk.st, n))
-                    .collect(),
-                unfolds: chk
-                    .unfolds
-                    .take()
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|(n, c)| (chk.ctx.name_obj(&chk.st, n), c))
-                    .collect(),
-                instances: std::mem::take(&mut *chk.ctx.diag_instances.borrow_mut())
-                    .into_iter()
-                    .map(|n| chk.ctx.name_obj(&chk.st, n))
-                    .collect(),
-                synth_pending_failures: std::mem::take(
-                    &mut *chk.ctx.diag_synth_pending.borrow_mut(),
-                ),
-            }))
-        }
-    };
-    let traces = match seed(chk).trace.take() {
-        None => None,
-        Some(evs) => Some(Box::new(traced_messages(chk, s, &evs)?)),
-    };
-    Ok((used, diag, traces))
+) -> Result<Option<Box<Traces>>, &'static str> {
+    match seed(chk).trace.take() {
+        None => Ok(None),
+        Some(evs) => traced_messages(chk, &evs).map(|t| Some(Box::new(t))),
+    }
 }
 
 /// The origins `refs` name: a local hypothesis's theorem (`simp +contextual`) is `.fvar x` with
 /// the name Meta's `mkFreshFVarId` gives `x`, the generator's prefix and index.
 fn origins_of(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &slean_meta_arena::simp::Simp,
     refs: &[OriginRef],
-) -> Result<Vec<Origin>, &'static str> {
+) -> Vec<Origin> {
     use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
     let prefix = chk.ctx.name_obj(&chk.st, chk.ctx.arena.ngen.prefix);
-    let mut out = Vec::with_capacity(refs.len());
-    for &o in refs {
-        if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0 {
-            let Some(idx) = s.local_origin_name(o) else {
-                return Err("promotion: a local hypothesis's theorem of an unnamed variable");
-            };
-            let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(idx));
-            out.push(Origin::fvar(lean_types::lean::expr::FVarId::mk(n)));
-        } else {
-            out.push(seed(chk).origins[o.0 as usize].clone());
-        }
-    }
-    Ok(out)
+    let s = seed(chk);
+    refs.iter()
+        .map(|o| match local_origin(s, *o) {
+            Some((i, _)) => {
+                let n = Name::num(prefix.clone(), lean_obj::Nat::from_u64(i));
+                Origin::fvar(lean_types::lean::expr::FVarId::mk(n))
+            }
+            None => s.origins[o.0 as usize].clone(),
+        })
+        .collect()
+}
+
+/// The hypothesis `o` stands for ([`SimpSeed::local_origins`]).
+fn local_origin(s: &SimpSeed, o: OriginRef) -> Option<(u64, ExprId)> {
+    let local = slean_meta_arena::simp::LOCAL_ORIGIN;
+    (o.0 & local != 0).then(|| s.local_origins[(o.0 & !local) as usize])
 }
 
 crate::static_name! {
@@ -2634,7 +2202,6 @@ fn traces_on(t: &slean_meta_arena::simp::SimpTraces) -> bool {
 /// Types.lean), their terms as they were recorded, with the context they print in.
 fn traced_messages(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    s: &slean_meta_arena::simp::Simp,
     evs: &[(slean_meta_arena::simp::SimpTrace, TraceAt)],
 ) -> Result<Traces, &'static str> {
     use crate::core::rt::message::{indent_expr, of_expr, of_format, of_name, of_text_string};
@@ -2662,7 +2229,7 @@ fn traced_messages(
                 ty,
                 outcome,
             } => {
-                let o = tr.origin_msg(chk, s, origin)?;
+                let o = tr.origin_msg(chk, origin)?;
                 let ty = tr.enc(chk, ty);
                 use crate::lean_globals::lean::util::trace::{CHECK_EMOJI, CROSS_EMOJI};
                 let check = || of_text_string(CHECK_EMOJI.get().clone());
@@ -2688,24 +2255,24 @@ fn traced_messages(
                 continue;
             }
             T::Rewrite { thm, e, rhs } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
+                let t = tr.thm_msg(chk, &thm)?;
                 let (e, rhs) = (tr.enc(chk, e), tr.enc(chk, rhs));
                 let msg = m!(t, ":", indent_expr(&e), "\n==>", indent_expr(&rhs));
                 (TR_SIMP_REWRITE.get(), msg)
             }
             T::PermRejected { thm, e, rhs } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
+                let t = tr.thm_msg(chk, &thm)?;
                 let (e, rhs) = (tr.enc(chk, e), tr.enc(chk, rhs));
                 let msg = m!(t, ", perm rejected ", of_expr(&e), " ==> ", of_expr(&rhs));
                 (TR_SIMP_REWRITE.get(), msg)
             }
             T::UnassignedProof { thm } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
+                let t = tr.thm_msg(chk, &thm)?;
                 let msg = m!(t, ", has unassigned metavariables after unification");
                 (TR_SIMP_REWRITE.get(), msg)
             }
             T::UnassignedResult { thm } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
+                let t = tr.thm_msg(chk, &thm)?;
                 let msg = m!(t, ", resulting expression has unassigned metavariables");
                 (TR_SIMP_REWRITE.get(), msg)
             }
@@ -2722,7 +2289,7 @@ fn traced_messages(
                 (TR_SIMP_REWRITE.get(), msg)
             }
             T::Unify { thm, lhs, e } => {
-                let t = tr.thm_msg(chk, s, &thm)?;
+                let t = tr.thm_msg(chk, &thm)?;
                 let (lhs, e) = (tr.enc(chk, lhs), tr.enc(chk, e));
                 let msg = m!(
                     t,
@@ -2734,7 +2301,7 @@ fn traced_messages(
                 (TR_SIMP_UNIFY.get(), msg)
             }
             T::InstanceNotDefEq { origin, ty, val, x } => {
-                let o = tr.origin_msg(chk, s, origin)?;
+                let o = tr.origin_msg(chk, origin)?;
                 let (ty, val, x) = (tr.enc(chk, ty), tr.enc(chk, val), tr.enc(chk, x));
                 let msg = m!(
                     o,
@@ -2748,7 +2315,7 @@ fn traced_messages(
                 (TR_SIMP_DISCHARGE.get(), msg)
             }
             T::InstanceFailed { origin, ty } => {
-                let o = tr.origin_msg(chk, s, origin)?;
+                let o = tr.origin_msg(chk, origin)?;
                 let ty = tr.enc(chk, ty);
                 let msg = m!(o, ", failed to synthesize instance", indent_expr(&ty));
                 (TR_SIMP_DISCHARGE.get(), msg)
@@ -2761,7 +2328,7 @@ fn traced_messages(
                 )
             }
             T::BackwardDefEq { origin, e } => {
-                let o = tr.origin_msg(chk, s, TracedOrigin::Simp(origin))?;
+                let o = tr.origin_msg(chk, TracedOrigin::Simp(origin))?;
                 let e = tr.enc(chk, e);
                 let msg = m!(
                     "used `[backward_defeq]` theorem ",
@@ -2915,30 +2482,27 @@ impl TraceEnc {
     fn origin(
         &mut self,
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        s: &slean_meta_arena::simp::Simp,
         o: OriginRef,
     ) -> Result<Origin, &'static str> {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-        if o.0 & slean_meta_arena::simp::LOCAL_ORIGIN != 0
-            && let Some(x) = s.local_origin_fvar(o)
+        if let Some((_, x)) = local_origin(seed(chk), o)
             && let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x)
         {
             self.roots.push(x);
             return Ok(Origin::fvar(synth_shadow::trace_fvar_id(i)));
         }
-        origins_of(chk, s, &[o]).map(|mut v| v.remove(0))
+        Ok(origins_of(chk, &[o]).remove(0))
     }
 
     /// `ppOrigin` of `o`.
     fn origin_msg(
         &mut self,
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        s: &slean_meta_arena::simp::Simp,
         o: slean_meta_arena::simp::TracedOrigin,
     ) -> Result<lean_types::lean::message::MessageData, &'static str> {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         let o = match o {
-            slean_meta_arena::simp::TracedOrigin::Simp(r) => self.origin(chk, s, r)?,
+            slean_meta_arena::simp::TracedOrigin::Simp(r) => self.origin(chk, r)?,
             slean_meta_arena::simp::TracedOrigin::Decl(n) => {
                 Origin::decl(chk.ctx.name_obj(&chk.st, n), true, false)
             }
@@ -2950,11 +2514,10 @@ impl TraceEnc {
     fn thm_msg(
         &mut self,
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-        s: &slean_meta_arena::simp::Simp,
         t: &slean_meta_arena::simp::TracedThm,
     ) -> Result<lean_types::lean::message::MessageData, &'static str> {
         use crate::m;
-        let o = self.origin(chk, s, t.origin)?;
+        let o = self.origin(chk, t.origin)?;
         let perm = if t.perm { ":perm" } else { "" };
         let prio = match &t.priority {
             slean_meta_arena::Priority::Word(p) => p.to_string(),
@@ -3178,63 +2741,6 @@ fn has_local_fvar(
     false
 }
 
-/// A key for the set `scope` of a call's local context's variables: the same for the same set (a
-/// hash of the sorted variables and a sum of their mixed ids, with the set's size).
-fn scope_key(scope: &rustc_hash::FxHashSet<slean_term::ExprId>) -> u128 {
-    use std::hash::{Hash as _, Hasher as _};
-    let mut xs: Vec<u32> = scope.iter().map(|x| x.raw()).collect();
-    xs.sort_unstable();
-    let mut h = rustc_hash::FxHasher::default();
-    xs.hash(&mut h);
-    let mixed = xs.iter().fold(xs.len() as u64, |acc, &x| {
-        acc.wrapping_add(
-            u64::from(x)
-                .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                .rotate_left(29),
-        )
-    });
-    (u128::from(h.finish()) << 64) | u128::from(mixed)
-}
-
-/// Whether every free variable of `e` is in `scope`. `ok` holds the subterms already found to have
-/// none outside it, shared by the checks of one decoding (the cache's keys, results and proofs
-/// share most of their subterms, each walked once); a walk that finds one outside takes back what
-/// it added.
-fn fvars_within(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: slean_term::ExprId,
-    scope: &rustc_hash::FxHashSet<slean_term::ExprId>,
-    ok: &mut rustc_hash::FxHashSet<slean_term::ExprId>,
-) -> bool {
-    let mut added = Vec::new();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || ok.contains(&x) {
-            continue;
-        }
-        let view = chk.st.expr_view(x);
-        if let slean_term::ExprView::FVar(_) = view
-            && !scope.contains(&x)
-        {
-            for y in added {
-                ok.remove(&y);
-            }
-            return false;
-        }
-        ok.insert(x);
-        added.push(x);
-        match view {
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
-                todo.extend([t, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    true
-}
 
 /// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the
 /// constant as its proof.
