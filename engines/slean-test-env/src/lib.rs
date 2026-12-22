@@ -8,6 +8,8 @@
 //! adds its line to `target/skipped-tests.txt`.
 #![forbid(unsafe_code)]
 
+pub mod versions;
+
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::process::Command;
