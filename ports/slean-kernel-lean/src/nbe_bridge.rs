@@ -643,13 +643,45 @@ fn nat_u32(o: &lean_obj::Nat) -> Option<u32> {
 }
 
 /// The metadata objects of the store's and the loaded constants' terms (spec 014 FR15, FR29,
-/// FR31): each object (by address) gets a slot, and its terms a marker map `[(anonymous, slot)]`
-/// the kernel reads through like any other, which [`Enc`] gives back as the object. A check's own
-/// terms, decoded for a term they give back, have markers of their own ([`LOCAL_KV`]).
+/// FR31): each object gets a slot, one for all of equal content, and its terms a marker map
+/// `[(anonymous, slot)]` the kernel reads through like any other, which [`Enc`] gives back as the
+/// object. A check's own terms, decoded for a term they give back, have markers of their own
+/// ([`LOCAL_KV`]).
 #[derive(Default)]
 struct KvTable {
     objs: Vec<SharedObj>,
+    /// The slots of the objects of each content hash ([`kvmap_hash`]).
+    by_content: FxHashMap<u64, Vec<u64>>,
+    /// The slots by address, of the objects whose address no other object can take while this is
+    /// asked: those `objs` holds, and persistent ones.
     slots: FxHashMap<usize, u64>,
+}
+
+/// A hash of the Lean `KVMap` object `kv`'s content: the same for the maps [`kvmap_eq`] finds equal.
+fn kvmap_hash(kv: &Obj) -> u64 {
+    use lean_types::containers::ProdApi as _;
+    use lean_types::lean::data::kv_map::{DataValueView, KVMap as LKVMap, KVMapApi as _};
+    use std::hash::Hasher as _;
+    let mut h = rustc_hash::FxHasher::default();
+    if kv.is_scalar() {
+        return h.finish();
+    }
+    for entry in LKVMap::cast_ref(kv).entries().iter() {
+        h.write_u64(entry.fst().hash());
+        match entry.snd().view() {
+            DataValueView::OfString { v } => h.write(v.as_str().as_bytes()),
+            DataValueView::OfBool { v } => h.write_u8(u8::from(v)),
+            DataValueView::OfName { v } => h.write_u64(v.hash()),
+            // (a value left out makes two maps' hashes one, for `kvmap_eq` to tell apart)
+            DataValueView::OfNat { v } => {
+                if let Some(n) = v.to_u64() {
+                    h.write_u64(n);
+                }
+            }
+            DataValueView::OfInt { .. } | DataValueView::OfSyntax { .. } => {}
+        }
+    }
+    h.finish()
 }
 
 /// Structural equality of two Lean `KVMap` objects (`Lean.KVMap.entries` by `Name` + `DataValue`,
@@ -680,21 +712,29 @@ fn kvmap_eq(a: &Obj, b: &Obj) -> bool {
 }
 
 impl KvTable {
-    /// The canonical slot of the metadata object `kv`, deduplicated by `KVMap` content (with a
-    /// fast address cache) so structurally equal `KVMap`s share one `MDataId` while distinct
-    /// payloads (`@&` vs `no_index`, etc.) remain distinct in `expr_eqv` (spec 014 FR15).
+    /// The canonical slot of the metadata object `kv`, deduplicated by `KVMap` content so
+    /// structurally equal `KVMap`s share one `MDataId` while distinct payloads (`@&` vs `no_index`,
+    /// etc.) remain distinct in `expr_eqv` (spec 014 FR15). An object this does not hold is found
+    /// by its content each time, never recorded by its address: once freed, another map could be
+    /// there, and got its slot.
     fn slot(&mut self, kv: &Obj) -> u64 {
         if let Some(&slot) = self.slots.get(&kv.addr()) {
             return slot;
         }
-        if let Some(idx) = self.objs.iter().position(|o| kvmap_eq(o.get(), kv)) {
-            let slot = idx as u64;
+        let same = self.by_content.entry(kvmap_hash(kv)).or_default();
+        let known = same
+            .iter()
+            .copied()
+            .find(|&slot| kvmap_eq(self.objs[slot as usize].get(), kv));
+        let slot = known.unwrap_or_else(|| {
+            let slot = self.objs.len() as u64;
+            self.objs.push(lean_obj::Shared::new(kv.clone()));
+            same.push(slot);
+            slot
+        });
+        if known.is_none() || kv.rc() == 0 {
             self.slots.insert(kv.addr(), slot);
-            return slot;
         }
-        let slot = self.objs.len() as u64;
-        self.objs.push(lean_obj::Shared::new(kv.clone()));
-        self.slots.insert(kv.addr(), slot);
         slot
     }
 
@@ -4432,6 +4472,38 @@ mod tests {
             take_meta_locals().is_empty(),
             "an emptied overlay drops them"
         );
+    }
+
+    /// spec 014 FR15: the address of a metadata object the table does not hold is another map's once
+    /// it is freed: that map gets a slot of its own, not the freed one's (the kernel took two
+    /// nested occurrences with other metadata for one, and accepted a recursor of the wrong type).
+    #[test]
+    fn a_freed_metadata_object_s_address_gives_no_slot() {
+        use lean_types::containers::{ListApi as _, ProdApi as _};
+        use lean_types::lean::data::kv_map::{DataValue, DataValueApi as _, KVMap, KVMapApi as _};
+        let map = |n: u64| {
+            let n = DataValue::of_nat(lean_obj::Nat::from_u64(n));
+            let entry = lean_types::Prod::new(mk_name(&["k"]), n);
+            KVMap::mk(lean_types::List::from_vec(vec![entry])).into_obj()
+        };
+        let mut table = KvTable::default();
+        let held = map(1);
+        let one = table.slot(&held);
+        let mut reused = 0;
+        for n in 2..40 {
+            // equal to the one held, in an object of its own, freed at once
+            let equal = map(1);
+            assert_eq!(table.slot(&equal), one, "one slot for equal content");
+            let was = equal.addr();
+            drop(equal);
+            let other = map(n);
+            reused += usize::from(other.addr() == was);
+            let slot = table.slot(&other);
+            assert_ne!(slot, one, "{{k := {n}}} where a {{k := 1}} was");
+            assert!(kvmap_eq(&table.get(slot).unwrap(), &other));
+            assert_eq!(table.slot(&other), slot);
+        }
+        assert!(reused > 0, "no address came back: nothing tested");
     }
 
     /// spec 027 FR20: `meta_kv_obj` resolves loaded-constant metadata markers
