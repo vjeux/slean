@@ -1189,13 +1189,13 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
     }
 
     let make_mod = |dotted: &str, tag: u64| -> slean_pack::raw::Pack {
-        let githash = format!("{:040x}", tag + 1);
+        let version = format!("4.0.{}", tag);
         let bytes = Compactor::new(0x1000_0000)
             .write_part(
                 &EmptyModule,
                 Child::Obj(0),
-                slean_base::lean_release::VERSION,
-                &githash,
+                &version,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )

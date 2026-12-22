@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod after_an_edit;
+mod another_lean;
 mod another_slean;
 mod git_answers;
 mod left_tasks;
@@ -7201,6 +7202,23 @@ fn step_115(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 116 of [`run`].
+fn step_116(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 116. What another Lean wrote is refused as stock Lean refuses it (spec 017 FR2): see [`another_lean`].
+    let another = another_lean::wrong(&scratch.join("another-lean"), &lake, native_env[0])?;
+    step(
+        116,
+        "a module that another Lean wrote is read by nothing, as with stock Lean (spec 017 FR2)",
+        another.is_empty(),
+        another.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7666,6 +7684,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (113, step_113),
     (106, step_106),
     (115, step_115),
+    (116, step_116),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
