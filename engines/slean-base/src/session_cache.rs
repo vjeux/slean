@@ -295,6 +295,11 @@ mod tests {
     /// dropped; another thread's values are forgotten, at their next use or at its end.
     #[test]
     fn a_freed_region_starts_session_caches_over() {
+        // (the count of regions freed is the process's)
+        let test = "session_cache::tests::a_freed_region_starts_session_caches_over";
+        if !crate::goes_on_alone(test) {
+            return;
+        }
         use std::sync::Arc;
         thread_local! {
             static HELD: SessionCache<RefCell<Option<Arc<()>>>> =
@@ -344,6 +349,10 @@ mod tests {
     /// is freed, on its thread or another, until its thread runs another session's work.
     #[test]
     fn a_computations_state_stays_when_a_region_is_freed() {
+        let test = "session_cache::tests::a_computations_state_stays_when_a_region_is_freed";
+        if !crate::goes_on_alone(test) {
+            return;
+        }
         crate::session_cache! {
             state static STEPS: RefCell<Vec<u64>> = RefCell::new(Vec::new());
         }
