@@ -1028,7 +1028,8 @@ mod tests {
     /// without `--release` keeps its other arguments).
     #[test]
     fn the_runtime_archive_is_checked_with_its_own_features() {
-        let (build, _) = crate::stdlib::rt_static_command("cargo", std::path::Path::new("/r"));
+        let (build, _) =
+            crate::stdlib::rt_static_command("cargo", std::path::Path::new("/r"), false);
         let a = check_args(build.get_args().map(|a| a.to_string_lossy().into_owned()));
         assert_eq!(
             a[..5],

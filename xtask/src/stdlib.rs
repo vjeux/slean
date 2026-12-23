@@ -271,6 +271,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         )?,
         memcheck || asan,
         &pgo,
+        asan,
     )
     .iter()
     .any(|f| f == "-Crelocation-model=static");
@@ -318,7 +319,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     )?;
     // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
     // they stay off build scripts and procedural macros.
-    let codegen = binary_rustflags(profile, memcheck || asan, &pgo);
+    let codegen = binary_rustflags(profile, memcheck || asan, &pgo, asan);
     let features: Vec<&str> = if memcheck {
         vec!["--features", "slean-runtime,memcheck"]
     } else if asan {
@@ -331,22 +332,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         features.to_vec()
     };
-    // AddressSanitizer on stable rustc: an unstable flag, so RUSTC_BOOTSTRAP (only for --asan:
-    // setting RUSTFLAGS at all would replace the configuration's). The binaries' codegen flags go
-    // to their builds only (`codegen_env`): the symbol scan below reads the normal build's
-    // libraries.
-    let sanitizer_env: Vec<(&str, String)> = if asan {
-        let flags = crate::util::base_rustflags();
-        vec![
-            (
-                "RUSTFLAGS",
-                format!("{flags} -Zsanitizer=address").trim().to_string(),
-            ),
-            ("RUSTC_BOOTSTRAP", "1".to_string()),
-        ]
-    } else {
-        Vec::new()
-    };
+    // The binaries' codegen flags go to their builds only: the symbol scan below reads the normal build's libraries.
     let codegen_env: Vec<(&str, String)> = if codegen.is_empty() {
         Vec::new()
     } else {
@@ -434,7 +420,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .args(&scan)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &scan_target)
-            .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             // The gate builds' value, which the libraries see: the build scripts of slean-frontend,
             // the tools' `main` packages and slean-leanir set their `cfg(..._linked)` when
             // SLEAN_INTERNAL_LINK_ARGS is set; slean-cli's, which reads it, runs with the binary only.
@@ -512,7 +497,6 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .args(bin_args)
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &target)
-            .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
             .envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())))
             .envs(shared_out.iter().map(|p| (crate::shared_lib::OUT_ENV, p)))
             .envs(wrapper_cc.iter().map(|c| (crate::shared_lib::CC_ENV, c)))
@@ -613,11 +597,26 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(s.clone())
         }
         (None, Some(p)) => Some(p.clone()),
+        // A checked build's programs that import Lean load the library of the toolchain in `target/`, if it's of these sources.
+        (None, None) if memcheck || asan => crate::tcb::toolchain_is_of(&root, true)
+            .is_ok()
+            .then(|| root.join("target/slean-toolchain/lib/lean"))
+            .map(|lib| lib.join(crate::shared_lib::SONAME))
+            .filter(|so| so.is_file()),
         (None, None) => None,
     };
-    if let Some(shared) = &shared {
-        let rt = Some(build_rt_static(&cargo, &root)?);
-        crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;
+    if shared.is_some() || memcheck || asan {
+        let rt = build_rt_static(&cargo, &root, memcheck || asan)?;
+        match &shared {
+            Some(so) => crate::shared_lib::replace_stock_libs(&toolchain, so, Some(&rt))?,
+            None => {
+                let to = toolchain
+                    .join("lib/lean")
+                    .join(crate::shared_lib::RT_STATIC);
+                std::fs::copy(&rt, &to)
+                    .map_err(|e| format!("{} -> {}: {e}", rt.display(), to.display()))?;
+            }
+        }
     }
     if cfg!(windows) {
         // spec 035 FR11: install `libslean_rt_static.a` plus LLVM-MinGW's `libntdll.a` and
@@ -627,7 +626,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .join("lib/lean")
             .join(crate::shared_lib::RT_STATIC);
         if shared.is_none() {
-            let rt = build_rt_static(&cargo, &root)?;
+            let rt = build_rt_static(&cargo, &root, false)?;
             std::fs::copy(&rt, &dst)
                 .map_err(|e| format!("{} -> {}: {e}", rt.display(), dst.display()))?;
         }
@@ -1149,22 +1148,23 @@ fn pic_gate_args(lean_version: Option<&str>, jobs: Option<&str>) -> Vec<String> 
 /// unstable, so this one build sets RUSTC_BOOTSTRAP, in a target directory of its own
 /// (`target/rt-static`) so that its flags never rebuild the tree's other release builds.
 /// `xtask rt-tests` and `rt-bench` build and link this same archive (spec 010 FR30), so that they
-/// measure the runtime the toolchain ships.
-pub(crate) fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
-    let (mut cmd, _) = rt_static_command(cargo, root);
+/// measure the runtime the toolchain ships. The one of a `checked` build (`--memcheck`, `--asan`) checks its programs'
+/// memory too (spec 003 FR10; without the sanitizer, which only a program linked by rustc has).
+pub(crate) fn build_rt_static(cargo: &str, root: &Path, checked: bool) -> Result<PathBuf, String> {
+    let (mut cmd, _) = rt_static_command(cargo, root, checked);
     let st = cmd.status().map_err(|e| format!("{cargo}: {e}"))?;
     if !st.success() {
         return Err("cargo build -p slean-rt-static failed".into());
     }
-    let archive = rt_static_archive(root);
+    let archive = rt_static_archive(root, checked);
     // spec 010 FR67: the programs linked with it call the C library's math functions
     crate::c_math::drop_from_archive(&archive)?;
     Ok(archive)
 }
 
 /// [`build_rt_static`]'s archive in the tree at `root`.
-pub(crate) fn rt_static_archive(root: &Path) -> PathBuf {
-    let target = root.join("target").join("rt-static");
+pub(crate) fn rt_static_archive(root: &Path, checked: bool) -> PathBuf {
+    let target = rt_static_target(root, checked);
     let out_dir = if cfg!(windows) {
         target.join(HOST_TARGET).join("release")
     } else {
@@ -1173,9 +1173,18 @@ pub(crate) fn rt_static_archive(root: &Path) -> PathBuf {
     out_dir.join(crate::shared_lib::RT_STATIC)
 }
 
+fn rt_static_target(root: &Path, checked: bool) -> PathBuf {
+    let name = if checked {
+        "rt-static-memcheck"
+    } else {
+        "rt-static"
+    };
+    root.join("target").join(name)
+}
+
 /// [`build_rt_static`]'s cargo command and target directory.
-pub(crate) fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
-    let target = root.join("target").join("rt-static");
+pub(crate) fn rt_static_command(cargo: &str, root: &Path, checked: bool) -> (Command, PathBuf) {
+    let target = rt_static_target(root, checked);
     let mut cmd = Command::new(cargo);
     cmd.current_dir(root)
         .args([
@@ -1184,7 +1193,7 @@ pub(crate) fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) 
             "-p",
             "slean-rt-static",
             "--features",
-            "abi",
+            if checked { "abi,memcheck" } else { "abi" },
         ])
         .env("CARGO_TARGET_DIR", &target)
         .env_remove("RUSTFLAGS")
@@ -1455,8 +1464,14 @@ fn toolchain_profile(
 /// Whether thin-LTO builds compile non-PIC (spec 004 FR22): the GOT detour it removes is x86-64's.
 const STATIC_RELOCATION: bool = cfg!(all(target_os = "linux", target_arch = "x86_64"));
 
-fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String> {
+///
+/// spec 003 FR10: with `asan`, AddressSanitizer in every crate, and in C code by what Cargo then tells `cc`. (It stood in a
+/// `RUSTFLAGS` of its own until Dec 23, which this one replaced from the day it was never empty, Dec 12: nothing was checked.)
+fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo, asan: bool) -> Vec<String> {
     let mut flags = Vec::new();
+    if asan {
+        flags.push("-Zsanitizer=address".to_string());
+    }
     // (x86-64 Linux only: an Apple Silicon executable must be position-independent, spec 035 FR7.)
     if profile.starts_with("release") && !instrumented && STATIC_RELOCATION {
         flags.push("-Crelocation-model=static".to_string());
@@ -1863,14 +1878,14 @@ mod tests {
     #[test]
     fn the_runtime_tests_link_the_archive_the_toolchain_ships() {
         let root = std::path::Path::new("/tree");
-        let (cmd, target) = super::rt_static_command("cargo", root);
+        let (cmd, target) = super::rt_static_command("cargo", root, false);
         let dir = cmd
             .get_envs()
             .find(|(k, _)| *k == "CARGO_TARGET_DIR")
             .and_then(|(_, v)| v)
             .map(std::path::PathBuf::from);
         assert_eq!(dir.as_deref(), Some(target.as_path()));
-        assert!(super::rt_static_archive(root).starts_with(&target));
+        assert!(super::rt_static_archive(root, false).starts_with(&target));
         assert!(
             !include_str!("rt.rs").contains("\"slean-rt-static\""),
             "xtask rt builds a runtime archive of its own"
@@ -1883,8 +1898,13 @@ mod tests {
     #[test]
     fn the_runtime_archive_takes_initial_exec_tls() {
         let root = std::path::Path::new("/tree");
-        let (cmd, target) = super::rt_static_command("cargo", root);
+        let (cmd, target) = super::rt_static_command("cargo", root, false);
         assert_eq!(target, root.join("target/rt-static"));
+        // A checked build's archive checks, and lies elsewhere.
+        let (checked, beside) = super::rt_static_command("cargo", root, true);
+        assert_eq!(beside, root.join("target/rt-static-memcheck"));
+        assert!(checked.get_args().any(|a| a == "abi,memcheck"));
+        assert!(!cmd.get_args().any(|a| a == "abi,memcheck"));
         let envs: Vec<(String, Option<String>)> = cmd
             .get_envs()
             .map(|(k, v)| {
@@ -2436,20 +2456,31 @@ mod tests {
         // (every build but the PGO ones also passes the no-op `--cfg slean_no_crosscheck`, FR27)
         let no_crosscheck = vec!["--cfg".to_string(), "slean_no_crosscheck".to_string()];
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Off),
+            binary_rustflags("release", false, &Pgo::Off, false),
             [static_reloc.clone(), no_crosscheck.clone()].concat()
         );
-        assert_eq!(binary_rustflags("gate", false, &Pgo::Off), no_crosscheck);
-        assert_eq!(binary_rustflags("release", true, &Pgo::Off), no_crosscheck);
+        assert_eq!(
+            binary_rustflags("gate", false, &Pgo::Off, false),
+            no_crosscheck
+        );
+        assert_eq!(
+            binary_rustflags("release", true, &Pgo::Off, false),
+            no_crosscheck
+        );
+        // spec 003 FR10: AddressSanitizer is among the flags of an --asan build, and of no other (Dec 23: two sets of
+        // flags in one variable, and the second replaced the first).
+        let asan = binary_rustflags("release-debug", true, &Pgo::Off, true);
+        assert_eq!(asan[0], "-Zsanitizer=address");
+        assert_eq!(asan[1..], no_crosscheck[..]);
         let mut generate = static_reloc.clone();
         generate.push("-Cprofile-generate".to_string());
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Generate)[..generate.len()],
+            binary_rustflags("release", false, &Pgo::Generate, false)[..generate.len()],
             generate[..]
         );
         let p = std::path::PathBuf::from("/t/slean.profdata");
         assert_eq!(
-            binary_rustflags("release", false, &Pgo::Use(p))[static_reloc.len()],
+            binary_rustflags("release", false, &Pgo::Use(p), false)[static_reloc.len()],
             "-Cprofile-use=/t/slean.profdata"
         );
     }
@@ -2461,21 +2492,21 @@ mod tests {
     fn the_gate_scan_builds_the_binaries_libraries() {
         use super::{Pgo, binary_rustflags, scan_mirrors_binaries};
         assert!(scan_mirrors_binaries(
-            &binary_rustflags("gate", false, &Pgo::Off),
+            &binary_rustflags("gate", false, &Pgo::Off, false),
             false
         ));
         assert!(!scan_mirrors_binaries(
-            &binary_rustflags("gate", false, &Pgo::Off),
+            &binary_rustflags("gate", false, &Pgo::Off, false),
             true
         ));
         assert!(!scan_mirrors_binaries(
-            &binary_rustflags("release", false, &Pgo::Generate),
+            &binary_rustflags("release", false, &Pgo::Generate, false),
             false
         ));
         assert!(!scan_mirrors_binaries(&[], false));
         if super::STATIC_RELOCATION {
             assert!(!scan_mirrors_binaries(
-                &binary_rustflags("release", false, &Pgo::Off),
+                &binary_rustflags("release", false, &Pgo::Off, false),
                 false
             ));
         }
@@ -2490,10 +2521,15 @@ mod tests {
             f.windows(2)
                 .any(|w| w[0] == "--cfg" && w[1] == "slean_no_crosscheck")
         };
-        assert!(off(&binary_rustflags("gate", false, &Pgo::Off)));
-        assert!(off(&binary_rustflags("release", false, &Pgo::Off)));
-        assert!(off(&binary_rustflags("release", true, &Pgo::Off)));
-        assert!(!off(&binary_rustflags("release", false, &Pgo::Generate)));
+        assert!(off(&binary_rustflags("gate", false, &Pgo::Off, false)));
+        assert!(off(&binary_rustflags("release", false, &Pgo::Off, false)));
+        assert!(off(&binary_rustflags("release", true, &Pgo::Off, false)));
+        assert!(!off(&binary_rustflags(
+            "release",
+            false,
+            &Pgo::Generate,
+            false
+        )));
     }
 
     /// spec 002: a bare compiler name resolves past a Lean toolchain's `bin` (`leanc` beside

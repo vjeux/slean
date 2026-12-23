@@ -430,7 +430,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // spec 010 FR30: the archive the toolchain ships (initial-exec thread-local storage on Linux)
     if runtime_slean {
         let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-        crate::stdlib::build_rt_static(&cargo, &root)?;
+        crate::stdlib::build_rt_static(&cargo, &root, false)?;
     }
     let tmp = match args.value("keep") {
         Some(d) => PathBuf::from(d),
@@ -442,7 +442,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .unwrap_or_else(|| lean_src.join("tests").join(&pile)),
         toolchain: toolchain_dir()?,
         runtime_slean,
-        rt_lib: crate::stdlib::rt_static_archive(&root),
+        rt_lib: crate::stdlib::rt_static_archive(&root, false),
         include: root.join("engines/slean-rt/include"),
         tmp: tmp.clone(),
         bench: args.has("bench"),
@@ -639,7 +639,7 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = repo_root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     // spec 010 FR30: the archive the toolchain ships, as rt-tests
-    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root)?;
+    let rt_lib = crate::stdlib::build_rt_static(&cargo, &root, false)?;
     let keep = args.value("keep").map(PathBuf::from);
     let tmp = keep.clone().unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-rt-bench-{}", std::process::id()))
