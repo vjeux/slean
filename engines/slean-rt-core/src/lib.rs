@@ -27,6 +27,7 @@ pub(crate) use lean_obj_macros::abi;
 pub mod alloc;
 #[cfg(feature = "runtime")]
 pub mod apply;
+pub mod curry;
 #[cfg(feature = "runtime")]
 pub(crate) mod ended;
 pub mod ending;

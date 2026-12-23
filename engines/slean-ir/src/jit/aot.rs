@@ -859,7 +859,6 @@ fn compile_module(
         hb_helper: None,
         throw_helper: None,
         static_closures: FxMap::default(),
-        tail_helpers: FxMap::default(),
         mv: FxMap::default(),
         mv_returns: None,
         stack_ctors: Default::default(),
@@ -1184,7 +1183,6 @@ fn compile_module(
             Ok(())
         })?;
     }
-    jit.define_tail_helpers()?;
     define_literal_init(&mut jit, &info)?;
     for (phases, steps) in &plan {
         init_fn(&mut jit, &info, steps, *phases)?;

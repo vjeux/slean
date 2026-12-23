@@ -20,6 +20,7 @@ use slean_base::hash::table::by_key;
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_base::toolchain::Toolchain;
+use slean_rt_core::curry::curry;
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
@@ -2150,49 +2151,6 @@ impl ArgBuf {
             &mut self.inline[..self.len]
         } else {
             &mut self.heap
-        }
-    }
-}
-
-/// Calls a native function of the boxed ABI with `args` (`curry` in `src/runtime/apply.cpp`):
-/// up to 16 separate arguments, else one array.
-unsafe fn curry(f: *mut c_void, args: &mut [Obj]) -> Obj {
-    type O = Obj;
-    // SAFETY (each call below): `f` is a native function of the boxed ABI taking `args.len()`
-    // objects (the caller's contract), called with the arguments as that ABI takes them.
-    macro_rules! call {
-        ($($i:literal)*) => {{
-            unsafe {
-                let fp = std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn($(call!(@t $i)),*) -> O>(f);
-                fp($(args[$i]),*)
-            }
-        }};
-        (@t $i:literal) => { O };
-    }
-    match args.len() {
-        1 => call!(0),
-        2 => call!(0 1),
-        3 => call!(0 1 2),
-        4 => call!(0 1 2 3),
-        5 => call!(0 1 2 3 4),
-        6 => call!(0 1 2 3 4 5),
-        7 => call!(0 1 2 3 4 5 6),
-        8 => call!(0 1 2 3 4 5 6 7),
-        9 => call!(0 1 2 3 4 5 6 7 8),
-        10 => call!(0 1 2 3 4 5 6 7 8 9),
-        11 => call!(0 1 2 3 4 5 6 7 8 9 10),
-        12 => call!(0 1 2 3 4 5 6 7 8 9 10 11),
-        13 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12),
-        14 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13),
-        15 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14),
-        16 => call!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15),
-        _ => {
-            // SAFETY: as above, the array form (`lean_apply_m`'s) for more than 16 arguments.
-            unsafe {
-                let fp =
-                    std::mem::transmute::<*mut c_void, unsafe extern "C-unwind" fn(*mut O) -> O>(f);
-                fp(args.as_mut_ptr())
-            }
         }
     }
 }

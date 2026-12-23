@@ -1175,9 +1175,6 @@ pub struct Jit {
     /// spec 015 FR54: an object's helper raising an interpreter error ([`Jit::throw_helper`]),
     /// once a function needs it, and whether defined yet.
     throw_helper: Option<(FuncId, bool)>,
-    /// spec 046 FR10: the unit's helpers applying a closure in tail position, by argument count:
-    /// declared where a function first needs one, and whether defined yet.
-    tail_helpers: FxMap<usize, (FuncId, bool)>,
     /// spec 046 FR3: the unit's functions returning a constructor in registers: their internal
     /// entries and layouts.
     mv: FxMap<FnId, (FuncId, Arc<crate::conv::mv::Layout>)>,
@@ -1554,7 +1551,6 @@ impl Jit {
             hb_helper: None,
             throw_helper: None,
             static_closures: FxMap::default(),
-            tail_helpers: FxMap::default(),
             mv: FxMap::default(),
             mv_returns: None,
             stack_ctors: Default::default(),
@@ -1857,7 +1853,6 @@ impl Jit {
         };
         self.declare_defined(&d, Linkage::Local)?;
         self.define(&d)?;
-        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
@@ -1942,7 +1937,6 @@ impl Jit {
             self.stack_ctors.clear();
             r?;
         }
-        self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
@@ -2068,53 +2062,6 @@ impl Jit {
             .map_err(|e| format!("{sym}: {e}"))?;
         self.static_closures.insert(func, id);
         Ok(id)
-    }
-
-    /// spec 046 FR10: the unit's helper applying a closure in tail position to `n` arguments
-    /// ([`Translator::tail_apply_body`]), in the `tail` convention: one per unit, so that a tail
-    /// call of a closure is a jump to it rather than its dispatch inlined at each site.
-    fn tail_apply_helper(&mut self, n: usize) -> Result<FuncId, String> {
-        if let Some((id, _)) = self.tail_helpers.get(&n) {
-            return Ok(*id);
-        }
-        let sig = self.tail_apply_signature(n);
-        let sym = format!("_slean_tail_apply_{n}");
-        let id = self
-            .m()
-            .declare_function(&sym, Linkage::Local, &sig)
-            .map_err(|e| format!("{sym}: {e}"))?;
-        self.tail_helpers.insert(n, (id, false));
-        Ok(id)
-    }
-
-    fn tail_apply_signature(&self, n: usize) -> ir::Signature {
-        let mut sig = self.m_ref().make_signature();
-        sig.call_conv = CallConv::Tail;
-        sig.params = vec![AbiParam::new(types::I64); 1 + n];
-        sig.returns = vec![AbiParam::new(types::I64)];
-        sig
-    }
-
-    /// spec 046 FR10: defines the helpers the unit's functions declared and that are not defined
-    /// yet ([`Jit::tail_apply_helper`]), before the unit is finished.
-    pub(super) fn define_tail_helpers(&mut self) -> Result<(), String> {
-        let mut todo: Vec<(usize, FuncId)> = self
-            .tail_helpers
-            .iter()
-            .filter(|(_, (_, defined))| !defined)
-            .map(|(n, (id, _))| (*n, *id))
-            .collect();
-        todo.sort();
-        for (n, id) in todo {
-            let sig = self.tail_apply_signature(n);
-            let name = Name::anonymous().str(&format!("_slean_tail_apply_{n}"));
-            aot::define_with(self, id, sig, &name, |t, params| {
-                t.tail_apply_body(n, params);
-                Ok(())
-            })?;
-            self.tail_helpers.insert(n, (id, true));
-        }
-        Ok(())
     }
 
     /// spec 046 FR3: how `d`'s internal entry is called, which returns a constructor in registers: as its
@@ -4349,20 +4296,16 @@ impl Translator<'_, '_> {
         Ok(true)
     }
 
-    /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction,
-    /// as a jump to the closure's code when the call saturates it (`lean_apply_<n>`'s first case,
-    /// done here): its fixed arguments and `ys` passed in registers (at most six in all, which the
-    /// `tail` convention passes as System V does, whatever compiled the closure's code), the
-    /// closure freed when this was its last reference, else its fixed arguments shared and its
-    /// count decremented, as `lean_apply_<n>` does. Any other closure, or a boxed scalar (an erased
-    /// function), goes to `lean_apply_<n>`. Only from a function of the `tail` convention
-    /// returning an object, without stack constructors. Whether it emitted the call.
+    /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction, as a jump to
+    /// `lean_apply_<n>`, which jumps to the closure's code when the call saturates it (spec 010 FR60): a chain of
+    /// continuations runs in constant stack. Only from a function of the `tail` convention returning an object, without
+    /// stack constructors, and with arguments that are all in registers. Whether it emitted the jump.
     fn tail_apply(&mut self, x: VarId, ys: &[Arg]) -> Result<bool, String> {
-        let n = ys.len();
-        if self.b.func.signature.call_conv != CallConv::Tail
+        let how = self.jit.runtime_convention(1 + ys.len());
+        if !how.jumps()
+            || self.b.func.signature.call_conv != CallConv::Tail
             || !self.jit.stack_ctors.is_empty()
-            || !(1..=6).contains(&n)
-            || self.b.func.signature.returns != [AbiParam::new(types::I64)]
+            || self.b.func.signature.returns != how.sig().returns
         {
             return Ok(false);
         }
@@ -4370,78 +4313,11 @@ impl Translator<'_, '_> {
         self.flush_heartbeats();
         let mut args = vec![self.get(x)];
         args.extend(ys.iter().map(|a| self.arg(a)));
-        let helper = self.jit.tail_apply_helper(n)?;
-        let fr = self.func_ref(helper);
-        self.b.ins().return_call(fr, &args);
+        let types = vec![types::I64; args.len()];
+        let apply = self.c_func(&format!("lean_apply_{}", ys.len()), &types, types::I64);
+        let args = self.pass(&how, args);
+        self.jump_as(&how, apply, &args);
         Ok(true)
-    }
-
-    /// spec 046 FR10: the body of the unit's helper applying a closure in tail position to `n`
-    /// arguments (`params`: the closure, then them): a jump to the closure's code when the call
-    /// saturates it and its code takes at most six arguments (its fixed arguments loaded, the
-    /// closure freed when this was its last reference, else its fixed arguments shared and its
-    /// count decremented, as `lean_apply_<n>` does); otherwise `lean_apply_<n>`.
-    fn tail_apply_body(&mut self, n: usize, params: &[ir::Value]) {
-        let f = params[0];
-        let vals = &params[1..];
-        let slow = self.b.create_block();
-        let object = self.b.create_block();
-        let scalar = self.b.ins().band_imm_u(f, 1);
-        self.b.ins().brif(scalar, slow, &[], object, &[]);
-        self.b.switch_to_block(object);
-        let arity = self.b.ins().uload16(types::I32, NOTRAP, f, 16);
-        let fixed = self.b.ins().uload16(types::I32, NOTRAP, f, 18);
-        let needed = self.b.ins().iadd_imm_s(fixed, n as i64);
-        let saturated = self.b.ins().icmp(IntCC::Equal, arity, needed);
-        let dispatch = self.b.create_block();
-        self.b.ins().brif(saturated, dispatch, &[], slow, &[]);
-        self.b.switch_to_block(dispatch);
-        let fun = self.b.ins().load(types::I64, NOTRAP, f, 8);
-        let rc = self.b.ins().load(types::I32, NOTRAP, f, 0);
-        let last = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 1);
-        let cases: Vec<ir::Block> = (0..=6 - n).map(|_| self.b.create_block()).collect();
-        let mut sw = Switch::new();
-        for (j, blk) in cases.iter().enumerate() {
-            sw.set_entry(j as u128, *blk);
-        }
-        sw.emit(&mut self.b, fixed, slow);
-        for (j, blk) in cases.into_iter().enumerate() {
-            self.b.switch_to_block(blk);
-            let mut args: Vec<ir::Value> = (0..j)
-                .map(|i| {
-                    self.b
-                        .ins()
-                        .load(types::I64, NOTRAP, f, (24 + 8 * i) as i32)
-                })
-                .collect();
-            let free = self.b.create_block();
-            let share = self.b.create_block();
-            let jump = self.b.create_block();
-            self.b.ins().brif(last, free, &[], share, &[]);
-            self.b.switch_to_block(free);
-            self.c_call("lean_free_object", &[types::I64], types::INVALID, &[f]);
-            self.b.ins().jump(jump, &[]);
-            self.b.switch_to_block(share);
-            for a in args.clone() {
-                self.inc(a, 1, true);
-            }
-            self.dec(f, false);
-            self.b.ins().jump(jump, &[]);
-            self.b.switch_to_block(jump);
-            args.extend(vals);
-            let mut sig = self.jit.m_ref().make_signature();
-            sig.call_conv = CallConv::Tail;
-            sig.params = vec![AbiParam::new(types::I64); args.len()];
-            sig.returns = vec![AbiParam::new(types::I64)];
-            let sig = self.b.import_signature(sig);
-            self.b.ins().return_call_indirect(sig, fun, &args);
-        }
-        self.b.switch_to_block(slow);
-        let tys = vec![types::I64; params.len()];
-        let r = self
-            .c_call(&format!("lean_apply_{n}"), &tys, types::I64, params)
-            .unwrap();
-        self.b.ins().return_(&[r]);
     }
 
     fn full_app(&mut self, f: &Name, ys: &[Arg], t: &IrType) -> Result<ir::Value, String> {

@@ -1170,6 +1170,7 @@ dependencies = [
  "slean-base",
  "slean-olean",
  "slean-pack",
+ "slean-rt-core",
  "slean-term",
  "slean-test-env",
  "windows-sys 0.61.2",

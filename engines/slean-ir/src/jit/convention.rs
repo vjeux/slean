@@ -124,6 +124,22 @@ impl Jit {
         }
     }
 
+    /// How a function of the runtime that takes `n` objects and gives one is called: C code, but where `tail` is C's own
+    /// convention ([`Jit::tail_compatible`]) a jump to it is as good as one to ours.
+    pub(super) fn runtime_convention(&self, n: usize) -> Convention {
+        let mut sig = self.m_ref().make_signature();
+        sig.params = vec![AbiParam::new(types::I64); n];
+        sig.returns.push(AbiParam::new(types::I64));
+        if self.tail_compatible(&sig) {
+            sig.call_conv = CallConv::Tail;
+        }
+        Convention {
+            sig: Rc::new(sig),
+            c_function: false,
+            array: false,
+        }
+    }
+
     /// spec 046 FR10: whether a compiled Lean function of signature `s` takes Cranelift's `tail`
     /// calling convention, the one whose calls in tail position are jumps (`return_call`): on
     /// x86-64 with the System V convention, when every argument of `s` is passed in a register (at
@@ -181,6 +197,15 @@ impl Translator<'_, '_> {
     /// A call of `f`, which is called as `how`, as a jump that ends this frame ([`Convention::jumps`]).
     pub(super) fn jump_as(&mut self, how: &Convention, f: ir::FuncRef, args: &Passed) {
         assert!(how.jumps(), "the arguments of a jump outlive the frame");
+        // (declared as C code: a jump has to have the convention of this function)
+        let mut to = self.b.func.dfg.ext_funcs[f].clone();
+        let f = match self.b.func.dfg.signatures[to.signature] == *how.sig {
+            true => f,
+            false => {
+                to.signature = self.b.import_signature((*how.sig).clone());
+                self.b.func.import_function(to)
+            }
+        };
         self.b.ins().return_call(f, &args.0);
     }
 
