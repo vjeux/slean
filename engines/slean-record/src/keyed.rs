@@ -53,7 +53,10 @@ fn name_fp_uncached(n: &Name) -> Fp {
                 cur = pre;
             }
             NameView::Num { pre, i } => {
-                parts.push(NamePart::Num(i.low_u64()));
+                parts.push(match (i.to_u64(), i.limbs()) {
+                    (None, Some(limbs)) => NamePart::BigNum(limbs),
+                    (k, _) => NamePart::Num(k.expect("a number without limbs is a small one")),
+                });
                 cur = pre;
             }
         }

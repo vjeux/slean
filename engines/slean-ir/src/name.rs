@@ -19,6 +19,16 @@ pub enum Comp {
     Num(u64),
 }
 
+/// What compiled code says when it's asked for something named `prefix` and a number of 2^64 or more, `digits`: a
+/// [`Comp::Num`] holds none (DIFFERENCES.md, "Terms slean's kernel cannot hold").
+pub(crate) fn too_big_a_number(prefix: &Name, digits: &str) -> String {
+    let prefix = match prefix.is_anonymous() {
+        true => String::new(),
+        false => format!("{prefix}."),
+    };
+    format!("compiled code can't name '{prefix}{digits}' yet: the number in it is 2^64 or more")
+}
+
 /// A hierarchical name, root component first. Cloning is cheap.
 ///
 /// spec 015 FR77: the function of that name which one module declares, where it says whose it is

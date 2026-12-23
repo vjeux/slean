@@ -61,9 +61,10 @@ pub(crate) fn append_after<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> 
     match split_macro_scopes(st, n) {
         Some((base, scopes)) => {
             let base = append_after_base(st, base, suffix);
-            scopes.iter().fold(base, |p, part| match *part {
-                NamePart::Str(ref s) => st.mk_name_str(p, s),
-                NamePart::Num(k) => st.mk_name_num(p, k),
+            scopes.iter().fold(base, |p, part| match part {
+                NamePart::Str(s) => st.mk_name_str(p, s),
+                NamePart::Num(k) => st.mk_name_num(p, *k),
+                NamePart::BigNum(_, digits) => st.mk_name_num_of_digits(p, digits),
             })
         }
         None => append_after_base(st, n, suffix),
@@ -84,6 +85,8 @@ fn append_after_base<T: TermsMut>(st: &mut T, n: NameId, suffix: &str) -> NameId
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum NamePart {
     Num(u64),
+    /// A number from 2^64 on: how many decimal digits it has, and the digits.
+    BigNum(usize, String),
     Str(String),
 }
 
@@ -95,7 +98,11 @@ fn name_parts<T: Terms>(st: &T, n: NameId) -> (Vec<NamePart>, Vec<NameId>) {
         let (p, part) = match st.name_view(m) {
             NameView::Anonymous => return (parts, before),
             NameView::Str(p, s) => (p, NamePart::Str(st.str(s).to_string())),
-            NameView::Num(p, k) => (p, NamePart::Num(k)),
+            NameView::Num(p, NameNumber::Small(k)) => (p, NamePart::Num(k)),
+            NameView::Num(p, NameNumber::Big(digits)) => {
+                let digits = st.str(digits).to_string();
+                (p, NamePart::BigNum(digits.len(), digits))
+            }
         };
         parts.push(part);
         before.push(p);
@@ -117,7 +124,7 @@ fn quick_key<T: Terms>(st: &T, n: NameId) -> (u32, Vec<NamePart>) {
 #[allow(clippy::indexing_slicing)] // positions found in the lists they index
 fn split_macro_scopes<T: TermsMut>(st: &T, n: NameId) -> Option<(NameId, Vec<NamePart>)> {
     let (mut parts, ids) = name_parts(st, n);
-    let hyg = parts.iter().position(|p| !matches!(p, NamePart::Num(_)))?;
+    let hyg = parts.iter().position(|p| matches!(p, NamePart::Str(_)))?;
     if !matches!(&parts[hyg], NamePart::Str(s) if s == "_hyg") {
         return None;
     }
@@ -156,7 +163,11 @@ pub(crate) fn replace_prefix<T: TermsMut>(
         }
         NameView::Num(p, v) => {
             let p2 = replace_prefix(st, p, prefix, new_prefix);
-            if p2 == p { n } else { st.mk_name_num(p2, v) }
+            if p2 == p {
+                n
+            } else {
+                st.intern_name(NameView::Num(p2, v))
+            }
         }
     }
 }
@@ -171,7 +182,7 @@ pub(crate) fn name_concat<T: TermsMut>(st: &mut T, n1: NameId, n2: NameId) -> Na
         }
         NameView::Num(p, v) => {
             let p2 = name_concat(st, n1, p);
-            st.mk_name_num(p2, v)
+            st.intern_name(NameView::Num(p2, v))
         }
     }
 }
@@ -193,13 +204,11 @@ pub(crate) fn is_prefix_of<T: Terms>(st: &T, p: NameId, mut n: NameId) -> bool {
 // Checks shared with declarations
 // -------------------------------------------------------------------------------------
 
-/// `check_name`: the name must not be declared yet, nor be the anonymous name, the checkers'
-/// placeholder (spec 014 FR20).
+/// `check_name`: the name must not be declared yet.
 pub(crate) fn check_name<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     n: NameId,
 ) -> R<()> {
-    crate::builtins::check_not_anonymous(n)?;
     if tc.declared_anywhere(n)? {
         let msg = format!(
             "constant has already been declared '{}'",

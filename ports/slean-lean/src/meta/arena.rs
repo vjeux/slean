@@ -31,7 +31,7 @@ use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
 use slean_term::{
     BinderInfo as TBinderInfo, DataValue, ExprId, ExprView as TExprView, FVarId, KVMap, LevelId,
-    LevelView as TLevelView, Local, NameId, NameView as TNameView, NatValue, TermsMut,
+    LevelView as TLevelView, Local, NameId, NatValue, TermsMut,
 };
 use std::cell::{Cell, RefCell};
 
@@ -2521,48 +2521,24 @@ impl MetaCtx<'_> {
 
     /// The checker's name for Lean's `n`.
     fn name_id(&self, st: &mut Local<'_>, n: &Name) -> NameId {
-        let key = n.as_obj().addr();
-        if let Some(&(_, id)) = self.name_ids.borrow().get(&key) {
-            return id;
-        }
-        let id = match n.view() {
-            NameView::Anonymous => NameId::ANONYMOUS,
-            NameView::Str { pre, str: s } => {
-                let p = self.name_id(st, pre);
-                slean_kernel_lean::nbe_bridge::intern_name_str(st, p, s.as_str())
-            }
-            NameView::Num { pre, i } => {
-                let p = self.name_id(st, pre);
-                st.intern_name(TNameView::Num(p, i.to_u64().unwrap_or(u64::MAX)))
-            }
-        };
-        self.name_ids
-            .borrow_mut()
-            .insert(key, (n.as_obj().clone(), id));
-        id
+        store_name(st, n, &mut *self.name_ids.borrow_mut())
     }
 
     fn name_obj(&self, st: &Local<'_>, n: NameId) -> Name {
-        if let Some(x) = self.names.borrow().get(&n) {
-            return x.clone();
-        }
-        let x = match st.name_view(n) {
-            TNameView::Anonymous => Name::anonymous(),
-            TNameView::Str(NameId::ANONYMOUS, s) => {
-                slean_kernel_lean::nbe_bridge::decode_root_str(st.str(s))
-            }
-            TNameView::Str(p, s) => {
-                let p = self.name_obj(st, p);
-                Name::str(p, lean_obj::LString::new(st.str(s)))
-            }
-            TNameView::Num(p, k) => {
-                let p = self.name_obj(st, p);
-                Name::num(p, lean_obj::Nat::from_u64(k))
-            }
-        };
-        self.names.borrow_mut().insert(n, x.clone());
-        x
+        slean_kernel_lean::names::name_obj(st, n, &mut *self.names.borrow_mut())
     }
+}
+
+/// Lean's `n` in the checker's store. For a name that is none of a store's, which only unsafe code makes
+/// ([`slean_kernel_lean::names::Unfit`]), the process stops: taken for another name, it would mean what
+/// that one means.
+fn store_name(
+    st: &mut Local<'_>,
+    n: &Name,
+    ids: &mut impl slean_kernel_lean::names::NameIds,
+) -> NameId {
+    let id = slean_kernel_lean::names::name_id(st, n, ids);
+    id.unwrap_or_else(|why| panic!("{}", why.reason()))
 }
 
 impl ReduceCtx for MetaCtx<'_> {
@@ -9523,26 +9499,7 @@ impl Dec {
     }
 
     fn name(&mut self, st: &mut Local<'_>, n: &Obj) -> NameId {
-        if n.is_scalar() {
-            return NameId::ANONYMOUS;
-        }
-        if let Some(&(_, id)) = self.names.get(&n.addr()) {
-            return id;
-        }
-        let nn = <Name as Value>::cast_ref(n);
-        let id = match nn.view() {
-            NameView::Anonymous => NameId::ANONYMOUS,
-            NameView::Str { pre, str: s } => {
-                let p = self.name(st, pre.as_obj());
-                slean_kernel_lean::nbe_bridge::intern_name_str(st, p, s.as_str())
-            }
-            NameView::Num { pre, i } => {
-                let p = self.name(st, pre.as_obj());
-                st.intern_name(TNameView::Num(p, i.to_u64().unwrap_or(u64::MAX)))
-            }
-        };
-        self.names.insert(n.addr(), (n.clone(), id));
-        id
+        store_name(st, <Name as Value>::cast_ref(n), &mut self.names)
     }
 
     fn level(&mut self, st: &mut Local<'_>, l: &Level) -> LevelId {

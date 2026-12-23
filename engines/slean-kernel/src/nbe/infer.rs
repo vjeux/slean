@@ -136,6 +136,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         Ok(crate::level::LevelOps::normalizes_to_zero(&self.st, l))
     }
 
+    /// The answer about [`Tag::Unread`] to whoever asks for its type or its term: nobody does while the
+    /// checker tells right which variables a term reads, and if it doesn't, the declaration is refused.
+    pub(super) fn no_term<T>() -> R<T> {
+        reject("internal error: a variable that no term reads was read")
+    }
+
     /// The type of a value.
     #[allow(clippy::indexing_slicing)] // a local's index is one this checker opened
     pub(super) fn type_of(&mut self, v: V) -> R<V> {
@@ -160,6 +166,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Tag::Let => self.let_type(v, true)?,
             Tag::LetTyped => self.let_typed_type(v)?,
             Tag::Const => self.const_type(NameId(n.a), LevelsId(n.b))?,
+            Tag::Unread => return Self::no_term(),
             Tag::FVar => self.local_type(v)?,
             Tag::Proj => {
                 let xt = self.type_of(V::of_field(n.c))?;
@@ -215,7 +222,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let x = if self.reads_binder(body, &bn) {
                     xs[i]
                 } else {
-                    self.w.dummy
+                    self.w.unread
                 };
                 tenv = self.push(tenv, x)?;
                 i += 1;
@@ -276,7 +283,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let p = self.mk_proj(i_name, k, x);
                 r = self.inst(r, p)?;
             } else {
-                r = self.inst(r, self.w.dummy)?;
+                r = self.inst(r, self.w.unread)?;
             }
         }
         r = self.whnf(r)?;

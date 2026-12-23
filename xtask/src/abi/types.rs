@@ -1018,7 +1018,7 @@ fn dotted(t: &impl Terms, mut n: NameId) -> String {
                 n = p;
             }
             NameView::Num(p, k) => {
-                v.push(k.to_string());
+                v.push(t.name_number_digits(k).into_owned());
                 n = p;
             }
         }

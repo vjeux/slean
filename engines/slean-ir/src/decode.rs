@@ -227,7 +227,7 @@ impl Decoder {
                 1 => Comp::Str(c.field(1)?.arc_str()?),
                 2 => match self.nat(c.field(1)?)? {
                     Nat::Small(n) => Comp::Num(n),
-                    Nat::Big(_) => return err("numeric name component above 2^64"),
+                    big => return err(crate::name::too_big_a_number(&name, &big.to_decimal())),
                 },
                 t => return err(format!("invalid Name tag {t}")),
             };
@@ -720,6 +720,7 @@ mod decl_info_tests {
     #[derive(Clone)]
     enum Fake {
         Scalar(usize),
+        Big(Vec<u64>),
         Str(String),
         Ctor { tag: u8, fields: Vec<Fake> },
     }
@@ -771,7 +772,10 @@ mod decl_info_tests {
             }
         }
         fn mpz_limbs(self) -> Result<Vec<u64>> {
-            err("unused")
+            match self.0 {
+                Fake::Big(limbs) => Ok(limbs.clone()),
+                _ => err("not a number"),
+            }
         }
         fn array(self) -> Result<Vec<Self>> {
             err("unused")
@@ -783,6 +787,25 @@ mod decl_info_tests {
             tag: 1,
             fields: vec![Fake::Scalar(0), Fake::Str(s.to_string())],
         }
+    }
+
+    /// spec 014 FR78: compiled code can't name what has a number of 2^64 or more in its name yet. It says so, and
+    /// which name it was: another one, with the number cut to 64 bits, may be a function too.
+    #[test]
+    fn a_name_with_a_long_number_is_an_error_that_names_it() {
+        let numbered = |n: Fake| Fake::Ctor {
+            tag: 2,
+            fields: vec![fake_name("F"), n],
+        };
+        let mut d = Decoder::new();
+        let small = numbered(Fake::Scalar(3));
+        assert_eq!(d.name(FakeRef(&small)).unwrap().to_string(), "F.3");
+        let below = numbered(Fake::Big(vec![u64::MAX]));
+        let name = d.name(FakeRef(&below)).unwrap();
+        assert_eq!(name.to_string(), "F.18446744073709551615");
+        let long = numbered(Fake::Big(vec![3, 1]));
+        let e = d.name(FakeRef(&long)).unwrap_err().0;
+        assert!(e.contains("'F.18446744073709551619'"), "{e}");
     }
 
     /// spec 036 FR3: `DeclInfo` decodes both <= v4.35 unboxed `Option Name` (recomputing

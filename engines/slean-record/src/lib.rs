@@ -21,11 +21,15 @@ pub type Fp = u128;
 /// A component of a `Name`.
 pub enum NamePart<'a> {
     Str(&'a [u8]),
+    /// A number below 2^64.
     Num(u64),
+    /// A number from 2^64 on: its 64-bit limbs, the lowest first.
+    BigNum(&'a [u64]),
 }
 
 /// The fingerprint of the `Name` with these components, root first (BLAKE3-128, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
-/// number as a `u64`): the key every keyed read and write of a declaration uses.
+/// number as a `u64`; 3 `num` from 2^64 on: prefix, count of limbs, limbs): the key every keyed read and write of a
+/// declaration uses.
 pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
     // The anonymous name's fingerprint, the root of every name's.
     static ROOT: slean_base::sync::OnceLock<Fp> = slean_base::sync::OnceLock::new();
@@ -55,6 +59,17 @@ pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
                 b.extend_from_slice(b"N\x02");
                 b.extend_from_slice(&fp.to_le_bytes());
                 b.extend_from_slice(&v.to_le_bytes());
+            }
+            NamePart::BigNum(limbs) => {
+                if hints {
+                    text.push_str(&format!("{limbs:?}"));
+                }
+                b.extend_from_slice(b"N\x03");
+                b.extend_from_slice(&fp.to_le_bytes());
+                b.extend_from_slice(&(limbs.len() as u64).to_le_bytes());
+                limbs
+                    .iter()
+                    .for_each(|l| b.extend_from_slice(&l.to_le_bytes()));
             }
         }
         fp = fp_bytes(&b);

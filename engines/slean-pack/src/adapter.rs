@@ -1300,7 +1300,7 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
                 n = p.0;
             }
             slean_term::NameView::Num(p, k) => {
-                comps.push(k.to_string());
+                comps.push(tt.name_number_digits(k)?.into_owned());
                 n = p.0;
             }
         }
@@ -1319,33 +1319,10 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
 /// content id (the pack's, first 16 bytes).
 pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     let m = pack.modules()?.get(0)?;
-    let tt = TermTables::of(pack)?;
-    let mut comps = Vec::new();
-    let mut n = m.name;
-    let mut steps = 0u32;
-    loop {
-        match tt.name(n)?.view() {
-            slean_term::NameView::Anonymous => break,
-            slean_term::NameView::Str(p, s) => {
-                comps.push(tt.str(s.0)?.to_owned());
-                n = p.0;
-            }
-            slean_term::NameView::Num(p, k) => {
-                comps.push(k.to_string());
-                n = p.0;
-            }
-        }
-        steps += 1;
-        if steps > tt.n_names {
-            return Err(Error::Pack(PackError::Header(
-                "a cyclic module name".into(),
-            )));
-        }
-    }
-    comps.reverse();
+    let name = dotted_name(&TermTables::of(pack)?, m.name)?;
     let mut id = [0u8; 16];
     id.copy_from_slice(&pack.content_id[..16]);
-    Ok((slean_base::modname::join(&comps), id))
+    Ok((name, id))
 }
 
 /// The proof-term cache section of a pack, if it has one (spec 017 FR48 tier 2: entries sorted by

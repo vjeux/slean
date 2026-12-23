@@ -18,8 +18,8 @@ fn mix32(h: u64, k: u64) -> u32 {
     lean_uint32_mix_hash(h as u32, k as u32)
 }
 use slean_term::{
-    DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameView, NatValue,
-    Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode, Terms,
+    DataValue, ExprId, ExprView, LevelId, LevelView, MDataId, NameId, NameNumber, NameView,
+    NatValue, Preresolved, SourceInfo, StrId, Substring, SyntaxId, SyntaxNode, Terms,
 };
 
 /// A node id in a graph mixing objects of an existing image with newly encoded ones.
@@ -381,7 +381,13 @@ impl<'t, T: Terms> Encoder<'t, T> {
             }
             NameView::Num(p, v) => {
                 let p = self.name(p);
-                let v = self.nat_small(v);
+                let v = match v {
+                    NameNumber::Small(v) => self.nat_small(v),
+                    NameNumber::Big(_) => {
+                        let limbs = self.t.name_number_limbs(v);
+                        self.push(EncNode::Mpz(false, limbs))
+                    }
+                };
                 let h = self.t.name_hash(n);
                 self.ctor(2, vec![p, v], h.to_le_bytes().to_vec())
             }

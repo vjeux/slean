@@ -12,6 +12,7 @@ use crate::{
     BinderInfo, ExprId, FVarId, LevelId, LevelsId, MDataId, NameId, NatValue, StrId, TermsMut,
 };
 use slean_base::names::NameLit;
+use slean_base::number::Natural;
 use smallvec::SmallVec;
 use std::cmp::Ordering;
 use std::fmt::Debug;
@@ -83,7 +84,7 @@ pub trait Form {
     /// The name `v`.
     fn mk_name(&mut self, v: NameView<Self::Name, Self::Str, Self::NameNumber>) -> Self::Name;
     /// The number `n` for a name.
-    fn mk_name_number(&mut self, n: u64) -> Self::NameNumber;
+    fn mk_name_number(&mut self, n: &Natural) -> Self::NameNumber;
     /// The index `i`.
     fn mk_index(&mut self, i: u32) -> Self::Index;
     /// The number `n`.
@@ -224,7 +225,7 @@ macro_rules! forward_form {
                 fn mk_level(&mut self, v: $crate::form::LevelView<Self::Level, Self::Name>) -> Self::Level;
                 fn mk_levels(&mut self, ls: &[Self::Level]) -> Self::Levels;
                 fn mk_name(&mut self, v: $crate::form::NameView<Self::Name, Self::Str, Self::NameNumber>) -> Self::Name;
-                fn mk_name_number(&mut self, n: u64) -> Self::NameNumber;
+                fn mk_name_number(&mut self, n: &$crate::Natural) -> Self::NameNumber;
                 fn mk_index(&mut self, i: u32) -> Self::Index;
                 fn mk_nat(&mut self, n: u64) -> Self::Nat;
                 fn mk_str(&mut self, s: &str) -> Self::Str;
@@ -255,7 +256,7 @@ impl<S: TermsMut> Form for S {
     type FVar = FVarId;
     type Index = u32;
     type Nat = NatValue;
-    type NameNumber = u64;
+    type NameNumber = crate::NameNumber;
     type Str = StrId;
     type MData = MDataId;
 
@@ -274,8 +275,8 @@ impl<S: TermsMut> Form for S {
         crate::Terms::name_view(self, n)
     }
 
-    fn cmp_name_number(&self, a: u64, b: u64) -> Ordering {
-        a.cmp(&b)
+    fn cmp_name_number(&self, a: crate::NameNumber, b: crate::NameNumber) -> Ordering {
+        self.name_number_cmp(a, b)
     }
 
     fn levels(&self, ls: LevelsId) -> impl Iterator<Item = LevelId> {
@@ -345,8 +346,8 @@ impl<S: TermsMut> Form for S {
         self.intern_name(v)
     }
 
-    fn mk_name_number(&mut self, n: u64) -> u64 {
-        n
+    fn mk_name_number(&mut self, n: &Natural) -> crate::NameNumber {
+        self.mk_name_number_of(n)
     }
 
     #[inline(always)]

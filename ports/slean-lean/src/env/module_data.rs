@@ -1071,9 +1071,12 @@ fn name_components(n: &Name) -> Vec<slean_olean::summary::Component> {
                 n = pre.clone();
             }
             NameView::Num { pre, i } => {
-                out.push(slean_olean::summary::Component::Num(
-                    i.to_u64().unwrap_or(u64::MAX),
-                ));
+                out.push(match (i.to_u64(), i.limbs()) {
+                    (None, Some(limbs)) => slean_olean::summary::Component::BigNum(limbs.to_vec()),
+                    (k, _) => slean_olean::summary::Component::Num(
+                        k.expect("a number without limbs is a small one"),
+                    ),
+                });
                 n = pre.clone();
             }
         }
@@ -1089,6 +1092,11 @@ fn name_of_components<'a>(
     components.fold(Name::anonymous(), |p, c| match c {
         slean_olean::summary::ComponentRef::Str(s) => Name::str(p, lean_obj::LString::new(s)),
         slean_olean::summary::ComponentRef::Num(k) => Name::num(p, Nat::from_u64(k)),
+        slean_olean::summary::ComponentRef::BigNum(limbs) => {
+            let limb = |b: &[u8]| u64::from_le_bytes(b.try_into().expect("8 bytes"));
+            let limbs: Vec<u64> = limbs.chunks_exact(8).map(limb).collect();
+            Name::num(p, Nat::from_limbs(&limbs))
+        }
     })
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.

@@ -180,7 +180,7 @@ fn dotted(t: &Frozen, n: NameId) -> String {
                 n = p;
             }
             NameView::Num(p, i) => {
-                v.push(i.to_string());
+                v.push(t.name_number_digits(i).into_owned());
                 n = p;
             }
         }

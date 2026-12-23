@@ -7,6 +7,7 @@
 
 use crate::hash::{self, ANONYMOUS_NAME_HASH};
 use crate::ids::*;
+use slean_base::number::Natural;
 
 // ---------------------------------------------------------------------------------------
 // Names
@@ -16,6 +17,7 @@ pub(crate) const NAME_HOLE: u8 = 0;
 pub(crate) const NAME_ANON: u8 = 1;
 pub(crate) const NAME_STR: u8 = 2;
 pub(crate) const NAME_NUM: u8 = 3;
+pub(crate) const NAME_BIG: u8 = 4;
 
 /// A name node: `anonymous`, `str prefix s` or `num prefix n`.
 #[derive(Clone, Copy, Debug, Default)]
@@ -23,14 +25,58 @@ pub(crate) const NAME_NUM: u8 = 3;
 pub struct NameNode {
     pub(crate) kind: u8,
     pub(crate) prefix: u32,
-    /// The [`StrId`] of a string component or the number of a numeric one.
+    /// The [`StrId`] of a string component, the number of a numeric one, or the [`StrId`] of the
+    /// digits of one from 2^64 on ([`NameNumber`]).
     pub(crate) payload: u64,
     /// Lean's `Name.hash`.
     pub(crate) hash: u64,
 }
 
 /// A name's node.
-pub type NameView = crate::form::NameView<NameId, StrId, u64>;
+pub type NameView = crate::form::NameView<NameId, StrId, NameNumber>;
+
+/// The number of a numeric component of a name: any natural number, as in Lean (spec 014 FR78). Within one
+/// store two of them are equal exactly when their numbers are; [`crate::Terms::name_number_cmp`] orders them.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum NameNumber {
+    /// Below 2^64.
+    Small(u64),
+    /// From 2^64 on: its decimal digits. A string and no [`NatId`]: an overlay that drops its terms drops
+    /// its big numbers with them, and keeps its names and strings ([`crate::Local::clear_terms`]).
+    Big(StrId),
+}
+
+impl NameNumber {
+    /// The number, if it's below 2^64.
+    pub fn small(self) -> Option<u64> {
+        match self {
+            NameNumber::Small(n) => Some(n),
+            NameNumber::Big(_) => None,
+        }
+    }
+
+    /// The number in 64-bit limbs, the lowest first, the last one not zero; `digits` reads a string of the
+    /// store it is of.
+    pub fn limbs<'a>(self, digits: impl FnOnce(StrId) -> &'a str) -> Vec<u64> {
+        match self {
+            NameNumber::Small(0) => Vec::new(),
+            NameNumber::Small(n) => vec![n],
+            NameNumber::Big(s) => {
+                let n = Natural::from_decimal(digits(s).as_bytes()).expect("a number in decimal");
+                n.limbs().to_vec()
+            }
+        }
+    }
+}
+
+/// Whether `digits` are what a store has for the number of a name from 2^64 on ([`NameNumber::Big`]): its
+/// decimal digits, and no zero in front. With any other text two names of a store would be one of Lean's.
+pub fn is_big_name_number(digits: &str) -> bool {
+    !digits.is_empty()
+        && digits.bytes().all(|b| b.is_ascii_digit())
+        && !digits.starts_with('0')
+        && digits.parse::<u64>().is_err()
+}
 
 impl NameNode {
     pub(crate) const ANONYMOUS: NameNode = NameNode {
@@ -51,7 +97,11 @@ impl NameNode {
     pub fn view(&self) -> NameView {
         match self.kind {
             NAME_STR => NameView::Str(NameId(self.prefix), StrId(self.payload as u32)),
-            NAME_NUM => NameView::Num(NameId(self.prefix), self.payload),
+            NAME_NUM => NameView::Num(NameId(self.prefix), NameNumber::Small(self.payload)),
+            NAME_BIG => {
+                let digits = StrId(self.payload as u32);
+                NameView::Num(NameId(self.prefix), NameNumber::Big(digits))
+            }
             _ => NameView::Anonymous,
         }
     }
@@ -80,13 +130,24 @@ impl NameNode {
                 payload: u64::from(s.0),
                 hash: hash::name_str_hash(prefix_hash(p), str_hash(s)),
             },
-            NameView::Num(p, n) => NameNode {
+            NameView::Num(p, NameNumber::Small(n)) => NameNode {
                 kind: NAME_NUM,
                 prefix: p.0,
                 payload: n,
                 hash: hash::name_num_hash(prefix_hash(p), n),
             },
+            NameView::Num(p, NameNumber::Big(digits)) => NameNode {
+                kind: NAME_BIG,
+                prefix: p.0,
+                payload: u64::from(digits.0),
+                hash: hash::name_num_hash(prefix_hash(p), hash::BIG_NAME_NUMBER_HASH),
+            },
         }
+    }
+
+    /// The string the node holds, a component's or a number's digits.
+    pub(crate) fn string(&self) -> Option<StrId> {
+        matches!(self.kind, NAME_STR | NAME_BIG).then_some(StrId(self.payload as u32))
     }
 }
 
@@ -1084,10 +1145,10 @@ impl NameNode {
         b
     }
 
-    /// The node [`NameNode::to_le_bytes`] wrote; `None` for a kind other than `anonymous`,
-    /// `str` or `num`.
+    /// The node [`NameNode::to_le_bytes`] wrote; `None` for an unknown kind or a hole. Whether the string
+    /// of a number from 2^64 on is one, whoever reads the row has to ask ([`is_big_name_number`]).
     pub fn from_le_bytes(b: &[u8; 24]) -> Option<NameNode> {
-        matches!(b[0], NAME_ANON | NAME_STR | NAME_NUM).then(|| NameNode {
+        matches!(b[0], NAME_ANON | NAME_STR | NAME_NUM | NAME_BIG).then(|| NameNode {
             kind: b[0],
             prefix: get32(b, 4),
             payload: get64(b, 8),

@@ -200,27 +200,48 @@ fn a_declaration_its_loader_holds_is_declared_already() {
     assert!(e.contains("already been declared"), "{e}");
 }
 
-/// spec 014 FR20: a constant may have the anonymous name (Lean's parser recovery makes one, and
-/// Lean's kernel accepts it), but the name never resolves: it is the checkers' placeholder for an
-/// unused variable, which a declaration must not be able to stand for. So a declaration naming
-/// that constant is rejected, and a second constant of the name is refused as Lean refuses it.
+/// spec 014 FR20: the anonymous name is a constant's name like any other (Lean's parser recovery makes
+/// one): a later declaration may name it, a second constant of the name is refused, and its value is its
+/// own. It was the checkers' placeholder for a variable that no term reads, so it never resolved.
 #[test]
-fn the_anonymous_name_is_declared_but_never_resolves() {
-    let anon = "{\"meta\":{}}\n{\"ie\":0,\"sort\":0}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}\n";
-    let uses = format!(
-        "{anon}{{\"const\":{{\"name\":0,\"us\":[]}},\"ie\":1}}\n{{\"in\":1,\"str\":{{\"pre\":0,\"str\":\"p\"}}}}\n{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":1}}}}\n"
-    );
-    let twice = format!(
-        "{anon}{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}}}\n"
-    );
-    for (text, ok) in [(anon.to_string(), true), (uses, false), (twice, false)] {
+fn the_anonymous_name_is_a_name_like_any_other() {
+    let start = "{\"meta\":{}}\n{\"ie\":0,\"sort\":0}\n";
+    let axiom =
+        "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":0,\"type\":0}}\n".to_string();
+    // `axiom p : [anonymous]`
+    let uses = "{\"const\":{\"name\":0,\"us\":[]},\"ie\":1}\n{\"in\":1,\"str\":{\"pre\":0,\"str\":\"p\"}}\n{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":1}}\n".to_string();
+    // `def [anonymous] : Prop := ∀ p : Prop, p`, then `axiom q : [anonymous]` and `theorem r : [anonymous]`,
+    // whose value is `q` or `Prop`.
+    let value = "{\"bvar\":0,\"ie\":2}\n{\"forallE\":{\"binderInfo\":\"default\",\"body\":2,\"name\":0,\"type\":0},\"ie\":3}\n";
+    let def = "{\"def\":{\"all\":[0],\"hints\":\"abbrev\",\"levelParams\":[],\"name\":0,\"safety\":\"safe\",\"type\":0,\"value\":3}}\n";
+    let theorem = |value: u32| {
+        format!(
+            "{{\"in\":2,\"str\":{{\"pre\":0,\"str\":\"r\"}}}}\n{{\"const\":{{\"name\":1,\"us\":[]}},\"ie\":4}}\n{{\"thm\":{{\"all\":[2],\"levelParams\":[],\"name\":2,\"type\":1,\"value\":{value}}}}}\n"
+        )
+    };
+    for (what, text, ok) in [
+        ("the axiom", axiom.clone(), true),
+        ("a use", axiom.clone() + &uses, true),
+        ("a use before it", uses.clone() + &axiom, false),
+        ("no axiom", uses.clone(), false),
+        ("twice", axiom.repeat(2), false),
+        ("a proof", format!("{value}{def}{uses}{}", theorem(4)), true),
+        (
+            "no proof",
+            format!("{value}{def}{uses}{}", theorem(0)),
+            false,
+        ),
+    ] {
+        let text = format!("{start}{text}");
         let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read");
-        let opts = CheckOptions {
-            threads: 1,
-            ..CheckOptions::default()
-        };
-        let r = check_export_nbe(&ex.store, &ex.decls, &opts).result;
-        assert_eq!(r.is_ok(), ok, "{text}: {r:?}");
+        for threads in [1, 4] {
+            let opts = CheckOptions {
+                threads,
+                ..CheckOptions::default()
+            };
+            let r = check_export_nbe(&ex.store, &ex.decls, &opts).result;
+            assert_eq!(r.is_ok(), ok, "{what}: {r:?}");
+        }
     }
 }
 

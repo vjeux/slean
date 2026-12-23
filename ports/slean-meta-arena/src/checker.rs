@@ -603,12 +603,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(loader) = self.loader else {
             return Ok(());
         };
-        // The anonymous name never resolves (spec 014 FR20, [`slean_kernel::Env::add`]).
-        if n == NameId::ANONYMOUS {
-            self.loaded_consts.insert(n, None);
-            self.ensured.insert(n);
-            return Ok(());
-        }
         let c = match loader.load_info(n, &mut self.st) {
             Ok(c) => c.map(Rc::new),
             Err(m) => {

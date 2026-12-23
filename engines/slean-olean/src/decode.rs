@@ -111,7 +111,7 @@ pub trait TermSink {
 
     fn name_anon(&mut self) -> Self::Name;
     fn name_str(&mut self, pre: Self::Name, s: &str) -> Self::Name;
-    fn name_num(&mut self, pre: Self::Name, n: u64) -> Self::Name;
+    fn name_num(&mut self, pre: Self::Name, n: &Natural) -> Self::Name;
 
     fn level_zero(&mut self) -> Self::Level;
     fn level_succ(&mut self, l: Self::Level) -> Self::Level;
@@ -418,8 +418,8 @@ impl<'a, S: TermSink> Decoder<'a, S> {
                 let s = self.img.str(comp)?;
                 self.sink.name_str(cur, s)
             } else {
-                let n = self.img.small_nat(comp)?;
-                self.sink.name_num(cur, n)
+                let n = self.img.nat(comp)?;
+                self.sink.name_num(cur, &n)
             };
             self.names.insert(q.0, cur);
         }

@@ -37,7 +37,10 @@ pub const fn name_str_hash(prefix: u64, s: u64) -> u64 {
     lean_mix_hash(prefix, s)
 }
 
-/// `Name.hash` of `Name.num p n` (Lean uses 17 for numbers that do not fit in 64 bits).
+/// What `Name.hash` takes for every number of a name from 2^64 on.
+pub const BIG_NAME_NUMBER_HASH: u64 = 17;
+
+/// `Name.hash` of `Name.num p n` ([`BIG_NAME_NUMBER_HASH`] for a number that does not fit in 64 bits).
 #[inline(always)]
 pub const fn name_num_hash(prefix: u64, n: u64) -> u64 {
     lean_mix_hash(prefix, n)
