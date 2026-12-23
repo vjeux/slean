@@ -165,7 +165,15 @@ fn builds(
     settle();
     build()?;
     build()?;
-    let changes: [&dyn Fn() -> Result<(), String>; 4] = [
+    let shown = packages.join("shown");
+    let shows = |what: &str| {
+        write(&shown, &format!("#!/bin/sh\n{what}\n"))?;
+        #[cfg(unix)]
+        std::fs::set_permissions(&shown, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .map_err(|e| format!("{}: {e}", shown.display()))?;
+        Ok(())
+    };
+    let changes: [&dyn Fn() -> Result<(), String>; 6] = [
         // `HEAD` at another commit, its files as they were.
         &|| git(&home, &dep, &["update-ref", "HEAD", "HEAD~1"]).map(|_| ()),
         // Another commit in the place of `HEAD`'s: its files are changes.
@@ -178,6 +186,19 @@ fn builds(
                 "[url \"file:///nowhere\"]\n\tinsteadOf = file://\n",
             )
         },
+        // A program of the user's shows each version of the file the same way, and then as it is.
+        &|| {
+            write(&packages.join("attributes"), "*.lean diff=shown\n")?;
+            shows("echo the same")?;
+            for (key, value) in [
+                ("core.attributesFile", "../attributes"),
+                ("diff.shown.textconv", "../shown"),
+            ] {
+                done(&home, &dep, &["config", key, value])?;
+            }
+            Ok(())
+        },
+        &|| shows("cat \"$1\""),
     ];
     for change in changes {
         change()?;
