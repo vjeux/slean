@@ -850,9 +850,15 @@ fn read_as_lean_does(m: &ClosureModule, checked: bool, imported: bool) -> Result
     if !sig.exists() || !imported && !ir.exists() {
         return Ok(());
     }
-    let code = Image::open_chain(&[&sig, &ir]).map_err(|e| e.to_string());
-    match code.and_then(|code| flags(&code).map(|()| code)) {
-        Ok(code) if checked => slean_olean::agree::no_constants(&code)
+    let code = if slean_pack::adapter::holds_code(&ir) {
+        // (spec 017 FR46: `leanir`'s, which doesn't open with a constant in it)
+        Package::open(&ir).and_then(|code| code.check_headers(0).map(|()| None))
+    } else {
+        let code = Image::open_chain(&[&sig, &ir]).map_err(|e| e.to_string());
+        code.and_then(|code| flags(&code).map(|()| Some(code)))
+    };
+    match code {
+        Ok(Some(code)) if checked => slean_olean::agree::no_constants(&code)
             .map_err(|e| No::Altered(e.in_file(&ir).to_string())),
         Err(e) if imported => Err(e.into()),
         _ => Ok(()),

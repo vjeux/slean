@@ -34,7 +34,7 @@ use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 use slean_olean::decode as od;
-use slean_pack::format::{Ref, value_kind};
+use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::raw::{Consts, Error, Key, Lists, Pack, ValueView, Values};
 use slean_pack::terms::TermTables;
 use std::path::{Path, PathBuf};
@@ -1002,7 +1002,7 @@ impl PackMat {
             Some(p) => p,
             None => {
                 let p = Rc::new(PackMat::load(path)?);
-                if p.pack.profile == slean_pack::format::Profile::Module as u8 {
+                if p.pack.profile != Profile::Package as u8 {
                     return Ok(p);
                 }
                 OPEN.with(|o| o.borrow_mut().insert(p.pack.key(), p.clone()));
@@ -1054,9 +1054,7 @@ impl PackMat {
             n_consts as usize,
         ];
         // (spec 017 FR54: any pack's while its memo is kept, [`keep_memos`])
-        let memo = if allow_shared
-            && (pack.profile == slean_pack::format::Profile::Package as u8 || keeping_memos())
-        {
+        let memo = if allow_shared && (pack.profile == Profile::Package as u8 || keeping_memos()) {
             shared_memo_for(pack.key(), sizes).memo()
         } else {
             Memo {
@@ -1526,14 +1524,39 @@ pub fn read_package(
 
 /// The parts of the module's own pack at `path` ([`PackMat::parts_of`] of its one module, [`Pack::open`]).
 pub fn read_parts(path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
+    read_parts_of(Profile::Module, path, ir, limit)
+}
+
+/// spec 017 FR46: the first `count` IR parts of a module, from the pack that `leanir` wrote at `path`, the module's `.ir`
+/// (both of them) or its `.ir.sig` (the first): `None` where the file is no pack.
+pub fn read_code(path: &Path, count: usize) -> Option<Result<Parts, IoError>> {
+    let read = || {
+        let parts = read_parts_of(Profile::Code, path, true, count)?;
+        if parts.len() != count {
+            return Err(fail(
+                path,
+                &"it has the signatures of the module's code alone",
+            ));
+        }
+        Ok(parts)
+    };
+    is_pack_file(path).then(read)
+}
+
+/// The parts of the one module in the pack at `path`, one of `profile`.
+fn read_parts_of(profile: Profile, path: &Path, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let _flight = match pack_id(path).map(|id| claim_or_wait_part((id, 0, ir), limit)) {
         Some(Ok(p)) => return Ok(p),
         Some(Err(g)) => Some(g),
         None => None,
     };
     let p = PackMat::open(path)?;
-    if p.pack.profile != slean_pack::format::Profile::Module as u8 {
-        return Err(fail(path, &"a package's pack, no module's own"));
+    if p.pack.profile != profile as u8 {
+        let what = match profile {
+            Profile::Code => "a module's own pack, not its code alone",
+            _ => "a package's pack, no module's own",
+        };
+        return Err(fail(path, &what));
     }
     let p_id = p.pack.key();
     let total = p.part_count(0, ir);

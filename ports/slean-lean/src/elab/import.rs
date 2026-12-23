@@ -1133,7 +1133,8 @@ pub(crate) enum ReadFrom {
 struct ReadNow(Option<(String, Option<ReadFrom>)>);
 
 impl ReadNow {
-    fn at(&mut self, path: &str) -> Option<ReadFrom> {
+    /// What the file at `path` is: a pack's, by the pack it is.
+    fn at(&mut self, path: &str, pack: bool) -> Option<ReadFrom> {
         if let Some((last, read)) = &self.0
             && last == path
         {
@@ -1146,7 +1147,7 @@ impl ReadNow {
             let bytes = path.as_bytes();
             slean_olean::archive::FileId::of_path(bytes)
         });
-        let read = if file.extension().is_some_and(|x| x == "slean") {
+        let read = if pack {
             crate::env::pack_read::pack_id(file).map(ReadFrom::Pack)
         } else {
             let id = recorded.unwrap_or_else(|| crate::env::fs_view::file_id(file));
@@ -1211,7 +1212,10 @@ fn changed_file(env: &LeanEnvironment, files: &[Option<ReadFrom>]) -> Option<(St
     }
     let i = crate::env::fs_view::reading(|| {
         let mut now = ReadNow::default();
-        let same = |i: usize| files[i].is_some() && now.at(&regions[i].0) == files[i];
+        let same = |i: usize| {
+            let pack = matches!(files[i], Some(ReadFrom::Pack(_)));
+            files[i].is_some() && now.at(&regions[i].0, pack) == files[i]
+        };
         slean_olean_abi::reader::first_changed(&regions, same)
     })?;
     Some((regions[i].0.clone(), files[i].is_some()))
@@ -1248,7 +1252,8 @@ pub(crate) fn stale_file(
             .ok()
             .and_then(|olean| {
                 let file = crate::env::native_slean::deps_file(m, &olean);
-                at.at(file.to_string().as_str())
+                let file = file.to_string();
+                at.at(file.as_str(), file.as_str().ends_with(".slean"))
             });
         let same = now.is_some_and(|now| read.contains(&now));
         (!same).then(|| (crate::env::module_data::name_string(m), true))

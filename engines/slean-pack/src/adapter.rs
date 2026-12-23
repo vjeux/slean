@@ -687,6 +687,25 @@ pub fn module_pack(
     name: &str,
     img: &Image,
     ir: Option<&Image>,
+    mut extra: Vec<Section>,
+) -> Result<Vec<u8>> {
+    // spec 017 DEC-10: the slot Lake fills with the module's records, last.
+    extra.push(crate::lake_traces::slot_section());
+    pack_of(Profile::Module, name, Some(img), ir, extra)
+}
+
+/// spec 017 FR46: the pack of the IR parts `ir` of the module `name`, both or the first, which `leanir` writes after the
+/// module's own pack.
+pub fn code_pack(name: &str, ir: &Image) -> Result<Vec<u8>> {
+    pack_of(Profile::Code, name, None, Some(ir), Vec::new())
+}
+
+/// The pack of `profile` of the module `name`: its data parts `img`, then its IR parts `ir`.
+fn pack_of(
+    profile: Profile,
+    name: &str,
+    img: Option<&Image>,
+    ir: Option<&Image>,
     extra: Vec<Section>,
 ) -> Result<Vec<u8>> {
     let store = Store::new();
@@ -705,12 +724,19 @@ pub fn module_pack(
         mname = b.mk_name_str(mname, &c);
     }
     let mname = mname.0;
-    let data = encode_chain(img, &mut b, &mut enc, 0, Level::Exported as u8)?;
+    let mut chain = |img: Option<&Image>, level: Level| {
+        img.map_or(Ok(Vec::new()), |img| {
+            encode_chain(img, &mut b, &mut enc, 0, level as u8)
+        })
+    };
+    let data = chain(img, Level::Exported)?;
+    let code = chain(ir, Level::Ir)?;
+    let first = data.first().or(code.first());
     let mut row = ModuleRow {
         name: mname,
-        is_module: data.first().is_some_and(|p| p.is_module),
-        imports: data.first().map_or(NONE, |p| p.imports),
-        extra_const_names: data.first().map_or(0, |p| p.extra),
+        is_module: first.is_some_and(|p| p.is_module),
+        imports: first.map_or(NONE, |p| p.imports),
+        extra_const_names: first.map_or(0, |p| p.extra),
         ir: [NONE, NONE],
         ..Default::default()
     };
@@ -718,11 +744,8 @@ pub fn module_pack(
         row.consts[i] = p.consts;
         row.entries[i] = p.entries;
     }
-    if let Some(ir) = ir {
-        let parts = encode_chain(ir, &mut b, &mut enc, 0, Level::Ir as u8)?;
-        for (i, p) in parts.iter().enumerate().take(2) {
-            row.ir[i] = p.entries;
-        }
+    for (i, p) in code.iter().enumerate().take(2) {
+        row.ir[i] = p.entries;
     }
     enc.decls.modules.push(row);
     // The unused tail of each kind's last block of ids goes back, so that the counts are the
@@ -736,10 +759,8 @@ pub fn module_pack(
     sections.extend(write::decl_sections(&enc.decls));
     sections.push(parts_section(&enc.parts));
     sections.extend(extra);
-    // spec 017 DEC-10: the slot Lake fills with the module's records, last.
-    sections.push(crate::lake_traces::slot_section());
     let toolchain = enc.parts.first().map_or("", |p| p.lean_version.as_str());
-    Ok(write::to_bytes(Profile::Module, toolchain, &sections).0)
+    Ok(write::to_bytes(profile, toolchain, &sections).0)
 }
 
 // ----- Back to the files -----
@@ -1422,6 +1443,14 @@ pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     Pack::of_file(std::sync::Arc::new(map)).ok()
 }
 
+/// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).
+pub fn holds_code(path: &std::path::Path) -> bool {
+    let mut head = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok_and(|()| crate::raw::is_code(&head))
+}
+
 /// Whether module row `row` of `pack` is the module with key `dotted`
 /// ([`slean_base::modname::split`]'s components).
 fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> bool {
@@ -1446,10 +1475,14 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// `.olean.private`, `.ir.sig` or `.ir`; `X.slean` names its pack's `.olean`) as Lean writes them,
 /// when a pack holds it and the file system does not: the module's own module pack `X.slean`, else
 /// a package pack (a top-level `*.slean` whose header says so) of a directory above it holding the
-/// module by its name there, through the pack's INDEX. What a program compiled against slean's
+/// module by its name there, through the pack's INDEX. Or the file at `path` is a pack itself, of a
+/// module's code ([`code_pack`]). What a program compiled against slean's
 /// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
+    if holds_code(path) {
+        return Some(module_files_of(&open_mapped(path)?, 0).ok()?.pop()?.1);
+    }
     let Some((pack, row, level)) = part_holder(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
         return None;
@@ -1809,6 +1842,47 @@ mod tests {
         assert!(!read(&[(1, 0, false), (0, 0, false)]) && !read(&[(2, 0, false)]));
         let ir = [whole[0], whole[1], whole[2], (0, 3, true), (0, 4, true)];
         assert!(read(&ir) && !read(&[&ir[..], &[(0, 5, true)]].concat()));
+    }
+
+    /// spec 017 FR46: a pack of a module's code is of one module, its first IR part or both, and holds no constant. No
+    /// module is its code alone.
+    #[test]
+    fn code_alone_is_the_ir_parts_of_one_module() {
+        let read = |profile, modules: usize, consts: usize, levels: &[u8]| {
+            let part = |&level: &u8| PartInfo {
+                level,
+                version: 2,
+                flags: 0,
+                base_addr: 0,
+                lean_version: slean_base::lean_release::VERSION.into(),
+                githash: String::new(),
+                is_module: true,
+                imports: 0,
+                entries: 0,
+                extra: 0,
+                consts: (0, 0),
+                module: 0,
+            };
+            let rows = |kind, n: usize, row_len: usize| Section {
+                kind,
+                level: 0,
+                rows: n as u64,
+                bytes: vec![0; n * row_len],
+            };
+            let sections = [
+                rows(SectionKind::Const, consts, CONST_ROW_LEN),
+                rows(SectionKind::Module, modules, MODULE_ROW_LEN),
+                parts_section(&levels.iter().map(part).collect::<Vec<_>>()),
+            ];
+            let bytes = crate::write::to_bytes(profile, "test", &sections).0;
+            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+        };
+        let code = Profile::Code;
+        assert!(read(code, 1, 0, &[3]) && read(code, 1, 0, &[3, 4]));
+        let others: [&[u8]; 7] = [&[], &[0], &[4], &[4, 3], &[3, 3], &[3, 4, 4], &[3, 4, 5]];
+        assert!(others.iter().all(|levels| !read(code, 1, 0, levels)));
+        assert!(!read(code, 0, 0, &[3]) && !read(code, 2, 0, &[3]) && !read(code, 1, 1, &[3]));
+        assert!(!read(Profile::Module, 1, 0, &[3]) && !read(Profile::Package, 1, 0, &[3, 4]));
     }
 
     /// spec 017 FR51: out-of-bounds `NameId`, `ExprId`, `LevelId`, or `StrId` references inside a

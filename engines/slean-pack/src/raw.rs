@@ -167,6 +167,11 @@ pub fn is_package(head: &[u8]) -> bool {
     is_pack(head) && head.get(12) == Some(&(Profile::Package as u8))
 }
 
+/// Whether the pack that begins with `head` holds a module's code alone, by its profile ([`Profile::Code`]).
+pub fn is_code(head: &[u8]) -> bool {
+    is_pack(head) && head.get(12) == Some(&(Profile::Code as u8))
+}
+
 /// The fixed part of a row of the `PARTS` section, before its two strings: its first byte the part's level, its
 /// fourth whether it is in the module system, its last four the module's row.
 pub const PART_HEAD_LEN: usize = 36;
@@ -369,9 +374,25 @@ impl Pack {
 
     /// spec 017 FR74: refuses a pack that holds two things for one module: a module's own pack of another number of
     /// modules than one, a package's in which two modules have one name, a module whose parts are not those that a
-    /// module has, in their order.
+    /// module has, in their order. One of a module's code ([`Profile::Code`]) holds the `.ir.sig` part, or both IR parts, and no
+    /// constant.
     fn modules_are_one_each(&self) -> Result<(), Error> {
         let bad = |m: String| Err(Error::Header(m));
+        if self.profile == Profile::Code as u8 {
+            let (first, last) = (Level::Ir as u8, Level::Ir as u8 + 1);
+            let heads = self
+                .part_heads()?
+                .map(|part| part.map(|(module, level, _)| (module, level)));
+            let code = match &heads.collect::<Result<Vec<_>, _>>()?[..] {
+                [(0, sig)] => *sig == first,
+                [(0, sig), (0, ir)] => (*sig, *ir) == (first, last),
+                _ => false,
+            };
+            if !code || self.modules()?.len() != 1 || !self.consts()?.is_empty() {
+                return bad("a pack of a module's code, of something else".into());
+            }
+            return Ok(());
+        }
         let modules = match self.modules() {
             Err(Error::Missing(_)) => return Ok(()),
             m => m?.len(),

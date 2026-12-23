@@ -359,12 +359,12 @@ impl Md<'_> {
     }
 
     /// Whether this is IR that `leanir` wrote: every extension's entries, where `lean` writes the three lists of
-    /// `exportIREntries`. Its list of `[init]` declarations is empty, whatever the module has.
+    /// `exportIREntries`; or a pack of the code alone. Its list of `[init]` declarations is empty, whatever the module
+    /// has.
     fn is_leanirs(&self) -> bool {
         match self {
             Md::File(_, md) => md.is_module && md.entries.len() > 3,
-            // (it writes files)
-            Md::Pack(..) => false,
+            Md::Pack(o, _) => o.src.is_code(),
         }
     }
 
@@ -676,10 +676,6 @@ fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
     move |e| format!("{}: {e}", path.display())
 }
 
-pub(crate) fn open_ir(ir: &Path) -> Result<Image, String> {
-    Image::open_chain(&[ir.with_extension("ir.sig"), ir.to_path_buf()]).map_err(err(ir))
-}
-
 /// What identifies a file's contents between two opens: its device, inode, size and modification
 /// time; `None` for a path that is not a file.
 pub(crate) fn file_id(path: &Path) -> Option<FileId> {
@@ -716,10 +712,14 @@ fn shared_image(
     IMAGES.get_or_open(paths.to_vec(), id, open)
 }
 
-/// [`open_ir`] through [`shared_image`].
-fn open_ir_shared(ir: &Path) -> Result<Arc<Image>, String> {
+/// The code in `ir`, a module's `.ir`: Lean's file and the `.ir.sig` beside it, which it refers to ([`shared_image`]), or
+/// the pack that `leanir` writes there (spec 017 FR46).
+fn open_ir(ir: &Path) -> Result<Src, String> {
+    if slean_pack::adapter::holds_code(ir) {
+        return Ok(Src::Pack(PackSrc::open(ir)?, 0));
+    }
     let paths = [ir.with_extension("ir.sig"), ir.to_path_buf()];
-    shared_image(&paths, || open_ir(ir))
+    shared_image(&paths, || Image::open_chain(&paths).map_err(err(ir))).map(Src::Image)
 }
 
 /// The entries of extension `ext` of the module data in `img`.
@@ -854,7 +854,7 @@ impl FileEnv {
         let mut open = |p: &Path| PackSrc::open(p).ok();
         let (img, olean) = if let Some(ir) = ir {
             let olean = data_beside_ir(olean, &dirs, m, &mut open);
-            (Src::Image(Arc::new(open_ir(&ir)?)), olean)
+            (open_ir(&ir)?, olean)
         } else if let Some(olean) = olean {
             let img = Image::open_chain(&[&olean]).map_err(err(&olean))?;
             (Src::Image(Arc::new(img)), Olean::Path(olean))
@@ -928,7 +928,8 @@ impl FileEnv {
                 // A module-system file keeps its full IR in the `.ir` next to its `.olean`.
                 (open_ir(&main.with_extension("ir"))?, Some(olean))
             } else {
-                (Image::open_chain(&[main]).map_err(err(main))?, Some(olean))
+                let img = Image::open_chain(&[main]).map_err(err(main))?;
+                (Src::Image(Arc::new(img)), Some(olean))
             }
         };
         if let Some(o) = &olean_img
@@ -936,23 +937,17 @@ impl FileEnv {
         {
             env.main_returns_uint32 = r;
         }
-        let md = ModuleData::read(&ir_img, ir_img.root()).map_err(err(main))?;
+        let imports = ir_img.with_md(|md| md.imports_with_meta(&mut dec));
         let mut seen = FxSet::default();
         // Imports first (depth-first, dependencies before dependents), then the main module.
-        for m in Self::imports(&ir_img, &md, &mut dec)? {
+        for (m, _) in imports.map_err(err(main))? {
             env.load_module(&m, search_path, &mut seen, &mut dec)?;
         }
         let olean = match olean_img {
             Some(o) => Olean::Open(o),
             None => Olean::Missing,
         };
-        env.add_module(
-            Name::from_dotted("_main"),
-            None,
-            Src::Image(Arc::new(ir_img)),
-            olean,
-            &mut dec,
-        )?;
+        env.add_module(Name::from_dotted("_main"), None, ir_img, olean, &mut dec)?;
         env.by_hash.sort_unstable();
         Ok(env)
     }
@@ -961,11 +956,6 @@ impl FileEnv {
     /// default true); otherwise only for `extern` and `[init]` declarations.
     pub fn set_prefer_native(&mut self, prefer: bool) {
         self.prefer_native = prefer;
-    }
-
-    fn imports(img: &Image, md: &ModuleData, dec: &mut Decoder) -> Result<Vec<Name>, String> {
-        let imports = Md::File(img, md).imports(dec)?;
-        Ok(imports.into_iter().map(|(n, _)| n).collect())
     }
 
     fn load_module(
@@ -1011,20 +1001,20 @@ impl FileEnv {
             .and_then(|p| p.ancestors().nth(m.comps().len()));
         let (img, olean) = if let Some(ir) = ir {
             let olean = data_beside_ir(olean, own, m, &mut open);
-            (open_ir_shared(&ir)?, olean)
+            (open_ir(&ir)?, olean)
         } else if let Some(p) = &olean {
             let img = shared_image(std::slice::from_ref(p), || {
                 Image::open_chain(&[p]).map_err(err(p))
             })?;
-            (img, Olean::Path(p.clone()))
+            (Src::Image(img), Olean::Path(p.clone()))
         } else {
             return Err(format!("module {m} not found in {own:?}"));
         };
-        let md = ModuleData::read(&img, img.root()).map_err(|e| format!("{m}: {e}"))?;
-        for i in Self::imports(&img, &md, dec)? {
+        let imports = img.with_md(|md| md.imports_with_meta(dec));
+        for (i, _) in imports.map_err(|e| format!("{m}: {e}"))? {
             self.load_module(&i, dirs, seen, dec)?;
         }
-        self.add_module(m.clone(), dir, Src::Image(img), olean, dec)
+        self.add_module(m.clone(), dir, img, olean, dec)
     }
 
     /// Adds the module `m`, whose IR is `img`, found in the directory `dir`.
@@ -1546,6 +1536,41 @@ mod tests {
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));
         assert!(weak.upgrade().is_none());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR46: a module's code in the pack that `leanir` writes at its `.ir` is what Lean's files hold, and its
+    /// `[init]` declarations are what its data says, whatever the code does.
+    #[test]
+    fn a_modules_code_is_read_from_leanirs_pack() {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        let d = std::env::temp_dir().join(format!("slean-ir-code-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(d.join("Init/System")).unwrap();
+        // (a module of functions, and one with `initialize`)
+        let modules = ["Init/Prelude", "Init/System/IO"];
+        for m in modules {
+            let file = |dir: &Path, x: &str| dir.join(format!("{m}.{x}"));
+            for x in ["olean", "olean.server", "olean.private"] {
+                std::fs::copy(file(&lib, x), file(&d, x)).unwrap();
+            }
+            let img = Image::open_chain(&[file(&lib, "ir.sig"), file(&lib, "ir")]).unwrap();
+            let pack = slean_pack::adapter::code_pack(&m.replace('/', "."), &img).unwrap();
+            std::fs::write(file(&d, "ir"), pack).unwrap();
+        }
+        let io = Name::from_dotted("Init.System.IO");
+        let of = |dirs: &[PathBuf]| FileEnv::open_modules(std::slice::from_ref(&io), dirs).unwrap();
+        let (lean, leanir) = (of(&[lib.clone()]), of(&[d.clone(), lib.clone()]));
+        let packs = |env: &FileEnv| {
+            let of_pack = |m: &&Module| matches!(m.img, Src::Pack(..));
+            env.mods.iter().filter(of_pack).count()
+        };
+        assert_eq!((packs(&lean), packs(&leanir)), (0, modules.len()));
+        let infos = |env: &FileEnv| format!("{:?}", env.module_infos().unwrap());
+        assert!(infos(&lean) == infos(&leanir));
         let _ = std::fs::remove_dir_all(&d);
     }
 

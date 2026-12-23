@@ -141,6 +141,54 @@ fn a_module_is_known_by_the_pack_it_was_read_from() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR46: the code of a module that `leanir` writes is packs that hold what Lean's files do, byte for byte, and
+/// reads back: both parts from the `.ir`, the first from the `.ir.sig`, which has no second. Each part is known by the
+/// pack it was read from (spec 044 FR22), and a program that reads the file is given Lean's.
+#[test]
+fn a_modules_code_reads_back_from_its_packs() {
+    use lean_obj::{LArray, Value as _};
+    use lean_types::Prod;
+    use slean_lean::env::module_data::{read_module_data_parts, write_module_code};
+    use slean_lean::env::pack_read::{packs_read, read_code};
+    let Some(stock) = slean_test_env::stock_lean() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-pack-code-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    let file = |dir: &Path, part: &str| dir.join("Init").join(format!("Coe.{part}"));
+    let files = |dir: &Path| ["ir.sig", "ir"].map(|part| fp(&file(dir, part))).to_vec();
+    let lib = stock.join("lib/lean");
+    let read = |dir: &Path| {
+        let parts = read_module_data_parts(&LArray::from_vec(files(dir)));
+        parts.unwrap_or_else(|_| panic!("{}'s files", dir.display()))
+    };
+    let of_lean = read(&lib);
+    let to_write = files(&dir).into_iter().zip(of_lean.iter());
+    let to_write = to_write.map(|(f, part)| Prod::new(f, part.fst().clone()));
+    let to_write = LArray::from_vec(to_write.collect());
+    assert!(write_module_code(&name("Init.Coe"), &to_write, true).is_ok());
+    for part in ["ir.sig", "ir"] {
+        assert!(slean_pack::adapter::holds_code(&file(&dir, part)));
+        let bytes = slean_pack::adapter::held_part_file(&file(&dir, part));
+        assert!(bytes == std::fs::read(file(&lib, part)).ok(), "{part}");
+    }
+    assert_eq!(read(&dir).len(), 2, "a program's read");
+    crate::env_fs_view::in_session(|| {
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert!(read_code(&file(&lib, "ir"), 2).is_none(), "Lean's file");
+        assert!(read_code(&file(&dir, "ir.sig"), 2).is_some_and(|r| r.is_err()));
+        for (part, count) in [("ir.sig", 1), ("ir", 2)] {
+            let path = file(&dir, part);
+            let parts = read_code(&path, count).expect("a pack");
+            let parts = parts.unwrap_or_else(|_| panic!("{part}'s {count} parts"));
+            let data: Vec<_> = parts.iter().map(|p| p.fst().as_obj()).collect();
+            let key = slean_pack::adapter::open_mapped(&path).unwrap().key();
+            assert_eq!(packs_read(&data), vec![Some(key); count]);
+        }
+    });
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// spec 017 FR45: a module's own pack serves the part files the module has, each at its stock path
 /// (`pathExists`, `IO.FS.metadata`, `IO.FS.realPath`), as its package's pack does, and only those:
 /// TorchLean keeps its proofs of rounding errors when the `.olean` of a module of its own is there,

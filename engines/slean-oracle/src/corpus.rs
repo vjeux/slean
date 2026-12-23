@@ -978,7 +978,12 @@ fn collect_artifacts_with(
         let rel = p.strip_prefix(dir).unwrap_or(&p);
         let rel = rel.to_string_lossy().to_string();
         let Some(base) = rel.strip_suffix(".slean") else {
-            if let Ok(bytes) = std::fs::read(&p) {
+            // (spec 017 FR46: a pack that `leanir` wrote counts as the file it stands for)
+            let bytes = match slean_pack::adapter::holds_code(&p) {
+                true => slean_pack::adapter::held_part_file(&p),
+                false => std::fs::read(&p).ok(),
+            };
+            if let Some(bytes) = bytes {
                 let h = hash(&rel, bytes);
                 out.insert(rel, h);
             }

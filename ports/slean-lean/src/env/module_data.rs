@@ -307,18 +307,12 @@ fn pack_bytes(
     // `Fc.Arxiv.«2607.27197»` stays so).
     let name = crate::env::native_slean::dotted(main_name).unwrap_or_else(|| main.to_owned());
     let image = |suffixes: &[&str]| -> Result<Option<slean_olean::image::Image>, IoError> {
-        let mut ps = Vec::new();
-        for s in suffixes {
-            if let Some((_, b)) = parts.iter().find(|(x, _)| x == s) {
-                let p = std::path::PathBuf::from(format!("{stem}{s}"));
-                ps.push(slean_olean::image::Part::from_vec(p, b.clone()).map_err(|e| at(&e))?);
-            }
-        }
-        if ps.is_empty() {
-            return Ok(None);
-        }
-        slean_olean::image::Image::from_parts(ps)
-            .map(Some)
+        let of = |s: &&str| parts.iter().find(|(x, _)| x == s);
+        let files: Vec<_> = suffixes.iter().filter_map(of).collect();
+        let files = files.iter().map(|(s, b)| (format!("{stem}{s}"), b));
+        (files.len() > 0)
+            .then(|| image_of(files))
+            .transpose()
             .map_err(|e| at(&e))
     };
     let img = image(&slean_pack::records::DATA_SUFFIXES)?
@@ -346,6 +340,56 @@ fn pack_bytes(
         extra.push(slean_pack::c_text::section(&c).map_err(|e| at(&e))?);
     }
     slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))
+}
+
+/// The image of the regions `files` that a run saved to memory, each the path it has and its bytes, in their order.
+pub(crate) fn image_of<'a>(
+    files: impl Iterator<Item = (String, &'a Vec<u8>)>,
+) -> slean_olean::Result<slean_olean::image::Image> {
+    let part = |(path, bytes): (String, &Vec<u8>)| {
+        slean_olean::image::Part::from_vec(path.into(), bytes.clone())
+    };
+    slean_olean::image::Image::from_parts(files.map(part).collect::<Result<_, _>>()?)
+}
+
+/// spec 017 FR46: writes the code that `leanir` makes of the module `main` after the module: `parts`, its `.ir.sig`
+/// and its `.ir`. They have the form that the module has: where its data is in a pack (`in_pack`), each file is a pack,
+/// the second of both parts; where it's in `.olean` files, they are the files Lean writes.
+pub fn write_module_code(
+    main: &Name,
+    parts: &LArray<Prod<FilePath, ModuleData>>,
+    in_pack: bool,
+) -> Result<(), IoError> {
+    let key = Name::str(main.clone(), lean_obj::LString::new("ir"));
+    let save = || save_module_data_parts_own(&key, parts);
+    if !in_pack {
+        return save().map(|_| ());
+    }
+    let (saved, files) = slean_olean_abi::externs::capture_saves(save);
+    saved?;
+    let name = crate::env::native_slean::dotted(main).unwrap_or_else(|| name_string(main));
+    for (i, (path, _)) in files.iter().enumerate() {
+        let at = |e: &dyn std::fmt::Display| user_error(&format!("{path}: {e}"));
+        let code = image_of(files[..=i].iter().map(|(p, b)| (p.clone(), b)));
+        let pack = slean_pack::adapter::code_pack(&name, &code.map_err(|e| at(&e))?);
+        slean_pack::local_pack::atomic_write(path.as_ref(), &pack.map_err(|e| at(&e))?)
+            .map_err(|e| at(&e))?;
+    }
+    Ok(())
+}
+
+/// The IR parts of a module in its files `fnames`, its `.ir.sig` and then its `.ir`: those that Lean writes, or a pack's
+/// ([`write_module_code`]).
+fn read_ir_files(
+    fnames: &LArray<FilePath>,
+) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
+    // (the last file has the parts of those before it)
+    let last = fnames.iter().last().filter(|_| !olean_forced());
+    let code = last.and_then(|f| {
+        let path = f.to_string();
+        crate::env::pack_read::read_code(path.as_str().as_ref(), fnames.len())
+    });
+    code.unwrap_or_else(|| read_module_data_parts_own(fnames))
 }
 
 /// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
@@ -410,7 +454,7 @@ pub fn save_module_data_parts(
 }
 
 /// [`save_module_data_parts`], for the files of a module that slean writes (spec 017 FR75).
-pub fn save_module_data_parts_own(
+fn save_module_data_parts_own(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
@@ -1096,10 +1140,8 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     if !sig_on_disk {
         return Ok(LArray::new());
     }
-    let ir_sig = region::read(&ir_sig_file, &LArray::new())?;
     let ir_file = crate::data::util::path::file_path_with_extension(&m_file, "ir");
-    let ir = region::read(&ir_file, &LArray::from_vec(vec![ir_sig.snd().clone()]))?;
-    Ok(LArray::from_vec(vec![ir_sig, ir]))
+    read_ir_files(&LArray::from_vec(vec![ir_sig_file, ir_file]))
 }
 pub(crate) fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
@@ -1485,7 +1527,7 @@ impl Core<'_> {
             // module compiled later (`compiler.postponeCompile`), whatever holds its data.
             Some(ir) => match crate::env::native_slean::setup_slean(ir.get(0)) {
                 Some(p) => crate::env::native_slean::read_setup(&p, i.module(), true, ir.len()),
-                None => read_module_data_parts_own(&ir),
+                None => read_ir_files(&ir),
             },
             None => read_ir_parts_of_mod(i.module().clone()),
         }?;

@@ -3,6 +3,7 @@
 
 use crate::util::{Args, repo_root};
 use slean_oracle::toolchain::users_command;
+use slean_pack::adapter::holds_code;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -55,6 +56,7 @@ pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       (default target/slean-toolchain/bin/lake).
 ";
 
+#[derive(Debug)]
 struct Outcome {
     code: i32,
     out: String,
@@ -867,8 +869,7 @@ fn step_11(check: &Check) -> Result<(), String> {
     let lib = pc_ws.join(".lake/build/lib/lean/Pc");
     let laid_out = lib.join("A.slean").is_file()
         && !lib.join("A.olean").exists()
-        && lib.join("A.ir.sig").is_file()
-        && lib.join("A.ir").is_file();
+        && ["A.ir.sig", "A.ir"].map(|f| holds_code(&lib.join(f))) == [true; 2];
     step(
         11,
         "postponed codegen: IR files beside the .slean",
@@ -5812,7 +5813,9 @@ fn step_78(check: &Check) -> Result<(), String> {
     // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
     // beside the `.slean`, its output stock Lake's but for its jobs' finishing order. Each as stock
-    // Lake.
+    // Lake. `leanir`'s files are packs there, which give back the bytes that it writes with
+    // `SLEAN_PACK=0` (spec 017 FR46), also to who has the module's `.olean` files beside them. The code
+    // of a module that stock Lake built is Lean's files in native mode too: stock Lake takes them.
     let pp = scratch.join("postponed-native");
     let _ = std::fs::remove_dir_all(&pp);
     let mut pp_wrong = Vec::new();
@@ -5935,15 +5938,43 @@ fn step_78(check: &Check) -> Result<(), String> {
             }
         }
     }
-    let lib = ppd.join(".lake/build/lib/lean");
-    if !(lib.join("A.slean").is_file()
-        && !lib.join("A.olean").exists()
-        && lib.join("A.ir.sig").is_file()
-        && lib.join("A.ir").is_file())
+    let lib = |d: &Path| d.join(".lake/build/lib/lean");
+    let is_code = |f: &str| {
+        let (pack, file) = (lib(&ppd).join(f), lib(&ppn).join(f));
+        holds_code(&pack) && slean_pack::adapter::held_part_file(&pack) == std::fs::read(file).ok()
+    };
+    if !(lib(&ppd).join("A.slean").is_file()
+        && !lib(&ppd).join("A.olean").exists()
+        && ["A.ir.sig", "A.ir"].into_iter().all(is_code))
     {
         pp_wrong.push(format!(
-            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it: {:?}",
+            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it, packs of what is in those of \
+             SLEAN_PACK=0: {:?}",
             ir_files(&ppd)
+        ));
+    }
+    for f in ["A.olean", "A.olean.server", "A.olean.private"] {
+        let (from, to) = (lib(&ppn).join(f), lib(&ppd).join(f));
+        std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    let checker = ["env", "leanchecker", "--fresh", "A"];
+    let checked = run_in(&ppd, &lake, &checker, &[native_env[0]])?;
+    if checked.code != 0 {
+        pp_wrong.push(format!(
+            "leanchecker, A.olean beside the packs: {checked:?}"
+        ));
+    }
+    let code = lib(&ppo).join("A.ir");
+    std::fs::remove_file(&code).map_err(|e| format!("{}: {e}", code.display()))?;
+    let ours = run_in(&ppo, &lake, &["build", "A"], &[native_env[0]])?;
+    let ours_is_lean_s = code.is_file() && !holds_code(&code);
+    let main = "module\nimport A\npublic def main : IO Unit := IO.println (toString (a + 1))\n";
+    self::write(&ppo.join("Main.lean"), main)?;
+    let theirs = run_in(&ppo, &lake, &["exe", "e"], &[native_env[0], REFERENCE])?;
+    if ours.code != 0 || !ours_is_lean_s || !theirs.out.ends_with("4\n") {
+        pp_wrong.push(format!(
+            "stock Lake after slean made the code of a module that it had built (Lean's file: {ours_is_lean_s}): \
+             {ours:?}\n{theirs:?}"
         ));
     }
     step(

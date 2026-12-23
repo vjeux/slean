@@ -114,6 +114,11 @@ impl PackSrc {
         name_at(&self.views().ok()?.0, id).ok()
     }
 
+    /// Whether it's a module's code alone, which `leanir` wrote (spec 017 FR46).
+    pub fn is_code(&self) -> bool {
+        self.pack.profile == slean_pack::format::Profile::Code as u8
+    }
+
     /// How many modules it holds.
     pub fn module_count(&self) -> u32 {
         self.pack.modules().map_or(0, |m| m.len())

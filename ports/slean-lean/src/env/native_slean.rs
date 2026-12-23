@@ -249,12 +249,8 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
         crate::env::module_data::save_module_data_own(&fname, key, &data)
     });
     saved?;
-    let (_, bytes) = captured
-        .into_iter()
-        .next()
-        .ok_or_else(|| fail("no region saved".into()))?;
-    let part = slean_olean::image::Part::from_vec(olean, bytes).map_err(|e| fail(e.to_string()))?;
-    let img = slean_olean::image::Image::from_parts(vec![part]).map_err(|e| fail(e.to_string()))?;
+    let files = captured.iter().map(|(p, b)| (p.clone(), b));
+    let img = crate::env::module_data::image_of(files).map_err(|e| fail(e.to_string()))?;
     let pack =
         slean_pack::adapter::module_pack(&dotted(key).unwrap_or_default(), &img, None, vec![])
             .map_err(|e| fail(e.to_string()))?;

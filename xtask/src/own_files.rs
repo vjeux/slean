@@ -96,18 +96,12 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "with SLEAN_PACK=0"
         };
         let found = Check::made(bin, packs).and_then(|c| c.run())?;
-        let known = |f: &String| packs && KNOWN.iter().any(|k| f.contains(&format!("/{k}: ")));
-        let (known, new): (Vec<String>, Vec<String>) = found.wrong.into_iter().partition(known);
         println!(
-            "own-files-check: {what}: {} files, {} of them wrong, {} known",
+            "own-files-check: {what}: {} files, {} of them wrong",
             found.looked_at,
-            new.len(),
-            known.len()
+            found.wrong.len()
         );
-        wrong.extend(new.iter().map(|f| format!("{what}: {f}")));
-        if packs && known.len() != KNOWN.len() {
-            wrong.push(format!("one of {KNOWN:?} is no more: take it off the list"));
-        }
+        wrong.extend(found.wrong.iter().map(|f| format!("{what}: {f}")));
     }
     match wrong.is_empty() {
         true => Ok(()),
@@ -117,10 +111,6 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         )),
     }
 }
-
-/// The files that still hold addresses by default. The list only gets shorter: one that isn't there any more is an
-/// error too. `leanir` writes these two, of a module whose code is generated later.
-const KNOWN: [&str; 2] = ["Later.ir", "Later.ir.sig"];
 
 /// What [`look_at`] found.
 pub struct Found {
