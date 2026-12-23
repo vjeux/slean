@@ -12,6 +12,7 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod c_by_symbol;
+mod cache_of_stock;
 mod directories;
 mod git_answers;
 mod gone_directory;
@@ -7331,6 +7332,20 @@ fn step_121(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 122 of [`run`].
+fn step_122(check: &Check) -> Result<(), String> {
+    // 122. A precompiled library out of the cache that stock Lake filled (spec 015 FR77): see [`cache_of_stock`].
+    let dir = check.scratch.join("cache-of-stock");
+    let wrong = cache_of_stock::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        122,
+        "a precompiled library runs from the files in stock Lake's artifact cache, and no others' (spec 015 FR77)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 123 of [`run`].
 fn step_123(check: &Check) -> Result<(), String> {
     // 123. A module's directories, before it's its turn (spec 031 FR66): see [`directories`].
@@ -7830,6 +7845,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (119, step_119),
     (120, step_120),
     (121, step_121),
+    (122, step_122),
     (123, step_123),
     (124, step_124),
     (98, step_98),

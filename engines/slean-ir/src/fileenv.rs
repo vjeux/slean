@@ -718,8 +718,33 @@ fn open_ir(ir: &Path) -> Result<Src, String> {
     if slean_pack::adapter::holds_code(ir) {
         return Ok(Src::Pack(PackSrc::open(ir)?, 0));
     }
-    let paths = [ir.with_extension("ir.sig"), ir.to_path_buf()];
-    shared_image(&paths, || Image::open_chain(&paths).map_err(err(ir))).map(Src::Image)
+    open_lean_ir([ir.with_extension("ir.sig"), ir.to_path_buf()])
+}
+
+/// The code in Lean's files `paths`, a module's `.ir.sig` and `.ir`.
+fn open_lean_ir(paths: [PathBuf; 2]) -> Result<Src, String> {
+    let open = || Image::open_chain(&paths).map_err(err(&paths[1]));
+    shared_image(&paths, open).map(Src::Image)
+}
+
+/// The code of a module in the files `sig` and `ir`, its `.ir.sig` and `.ir`, wherever they are: beside each other
+/// ([`open_ir`]), or in Lake's artifact cache, where each has the hash of its contents for a name. One there
+/// that has other contents by now is refused.
+fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
+    if ir.with_extension("ir.sig") == sig || slean_pack::adapter::holds_code(ir) {
+        return open_ir(ir);
+    }
+    for file in [sig, ir] {
+        let hash = slean_pack::records::lake_hash(&std::fs::read(file).map_err(err(file))?);
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        if !name.starts_with(&format!("{hash:016x}.")) {
+            return Err(format!(
+                "{}: not what Lake put there by that name (`lake cache clean` removes it)",
+                file.display()
+            ));
+        }
+    }
+    open_lean_ir([sig.to_path_buf(), ir.to_path_buf()])
 }
 
 /// The entries of extension `ext` of the module data in `img`.

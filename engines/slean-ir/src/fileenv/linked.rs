@@ -72,7 +72,11 @@ struct Own {
 /// says.
 fn read_module(m: &ModuleAt) -> Result<(Module, Vec<u64>, Version), String> {
     let e = |e: String| format!("{}: {e}", m.name);
-    let code = m.ir.last().map(|ir| open_ir(ir).map_err(e)).transpose()?;
+    let code = match &m.ir[..] {
+        [sig, ir] => Some(open_code(sig, ir)),
+        files => files.last().map(|ir| open_ir(ir)),
+    };
+    let code = code.transpose().map_err(e)?;
     let (img, olean, version, identity) = if let Some(pack) = m.pack() {
         let src = PackSrc::open(pack).map_err(e)?;
         let row = src.module_row(&m.name);
@@ -1161,5 +1165,44 @@ mod tests {
         // The use of one by Lean's library or by anything else is the one function.
         assert_eq!(intern_in(Scope::Library, &all[1]), ids[1]);
         assert_ne!(intern_in(Scope::Library, &f), ids[0]);
+    }
+
+    /// spec 015 FR77: a module's code is read from the two files that Lake names, wherever they are: in its artifact
+    /// cache each is called after the hash of its contents, and one with other contents is refused.
+    #[test]
+    fn a_modules_code_is_read_where_lakes_cache_has_it() {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let lib = sysroot.join("lib/lean/Init");
+        let d = std::env::temp_dir().join(format!("slean-ir-cached-code-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let file = |m: &str, x: &str| lib.join(format!("{m}.{x}"));
+        let kept = |x: &str| {
+            let bytes = std::fs::read(file("Prelude", x)).unwrap();
+            let hash = slean_pack::records::lake_hash(&bytes);
+            let at = d.join(format!("{hash:016x}.{x}"));
+            std::fs::write(&at, bytes).unwrap();
+            at
+        };
+        let data = ["olean", "olean.server", "olean.private"].map(|x| file("Prelude", x));
+        let read = |ir: &[PathBuf]| {
+            let files = (data.to_vec(), ir.to_vec());
+            let m = ModuleAt::new(Name::from_dotted("Init.Prelude"), None, files, None)?;
+            read_module(&m).map(|(_, declares, _)| declares)
+        };
+        let (parts, cached) = (["ir.sig", "ir"], ["ir.sig", "ir"].map(kept));
+        let declares = read(&parts.map(|x| file("Prelude", x))).unwrap();
+        assert!(!declares.is_empty() && read(&cached).unwrap() == declares);
+        for (at, x) in cached.iter().zip(parts) {
+            let its = std::fs::read(at).unwrap();
+            std::fs::copy(file("Core", x), at).unwrap();
+            let e = read(&cached).unwrap_err();
+            assert!(e.contains("not what Lake put there"), "{e}");
+            std::fs::write(at, its).unwrap();
+        }
+        assert!(read(&cached).unwrap() == declares);
+        std::fs::remove_dir_all(&d).unwrap();
     }
 }
