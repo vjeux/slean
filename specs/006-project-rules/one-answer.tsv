@@ -49,3 +49,11 @@ json	ports/slean-lake/src/build/module_imports.rs	2
 json	ports/slean-lean/src/server/server/file_worker/fast_report.rs	2
 json	ports/slean-lean/src/server/snapshot_rpc.rs	23
 json	ports/slean-lean/src/server/snapshot_rpc/protocol.rs	31
+option-default	ports/slean-ir-capi/src/lib.rs	1
+option-default	ports/slean-lean/src/compiler_ir/compiler/ir/compiler_m.rs	3
+option-default	ports/slean-lean/src/core/rt/imports.rs	1
+option-default	ports/slean-lean/src/data/util/trace.rs	2
+option-default	ports/slean-lean/src/elab/linter/init.rs	3
+option-default	ports/slean-lean/src/env/core_m_ops.rs	3
+option-default	ports/slean-lean/src/meta/synth_instance.rs	3
+option-default	ports/slean-lean/src/server/server/completion/completion_collectors.rs	1

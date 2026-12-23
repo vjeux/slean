@@ -28,15 +28,18 @@ fn core_context_has_core_contexts_field_defaults() {
     use lean_obj::Value as _;
     use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _};
     use slean_rt::containers::hash_set::HashSetExt as _;
-    let ctx = Context::from_obj(slean_lake::util::core_ctx::core_context(
+    let ctx = Context::from_obj(slean_lake::util::core_ctx::context(
         lean_obj::LString::new("lakefile.toml").into_obj(),
         slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
             .clone()
             .into_obj(),
+        lean_obj::Nat::small(7),
+        0,
     ));
     let cold: &Cold = ctx.to_cold();
     assert_eq!(cold.max_rec_depth().to_small(), Some(1000));
+    assert_eq!(cold.max_heartbeats().to_small(), Some(7));
     assert_eq!(cold.inherited_trace_options().size(), 0);
     assert_eq!(cold.file_name().as_str(), "lakefile.toml");
 }

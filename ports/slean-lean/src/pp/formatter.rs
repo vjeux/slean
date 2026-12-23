@@ -1250,11 +1250,13 @@ pub fn format(
                 .next()
                 .cloned()
                 .unwrap_or_else(|| Format::nil());
-            if crate::pp::delab_options::get_bool(&options, &name_of(&["pp", "oneline"]), false) {
-                let width = crate::core::rt::options::get_nat(
+            if crate::data::data::options::get(
+                &options,
+                crate::lean_globals::lean::pretty_printer::formatter::PP_ONELINE.get(),
+            ) {
+                let width = crate::data::data::options::get(
                     &options,
-                    &name_of(&["format", "width"]),
-                    120,
+                    crate::lean_globals::lean::data::format::FORMAT_WIDTH.get(),
                 );
                 f = crate::pp::formatter::one_line_pretty(f, &width);
             }

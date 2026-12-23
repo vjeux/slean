@@ -39,7 +39,6 @@ names! {
     DECIDE = "Lean.Parser.Tactic.decide";
     INTROS = "Lean.Parser.Tactic.intros";
     EXACT_Q = "Lean.Parser.Tactic.exact?";
-    ONLY_USER_SUGGESTIONS = "debug.tactic.try.onlyUserSuggestions";
     BY_TACTIC = "Lean.Parser.Term.byTactic";
     TERM = "term";
     CONFIG_ITEM = "Lean.Parser.Tactic.configItem";
@@ -2557,7 +2556,11 @@ fn mk_try_eval_suggest_stx_unsafe(
         }
     }
     let opts = m.inner().options().clone();
-    if crate::core::rt::options::get_bool(&opts, ONLY_USER_SUGGESTIONS.get(), false) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::tactic::r#try::DEBUG_TACTIC_TRY_ONLY_USER_SUGGESTIONS
+            .get(),
+    ) {
         let i = ref_info(m.inner());
         if user_tactics.is_empty() {
             return Ok(tsyntax(fail_stx(

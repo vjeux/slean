@@ -13,7 +13,6 @@ use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::compiler::ir::basic::{Decl, DeclInfoApi, DeclView};
 use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryView};
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::{
@@ -105,21 +104,9 @@ pub fn log(m: &mut CoreM<'_>, entry: LogEntry) -> Res<Obj> {
 /// `trace.compiler.ir`.
 #[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor", boxed)]
 pub fn is_log_enabled_for(opts: &Options, opt_name: &Name) -> bool {
-    match crate::core::rt::imports::options_find(opts, opt_name).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfBool { v } => v,
-            _ => crate::core::rt::imports::options_get_bool(
-                opts,
-                crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get(),
-                false,
-            ),
-        },
-        None => crate::core::rt::imports::options_get_bool(
-            opts,
-            crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get(),
-            false,
-        ),
-    }
+    use crate::data::data::options::get_bool_q;
+    let all = crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get();
+    get_bool_q(opts, opt_name).or_else(|| get_bool_q(opts, all)) == Some(true)
 }
 
 /// `Lean.IR.logDeclsAux` (private).

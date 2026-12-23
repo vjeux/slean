@@ -42,7 +42,7 @@ fn grind_core<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut CoreM<'a> {
 
 /// `grind.unusedLemmaThreshold`.
 fn unused_lemma_threshold(opts: &lean_types::lean::data::options::Options) -> Nat {
-    crate::core::rt::options::nat_of(
+    crate::data::data::options::get(
         opts,
         crate::lean_globals::lean::meta::tactic::grind::types::UNUSED_LEMMA_THRESHOLD.get(),
     )
@@ -581,11 +581,9 @@ pub fn grind_m_run<R>(
             let sym_ctx = sym_ctx.with_config(sym_config);
             s.with_ctx(&sym_ctx, |s| {
                 let opts = crate::env::core_m_ops::checked_options(s.inner().inner().ctx());
-                let flag =
-                    |o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>| {
-                        let (name, default) = crate::core::rt::imports::bool_option(o);
-                        crate::core::rt::options::get_bool(&opts, &name, default)
-                    };
+                let flag = |o: &lean_types::lean::data::options::Option<
+                    lean_types::Boxed<bool>,
+                >| { crate::data::data::options::get(&opts, o) };
                 let debug =
                     flag(crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get());
                 let ematch_diag =

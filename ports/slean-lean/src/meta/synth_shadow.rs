@@ -57,7 +57,6 @@ names! {
     TR_IS_LEVEL_DEF_EQ = "Meta.isLevelDefEq";
     TR_IS_LEVEL_DEF_EQ_STEP = "Meta.isLevelDefEq.step";
     TR_IS_LEVEL_DEF_EQ_STUCK = "Meta.isLevelDefEq.stuck";
-    TR_PRINT_TRANSPARENCY = "trace.Meta.isDefEq.printTransparency";
     TR_PP_INSTANTIATE_MVARS = "pp.instantiateMVars";
     N_TC = "_tc";
     N_SLEAN_TR = "_slean_tr";
@@ -1189,13 +1188,17 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     }) {
         return r;
     }
-    let (canon_name, canon_default) = crate::meta::imports::canon_instances_option();
-    let canon = crate::data::data::options::get_bool(opts, &canon_name, canon_default);
-    use crate::core::rt::options::nat_of;
-    let max_size = nat_of(opts, crate::meta::imports::synth_instance_max_size_option());
+    use crate::data::data::options::get;
+    let canon = get(
+        opts,
+        crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get(),
+    );
+    let max_size = get(opts, crate::meta::imports::synth_instance_max_size_option());
     let hb = crate::meta::synth_instance::get_max_heartbeats(opts);
-    let (name, default) = crate::meta::imports::check_cache_hits_option();
-    let checks_hits = crate::data::data::options::get_bool(opts, &name, default);
+    let checks_hits = get(
+        opts,
+        crate::lean_globals::lean::meta::synth_instance::CHECK_CACHE_HITS.get(),
+    );
     let r = SynthOptions {
         checks_hits,
         canon,
@@ -1331,7 +1334,12 @@ pub(crate) fn record_search_deps(
     let read = |r: Read| reads & r as u8 != 0;
     let mut names = Vec::new();
     if read(Read::CanonInstances) {
-        names.push(crate::meta::imports::canon_instances_option().0);
+        names.push(
+            crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES
+                .get()
+                .name()
+                .clone(),
+        );
     }
     if read(Read::MaxSize) {
         names.push(
@@ -1555,7 +1563,12 @@ fn query_deps(
     let read = |r: Read| reads & r as u8 != 0;
     let mut names = Vec::new();
     if read(Read::CanonInstances) {
-        names.push(crate::meta::imports::canon_instances_option().0);
+        names.push(
+            crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES
+                .get()
+                .name()
+                .clone(),
+        );
     }
     if read(Read::MaxSize) {
         names.push(
@@ -1605,7 +1618,11 @@ fn deps_reads(extra: &mut Vec<Name>, deps: &lean_types::lean::core_m::RecordedDe
     use slean_meta_arena::RecordedRead as Read;
     let mut reads = 0u8;
     for n in deps.options().iter() {
-        let bit = if *n == crate::meta::imports::canon_instances_option().0 {
+        let bit = if n
+            == crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES
+                .get()
+                .name()
+        {
             Read::CanonInstances
         } else if n == crate::meta::imports::synth_instance_max_size_option().name() {
             Read::MaxSize
@@ -2578,11 +2595,7 @@ pub(super) fn replay_arena_trace(
                     TR_IS_DEF_EQ.get(),
                     bool_trace_result,
                     |m| {
-                        let print = crate::data::data::options::get_bool(
-                            m.options(),
-                            TR_PRINT_TRANSPARENCY.get(),
-                            false,
-                        );
+                        let print = crate::data::data::options::get(m.options(), crate::lean_globals::lean::meta::expr_def_eq::TRACE_META_IS_DEF_EQ_PRINT_TRANSPARENCY.get());
                         if print {
                             Ok(m!(
                                 "[",

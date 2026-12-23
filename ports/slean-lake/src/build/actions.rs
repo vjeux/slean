@@ -356,13 +356,9 @@ pub fn tar(dir: FilePath, file: FilePath, gzip: bool, exclude: &LArray<FilePath>
     })
 }
 
-lean_obj::global! {
-    pub static POSTPONE_COMPILE: Obj = "l_Lean_Compiler_compiler_postponeCompile";
-}
-
 lean_obj::import! {
     /// `Lean.LeanOptions.toOptions`.
-    fn lean_options_to_options(o: Obj) -> Obj = "l_Lean_LeanOptions_toOptions";
+    fn lean_options_to_options(o: Obj) -> lean_types::lean::data::options::Options = "l_Lean_LeanOptions_toOptions";
     /// `ToJson ModuleSetup` (derived).
     fn module_setup_to_json(s: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_instToJsonModuleSetup_toJson";
 }
@@ -375,25 +371,6 @@ pub(crate) fn write_setup(
     let json = module_setup_to_json(setup.clone());
     let text = slean_lean::data::data::json::pretty(json, &lean_obj::Nat::from_u64(80));
     slean_init::system::init::system::io::write_file(file, &text).map(|_| ())
-}
-
-/// `Lean.Option.get opts opt` of a Boolean option: its `DataValue.ofBool` (constructor 1) in the
-/// options' map, else its default.
-fn bool_option(opts: &Obj, opt: &Obj) -> bool {
-    use lean_types::init::prelude::Name;
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::TreeMapExt;
-    let o = opt.ctor().expect("an Option");
-    let name = Name::cast_ref(o.field(0));
-    let default = o.field(1).unbox() == Some(1);
-    let map = TreeMap::<Name, Obj>::cast_ref(opts.ctor().expect("an Options").field(0));
-    match map.get(slean_rt::containers::name::quick_cmp, name) {
-        Some(v) => match v.ctor() {
-            Some(c) if c.tag() == 1 => c.u8(0) != 0,
-            _ => default,
-        },
-        None => default,
-    }
 }
 
 /// `Lake.compileLeanModule leanFile relLeanFile setup setupFile arts leanArgs leanPath lean`:
@@ -458,7 +435,10 @@ pub fn compile_lean_module(
         let is_module = sc.u8(0) != 0;
         let postpone = is_module && {
             let opts = lean_options_to_options(sc.field(6).clone());
-            bool_option(&opts, POSTPONE_COMPILE.get())
+            slean_lean::data::data::options::get(
+                &opts,
+                slean_lean::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
+            )
         };
         // spec 017 FR69: in native mode `lean` keeps the C in the module's `.slean`
         // (`C_IN_SLEAN`, below), and a target that asks for it has the file written from there

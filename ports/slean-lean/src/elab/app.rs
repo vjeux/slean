@@ -5312,12 +5312,13 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
             == Some(1);
         if !forbidden && m.ctx().auto_bound_implicit_context().get().is_some() {
             let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-            let allowed =
-                crate::elab::options::get_bool_option(&opts, &name_of(&["autoImplicit"]), true);
-            let relaxed = crate::elab::options::get_bool_option(
+            let allowed = crate::data::data::options::get(
                 &opts,
-                &name_of(&["relaxedAutoImplicit"]),
-                true,
+                crate::lean_globals::lean::elab::auto_bound::AUTO_IMPLICIT.get(),
+            );
+            let relaxed = crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::elab::auto_bound::RELAXED_AUTO_IMPLICIT.get(),
             );
             use lean_types::BoxedApi as _;
             use lean_types::init::prelude::ExceptView;
@@ -5383,10 +5384,9 @@ pub fn find_deprecated_binder_name_q(
 ) -> Result<LOption<NamedArg>> {
     use lean_types::lean::core_m::StateApi as _;
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    if !crate::elab::options::get_bool_option(
+    if !crate::data::data::options::get(
         &opts,
-        &name_of(&["linter", "deprecated", "arg"]),
-        true,
+        crate::lean_globals::lean::elab::deprecated_arg::LINTER_DEPRECATED_ARG.get(),
     ) {
         return Ok(LOption::none());
     }
@@ -7164,10 +7164,9 @@ fn named_args_not_applicable(
             s.env().clone()
         });
         let opts = crate::env::core_m_ops::checked_options(tm.inner().inner().ctx());
-        if crate::elab::options::get_bool_option(
+        if crate::data::data::options::get(
             &opts,
-            &name_of(&["linter", "deprecated", "arg"]),
-            true,
+            crate::lean_globals::lean::elab::deprecated_arg::LINTER_DEPRECATED_ARG.get(),
         ) {
             let decl = crate::data::vocab::expr::const_name_bang(&head);
             if let Some(entry) =

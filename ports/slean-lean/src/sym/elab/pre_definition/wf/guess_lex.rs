@@ -1364,7 +1364,6 @@ pub fn collect_headers(
 }
 
 names! {
-    SHOW_INFERRED_TERMINATION_BY = "showInferredTerminationBy";
     TERMINATION_BY_KIND = "Lean.Parser.Termination.terminationBy";
 }
 
@@ -1395,7 +1394,7 @@ pub fn report_termination_measures(
             )
         };
         let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-        if crate::data::data::options::get_bool(&opts, SHOW_INFERRED_TERMINATION_BY.get(), false) {
+        if crate::data::data::options::get(&opts, crate::lean_globals::lean::elab::pre_definition::wf::guess_lex::SHOW_INFERRED_TERMINATION_BY.get()) {
             let s = stx(m)?;
             let msg = MessageData::compose(
                 crate::core::rt::message::of_str("Inferred termination measure:\n"),

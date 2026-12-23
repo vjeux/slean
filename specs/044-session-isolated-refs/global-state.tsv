@@ -371,7 +371,6 @@ slean-kernel-lean	nbe_bridge	UNSUPPORTED	thread-local	thread	the state of the ca
 slean-kernel-lean	nbe_bridge	VALUES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge::log_all	A	once	immutable	slean's own debug, log or tuning switch (slean_base::log("fast-kernel-all""): read once from the process environment
 slean-kernel-lean	stack	NO_OTHER	thread-local	thread	the state of the call running on this thread, set on entry and cleared when it returns (a check that has to do with the stack left here, the system having given no thread for it)
-slean-lake	build::actions	POSTPONE_COMPILE	static	immutable	global! reader of l_Lean_Compiler_compiler_postponeCompile: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common::as_clang	CLANG	lock	process	which C compilers are clang, by path, each asked once: lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::common	DATA_KIND_DYNLIB_C	static	immutable	global! reader of l_Lake_instDataKindDynlib: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::common	DATA_KIND_FILE_PATH_C	static	immutable	global! reader of l_Lake_instDataKindFilePath: a builtin global its module initializer stores once, in the pristine phase
@@ -720,7 +719,6 @@ slean-lake	config::lean_lib_config::derived	G_L_LAKE_INSTINHABITEDLEANCONFIG_DEF
 slean-lake	config::lean_lib_config::derived	G_L_LAKE_LEANLIB_LEANARTSFACET	static	immutable	global! reader of l_Lake_LeanLib_leanArtsFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::lean_lib_config::derived	G_L_LAKE_MODULE_OEXPORTFACET	static	immutable	global! reader of l_Lake_Module_oExportFacet: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::lean_lib_config::derived	G_L_LAKE_MODULE_OFACET	static	immutable	global! reader of l_Lake_Module_oFacet: a builtin global its module initializer stores once, in the pristine phase
-slean-lake	config::module	POSTPONE_COMPILE	static	immutable	global! reader of l_Lean_Compiler_compiler_postponeCompile: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::module	SHARED_LIB_EXT	static	immutable	global! reader of l_Lake_sharedLibExt: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::package::lean_consts	G_L_SYSTEM_PLATFORM_TARGET	static	immutable	global! reader of l_System_Platform_target: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	config::package_config::derived	G_L_LAKE_DEFAULTBINDIR	static	immutable	global! reader of l_Lake_defaultBinDir: a builtin global its module initializer stores once, in the pristine phase
@@ -902,6 +900,7 @@ slean-lean	data::data::html	NAMED_CHARACTER_REFERENCES	once	immutable	HTML's nam
 slean-lean	data::data::html	NAMED_CHAR_REF_DATA	static	immutable	constant data, no interior mutability
 slean-lean	data::data::name_trie	PART_CMP	thread-local	immutable	spec 003 FR22: NamePart.cmp as a closure over a static function, made once per thread: the same comparator whatever ran before
 slean-lean	data::data::options	OPTION_TAGS	static	immutable	spec 011 FR32: the module whose initializers registered each option; an environment sees only its imports' (a session's registrations are its global cells', FR3)
+slean-lean	data::data::options::marks	*	static	immutable	the name of something that Lean looks up among the options and has no option object for (spec 002 FR42), made once from a constant: the same name whatever ran before
 slean-lean	data::data::s_set::inst_inhabited	EMPTY	once	immutable	the empty set object, made once
 slean-lean	data::postprocess_traces::lean_consts	G_L_LEAN_MESSAGEDATA_NIL	static	immutable	global! reader of l_Lean_MessageData_nil: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	data::util::fold_consts	SUMMARY_MEMO	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24)
@@ -1212,7 +1211,6 @@ slean-lean	meta::meta_tactic::injection	TRACE_INJECTION	static	immutable	LeanSta
 slean-lean	meta::meta_tactic::intro	MSG_NO_BINDERS	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	meta::meta_tactic::intro	NAME_A	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	meta::meta_tactic::intro	NAME_INTRO_N	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	meta::meta_tactic::intro	NAME_TACTIC_HYGIENIC	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	meta::meta_tactic::intro	NAME_UNDERSCORE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	meta::meta_tactic::refl	NAME_EQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	meta::meta_tactic::refl	NAME_EQ_OF_HEQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -1457,7 +1455,6 @@ slean-lean	tactic::elab::deriving::beq	N_X	static	immutable	LeanStatic: set once
 slean-lean	tactic::elab::deriving::beq	N_X_CTOR_IDX	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::beq	N_Y	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::beq	N_Y_CTOR_IDX	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::deriving::beq	OPT_LINEAR_THRESHOLD	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::dec_eq	K_APPLY	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::dec_eq	K_ASSUMPTION	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::dec_eq	K_BASIC_FUN	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -1532,7 +1529,6 @@ slean-lean	tactic::elab::deriving::dec_eq	N_X_CTOR_IDX	static	immutable	LeanStat
 slean-lean	tactic::elab::deriving::dec_eq	N_X_VAR	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::dec_eq	N_Y_CTOR_IDX	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::dec_eq	N_Y_VAR	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::deriving::dec_eq	OPT_LINEAR_THRESHOLD	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::from_to_json	K_APPEND	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::from_to_json	K_ARRAY	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::from_to_json	K_BASIC_FUN	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -1739,7 +1735,6 @@ slean-lean	tactic::elab::deriving::ord	N_X	static	immutable	LeanStatic: set once
 slean-lean	tactic::elab::deriving::ord	N_X_CTOR_IDX	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::ord	N_Y	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::ord	N_Y_CTOR_IDX	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::deriving::ord	OPT_LINEAR_THRESHOLD	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::refl_beq	K_BY_TACTIC	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::refl_beq	K_DERIVING_REFL_EQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::deriving::refl_beq	K_STRUCT_INST_FIELD	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -1878,7 +1873,6 @@ slean-lean	tactic::elab::tactic::basic	N_ELAB_TACTIC_BACKTRACK	static	immutable	
 slean-lean	tactic::elab::tactic::basic	N_EXPAND_EVAL_DECL	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::basic	N_NULL_KIND	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::basic	N_TACTIC_UNSOLVED_GOALS	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::basic	N_TRACE_ELAB_REUSE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::basic	UNDERSCORE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::basic::lean_consts	G_L_LEAN_ELAB_TERM_INSTMONADMACROADAPTERTERMELABM	static	immutable	global! reader of l_Lean_Elab_Term_instMonadMacroAdapterTermElabM: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	tactic::elab::tactic::basic::lean_consts	G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM	static	immutable	global! reader of l_Lean_instMonadExceptOfExceptionCoreM: a builtin global its module initializer stores once, in the pristine phase
@@ -1997,7 +1991,6 @@ slean-lean	tactic::elab::tactic::elab_term	NAME_H	static	immutable	LeanStatic: s
 slean-lean	tactic::elab::tactic::elab_term	NAME_REFINE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::elab_term	NAME_REFINE_PRIME	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::elab_term	NAME_SPECIALIZE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::elab_term	OPT_TRACE_ELAB_REUSE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::ext	K_EXT	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::ext	NAME_EQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::false_or_by_contra	KIND	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2029,8 +2022,6 @@ slean-lean	tactic::elab::tactic::induction	NAME_H	static	immutable	LeanStatic: s
 slean-lean	tactic::elab::tactic::induction	NAME_INDUCTION	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::induction	NAME_UNDERSCORE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::induction	NAME_X	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::induction	OPT_CUSTOM_ELIMINATORS	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::induction	OPT_FUN_INDUCTION_UNFOLDING	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::induction	TRACE_CASES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::induction	TRACE_INDUCTION	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::injection	NAME_INJECTION	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2212,7 +2203,6 @@ slean-lean	tactic::elab::tactic::omega::frontend	N_PROD_SND_MK	static	immutable	
 slean-lean	tactic::elab::tactic::omega::frontend	N_PROP_DECIDABLE	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
 slean-lean	tactic::elab::tactic::omega::frontend	N_SUBTYPE	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
 slean-lean	tactic::elab::tactic::omega::frontend	N_SUBTYPE_PROPERTY	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
-slean-lean	tactic::elab::tactic::omega::frontend	N_TERMINAL_TACTICS_AS_SORRY	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
 slean-lean	tactic::elab::tactic::omega::frontend	N_TRACE_OMEGA	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
 slean-lean	tactic::elab::tactic::omega::omega_m	NAME_BITVEC_IS_LT	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
 slean-lean	tactic::elab::tactic::omega::omega_m	NAME_BITVEC_TO_NAT	static	immutable	ConstName: LeanStatics set once by its module initializer (omega/mod.rs)
@@ -2303,8 +2293,6 @@ slean-lean	tactic::elab::tactic::simp	N_EQ_SELF	static	immutable	LeanStatic: set
 slean-lean	tactic::elab::tactic::simp	N_IFF_SELF	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::simp	N_SIMP_DISCHARGER	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::simp	N_TERM	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::simp	OPT_SIMP_TRACE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::elab::tactic::simp	OPT_UNUSED_SIMP_ARGS	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::simp	TAG_NESTED_MAX_REC_DEPTH	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::solve_by_elim	KIND_APPLY_ASSUMPTION	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::elab::tactic::solve_by_elim	KIND_APPLY_RULES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2406,7 +2394,6 @@ slean-lean	tactic::meta::tactic::rewrite	NAME_CONGR_ARG	static	immutable	LeanSta
 slean-lean	tactic::meta::tactic::rewrite	NAME_DECIDABLE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::rewrite	NAME_EQ_MPR	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::rewrite	NAME_REWRITE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::rewrite	OPT_SKIP_ASSIGNED_INSTANCES	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::rewrites	NAME_CONGR_ARG	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::rewrites	NAME_EQ	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::rewrites	NAME_EQ_SYMM	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
@@ -2423,7 +2410,6 @@ slean-lean	tactic::meta::tactic::rfl	NAME_UNSOLVED_GOALS	static	immutable	LeanSt
 slean-lean	tactic::meta::tactic::solve_by_elim	TRACE_SOLVE_BY_ELIM	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::split	TRACE_SPLIT_DEBUG	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::split	TRACE_SPLIT_FAILURE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
-slean-lean	tactic::meta::tactic::split_if	NAME_BACKWARD_SPLIT	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::split_if	NAME_DITE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::split_if	NAME_H	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)
 slean-lean	tactic::meta::tactic::split_if	NAME_ITE	static	immutable	LeanStatic: set once by its module initializer, in the pristine phase (lean-obj statics.rs)

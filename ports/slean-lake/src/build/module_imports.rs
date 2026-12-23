@@ -2481,25 +2481,18 @@ lean_obj::import! {
 }
 
 /// `ModulePreSetup.postponeCompile self` (private): `compiler.postponeCompile` in the setup's
-/// Lean options (its object 8, through `LeanOptions.toOptions`), else the option's default
-/// (`Lean.Option.get` at `KVMap.instValueBool`: a value that is not a Boolean reads as the
-/// default). Always `false` in <= v4.35 where `compiler.postponeCompile` did not exist.
+/// Lean options (its object 8, through `LeanOptions.toOptions`), else the option's default.
 #[lean_obj::lean_export(
     "_private.Lake.Build.Module.0.Lake.ModulePreSetup.postponeCompile",
     boxed
 )]
 pub fn presetup_postpone_compile(p: Obj) -> bool {
-    {
-        let opts =
-            slean_lean::data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
-        let opt = crate::config::module::POSTPONE_COMPILE.get().as_obj();
-        let o = opt.ctor().expect("a Lean.Option");
-        slean_lean::data::data::options::get_bool(
-            &opts,
-            Name::cast_ref(o.field(0)),
-            o.field(1).unbox() == Some(1),
-        )
-    }
+    let opts =
+        slean_lean::data::util::lean_options::to_options(Value::from_obj(field(&p, 8).clone()));
+    slean_lean::data::data::options::get(
+        &opts,
+        slean_lean::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
+    )
 }
 
 /// spec 017 FR63 (DEC-10 slice 3): whether a module's build writes its C (`lean -c`) with its

@@ -28,10 +28,9 @@ names! {
 #[lean_obj::lean_export("Lean.Meta.Grind.isLegacyNormalizer", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn is_legacy_normalizer(m: &mut CoreM<'_>) -> Res<bool> {
     let opts = crate::core::rt::core_m::CoreOps::options(m);
-    Ok(crate::core::rt::options::get_bool(
+    Ok(crate::data::data::options::get(
         &opts,
-        OPT_BACKWARD_GRIND_NORMALIZER.get(),
-        true,
+        crate::lean_globals::lean::meta::tactic::grind::types::NORMALIZER.get(),
     ))
 }
 
@@ -148,10 +147,6 @@ pub fn norm_legacy(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
     let core = m.inner_mut().inner_mut().inner_mut().inner_mut();
     let ex = crate::grind::util::erase_irrelevant_mdata(core, r.expr().clone())?;
     Ok(r.with_expr(ex))
-}
-
-names! {
-    OPT_BACKWARD_GRIND_NORMALIZER = "backward.grind.normalizer";
 }
 
 /// `{ s with simp := {} }`'s `modifyGet`: the grind state's `Simp.State`, an empty one left in

@@ -9,7 +9,7 @@ use crate::elab::linter::rt_helpers::{
     get_info_trees, get_linter_options, get_main_module, log_lint, log_warning_at,
 };
 use lean_obj::{LArray, LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi};
+use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
@@ -42,8 +42,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
         || root == name(&["Std"]);
     let lo = get_linter_options(m)?;
     let should_warn = crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "deprecatedCoercions"]),
-        true,
+        crate::lean_globals::lean::linter::coe::LINTER_DEPRECATED_COERCIONS.get(),
         &lo,
     );
     if !is_core && !should_warn {
@@ -132,15 +131,11 @@ pub fn should_warn_on_deprecated_coercions(
         inst_options.get_options().clone(),
         vec![d.inst()],
         |c, opts| {
-            let name = ["linter", "deprecatedCoercions"].iter().fold(
-                lean_types::init::prelude::Name::anonymous(),
-                |p, s| {
-                    use lean_types::init::prelude::NameApi as _;
-                    lean_types::init::prelude::Name::str(p, lean_obj::LString::new(s))
-                },
-            );
             let opts = lean_types::lean::data::options::Options::from_obj(opts);
-            let b = crate::data::data::options::get_bool(&opts, &name, true);
+            let b = crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::linter::coe::LINTER_DEPRECATED_COERCIONS.get(),
+            );
             crate::data::monad::Dict::of(&c[0]).pure(lean_obj::Obj::boxed(b as usize))
         },
     )

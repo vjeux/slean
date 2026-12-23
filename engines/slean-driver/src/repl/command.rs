@@ -117,19 +117,19 @@ pub fn process_input_with(
     hits: bool,
     cheat: bool,
 ) -> Result<Processed, IoError> {
-    let off = slean_lean::elab::proof_cache::hits_option();
+    let off = slean_lean::data::data::options::marks::NO_PROOF_CACHE_HITS.name();
     let hits_off = |s: CommandState| {
         if hits {
             s
         } else {
             with_scope_opts(s, |o| {
-                slean_lean::data::data::options::set_bool(o, off.clone(), false)
+                slean_lean::data::data::options::set_bool(o, off.clone(), true)
             })
         }
     };
     let restore = |mut p: Processed| {
         if !hits {
-            p.after = with_scope_opts(p.after, |o| slean_lean::data::data::options::erase(o, &off));
+            p.after = with_scope_opts(p.after, |o| slean_lean::data::data::options::erase(o, off));
         }
         p
     };

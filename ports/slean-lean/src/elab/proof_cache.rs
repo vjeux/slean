@@ -33,7 +33,7 @@
 //! uncached body's, while opening a file elaborates no proof the cache holds. The requests that
 //! cover a whole file (semantic tokens, inlay hints) run none: they read the bodies requests
 //! already elaborated ([`forced_so_far`]). A REPL command whose answer reads its info trees
-//! (`allTactics`, `rootGoals`, `infotree`) turns the hits off ([`hits_option`]).
+//! (`allTactics`, `rootGoals`, `infotree`) turns the hits off (`NO_PROOF_CACHE_HITS`).
 
 use crate::compiler::lcnf::arena::simp::NameKey;
 use lean_obj::{LArray, LString, Nat, Obj};
@@ -171,9 +171,6 @@ names! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
     DOC_VERSO = "doc.verso";
-    // `false` turns the cache's hits off where it is set (a REPL command asking for info trees, a
-    // deferred body elaborated again for the editor): an internal option, set by slean only.
-    PROOF_CACHE_HITS = "slean.proofCacheHits";
     CMDLINE_SNAPSHOTS = "internal.cmdlineSnapshots";
 }
 
@@ -2057,18 +2054,30 @@ fn probe_or_miss(
                 crate::elab::info_tree::batch::is_batch(),
                 crate::elab::info_tree::batch::in_full_info(),
             )
-            || !crate::data::data::options::get_bool(&opts, PROOF_CACHE_HITS.get(), true)
+            || crate::data::data::options::is_on(
+                &opts,
+                &crate::data::data::options::marks::NO_PROOF_CACHE_HITS,
+            )
         {
             return None;
         }
         // A process that only reads the cache needs no linter messages to decide on a write.
-        if !read_only() && !crate::data::data::options::get_bool(&opts, ELAB_ASYNC.get(), false) {
+        if !read_only()
+            && !crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::core_m::R_ASYNC.get(),
+            )
+        {
             return None;
         }
         // In the language server a hit's missing info trees would show (hovers, references),
         // unless it only reads the cache: then the body is elaborated again when a request needs
         // its info trees ([`deferred_body`]).
-        if !read_only() && crate::data::data::options::get_bool(&opts, ELAB_IN_SERVER.get(), false)
+        if !read_only()
+            && crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::core_m::IN_SERVER.get(),
+            )
         {
             return None;
         }
@@ -2077,7 +2086,10 @@ fn probe_or_miss(
         // named by the name generators in the state the elaboration so far left them: a hit
         // makes other names than the body would (and realizes at another time), so every later
         // docstring would name its variables otherwise. Such files elaborate every proof.
-        if crate::data::data::options::get_bool(&opts, DOC_VERSO.get(), false) {
+        if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::doc_string::extension::DOC_VERSO.get(),
+        ) {
             log("skip-verso", decl, 0);
             return None;
         }
@@ -2595,17 +2607,15 @@ impl Probe {
         let core = m.inner_mut().inner_mut();
         let env = core.env();
         let opts = core.options();
-        let max_hb = crate::data::data::options::get_nat(
+        let max_hb = crate::data::data::options::get(
             opts,
-            &Name::str(Name::anonymous(), LString::new("maxHeartbeats")),
-            200000,
+            crate::lean_globals::lean::core_m::MAX_HEARTBEATS.get(),
         )
         .to_u64()
         .map_or(usize::MAX, |n| (n as usize).saturating_mul(1000));
-        let max_rec = crate::data::data::options::get_nat(
+        let max_rec = crate::data::data::options::get(
             opts,
-            &Name::str(Name::anonymous(), LString::new("maxRecDepth")),
-            512,
+            crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get(),
         )
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
@@ -4228,7 +4238,7 @@ fn options_digest(opts: &lean_types::lean::data::options::Options) -> Option<[u8
             CMDLINE_SNAPSHOTS.get(),
             ELAB_ASYNC.get(),
             ELAB_IN_SERVER.get(),
-            PROOF_CACHE_HITS.get(),
+            crate::data::data::options::marks::NO_PROOF_CACHE_HITS.name(),
         ]
         .contains(&&k)
         {
@@ -4588,12 +4598,6 @@ fn replay_thm_side(
         );
         core.modify_env(|_| env);
     }
-}
-
-/// The option that turns hits off where it is set to `false` ([`PROOF_CACHE_HITS`]): a REPL
-/// command asking for info trees sets it, and a deferred body's elaboration.
-pub fn hits_option() -> Name {
-    PROOF_CACHE_HITS.get().clone()
 }
 
 /// spec 017 FR48, in the language server: a theorem whose body was served from the cache, with the

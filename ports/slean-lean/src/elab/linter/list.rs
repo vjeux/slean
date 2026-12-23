@@ -180,7 +180,10 @@ pub fn index_linter(m: &mut CommandM<'_>) -> R<()> {
         .expect("scopes")
         .opts()
         .clone();
-    if !crate::elab::linter::init::get_bool(&opts, &name(&["linter", "indexVariables"]), false) {
+    if !crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::linter::list::LINTER_INDEX_VARIABLES.get(),
+    ) {
         return Ok(());
     }
     if m.with_state(|st| crate::data::vocab::message::has_errors(st.messages())) {
@@ -408,7 +411,10 @@ pub fn list_variables_linter(m: &mut CommandM<'_>) -> R<()> {
         .expect("scopes")
         .opts()
         .clone();
-    if !crate::elab::linter::init::get_bool(&opts, &name(&["linter", "listVariables"]), false) {
+    if !crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::linter::list::LINTER_LIST_VARIABLES.get(),
+    ) {
         return Ok(());
     }
     if m.with_state(|st| crate::data::vocab::message::has_errors(st.messages())) {

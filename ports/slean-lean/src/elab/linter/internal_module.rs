@@ -70,8 +70,8 @@ pub fn run(m: &mut CommandM<'_>) -> Result<(), Exception> {
     }
     let lo = get_linter_options(m)?;
     if !crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "coreInternal", "internalModule"]),
-        false,
+        crate::lean_globals::lean::linter::internal_module::LINTER_CORE_INTERNAL_INTERNAL_MODULE
+            .get(),
         &lo,
     ) {
         return Ok(());

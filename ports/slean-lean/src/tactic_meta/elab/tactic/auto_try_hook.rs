@@ -28,23 +28,16 @@ use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
 use super::auto_try as helpers;
+use crate::data::data::options::get;
+use crate::lean_globals::lean::elab::tactic::auto_try;
 
 type R<T> = Result<T, Exception>;
 
 names! {
     AUTO_TRY = "autoTry";
     TACTIC_UNSOLVED_GOALS = "Tactic.unsolvedGoals";
-    AUTO_TRY_ON_EMPTY_PROOF = "autoTry.onEmptyProof";
-    TACTIC_TRY_ON_EMPTY_BY = "tactic.tryOnEmptyBy";
-    AUTO_TRY_ON_UNSOLVED_GOAL = "autoTry.onUnsolvedGoal";
-    AUTO_TRY_ON_SORRY = "autoTry.onSorry";
-    DEBUG_AUTO_TRY_SHOW_EDITS = "debug.autoTry.showEdits";
     OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
     TRY_TRACE = "Lean.Parser.Tactic.tryTrace";
-}
-
-fn get_bool(opts: &Options, n: &Name) -> bool {
-    crate::core::rt::options::get_bool(opts, n, false)
 }
 
 fn text(s: &str) -> MessageData {
@@ -382,10 +375,10 @@ fn collect_trigger_points(
     msgs: &lean_types::lean::data::persistent_array::PersistentArray<Message>,
 ) -> R<Vec<Candidate>> {
     use lean_types::lean::message::BaseMessageApi as _;
-    let on_empty = get_bool(opts, AUTO_TRY_ON_EMPTY_PROOF.get())
-        || get_bool(opts, TACTIC_TRY_ON_EMPTY_BY.get());
-    let on_unsolved = get_bool(opts, AUTO_TRY_ON_UNSOLVED_GOAL.get());
-    let on_sorry = get_bool(opts, AUTO_TRY_ON_SORRY.get());
+    let on_empty = get(opts, auto_try::AUTO_TRY_ON_EMPTY_PROOF.get())
+        || get(opts, auto_try::TACTIC_TRY_ON_EMPTY_BY.get());
+    let on_unsolved = get(opts, auto_try::AUTO_TRY_ON_UNSOLVED_GOAL.get());
+    let on_sorry = get(opts, auto_try::AUTO_TRY_ON_SORRY.get());
     let mut acc: Vec<Candidate> = Vec::new();
     if on_sorry {
         let f = Closure::from_fn_local(3, |mut args| {
@@ -678,7 +671,7 @@ fn emit_append_suggestions(
     let fm = file_map(m);
     let sep = helpers::compute_append_sep(tactic_seq, &fm);
     let orig_span = helpers::mk_empty_range_stx(insert_pos);
-    let show_edits = get_bool(&cmd_options(m), DEBUG_AUTO_TRY_SHOW_EDITS.get());
+    let show_edits = get(&cmd_options(m), auto_try::DEBUG_AUTO_TRY_SHOW_EDITS.get());
     let mut formatted = Vec::new();
     for tac in suggs {
         let tac2 = tac.clone();
@@ -817,10 +810,10 @@ fn run_replace_try_on_goal(m: &mut CommandM<'_>, c: &Candidate) -> R<()> {
 fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::command::StateApi as _;
     let opts = cmd_options(m);
-    let on_empty = get_bool(&opts, AUTO_TRY_ON_EMPTY_PROOF.get())
-        || get_bool(&opts, TACTIC_TRY_ON_EMPTY_BY.get());
-    let on_unsolved = get_bool(&opts, AUTO_TRY_ON_UNSOLVED_GOAL.get());
-    let on_sorry = get_bool(&opts, AUTO_TRY_ON_SORRY.get());
+    let on_empty = get(&opts, auto_try::AUTO_TRY_ON_EMPTY_PROOF.get())
+        || get(&opts, auto_try::TACTIC_TRY_ON_EMPTY_BY.get());
+    let on_unsolved = get(&opts, auto_try::AUTO_TRY_ON_UNSOLVED_GOAL.get());
+    let on_sorry = get(&opts, auto_try::AUTO_TRY_ON_SORRY.get());
     if !(on_empty || on_unsolved || on_sorry) {
         return Ok(());
     }

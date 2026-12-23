@@ -29,7 +29,6 @@ pub fn with_tracing<R>(
 }
 
 names! {
-    TACTIC_HYGIENIC = "tactic.hygienic";
     K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros";
     K_SYM_BY_CONTRA = "Lean.Parser.Tactic.Grind.symByContra";
     K_NULL = "null";
@@ -62,7 +61,10 @@ pub fn sym_init(
         .to_cold()
         .options()
         .clone();
-    let hygienic = crate::core::rt::options::get_bool(&opts, TACTIC_HYGIENIC.get(), true);
+    let hygienic = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
+    );
     let r = crate::sym::grind::entry_goal_intros(
         g.inner_mut().inner_mut(),
         goal.clone(),

@@ -2762,11 +2762,10 @@ pub fn import_modules_own(
             arts,
         );
     }
-    let profiler = {
-        use lean_types::init::prelude::NameApi;
-        let n = Name::str(Name::anonymous(), lean_obj::LString::new("profiler"));
-        crate::data::data::options::get_bool(&opts, &n, false)
-    };
+    let profiler = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    );
     if !profiler {
         return import_modules_body(
             imports,

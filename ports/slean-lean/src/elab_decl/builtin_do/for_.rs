@@ -970,10 +970,10 @@ fkinds! {
 
 /// `warnIntrinsicExperimental kw what` in `DoElabM`.
 fn warn_intrinsic_experimental(m: &mut DoElabM<'_>, kw: &Syntax, what: MessageData) -> R<()> {
-    let (name, default) = crate::core::rt::imports::bool_option(
+    if crate::data::data::options::get(
+        &dm::options(m),
         crate::lean_globals::lean::elab::r#do::basic::INTRINSIC.get(),
-    );
-    if crate::core::rt::options::get_bool(&dm::options(m), &name, default) {
+    ) {
         return Ok(());
     }
     let msg = dm::msg(vec![

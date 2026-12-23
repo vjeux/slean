@@ -387,6 +387,17 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "option-default",
+        asks: "what is an option worth where nothing sets it?",
+        owner: &["ports/slean-lean/src/data/data/options.rs"],
+        words: &[
+            In("crate::data::data::options::get_bool_q"),
+            In("slean_lean::data::data::options::get_bool_q"),
+            In("crate::data::data::options::find_q"),
+            In("slean_lean::data::data::options::find_q"),
+        ],
+    },
+    Question {
         name: "processor",
         asks: "which processor is this code for?",
         owner: &["engines/slean-ir/src/jit/mod.rs"],

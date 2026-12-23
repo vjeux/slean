@@ -1011,10 +1011,9 @@ pub fn elab_debug_assert(
                 let body =
                     slean_init::core_data::init::prelude::syntax_get_arg(&stx, &Nat::from_u64(3));
                 let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-                if !crate::elab::options::get_bool_option(
+                if !crate::data::data::options::get(
                     &opts,
-                    &name_of(&["debugAssertions"]),
-                    false,
+                    crate::lean_globals::lean::elab::builtin_notation::DEBUG_ASSERTIONS.get(),
                 ) {
                     return Ok(body);
                 }

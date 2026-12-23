@@ -254,11 +254,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
     let lo = get_linter_options(m)?;
     let enabled = m.with_state(|st| st.info_state().enabled());
-    if !(crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "extra", "unnecessarySeqFocus"]),
-        false,
-        &lo,
-    ) && enabled)
+    if !(crate::elab::linter::init::get_linter_value(crate::lean_globals::lean::linter::extra::unnecessary_seq_focus::LINTER_EXTRA_UNNECESSARY_SEQ_FOCUS.get(), &lo) && enabled)
     {
         return Ok(());
     }

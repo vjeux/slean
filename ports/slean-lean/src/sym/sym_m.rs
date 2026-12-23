@@ -46,7 +46,6 @@ names! {
     INT = "Int";
     CLS_SYM_ISSUES = "sym.issues";
     CLS_ISSUE = "issue";
-    OPT_SYM_DEBUG = "sym.debug";
 }
 
 /// The `MetaM` layer of a `SymM` handle.
@@ -444,10 +443,9 @@ pub fn report_issue_if_verbose(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
 #[lean_obj::lean_export("Lean.Meta.Sym.reportDbgIssue", boxed)]
 pub fn report_dbg_issue(s: &mut SymM<'_>, msg: MessageData) -> Res<()> {
     if s.ctx().config().verbose()
-        && crate::core::rt::options::get_bool(
+        && crate::data::data::options::get(
             s.inner().inner().options(),
-            OPT_SYM_DEBUG.get(),
-            false,
+            crate::lean_globals::lean::meta::sym::sym_m::SYM_DEBUG.get(),
         )
     {
         report_issue(s, msg)?;
@@ -752,7 +750,10 @@ pub fn sym_m_run<R>(m: &mut MetaM<'_>, f: impl for<'b> FnOnce(&mut SymM<'b>) -> 
         }
     };
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    let debug = crate::core::rt::options::get_bool(&opts, OPT_SYM_DEBUG.get(), false);
+    let debug = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::sym::sym_m::SYM_DEBUG.get(),
+    );
     let extensions = match sym_extensions_mk_initial_states() {
         Ok(exts) => exts,
         // `MonadLift IO MetaM`: the error's text at the current reference.

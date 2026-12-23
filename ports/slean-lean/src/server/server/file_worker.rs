@@ -1311,10 +1311,9 @@ pub(crate) fn report_snapshots_fast(
             .take()
             .map(fast_report::Reporting::new);
         // "Debouncing 1."
-        let delay = crate::core::rt::options::get_nat(
+        let delay = crate::data::data::options::get(
             ctx.cmdline_opts(),
-            &crate::server::support::name(&["server", "reportDelayMs"]),
-            200,
+            crate::lean_globals::lean::server::file_worker::SERVER_REPORT_DELAY_MS.get(),
         );
         // `Nat.toUInt32`: modulo 2^32
         let delay = delay.low_u64() as u32;

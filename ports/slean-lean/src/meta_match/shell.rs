@@ -133,7 +133,7 @@ pub fn get_run(opts: ShellOptions) -> bool {
 )]
 pub fn get_profiler(opts: ShellOptions) -> bool {
     let p = crate::lean_globals::lean::util::profile::PROFILER.get();
-    opts_api::get_bool(opts.lean_opts(), p.name(), p.def_value().get())
+    crate::data::data::options::get(opts.lean_opts(), p)
 }
 
 /// `opts.numThreads` (`lean_shell_options_get_num_threads`).
@@ -811,11 +811,11 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
         println(lib.to_string().clone())?;
         return Ok(0);
     }
-    let max_memory = opts_api::nat_of(opts.lean_opts(), sh::MAX_MEMORY.get());
+    let max_memory = opts_api::get(opts.lean_opts(), sh::MAX_MEMORY.get());
     if max_memory != Nat::small(0) {
         sh::set_max_memory(nat_to_usize(&max_memory).wrapping_shl(20));
     }
-    let timeout = opts_api::nat_of(opts.lean_opts(), sh::TIMEOUT.get());
+    let timeout = opts_api::get(opts.lean_opts(), sh::TIMEOUT.get());
     if timeout != Nat::small(0) {
         sh::set_max_heartbeat(nat_to_usize(&timeout).wrapping_mul(1000));
     }

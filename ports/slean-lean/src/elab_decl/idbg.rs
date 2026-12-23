@@ -700,9 +700,7 @@ pub fn elab_idbg_core(
     // the server's side, in a background snapshot task (not on partial input)
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let in_server = {
-        use lean_types::lean::data::options::OptionApi;
-        let o = crate::lean_globals::lean::core_m::IN_SERVER.get().clone();
-        crate::data::data::options::get_bool(&opts, o.name(), o.def_value().get())
+        crate::data::data::options::get(&opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
     };
     if in_server && !crate::data::util::sorry::has_sorry(&abstracted_value) {
         let json = obj(vec![
@@ -1257,7 +1255,6 @@ fn idbg_run_core(
     use lean_types::lean::core_m::{
         DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
-    use lean_types::lean::data::options::OptionApi as _;
     let state = lean_types::compat::core_state_mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
@@ -1310,11 +1307,7 @@ fn idbg_run_core(
         }
     }
     let rec_decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = crate::data::data::options::get_nat(
-        &empty,
-        rec_decl.name(),
-        rec_decl.def_value().to_u64().unwrap_or(512),
-    );
+    let max_rec = crate::data::data::options::get(&empty, rec_decl);
     let cold = lean_types::compat::core_cold_mk(
         LString::new("<idbg>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT

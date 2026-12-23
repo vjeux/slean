@@ -549,12 +549,6 @@ pub fn diff_interactive_goal(
         .with_is_inserted_q(LOption::some(Boxed::new(false))))
 }
 
-/// `showTacticDiff` (registered here, default `true`).
-fn show_tactic_diff_name() -> &'static Name {
-    static N: LeanLazy<Name> = LeanLazy::new(|| support::name(&["showTacticDiff"]));
-    N.get()
-}
-
 /// `Lean.Widget.diffInteractiveGoals useAfter info igs₁` (MetaM): the goals of `igs₁` decorated
 /// with how they differ from the goals on the other side of the tactic `info`.
 #[lean_obj::lean_export("Lean.Widget.diffInteractiveGoals", boxed)]
@@ -564,7 +558,10 @@ pub fn diff_interactive_goals(
     info: TacticInfo,
     igs1: InteractiveGoals,
 ) -> Result<InteractiveGoals, Exception> {
-    if !support::get_bool(m.options(), show_tactic_diff_name(), true) {
+    if !crate::data::data::options::get(
+        m.options(),
+        crate::lean_globals::lean::widget::diff::SHOW_TACTIC_DIFF.get(),
+    ) {
         return Ok(igs1);
     }
     let goals0: Vec<MVarId> = if use_after {

@@ -133,6 +133,10 @@ pub fn config_root() -> Option<PathBuf> {
 /// A key: 32 bytes.
 pub type Key = [u8; 32];
 
+/// `LEAN_DEFAULT_INTERPRETER_PREFER_NATIVE`: the default of the option `interpreter.prefer_native`. Lean's C++ registers
+/// it, so no option object holds it (spec 002 FR42).
+pub const INTERPRETER_PREFERS_NATIVE: bool = true;
+
 /// The purpose of the key that seals what lies elsewhere than in a cache ([`Cache::key`]): a snapshot, a shared library.
 pub const SEAL_KEY: &str = "slean 2026-12-14 shared library seal";
 

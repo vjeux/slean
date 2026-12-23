@@ -540,17 +540,19 @@ pub fn elab_guard_msgs(
         use lean_types::lean::elab::command::scope::ScopeApi;
         crate::elab::command::get_scope(m)?.opts().clone()
     };
-    let feedback =
-        if crate::elab::options::get_bool_option(&opts, &kind(&["guard_msgs", "diff"]), true) {
-            let lines = |s: &str| -> lean_obj::LArray<LString> {
-                lean_obj::LArray::from_vec(s.split('\n').map(LString::new).collect())
-            };
-            diff_lines(lines(&expected), lines(&res))
-                .as_str()
-                .to_string()
-        } else {
-            res.clone()
+    let feedback = if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::guard_msgs::GUARD_MSGS_DIFF.get(),
+    ) {
+        let lines = |s: &str| -> lean_obj::LArray<LString> {
+            lean_obj::LArray::from_vec(s.split('\n').map(LString::new).collect())
         };
+        diff_lines(lines(&expected), lines(&res))
+            .as_str()
+            .to_string()
+    } else {
+        res.clone()
+    };
     let msg = crate::m!(
         "❌️ Docstring on `#guard_msgs` does not match generated message:\n\n",
         crate::data::vocab::message_format::string_to_message_data_port(LString::new(&feedback))

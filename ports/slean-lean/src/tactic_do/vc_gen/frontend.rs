@@ -1156,7 +1156,6 @@ fn elab_frame_db_body(
 
 names! {
     MVCGEN_ELABORATOR = "mvcgen";
-    EXPERIMENTAL_VCGEN = "experimental.vcgen";
 }
 
 /// `runTacticM x goals`: `x` run from `TermElabM` in a fresh `TacticM` context (`elaborator :=
@@ -1204,7 +1203,7 @@ pub fn parse_args(
         |meta| meta.rebind(&mctx),
         |m| {
             let opts = crate::core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
-            if !crate::data::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
+            if !crate::data::data::options::get(&opts, crate::lean_globals::lean::elab::tactic::vc_gen::frontend::EXPERIMENTAL_VCGEN.get()) {
                 crate::core::rt::log::log_warning_at(
                     m,
                     stx,

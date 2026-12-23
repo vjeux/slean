@@ -3,10 +3,10 @@
 //! the monad-generic API over the caller's instances (`isTracingEnabledFor`, `addTrace`,
 //! `withTraceNode`, `withTraceNodeBefore`, `addTraceAsMessages`, the trace-result instances).
 
-use crate::data::data::options::{get_bool, get_nat};
+use crate::data::data::options::get_bool_q;
 use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameView};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
+use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
 use lean_types::lean::data::options::{OptionDecl, OptionDeclApi, Options, OptionsApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
@@ -18,24 +18,9 @@ type IoError = lean_types::init::system::io_error::Error;
 
 /// `trace`, the prefix of the trace options (`checkTraceOption`'s closed term).
 static TRACE: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| lean_name!("trace"));
-/// The `trace.profiler*` option names (their `register_builtin_option`s' names), built once.
-static PROFILER: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler"));
-static PROFILER_OUTPUT: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.output"));
-static PROFILER_SERVE: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.serve"));
-static PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.threshold"));
-static PROFILER_USE_HEARTBEATS: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| lean_name!("trace.profiler.useHeartbeats"));
 
 fn trace_name(cls: &Name) -> Name {
     slean_init::core_data::init::prelude::name_append(TRACE.get().clone(), cls.clone())
-}
-/// `Options.get? opts opt` at `Bool`.
-fn get_bool_q(opts: &Options, k: &Name) -> Option<bool> {
-    crate::data::data::options::get_bool_q(opts, k)
 }
 /// `checkTraceOption inherited opts cls`: `trace.cls` set, or inherited from a set ancestor
 /// through classes registered as inherited.
@@ -70,19 +55,24 @@ pub fn check_trace_option_go(inherited: &HashSet<Name>, opts: &Options, opt: &Na
 /// `trace.profiler.serve`.
 #[lean_obj::lean_export("Lean.trace.profiler.isExporting", boxed)]
 pub fn profiler_is_exporting(opts: &Options) -> bool {
-    let output = matches!(
-        crate::data::data::options::find_q(opts, PROFILER_OUTPUT.get())
-            .get()
-            .map(|v| v.view()),
-        Some(DataValueView::OfString { .. })
-    );
-    output || get_bool(opts, PROFILER_SERVE.get(), false)
+    crate::data::data::options::get_q(opts, crate::lean_globals::lean::util::trace::OUTPUT.get())
+        .is_some()
+        || crate::data::data::options::get(
+            opts,
+            crate::lean_globals::lean::util::trace::SERVE.get(),
+        )
 }
 /// `trace.profiler.threshold.unitAdjusted o`: heartbeats, or milliseconds as seconds.
 #[lean_obj::lean_export("Lean.trace.profiler.threshold.unitAdjusted", boxed)]
 pub fn profiler_threshold_unit_adjusted(o: &Options) -> f64 {
-    let t = float_of_nat(get_nat(o, PROFILER_THRESHOLD.get(), 10));
-    if get_bool(o, PROFILER_USE_HEARTBEATS.get(), false) {
+    let t = float_of_nat(crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER_THRESHOLD.get(),
+    ));
+    if crate::data::data::options::get(
+        o,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER_USE_HEARTBEATS.get(),
+    ) {
         t
     } else {
         t / 1000.0
@@ -761,7 +751,10 @@ pub fn with_start_stop(
 ) -> Obj {
     let inst_lift = inst_lift.into_obj();
     let d = Dict::new(&inst_monad);
-    let heartbeats = get_bool(opts, PROFILER_USE_HEARTBEATS.get(), false);
+    let heartbeats = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER_USE_HEARTBEATS.get(),
+    );
     let clock = if heartbeats {
         io_get_num_heartbeats_pap()
     } else {
@@ -911,7 +904,10 @@ pub fn with_trace_node_post_callback(
     let (old_traces, res_start_stop) = (old_traces.into_obj(), res_start_stop.into_obj());
     let d = Dict::new(&inst_monad);
     let (res, start, stop) = res_start_stop_parts(&res_start_stop);
-    let profiler = get_bool(opts, PROFILER.get(), false);
+    let profiler = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
+    );
     if !(cls_enabled || above_threshold(profiler, opts, start, stop)) {
         return restore_traces(&d, inst_trace.as_obj(), &always, old_traces, res);
     }
@@ -1006,7 +1002,10 @@ pub fn with_trace_node_before_post_callback(
     let (old_traces, res_start_stop) = (old_traces.into_obj(), res_start_stop.into_obj());
     let d = Dict::new(&inst_monad);
     let (res, start, stop) = res_start_stop_parts(&res_start_stop);
-    let profiler = get_bool(opts, PROFILER.get(), false);
+    let profiler = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
+    );
     if !(cls_enabled || above_threshold(profiler, opts, start, stop)) {
         return restore_traces(&d, inst_trace.as_obj(), &always, old_traces, res);
     }
@@ -1115,7 +1114,12 @@ fn with_trace_node_head(
             let d = Dict::of(&insts.monad);
             let opts = Options::from_obj(c[c.len() - 1].clone());
             let enabled = lean_types::Boxed::<bool>::from_obj(enabled).get();
-            if !(enabled || get_bool(&opts, PROFILER.get(), false)) {
+            if !(enabled
+                || crate::data::data::options::get(
+                    &opts,
+                    crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
+                ))
+            {
                 return c[9].clone();
             }
             let reset = get_reset_traces(

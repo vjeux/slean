@@ -28,13 +28,15 @@ use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
 names! {
-    TACTIC_HYGIENIC = "tactic.hygienic";
     H = "h";
 }
 
 /// `tactic.hygienic.get (← getOptions)` (default `true`).
 fn hygienic(t: &GrindTacticM<'_>) -> bool {
-    crate::core::rt::options::get_bool(core_ctx(t).to_cold().options(), TACTIC_HYGIENIC.get(), true)
+    crate::data::data::options::get(
+        core_ctx(t).to_cold().options(),
+        crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
+    )
 }
 
 /// The goal of an `IntrosResult`, or `msg` thrown.

@@ -166,8 +166,6 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
 }
 
 names! {
-    N_PP_ALL = "pp.all";
-    N_PP_EXPLICIT = "pp.explicit";
     N_PP_SORRY_SOURCE = "pp.sorrySource";
     N_OF_NAT_OF_NAT_DIFF = "OfNat.ofNat";
     N_SORRY_AX_DIFF = "sorryAx";
@@ -429,9 +427,13 @@ pub fn add_pp_explicit_to_expose_diff(
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::core_m::StateApi as _;
     let opts = m.inner().options().clone();
-    if crate::data::data::options::get_bool(&opts, N_PP_ALL.get(), false)
-        || crate::data::data::options::get_bool(&opts, N_PP_EXPLICIT.get(), false)
-    {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::pretty_printer::delaborator::options::PP_ALL.get(),
+    ) || crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::pretty_printer::delaborator::options::EXPLICIT.get(),
+    ) {
         return Ok((a, b));
     }
     let saved = crate::meta::basic_state::save_state(m)?;

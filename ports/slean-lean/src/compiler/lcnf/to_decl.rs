@@ -4,7 +4,6 @@
 //! `.extern`).
 
 use crate::core::rt::core_m::CoreOps;
-use crate::core::rt::names::name;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
@@ -76,10 +75,9 @@ fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> Res<T>) -
 
 /// `paramsFromTypeBinders expr`.
 fn params_from_type_binders(m: &mut CompilerM<'_>, expr: &Expr) -> Res<LArray<Param>> {
-    let ignore_borrow = crate::core::rt::options::get_bool(
+    let ignore_borrow = crate::data::data::options::get(
         m.inner().options(),
-        &name(&["compiler", "ignoreBorrowAnnotation"]),
-        false,
+        crate::lean_globals::lean::compiler::options::COMPILER_IGNORE_BORROW_ANNOTATION.get(),
     );
     let mut params = Vec::new();
     let mut cur = expr.clone();
@@ -270,10 +268,9 @@ fn to_decl_port(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     // `toLCNF` may eta-reduce simple declarations.
     decl = crate::compiler::lcnf::bind::entries::decl_eta_expand(m, decl)?;
     let opts = m.inner().options().clone();
-    if crate::core::rt::options::get_bool(
+    if crate::data::data::options::get(
         &opts,
-        &name(&["compiler", "ignoreBorrowAnnotation"]),
-        false,
+        crate::lean_globals::lean::compiler::options::COMPILER_IGNORE_BORROW_ANNOTATION.get(),
     ) {
         let mut ps = Vec::new();
         for p in decl.to_signature().params().iter() {

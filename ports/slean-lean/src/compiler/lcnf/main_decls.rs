@@ -178,10 +178,9 @@ pub fn checkpoint(
                 add_trace(&mut CompilerTrace(m), &stat, msg)?;
             }
             if should_trace {
-                let unnormalized = crate::core::rt::options::get_bool(
+                let unnormalized = crate::data::data::options::get(
                     m.inner().options(),
-                    &name(&["compiler", "traceUnnormalized"]),
-                    false,
+                    crate::lean_globals::lean::compiler::options::COMPILER_TRACE_UNNORMALIZED.get(),
                 );
                 let body = if unnormalized {
                     crate::compiler::lcnf::pretty_printer::pp_decl(m, pu, decl)?
@@ -803,10 +802,9 @@ fn run_body(
         });
     };
     let postpone_compile = |m: &CompilerM<'_>| {
-        crate::core::rt::options::get_bool(
+        crate::data::data::options::get(
             m.inner().options(),
-            &name(&["compiler", "postponeCompile"]),
-            false,
+            crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
         )
     };
     let is_module = |m: &CompilerM<'_>| {
@@ -984,10 +982,9 @@ fn run_body(
     );
     let manager = crate::compiler::lcnf::passes::get_pass_manager(m.inner_mut())?;
     let installed = crate::compiler::lcnf::passes::installers_applied(m.inner());
-    let check = crate::core::rt::options::get_bool(
+    let check = crate::data::data::options::get(
         m.inner().options(),
-        &name(&["compiler", "check"]),
-        false,
+        crate::lean_globals::lean::compiler::options::COMPILER_CHECK.get(),
     );
     let decls = run_pass_manager_part(
         m,

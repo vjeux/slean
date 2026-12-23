@@ -218,8 +218,7 @@ fn private_in_public_option(
     o: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
     opts: &lean_types::lean::data::options::Options,
 ) -> bool {
-    use lean_types::lean::data::options::OptionApi as _;
-    crate::data::data::options::option_get_bool(opts.clone(), o.name().clone(), o.def_value().get())
+    crate::data::data::options::get(opts, o)
 }
 
 /// `checkPrivateInPublic id` (`src/Lean/ResolveName.lean`): a warning when `id` is a private

@@ -605,9 +605,8 @@ fn run_realization(
 }
 
 fn stderr_as_messages(opts: &lean_types::lean::data::options::Options) -> bool {
-    use lean_types::lean::data::options::OptionApi as _;
     let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
-    crate::data::data::options::get_bool(opts, o.name(), o.def_value().get())
+    crate::data::data::options::get(opts, o)
 }
 
 /// The compiled entries.

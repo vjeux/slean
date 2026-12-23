@@ -8,27 +8,32 @@ use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::Declaration;
 use lean_types::lean::environment::{Exception, LeanEnvironment};
-use slean_base::names::NameLit;
 
 type LOption<T> = lean_types::Option<T>;
 type Except<E, A> = lean_types::init::prelude::Except<E, A>;
 
-fn opt_name(s: NameLit) -> Name {
-    crate::data::names::of(s)
-}
 /// `debug.skipKernelTC.get opts`.
 fn skip_kernel_tc(opts: &Options) -> bool {
-    crate::data::data::options::get_bool(opts, &opt_name(name!("debug.skipKernelTC")), false)
+    crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::environment::SKIP_KERNEL_TC.get(),
+    )
 }
 /// `(Core.getMaxHeartbeats opts).toUSize`: `maxHeartbeats` thousands.
 fn max_heartbeats(opts: &Options) -> usize {
-    let n = crate::data::data::options::get_nat(opts, &opt_name(name!("maxHeartbeats")), 200000);
+    let n = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::core_m::MAX_HEARTBEATS.get(),
+    );
     n.mul(&Nat::small(1000)).low_u64() as usize
 }
 /// `(maxRecDepth.get opts).toUSize`; from v4.37 `kernelMaxRecDepth opts` (Lean/AddDecl.lean): 0,
 /// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
 fn max_rec_depth(opts: &Options) -> usize {
-    let n = crate::data::data::options::get_nat(opts, &opt_name(name!("maxRecDepth")), 512);
+    let n = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get(),
+    );
     n.low_u64() as usize
 }
 
@@ -177,14 +182,6 @@ lean_obj::global! {
     pub static ENV_LINTER_SNAPSHOT_EXT: lean_types::lean::env_extension::MapDeclarationExtension<Obj> = "l_Lean_Linter_envLinterSnapshotExt";
 }
 
-static N_WARN_SORRY: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
-    use lean_types::init::prelude::NameApi;
-    Name::str(
-        Name::str(Name::anonymous(), lean_obj::LString::new("warn")),
-        lean_obj::LString::new("sorry"),
-    )
-});
-
 /// `warnIfUsesSorry decl` (Lean/AddDecl.lean): with `warn.sorry` on, no error logged yet and a
 /// `sorry` in the declaration, a warning naming the `sorry` found (a synthetic one first, else
 /// the first), each found in `MetaM` (`{}` context and state) by `Declaration.forEachSorryM`,
@@ -196,7 +193,7 @@ pub fn warn_if_uses_sorry(
     use lean_types::lean::core_m::StateApi;
     let on = {
         let opts = crate::env::core_m_ops::checked_options(m.ctx());
-        crate::data::data::options::get_bool(&opts, N_WARN_SORRY.get(), true)
+        crate::data::data::options::get(&opts, crate::lean_globals::lean::add_decl::SORRY.get())
     };
     if !on {
         return Ok(Obj::boxed(0));
@@ -362,9 +359,6 @@ fn ad_of_except_kex(m: &mut CoreM<'_>, x: Obj) -> core::result::Result<Obj, Core
 use crate::core::rt::names::name as ad_name;
 static N_ADD_DECL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["addDecl"]));
 static N_KERNEL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["Kernel"]));
-static N_PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["profiler"]));
-static N_PRIVATE_IN_PUBLIC: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| ad_name(&["backward", "privateInPublic"]));
 static N_SORRY_AX: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["sorryAx"]));
 static N_BOOL_TRUE: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| ad_name(&["Bool", "true"]));
@@ -581,8 +575,10 @@ fn add_decl_core_body(
         .iter()
         .all(crate::core::private_name::is_private_name);
     if all_private {
-        exported = if crate::data::data::options::get_bool(&opts, N_PRIVATE_IN_PUBLIC.get(), false)
-        {
+        exported = if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
+        ) {
             ad_trace_text(m, "private decl under `privateInPublic`, exporting as is")?;
             LOption::some(info.clone())
         } else {
@@ -725,7 +721,10 @@ fn add_decl_core_do_add_and_commit(
 pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
     // `profileitM Exception "type checking" (← getOptions) do withTraceNode `Kernel …`
     let opts = ad_options(m);
-    if !crate::data::data::options::get_bool(&opts, N_PROFILER.get(), false) {
+    if !crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::profile::PROFILER.get(),
+    ) {
         return add_decl_core_do_add_traced(m, decl);
     }
     let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(

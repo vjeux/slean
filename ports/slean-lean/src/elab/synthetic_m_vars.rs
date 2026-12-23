@@ -363,8 +363,10 @@ pub(crate) mod typed {
         }
         if let Some(old) = snap.old_q().get() {
             let opts = t.inner().inner().inner().ctx().to_cold().options().clone();
-            let reuse = crate::elab::quot::name(&["trace", "Elab", "reuse"]);
-            if crate::data::data::options::get_bool(&opts, &reuse, false) {
+            if crate::data::data::options::is_on(
+                &opts,
+                &crate::data::data::options::marks::TRACE_ELAB_REUSE,
+            ) {
                 let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     old.stx().clone(),
                     lean_types::Option::none(),
@@ -1920,7 +1922,7 @@ fn run_tactic_core(
     report: bool,
 ) -> TermResult<()> {
     use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::data::options::OptionApi as _;
+
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
     let was_exporting = m.inner().inner().with_state(|s| s.env().is_exporting());
     // Exit the exporting context when entering a proof.
@@ -1928,7 +1930,7 @@ fn run_tactic_core(
         && {
             let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
             let decl = crate::lean_globals::lean::elab::synthetic_m_vars::PROOFS_IN_PUBLIC.get();
-            !crate::elab::options::get_bool_option(&opts, decl.name(), decl.def_value().get())
+            !crate::data::data::options::get(&opts, decl)
         }
         && {
             let mv = mvar_id.clone();

@@ -121,15 +121,6 @@ pub fn origin_hash(a: &Origin) -> u64 {
 // ---------------------------------------------------------------------------------------------
 // rfl theorems
 
-pub(crate) fn option_bool(
-    opts: &Options,
-    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
-) -> bool {
-    use lean_types::BoxedApi as _;
-    use lean_types::lean::data::options::OptionApi as _;
-    crate::data::data::options::get_bool(opts, opt.name(), opt.def_value().get())
-}
-
 /// `isRflProofCore includeBackward type proof`.
 fn is_rfl_proof_core(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
@@ -176,7 +167,7 @@ fn is_rfl_theorem_core(
     decl_name: &Name,
 ) -> CoreResult<bool> {
     use crate::core::rt::core_m::CoreOps as _;
-    if option_bool(
+    if crate::data::data::options::get(
         m.options(),
         crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get(),
     ) {
@@ -710,12 +701,12 @@ fn mk_simp_theorem_keys(
         if check_lhs {
             use crate::core::rt::core_m::CoreOps as _;
             let opts = m.inner().options().clone();
-            if option_bool(&opts, crate::lean_globals::lean::meta::tactic::simp::simp_theorems::VAR_HEAD.get())
+            if crate::data::data::options::get(&opts, crate::lean_globals::lean::meta::tactic::simp::simp_theorems::VAR_HEAD.get())
                 && keys.get(0).is_some_and(is_key_star)
             {
                 log_warning(m, m!("Left-hand side of simp theorem has a variable as head symbol. This means the theorem will be tried on every simp step, which can be expensive. This may be acceptable for `local` or `scoped` simp lemmas.\nUse `set_option warning.simp.varHead false` to disable this warning."))?;
             }
-            if option_bool(&opts, crate::lean_globals::lean::meta::tactic::simp::simp_theorems::OTHER_HEAD.get())
+            if crate::data::data::options::get(&opts, crate::lean_globals::lean::meta::tactic::simp::simp_theorems::OTHER_HEAD.get())
                 && keys.get(0).is_some_and(is_key_other)
             {
                 log_warning(m, m!("Left-hand side of simp theorem is headed by a `.other` key in the discrimination tree (e.g. because it is a lambda expression). This theorem will be tried against all expressions that also have a `.other` key as head, which can cause slowdowns. This may be acceptable for `local` or `scoped` simp lemmas.\nUse `set_option warning.simp.otherHead false` to disable this warning."))?;
@@ -802,7 +793,7 @@ fn mk_simp_theorem_core(
     };
     let check = {
         use crate::core::rt::core_m::CoreOps as _;
-        option_bool(
+        crate::data::data::options::get(
             m.inner().options(),
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::CHECK_TRANSPARENCY.get(),
         )

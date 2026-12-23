@@ -321,8 +321,6 @@ names! {
     DENOTE_VARS = "Lean.Grind.CommRing.InvVars.denoteVars";
     IFF_SYMM = "Iff.symm";
     PROPEXT = "propext";
-    MAX_TERMS = "sym.arith.maxTerms";
-    MAX_DEGREE = "sym.arith.maxDegree";
 }
 
 fn mk_expected_prop_hint(h: Expr, p: Expr) -> Expr {
@@ -794,8 +792,14 @@ pub fn poly_config(
         _ => None,
     };
     let opts = nsym(d).inner().inner().options();
-    let max_terms = crate::core::rt::options::get_nat(&opts, MAX_TERMS.get(), 64);
-    let max_degree = crate::core::rt::options::get_nat(&opts, MAX_DEGREE.get(), 64);
+    let max_terms = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::sym::arith::norm::SYM_ARITH_MAX_TERMS.get(),
+    );
+    let max_degree = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::sym::arith::norm::SYM_ARITH_MAX_DEGREE.get(),
+    );
     Ok(
         lean_types::lean::meta::sym::arith::safe_poly::PolyConfig::mk(
             LOption::from_option(char_q),

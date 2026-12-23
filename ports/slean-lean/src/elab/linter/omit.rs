@@ -40,7 +40,10 @@ fn is_omit(stx: &Syntax) -> bool {
 /// `omit.run stx`: with `linter.omit` on, the first `omit` command in `stx` is linted.
 pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     let lo = get_linter_options(m)?;
-    if !crate::elab::linter::init::get_linter_value(&name(&["linter", "omit"]), false, &lo) {
+    if !crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::omit::LINTER_OMIT.get(),
+        &lo,
+    ) {
         return Ok(());
     }
     if let Some(s) = syntax_find(stx, &is_omit) {

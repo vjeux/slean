@@ -300,7 +300,10 @@ fn message_data_of_expr(
     e: &lean_types::lean::expr::Expr,
 ) -> R<lean_types::lean::expr::Expr> {
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    if !crate::data::data::options::get_bool(&opts, &name(&["eval", "pp"]), true) {
+    if !crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::builtin_eval_command::EVAL_PP.get(),
+    ) {
         // `guard`'s `failure` in MetaM.
         let msg =
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("failed"));
@@ -454,7 +457,10 @@ pub fn mk_format(
         }
     }
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    if crate::data::data::options::get_bool(&opts, &name(&["eval", "derive", "repr"]), true) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::builtin_eval_command::EVAL_DERIVE_REPR.get(),
+    ) {
         let ty = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
         let ty = crate::meta::whnf::exports::whnf_imp(m, ty)?;
         let f = crate::data::vocab::expr::get_app_fn(&ty);
@@ -799,7 +805,10 @@ pub fn add_and_compile_expr_for_eval(
     crate::elab::port_util::with_options_t(
         m,
         |opts| {
-            if crate::data::data::options::get_bool(&opts, &name(&["Elab", "inServer"]), false) {
+            if crate::data::data::options::get(
+                &opts,
+                crate::lean_globals::lean::core_m::IN_SERVER.get(),
+            ) {
                 crate::data::data::options::set_bool(opts, name(&["compiler", "checkMeta"]), false)
             } else {
                 crate::data::data::options::set_bool(
@@ -1036,7 +1045,7 @@ fn eval_action(
 /// `!Elab.inServer.get (← getOptions)`: `evalConst`'s `checkMeta`.
 fn eval_check_meta(m: &mut lean_types::monad::TermM<'_>) -> bool {
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    !crate::data::data::options::option_get_bool(opts, name(&["Elab", "inServer"]), false)
+    !crate::data::data::options::get(&opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
 }
 
 /// `evalConst α declName checkMeta` in TermElabM: a silent abort for a declaration whose
@@ -1449,11 +1458,14 @@ fn eval_try(
     }
 }
 
-/// The current scope's option `n` (`Bool`, default `d`).
-fn cmd_bool_option(m: &mut CommandM<'_>, n: &[&str], d: bool) -> R<bool> {
+/// `opt.get` of the current scope's options.
+fn scope_option(
+    m: &mut CommandM<'_>,
+    opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
+) -> R<bool> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
-    let opts = crate::elab::command::get_scope(m)?.opts().clone();
-    Ok(crate::data::data::options::get_bool(&opts, &name(n), d))
+    let scope = crate::elab::command::get_scope(m)?;
+    Ok(crate::data::data::options::get(scope.opts(), opt))
 }
 
 /// `elabEvalCoreUnsafe bang tk term expectedType?`: `#eval`/`#eval!` at `tk`: the term's action
@@ -1468,7 +1480,10 @@ pub fn elab_eval_core_unsafe(
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
 ) -> R<()> {
     crate::elab::builtin_command::with_ref_cmd(m, tk, |m| {
-        let isolate = cmd_bool_option(m, &["stderrAsMessages"], true)?;
+        let isolate = scope_option(
+            m,
+            crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get(),
+        )?;
         let (output, ex_or_res) =
             crate::elab::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
                 eval_try(m, term, expected_type, bang)
@@ -1489,7 +1504,10 @@ pub fn elab_eval_core_unsafe(
         let Some(ty) = p.field(1).ctor().map(|t| t.field(0).clone()) else {
             return Ok(());
         };
-        if cmd_bool_option(m, &["eval", "type"], false)? {
+        if scope_option(
+            m,
+            crate::lean_globals::lean::elab::builtin_eval_command::EVAL_TYPE.get(),
+        )? {
             let ty = lean_types::lean::expr::Expr::from_obj(ty);
             let msg = lean_types::lean::message::MessageData::compose(
                 lean_types::lean::message::MessageData::compose(res, msg_text(" : ")),

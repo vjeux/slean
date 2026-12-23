@@ -710,10 +710,10 @@ pub fn mk_context(
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     use slean_rt::containers::tree_set::TreeSetExt as _;
     let config = update_arith(m.inner_mut(), config);
-    let (name, default) = crate::core::rt::imports::bool_option(
+    let config = if crate::data::data::options::get(
+        m.inner().options(),
         crate::lean_globals::lean::meta::tactic::simp::types::INSTANCES.get(),
-    );
-    let config = if crate::data::data::options::get_bool(m.inner().options(), &name, default) {
+    ) {
         config.with_instances(true)
     } else {
         config

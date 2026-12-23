@@ -480,15 +480,11 @@ impl Reentry {
     /// `tactic.hygienic` (default `true`): Core's next macro scope taken.
     fn take_macro_scope(&self) {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
-        let name = lean_types::init::prelude::Name::str(
-            lean_types::init::prelude::Name::str(
-                lean_types::init::prelude::Name::anonymous(),
-                lean_obj::LString::new("tactic"),
-            ),
-            lean_obj::LString::new("hygienic"),
-        );
         let opts = self.core_ctx.to_cold().options().clone();
-        if crate::data::data::options::get_bool(&opts, &name, true) {
+        if crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
+        ) {
             self.core_st.modify(|s| {
                 let n = s.next_macro_scope().add(&lean_obj::Nat::small(1));
                 s.with_next_macro_scope(n)

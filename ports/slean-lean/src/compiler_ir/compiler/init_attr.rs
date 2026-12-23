@@ -795,11 +795,7 @@ fn runs_runtime_inits(
 
 /// `Elab.inServer` in `opts`.
 fn in_server(opts: &lean_types::lean::data::options::Options) -> bool {
-    crate::data::data::options::get_bool_q(
-        opts,
-        &crate::core::rt::names::name(&["Elab", "inServer"]),
-    )
-    .unwrap_or(false)
+    crate::data::data::options::get(opts, crate::lean_globals::lean::core_m::IN_SERVER.get())
 }
 
 /// spec 044 FR18: the modules whose initializers this process found to do nothing: no native

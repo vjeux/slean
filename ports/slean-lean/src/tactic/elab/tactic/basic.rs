@@ -59,9 +59,6 @@ pub fn init() {
         "tactic",
         "backtrack",
     ]));
-    N_TRACE_ELAB_REUSE.set(crate::tactic::elab::deriving::dotted(&[
-        "trace", "Elab", "reuse",
-    ]));
 }
 
 /// The `MetaM` handle under a `TacticM` one.
@@ -553,10 +550,9 @@ pub fn without_tactic_incrementality<R>(
                 Some(tac_snap) => {
                     if let Some(old) = tac_snap.old_q().get() {
                         if cond
-                            && crate::data::data::options::get_bool(
+                            && crate::data::data::options::is_on(
                                 &opts,
-                                N_TRACE_ELAB_REUSE.get(),
-                                false,
+                                &crate::data::data::options::marks::TRACE_ELAB_REUSE,
                             )
                         {
                             dbg_trace_reuse_stopped(old.stx());
@@ -1632,7 +1628,6 @@ static N_TACTIC_UNSOLVED_GOALS: LeanStatic<Name> = LeanStatic::new();
 static N_EXPAND_EVAL_DECL: LeanStatic<Name> = LeanStatic::new();
 static N_ELAB_STEP: LeanStatic<Name> = LeanStatic::new();
 static N_ELAB_TACTIC_BACKTRACK: LeanStatic<Name> = LeanStatic::new();
-static N_TRACE_ELAB_REUSE: LeanStatic<Name> = LeanStatic::new();
 
 pub mod exports {
     use super::*;
@@ -2069,7 +2064,6 @@ pub fn log_lint_if<'a, H: crate::core::rt::trace::TraceM<'a>>(
     stx: &Syntax,
     msg: MessageData,
 ) -> TacticResult<()> {
-    use lean_types::BoxedApi as _;
     use lean_types::lean::data::options::OptionApi as _;
     let opts = crate::env::core_m_ops::checked_options(h.trace_core().ctx());
     let env = crate::core::rt::core_m::CoreOps::env(h.trace_core());
@@ -2077,7 +2071,7 @@ pub fn log_lint_if<'a, H: crate::core::rt::trace::TraceM<'a>>(
         opts,
         lean_obj::Value::from_obj(crate::elab::linter::init::linter_sets_of(env)),
     );
-    if !crate::elab::linter::init::get_linter_value(opt.name(), opt.def_value().get(), &lo) {
+    if !crate::elab::linter::init::get_linter_value(opt, &lo) {
         return Ok(());
     }
     let msg = crate::elab::linter::init::lint_message(opt.name().clone(), stx.clone(), msg);

@@ -3,7 +3,6 @@
 //! (SAFETY.md tier 2), with the conversions ported code wants. A call whose glue
 //! has not landed yet stops with `todo!` naming the Lean declaration.
 
-use crate::core::rt::imports as core_lean;
 use crate::core::rt::views::*;
 use lean_types::monad::{CoreM, MetaM, TermM};
 
@@ -473,16 +472,6 @@ pub fn synth_instance_max_size_option() -> &'static NatOption {
 /// `synthInstance.maxHeartbeats`.
 pub fn synth_instance_max_heartbeats_option() -> &'static NatOption {
     crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get()
-}
-
-/// `backward.synthInstance.canonInstances`'s name and default.
-pub fn canon_instances_option() -> (Name, bool) {
-    core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get())
-}
-
-/// `debug.synthInstance.checkCacheHits`'s name and default.
-pub fn check_cache_hits_option() -> (Name, bool) {
-    core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CHECK_CACHE_HITS.get())
 }
 
 /// `Lean.useDiagnosticMsg`.

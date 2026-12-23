@@ -1109,8 +1109,7 @@ mod process {
     ) -> bool {
         use lean_obj::Value as _;
         let o = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
-        let (name, default) = crate::core::rt::imports::bool_option(o);
-        crate::core::rt::options::get_bool(opts, &name, default)
+        crate::data::data::options::get(opts, o)
     }
 
     lean_obj::global! {

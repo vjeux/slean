@@ -2272,8 +2272,10 @@ fn delab_forall_binders_with(
         let body = delab(m)?;
         return group(m, cur_names, cur_dep, body);
     }
-    let preserve =
-        crate::pp::delab_options::get_bool(&opts, &name(&["pp", "piPreserveNames"]), false);
+    let preserve = crate::data::data::options::is_on(
+        &opts,
+        &crate::data::data::options::marks::PP_PI_PRESERVE_NAMES,
+    );
     if should_group_with_next(m)? {
         with_binding_body_unused_name(m, preserve, &empty_name_set(), move |m, n| {
             let mut names = cur_names;
@@ -4692,7 +4694,12 @@ fn process_spine(
                 DataValue::of_bool(true),
             )
         };
-        let opts = insert_at(opts, name(&["pp", "piPreserveNames"]));
+        let opts = insert_at(
+            opts,
+            crate::data::data::options::marks::PP_PI_PRESERVE_NAMES
+                .name()
+                .clone(),
+        );
         if slean_init::core_data::init::prelude::name_has_macro_scopes(&n) {
             Ok((opts, Expr::forall_e(n, t, b2, bi)))
         } else if !used {
@@ -5712,7 +5719,9 @@ pub mod entries_sig {
         module = "Lean.PrettyPrinter.Delaborator.Builtins"
     )]
     pub fn pp_pi_preserve_names_entry() -> Name {
-        name(&["pp", "piPreserveNames"])
+        crate::data::data::options::marks::PP_PI_PRESERVE_NAMES
+            .name()
+            .clone()
     }
 
     /// `evalSyntaxConstantUnsafe env opts constName`: `env.evalConstCheck Syntax opts ``Syntax

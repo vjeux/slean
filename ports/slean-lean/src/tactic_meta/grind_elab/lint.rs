@@ -51,7 +51,6 @@ names! {
     K_SET_OPTION = "Lean.Parser.Command.set_option";
     K_IN = "Lean.Parser.Command.in";
     K_NULL = "null";
-    TRACE_EMATCH_INSTANCE = "trace.grind.ematch.instance";
     CLS_THM = "thm";
     CAT_COMMAND = "command";
     H = "h";
@@ -541,7 +540,10 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
             }
             if add_code_action {
                 let opts = m.inner().inner().ctx().to_cold().options().clone();
-                if !crate::core::rt::options::get_bool(&opts, TRACE_EMATCH_INSTANCE.get(), false) {
+                if !crate::data::data::options::is_on(
+                    &opts,
+                    &crate::data::data::options::marks::TRACE_EMATCH_INSTANCE,
+                ) {
                     // `(command| set_option trace.grind.ematch.instance true in $(⟨stx⟩):command)`,
                     // without hygiene
                     let q =
@@ -555,7 +557,9 @@ pub fn elab_grind_lint_inspect(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                                 "trace.grind.ematch.instance".len(),
                             )),
                         ),
-                        TRACE_EMATCH_INSTANCE.get().clone(),
+                        crate::data::data::options::marks::TRACE_EMATCH_INSTANCE
+                            .name()
+                            .clone(),
                         lean_types::List::nil(),
                     );
                     let set_opt = q.node(

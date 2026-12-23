@@ -180,11 +180,12 @@ fn aliases(env: &LeanEnvironment, a: &Name, skip_protected: bool) -> Vec<Name> {
 fn contains_decl_or_reserved(env: &LeanEnvironment, n: &Name) -> bool {
     contains_on_branch(env, n) || reserved(env, n) || contains_off_branch(env, n)
 }
-/// `backward.privateInPublic`.
-static PRIVATE_IN_PUBLIC: LeanLazy<Name> = LeanLazy::new(|| lean_name!("backward.privateInPublic"));
 fn resolve_private_name(env: &LeanEnvironment, opts: &Options, n: &Name) -> Option<Name> {
     if env.is_exporting()
-        && !crate::data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false)
+        && !crate::data::data::options::get(
+            opts,
+            crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
+        )
     {
         return None;
     }
@@ -336,7 +337,10 @@ pub fn resolve_global_name(
     });
     // `backward.privateInPublic` is the only option read, and only while exporting.
     let private_in_public = env.is_exporting()
-        && crate::data::data::options::get_bool(opts, PRIVATE_IN_PUBLIC.get(), false);
+        && crate::data::data::options::get(
+            opts,
+            crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
+        );
     let key = NameKey(id);
     let hit = with_global_name_memo(|m| {
         let i = match m

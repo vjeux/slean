@@ -1731,7 +1731,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         )
     };
     let options = m.options();
-    let on = |opt| crate::simp::simp_theorems::option_bool(&options, opt);
+    let on = |opt| crate::data::data::options::get(&options, opt);
     use crate::lean_globals::lean::meta::tactic::simp::{main, simp_theorems, simproc};
     let simprocs_on = on(simproc::SIMPROCS.get());
     let has_trace = {

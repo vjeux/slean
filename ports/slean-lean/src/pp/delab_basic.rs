@@ -1427,14 +1427,9 @@ pub fn delab_core<T>(
         crate::core::rt::message::of_format(Format::text(slean_leanobj::print::dbg_to_string(&e2)))
     })?;
     let mut opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    let proofs = name(&["pp", "proofs"]);
     // `pp.proofs.get? opts == none`: unset, or not a `Bool`
-    let proofs_set = matches!(
-        crate::data::data::options::find_q(&opts, &proofs)
-            .get()
-            .map(|v| v.view()),
-        Some(lean_types::lean::data::kv_map::DataValueView::OfBool { .. })
-    );
+    let proofs = crate::lean_globals::lean::pretty_printer::delaborator::options::PROOFS.get();
+    let proofs_set = crate::data::data::options::get_q(&opts, proofs).is_some();
     if !proofs_set && !matches!(e.view(), ExprView::Const { .. }) {
         let is_proof = lean_obj::except::try_catch(
             m,
@@ -1442,7 +1437,11 @@ pub fn delab_core<T>(
             |_, _| Ok(None),
         )?;
         if is_proof == Some(true) {
-            opts = crate::data::data::options::insert(opts, proofs, DataValue::of_bool(true));
+            opts = crate::data::data::options::insert(
+                opts,
+                proofs.name().clone(),
+                DataValue::of_bool(true),
+            );
         }
     }
     let core2 = core_ctx_with_options(m.inner_mut(), opts.clone());

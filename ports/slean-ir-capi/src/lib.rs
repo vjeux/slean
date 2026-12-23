@@ -1558,12 +1558,13 @@ impl<O: Objects> Env for LeanEnv<O> {
     }
 
     fn start_interpreter(&self) -> bool {
-        // The interpreter's constructor: `opts.get_bool(interpreter.prefer_native, true)`.
+        // The interpreter's constructor: `opts.get_bool(interpreter.prefer_native, …)`.
         static PREFER: OnceLock<FnId> = OnceLock::new();
         let prefer = name_obj(
             *PREFER.get_or_init(|| intern(&Name::from_dotted("interpreter.prefer_native"))),
         );
-        slean_lean::data::data::options::option_get_bool(self.opts().clone(), prefer, true)
+        slean_lean::data::data::options::get_bool_q(self.opts(), &prefer)
+            .unwrap_or(slean_base::INTERPRETER_PREFERS_NATIVE)
     }
 
     fn closure_decl(&self, code: &Code) -> Obj {

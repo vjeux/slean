@@ -5800,7 +5800,7 @@ impl CountedOptions {
 
 /// `exponentiation.threshold.get opts`.
 fn exponent_threshold(opts: &Options) -> lean_obj::Nat {
-    crate::core::rt::options::nat_of(
+    crate::data::data::options::get(
         opts,
         crate::lean_globals::lean::util::safe_exponentiation::THRESHOLD.get(),
     )
@@ -5834,7 +5834,7 @@ fn option_values_of(opts: &lean_types::lean::data::options::Options) -> OptionVa
         }
         let b = crate::core::rt::imports::option_flags_of_options(opts);
         let v = OptionValues {
-            max_synth_pending_depth: limit_u32(&crate::core::rt::options::nat_of(
+            max_synth_pending_depth: limit_u32(&crate::data::data::options::get(
                 opts,
                 crate::meta::imports::max_synth_pending_depth_option(),
             )),
