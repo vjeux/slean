@@ -38,7 +38,7 @@ module-files	engines/slean-ir/src/harness.rs	1
 module-files	engines/slean-ir/src/jit/shim.rs	2
 module-files	engines/slean-ir/src/library.rs	1
 module-files	engines/slean-ir/src/main.rs	1
-module-files	engines/slean-olean-abi/src/reader.rs	3
+module-files	engines/slean-olean-abi/src/reader.rs	1
 module-files	engines/slean-olean/src/archive.rs	1
 module-files	engines/slean-olean/src/closure.rs	2
 module-files	engines/slean-olean/src/header.rs	2

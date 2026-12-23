@@ -29,16 +29,18 @@ impl Outcome {
 /// data section validated at the header's base by slean-olean-abi before anything reads it; and,
 /// validated, read through slean-olean's views ([`olean_decode`]).
 pub fn olean_region(bytes: &[u8]) -> Outcome {
-    use slean_olean::header::HEADER_SIZE;
     use slean_olean_abi::validate::{Policy, object_starts, validate};
-    if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[5] != 2 {
-        return Outcome::Refused;
-    }
-    let addr = u64::from_le_bytes(bytes[80..88].try_into().unwrap());
-    let Some(base) = addr.checked_add(HEADER_SIZE as u64) else {
+    let Ok(header) = slean_olean::header::Header::parse(bytes) else {
         return Outcome::Refused;
     };
-    let data = &bytes[HEADER_SIZE..];
+    let Ok(sections) = header.sections(bytes, None) else {
+        return Outcome::Refused;
+    };
+    let base = header.base_addr.checked_add(sections.data.start as u64);
+    let Some(base) = base.filter(|_| !sections.code && !header.pack_refs()) else {
+        return Outcome::Refused;
+    };
+    let data = &bytes[sections.data];
     let _ = object_starts(data, base, Policy::DATA);
     let ok = validate(data, base, &[], Policy::DATA).is_ok();
     if ok {

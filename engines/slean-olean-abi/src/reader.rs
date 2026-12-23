@@ -20,6 +20,7 @@ use std::os::fd::{AsRawFd as _, FromRawFd as _};
 
 /// `olean_header`'s size: slean-olean's.
 pub use slean_olean::header::HEADER_SIZE;
+use slean_olean::header::Header;
 
 /// A loaded region: the whole file's bytes at `buffer` (a mapping at `base_addr` when
 /// `is_mmap`), and its root object.
@@ -710,31 +711,6 @@ unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
     }
 }
 
-/// Lean's `OLEAN_VERSION` check: v4.36.0 writes and reads version 2 (plain data) and version 3
-/// (`allowClosures`).
-fn known_version(version: u8) -> bool {
-    version == 2 || version == 3
-}
-
-/// A region's header as `lean_compacted_region_read` checks it (lean4 `src/library/module.cpp`):
-/// its marker, then a version this Lean reads, this build's flags and the commit of this Lean (spec 017
-/// FR2). Its version and base address, or the message Lean gives, `path` naming the file.
-fn region_header(path: &str, header: &[u8]) -> Result<(u8, usize), String> {
-    if header.len() < HEADER_SIZE || &header[..5] != b"olean" {
-        return Err(format!("failed to read file '{path}', invalid header"));
-    }
-    // (spec 017 FR54: a snapshot's part referring to pack-built objects, [`Reader::fix`])
-    if !known_version(header[5])
-        || (header[6] != crate::FLAGS
-            && header[6] != crate::FLAGS | slean_olean::header::FLAG_PACK_REFS)
-        || !slean_olean::header::of_this_lean(header)
-    {
-        return Err(format!("failed to read file '{path}', incompatible header"));
-    }
-    let base = u64::from_le_bytes(header[80..88].try_into().unwrap());
-    Ok((header[5], base as usize))
-}
-
 /// spec 017 FR54: the object row `row` of table `table` of the `dep`-th pack the bound reader was
 /// given builds, by address (slean-lean's `pack_read`, during a snapshot's load): what a region
 /// word [`crate::live::pack_ref`] wrote stands for.
@@ -785,7 +761,7 @@ pub unsafe fn read_file_with(
     // file changed under it.
     let fresh = |last: bool| -> Result<Option<(Loaded, Read)>, String> {
         #[cfg(unix)]
-        let (file_id, told, size, version, base_addr, buffer, is_mmap, head, began) = {
+        let (file_id, told, size, header, buffer, is_mmap, head, began) = {
             let cpath = CString::new(path)
                 .map_err(|_| format!("failed to open file '{path}': invalid path"))?;
             // SAFETY: a valid C string.
@@ -807,23 +783,22 @@ pub unsafe fn read_file_with(
             // slot): read from the file, not through the mapping, so that loading a region touches none
             // of its pages (each first touch maps the 64 KiB around it: 2 GB of `import Mathlib`'s
             // resident memory was the first page of each of its 44,000 region files).
-            let mut header = [0u8; HEADER_SIZE + 16];
-            let n = readn(fd, &mut header);
+            let mut start = [0u8; HEADER_SIZE + 16];
+            let n = readn(fd, &mut start);
             if n < 0 {
                 return Err(format!("failed to read file '{path}': {}", failure()));
             }
-            let (version, base_addr) =
-                region_header(path, &header[..(n as usize).min(HEADER_SIZE)])?;
+            let header = Header::parse(&start[..n as usize]).map_err(|w| w.at(path))?;
             // A region file shorter than that (a module's 96-byte `.olean.server` or `.olean.private`:
             // the root slot alone) gives the bytes it has, the rest zero ([`finish`] reads only those
             // inside the file).
             let head: Option<[u8; 16]> = (n as usize >= HEADER_SIZE + 8)
-                .then(|| header[HEADER_SIZE..].try_into().expect("16 bytes"));
-            let began = Head::new(&header[..(n as usize).min(size)]);
+                .then(|| start[HEADER_SIZE..].try_into().expect("16 bytes"));
+            let began = Head::new(&start[..(n as usize).min(size)]);
 
             // Map copy-on-write at the base address (slean-olean's mapping); the
             // fixup walk may write into the mapping.
-            let mut buffer = slean_olean::archive::map_at(fd, 0, size, base_addr as u64, false)
+            let mut buffer = slean_olean::archive::map_at(fd, 0, size, header.base_addr, false)
                 .unwrap_or(std::ptr::null_mut());
             let is_mmap = !buffer.is_null();
             if buffer.is_null() {
@@ -841,12 +816,10 @@ pub unsafe fn read_file_with(
                     }
                 }
             }
-            (
-                file_id, told, size, version, base_addr, buffer, is_mmap, head, began,
-            )
+            (file_id, told, size, header, buffer, is_mmap, head, began)
         };
         #[cfg(windows)]
-        let (file_id, told, size, version, base_addr, buffer, is_mmap, head, began) = {
+        let (file_id, told, size, header, buffer, is_mmap, head, began) = {
             use std::io::{Read, Seek, SeekFrom};
             use std::os::windows::io::AsRawHandle;
             let mut file = std::fs::File::open(path)
@@ -857,24 +830,24 @@ pub unsafe fn read_file_with(
             let file_id = FileId::of(&meta);
             let told = told_if_needed(path, &file_id, policy, || false);
             let size = meta.len() as usize;
-            let mut header = [0u8; HEADER_SIZE];
+            let mut start = [0u8; HEADER_SIZE];
             let mut n = 0usize;
             while n < HEADER_SIZE {
                 let r = file
-                    .read(&mut header[n..])
+                    .read(&mut start[n..])
                     .map_err(|e| format!("failed to read file '{path}': {e}"))?;
                 if r == 0 {
                     break;
                 }
                 n += r;
             }
-            let (version, base_addr) = region_header(path, &header[..n])?;
-            let began = Head::new(&header[..n.min(size)]);
+            let header = Header::parse(&start[..n]).map_err(|w| w.at(path))?;
+            let began = Head::new(&start[..n.min(size)]);
             let mut buffer = slean_olean::archive::map_at(
                 file.as_raw_handle() as isize,
                 0,
                 size,
-                base_addr as u64,
+                header.base_addr,
                 false,
             )
             .unwrap_or(std::ptr::null_mut());
@@ -900,8 +873,7 @@ pub unsafe fn read_file_with(
                 file_id,
                 told,
                 size,
-                version,
-                base_addr,
+                header,
                 buffer,
                 is_mmap,
                 None::<[u8; 16]>,
@@ -950,8 +922,7 @@ pub unsafe fn read_file_with(
                 buffer,
                 size,
                 is_mmap,
-                version,
-                base_addr,
+                &header,
                 deps.clone(),
                 policy,
                 id,
@@ -1015,10 +986,10 @@ pub unsafe fn read_bytes_with(
         }
     }
     let dep_views = deps.clone();
-    let (version, base_addr) = region_header(path, bytes)?;
+    let header = Header::parse(bytes).map_err(|w| w.at(path))?;
     let size = bytes.len();
     // A fresh private anonymous mapping at the base address (slean-olean's), else a heap buffer.
-    let mut buffer = slean_olean::archive::map_at(-1, 0, size, base_addr as u64, false)
+    let mut buffer = slean_olean::archive::map_at(-1, 0, size, header.base_addr, false)
         .unwrap_or(std::ptr::null_mut());
     let is_mmap = !buffer.is_null();
     // SAFETY: the mapping or a heap buffer of `size` bytes, filled with `bytes` before anything
@@ -1032,7 +1003,7 @@ pub unsafe fn read_bytes_with(
         }
         std::ptr::copy_nonoverlapping(bytes.as_ptr(), buffer, size);
         let loaded = finish(
-            path, buffer, size, is_mmap, version, base_addr, deps, policy, None, None, None, false,
+            path, buffer, size, is_mmap, &header, deps, policy, None, None, None, false,
         )?;
         if let Some(source) = source {
             let read = Read::new(source, Some(Told::All), None);
@@ -1070,22 +1041,16 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         };
         let (id, bytes) =
             read().map_err(|e: std::io::Error| format!("failed to read '{path}': {e}"))?;
-        if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[6] != crate::FLAGS {
-            return Err(format!("failed to read file '{path}', invalid header"));
+        let header = Header::parse(&bytes).map_err(|w| w.at(path))?;
+        let refused = |r: String| format!("failed to read '{path}': {REFUSED}: {r}");
+        let sections = header.sections(&bytes, None);
+        let sections = sections.map_err(|r| refused(r.into()))?;
+        if sections.code || header.pack_refs() {
+            return Err(refused("code outside a snapshot slean sealed".into()));
         }
-        if !slean_olean::header::of_this_lean(&bytes) {
-            return Err(format!("failed to read file '{path}', incompatible header"));
-        }
-        let version = bytes[5];
-        let data = if known_version(version) {
-            data_section(&bytes, version)
-        } else {
-            Err(format!(
-                "a version {version} region this Lean does not read"
-            ))
-        }
-        .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
-        let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) + data.start as u64;
+        let data = sections.data;
+        let base = header.base_addr.checked_add(data.start as u64);
+        let base = base.ok_or_else(|| refused("base address out of range".into()))?;
         let views: Vec<Dep> = deps
             .iter()
             .map(|(b, s, st)| Dep {
@@ -1095,7 +1060,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
             })
             .collect();
         let starts = validate(&bytes[data.clone()], base, &views, Policy::DATA)
-            .map_err(|r| format!("failed to read '{path}': {REFUSED}: {r}"))?;
+            .map_err(|r| refused(r.to_string()))?;
         if let Some(i) = &id {
             // With the digest of the bytes walked, as `finish` records a file it walks (spec 011
             // FR27): an import key then finds it recorded instead of reading the file again. A
@@ -1110,40 +1075,6 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
         deps.push((base, data.len() as u64, std::sync::Arc::new(starts)));
     }
     Ok(())
-}
-
-/// The data section of a region file's `bytes` in format `version`, as Lake's check reads it: from
-/// the header on in format 2 (up to v4.36); in format 4 (v4.37, spec 036 FR3) its length-prefixed
-/// data, whose closure table must be empty (a data region holds no code: spec 017 FR22). Its range
-/// in `bytes`, or why the file has none.
-fn data_section(bytes: &[u8], version: u8) -> Result<std::ops::Range<usize>, String> {
-    match version {
-        2 => Ok(HEADER_SIZE..bytes.len()),
-        4 => {
-            let word = |o: usize, n: usize| bytes.get(o..o + n);
-            let size = word(HEADER_SIZE, 8)
-                .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
-                .ok_or("a truncated version 4 header")?;
-            let start = HEADER_SIZE + 8;
-            let end = usize::try_from(size)
-                .ok()
-                .and_then(|s| start.checked_add(s))
-                .filter(|&e| e <= bytes.len())
-                .ok_or("a data size past the end of the file")?;
-            let closures = word(end, 4)
-                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
-                .ok_or("a truncated closure table")?;
-            if closures != 0 {
-                return Err(format!(
-                    "a version 4 region with {closures} closures outside a snapshot slean sealed"
-                ));
-            }
-            Ok(start..end)
-        }
-        v => Err(format!(
-            "a version {v} region outside a snapshot slean sealed"
-        )),
-    }
 }
 
 /// spec 017 FR22: the marker in the message of a region refused by validation (Lake rebuilds the
@@ -1261,6 +1192,52 @@ fn validated() -> &'static slean_base::sync::Mutex<rustc_hash::FxHashMap<usize, 
     V.get_or_init(Default::default)
 }
 
+/// How far each library has moved since a region with closures was saved, by its address then: from the library table,
+/// which is what `b` begins with.
+fn libraries_moved(b: &[u8]) -> Result<Vec<(usize, isize)>, String> {
+    let truncated = || "truncated library table".to_string();
+    let u32_at = |o: usize| {
+        let b = b.get(o..).and_then(|b| b.first_chunk());
+        b.map(|b| u32::from_le_bytes(*b)).ok_or_else(truncated)
+    };
+    let mut p = 4;
+    let mut table: Vec<(u64, String, Option<String>)> = Vec::new();
+    for _ in 0..u32_at(0)? {
+        let old = b.get(p..).and_then(|b| b.first_chunk());
+        let old = old.map(|b| u64::from_le_bytes(*b)).ok_or_else(truncated)?;
+        let len = u32_at(p + 8)? as usize;
+        p += 12;
+        let id = String::from_utf8_lossy(b.get(p..p + len).ok_or_else(truncated)?);
+        p += len;
+        let (path, identity) = crate::libs::split_library_id(&id);
+        table.push((old, path.to_string(), identity.map(str::to_string)));
+    }
+    // spec 043 FR10: a library linked again since the save refuses the region (its code
+    // moved by the base address alone would land elsewhere), before anything is loaded.
+    let mut other = table.iter().filter(|(_, path, saved)| {
+        let now = crate::libs::library_identity(path);
+        saved.is_some() && *saved != now
+    });
+    if let Some((_, path, _)) = other.next() {
+        return Err(match path.as_str() {
+            "" => "saved by another build of slean (its code is elsewhere)".to_string(),
+            path => format!("library changed since the region was saved: '{path}'"),
+        });
+    }
+    let current = loaded_libs();
+    let moved = table.iter().map(|(old, path, _)| {
+        let lib = current.iter().find(|l| l.id == *path).ok_or_else(|| {
+            format!(
+                "library required for closure relocation is not loaded in this process: '{path}'"
+            )
+        })?;
+        Ok((*old as usize, lib.base_addr as isize - *old as isize))
+    });
+    let mut moved = moved.collect::<Result<Vec<_>, String>>()?;
+    moved.sort();
+    Ok(moved)
+}
+
 /// The processing common to a region read from its file and from memory: validation (spec
 /// 017 FR22), the v3 closure and library tables, then the pointer fixup (`region_reader`). `head`:
 /// the 16 bytes after the header, read from the file, which the region's pages need not be touched
@@ -1273,8 +1250,7 @@ unsafe fn finish(
     buffer: *mut u8,
     size: usize,
     is_mmap: bool,
-    version: u8,
-    base_addr: usize,
+    header: &Header,
     deps: Vec<RegionView>,
     policy: Policy,
     id: Option<FileId>,
@@ -1289,129 +1265,50 @@ unsafe fn finish(
     };
     // SAFETY: `buffer` holds `size` bytes.
     let bytes = unsafe { std::slice::from_raw_parts(buffer, size) };
-    let mut data_off = HEADER_SIZE;
-    let mut data_sz = size - HEADER_SIZE;
-    // The closure table (8-byte offsets), read in place: one entry per closure.
-    let mut closure_table: &[u8] = &[];
-    let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
+    let sections = match header.sections(bytes, head) {
+        Ok(s) => s,
+        Err(e) => return fail(e.into()),
+    };
+    let (data_off, data_sz) = (sections.data.start, sections.data.len());
+    // A region that may hold code is read only if it's a snapshot that this user's slean saved (Lean's `--incr-save`,
+    // sealed when written) and unchanged since, as its own (spec 017 FR22, spec 036 FR3). Any other is refused
+    // before its tables are read: the libraries they name are loaded below.
     let mut policy = policy;
     let mut sealed = None;
-    // Versions 3 and 4 hold the data length-prefixed, then the closure and library tables (spec 036 FR3).
-    if version >= 3 {
-        let u32_at = |o: usize| {
-            bytes
-                .get(o..o + 4)
-                .map(|b| u32::from_le_bytes(b.try_into().unwrap()))
-        };
-        let u64_at = |o: usize| {
-            head.filter(|_| (HEADER_SIZE..=HEADER_SIZE + 8).contains(&o) && o + 8 <= size)
-                .map(|h| {
-                    u64::from_le_bytes(h[o - HEADER_SIZE..o - HEADER_SIZE + 8].try_into().unwrap())
-                })
-                .or_else(|| {
-                    bytes
-                        .get(o..o + 8)
-                        .map(|b| u64::from_le_bytes(b.try_into().unwrap()))
-                })
-        };
-        let Some(ds) = u64_at(HEADER_SIZE) else {
-            return fail(format!("truncated v{version} header"));
-        };
-        data_off = HEADER_SIZE + 8;
-        // spec 017 FR22: the data's length, the file's word, ends inside the file before anything
-        // after the data is read (a length that wrapped `data_off + data_sz` read the tables from
-        // the header)
-        let Some(end) = usize::try_from(ds)
-            .ok()
-            .and_then(|ds| data_off.checked_add(ds))
-            .filter(|&e| e <= size)
-        else {
-            return fail("data section out of bounds".into());
-        };
-        data_sz = end - data_off;
-        let mut p = end;
-        let Some(nc) = u32_at(p) else {
-            return fail("truncated closure table".into());
-        };
-        p += 4;
-        // A version-3 region, or a version-4 region carrying closures (`nc > 0`), holds code
-        // pointers: only a snapshot this user's slean saved (Lean's `--incr-save`, sealed when
-        // written), its bytes as they were, is read with them, as its own (spec 017 FR22, spec 036
-        // FR3). Any other is refused before its tables are read: the libraries they name are
-        // loaded below.
-        if (version == 3 || nc > 0) && !policy.allow_code {
-            let said = slean_olean::seal::key()
-                .and_then(|key| slean_olean::seal::said(&key, path.as_ref()));
-            let of = || digest.unwrap_or_else(|| slean_base::hash::digest(bytes));
-            sealed = said.ok().and_then(|said| {
-                let of = of();
-                (said.first() == Some(&slean_olean::seal::holds(&of))).then_some(of)
-            });
-            if sealed.is_none() {
-                return fail(format!(
-                    "{REFUSED}: a version {version} region (closures) that this user's slean did not save"
-                ));
-            }
-            policy = Policy::SEALED;
+    if sections.code && !policy.allow_code {
+        let said =
+            slean_olean::seal::key().and_then(|key| slean_olean::seal::said(&key, path.as_ref()));
+        let of = || digest.unwrap_or_else(|| slean_base::hash::digest(bytes));
+        sealed = said.ok().and_then(|said| {
+            let of = of();
+            (said.first() == Some(&slean_olean::seal::holds(&of))).then_some(of)
+        });
+        if sealed.is_none() {
+            return fail(format!(
+                "{REFUSED}: a version {} region (closures) that this user's slean did not save",
+                header.version
+            ));
         }
-        if nc > 0 {
-            let len = 8 * nc as usize;
-            let Some(t) = p.checked_add(len).and_then(|e| bytes.get(p..e)) else {
-                return fail("truncated closure table".into());
-            };
-            closure_table = t;
-            p += len;
-            let Some(nl) = u32_at(p) else {
-                return fail("truncated library table".into());
-            };
-            p += 4;
-            let mut table: Vec<(u64, String, Option<String>)> = Vec::new();
-            for _ in 0..nl {
-                let (Some(old), Some(len)) = (u64_at(p), u32_at(p + 8)) else {
-                    return fail("truncated library table".into());
-                };
-                p += 12;
-                let Some(id) = bytes.get(p..p + len as usize) else {
-                    return fail("truncated library table".into());
-                };
-                let id = String::from_utf8_lossy(id).into_owned();
-                p += len as usize;
-                let (path, identity) = crate::libs::split_library_id(&id);
-                table.push((old, path.to_string(), identity.map(str::to_string)));
-            }
-            // spec 043 FR10: a library linked again since the save refuses the region (its code
-            // moved by the base address alone would land elsewhere), before anything is loaded.
-            let mut other = table.iter().filter(|(_, path, saved)| {
-                let now = crate::libs::library_identity(path);
-                saved.is_some() && *saved != now
-            });
-            if let Some((_, path, _)) = other.next() {
-                return fail(match path.as_str() {
-                    "" => "saved by another build of slean (its code is elsewhere)".to_string(),
-                    path => format!("library changed since the region was saved: '{path}'"),
-                });
-            }
-            let current = loaded_libs();
-            for (old, path, _) in &table {
-                let Some(lib) = current.iter().find(|l| l.id == *path) else {
-                    return fail(format!(
-                        "library required for closure relocation is not loaded in this process: '{path}'"
-                    ));
-                };
-                lib_relocs.push((*old as usize, lib.base_addr as isize - *old as isize));
-            }
-            lib_relocs.sort();
-        }
+        policy = Policy::SEALED;
+    }
+    // The closure table (8-byte offsets), read in place: one entry per closure.
+    let closure_table = &bytes[sections.closures.clone()];
+    let mut lib_relocs = Vec::new();
+    if !closure_table.is_empty() {
+        lib_relocs = match libraries_moved(&bytes[sections.closures.end..]) {
+            Ok(moved) => moved,
+            Err(e) => return fail(e),
+        };
     }
     // spec 017 FR54: a snapshot's references to pack-built objects (only in a region this user's
     // slean sealed: its writer's), refused in any other before it is walked.
-    let pack_refs = bytes[6] & slean_olean::header::FLAG_PACK_REFS != 0;
+    let pack_refs = header.pack_refs();
     if pack_refs && !policy.allow_code {
         return fail("pack row references in a region slean did not seal".into());
     }
     // spec 017 FR22: the data's addresses, from the header's base address, are addresses (a base
     // the data's end would wrap past is no region's)
-    let Some(data_base) = base_addr
+    let Some(data_base) = (header.base_addr as usize)
         .checked_add(data_off)
         .filter(|b| b.checked_add(data_sz).is_some())
     else {
@@ -1549,7 +1446,7 @@ unsafe fn finish(
                 root,
                 buffer,
                 size,
-                base_addr,
+                base_addr: header.base_addr as usize,
                 is_mmap,
                 sealed,
             })
@@ -1856,14 +1753,18 @@ mod tests {
             .unwrap()
     }
 
-    /// spec 017 FR22, spec 036 FR3: Lake's check of a module's files reads a v4.37 (format 4)
-    /// region's length-prefixed data, which validates, and refuses one whose closure table is not
-    /// empty; a format 2 region's data starts after its header.
+    /// spec 017 FR22, spec 036 FR3: the data of a region whose sections follow it, as Lean writes it, is what validates,
+    /// and its closure and library tables come after.
     #[test]
-    fn a_format_4_region_is_checked_on_its_data() {
+    fn a_region_with_tables_is_checked_on_its_data() {
         let v4 = part(4);
-        let data = data_section(&v4, 4).unwrap();
-        assert_eq!(data.start, HEADER_SIZE + 8);
+        let header = Header {
+            version: 4,
+            ..Header::parse(&readable(2)).unwrap()
+        };
+        let sections = header.sections(&v4, None).unwrap();
+        let data = sections.data;
+        assert_eq!((data.start, sections.code), (HEADER_SIZE + 8, false));
         assert_eq!(
             v4.len(),
             data.end + 8,
@@ -1871,17 +1772,30 @@ mod tests {
         );
         let base = u64::from_le_bytes(v4[80..88].try_into().unwrap()) + data.start as u64;
         assert!(validate(&v4[data], base, &[], Policy::DATA).is_ok());
-        let mut closures = v4.clone();
-        let n = closures.len() - 8;
-        closures[n..n + 4].copy_from_slice(&1u32.to_le_bytes());
-        assert!(
-            data_section(&closures, 4)
-                .unwrap_err()
-                .contains("1 closures")
-        );
-        let v2 = part(2);
-        assert_eq!(data_section(&v2, 2).unwrap(), HEADER_SIZE..v2.len());
-        assert!(data_section(&v2, 3).is_err());
+    }
+
+    /// spec 017 FR22: Lake's check of a module's files refuses one that may hold code, or that refers to a pack's objects.
+    #[test]
+    fn a_modules_files_hold_no_code() {
+        let dir = std::env::temp_dir().join(format!("slean-no-code-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("A.olean");
+        let checked = |bytes: &[u8]| {
+            std::fs::write(&file, bytes).unwrap();
+            parts_validate(&[file.to_str().unwrap()])
+        };
+        let good = readable(2);
+        assert_eq!(checked(&good), Ok(()));
+        let mut refs = good.clone();
+        refs[6] |= slean_olean::header::FLAG_PACK_REFS;
+        for bytes in [refs, readable(3)] {
+            let e = checked(&bytes).unwrap_err();
+            assert!(
+                e.contains("code outside a snapshot") && e.contains(REFUSED),
+                "{e}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A region `read_bytes_with` reads (this build's flags): format 2 as written, or format 3 (a
