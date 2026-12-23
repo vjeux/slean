@@ -299,11 +299,11 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     let mut xs = Vec::new();
     let mut t = e;
     while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
-        if chk.ctx.follows_lean_caches() {
-            chk.ctx.mctx_mut().skip_name();
-        }
         let d = chk.instantiate_rev(d, &xs);
         let x = chk.mk_local_decl(n, d, bi);
+        if chk.ctx.follows_lean_caches() {
+            crate::take_fvar_name(chk, x);
+        }
         xs.push(x);
         t = b;
     }
@@ -337,23 +337,23 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     loop {
         match chk.st.expr_view(t) {
             ExprView::Lam(n, d, b, bi) => {
-                if chk.ctx.follows_lean_caches() {
-                    chk.ctx.mctx_mut().skip_name();
-                }
                 let d = chk.instantiate_rev(d, &xs);
                 let x = chk.mk_local_decl(n, d, bi);
+                if chk.ctx.follows_lean_caches() {
+                    crate::take_fvar_name(chk, x);
+                }
                 xs.push(x);
                 lets.push(None);
                 t = b;
             }
             ExprView::Let(n, ty, v, b, nd) => {
-                if chk.ctx.follows_lean_caches() {
-                    chk.ctx.mctx_mut().skip_name();
-                }
                 let ty = chk.instantiate_rev(ty, &xs);
                 let v = chk.instantiate_rev(v, &xs);
                 // A `have`'s value is hidden from reduction, kept for `mkForallFVars`.
                 let x = chk.mk_let_or_have_decl(n, ty, v, nd);
+                if chk.ctx.follows_lean_caches() {
+                    crate::take_fvar_name(chk, x);
+                }
                 xs.push(x);
                 lets.push(Some((v, nd)));
                 t = b;

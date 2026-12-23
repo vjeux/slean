@@ -346,7 +346,7 @@ pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelI
 /// index noted ([`MCtx::fvar_ngen`]), so that the variable is named as Meta's is wherever a term
 /// names it: a local hypothesis's origin, `Expr.lt`'s order of atoms, a term handed to Lean (the
 /// type of the auxiliary metavariable `isDefEqMVarSelf` declares under `isDefEqBinding`'s
-/// binders, which the answer's write-back declares in Meta's context, spec 027 FR20).
+/// binders, which the answer's write-back declares in Meta's context, spec 027 FR20), an exception's local context.
 pub(crate) fn fresh_local<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     n: NameId,
@@ -354,16 +354,21 @@ pub(crate) fn fresh_local<C: ArenaCtx>(
     bi: slean_term::BinderInfo,
     value: Option<ExprId>,
 ) -> ExprId {
-    let idx = chk.ctx.mctx().next_name_idx();
-    chk.ctx.mctx_mut().skip_name();
     let x = match value {
         Some(v) => chk.mk_let_decl(n, ty, v),
         None => chk.mk_local_decl(n, ty, bi),
     };
+    take_fvar_name(chk, x);
+    x
+}
+
+/// The name that Meta's generator gives the variable `x`, just opened, taken and noted ([`fresh_local`]).
+pub(crate) fn take_fvar_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId) {
+    let idx = chk.ctx.mctx().next_name_idx();
+    chk.ctx.mctx_mut().skip_name();
     if let (Some(i), ExprView::FVar(slean_term::FVarId(k))) = (idx, chk.st.expr_view(x)) {
         chk.ctx.mctx_mut().fvar_ngen.insert(k, i);
     }
-    x
 }
 
 pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
