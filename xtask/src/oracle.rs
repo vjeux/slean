@@ -201,6 +201,10 @@ pub(crate) const OWN_CORPORA: &[(&str, &str)] = &[
         "The core library's functions called on edge values: every answer must be stock Lean's",
     ),
     (
+        "depths",
+        "The `maxRecDepth` that each command of Lean's tests needs: no more than in stock Lean",
+    ),
+    (
         "soundness-corpus",
         "Permanent adversarial soundness corpus (.lean + .ndjson + stock leanchecker)",
     ),
@@ -567,6 +571,27 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         println!(
             "{}",
             slean_oracle::calls::check(&reference, &slean, &work, &opts)?
+        );
+        return Ok(());
+    }
+    // spec 040 FR114.
+    if a.corpus == "depths" {
+        let bin = match &a.slean {
+            Some(p) => {
+                check_slean_toolchain(p)?;
+                p.clone()
+            }
+            None => build_slean(&[])?,
+        };
+        let opts = slean_oracle::depths::Options {
+            filter: a.filter.first().cloned().unwrap_or_default(),
+            jobs: a.jobs.unwrap_or_else(slean_oracle::depths::jobs),
+            rerun: a.rerun,
+        };
+        let slean = Slean::with_env(&bin, env)?;
+        println!(
+            "{}",
+            slean_oracle::depths::check(&reference, &slean, &work, &opts)?
         );
         return Ok(());
     }

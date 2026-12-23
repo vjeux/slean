@@ -1,0 +1,32 @@
+# The commands of Lean's tests/elab that need a greater `maxRecDepth` in slean than in stock Lean (`cargo xtask oracle
+# depths`, spec 040 FR114): the file and line, stock Lean's number, and the most that slean may need.
+#
+# Nearly all by one level or two: at its deepest point the engine asks for a type or a weak head normal form that Lean
+# doesn't ask for there, or `grind` does, or the engine is a level further down when it does. 3554.lean:6 and
+# isDefEqProjIssue.lean:53 end by `maxHeartbeats`, which slean counts otherwise, and get deeper until then.
+1380.lean:37 7 8
+3554.lean:6 355 551
+394.lean:1 10 11
+change.lean:17 20 21
+doLogicTests.lean:377 39 40
+doLogicTests.lean:594 11 12
+grind_13773.lean:19 37 38
+grind_9216.lean:16 46 48
+grind_9216.lean:34 44 46
+grind_ExtTreeSet.lean:16 44 46
+grind_cat.lean:570 18 19
+grind_constProp.lean:81 17 18
+grind_constProp.lean:354 33 34
+grind_constProp.lean:360 20 22
+grind_fin.lean:597 24 26
+grind_ite.lean:152 32 34
+grind_ite.lean:176 32 34
+grind_ite.lean:182 32 34
+grind_ite.lean:218 32 34
+grind_ite.lean:224 32 34
+grind_ite_unused_match.lean:156 37 39
+grind_list3.lean:19 23 24
+grind_list_count.lean:53 22 24
+grind_list_count.lean:154 23 24
+isDefEqProjIssue.lean:53 89 97
+vcgenDyLean.lean:664 23 25

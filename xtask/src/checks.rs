@@ -184,6 +184,7 @@ pub(crate) const TABLE: Table = &[
         "corpus run --tier papers --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
         Full(Lean, 30, OnMain),
     ),
+    ("oracle depths --slean {lean}", Full(Lean, 6, OnMain)),
     // (Stock Lean's kernel does not end on the one left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
