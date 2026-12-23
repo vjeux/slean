@@ -63,6 +63,7 @@ use crate::hash::KeyBuilder;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -1009,17 +1010,17 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
     if let Some(parent) = base.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let write = |suffix: &str, bytes: &[u8]| {
-        let file = to.join(format!("{module}{suffix}"));
+    let write = |part: Part, bytes: &[u8]| {
+        let file = part.at(to.join(module));
         std::fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))
     };
     if let Some(held) = slean_pack::held::find(lib, &name) {
-        for (suffix, bytes) in slean_pack::held::module_files(&held, &name)? {
-            write(suffix, &bytes)?;
+        for (part, bytes) in slean_pack::held::module_files(&held, &name)? {
+            write(part, &bytes)?;
         }
     }
-    if let Some(bytes) = slean_pack::ilean::get(&lib.join(format!("{module}.ilean"))) {
-        write(".ilean", &bytes)?;
+    if let Some(bytes) = slean_pack::ilean::get(&Part::Ilean.at(lib.join(module))) {
+        write(Part::Ilean, &bytes)?;
     }
     Ok(())
 }

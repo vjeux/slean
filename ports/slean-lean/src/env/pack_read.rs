@@ -34,6 +34,7 @@ use lean_types::lean::expr::{
 use lean_types::lean::level::{Level, LevelMVarId, LevelMVarIdApi};
 use lean_types::{List, ListApi, Prod, ProdApi};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use slean_base::part::Part;
 use slean_olean::decode as od;
 use slean_pack::format::{Profile, Ref, value_kind};
 use slean_pack::held::Is;
@@ -895,7 +896,7 @@ pub fn in_another_s(dir: &Path) -> Option<IoError> {
     let mut others: Vec<PathBuf> = files
         .flatten()
         .map(|f| f.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .filter(|p| Part::Slean.is(p))
         .filter(|p| slean_pack::held::is_another_s_package(p))
         .collect();
     others.sort();
@@ -1148,7 +1149,7 @@ pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
             let mut files: Vec<PathBuf> = rd
                 .flatten()
                 .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|x| x == "slean") && p.is_file())
+                .filter(|p| Part::Slean.is(p) && p.is_file())
                 .collect();
             files.sort();
             for f in files {
@@ -1245,22 +1246,9 @@ fn holder_row(olean: &Path) -> Option<(PathBuf, u32)> {
 /// it), when the module has that part: what `IO.FS.realPath`, `IO.FS.metadata` and `pathExists`
 /// answer for it (slean-rt's virtual file hook), as for a part a store holds.
 pub fn part_holder(path: &Path) -> Option<PathBuf> {
-    let s = path.to_str()?;
-    // (the module's `.olean` path, the part's level: `.ir.sig` 3, `.ir` 4, as its chain's
-    // parts are numbered)
-    let (olean, level) = [
-        (".olean.server", 1u8),
-        (".olean.private", 2),
-        (".ir.sig", 3),
-        (".olean", 0),
-        (".ir", 4),
-    ]
-    .iter()
-    .find_map(|(suffix, level)| {
-        s.strip_suffix(suffix)
-            .map(|stem| (PathBuf::from(format!("{stem}.olean")), *level))
-    })?;
-    let (pack, row) = holder_row(&olean)?;
+    let (stem, part) = Part::split(path.to_str()?)?;
+    let level = part.level()?;
+    let (pack, row) = holder_row(&Part::Olean.at(stem))?;
     PackMat::open(&pack)
         .ok()?
         .has_part(row, level)
@@ -2675,9 +2663,8 @@ fn walked() -> &'static crate::sync::RwLock<HashMap<Arc<str>, Arc<Walked>>> {
 /// The pack holding module `m` whose `.olean` path is `olean`, and its module row: its own, else a
 /// package pack of the search-path directory its root resolves to (spec 017 FR54, DEC-12's order).
 fn locate(m: &Name, olean: &Path) -> Option<(PathBuf, u32)> {
-    let name = crate::env::native_slean::dotted(m)?;
-    let s = olean.to_string_lossy();
-    let dir = s.get(..s.len().checked_sub(name.len() + ".olean".len() + 1)?)?;
+    let file = olean.to_string_lossy();
+    let dir = crate::env::native_slean::search_dir(m, &file)?;
     match own_files(olean) {
         // (one of another number: its reading says so)
         slean_pack::held::Own::Pack(own) | slean_pack::held::Own::Other(own) => {

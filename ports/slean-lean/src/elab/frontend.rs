@@ -368,7 +368,7 @@ pub fn regions_to_module_artifacts(
                 (
                     slean_init::system::init::system::file_path::with_extension(
                         p,
-                        &LString::new("olean"),
+                        &LString::new(slean_base::part::Part::Olean.ext()),
                     ),
                     Box::new(move |a| a.with_ir_q(LOption::some(q))),
                 )
@@ -380,7 +380,7 @@ pub fn regions_to_module_artifacts(
                         p,
                         &LString::new(""),
                     ),
-                    &LString::new("olean"),
+                    &LString::new(slean_base::part::Part::Olean.ext()),
                 );
                 (b, Box::new(move |a| a.with_ir_sig_q(LOption::some(q))))
             }

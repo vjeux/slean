@@ -353,8 +353,8 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             .map_err(|e| at(&e))?
             .into_iter()
             .filter_map(|(info, b)| {
-                let s = slean_pack::adapter::part_suffix(info.level)?;
-                Some((s.trim_start_matches('.').to_owned(), b))
+                let part = slean_base::part::Part::of_level(info.level)?;
+                Some((part.ext().to_owned(), b))
             })
             .collect();
         got.sort();
@@ -376,11 +376,10 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         }
         // spec 017 FR75: these are the files whose hashes the pack records.
         let recorded = slean_pack::adapter::part_hashes(&pack).unwrap_or_default();
-        let hash =
-            |(e, b): &(String, Vec<u8>)| (format!(".{e}"), slean_pack::records::lake_hash(b));
+        let hash = |(e, b): &(String, Vec<u8>)| (e.clone(), slean_pack::records::lake_hash(b));
         let mut hashes: Vec<(String, u64)> = got.iter().map(hash).collect();
-        for (suffix, h) in recorded {
-            hashes.retain(|x| *x != (suffix.to_owned(), h));
+        for (part, h) in recorded {
+            hashes.retain(|x| *x != (part.ext().to_owned(), h));
         }
         if !hashes.is_empty() {
             return Err(at(&format!("recorded with other hashes: {hashes:?}")));

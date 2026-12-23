@@ -114,12 +114,12 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
 /// Resolves `name`'s `.olean` path on `search_path`: the stock toolchain's `.olean` file (spec 036
 /// DEC-4).
 pub(crate) fn resolve_olean(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    find_module_file(search_path, name, "olean")
+    find_module_file(search_path, name, slean_base::part::Part::Olean)
 }
 
 /// Resolves `name`'s `.ir` path on `search_path`: the stock toolchain's `.ir` file.
 pub(crate) fn resolve_ir(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    find_module_file(search_path, name, "ir")
+    find_module_file(search_path, name, slean_base::part::Part::Ir)
 }
 
 /// The IR of `module` on `search_path`: its `.ir` for a module-system module (the full IR), else

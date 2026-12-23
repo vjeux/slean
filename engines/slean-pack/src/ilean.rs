@@ -15,6 +15,7 @@
 //! first), the number of `.ilean` files, then each one: its key's string number, its form (0: its
 //! bytes, 1: its tree) and its payload's length and bytes. Numbers are LEB128.
 
+use slean_base::part::Part;
 use slean_olean::file::Version;
 use std::collections::{BTreeMap, HashMap};
 
@@ -1218,7 +1219,7 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
 }
 
 fn is_ilean_path(rel: &str) -> bool {
-    rel.ends_with(".ilean")
+    Part::Ilean.is(rel.as_ref())
 }
 
 /// Whether the `Ilean` section of the pack at `pack` is a core pack's ([`with_ileans`]): its keys
@@ -1260,7 +1261,7 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
         return None;
     }
     // (Not observed: Lake's own look at the module's files is.)
-    match crate::held::own_of(&path.with_extension("olean")) {
+    match crate::held::own_of(&Part::Olean.beside(path)) {
         Own::Pack(own) => return Some((own, None)),
         Own::Apart | Own::Other(_) => return None,
         Own::Unsaid => {}
@@ -1345,7 +1346,7 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
             let p = e.path();
             if e.file_type().is_ok_and(|t| t.is_dir()) {
                 stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "slean") {
+            } else if Part::Slean.is(&p) {
                 packs.push(p);
             }
         }
@@ -1366,12 +1367,12 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
             .is_some_and(|n| n == crate::cdn::install::PACK_FILE);
         if !package {
             if held_of(p).is_some_and(|s| s.keys().next().is_some()) {
-                out.insert(p.with_extension("ilean"));
+                out.insert(Part::Ilean.beside(p));
             }
             continue;
         }
         let Some((build, pkg, _)) =
-            crate::lake_traces::split_if(&p.with_file_name("x.ilean"), is_ilean_path)
+            crate::lake_traces::split_if(&Part::Ilean.beside(p), is_ilean_path)
         else {
             continue;
         };
@@ -1383,7 +1384,7 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
             if let Some(rel) = k.strip_prefix(&prefix) {
                 let path = build.join(rel);
                 // A module with a pack of its own: its `.ilean` is that one's.
-                if !path.with_extension("slean").exists() {
+                if !Part::Slean.beside(&path).exists() {
                     out.insert(path);
                 }
             }

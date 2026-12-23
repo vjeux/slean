@@ -7,6 +7,7 @@
 
 use crate::util::{self, Args};
 use rayon::prelude::*;
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
@@ -73,9 +74,9 @@ fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String,
     let mut failed: Option<std::io::Error> = None;
     // (one decoding of the pack's tables serves them all)
     slean_pack::adapter::for_each_module_file(&pack, |info, bytes| {
-        let suffix = slean_pack::adapter::part_suffix(info.level).unwrap_or(".unknown");
+        let part = Part::of_level(info.level).expect("a part of a known level");
         let name = &names[info.module as usize];
-        let file = slean_base::modname::path(to, name, suffix.trim_start_matches('.'));
+        let file = slean_base::modname::path(to, name, part);
         let dir = file.parent().unwrap_or(to);
         let made = match dirs.insert(dir.to_path_buf()) {
             true => std::fs::create_dir_all(dir),
@@ -91,7 +92,7 @@ fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String,
         return Err(format!("{}: {e}", to.display()));
     }
     let files = names.into_iter().map(|n| {
-        let file = slean_base::modname::path(to, &n, "olean");
+        let file = slean_base::modname::path(to, &n, Part::Olean);
         (n, file)
     });
     Ok(files.collect())
@@ -171,9 +172,9 @@ fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, S
     let held = slean_pack::held::Held::Own(path.to_path_buf());
     let files = slean_pack::held::module_files(&held, module)?;
     let mut parts = Vec::new();
-    for ext in slean_pack::records::DATA_SUFFIXES {
-        if let Some((_, bytes)) = files.iter().find(|(e, _)| *e == ext) {
-            let at = PathBuf::from(format!("{}{ext}", path.with_extension("").display()));
+    for part in Part::DATA {
+        if let Some((_, bytes)) = files.iter().find(|(p, _)| *p == part) {
+            let at = part.beside(path);
             parts.push(
                 slean_olean::image::Part::from_vec(at, bytes.clone()).map_err(|e| e.to_string())?,
             );

@@ -3,6 +3,7 @@
 //! Driven from our own machines through `gh`, as `xtask release` is (spec 035 DEC-1).
 
 use crate::util::Args;
+use slean_base::part::Part;
 use slean_pack::cdn::{Channel, Entry, Index, SCHEMA};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -400,12 +401,23 @@ fn get(args: &Args) -> Result<(), String> {
     Ok(())
 }
 
-/// The module files an object holds (spec 017 FR50): a module's Lake files are every other file
-/// Lake wrote for it (spec 035 DEC-13).
-const MODULE_EXTS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
-
-/// Native code Lake builds: never part of the Lake files (spec 035 DEC-13, spec 003 FR14).
-const NATIVE: [&str; 6] = ["c.o", "c.o.export", "c.o.noexport", "o", "so", "dylib"];
+/// Whether `name`, a file of a module in its package's build directory, is one of its Lake files (spec 035 DEC-13): what
+/// Lake wrote for it, but for
+/// - the files that an object holds (spec 017 FR50);
+/// - what Lake gives a run of `lean` or `leanir`: written anew before each, it names every file that the module reads by
+///   its path on this machine, half a megabyte for a module of Mathlib;
+/// - native code and what Lake keeps of it, which Lake compiles again from the C (spec 003 FR14).
+fn is_lake_file(name: &str) -> bool {
+    let native = |p: Part| matches!(p, Part::Object | Part::HidingObject | Part::BitcodeObject);
+    let kept = [".hash", ".trace"].iter().find_map(|k| {
+        let (_, of) = Part::split(name.strip_suffix(k)?)?;
+        native(of).then_some(())
+    });
+    kept.is_none()
+        && Part::split(name).is_none_or(|(_, p)| {
+            p.level().is_none() && !native(p) && !matches!(p, Part::Setup | Part::IrSetup)
+        })
+}
 
 /// The Lake files of `modules` in the built workspace `ws` (spec 035 DEC-13): (path in the archive,
 /// file), sorted. A module is found in the package whose `lib/lean` holds its `.olean`; one that
@@ -415,10 +427,10 @@ fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles,
     let mut listings: std::collections::HashMap<PathBuf, Vec<String>> = Default::default();
     let mut out = Vec::new();
     for m in modules {
-        let rel = m.replace('.', "/");
+        let rel = slean_base::modname::stem(m);
         let Some((pkg, build)) = packages
             .iter()
-            .find(|(_, b)| b.join("lib/lean").join(format!("{rel}.olean")).is_file())
+            .find(|(_, b)| Part::Olean.at(b.join("lib/lean").join(&rel)).is_file())
         else {
             continue;
         };
@@ -436,25 +448,8 @@ fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles,
                 };
                 listings.insert(d.clone(), names);
             }
-            let prefix = format!("{last}.");
             for name in &listings[&d] {
-                let Some(ext) = name.strip_prefix(&prefix) else {
-                    continue;
-                };
-                if sub == "lib/lean" && MODULE_EXTS.contains(&ext) {
-                    continue;
-                }
-                // (Lake writes it anew before each run of `lean`; it names every module file the module reads by
-                // its path on this machine, half a megabyte for a module of Mathlib)
-                if ext == "setup.json" {
-                    continue;
-                }
-                // Native code (a precompiled module's `.c.o.export`, its hash and trace) is never
-                // shipped: Lake compiles it again from the `.c` (spec 003 FR14).
-                if NATIVE
-                    .iter()
-                    .any(|n| ext == *n || ext.starts_with(&format!("{n}.")))
-                {
+                if Part::module_of(name) != Some(last) || !is_lake_file(name) {
                     continue;
                 }
                 let inner = if dir.is_empty() {
@@ -464,7 +459,7 @@ fn lake_files(ws: &Path, modules: &[String], stock_s: bool) -> Result<LakeFiles,
                 };
                 let path = d.join(name);
                 let data = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-                let data = if ext == "trace" {
+                let data = if Part::Trace.is(&path) || Part::IrTrace.is(&path) {
                     published_trace(&path, data, stock_s)?
                 } else {
                     data
@@ -947,9 +942,18 @@ mod tests {
             file(&format!(".lake/build/ir/A/B.{ext}"));
         }
         file(".lake/build/lib/lean/A/BC.trace");
+        // (a module named like one of another's files, and what Lake gives `leanir`)
+        for f in [
+            "lib/lean/A/B.c.olean",
+            "lib/lean/A/B.c.trace",
+            "ir/A/B.c.c",
+            "ir/A/B.irsetup.json",
+        ] {
+            file(&format!(".lake/build/{f}"));
+        }
         file(".lake/packages/dep/.lake/build/lib/lean/D.olean");
         file(".lake/packages/dep/.lake/build/lib/lean/D.trace");
-        let modules = ["A.B".to_string(), "D".to_string(), "Init".to_string()];
+        let modules = ["A.B", "A.«B.c»", "D", "Init"].map(String::from);
         let names: Vec<String> = lake_files(&ws, &modules, true)
             .unwrap()
             .into_iter()
@@ -960,7 +964,9 @@ mod tests {
             [
                 "dep/lib/lean/D.trace",
                 "ws/ir/A/B.c",
+                "ws/ir/A/B.c.c",
                 "ws/ir/A/B.c.hash",
+                "ws/lib/lean/A/B.c.trace",
                 "ws/lib/lean/A/B.ilean",
                 "ws/lib/lean/A/B.olean.hash",
                 "ws/lib/lean/A/B.trace",

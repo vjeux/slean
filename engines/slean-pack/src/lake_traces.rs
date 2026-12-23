@@ -22,6 +22,7 @@ use crate::format::{Codec, SectionKind};
 use crate::format::{DIR_ENTRY_LEN, HEADER_LEN, MAGIC as PACK_MAGIC, REVISION, SECTION_ALIGN};
 use crate::held::Own;
 use slean_base::file::{FileId, time_of};
+use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex};
 use slean_olean::file::Version;
 use std::collections::{BTreeMap, HashMap};
@@ -506,33 +507,14 @@ pub(crate) fn split_if(path: &Path, accept: fn(&str) -> bool) -> Option<(PathBuf
     Some((PathBuf::from(&s[..at + MARKER.len() - 1]), pkg, rel))
 }
 
-/// The kinds of a module's files, each `.`-part of what follows its name (`.olean.server.hash`,
-/// `.c.o.export`, `.setup.json`).
-const FILE_KINDS: &[&str] = &[
-    "olean", "server", "private", "ilean", "ir", "sig", "c", "o", "bc", "export", "noexport",
-    "trace", "hash", "setup", "json", "slean", "ltar", "log",
-];
-
-/// The module a record belongs to (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`): its file's name
-/// up to the first `.` after which every `.`-part is a kind of module file ([`FILE_KINDS`]), so
-/// that a last component with a `.` of its own stays whole (`lib/lean/Fc/Arxiv/2607.27197.trace`
-/// is module `Fc/Arxiv/2607.27197`'s, whose own `.slean` holds it; its first `.` named module
-/// `Fc/Arxiv/2607`, which no pack held, so the record stayed a file of its own).
+/// The module that `rel` is a file of, or Lake's record of one (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`).
+/// A package may say `leanLibDir := "lib/lean/"`, and its files are at `lib/lean//A/B.trace` then: the module's path begins
+/// with no slash, since a directory that's joined with it would be left for the root of the disk.
 pub(crate) fn module_of(rel: &str) -> Option<&str> {
-    let m = rel
+    let file = rel
         .strip_prefix("lib/lean/")
         .or_else(|| rel.strip_prefix("ir/"))?;
-    let name_at = m.rfind('/').map_or(0, |i| i + 1);
-    let file = &m[name_at..];
-    let mut at = 0;
-    while let Some(d) = file[at..].find('.') {
-        let dot = at + d;
-        if dot > 0 && file[dot + 1..].split('.').all(|w| FILE_KINDS.contains(&w)) {
-            return Some(&m[..name_at + dot]);
-        }
-        at = dot + 1;
-    }
-    None
+    Part::module_of(file.trim_start_matches('/'))
 }
 
 /// spec 017 DEC-10: the packs that may hold the files of module `module` (`A/B`) of the build
@@ -540,14 +522,8 @@ pub(crate) fn module_of(rel: &str) -> Option<&str> {
 /// [`crate::ilean`]): the module's own `.slean`, then the package's CDN pack, `cdn.package.slean`.
 pub(crate) fn packs_of(build: &Path, module: &str) -> [Holder; 2] {
     let lib = build.join("lib").join("lean");
-    let mut own = lib.clone();
-    for comp in module.split('/') {
-        own.push(comp);
-    }
-    let mut own_os = own.into_os_string();
-    own_os.push(".slean");
     [
-        Holder::Own(PathBuf::from(own_os)),
+        Holder::Own(Part::Slean.at(lib.join(module))),
         Holder::Package(lib.join(crate::cdn::install::PACK_FILE)),
     ]
 }
@@ -584,7 +560,7 @@ fn own_files(own: &Path) -> Own {
     let packs = || PACKS.lock().unwrap_or_else(|e| e.into_inner());
     let known = packs().as_ref().and_then(|p| p.own.get(own).cloned());
     known.unwrap_or_else(|| {
-        let says = crate::held::own_observed(&own.with_extension("olean"));
+        let says = crate::held::own_observed(&Part::Olean.beside(own));
         let mut packs = packs();
         let packs = packs.get_or_insert_with(Packs::default);
         packs.own.insert(own.to_path_buf(), says.clone());
@@ -597,7 +573,7 @@ fn own_files(own: &Path) -> Own {
 pub fn another_s(path: &Path) -> bool {
     let own = split(path).and_then(|(build, _, rel)| {
         let module = module_of(&rel)?;
-        Some(build.join("lib/lean").join(format!("{module}.slean")))
+        Some(Part::Slean.at(build.join("lib/lean").join(module)))
     });
     own.is_some_and(|own| matches!(own_files(&own), Own::Other(_)))
 }
@@ -720,7 +696,7 @@ pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
     for h in packs_of(&build, module_of(&rel)?) {
         match h {
-            Holder::Own(own) => match crate::held::own_of(&own.with_extension("olean")) {
+            Holder::Own(own) => match crate::held::own_of(&Part::Olean.beside(&own)) {
                 Own::Pack(own) => return read_pack(&own)?.remove(&rel),
                 Own::Apart | Own::Other(_) => return None,
                 Own::Unsaid => {}
@@ -766,7 +742,7 @@ fn write(path: &Path, record: Option<Record>) -> bool {
     if let Some((build, _, rel)) = split(path)
         && let Some(module) = module_of(&rel)
     {
-        read_again(&build.join("lib/lean").join(format!("{module}.slean")));
+        read_again(&Part::Slean.at(build.join("lib/lean").join(module)));
     }
     let Some((h, key)) = holder(path) else {
         return false;
@@ -823,7 +799,7 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
                 if e.file_name() != ".git" {
                     stack.push(p);
                 }
-            } else if p.extension().is_some_and(|x| x == "slean") {
+            } else if Part::Slean.is(&p) {
                 packs.push(p);
             }
         }
@@ -836,7 +812,7 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
             .is_some_and(|n| n == crate::cdn::install::PACK_FILE)
     });
     for p in package {
-        let Some((build, pkg, _)) = split(&p.with_file_name("x.trace")) else {
+        let Some((build, pkg, _)) = split(&Part::Trace.beside(&p)) else {
             continue;
         };
         for (key, r) in read_pack(&p).unwrap_or_default() {
@@ -846,7 +822,7 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
         }
     }
     for p in own {
-        let Some((build, _, rel)) = split(&p.with_extension("trace")) else {
+        let Some((build, _, rel)) = split(&Part::Trace.beside(&p)) else {
             continue;
         };
         let (Some(module), Some(records)) = (module_of(&rel), read_pack(&p)) else {
@@ -968,6 +944,7 @@ mod tests {
         assert_eq!(module_of("lib/lean/A/B.olean.server.hash"), Some("A/B"));
         assert_eq!(module_of("ir/A/B.c.hash"), Some("A/B"));
         assert_eq!(module_of("lib/lean/Top.trace"), Some("Top"));
+        assert_eq!(module_of("lib/lean//A/B.trace"), Some("A/B"));
         assert_eq!(module_of("lib/libFoo.a.trace"), None, "no module's");
     }
 

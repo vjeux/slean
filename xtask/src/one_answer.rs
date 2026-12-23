@@ -74,6 +74,8 @@ enum Word {
     Number(&'static str),
     /// This method, given a dot: `split('.')`.
     AtDot(&'static str),
+    /// A string that is this, as a file's ending: `with_extension("x")`, `p.extension()… == "x"`, `ext: "x"`.
+    Ending(&'static str),
 }
 
 struct Question {
@@ -85,7 +87,7 @@ struct Question {
     words: &'static [Word],
 }
 
-use Word::{AtDot, Call, Dot, Ends, Is, Number, Path as In, Starts};
+use Word::{AtDot, Call, Dot, Ending, Ends, Is, Number, Path as In, Starts};
 
 const QUESTIONS: &[Question] = &[
     Question {
@@ -142,20 +144,23 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "module-files",
         asks: "which files does a module have?",
-        owner: &[],
+        owner: &["engines/slean-base/src/part.rs"],
         words: &[
             Ends(".olean"),
             Ends(".olean.server"),
             Ends(".olean.private"),
             Ends(".ilean"),
-            Ends(".ir"),
+            Ends(".ir.sig"),
+            Is(".ir"),
+            Ends("}.ir"),
             Ends(".slean"),
-            Is("olean"),
             Is("olean.server"),
             Is("olean.private"),
-            Is("ilean"),
-            Is("ir"),
-            Is("slean"),
+            Is("ir.sig"),
+            Ending("olean"),
+            Ending("ilean"),
+            Ending("ir"),
+            Ending("slean"),
         ],
     },
     Question {
@@ -770,6 +775,11 @@ fn for_tests(attribute: TokenStream) -> bool {
         || (first("cfg") && has("test") && !has("not") && !has("any"))
 }
 
+/// Whether something called `name` is a file's ending, or has to do with one.
+fn is_ending(name: &str) -> bool {
+    name.contains("extension") || name.split('_').any(|w| w == "ext" || w == "exts")
+}
+
 /// The words of [`QUESTIONS`] in a file's `text`.
 fn words_in(text: &str) -> Vec<Found> {
     let Ok(code) = text.parse::<TokenStream>() else {
@@ -848,8 +858,17 @@ fn words_in(text: &str) -> Vec<Found> {
                 paths.push((line, path));
             }
             Kind::Text(t) => {
+                // (in the same statement, shortly after a name that speaks of a file's ending)
+                let before = toks[..i].iter().rev().take(16);
+                let ending = before
+                    .take_while(|t| t.kind != Kind::Mark(';'))
+                    .any(|t| matches!(&t.kind, Kind::Name(n) if is_ending(n)));
+                // (the name of a declaration of Lean's that a function stands for)
+                let exported = i > 1 && toks[i - 2].kind == Kind::Name("lean_export".into());
                 hit(line, &format!("{t:?}"), &|w| match w {
                     Is(s) => t == s,
+                    Ending(s) => t == s && ending,
+                    Ends(_) if exported => false,
                     Starts(s) => t.starts_with(s),
                     Ends(s) => t.ends_with(s) && !t.contains(' '),
                     _ => false,
@@ -1377,6 +1396,18 @@ mod tests {
             [2]
         );
         assert_eq!(lines("json", "fn f(v: serde_json::Value) {}"), [1]);
+        for ending in [
+            "let own = file.with_extension(\"slean\");",
+            "let is = p.extension().is_some_and(|x| x == \"olean\");",
+            "match ext { \"ir\" => 1, _ => 2 };",
+            "let own = format!(\"{stem}.olean\");",
+            "for ext in [\"olean\", \"olean.server\"] {}",
+        ] {
+            assert!(
+                !lines("module-files", &format!("fn f() {{ {ending} }}")).is_empty(),
+                "{ending}"
+            );
+        }
         // a `use` below what uses it
         assert_eq!(
             lines("whole-file", "fn f() { fs::rename(a, b) }\nuse std::fs;"),
@@ -1434,6 +1465,9 @@ mod tests {
                     #[cfg(test)]\nmod tests {\n use std::fs;\n fn t() { fs::rename(a, b); }\n}\n\
                     #[cfg(all(test, unix))]\nfn t() { std::fs::rename(a, b) }\n";
         assert!(words_in(text).is_empty(), "{:?}", words_in(text));
+        // a word that's also a file's ending, where it isn't one
+        let text = "#[lean_obj::lean_export(\"Lake.Module.olean\", boxed)] fn f() { let context = extend(\"slean\"); facet(&[\"module\", \"olean\"]); dir.join(\"ir\") }";
+        assert_eq!(lines("module-files", text), [0usize; 0]);
         // and code that isn't there in tests is
         assert_eq!(
             lines(

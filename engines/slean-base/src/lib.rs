@@ -33,6 +33,7 @@ pub mod observe;
 pub mod open_cache;
 pub mod os_error;
 pub mod panic;
+pub mod part;
 /// spec 031 FR106: slean-lake's `lake build` plans and their file.
 pub mod plan_file;
 /// spec 017 FR48: the proof-term cache's bodies whose elaboration printed.

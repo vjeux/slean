@@ -18,6 +18,7 @@
 //! initializers.
 
 use slean_base::file::FileId;
+use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::collections::VecDeque;
 use std::collections::hash_map::Entry;
@@ -137,7 +138,7 @@ impl ModuleAt {
 
     /// The pack that holds it, if one does.
     pub(crate) fn pack(&self) -> Option<&PathBuf> {
-        let is_pack = |f: &&PathBuf| f.extension().is_some_and(|x| x == "slean");
+        let is_pack = |f: &&PathBuf| Part::Slean.is(f);
         self.files.first().filter(is_pack)
     }
 

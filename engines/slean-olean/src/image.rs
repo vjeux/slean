@@ -213,8 +213,9 @@ impl Image {
             .module_is_module(img.root())
             .map_err(|e| e.in_file(olean))?;
         if is_module {
-            img.push(Part::open(&add_extension(olean, "server"))?)?;
-            img.push(Part::open(&add_extension(olean, "private"))?)?;
+            for part in &slean_base::part::Part::DATA[1..] {
+                img.push(Part::open(&part.beside(olean))?)?;
+            }
         }
         Ok(img)
     }
@@ -484,14 +485,6 @@ pub fn check_child(parent: Ptr, child: Ptr) -> Result<()> {
         )));
     }
     Ok(())
-}
-
-/// `path` with `.ext` appended (`X.olean` → `X.olean.server`).
-pub fn add_extension(path: &Path, ext: &str) -> PathBuf {
-    let mut s = path.as_os_str().to_owned();
-    s.push(".");
-    s.push(ext);
-    PathBuf::from(s)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

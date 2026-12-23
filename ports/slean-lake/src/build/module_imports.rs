@@ -17,6 +17,7 @@ use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
 use slean_base::made::By;
+use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex};
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -2334,6 +2335,48 @@ pub fn resolve_module_outputs(
     jm.finish(r)
 }
 
+/// What a `ModuleOutputArtifacts` holds, in the order of its fields.
+const OUTPUTS: [Part; 9] = [
+    Part::Olean,
+    Part::Server,
+    Part::Private,
+    Part::Ilean,
+    Part::IrSig,
+    Part::Ir,
+    Part::C,
+    Part::Bitcode,
+    Part::Ltar,
+];
+
+/// Whether the file `part` of the module `m` is there.
+fn has_file(m: &Obj, part: Part) -> bool {
+    slean_init::system::init::system::io::path_exists(&crate::config::module::file(m, part))
+}
+
+/// `computeArtifact` of the file `part` of the module `m`.
+fn compute_part_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    part: Part,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let file = crate::config::module::file(m, part);
+    crate::build::common::compute_artifact_in(jm, &file, &LString::new(part.ext()), false)
+}
+
+/// [`compute_part_in`] if the module has it: an option.
+fn compute_part_if(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    has: bool,
+    m: &Obj,
+    part: Part,
+) -> Result<Obj, crate::util::elog::Failed> {
+    if has {
+        Ok(LOption::some(compute_part_in(jm, m, part)?).into_obj())
+    } else {
+        Ok(Obj::boxed(0))
+    }
+}
+
 /// `Module.cacheOutputArtifacts mod isModule useLocalFile postponesCompile` within a job: each
 /// output file saved to the Lake cache (the module system's server/private oleans; the IR
 /// signature and IR unless compilation is postponed; the C unless a module postpones; the
@@ -2350,60 +2393,35 @@ fn cache_output_artifacts_in(
     }
     use crate::config::module as md;
     let cache = jm.lake_cache();
-    let save = |jm: &mut crate::build::job_m::JobM<'_>,
-                file: lean_types::init::system::file_path::FilePath,
-                ext: &str| {
+    let save = |jm: &mut crate::build::job_m::JobM<'_>, part: Part| {
         jm.log.io(crate::build::common::save_artifact_in(
             cache.clone(),
-            &file,
-            LString::new(ext),
+            &md::file(m, part),
+            LString::new(part.ext()),
             false,
             false,
             use_local,
         ))
     };
-    let olean = save(jm, md::olean_file(m.clone()), "olean")?;
     let opt = |jm: &mut crate::build::job_m::JobM<'_>,
                c: bool,
-               file: lean_types::init::system::file_path::FilePath,
-               ext: &str|
+               part: Part|
      -> Result<Obj, crate::util::elog::Failed> {
         if c {
-            Ok(LOption::some(save(jm, file, ext)?).into_obj())
+            Ok(LOption::some(save(jm, part)?).into_obj())
         } else {
             Ok(Obj::boxed(0))
         }
     };
-    let server = opt(
-        jm,
-        is_module,
-        md::olean_server_file(m.clone()),
-        "olean.server",
-    )?;
-    let private = opt(
-        jm,
-        is_module,
-        md::olean_private_file(m.clone()),
-        "olean.private",
-    )?;
-    let ir_sig = opt(
-        jm,
-        is_module && !postpones,
-        md::ir_sig_file(m.clone()),
-        "ir.sig",
-    )?;
-    let ir = opt(jm, is_module && !postpones, md::ir_file(m.clone()), "ir")?;
-    let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
-    let c = opt(
-        jm,
-        eager_c(is_module, postpones),
-        md::c_file(m.clone()),
-        "c",
-    )?;
-    let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
-    let ltar_file = md::module_ltar_file(m.clone());
-    let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
-    let ltar = opt(jm, has_ltar, ltar_file, "ltar")?;
+    let olean = save(jm, Part::Olean)?;
+    let server = opt(jm, is_module, Part::Server)?;
+    let private = opt(jm, is_module, Part::Private)?;
+    let ir_sig = opt(jm, is_module && !postpones, Part::IrSig)?;
+    let ir = opt(jm, is_module && !postpones, Part::Ir)?;
+    let ilean = save(jm, Part::Ilean)?;
+    let c = opt(jm, eager_c(is_module, postpones), Part::C)?;
+    let bc = opt(jm, has_llvm(), Part::Bitcode)?;
+    let ltar = opt(jm, has_file(m, Part::Ltar), Part::Ltar)?;
     Ok(Obj::new_ctor(
         0,
         [olean, server, private, ilean, ir_sig, ir, c, bc, ltar],
@@ -2509,20 +2527,9 @@ pub fn module_restore_all_artifacts(
     let r = (|| {
         let c = cached.ctor().expect("a ModuleOutputArtifacts");
         let mut f: Vec<Obj> = (0..9).map(|i| c.field(i).clone()).collect();
-        let files: [lean_types::init::system::file_path::FilePath; 9] = [
-            md::olean_file(m.clone()),
-            md::olean_server_file(m.clone()),
-            md::olean_private_file(m.clone()),
-            md::ilean_file(m.clone()),
-            md::ir_sig_file(m.clone()),
-            md::ir_file(m.clone()),
-            md::c_file(m.clone()),
-            md::module_bc_file(m.clone()),
-            md::module_ltar_file(m.clone()),
-        ];
-        // The original's order: olean, oleanServer?, oleanPrivate?, ilean, irSig?, ir?, c?, bc?,
-        // ltar?; olean and ilean always, the rest when present.
-        for (i, file) in files.into_iter().enumerate() {
+        // The original's order; olean and ilean always, the rest when present.
+        for (i, part) in OUTPUTS.into_iter().enumerate() {
+            let file = md::file(&m, part);
             if i == 0 || i == 3 {
                 f[i] = restore_in(&mut jm, file, f[i].clone())?;
             } else if let Some(a) = LOption::<Obj>::cast_ref(&f[i]).get().cloned() {
@@ -2562,25 +2569,9 @@ pub fn module_compute_ir_artifacts(
     );
     let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, st);
     let r = (|| {
-        use crate::config::module as md;
-        let ir_sig = crate::build::common::compute_artifact_in(
-            &mut jm,
-            &md::ir_sig_file(m.clone()),
-            &LString::new("ir.sig"),
-            false,
-        )?;
-        let ir = crate::build::common::compute_artifact_in(
-            &mut jm,
-            &md::ir_file(m.clone()),
-            &LString::new("ir"),
-            false,
-        )?;
-        let c = crate::build::common::compute_artifact_in(
-            &mut jm,
-            &md::c_file(m.clone()),
-            &LString::new("c"),
-            false,
-        )?;
+        let ir_sig = compute_part_in(&mut jm, &m, Part::IrSig)?;
+        let ir = compute_part_in(&mut jm, &m, Part::Ir)?;
+        let c = compute_part_in(&mut jm, &m, Part::C)?;
         let mut a = elab_arts.clone();
         let mut am = a.make_mut().expect("a ModuleOutputArtifacts");
         am.set(4, LOption::some(ir_sig).into_obj());
@@ -2656,54 +2647,15 @@ fn compute_artifacts_in(
             .map_err(|e| jm.log.error(&format!("{}: {e}", olean.as_str())))?;
         return native_artifacts_in(jm, m, is_module, skip_ir, &held, &name);
     }
-    let comp = |jm: &mut crate::build::job_m::JobM<'_>,
-                f: lean_types::init::system::file_path::FilePath,
-                ext: &str| {
-        crate::build::common::compute_artifact_in(jm, &f, &LString::new(ext), false)
-    };
-    let opt = |jm: &mut crate::build::job_m::JobM<'_>,
-               c: bool,
-               f: lean_types::init::system::file_path::FilePath,
-               ext: &str|
-     -> Result<Obj, crate::util::elog::Failed> {
-        if c {
-            Ok(LOption::some(crate::build::common::compute_artifact_in(
-                jm,
-                &f,
-                &LString::new(ext),
-                false,
-            )?)
-            .into_obj())
-        } else {
-            Ok(Obj::boxed(0))
-        }
-    };
-    let olean = comp(jm, md::olean_file(m.clone()), "olean")?;
-    let server = opt(
-        jm,
-        is_module,
-        md::olean_server_file(m.clone()),
-        "olean.server",
-    )?;
-    let private = opt(
-        jm,
-        is_module,
-        md::olean_private_file(m.clone()),
-        "olean.private",
-    )?;
-    let ilean = comp(jm, md::ilean_file(m.clone()), "ilean")?;
-    let ir_sig = opt(
-        jm,
-        is_module && !skip_ir,
-        md::ir_sig_file(m.clone()),
-        "ir.sig",
-    )?;
-    let ir = opt(jm, is_module && !skip_ir, md::ir_file(m.clone()), "ir")?;
-    let c = opt(jm, eager_c(is_module, skip_ir), md::c_file(m.clone()), "c")?;
-    let bc = opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
-    let ltar_file = md::module_ltar_file(m.clone());
-    let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
-    let ltar = opt(jm, has_ltar, ltar_file, "ltar")?;
+    let olean = compute_part_in(jm, m, Part::Olean)?;
+    let server = compute_part_if(jm, is_module, m, Part::Server)?;
+    let private = compute_part_if(jm, is_module, m, Part::Private)?;
+    let ilean = compute_part_in(jm, m, Part::Ilean)?;
+    let ir_sig = compute_part_if(jm, is_module && !skip_ir, m, Part::IrSig)?;
+    let ir = compute_part_if(jm, is_module && !skip_ir, m, Part::Ir)?;
+    let c = compute_part_if(jm, eager_c(is_module, skip_ir), m, Part::C)?;
+    let bc = compute_part_if(jm, has_llvm(), m, Part::Bitcode)?;
+    let ltar = compute_part_if(jm, has_file(m, Part::Ltar), m, Part::Ltar)?;
     Ok(Obj::new_ctor(
         0,
         [olean, server, private, ilean, ir_sig, ir, c, bc, ltar],
@@ -3088,32 +3040,29 @@ fn cache_native_artifacts_in(
         return Ok(arts);
     };
     let cache = jm.lake_cache();
-    let save = |jm: &mut crate::build::job_m::JobM<'_>,
-                file: lean_types::init::system::file_path::FilePath,
-                ext: &str| {
+    let save = |jm: &mut crate::build::job_m::JobM<'_>, part: Part| {
         jm.log.io(crate::build::common::save_artifact_in(
             cache.clone(),
-            &file,
-            LString::new(ext),
+            &md::file(m, part),
+            LString::new(part.ext()),
             false,
             false,
             use_local,
         ))
     };
-    let ilean = save(jm, md::ilean_file(m.clone()), "ilean")?;
+    let ilean = save(jm, Part::Ilean)?;
     let c = if eager_c(is_module, postpones) {
-        Some(save(jm, md::c_file(m.clone()), "c")?)
+        Some(save(jm, Part::C)?)
     } else {
         None
     };
     let bc = if has_llvm() {
-        Some(save(jm, md::module_bc_file(m.clone()), "bc")?)
+        Some(save(jm, Part::Bitcode)?)
     } else {
         None
     };
-    let ltar_file = md::module_ltar_file(m.clone());
-    let ltar = if slean_init::system::init::system::io::path_exists(&ltar_file) {
-        Some(save(jm, ltar_file, "ltar")?)
+    let ltar = if has_file(m, Part::Ltar) {
+        Some(save(jm, Part::Ltar)?)
     } else {
         None
     };
@@ -3260,13 +3209,10 @@ fn restore_native_in(
         let Some(name) = val.as_str() else {
             return Ok(None);
         };
-        let dest = match name.split_once('.').map(|(_, ext)| ext) {
-            Some("ilean") => md::ilean_file(m.clone()),
-            Some("c") => md::c_file(m.clone()),
-            Some("bc") => md::module_bc_file(m.clone()),
-            Some("ltar") => md::module_ltar_file(m.clone()),
+        let dest = match Part::split(name).map(|(_, part)| part) {
+            Some(part @ (Part::Ilean | Part::C | Part::Bitcode | Part::Ltar)) => md::file(m, part),
             // The IR and its signature are parts of the `.slean`.
-            Some("ir" | "ir.sig") => continue,
+            Some(Part::Ir | Part::IrSig) => continue,
             _ => return Ok(None),
         };
         let src = dir.join(name);
@@ -3313,7 +3259,7 @@ fn restore_native_in(
     }
     // spec 031 FR118: a restored `.slean` holding the module's `.ilean` leaves no file of it.
     for dst in &restored {
-        if dst.extension().is_some_and(|x| x == "ilean") && slean_pack::ilean::held(dst) {
+        if Part::Ilean.is(dst) && slean_pack::ilean::held(dst) {
             crate::plan::obs::mutate("remove", dst);
             let _ = std::fs::remove_file(dst);
         }
@@ -3455,18 +3401,8 @@ fn restore_all_in(
     use crate::config::module as md;
     let c = cached.ctor().expect("a ModuleOutputArtifacts");
     let mut f: Vec<Obj> = (0..9).map(|i| c.field(i).clone()).collect();
-    let files: [lean_types::init::system::file_path::FilePath; 9] = [
-        md::olean_file(m.clone()),
-        md::olean_server_file(m.clone()),
-        md::olean_private_file(m.clone()),
-        md::ilean_file(m.clone()),
-        md::ir_sig_file(m.clone()),
-        md::ir_file(m.clone()),
-        md::c_file(m.clone()),
-        md::module_bc_file(m.clone()),
-        md::module_ltar_file(m.clone()),
-    ];
-    for (i, file) in files.into_iter().enumerate() {
+    for (i, part) in OUTPUTS.into_iter().enumerate() {
+        let file = md::file(m, part);
         if i == 0 || i == 3 {
             f[i] = restore_in(jm, file, f[i].clone())?;
         } else if let Some(a) = LOption::<Obj>::cast_ref(&f[i]).get().cloned() {
@@ -3848,8 +3784,8 @@ impl Lent {
         file: impl Fn(&str) -> String,
     ) -> Result<Lent, String> {
         let lent = Lent(slean_base::replace::beside(ltar));
-        let write = |ext: &str, bytes: &[u8]| {
-            let f = lent.0.join(file(ext));
+        let write = |part: Part, bytes: &[u8]| {
+            let f = lent.0.join(file(part.ext()));
             std::fs::write(&f, bytes).map_err(|e| format!("{}: {e}", f.display()))
         };
         crate::plan::obs::mutate("write", &lent.0);
@@ -3860,14 +3796,14 @@ impl Lent {
                 .join()
                 .map_err(|_| "decoding panicked".to_string())
         })??;
-        for (suffix, bytes) in &parts {
-            write(&suffix[1..], bytes)?;
+        for (part, bytes) in &parts {
+            write(*part, bytes)?;
         }
         // (code that `leanir` generated after the module lies beside its pack, in Lean's files or in packs that stand
         // for them: spec 017 FR46)
-        for of_code in slean_pack::records::IR_SUFFIXES {
-            let f = trace.with_extension(&of_code[1..]);
-            if parts.iter().any(|(suffix, _)| *suffix == of_code) || !f.is_file() {
+        for of_code in Part::CODE {
+            let f = of_code.beside(trace);
+            if parts.iter().any(|(part, _)| *part == of_code) || !f.is_file() {
                 continue;
             }
             let of_pack = slean_pack::adapter::holds_code(&f)
@@ -3875,12 +3811,12 @@ impl Lent {
                 .flatten();
             let bytes = of_pack.map_or_else(|| std::fs::read(&f), Ok);
             let bytes = bytes.map_err(|e| format!("{}: {e}", f.display()))?;
-            write(&of_code[1..], &bytes)?;
+            write(of_code, &bytes)?;
         }
-        let ilean = trace.with_extension("ilean");
+        let ilean = Part::Ilean.beside(trace);
         let bytes = slean_pack::ilean::get(&ilean).map_or_else(|| std::fs::read(&ilean), Ok);
         write(
-            "ilean",
+            Part::Ilean,
             &bytes.map_err(|e| format!("{}: {e}", ilean.display()))?,
         )?;
         let record = slean_pack::lake_traces::get(trace).map(|r| r.data);
@@ -3888,7 +3824,7 @@ impl Lent {
         let bytes = bytes.map_err(|e| format!("{}: {e}", trace.display()))?;
         // (what a pack holds has its number in the pack: spec 017 FR73)
         let text = slean_base::made::signed(&with_c(&String::from_utf8_lossy(&bytes), c));
-        write("trace", text.as_bytes())?;
+        write(Part::Trace, text.as_bytes())?;
         Ok(lent)
     }
 }
@@ -6276,7 +6212,6 @@ fn native_artifacts_in(
     held: &crate::slean_files::Held,
     name: &str,
 ) -> Result<Obj, crate::util::elog::Failed> {
-    use crate::config::module as md;
     let parts = match crate::build::native_slean::part_hashes(m, held, name) {
         Ok(p) => p,
         Err(e) => return Err(jm.log.error(&e)),
@@ -6286,17 +6221,17 @@ fn native_artifacts_in(
         |_| crate::build::trace::mtime_zero(),
         lean_obj::Value::into_obj,
     );
-    let part = |jm: &mut crate::build::job_m::JobM<'_>,
-                suffix: &str|
+    let held_part = |jm: &mut crate::build::job_m::JobM<'_>,
+                     part: Part|
      -> Result<Obj, crate::util::elog::Failed> {
-        let Some(&h) = parts.get(suffix) else {
+        let Some(&h) = parts.get(&part) else {
             return Err(jm.log.error(&format!(
-                "{}: {name} has no {suffix} part",
-                held.path().display()
+                "{}: {name} has no .{} part",
+                held.path().display(),
+                part.ext()
             )));
         };
-        let descr =
-            crate::config::artifact::artifact_with_ext(h.lake(), LString::new(&suffix[1..]));
+        let descr = crate::config::artifact::artifact_with_ext(h.lake(), LString::new(part.ext()));
         Ok(crate::build::common::artifact(
             descr,
             file.clone(),
@@ -6306,47 +6241,23 @@ fn native_artifacts_in(
     };
     let opt = |jm: &mut crate::build::job_m::JobM<'_>,
                c: bool,
-               suffix: &str|
+               part: Part|
      -> Result<Obj, crate::util::elog::Failed> {
         if c {
-            Ok(LOption::some(part(jm, suffix)?).into_obj())
+            Ok(LOption::some(held_part(jm, part)?).into_obj())
         } else {
             Ok(Obj::boxed(0))
         }
     };
-    let file_opt = |jm: &mut crate::build::job_m::JobM<'_>,
-                    c: bool,
-                    f: lean_types::init::system::file_path::FilePath,
-                    ext: &str|
-     -> Result<Obj, crate::util::elog::Failed> {
-        if c {
-            Ok(LOption::some(crate::build::common::compute_artifact_in(
-                jm,
-                &f,
-                &LString::new(ext),
-                false,
-            )?)
-            .into_obj())
-        } else {
-            Ok(Obj::boxed(0))
-        }
-    };
-    let olean = part(jm, ".olean")?;
-    let server = opt(jm, is_module, ".olean.server")?;
-    let private = opt(jm, is_module, ".olean.private")?;
-    let ilean = crate::build::common::compute_artifact_in(
-        jm,
-        &md::ilean_file(m.clone()),
-        &LString::new("ilean"),
-        false,
-    )?;
-    let ir_sig = opt(jm, is_module && !skip_ir, ".ir.sig")?;
-    let ir = opt(jm, is_module && !skip_ir, ".ir")?;
-    let c = file_opt(jm, eager_c(is_module, skip_ir), md::c_file(m.clone()), "c")?;
-    let bc = file_opt(jm, has_llvm(), md::module_bc_file(m.clone()), "bc")?;
-    let ltar_file = md::module_ltar_file(m.clone());
-    let has_ltar = slean_init::system::init::system::io::path_exists(&ltar_file);
-    let ltar = file_opt(jm, has_ltar, ltar_file, "ltar")?;
+    let olean = held_part(jm, Part::Olean)?;
+    let server = opt(jm, is_module, Part::Server)?;
+    let private = opt(jm, is_module, Part::Private)?;
+    let ilean = compute_part_in(jm, m, Part::Ilean)?;
+    let ir_sig = opt(jm, is_module && !skip_ir, Part::IrSig)?;
+    let ir = opt(jm, is_module && !skip_ir, Part::Ir)?;
+    let c = compute_part_if(jm, eager_c(is_module, skip_ir), m, Part::C)?;
+    let bc = compute_part_if(jm, has_llvm(), m, Part::Bitcode)?;
+    let ltar = compute_part_if(jm, has_file(m, Part::Ltar), m, Part::Ltar)?;
     Ok(Obj::new_ctor(
         0,
         [olean, server, private, ilean, ir_sig, ir, c, bc, ltar],

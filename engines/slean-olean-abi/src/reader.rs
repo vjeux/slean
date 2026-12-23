@@ -9,6 +9,7 @@ use crate::RegionView;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
 use slean_base::file::FileId;
+use slean_base::part::Part;
 use slean_base::sync::OnceLock;
 use slean_olean::file::Told;
 use slean_olean::summary::Summary;
@@ -1442,7 +1443,7 @@ unsafe fn finish(
             // (slean-ir's declaration lookups).
             if let Some(i) = id
                 && at_base
-                && (path.ends_with(".ir") || path.ends_with(".ir.sig"))
+                && Part::split(path).is_some_and(|(_, p)| Part::CODE.contains(&p))
             {
                 slean_olean::archive::note_ir_region(buffer as usize, size, path.as_bytes(), i);
             }

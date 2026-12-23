@@ -5,6 +5,7 @@
 
 use crate::{adapter, install};
 use slean_base::file::written;
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
 /// Where a module is held natively.
@@ -78,7 +79,7 @@ impl Is {
 /// every edit. All readers had it before the `.olean` files: what stock Lean had built since was
 /// never read.)
 pub fn own_by(olean: &Path, exists: impl Fn(&Path) -> bool, is: impl Fn(&Path) -> Is) -> Own {
-    let own = olean.with_extension("slean");
+    let own = Part::Slean.beside(olean);
     if exists(olean) {
         return Own::Apart;
     }
@@ -132,7 +133,7 @@ pub fn find(dir: &Path, name: &str) -> Option<Held> {
 /// [`find`], a package pack one of `dir`'s, else of `others`' (a CDN install's, in another package of
 /// the workspace).
 pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
-    match own_observed(&slean_base::modname::path(dir, name, "olean")) {
+    match own_observed(&slean_base::modname::path(dir, name, Part::Olean)) {
         Own::Pack(own) => Some(Held::Own(own)),
         Own::Apart | Own::Other(_) => None,
         Own::Unsaid => std::iter::once(dir)
@@ -145,7 +146,7 @@ pub fn find_among(dir: &Path, name: &str, others: &[PathBuf]) -> Option<Held> {
 /// compiler of a module's IR, `leanchecker`): it asks the file system unobserved. It is given a pack of
 /// another number too, whose reading says what it is.
 pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
-    match own_of(&slean_base::modname::path(dir, name, "olean")) {
+    match own_of(&slean_base::modname::path(dir, name, Part::Olean)) {
         Own::Pack(own) | Own::Other(own) => Some(Held::Own(own)),
         Own::Apart => None,
         Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
@@ -161,7 +162,7 @@ pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
     if adapter::package_pack_holding(dir, name).is_none() {
         return Ok(());
     }
-    let own = slean_base::modname::path(dir, name, "slean");
+    let own = slean_base::modname::path(dir, name, Part::Slean);
     if let Some(parent) = own.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -227,17 +228,12 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
 fn setup_file(olean: &Path) -> Option<PathBuf> {
     let lib = olean.ancestors().find(|d| d.ends_with("lib/lean"))?;
     let build = lib.parent()?.parent()?;
-    Some(
-        build
-            .join("ir")
-            .join(olean.strip_prefix(lib).ok()?)
-            .with_extension("setup.json"),
-    )
+    let file = build.join("ir").join(olean.strip_prefix(lib).ok()?);
+    Some(Part::Setup.beside(&file))
 }
 
-/// The part files of the module `name` where it is held, made from the pack's rows: `(suffix,
-/// bytes)` per part, in chain order.
-pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+/// The part files of the module `name` where it is held, made from the pack's rows, in chain order.
+pub fn module_files(held: &Held, name: &str) -> Result<Vec<(Part, Vec<u8>)>, String> {
     let fail = |m: String| format!("{}: {m}", held.path().display());
     let pack = &install::open(held.path()).map_err(|e| e.to_string())?;
     let files = match held {
@@ -252,9 +248,9 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8
     files
         .into_iter()
         .map(|(info, b)| {
-            let suffix = adapter::part_suffix(info.level)
+            let part = Part::of_level(info.level)
                 .ok_or_else(|| fail(format!("a part of level {}", info.level)))?;
-            Ok((suffix, b))
+            Ok((part, b))
         })
         .collect()
 }
@@ -274,7 +270,7 @@ pub fn module_id(held: &Held) -> Option<[u8; 16]> {
 /// spec 017 FR50: Lake's hashes of the module's part files as its module pack records them, read
 /// each time (every rebuild of the module rewrites it); `None` for a package pack's module (a CDN
 /// install's traces record them) or a module pack written before the record.
-pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
+pub fn part_hashes(held: &Held) -> Option<Vec<(Part, u64)>> {
     let Held::Own(p) = held else {
         return None;
     };
@@ -294,11 +290,12 @@ pub struct Content {
     pub hashes: Vec<u8>,
 }
 
-/// The part hashes `hashes` as bytes: each part's suffix, a 0, and its hash (little-endian).
-pub fn part_hashes_bytes(hashes: &[(&str, u64)]) -> Vec<u8> {
+/// The part hashes `hashes` as bytes: each part's ending, a 0, and its hash (little-endian).
+pub fn part_hashes_bytes(hashes: &[(Part, u64)]) -> Vec<u8> {
     let mut b = Vec::with_capacity(hashes.len() * 24);
-    for (s, h) in hashes {
-        b.extend_from_slice(s.as_bytes());
+    for (p, h) in hashes {
+        b.push(b'.');
+        b.extend_from_slice(p.ext().as_bytes());
         b.push(0);
         b.extend_from_slice(&h.to_le_bytes());
     }

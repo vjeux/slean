@@ -3,6 +3,7 @@
 
 use crate::leantar::byteorder::{LE, ReadBytesExt, WriteBytesExt};
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::borrow::Cow;
 use std::io::{self, BufRead, ErrorKind, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -133,21 +134,17 @@ impl<'de> Deserialize<'de> for Descr {
 }
 
 impl Descr {
-    fn new(hash: u64, ext: &'static str) -> Self {
+    fn new(hash: u64, part: Part) -> Self {
         Self {
             hash: Hash(hash),
-            ext: Cow::Borrowed(ext),
+            ext: Cow::Borrowed(part.ext()),
         }
     }
-}
 
-const OLEAN_EXTS: [&str; 3] = ["olean", "olean.server", "olean.private"];
-const ILEAN_EXT: &str = "ilean";
-const IR_SIG_EXT: &str = "ir.sig";
-const IR_EXT: &str = "ir";
-const C_EXT: &str = "c";
-const BC_EXT: &str = "bc";
-const LTAR_EXT: &str = "ltar";
+    fn is(&self, part: Part) -> bool {
+        self.ext == part.ext()
+    }
+}
 
 #[derive(Debug, Serialize)]
 struct ModuleOutputDescrs {
@@ -206,7 +203,7 @@ impl TryFrom<&serde_json::Value> for ModuleOutputDescrs {
             }
         }
         let olean: Vec<Descr> = o.ok_or(())?;
-        if olean.is_empty() || olean.len() > OLEAN_EXTS.len() {
+        if olean.is_empty() || olean.len() > Part::DATA.len() {
             return Err(());
         }
         Ok(Self {
@@ -342,18 +339,15 @@ impl BuildTraceV3 {
         match self.outputs.as_ref() {
             None => true,
             Some(Outputs::LeanModule(m)) => {
-                m.ilean.ext == ILEAN_EXT
-                    && m.c.ext == C_EXT
-                    && m.ir_sig.as_ref().is_none_or(|d| d.ext == IR_SIG_EXT)
-                    && m.ir.as_ref().is_none_or(|d| d.ext == IR_EXT)
-                    && m.bc.as_ref().is_none_or(|d| d.ext == BC_EXT)
-                    && m.ltar.as_ref().is_none_or(|d| d.ext == LTAR_EXT)
+                m.ilean.is(Part::Ilean)
+                    && m.c.is(Part::C)
+                    && m.ir_sig.as_ref().is_none_or(|d| d.is(Part::IrSig))
+                    && m.ir.as_ref().is_none_or(|d| d.is(Part::Ir))
+                    && m.bc.as_ref().is_none_or(|d| d.is(Part::Bitcode))
+                    && m.ltar.as_ref().is_none_or(|d| d.is(Part::Ltar))
                     && !m.olean.is_empty()
-                    && m.olean.len() <= OLEAN_EXTS.len()
-                    && m.olean
-                        .iter()
-                        .enumerate()
-                        .all(|(i, d)| OLEAN_EXTS.get(i).is_some_and(|&s| d.ext == s))
+                    && m.olean.len() <= Part::DATA.len()
+                    && m.olean.iter().zip(Part::DATA).all(|(d, p)| d.is(p))
             }
             Some(_) => false,
         }
@@ -685,38 +679,38 @@ fn unpack_one<R: BufRead>(
             let hash = trace_override.or(hash);
             let mut m = ModuleOutputDescrs {
                 is_module: None,
-                olean: vec![Descr::new(tarfile.read_u64::<LE>()?, OLEAN_EXTS[0])],
-                ilean: Descr::new(tarfile.read_u64::<LE>()?, ILEAN_EXT),
+                olean: vec![Descr::new(tarfile.read_u64::<LE>()?, Part::Olean)],
+                ilean: Descr::new(tarfile.read_u64::<LE>()?, Part::Ilean),
                 ir_sig: None,
                 ir: None,
-                c: Descr::new(tarfile.read_u64::<LE>()?, C_EXT),
+                c: Descr::new(tarfile.read_u64::<LE>()?, Part::C),
                 bc: None,
                 ltar: None,
             };
-            let mut iter = OLEAN_EXTS[1..].iter();
+            let mut iter = Part::DATA[1..].iter();
             loop {
                 match tarfile.read_u8()? {
                     OUTPUT_HASH_END => break,
                     OUTPUT_HASH_OLEAN => m.olean.push(Descr::new(
                         tarfile.read_u64::<LE>()?,
-                        iter.next().ok_or(UnpackError::BadLtar)?,
+                        *iter.next().ok_or(UnpackError::BadLtar)?,
                     )),
                     OUTPUT_HASH_IR_SIG => assert_none(
                         m.ir_sig
-                            .replace(Descr::new(tarfile.read_u64::<LE>()?, IR_SIG_EXT)),
+                            .replace(Descr::new(tarfile.read_u64::<LE>()?, Part::IrSig)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_IR => assert_none(
-                        m.ir.replace(Descr::new(tarfile.read_u64::<LE>()?, IR_EXT)),
+                        m.ir.replace(Descr::new(tarfile.read_u64::<LE>()?, Part::Ir)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_BC => assert_none(
-                        m.bc.replace(Descr::new(tarfile.read_u64::<LE>()?, BC_EXT)),
+                        m.bc.replace(Descr::new(tarfile.read_u64::<LE>()?, Part::Bitcode)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_LTAR => assert_none(
                         m.ltar
-                            .replace(Descr::new(tarfile.read_u64::<LE>()?, LTAR_EXT)),
+                            .replace(Descr::new(tarfile.read_u64::<LE>()?, Part::Ltar)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_MODULE_YES => {
@@ -896,7 +890,8 @@ pub fn pack(
                 .expect("expected number");
             file = it.next().expect("expected file");
         }
-        let module = file.ends_with(".olean.private")
+        let is = |file: &str, part: Part| part.is(file.as_ref());
+        let module = is(&file, Part::Private)
             && (|| {
                 let mut it = new_args.iter();
                 let Some(Arg::File((_, server), None)) = it.next_back() else {
@@ -905,7 +900,7 @@ pub fn pack(
                 let Some(Arg::File((_, olean), None)) = it.next_back() else {
                     return false;
                 };
-                olean.ends_with(".olean") && server.ends_with(".olean.server")
+                is(olean, Part::Olean) && is(server, Part::Server)
             })();
         if module {
             let Some(Arg::File(server, None)) = new_args.pop() else {
@@ -950,7 +945,7 @@ pub fn pack(
         if verbose {
             println!("compressing {}", path.display());
         }
-        let is_olean = path.extension().is_some_and(|x| x == "olean");
+        let is_olean = Part::Olean.is(&path);
         let mmap = std::fs::read(&path)?;
         if is_olean && mmap.get(..5) == Some(b"olean") {
             let mut buf = vec![];

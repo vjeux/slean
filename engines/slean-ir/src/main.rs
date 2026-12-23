@@ -22,7 +22,7 @@ fn dump(files: &[String]) -> Result<(), String> {
     let mut out = std::io::BufWriter::new(stdout.lock());
     for f in files {
         let p = Path::new(f);
-        let m = if p.extension().is_some_and(|e| e == "ir") {
+        let m = if slean_base::part::Part::Ir.is(p) {
             slean_ir::load::read_ir_file(p)
         } else {
             slean_ir::load::read_olean(p)

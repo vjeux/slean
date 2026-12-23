@@ -16,6 +16,7 @@
 use crate::release::{Tag, gh, git, parse_archive_name};
 use crate::util::{self, Args};
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -748,13 +749,10 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
         let name = names
             .get(info.module as usize)
             .ok_or_else(|| format!("{}: a part of module row {}", core.display(), info.module))?;
-        let Some(ext) = slean_pack::adapter::part_suffix(info.level)
-            .and_then(|x| x.strip_prefix('.'))
-            .filter(|x| x.starts_with("olean"))
-        else {
+        let Some(part) = Part::of_level(info.level).filter(|p| Part::DATA.contains(p)) else {
             continue;
         };
-        let to = slean_base::modname::path(&lib, name, ext);
+        let to = slean_base::modname::path(&lib, name, part);
         if let Some(parent) = to.parent() {
             std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
         }
@@ -784,10 +782,10 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
             continue;
         }
         let alias = format!("SleanGateAlias{k}");
-        for ext in ["olean", "olean.server", "olean.private"] {
-            let from = slean_base::modname::path(&lib, name, ext);
+        for part in Part::DATA {
+            let from = slean_base::modname::path(&lib, name, part);
             if from.exists() {
-                std::fs::hard_link(&from, alias_dir.join(format!("{alias}.{ext}")))
+                std::fs::hard_link(&from, part.at(alias_dir.join(&alias)))
                     .map_err(|e| format!("{}: {e}", from.display()))?;
             }
         }

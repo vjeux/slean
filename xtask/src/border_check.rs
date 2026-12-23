@@ -353,8 +353,8 @@ fn give_back(ws: &Path) -> Result<usize, String> {
                 continue;
             }
             let held = slean_pack::held::Held::Own(pack.clone());
-            for (suffix, bytes) in slean_pack::held::module_files(&held, &name)? {
-                let to = part(&stem, suffix);
+            for (of, bytes) in slean_pack::held::module_files(&held, &name)? {
+                let to = of.at(&stem);
                 std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
             }
             if let Some(ilean) = slean_pack::ilean::of_module_pack(&pack) {
@@ -530,7 +530,7 @@ fn to_edit(ws: &Path) -> Vec<PathBuf> {
     let sources: Vec<(String, PathBuf, String)> = names
         .into_iter()
         .filter_map(|n| {
-            let f = slean_base::modname::path(ws, &n, "lean");
+            let f = ws.join(format!("{}.lean", slean_base::modname::stem(&n)));
             let text = std::fs::read_to_string(&f).ok()?;
             Some((n, f, text))
         })

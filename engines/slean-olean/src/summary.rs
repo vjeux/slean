@@ -16,6 +16,7 @@
 
 use rustc_hash::FxHashMap;
 use slean_base::file::FileId;
+use slean_base::part::Part;
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 use std::path::PathBuf;
@@ -695,8 +696,8 @@ pub fn lookup(path: &[u8], id: &FileId) -> Option<std::sync::Arc<Summary>> {
 /// `.olean` parts' are, where they are kept ([`enabled`]). An IR file's imports, which few imports ask for, are
 /// read of its data.
 pub fn records(path: &[u8]) -> bool {
-    let parts = [&b".olean"[..], b".olean.server", b".olean.private"];
-    enabled() && parts.iter().any(|x| path.ends_with(x))
+    let of = std::str::from_utf8(path).ok().and_then(Part::split);
+    enabled() && of.is_some_and(|(_, p)| Part::DATA.contains(&p))
 }
 
 /// Whether what is to be recorded of the file `path`, of identity `id`, is ([`lookup`]).

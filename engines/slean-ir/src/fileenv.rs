@@ -9,6 +9,7 @@ mod linked;
 
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
+use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::path::{Path, PathBuf};
 
@@ -710,7 +711,7 @@ fn open_ir(ir: &Path) -> Result<Src, String> {
     if slean_pack::adapter::holds_code(ir) {
         return Ok(Src::Pack(PackSrc::open(ir)?, 0));
     }
-    open_lean_ir([ir.with_extension("ir.sig"), ir.to_path_buf()])
+    open_lean_ir([Part::IrSig.beside(ir), ir.to_path_buf()])
 }
 
 /// The code in Lean's files `paths`, a module's `.ir.sig` and `.ir`.
@@ -723,7 +724,7 @@ fn open_lean_ir(paths: [PathBuf; 2]) -> Result<Src, String> {
 /// ([`open_ir`]), or in Lake's artifact cache, where each has the hash of its contents for a name. One there
 /// that has other contents by now is refused.
 fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
-    if ir.with_extension("ir.sig") == sig || slean_pack::adapter::holds_code(ir) {
+    if Part::IrSig.beside(ir) == sig || slean_pack::adapter::holds_code(ir) {
         return open_ir(ir);
     }
     for file in [sig, ir] {
@@ -853,8 +854,9 @@ impl FileEnv {
     /// Whether `search_path` has the module `m`, as [`FileEnv::open_modules`] finds it: its `.ir`
     /// or `.olean`, or a pack holding it (spec 017 FR54: a release's Lean core).
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
-        find_module_file(search_path, m, "ir").is_some()
-            || find_module_file(search_path, m, "olean").is_some()
+        [Part::Ir, Part::Olean]
+            .iter()
+            .any(|p| find_module_file(search_path, m, *p).is_some())
             || held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok()).is_some()
     }
 
@@ -866,8 +868,8 @@ impl FileEnv {
         m: &Name,
     ) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
         let dirs = [dir.to_path_buf()];
-        let file = |ext| find_module_file(&dirs, m, ext);
-        let (ir, olean) = (file("ir"), file("olean"));
+        let file = |part| find_module_file(&dirs, m, part);
+        let (ir, olean) = (file(Part::Ir), file(Part::Olean));
         let mut open = |p: &Path| PackSrc::open(p).ok();
         let (img, olean) = if let Some(ir) = ir {
             let olean = data_beside_ir(olean, &dirs, m, &mut open);
@@ -930,8 +932,8 @@ impl FileEnv {
     pub fn open(main: &Path, search_path: &[PathBuf]) -> Result<FileEnv, String> {
         let mut env = FileEnv::empty();
         let mut dec = Decoder::new();
-        let (ir_img, olean_img) = if main.extension().is_some_and(|e| e == "ir") {
-            let olean = main.with_extension("olean");
+        let (ir_img, olean_img) = if Part::Ir.is(main) {
+            let olean = Part::Olean.beside(main);
             let o = if olean.is_file() {
                 Some(Image::open_chain(&[&olean]).map_err(err(&olean))?)
             } else {
@@ -943,7 +945,7 @@ impl FileEnv {
             let md = ModuleData::read(&olean, olean.root()).map_err(err(main))?;
             if md.is_module {
                 // A module-system file keeps its full IR in the `.ir` next to its `.olean`.
-                (open_ir(&main.with_extension("ir"))?, Some(olean))
+                (open_ir(&Part::Ir.beside(main))?, Some(olean))
             } else {
                 let img = Image::open_chain(&[main]).map_err(err(main))?;
                 (Src::Image(Arc::new(img)), Some(olean))
@@ -986,8 +988,8 @@ impl FileEnv {
             return Ok(());
         }
         let own = dirs.of(m);
-        let olean = find_module_file(own, m, "olean");
-        let ir = find_module_file(own, m, "ir");
+        let olean = find_module_file(own, m, Part::Olean);
+        let ir = find_module_file(own, m, Part::Ir);
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
         // too for a file outside the module system (no `.ir`). A module no file holds may be
         // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.

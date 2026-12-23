@@ -19,6 +19,7 @@ mod gone_directory;
 mod left_tasks;
 #[cfg(unix)]
 mod long_names;
+mod names_like_files;
 mod names_of_lake;
 mod native_reads;
 mod one_ends;
@@ -7158,6 +7159,13 @@ fn step_107_too(check: &Check) -> Result<(), String> {
         "a module named `«V1.2»` is never read from the files of `V1` (spec 017 FR45)",
         dot_wrong.is_empty(),
         dot_wrong.join("\n"),
+    );
+    let named_wrong = names_like_files::wrong(&scratch.join("like-files"), lake, native_env[0])?;
+    step(
+        107,
+        "modules named like the files of another are built and kept as stock Lake's (spec 017 FR45)",
+        named_wrong.is_empty(),
+        named_wrong.join("\n"),
     );
     Ok(())
 }

@@ -18,6 +18,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
 use lean_types::lean::environment::ModuleData;
+use slean_base::part::Part;
 use slean_pack::held::{Is, Own};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -100,8 +101,9 @@ pub fn read_package_held(
 /// The search-path directory of module `m` whose `.olean` path is `olean`: the path without the
 /// module's own `A/B/C.olean`.
 pub(crate) fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
-    let rel = dotted(m)?.len() + ".olean".len();
-    olean.get(..olean.len().checked_sub(rel + 1)?)
+    let (stem, _) = Part::split(olean)?;
+    let own = slean_base::modname::stem(&dotted(m)?);
+    stem.get(..stem.len().checked_sub(own.len() + 1)?)
 }
 
 /// spec 017 DEC-9 (P1): the parts of the module whose `.olean` path is `m_file` (its data parts, or
@@ -111,7 +113,7 @@ pub(crate) fn search_dir<'a>(m: &Name, olean: &'a str) -> Option<&'a str> {
 pub fn read_own_pack(m_file: &FilePath, ir: bool, limit: usize) -> Option<Result<Parts, IoError>> {
     // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
     let olean = PathBuf::from(m_file.to_string().as_str());
-    let own = olean.with_extension("slean");
+    let own = Part::Slean.beside(&olean);
     match crate::env::fs_view::is(&own) {
         // (one of another number: its reading says so)
         Is::Pack | Is::Other => {}
@@ -143,10 +145,8 @@ pub fn deps_file(_m: &Name, m_file: &FilePath) -> FilePath {
 
 /// The `.slean` or store `--setup` names for the module (its import artifacts' first path), if any.
 pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
-    let p = first?.to_string();
-    p.as_str()
-        .ends_with(".slean")
-        .then(|| PathBuf::from(p.as_str()))
+    let p = PathBuf::from(first?.to_string().as_str());
+    Part::Slean.is(&p).then_some(p)
 }
 
 /// spec 017 FR44: the first `limit` parts of module `m` (its data parts, or with `ir` its IR parts)
@@ -194,7 +194,7 @@ pub fn save_object(path: &Path, key: &Name, data: lean_obj::Obj) -> Result<(), I
         crate::env::module_data::user_error(&format!("failed to write '{}': {m}", path.display()))
     };
     // The region's bytes, saved to memory (slean-olean-abi's `capture_saves`): no file beside it.
-    let olean = path.with_extension("olean");
+    let olean = Part::Olean.beside(path);
     let fname = FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy()));
     let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
         crate::env::module_data::save_module_data_own(&fname, key, &data)

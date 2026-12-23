@@ -19,6 +19,7 @@ use crate::format::{DIR_ENTRY_LEN, HEADER_LEN};
 use crate::raw::{self, Backing, Pack};
 use slean_base::file::Place;
 use slean_base::open_cache::OpenCache;
+use slean_base::part::Part;
 use slean_base::replace::New;
 use slean_olean::archive::WritableMap;
 use slean_olean::file::{self, Opened, Version};
@@ -69,7 +70,7 @@ impl std::error::Error for Error {}
 
 /// The Lean core's package pack in a toolchain's `lib/lean`: compact in a release archive, raw once
 /// installed or first read.
-pub const CORE: &str = "core.slean";
+pub const CORE: &str = slean_base::part::CORE_PACK;
 
 /// The raw pack for a path: the file there, or the raw copy of the compact pack there.
 #[derive(Clone)]
@@ -173,7 +174,7 @@ struct Claims(Vec<u8>);
 impl Claims {
     /// The name of a raw copy of it: its content id.
     fn name(&self) -> String {
-        format!("{}.slean", hex(&self.0[48..80]))
+        Part::Slean.name(&hex(&self.0[48..80]))
     }
 
     fn source(&self) -> Source {

@@ -1710,17 +1710,9 @@ fn identical_modules(
             .with_extension("");
         let name = stem.to_string_lossy().replace(['/', '\\'], ".");
         let ours = slean_pack::held::module_files(&slean_pack::held::Held::Own(m.clone()), &name)?;
-        let ok = [
-            ".olean",
-            ".olean.server",
-            ".olean.private",
-            ".ir",
-            ".ir.sig",
-        ]
-        .iter()
-        .all(|ext| {
-            let theirs = std::fs::read(reference.join(format!("{}{ext}", stem.display())));
-            ours.iter().find(|p| p.0 == *ext).map(|p| &p.1) == theirs.ok().as_ref()
+        let ok = slean_base::part::Part::LEVELS.iter().all(|part| {
+            let theirs = std::fs::read(part.at(reference.join(&stem)));
+            ours.iter().find(|p| p.0 == *part).map(|p| &p.1) == theirs.ok().as_ref()
         });
         if ok {
             same += 1;

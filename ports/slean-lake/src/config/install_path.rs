@@ -15,6 +15,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::OutputApi;
 use lean_types::{Boxed, Option as LOption};
 use slean_base::chars::trim_ascii;
+use slean_base::part::Part;
 use slean_base::toolchain::Toolchain;
 use std::env::consts::{DLL_EXTENSION, EXE_EXTENSION};
 
@@ -313,7 +314,7 @@ pub fn lake_build_home_q(lake: FilePath) -> LOption<FilePath> {
 fn lake_install_of_exe(lake: &FilePath) -> Option<Obj> {
     let home = path(&build_home(lake.to_string().as_str())?);
     let (install, lib) = lake_install_at(&home, Some(lake.clone()));
-    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean"))
+    slean_init::system::init::system::io::path_exists(&join_fp(&lib, &Part::Olean.name("Lake")))
         .then_some(install)
 }
 

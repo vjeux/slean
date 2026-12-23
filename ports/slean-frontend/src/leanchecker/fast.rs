@@ -27,7 +27,7 @@ use slean_olean::closure::{ClosureModule, ModName, imports_of, mod_name_string};
 use slean_olean::decls::{
     ClosureInfos, OrderedDecls, closure_infos_lazy_in, lazy_exprs_estimate, order_decls,
 };
-use slean_olean::image::{Image, Part, add_extension};
+use slean_olean::image::{Image, Part};
 use slean_olean::module::ModuleData;
 use slean_term::decl::{ConstantInfo, ExportDecl};
 use slean_term::{ExprId, ExprView, Frozen, NameId, NatValue, Terms};
@@ -821,7 +821,7 @@ fn replayed(d: &ExportDecl) -> bool {
 /// spec 014 FR90: refuses a module whose files say two things of it ([`slean_olean::agree`]), and one with a
 /// `.olean.server` beside an `.olean` that is no `module`'s.
 fn agrees(m: &ClosureModule) -> Result<(), No> {
-    let server = add_extension(&m.path, "server");
+    let server = slean_base::part::Part::Server.beside(&m.path);
     if m.image.parts().len() == 1 && server.exists() {
         let (server, path) = (server.display(), m.path.display());
         let e = format!("{server} is a part of no module: {path} has no parts");
@@ -846,7 +846,7 @@ fn read_as_lean_does(m: &ClosureModule, checked: bool, imported: bool) -> Result
         })
     };
     flags(&m.image)?;
-    let (sig, ir) = (m.path.with_extension("ir.sig"), m.path.with_extension("ir"));
+    let [sig, ir] = slean_base::part::Part::CODE.map(|p| p.beside(&m.path));
     if !sig.exists() || !imported && !ir.exists() {
         return Ok(());
     }

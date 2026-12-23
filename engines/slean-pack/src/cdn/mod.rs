@@ -137,7 +137,7 @@ pub struct Asset {
 impl Entry {
     /// The object's asset name (FR1).
     pub fn file_name(&self) -> String {
-        format!("{}.slean", self.digest)
+        slean_base::part::Part::Slean.name(&self.digest)
     }
 
     /// The object as an asset (FR1).

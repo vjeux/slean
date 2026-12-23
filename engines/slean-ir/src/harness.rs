@@ -6,6 +6,7 @@
 //! prints before running), then `slean-ir run` interprets its `main`. Output (stdout and stderr
 //! together) and exit code are checked like `tests/util.sh` does.
 
+use slean_base::part::Part;
 use slean_base::sync::Mutex;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -255,7 +256,7 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     };
     let work = tools.tmp.join(file);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let olean = work.join("test.olean");
+    let olean = Part::Olean.at(work.join("test"));
     let out = work.join("out");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_file(&olean);

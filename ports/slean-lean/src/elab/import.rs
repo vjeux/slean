@@ -19,6 +19,7 @@ use lean_types::lean::setup::{Import, ModuleHeader, Plugin};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod};
+use slean_base::part::Part;
 use slean_init::core_data::init::prelude::syntax_get_arg as get_arg;
 use slean_rt::string as rstr;
 
@@ -1195,7 +1196,7 @@ pub(crate) fn stale_file(
             .and_then(|olean| {
                 let file = crate::env::native_slean::deps_file(m, &olean);
                 let file = file.to_string();
-                at.at(file.as_str(), file.as_str().ends_with(".slean"))
+                at.at(file.as_str(), Part::Slean.is(file.as_str().as_ref()))
             });
         let same = now.is_some_and(|now| read.contains(&now));
         (!same).then(|| (crate::env::module_data::name_string(m), true))

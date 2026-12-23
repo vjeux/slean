@@ -4,11 +4,12 @@
 use crate::fetch;
 use crate::hash::{self, H};
 use crate::olean_store::ir_same;
+use slean_base::modname;
+use slean_base::part::Part;
 use slean_olean::equiv::{Equivalence, equivalent_with};
-use slean_olean::image::{Image, Part};
+use slean_olean::image::{self, Image};
 use slean_pack::format::{MADE_AT, SectionKind};
 use slean_pack::raw::{Pack, is_pack, is_package};
-use slean_pack::records::{DATA_SUFFIXES, IR_SUFFIXES};
 use slean_pack::{adapter, c_text, ilean, lake_traces};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -194,7 +195,7 @@ struct Build {
 }
 
 /// The files of one module, by their endings.
-type Parts = BTreeMap<&'static str, Vec<u8>>;
+type Parts = BTreeMap<Part, Vec<u8>>;
 
 impl Build {
     fn at(at: &Path) -> Result<Build, String> {
@@ -269,9 +270,9 @@ impl Build {
         if let Some(pack) = self.bytes(name)?
             && is_package(&pack)
         {
-            each_file(pack, &|_| true, &mut |module, end, bytes| {
+            each_file(pack, &|_| true, &mut |module, part, bytes| {
                 let of = out.entry(module.to_string()).or_default();
-                of.extend_from_slice(end.as_bytes());
+                of.extend_from_slice(part.ext().as_bytes());
                 of.extend_from_slice(&hash::bytes(&bytes).0.to_le_bytes());
             })
             .map_err(|e| format!("{}: {e}", self.at.join(name).display()))?;
@@ -287,10 +288,10 @@ impl Build {
     ) -> Result<BTreeMap<String, Parts>, String> {
         let mut out: BTreeMap<String, Parts> = BTreeMap::new();
         if let Some(pack) = self.bytes(name)? {
-            each_file(pack, wanted, &mut |module, end, bytes| {
+            each_file(pack, wanted, &mut |module, part, bytes| {
                 out.entry(module.to_string())
                     .or_default()
-                    .insert(end, bytes);
+                    .insert(part, bytes);
             })?;
         }
         Ok(out)
@@ -304,10 +305,10 @@ impl Build {
             return Ok(one.into_values().next().unwrap_or_default());
         }
         let mut out = Parts::new();
-        if let Some(stem) = name.strip_suffix(".olean") {
-            for end in DATA_SUFFIXES.into_iter().chain(IR_SUFFIXES) {
-                if let Some(b) = self.bytes(&format!("{stem}{end}"))? {
-                    out.insert(end, b);
+        if let Some((stem, Part::Olean)) = Part::split(name) {
+            for part in Part::LEVELS {
+                if let Some(b) = self.bytes(&part.name(stem))? {
+                    out.insert(part, b);
                 }
             }
         }
@@ -344,23 +345,20 @@ fn directories(at: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(dirs)
 }
 
-/// Gives `f` each file of each module that `wanted` picks in the pack `bytes`: the module, the file's ending and its
+/// Gives `f` each file of each module that `wanted` picks in the pack `bytes`: the module, which file it is and its
 /// bytes.
 fn each_file(
     bytes: Vec<u8>,
     wanted: &dyn Fn(&str) -> bool,
-    f: &mut dyn FnMut(&str, &'static str, Vec<u8>),
+    f: &mut dyn FnMut(&str, Part, Vec<u8>),
 ) -> Result<(), String> {
     let pack = Pack::of_bytes(bytes).map_err(|e| e.to_string())?;
     let names = adapter::module_names(&pack).map_err(|e| e.to_string())?;
     adapter::for_each_module_file(&pack, |info, b| {
         let module = &names[info.module as usize];
         if wanted(module) {
-            f(
-                module,
-                adapter::part_suffix(info.level).unwrap_or(".unknown"),
-                b,
-            );
+            let no_part = || adapter::Error::Write(format!("level {} is no file's", info.level));
+            f(module, Part::of_level(info.level).ok_or_else(no_part)?, b);
         }
         Ok(())
     })
@@ -370,46 +368,47 @@ fn each_file(
         && let Some(section) = ilean::open(b)
     {
         for key in section.keys() {
-            let module = key.trim_end_matches(".ilean").replace('/', ".");
-            if wanted(&module)
+            let stem = Part::split(key).map_or(key, |(stem, _)| stem);
+            if let Some(module) = modname::of_path(Path::new(stem))
+                && wanted(&module)
                 && let Some(b) = section.get(key)
             {
-                f(&module, ".ilean", b);
+                f(&module, Part::Ilean, b);
             }
         }
     }
     if let Ok((b, _)) = pack.section(SectionKind::CText)
         && let (Some(c), [module]) = (c_text::decode(b), &names[..])
     {
-        f(module, ".c", c);
+        f(module, Part::C, c);
     }
     Ok(())
 }
 
 /// What differs between two builds' files of one module.
 fn files_apart(a: &Parts, b: &Parts) -> String {
-    let differs = |ends: &[&str]| ends.iter().any(|e| a.get(e) != b.get(e));
-    let images = |ends: &[&'static str]| Ok::<_, String>((image(a, ends)?, image(b, ends)?));
+    let differs = |parts: &[Part]| parts.iter().any(|p| a.get(p) != b.get(p));
+    let images = |parts: &[Part]| Ok::<_, String>((image(a, parts)?, image(b, parts)?));
     let mut said = Vec::new();
-    if differs(&DATA_SUFFIXES) {
-        let how = images(&DATA_SUFFIXES).and_then(|(x, y)| {
+    if differs(&Part::DATA) {
+        let how = images(&Part::DATA).and_then(|(x, y)| {
             equivalent_with(&x, &y, &ir_same)
                 .map(|e| equivalent_but_for(&e))
                 .map_err(|e| e.to_string())
         });
         said.push(how.unwrap_or_else(|e| e));
     }
-    if differs(&IR_SUFFIXES) {
-        let same = images(&IR_SUFFIXES).is_ok_and(|(x, y)| ir_same(&x, &y));
+    if differs(&Part::CODE) {
+        let same = images(&Part::CODE).is_ok_and(|(x, y)| ir_same(&x, &y));
         let how = match same {
             true => "its compiled code by made-up names alone",
             false => "its compiled code",
         };
         said.push(how.to_string());
     }
-    for end in [".ilean", ".c"] {
-        if differs(&[end]) {
-            said.push(format!("its `{end}`"));
+    for part in [Part::Ilean, Part::C] {
+        if differs(&[part]) {
+            said.push(format!("its `.{}`", part.ext()));
         }
     }
     match said.is_empty() {
@@ -418,11 +417,11 @@ fn files_apart(a: &Parts, b: &Parts) -> String {
     }
 }
 
-/// The module whose files are `parts`, of those with the endings `ends`, which make one chain.
-fn image(parts: &Parts, ends: &[&'static str]) -> Result<Image, String> {
-    let chain = ends.iter().filter_map(|e| Some((e, parts.get(e)?)));
-    let chain: Vec<Part> = chain
-        .map(|(e, b)| Part::from_vec(PathBuf::from(format!("M{e}")), b.clone()))
+/// The module whose files are `files`, of those that are `parts`, which make one chain.
+fn image(files: &Parts, parts: &[Part]) -> Result<Image, String> {
+    let chain = parts.iter().filter_map(|p| Some((p, files.get(p)?)));
+    let chain: Vec<image::Part> = chain
+        .map(|(p, b)| image::Part::from_vec(p.name("M").into(), b.clone()))
         .collect::<Result<_, _>>()
         .map_err(|e| e.to_string())?;
     match chain.is_empty() {

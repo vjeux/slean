@@ -11,6 +11,7 @@
 //! (v4.34.1-slean.1.7.0) left a later session's own simp set empty, and a module that passed alone
 //! failed ("`simp` made no progress").
 
+use slean_base::part::Part;
 use slean_oracle::process::{self, Exit, Spec};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -566,8 +567,8 @@ pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, V
         let parts = module_parts(&lib, name)?;
         let all: Vec<u8> = parts
             .iter()
-            .flat_map(|(suffix, bytes)| {
-                let mut v = suffix.as_bytes().to_vec();
+            .flat_map(|(part, bytes)| {
+                let mut v = part.ext().as_bytes().to_vec();
                 v.push(0);
                 v.extend((bytes.len() as u64).to_le_bytes());
                 v.extend_from_slice(bytes);
@@ -585,19 +586,17 @@ pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, V
     Ok(files)
 }
 
-/// The parts of module `name` of the search-path directory `lib` (see [`outputs`]), by suffix in
-/// chain order.
-fn module_parts(lib: &Path, name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+/// The parts of module `name` of the search-path directory `lib` (see [`outputs`]), in chain order.
+fn module_parts(lib: &Path, name: &str) -> Result<Vec<(Part, Vec<u8>)>, String> {
     if let Some(held) = slean_pack::held::find(lib, name) {
-        return slean_pack::held::module_files(&held, name)
-            .map(|files| files.into_iter().map(|(s, b)| (s.to_string(), b)).collect());
+        return slean_pack::held::module_files(&held, name);
     }
     let mut parts = Vec::new();
-    for ext in ["olean", "olean.server", "olean.private", "ir.sig", "ir"] {
-        let p = slean_base::modname::path(lib, name, ext);
+    for part in Part::LEVELS {
+        let p = slean_base::modname::path(lib, name, part);
         if p.exists() {
             let bytes = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
-            parts.push((format!(".{ext}"), bytes));
+            parts.push((part, bytes));
         }
     }
     Ok(parts)
@@ -704,10 +703,7 @@ mod tests {
         let parts = module_parts(&lib, "Stress.A0").unwrap();
         assert_eq!(
             parts,
-            vec![
-                (".olean".to_string(), b"olean".to_vec()),
-                (".ir".to_string(), b"ir".to_vec())
-            ]
+            vec![(Part::Olean, b"olean".to_vec()), (Part::Ir, b"ir".to_vec())]
         );
         let _ = std::fs::remove_dir_all(&lib);
     }

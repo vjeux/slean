@@ -229,6 +229,45 @@ fn an_own_pack_serves_the_parts_its_module_has() {
     });
 }
 
+/// spec 017 FR45: a module whose name has a component with a `.` (`«D.e»`) is read from its package's pack as itself,
+/// also where that holds the module whose name is the same but for the quotes (`D.e`). The directory that its `.olean`
+/// path begins with was worked out from the length of its name, which has a `«` and a `»` that the path hasn't, so an
+/// import said that there was no such module.
+#[test]
+fn a_module_named_with_a_dot_is_read_from_its_package_s_pack() {
+    use lean_types::lean::environment::{ModuleData, ModuleDataApi as _};
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-pack-dotted-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // (each made of another module of Lean's, whose constants tell the two apart)
+        let made_of = [("«D.e»", "Init/Coe"), ("D.e", "Init/Dynamic")];
+        let core = core_pack_of(&dir, &made_of).expect("a package's pack");
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        let constants = |data: &ModuleData| -> Vec<u64> {
+            let names = data.const_names().iter();
+            names.map(|n| n.hash()).collect()
+        };
+        let lib = slean_test_env::stock_toolchain().unwrap().join("lib/lean");
+        let quoted = Name::str(Name::anonymous(), LString::new("D.e"));
+        for (m, file, (_, of)) in [
+            (quoted, "D.e.olean", made_of[0]),
+            (name("D.e"), "D/e.olean", made_of[1]),
+        ] {
+            let olean = fp(&dir.join(file));
+            let read = slean_lean::env::native_slean::read_package_held(&m, &olean, false, 1);
+            let read = read.unwrap_or_else(|| panic!("{file}: no such module"));
+            let parts = read.unwrap_or_else(|_| panic!("{file}: its parts"));
+            let of = fp(&lib.join(format!("{of}.olean")));
+            let of = slean_lean::env::module_data::read_module_data(&of).expect("Lean's own");
+            let read = constants(parts.get(0).unwrap().fst());
+            assert_eq!(read, constants(of.fst()), "{file}");
+            assert_eq!(part_holder(&dir.join(file)), Some(core.clone()), "{file}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 /// spec 017 FR54: a directory's package pack holds its modules for every reader that asks for
 /// them by their `.olean` paths: they are listed as that directory's modules (the pack itself is
 /// none), found as the pack's (a module it lacks is not), and `lean --deps` names the pack, the

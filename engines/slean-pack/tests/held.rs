@@ -51,7 +51,7 @@ fn module_pack(dotted: &str, version: u8) -> Vec<u8> {
         .unwrap();
     let part = Part::from_vec(PathBuf::from(format!("{dotted}.olean")), bytes.clone());
     let img = Image::from_parts(vec![part.unwrap()]).unwrap();
-    let hashes = records::part_hashes_record(&[(".olean".to_string(), bytes)]);
+    let hashes = records::part_hashes_record(&[(slean_base::part::Part::Olean, bytes)]);
     let hashes = adapter::part_hashes_section(hashes);
     adapter::module_pack(dotted, &img, None, vec![hashes]).unwrap()
 }
@@ -106,7 +106,7 @@ fn modules_with_dots_and_digits_in_their_names_are_found() {
     assert_eq!(dotted, "Fc.Arxiv.«2607.27197»");
     let mut files = Vec::new();
     for (key, n) in [("Fc.Base", 1u8), (&digits, 2), (&dotted, 3)] {
-        let own = modname::path(&lib, key, "slean");
+        let own = modname::path(&lib, key, slean_base::part::Part::Slean);
         std::fs::create_dir_all(own.parent().unwrap()).unwrap();
         std::fs::write(&own, module_pack(key, n)).unwrap();
         assert_eq!(find(&lib, key), Some(Held::Own(own.clone())));

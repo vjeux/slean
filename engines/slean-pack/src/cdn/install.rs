@@ -6,6 +6,7 @@
 use crate::cdn::{Entry, PackageRev};
 use crate::install::Source;
 use slean_base::hash::Digest;
+use slean_base::part::Part;
 use slean_base::replace::{New, place, replace_with};
 use slean_olean::archive::WritableMap;
 use slean_olean::{file, seal};
@@ -166,7 +167,7 @@ pub enum Mode {
 }
 
 /// spec 035 FR22: the file an object is in a package's `lib/lean`.
-pub const PACK_FILE: &str = "cdn.package.slean";
+pub const PACK_FILE: &str = slean_base::part::PACKAGE_PACK;
 
 /// spec 017 FR45: the mode a fetch installs in unless its caller says otherwise: [`Mode::Pack`] when
 /// Lake builds natively (the default), else [`Mode::Hydrate`] (`SLEAN_PACK=0`: slean-lake's native
@@ -297,14 +298,14 @@ fn write_modules(
     let names = crate::adapter::module_names(pack)?;
     crate::adapter::for_each_module_file(pack, |info, bytes| {
         let name = names.get(info.module as usize);
-        let Some((name, suffix)) = name.zip(crate::adapter::part_suffix(info.level)) else {
+        let Some((name, part)) = name.zip(Part::of_level(info.level)) else {
             return Ok(());
         };
         let stem = slean_base::modname::stem(name);
         let Some(&t) = traced.get(&stem) else {
             return Ok(());
         };
-        let to = targets[t].1.join(format!("lib/lean/{stem}{suffix}"));
+        let to = part.at(targets[t].1.join("lib/lean").join(stem));
         std::fs::write(&to, bytes)
             .map_err(|e| crate::adapter::Error::Write(format!("{}: {e}", to.display())))?;
         files[t] += 1;
@@ -842,9 +843,8 @@ fn unpack_lake_files(
                     std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
                 }
                 // A module's trace names its module: its `.olean` files go beside it ([`write_modules`]).
-                if let Some(stem) = rel
-                    .strip_prefix("lib/lean/")
-                    .and_then(|r| r.strip_suffix(".trace"))
+                if let Some((stem, Part::Trace)) =
+                    rel.strip_prefix("lib/lean/").and_then(Part::split)
                 {
                     out.modules += 1;
                     if mode == Mode::Hydrate {
@@ -853,7 +853,7 @@ fn unpack_lake_files(
                 }
                 // spec 017 FR63 (DEC-10 slice 3): with the package pack, no module's C (nor its
                 // hash): a target that compiles C has its modules' C compiled.
-                if mode == Mode::Pack && (rel.ends_with(".c") || rel.ends_with(".c.hash")) {
+                if mode == Mode::Pack && is_c(rel) {
                     continue;
                 }
                 let mut bytes = Vec::with_capacity(e.size() as usize);
@@ -862,7 +862,7 @@ fn unpack_lake_files(
                 // spec 017 DEC-10: with the package pack (no `.olean` files), each module's
                 // `.ilean` goes to the pack's `Ilean` (FR62), and its trace and its artifacts'
                 // hashes to its `LakeTraces` (FR60), not files of their own.
-                if mode == Mode::Pack && rel.ends_with(".ilean") {
+                if mode == Mode::Pack && Part::Ilean.is(rel.as_ref()) {
                     tx.send(Job::Ilean {
                         key: format!("{pkg}/{rel}"),
                         bytes,
@@ -901,6 +901,11 @@ fn unpack_lake_files(
     Ok(out)
 }
 
+/// Whether the file `rel` of a build directory is a module's C, or its hash.
+fn is_c(rel: &str) -> bool {
+    Part::C.is(rel.strip_suffix(".hash").unwrap_or(rel).as_ref())
+}
+
 /// spec 035 FR23: the raw package pack `raw` holding `files`, the Lake files of its modules
 /// (each `<package>/<path in its build directory>` and its bytes, as the publisher collects them
 /// for the Lake files asset), in sections of its own, last (spec 017 DEC-10, outside its content
@@ -917,10 +922,10 @@ pub fn with_lake_files(
     let mut records = crate::lake_traces::Records::new();
     for (key, data) in files {
         let rel = key.split_once('/').map_or("", |(_, rel)| rel);
-        if rel.ends_with(".c") || rel.ends_with(".c.hash") {
+        if is_c(rel) {
             continue;
         }
-        if rel.ends_with(".ilean") {
+        if Part::Ilean.is(rel.as_ref()) {
             ileans.insert(key, data);
             continue;
         }
@@ -1022,7 +1027,10 @@ fn lake_files_from_pack(
         let Some(t) = targets.iter().position(|(n, _)| n == pkg) else {
             continue;
         };
-        if rel.starts_with("lib/lean/") && rel.ends_with(".trace") {
+        if matches!(
+            rel.strip_prefix("lib/lean/").and_then(Part::split),
+            Some((_, Part::Trace))
+        ) {
             modules += 1;
         }
         if !unbuilt(&key, &local) {
@@ -1090,7 +1098,7 @@ impl KeptRaw {
     /// The one of `entry`'s object in `cache`.
     fn of(cache: &Path, entry: &Entry, key: seal::Key) -> KeptRaw {
         KeptRaw {
-            at: cache.join(format!("{}.raw.slean", entry.digest)),
+            at: cache.join(Part::Slean.name(&format!("{}.raw", entry.digest))),
             of: Source::object(&entry.digest, &entry.content_id),
             key,
         }
@@ -1170,14 +1178,14 @@ pub fn outdated(build: &Path) -> bool {
         let mut names = observe::read_dir_names(&dir).unwrap_or_default();
         names.sort();
         for path in names.iter().map(|n| dir.join(n)) {
-            match path.extension().and_then(|x| x.to_str()) {
-                Some("slean") if observe::is_file(&path) => match is(&path) {
+            match path.to_str().and_then(Part::split) {
+                Some((_, Part::Slean)) if observe::is_file(&path) => match is(&path) {
                     // (one that holds nothing: `crate::held::hide`)
                     Is::None => {}
                     other => return other == Is::Other,
                 },
-                Some("olean") => {
-                    let trace = observe::read_to_string(path.with_extension("trace"));
+                Some((stem, Part::Olean)) => {
+                    let trace = observe::read_to_string(Part::Trace.at(stem));
                     return trace
                         .is_ok_and(|t| slean_base::made::by(&t) == slean_base::made::By::Another);
                 }

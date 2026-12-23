@@ -1,24 +1,10 @@
 //! spec 017 FR48 tier 2, FR50: the records a module pack carries beside its tables, in the layouts
 //! module packs hold: the proof-term cache (the `ProofCache` section) and Lake's hashes of the module's
-//! part files (the `PartHashes` section), and the part files' suffixes they number.
+//! part files (the `PartHashes` section).
 
 use crate::format::SectionKind;
 use crate::raw::Pack;
-
-/// The files of a module's data chain, in order (`saveModuleDataParts`: the `.olean.server` and
-/// `.olean.private` parts only for a module of the module system).
-pub const DATA_SUFFIXES: [&str; 3] = [".olean", ".olean.server", ".olean.private"];
-/// The files of a module's IR chain, in order.
-pub const IR_SUFFIXES: [&str; 2] = [".ir.sig", ".ir"];
-
-/// The part files a part hashes record numbers, in its order.
-const PART_SUFFIXES: [&str; 5] = [
-    ".olean",
-    ".olean.server",
-    ".olean.private",
-    ".ir.sig",
-    ".ir",
-];
+use slean_base::part::Part;
 
 /// Lake's hash of a file's bytes (`computeBinFileHash`, `Hash.ofByteArray`: MurmurHash64A, seed 11,
 /// mixed into `Hash.nil`, 1723).
@@ -27,15 +13,13 @@ pub fn lake_hash(bytes: &[u8]) -> u64 {
 }
 
 /// spec 017 FR50: one module's part hashes as a module pack records them: the number of parts,
-/// then each part's suffix (its index in the part files' order: `.olean`, `.olean.server`,
-/// `.olean.private`, `.ir.sig`, `.ir`) and Lake's hash of its bytes ([`lake_hash`]).
-pub fn part_hashes_record(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
-    let known: Vec<(u8, u64)> = PART_SUFFIXES
-        .iter()
-        .enumerate()
-        .filter_map(|(i, s)| {
-            let (_, b) = parts.iter().find(|(x, _)| x == s)?;
-            Some((i as u8, lake_hash(b)))
+/// then each part's level ([`Part::level`]) and Lake's hash of its bytes ([`lake_hash`]).
+pub fn part_hashes_record(parts: &[(Part, Vec<u8>)]) -> Vec<u8> {
+    let known: Vec<(u8, u64)> = (0u8..)
+        .zip(Part::LEVELS)
+        .filter_map(|(level, part)| {
+            let (_, b) = parts.iter().find(|(p, _)| *p == part)?;
+            Some((level, lake_hash(b)))
         })
         .collect();
     let mut out = vec![known.len() as u8];
@@ -46,20 +30,17 @@ pub fn part_hashes_record(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
     out
 }
 
-/// spec 017 FR50: the part hashes that a module pack records ([`part_hashes_record`]): `(suffix, hash)`
-/// per part.
-pub fn parse_part_hashes(b: &[u8]) -> Result<Vec<(&'static str, u64)>, String> {
+/// spec 017 FR50: the part hashes that a module pack records ([`part_hashes_record`]).
+pub fn parse_part_hashes(b: &[u8]) -> Result<Vec<(Part, u64)>, String> {
     let (&n, parts) = b.split_first().ok_or("no part hashes")?;
     if parts.len() != 9 * usize::from(n) {
         return Err("part hashes of another length than they say".into());
     }
     let hash = |e: &[u8]| {
-        let s = *PART_SUFFIXES
-            .get(e[0] as usize)
-            .ok_or("a part hash of no part")?;
+        let part = Part::of_level(e[0]).ok_or("a part hash of no part")?;
         let mut h = [0u8; 8];
         h.copy_from_slice(&e[1..9]);
-        Ok((s, u64::from_le_bytes(h)))
+        Ok((part, u64::from_le_bytes(h)))
     };
     parts.chunks_exact(9).map(hash).collect()
 }

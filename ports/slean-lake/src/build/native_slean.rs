@@ -10,6 +10,7 @@ use crate::config::module as md;
 use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use slean_base::part::Part;
 use slean_base::sync::OnceLock;
 use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
@@ -134,34 +135,29 @@ pub(super) fn ended_well() {
 
 /// The `.slean` path `lean -o` writes module `m` to in native mode, in place of its `.olean`.
 pub fn output_file(olean: &FilePath) -> FilePath {
-    FilePath::mk(LString::new(
-        path(olean)
-            .with_extension("slean")
-            .to_string_lossy()
-            .as_ref(),
-    ))
+    slean_lean::data::util::path::part_beside(olean, Part::Slean)
 }
 
 /// The files of a module built as `.olean` files, which a native build removes before writing the
 /// module's `.slean` (`lean` reads a module's own `.slean` only when its `.olean` does not exist).
 pub fn olean_files(olean: &FilePath) -> Vec<PathBuf> {
     let o = path(olean);
-    ["olean", "olean.server", "olean.private", "ir.sig", "ir"]
+    Part::LEVELS
         .iter()
-        .flat_map(|ext| {
-            let f = o.with_extension(ext);
-            let h = o.with_extension(format!("{ext}.hash"));
+        .flat_map(|part| {
+            let f = part.beside(&o);
+            let h = f.with_added_extension("hash");
             [f, h]
         })
         .collect()
 }
 
-/// The hashes of module `m`'s parts by suffix (`.olean`, `.olean.server`, `.olean.private`,
-/// `.ir.sig`, `.ir`), held at `held`, as Lake's `u64` hashes: from its trace file when the trace
+/// The hashes of the parts ([`Part::LEVELS`]) of module `m`, held at `held`, as Lake's `u64` hashes: from its
+/// trace file when the trace
 /// records them for the module's content id ([`recorded_part_hashes`]); else from the store's
 /// table of them (Lake's hashes of the parts' bytes, recorded when the store was written: what a
 /// rehash computes); else, for a store written before the table, hashed from the decoded parts.
-pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, PartHash>, String> {
+pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<Part, PartHash>, String> {
     let trace = path(&md::trace_file(m.clone()));
     // (The module's content id is read only for a trace that records one: spec 031 FR85 step 2.1.)
     let id = || module_id(held, name);
@@ -169,10 +165,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, P
         return Ok(p);
     }
     if let Some(t) = slean_pack::held::part_hashes(held) {
-        return Ok(t
-            .into_iter()
-            .map(|(s, h)| (s.to_string(), PartHash::new(h)))
-            .collect());
+        return Ok(t.into_iter().map(|(p, h)| (p, PartHash::new(h))).collect());
     }
     // Decoding runs on a thread of its own, outside the build's workers: a decoder using rayon's
     // pool from a worker that is one of its threads may run another build job meanwhile, one that
@@ -185,12 +178,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, P
     })??;
     Ok(files
         .iter()
-        .map(|(s, b)| {
-            (
-                s.to_string(),
-                PartHash::new(crate::build::trace::of_bytes(b)),
-            )
-        })
+        .map(|(p, b)| (*p, PartHash::new(crate::build::trace::of_bytes(b))))
         .collect())
 }
 
@@ -206,7 +194,7 @@ fn module_id(held: &Held, name: &str) -> Result<[u8; 16], String> {
 }
 
 /// The hashes of a natively held module's parts as a trace file records them (its outputs
-/// descriptor: `o`, `rs`, `r`, by suffix), when it records them for the module `id` (`s`). A trace
+/// descriptor: `o`, `rs`, `r`), when it records them for the module `id` (`s`). A trace
 /// without `s` is taken as it is only for a module a package's store holds (`own` false: a CDN
 /// install writes the store and the traces together); a module's own `.slean` is written by a
 /// build, and right after one the trace on disk is the previous build's (Lake writes the new trace
@@ -216,7 +204,7 @@ fn recorded_part_hashes(
     trace_file: &Path,
     id: impl FnOnce() -> Result<[u8; 16], String>,
     own: bool,
-) -> Result<Option<HashMap<String, PartHash>>, String> {
+) -> Result<Option<HashMap<Part, PartHash>>, String> {
     // spec 031 FR117: a module whose pack holds its records (spec 017 FR60) reads them there.
     let text = match slean_pack::lake_traces::get(trace_file) {
         Some(r) => String::from_utf8_lossy(&r.data).into_owned(),
@@ -244,7 +232,7 @@ fn recorded_part_hashes(
             let Some(s) = s.as_str() else {
                 return Ok(None);
             };
-            if s != format!("{}.slean", hex_id(&id()?)) {
+            if s != Part::Slean.name(&hex_id(&id()?)) {
                 return Ok(None);
             }
         }
@@ -260,7 +248,7 @@ fn recorded_part_hashes(
             .as_array()?
             .iter()
             .chain(others)
-            .map(|v| PartHash::of_record(v).map(|(h, ext)| (format!(".{ext}"), h)))
+            .map(|v| PartHash::of_record(v).map(|(h, part)| (part, h)))
             .collect()
     })();
     Ok(recorded)
@@ -280,7 +268,8 @@ pub fn own_file(m: &Obj) -> Option<PathBuf> {
 /// the whole module, so that each version of it has a file of its own, and by the slean build that
 /// wrote it (spec 031 FR128), whose pack another build may not read.
 pub fn cached_file(dir: &Path, module: &ModuleHash) -> PathBuf {
-    dir.join(format!("{module}.{}.slean", slean_ir::jit::aot::build_id()))
+    let stem = format!("{module}.{}", slean_ir::jit::aot::build_id());
+    Part::Slean.at(dir.join(stem))
 }
 
 /// `held`'s path as Lean's `FilePath`.
@@ -352,8 +341,8 @@ mod tests {
             .unwrap()
             .expect("recorded");
         assert_eq!(p.len(), 5);
-        assert_eq!(p[".olean.private"].lake(), 3);
-        assert_eq!(p[".ir"].lake(), 5);
+        assert_eq!(p[&Part::Private].lake(), 3);
+        assert_eq!(p[&Part::Ir].lake(), 5);
         // A trace without the content id: a CDN install's, taken for a module a store holds, not
         // for a module's own `.slean` (Lake's tests/lake/tests/rebuild: the previous build's trace).
         write(None);

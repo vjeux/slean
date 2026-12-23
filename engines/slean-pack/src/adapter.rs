@@ -20,6 +20,7 @@ use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
 use rustc_hash::FxHashMap;
+use slean_base::part::Part;
 use slean_olean::decode::{
     ConstantInfo, ConstantVal, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
 };
@@ -1272,19 +1273,6 @@ fn files_of(
     Ok(())
 }
 
-/// The suffix of a part file of `level` (spec 017 DEC-9's levels: the data parts, then the IR
-/// parts).
-pub fn part_suffix(level: u8) -> Option<&'static str> {
-    Some(match level {
-        0 => ".olean",
-        1 => ".olean.server",
-        2 => ".olean.private",
-        3 => ".ir.sig",
-        4 => ".ir",
-        _ => return None,
-    })
-}
-
 /// The keys of every module of `pack` ([`slean_base::modname::join`] of its components), in row
 /// order.
 pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
@@ -1368,7 +1356,7 @@ pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
 
 /// spec 017 FR50: Lake's hashes of a module's part files, as its own pack records them (a package's
 /// pack has none).
-pub fn part_hashes(pack: &Pack) -> Option<Vec<(&'static str, u64)>> {
+pub fn part_hashes(pack: &Pack) -> Option<Vec<(Part, u64)>> {
     let (bytes, _) = pack.section(SectionKind::PartHashes).ok()?;
     crate::records::parse_part_hashes(bytes).ok()
 }
@@ -1489,25 +1477,15 @@ fn identity(pack: &Pack, row: u32) -> String {
     }
 }
 
-/// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
-const PART_FILE_SUFFIXES: [&str; 5] = [
-    ".olean",
-    ".olean.server",
-    ".olean.private",
-    ".ir.sig",
-    ".ir",
-];
-
-/// The module's path without its part's suffix, and the part's level, of the module part file `s`
-/// (a module pack `X.slean` stands for level 0).
+/// The path of a module without an ending, and the level in a pack of the part file that `s` names (a module pack
+/// `X.slean` stands for level 0).
 fn part_stem(s: &str) -> Option<(&str, u8)> {
-    if let Some(stem) = s.strip_suffix(".slean") {
-        return Some((stem, 0));
-    }
-    PART_FILE_SUFFIXES
-        .iter()
-        .zip(0u8..)
-        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))
+    let (stem, part) = Part::split(s)?;
+    let level = match part {
+        Part::Slean => 0,
+        part => part.level()?,
+    };
+    Some((stem, level))
 }
 
 /// spec 017 FR45: the pack's file, when a pack holds the module part file at `path` and the file
@@ -1553,12 +1531,11 @@ pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64
     let mut hashes = part_hashes(&pack)?.into_iter();
     let lakes = crate::lake_traces::read_pack(&file)
         .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
-        || file.with_extension("trace").exists();
+        || Part::Trace.beside(&file).exists();
     if !lakes {
         return None;
     }
-    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
-    hashes.find_map(|(s, h)| (s == suffix).then_some((file.clone(), h)))
+    hashes.find_map(|(p, h)| (p.level() == Some(level)).then_some((file.clone(), h)))
 }
 
 /// The pack holding the module part file at `path`, the module's row there and the part's level
@@ -1572,8 +1549,7 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
 fn part_file_held_at(
     path: &std::path::Path,
 ) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
-    let file = path.extension().is_some_and(|x| x != "slean");
-    file.then(|| part_held_at(path))?
+    (!Part::Slean.is(path)).then(|| part_held_at(path))?
 }
 
 /// [`part_holder`], the pack's file first.
@@ -1581,8 +1557,7 @@ fn part_held_at(
     path: &std::path::Path,
 ) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
     let (stem, level) = part_stem(path.to_str()?)?;
-    let olean = std::path::PathBuf::from(format!("{stem}.olean"));
-    match crate::held::own_of(&olean) {
+    match crate::held::own_of(&Part::Olean.at(stem)) {
         crate::held::Own::Pack(own) => {
             let pack = crate::install::open(&own).ok();
             let pack = pack.filter(|p| p.profile == Profile::Module as u8)?;
@@ -1632,7 +1607,7 @@ fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<P
     let mut files: Vec<std::path::PathBuf> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .filter(|p| Part::Slean.is(p))
         .collect();
     files.sort();
     let package = |p: std::path::PathBuf| {

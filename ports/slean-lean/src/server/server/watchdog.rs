@@ -19,6 +19,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::sync::mutex::Mutex;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_base::part::Part;
 use slean_rt::containers::tree_map::TreeMapExt;
 use std::cmp::Ordering;
 
@@ -2728,14 +2729,12 @@ pub fn handle_did_change_watched_files(
     let ilean_changes: Vec<_> = changes
         .iter()
         .filter_map(|(c, path)| {
-            if ext_is(path, "ilean") {
-                return Some((c.clone(), path.clone()));
-            }
-            if !ext_is(path, "slean") {
-                return None;
-            }
             use lean_types::init::system::file_path::FilePathApi as _;
-            let ilean = std::path::Path::new(path.to_string().as_str()).with_extension("ilean");
+            let ilean = match Part::split(path.to_string().as_str())? {
+                (_, Part::Ilean) => return Some((c.clone(), path.clone())),
+                (stem, Part::Slean) => Part::Ilean.at(stem),
+                _ => return None,
+            };
             let deleted = c.r#type() == FileChangeType::Deleted;
             (deleted || slean_pack::ilean::held(&ilean)).then(|| {
                 (
@@ -2864,7 +2863,7 @@ pub fn start_loading_references(
             let mut paths: Vec<lean_types::init::system::file_path::FilePath> =
                 crate::data::util::path::find_all_with_ext(
                     &olean_search_path,
-                    LString::new("ilean"),
+                    LString::new(Part::Ilean.ext()),
                 )?
                 .iter()
                 .cloned()
@@ -3435,9 +3434,9 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
         let watchers =
             DidChangeWatchedFilesRegistrationOptions::mk(lean_obj::LArray::from_vec(vec![
                 FileSystemWatcher::mk(LString::new("**/*.lean"), LOption::none()),
-                FileSystemWatcher::mk(LString::new("**/*.ilean"), LOption::none()),
+                FileSystemWatcher::mk(LString::new(&Part::Ilean.name("**/*")), LOption::none()),
                 // spec 031 FR118: a native build's modules keep their `.ilean` in their `.slean`.
-                FileSystemWatcher::mk(LString::new("**/*.slean"), LOption::none()),
+                FileSystemWatcher::mk(LString::new(&Part::Slean.name("**/*")), LOption::none()),
             ]));
         let options = to_json_at(
             crate::lean_globals::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),

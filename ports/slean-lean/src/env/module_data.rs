@@ -3,6 +3,7 @@
 //! `OLeanLevel.adjustFileName`. The `unsafe` blocks (`CompactedRegion.save`/`read`) stay the
 //! compiled helpers Lean's compiler splits them into.
 
+use crate::data::util::path::part_beside;
 use crate::data::vocab::declaration::to_constant_val;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -20,6 +21,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_base::part::Part;
 
 type Entries = LArray<Prod<Name, LArray<Obj>>>;
 type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
@@ -229,9 +231,9 @@ pub fn mk_ir_data(env: LeanEnvironment) -> ModuleData {
 #[lean_obj::lean_export("Lean.writeModule", io, boxed, types(ret = "()"))]
 pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Result<Obj, IoError> {
     let path = fname.to_string().as_str().to_owned();
-    if let Some(stem) = path.strip_suffix(".slean") {
+    if let Some((stem, Part::Slean)) = Part::split(&path) {
         if slean_base::olean_only() {
-            let olean = FilePath::mk(lean_obj::LString::new(&format!("{stem}.olean")));
+            let olean = FilePath::mk(lean_obj::LString::new(&Part::Olean.name(stem)));
             return write_module_parts(env, olean, write_ir);
         }
         return write_module_slean(env, std::path::Path::new(&path), write_ir);
@@ -242,7 +244,7 @@ pub fn write_module(env: LeanEnvironment, fname: FilePath, write_ir: bool) -> Re
 /// Whether `lean -o file` writes one `.slean` file, which holds the run's other outputs too: its
 /// `.ilean` (spec 017 FR62) and its C (FR69).
 pub(crate) fn writes_slean(file: &FilePath) -> bool {
-    file.to_string().as_str().ends_with(".slean") && !slean_base::olean_only()
+    Part::Slean.is(file.to_string().as_str().as_ref()) && !slean_base::olean_only()
 }
 
 /// spec 017 FR44, FR50: the parts `writeModule` saves (`.olean`, `.olean.server`, `.olean.private`,
@@ -260,22 +262,21 @@ fn write_module_slean(
     let main = name_string(&main_name);
     // The path the parts would have as `.olean` files (their package and search-path entry come
     // from it).
-    let olean = target.with_extension("olean");
+    let olean = Part::Olean.beside(target).to_string_lossy().into_owned();
     let (saved, captured) = slean_olean_abi::externs::capture_saves(|| {
-        write_module_parts(
-            env,
-            FilePath::mk(lean_obj::LString::new(&olean.to_string_lossy())),
-            write_ir,
-        )
+        write_module_parts(env, FilePath::mk(lean_obj::LString::new(&olean)), write_ir)
     });
     saved?;
     let at = |e: &dyn std::fmt::Display| user_error(&format!("{}: {e}", target.display()));
-    let stem = olean.with_extension("").to_string_lossy().into_owned();
-    let parts: Vec<(String, Vec<u8>)> = captured
+    let (stem, _) = Part::split(&olean).ok_or_else(|| at(&"no module's file"))?;
+    let parts: Vec<(Part, Vec<u8>)> = captured
         .into_iter()
-        .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
+        .filter_map(|(p, b)| {
+            let (of, part) = Part::split(&p)?;
+            (of == stem).then_some((part, b))
+        })
         .collect();
-    let bytes = pack_bytes(&main_name, &main, &stem, &parts, &at)?;
+    let bytes = pack_bytes(&main_name, &main, stem, &parts, &at)?;
     slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
@@ -285,25 +286,24 @@ fn pack_bytes(
     main_name: &Name,
     main: &str,
     stem: &str,
-    parts: &[(String, Vec<u8>)],
+    parts: &[(Part, Vec<u8>)],
     at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
 ) -> Result<Vec<u8>, IoError> {
     // spec 017 DEC-9: the parts as one module pack (slean-pack's stock adapter), under the name's
     // key, as readers look modules up (`native_slean::dotted`: `Foo.«3d»` is `Foo.3d`,
     // `Fc.Arxiv.«2607.27197»` stays so).
     let name = crate::env::native_slean::dotted(main_name).unwrap_or_else(|| main.to_owned());
-    let image = |suffixes: &[&str]| -> Result<Option<slean_olean::image::Image>, IoError> {
-        let of = |s: &&str| parts.iter().find(|(x, _)| x == s);
-        let files: Vec<_> = suffixes.iter().filter_map(of).collect();
-        let files = files.iter().map(|(s, b)| (format!("{stem}{s}"), b));
+    let image = |chain: &[Part]| -> Result<Option<slean_olean::image::Image>, IoError> {
+        let of = |part: &Part| parts.iter().find(|(p, _)| p == part);
+        let files: Vec<_> = chain.iter().filter_map(of).collect();
+        let files = files.iter().map(|(part, b)| (part.name(stem), b));
         (files.len() > 0)
             .then(|| image_of(files))
             .transpose()
             .map_err(|e| at(&e))
     };
-    let img = image(&slean_pack::records::DATA_SUFFIXES)?
-        .ok_or_else(|| at(&"no .olean part was saved"))?;
-    let ir = image(&slean_pack::records::IR_SUFFIXES)?;
+    let img = image(&Part::DATA)?.ok_or_else(|| at(&"no .olean part was saved"))?;
+    let ir = image(&Part::CODE)?;
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
     let proofs = crate::env::native_slean::take_proof_entries();
     // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
@@ -407,14 +407,8 @@ fn write_module_parts(
                     .get()
                     .clone();
             let ir_parts = LArray::from_vec(vec![
-                Prod::new(
-                    crate::data::util::path::file_path_with_extension(&fname, "ir.sig"),
-                    default,
-                ),
-                Prod::new(
-                    crate::data::util::path::file_path_with_extension(&fname, "ir"),
-                    ir_data,
-                ),
+                Prod::new(part_beside(&fname, Part::IrSig), default),
+                Prod::new(part_beside(&fname, Part::Ir), ir_data),
             ]);
             save_module_data_parts_own(&Name::str(main, lean_obj::LString::new("ir")), &ir_parts)?;
         }
@@ -507,7 +501,7 @@ pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRe
 pub fn read_written(fname: &FilePath) -> Result<ModuleData, IoError> {
     let path = fname.to_string();
     let path = std::path::Path::new(path.as_str());
-    if path.extension().is_none_or(|x| x != "slean") {
+    if !Part::Slean.is(path) {
         return region::read(fname, &LArray::new()).map(|p| p.fst().clone());
     }
     let parts = crate::env::pack_read::read_parts(path, false, 1)?;
@@ -1106,7 +1100,7 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     {
         return parts;
     }
-    let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
+    let ir_sig_file = part_beside(&m_file, Part::IrSig);
     // (from its directory's names, once an import: spec 044 FR22; `pathExists` was a `statx` per
     // module and import)
     let sig_on_disk = on_disk(&ir_sig_file);
@@ -1121,7 +1115,7 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     if !sig_on_disk {
         return Ok(LArray::new());
     }
-    let ir_file = crate::data::util::path::file_path_with_extension(&m_file, "ir");
+    let ir_file = part_beside(&m_file, Part::Ir);
     read_ir_files(&LArray::from_vec(vec![ir_sig_file, ir_file]))
 }
 pub(crate) fn user_error(msg: &str) -> IoError {
@@ -1430,7 +1424,7 @@ impl Core<'_> {
             };
             let file = part.snd().file_path().to_string();
             let pack = std::path::Path::new(file.as_str());
-            if pack.extension().is_none_or(|x| x != "slean") || self.find_arts(m).is_some() {
+            if !Part::Slean.is(pack) || self.find_arts(m).is_some() {
                 continue;
             }
             let olean = crate::data::util::path::find_olean_own(m.clone())?;
@@ -1578,9 +1572,9 @@ impl Core<'_> {
                         olean.push(f);
                     }
                 }
-                let ir: Vec<FilePath> = ["ir.sig", "ir"]
-                    .iter()
-                    .map(|x| crate::data::util::path::file_path_with_extension(&m_file, x))
+                let ir: Vec<FilePath> = Part::CODE
+                    .into_iter()
+                    .map(|part| part_beside(&m_file, part))
                     .take_while(exists)
                     .collect();
                 vec![

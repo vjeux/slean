@@ -9,6 +9,7 @@
 //! compiler and the IR it was compiled from.
 
 use crate::code::{FxMap, FxSet};
+use slean_base::part::Part;
 use slean_base::toolchain::Toolchain;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -464,15 +465,15 @@ fn file_identity(file: &Path) -> Result<String, String> {
 /// the IR of every module `roots` import, directly or not. Without it, a shim compiled from one
 /// version of a module served the next.
 fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String> {
-    let of = |m: &Name, ext: &str| {
+    let of = |m: &Name, part: Part| {
         let files = search_path
             .iter()
-            .map(|d| crate::load::module_file(d, m, ext));
+            .map(|d| crate::load::module_file(d, m, part));
         files.map(|p| file_identity(&p)).find(Result::is_ok)
     };
     let ir = |m: &Name| {
-        of(m, "ir")
-            .or_else(|| of(m, "olean"))
+        of(m, Part::Ir)
+            .or_else(|| of(m, Part::Olean))
             .unwrap_or_else(|| Err(format!("{m}: no IR on {search_path:?}")))
     };
     let mut hashes = roots.iter().map(&ir).collect::<Result<Vec<_>, _>>()?;
@@ -480,7 +481,7 @@ fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String
         let env = FileEnv::open_modules(roots, search_path)?;
         for (m, _, _) in env.module_headers() {
             // (its signatures are a file of their own, read too)
-            let sig = of(m, "ir.sig").transpose()?.unwrap_or_default();
+            let sig = of(m, Part::IrSig).transpose()?.unwrap_or_default();
             hashes.push(format!("{m} {} {sig}", ir(m)?));
         }
     }
