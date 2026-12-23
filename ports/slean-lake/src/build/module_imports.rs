@@ -2930,7 +2930,7 @@ fn cache_native_artifacts_in(
     let module =
         ModuleHash::of_outputs(&descrs_json(&arts)).expect("a module's outputs name all its parts");
     let cached = crate::build::native_slean::cached_file(&dir, &module);
-    if !crate::plan::obs::is_file(&cached) {
+    if !is_whole(&cached) {
         crate::plan::obs::mutate("write", &cached);
         slean_base::replace::replace_with(&cached, |part| std::fs::copy(&own, part).map(|_| ()))
             .map_err(|e| {
@@ -2939,6 +2939,12 @@ fn cache_native_artifacts_in(
             })?;
     }
     Ok(arts)
+}
+
+/// spec 017 FR77: whether the cached module's pack `file` is there, all of it: a part, which a slean of before left there when
+/// it was stopped, or a disk that lost its power, isn't the module.
+fn is_whole(file: &std::path::Path) -> bool {
+    crate::plan::obs::is_file(file) && slean_pack::install::open(file).is_ok()
 }
 
 /// The artifact directory of the Lake cache `cache`.
@@ -3030,7 +3036,7 @@ fn restore_native_in(
     };
     let Some(cached) = ModuleHash::of_outputs(&out)
         .map(|module| crate::build::native_slean::cached_file(&dir, &module))
-        .filter(|f| crate::plan::obs::is_file(f))
+        .filter(|f| is_whole(f))
     else {
         return Ok(None);
     };
