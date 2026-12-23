@@ -1153,6 +1153,12 @@ impl<'a> Stream<'a> {
         }
     }
 
+    /// Whether a read met its end (`feof`; the next read forgets it).
+    fn is_eof(self) -> bool {
+        // SAFETY: IO2: the handle's open stream.
+        unsafe { libc::feof(self.0) != 0 }
+    }
+
     /// Whether it is a terminal.
     fn is_tty(self) -> bool {
         // SAFETY: a query on the open stream's descriptor.
@@ -1351,6 +1357,13 @@ pub fn lean_io_prim_handle_is_tty(h: Borrowed<'_>) -> u8 {
         seen.known();
     }
     stream.is_tty() as u8
+}
+
+/// Up to Lean v4.35 (io.cpp): no declaration of Lean's library names it, but a program's `@[extern]` can.
+#[abi(frame)]
+pub fn lean_io_prim_handle_is_eof(h: Borrowed<'_>) -> u8 {
+    Stream::of(h).covers(crate::observe::outside());
+    Stream::of(h).is_eof() as u8
 }
 
 #[abi(frame)]

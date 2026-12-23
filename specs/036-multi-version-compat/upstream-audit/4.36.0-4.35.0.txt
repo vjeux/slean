@@ -90,7 +90,7 @@ engine-gated src/runtime/debug.h  # row 68
 engine-gated src/runtime/init_module.cpp  # lazy cadical class registration (row 69)
 engine-gated src/runtime/interrupt.cpp  # dead helpers removed (row 70)
 engine-gated src/runtime/interrupt.h  # row 71
-differences-md src/runtime/io.cpp  # keeps null-fname crash fix (DIFFERENCES.md, row 72); lean_io_prim_handle_is_eof unbound (row 73)
+differences-md src/runtime/io.cpp  # keeps null-fname crash fix (DIFFERENCES.md, row 72); lean_io_prim_handle_is_eof as in v4.35.0 (row 73)
 engine-gated src/runtime/io.h  # helper refactor (row 75)
 engine-gated src/runtime/libuv.cpp  # internal loop-start refactor (row 76)
 engine-gated src/runtime/memory.cpp  # dead helpers removed (row 77)

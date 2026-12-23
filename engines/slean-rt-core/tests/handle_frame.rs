@@ -80,11 +80,15 @@ fn handles_read_write_lock_and_truncate() {
         assert_eq!(lean_string_bytes(l1), b"first line\n");
         let l2 = value(lean_io_prim_handle_get_line(h));
         assert_eq!(lean_string_bytes(l2), b"second\n");
+        assert_eq!(lean_io_prim_handle_is_eof(h), 0);
         let rest = value(lean_io_prim_handle_read(h, 100));
         assert_eq!(lean_sarray_size(rest), 5);
+        // (`std::feof`, as io.cpp has it: set by the read that met the end, until the next one)
+        assert_eq!(lean_io_prim_handle_is_eof(h), 1);
         for _ in 0..2 {
             let end = value(lean_io_prim_handle_read(h, 100));
             assert_eq!(lean_sarray_size(end), 0, "the end of the file");
+            assert_eq!(lean_io_prim_handle_is_eof(h), 0);
             lean_dec(end);
         }
         assert!(ok(lean_io_prim_handle_rewind(h)));
