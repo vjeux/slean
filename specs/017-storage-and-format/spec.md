@@ -102,7 +102,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR3 | slean-rt::containers_stock `tree_maps_are_built_as_lean_builds_them`, `red_black_maps_are_built_as_lean_builds_them`, `hash_maps_are_built_as_lean_builds_them`, `persistent_hash_maps_are_built_as_lean_builds_them`, `staged_maps_are_built_as_lean_builds_them`, `persistent_arrays_are_built_as_lean_builds_them` (stock Lean runs the same operations: 70,333 structures and lookups compared; a wrong value in one insertion is noticed) | integration |
 | FR4 | `oracle slean-tests` (tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean, postprocess_traces_builtins.lean and postprocess_traces_command.lean) | integration |
 | FR5 | `oracle slean-tests` (tests/lean/env/import_phases.lean) | integration |
-| FR6 | `empty_hash_map_has_16_buckets` | unit |
+| FR6 | `a_maps_buckets_are_leans` (slean-base) | unit |
 | FR7 | `oracle slean-tests` (tests/lean/env/extension_autoparams.lean: every extension registration written without its name) | integration |
 | FR8 | `constant_maps_never_read_persistent_constants`; `constant_maps_count_the_constants_of_counted_module_data` | integration |
 | FR9 | `xtask slean` (the new toolchain's leanchecker checks Init.Data.Nat.Basic and exits 0) | integration |

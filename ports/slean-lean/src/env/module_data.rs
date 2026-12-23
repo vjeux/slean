@@ -2406,9 +2406,9 @@ fn extended_const_maps(
     let mut const2mod = private.const2_mod_idx().clone();
     // Each map as the cold import builds it, entry for entry and bucket for bucket (a fold over
     // one, `exact?`'s, visits its entries in that order): `base`'s has as many buckets as the cold
-    // import gives a map of all the constants (`(n * 4 / 3).next_power_of_two()`), so that no
-    // insert resizes it, and an insert puts its entry first in its bucket, as the cold map holds
-    // each module's entries before the earlier modules'.
+    // import gives a map of all the constants, so that no insert resizes it, and an insert puts its
+    // entry first in its bucket, as the cold map holds each module's entries before the earlier
+    // modules'.
     let count = |ds: &mut dyn Iterator<Item = &ModuleData>| -> usize {
         ds.map(|d| d.const_names().len()).sum()
     };
@@ -2419,9 +2419,10 @@ fn extended_const_maps(
         .map(|d| d.extra_const_names().len())
         .sum();
     let num_public = count(&mut parts.public_data.iter());
-    let buckets = |n: usize| (n * 4 / 3).next_power_of_two();
-    let same =
-        |m: &Obj, n: usize| slean_rt::containers::hash_map::raw::num_buckets(m) == buckets(n);
+    let same = |m: &Obj, n: usize| {
+        let has = slean_rt::containers::hash_map::raw::num_buckets(m);
+        slean_base::buckets::Buckets::for_capacity(n).is_some_and(|b| b.count() == has)
+    };
     if !same(private_map.as_obj(), num_private)
         || !same(const2mod.as_obj(), num_private + num_extra)
         || (is_module && !same(public_map.as_obj(), num_public))

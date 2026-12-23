@@ -1,8 +1,7 @@
-//! Std/Data/DHashMap/Internal/AssocList/Basic.lean (Lean 4, Apache 2.0): a bucket's `foldlM`,
-//! `get?`, `getD` and `contains` (spec 002 FR29), over the bucket helpers of `Std.HashMap`'s port.
+//! Std/Data/DHashMap/Internal/AssocList/Basic.lean (Lean 4, Apache 2.0): a bucket's functions as
+//! compiled code calls them (spec 002 FR29), over slean-rt's ([`raw::list`]).
 
 use crate::core_data::init::prelude::{monad_bind, monad_pure};
-use crate::core_data::lean_std::data::hash_map::basic::{al_contains, al_find};
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::{BEq, Monad};
@@ -10,6 +9,8 @@ use lean_types::lean_std::data::d_hash_map::internal::assoc_list::basic::{
     AssocList, AssocListView,
 };
 use lean_types::prelude::*;
+use slean_rt::containers::hash_map::raw;
+use slean_rt::containers::key::eq_by;
 
 type Al = AssocList<Obj, Obj>;
 
@@ -42,35 +43,35 @@ pub fn assoc_list_foldl_m(inst: Monad<Obj>, f: Obj, init: Obj, l: Al) -> Obj {
     foldl_m_from(inst.into_obj(), f, init, l)
 }
 
+/// The value of the first entry of `l` whose key equals `a`.
+fn value_of(beq: &BEq<Obj>, a: &Obj, l: &Al) -> Option<Obj> {
+    let found = raw::list::find_entry(|k, a| eq_by(beq.as_obj(), k, a), l.as_obj(), a);
+    found.map(|(_, v)| v.clone())
+}
+
 /// `Std.DHashMap.Internal.AssocList.get? a l`: the value of the first entry whose key equals `a`.
 #[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.get?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn assoc_list_get_q(beq: BEq<Obj>, a: Obj, l: Al) -> lean_types::Option<Obj> {
-    match al_find(&beq, &a, &l) {
-        Some((_, v)) => lean_types::Option::some(v),
-        None => lean_types::Option::none(),
-    }
+    lean_types::Option::from_option(value_of(&beq, &a, &l))
 }
 
 /// `Std.DHashMap.Internal.AssocList.getD a fallback l`: the value of the first entry whose key
 /// equals `a`, else `fallback`.
 #[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.getD", erased = [0, 1], boxed, red_arg(x2, x3, x4 borrowed, x5), red_arg_boxed)]
 pub fn assoc_list_get_d(beq: BEq<Obj>, a: Obj, fallback: &Obj, l: Al) -> Obj {
-    match al_find(&beq, &a, &l) {
-        Some((_, v)) => v,
-        None => fallback.clone(),
-    }
+    value_of(&beq, &a, &l).unwrap_or_else(|| fallback.clone())
 }
 
 /// `Std.DHashMap.Internal.AssocList.contains a l`.
 #[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.contains", erased = [0, 1], boxed, red_arg(x2, x3, x4), red_arg_boxed)]
 pub fn assoc_list_contains(beq: BEq<Obj>, a: Obj, l: Al) -> bool {
-    al_contains(&beq, &a, &l)
+    value_of(&beq, &a, &l).is_some()
 }
 
 /// `AssocList.length l`.
 #[lean_obj::lean_export("Std.DHashMap.Internal.AssocList.length", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn assoc_list_length(l: &AssocList<Obj, Obj>) -> lean_obj::Nat {
-    crate::core_data::lean_std::data::hash_map::basic::assoc_list_length(l)
+    lean_obj::Nat::small(raw::list::length(l.as_obj()))
 }
 
 /// `AssocList.filter.go f acc l` (private): `l`'s entries `f` keeps, consed onto `acc`.
@@ -80,5 +81,9 @@ pub fn assoc_list_filter_go(
     acc: AssocList<Obj, Obj>,
     l: AssocList<Obj, Obj>,
 ) -> AssocList<Obj, Obj> {
-    crate::core_data::lean_std::data::hash_map::basic::assoc_list_filter_go(f, acc, l)
+    let f = Closure::from_obj(f);
+    let kept = raw::list::filter_go(acc.into_obj(), l.into_obj(), |k, v| {
+        f.apply2(k.clone(), v.clone()).unbox() == Some(1)
+    });
+    AssocList::from_obj(kept)
 }

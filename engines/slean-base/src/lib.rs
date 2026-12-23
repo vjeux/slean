@@ -9,6 +9,8 @@
 //!   per-user secret kept apart from the caches, in [`config_root`]`/key`.
 #![forbid(unsafe_code)]
 
+/// spec 002 FR40: where Lean's `Std.HashMap` keeps an entry.
+pub mod buckets;
 /// spec 002 FR29: which characters are letters of a name.
 pub mod chars;
 pub mod concurrency;

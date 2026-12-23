@@ -29,6 +29,7 @@ use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::CompilerM;
+use slean_base::buckets::Buckets;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::key::Key as _;
 use std::cell::RefCell;
@@ -56,14 +57,6 @@ pub struct MirrorMap {
     free: Vec<u32>,
 }
 
-/// `mkIdx sz hash`: `scrambleHash hash`, then its low bits (lean-containers' `mk_idx`).
-#[inline]
-fn mk_idx(hash: u64, buckets: usize) -> usize {
-    let h = hash ^ (hash >> 32);
-    let h = h ^ (h >> 16);
-    (h as usize) & buckets.wrapping_sub(1)
-}
-
 #[cold]
 #[inline(never)]
 fn not_a_map(m: &Obj) -> ! {
@@ -74,12 +67,9 @@ impl MirrorMap {
     /// `{}` (`Std.HashMap.emptyWithCapacity`): no cell, the default capacity's buckets (spec 023 FR75:
     /// an assignment of the dead-branch pass).
     pub fn empty() -> Self {
-        let n = slean_rt::containers::hash_map::bucket_count(
-            slean_rt::containers::hash_map::DEFAULT_CAPACITY,
-        );
         MirrorMap {
             size: 0,
-            heads: vec![EMPTY; n],
+            heads: vec![EMPTY; Buckets::DEFAULT.count()],
             cells: Vec::new(),
             free: Vec::new(),
         }
@@ -137,10 +127,7 @@ impl MirrorMap {
     /// The Lean map: `{ size, buckets }`, each bucket's cells consed from its tail. An untouched
     /// `{}` is the shared `{}`.
     pub fn to_lean(&self) -> Obj {
-        let default = slean_rt::containers::hash_map::bucket_count(
-            slean_rt::containers::hash_map::DEFAULT_CAPACITY,
-        );
-        if self.size == 0 && self.heads.len() == default {
+        if self.size == 0 && self.buckets() == Buckets::DEFAULT {
             return HashMap::<FVarId, Obj>::empty().into_obj();
         }
         let mut chain = Vec::new();
@@ -174,11 +161,16 @@ impl MirrorMap {
         .finish()
     }
 
+    #[inline]
+    fn buckets(&self) -> Buckets {
+        Buckets::of(self.heads.len())
+    }
+
     /// `m.get? k`.
     #[inline]
     pub fn get(&self, k: &FVarId) -> Option<&Obj> {
         let hash = k.key_hash();
-        let mut i = self.heads[mk_idx(hash, self.heads.len())];
+        let mut i = self.heads[self.buckets().index(hash)];
         while i != EMPTY {
             let c = &self.cells[i as usize];
             if c.hash == hash && c.key.key_eq(k) {
@@ -194,7 +186,7 @@ impl MirrorMap {
     #[inline]
     pub fn get_mut(&mut self, k: &FVarId) -> Option<&mut Obj> {
         let hash = k.key_hash();
-        let mut i = self.heads[mk_idx(hash, self.heads.len())];
+        let mut i = self.heads[self.buckets().index(hash)];
         while i != EMPTY {
             let c = &self.cells[i as usize];
             if c.hash == hash && c.key.key_eq(k) {
@@ -211,8 +203,7 @@ impl MirrorMap {
     #[inline]
     pub fn insert(&mut self, key: FVarId, val: Obj) {
         let hash = key.key_hash();
-        let n = self.heads.len();
-        let b = mk_idx(hash, n);
+        let b = self.buckets().index(hash);
         let mut i = self.heads[b];
         while i != EMPTY {
             let c = &mut self.cells[i as usize];
@@ -240,7 +231,7 @@ impl MirrorMap {
         };
         self.heads[b] = slot;
         self.size += 1;
-        if self.size * 4 / 3 > n {
+        if !self.buckets().hold(self.size) {
             self.expand();
         }
     }
@@ -248,13 +239,13 @@ impl MirrorMap {
     /// `expand`: twice the buckets, each cell moved to the head of its new bucket, the old buckets
     /// in order and each from its head (`reinsertAux`). Relinks indices in place with no cell move.
     fn expand(&mut self) {
-        let n2 = self.heads.len() * 2;
-        let old = std::mem::replace(&mut self.heads, vec![EMPTY; n2]);
+        let buckets = self.buckets().doubled();
+        let old = std::mem::replace(&mut self.heads, vec![EMPTY; buckets.count()]);
         for mut idx in old {
             while idx != EMPTY {
                 let c = &mut self.cells[idx as usize];
                 let next = c.next;
-                let j = mk_idx(c.hash, n2);
+                let j = buckets.index(c.hash);
                 c.next = self.heads[j];
                 self.heads[j] = idx;
                 idx = next;
@@ -265,7 +256,7 @@ impl MirrorMap {
     /// `m.erase k`.
     pub fn erase(&mut self, k: &FVarId) {
         let hash = k.key_hash();
-        let b = mk_idx(hash, self.heads.len());
+        let b = self.buckets().index(hash);
         let mut prev = EMPTY;
         let mut i = self.heads[b];
         while i != EMPTY {
