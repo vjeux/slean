@@ -3496,14 +3496,13 @@ pub fn run_init(interp: &Interp, decl: FnId, init_decl: FnId) -> Obj {
                         abi::lean_mark_persistent(o);
                         set_variable(n.addr, code.ret, o);
                     }
-                    // (the map forgets it when the session ends, [`forget_session`])
+                    // (the map forgets it when the session ends, [`forget_session`]. The first value stays, as in stock
+                    // Lean's `g_init_globals->insert`: `runInit` is anybody's to call)
                     None => {
                         abi::lean_inc(o);
                         give_to_session(o);
-                        init_globals()
-                            .write()
-                            .unwrap()
-                            .insert((session, decl), o as usize);
+                        let mut values = init_globals().write().unwrap();
+                        values.entry((session, decl)).or_insert(o as usize);
                     }
                 }
                 abi::lean_dec_ref(r);
