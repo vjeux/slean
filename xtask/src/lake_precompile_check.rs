@@ -257,6 +257,41 @@ fn initializers_in_memory(
     Ok(messages(&again.out, dir))
 }
 
+/// spec 015 FR77: a precompiled module (`M`) with `initialize` declarations that imports one of Lake's, of which slean's
+/// program has no initializer since it initializes nothing; a module of its library's own between (`M.Between`); and what a
+/// file that imports it sees, and one of the module system.
+const BESIDE_LAKE: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"b\"\ndefaultTargets = [\"U\", \"W\"]\n\n[[lean_lib]]\nname = \"M\"\nprecompileModules = true\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_lib]]\nname = \"W\"\n",
+    ),
+    ("M/Between.lean", "module\npublic meta import Lake.Toml\n"),
+    (
+        "M.lean",
+        "module\npublic meta import M.Between\npublic meta import Lean.Util.Trace\npublic initialize m : IO.Ref Nat ← IO.mkRef 1\ninitialize m.modify (· + 1)\nmeta initialize Lean.registerTraceClass `Elab.once\npublic meta initialize mm : IO.Ref Nat ← IO.mkRef 2\nmeta initialize mm.modify (· * 10)\n",
+    ),
+    (
+        "U.lean",
+        "import M\nset_option trace.Elab.once true\n#eval return (← m.get, ← mm.get)\n",
+    ),
+    (
+        "W.lean",
+        "module\npublic meta import M\nset_option trace.Elab.once true\n#eval return (← m.get, ← mm.get)\n",
+    ),
+];
+
+/// What the importers in [`BESIDE_LAKE`]'s package see.
+fn initializers_beside_lake(
+    dir: &Path,
+    lake: &Path,
+    env: &[(&str, &Path)],
+) -> Result<Vec<String>, String> {
+    build_package(dir, BESIDE_LAKE, ".", lake, env)?;
+    // (the messages, replayed)
+    let again = run_in(dir, lake, &["build"], env)?;
+    Ok(messages(&again.out, dir))
+}
+
 /// What [`INIT_ORDER`]'s package, built by `lake` in `dir`, computes: in the importer, in its two
 /// programs, and in a `lean` that loads the library's shared library (`dynlib`) either way.
 fn initializers(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<String>, String> {
@@ -733,6 +768,11 @@ pub fn run(args: &Args) -> Result<(), String> {
     let packages: &[(&str, &str, Values)] = &[
         ("initializers' order", "initorder", initializers),
         ("the same, in memory", IN_MEMORY, initializers_in_memory),
+        (
+            "Lake's, imported",
+            "initorder-lake",
+            initializers_beside_lake,
+        ),
         ("Lean through another", "through", through),
         ("one of two plugins", "plugins", two_plugins),
         ("Lean by its symbols", "by-symbol", by_symbol),

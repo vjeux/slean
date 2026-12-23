@@ -1132,6 +1132,12 @@ const TOOLCHAIN_LIBRARIES: [&str; 9] = [
     "Leanc",
 ];
 
+/// Whether `module` is one of the toolchain's libraries', by its name.
+fn of_the_toolchain(module: &Name) -> bool {
+    let root = crate::data::util::path::get_root(module);
+    TOOLCHAIN_LIBRARIES.contains(&dotted(&root).as_str())
+}
+
 /// Notes the module `key` (`A.B`), whose initializers ran, among [`INITIALIZED`] unless it is one of
 /// the toolchain's libraries'.
 pub fn note_initialized(key: String) {
@@ -1344,6 +1350,10 @@ pub fn run_init_attrs(
                 &no_native,
             )?
         };
+        // spec 015 FR77: stock Lean's program has native code for every module of Lean's own library. slean's has an
+        // initializer only for one that has something to initialize, and a precompiled module that imports another one has
+        // native code all the same.
+        let none = none && !of_the_toolchain(m.to_import().module());
         no_native = no_native.push(lean_types::Boxed::new(none));
     }
     Ok(())
