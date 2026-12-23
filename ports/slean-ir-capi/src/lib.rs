@@ -1339,6 +1339,10 @@ impl<O: Objects> Env for LeanEnv<O> {
         self.find(f, true)
     }
 
+    fn names_again(&self) -> bool {
+        slean_lean::compiler_ir::compiler::ir::compiler_m::names_a_function_again()
+    }
+
     fn waits_for(&self, f: FnId) -> bool {
         !self.is_checked() && matches!(self.found(f, false), Found::Local)
     }

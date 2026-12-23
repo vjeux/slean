@@ -292,6 +292,13 @@ pub trait Env {
         false
     }
 
+    /// spec 015 FR75: whether the file declared a function again under a name that it had, in this environment or
+    /// another of its own. The environments then give one caller, whose declaration they share, two functions
+    /// under one name.
+    fn names_again(&self) -> bool {
+        false
+    }
+
     /// Why it gives no function `f`, where that is more than that none has the name.
     fn why_missing(&self, _f: FnId) -> Option<String> {
         None
@@ -1901,6 +1908,8 @@ pub struct Interp {
     /// Whether the import its environment extends is kept for the session
     /// ([`Interp::jit_native`]).
     kept_imports: Cell<bool>,
+    /// [`Interp::runs_natively`]'s answer for the file's functions, once asked.
+    files_natively: Cell<Option<bool>>,
     /// Whether it waits for what the file declares ([`Env::waits_for`]): as stock Lean's does on the environment that
     /// its thread runs in, and not on one that was searched for, nor for compiled code's call back.
     waits: Cell<bool>,
@@ -2337,8 +2346,24 @@ impl Interp {
             session: abi::session_id(),
             stub_env: Cell::new((0, 0)),
             kept_imports: Cell::new(false),
+            files_natively: Cell::new(None),
             waits: Cell::new(true),
         }
+    }
+
+    /// spec 015 FR75: whether `code` may run as code compiled just in time, which has the functions that the
+    /// environment that compiled it means by the names in its body. A function of the file does until the file
+    /// declares one again under a name that it had: from then on this environment can mean another function
+    /// there, and the interpreter asks it. (Asked once the environment gave a function of the file, so that
+    /// whatever the file declares before it is there: whoever finds no second declaration then has compiled code
+    /// of environments that agree with this one.)
+    fn runs_natively(&self, code: &Code) -> bool {
+        code.world != HERE
+            || self.files_natively.get().unwrap_or_else(|| {
+                let natively = !self.env.names_again();
+                self.files_natively.set(Some(natively));
+                natively
+            })
     }
 
     /// Whether it `waits`, until what this gives is dropped.
@@ -2355,7 +2380,7 @@ impl Interp {
     /// the code can have been compiled in another session, and a closure over it called once this
     /// one has made other imports.
     fn jit_native(&self, code: &Code) -> Option<Native> {
-        let native = jit_native(code)?;
+        let native = jit_native(code).filter(|_| self.runs_natively(code))?;
         if self.session != 0 && !self.kept_imports.replace(true) {
             let imports = self.env.imports();
             let import = session_import_env_list()
@@ -3206,6 +3231,7 @@ impl Interp {
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
                 + 1
                 == jit_threshold()
+            && self.runs_natively(code)
         {
             // The functions this interpreter resolved, the only ones the compiler may look up:
             // looking another up can wait for environment state that the running code itself
