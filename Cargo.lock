@@ -1529,6 +1529,7 @@ name = "slean-snapshot"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "slean-base",
 ]
 
 [[package]]

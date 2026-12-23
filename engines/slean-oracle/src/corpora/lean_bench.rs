@@ -362,57 +362,32 @@ fn prepare_mathlib(ctx: &Ctx, root: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(s.split(':').map(PathBuf::from).collect())
 }
 
-/// Gives every top-level `example` a name, so that its term becomes a constant of the module:
-/// a line whose first token is `example` (outside block comments) becomes
+/// Gives every `example` that starts a line a name, so that its term becomes a constant of the module:
 /// `theorem lean_bench_example_<line>` (`noncomputable def …` if the example has no type).
 fn name_examples(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 1024);
-    let mut depth = 0usize;
-    for (i, line) in text.split_inclusive('\n').enumerate() {
-        let trimmed = line.trim_start();
-        let indent = &line[..line.len() - trimmed.len()];
-        let is_example = depth == 0
-            && trimmed.starts_with("example")
-            && trimmed["example".len()..]
-                .chars()
-                .next()
-                .is_none_or(|c| c.is_whitespace() || "({[:".contains(c));
-        if is_example {
-            let rest = &trimmed["example".len()..];
-            let kind = if rest.trim_start().starts_with(":=") {
-                "noncomputable def"
-            } else {
-                "theorem"
+    let (mut line, mut read, mut written) = (1, 0, 0);
+    for t in slean_base::lean_text::tokens(text) {
+        let between = &text[read..t.start];
+        line += between.matches('\n').count();
+        read = t.start;
+        let starts_line = text[..t.start]
+            .rsplit('\n')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .is_empty();
+        if t.is("example") && starts_line {
+            let kind = match text[t.end()..].trim_start().starts_with(":=") {
+                true => "noncomputable def",
+                false => "theorem",
             };
-            out.push_str(indent);
-            out.push_str(&format!("{kind} lean_bench_example_{}", i + 1));
-            out.push_str(rest);
-        } else {
-            out.push_str(line);
-        }
-        let b = line.as_bytes();
-        let mut k = 0;
-        while k < b.len() {
-            if depth == 0 && b[k] == b'-' && k + 1 < b.len() && b[k + 1] == b'-' {
-                break;
-            } else if depth == 0 && b[k] == b'"' {
-                k += 1;
-                while k < b.len() && b[k] != b'"' {
-                    if b[k] == b'\\' {
-                        k += 1;
-                    }
-                    k += 1;
-                }
-            } else if b[k] == b'/' && k + 1 < b.len() && b[k + 1] == b'-' {
-                depth += 1;
-                k += 1;
-            } else if depth > 0 && b[k] == b'-' && k + 1 < b.len() && b[k + 1] == b'/' {
-                depth -= 1;
-                k += 1;
-            }
-            k += 1;
+            out.push_str(&text[written..t.start]);
+            out.push_str(&format!("{kind} lean_bench_example_{line}"));
+            written = t.end();
         }
     }
+    out.push_str(&text[written..]);
     out
 }
 

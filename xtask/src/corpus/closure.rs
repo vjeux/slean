@@ -2,61 +2,24 @@
 //! its own sources, to choose the module slices of the mega tier: a slice target should build a
 //! closure of tens to a few hundred modules, not the whole code base.
 
+use slean_base::lean_text::{self, Kind};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 /// The imports of a Lean file's header (`import M`, `public import M`, `meta import M`,
-/// `import all M`, …), up to the first line that is none of them, a comment, `module` or
-/// `prelude`.
+/// `import all M`, …), up to the first token that belongs to none.
 pub fn header_imports(text: &str) -> Vec<String> {
     let mut out = vec![];
-    let mut in_block = 0usize;
-    for line in text.lines() {
-        let mut l = line.trim();
-        // Block comments (`/- … -/`, doc comments included), possibly nested.
-        loop {
-            if in_block > 0 {
-                match (l.find("/-"), l.find("-/")) {
-                    (Some(o), Some(c)) if o < c => {
-                        in_block += 1;
-                        l = &l[o + 2..];
-                    }
-                    (_, Some(c)) => {
-                        in_block -= 1;
-                        l = l[c + 2..].trim();
-                    }
-                    _ => {
-                        l = "";
-                        break;
-                    }
-                }
-            } else if let Some(rest) = l.strip_prefix("/-") {
-                in_block = 1;
-                l = rest;
-            } else {
-                break;
+    let mut tokens = lean_text::tokens(text).filter(|t| t.kind != Kind::Doc);
+    while let Some(t) = tokens.next() {
+        match t.text {
+            "module" | "prelude" | "public" | "meta" | "private" => {}
+            "import" => {
+                let name = tokens.find(|t| !t.is("all"));
+                out.extend(name.map(|t| t.text.replace(['«', '»'], "")));
             }
+            _ => break,
         }
-        if l.is_empty() || l.starts_with("--") || l == "module" || l == "prelude" {
-            continue;
-        }
-        let words: Vec<&str> = l.split_whitespace().collect();
-        let Some(i) = words.iter().position(|w| *w == "import") else {
-            break;
-        };
-        if !words[..i]
-            .iter()
-            .all(|w| matches!(*w, "public" | "meta" | "private"))
-        {
-            break;
-        }
-        let rest: Vec<&str> = words[i + 1..]
-            .iter()
-            .copied()
-            .take_while(|w| !w.starts_with("--"))
-            .filter(|w| *w != "all")
-            .collect();
-        out.extend(rest.iter().map(|w| w.to_string()));
     }
     out
 }
@@ -153,7 +116,7 @@ mod tests {
     /// spec 040: slices are chosen by import closures read from headers as Lean reads them.
     #[test]
     fn closures_follow_header_imports() {
-        let h = "/-! doc\n  /- nested -/ still doc -/\nmodule\n\npublic import A.B -- why\nimport all C\nmeta import D E\n\ndef x := 1\nimport Z\n";
+        let h = "/-! doc\n  /- nested -/ still doc -/\nmodule\n\npublic import A.B -- why\nimport all C\nmeta import D\nimport «E»\n\ndef x := 1\nimport Z\n";
         assert_eq!(header_imports(h), ["A.B", "C", "D", "E"]);
         assert_eq!(
             header_imports("prelude\nimport Init.Core\nopen Foo\nimport X"),

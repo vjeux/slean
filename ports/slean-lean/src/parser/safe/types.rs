@@ -14,6 +14,7 @@ use lean_types::init::prelude::{
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::lean_text::Text;
 
 // ---------------------------------------------------------------------------------------------
 // Positions
@@ -44,36 +45,27 @@ pub const MIN_PREC: usize = 10;
 // ---------------------------------------------------------------------------------------------
 // InputContext
 
-/// `c.atEnd p`.
-pub fn input_at_end(c: &InputContext, p: usize) -> bool {
-    p >= pos_usize(c.end_pos())
+/// The input's text, whose tokens [`slean_base::lean_text`] finds.
+#[inline]
+pub fn input_text(c: &InputContext) -> Text<'_> {
+    Text::up_to(c.input_string().as_str(), pos_usize(c.end_pos()))
 }
 
-/// `c.get p`: the character at `p`, `'A'` at an invalid position.
+/// `c.atEnd p`.
+pub fn input_at_end(c: &InputContext, p: usize) -> bool {
+    input_text(c).at_end(p)
+}
+
+/// `c.get p`.
 #[inline]
 pub fn input_get(c: &InputContext, p: usize) -> u32 {
-    let bytes = c.input_string().as_bytes();
-    if p < bytes.len() {
-        let b = bytes[p];
-        if b < 0x80 {
-            return b as u32;
-        }
-    }
-    slean_rt::string::utf8_get(c.input_string(), &Nat::small(p))
+    input_text(c).get(p).into()
 }
 
 /// `c.next p`.
 #[inline]
 pub fn input_next(c: &InputContext, p: usize) -> usize {
-    let s = c.input_string().as_bytes();
-    if p >= s.len() {
-        return p + 1;
-    }
-    let b = s[p];
-    if b < 0x80 {
-        return p + 1;
-    }
-    p + slean_base::utf8::width(b)
+    input_text(c).next(p)
 }
 
 /// `c.prev p`.

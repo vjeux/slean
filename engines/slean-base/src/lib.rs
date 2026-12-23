@@ -16,6 +16,7 @@ pub mod env;
 pub mod fsgate;
 pub mod hash;
 pub mod lean_release;
+pub mod lean_text;
 pub mod lru;
 /// spec 017 FR73: the number of what this slean writes.
 pub mod made;

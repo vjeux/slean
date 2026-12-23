@@ -1,5 +1,7 @@
 //! Holes (`sorry` tokens) in Lean source text, and splicing candidate tactics into them.
 
+use slean_base::lean_text;
+
 /// A `sorry` token: its LSP position (0-based line, UTF-16 column) and byte offset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Hole {
@@ -17,77 +19,24 @@ fn advance(c: char, line: &mut u64, col: &mut u64) {
     }
 }
 
-fn ident_char(c: char) -> bool {
-    c.is_alphanumeric() || matches!(c, '_' | '\'' | '!' | '?' | '.')
-}
-
 /// The `sorry` tokens of `text` outside comments and string literals, in order.
 pub fn find_sorries(text: &str) -> Vec<Hole> {
-    let mut out = Vec::new();
-    let (mut line, mut col) = (0u64, 0u64);
-    let mut depth = 0usize; // block comment nesting
-    let mut in_line_comment = false;
-    let mut in_string = false;
-    let mut prev: Option<char> = None;
-    let mut it = text.char_indices().peekable();
-    while let Some((i, c)) = it.next() {
-        let rest = &text[i..];
-        if in_line_comment {
-            if c == '\n' {
-                in_line_comment = false;
-            }
-        } else if depth > 0 {
-            if rest.starts_with("/-") {
-                depth += 1;
-                advance(c, &mut line, &mut col);
-                let (_, c2) = it.next().expect("two chars");
-                advance(c2, &mut line, &mut col);
-                prev = Some(c2);
-                continue;
-            } else if rest.starts_with("-/") {
-                depth -= 1;
-                advance(c, &mut line, &mut col);
-                let (_, c2) = it.next().expect("two chars");
-                advance(c2, &mut line, &mut col);
-                prev = Some(c2);
-                continue;
-            }
-        } else if in_string {
-            if c == '\\' {
-                advance(c, &mut line, &mut col);
-                if let Some((_, c2)) = it.next() {
-                    advance(c2, &mut line, &mut col);
-                }
-                prev = None;
-                continue;
-            } else if c == '"' {
-                in_string = false;
-            }
-        } else if rest.starts_with("--") {
-            in_line_comment = true;
-        } else if rest.starts_with("/-") {
-            depth = 1;
-            advance(c, &mut line, &mut col);
-            let (_, c2) = it.next().expect("two chars");
-            advance(c2, &mut line, &mut col);
-            prev = Some(c2);
-            continue;
-        } else if c == '"' {
-            in_string = true;
-        } else if rest.starts_with("sorry")
-            && !prev.is_some_and(ident_char)
-            && !rest[5..].chars().next().is_some_and(ident_char)
-        {
-            out.push(Hole {
-                line,
-                character: col,
-                offset: i,
-            });
+    let (mut line, mut character, mut read) = (0, 0, 0);
+    // (right behind a point it's a field's name, as in `(f x).sorry`; behind `...` it isn't)
+    let is_field = |at: usize| text[..at].ends_with('.') && !text[..at].ends_with("..");
+    let sorries = lean_text::tokens(text).filter(|t| t.is("sorry") && !is_field(t.start));
+    let holes = sorries.map(|t| {
+        for c in text[read..t.start].chars() {
+            advance(c, &mut line, &mut character);
         }
-        advance(c, &mut line, &mut col);
-        prev = Some(c);
-    }
-    out
+        read = t.start;
+        Hole {
+            line,
+            character,
+            offset: t.start,
+        }
+    });
+    holes.collect()
 }
 
 /// `text` with the `sorry` of `hole` replaced by `replacement`; the replacement's further lines
@@ -154,6 +103,18 @@ mod tests {
         for h in &hs {
             assert_eq!(&text[h.offset..h.offset + 5], "sorry");
         }
+    }
+
+    /// spec 032 FR11: neither a quotation mark written as a character nor a raw string hides the rest of a file, and a
+    /// name that holds the word is no hole, nor is a field of that name. (Lean's parser reads these four holes there.)
+    #[test]
+    fn snapshot_client_finds_sorries_behind_quotation_marks() {
+        let text = "example : '\"' = '\"' := by sorry\ndef r := r#\"\" sorry\"#\ndef «sorry» := `sorry\nexample : a.sorry = x.sorry' ∧ True := sorry\nexample := [(f x).sorry, .sorry, 0...sorry, a[0].sorry, sorry.1]\n";
+        let pos: Vec<(u64, u64)> = find_sorries(text)
+            .iter()
+            .map(|h| (h.line, h.character))
+            .collect();
+        assert_eq!(pos, vec![(0, 26), (3, 39), (4, 37), (4, 56)]);
     }
 
     /// spec 032 FR11: columns are UTF-16 code units, as LSP counts them.
