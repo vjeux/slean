@@ -835,7 +835,7 @@ fn call_with<T>(
         }
         let lean_depths = set_mctx_depths(sm, depths);
         declare(sm, &level_exports, &exports);
-        let r = with_new_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
+        let r = crate::simp::main::with_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
         set_mctx_depths(sm, lean_depths);
         r
     });
@@ -882,37 +882,6 @@ fn call_with<T>(
     out.map(Some).or_else(unwind)
 }
 
-/// `withNewLemmas xs f`: each proof of `xs` added to the context's theorems (`addTheorem (.fvar x) x`
-/// at its index configuration, `withSimpTheorems`) for `f`.
-fn with_new_lemmas<T>(
-    sm: &mut crate::simp::runtime::SimpM<'_>,
-    xs: &[Expr],
-    f: impl FnOnce(
-        &mut crate::simp::runtime::SimpM<'_>,
-    ) -> Result<T, lean_types::lean::exception::Exception>,
-) -> Result<T, lean_types::lean::exception::Exception> {
-    use crate::simp::runtime::SimpOps as _;
-    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
-    if xs.is_empty() {
-        return f(sm);
-    }
-    let ctx = crate::core::rt::core_m::copy_of(sm.simp_ctx());
-    let mut s = ctx.simp_theorems().clone();
-    for x in xs {
-        let origin =
-            lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(x.fvar_id().clone());
-        s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
-            sm.meta_m(),
-            s,
-            origin,
-            x.clone(),
-            ctx.index_config().clone(),
-        )?;
-    }
-    let ctx = ctx.with_simp_theorems(s);
-    sm.with_simp_ctx(&ctx, f)
-}
-
 /// What the closure wrote into the `Simp.State` the engine shares with it, as the engine reads
 /// it after the closure: the cache entries the calls answered there added (each decoded, those
 /// that cannot be left out: a later visit simplifies the term again), and `numSteps` where the
@@ -931,18 +900,21 @@ fn import_state(
     if nested.is_empty() && num_steps.is_none() {
         return None;
     }
-    // Only the entries the state still has: Lean's code may have put its cache back since
-    // (`seval`'s fresh cache, `withPreservedCache`).
+    // Only the entries the state still has: Lean's code may have put its cache back since (`withFreshCache`,
+    // `withPreservedCache`), to one that can have another result for the same term.
     let lean_cache = {
         use slean_rt::containers::smap::SMapExt as _;
         let c =
             <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
                 .clone();
-        move |k: &Expr| c.contains(k)
+        move |k: &Expr, r: &SimpResult| {
+            c.find(k)
+                .is_some_and(|now| now.as_obj().addr() == r.as_obj().addr())
+        }
     };
     let mut cache = Vec::with_capacity(nested.len());
     for (k, r) in nested {
-        if !lean_cache(&k) {
+        if !lean_cache(&k, &r) {
             continue;
         }
         let Some(k) = decode_term(chk, mctx, names, &k) else {

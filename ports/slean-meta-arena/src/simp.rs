@@ -522,6 +522,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// be put back with [`SimpHost::simp_cache_restore`].
     fn simp_cache_mark(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
 
+    /// [`SimpHost::simp_cache_mark`], with an empty cache in its place from here on (`withFreshCache`).
+    fn simp_cache_fresh(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
+
     /// `withPreservedCache`'s restore: that cache as it was at `mark`, and what the closures
     /// added there since dropped for the engine too.
     fn simp_cache_restore(chk: &mut Checker<'_, Self>, mark: Self::CacheMark);
@@ -1212,11 +1215,12 @@ fn with_new_lemmas<C: SimpHost, T>(
     if s.cfg.contextual {
         // `withFreshCache`, each proof among `xs` added as a theorem (`addTheorem (.fvar x) x`),
         // `withSimpTheorems`.
-        let cache = std::mem::take(&mut s.cache);
-        let order = std::mem::take(&mut s.cache_order);
         let saved = s.local_thms.len();
         let saved_hyps = s.local_hyps.len();
-        let r = add_local_theorems(chk, s, xs).and_then(|()| f(chk, s));
+        let r = with_fresh_cache(chk, s, |chk, s| {
+            add_local_theorems(chk, s, xs)?;
+            f(chk, s)
+        });
         s.local_hyps.truncate(saved_hyps);
         if s.local_thms.len() != saved {
             s.local_thms.truncate(saved);
@@ -1225,18 +1229,32 @@ fn with_new_lemmas<C: SimpHost, T>(
                 s.overlay.insert(keys, k as u32);
             }
         }
-        s.cache = cache;
-        s.cache_order = order;
         return r;
     }
     if s.well_behaved_discharge {
         return f(chk, s);
     }
+    with_fresh_cache(chk, s, f)
+}
+
+/// `withFreshCache f`: `f` with an empty cache, and the old one back after. Lean has one cache; here the engine has
+/// one, and Lean's code that it runs another, whose new entries the engine takes over ([`Simp::import`]): those from
+/// before go into the engine's old one first, those from `f` go with `f`.
+fn with_fresh_cache<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
+) -> R<T> {
+    if let Some(imp) = C::simp_imported(chk) {
+        s.import(chk, imp);
+    }
+    let lean = C::simp_cache_fresh(chk);
     let cache = std::mem::take(&mut s.cache);
     let order = std::mem::take(&mut s.cache_order);
     let r = f(chk, s);
     s.cache = cache;
     s.cache_order = order;
+    C::simp_cache_restore(chk, lean);
     r
 }
 

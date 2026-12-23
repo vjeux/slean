@@ -916,6 +916,12 @@ impl SimpHost for MetaCtx<'_> {
         foreign::lean_cache(chk)
     }
 
+    fn simp_cache_fresh(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
+        let cache = foreign::lean_cache(chk)?;
+        foreign::set_lean_cache(chk, crate::simp::main::empty_cache());
+        Some(cache)
+    }
+
     fn simp_cache_restore(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::CacheMark) {
         if let Some(imp) = &mut seed(chk).imported {
             imp.cache.clear();
