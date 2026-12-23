@@ -127,7 +127,7 @@ fn is_changed(row: &str, files: &[&str]) -> bool {
 pub(crate) struct Waits {
     pub lane: Lane,
     pub minutes: u64,
-    /// Its line in [`TABLE`], without what only a machine that counts instructions can say; the crates' tests with the crates.
+    /// Its line in [`TABLE`], without what only a machine that counts instructions can say.
     pub row: String,
 }
 
@@ -139,8 +139,6 @@ pub(crate) fn waits_for(files: &[&str]) -> Vec<Waits> {
         return Vec::new();
     }
     let of: BTreeSet<Part> = files.iter().flat_map(|f| parts(f)).copied().collect();
-    let crates: BTreeSet<&str> = files.iter().filter_map(|f| crate_of(f)).collect();
-    let crates: Vec<&str> = crates.into_iter().collect();
     let one = |(row, runs): &(&'static str, Runs)| {
         let Runs::Full(lane, minutes, before) = runs else {
             return None;
@@ -154,11 +152,10 @@ pub(crate) fn waits_for(files: &[&str]) -> Vec<Waits> {
         if counts(&row) || !(stands || is_changed(&row, &files)) {
             return None;
         }
-        let row = match (row.as_str(), &crates[..]) {
-            (CRATES, []) => return None,
-            (CRATES, some) => format!("{CRATES} {}", some.join(" ")),
-            _ => row,
-        };
+        // (All crates' tests where one changes: what stands on it can break as well, and one crate's take as long to build.)
+        if row == CRATES && !files.iter().any(|f| crate_of(f).is_some()) {
+            return None;
+        }
         let (lane, minutes) = (*lane, *minutes);
         Some(Waits { lane, minutes, row })
     };
@@ -172,22 +169,9 @@ fn without_counting(row: &str) -> String {
     row.replace(" --costs", "")
 }
 
-/// Whether `right`, the lines of the checks that were right on a commit, have what a landing waits for by `row`: the line
-/// itself, and of the crates' tests each crate in any line.
+/// Whether `right`, the lines of the checks that were right on a commit, have what a landing waits for by `row`.
 pub(crate) fn is_in(row: &str, right: &BTreeSet<String>) -> bool {
-    let crates = |line: &str| -> Option<Vec<String>> {
-        let rest = line.strip_prefix(CRATES)?;
-        Some(rest.split_whitespace().map(str::to_string).collect())
-    };
-    match crates(row) {
-        None => right.iter().any(|r| without_counting(r) == row),
-        // (without a crate's name it's every crate's)
-        Some(wanted) => {
-            let ran: Vec<Vec<String>> = right.iter().filter_map(|r| crates(r)).collect();
-            let all = ran.iter().any(Vec::is_empty);
-            all || wanted.iter().all(|c| ran.iter().any(|r| r.contains(c)))
-        }
-    }
+    right.iter().any(|r| without_counting(r) == row)
 }
 
 #[cfg(test)]
@@ -198,9 +182,9 @@ mod tests {
         waits_for(files).into_iter().map(|w| w.row).collect()
     }
 
-    /// spec 004 FR79: every landing waits for the soundness corpus, slean's tests, the sources' checks and the tests of the crates it
-    /// touches, and for what stands before one of its parts; a file that nobody has placed waits for all the parts'; documentation
-    /// for none.
+    /// spec 004 FR79: every landing waits for the soundness corpus, slean's tests and the sources' checks, one that changes a crate
+    /// for every crate's tests, and for what stands before one of its parts; a file that nobody has placed waits for all
+    /// the parts'; documentation for none.
     #[test]
     fn a_landing_waits_for_what_its_files_can_break() {
         let always = [
@@ -211,19 +195,12 @@ mod tests {
             "other-systems",
         ];
         let lake = rows(&["ports/slean-lake/src/a.rs", "notes.md"]);
-        for row in always
-            .iter()
-            .chain(&["lake-slean-check", "crate-tests slean-lake"])
-        {
+        for row in always.iter().chain(&["lake-slean-check", "crate-tests"]) {
             assert!(lake.iter().any(|r| r == row), "{row}: {lake:?}");
         }
         assert!(!lake.iter().any(|r| r.contains("kernel-fuzz")), "{lake:?}");
         let both = rows(&["engines/slean-kernel/src/a.rs", "engines/slean-ir/src/b.rs"]);
-        for row in [
-            "crate-tests slean-ir slean-kernel",
-            "oracle ir-ownership",
-            "kernel-exports",
-        ] {
+        for row in ["crate-tests", "oracle ir-ownership", "kernel-exports"] {
             assert!(both.iter().any(|r| r == row), "{row}: {both:?}");
         }
         let test = rows(&["tests/lean/a.lean"]);
@@ -291,12 +268,7 @@ mod tests {
         let has = |row: &str, lines: &[&str]| is_in(row, &right(lines));
         assert!(has("oracle a --slean x", &["oracle a --costs --slean x"]));
         assert!(!has("oracle a --slean x", &["oracle a --slean x --b"]));
-        assert!(has(
-            "crate-tests a b",
-            &["crate-tests b c", "crate-tests a"]
-        ));
-        assert!(has("crate-tests a b", &["crate-tests"]));
-        assert!(!has("crate-tests a b", &["crate-tests a", "lints"]));
-        assert!(!has("crate-tests a", &["crate-tests ab"]));
+        assert!(!has("crate-tests", &["crate-tests a", "lints"]));
+        assert!(has("crate-tests", &["crate-tests"]));
     }
 }

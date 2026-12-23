@@ -6,14 +6,16 @@
 //! toolchain, four kernel landings ran them against an older one, and 06036c912's kernel never
 //! finished `Nat.Internal.Linear.ExprCnstr.denote_toNormPoly` of Lean's core, which no test checked.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
 pub const USAGE: &str = "  crate-tests [CRATE]...
-      `cargo fmt --all --check`, then the tests of every crate of the workspace (or of these), crate by crate, against
-      the toolchain in target/, stock Lean and Lean's sources (spec 004 FR74): a crate whose tests don't build fails,
-      as one with a failed test does, and one that ran none.
+      `cargo fmt --all --check`, then the tests of every crate of the workspace (or of these), built in one go and run
+      several programs at once, against the toolchain in target/, stock Lean and Lean's sources (spec 004 FR74). A
+      program that fails beside the others runs once more, alone. Tests that don't build fail, as a failed one does, and
+      a crate that ran none.
   kernel-exports
       slean's kernel reads stock Lean's exports of `Init`, `Std` and Mathlib, and accepts every declaration (spec 004
       FR68).
@@ -55,49 +57,22 @@ pub fn crate_tests(args: impl Iterator<Item = String>) -> Result<(), String> {
     toolchain(&root, false)?;
     cargo(&root, &["fmt", "--all", "--check"])?;
     let mut crates: Vec<String> = args.collect();
-    let second = |c: &str| {
-        let of = SECOND_FEATURES.iter().find(|(name, _)| *name == c);
-        of.map(|(c, f)| format!("{c}/{f}"))
-    };
     if crates.is_empty() {
         crates = members(&root)?;
     }
-    let limit = Duration::from_secs(3600);
-    let (mut passed, mut wrong) = (0, vec![]);
-    for c in &crates {
-        for feature in [None, second(c)].into_iter().enumerate() {
-            let (run, feature) = feature;
-            if run > 0 && feature.is_none() {
-                continue;
-            }
-            let name = feature.as_deref().unwrap_or(c);
-            match tests_with(&root, &[c], feature.as_deref(), limit) {
-                Ok(n) => {
-                    println!("  {name}: {n} test(s) passed");
-                    passed += n;
-                }
-                Err(e) => {
-                    println!("  {name}: {e}");
-                    let said: Vec<&str> = e.lines().take(4).map(str::trim).collect();
-                    wrong.push(format!("{name} ({})", said.join(" ")));
-                }
-            }
-        }
-    }
-    if wrong.is_empty() {
-        println!("crate-tests: ok, {passed} tests of {} crates", crates.len());
-        return Ok(());
-    }
-    Err(format!(
-        "crate-tests: {} of {} crates are wrong ({passed} tests passed): {}",
-        wrong.len(),
-        crates.len(),
-        wrong.join("; ")
-    ))
+    let crates: Vec<&str> = crates.iter().map(String::as_str).collect();
+    let passed = tests(&root, &crates, Duration::from_secs(3600))?;
+    println!("crate-tests: ok, {passed} tests of {} crates", crates.len());
+    Ok(())
 }
 
 /// The workspace's crates, by name.
 fn members(root: &Path) -> Result<Vec<String>, String> {
+    packages(root, |_| true)
+}
+
+/// The names of the workspace's crates of which `is` holds, by what cargo says of each.
+fn packages(root: &Path, is: impl Fn(&serde_json::Value) -> bool) -> Result<Vec<String>, String> {
     let out = cargo_command(root)
         .args(["metadata", "--format-version", "1", "--no-deps"])
         .output()
@@ -110,6 +85,7 @@ fn members(root: &Path) -> Result<Vec<String>, String> {
     })?;
     let names = v["packages"].as_array().into_iter().flatten();
     let mut names: Vec<String> = names
+        .filter(|p| is(p))
         .filter_map(|p| p["name"].as_str().map(str::to_string))
         .collect();
     names.sort();
@@ -178,55 +154,232 @@ pub(crate) fn lean_sources(root: &Path) -> Result<(), String> {
         .map_err(|e| format!("{} -> {}: {e}", at.display(), checkout.display()))
 }
 
-/// `cargo test` of `crates` in `limit` (after [`toolchain`]): how many tests passed, or why not: one
-/// that failed (one that does not find what it needs does, spec 004 FR71), or tests that did not build.
-pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
-    tests_with(root, crates, None, limit)
+/// A program of a crate's tests, as cargo built it.
+struct Program {
+    /// Its crate, with the feature of a second build.
+    of: String,
+    /// The crate's directory, where cargo runs its tests.
+    dir: PathBuf,
+    path: PathBuf,
 }
 
-/// [`tests`], with one more `feature` of the crates (`<crate>/<feature>`).
-pub(crate) fn tests_with(
+/// The tests of `crates`, each to end within `limit` (after [`toolchain`]): how many passed, or why not: one that
+/// failed (one that does not find what it needs does, spec 004 FR71), tests that did not build, or a crate that has none.
+pub(crate) fn tests(root: &Path, crates: &[&str], limit: Duration) -> Result<u64, String> {
+    let mut programs = built_tests(root, crates, None)?;
+    for (c, feature) in SECOND_FEATURES.iter().filter(|(c, _)| crates.contains(c)) {
+        programs.extend(built_tests(root, &[c], Some(feature))?);
+    }
+    let logs = root.join("target/crate-tests");
+    std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
+    let own = std::env::var_os("LD_LIBRARY_PATH").unwrap_or_default();
+    let libraries = std::env::join_paths(
+        std::iter::once(rust_libraries(root)?).chain(std::env::split_paths(&own)),
+    )
+    .map_err(|e| e.to_string())?;
+    let sysroot = crate::util::lean_sysroot()?;
+    let run = |p: &Program| -> Result<(String, bool), String> {
+        let name = p.path.file_name().unwrap_or_default();
+        let log = logs.join(format!("{}.log", name.to_string_lossy()));
+        let open =
+            |f: std::io::Result<std::fs::File>| f.map_err(|e| format!("{}: {e}", log.display()));
+        let out = open(std::fs::File::create(&log))?;
+        let err = open(out.try_clone())?;
+        let ended = crate::util::wait_with_budget(
+            Command::new(&p.path)
+                .arg("--nocapture")
+                .current_dir(&p.dir)
+                .env("CARGO_MANIFEST_DIR", &p.dir)
+                .env("LD_LIBRARY_PATH", &libraries)
+                .env("LEAN_SYSROOT", &sysroot)
+                // A test that does not find what it needs fails (spec 004 FR71), whatever the caller
+                // exported.
+                .env_remove(slean_test_env::MAY_SKIP)
+                .stdout(out)
+                .stderr(err),
+            limit,
+        );
+        let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
+        let text = String::from_utf8_lossy(&text).into_owned();
+        match ended {
+            Ok(status) => Ok((text, status.success())),
+            Err(e) => Ok((format!("{text}\n{e}\n"), false)),
+        }
+    };
+    // (Each program has a thread for each processor.)
+    let at_once = (std::thread::available_parallelism().map_or(16, |n| n.get()) / 16).clamp(1, 10);
+    let (ran, documented) = std::thread::scope(|s| {
+        let documented = s.spawn(|| documentation(root, crates, &logs, limit));
+        let ran = crate::util::par_map(&programs, at_once, &run);
+        (ran, documented.join())
+    });
+    let documented = documented.map_err(|_| "the documentation's tests panicked")??;
+    let mut said: BTreeMap<&str, (String, Vec<String>)> = BTreeMap::new();
+    for (p, ran) in programs.iter().zip(ran) {
+        let (mut text, mut right) = ran?;
+        if verdict(&text, right, true).is_err() {
+            let beside = verdict(&text, right, true).unwrap_err();
+            (text, right) = run(p)?;
+            if verdict(&text, right, true).is_ok() {
+                println!("  {}: right alone; beside the others: {beside}", p.of);
+            }
+        }
+        let of = said.entry(&p.of).or_default();
+        match verdict(&text, right, true) {
+            Ok(_) => of.0.push_str(&text),
+            Err(e) => of.1.push(e),
+        }
+    }
+    let (mut passed, mut wrong) = (0, Vec::new());
+    match documented {
+        Ok(n) => {
+            println!("  the documentation's examples: {n} test(s) passed");
+            passed += n;
+        }
+        Err(e) => {
+            println!("  the documentation's examples: {e}");
+            wrong.push(format!("the documentation's examples ({e})"));
+        }
+    }
+    for (name, (text, failed)) in &said {
+        let none = NO_TESTS.contains(name);
+        let what = match &failed[..] {
+            [] => verdict(text, true, none),
+            some => Err(some.join("\n  ")),
+        };
+        match what {
+            Ok(n) => {
+                println!("  {name}: {n} test(s) passed");
+                passed += n;
+            }
+            Err(e) => {
+                println!("  {name}: {e}");
+                let first: Vec<&str> = e.lines().take(4).map(str::trim).collect();
+                wrong.push(format!("{name} ({})", first.join(" ")));
+            }
+        }
+    }
+    let without = crates
+        .iter()
+        .filter(|c| !said.contains_key(**c) && !NO_TESTS.contains(c));
+    wrong.extend(without.map(|c| format!("{c} (cargo built no tests of it)")));
+    if wrong.is_empty() {
+        return Ok(passed);
+    }
+    Err(format!(
+        "{} of {} crates are wrong ({passed} tests passed): {}\n  (what each program said: {})",
+        wrong.len(),
+        crates.len(),
+        wrong.join("; "),
+        logs.display()
+    ))
+}
+
+/// The tests in the documentation of `crates`, most of which hold that something does not compile (what may not be sent to
+/// another thread, or outlive a call): how many passed, or why not. (`cargo test --no-run` builds none of them.)
+fn documentation(
     root: &Path,
     crates: &[&str],
-    feature: Option<&str>,
+    logs: &Path,
     limit: Duration,
-) -> Result<u64, String> {
-    let mut args = vec!["test", "--no-fail-fast"];
-    for c in crates {
-        args.extend(["-p", c]);
+) -> Result<Result<u64, String>, String> {
+    let has = |p: &serde_json::Value| {
+        let targets = p["targets"].as_array().into_iter().flatten();
+        targets.into_iter().any(|t| t["doctest"] == true)
+    };
+    let mut have = packages(root, has)?;
+    have.retain(|c| crates.contains(&c.as_str()));
+    if have.is_empty() {
+        return Ok(Ok(0));
     }
-    let features: Vec<String> = TEST_FEATURES
-        .iter()
-        .filter(|(c, _)| crates.contains(c))
-        .map(|(c, f)| format!("{c}/{f}"))
-        .chain(feature.map(str::to_string))
-        .collect();
-    let features = features.join(",");
+    let have: Vec<&str> = have.iter().map(String::as_str).collect();
+    let mut args = vec!["test", "--doc", "--no-fail-fast"];
+    have.iter().for_each(|c| args.extend(["-p", c]));
+    let features = test_features(&have);
     if !features.is_empty() {
         args.extend(["--features", &features]);
     }
-    args.extend(["--", "--nocapture"]);
     eprintln!("cargo {}", args.join(" "));
-    let log = root.join("target/tcb-tests.log");
+    let log = logs.join("documentation.log");
     let open = |f: std::io::Result<std::fs::File>| f.map_err(|e| format!("{}: {e}", log.display()));
     let out = open(std::fs::File::create(&log))?;
     let err = open(out.try_clone())?;
-    let status = crate::util::wait_with_budget(
-        cargo_command(root)
-            .args(&args)
-            .env("LEAN_SYSROOT", crate::util::lean_sysroot()?)
-            // A test that does not find what it needs fails (spec 004 FR71), whatever the caller
-            // exported.
-            .env_remove(slean_test_env::MAY_SKIP)
-            .stdout(out)
-            .stderr(err),
+    let ended = crate::util::wait_with_budget(
+        cargo_command(root).args(&args).stdout(out).stderr(err),
         limit,
-    )
-    .map_err(|e| format!("the tests: {e}"))?;
+    );
     let text = std::fs::read(&log).map_err(|e| format!("{}: {e}", log.display()))?;
-    let none = crates.iter().all(|c| NO_TESTS.contains(c));
-    verdict(&String::from_utf8_lossy(&text), status.success(), none)
-        .map_err(|e| format!("{e}\n  (the whole output: {})", log.display()))
+    Ok(ended.and_then(|s| verdict(&String::from_utf8_lossy(&text), s.success(), true)))
+}
+
+/// The features that the tests of `crates` link with, as cargo's `--features` takes them.
+fn test_features(crates: &[&str]) -> String {
+    let of = TEST_FEATURES.iter().filter(|(c, _)| crates.contains(c));
+    let of: Vec<String> = of.map(|(c, f)| format!("{c}/{f}")).collect();
+    of.join(",")
+}
+
+/// Builds the tests of `crates` in one go, each crate with the features that its tests link with, or with `feature` besides, and
+/// says which programs they are. (One crate at a time, each built the elaborator anew with other features than the one
+/// before: 22 of the full check's minutes, where all of them together take 2 1/2; Dec 23.)
+fn built_tests(
+    root: &Path,
+    crates: &[&str],
+    feature: Option<&str>,
+) -> Result<Vec<Program>, String> {
+    let mut args = vec![
+        "test",
+        "--no-run",
+        "--message-format=json-render-diagnostics",
+    ];
+    for c in crates {
+        args.extend(["-p", c]);
+    }
+    let mut features = test_features(crates);
+    if let Some(f) = feature {
+        let comma = if features.is_empty() { "" } else { "," };
+        features.push_str(&format!("{comma}{}/{f}", crates[0]));
+    }
+    if !features.is_empty() {
+        args.extend(["--features", &features]);
+    }
+    eprintln!("cargo {}", args.join(" "));
+    let out = cargo_command(root)
+        .args(&args)
+        .stderr(std::process::Stdio::inherit())
+        .output()
+        .map_err(|e| format!("cargo test --no-run: {e}"))?;
+    if !out.status.success() {
+        return Err("the tests did not build (what cargo said stands above)".into());
+    }
+    let program = |line: &str| -> Option<Program> {
+        let v: serde_json::Value = serde_json::from_str(line).ok()?;
+        if v["reason"] != "compiler-artifact" || v["profile"]["test"] != true {
+            return None;
+        }
+        let dir = Path::new(v["manifest_path"].as_str()?)
+            .parent()?
+            .to_path_buf();
+        let of = dir.file_name()?.to_str()?.to_string();
+        Some(Program {
+            of: feature.map_or(of.clone(), |f| format!("{of}/{f}")),
+            dir,
+            path: v["executable"].as_str()?.into(),
+        })
+    };
+    let text = String::from_utf8_lossy(&out.stdout);
+    Ok(text.lines().filter_map(program).collect())
+}
+
+/// Where Rust's shared library is, which a procedural macro's tests load and cargo names to them.
+fn rust_libraries(root: &Path) -> Result<PathBuf, String> {
+    let mut rustc = Command::new("rustc");
+    let out = rustc
+        .args(["--print", "target-libdir"])
+        .current_dir(root)
+        .output();
+    let out = out.map_err(|e| format!("rustc --print target-libdir: {e}"))?;
+    Ok(String::from_utf8_lossy(&out.stdout).trim().into())
 }
 
 /// What a run of [`tests`] says (`output` with `--nocapture`, `succeeded` cargo's status): how many

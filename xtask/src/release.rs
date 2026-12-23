@@ -59,7 +59,8 @@ pub const USAGE: &str =
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
       the latest release once every platform is attached, refusing a draft with no release notes,
-      or whose Linux archive has not passed the release gate (a release-gate.yml run, or --gate
+      or on whose commit the full check (or, since one below it that it was right on, its landing's checks) was not right
+      by the records in target/full-check (FR34), or whose Linux archive has not passed the release gate (a release-gate.yml run, or --gate
       FILE, the verdict of one that ran here, FR34), or whose commit lacks one of main's
       soundness fixes (FR35). --draft and --notes refuse
       notes naming an issue the release's commit does not fix (FR36). --main REV: where main was when
@@ -4098,6 +4099,9 @@ fn publish(args: &Args) -> Result<(), String> {
             &r.target,
             release_notes(&r.body).unwrap_or_default(),
         )?;
+        // `main` gets commits that only some of the checks ran on (spec 004 FR79); a release's had all of them.
+        crate::checks::releasable(&root, &r.target)
+            .map_err(|e| format!("{}: {e} (the records lie in target/full-check)", tag.name()))?;
         // The gate checks the Linux archive, and the one it checked is the one that ships.
         let ships = shipped_linux_archive(r, &tag)?;
         let here = args.value("gate").map(Path::new);
