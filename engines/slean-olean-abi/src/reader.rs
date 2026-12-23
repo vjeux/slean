@@ -30,6 +30,8 @@ pub struct Loaded {
     pub size: usize,
     pub base_addr: usize,
     pub is_mmap: bool,
+    /// The digest of the file's bytes, of a region with closures: this user's seal said it ([`bytes_of`] knows it on).
+    pub sealed: Option<[u8; 32]>,
 }
 
 /// What the system says of the last call's failure.
@@ -367,6 +369,7 @@ impl SharedRegion {
             size: self.size,
             base_addr: self.base_addr,
             is_mmap: self.is_mmap,
+            sealed: None,
         }
     }
 }
@@ -578,6 +581,45 @@ pub fn identity_of(path: &str, root: usize) -> Option<Option<(FileId, bool)>> {
 pub fn told_identity(path: &str, root: usize) -> Option<FileId> {
     let (id, tells) = identity_of(path, root)??;
     tells.then_some(id)
+}
+
+/// What stands, in another process too, for the bytes that a region of an import was read from ([`stand_for`]).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Known {
+    /// Its file's identity, which tells of every change ([`told_identity`]).
+    File(FileId),
+    /// Their digest.
+    Bytes([u8; 32]),
+}
+
+/// spec 011 FR32: what stands for the bytes of each of `regions` (the path of its file, its root) in what is recorded of
+/// the import for other processes: its file's identity, or the digest of its bytes, taken now where it wasn't yet, side
+/// by side. `None` when nothing stands for one: another version of its file was read since, or it isn't of a file of its
+/// own ([`identity_of`]).
+pub fn stand_for(regions: &[(String, usize)]) -> Option<Vec<Known>> {
+    let known = slean_base::concurrency::par_map(regions.len(), |i| {
+        let (path, root) = &regions[i];
+        let bytes = || bytes_of(path, *root).map(Known::Bytes);
+        told_identity(path, *root).map(Known::File).or_else(bytes)
+    });
+    known.into_iter().collect()
+}
+
+/// The digest of the bytes that the region of root `root` was read from, of the file `path`, taken now where it wasn't
+/// yet. `None` when the last read of that path isn't the region's.
+pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
+    let (read, at, size) = {
+        let t = shared().read().unwrap_or_else(|e| e.into_inner());
+        let r = t.get(&slean_olean::archive::path_key(path.as_bytes()))?;
+        (r.root == root).then(|| (r.read.clone(), r.buffer, r.size))?
+    };
+    if read.digest.is_some() {
+        return read.take_digest();
+    }
+    // (the one import of a `lean`, whose regions are mapped, and not asked to be known again)
+    // SAFETY: the region's bytes, which stay (spec 003 FR17).
+    let bytes = unsafe { std::slice::from_raw_parts(at as *const u8, size) };
+    Some(crate::valid_cache::digest(bytes))
 }
 
 /// spec 011 FR32: whether the file `path`, of key `key`, is what it was at the read `read`, and so holds
@@ -922,6 +964,14 @@ pub unsafe fn read_file_with(
             if later {
                 leave(path, key, l.root as usize, &read, false);
             }
+            // (what's in memory isn't what the file holds: its code's addresses are this process's)
+            let read = match l.sealed {
+                Some(of) => Read {
+                    digest: Some(Digest::new(Some(Some(of)), bytes)),
+                    ..read
+                },
+                None => read,
+            };
             Some((l, read))
         })
     };
@@ -1245,6 +1295,7 @@ unsafe fn finish(
     let mut closure_table: &[u8] = &[];
     let mut lib_relocs: Vec<(usize, isize)> = Vec::new();
     let mut policy = policy;
+    let mut sealed = None;
     // Versions 3 and 4 hold the data length-prefixed, then the closure and library tables (spec 036 FR3).
     if version >= 3 {
         let u32_at = |o: usize| {
@@ -1285,14 +1336,18 @@ unsafe fn finish(
         p += 4;
         // A version-3 region, or a version-4 region carrying closures (`nc > 0`), holds code
         // pointers: only a snapshot this user's slean saved (Lean's `--incr-save`, sealed when
-        // written) and unchanged since is read with them, as its own (spec 017 FR22, spec 036
+        // written), its bytes as they were, is read with them, as its own (spec 017 FR22, spec 036
         // FR3). Any other is refused before its tables are read: the libraries they name are
         // loaded below.
         if (version == 3 || nc > 0) && !policy.allow_code {
-            if !id
-                .as_ref()
-                .is_some_and(|i| crate::valid_cache::snapshot_sealed(path, i))
-            {
+            let said = slean_olean::seal::key()
+                .and_then(|key| slean_olean::seal::said(&key, path.as_ref()));
+            let of = || digest.unwrap_or_else(|| crate::valid_cache::digest(bytes));
+            sealed = said.ok().and_then(|said| {
+                let of = of();
+                (said.first() == Some(&slean_olean::seal::holds(&of))).then_some(of)
+            });
+            if sealed.is_none() {
                 return fail(format!(
                     "{REFUSED}: a version {version} region (closures) that this user's slean did not save"
                 ));
@@ -1496,6 +1551,7 @@ unsafe fn finish(
                 size,
                 base_addr,
                 is_mmap,
+                sealed,
             })
         }
         Err(m) => fail(m),
@@ -2298,6 +2354,7 @@ mod tests {
             size: id.size() as usize,
             base_addr: 0,
             is_mmap: true,
+            sealed: None,
         };
         let its = read(of);
         shared_note(key, 0, its.clone(), &[], &loaded);

@@ -1,7 +1,7 @@
 //! spec 003 FR14: what this user's slean says of a file of its own, in `<file>.seal` beside it, under a per-user key kept
 //! outside every cache (spec 007 FR2): what the file holds, which version of it that was found of, and what the files
 //! that belong to it hold. A shared library that slean-ir caches (a plugin's shim, its SONAME stub) is loaded, and a
-//! snapshot's region read with its closures (spec 017 FR22), only when it holds what its seal says. A file whose seal is
+//! snapshot's region read with its closures (spec 043 FR25), only when it holds what its seal says. A file whose seal is
 //! missing, or isn't this key's (another user's or machine's cache, a downloaded or edited file), is refused. (A library's
 //! path is loaded right after its bytes check: only someone who can already write the user's files could swap it in
 //! between.)
@@ -217,7 +217,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 003 FR14: what a seal says is read back under its key alone, whole: not with a line changed, left
+    /// spec 003 FR14, spec 043 FR25: what a seal says is read back under its key alone, whole: not with a line changed, left
     /// out or added, nor under another key; a line that would be two isn't sealed.
     #[test]
     fn a_seal_says_all_or_nothing() {

@@ -45,15 +45,15 @@ fn private_mode(opts: &mut std::fs::OpenOptions) -> &mut std::fs::OpenOptions {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Policy {
     /// Closures, thunks, tasks, references and promises (code pointers, mutable state): only in a
-    /// region this user's slean sealed when it wrote it ([`seal_snapshot`]: Lean's `--incr-save`
-    /// snapshots), unchanged since.
+    /// region this user's slean sealed when it wrote it ([`crate::seal`]: Lean's
+    /// `--incr-save` snapshots), unchanged since.
     pub allow_code: bool,
 }
 
 impl Policy {
     /// Data only: every `.olean`, `.ir` and REPL pickle region.
     pub const DATA: Policy = Policy { allow_code: false };
-    /// A region this user's slean sealed ([`snapshot_sealed`]), vouched for by its seal.
+    /// A region this user's slean sealed, vouched for by its seal.
     pub const SEALED: Policy = Policy { allow_code: true };
 }
 
@@ -90,11 +90,6 @@ const INDEX_MAX: usize = 1 << 19;
 /// Version 4: the record is in [`SHARDS`] shards. Version 5: a file is recorded once its identity
 /// tells of its later changes ([`crate::file::told`]); an older record may hold one that changed after.
 pub const VERSION: u32 = 5;
-/// The version a snapshot's seal is made under (unchanged by the record's). Version 2: keyed
-/// BLAKE3 instead of HMAC-SHA256.
-const SNAPSHOT_VERSION: u32 = 2;
-/// A snapshot's seal file: its identity's words, then their seal.
-const SNAPSHOT_ENTRY: usize = 8 * 8 + 32;
 /// The digest of an entry recorded without one (a region file the compactor wrote): a moved change
 /// time is then walked again.
 pub const NO_DIGEST: [u8; 32] = [0; 32];
@@ -200,14 +195,6 @@ impl Keyed {
         h.update(&VERSION.to_le_bytes());
         h.update(entries);
         *h.finalize().as_bytes()
-    }
-
-    /// The seal of a snapshot's identity ([`seal_snapshot`]).
-    fn seal_identity(&self, w: &Words) -> [u8; 32] {
-        let mut m = [0u8; 4 + 64];
-        m[..4].copy_from_slice(&SNAPSHOT_VERSION.to_le_bytes());
-        m[4..].copy_from_slice(&bytes_of(w));
-        *blake3::keyed_hash(&self.key, &m).as_bytes()
     }
 }
 
@@ -1003,44 +990,6 @@ fn finish_merge(p: Pending, max: usize, keyed: &Keyed) -> std::io::Result<()> {
     merged
 }
 
-/// The seal file of the snapshot at `path`.
-fn seal_path(path: &str) -> String {
-    format!("{path}.seal")
-}
-
-/// spec 017 FR22: seals the version-3 region file this process just wrote at `path` (Lean's
-/// `--incr-save` snapshots hold closures): `<path>.seal` gets its identity and that identity's
-/// keyed seal, so that [`snapshot_sealed`] lets this user's own unchanged snapshot be read with its
-/// closures. Best effort: without a key, the snapshot is refused when read.
-pub fn seal_snapshot(path: &str) {
-    let (Some(id), Some(key)) = (slean_base::observe::file_id(path), key()) else {
-        return;
-    };
-    let w = words(&id, Policy::SEALED);
-    let mut entry = Vec::with_capacity(SNAPSHOT_ENTRY);
-    entry.extend_from_slice(&bytes_of(&w));
-    entry.extend_from_slice(&Keyed::new(&key).seal_identity(&w));
-    let _ = std::fs::write(seal_path(path), entry);
-}
-
-/// spec 017 FR22: whether the region file at `path`, of identity `id`, is a snapshot this user's
-/// slean wrote ([`seal_snapshot`]) and nothing changed since.
-pub fn snapshot_sealed(path: &str, id: &FileId) -> bool {
-    let Some(key) = key() else {
-        return false;
-    };
-    let Ok(e) = std::fs::read(seal_path(path)) else {
-        return false;
-    };
-    let w = words(id, Policy::SEALED);
-    e.len() == SNAPSHOT_ENTRY
-        && e[..64] == bytes_of(&w)
-        && same(
-            &Keyed::new(&key).seal_identity(&w),
-            e[64..].try_into().unwrap(),
-        )
-}
-
 #[cfg(test)]
 mod tests {
     /// spec 017 FR22: a merge lock's holder is alive while the kernel knows its process: this
@@ -1166,8 +1115,7 @@ mod tests {
     }
 
     /// spec 017 FR22: a seal is the keyed BLAKE3 hash, under the key, of the version, the identity
-    /// and the digest (a snapshot's: of the snapshot version and the identity), computed here
-    /// independently; the key is reused across seals.
+    /// and the digest, computed here independently; the key is reused across seals.
     #[test]
     fn keyed_seals_are_blake3_keyed_hashes() {
         let key: [u8; 32] = std::array::from_fn(|i| (i * 7 + 3) as u8);
@@ -1185,9 +1133,6 @@ mod tests {
             assert_eq!(keyed.seal(&w, &d), expected);
             assert_eq!(keyed.seal(&w, &d), expected, "the key is not consumed");
             assert_eq!(seal(&key, &w, &d), expected);
-            // A snapshot's seal: its identity alone, under the snapshot version.
-            let snapshot = mac(&[&SNAPSHOT_VERSION.to_le_bytes(), &bytes_of(&w)]);
-            assert_eq!(keyed.seal_identity(&w), snapshot);
         }
     }
 

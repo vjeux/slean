@@ -290,8 +290,50 @@ pub unsafe extern "C" fn slean_module_part_save(
     unsafe { save_region(seen, fname, key, data, Vec::new(), prev, (false, true)) }
 }
 
+/// spec 043 FR25: the region of a snapshot, closures and all, saved at `fname`: [`lean_compacted_region_save`], but its
+/// seal, which says more than what the region holds, is the caller's to write. Gives back the `Compactor` and what the
+/// seal is to say of the region, the bytes written here, whatever stands at `fname` by then.
+///
+/// # Safety
+/// As [`lean_compacted_region_save`]'s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_snapshot_region_save(
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    deps: b_lean_obj_arg,
+) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
+    // SAFETY: the function's contract; a pair of what is owned here.
+    unsafe {
+        let none = lean_box(0);
+        match save_unsealed(
+            seen,
+            fname,
+            key,
+            data,
+            dep_regions(deps),
+            none,
+            (true, false),
+        ) {
+            Ok((compactor, of)) => {
+                let of = of.map_or_else(String::new, |of| slean_olean::seal::holds(&of));
+                let pair = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(pair, 0, compactor);
+                lean_ctor_set(
+                    pair,
+                    1,
+                    lean_mk_string_from_bytes(of.as_ptr().cast(), of.len()),
+                );
+                lean_io_result_mk_ok(pair)
+            }
+            Err(m) => io_error(&m),
+        }
+    }
+}
+
 /// `data` saved at `fname`, after the parts of `prev`; whether closures may be in it, and whether equal big numbers
-/// become one. `seen` is the effect that the caller told.
+/// become one. `seen` is the effect that the caller told. A region with closures gets this user's seal.
 ///
 /// # Safety
 /// As [`lean_compacted_region_save`]'s.
@@ -302,8 +344,38 @@ unsafe fn save_region(
     data: b_lean_obj_arg,
     deps: Vec<RegionView>,
     prev: lean_obj_arg,
-    (allow, share_mpz): (bool, bool),
+    how: (bool, bool),
 ) -> lean_obj_res {
+    // SAFETY: the function's contract.
+    unsafe {
+        match save_unsealed(seen, fname, key, data, deps, prev, how) {
+            Ok((compactor, of)) => {
+                // (best effort: without a key it's refused when it's read)
+                if let (Some(of), Ok(key)) = (of, slean_olean::seal::key()) {
+                    let of = slean_olean::seal::holds(&of);
+                    let _ = slean_olean::seal::seal(&key, str_of(fname).as_ref(), &[of]);
+                }
+                lean_io_result_mk_ok(compactor)
+            }
+            Err(m) => io_error(&m),
+        }
+    }
+}
+
+/// [`save_region`], with no seal: the `Compactor`, and, for a region with closures, which is read back only on the word
+/// of this user's seal (spec 017 FR22), the digest of its bytes.
+///
+/// # Safety
+/// As [`lean_compacted_region_save`]'s.
+unsafe fn save_unsealed(
+    seen: slean_rt::observe::Outside,
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    deps: Vec<RegionView>,
+    prev: lean_obj_arg,
+    (allow, share_mpz): (bool, bool),
+) -> Result<(lean_obj_res, Option<[u8; 32]>), String> {
     // SAFETY: the function's contract.
     unsafe {
         let handle = if lean_is_scalar(prev) {
@@ -328,22 +400,15 @@ unsafe fn save_region(
             .and_then(|bytes| {
                 // spec 017: kept in memory by a `.slean` writer ([`capture_saves`]).
                 let Some(bytes) = capture_save(&path, bytes) else {
-                    return Ok(());
+                    return Ok(None);
                 };
                 write_atomically(&path, &bytes)?;
-                // spec 017 FR22: a region with closures is read back only as this user's own.
-                if bytes.get(5) == Some(&3) || (allow && bytes.get(5) == Some(&4)) {
-                    crate::valid_cache::seal_snapshot(&path);
-                }
-                Ok(())
+                let closures = bytes.get(5) == Some(&3) || (allow && bytes.get(5) == Some(&4));
+                Ok(closures.then(|| crate::valid_cache::digest(&bytes)))
             });
-        match result {
-            Ok(()) => lean_io_result_mk_ok(handle),
-            Err(m) => {
-                lean_dec(handle);
-                io_error(&m)
-            }
-        }
+        result
+            .map(|of| (handle, of))
+            .inspect_err(|_| lean_dec(handle))
     }
 }
 

@@ -1115,10 +1115,15 @@ pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
 pub(crate) fn regions_of(
     env: &LeanEnvironment,
 ) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
-    use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    let header = crate::env::environment::header(env);
-    let regions = header.regions();
+    read_from(crate::env::environment::header(env).regions())
+}
+
+/// [`regions_of`] of a list of regions.
+pub(crate) fn read_from(
+    regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
     let roots: Vec<&Obj> = regions.iter().map(|r| r.root().as_obj()).collect();
     let packs = crate::env::pack_read::packs_read(&roots);
     let paths = regions
