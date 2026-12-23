@@ -1,17 +1,39 @@
 //! [`crate::runs`] on Linux, the one system whose slean runs modules as sessions.
 
+use super::Before;
 use core::ffi::{c_char, c_int};
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicUsize, Ordering};
+use core::sync::atomic::{
+    AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering,
+};
 use slean_base::env::Var;
 use slean_base::sync::OnceLock;
-use std::ffi::CString;
+use std::ffi::{CString, OsString};
 
 /// One run of [`Table`].
 #[repr(C)]
 struct Entry {
-    /// 0 while no run has it.
+    /// 0 while no run has it, else [`GOES_ON`], [`ENDED`] or [`SUSPECT`].
     taken: AtomicU32,
-    effects: AtomicU32,
+    /// The fatal signal the run raised, 0 for none.
+    signal: AtomicU32,
+    /// Whether a thread of the run was stopped, and stays where it is with what it holds ([`stopped`]).
+    stopped: AtomicU32,
+    /// How many changes outside the run made, or was about to make ([`effect`]).
+    effects: AtomicU64,
+    /// What the run is of ([`key`]).
+    key: AtomicU64,
+}
+
+const GOES_ON: u32 = 1;
+/// The run ended, and had changed something outside, or was stopped.
+const ENDED: u32 = 2;
+/// The run may have broken its process, one that others shared.
+const SUSPECT: u32 = 3;
+
+/// What a run is known by in a build that starts over: the start of its name's hash.
+fn key(name: &str) -> u64 {
+    let whole = slean_base::hash::digest(name.as_bytes());
+    u64::from_le_bytes(whole[..8].try_into().expect("8 bytes"))
 }
 
 /// How many runs the table holds: those going on, and those that ended after an effect.
@@ -29,6 +51,9 @@ struct Table {
 /// The variable that names the table to a process the build starts: `<process>:<descriptor>`, and
 /// `:<entry>` when the process is one run.
 const RUNS: Var = slean_base::env::SLEAN_INTERNAL_RUNS;
+/// The variable that names it to the process a build goes on in, which starts it over: `<descriptor>:<times>`, with how
+/// often the build has started over.
+const STARTED_OVER: Var = slean_base::env::SLEAN_INTERNAL_STARTED_OVER;
 /// The process's table: the one it made, or the one of the build that started it.
 static TABLE: OnceLock<Option<Table>> = OnceLock::new();
 
@@ -93,18 +118,79 @@ fn table_of_the_build(value: &str) -> Option<(Table, Option<usize>)> {
 /// starts, for it takes the variable that says so out of the environment, which the programs this process starts
 /// inherit.
 pub fn read_environment() {
-    let Some(value) = RUNS.text() else {
-        return;
+    let take = |v: Var| {
+        let value = v.text()?;
+        let _ = CString::new(v.name).map(|n| crate::uv::sys::unsetenv(&n));
+        Some(value)
     };
-    let name = std::ffi::CString::new(RUNS.name);
-    let _ = name.map(|n| crate::uv::sys::unsetenv(&n));
-    if let Some((table, entry)) = table_of_the_build(&value) {
+    if let Some(value) = take(RUNS)
+        && let Some((table, entry)) = table_of_the_build(&value)
+    {
         let _ = TABLE.set(Some(table));
         if let Some(e) = entry.and_then(|i| table.entries.get(i)) {
             OWN_RUN.store(core::ptr::from_ref(e).cast_mut(), Ordering::Release);
             super::writes_outputs_of(&std::env::args().collect::<Vec<_>>());
         }
     }
+    if let Some(value) = take(STARTED_OVER) {
+        go_on(&value);
+    }
+}
+
+/// How often this build has started over ([`STARTED_OVER`]).
+static TIMES: AtomicU32 = AtomicU32::new(0);
+
+/// This process goes on with a build that another one, whose place it took, began: `value` says where the runs are.
+fn go_on(value: &str) -> Option<()> {
+    let (fd, times) = value.split_once(':')?;
+    let (fd, times) = (fd.parse().ok()?, times.parse().ok()?);
+    let entries = map(fd)?;
+    // SAFETY: the descriptor this process was given, closed when a program starts.
+    unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+    // (what had changed nothing runs again)
+    for e in entries {
+        let taken = if e.effects.load(Ordering::Acquire) != 0 {
+            ENDED
+        } else if e.taken.load(Ordering::Acquire) == SUSPECT {
+            SUSPECT
+        } else {
+            0
+        };
+        e.stopped.store(0, Ordering::Release);
+        e.taken.store(taken, Ordering::Release);
+    }
+    let process = std::process::id();
+    let table = Table {
+        entries,
+        process,
+        fd,
+    };
+    TABLE.set(Some(table)).ok()?;
+    TIMES.store(times, Ordering::Release);
+    Some(())
+}
+
+/// spec 044 FR51: what became of the run named `name` in the process whose build this one goes on with, if it isn't to run
+/// here as others do.
+pub fn before(name: &str) -> Option<Before> {
+    if TIMES.load(Ordering::Acquire) == 0 {
+        return None;
+    }
+    let (key, table) = (key(name), (*TABLE.get()?)?);
+    let its = |state: u32| {
+        table.entries.iter().find(|e| {
+            e.taken.load(Ordering::Acquire) == state && e.key.load(Ordering::Acquire) == key
+        })
+    };
+    // (one that has none again: it ran twice at least)
+    let Some(e) = its(ENDED) else {
+        return its(SUSPECT).map(|_| Before::Suspect);
+    };
+    Some(match e.signal.load(Ordering::Acquire) {
+        0 => Before::Changed,
+        // fits: a signal
+        signal => Before::Crashed(signal as i32),
+    })
 }
 
 /// A run of one of the build's modules, from before it starts until it ended.
@@ -117,9 +203,9 @@ pub struct Run {
 /// How many [`Run`]s are going on.
 static GOING_ON: AtomicU32 = AtomicU32::new(0);
 
-/// Notes that a run named `name` starts (`None` without a table: another system than Linux). In a
-/// build that ends it never returns.
-pub fn run(name: &str) -> Option<Run> {
+/// Notes that a run named `name` starts (`None` without a table: another system than Linux). When it shares this
+/// process, `note` is where to say that it was going on when the process broke. In a build that ends it never returns.
+pub fn run(name: &str, note: Option<&std::path::Path>) -> Option<Run> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     stay_if_ending();
     let table = (*TABLE.get_or_init(new_table))?;
@@ -129,13 +215,18 @@ pub fn run(name: &str) -> Option<Run> {
         .map(|i| (i, &table.entries[i]))
         .find(|(_, e)| {
             e.taken
-                .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Relaxed)
+                .compare_exchange(0, GOES_ON, Ordering::AcqRel, Ordering::Relaxed)
                 .is_ok()
         })?;
-    if let Ok(name) = CString::new(name) {
-        // (never freed: a signal handler's thread may read it)
-        NAMES[index].store(name.into_raw(), Ordering::Release);
-    }
+    entry.signal.store(0, Ordering::Relaxed);
+    entry.key.store(key(name), Ordering::Release);
+    // (never freed: a signal handler's thread may read them)
+    let keep = |s: &[u8]| CString::new(s).map_or(core::ptr::null_mut(), CString::into_raw);
+    NAMES[index].store(keep(name.as_bytes()), Ordering::Release);
+    let note = note.map_or(core::ptr::null_mut(), |n| {
+        keep(n.as_os_str().as_encoded_bytes())
+    });
+    NOTES[index].store(note, Ordering::Release);
     GOING_ON.fetch_add(1, Ordering::AcqRel);
     Some(Run {
         entry,
@@ -178,9 +269,13 @@ impl Drop for Run {
     fn drop(&mut self) {
         stay_if_ending();
         GOING_ON.fetch_sub(1, Ordering::AcqRel);
-        if !self.had_effects() {
-            self.entry.taken.store(0, Ordering::Release);
-        }
+        let was_stopped = self.entry.stopped.load(Ordering::Acquire) != 0;
+        let taken = if self.had_effects() || was_stopped {
+            ENDED
+        } else {
+            0
+        };
+        self.entry.taken.store(taken, Ordering::Release);
     }
 }
 
@@ -220,12 +315,154 @@ pub fn effect() {
         None => OWN_RUN.load(Ordering::Acquire) as usize,
     };
     if at != 0 {
-        stay_if_ending();
         // SAFETY: an entry of a table, which stays mapped.
-        unsafe { &*(at as *const Entry) }
-            .effects
-            .store(1, Ordering::SeqCst);
+        unless_ending(&unsafe { &*(at as *const Entry) }.effects);
+    } else if TARGETS_RUN.load(Ordering::Acquire) {
+        effect_of_a_target();
     }
+}
+
+/// Adds 1 to `count`, which the end of a build reads; in a build that ends, the calling thread stays where it is, and what
+/// it was about to do isn't counted. It counts first and asks then: the build's end sees each count of a thread that goes on,
+/// as that one asked before the build began to end. (And it asks before: a count that's taken back can be seen meanwhile.)
+fn unless_ending(count: &AtomicU64) {
+    stay_if_ending();
+    count.fetch_add(1, Ordering::SeqCst);
+    if ENDING.load(Ordering::SeqCst) {
+        count.fetch_sub(1, Ordering::SeqCst);
+        crate::stop::stay()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the build's targets change
+
+/// Whether the build runs its targets: what the process itself changes from now on is a target's.
+static TARGETS_RUN: AtomicBool = AtomicBool::new(false);
+
+/// spec 044 FR51: from now on the files that the process itself changes and the programs it starts are those of the
+/// build's targets, or of another part of a `lakefile.lean`: a script, a hook.
+pub fn targets_run() {
+    TARGETS_RUN.store(true, Ordering::Release);
+}
+
+/// How many changes outside the process itself made for a target that isn't done: by the code of a `lakefile.lean`, or
+/// of Lake's for it. A target is done once its trace is written.
+static TARGETS_EFFECTS: AtomicU64 = AtomicU64::new(0);
+
+/// How many threads do work of Lake's own that is to be done to its end ([`to_its_end`]).
+static TO_THEIR_END: AtomicU64 = AtomicU64::new(0);
+
+/// What a thread does for the build.
+#[derive(Clone, Copy, PartialEq)]
+enum Does {
+    /// A target's work, which has made so many of [`TARGETS_EFFECTS`].
+    Target(u64),
+    /// [`repeatable`] work.
+    Again,
+    /// What goes [`to_its_end`].
+    ToItsEnd,
+}
+
+thread_local! {
+    static DOES: core::cell::Cell<Does> = const { core::cell::Cell::new(Does::Target(0)) };
+}
+
+slean_base::noted! {
+    pub(crate) fn note { does: cell(DOES) }
+}
+
+fn effect_of_a_target() {
+    match DOES.with(core::cell::Cell::get) {
+        Does::Target(n) => {
+            unless_ending(&TARGETS_EFFECTS);
+            DOES.with(|d| d.set(Does::Target(n + 1)));
+        }
+        Does::Again => stay_if_ending(),
+        Does::ToItsEnd => {}
+    }
+}
+
+/// The calling thread does something else than before until this is dropped: work of Lake's own.
+pub struct OfLakes {
+    before: Does,
+    /// Whether it's one of [`TO_THEIR_END`].
+    counted: bool,
+}
+
+/// spec 044 FR51: until the result is dropped, the calling thread does work of Lake's own that may stop anywhere and be done
+/// again: it builds a module, whose own run is noted for itself, makes the directory of a file, removes what is to be
+/// made, or writes down or saves in a cache what is done.
+pub fn repeatable() -> OfLakes {
+    let before = DOES.with(core::cell::Cell::get);
+    if before != Does::ToItsEnd {
+        DOES.with(|d| d.set(Does::Again));
+    }
+    OfLakes {
+        before,
+        counted: false,
+    }
+}
+
+/// spec 044 FR51: until the result is dropped, the calling thread does work of Lake's own that may be done again, but not be
+/// left half done, as the next build would take it for whole: an archive that `tar` unpacks, a file that `curl` puts in the
+/// cache. The build's end waits for it.
+pub fn to_its_end() -> OfLakes {
+    let before = DOES.with(core::cell::Cell::get);
+    let counted = before != Does::ToItsEnd;
+    if counted {
+        unless_ending(&TO_THEIR_END);
+        DOES.with(|d| d.set(Does::ToItsEnd));
+    }
+    OfLakes { before, counted }
+}
+
+/// spec 044 FR51: until the result is dropped, the calling thread runs a task, whose work is its own and not that of whoever
+/// had it run here, by resolving what it waited for.
+pub(crate) fn of_a_task() -> OfLakes {
+    OfLakes {
+        before: DOES.with(|d| d.replace(Does::Target(0))),
+        counted: false,
+    }
+}
+
+/// Whether the calling thread's work goes [`to_its_end`], in a build that ends too.
+pub fn goes_to_its_end() -> bool {
+    DOES.with(core::cell::Cell::get) == Does::ToItsEnd
+}
+
+impl Drop for OfLakes {
+    fn drop(&mut self) {
+        DOES.with(|d| d.set(self.before));
+        if self.counted {
+            TO_THEIR_END.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+}
+
+/// spec 044 FR51: runs `f`, which builds a target and then writes its trace: once it did, another build finds the target
+/// done, and nothing it changed is changed again.
+pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
+    let Does::Target(before) = DOES.with(core::cell::Cell::get) else {
+        return f();
+    };
+    DOES.with(|d| d.set(Does::Target(0)));
+    let r = f();
+    let Does::Target(here) = DOES.with(core::cell::Cell::get) else {
+        unreachable!("each guard was dropped")
+    };
+    let left = if r.is_ok() { 0 } else { here };
+    TARGETS_EFFECTS.fetch_sub(here - left, Ordering::SeqCst);
+    DOES.with(|d| d.set(Does::Target(before + left)));
+    r
+}
+
+/// Whether the process has read from its standard input, which the next one wouldn't find there again.
+static INPUT_READ: AtomicBool = AtomicBool::new(false);
+
+/// spec 044 FR51: the calling thread is about to read from the process's standard input.
+pub(crate) fn reads_input() {
+    INPUT_READ.store(true, Ordering::Release);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -242,21 +479,30 @@ static ENDING: AtomicBool = AtomicBool::new(false);
 static SIGNAL: AtomicI32 = AtomicI32::new(0);
 /// The entry of the run that broke the process, 0 for none in particular.
 static CRASHED: AtomicUsize = AtomicUsize::new(0);
-/// The name of the run each entry is of, a C string kept for the process's life.
-static NAMES: [AtomicPtr<c_char>; ENTRIES] =
-    [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
+/// A C string kept for the process's life for each entry, or none.
+type Texts = [AtomicPtr<c_char>; ENTRIES];
+/// The name of the run each entry is of.
+static NAMES: Texts = [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
+/// The file that says of the module of each entry's run, one in this process, that it's to have one of its own.
+static NOTES: Texts = [const { AtomicPtr::new(core::ptr::null_mut()) }; ENTRIES];
 
 /// Wakes [`end`]'s thread; a semaphore, which a signal handler may post.
 static mut WAKE: core::mem::MaybeUninit<libc::sem_t> = core::mem::MaybeUninit::uninit();
 
 /// How long [`BEFORE`] may take, in seconds: the build ends then all the same.
 const BEFORE_LIMIT: u32 = 60;
+/// How long the build's end waits for what goes [`to_its_end`], in seconds: a download can take minutes.
+const TO_THEIR_END_LIMIT: u32 = 300;
 
-/// spec 044 FR40: from now on, when a module's run breaks the process, `before` runs (the build starts
-/// nothing more, the processes of its modules end), and the build ends, saying whose run it was.
+/// spec 044 FR40, FR51: from now on, when a module's run breaks the process, `before` runs (the build starts
+/// nothing more, the processes of its modules end), and the build goes on in a process that takes this one's place, or
+/// ends, saying whose run it was.
 pub fn set_up(before: fn()) {
     if TABLE.get_or_init(new_table).is_none() || BEFORE.set(before).is_err() {
         return;
+    }
+    if let Some(command) = Command::of_this_process() {
+        let _ = COMMAND.set(command);
     }
     // SAFETY: once ([`BEFORE`] is set once), before the thread and the handlers that use it.
     unsafe {
@@ -294,15 +540,22 @@ pub(crate) fn fatal(signal: c_int, own: bool) {
     if !READY.load(Ordering::Acquire) || GOING_ON.load(Ordering::Acquire) == 0 {
         return;
     }
-    if ENDING.swap(true, Ordering::AcqRel) {
+    if ENDING.swap(true, Ordering::SeqCst) {
         if ENDER.with(|e| e.get()) {
             // what comes before the end can't be done
             say_and_exit()
         }
         crate::stop::stay()
     }
-    if own && let Some(s) = crate::stop::session_here() {
-        CRASHED.store(s.effects_at(), Ordering::Release);
+    if own
+        && let Some(at) = crate::stop::session_here().map(|s| s.effects_at())
+        && at != 0
+    {
+        CRASHED.store(at, Ordering::Release);
+        // SAFETY: an entry of a table, which stays mapped.
+        let entry = unsafe { &*(at as *const Entry) };
+        // fits: a signal
+        entry.signal.store(signal as u32, Ordering::Release);
     }
     SIGNAL.store(signal, Ordering::Release);
     // SAFETY: the semaphore `set_up` made.
@@ -312,7 +565,7 @@ pub(crate) fn fatal(signal: c_int, own: bool) {
 
 /// In a build that ends, the calling thread stays where it is.
 fn stay_if_ending() {
-    if ENDING.load(Ordering::Acquire) {
+    if ENDING.load(Ordering::SeqCst) {
         crate::stop::stay()
     }
 }
@@ -339,13 +592,214 @@ fn end() {
     }
     // from here on no failure ends only its session
     crate::stop::fatal();
+    note_the_modules();
     if let Some(before) = BEFORE.get() {
         before();
         crate::io::flush_stdout_without_waiting();
         // (for a process of a module's that was starting)
         before();
     }
+    wait_for_what_goes_to_its_end();
+    start_over();
     say_and_exit()
+}
+
+/// A thread of the run whose effects are noted at `at` (0: of none) was stopped, and stays where it is.
+pub(crate) fn stopped(at: usize) {
+    if at != 0 {
+        // SAFETY: an entry of a table, which stays mapped.
+        let entry = unsafe { &*(at as *const Entry) };
+        entry.stopped.store(1, Ordering::Release);
+    }
+}
+
+/// spec 044 FR51: each module whose run was going on in this process, or was stopped in it and may hold what another waits
+/// for, may be the one that broke it. It has a process of its own from now on ([`super::BROKE`]): in the process this
+/// build goes on in, and in the next build. Only system calls, on what was made before.
+fn note_the_modules() {
+    let Some(table) = TABLE.get().copied().flatten() else {
+        return;
+    };
+    for (e, note) in table.entries.iter().zip(&NOTES) {
+        let note = note.load(Ordering::Acquire);
+        let suspect =
+            e.taken.load(Ordering::Acquire) == GOES_ON || e.stopped.load(Ordering::Acquire) != 0;
+        if suspect && !note.is_null() {
+            e.taken.store(SUSPECT, Ordering::Release);
+            // SAFETY: a C string kept for the process's life; the bytes of a slice.
+            unsafe {
+                let flags = libc::O_WRONLY | libc::O_CREAT | libc::O_TRUNC | libc::O_CLOEXEC;
+                let fd = libc::open(note, flags, 0o666);
+                if fd >= 0 {
+                    libc::write(fd, super::BROKE.as_ptr().cast(), super::BROKE.len());
+                    libc::close(fd);
+                }
+            }
+        }
+    }
+}
+
+/// How often a build may start over. Each time at least one more module has a process of its own, where it can't end the
+/// build again; this many are enough to say that something else is wrong.
+const AT_MOST: u32 = 50;
+
+/// What the process that this build goes on in is started with, made while nothing is wrong.
+struct Command {
+    program: CString,
+    /// The addresses of its arguments, C strings kept for the process's life, and 0.
+    args: Vec<usize>,
+    /// As [`Command::args`], its environment's entries, [`VARIABLE`] the last.
+    variables: Vec<usize>,
+    /// The descriptors that this process was started with, besides the standard three.
+    inherited: Vec<c_int>,
+    /// The signals blocked when it was set up.
+    mask: libc::sigset_t,
+}
+
+static COMMAND: OnceLock<Command> = OnceLock::new();
+/// Room for the next process's variable [`STARTED_OVER`].
+static mut VARIABLE: [u8; 64] = [0; 64];
+
+impl Command {
+    /// The one that this process was started with.
+    fn of_this_process() -> Option<Command> {
+        let c_string = |s: OsString| {
+            use std::os::unix::ffi::OsStringExt as _;
+            CString::new(s.into_vec()).ok()
+        };
+        let program = c_string(std::env::current_exe().ok()?.into_os_string())?;
+        let keep = |s: CString| s.into_raw().expose_provenance();
+        let args = std::env::args_os().filter_map(c_string).map(keep);
+        let entry = |(mut k, v): (OsString, OsString)| {
+            k.push("=");
+            k.push(v);
+            c_string(k)
+        };
+        let variables = slean_base::env::all().filter_map(entry).map(keep);
+        // (what the process opened itself is closed when a program starts)
+        // SAFETY: reads a descriptor's flags.
+        let kept = |fd: &c_int| *fd > 2 && unsafe { libc::fcntl(*fd, libc::F_GETFD) } == 0;
+        let open = std::fs::read_dir("/proc/self/fd").ok()?;
+        let open = open.filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok());
+        // SAFETY: an all-zero signal set is valid; reads this thread's mask into it.
+        let mask = unsafe {
+            let mut mask: libc::sigset_t = core::mem::zeroed();
+            libc::pthread_sigmask(libc::SIG_SETMASK, core::ptr::null(), &mut mask);
+            mask
+        };
+        Some(Command {
+            program,
+            args: args.chain([0]).collect(),
+            variables: variables
+                .chain([(&raw const VARIABLE).expose_provenance(), 0])
+                .collect(),
+            inherited: open.filter(kept).collect(),
+            mask,
+        })
+    }
+}
+
+/// Waits for what goes [`to_its_end`]: as long as a program is at work, and 10 s without one, as a thread may wait for
+/// what a broken run holds.
+fn wait_for_what_goes_to_its_end() {
+    // SAFETY: asks for this process's signal.
+    unsafe { libc::alarm(TO_THEIR_END_LIMIT) };
+    let (mut moments, mut without) = (0, 0);
+    while TO_THEIR_END.load(Ordering::SeqCst) != 0 && without < 1000 {
+        without = if programs().next().is_some() {
+            0
+        } else {
+            without + 1
+        };
+        moments += 1;
+        if moments == 100 {
+            write(b"slean: a module's run broke this build's process, which waits for what Lake is fetching or unpacking.\n");
+        }
+        a_moment();
+    }
+}
+
+/// Why the build can't go on in a new process, if there's a reason that its user can know.
+fn why_not() -> Option<&'static [u8]> {
+    if TARGETS_EFFECTS.load(Ordering::SeqCst) != 0 {
+        Some(b"a target that isn't done had changed files or started a program")
+    } else if TO_THEIR_END.load(Ordering::SeqCst) != 0 {
+        Some(b"what Lake was fetching or unpacking isn't whole")
+    } else if INPUT_READ.load(Ordering::Acquire) {
+        Some(b"it had read its standard input")
+    } else {
+        None
+    }
+}
+
+/// spec 044 FR51: the build goes on in a process that takes this one's place and is started as it was; what is built stays
+/// built. Returns where it can't ([`why_not`]). Uses only what [`set_up`] made.
+fn start_over() {
+    let times = TIMES.load(Ordering::Acquire) + 1;
+    let (Some(c), Some(Some(table))) = (COMMAND.get(), TABLE.get()) else {
+        return;
+    };
+    if why_not().is_some() || times > AT_MOST {
+        return;
+    }
+    say_whose("slean: ", "ended this build's process");
+    write(b" The build goes on in a new one, where the modules that were running have one each.\n");
+    // (nobody waits for them any more)
+    end_programs();
+    // SAFETY: only system calls, on data made for the process's life. This thread alone writes `VARIABLE`, whose 64 bytes
+    // have room for the name, two numbers of at most ten digits each and three signs.
+    unsafe {
+        let mut n = 0;
+        let mut put = |b: &[u8]| {
+            for b in b {
+                (&raw mut VARIABLE).cast::<u8>().add(n).write(*b);
+                n += 1;
+            }
+        };
+        put(STARTED_OVER.name.as_bytes());
+        put(b"=");
+        // fits: a descriptor
+        put(Digits::of(table.fd as u32).text());
+        put(b":");
+        put(Digits::of(times).text());
+        put(b"\0");
+        libc::alarm(0);
+        // (only what the process was started with, and the table, stay open)
+        const CLOEXEC: u32 = 4;
+        if libc::syscall(libc::SYS_close_range, 3u32, u32::MAX, CLOEXEC) != 0 {
+            for fd in 3..65536 {
+                libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC);
+            }
+        }
+        for &fd in c.inherited.iter().chain([&table.fd]) {
+            libc::fcntl(fd, libc::F_SETFD, 0);
+        }
+        libc::pthread_sigmask(libc::SIG_SETMASK, &c.mask, core::ptr::null_mut());
+        let list = |v: &Vec<usize>| v.as_ptr().cast::<*const c_char>();
+        libc::execve(c.program.as_ptr(), list(&c.args), list(&c.variables));
+    }
+}
+
+/// A number's decimal digits, made without allocating.
+struct Digits([u8; 10], usize);
+
+impl Digits {
+    fn of(mut n: u32) -> Digits {
+        let mut d = Digits([0; 10], 10);
+        loop {
+            d.1 -= 1;
+            // fits: a digit
+            d.0[d.1] = b'0' + (n % 10) as u8;
+            n /= 10;
+            if n == 0 {
+                return d;
+            }
+        }
+    }
+
+    fn text(&self) -> &[u8] {
+        &self.0[self.1..]
+    }
 }
 
 /// The programs this process reads the output of or waits for, by process id (0: a free place). One that has no
@@ -398,54 +852,106 @@ fn ended(pid: libc::pid_t, block: bool) -> bool {
     }
 }
 
+/// How many threads are starting a program ([`starting`]).
+static STARTING: AtomicU64 = AtomicU64::new(0);
+
+/// The calling thread is starting a program, until this is dropped: by then it's one of [`NEEDED`] if it's to be.
+pub(crate) struct Starting;
+
+/// spec 044 FR51: the calling thread starts a program, which the build's end is to know of. In a build that ends it stays
+/// here, unless what it does goes [`to_its_end`].
+pub(crate) fn starting() -> Starting {
+    match goes_to_its_end() {
+        true => _ = STARTING.fetch_add(1, Ordering::SeqCst),
+        false => unless_ending(&STARTING),
+    }
+    Starting
+}
+
+impl Drop for Starting {
+    fn drop(&mut self) {
+        STARTING.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// The programs this process needs that go on.
+fn programs() -> impl Iterator<Item = libc::pid_t> {
+    let all = NEEDED.iter().map(|p| p.load(Ordering::Acquire));
+    all.filter(|&pid| pid != 0 && !ended(pid, false))
+}
+
 /// Has the programs this process needs end, and gives them a second: the next build starts them again,
 /// beside them if they went on.
 fn end_programs() {
-    let going_on = || {
-        let all = NEEDED.iter().map(|p| p.load(Ordering::Acquire));
-        all.filter(|&pid| pid != 0 && !ended(pid, false))
-    };
-    for pid in going_on() {
+    let mut moments = 0;
+    while STARTING.load(Ordering::SeqCst) != 0 && moments < 100 {
+        moments += 1;
+        a_moment();
+    }
+    for pid in programs() {
         // SAFETY: a signal sent to a child of this process that wasn't reaped.
         unsafe { libc::kill(pid, libc::SIGTERM) };
     }
+    for _ in 0..100 {
+        if programs().next().is_none() {
+            break;
+        }
+        a_moment();
+    }
+}
+
+/// Sleeps 10 ms.
+fn a_moment() {
     let moment = libc::timespec {
         tv_sec: 0,
         tv_nsec: 10_000_000,
     };
-    for _ in 0..100 {
-        if going_on().next().is_none() {
-            break;
-        }
-        // SAFETY: a local; what is left of an interrupted sleep isn't asked for.
-        unsafe { libc::nanosleep(&moment, core::ptr::null_mut()) };
-    }
+    // SAFETY: a local; what is left of an interrupted sleep isn't asked for.
+    unsafe { libc::nanosleep(&moment, core::ptr::null_mut()) };
 }
 
-/// Says which module's run ended the build, ends the programs it needs, and the process with status 1, as a
-/// build one of whose modules failed. A signal handler may call it.
-fn say_and_exit() -> ! {
-    let write = |b: &[u8]| {
-        // SAFETY: writes the bytes of a slice.
-        unsafe { libc::write(2, b.as_ptr().cast(), b.len()) };
-    };
+/// Writes to standard error, without any lock.
+fn write(b: &[u8]) {
+    // SAFETY: writes the bytes of a slice.
+    unsafe { libc::write(2, b.as_ptr().cast(), b.len()) };
+}
+
+/// Says whose run it was that `ended` the build or its process, and by which signal. A signal handler may call it.
+fn say_whose(start: &str, ended: &str) {
+    // (behind what Lake says on a terminal of what is running)
+    // SAFETY: asks about a descriptor.
+    if unsafe { libc::isatty(2) } == 1 {
+        write(b"\n");
+    }
     let at = CRASHED.load(Ordering::Acquire);
     let of = |e: &Entry| core::ptr::from_ref(e) as usize == at;
     let entry = TABLE.get().copied().flatten().map(|t| t.entries);
     let entry = entry.and_then(|entries| entries.iter().position(of));
     let name = entry.map(|i| NAMES[i].load(Ordering::Acquire));
-    write(b"error: ");
+    write(start.as_bytes());
     if let Some(name) = name.filter(|n| !n.is_null()) {
         // SAFETY: a C string kept for the process's life.
         write(unsafe { core::ffi::CStr::from_ptr(name) }.to_bytes());
         write(b": ");
     }
-    write(b"a module's run ended this build (signal ");
-    let signal = SIGNAL.load(Ordering::Acquire);
-    // fits: digits
-    let digits = [b'0' + (signal / 10 % 10) as u8, b'0' + (signal % 10) as u8];
-    write(&digits[usize::from(signal < 10)..]);
-    write(b"). What was left isn't built: the next `lake build` goes on from here.\n");
+    write(b"a module's run ");
+    write(ended.as_bytes());
+    write(b" (signal ");
+    // fits: a signal
+    write(Digits::of(SIGNAL.load(Ordering::Acquire) as u32).text());
+    write(b").");
+}
+
+/// Says which module's run ended the build, ends the programs it needs, and the process with status 1, as a
+/// build one of whose modules failed. A signal handler may call it.
+fn say_and_exit() -> ! {
+    say_whose("error: ", "ended this build");
+    if let Some(why) = why_not() {
+        write(b" It isn't started over, as ");
+        write(why);
+        write(b".");
+    }
+    write(b" What was left isn't built: the next `lake build` goes on from here.\n");
     end_programs();
     crate::ending::force_exit(1)
 }

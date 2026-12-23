@@ -619,6 +619,7 @@ fn write_metadata_by(p: FilePath, data: Obj, made: bool) -> Result<(), IoError> 
     ) {
         return Ok(());
     }
+    let _again = slean_rt::runs::repeatable();
     create_parent_dirs(p.clone())?;
     let text = match made {
         true => slean_base::made::signed(&text),
@@ -722,6 +723,7 @@ pub fn write_file_hash(file: FilePath, hash: u64) -> Result<(), IoError> {
     ) {
         return Ok(());
     }
+    let _again = slean_rt::runs::repeatable();
     create_parent_dirs(hf.clone())?;
     slean_init::system::init::system::io::write_file(&hf, &text).map(|_| ())
 }
@@ -857,6 +859,7 @@ pub(crate) fn save_artifact_in(
     exe: bool,
     use_local: bool,
 ) -> Result<Obj, IoError> {
+    let _again = slean_rt::runs::repeatable();
     let (hash, contents) = if text {
         let contents = crate::util::io::read_file(file)?;
         let normalized = trace::crlf_to_lf(contents.as_str()).into_owned();
@@ -972,6 +975,7 @@ pub fn compute_artifact(
 /// one that lacks a library (spec 031 FR126).
 #[lean_obj::lean_export("Lake.restoreArtifact", world, boxed)]
 pub fn restore_artifact(file: FilePath, art: Obj, exe: bool, log: Obj) -> Obj {
+    let _again = slean_rt::runs::repeatable();
     let mut log = Log::of(log);
     let r = (|| {
         let art_path = FilePath::cast_ref(field(&art, 1)).clone();
@@ -1259,7 +1263,7 @@ pub(crate) fn build_action_in(
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
     let start = slean_rt::io::mono_ms();
-    let r = (|| {
+    let r = slean_rt::runs::until_traced(|| {
         let ini = m.log.pos();
         let a = m.run(build)?;
         let log = crate::util::log::log_take_from(
@@ -1272,7 +1276,7 @@ pub(crate) fn build_action_in(
         m.log
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
         Ok(a)
-    })();
+    });
     m.add_build_time(slean_rt::io::mono_ms().saturating_sub(start));
     r
 }
@@ -1556,6 +1560,8 @@ fn resolve_file_in(
                     )));
                 };
                 m.update_action(crate::build::job_m::FETCH);
+                // (`curl` writes under the file's own name)
+                let _whole = slean_rt::runs::to_its_end();
                 let name = crate::config::cache::cache_service_name_to_string(service);
                 let Some(svc) =
                     crate::config::config_target::find_cache_service_q(&ws, name.clone())

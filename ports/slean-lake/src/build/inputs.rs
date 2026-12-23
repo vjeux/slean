@@ -186,6 +186,8 @@ fn action_of<I: Inputs>(inputs: I, file: &FilePath) -> Obj {
         let pkg = LOption::<Obj>::cast_ref(&args[1]);
         let store = Store::cast_ref(&args[3]);
         let mut m = JobM::of(&args[0], pkg, &args[2], store, &args[4], args[5].clone());
+        // (it makes its file anew, however far it came before: spec 044 FR51)
+        let _again = slean_rt::runs::repeatable();
         let made = inputs.make(file.get(), &mut Work::of(&mut m));
         m.finish(made.map(|()| Obj::boxed(0)))
     })
