@@ -85,8 +85,15 @@ struct State {
     seats: u32,
     seats_taken: u32,
     num_dedicated_workers: u32,
-    queues: [VecDeque<Queued>; LEAN_MAX_PRIO as usize + 1],
+    /// The queued tasks by priority: for each session that has any there, those of it.
+    queues: [Vec<Line>; LEAN_MAX_PRIO as usize + 1],
     queues_size: u32,
+    /// How many tasks were ever queued.
+    queued: u64,
+    /// spec 010 FR83: the round of the task taken last.
+    round: u64,
+    /// What the tasks of each session do that has any running or queued, by its number.
+    of_sessions: hashbrown::HashMap<u64, OfSession>,
     /// The idle standard workers waiting on `queue_cv` for what is queued to become runnable, and
     /// how many of them wake by themselves when the clock allows one more ([`State::next`]).
     queue_waiters: u32,
@@ -153,19 +160,43 @@ enum Seat {
     Over,
 }
 
-/// A task in a queue, with whose it was when it was queued: a module's shell starts before its
-/// code queues any, so that number doesn't change while it waits.
-struct Queued {
-    task: *mut lean_task_object,
-    whose: Whose,
+/// What a session's tasks do, on standard workers and in the queues.
+#[derive(Clone, Copy, Default)]
+struct OfSession {
+    /// Those that run and that stock Lean counts against the session's workers: all but those that wait for another task.
+    workers: u32,
+    /// Those that compute: they have a seat, or none as they took too long.
+    compute: u32,
+    /// The first round that none of its queued tasks has.
+    next_round: u64,
+    /// Since when none of a module's tasks computes, which one did before ([`KEPT_FOR`]).
+    idle_since: Option<Instant>,
 }
 
-/// A queued task: its priority, its place in that queue, and whose it is.
+/// A task in a queue.
+struct Queued {
+    task: *mut lean_task_object,
+    /// spec 010 FR83: when it's its turn. A session has one task in each round.
+    round: u64,
+    /// Its number among all that were ever queued.
+    number: u64,
+}
+
+/// The queued tasks of a session, of one priority, in order, with whose they were when they were queued: a module's shell
+/// starts before its code queues any, so that number doesn't change while they wait.
+struct Line {
+    whose: Whose,
+    tasks: VecDeque<Queued>,
+}
+
+/// A queued task: its priority, and the line there that it is the first of.
 struct Next {
     prio: usize,
-    at: usize,
-    whose: Whose,
+    line: usize,
 }
+
+/// spec 010 FR83: how long a seat is kept for a module none of whose tasks computes any more.
+const KEPT_FOR: Duration = Duration::from_millis(100);
 
 /// spec 010 FR77: how long the queued tasks are held back until one more runs than there are seats, at first and at
 /// most.
@@ -173,42 +204,99 @@ const HELD_BACK: Duration = Duration::from_secs(1);
 const HELD_BACK_AT_MOST: Duration = Duration::from_secs(60);
 
 impl State {
-    /// spec 010 FR77: whether stock Lean would have a worker for one more task of `whose`.
-    fn has_worker_left(&self, whose: Whose) -> bool {
-        let its = move |r: &&Running| r.whose.session == whose.session && r.seat != Seat::Gets;
-        whose.workers.is_none_or(|n| {
-            // (the worker that asks runs none)
-            self.running.len() <= n as usize
-                || self.running.iter().flatten().filter(its).count() < n as usize
-        })
+    /// `task`, of `whose`, is queued behind the others of its session's: in the round after theirs, or in this one.
+    fn queue(&mut self, prio: usize, whose: Whose, task: *mut lean_task_object) {
+        let its = self.of_sessions.entry(whose.session).or_default();
+        let round = its.next_round.max(self.round);
+        its.next_round = round + 1;
+        let queued = Queued {
+            task,
+            round,
+            number: self.queued,
+        };
+        self.queued += 1;
+        self.queues_size += 1;
+        let its =
+            |l: &&mut Line| l.whose.session == whose.session && l.whose.workers == whose.workers;
+        match self.queues[prio].iter_mut().find(its) {
+            Some(line) => line.tasks.push_back(queued),
+            None => self.queues[prio].push(Line {
+                whose,
+                tasks: VecDeque::from([queued]),
+            }),
+        }
     }
 
-    /// The queued task that a standard worker runs next: the first one, by priority and then in
-    /// order, that stock Lean would have a worker for. One whose module has its workers already
-    /// waits where it is: in stock Lean it holds up no other module's tasks, and none of Lake's.
+    /// spec 010 FR77: how many tasks of `whose` compute, if stock Lean would have a worker for one more of them.
+    fn with_worker_left(&self, whose: Whose) -> Option<u32> {
+        let its = self.of_sessions.get(&whose.session);
+        let its = its.copied().unwrap_or_default();
+        // (the worker that asks runs none)
+        let left = whose.workers.is_none_or(|n| its.workers < n);
+        left.then_some(its.compute)
+    }
+
+    /// spec 010 FR83: whether there's a seat for one more task of `session`, with `starting` workers that are about to take
+    /// one. If not, how long until there is one, though nothing changes. A module one of whose tasks computes leaves a
+    /// seat for each other one whose last task has just ended: that one may be about to queue the next, and what
+    /// computes now may do so for minutes.
+    fn has_seat(&self, session: u64, starting: u32) -> Result<(), Option<Duration>> {
+        let taken = self.seats_taken + starting;
+        if taken >= self.seats {
+            return Err(None);
+        }
+        // fits: the sessions of a process
+        if taken + (self.of_sessions.len() as u32) < self.seats {
+            return Ok(());
+        }
+        if self
+            .of_sessions
+            .get(&session)
+            .is_none_or(|its| its.compute == 0)
+        {
+            return Ok(());
+        }
+        let now = Instant::now();
+        let kept_for = |its: &OfSession| {
+            let left = KEPT_FOR.checked_sub(now.saturating_duration_since(its.idle_since?))?;
+            (!left.is_zero()).then_some(left)
+        };
+        let kept = self.of_sessions.values().filter_map(kept_for);
+        let (kept, first) = kept.fold((0, None), |(n, first), left| {
+            (n + 1, Some(first.map_or(left, |f: Duration| f.min(left))))
+        });
+        match taken + kept < self.seats {
+            true => Ok(()),
+            false => Err(first),
+        }
+    }
+
+    /// The queued task that a standard worker runs next, by priority, among those that stock Lean would have a worker for.
+    /// One whose module has its workers already waits where it is: in stock Lean it holds up no other module's tasks, and
+    /// none of Lake's.
+    ///
+    /// spec 010 FR83: of one priority, one of the session that has the fewest computing, and among those the one whose round
+    /// comes first. In stock Lean each module has a queue and workers of its own, and what one queues doesn't keep the
+    /// others' next tasks. In order, a chain of small tasks, each queued when the last one ends, waited behind all that
+    /// the other modules had queued, each time.
     fn first(&self) -> Option<Next> {
         self.first_of(false)
     }
 
     /// [`State::first`], of a module's tasks alone when `modules` is true.
     fn first_of(&self, modules: bool) -> Option<Next> {
-        let mut full: Vec<(u64, Option<u32>)> = Vec::new();
-        for prio in (0..=self.max_prio as usize).rev() {
-            for (at, queued) in self.queues[prio].iter().enumerate() {
-                let whose = queued.whose;
-                if modules && whose.workers.is_none() {
-                    continue;
-                }
-                if full.contains(&(whose.session, whose.workers)) {
-                    continue;
-                }
-                if self.has_worker_left(whose) {
-                    return Some(Next { prio, at, whose });
-                }
-                full.push((whose.session, whose.workers));
-            }
-        }
-        None
+        let turn = |(line, l): (usize, &Line)| {
+            let compute = self.with_worker_left(l.whose)?;
+            let first = l.tasks.front().map(|q| (q.round, q.number));
+            Some((compute, first, line))
+        };
+        let first_at = |prio: usize| {
+            let lines = self.queues[prio].iter().enumerate();
+            let lines = lines.filter(|(_, l)| !modules || l.whose.workers.is_some());
+            let (_, _, line) = lines.filter_map(turn).min()?;
+            Some(Next { prio, line })
+        };
+        (0..=self.max_prio as usize).rev().find_map(first_at)
     }
 
     /// spec 010 FR77: the task that a standard worker runs now. If none, how long it waits before it asks again
@@ -220,9 +308,11 @@ impl State {
     /// build whose tasks take minutes each doesn't run ever more of them, each with its memory.
     fn next(&mut self) -> Result<Next, Option<Duration>> {
         let next = self.first().ok_or(None)?;
-        if self.seats_taken < self.seats {
-            return Ok(next);
-        }
+        let session = self.queues[next.prio][next.line].whose.session;
+        let kept_for = match self.has_seat(session, 0) {
+            Ok(()) => return Ok(next),
+            Err(kept_for) => kept_for,
+        };
         let of = |seat: Seat| {
             let its = move |r: &&Running| r.seat == seat && r.whose.workers.is_some();
             let running = self.running.iter().enumerate();
@@ -239,9 +329,10 @@ impl State {
         let times = 2u32.saturating_pow(of(Seat::Long).count() as u32);
         let after = HELD_BACK.saturating_mul(times).min(HELD_BACK_AT_MOST);
         match after.checked_sub(self.held_back_since.elapsed()) {
-            Some(left) if !left.is_zero() => Err(Some(left)),
+            Some(left) if !left.is_zero() => Err(Some(kept_for.map_or(left, |k| k.min(left)))),
             _ => {
-                if let Some(longest) = longest {
+                // (one that is kept for a module is free)
+                if let Some(longest) = longest.filter(|_| self.seats_taken >= self.seats) {
                     self.leave_seat(longest, Seat::Long);
                 }
                 Ok(next)
@@ -251,19 +342,61 @@ impl State {
 
     /// The standard worker `w`, idle until now, runs the queued task `next`.
     fn take(&mut self, w: usize, next: Next) -> *mut lean_task_object {
-        let t = self.queues[next.prio].remove(next.at);
+        let lines = &mut self.queues[next.prio];
+        let line = &mut lines[next.line];
+        let (whose, queued) = (line.whose, line.tasks.pop_front());
+        let queued = queued.expect("a queued task");
+        if line.tasks.is_empty() {
+            lines.swap_remove(next.line);
+        }
         self.queues_size -= 1;
         self.find_max_prio();
+        self.round = self.round.max(queued.round);
         self.idle_std_workers -= 1;
-        self.seats_taken += 1;
         let since = Instant::now();
         self.held_back_since = since;
         self.running[w] = Some(Running {
-            whose: next.whose,
+            whose,
             seat: Seat::Taken,
             since,
         });
-        t.expect("a queued task").task
+        self.count(whose, None, Some(Seat::Taken));
+        queued.task
+    }
+
+    /// A task of `whose` that ran with the seat `from` (none: it didn't run) runs with the seat `to` now, or ended.
+    fn count(&mut self, whose: Whose, from: Option<Seat>, to: Option<Seat>) {
+        let change = |n: &mut u32, had: bool, has: bool| *n = *n - u32::from(had) + u32::from(has);
+        let takes = |s: Option<Seat>| s == Some(Seat::Taken);
+        change(&mut self.seats_taken, takes(from), takes(to));
+        let its = self.of_sessions.entry(whose.session).or_default();
+        let works = |s: Option<Seat>| s.is_some_and(|s| s != Seat::Gets);
+        change(&mut its.workers, works(from), works(to));
+        let computes = |s: Option<Seat>| matches!(s, Some(Seat::Taken | Seat::Long));
+        let computed = its.compute;
+        change(&mut its.compute, computes(from), computes(to));
+        if its.compute > 0 {
+            its.idle_since = None;
+        } else if computed > 0 && whose.workers.is_some() && to != Some(Seat::Over) {
+            its.idle_since = Some(Instant::now());
+        }
+        // (none runs, and if one is queued, it's as if it were the session's first)
+        if its.workers == 0 && its.idle_since.is_none() && its.next_round <= self.round + 1 {
+            self.of_sessions.remove(&whose.session);
+        }
+    }
+
+    /// The task of the standard worker `w` runs with the seat `to` from now on. How it ran before; none when `w` runs none.
+    fn sits(&mut self, w: usize, to: Seat) -> Option<Seat> {
+        let r = self.running.get_mut(w).and_then(Option::as_mut)?;
+        let (whose, from) = (r.whose, core::mem::replace(&mut r.seat, to));
+        self.count(whose, Some(from), Some(to));
+        Some(from)
+    }
+
+    /// How the task of the standard worker `w` runs, if it runs one.
+    fn seat(&self, w: usize) -> Option<Seat> {
+        Some(self.running.get(w)?.as_ref()?.seat)
     }
 
     fn find_max_prio(&mut self) {
@@ -274,15 +407,7 @@ impl State {
     /// The task of the standard worker `w` gives up its seat, as `seat` says. Whether it had one:
     /// one that runs without a seat keeps the reason it has none, whatever it waits for next.
     fn leave_seat(&mut self, w: usize, seat: Seat) -> bool {
-        let Some(r) = self.running.get_mut(w).and_then(Option::as_mut) else {
-            return false;
-        };
-        if r.seat != Seat::Taken {
-            return false;
-        }
-        self.seats_taken -= 1;
-        r.seat = seat;
-        true
+        self.seat(w) == Some(Seat::Taken) && self.sits(w, seat).is_some()
     }
 
     /// The task of the standard worker `w` waits for another task (`Task.get`): stock Lean counts
@@ -290,41 +415,46 @@ impl State {
     /// ran, for [`State::back`]; none when this thread runs no standard task, or its session
     /// ended.
     fn gets(&mut self, w: usize) -> Option<Seat> {
-        let r = self.running.get_mut(w).and_then(Option::as_mut)?;
-        let before = r.seat;
-        if matches!(before, Seat::Gets | Seat::Over) {
-            return None;
+        match self.seat(w)? {
+            Seat::Gets | Seat::Over => None,
+            _ => self.sits(w, Seat::Gets),
         }
-        self.seats_taken -= u32::from(before == Seat::Taken);
-        r.seat = Seat::Gets;
-        Some(before)
     }
 
     /// The task of the standard worker `w`, whose wait is over, goes on as it ran before it
     /// (`before`), unless its session ended meanwhile. More seats may be taken than there are,
     /// until tasks end, as in stock Lean.
     fn back(&mut self, w: usize, before: Seat) {
-        let r = self.running[w].as_mut();
-        if let Some(r) = r.filter(|r| r.seat != Seat::Over) {
-            r.seat = before;
-            r.since = Instant::now();
-            self.seats_taken += u32::from(before == Seat::Taken);
+        if self.seat(w).is_some_and(|s| s != Seat::Over) {
+            self.sits(w, before);
+            if let Some(r) = &mut self.running[w] {
+                r.since = Instant::now();
+            }
         }
     }
 
     /// The task of the standard worker `w` ended.
     fn ends(&mut self, w: usize) {
-        self.leave_seat(w, Seat::Over);
-        self.running[w] = None;
+        if let Some(r) = self.running[w].take() {
+            self.count(r.whose, Some(r.seat), None);
+        }
         self.idle_std_workers += 1;
     }
 
-    /// spec 044 FR39: the session `id` ended: its tasks go on without seats.
+    /// spec 044 FR39: the session `id` ended, and has none queued: its tasks go on without seats.
     fn session_ends(&mut self, id: u64) {
-        for r in self.running.iter_mut().flatten() {
-            if r.whose.session == id {
-                self.seats_taken -= u32::from(r.seat == Seat::Taken);
-                r.seat = Seat::Over;
+        if let Some(its) = self.of_sessions.get_mut(&id) {
+            (its.next_round, its.idle_since) = (0, None);
+            if its.workers == 0 {
+                self.of_sessions.remove(&id);
+            }
+        }
+        for w in 0..self.running.len() {
+            if self.running[w]
+                .as_ref()
+                .is_some_and(|r| r.whose.session == id)
+            {
+                self.sits(w, Seat::Over);
             }
         }
     }
@@ -533,11 +663,10 @@ impl TaskManager {
                     workers: s.workers(),
                 },
             );
-            st.queues[prio as usize].push_back(Queued { task: t, whose });
-            st.queues_size += 1;
-            if st.seats_taken + st.starting_std_workers < st.seats {
+            st.queue(prio as usize, whose, t);
+            if st.has_seat(whose.session, st.starting_std_workers).is_ok() {
                 self.wake_or_spawn();
-            } else if !(st.has_worker_left(whose) && self.wake_looker(st, false)) {
+            } else if !(st.with_worker_left(whose).is_some() && self.wake_looker(st, false)) {
                 // (a worker that ends its task takes it, or the one looking after the queue does;
                 // a task whose module is full wakes nobody, however many of them are queued)
                 self.keep_watch();
@@ -769,10 +898,13 @@ impl TaskManager {
             if st.queues_size == 0 {
                 return;
             }
-            if st.seats_taken + st.starting_std_workers < st.seats {
+            let next = st.first().map(|n| st.queues[n.prio][n.line].whose.session);
+            let starting = st.starting_std_workers;
+            if next.is_some_and(|session| st.has_seat(session, starting).is_ok()) {
                 self.wake_or_spawn();
-            } else {
-                self.wake_looker(st, true);
+            } else if !self.wake_looker(st, true) {
+                // (a seat that is kept for a module isn't for long)
+                self.keep_watch();
             }
         }
     }
@@ -1406,6 +1538,9 @@ fn start_task_manager(num_workers: u32) {
             num_dedicated_workers: 0,
             queues: Default::default(),
             queues_size: 0,
+            queued: 0,
+            round: 0,
+            of_sessions: hashbrown::HashMap::new(),
             queue_waiters: 0,
             timed_queue_waiters: 0,
             max_prio: 0,
@@ -1505,6 +1640,7 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
         return;
     };
     if active == 0 {
+        m.locked(&mut lock).session_ends(s.id());
         lock.unlock();
         if s.all_over() {
             s.release();
@@ -1516,14 +1652,10 @@ pub(crate) fn end_session(s: &std::sync::Arc<crate::session::Session>) {
     unsafe {
         let mut its = Vec::new();
         let st = m.st();
-        for q in &mut st.queues {
-            q.retain(|queued| {
-                let its_own = queued.whose.session == s.id();
-                if its_own {
-                    its.push(queued.task);
-                }
-                !its_own
-            });
+        for lines in &mut st.queues {
+            for line in lines.extract_if(.., |l| l.whose.session == s.id()) {
+                its.extend(line.tasks.into_iter().map(|q| q.task));
+            }
         }
         // fits: a part of `queues_size`
         st.queues_size -= its.len() as u32;
