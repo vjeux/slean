@@ -860,56 +860,6 @@ impl FileEnv {
             || held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok()).is_some()
     }
 
-    /// The `extern` declarations of the module `m` of the library directory `dir`, as
-    /// [`FileEnv::open_modules`] finds it there, and those it exports, each with its name in C; none when
-    /// it is not built.
-    pub fn externs_and_exports_of(
-        dir: &Path,
-        m: &Name,
-    ) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
-        let dirs = [dir.to_path_buf()];
-        let file = |part| find_module_file(&dirs, m, part);
-        let (ir, olean) = (file(Part::Ir), file(Part::Olean));
-        let mut open = |p: &Path| PackSrc::open(p).ok();
-        let (img, olean) = if let Some(ir) = ir {
-            let olean = data_beside_ir(olean, &dirs, m, &mut open);
-            (open_ir(&ir)?, olean)
-        } else if let Some(olean) = olean {
-            let img = Image::open_chain(&[&olean]).map_err(err(&olean))?;
-            (Src::Image(Arc::new(img)), Olean::Path(olean))
-        } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut open) {
-            (Src::Pack(src.clone(), row), Olean::Pack(src, row))
-        } else {
-            return Ok(Default::default());
-        };
-        let attrs = olean.with(m, false, Module::attrs_in)?;
-        let exported = attrs.unwrap_or_default().exports;
-        let read = img.with_md(|md| {
-            let mut dec = Decoder::new();
-            let (mut externs, mut exports) = (Vec::new(), Vec::new());
-            for at in md.entries("Lean.IR.declMapExt")? {
-                let d = md.obj(at, |o| {
-                    let name = match exported.is_empty() {
-                        true => None,
-                        false => exported.get(&o.field(0).and_then(|n| dec.name(n))?),
-                    };
-                    // (the tag of a `Decl.extern`)
-                    let is_extern = o.tag()? == 1;
-                    let d = (is_extern || name.is_some()).then(|| dec.decl(o, None));
-                    Ok((is_extern, name, d.transpose()?))
-                })?;
-                let (is_extern, name, d) =
-                    d.map_err(|e: crate::decode::DecodeError| e.to_string())?;
-                if let (Some(name), Some(d)) = (name, &d) {
-                    exports.push((name.clone(), d.clone()));
-                }
-                externs.extend(d.filter(|_| is_extern));
-            }
-            Ok((externs, exports))
-        });
-        read.map_err(|e| format!("{m}: {e}"))
-    }
-
     fn empty() -> FileEnv {
         FileEnv {
             mods: Vec::new(),

@@ -602,15 +602,7 @@ pub fn fetch_import_libs(
         ctx,
     };
     match crate::build::in_memory::import_libs(None, mods, false, false, &cx, log) {
-        Ok((jobs, log)) => {
-            let caption = LString::new("import dynlibs");
-            let jobs = LArray::from_vec(jobs);
-            eresult(
-                0,
-                crate::build::job_monad::collect_array(&jobs, caption),
-                log,
-            )
-        }
+        Ok((job, log)) => eresult(0, job, log),
         Err(r) => r,
     }
 }
@@ -1343,11 +1335,7 @@ pub fn module_rec_fetch_pre_setup(
             };
             let pre_imps = LArray::<Obj>::cast_ref(&pre_imps);
             let r = crate::build::in_memory::import_libs(Some(&m), pre_imps, sp, spi, &cx, log);
-            let (lib_jobs, mut log) = r?;
-            let imp_libs_job = crate::build::job_monad::collect_array(
-                &LArray::from_vec(lib_jobs),
-                LString::new("import dynlibs"),
-            );
+            let (imp_libs_job, mut log) = r?;
             let mut ext_jobs = Vec::new();
             if spi {
                 for el in crate::config::config_target::extern_libs(p.clone()).iter() {
@@ -5456,7 +5444,7 @@ pub fn setup_edited_module(
             store,
             ctx,
         };
-        let (lib_jobs, mut log) = crate::build::in_memory::import_libs(
+        let (imp_job, mut log) = crate::build::in_memory::import_libs(
             Some(&m),
             LArray::<Obj>::cast_ref(&pre),
             md::module_should_precompile(&m),
@@ -5464,10 +5452,6 @@ pub fn setup_edited_module(
             &cx,
             log,
         )?;
-        let imp_job = crate::build::job_monad::collect_array(
-            &LArray::from_vec(lib_jobs),
-            LString::new("import dynlibs"),
-        );
         let mut ext = Vec::new();
         if spi {
             for el in crate::config::config_target::extern_libs(p.clone()).iter() {

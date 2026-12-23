@@ -2508,6 +2508,41 @@ pub(crate) fn map_job_kind_sync(
     )
 }
 
+/// `job.bindM f` with a Rust body for `f`: the job that it makes of the job's value, once that is there.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn bind_job(
+    job: Obj,
+    body: impl Fn(&mut JobM<'_>, Obj) -> Result<Obj, Failed> + Send + Sync + 'static,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let f = Closure::from_fn(8, move |args| {
+        let pkg_q = LOption::<Obj>::cast_ref(&args[2]).clone();
+        let store = Store::cast_ref(&args[4]);
+        let mut m = JobM::of(&args[1], &pkg_q, &args[3], store, &args[5], args[6].clone());
+        let r = body(&mut m, args[0].clone());
+        m.finish(r)
+    })
+    .into_obj();
+    crate::build::job_monad::bind_m(
+        Obj::boxed(0),
+        job,
+        f,
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
 /// `Lake.buildO oFile srcJob weakArgs traceArgs compiler extraDepTrace`: after the source job,
 /// the platform, `traceArgs` and extra traces added, the object file built by `compiler -c -o
 /// oFile srcFile weakArgs traceArgs` (an `o` artifact), giving its path.

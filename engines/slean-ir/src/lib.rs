@@ -31,5 +31,5 @@ pub mod leanc;
 pub mod types;
 
 pub use name::Name;
-pub use precompile::{custom_externs, custom_externs_in_source, exports, exports_in_source};
+
 pub use types::*;

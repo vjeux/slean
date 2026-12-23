@@ -19,7 +19,7 @@ use crate::init_order::{self, Init};
 use crate::jit::JitEnv;
 use crate::library::{Failed, ModuleAt, Steps, Version, closure_object, closure_of};
 use crate::name::{IrPhases, Owner};
-use crate::types::{Arg, Callable as _, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
+use crate::types::{Arg, DeclInfo, Expr, FnBody, Instr, Signature, Terminal};
 
 /// The libraries' environment.
 pub(crate) struct Linked {
@@ -852,12 +852,11 @@ impl Linked {
         })
     }
 
-    /// The declarations of the libraries' module `i` that are functions of a name of its own in C: its
-    /// externs, and the definitions it exports, each with that name.
-    pub fn in_c(&self, i: usize) -> Result<Vec<(String, Decl)>, String> {
+    /// The externs of the libraries' module `i`, and the definitions it exports, each with its name in C.
+    pub fn in_c(&self, i: usize) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
         let m = &self.files.mods[i];
         let mut dec = Decoder::new();
-        let mut in_c = Vec::new();
+        let mut externs = Vec::new();
         for &p in &m.decls {
             // `Decl.extern`
             let d = m.img.with(p, |o| match o.tag() {
@@ -865,14 +864,14 @@ impl Linked {
                 Ok(_) => Ok(None),
                 Err(e) => Err(e),
             })?;
-            let d = d.map_err(|e| format!("{}: {e}", m.name))?;
-            in_c.extend(d.and_then(|d| Some((d.c_symbol()?.to_string(), d))));
+            externs.extend(d.map_err(|e| format!("{}: {e}", m.name))?);
         }
+        let mut exports = Vec::new();
         for (d, symbol) in &self.own_attrs(i)?.exports {
             let d = self.decl(&self.owned(i, d), false);
-            in_c.extend(d.map(|d| (symbol.clone(), d)));
+            exports.extend(d.map(|d| (symbol.clone(), d)));
         }
-        Ok(in_c)
+        Ok((externs, exports))
     }
 
     /// What the attributes of module `i` say initializes its declarations.

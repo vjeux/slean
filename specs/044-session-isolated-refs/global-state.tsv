@@ -2723,8 +2723,6 @@ slean-kernel-lean	nbe_bridge::recheck	ON	once	immutable	slean's own debug, log o
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
-slean-lake	build::native_precompile	HAS_EXPORT	static	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_precompile	HAS_EXTERN	static	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::native_slean::own_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
 slean-lake	build::signals::end_at_signals	INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: release_at_thread_end registered

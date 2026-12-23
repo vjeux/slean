@@ -210,6 +210,23 @@ impl JobM<'_> {
         self.log.adopt(r)
     }
 
+    /// What `act`, a `FetchM` action, gives, run in the job (`JobM.runFetchM`) over its log.
+    pub(crate) fn run_fetch(
+        &mut self,
+        act: impl FnOnce(&crate::build::in_memory::Cx<'_>, Obj) -> Result<(Obj, Obj), Obj>,
+    ) -> Result<Obj, Failed> {
+        let cx = crate::build::in_memory::Cx {
+            fetch: self.fetch.clone(),
+            pkg: self.pkg,
+            stack: self.stack,
+            store: self.store,
+            ctx: self.ctx,
+        };
+        let done = |(a, log)| Obj::new_ctor(0, [a, log], 0).finish();
+        let r = act(&cx, self.log.take()).map_or_else(|r| r, done);
+        self.log.adopt(r)
+    }
+
     /// `job.await` lifted into the job: its log replayed, its value or its failure.
     pub(crate) fn await_job(&mut self, job: Obj) -> Result<Obj, Failed> {
         let r = crate::build::job_monad::job_await(job, self.log.take());

@@ -94,8 +94,9 @@ impl ModuleAt {
         Ok(m)
     }
 
-    /// The module `name`, whose code a shared library has.
-    pub fn in_shared(
+    /// The module `name`, without what its initializers do: what else is asked of it goes by its files
+    /// ([`ModuleAt::in_c`]), or a shared library has its code and runs them.
+    pub fn by_files(
         name: Name,
         (files, ir): (Vec<PathBuf>, Vec<PathBuf>),
     ) -> Result<ModuleAt, String> {
@@ -125,15 +126,6 @@ impl ModuleAt {
             ..LoadList::default()
         };
         list.encode()
-    }
-
-    /// spec 003 FR26, spec 015 FR80: what a C compiler would say of the module's externs, and of the
-    /// definitions it exports, that it refuses: stock Lean then has no library with them.
-    pub fn refused(&self) -> Result<Vec<String>, String> {
-        let env = Linked::open(0, std::slice::from_ref(self), &[Vec::new()], &[])?;
-        let in_c = env.in_c(0)?;
-        let refused = in_c.iter().map(|(sym, d)| crate::c_types::refused(sym, d));
-        Ok(refused.flatten().collect())
     }
 
     /// The pack that holds it, if one does.

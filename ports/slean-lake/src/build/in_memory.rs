@@ -11,21 +11,25 @@
 //! code (or link arguments), one that the lakefile has `lean` load (`plugins`, `dynlibs`), one that has a function
 //! for the C code of a library that it imports or of its own, and all that these import, as they are linked to it. Each
 //! module is in one place in a run, so where both kinds are loaded the files say what the shared ones have, too.
+//!
+//! Whether a library needs C code, its configuration says ([`links_c`]), or the IR of its modules once they are built
+//! ([`Unit::in_c`]), never their sources, where a macro may write an `@[extern]`. So which are shared is decided in
+//! a job that waits for the modules, as whatever is loaded waits for them.
 
 use crate::build::fetch::{build_info_fetch, fetch_beside};
 use crate::build::infos;
 use crate::build::job_m::{JobM, Store};
 use crate::build::module_imports::{ModKey, archived_lib_job, ir_name, steps_c_file};
-use crate::build::native_precompile;
 use crate::build::trace::{build_trace_mix, build_trace_nil, of_hash, without_inputs};
-use crate::config::{lean_lib, module as md, package};
-use crate::util::elog::parts;
-use lean_obj::{LArray, LString, Obj, Value};
+use crate::config::{config_target, lean_lib, module as md, package};
+use crate::util::elog::{Failed, parts};
+use lean_obj::{LArray, LString, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePathApi;
 use slean_ir::library::{LoadList, ModuleAt};
+use slean_ir::precompile::InC;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -65,47 +69,81 @@ impl Cx<'_> {
         let (all, log) = parts(crate::build::job_monad::job_await(job, log))?;
         Ok((LArray::from_obj(all), log))
     }
+
+    /// The job of what `body` makes of the value of `job`.
+    fn map(&self, job: Obj, body: impl Body) -> Obj {
+        crate::build::common::map_job_kind_sync(
+            crate::build::module_imports::dynlib_kind(),
+            job,
+            move |jm: &mut JobM<'_>, value: Obj, _: &LOption<Obj>| body(jm, value),
+            false,
+            self.fetch.clone(),
+            self.pkg,
+            self.stack,
+            self.store,
+            self.ctx,
+            &build_trace_nil(LString::new("<nil>")),
+        )
+    }
+
+    /// The job that `body` makes, once the value of `job` is there.
+    fn bind(&self, job: Obj, body: impl Body) -> Obj {
+        crate::build::common::bind_job(
+            job,
+            body,
+            self.fetch.clone(),
+            self.pkg,
+            self.stack,
+            self.store,
+            self.ctx,
+            &build_trace_nil(LString::new("<nil>")),
+        )
+    }
 }
+
+/// What a job does once the value of the one it waits for is there.
+trait Body: Fn(&mut JobM<'_>, Obj) -> Result<Obj, Failed> + Send + Sync + 'static {}
+impl<F: Fn(&mut JobM<'_>, Obj) -> Result<Obj, Failed> + Send + Sync + 'static> Body for F {}
 
 /// What Lake links one shared library of: a library, or a module of the importer's own library.
 #[derive(Clone)]
 enum Unit {
-    Library(Obj),
-    Module(Obj),
+    Library(Shared<Obj>),
+    Module(Shared<Obj>),
 }
 
 impl Unit {
     fn lib(&self) -> &Obj {
         match self {
-            Unit::Library(lib) => lib,
-            Unit::Module(m) => field(m, 0),
+            Unit::Library(lib) => lib.get(),
+            Unit::Module(m) => field(m.get(), 0),
         }
     }
 
     /// Its name (`Dynlib.name`).
     fn name(&self) -> LString {
         match self {
-            Unit::Library(lib) => lean_lib::lib_name(lib.clone()),
-            Unit::Module(m) => md::module_dynlib_name(m.clone()),
+            Unit::Library(lib) => lean_lib::lib_name(lib.get().clone()),
+            Unit::Module(m) => md::module_dynlib_name(m.get().clone()),
         }
     }
 
     /// The facet that builds its shared library.
     fn shared_info(&self) -> Obj {
         match self {
-            Unit::Library(lib) => infos::lean_lib_shared(lib.clone()),
-            Unit::Module(m) => infos::module_dynlib(m.clone()),
+            Unit::Library(lib) => infos::lean_lib_shared(lib.get().clone()),
+            Unit::Module(m) => infos::module_dynlib(m.get().clone()),
         }
     }
 
     /// The module whose initializer runs when it is loaded, if it is a plugin.
     fn plugin(&self) -> Option<Name> {
         match self {
-            Unit::Library(lib) if lean_lib::is_plugin(lib.clone()) => {
-                lean_lib::roots(lib).get(0).cloned()
+            Unit::Library(lib) if lean_lib::is_plugin(lib.get().clone()) => {
+                lean_lib::roots(lib.get()).get(0).cloned()
             }
             Unit::Library(_) => None,
-            Unit::Module(m) => Some(Name::cast_ref(field(m, 1)).clone()),
+            Unit::Module(m) => Some(Name::cast_ref(field(m.get(), 1)).clone()),
         }
     }
 
@@ -116,9 +154,37 @@ impl Unit {
 
     fn modules(&self, cx: &Cx<'_>, log: Obj) -> Fetched<LArray<Obj>> {
         match self {
-            Unit::Library(lib) => cx.array(infos::modules(lib.clone()), log),
-            Unit::Module(m) => Ok((LArray::from_vec(vec![m.clone()]), log)),
+            Unit::Library(lib) => cx.array(infos::modules(lib.get().clone()), log),
+            Unit::Module(m) => Ok((LArray::from_vec(vec![m.get().clone()]), log)),
         }
+    }
+
+    /// Its modules, and the jobs that build them.
+    fn built(&self, cx: &Cx<'_>, log: Obj) -> Fetched<(LArray<Obj>, Vec<Obj>)> {
+        let (modules, mut log) = self.modules(cx, log)?;
+        let mut jobs = Vec::with_capacity(modules.len());
+        for m in modules.iter() {
+            let (job, l) = cx.job(infos::module_ir_arts(m.clone()), log)?;
+            jobs.push(job);
+            log = l;
+        }
+        Ok(((modules, jobs), log))
+    }
+
+    /// The job of what its modules, once they are built, have to do with C ([`in_c_of`]).
+    fn in_c(&self, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+        let create = |cx: &Cx<'_>, log: Obj| {
+            let ((modules, jobs), log) = self.built(cx, log)?;
+            let name = LString::new(&format!("{}:C", self.name().as_str()));
+            let jobs = crate::build::job_monad::collect_array(&LArray::from_vec(jobs), name);
+            let modules = Shared::new(modules);
+            let body = move |jm: &mut JobM<'_>, arts: Obj| {
+                let in_c = in_c(modules.get(), &LArray::from_obj(arts));
+                Ok(in_c_obj(in_c.map_err(|e| jm.log.error(&e))?))
+            };
+            Ok((cx.map(jobs, body), log))
+        };
+        self.beside("what is in C", create, cx, log)
     }
 
     /// The other libraries its modules import, in the order Lake links it to them: not the one that a module is
@@ -190,10 +256,10 @@ impl Unit {
     fn recorded(&self) -> Option<Obj> {
         let (file, plugin) = match self {
             Unit::Library(lib) => (
-                lean_lib::shared_lib_file(lib.clone()),
-                lean_lib::is_plugin(lib.clone()),
+                lean_lib::shared_lib_file(lib.get().clone()),
+                lean_lib::is_plugin(lib.get().clone()),
             ),
-            Unit::Module(m) => (md::module_dynlib_file(m.clone()), true),
+            Unit::Module(m) => (md::module_dynlib_file(m.get().clone()), true),
         };
         archived_lib_job(
             crate::build::module_imports::dynlib_kind(),
@@ -204,17 +270,18 @@ impl Unit {
     }
 
     /// The job of what `lean` loads it by: a `Dynlib` whose file lists its modules; those of a shared library
-    /// where `shared` is the job of that.
+    /// where `shared` is the job of that. An error for one in memory with an extern that the C compiler
+    /// refuses, in stock Lean (spec 003 FR26): it has no library to load then.
     fn list(&self, shared: Option<Obj>, cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
         let is_shared = shared.is_some();
         let create = |cx: &Cx<'_>, log: Obj| {
-            let (modules, mut log) = self.modules(cx, log)?;
-            let mut jobs: Vec<Obj> = shared.into_iter().collect();
-            for m in modules.iter() {
-                let (job, l) = cx.job(infos::module_ir_arts(m.clone()), log)?;
-                jobs.push(job);
-                log = l;
-            }
+            // (where the shared library is, or what the modules have to do with C)
+            let (first, log) = match shared {
+                Some(job) => (job, log),
+                None => self.in_c(cx, log)?,
+            };
+            let ((modules, arts), log) = self.built(cx, log)?;
+            let jobs = std::iter::once(first).chain(arts).collect();
             // (Lake loads one library of each name, and has one for a library and its root module)
             let what = match self {
                 Unit::Library(_) => "code",
@@ -223,22 +290,29 @@ impl Unit {
             let name = LString::new(&format!("{}:{what}", self.name().as_str()));
             let jobs =
                 crate::build::job_monad::collect_array(&LArray::from_vec(jobs), name.clone());
-            let (name, modules) = (lean_obj::Shared::new(name), lean_obj::Shared::new(modules));
+            let (name, modules) = (Shared::new(name), Shared::new(modules));
             let library = lean_lib::shared_lib_file(self.lib().clone());
             let library = PathBuf::from(library.to_string().as_str());
             // (a shared library runs its initializers itself)
-            let plugin = self
-                .plugin()
-                .filter(|_| !is_shared)
-                .map(lean_obj::Shared::new);
-            let body = move |jm: &mut JobM<'_>, arts: Obj, _: &LOption<Obj>| {
+            let plugin = self.plugin().filter(|_| !is_shared).map(Shared::new);
+            let body = move |jm: &mut JobM<'_>, arts: Obj| {
                 let root = plugin.as_ref().map(|p| ir_name(p.get()));
                 let mut arts: Vec<Obj> = LArray::<Obj>::from_obj(arts).iter().cloned().collect();
-                // (`Dynlib.path`: wherever Lake has it)
-                let of_shared = is_shared.then(|| path_of(field(&arts.remove(0), 0)));
-                let library = (of_shared.unwrap_or_else(|| library.clone()), is_shared);
-                let (list, trace) =
-                    describe(modules.get(), &arts, library, root).map_err(|e| jm.log.error(&e))?;
+                let first = arts.remove(0);
+                let library = match is_shared {
+                    // (`Dynlib.path`: wherever Lake has it)
+                    true => path_of(field(&first, 0)),
+                    false => {
+                        let refused = in_c_of(&first).refused;
+                        if !refused.is_empty() {
+                            return Err(jm.log.error(&refused.join("\n")));
+                        }
+                        library.clone()
+                    }
+                };
+                let arts = LArray::from_vec(arts);
+                let (list, trace) = describe(modules.get(), &arts, (library, is_shared), root)
+                    .map_err(|e| jm.log.error(&e))?;
                 let file = written(&list).map_err(|e| jm.log.error(&e))?;
                 jm.set_trace(trace);
                 Ok(crate::build::common::dynlib(
@@ -248,19 +322,7 @@ impl Unit {
                     plugin.is_some(),
                 ))
             };
-            let job = crate::build::common::map_job_kind_sync(
-                crate::build::module_imports::dynlib_kind(),
-                jobs,
-                body,
-                false,
-                cx.fetch.clone(),
-                cx.pkg,
-                cx.stack,
-                cx.store,
-                cx.ctx,
-                &build_trace_nil(LString::new("<nil>")),
-            );
-            Ok((job, log))
+            Ok((cx.map(jobs, body), log))
         };
         self.beside(
             if is_shared { "in a file" } else { "code" },
@@ -296,56 +358,116 @@ fn file_path(file: &Path) -> Obj {
     FilePath::mk(LString::new(&file.to_string_lossy())).into_obj()
 }
 
+/// The artifacts of a module's code: its data and its IR (of one in a pack each of these is the pack).
+fn code_of(arts: &Obj) -> [Vec<Obj>; 2] {
+    let some = |i: usize| LOption::<Obj>::cast_ref(field(arts, i)).get().cloned();
+    let data = [Some(field(arts, 0).clone()), some(1), some(2)];
+    let ir = [some(4), some(5)];
+    [
+        data.into_iter().flatten().collect(),
+        ir.into_iter().flatten().collect(),
+    ]
+}
+
+/// What `of` says of each of the modules `modules`, whose artifacts are `arts`: of its place, its name and the files
+/// of its code ([`ModuleAt`]'s).
+fn each<T: Send>(
+    modules: &LArray<Obj>,
+    arts: &LArray<Obj>,
+    of: impl Fn(usize, slean_ir::name::Name, (Vec<PathBuf>, Vec<PathBuf>)) -> Result<T, String> + Sync,
+) -> Result<Vec<T>, String> {
+    let files = |(m, a): (&Obj, &Obj)| {
+        let paths = |of: &Vec<Obj>| of.iter().map(|a| path_of(field(a, 1))).collect();
+        let [mut data, mut ir]: [Vec<PathBuf>; 2] = code_of(a).each_ref().map(paths);
+        data.dedup();
+        ir.retain(|ir| !data.contains(ir));
+        (ir_name(Name::cast_ref(field(m, 1))), (data, ir))
+    };
+    let files: Vec<_> = modules.iter().zip(arts.iter()).map(files).collect();
+    let said = slean_base::concurrency::par_map(files.len(), |i| {
+        let (name, files) = files[i].clone();
+        of(i, name, files)
+    });
+    said.into_iter().collect()
+}
+
+/// What the modules `modules`, whose artifacts are `arts`, have to do with C, by their IR.
+fn in_c(modules: &LArray<Obj>, arts: &LArray<Obj>) -> Result<InC, String> {
+    let said = each(modules, arts, |_, name, files| {
+        let mut in_c = ModuleAt::by_files(name.clone(), files)?.in_c()?;
+        let in_module = |why: &mut String| *why = format!("{name}: {why}");
+        in_c.refused.iter_mut().for_each(in_module);
+        Ok(in_c)
+    })?;
+    Ok(said.into_iter().sum())
+}
+
+/// `in_c` as the value of a job, and what one of those says.
+fn in_c_obj(in_c: InC) -> Obj {
+    let list = |l: Vec<String>| LArray::from_vec(l.iter().map(|s| LString::new(s)).collect());
+    let lists = [in_c.needs, in_c.exports, in_c.refused].map(|l| list(l).into_obj());
+    Obj::new_ctor(0, lists, 0).finish()
+}
+
+fn in_c_of(value: &Obj) -> InC {
+    let list = |i| LArray::<LString>::cast_ref(field(value, i)).iter();
+    let [needs, exports, refused] =
+        [0, 1, 2].map(|i| list(i).map(|s| s.as_str().to_string()).collect());
+    InC {
+        needs,
+        exports,
+        refused,
+    }
+}
+
+/// Whether `SLEAN_TUNE=precompile=clang` asks for Lake's precompilation with clang.
+fn clang_wanted() -> bool {
+    clang_wanted_by(slean_base::tune::<String>("precompile").as_deref())
+}
+
+/// [`clang_wanted`] for `SLEAN_TUNE`'s `precompile` value: `clang` asks.
+fn clang_wanted_by(value: Option<&str>) -> bool {
+    value == Some("clang")
+}
+
+/// Whether the configuration of the library `lib` says that its shared library has C code: clang is asked for, its
+/// package declares an `extern_lib` (Lake links that native code into its shared libraries), or it or its
+/// package links native code (`moreLinkObjs`, `moreLinkLibs`, `moreLinkArgs`).
+fn links_c(lib: &Obj) -> bool {
+    clang_wanted()
+        || lean_lib::links_native_code(lib)
+        || !config_target::extern_libs(lean_lib::lib_package(lib)).is_empty()
+}
+
 /// The modules `modules`, whose artifacts are `arts` (`ModuleOutputArtifacts`), as `lean` loads them, and
 /// the trace of what they are: their names, the artifacts of their code and what their initializers do,
 /// in the same words wherever they are built. `library`: the shared library stock Lake makes of them, and
-/// whether the run loads that one, which is there. An error where one in memory has an extern that the C compiler refuses, in
-/// stock Lean (spec 003 FR26): it has no library to load then.
+/// whether the run loads that one, which is there.
 fn describe(
     modules: &LArray<Obj>,
-    arts: &[Obj],
+    arts: &LArray<Obj>,
     (library, shared): (PathBuf, bool),
     root: Option<slean_ir::name::Name>,
 ) -> Result<(LoadList, Obj), String> {
-    let some = |o: &Obj| LOption::<Obj>::cast_ref(o).get().cloned();
-    let path = |a: &Obj| path_of(field(a, 1));
-    let paths =
-        |of: &[Option<&Obj>]| -> Vec<PathBuf> { of.iter().flatten().map(|a| path(a)).collect() };
-    let mut files = Vec::new();
+    let mut whose = Vec::new();
     let mut traces = Vec::new();
     for (m, a) in modules.iter().zip(arts.iter()) {
-        let olean = field(a, 0);
-        let [server, private, ir_sig, ir, c] = [1, 2, 4, 5, 6].map(|i| some(field(a, i)));
+        let c = LOption::<Obj>::cast_ref(field(a, 6)).get();
+        let c = c.map(|c| path_of(field(c, 1))).or_else(|| steps_c_file(m));
         let id = package::id_q(md::module_pkg(m));
-        files.push((
-            ir_name(Name::cast_ref(field(m, 1))),
-            id.get().map(|id| id.as_str().to_string()),
-            paths(&[Some(olean), server.as_ref(), private.as_ref()]),
-            paths(&[ir_sig.as_ref(), ir.as_ref()]),
-            c.as_ref().map(path).or_else(|| steps_c_file(m)),
-        ));
-        let code = [Some(olean.clone()), server, private, ir_sig, ir];
-        let code = code
-            .iter()
-            .flatten()
-            .map(crate::config::artifact::artifact_trace);
+        whose.push((id.get().map(|id| id.as_str().to_string()), c));
+        let [data, ir] = code_of(a);
+        let code = data.iter().chain(&ir);
+        let code = code.map(crate::config::artifact::artifact_trace);
         traces.push(code.fold(build_trace_nil(LString::new("code")), build_trace_mix));
     }
-    let list = slean_base::concurrency::par_map(files.len(), |i| {
-        let (name, package, mut data, mut ir, c) = files[i].clone();
-        // (of one in a pack each of these is the pack)
-        data.dedup();
-        ir.retain(|ir| !data.contains(ir));
-        if shared {
-            return ModuleAt::in_shared(name, (data, ir));
+    let modules = each(modules, arts, |i, name, files| {
+        let (package, c) = &whose[i];
+        match shared {
+            true => ModuleAt::by_files(name, files),
+            false => ModuleAt::new(name, package.as_deref(), files, c.clone()),
         }
-        let m = ModuleAt::new(name, package.as_deref(), (data, ir), c)?;
-        match m.refused()?.join("\n") {
-            wrong if wrong.is_empty() => Ok(m),
-            wrong => Err(format!("{}: {wrong}", m.name)),
-        }
-    });
-    let modules = list.into_iter().collect::<Result<Vec<_>, _>>()?;
+    })?;
     let mut trace = build_trace_nil(LString::new("loaded"));
     for (m, code) in modules.iter().zip(traces) {
         let name = m.name.to_string();
@@ -423,7 +545,7 @@ impl Order {
             return Ok((*place, log));
         }
         self.places.insert(key(), None);
-        let unit = Unit::Library(lib.clone());
+        let unit = Unit::Library(Shared::new(lib.clone()));
         let (libs, log) = unit.imports(cx, log)?;
         let (imports, log) = self.all(&libs, cx, log)?;
         let place = self.push(unit, imports);
@@ -439,7 +561,7 @@ impl Order {
             return Ok((*place, log));
         }
         self.modules.insert(name(m), None);
-        let unit = Unit::Module(m.clone());
+        let unit = Unit::Module(Shared::new(m.clone()));
         let (libs, log) = unit.imports(cx, log)?;
         let (mut imports, log) = self.all(&libs, cx, log)?;
         let (all, mut log) = cx.array(infos::imports(m.clone()), log)?;
@@ -467,10 +589,88 @@ fn reach(n: usize, from: impl Fn(usize) -> bool, next: &[Vec<usize>]) -> Vec<boo
     reached
 }
 
+/// What a run loads, each after what it imports, and what is known of it before its modules are built.
+struct Loads {
+    units: Vec<Unit>,
+    /// The places of the libraries each imports.
+    imports: Vec<Vec<usize>>,
+    /// The places of those that the run imports from, and how many of all its imports bring: the rest are here
+    /// because the lakefile names one.
+    wanted: Vec<usize>,
+    imported: usize,
+    /// The places of those that the lakefile names.
+    named: Vec<usize>,
+    /// Whether each is an archive's, and whether its configuration says that it has C code ([`links_c`]).
+    archived: Vec<bool>,
+    links_c: Vec<bool>,
+}
+
+impl Loads {
+    /// Which are shared libraries, where `in_c` says what the modules of each have to do with C.
+    fn shared(&self, in_c: &[InC]) -> Vec<bool> {
+        let roots = roots(
+            &self.imports,
+            |i| {
+                let name = |o: &Obj, at| ModKey(Name::cast_ref(field(o, at)).clone());
+                let lib = self.units[i].lib();
+                (name(field(lib, 0), 2), name(lib, 1))
+            },
+            |i| self.archived[i],
+            |i| self.named.contains(&i),
+            |i| self.links_c[i] || !in_c[i].needs.is_empty(),
+            |i| !in_c[i].exports.is_empty(),
+        );
+        reach(self.units.len(), |i| roots[i], &self.imports)
+    }
+
+    /// The job of the `Dynlib`s that `lean` loads, where `shared` says which are shared libraries.
+    fn job(&self, shared: &[bool], cx: &Cx<'_>, log: Obj) -> Fetched<Obj> {
+        let mut jobs = Vec::new();
+        let mut log = log;
+        // All of them shared libraries: as stock Lake, which loads what they are linked to with them.
+        let all = shared[..self.imported].iter().all(|s| *s);
+        let own = |i: &usize| all && self.wanted.contains(i);
+        for unit in (0..self.imported).filter(own).map(|i| &self.units[i]) {
+            let (job, l) = unit.shared(cx, log)?;
+            log = l;
+            jobs.extend(job);
+        }
+        // Else in the same order, each as itself or by the list of its modules, and the shared ones by both.
+        let names = self.units.iter().map(|u| u.name().as_str().to_string());
+        let names: std::sync::Arc<BTreeSet<String>> = std::sync::Arc::new(names.collect());
+        for (i, unit) in self.units.iter().enumerate().filter(|_| !all) {
+            let mut file = None;
+            if shared[i] {
+                (file, log) = unit.shared(cx, log)?;
+                let names = names.clone();
+                let alone = move |lib| without(lib, &names);
+                let job = file.clone();
+                jobs.extend(job.map(|job| changed(job.clone(), alone, Some(job), cx)));
+            }
+            let (job, l) = unit.list(file, cx, log)?;
+            log = l;
+            // spec 031 FR18: with an archive's library an importer's trace has what Lake recorded of it, so
+            // that the archive's own modules are up to date.
+            jobs.push(match self.archived[i] {
+                true => retraced(
+                    job,
+                    unit.recorded().filter(|_| self.wanted.contains(&i)),
+                    cx,
+                ),
+                false => job,
+            });
+        }
+        let caption = LString::new("import dynlibs");
+        let jobs = crate::build::job_monad::collect_array(&LArray::from_vec(jobs), caption);
+        Ok((jobs, log))
+    }
+}
+
 /// `Module.fetchImportLibs self imps precompileModules precompileImports` and `fetchImportLibs mods`: the
-/// jobs of what the `lean` of `this` (or of a file of no module) loads for its imports `imps`: for each
-/// other library imported, the library, when it (or every import) precompiles; for the modules of its
-/// own, each module, when they precompile.
+/// job of what the `lean` of `this` (or of a file of no module) loads for its imports `imps`, an array of
+/// `Dynlib`s: for each other library imported, the library, when it (or every import) precompiles; for the
+/// modules of its own, each module, when they precompile. Which of them are shared libraries is known
+/// once the modules are built, unless their configuration makes all of them that.
 pub(crate) fn import_libs(
     this: Option<&Obj>,
     imps: &LArray<Obj>,
@@ -478,7 +678,7 @@ pub(crate) fn import_libs(
     precompile_imports: bool,
     cx: &Cx<'_>,
     log: Obj,
-) -> Fetched<Vec<Obj>> {
+) -> Fetched<Obj> {
     let own = this.map(|m| ModKey(Name::cast_ref(field(field(m, 0), 1)).clone()));
     let mut order = Order::default();
     let mut wanted = Vec::new();
@@ -499,7 +699,7 @@ pub(crate) fn import_libs(
         };
         wanted.extend(place.filter(|p| !wanted.contains(p)));
     }
-    let n = order.units.len();
+    let imported = order.units.len();
     let mut named = Vec::new();
     if !wanted.is_empty() {
         for (lib, module) in lakefiles(this, cx) {
@@ -511,59 +711,43 @@ pub(crate) fn import_libs(
             log = l;
         }
     }
-    let units = &order.units;
-    let mut modules = Vec::with_capacity(n);
-    for unit in units {
-        let (its, l) = unit.modules(cx, log)?;
-        modules.push(its);
-        log = l;
+    let Order { units, imports, .. } = order;
+    let loads = Loads {
+        archived: units.iter().map(Unit::is_archived).collect(),
+        links_c: units.iter().map(|u| links_c(u.lib())).collect(),
+        units,
+        imports,
+        wanted,
+        imported,
+        named,
+    };
+    let unknown: Vec<InC> = loads.units.iter().map(|_| InC::default()).collect();
+    let known = loads.shared(&unknown);
+    if known[..imported].iter().all(|s| *s) {
+        return loads.job(&known, cx, log);
     }
-    let is_archived: Vec<bool> = units.iter().map(Unit::is_archived).collect();
-    let roots = roots(
-        &order.imports,
-        |i| {
-            let name = |o: &Obj, at| ModKey(Name::cast_ref(field(o, at)).clone());
-            let lib = units[i].lib();
-            (name(field(lib, 0), 2), name(lib, 1))
-        },
-        |i| is_archived[i],
-        |i| named.contains(&i),
-        |i| native_precompile::needs_c(units[i].lib(), &modules[i]),
-        |i| native_precompile::exports_to_c(&modules[i]),
-    );
-    let shared = reach(units.len(), |i| roots[i], &order.imports);
-    let mut jobs = Vec::new();
-    // All of them shared libraries: as stock Lake, which loads what they are linked to with them.
-    if (0..n).all(|i| shared[i]) {
-        for unit in (0..n).filter(|i| wanted.contains(i)).map(|i| &units[i]) {
-            let (job, l) = unit.shared(cx, log)?;
+    let mut said = Vec::new();
+    for (i, unit) in loads.units.iter().enumerate() {
+        // (its modules' C is compiled while the others' modules are built)
+        if known[i] {
+            (_, log) = unit.shared(cx, log)?;
+        }
+        if !loads.links_c[i] {
+            let (job, l) = unit.in_c(cx, log)?;
+            said.push(job);
             log = l;
-            jobs.extend(job);
         }
-        return Ok((jobs, log));
     }
-    // Else in the same order, each as itself or by the list of its modules, and the shared ones by both.
-    let names: std::sync::Arc<BTreeSet<String>> =
-        std::sync::Arc::new(units.iter().map(|u| u.name().as_str().into()).collect());
-    for (i, unit) in units.iter().enumerate() {
-        let mut file = None;
-        if shared[i] {
-            (file, log) = unit.shared(cx, log)?;
-            let names = names.clone();
-            let alone = move |lib| without(lib, &names);
-            let job = file.clone();
-            jobs.extend(job.map(|job| changed(job.clone(), alone, Some(job), cx)));
-        }
-        let (job, l) = unit.list(file, cx, log)?;
-        log = l;
-        // spec 031 FR18: with an archive's library an importer's trace has what Lake recorded of it, so
-        // that the archive's own modules are up to date.
-        jobs.push(match is_archived[i] {
-            true => retraced(job, unit.recorded().filter(|_| wanted.contains(&i)), cx),
-            false => job,
-        });
-    }
-    Ok((jobs, log))
+    let said =
+        crate::build::job_monad::collect_array(&LArray::from_vec(said), LString::new("import C"));
+    let body = move |jm: &mut JobM<'_>, said: Obj| {
+        let said = LArray::<Obj>::from_obj(said);
+        let mut said = said.iter().map(in_c_of);
+        let of = |links: &bool| (!links).then(|| said.next()).flatten().unwrap_or_default();
+        let in_c: Vec<InC> = loads.links_c.iter().map(of).collect();
+        jm.run_fetch(|cx, log| loads.job(&loads.shared(&in_c), cx, log))
+    };
+    Ok((cx.bind(said, body), log))
 }
 
 /// Which libraries are shared libraries for a reason of their own, `imports` saying what each imports: one that needs C
@@ -655,8 +839,8 @@ fn changed(
     of: Option<Obj>,
     cx: &Cx<'_>,
 ) -> Obj {
-    let of = of.map(lean_obj::Shared::new);
-    let body = move |jm: &mut JobM<'_>, value: Obj, _: &LOption<Obj>| {
+    let of = of.map(Shared::new);
+    let body = move |jm: &mut JobM<'_>, value: Obj| {
         jm.set_trace(match &of {
             Some(of) => {
                 let done = crate::build::job_monad::wait(of.get().clone());
@@ -666,23 +850,22 @@ fn changed(
         });
         Ok(to(value))
     };
-    crate::build::common::map_job_kind_sync(
-        crate::build::module_imports::dynlib_kind(),
-        job,
-        body,
-        false,
-        cx.fetch.clone(),
-        cx.pkg,
-        cx.stack,
-        cx.store,
-        cx.ctx,
-        &build_trace_nil(LString::new("<nil>")),
-    )
+    cx.map(job, body)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 015 FR21: `SLEAN_TUNE=precompile=clang` keeps Lake's precompilation with clang; unset
+    /// or any other value, a pure-Lean precompiled library runs on slean's JIT/AOT.
+    #[test]
+    fn precompilation_goes_to_clang_only_when_asked() {
+        assert!(clang_wanted_by(Some("clang")));
+        for other in [Some("1"), Some(""), None] {
+            assert!(!clang_wanted_by(other));
+        }
+    }
 
     /// spec 015 FR77: the shared libraries of a run are those that need C code or are named, those with a function
     /// for the C code below them or in their own library, and what these import; none of an archive's, nor what imports
