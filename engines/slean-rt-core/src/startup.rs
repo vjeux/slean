@@ -81,14 +81,7 @@ unsafe fn consume_io_result(r: lean_obj_arg) {
             lean_dec(r);
             return;
         }
-        let msg = io_error_message(r);
-        crate::object::raw_stderr(
-            format!(
-                "terminate called after throwing an instance of 'lean::exception'\n  what():  {msg}\n"
-            )
-            .as_bytes(),
-        );
-        libc::abort()
+        slean_base::panic::uncaught("lean::exception", &io_error_message(r))
     }
 }
 

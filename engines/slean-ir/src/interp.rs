@@ -340,10 +340,7 @@ pub mod cxx {
             ErrorKind::Throwable => "lean::throwable",
         };
         let Some(abi) = abi() else {
-            // As libstdc++'s `std::terminate` reports an uncaught exception.
-            slean_base::panic::abort_with(&format!(
-                "terminate called after throwing an instance of '{class}'\n  what():  {msg}"
-            ))
+            slean_base::panic::uncaught(class, msg)
         };
         let c = CString::new(msg.replace('\0', " ")).unwrap_or_default();
         // SAFETY: the C++ ABI: storage from `__cxa_allocate_exception`, constructed by
