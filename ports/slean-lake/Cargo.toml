@@ -52,7 +52,7 @@ slean-kernel-lean = { path = "../slean-kernel-lean" }
 # spec 017 DEC-13: flush in-memory build packs on SIGINT/SIGTERM so partial progress is never lost.
 signal-hook = { workspace = true }
 # spec 031 FR125: the processes running a build's modules end with the build a signal ends.
-nix = { workspace = true, features = ["fs", "signal", "user"] }
+nix = { workspace = true, features = ["fs", "resource", "signal", "user"] }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`), as for `slean-cli`.
