@@ -11,6 +11,7 @@
 use crate::Checker;
 use crate::R;
 use crate::assign::{is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, process_assignment_prime};
+use crate::form::{Quick, quick_def_eq};
 use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
@@ -487,23 +488,16 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
 fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
     let t = consume_let_if_zeta(chk, t);
     let s = consume_let_if_zeta(chk, s);
+    match quick_def_eq(chk, t, s) {
+        Quick::Known(b) => return Ok(LB::of(b)),
+        Quick::Levels(u, v) => return Ok(LB::of(is_level_def_eq(chk, u, v)?)),
+        Quick::Undef => {}
+    }
     match (chk.st.expr_view(t), chk.st.expr_view(s)) {
-        (
-            ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_)) | ExprView::Str(_),
-            ExprView::Nat(NatValue::Small(_)) | ExprView::Nat(NatValue::Big(_)) | ExprView::Str(_),
-        ) => Ok(LB::of(t == s)),
-        (ExprView::Sort(u), ExprView::Sort(v)) => Ok(LB::of(is_level_def_eq(chk, u, v)?)),
         (ExprView::Lam(..), ExprView::Lam(..)) | (ExprView::Pi(..), ExprView::Pi(..)) => {
-            if eqv(chk, t, s) {
-                Ok(LB::True)
-            } else {
-                Ok(LB::of(is_def_eq_binding(chk, t, s)?))
-            }
+            Ok(LB::of(is_def_eq_binding(chk, t, s)?))
         }
         (ExprView::FVar(_), ExprView::FVar(_)) => {
-            if t == s {
-                return Ok(LB::True);
-            }
             // `FVarId.isLetVar`: a `have` is not one (`LocalDecl.isLet`, `allowNondep := false`).
             let is_let = |chk: &mut Checker<'_, C>, e: ExprId| -> R<bool> {
                 C::declared_fvar(chk, e)?;

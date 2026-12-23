@@ -612,17 +612,6 @@ fn stderr_as_messages(opts: &lean_types::lean::data::options::Options) -> bool {
 /// The compiled entries.
 pub mod exports {
 
-    /// The default exception (`.error .missing default`), the `Inhabited` exception.
-    fn default_exception() -> lean_types::lean::exception::Exception {
-        use lean_types::lean::exception::ExceptionApi as _;
-        lean_types::lean::exception::Exception::error(
-            lean_types::init::prelude::Syntax::from_obj(Obj::boxed(0)),
-            crate::lean_globals::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
-                .get()
-                .clone(),
-        )
-    }
-
     /// `observing x` at `MonadAlwaysExcept.except`: every exception caught.
     fn observing(r: MetaResult<Obj>) -> Obj {
         type E = lean_types::init::prelude::Except<lean_types::lean::exception::Exception, Obj>;
@@ -690,7 +679,9 @@ pub mod exports {
                     desc(),
                 );
                 let default = RealizeValueResult::mk(
-                    lean_types::init::prelude::Except::error(default_exception()),
+                    lean_types::init::prelude::Except::error(
+                        crate::core::rt::monad_env::default_exception(),
+                    ),
                     snap,
                 );
                 lean_types::externs::init::prelude::panic_core(

@@ -9,7 +9,7 @@ use crate::meta::transform::ExprStructEq;
 use lean_types::lean::meta::basic::{Context, ContextApi as _};
 use slean_base::names::NameLit;
 use slean_leanobj::form::{Kept, Objects, Term};
-use slean_meta_arena::form::{Bound, MetaForm, Telescope};
+use slean_meta_arena::form::{Bound, MetaForm, Telescope, Values};
 use slean_meta_arena::{Throw, Transparency};
 
 /// Lean's terms, as a `MetaM` sees them.
@@ -54,8 +54,53 @@ impl<'a, 'm, 'c> MetaObjects<'a, 'm, 'c> {
     }
 }
 
-impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
+impl<'a> Values for MetaObjects<'a, '_, '_> {
     type Error = Exception;
+
+    fn mvar_value(&mut self, m: Term<'a>) -> Option<Term<'a>> {
+        let ExprView::Mvar { mvar_id } = m.0.view() else {
+            return None;
+        };
+        let v = self.ask(|m| m.get_expr_mvar_assignment(mvar_id))?;
+        Some(self.terms.term(v))
+    }
+
+    fn let_value(&mut self, x: Term<'a>) -> MetaResult<Option<Term<'a>>> {
+        let ExprView::Fvar { fvar_id } = x.0.view() else {
+            return Ok(None);
+        };
+        let v = self.ask(|m| {
+            let decl = crate::meta::imports::get_local_decl(m, fvar_id)?;
+            let LocalDeclView::Ldecl {
+                value,
+                nondep: false,
+                ..
+            } = decl.view()
+            else {
+                return Ok(None);
+            };
+            let ctx = m.context();
+            let unfolds = crate::data::vocab::local_context::is_implementation_detail(&decl)
+                || m.config_ref().zeta_delta()
+                || crate::meta::imports::fvar_id_set_contains(ctx.zeta_delta_set(), fvar_id);
+            if !unfolds {
+                return Ok(None);
+            }
+            let value = value.clone();
+            if ctx.track_zeta_delta() {
+                crate::meta::basic_misc::exports::add_zeta_delta_fvar_id(m, fvar_id.clone())?;
+            }
+            Ok(Some(value))
+        })?;
+        Ok(v.map(|v| self.terms.term(v)))
+    }
+
+    fn loose_bvar<T>(&mut self) -> MetaResult<T> {
+        crate::meta::whnf::loose_bvar()
+    }
+}
+
+impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     type Structural = ExprStructEq;
 
     fn eqv(&mut self, a: Term<'a>, b: Term<'a>) -> bool {

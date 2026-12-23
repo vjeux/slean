@@ -10,8 +10,9 @@
 //! context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) has other
 //! [`ReduceCtx::rules`] then.
 
+use slean_base::names::NameLit;
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, FVarId, Local, TermsMut as _};
+use slean_term::{ExprId, FVarId, Local, NameId, TermsMut as _};
 
 use crate::R;
 use crate::checker::{CRef, Checker};
@@ -132,12 +133,15 @@ pub trait ReduceCtx: Sized {
         Ok(None)
     }
 
-    /// Called where the weak head normal form stops at the metavariable `m` with no value
-    /// ([`ReduceCtx::mvar_value`]): an error ends the reduction (a context that cannot tell
-    /// what Meta's `whnfCore` would do with `m`). Asked only with [`ReduceCtx::MVARS`].
-    #[inline(always)]
-    fn stuck_mvar(&mut self, _m: ExprId) -> R<()> {
-        Ok(())
+    /// A term to reduce is a loose bound variable, at which Lean's `whnf` panics.
+    fn loose_bvar<T>(_chk: &mut Checker<'_, Self>) -> R<T> {
+        crate::decline("whnf: a loose bound variable")
+    }
+
+    /// A name of the engine's own vocabulary (`Nat.add`, `instOfNatNat`, ...) in the overlay:
+    /// the host may remember it while the overlay lives.
+    fn static_name(chk: &mut Checker<'_, Self>, name: NameLit) -> NameId {
+        chk.st.mk_name_lit(name)
     }
 
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with

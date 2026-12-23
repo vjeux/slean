@@ -13,8 +13,11 @@
 use crate::core::rt::CoreOps as _;
 use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
+use crate::meta::form::MetaObjects;
+use crate::meta::heads::{self, CoreStep, DeltaStep};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::environment::ConstantKind;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::basic::AbstractMVarsResult;
@@ -23,8 +26,9 @@ use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::walk::{self, Walk};
-use slean_leanobj::form::binder_info_obj;
+use slean_leanobj::form::{Kept, Term, binder_info_obj};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
+use slean_meta_arena::form::{self, Quick};
 use slean_meta_arena::{Counted, Counts, Throw};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
@@ -215,6 +219,7 @@ pub(crate) fn throw_meta<T>(
             crate::m!("AppBuilder for `", op, "`, invalid motive", indent_expr(&x))
         }
         Throw::Text(text) => crate::m!(text),
+        Throw::Panicked => return Err(crate::core::rt::monad_env::default_exception()),
         Throw::ResultHasMVars(op, x) => crate::m!(
             "AppBuilder for `",
             op,
@@ -1286,23 +1291,10 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
     ) -> slean_meta_arena::R<bool> {
         // spec 027 FR20: `getUnfoldableConst?` (`isDeltaCandidate?`) throws Lean's `Unknown
         // constant` for a constant the environment's current view lacks.
-        match with_const_facts(chk, c, |f, env| f.vis(env)) {
-            ConstVis::Absent => unknown_constant(chk, c),
-            ConstVis::Defn | ConstVis::Thm => Ok(true),
-            ConstVis::Axiom | ConstVis::Other => Ok(false),
+        match with_const_facts(chk, c, |f, env| f.kind(env)) {
+            None => unknown_constant(chk, c),
+            Some(kind) => Ok(matches!(kind, ConstantKind::Defn | ConstantKind::Thm)),
         }
-    }
-
-    fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, lit: NameLit) -> NameId {
-        // A `'static` literal keeps its address for the process's life: the same literal, the
-        // same name (two copies of one text are two entries for the same name).
-        let key = (lit.text().as_ptr() as usize, lit.text().len());
-        if let Some(&n) = chk.ctx.imported.borrow().names.get(&key) {
-            return n;
-        }
-        let n = chk.st.mk_name_lit(lit);
-        chk.ctx.imported.borrow_mut().names.insert(key, n);
-        n
     }
 
     fn follows_lean_caches(&self) -> bool {
@@ -2306,8 +2298,23 @@ impl ReduceCtx for MetaCtx<'_> {
         slean_meta_arena::whnf_delayed_assigned(chk, f, e)
     }
 
-    fn stuck_mvar(&mut self, _m: ExprId) -> slean_meta_arena::R<()> {
-        Ok(())
+    fn loose_bvar<T>(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_meta_arena::R<T> {
+        // (The exception comes at the question's end.)
+        let report = lean_obj::LString::new(crate::meta::whnf::LOOSE_BVAR);
+        crate::core::rt::monad_env::report_panic(report);
+        slean_meta_arena::error::throw(chk, Throw::Panicked)
+    }
+
+    fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, lit: NameLit) -> NameId {
+        // A `'static` literal keeps its address for the process's life: the same literal, the
+        // same name (two copies of one text are two entries for the same name).
+        let key = (lit.text().as_ptr() as usize, lit.text().len());
+        if let Some(&n) = chk.ctx.imported.borrow().names.get(&key) {
+            return n;
+        }
+        let n = chk.st.mk_name_lit(lit);
+        chk.ctx.imported.borrow_mut().names.insert(key, n);
+        n
     }
 
     fn zeta_delta_fvar(&self, fv: FVarId) -> bool {
@@ -2516,10 +2523,10 @@ impl ReduceCtx for MetaCtx<'_> {
         if !chk.ctx.env.is_exporting() {
             return Some(c);
         }
-        let vis = with_const_facts(chk, n, |f, env| f.vis(env));
-        match (vis, &*c) {
-            (ConstVis::Absent, _) => None,
-            (ConstVis::Axiom, held @ (ConstantInfo::Defn(_) | ConstantInfo::Thm(_))) => {
+        let kind = with_const_facts(chk, n, |f, env| f.kind(env));
+        match (kind, &*c) {
+            (None, _) => None,
+            (Some(ConstantKind::Axiom), held @ (ConstantInfo::Defn(_) | ConstantInfo::Thm(_))) => {
                 let axiom = || {
                     std::rc::Rc::new(ConstantInfo::Axiom(AxiomVal {
                         cval: held.cval().clone(),
@@ -2577,16 +2584,10 @@ impl ReduceCtx for MetaCtx<'_> {
             return cached == UnfoldCached::Yes;
         }
         let name = self.name_obj(st, n);
-        let hidden =
-            crate::env::environment::find_async_either_with(&self.env, &name, false, |c| {
-                !c.is_some_and(|c| {
-                    matches!(
-                        c.kind(),
-                        lean_types::lean::environment::ConstantKind::Defn
-                            | lean_types::lean::environment::ConstantKind::Thm
-                    )
-                })
-            });
+        let hidden = !matches!(
+            heads::kind_in_view(&self.env, &name),
+            Some(ConstantKind::Defn | ConstantKind::Thm)
+        );
         let cached = if hidden {
             UnfoldCached::Hidden
         } else if let Some(cu) = custom {
@@ -2648,54 +2649,56 @@ impl ReduceCtx for MetaCtx<'_> {
             return Ok(None);
         };
         let facts = const_facts(chk, c);
+        let said = facts.named_matcher.then(|| said(chk, c));
+        let env = &chk.ctx.env;
+        let matcher = said.as_ref().and_then(|s| s.matcher(env, &facts));
+        let step = heads::core_step(
+            facts.kind(env),
+            || matcher.is_some(),
+            || facts.aux_recursor(env),
+        );
         let args = |chk: &slean_meta_arena::Checker<'_, Self>| {
             slean_meta_arena::app_spine_small(&chk.st, e).1
         };
-        if facts.named_matcher {
-            let said = said(chk, c);
-            if let Some(info) = said.matcher(&chk.ctx.env, &facts) {
+        let r = match step {
+            CoreStep::Stays => return Ok(None),
+            CoreStep::Axiom => {
+                // (`reduceRecMatcher?` doesn't count it.)
+                if in_whnf_core {
+                    record_unfold_axiom(chk, c);
+                }
+                return Ok(None);
+            }
+            CoreStep::Matcher => {
+                let info = matcher.expect("the step says so");
                 let args = args(chk);
                 return reduce_matcher(chk, f, &args, info);
             }
-        }
-        if facts.aux_recursor(&chk.ctx.env) {
-            let r = delta_beta(chk, e)?;
-            if r.is_some() {
-                chk.count(Counted::Unfold, c);
+            CoreStep::AuxDef => {
+                let r = delta_beta(chk, e)?;
+                // (`whnfCore` counts it before it finds that the head has too many universes, or too few.)
+                if r.is_some() || in_whnf_core {
+                    chk.count(Counted::Unfold, c);
+                }
+                return Ok(r);
             }
-            return Ok(r);
-        }
-        // `whnfCore`: `| .axiomInfo val => recordUnfoldAxiom val.name; return e`
-        if facts.vis(&chk.ctx.env) == ConstVis::Axiom {
-            if in_whnf_core {
-                record_unfold_axiom(chk, c);
+            CoreStep::Rec | CoreStep::Quot => {
+                let args = args(chk);
+                match chk.find_or_load_const(c).as_deref() {
+                    Some(slean_term::decl::ConstantInfo::Rec(rv)) => {
+                        reduce_rec(chk, c, e, rv, &args)?
+                    }
+                    Some(slean_term::decl::ConstantInfo::Quot(q)) => {
+                        reduce_quot_rec(chk, q.kind, &args)?
+                    }
+                    _ => None,
+                }
             }
-            return Ok(None);
-        }
-        let Some(info) = chk.find_or_load_const(c) else {
-            return Ok(None);
         };
-        match &*info {
-            slean_term::decl::ConstantInfo::Rec(rv) => {
-                let rv = rv.clone();
-                let args = args(chk);
-                let r = reduce_rec(chk, c, e, &rv, &args)?;
-                if r.is_some() {
-                    chk.count(Counted::Unfold, c);
-                }
-                Ok(r)
-            }
-            slean_term::decl::ConstantInfo::Quot(q) => {
-                let kind = q.kind;
-                let args = args(chk);
-                let r = reduce_quot_rec(chk, kind, &args)?;
-                if r.is_some() {
-                    chk.count(Counted::Unfold, c);
-                }
-                Ok(r)
-            }
-            _ => Ok(None),
+        if r.is_some() {
+            chk.count(Counted::Unfold, c);
         }
+        Ok(r)
     }
 
     /// Meta's `unfoldDefinition?` where it is not the kernel's delta: smart unfolding (the
@@ -2716,56 +2719,38 @@ impl ReduceCtx for MetaCtx<'_> {
         // `matchConstAux (ignoreTransparency := true)`: consume before any early exit so a failed
         // unfolding never leaves `ignore_transparency` set for the next `delta` call.
         let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
-        // `getUnfoldableConst?` (an application's head; `unfoldDefinition?` looks a bare constant
-        // up with `getUnfoldableConstNoEx?`, which does not throw) checks `env.findAsync?` under
-        // the current `is_exporting` view FIRST: a constant that view lacks (one no import has, or
-        // while exporting this module's own private decl or a non-private decl from a private
-        // `import`, even though `kenv` = `base.private` holds it) throws `throwUnknownConstant`;
-        // an unexposed `Defn` appears as `Axiom` and records via `recordUnfoldAxiom`.
-        match with_const_facts(chk, c, |f, env| f.vis(env)) {
-            ConstVis::Absent => {
-                // (`env.find?`, under `ignoreTransparency`, does not throw.)
-                if has_args && !ignore {
-                    return unknown_constant(chk, c);
-                }
-                return Ok(Delta::Stop);
-            }
-            ConstVis::Axiom => {
-                // `getUnfoldableConstNoEx?` (a constant alone) and `unfoldDefault` (under
-                // `ignoreTransparency`) record the attempt, `getUnfoldableConst?` does not.
-                if !has_args || ignore {
-                    record_unfold_axiom(chk, c);
-                }
-                return Ok(Delta::Stop);
-            }
-            ConstVis::Thm | ConstVis::Other => {
-                return Ok(Delta::Stop);
-            }
-            ConstVis::Defn => {}
-        }
-        // (The environment has it: one that cannot be read is an error, not a constant to leave alone.)
-        chk.ensure(c)?;
-        let Some(info) = chk.find_const(c) else {
-            return Ok(Delta::Stop);
+        let kind = with_const_facts(chk, c, |f, env| f.kind(env));
+        let info = if kind == Some(ConstantKind::Defn) {
+            // (The environment has it: one that can't be read is an error, not a constant to leave alone.)
+            chk.ensure(c)?;
+            chk.find_const(c)
+        } else {
+            None
         };
-        if !matches!(
-            &*info,
-            slean_term::decl::ConstantInfo::Defn(_) | slean_term::decl::ConstantInfo::Thm(_)
-        ) {
-            return Ok(Delta::Stop);
-        }
-        if !ignore && !chk.ctx.unfold_ok(&chk.st, &info) {
-            // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
-            // `implicit`) unfolds when its instance reduces to a constructor.
-            use TransparencyMode as T;
-            if has_args && matches!(chk.ctx.transparency, T::Instances | T::Implicit) {
+        let how = heads::Unfolding {
+            alone: !has_args,
+            ignoring: ignore,
+            mode: chk.ctx.transparency,
+        };
+        let unfolds = || info.as_ref().is_some_and(|c| chk.ctx.unfold_ok(&chk.st, c));
+        match heads::delta_step(kind, how, unfolds) {
+            DeltaStep::Stays => return Ok(Delta::Stop),
+            DeltaStep::Unknown => return unknown_constant(chk, c),
+            DeltaStep::Axiom => {
+                record_unfold_axiom(chk, c);
+                return Ok(Delta::Stop);
+            }
+            DeltaStep::Instance => {
                 return Ok(match unfold_proj_inst(chk, e, c)? {
                     Some(r) => Delta::To(r),
                     None => Delta::Stop,
                 });
             }
-            return Ok(Delta::Stop);
+            DeltaStep::Unfolds => {}
         }
+        let Some(info) = info else {
+            return Ok(Delta::Stop);
+        };
         if chk.st.levels(ls).len() != info.cval().level_params.len() {
             return Ok(Delta::Stop);
         }
@@ -3229,22 +3214,6 @@ fn reduce_quot_rec(
 /// is an auxiliary recursor (`casesOn`, ...), its smart-unfolding body (`_sunfold`: universe
 /// parameters and value), its projection information, and whether it is imported (what was read
 /// of an imported constant holds while the imports do: [`ImportedMemo`]).
-/// Visibility of a constant in `env.findAsync?` under the active `env.is_exporting()` view
-/// (`Lean.Meta.getUnfoldableConst?`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum ConstVis {
-    /// Visible as a `Defn`.
-    Defn,
-    /// Visible as a `Thm` (never unfolds).
-    Thm,
-    /// Visible as an `Axiom` (real axiom or unexposed `Defn` under `is_exporting` -> `recordUnfoldAxiom`).
-    Axiom,
-    /// Visible as another kind (`Induct`, `Ctor`, `Rec`, `Quot`, `Opaque`).
-    Other,
-    /// Absent (`None`) in `env.findAsync?` (e.g. own private decl or private `import` under `is_exporting`).
-    Absent,
-}
-
 /// How a free variable is declared.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Declared {
@@ -3277,7 +3246,7 @@ pub(crate) struct ConstFacts {
     named_matcher: bool,
     aux_recursor: std::cell::OnceCell<bool>,
     projection: std::cell::OnceCell<Option<slean_meta_arena::ProjInfo>>,
-    vis: std::cell::OnceCell<ConstVis>,
+    kind: std::cell::OnceCell<Option<ConstantKind>>,
     /// A definition or a theorem whose value the view does not show, as the axiom it shows
     /// ([`slean_meta_arena::ctx::ReduceCtx::const_in_view`]).
     unexposed: std::cell::OnceCell<std::rc::Rc<slean_term::decl::ConstantInfo>>,
@@ -3380,20 +3349,11 @@ impl ConstFacts {
         })
     }
 
-    /// Constant visibility in `env.findAsync?` under the current `env.is_exporting()` view.
-    fn vis(&self, env: &lean_types::lean::environment::LeanEnvironment) -> ConstVis {
-        *self.vis.get_or_init(|| {
-            use lean_types::lean::environment::ConstantKind as CK;
-            crate::env::environment::find_async_either_with(env, &self.name, false, |c| match c {
-                None => ConstVis::Absent,
-                Some(c) => match c.kind() {
-                    CK::Defn => ConstVis::Defn,
-                    CK::Thm => ConstVis::Thm,
-                    CK::Axiom => ConstVis::Axiom,
-                    _ => ConstVis::Other,
-                },
-            })
-        })
+    /// [`heads::kind_in_view`]
+    fn kind(&self, env: &lean_types::lean::environment::LeanEnvironment) -> Option<ConstantKind> {
+        *self
+            .kind
+            .get_or_init(|| heads::kind_in_view(env, &self.name))
     }
 }
 
@@ -3490,7 +3450,7 @@ fn const_facts(
         imported,
         aux_recursor: Default::default(),
         projection: Default::default(),
-        vis: Default::default(),
+        kind: Default::default(),
         unexposed: Default::default(),
     });
     if imported {
@@ -3856,7 +3816,7 @@ fn reduce_matcher_core(
         return Ok(Matched::Not);
     };
     // `getConstInfo declName`
-    if with_const_facts(chk, c, |f, env| f.vis(env)) == ConstVis::Absent {
+    if with_const_facts(chk, c, |f, env| f.kind(env)).is_none() {
         return unknown_constant(chk, c);
     }
     let t = chk.ctx.transparency;
@@ -4027,7 +3987,7 @@ fn stuck_with_telescope(
 /// each `dite` constant (pre-order, without recursing into replacements) by its definition value
 /// instantiated at its universe levels; otherwise return `e` unchanged.
 fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
-    let dite = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, name!("dite"));
+    let dite = <MetaCtx as ReduceCtx>::static_name(chk, name!("dite"));
     let applied = |x| {
         matches!(chk.st.expr_view(x), TExprView::App(..))
             && matches!(chk.st.expr_view(chk.st.app_head(x)), TExprView::Const(c, _) if c == dite)
@@ -4198,7 +4158,6 @@ fn is_constructor_app(
             {
                 return Ok(cv.num_params as usize + cv.num_fields as usize == args.len());
             }
-            use slean_meta_arena::ArenaCtx as _;
             for lit in [
                 name!("OfNat.ofNat"),
                 name!("Neg.neg"),
@@ -4260,7 +4219,6 @@ fn matcher_body(
         e = b;
     }
     if chk.ctx.imported.borrow().placeholder_decl.is_none() {
-        use slean_meta_arena::ArenaCtx as _;
         let c = MetaCtx::static_name(chk, name!("_slean.matcherAlternative"));
         let ls = chk.st.intern_levels(&[]);
         let ty = chk.st.mk_const(c, ls);
@@ -4670,8 +4628,7 @@ pub enum DefEq {
 
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
 /// spec 027 FR20, spec 006 FR11): the old Obj `ExprDefEq` engine is deleted; every call runs on
-/// `slean-meta-arena::defeq`, but where the answer is at hand and nothing is traced
-/// ([`is_def_eq_at_hand`]): equal terms, two sorts, two literals, two bound variables.
+/// `slean-meta-arena::defeq`, but where two terms say it by themselves and nothing is traced ([`is_def_eq_quick`]).
 ///
 /// `checkpointDefEq`: a no, and an exception that a `try` catches, leave the metavariables and the postponed
 /// constraints as they were. Under `SLEAN_DEBUG=recheck` anything else panics.
@@ -4716,7 +4673,7 @@ fn is_def_eq_answer(
     };
     let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
     if !(synth_tr || defeq_tr)
-        && let Some(answer) = is_def_eq_at_hand(m, question, &t, &s)
+        && let Some(answer) = is_def_eq_quick(m, question, &t, &s)
     {
         return answer;
     }
@@ -4737,46 +4694,37 @@ fn is_def_eq_answer(
     }
 }
 
-/// `isExprDefEq t s` where it needs no engine: `true` for equal terms, two sorts by their levels, two
-/// literals and two bound variables by what they are. As Lean's `isExprDefEqAuxImpl`, it counts one
-/// step of recursion and looks at the limits first (`withIncRecDepth`, `checkSystem "isDefEq"`), so
-/// that a loop which asks nothing else ends at `maxHeartbeats` and when it is canceled. `None`: the
-/// engine's to answer.
-fn is_def_eq_at_hand(
+/// `isDefEq` where two terms say it by themselves ([`form::quick_def_eq`]), with what Lean's function does before it says
+/// so: the limits (spec 027 FR57) and, for `isExprDefEq`, its caches emptied. The engine isn't asked, whose question
+/// starts with reading all of both. `None`: they don't say.
+fn is_def_eq_quick(
     m: &mut MetaM<'_>,
     question: DefEq,
     t: &Expr,
     s: &Expr,
 ) -> Option<crate::meta::imports::MetaResult<bool>> {
-    use lean_types::lean::expr::ExprView;
-    let equal = t.as_obj().addr() == s.as_obj().addr() || slean_leanobj::expr_eq::expr_eqv(t, s);
-    let known = match (t.view(), s.view()) {
-        _ if equal => true,
-        (ExprView::Sort { .. }, ExprView::Sort { .. }) => false,
-        (ExprView::Lit { a0 }, ExprView::Lit { a0: b0 }) => a0 == b0,
-        (ExprView::Bvar { de_bruijn_index: a }, ExprView::Bvar { de_bruijn_index: b }) => a == b,
-        _ => return None,
-    };
+    let mut kept = Kept::default();
+    let quick = form::quick_def_eq(&mut MetaObjects::new(&mut kept, m), Term(t), Term(s));
+    if quick == Quick::Undef {
+        return None;
+    }
     if question == DefEq::Whole {
         // `resetDefEqPermCaches`, `checkpointDefEq`
         def_eq_answers::write(m, [Some(None); 2]);
     }
     Some(m.with_inc_rec_depth(|m| {
         m.check_system("isDefEq")?;
-        match (t.view(), s.view()) {
-            (ExprView::Sort { u }, ExprView::Sort { u: v }) if !known => {
-                // `checkpointDefEq`: what a failure assigned or postponed is taken back. (Without a universe
-                // metavariable it leaves nothing.)
-                let leaves = u.has_mvar() || v.has_mvar();
-                if question == DefEq::Whole && leaves {
-                    crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
-                        sorts_def_eq(m, question, t, s, u, v)
-                    })
-                } else {
+        match quick {
+            Quick::Known(b) => Ok(b),
+            // `checkpointDefEq`: what a failure assigned or postponed is taken back. (Without a universe
+            // metavariable it leaves nothing.)
+            Quick::Levels(u, v) if question == DefEq::Whole && (u.has_mvar() || v.has_mvar()) => {
+                crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
                     sorts_def_eq(m, question, t, s, u, v)
-                }
+                })
             }
-            _ => Ok(known),
+            Quick::Levels(u, v) => sorts_def_eq(m, question, t, s, u, v),
+            Quick::Undef => unreachable!("answered above"),
         }
     }))
 }
@@ -7383,7 +7331,7 @@ struct Dec {
     /// registered: the only ones the engine may read the declaration of
     /// ([`MetaCtx::foreign_local_decl`]).
     pub(crate) collected_fvars: CollectedFVars,
-    /// The question's delayed-assigned metavariables ([`MetaCtx::stuck_mvar`]).
+    /// The question's delayed-assigned metavariables.
     delayed: FxHashSet<ExprId>,
     /// Decoded delayed metavariable assignments (`dAssignment`).
     pub(super) delayed_assigns: FxHashMap<ExprId, slean_meta_arena::DelayedAssign>,

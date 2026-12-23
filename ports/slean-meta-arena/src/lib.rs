@@ -2546,12 +2546,6 @@ pub trait ArenaCtx: ReduceCtx {
     /// (`tryUnificationHints`' candidates, in Lean's order).
     fn unification_hint_candidates(chk: &mut Checker<'_, Self>, t: ExprId) -> R<Vec<NameId>>;
 
-    /// A name of the engine's own vocabulary (`Nat.add`, `instOfNatNat`, ...) in the overlay:
-    /// the host may remember it while the overlay lives.
-    fn static_name(chk: &mut Checker<'_, Self>, name: NameLit) -> NameId {
-        chk.st.mk_name_lit(name)
-    }
-
     /// `checkExponent n (warning := warn)`: whether `n` is within `exponentiation.threshold`; the host
     /// records the option's read as Meta does, and logs Lean's warning for one past it.
     fn check_exponent(_chk: &mut Checker<'_, Self>, n: &Natural, _warn: bool) -> bool {

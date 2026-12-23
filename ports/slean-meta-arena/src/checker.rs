@@ -18,6 +18,7 @@ use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
 use crate::decline;
 use crate::error::R;
 use crate::facts::{Answer, Asked, FactKey, Facts, Unkeyed};
+use crate::form::{Easy, easy_cases};
 use slean_kernel::env::Env;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::expr::*;
@@ -785,19 +786,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// Whether the `let` variable `e` (`fv`) reduces to its value here (the context decides:
-    /// [`ReduceCtx::zeta_delta_fvar`]); one that does is noted while [`Checker::zeta_track`] is on
-    /// (`trackZetaDelta`'s `zetaDeltaFVarIds`, for `letToHave`).
-    fn zeta_delta_let(&mut self, e: ExprId, fv: FVarId) -> bool {
-        if !self.is_let_fvar(e) || !self.ctx.zeta_delta_fvar(fv) {
-            return false;
-        }
-        if let Some(t) = self.zeta_track.as_mut() {
-            t.insert(fv);
-        }
-        true
-    }
-
     /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and
     /// `let`s for `let` variables.
     pub fn mk_binding(
@@ -928,31 +916,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Weak head normal form without delta reduction (`whnf_core`).
     pub fn whnf_core(&mut self, e: ExprId) -> R<ExprId> {
+        let e = match easy_cases(self, e)? {
+            Easy::Done(e) => return Ok(e),
+            Easy::Hard(e) => e,
+        };
         match self.view(e) {
-            ExprView::BVar(_)
-            | ExprView::Sort(_)
-            | ExprView::Pi(..)
-            | ExprView::Const(..)
-            | ExprView::Lam(..)
-            | ExprView::Nat(slean_term::NatValue::Small(_))
-            | ExprView::Nat(slean_term::NatValue::Big(_))
-            | ExprView::Str(_) => return Ok(e),
-            ExprView::MVar(_) => {
-                if C::MVARS {
-                    if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
-                        return self.whnf_core(v);
-                    }
-                    self.ctx.stuck_mvar(e)?;
-                }
-                return Ok(e);
-            }
-            ExprView::MData(_, x) => return self.whnf_core(x),
-            ExprView::FVar(fv) => {
-                C::declared_fvar(self, e)?;
-                if !self.zeta_delta_let(e, fv) {
-                    return Ok(e);
-                }
-            }
+            ExprView::Const(..) => return Ok(e),
             ExprView::Let(_, _, _, b, nondep) => {
                 let can_zeta = self.ctx.zeta() && (!nondep || self.ctx.zeta_have());
                 let can_unused = self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0;
@@ -961,7 +930,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 }
             }
             ExprView::Proj(..) if !self.ctx.proj() => return Ok(e),
-            ExprView::App(..) | ExprView::Proj(..) => {}
+            _ => {}
         }
         let key = self.keyed(e);
         if self.counts.is_none()
@@ -1011,13 +980,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Returns the result and whether it may be cached.
     fn whnf_core_uncached(&mut self, e: ExprId) -> R<(ExprId, bool)> {
         match self.view(e) {
-            ExprView::FVar(_) => {
-                let v = self
-                    .local_decl(e)
-                    .and_then(|d| d.value)
-                    .expect("let variable");
-                Ok((self.whnf_core(v)?, false))
-            }
             ExprView::Proj(..) => {
                 let r = if let Some(m) = self.whnf_core_proj(e)? {
                     self.whnf_core(m)?
@@ -1091,31 +1053,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// ([`Checker::with_inc_rec_depth`]) from here, though its easy cases need none of their own.
     pub fn whnf(&mut self, e: ExprId) -> R<ExprId> {
         self.check_rec_depth()?;
-        match self.view(e) {
-            ExprView::BVar(_)
-            | ExprView::Sort(_)
-            | ExprView::Pi(..)
-            | ExprView::Nat(slean_term::NatValue::Small(_))
-            | ExprView::Nat(slean_term::NatValue::Big(_))
-            | ExprView::Str(_) => return Ok(e),
-            ExprView::MVar(_) => {
-                if C::MVARS {
-                    if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
-                        return self.whnf(v);
-                    }
-                    self.ctx.stuck_mvar(e)?;
-                }
-                return Ok(e);
-            }
-            ExprView::MData(_, x) => return self.whnf(x),
-            ExprView::FVar(fv) => {
-                C::declared_fvar(self, e)?;
-                if !self.zeta_delta_let(e, fv) {
-                    return Ok(e);
-                }
-            }
-            _ => {}
-        }
+        let e = match easy_cases(self, e)? {
+            Easy::Done(e) => return Ok(e),
+            Easy::Hard(e) => e,
+        };
         let diag = self.counts.is_some();
         let open = self.st.expr(e).has_fvar();
         let key = match self.keyed(e) {

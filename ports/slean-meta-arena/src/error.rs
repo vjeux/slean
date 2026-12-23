@@ -44,6 +44,8 @@ pub enum Throw<E, N> {
     NoRealizations,
     /// `throwError` with a text that names no term.
     Text(&'static str),
+    /// The one with which Lean's code goes on after a `panic!`, which is reported already.
+    Panicked,
 }
 
 impl<E, N> Throw<E, N> {
@@ -74,6 +76,7 @@ impl<E, N> Throw<E, N> {
             Throw::ResultHasMVars(op, e) => Throw::ResultHasMVars(op, term(e)?),
             Throw::NoRealizations => Throw::NoRealizations,
             Throw::Text(text) => Throw::Text(text),
+            Throw::Panicked => Throw::Panicked,
         })
     }
 }
