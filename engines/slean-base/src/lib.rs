@@ -37,6 +37,8 @@ pub mod session_cache;
 /// spec 031 FR106: file stamps.
 pub mod stamp;
 pub mod sync;
+/// spec 010 FR11: the bytes of a character.
+pub mod utf8;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 

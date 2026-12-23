@@ -58,7 +58,7 @@ fn get(s: &LString, i: usize) -> char {
 fn next(s: &LString, i: usize) -> usize {
     let b = s.as_bytes();
     if i < b.len() {
-        i + rt_string::utf8_width(b[i])
+        i + slean_base::utf8::width(b[i])
     } else {
         i + 1
     }

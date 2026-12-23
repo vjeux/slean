@@ -73,7 +73,7 @@ pub fn input_next(c: &InputContext, p: usize) -> usize {
     if b < 0x80 {
         return p + 1;
     }
-    p + slean_rt::string::utf8_width(b).max(1)
+    p + slean_base::utf8::width(b)
 }
 
 /// `c.prev p`.

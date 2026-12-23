@@ -85,7 +85,7 @@ pub fn string_first_diff_pos(a: &LString, b: &LString) -> PosRaw {
         if ca != cb {
             break;
         }
-        i += rt_string::utf8_width(x[i]);
+        i += slean_base::utf8::width(x[i]);
     }
     PosRaw::mk(Nat::small(i))
 }

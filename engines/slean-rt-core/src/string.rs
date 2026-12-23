@@ -5,88 +5,20 @@ use crate::abi;
 use crate::frame::Owned;
 use crate::lean::*;
 use core::ffi::c_char;
+use slean_base::utf8;
 
+/// The bytes of a character that starts with `c`, as Lean counts characters (`get_utf8_size`): those of UTF-8, and the
+/// longer ones that it once had.
 pub fn get_utf8_size(c: u8) -> usize {
-    if c & 0x80 == 0 {
-        1
-    } else if c & 0xE0 == 0xC0 {
-        2
-    } else if c & 0xF0 == 0xE0 {
-        3
-    } else if c & 0xF8 == 0xF0 {
-        4
-    } else if c & 0xFC == 0xF8 {
-        5
-    } else if c & 0xFE == 0xFC {
-        6
-    } else {
-        1
-    }
-}
-
-/// Writes the UTF-8 encoding of `c` at `d`, returns the number of bytes (1..=4).
-///
-/// # Safety
-/// `d` points to 4 writable bytes.
-#[inline(always)]
-pub unsafe fn encode_utf8(c: u32, d: *mut u8) -> usize {
-    unsafe {
-        if c < 0x80 {
-            *d = c as u8;
-            1
-        } else if c < 0x800 {
-            *d = (0xc0 | (c >> 6)) as u8;
-            *d.add(1) = (0x80 | (c & 0x3f)) as u8;
-            2
-        } else if c < 0x10000 {
-            *d = (0xe0 | (c >> 12)) as u8;
-            *d.add(1) = (0x80 | ((c >> 6) & 0x3f)) as u8;
-            *d.add(2) = (0x80 | (c & 0x3f)) as u8;
-            3
-        } else {
-            *d = (0xf0 | (c >> 18)) as u8;
-            *d.add(1) = (0x80 | ((c >> 12) & 0x3f)) as u8;
-            *d.add(2) = (0x80 | ((c >> 6) & 0x3f)) as u8;
-            *d.add(3) = (0x80 | (c & 0x3f)) as u8;
-            4
-        }
-    }
-}
-
-/// The UTF-8 encoding of `c` ([`encode_utf8`]'s bytes, any `u32` accepted), and its length.
-pub fn encode_utf8_array(c: u32) -> ([u8; 4], usize) {
-    if c < 0x80 {
-        ([c as u8, 0, 0, 0], 1)
-    } else if c < 0x800 {
-        (
-            [(0xc0 | (c >> 6)) as u8, (0x80 | (c & 0x3f)) as u8, 0, 0],
-            2,
-        )
-    } else if c < 0x10000 {
-        (
-            [
-                (0xe0 | (c >> 12)) as u8,
-                (0x80 | ((c >> 6) & 0x3f)) as u8,
-                (0x80 | (c & 0x3f)) as u8,
-                0,
-            ],
-            3,
-        )
-    } else {
-        (
-            [
-                (0xf0 | (c >> 18)) as u8,
-                (0x80 | ((c >> 12) & 0x3f)) as u8,
-                (0x80 | ((c >> 6) & 0x3f)) as u8,
-                (0x80 | (c & 0x3f)) as u8,
-            ],
-            4,
-        )
+    match c {
+        0xF8..0xFC => 5,
+        0xFC..0xFE => 6,
+        _ => utf8::width(c),
     }
 }
 
 pub fn push_unicode_scalar(s: &mut Vec<u8>, c: u32) {
-    let (buf, n) = encode_utf8_array(c);
+    let (buf, n) = utf8::encode(c);
     s.extend_from_slice(&buf[..n]);
 }
 
@@ -122,80 +54,6 @@ pub fn utf8_strlen(s: &[u8]) -> usize {
     r
 }
 
-/// Decodes the scalar at `i`, advancing `i`; an invalid byte decodes as itself (`next_utf8`).
-pub fn next_utf8(s: &[u8], i: &mut usize) -> u32 {
-    let mut r = 0;
-    if let Some(n) = utf8_get_core(s, *i, &mut r) {
-        *i += n;
-        r
-    } else {
-        let c = s[*i] as u32;
-        *i += 1;
-        c
-    }
-}
-
-fn validate_utf8_one(s: &[u8], pos: &mut usize) -> bool {
-    let size = s.len();
-    let c = s[*pos] as u32;
-    if c & 0x80 == 0 {
-        *pos += 1;
-    } else if c & 0xe0 == 0xc0 {
-        if *pos + 1 >= size {
-            return false;
-        }
-        let c1 = s[*pos + 1] as u32;
-        if c1 & 0xc0 != 0x80 {
-            return false;
-        }
-        let r = ((c & 0x1f) << 6) | (c1 & 0x3f);
-        if r < 0x80 {
-            return false;
-        }
-        *pos += 2;
-    } else if c & 0xf0 == 0xe0 {
-        if *pos + 2 >= size {
-            return false;
-        }
-        let (c1, c2) = (s[*pos + 1] as u32, s[*pos + 2] as u32);
-        if c1 & 0xc0 != 0x80 || c2 & 0xc0 != 0x80 {
-            return false;
-        }
-        let r = ((c & 0x0f) << 12) | ((c1 & 0x3f) << 6) | (c2 & 0x3f);
-        if r < 0x800 || (0xD800..=0xDFFF).contains(&r) {
-            return false;
-        }
-        *pos += 3;
-    } else if c & 0xf8 == 0xf0 {
-        if *pos + 3 >= size {
-            return false;
-        }
-        let (c1, c2, c3) = (s[*pos + 1] as u32, s[*pos + 2] as u32, s[*pos + 3] as u32);
-        if c1 & 0xc0 != 0x80 || c2 & 0xc0 != 0x80 || c3 & 0xc0 != 0x80 {
-            return false;
-        }
-        let r = ((c & 0x07) << 18) | ((c1 & 0x3f) << 12) | ((c2 & 0x3f) << 6) | (c3 & 0x3f);
-        if !(0x10000..=0x10FFFF).contains(&r) {
-            return false;
-        }
-        *pos += 4;
-    } else {
-        return false;
-    }
-    true
-}
-
-/// Validates `s[pos..]`, counting scalars in `i`; on failure `pos` is the offending position.
-pub fn validate_utf8(s: &[u8], pos: &mut usize, i: &mut usize) -> bool {
-    while *pos < s.len() {
-        if !validate_utf8_one(s, pos) {
-            return false;
-        }
-        *i += 1;
-    }
-    true
-}
-
 // ---------------------------------------------------------------------------------------------
 // Construction
 
@@ -224,35 +82,9 @@ pub unsafe fn mk_string_unchecked(s: &[u8], len: usize) -> lean_obj_res {
     unsafe { lean_mk_string_unchecked(s.as_ptr() as *const c_char, s.len(), len) }
 }
 
-fn mk_string_lossy_recover(s: &[u8], mut pos: usize, mut i: usize) -> lean_obj_res {
-    let mut out = s[..pos].to_vec();
-    let mut start = pos;
-    while pos < s.len() {
-        if !validate_utf8_one(s, &mut pos) {
-            out.extend_from_slice(&s[start..pos]);
-            out.extend_from_slice("\u{fffd}".as_bytes());
-            loop {
-                pos += 1;
-                if !(pos < s.len() && (s[pos] & 0xc0) == 0x80) {
-                    break;
-                }
-            }
-            start = pos;
-        }
-        i += 1;
-    }
-    out.extend_from_slice(&s[start..pos]);
-    // SAFETY: `out` is valid UTF-8 (each invalid sequence was replaced by U+FFFD) of `i` scalars.
-    unsafe { mk_string_unchecked(&out, i) }
-}
-
+/// The string of the bytes `s` ([`utf8::lossy`]).
 pub fn mk_string_from_bytes(s: &[u8]) -> lean_obj_res {
-    let (mut pos, mut i) = (0, 0);
-    if validate_utf8(s, &mut pos, &mut i) {
-        unsafe { mk_string_unchecked(&s[..pos], i) }
-    } else {
-        mk_string_lossy_recover(s, pos, i)
-    }
+    mk_string(&utf8::lossy(s))
 }
 
 pub fn mk_string(s: &str) -> lean_obj_res {
@@ -319,42 +151,6 @@ unsafe fn check_string_linearity(s: b_lean_obj_arg) {
 // ---------------------------------------------------------------------------------------------
 // Characters and positions
 
-/// Decodes a valid scalar at `i` (with `i < s.len()`); returns its byte length.
-#[inline(always)]
-fn utf8_get_core(s: &[u8], i: usize, result: &mut u32) -> Option<usize> {
-    let size = s.len();
-    let c = s[i] as u32;
-    if c & 0x80 == 0 {
-        *result = c;
-        return Some(1);
-    }
-    if c & 0xe0 == 0xc0 && i + 1 < size {
-        let r = ((c & 0x1f) << 6) | (s[i + 1] as u32 & 0x3f);
-        if r >= 0x80 {
-            *result = r;
-            return Some(2);
-        }
-    }
-    if c & 0xf0 == 0xe0 && i + 2 < size {
-        let r = ((c & 0x0f) << 12) | ((s[i + 1] as u32 & 0x3f) << 6) | (s[i + 2] as u32 & 0x3f);
-        if r >= 0x800 && !(0xD800..=0xDFFF).contains(&r) {
-            *result = r;
-            return Some(3);
-        }
-    }
-    if c & 0xf8 == 0xf0 && i + 3 < size {
-        let r = ((c & 0x07) << 18)
-            | ((s[i + 1] as u32 & 0x3f) << 12)
-            | ((s[i + 2] as u32 & 0x3f) << 6)
-            | (s[i + 3] as u32 & 0x3f);
-        if (0x10000..=0x10FFFF).contains(&r) {
-            *result = r;
-            return Some(4);
-        }
-    }
-    None
-}
-
 /// # Safety
 /// `str` points to `size` readable bytes and `i` is below `size`.
 #[abi]
@@ -367,12 +163,7 @@ pub unsafe extern "C-unwind" fn lean_string_utf8_get_fast_cold(
     // SAFETY: the function's contract.
     unsafe {
         let b = core::slice::from_raw_parts(str, size);
-        let mut r = 0;
-        if utf8_get_core(b, i, &mut r).is_some() {
-            r
-        } else {
-            lean_char_default_value()
-        }
+        utf8::decode(b, i).map_or_else(|| lean_char_default_value(), |(c, _)| c)
     }
 }
 
@@ -399,12 +190,7 @@ pub fn lean_string_utf8_get_bang(
     if i >= b.len() {
         return utf8_get_panic();
     }
-    let mut r = 0;
-    if utf8_get_core(b, i, &mut r).is_some() {
-        r
-    } else {
-        utf8_get_panic()
-    }
+    utf8::decode(b, i).map_or_else(utf8_get_panic, |(c, _)| c)
 }
 
 // ---------------------------------------------------------------------------------------------

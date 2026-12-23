@@ -4490,7 +4490,8 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
 /// Rust's `from_utf8_lossy` gives three).
 #[test]
 fn from_utf8_lossy_replaces_each_failure_and_its_continuations_once() {
-    use slean_init::core_data::init::data::string::lossy::from_utf8_lossy_str as lossy;
+    use slean_init::core_data::init::data::string::lossy::from_utf8_lossy;
+    let lossy = |b: &[u8]| from_utf8_lossy(b).as_str().to_string();
     assert_eq!(lossy(&[0x4C, 0xE2, 0x88, 0x83, 0x4E]), "L∃N");
     assert_eq!(lossy(&[0x61, 0xFF, 0x62]), "a\u{FFFD}b");
     assert_eq!(lossy(&[0x61, 0xE2, 0x88, 0x62]), "a\u{FFFD}b");

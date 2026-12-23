@@ -8,6 +8,7 @@ use lean_types::init::data::string::defs::{Slice, SliceApi, StringPos, StringPos
 use lean_types::init::prelude::{PosRaw, PosRawApi};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
+use slean_base::utf8;
 use slean_rt::string as s;
 use std::fmt::Write;
 
@@ -139,6 +140,33 @@ fn render() -> String {
             "validate {bad:?}: {}",
             s::validate_utf8_array(&LByteArray::from_slice(bad))
         );
+    }
+    let mut sum = 0_u64;
+    for n in 0..0x11_0000 {
+        if char::from_u32(n).is_some() {
+            let (bytes, len) = utf8::encode(n);
+            let c = utf8::decode(&bytes[..len], 0).map_or(0, |(c, _)| c);
+            let all = bytes[..len].iter().map(|&b| u64::from(b));
+            sum = all
+                .chain([u64::from(c)])
+                .fold(sum, |sum, n| sum.wrapping_mul(31).wrapping_add(n));
+        }
+        if n % 4096 == 4095 {
+            let _ = writeln!(out, "characters up to {n}: {sum}");
+        }
+    }
+    let of = [
+        0x41, 0x80, 0x90, 0x9F, 0xA0, 0xBF, 0xC1, 0xC3, 0xE0, 0xE2, 0xED, 0xF0, 0xF4, 0xF8, 0xFF,
+    ];
+    let longer = |l: &[Vec<u8>]| -> Vec<Vec<u8>> {
+        let with = |s: &Vec<u8>| of.map(|b| [&s[..], &[b]].concat());
+        l.iter().flat_map(with).collect()
+    };
+    let two = longer(&longer(&[vec![]]));
+    let (three, four) = (longer(&two), longer(&longer(&two)));
+    for s in [two, three, four].concat() {
+        let line = [&s[..], b"\n"].concat();
+        let _ = writeln!(out, "{s:?} reads {:?}", utf8::lossy(&line).as_bytes());
     }
     out
 }

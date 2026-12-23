@@ -82,44 +82,16 @@ pub fn string_utf8_next_fast(s: &crate::LString, i: &Nat) -> Obj {
     string_utf8_next_fast_cold(i, c)
 }
 
-/// `lean_string_utf8_get_fast` (`String.decodeChar`, the position valid by the caller's proof):
-/// the byte at `i` when it is ASCII, else the runtime's cold path
-/// (`lean_string_utf8_get_fast_cold`): the UTF-8 sequence starting there, its continuation bytes
-/// read within the string's size counted with its terminating NUL, an overlong, surrogate or
-/// out-of-range sequence being the default character `'A'` (65).
+/// `lean_string_utf8_get_fast` (`String.decodeChar`, the position valid by the caller's proof): the character at the byte
+/// `i`, the terminating NUL at the end, and the default character `'A'` (65) where none starts.
 pub fn string_utf8_get_fast(s: &crate::LString, i: &Nat) -> u32 {
     let b = s.as_str().as_bytes();
     // lean.h unboxes the index: a valid position is a small `Nat`.
     let i = small_index(i).expect("String.decodeChar: a valid position is a small Nat");
-    // The bytes as lean.h reads them: the string's, then its NUL (`lean_string_size`).
-    let size = b.len() + 1;
-    let at = |k: usize| u32::from(b.get(k).copied().unwrap_or(0));
-    let c = at(i);
-    if c & 0x80 == 0 {
-        return c;
+    if i >= b.len() {
+        return 0;
     }
-    if c & 0xe0 == 0xc0 && i + 1 < size {
-        let r = ((c & 0x1f) << 6) | (at(i + 1) & 0x3f);
-        if r >= 0x80 {
-            return r;
-        }
-    }
-    if c & 0xf0 == 0xe0 && i + 2 < size {
-        let r = ((c & 0x0f) << 12) | ((at(i + 1) & 0x3f) << 6) | (at(i + 2) & 0x3f);
-        if r >= 0x800 && !(0xD800..=0xDFFF).contains(&r) {
-            return r;
-        }
-    }
-    if c & 0xf8 == 0xf0 && i + 3 < size {
-        let r = ((c & 0x07) << 18)
-            | ((at(i + 1) & 0x3f) << 12)
-            | ((at(i + 2) & 0x3f) << 6)
-            | (at(i + 3) & 0x3f);
-        if (0x10000..=0x10FFFF).contains(&r) {
-            return r;
-        }
-    }
-    'A' as u32
+    slean_base::utf8::decode(b, i).map_or('A' as u32, |(c, _)| c)
 }
 
 fn small_index(i: &Nat) -> Option<usize> {
