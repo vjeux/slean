@@ -79,16 +79,16 @@ done
   ```
 - **Wave 1 vs Wave 2 (`spec 035 FR1/FR6`):** Wave 1 (`linux`, `linux_aarch64`, `darwin_aarch64`, `windows`) publishes as soon as all four are green; Intel macOS (`darwin`) may attach late via `cargo xtask release publish --attach-late` if its runner lags.
 
-### Track C — End-to-End PGO Benchmarks (`vjeux/lean-bench`)
+### Track C — The Four Benchmarks, for the README and the Release Image
 
-On a dedicated quiet Linux x86_64 machine (load `< 0.1×` cores, `SLEAN_CDN=0`, `CARGO_INCREMENTAL=0`, median of 3 sequential runs), measure full end-to-end wall time, CPU time, and peak process-tree `Pss_Anon` / `Pss` against stock Lean on the 4 release-card benchmarks:
+Every release is measured **before it's published** (`spec 035 FR40`). Start as soon as the Linux archives of `v4.35.0` and `v4.36.0` are built, beside their gate, and measure those archives: the report names each by its SHA-256. **A project that stock Lean builds and slean doesn't, or a module whose declarations aren't stock Lean's, holds the release** until it's repaired. On a quiet Linux x86_64 machine, whose load is recorded during the runs, with `SLEAN_CDN=0`, one run each: stock Lean of the same version, then slean. The four may run on machines of their own, side by side; each compares the two on one machine. A run that something disturbed is done again, and the report says which:
 
-1. `AxiomMath/lean-openssl` (`v4.35.0`, `-j 40`)
-2. `vjeux/lean-bench` (`v4.36.0`, full suite `--exclude cold-cache-restore`)
-3. `lsernau/grh-lean` (`v4.35.0`, `-j 64`, `803/803` modules)
-4. `ImperialCollegeLondon/FLT` (`v4.36.0`, `-j 16`, `261/261` modules)
+1. `vjeux/lean-bench` (`v4.36.0`, the whole suite, `--exclude cold-cache-restore`): the sum of all benchmarks, and the geometric mean
+2. `AxiomMath/lean-openssl` at `a539d749c64c` (`v4.35.0`, `-j 40`, `226` modules)
+3. `ImperialCollegeLondon/FLT` at `c507a322` (`v4.36.0`, `-j 16`, `261` modules)
+4. `lsernau/grh-lean` at `72fead10` (`v4.35.0`, `-j 64`, `803` modules)
 
-Never report sub-phase or single-file numbers without leading with these full end-to-end totals and noting any regressions or gaps.
+Write down for each: wall time, processor time, the peak `Pss_Anon` and `Pss` of the process tree, whether every module's output is stock Lean's, and what is slower than stock and by how much. Lead with these end-to-end totals, never with a phase or a single file.
 
 ### Track D — CDN Packs (`vjeux/slean-cdn`)
 
@@ -127,8 +127,17 @@ GitHub runs the release workflows and nothing else (`FR37`): `release cut` dispa
    - Tags are immutable: never overwrite or delete a published tag or archive.
    - Attach the bootstrapper (`slean-install-<platform>`) and combined `SHA256SUMS` alongside each platform's `.tar.zst`.
    - A `ship` that stopped halfway has published nothing, and it can't be started again, since its draft is there: go on with `release publish --attach` for each file that's missing, then `--finalize`. A file that was uploaded without its checksum in the notes is deleted from the draft first.
-3. Run a clean end-user smoke install via `elan`:
+3. Install it as a user does, from the public pages, in a new home directory: every version with `elan`, and `slean-install` once without `--tag`. With each, build a small project that has a program and a proof by `native_decide`. GitHub answers some requests with 404 for the first two minutes.
    ```bash
-   elan toolchain install "vjeux/slean:v4.36.0-slean.${REL}"
+   for VER in 4.33.1 4.34.1 4.35.0 4.36.0 4.37.0; do elan toolchain install "vjeux/slean:v${VER}-slean.${REL}"; done
    ```
-4. Update `README.md` with the verified end-to-end benchmark numbers and lift the soft refactor freeze on `main`.
+4. **Publish the benchmarks (Track C).** `README.md` gets the four numbers and what is slower than stock, and names the new release in its install commands. `lean-bench`'s result files go to `vjeux/lean-bench` as `results/v4.36.0-slean.${REL}/`, as its `results/README.md` says. Lift the soft refactor freeze on `main`.
+5. **Make the release image** (`spec 035 FR40`) from `assets/release-card/card.html`, which holds the last one. Change the version, the times, the speedups and the length of each bar (`--ratio`: slean's seconds / stock's), put the fastest row first, and make sure that the line at the bottom is true of this release. All four benchmarks are on it, also one that got slower. With the font Red Hat Text installed:
+   ```bash
+   chrome-headless-shell --window-size=800,450 --force-device-scale-factor=2 \
+     --screenshot="slean-${REL}.png" "file://$PWD/assets/release-card/card.html"       # 1600x900
+   chrome-headless-shell --window-size=800,450 --force-device-scale-factor=4 \
+     --screenshot="slean-${REL}@2x.png" "file://$PWD/assets/release-card/card.html"    # 3200x1800
+   ```
+   Look at both pictures, then commit the changed card.
+6. **A release is finished** when its pages are public with all five platforms and none says any more that something follows, installing it was tried from outside, the README has its numbers, the image is made, and the issues it fixes are answered. Until then it stays on the list of open work.
