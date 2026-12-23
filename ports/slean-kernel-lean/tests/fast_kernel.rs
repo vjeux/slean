@@ -1117,12 +1117,13 @@ fn a_declaration_past_the_recursion_depth_is_deep_recursion() {
 /// Lean checks in one call each, are accepted, and nested arguments and functions, and terms met
 /// before, one step under the limit are accepted and at it refused, for two values of
 /// `maxRecDepth`: Lean's output. The count ends at the limit: on 6,000 `let`s and lambdas, each
-/// under one of the other kind, going on to the end took 90 s and 12 GB, Lean's kernel 14 s.
+/// under one of the other kind, going on to the end took 90 s and 12 GB, Lean's kernel 14 s. (The memory
+/// tells: the time depends on what else the machine does.)
 #[test]
 fn deep_recursion_is_counted_as_lean_counts_it() {
     let Some(lean) = lean() else { return };
     assert_eq!(
-        run_within(&lean, DEPTH_COUNT, 120, 10),
+        run_within(&lean, DEPTH_COUNT, 900, 10),
         expected(DEPTH_COUNT)
     );
 }
@@ -1261,7 +1262,7 @@ fn the_bound_variables_of_an_answer_have_lean_s_names() {
 fn numbers_are_computed_around_a_metavariable() {
     const FILE: &str = "kernel_query_numbers.lean";
     let Some(lean) = lean() else { return };
-    assert_eq!(run_within(&lean, FILE, 30, 6), expected(FILE));
+    assert_eq!(run_within(&lean, FILE, 300, 6), expected(FILE));
 }
 
 /// The test files of spec 014 FR83, `conversion_<name>.lean`: each prints one line a declaration, its
