@@ -1,10 +1,12 @@
 name: CI
 
-# Pull requests, and by hand (Actions, "Run workflow", any branch): a commit pushed to main starts
-# no run (vjeux, Dec 17); the lander's own gates check every push. GitHub Actions builds release
-# archives (release.yml). No stock Lean and no elan anywhere (spec 004 FR31, spec 035 DEC-9):
-# slean builds from Rust and Lean's vendored sources alone.
-on: [pull_request, workflow_dispatch]
+# By hand only (Actions, "Run workflow", any branch). GitHub runs the release workflows and
+# nothing else (vjeux, Dec 23 2026: "We should just use ci for the release"; spec 035 FR37), so
+# no push and no pull request starts this, and no release asks for it. The lander's own gates
+# check every push, and the sweep and the whole runs are a release's behaviour evidence. No
+# stock Lean and no elan anywhere (spec 004 FR31, spec 035 DEC-9): slean builds from Rust and
+# Lean's vendored sources alone.
+on: [workflow_dispatch]
 
 # A newer run on the same ref cancels an older one.
 concurrency:
