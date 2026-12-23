@@ -2440,7 +2440,7 @@ pub fn get_lit_aux_entry(
         return none();
     };
     Ok(lean_types::Option::some(
-        Closure::from_obj(of_nat).apply1(n.into_obj()),
+        Closure::from_obj(of_nat).into_apply1(n.into_obj()),
     ))
 }
 
@@ -2489,7 +2489,7 @@ pub fn nat_wrapper_mk_lit_lam(
     of_nat_name: Name,
     x: Obj,
 ) -> Res<LetValue> {
-    let n = Closure::from_obj(to_nat).apply1(x);
+    let n = Closure::from_obj(to_nat).into_apply1(x);
     let helper_id = mk_aux_lit_entry(fm, inst_literal_nat, n, name(&["_x"]))?;
     Ok(LetValue::r#const(
         of_nat_name,

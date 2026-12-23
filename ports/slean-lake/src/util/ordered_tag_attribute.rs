@@ -281,7 +281,7 @@ pub fn rota_lam_7(
     let f = lean_obj::closure::Closure::from_fn_with(vec![ext, decl], 1, |cap, args| {
         let add_entry = field(&cap[0], 3);
         let st = lean_obj::closure::Closure::cast_ref(&add_entry)
-            .apply(vec![field(&args[0], 1), cap[1].clone()]);
+            .apply(vec![field(&args[0], 1), cap[1].take()]);
         Obj::new_ctor(0, [field(&args[0], 0), st], 0).finish()
     })
     .into_obj();
