@@ -45,8 +45,12 @@ impl Natural {
     }
 
     /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
+    #[inline]
     pub fn from_decimal(digits: &[u8]) -> Option<Natural> {
-        mag::from_decimal(digits).map(Self::from_limbs)
+        match mag::word_from_decimal(digits) {
+            Some(n) => Some(Natural(Word(n))),
+            None => mag::from_decimal(digits).map(Self::from_limbs),
+        }
     }
 
     /// The number with these bytes, little-endian: `None` where a 0 stands above the others, with which
