@@ -206,7 +206,8 @@ pub enum Instr {
     USet(VarId, u32, VarId),
     /// `sset x[i, offset] : ty := y`
     SSet(VarId, u32, u32, VarId, IrType),
-    /// `inc[n] x`; `check`: `x` may be a tagged scalar; `persistent`: statically persistent.
+    /// `inc[n] x`; `check`: `x` may be a tagged scalar, which only the code that made `x` can rule
+    /// out ([`crate::opt::rc_opt`]), not its type; `persistent`: statically persistent.
     Inc {
         x: VarId,
         n: u32,
