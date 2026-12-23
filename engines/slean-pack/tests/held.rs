@@ -469,6 +469,9 @@ fn what_a_setup_file_says_is_observed() {
     }
     let day = std::time::Duration::from_secs(86400);
     let later = std::time::SystemTime::now() + day;
+    // (Written a moment after the pack, it's no newer than the pack only if no tick of the clock lay between them.)
+    let f = std::fs::File::options().append(true).open(&setup).unwrap();
+    f.set_modified(later - 2 * day).unwrap();
     let of_setup = || {
         let mut seen = std::mem::take(&mut *SEEN.lock().unwrap());
         seen.retain(|(_, p)| *p == setup);
@@ -478,7 +481,6 @@ fn what_a_setup_file_says_is_observed() {
     observe::set_on(true);
     slean_pack::held::settle(&olean, &pack).unwrap();
     assert_eq!(of_setup(), ["asked"]);
-    let f = std::fs::File::options().append(true).open(&setup).unwrap();
     f.set_modified(later).unwrap();
     slean_pack::held::settle(&olean, &pack).unwrap();
     observe::set_on(false);
