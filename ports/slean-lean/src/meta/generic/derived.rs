@@ -208,28 +208,6 @@ lean_obj::import! {
     pap fn pap_l_lean_meta_insthashablesynthinstancecachekey_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instHashableSynthInstanceCacheKey_hash___boxed" / 1;
 }
 lean_types::lean_items! {
-/// `Bool.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_BOOL_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("false"));
-    x_1
-});
-/// `Bool.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_BOOL_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Bool.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_BOOL_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("true"));
-    x_1
-});
-/// `Bool.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_BOOL_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
 /// `Lean.Meta.instBEqSynthInstanceCacheKey`, a closed term the lambdas read, built once.
 static K_L_LEAN_META_INSTBEQSYNTHINSTANCECACHEKEY: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
     let x_1: lean_obj::Obj = K_L_LEAN_META_INSTBEQSYNTHINSTANCECACHEKEY___CLOSED__0.get().clone();

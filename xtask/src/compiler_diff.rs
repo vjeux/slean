@@ -1,7 +1,8 @@
 //! `cargo xtask compiler-diff`: the compiler's output bar (spec 023 FR69). Compiles Lean modules
 //! of the reference toolchain's sources with the reference `lean` and with slean, from the same
 //! sources and the same dependency `.olean` files, and compares every file the two runs write
-//! (`.olean`, `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.c`) byte for byte.
+//! (`.olean`, `.olean.server`, `.olean.private`, `.ilean`, `.ir`, `.c`) byte for byte, but for a
+//! theorem's proof (spec 001 DEC-7) and what the numbers of free variables decide (DEC-9).
 
 use crate::util::{self, Args};
 use std::path::{Path, PathBuf};
@@ -9,9 +10,11 @@ use std::process::Command;
 
 pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [--module M]... [--file F.lean]... [--sample N] [--jobs N] [--out DIR]
       The compiler's output bar (spec 023 FR69): compiles Lean modules with the reference `lean`
-      (default: elan's v4.36.0) and with slean (default target/slean-toolchain/bin/lean), each
+      (default: stock Lean) and with slean (default target/slean-toolchain/bin/lean), each
       with the reference's lib/lean as LEAN_PATH, and compares every file the two runs write
-      (.olean, .olean.server, .olean.private, .ilean, .ir, .ir.sig, .c) byte for byte. --module
+      (.olean, .olean.server, .olean.private, .ilean, .ir, .ir.sig, .c) byte for byte; of files that
+      differ, it names those that are the same module (spec 001 DEC-7) or the same code (DEC-9,
+      as the oracle compares them), which are no differences. --module
       names a module of the reference toolchain's sources (src/lean) and --file a Lean file
       (compiled as a module of its own directory); both repeatable. With neither: a deterministic
       sample of N (default 40) modules spread over Init, Std and Lean, some of the compiler's own
@@ -112,9 +115,26 @@ fn compile(
     }
 }
 
-/// The files each run wrote for `module`, by name; the differences between the two runs, and the
-/// module files that differ only in theorem proofs (spec 001 DEC-7: not differences).
-fn compare(reference: &Path, slean: &Path) -> Result<(Vec<String>, Vec<String>), String> {
+/// Whether the C and the IR of `module` in the two directories are the same code: spec 001 DEC-9, as
+/// the oracle compares a module's (its `.c` and `.ir` may differ only where its IR does, by the
+/// renumbering of free variables alone). Else why not.
+fn same_code(reference: &Path, slean: &Path, module: &str) -> Result<(), String> {
+    let ir = |dir: &Path| {
+        let file = |ext: &str| dir.join(format!("{module}.{ext}"));
+        slean_oracle::modules::module_ir(&|n| file(n).is_file(), &|n| Some(file(n)))
+            .unwrap_or_else(|| Err(format!("{}: no IR", dir.display())))
+    };
+    slean_oracle::modules::ir_renumbered(ir(reference), ir(slean))
+}
+
+/// The files each run wrote for `module`, by name: the differences between the two runs, and the
+/// files that differ only in theorem proofs (spec 001 DEC-7) or by the renumbering of free
+/// variables (DEC-9), which are no differences.
+fn compare(
+    reference: &Path,
+    slean: &Path,
+    module: &str,
+) -> Result<(Vec<String>, Vec<String>), String> {
     let names = |dir: &Path| -> Result<std::collections::BTreeSet<String>, String> {
         Ok(std::fs::read_dir(dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?
@@ -146,8 +166,24 @@ fn compare(reference: &Path, slean: &Path) -> Result<(Vec<String>, Vec<String>),
             }
         }
     }
-    // spec 001 DEC-7: a module whose files differ only in theorem proofs is the same module.
     let mut notes = Vec::new();
+    // spec 001 DEC-9: C and IR that differ only by the renumbering of free variables.
+    let code = |line: &String| {
+        let file = line.split(':').next().unwrap_or("");
+        ["c", "ir"].iter().any(|x| file == format!("{module}.{x}"))
+    };
+    if diffs.iter().any(code) {
+        match same_code(reference, slean, module) {
+            Ok(()) => {
+                diffs.retain(|l| !code(l));
+                notes.push(format!(
+                    "{module}.c: the same code but for the numbers of free variables (spec 001 DEC-9)"
+                ));
+            }
+            Err(e) => diffs.push(format!("{module}: its IR against the reference's: {e}")),
+        }
+    }
+    // spec 001 DEC-7: a module whose files differ only in theorem proofs is the same module.
     let module_of = |line: &String| {
         let file = line.split(':').next().unwrap_or("").to_string();
         [".olean.server", ".olean.private", ".olean"]
@@ -160,7 +196,7 @@ fn compare(reference: &Path, slean: &Path) -> Result<(Vec<String>, Vec<String>),
         let (Ok(x), Ok(y)) = (open(reference), open(slean)) else {
             continue;
         };
-        match slean_olean::equiv::equivalent(&x, &y) {
+        match slean_olean::equiv::equivalent_with(&x, &y, &slean_oracle::olean_store::ir_same) {
             Ok(e) => {
                 diffs.retain(|l| module_of(l).as_deref() != Some(olean.as_str()));
                 notes.push(format!(
@@ -188,16 +224,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(args, &flags)?;
     args.check(&flags)?;
     let root = util::repo_root();
-    let toolchain = match args.value("reference") {
-        Some(r) => PathBuf::from(r)
-            .parent()
-            .and_then(Path::parent)
-            .map(Path::to_path_buf)
-            .ok_or_else(|| format!("--reference {r}: not <toolchain>/bin/lean"))?,
-        None => crate::stdlib::official_toolchain()
-            .ok_or("no reference toolchain: install elan's Lean v4.36.0 or pass --reference")?,
-    };
-    let reference = toolchain.join("bin/lean");
+    let reference = util::stock_program(args.value("reference"), "lean")?;
+    let toolchain = reference.parent().and_then(Path::parent);
+    let toolchain = toolchain.ok_or("--reference: a toolchain's bin/lean")?;
     let slean = args
         .value("slean")
         .map(PathBuf::from)
@@ -266,17 +295,19 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let (a, b) = (out.join("reference").join(m), out.join("slean").join(m));
             compile(&reference, root, &lib, m, file, &a)?;
             compile(&slean, root, &lib, m, file, &b)?;
-            compare(&a, &b)
+            compare(&a, &b, m)
         },
     );
     let (mut same, mut failed) = (0, 0);
-    let (mut differ, mut proofs) = (0, 0);
+    let (mut differ, mut proofs, mut numbers) = (0, 0, 0);
     for ((m, _, _), r) in items.iter().zip(results) {
         if let Ok((_, notes)) = &r {
             for line in notes {
                 println!("{m}: {line}");
             }
-            proofs += usize::from(!notes.is_empty());
+            let noted = |what: &str| usize::from(notes.iter().any(|n| n.contains(what)));
+            proofs += noted("(spec 001 DEC-7)");
+            numbers += noted("(spec 001 DEC-9)");
         }
         match r.map(|(d, _)| d) {
             Ok(d) if d.is_empty() => same += 1,
@@ -293,7 +324,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     }
     println!(
-        "compiler-diff: {} modules, {same} identical ({proofs} of them but for theorem proofs), {differ} differ, {failed} failed",
+        "compiler-diff: {} modules, {same} the reference's, {differ} differ, {failed} failed ({proofs} with other proofs of theorems, {numbers} with other numbers of free variables)",
         items.len()
     );
     if differ + failed > 0 {

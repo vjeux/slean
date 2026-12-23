@@ -1,6 +1,8 @@
 //! The allocator's census (spec 010 FR34): this binary allocates from slean-rt-core's heap
 //! explicitly (its global allocator is the C library's), so the census sees only what it does. A
 //! binary of its own: it counts the whole process's heaps.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{
     HeapStats, HeapUse, alloc_small, free_small, heap_stats, segment_count,
@@ -136,5 +138,31 @@ fn the_census_accounts_for_every_heap_and_segment() {
     assert!(
         text.contains("(this thread)") && text.contains("(abandoned)"),
         "{text}"
+    );
+}
+
+/// spec 010 FR34: the blocks another thread freed (onto their pages' remote lists, which only the
+/// owning thread takes back, as it allocates) are not live in the census, though the owning thread
+/// has not allocated since: they were counted live until it did, and a lake process whose sessions
+/// were all freed showed 23.6 GB live for 5.8 GB.
+#[test]
+fn blocks_another_thread_freed_are_not_live() {
+    const N: usize = 200_000;
+    let before = mine(&heap_stats());
+    let held = blocks(N);
+    let during = mine(&heap_stats());
+    assert!(
+        during.live >= before.live + N * 64,
+        "live grew by the blocks held: {} -> {}",
+        before.live,
+        during.live
+    );
+    std::thread::spawn(move || free_all(held)).join().unwrap();
+    let after = mine(&heap_stats());
+    assert!(
+        after.live <= before.live + N * 64 / 10,
+        "the blocks another thread freed are no longer live: {} -> {}",
+        during.live,
+        after.live
     );
 }

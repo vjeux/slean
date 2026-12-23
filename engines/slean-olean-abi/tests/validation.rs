@@ -39,17 +39,8 @@ fn init() {
 }
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    root.join("lib").join("lean")
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 /// `CompactedRegion.read path deps`: the (root, region) pair, or the error's message.
@@ -176,27 +167,6 @@ fn a_corrupted_ir_part_is_refused_cleanly() {
     }
 }
 
-/// spec 003 FR14, spec 027 FR7: the exact index's caches (its saved trees and module slices, under
-/// the cache directory) are region files read through `lean_compacted_region_read`, refused as an
-/// `.olean` is when one holds a closure: a cache can hold no code.
-#[test]
-fn an_exact_index_cache_holding_a_closure_is_refused() {
-    let _serial = serial();
-    init();
-    let bytes = std::fs::read(lib_lean().join("Init/Prelude.olean")).unwrap();
-    let d = temp_dir().join("exact-index");
-    std::fs::create_dir_all(&d).unwrap();
-    let mut closure = bytes.clone();
-    closure[HEADER + 8 + 7] = CLOSURE_TAG;
-    let p = d.join("0123456789abcdef.slice");
-    std::fs::write(&p, &closure).unwrap();
-    // SAFETY: the externs on region files of this test.
-    unsafe {
-        let e = read(&p, &[]).unwrap_err();
-        assert!(e.contains(REFUSED), "{e}");
-    }
-}
-
 /// spec 017 FR22: Prelude's main part, validated once (and so recorded), is read again without a
 /// walk; a fresh copy of its server part read with it as a dependency is validated, its pointers
 /// into the main part checked against the main part's object starts, walked on demand: the copy
@@ -309,12 +279,56 @@ fn lakes_check_of_a_modules_parts() {
     );
 }
 
-/// spec 003 FR17: freeing a region (`CompactedRegion.free`, which a linter also calls directly,
-/// not only `Environment.freeRegions`) advances the generation of unmapped regions before its
-/// bytes go, so that values kept past the call that made them (lean-containers' `Kept`) are
-/// forgotten, never released into freed memory.
+/// spec 017 FR22: a file found valid is recorded so, by its identity, once that tells of the file's later
+/// changes: not one that somebody may be writing, whose bytes may be others under the same identity;
+/// nor when they are still those recorded for it before, only its change time having moved.
 #[test]
-fn freeing_a_region_advances_the_generation_of_unmapped_regions() {
+fn a_file_is_recorded_once_its_identity_lasts() {
+    use slean_olean::archive::{FileId, SETTLED};
+    use slean_olean_abi::valid_cache::{Policy, known};
+    let _serial = serial();
+    init();
+    let [a, b] = ["RecordedA.olean", "RecordedB.olean"].map(|name| temp_dir().join(name));
+    for copy in [&a, &b] {
+        std::fs::copy(lib_lean().join("Init/Prelude.olean"), copy).unwrap();
+    }
+    // By the reader, and by Lake's check of a module's files.
+    let recorded = |file: &std::path::Path, by_reader: bool| {
+        let path = file.to_str().unwrap();
+        if by_reader {
+            // SAFETY: the externs on a region file of this test.
+            unsafe { free(region_of(read(file, &[]).expect("the copy reads"))) };
+        } else {
+            slean_olean_abi::reader::parts_validate(&[path]).unwrap();
+        }
+        known(&FileId::of_path(path.as_bytes()).unwrap(), Policy::DATA)
+    };
+    // Open for writing, where the kernel says so, or just changed, where it doesn't.
+    let while_written = || {
+        let writer = std::fs::File::options().append(true).open(&a).unwrap();
+        let noted = recorded(&a, true) || recorded(&a, false);
+        drop(writer);
+        noted
+    };
+    let a_while = || std::thread::sleep(SETTLED + std::time::Duration::from_millis(100));
+
+    assert!(!while_written());
+    a_while();
+    assert!(recorded(&a, false) && recorded(&b, true));
+    // The change time moves, as at the start of a write; the bytes are those recorded.
+    let mode = std::fs::metadata(&a).unwrap().permissions();
+    std::fs::set_permissions(&a, mode).unwrap();
+    assert!(!while_written());
+    a_while();
+    assert!(recorded(&a, false));
+}
+
+/// spec 003 FR17: freeing a region (`CompactedRegion.free`, which a linter also calls directly,
+/// not only `Environment.freeRegions`) advances the count of regions freed, so that values kept past
+/// the call that made them (lean-containers' `Kept`) are forgotten: the program may write over the
+/// file from now on.
+#[test]
+fn freeing_a_region_advances_the_count_of_regions_freed() {
     let _serial = serial();
     init();
     let main = lib_lean().join("Init/Prelude.olean");
@@ -353,10 +367,12 @@ fn parts_validated_ahead_are_recorded_with_their_digests() {
         .map(|(p, _)| p.to_str().unwrap().to_string())
         .collect();
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
+    // (a file just written is not recorded: its identity may be another version's too)
+    std::thread::sleep(slean_olean::archive::SETTLED + std::time::Duration::from_millis(100));
     slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
     use slean_olean_abi::valid_cache::{Policy, digest, recorded_digest};
     for (p, bytes) in &copies {
-        let id = slean_olean_abi::archive::FileId::of_path(p.to_str().unwrap().as_bytes()).unwrap();
+        let id = slean_olean::archive::FileId::of_path(p.to_str().unwrap().as_bytes()).unwrap();
         assert_eq!(
             recorded_digest(&id, Policy::DATA),
             (true, Some(digest(bytes))),
@@ -412,45 +428,30 @@ fn a_modules_imports_are_found_on_the_search_path() {
     assert!(slean_olean::prevalidate::imported_chains(junk.to_str().unwrap()).is_empty());
 }
 
-/// spec 017 FR22: regions read with the same dependency list share its views (built once), and
-/// releasing a region invalidates them: a dependency mapped anew at the same address (the same
-/// key) gets its views built again, not the released one's.
+/// spec 017 FR22: regions read with the same dependency list share its views, built once: also
+/// once the regions of the list were freed and read again (they are the same, spec 011 FR32).
 #[test]
-fn dependency_views_are_shared_until_a_region_is_released() {
+fn dependency_views_are_shared_between_reads() {
     let _serial = serial();
     init();
     let lib = lib_lean();
-    let main = lib.join("Init/Prelude.olean");
     let server = std::fs::read(lib.join("Init/Prelude.olean.server")).unwrap();
     let d = temp_dir().join("views");
     std::fs::create_dir_all(&d).unwrap();
+    // (a file of this test's own: another test's regions of the library's would have views already)
+    let main = d.join("M.olean");
+    std::fs::copy(lib.join("Init/Prelude.olean"), &main).unwrap();
     // SAFETY: the externs on region files of this test.
     unsafe {
-        let m = region_of(read(&main, &[]).expect("Prelude reads"));
-        // Two fresh copies of the server part (each walked: unknown identities), over `m`.
-        let (a, b) = (d.join("A.olean.server"), d.join("B.olean.server"));
-        std::fs::write(&a, &server).unwrap();
-        std::fs::write(&b, &server).unwrap();
+        // Three fresh copies of the server part (each walked: unknown identities), over `m`.
         let built = slean_olean_abi::reader::dep_views_built();
-        free(region_of(read(&a, &[m]).expect("a copy reads")));
-        free(region_of(read(&b, &[m]).expect("another copy reads")));
-        assert_eq!(
-            slean_olean_abi::reader::dep_views_built() - built,
-            1,
-            "shared"
-        );
-        // Released and mapped again (the same address): the views are built anew.
-        free(m);
-        let m = region_of(read(&main, &[]).expect("Prelude reads again"));
-        let c = d.join("C.olean.server");
-        std::fs::write(&c, &server).unwrap();
-        let built = slean_olean_abi::reader::dep_views_built();
-        free(region_of(read(&c, &[m]).expect("a third copy reads")));
-        assert_eq!(
-            slean_olean_abi::reader::dep_views_built() - built,
-            1,
-            "rebuilt"
-        );
-        free(m);
+        for copy in ["A.olean.server", "B.olean.server", "C.olean.server"] {
+            let m = region_of(read(&main, &[]).expect("Prelude reads"));
+            let copy = d.join(copy);
+            std::fs::write(&copy, &server).unwrap();
+            free(region_of(read(&copy, &[m]).expect("a copy reads")));
+            free(m);
+        }
+        assert_eq!(slean_olean_abi::reader::dep_views_built() - built, 1);
     }
 }

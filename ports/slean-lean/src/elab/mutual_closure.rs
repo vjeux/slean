@@ -283,13 +283,16 @@ pub fn push_new_vars(
     to_process: LArray<FVarId>,
     s: lean_types::lean::util::collect_f_vars::State,
 ) -> LArray<FVarId> {
-    let mut v: Vec<FVarId> = to_process.iter().cloned().collect();
-    for x in FVarSet::of_collect_state(&s).0 {
-        if !v.iter().any(|y| fvar_eq(y, &x)) {
-            v.push(x);
+    use lean_types::lean::util::collect_f_vars::StateApi as _;
+    use slean_rt::containers::tree_set::TreeSetExt as _;
+    // in `fvarSet`'s order, the names'
+    s.fvar_set().foldl(to_process, |to_process, x| {
+        if to_process.iter().any(|y| fvar_eq(y, x)) {
+            to_process
+        } else {
+            to_process.push(x.clone())
         }
-    }
-    LArray::from_vec(v)
+    })
 }
 
 /// The `StateRefT ClosureState` state of `mkClosureForAux`.
@@ -503,9 +506,8 @@ pub fn mk_let_rec_closure_for(
         to_lift.local_instances().clone(),
     );
     crate::elab::term::term_elab_m::with_meta_ctx(m, &ctx, move |m| {
-        let lambda_arity = crate::data::vocab::expr2::get_num_head_lambdas(to_lift.val())
-            .to_u64()
-            .unwrap_or(0) as usize;
+        let lambda_arity =
+            crate::data::vocab::expr2::get_num_head_lambdas(to_lift.val()).saturating_usize();
         let (tctx, xs, ty) = crate::elab::port_util::forall_bounded_telescope_ctx(
             m.inner_mut(),
             to_lift.r#type().clone(),
@@ -613,7 +615,7 @@ pub fn mk_let_rec_closures(
             .iter()
             .find(|(k, _)| fvar_eq(k, to_lift.fvar_id()))
             .map(|(_, v)| LArray::from_vec(v.clone()))
-            .unwrap_or_else(LArray::new);
+            .unwrap_or_else(|| crate::data::panic::option_get_bang_none(LArray::new()));
         result.push(mk_let_rec_closure_for(m, to_lift, free_vars)?);
     }
     Ok(List::from_vec(result))

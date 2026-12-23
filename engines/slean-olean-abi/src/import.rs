@@ -27,6 +27,7 @@
 //! of every imported `.olean` (`import Mathlib`: peak RSS 7.05 GB with the reads, 4.67 GB
 //! without).
 
+use slean_base::sync::{Arc, OnceLock, RwLock};
 use slean_rt::lean::*;
 
 /// `Name.hash anonymous`.
@@ -273,6 +274,8 @@ struct Source<'a> {
     counted: bool,
     hashes: &'a [u64],
     module: u64,
+    /// The names are the module's IR declarations' (`extraConstNames`), not its constants'.
+    ir: bool,
 }
 
 impl Source<'_> {
@@ -294,13 +297,92 @@ impl Source<'_> {
 }
 
 /// An entry whose key was already in the map when it came, for the private and public maps'
-/// `subsumesInfo` rule ([`resolve`]): its position, the cell holding the key, and the entry.
+/// `subsumesInfo` rule ([`resolve`]) and the names two modules have ([`taken`]): its position, the
+/// cell holding the key, and the entry.
 struct Dup {
     pos: u64,
     cell: usize,
     key: usize,
     val: usize,
     counted: bool,
+    ir: bool,
+}
+
+/// spec 015 FR73: a name of a module that `const2ModIdx` gives to an earlier one
+/// (`insertIfNew`), so that the environment finds that module's declaration under it, or none,
+/// wherever this module's code has the name: a name the compiler gave a helper, which nothing
+/// reserves (`P.word._closed_0`), when another module declares it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Taken {
+    /// The module whose name it is, by its index.
+    pub module: u32,
+    /// Its place among the module's constants, or (`ir`) among its IR's `extraConstNames`.
+    pub ir: bool,
+    pub at: u32,
+    /// The index of the module it is found in.
+    pub by: u32,
+}
+
+/// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
+/// the last map made there has, none when it has none. (An address is another map's once the first
+/// is freed, and every map an import makes is noted.)
+fn taken_in_maps() -> &'static RwLock<rustc_hash::FxHashMap<usize, Arc<[Taken]>>> {
+    static T: OnceLock<RwLock<rustc_hash::FxHashMap<usize, Arc<[Taken]>>>> = OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// Notes the names `taken` in the map `const2mod` that an import made ([`taken_in`]).
+pub fn note_taken(const2mod: usize, taken: Vec<Taken>) {
+    if taken.is_empty() {
+        let noted = taken_in_maps().read().unwrap().contains_key(&const2mod);
+        if noted {
+            taken_in_maps().write().unwrap().remove(&const2mod);
+        }
+        return;
+    }
+    slean_base::logln!("env-loader", "{} names are another module's", taken.len());
+    taken_in_maps()
+        .write()
+        .unwrap()
+        .insert(const2mod, taken.into());
+}
+
+/// spec 015 FR73: the names other modules took in the environment whose `const2ModIdx` is
+/// `const2mod` ([`Taken`]), in the order of the modules that have them. None for an environment read
+/// from a snapshot (spec 043), which no import made: its process has no other.
+pub fn taken_in(const2mod: usize) -> Option<Arc<[Taken]>> {
+    taken_in_maps().read().unwrap().get(&const2mod).cloned()
+}
+
+/// The names of `dups`, entries of `const2ModIdx` whose key an earlier module had, that are taken
+/// ([`Taken`]). A constant two modules define alike is not: a theorem or an axiom ([`subsumes`]),
+/// which has no code.
+///
+/// # Safety
+/// The map's cells and the modules' constants (`names` and their `hashes`) are live.
+unsafe fn taken(mut dups: Vec<Dup>, names: &[usize], hashes: &[Vec<u64>]) -> Vec<Taken> {
+    dups.sort_unstable_by_key(|d| d.pos);
+    dups.iter()
+        .filter_map(|d| {
+            // SAFETY: the function's contract.
+            unsafe {
+                let by = lean_unbox(lean_ctor_get(d.cell as Obj, 1));
+                let key = d.key as Obj;
+                let constant_there = || {
+                    let h = name_hash(key);
+                    hashes[by].iter().enumerate().any(|(i, &g)| {
+                        g == h && name_eq(lean_array_get_core(names[by] as Obj, i), key)
+                    })
+                };
+                (d.ir || !constant_there()).then_some(Taken {
+                    module: (d.pos >> 32) as u32,
+                    ir: d.ir,
+                    at: d.pos as u32,
+                    by: by as u32,
+                })
+            }
+        })
+        .collect()
 }
 
 /// The numbers of a map's entries in import order: each source's entries after the earlier
@@ -365,8 +447,8 @@ fn scatter(
 /// Conses entries of `sources` onto their buckets' lists, in import order, after setting
 /// `owned`'s lists empty: every entry when `lists` is `None` (one thread owns every bucket), else
 /// the entries of each run's list for this thread (`lists[run][t]`, [`scatter`]), whose buckets
-/// are in `owned`. An entry whose key is there already goes to `dups` (to [`resolve`]), or is
-/// skipped without them (`insertIfNew`). Returns how many keys it added.
+/// are in `owned`. An entry whose key is there already goes to `dups` (to [`resolve`], or to
+/// [`taken`]). Returns how many keys it added.
 ///
 /// # Safety
 /// The sources are live, as the objects they reach; no other thread touches `owned`'s buckets.
@@ -376,7 +458,7 @@ unsafe fn fill(
     sources: &[Source<'_>],
     base: &[usize],
     lists: Option<(&[Vec<Vec<u32>>], usize)>,
-    mut dups: Option<&mut Vec<Dup>>,
+    dups: &mut Vec<Dup>,
     persistent: bool,
 ) -> usize {
     // SAFETY: the function's contract: the owned lists are this thread's alone.
@@ -390,17 +472,17 @@ unsafe fn fill(
             let bi = b.bucket(h);
             let (k, v) = s.entry(i);
             match b.cell(bi, k, h) {
-                Some(cell) => {
-                    if let Some(d) = dups.as_deref_mut() {
-                        d.push(Dup {
-                            pos: s.module << 32 | i as u64,
-                            cell: cell as usize,
-                            key: k as usize,
-                            val: v as usize,
-                            counted: s.counted,
-                        });
-                    }
-                }
+                // (a module's IR data can name its constants again)
+                Some(cell) if matches!(s.vals, Vals::Module(m) if lean_unbox(lean_ctor_get(cell, 1)) == m) =>
+                    {}
+                Some(cell) => dups.push(Dup {
+                    pos: s.module << 32 | i as u64,
+                    cell: cell as usize,
+                    key: k as usize,
+                    val: v as usize,
+                    counted: s.counted,
+                    ir: s.ir,
+                }),
                 None => {
                     let c = lean_alloc_ctor(1, 3, 0);
                     if persistent {
@@ -409,6 +491,11 @@ unsafe fn fill(
                     if s.counted {
                         lean_inc(k);
                         lean_inc(v);
+                        // A marking stops at a persistent cell: what it holds is marked here.
+                        if persistent {
+                            lean_mark_persistent(k);
+                            lean_mark_persistent(v);
+                        }
                     }
                     lean_ctor_set(c, 0, k);
                     lean_ctor_set(c, 1, v);
@@ -641,6 +728,8 @@ pub struct ConstMaps {
     pub const2mod: Obj,
     pub private: Obj,
     pub public: Obj,
+    /// The names `const2mod` gives to another module than theirs.
+    pub taken: Vec<Taken>,
 }
 
 impl ConstMaps {
@@ -662,17 +751,6 @@ impl ConstMaps {
             v
         }
     }
-}
-
-/// spec 044 FR28: keeps the threads that build imports' maps (and the other work a process spreads
-/// over threads) for the rest of the process, for a process that imports many times.
-pub use slean_base::threads::keep as keep_threads;
-
-/// How many threads an import's maps are built on, at most.
-fn import_threads() -> usize {
-    std::thread::available_parallelism()
-        .map_or(1, |n| n.get())
-        .min(16)
 }
 
 /// Build the maps from the modules' data in import order: `module_data[i]` is module `i`'s
@@ -723,26 +801,21 @@ pub unsafe fn build_maps(
                 .map(|&d| lean_array_size(consts(d as Obj)))
                 .sum()
         });
-        let threads = import_threads();
+        // spec 010 FR58: the process's thread budget (the work's own size bounds the split below).
+        let threads = slean_base::concurrency::budget();
         // The hashes of an array of names, stored in each name (reading it touches the name: page
         // faults on mapped regions), for each array in parallel: a module's constants (the
         // constants' count: `constNames` and `constants` agree), or its extra names.
+        // One item each (spec 010 FR58: the work says how much it has, the budget how many threads
+        // take it; parts cut by the budget's threads had every lent helper start for an import of
+        // a few hundred names).
         let all_hashes = |arrays: Vec<(usize, usize)>| -> Vec<Vec<u64>> {
-            let chunk = arrays.len().div_ceil(threads).max(1);
-            let chunks: Vec<&[(usize, usize)]> = arrays.chunks(chunk).collect();
-            slean_base::threads::on_threads(chunks.len(), |c| {
-                chunks[c]
-                    .iter()
-                    .map(|&(ns, n)| {
-                        (0..n)
-                            .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
-                            .collect()
-                    })
-                    .collect::<Vec<Vec<u64>>>()
+            slean_base::concurrency::par_map(arrays.len(), |a| {
+                let (ns, n) = arrays[a];
+                (0..n)
+                    .map(|i| name_hash(lean_array_get_core(ns as Obj, i)))
+                    .collect()
             })
-            .into_iter()
-            .flatten()
-            .collect()
         };
         let module_names = |ds: &[usize]| -> Vec<(usize, usize)> {
             ds.iter()
@@ -784,6 +857,7 @@ pub unsafe fn build_maps(
                 counted: counted(d),
                 hashes: hs,
                 module: mi as u64,
+                ir: false,
             })
             .collect();
         let mut module_src = Vec::with_capacity(2 * data.len());
@@ -794,6 +868,7 @@ pub unsafe fn build_maps(
                 counted: counted(d),
                 hashes: hs,
                 module: mi as u64,
+                ir: false,
             });
             if let (Some(&x), Some(xs)) = (extra.get(mi), extra_hashes.get(mi))
                 && x != 0
@@ -804,6 +879,7 @@ pub unsafe fn build_maps(
                     counted: counted(x),
                     hashes: xs,
                     module: mi as u64,
+                    ir: true,
                 });
             }
         }
@@ -819,6 +895,7 @@ pub unsafe fn build_maps(
                     counted: counted(d),
                     hashes: hs,
                     module: j as u64,
+                    ir: false,
                 })
                 .collect(),
             _ => Vec::new(),
@@ -876,7 +953,7 @@ pub unsafe fn build_maps(
             let (private_src, module_src, public_src) = (&private_src, &module_src, &public_src);
             let (private_base, module_base, public_base) =
                 (&private_base, &module_base, &public_base);
-            let parts: Vec<_> = slean_base::threads::on_threads(n, |r| {
+            let parts: Vec<_> = slean_base::concurrency::par_map(n, |r| {
                 let (p, m, u) = (pr[r].clone(), mr[r].clone(), ur[r].clone());
                 (
                     scatter(private, private_src, private_base, p, tbits),
@@ -893,14 +970,14 @@ pub unsafe fn build_maps(
             lists
         };
         let build = |t: usize| {
-            let (mut private_dups, mut public_dups) = (Vec::new(), Vec::new());
+            let (mut private_dups, mut module_dups, mut public_dups) = Default::default();
             let p = fill(
                 &private,
                 private.owned(t, tbits),
                 &private_src,
                 &private_base,
                 (tbits > 0).then_some((private_lists.as_slice(), t)),
-                Some(&mut private_dups),
+                &mut private_dups,
                 persistent,
             );
             let m = fill(
@@ -909,7 +986,7 @@ pub unsafe fn build_maps(
                 &module_src,
                 &module_base,
                 (tbits > 0).then_some((module_lists.as_slice(), t)),
-                None,
+                &mut module_dups,
                 persistent,
             );
             let u = fill(
@@ -918,24 +995,28 @@ pub unsafe fn build_maps(
                 &public_src,
                 &public_base,
                 (tbits > 0).then_some((public_lists.as_slice(), t)),
-                Some(&mut public_dups),
+                &mut public_dups,
                 persistent,
             );
-            (p, m, u, private_dups, public_dups)
+            (p, m, u, private_dups, module_dups, public_dups)
         };
         let parts = if tbits == 0 {
             vec![build(0)]
         } else {
-            slean_base::threads::on_threads(1usize << tbits, build)
+            slean_base::concurrency::par_map(1usize << tbits, build)
         };
-        let (mut sizes, mut private_dups, mut public_dups) = ([0usize; 3], Vec::new(), Vec::new());
-        for (p, m, u, pd, ud) in parts {
+        let mut sizes = [0usize; 3];
+        let (mut private_dups, mut module_dups, mut public_dups) =
+            (Vec::new(), Vec::new(), Vec::new());
+        for (p, m, u, pd, md, ud) in parts {
             sizes[0] += p;
             sizes[1] += m;
             sizes[2] += u;
             private_dups.extend(pd);
+            module_dups.extend(md);
             public_dups.extend(ud);
         }
+        let constants: Vec<usize> = data.iter().map(|&d| names(d as Obj) as usize).collect();
         // `Raw`: size, buckets.
         let raw = |b: &Buckets, n: usize| {
             let r = mark(lean_alloc_ctor(0, 2, 0));
@@ -947,6 +1028,7 @@ pub unsafe fn build_maps(
             private: raw(&private, sizes[0]),
             const2mod: raw(&module, sizes[1]),
             public: raw(&public, sizes[2]),
+            taken: taken(module_dups, &constants, &private_hashes),
         };
         if let Err((module_index, constant)) = resolve(&private, &private_src, private_dups, true) {
             // A leaked environment's maps are persistent: nothing releases them.
@@ -1035,6 +1117,7 @@ pub unsafe extern "C" fn slean_import_const_maps_checked(
                 error
             }
             Ok(m) => {
+                note_taken(m.const2mod as usize, m.taken);
                 let inner = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(inner, 0, m.private);
                 lean_ctor_set(inner, 1, m.public);

@@ -587,25 +587,11 @@ pub fn eval_nf0(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.AC.bin")]
     pub fn bin(op: Expr, l: Expr, r: Expr) -> Expr {
         crate::tactic::init_ports();
         Expr::app(Expr::app(op, l), r)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.AC.toACExpr", boxed)]
-    pub fn to_ac_expr(
-        m: &mut MetaM<'_>,
-        op: Expr,
-        l: Expr,
-        r: Expr,
-    ) -> MetaResult<lean_types::Prod<LArray<Expr>, AcExpr>> {
-        crate::tactic::init_ports();
-        let (vars, e) = super::to_ac_expr(m, &op, &l, &r)?;
-        Ok(lean_types::Prod::new(LArray::from_vec(vars), e))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.abstractAtoms", boxed)]
     pub fn abstract_atoms(
         m: &mut MetaM<'_>,
         pc: PreContext,
@@ -629,50 +615,11 @@ pub mod exports {
         })
     }
 
-    #[lean_obj::lean_export("Lean.Meta.AC.getInstance", boxed)]
-    pub fn get_instance(
-        m: &mut MetaM<'_>,
-        cls: Name,
-        exprs: LArray<Expr>,
-    ) -> MetaResult<lean_types::Option<Expr>> {
-        crate::tactic::init_ports();
-        let xs: Vec<Expr> = exprs.iter().cloned().collect();
-        super::get_instance(m, &cls, &xs).map(opt)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.preContext", boxed)]
-    pub fn pre_context(m: &mut MetaM<'_>, e: Expr) -> MetaResult<lean_types::Option<PreContext>> {
-        crate::tactic::init_ports();
-        Ok(match super::pre_context(m, &e)? {
-            Some(pc) => lean_types::Option::some(pc),
-            None => lean_types::Option::none(),
-        })
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.buildNormProof", boxed)]
-    pub fn build_norm_proof(
-        m: &mut MetaM<'_>,
-        pc: PreContext,
-        l: Expr,
-        r: Expr,
-    ) -> MetaResult<lean_types::Prod<Expr, Expr>> {
-        crate::tactic::init_ports();
-        super::build_norm_proof(m, &pc, &l, &r).map(|(a, b)| lean_types::Prod::new(a, b))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.post", boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn post(sm: &mut MetaSimpM<'_>, e: Expr) -> MetaResult<Step> {
         crate::tactic::init_ports();
         super::post(sm, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.AC.rewriteUnnormalized", boxed)]
-    pub fn rewrite_unnormalized(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
-        crate::tactic::init_ports();
-        super::rewrite_unnormalized(m, &g)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.rewriteUnnormalizedRefl", boxed, types(ret = "()"))]
     pub fn rewrite_unnormalized_refl(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<Obj> {
         crate::tactic::init_ports();
         super::rewrite_unnormalized_refl(m, &g).map(|()| Obj::boxed(0))
@@ -689,31 +636,6 @@ pub mod exports {
     pub fn ac_rfl_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::ac_rfl_tactic(t, stx)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.acNfHypMeta", boxed)]
-    pub fn ac_nf_hyp_meta(
-        m: &mut MetaM<'_>,
-        g: MVarId,
-        fv: FVarId,
-    ) -> MetaResult<lean_types::Option<MVarId>> {
-        crate::tactic::init_ports();
-        Ok(match super::ac_nf_hyp_meta(m, &g, &fv)? {
-            Some(g) => lean_types::Option::some(g),
-            None => lean_types::Option::none(),
-        })
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.acNfTargetTactic", boxed)]
-    pub fn ac_nf_target_tactic(t: &mut TacticM<'_>) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::ac_nf_target_tactic(t)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.AC.acNfHypTactic", boxed)]
-    pub fn ac_nf_hyp_tactic(t: &mut TacticM<'_>, fv: FVarId) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::ac_nf_hyp_tactic(t, &fv)
     }
 
     #[lean_obj::builtin_tactic(

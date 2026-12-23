@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! Port of Lean v4.33.1's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! the runtime's limits and library versions, as Lean constants.
 
 use lean_obj::{Nat, Obj};

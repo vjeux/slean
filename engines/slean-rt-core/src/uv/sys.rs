@@ -62,7 +62,7 @@ mod unix_imp {
     use super::*;
     use crate::uv::{UV_E2BIG, UV_EINVAL, uv_errno};
     use core::ffi::c_char;
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
 
     /// # Safety
     /// `p` is null or a NUL-terminated string.
@@ -112,9 +112,10 @@ mod unix_imp {
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {
         // spec 044 FR8: the bound session's own directory, once it set one
-        if let Some(d) = crate::session::current_dir() {
-            use std::os::unix::ffi::OsStrExt as _;
-            return Ok(d.as_os_str().as_bytes().to_vec());
+        if crate::session::current_dir().is_some() {
+            use std::os::unix::ffi::OsStringExt as _;
+            let d = crate::session::getcwd().map_err(|e| -e.raw_os_error().unwrap_or(libc::EIO))?;
+            return Ok(d.into_os_string().into_vec());
         }
         let mut buf = vec![0u8; libc::PATH_MAX as usize + 1];
         // SAFETY: `buf` is writable for `buf.len()` bytes.
@@ -145,6 +146,10 @@ mod unix_imp {
     }
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
+        // spec 044 FR8: what the bound session set, or unset, wins
+        if let Some(own) = name.to_str().ok().and_then(crate::session::env_var) {
+            return own.map(String::into_bytes).ok_or(UV_ENOENT);
+        }
         // SAFETY: `name` is NUL-terminated; the returned pointer is copied immediately.
         unsafe {
             let v = libc::getenv(name.as_ptr());
@@ -280,6 +285,7 @@ mod unix_imp {
         }
     }
 
+    /// `uv_os_tmpdir`: `$TMPDIR`, `$TMP`, `$TEMP`, `$TEMPDIR`, else `/tmp`, without a trailing slash.
     pub fn tmpdir() -> Vec<u8> {
         let mut v = [c"TMPDIR", c"TMP", c"TEMP", c"TEMPDIR"]
             .iter()
@@ -418,7 +424,7 @@ mod unix_imp {
         {
             use std::os::unix::ffi::OsStringExt as _;
             let p = std::env::current_exe().map_err(|e| -e.raw_os_error().unwrap_or(libc::EIO))?;
-            let mut b = p.into_os_string().into_vec();
+            let mut b = crate::io::program_path(p).into_os_string().into_vec();
             b.truncate(libc::PATH_MAX as usize - 1);
             Ok(b)
         }
@@ -437,7 +443,9 @@ mod unix_imp {
                 return Err(uv_errno());
             }
             buf.truncate(n as usize);
-            Ok(buf)
+            use std::os::unix::ffi::OsStringExt as _;
+            let exe = std::ffi::OsString::from_vec(buf).into();
+            Ok(crate::io::program_path(exe).into_os_string().into_vec())
         }
     }
 
@@ -827,7 +835,12 @@ mod unix_imp {
                 let e = &*ent;
                 if up(e) && (*e.ifa_addr).sa_family as c_int != LINK {
                     let (family, address) = sockaddr_ip(e.ifa_addr);
-                    let (_, netmask) = sockaddr_ip(e.ifa_netmask);
+                    // an interface without one (Darwin's tunnels) has zeros, as libuv gives it
+                    let netmask = if e.ifa_netmask.is_null() {
+                        vec![0; address.len()]
+                    } else {
+                        sockaddr_ip(e.ifa_netmask).1
+                    };
                     out.push(InterfaceAddress {
                         name: cstr_bytes(e.ifa_name),
                         phys_addr: [0; 6],
@@ -989,7 +1002,7 @@ mod win_imp {
     use crate::io::win32_to_errno;
     use crate::uv::{UV_EINVAL, UV_ENOSPC};
     use core::ffi::c_char;
-    use std::sync::Mutex;
+    use slean_base::sync::Mutex;
 
     fn err_of(e: std::io::Error) -> c_int {
         -win32_to_errno(e.raw_os_error().unwrap_or(0) as u32)
@@ -1002,10 +1015,7 @@ mod win_imp {
 
     pub fn cwd() -> Result<Vec<u8>, c_int> {
         // spec 044 FR8: the bound session's own directory, once it set one
-        let p = match crate::session::current_dir() {
-            Some(d) => d,
-            None => std::env::current_dir().map_err(err_of)?,
-        };
+        let p = crate::session::getcwd().map_err(err_of)?;
         let mut s = p.to_string_lossy().into_owned().into_bytes();
         if s.len() > 3 && matches!(s.last(), Some(b'\\') | Some(b'/')) {
             s.pop();
@@ -1024,6 +1034,10 @@ mod win_imp {
 
     pub fn getenv(name: &CStr) -> Result<Vec<u8>, c_int> {
         let k = String::from_utf8_lossy(name.to_bytes());
+        // spec 044 FR8: what the bound session set, or unset, wins
+        if let Some(own) = crate::session::env_var(&k) {
+            return own.map(String::into_bytes).ok_or(UV_ENOENT);
+        }
         match std::env::var(k.as_ref()) {
             Ok(v) => Ok(v.into_bytes()),
             Err(_) => Err(UV_ENOENT),
@@ -1075,14 +1089,10 @@ mod win_imp {
     }
 
     pub fn homedir() -> Result<Vec<u8>, c_int> {
-        for k in ["USERPROFILE", "HOME"] {
-            if let Ok(v) = std::env::var(k)
-                && !v.is_empty()
-            {
-                return Ok(v.into_bytes());
-            }
-        }
-        Err(UV_ENOENT)
+        [c"USERPROFILE", c"HOME"]
+            .iter()
+            .find_map(|k| getenv(k).ok().filter(|v| !v.is_empty()))
+            .ok_or(UV_ENOENT)
     }
 
     pub fn tmpdir() -> Vec<u8> {
@@ -1282,7 +1292,7 @@ mod win_imp {
     }
 
     pub fn exepath() -> Result<Vec<u8>, c_int> {
-        let p = std::env::current_exe().map_err(err_of)?;
+        let p = crate::io::program_path(std::env::current_exe().map_err(err_of)?);
         Ok(p.to_string_lossy().into_owned().into_bytes())
     }
 
@@ -1452,6 +1462,7 @@ mod win_imp {
         use windows_sys::Win32::System::Console::GetConsoleTitleW;
         let mut buf = vec![0u16; 512];
         // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
+        // fits: 512 characters
         let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
         if n == 0 {
             return Ok(Vec::new());
@@ -1481,6 +1492,7 @@ mod win_imp {
                 BCryptGenRandom(
                     core::ptr::null_mut(),
                     buf[done..].as_mut_ptr(),
+                    // fits: clipped to `u32::MAX` above
                     k as u32,
                     BCRYPT_USE_SYSTEM_PREFERRED_RNG,
                 )

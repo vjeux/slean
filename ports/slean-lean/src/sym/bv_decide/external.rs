@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): running the external SAT solver on a DIMACS problem and reading its
 //! verdict.
 //!

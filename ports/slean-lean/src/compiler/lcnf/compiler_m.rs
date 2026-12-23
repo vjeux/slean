@@ -4,7 +4,9 @@
 use crate::compiler::lcnf::basic::{
     alt_update_alt, alt_update_code, arg_update_type, code_update_cases, code_update_fun,
     code_update_jmp, code_update_let, code_update_return, code_update_unreach,
-    let_value_update_args, let_value_update_fvar, let_value_update_proj, map_mono_m,
+    let_value_update_args, let_value_update_box, let_value_update_fvar, let_value_update_is_shared,
+    let_value_update_proj, let_value_update_reset, let_value_update_reuse, let_value_update_unbox,
+    map_mono_m,
 };
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprUpdate;
@@ -14,7 +16,6 @@ use lean_types::lean::compiler::lcnf::basic::{
     AltView, Arg, ArgView, Code, CodeView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::compiler::lcnf::compiler_m::Phase;
-use lean_types::lean::compiler::lcnf::l_ctx::LCtx;
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
@@ -102,7 +103,7 @@ pub(crate) fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
         }
         // Valid LCNF has no `let` expressions: `unreachable!` returns `Expr`'s default.
         ExprView::LetE { .. } => crate::compiler::panic_at(
-            Expr::bvar(Nat::from_u64(0)),
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
             "_private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp.go",
             "Lean.Compiler.LCNF.CompilerM",
             215,
@@ -169,26 +170,59 @@ pub(crate) fn norm_args_imp(s: &FVarSubst, args: &LArray<Arg>, translator: bool)
     }
 }
 
-/// `normLetValueImp` on a pure value.
+/// `normLetValueImp`.
 pub(crate) fn norm_let_value_imp(s: &FVarSubst, e: &LetValue, translator: bool) -> LetValue {
     match e.view() {
         LetValueView::Erased | LetValueView::Lit { .. } => e.clone(),
         LetValueView::Proj {
             r#struct: fvar_id, ..
-        } => match norm_fvar_imp(s, fvar_id, translator) {
+        }
+        | LetValueView::Sproj { var: fvar_id, .. }
+        | LetValueView::Uproj { var: fvar_id, .. }
+        | LetValueView::Oproj { var: fvar_id, .. } => match norm_fvar_imp(s, fvar_id, translator) {
             NormFVarResult::Fvar(f) => let_value_update_proj(e, f),
             NormFVarResult::Erased => LetValue::erased(),
         },
-        LetValueView::Const { args, .. } => {
+        LetValueView::Const { args, .. }
+        | LetValueView::Ctor { args, .. }
+        | LetValueView::Fap { args, .. }
+        | LetValueView::Pap { args, .. } => {
             let_value_update_args(e, norm_args_imp(s, args, translator))
         }
+        LetValueView::Reset { n, var } => match norm_fvar_imp(s, var, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_reset(e, n.clone(), f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Reuse {
+            var,
+            i,
+            update_header,
+            args,
+        } => match norm_fvar_imp(s, var, translator) {
+            NormFVarResult::Fvar(f) => {
+                let args = norm_args_imp(s, args, translator);
+                let_value_update_reuse(e, f, i.clone(), update_header, args)
+            }
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Box { ty, fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_box(e, ty.clone(), f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::Unbox { fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_unbox(e, f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
+        LetValueView::IsShared { fvar_id } => match norm_fvar_imp(s, fvar_id, translator) {
+            NormFVarResult::Fvar(f) => let_value_update_is_shared(e, f),
+            NormFVarResult::Erased => LetValue::erased(),
+        },
         LetValueView::Fvar { fvar_id, args } => match norm_fvar_imp(s, fvar_id, translator) {
             NormFVarResult::Fvar(f) => {
                 let_value_update_fvar(e, f, norm_args_imp(s, args, translator))
             }
             NormFVarResult::Erased => LetValue::erased(),
         },
-        _ => unreachable!("normLetValueImp: an impure value in pure code"),
     }
 }
 
@@ -274,16 +308,6 @@ pub(crate) fn norm_fun_decl_at(
         params,
         value,
     )
-}
-
-/// [`norm_fun_decl_at`] on pure code.
-pub(crate) fn norm_fun_decl(
-    m: &mut CompilerM<'_>,
-    s: &FVarSubst,
-    decl: &FunDecl,
-    translator: bool,
-) -> Result<FunDecl, Exception> {
-    norm_fun_decl_at(m, Purity::Pure, s, decl, translator)
 }
 
 /// `normCodeImp` at purity `pu`: a declaration is normalized before its continuation, the
@@ -595,41 +619,6 @@ pub(crate) fn next_idx(m: &mut CompilerM<'_>) -> Nat {
         s.with_next_idx(next)
     });
     out.expect("set by the update")
-}
-
-/// `modifyLCtx f` for a function of the whole `LCtx` (the `modifyLCtx` export's): the local context
-/// taken out of the state (so `f` updates it in place when nothing else holds it, as Lean's `modify`
-/// does) and put back, built from the run's store and taken back into it when the run has one
-/// (`lctx_store::modify`). The binder additions and erasures go through `lctx_store`'s own.
-pub(crate) fn modify_lctx(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
-    crate::compiler::lcnf::lctx_store::modify(m, f);
-}
-
-/// `LCtx.addParam`.
-pub(crate) fn lctx_add_param(lctx: LCtx, pu: Purity, p: Param) -> LCtx {
-    let k = p.fvar_id().clone();
-    match pu {
-        Purity::Pure => lctx.update_params_pure(|m| m.insert(k, p)),
-        Purity::Impure => lctx.update_params_impure(|m| m.insert(k, p)),
-    }
-}
-
-/// `LCtx.addLetDecl`.
-pub(crate) fn lctx_add_let_decl(lctx: LCtx, pu: Purity, d: LetDecl) -> LCtx {
-    let k = d.fvar_id().clone();
-    match pu {
-        Purity::Pure => lctx.update_let_decls_pure(|m| m.insert(k, d)),
-        Purity::Impure => lctx.update_let_decls_impure(|m| m.insert(k, d)),
-    }
-}
-
-/// `LCtx.addFunDecl`.
-pub(crate) fn lctx_add_fun_decl(lctx: LCtx, pu: Purity, d: FunDecl) -> LCtx {
-    let k = d.fvar_id().clone();
-    match pu {
-        Purity::Pure => lctx.update_fun_decls_pure(|m| m.insert(k, d)),
-        Purity::Impure => lctx.update_fun_decls_impure(|m| m.insert(k, d)),
-    }
 }
 
 /// `mkReturnErased`: `let _x := ◾; return _x`.

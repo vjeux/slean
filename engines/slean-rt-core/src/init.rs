@@ -3,7 +3,7 @@
 //! `libuv.cpp`, `openssl.cpp` and `debug.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
-use crate::frame::Owned;
+use crate::frame::{Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::c_char;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -99,26 +99,6 @@ pub unsafe extern "C-unwind" fn lean_setup_args(
     unsafe { crate::uv::sys::setup_args(argc, argv) }
 }
 
-/// Whether this process is one batch elaboration (`batch_elaboration`).
-static BATCH_ELABORATION: AtomicBool = AtomicBool::new(false);
-
-/// spec 010 FR17: whether this process is one batch elaboration: `lean_main` running the frontend on
-/// one file, neither the language server or one of its file workers (`--server`, `--worker`) nor a
-/// script (`--run`, which may go on elaborating for as long as it runs). Such a process keeps what
-/// it elaborates to its end (the environment it writes), so values that live as long as it may be
-/// frozen (`object::freeze_shared`). False in every other program (the REPL, the daemon, Lake,
-/// slean's subcommands), which never call `lean_main`, and in a session (spec 044 OQ2): a
-/// worker's sessions elaborate file after file, and what one froze was never freed.
-pub fn batch_elaboration() -> bool {
-    BATCH_ELABORATION.load(Ordering::Relaxed) && crate::session::bound_session_id() == 0
-}
-
-// set by `lean_main` (the `lean-lib` feature)
-#[cfg_attr(not(feature = "lean-lib"), allow(dead_code))]
-pub(crate) fn set_batch_elaboration(v: bool) {
-    BATCH_ELABORATION.store(v, Ordering::Relaxed);
-}
-
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
 static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
 /// Extra space reserved on top of a requested stack size (`LEAN_STACK_BUFFER_SPACE`).
@@ -128,12 +108,32 @@ pub fn thread_stack_size() -> usize {
     THREAD_STACK_SIZE.load(Ordering::Relaxed)
 }
 
-/// The lowest address of the calling thread's stack, `None` when the system does not say:
-/// glibc's thread attributes on Linux, Darwin's pthreads on macOS (spec 035 FR7, as Lean's
-/// stackinfo.cpp), `GetCurrentThreadStackLimits` on Windows (spec 035 FR11). The kernel's stack
-/// check (slean-kernel-lean) stops a recursion this far above it.
+/// The lowest address of the calling thread's stack, `None` when the system does not say
+/// ([`stack_low_of_the_system`]). The kernel's stack check (slean-kernel-lean) stops a recursion
+/// this far above it.
+///
+/// spec 010 FR65: the system is asked once a thread. A thread's stack stays where it is until the
+/// thread ends, and the answer is the thread's own: work that moves to another thread asks there.
 pub fn current_thread_stack_low() -> Option<usize> {
-    #[cfg_attr(target_vendor = "apple", allow(unused_assignments))]
+    thread_local! {
+        static LOW: core::cell::Cell<Option<Option<usize>>> = const { core::cell::Cell::new(None) };
+    }
+    LOW.with(|low| match low.get() {
+        Some(answer) => answer,
+        None => {
+            let answer = stack_low_of_the_system();
+            low.set(Some(answer));
+            answer
+        }
+    })
+}
+
+/// The lowest address of the calling thread's stack as the system gives it: glibc's thread
+/// attributes on Linux (which ask the kernel for the thread's processors too, a system call),
+/// Darwin's pthreads on macOS (spec 035 FR7, as Lean's stackinfo.cpp),
+/// `GetCurrentThreadStackLimits` on Windows (spec 035 FR11).
+fn stack_low_of_the_system() -> Option<usize> {
+    #[cfg_attr(any(target_vendor = "apple", windows), allow(unused_assignments))]
     let mut low = None;
     // SAFETY: queries of the calling thread's own attributes, into locals.
     unsafe {
@@ -172,6 +172,7 @@ thread_local! {
 
 /// Whether the current thread runs on Lean's stack ([`spawn_lean_thread`]'s): a shell it runs needs
 /// no thread of its own (`startup::shell_run`).
+#[cfg(any(feature = "lean-lib", test))]
 pub(crate) fn on_lean_stack() -> bool {
     LEAN_STACK.with(|c| c.get())
 }
@@ -224,7 +225,7 @@ where
 {
     // a refused spawn drops the closure it was given: the function waits here for the one that
     // succeeds
-    let slot = std::sync::Arc::new(std::sync::Mutex::new(Some(f)));
+    let slot = std::sync::Arc::new(slean_base::sync::Mutex::new(Some(f)));
     let mut size = thread_stack_size();
     loop {
         let s = slot.clone();
@@ -234,6 +235,8 @@ where
             builder = builder.name(name.to_owned());
         }
         let spawned = builder.spawn(move || {
+            #[cfg(unix)]
+            crate::stack_overflow::note_stack();
             LEAN_STACK.with(|c| c.set(true));
             let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
@@ -256,27 +259,64 @@ where
 }
 
 fn set_thread_stack_size(sz: usize) {
-    THREAD_STACK_SIZE.store(sz + STACK_BUFFER_SPACE, Ordering::Relaxed);
+    THREAD_STACK_SIZE.store(sz.wrapping_add(STACK_BUFFER_SPACE), Ordering::Relaxed);
 }
 
 /// `setThreadStackSize (sz : USize) : BaseIO Unit`
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_thread_stack_size(sz: usize) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_thread_stack_size(sz: usize) {
+    crate::observe::outside();
     set_thread_stack_size(sz);
-    lean_box(0)
 }
 
 pub(crate) fn set_thread_stack_size_from_env() {
-    if let Ok(v) = std::env::var("LEAN_STACK_SIZE_KB") {
-        let digits: String = v
-            .trim_start()
-            .chars()
-            .take_while(|c| c.is_ascii_digit())
-            .collect();
-        let sz = digits.parse::<usize>().unwrap_or(0) / 4 * 4 * 1024;
+    if let Some(v) = std::env::var_os("LEAN_STACK_SIZE_KB") {
+        let sz = (c_strtoull(&v) as usize / 4 * 4).wrapping_mul(1024);
         if sz > 0 {
             set_thread_stack_size(sz);
         }
+    }
+}
+
+/// The decimal number C's `strtoll` and `strtoull` find at the start of `text`, after white space and
+/// a sign: whether the sign is minus, and the digits' value (0 without one, `None` past 2^64 - 1).
+fn c_leading_number(text: &std::ffi::OsStr) -> (bool, Option<u64>) {
+    let text = text.as_encoded_bytes();
+    // (`isspace`, which has the vertical tab too)
+    let space = |b: &u8| matches!(b, b' ' | b'\t'..=b'\r');
+    let text = &text[text.iter().take_while(|b| space(b)).count()..];
+    let (minus, text) = match text {
+        [b'-', rest @ ..] => (true, rest),
+        [b'+', rest @ ..] => (false, rest),
+        _ => (false, text),
+    };
+    let digits = text.iter().take_while(|b| b.is_ascii_digit());
+    let value = digits.fold(Some(0u64), |n, b| {
+        n?.checked_mul(10)?.checked_add(u64::from(b - b'0'))
+    });
+    (minus, value)
+}
+
+/// spec 010 FR71: C's `atoi`, which Lean's runtime reads `LEAN_NUM_THREADS` with: `strtoll` (a number
+/// out of its range is the nearest in it), of which the low 32 bits stay.
+pub(crate) fn c_atoi(text: &std::ffi::OsStr) -> i32 {
+    let (minus, value) = c_leading_number(text);
+    let n = match (minus, value.map(i64::try_from)) {
+        (false, Some(Ok(n))) => n,
+        (true, Some(Ok(n))) => -n,
+        (false, _) => i64::MAX,
+        (true, _) => i64::MIN,
+    };
+    // fits: cut to its low 32 bits as C's `atoi` cuts it
+    n as i32
+}
+
+/// spec 010 FR71: C's `strtoull`, which Lean's runtime reads `LEAN_STACK_SIZE_KB` with.
+fn c_strtoull(text: &std::ffi::OsStr) -> u64 {
+    match c_leading_number(text) {
+        (true, Some(n)) => n.wrapping_neg(),
+        (false, Some(n)) => n,
+        (_, None) => u64::MAX,
     }
 }
 
@@ -315,87 +355,124 @@ pub unsafe extern "C-unwind" fn lean_run_main(
 // ---------------------------------------------------------------------------------------------
 // Platform and build information
 
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_nbits(_: lean_obj_arg) -> lean_obj_res {
-    lean_box(usize::BITS as usize)
+#[abi(frame)]
+pub fn lean_system_platform_nbits(_unit: Owned) -> Owned {
+    Owned::boxed(usize::BITS as usize)
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_windows(_: lean_obj_arg) -> u8 {
-    cfg!(windows) as u8
+#[abi(frame)]
+pub fn lean_system_platform_windows(_unit: Owned) -> bool {
+    cfg!(windows)
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_osx(_: lean_obj_arg) -> u8 {
-    cfg!(target_os = "macos") as u8
+#[abi(frame)]
+pub fn lean_system_platform_osx(_unit: Owned) -> bool {
+    cfg!(target_os = "macos")
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_linux(_: lean_obj_arg) -> u8 {
-    cfg!(target_os = "linux") as u8
+#[abi(frame)]
+pub fn lean_system_platform_linux(_unit: Owned) -> bool {
+    cfg!(target_os = "linux")
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_system_platform_emscripten(_unit: Owned) -> bool {
+    false
 }
 
-/// The commit of Lean v4.35.0.
-pub const LEAN_GITHASH: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
+/// The commit of Lean v4.36.0.
+pub use slean_base::lean_release::GITHASH as LEAN_GITHASH;
 
 #[abi(frame)]
 pub fn lean_get_githash(_unit: Owned) -> Owned {
     Owned::string(LEAN_GITHASH.as_bytes())
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_has_llvm_backend(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_internal_has_llvm_backend(_unit: Owned) -> bool {
+    false
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_has_address_sanitizer(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_internal_has_address_sanitizer(_unit: Owned) -> bool {
+    false
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_is_multi_thread(_: lean_obj_arg) -> u8 {
-    1
+#[abi(frame)]
+pub fn lean_internal_is_multi_thread(_unit: Owned) -> bool {
+    true
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_is_debug(_: lean_obj_arg) -> u8 {
-    0
+#[abi(frame)]
+pub fn lean_internal_is_debug(_unit: Owned) -> bool {
+    false
 }
 #[abi(frame)]
 pub fn lean_internal_get_build_type(_unit: Owned) -> Owned {
     Owned::string(b"Release")
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_heartbeat() -> lean_obj_res {
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_internal_get_default_max_heartbeat() -> Owned {
+    Owned::boxed(0)
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_default_max_memory() -> lean_obj_res {
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_internal_get_default_max_memory() -> Owned {
+    Owned::boxed(0)
 }
 
 static MAX_HEARTBEAT: AtomicUsize = AtomicUsize::new(0);
 static MAX_MEMORY: AtomicUsize = AtomicUsize::new(0);
 
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_max_heartbeat(max: usize) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_max_heartbeat(max: usize) {
+    crate::observe::outside();
     MAX_HEARTBEAT.store(max, Ordering::Relaxed);
-    lean_box(0)
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_set_max_memory(max: usize) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_internal_set_max_memory(max: usize) {
+    crate::observe::outside();
     MAX_MEMORY.store(max, Ordering::Relaxed);
-    lean_box(0)
+    if max != 0 {
+        slean_base::mem::set_interpreter_check(check_interpreter_memory);
+    }
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_get_hardware_concurrency(_: lean_obj_arg) -> u32 {
-    std::thread::available_parallelism()
-        .map(|n| n.get() as u32)
-        .unwrap_or(1)
+
+/// `check_memory("interpreter")` (`src/runtime/memory.cpp` of Lean v4.36.0): past the limit it throws
+/// `memory_exception`, which nothing catches there: the release's libc++ reports it and aborts
+/// (`SIGABRT`).
+fn check_interpreter_memory() {
+    if check_memory(1) {
+        crate::object::raw_stderr(
+            b"libc++abi: terminating due to uncaught exception of type lean::memory_exception: excessive memory consumption detected at 'interpreter' (potential solution: increase memory consumption threshold)\n",
+        );
+        slean_base::panic::abort()
+    }
+}
+
+/// The most bytes the process may hold (`lean -M`, `max_memory`), if there is a limit.
+pub fn memory_limit() -> Option<u64> {
+    Some(MAX_MEMORY.load(Ordering::Relaxed) as u64).filter(|&max| max != 0)
+}
+
+/// `calls` calls of `check_memory` (`src/runtime/memory.cpp` of Lean v4.36.0) on this thread, every
+/// 200th of which asks: whether it found the process holding at least the memory it may. The peak
+/// resident set is asked first, which is read faster than the current one; a size that cannot be read
+/// is none past the limit, as in Lean's.
+pub fn check_memory(calls: u32) -> bool {
+    thread_local! {
+        static CALLS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+    let Some(max) = memory_limit() else {
+        return false;
+    };
+    let made = CALLS.get().saturating_add(calls);
+    CALLS.set(if made < 200 { made } else { 0 });
+    // `ru_maxrss` is in bytes on macOS, in KiB elsewhere.
+    let unit = if cfg!(target_os = "macos") { 1 } else { 1024 };
+    made >= 200
+        && crate::uv::sys::getrusage().is_ok_and(|u| u[2] * unit >= max)
+        && slean_base::mem::resident().is_some_and(|r| r >= max)
+}
+
+#[abi(frame)]
+pub fn lean_internal_get_hardware_concurrency(_unit: Owned) -> u32 {
+    slean_base::concurrency::processors() as u32
 }
 /// `enableDebug (tag : @& String) : BaseIO Unit` (debug tags only matter in debug builds).
-#[abi]
-pub extern "C-unwind" fn lean_internal_enable_debug(_tag: b_lean_obj_arg) -> lean_obj_res {
-    lean_box(0)
-}
+#[abi(frame)]
+pub fn lean_internal_enable_debug(_tag: Borrowed<'_>) {}
 /// The libuv version Lean v4.36.0 bundles: 1.48.0.
 const LIBUV_VERSION: u32 = 0x013000;
 /// The OpenSSL version Lean v4.36.0 bundles: 3.6.0.
@@ -430,7 +507,7 @@ pub fn reset_heartbeat() {
 /// slean-kernel-lean's deterministic-timeout counter is reset wherever the task manager resets
 /// the heartbeat (lean-patches/0060's contract with Lean's runtime): the function it registers
 /// at start-up ([`set_kernel_reset_hook`]), none outside slean's binary.
-static KERNEL_RESET: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+static KERNEL_RESET: slean_base::sync::OnceLock<fn()> = slean_base::sync::OnceLock::new();
 
 /// Registers the function [`reset_heartbeat`] also runs: slean-kernel-lean's reset of its
 /// deterministic-timeout counter (the first registration stays).
@@ -458,37 +535,37 @@ pub fn get_max_heartbeat() -> usize {
 // exported under their names too, so Rust ports can import them like any extern (`Lean.version.*`,
 // `System.Platform.target`, `Lean.Internal.isStage0`, `Lean.manualRoot`).
 
-#[abi]
-pub extern "C-unwind" fn lean_version_get_major(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_major(u)
+#[abi(frame)]
+pub fn lean_version_get_major(_unit: Owned) -> Owned {
+    Owned::boxed(LEAN_VERSION_MAJOR)
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_minor(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_minor(u)
+#[abi(frame)]
+pub fn lean_version_get_minor(_unit: Owned) -> Owned {
+    Owned::boxed(LEAN_VERSION_MINOR)
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_patch(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_patch(u)
+#[abi(frame)]
+pub fn lean_version_get_patch(_unit: Owned) -> Owned {
+    Owned::boxed(LEAN_VERSION_PATCH)
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_is_release(u: lean_obj_arg) -> u8 {
-    crate::lean::lean_version_get_is_release(u)
+#[abi(frame)]
+pub fn lean_version_get_is_release(_unit: Owned) -> bool {
+    LEAN_VERSION_IS_RELEASE != 0
 }
-#[abi]
-pub extern "C-unwind" fn lean_version_get_special_desc(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_version_get_special_desc(u)
+#[abi(frame)]
+pub fn lean_version_get_special_desc(_unit: Owned) -> Owned {
+    Owned::string(LEAN_SPECIAL_VERSION_DESC.as_bytes())
 }
-#[abi]
-pub extern "C-unwind" fn lean_system_platform_target(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_system_platform_target(u)
+#[abi(frame)]
+pub fn lean_system_platform_target(_unit: Owned) -> Owned {
+    Owned::string(LEAN_PLATFORM_TARGET.as_bytes())
 }
-#[abi]
-pub extern "C-unwind" fn lean_internal_is_stage0(u: lean_obj_arg) -> u8 {
-    crate::lean::lean_internal_is_stage0(u)
+#[abi(frame)]
+pub fn lean_internal_is_stage0(_unit: Owned) -> bool {
+    false
 }
-#[abi]
-pub extern "C-unwind" fn lean_manual_get_root(u: lean_obj_arg) -> lean_obj_res {
-    crate::lean::lean_manual_get_root(u)
+#[abi(frame)]
+pub fn lean_manual_get_root(_unit: Owned) -> Owned {
+    Owned::string(LEAN_MANUAL_ROOT.as_bytes())
 }
 
 /// How many file descriptors [`reserve_fd_table`] sizes a process's table for.
@@ -499,7 +576,7 @@ pub const RESERVED_FDS: libc::c_int = 1024;
 /// child of each runtime fork, whose table is only as large as its open descriptors need). Linux
 /// grows a table that threads share only after an RCU grace period (`expand_fdtable`'s
 /// `synchronize_rcu`), which a loaded machine stretches to seconds: an import opens its 65th
-/// descriptor (the region archives slean-olean keeps open) after the runtime's threads started,
+/// descriptor after the runtime's threads started,
 /// and a five-line file took 4 to 22 s instead of 0.3 s at a load of 400 on 192 CPUs. With one
 /// thread the growth is an allocation. Past the soft limit of open files, it does nothing.
 #[cfg(target_os = "linux")]
@@ -531,6 +608,43 @@ mod stack_tests {
         super::current_thread_stack_low().is_some_and(|low| low < here)
     }
 
+    /// spec 010 FR71: C's own functions give the same for each text.
+    #[test]
+    fn numbers_of_the_environment_are_read_as_c_reads_them() {
+        for text in [
+            "0",
+            "8192",
+            " 12kb",
+            "+7",
+            "-7",
+            "- 7",
+            "",
+            "x1",
+            "\u{c}5",
+            "18446744073709551615",
+            "18446744073709551616",
+            "-18446744073709551615",
+            "-18446744073709551616",
+            "9223372036854775808",
+            "-9223372036854775809",
+            "2147483648",
+            "-2147483649",
+        ] {
+            let c = std::ffi::CString::new(text).unwrap();
+            // SAFETY: a C string, read only.
+            let (int, long) = unsafe {
+                (
+                    libc::atoi(c.as_ptr()),
+                    libc::strtoull(c.as_ptr(), core::ptr::null_mut(), 10),
+                )
+            };
+            assert_eq!(super::c_strtoull(text.as_ref()), long, "{text:?}");
+            #[cfg(target_os = "linux")]
+            assert_eq!(super::c_atoi(text.as_ref()), int, "{text:?}");
+            let _ = int;
+        }
+    }
+
     /// spec 014 FR31: the kernel's stack check stops a recursion a buffer above its thread's
     /// stack low end, which is below the thread's own locals, on the main thread and on a spawned
     /// one.
@@ -544,6 +658,34 @@ mod stack_tests {
             .join()
             .expect("the thread finishes");
         assert!(spawned);
+    }
+
+    /// spec 010 FR65: the bound kept for a thread is that thread's: on each of a few threads alive
+    /// at once, asked again and again, it is what the system says there, and no two agree.
+    #[test]
+    fn each_thread_keeps_its_own_stack_low_end() {
+        let all_asked = std::sync::Arc::new(std::sync::Barrier::new(4));
+        let threads: Vec<_> = (0..4)
+            .map(|_| {
+                let all_asked = all_asked.clone();
+                std::thread::spawn(move || {
+                    let first = super::current_thread_stack_low();
+                    all_asked.wait();
+                    assert_eq!(super::current_thread_stack_low(), first);
+                    assert_eq!(super::stack_low_of_the_system(), first);
+                    first.expect("the system knows a thread's stack")
+                })
+            })
+            .collect();
+        let mut lows: Vec<usize> = threads
+            .into_iter()
+            .map(|t| t.join().expect("the thread finishes"))
+            .collect();
+        lows.extend(super::current_thread_stack_low());
+        let n = lows.len();
+        lows.sort_unstable();
+        lows.dedup();
+        assert_eq!(lows.len(), n, "two threads share a stack: {lows:x?}");
     }
 
     /// spec 044 FR28: a thread `spawn_lean_thread` starts is on Lean's stack, so a shell it runs
@@ -577,7 +719,7 @@ pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> crate::lean::le
 /// own features: build_support/test_link.rs's `BINARY_ONLY`): it aborts, saying so.
 #[unsafe(no_mangle)]
 pub extern "C" fn slean_link_trap() -> ! {
-    eprintln!(
+    slean_base::eprintln!(
         "slean: a test called a function only the slean binary defines (build_support/test_link.rs)"
     );
     std::process::abort()

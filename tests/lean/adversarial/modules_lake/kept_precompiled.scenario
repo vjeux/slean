@@ -1,0 +1,96 @@
+Modules of one build whose imports extend those of modules built before them, by a precompiled library that
+imports one of the first ones: stock Lean runs that one's native code there, and slean its IR as native code
+(spec 015 FR78). In the second build the first modules' import is kept, with what their run compiled of the
+notation's macro and with the macros' own functions; the last modules, which import the library too, ended with
+"unknown declaration `term_+≃[_]_._closed_1`" and "a closure's environment ended with its session".
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Notation", "Macro", "Again"]
+
+[[lean_lib]]
+name = "Kept"
+
+[[lean_lib]]
+name = "Native"
+precompileModules = true
+
+[[lean_lib]]
+name = "First"
+needs = ["Native"]
+
+[[lean_lib]]
+name = "Second"
+needs = ["First"]
+
+[[lean_lib]]
+name = "Third"
+needs = ["Second"]
+
+[[lean_lib]]
+name = "Notation"
+needs = ["Third"]
+
+[[lean_lib]]
+name = "Macro"
+needs = ["Third"]
+
+[[lean_lib]]
+name = "Again"
+needs = ["Notation", "Macro"]
+--! file Kept.lean
+import Lean.Elab.Command
+def add (a b : Nat) : Nat := a + b
+notation:65 a " +≃[" b "] " c => add (add a b) c
+syntax (name := ofWhich) "which" : term
+@[macro ofWhich] def expandWhich : Lean.Macro := fun _ => `(1)
+open Lean in
+macro "often" : command => do
+  let used ← (Array.range 600).mapM fun i => do
+    let f := mkIdent (.mkSimple s!"often{i}")
+    `(def $f (x : Nat) : Nat := x +≃[1] (x +≃[2] (x +≃[3] x)))
+  return ⟨mkNullNode used⟩
+--! file Native.lean
+import Kept
+@[noinline] def native (n : Nat) : Nat := add n 1
+--! file First.lean
+import Kept
+often
+example (x : Nat) : (x +≃[1] x) = add (add x 1) x := rfl
+--! file Second.lean
+import Kept
+example (x : Nat) : (x +≃[1] x) = add (add x 1) x := rfl
+example : which = 1 := rfl
+--! file Third.lean
+import Kept
+example (x : Nat) : (x +≃[1] x) = add (add x 1) x := rfl
+example : which = 1 := rfl
+--! file Notation.lean
+import Kept
+import Native
+example (x : Nat) : (x +≃[1] x) = add (add x 1) x := rfl
+#eval native 1
+--! file Macro.lean
+import Kept
+import Native
+example : which = 1 := rfl
+#eval (which, native 1)
+--! file Again.lean
+import Kept
+example (x : Nat) : (x +≃[1] x) = add (add x 1) x := rfl
+example : which = 1 := rfl
+--! probe
+import Notation
+import Macro
+example (x : Nat) : (x +≃[1] x) = add (add x 1) x := rfl
+#eval (which, native 1, 3 +≃[4] 5)
+--! step the modules that use them
+--! edit First.lean: often ==> often example : which = 1 := rfl
+--! edit Second.lean: +≃[1] x) = add (add x 1) ==> +≃[2] x) = add (add x 2)
+--! edit Third.lean: +≃[1] x) = add (add x 1) ==> +≃[3] x) = add (add x 3)
+--! edit Notation.lean: +≃[1] x) = add (add x 1) ==> +≃[4] x) = add (add x 4)
+--! edit Macro.lean: native 1 ==> native 2
+--! edit Again.lean: +≃[1] x) = add (add x 1) ==> +≃[5] x) = add (add x 5)
+--! step the macro
+--! edit Kept.lean: `(1) ==> `(1 + 0)
+--! edit Kept.lean: add (add a b) c ==> add (add a b) (c + 0)

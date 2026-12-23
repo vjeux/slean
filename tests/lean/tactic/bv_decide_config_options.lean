@@ -55,7 +55,8 @@ example (x y : BitVec 8) : x + y = y + x := by
   bv_decide (config := { trimProofs := false, binaryProofs := false })
 
 -- uf, cegarRounds
-example (f : BitVec 4 → BitVec 4) (x y : BitVec 4) (h : x = y) : f x = f y := by
+-- (v4.33.1 lists several of the terms it abstracts in the order of their variables' numbers)
+example (f : BitVec 4 → BitVec 4) (x : BitVec 4) : f x = 3 := by
   bv_decide (config := { uf := true, cegarRounds := 3 })
 
 -- wrong types

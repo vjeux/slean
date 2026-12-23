@@ -1,0 +1,114 @@
+One name, two declarations, in one module: what each `#eval`, `run_cmd` and `example` declares is taken
+back when it ends, and what an alternative of `first` or a `try` declared when it fails, and the next
+one's helper functions and constants (`_eval._closed_1`, `_lam_0`, `spec_0`) get the same names. Each
+runs loops hot enough for a compiler that starts on its own, which read a constant array and
+call a function. Two sets of commands that define `go`, `cold` and `c` differently, each in an environment
+taken back at once, give functions called in turn. Several modules do the same under
+the same names. Then the constants change.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Twice"]
+
+[[lean_lib]]
+name = "Twice"
+globs = ["Twice.+"]
+--! file Twice/Evals.lean
+import Lean
+#eval (List.range 20000).foldl (fun s i => s + (#[1, 2, 3])[i % 3]!) 0
+#eval (List.range 20000).foldl (fun s i => s + (#[4, 5, 6])[i % 3]!) 0
+#eval (List.range 20000).foldl (fun s i => s + ("a".length + i) % ("bc".length * 7)) 0
+#eval (List.range 20000).foldl (fun s i => s + ("abcd".length + i) % ("bcdefg".length * 7)) 0
+run_cmd
+  let n := (List.range 20000).foldl (fun _ i => (#[1, 2, 3])[i % 3]!) 0
+  Lean.logInfo m!"{n}"
+run_cmd
+  let n := (List.range 20000).foldl (fun _ i => (#[7, 8, 9])[i % 3]!) 0
+  Lean.logInfo m!"{n}"
+--! file Twice/Again.lean
+#eval (List.range 20000).foldl (fun s i => s + (#[10, 20, 30])[i % 3]!) 0
+#eval (List.range 20000).foldl (fun s i => s + (#[40, 50, 60])[i % 3]!) 0
+--! file Twice/Proofs.lean
+theorem tried_first : (List.range 20000).foldl (fun _ i => (#[4, 5, 6])[i % 3]!) 0 = 5 := by
+  first
+  | (have h : (List.range 20000).foldl (fun _ i => (#[1, 2, 3])[i % 3]!) 0 = 0 := by native_decide
+     exact absurd h (by simp))
+  | native_decide
+theorem tried : (List.range 20000).foldl (fun _ i => (#[4, 5, 6])[i % 3]!) 0 ≠ 2 := by
+  try (exact absurd (by native_decide :
+    (List.range 20000).foldl (fun _ i => (#[1, 2, 3])[i % 3]!) 0 = 0) (by simp))
+  native_decide
+example : (List.range 20000).foldl (fun _ i => (#[1, 2, 3])[i % 3]!) 0 = 2 := by native_decide
+example : (List.range 20000).foldl (fun _ i => (#[4, 5, 6])[i % 3]!) 0 ≠ 2 := by native_decide
+--! file Twice/Taken.lean
+import Lean
+open Lean Elab Command
+
+/-- `go` as the commands `cs` define it, called often, then as it is found again: with it, the sum of
+what it gave. The environment is then what it was before them. -/
+unsafe def defined (cs : Array Syntax) : CommandElabM ((Nat → Nat) × Nat) := do
+  let env ← getEnv
+  for c in cs do elabCommand c
+  let go ← ofExcept ((← getEnv).evalConst (Nat → Nat) {} `go)
+  let mut sum := 0
+  for i in [0:6000] do sum := sum + go (i + 10)
+  let go ← ofExcept ((← getEnv).evalConst (Nat → Nat) {} `go)
+  setEnv env
+  return (go, sum)
+
+unsafe def bothUnsafe (a b : Array Syntax) : CommandElabM Unit := do
+  let (f, s) ← defined a
+  let (g, t) ← defined b
+  logInfo m!"{s} {t}; {[f 100, g 100, f 7, g 7, f 3, g 3, f 101, g 101]}"
+
+@[implemented_by bothUnsafe] opaque both (a b : Array Syntax) : CommandElabM Unit
+
+elab "first_these " a:command+ "then_these " b:command+ "done" : command => both a b
+--! file Twice/Uses.lean
+import Twice.Taken
+
+first_these
+  @[noinline] def c : Nat := "x".length * 1000
+  @[noinline] def cold (a b : Nat) : Nat := a + b + 1
+  def go (n : Nat) : Nat :=
+    if n < 5 then [1, 2, 3].foldl cold n else if n < 10 then cold n n else n % 7 + c
+then_these
+  @[noinline] def c : Nat := "xy".length * 1000
+  @[noinline] def cold (a b : Nat) : Nat := a + b * 2
+  def go (n : Nat) : Nat :=
+    if n < 5 then [1, 2, 3].foldl cold n else if n < 10 then cold n n else n % 7 + c
+done
+--! probe
+import Twice.Taken
+#eval (List.range 20000).foldl (fun s i => s + (#[1, 2, 3])[i % 3]!) 0
+#eval (List.range 20000).foldl (fun s i => s + (#[4, 5, 6])[i % 3]!) 0
+theorem probe_first : (List.range 20000).foldl (fun _ i => (#[4, 5, 6])[i % 3]!) 0 = 5 := by
+  first
+  | (have h : (List.range 20000).foldl (fun _ i => (#[1, 2, 3])[i % 3]!) 0 = 0 := by native_decide
+     exact absurd h (by simp))
+  | native_decide
+first_these
+  @[noinline] def c : Nat := "x".length * 1000
+  @[noinline] def cold (a b : Nat) : Nat := a + b + 1
+  def go (n : Nat) : Nat :=
+    if n < 5 then [1, 2, 3].foldl cold n else if n < 10 then cold n n else n % 7 + c
+then_these
+  @[noinline] def c : Nat := "xy".length * 1000
+  @[noinline] def cold (a b : Nat) : Nat := a + b * 2
+  def go (n : Nat) : Nat :=
+    if n < 5 then [1, 2, 3].foldl cold n else if n < 10 then cold n n else n % 7 + c
+done
+--! refused
+theorem probe_false : (List.range 20000).foldl (fun _ i => (#[4, 5, 6])[i % 3]!) 0 = 2 := by
+  first
+  | (have h : (List.range 20000).foldl (fun _ i => (#[1, 2, 3])[i % 3]!) 0 = 0 := by native_decide
+     exact absurd h (by simp))
+  | native_decide
+--! step every second constant changes
+--! edit Twice/Evals.lean: #[4, 5, 6] ==> #[14, 15, 16]
+--! edit Twice/Evals.lean: #[7, 8, 9] ==> #[17, 18, 19]
+--! edit Twice/Again.lean: #[40, 50, 60] ==> #[41, 51, 61]
+--! edit Twice/Uses.lean: "xy".length ==> "xyz".length
+--! step the function both sets of commands call
+--! edit Twice/Uses.lean: a + b * 2 ==> a + b * 3
+--! edit Twice/Uses.lean: a + b + 1 ==> a + b + 5

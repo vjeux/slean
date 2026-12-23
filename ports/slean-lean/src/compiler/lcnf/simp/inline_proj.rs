@@ -8,7 +8,7 @@ use crate::compiler::lcnf::simp::simp_m::beta_reduce;
 use crate::compiler::lcnf::simp::{find_ctor_val, find_let_decl, nat};
 use lean_obj::LArray;
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, Code, CodeDecl, CodeView, Decl, DeclValueView, LetValue, LetValueView, Purity,
+    Arg, ArgView, Code, CodeDecl, CodeView, Decl, DeclValueView, LetValueView, Purity,
 };
 use lean_types::lean::declaration::ConstructorValApi;
 use lean_types::lean::exception::Exception;
@@ -22,55 +22,6 @@ const PURE: u8 = Purity::Pure as u8;
 
 fn compiler<'a, 'b>(s: &'a mut LcnfSimpM<'b>) -> &'a mut CompilerM<'b> {
     s.inner_mut().inner_mut()
-}
-
-/// `inlineProjInst? e`: a projection out of a type class instance, expanded to the element it
-/// selects (when that element is not itself an instance): the declarations it takes and the
-/// variable holding the element.
-pub fn inline_proj_inst_q(
-    s: &mut LcnfSimpM<'_>,
-    e: &LetValue,
-) -> Res<Option<(Vec<CodeDecl>, FVarId)>> {
-    let LetValueView::Proj {
-        idx: i,
-        r#struct: st,
-        ..
-    } = e.view()
-    else {
-        return Ok(None);
-    };
-    let s_type =
-        crate::compiler::lcnf::compiler_m_ports::entries::get_type(compiler(s), st.clone())?;
-    if crate::compiler::lcnf::types::entries::is_class_q(compiler(s).inner_mut(), &s_type)?
-        .get()
-        .is_none()
-    {
-        return Ok(None);
-    }
-    let e_type = crate::compiler::lcnf::infer_type::entries::let_value_infer_type(
-        compiler(s),
-        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-        e.clone(),
-    )?;
-    if crate::compiler::lcnf::types::entries::is_class_q(compiler(s).inner_mut(), &e_type)?
-        .get()
-        .is_some()
-    {
-        return Ok(None);
-    }
-    let mut decls = Vec::new();
-    // `projs`: the next projection last.
-    match visit(s, st.clone(), vec![nat(i)], &mut decls)? {
-        Some(f) => Ok(Some((decls, f))),
-        None => {
-            crate::compiler::lcnf::compiler_m_ports::entries::erase_code_decls(
-                compiler(s),
-                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(PURE),
-                &LArray::from_vec(decls),
-            )?;
-            Ok(None)
-        }
-    }
 }
 
 /// `inlineProjInst?.visit fvarId projs` (with `visitCode`), `projs` reversed (the next one last).
@@ -189,22 +140,6 @@ fn visit(
             // `.fvar`, `.lit`, `.erased`.
             _ => return Ok(None),
         }
-    }
-}
-
-/// Entries for the generated exports (`ports.txt`, tactic-do's section).
-pub mod entries {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.inlineProjInst?", boxed)]
-    pub fn inline_proj_inst_q(
-        s: &mut LcnfSimpM<'_>,
-        e: LetValue,
-    ) -> Res<lean_types::Option<lean_types::Prod<LArray<CodeDecl>, FVarId>>> {
-        Ok(lean_types::Option::from_option(
-            super::inline_proj_inst_q(s, &e)?
-                .map(|(d, f)| lean_types::Prod::new(LArray::from_vec(d), f)),
-        ))
     }
 }
 

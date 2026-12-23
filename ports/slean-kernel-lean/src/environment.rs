@@ -13,7 +13,6 @@ use lean_types::prelude::*;
 
 lean_obj::import! {
     fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
-    fn lean_environment_find(env: Obj, n: Obj) -> Obj = "lean_environment_find";
     fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
     fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
     fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
@@ -61,29 +60,15 @@ impl Environment {
         Environment(lean_kernel_set_diag(self.0.clone(), d.0.clone()))
     }
 
-    /// Whether kernel diagnostics are on in this environment (the checks then record unfoldings).
-    pub(crate) fn diagnostics_enabled(&self) -> bool {
-        self.get_diag().is_enabled()
-    }
-
     /// The environment's immutable imported-constants map (`constants.map₁`), made once by the
     /// `importModules` (or `mkEmptyEnvironment`) the environment comes from and shared by every
     /// environment made from it by adding declarations: an identity of its imported constants
-    /// (spec 014 FR15, FR41).
+    /// (spec 014 FR15).
     pub(crate) fn imports_identity(&self) -> Obj {
         use slean_rt::containers::const_map::ConstMapExt as _;
         KernelEnvironment::cast_ref(&self.0)
-            .constants()
+            .constants_unrecorded()
             .imported_obj()
-            .clone()
-    }
-
-    /// The environment's immutable header object (`header`), which distinguishes environments that
-    /// changed module metadata (e.g. `setMainModule`) even when sharing the same base imports.
-    pub(crate) fn header_identity(&self) -> Obj {
-        KernelEnvironment::cast_ref(&self.0)
-            .header()
-            .as_obj()
             .clone()
     }
 
@@ -92,7 +77,7 @@ impl Environment {
     pub(crate) fn is_imported_const(&self, n: &Name, ci: &ConstantInfo) -> bool {
         use slean_rt::containers::const_map::ConstMapExt as _;
         KernelEnvironment::cast_ref(&self.0)
-            .constants()
+            .constants_unrecorded()
             .imported_get(n)
             .is_some_and(|imp| imp.obj().ptr_eq(ci.obj()))
     }
@@ -102,46 +87,27 @@ impl Environment {
     /// environment, two atomic updates, at every recursor reduction (`reduce_recursor` asks it
     /// first): 0.6% of lean-bench core/grind's instructions.
     pub(crate) fn is_quot_initialized(&self) -> bool {
-        let b = KernelEnvironment::cast_ref(&self.0).quot_init();
-        if crate::spec::recording() {
-            crate::spec::record_quot(b);
-        }
-        b
+        KernelEnvironment::cast_ref(&self.0).quot_init()
     }
     fn mark_quot_initialized(&mut self) {
         let old = std::mem::replace(&mut self.0, Obj::boxed(0));
         self.0 = lean_environment_mark_quot_init(old);
     }
 
-    /// `find`.
-    pub(crate) fn find(&self, n: &Name) -> Option<ConstantInfo> {
-        let r = self.lookup(n);
-        if crate::spec::recording() {
-            crate::spec::record_find(n, r.as_ref().map(|i| i.obj()));
-        }
-        r
-    }
-
     /// `get`.
     pub(crate) fn get(&self, n: &Name) -> R<ConstantInfo> {
-        let Some(r) = self.lookup(n) else {
-            if crate::spec::recording() {
-                crate::spec::record_find(n, None);
-            }
-            return Err(KernelError::unknown_constant(self, n.obj()));
-        };
-        if crate::spec::recording() {
-            crate::spec::record_find(n, Some(r.obj()));
-        }
-        Ok(r)
+        self.find(n)
+            .ok_or_else(|| KernelError::unknown_constant(self, n.obj()))
     }
 
-    /// The constant `lean_environment_find` answers, copied, its `Option` cell released
-    /// (`to_optional`).
-    fn lookup(&self, n: &Name) -> Option<ConstantInfo> {
-        let o = lean_environment_find(self.0.clone(), n.obj().clone());
-        lean_types::Option::<ConstantInfo>::cast_ref(&o)
-            .get()
+    /// `find`: `Kernel.Environment.find?` (`lean_environment_find`), which records nothing here:
+    /// what of the constant a check reads, its statement or its value, is the check's to record
+    /// ([`crate::nbe_bridge`]'s loader).
+    pub fn find(&self, n: &Name) -> Option<ConstantInfo> {
+        use slean_rt::containers::const_map::ConstMapExt as _;
+        KernelEnvironment::cast_ref(&self.0)
+            .constants_unrecorded()
+            .find_prime(n)
             .cloned()
     }
 
@@ -193,27 +159,5 @@ impl Environment {
 
     pub(crate) fn mark_quot_initialized_pub(&mut self) {
         self.mark_quot_initialized()
-    }
-}
-
-/// `names` equality (`operator!=` on `list_ref<name>`): element-wise, a shared tail equal.
-pub(crate) fn names_eq(a: &List<Name>, b: &List<Name>) -> bool {
-    use lean_types::containers::ListView;
-    let (mut a, mut b) = (a, b);
-    loop {
-        if a.ptr_eq(b) {
-            return true;
-        }
-        match (a.view(), b.view()) {
-            (ListView::Cons { head: x, tail: s }, ListView::Cons { head: y, tail: t }) => {
-                if x != y {
-                    return false;
-                }
-                a = s;
-                b = t;
-            }
-            (ListView::Nil, ListView::Nil) => return true,
-            _ => return false,
-        }
     }
 }

@@ -255,11 +255,13 @@ pub(crate) fn map_m_with<T>(
         crate::sym::sym_m::lean_panic(
             "PANIC at Lean.Elab.Structural.Positions.mapMwith Lean.Elab.PreDefinition.Structural.Basic:73:2: assertion violation: positions.size = ys.size\n  ",
         );
+        return Ok(Vec::new());
     }
     if num_indices(positions) != xs.len() {
         crate::sym::sym_m::lean_panic(
             "PANIC at Lean.Elab.Structural.Positions.mapMwith Lean.Elab.PreDefinition.Structural.Basic:74:2: assertion violation: positions.numIndices = xs.size\n  ",
         );
+        return Ok(Vec::new());
     }
     let mut out = Vec::new();
     for (y, poss) in ys.iter().zip(positions.iter()) {

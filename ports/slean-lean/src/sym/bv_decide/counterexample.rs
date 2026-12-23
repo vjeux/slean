@@ -260,21 +260,7 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
     let (f, args) = crate::sym::expr_match::safe::spine(var);
     let head = match f.view() {
         ExprView::Const { decl_name, .. } => {
-            fn name_str(n: &Name) -> Option<String> {
-                match n.view() {
-                    lean_types::init::prelude::NameView::Anonymous => Some(String::new()),
-                    lean_types::init::prelude::NameView::Str { pre, str } => {
-                        let p = name_str(pre)?;
-                        if p.is_empty() {
-                            Some(str.as_str().to_owned())
-                        } else {
-                            Some(format!("{p}.{}", str.as_str()))
-                        }
-                    }
-                    _ => None,
-                }
-            }
-            name_str(decl_name).unwrap_or_default()
+            crate::data::names::lean_constant_text(decl_name).unwrap_or_default()
         }
         _ => String::new(),
     };

@@ -11,23 +11,42 @@ use core::ffi::c_void;
 
 type O = *mut lean_object;
 
-type F1 = unsafe extern "C-unwind" fn(O) -> O;
-type F2 = unsafe extern "C-unwind" fn(O, O) -> O;
-type F3 = unsafe extern "C-unwind" fn(O, O, O) -> O;
-type F4 = unsafe extern "C-unwind" fn(O, O, O, O) -> O;
-type F5 = unsafe extern "C-unwind" fn(O, O, O, O, O) -> O;
-type F6 = unsafe extern "C-unwind" fn(O, O, O, O, O, O) -> O;
-type F7 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O) -> O;
-type F8 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O) -> O;
-type F9 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O) -> O;
-type F10 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O) -> O;
-type F11 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O, O) -> O;
-type F12 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-type F13 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-type F14 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-type F15 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-type F16 = unsafe extern "C-unwind" fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
-type FN = unsafe extern "C-unwind" fn(*const O) -> O;
+/// The types of a closure's code (arity up to 16: one parameter per argument; above, one array).
+/// spec 010 FR60: in builds that abort on a panic (the release profile: slean's static runtime, and
+/// a release toolchain's shared library), the code is called as a function that does not unwind
+/// (`extern "C"`), as Lean's `apply.cpp` calls it. A call that may unwind (`extern "C-unwind"`)
+/// from code that aborts on a panic gets a landing pad that aborts, which keeps the call out of
+/// tail position: an exact application then stayed on the stack for as long as the closure ran,
+/// and a loop of closures calling each other through `lean_apply_2` (`Async`'s `for`,
+/// continuation-passing code) grew the stack by ~190 bytes an iteration until it overflowed, where
+/// Lean's tail calls run in constant space. Nothing unwinds through Lean code in such a build (a
+/// panic aborts where it happens, spec 010 DEC-3); builds that unwind keep `extern "C-unwind"`,
+/// whose calls have no landing pad there.
+macro_rules! code_types {
+    ($abi:literal) => {
+        type F1 = unsafe extern $abi fn(O) -> O;
+        type F2 = unsafe extern $abi fn(O, O) -> O;
+        type F3 = unsafe extern $abi fn(O, O, O) -> O;
+        type F4 = unsafe extern $abi fn(O, O, O, O) -> O;
+        type F5 = unsafe extern $abi fn(O, O, O, O, O) -> O;
+        type F6 = unsafe extern $abi fn(O, O, O, O, O, O) -> O;
+        type F7 = unsafe extern $abi fn(O, O, O, O, O, O, O) -> O;
+        type F8 = unsafe extern $abi fn(O, O, O, O, O, O, O, O) -> O;
+        type F9 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O) -> O;
+        type F10 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O) -> O;
+        type F11 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O) -> O;
+        type F12 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O) -> O;
+        type F13 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
+        type F14 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
+        type F15 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
+        type F16 = unsafe extern $abi fn(O, O, O, O, O, O, O, O, O, O, O, O, O, O, O, O) -> O;
+        type FN = unsafe extern $abi fn(*const O) -> O;
+    };
+}
+#[cfg(panic = "abort")]
+code_types!("C");
+#[cfg(not(panic = "abort"))]
+code_types!("C-unwind");
 
 /// Calls the code pointer of a closure with `args.len() == arity` arguments.
 #[inline(always)]
@@ -134,6 +153,7 @@ unsafe fn apply_oversat(f: O, as_: &[O]) -> O {
         } else {
             apply_exact_big(f, &as_[..m])
         };
+        // fits: the arguments of one application, whose count came as a `u32`
         lean_apply_n(new_f, (as_.len() - m) as u32, as_[m..].as_ptr() as *mut O)
     }
 }
@@ -147,6 +167,7 @@ unsafe fn fix_args(f: O, as_: &[O]) -> O {
     unsafe {
         let arity = lean_closure_arity(f);
         let fixed = lean_closure_num_fixed(f) as usize;
+        // fits: fewer than the closure's arity, a `u16`
         let r = lean_alloc_closure(lean_closure_fun(f), arity, (fixed + as_.len()) as u32);
         let dst = core::slice::from_raw_parts_mut(lean_closure_arg_cptr(r), fixed + as_.len());
         let src = lean_closure_arg_cptr(f);
@@ -194,8 +215,10 @@ pub unsafe extern "C-unwind" fn lean_apply_m(f: O, n: u32, as_: *mut O) -> O {
             let new_f = if arity > 16 {
                 apply_exact_big(f, &a[..m])
             } else {
+                // fits: at most `n`, a `u32`
                 lean_apply_n(f, m as u32, as_)
             };
+            // fits: at most `n`, a `u32`
             lean_apply_n(new_f, (n - m) as u32, as_.add(m))
         } else {
             fix_args(f, a)

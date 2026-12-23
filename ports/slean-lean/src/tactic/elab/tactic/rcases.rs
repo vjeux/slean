@@ -299,7 +299,7 @@ fn process_constructor(
     }
 }
 
-use crate::tactic::meta::tactic::util::mk_const_with_level_params;
+use crate::core::rt::monad_env::mk_const_with_level_params;
 
 /// `processConstructors ref params altVarNames cs ps`: the names `cases` gets, and each
 /// constructor's field patterns.
@@ -753,17 +753,24 @@ fn finish(
 pub fn parse(m: &mut MetaM<'_>, stx: &Syntax) -> MetaResult<RCasesPatt> {
     let k = syntax::kind(stx);
     let is = |kind: &LeanStatic<Name>| calls::name_beq(&k, kind.get());
-    if is(&KIND_PAT_MED) && syntax::num_args(stx) == 1 {
+    if is(&KIND_PAT_MED) {
         let ps = syntax::sep_args(&syntax::arg(stx, 0))
             .iter()
             .map(|p| parse(m, p))
             .collect::<MetaResult<Vec<_>>>()?;
         return Ok(alts_prime(stx, ps));
     }
-    if is(&KIND_PAT_LO) && syntax::num_args(stx) == 2 {
-        let opt = syntax::arg(stx, 1);
-        let pat = parse(m, &syntax::arg(stx, 0))?;
-        if syntax::num_args(&opt) == 2 {
+    if is(&KIND_PAT_LO) {
+        let (pat, opt) = (syntax::arg(stx, 0), syntax::arg(stx, 1));
+        // `$pat:rcasesPatMed : $t:term`, or `$pat:rcasesPatMed` alone.
+        let typed = syntax::matches_null(&opt, 2);
+        if !syntax::is_of_kind(&pat, KIND_PAT_MED.get())
+            || !(typed || syntax::matches_null(&opt, 0))
+        {
+            return throw_unsupported_syntax();
+        }
+        let pat = parse(m, &pat)?;
+        if typed {
             let ty = TSyntax::from_obj(syntax::arg(&opt, 1).into_obj());
             return Ok(RCasesPatt::typed(stx.clone(), pat, ty));
         }
@@ -969,7 +976,7 @@ fn rintro_core(
     cont: &mut Cont<'_>,
 ) -> MetaResult<Vec<MVarId>> {
     let k = syntax::kind(pat);
-    if calls::name_beq(&k, KIND_RINTRO_ONE.get()) && syntax::num_args(pat) == 1 {
+    if calls::name_beq(&k, KIND_RINTRO_ONE.get()) {
         let p = parse(t.inner_mut(), &syntax::arg(pat, 0))?;
         let p = typed_q(r, p, ty.cloned());
         let name = patt_name_q(&p).unwrap_or_else(|| NAME_UNDERSCORE.get().clone());
@@ -977,14 +984,14 @@ fn rintro_core(
         let since = hist.size();
         return rcases_core(t, g, hist, clears, Expr::fvar(v), since, a, &p, cont);
     }
-    if calls::name_beq(&k, KIND_RINTRO_BINDER.get()) && syntax::num_args(pat) == 4 {
+    if calls::name_beq(&k, KIND_RINTRO_BINDER.get()) {
         let pats: Vec<Syntax> = syntax::args(&syntax::arg(pat, 1)).iter().cloned().collect();
-        let opt = syntax::arg(pat, 2);
-        let ty2 = if syntax::num_args(&opt) == 2 {
-            Some(TSyntax::from_obj(syntax::arg(&opt, 1).into_obj()))
-        } else {
-            ty.cloned()
+        let Some(ty2) = syntax::match_optional(&syntax::arg(pat, 2), 2) else {
+            return throw_unsupported_syntax();
         };
+        let ty2 = ty2
+            .map(|g| TSyntax::from_obj(syntax::arg(&g, 1).into_obj()))
+            .or_else(|| ty.cloned());
         let r2 = if pats.len() == 1 {
             pat.clone()
         } else {
@@ -1072,17 +1079,16 @@ pub fn rintro(
 // ---------------------------------------------------------------------------------------------
 // Tactics.
 
-/// `evalRCases`: `rcases tgts,* (with pat)?`.
+/// `evalRCases`: `rcases%$tk $tgts,* $[with $pat?]?`.
 pub fn eval_rcases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_RCASES.get(), 3) {
+    let with = syntax::match_optional(&syntax::arg(stx, 2), 2);
+    let (true, Some(with)) = (syntax::is_of_kind(stx, KIND_RCASES.get()), with) else {
         return throw_unsupported_syntax();
-    }
+    };
     let tk = syntax::arg(stx, 0);
-    let with = syntax::arg(stx, 2);
-    let pat = if syntax::num_args(&with) == 2 {
-        parse(t.inner_mut().inner_mut(), &syntax::arg(&with, 1))?
-    } else {
-        RCasesPatt::tuple(tk, List::nil())
+    let pat = match with {
+        Some(g) => parse(t.inner_mut().inner_mut(), &syntax::arg(&g, 1))?,
+        None => RCasesPatt::tuple(tk, List::nil()),
     };
     let mut tgts = Vec::new();
     for tgt in syntax::sep_args(&syntax::arg(stx, 1)) {
@@ -1100,23 +1106,26 @@ pub fn eval_rcases(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
-/// `evalObtain`: `obtain pat? (: ty)? (:= val,+)?`.
+/// `evalObtain`: `obtain%$tk $[$pat?:rcasesPatMed]? $[: $ty?]? $[:= $val?,*]?`.
 pub fn eval_obtain(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_OBTAIN.get(), 4) {
+    let (true, Some(pat), Some(ty), Some(val)) = (
+        syntax::is_of_kind(stx, KIND_OBTAIN.get()),
+        syntax::match_optional_kind(&syntax::arg(stx, 1), KIND_PAT_MED.get()),
+        syntax::match_optional(&syntax::arg(stx, 2), 2),
+        syntax::match_optional(&syntax::arg(stx, 3), 2),
+    ) else {
         return throw_unsupported_syntax();
-    }
+    };
     let tk = syntax::arg(stx, 0);
-    let pat = match syntax::get_optional(&syntax::arg(stx, 1)) {
+    let pat = match pat {
         Some(p) => Some(parse(t.inner_mut().inner_mut(), &p)?),
         None => None,
     };
-    let ty_opt = syntax::arg(stx, 2);
-    let ty = (syntax::num_args(&ty_opt) == 2).then(|| syntax::arg(&ty_opt, 1));
-    let val_opt = syntax::arg(stx, 3);
-    if syntax::num_args(&val_opt) == 2 {
+    let ty = ty.map(|g| syntax::arg(&g, 1));
+    if let Some(val) = val {
         let pat = pat.unwrap_or_else(|| RCasesPatt::one(tk.clone(), NAME_UNDERSCORE.get().clone()));
         let pat = typed_q(&tk, pat, ty.map(|s| TSyntax::from_obj(s.into_obj())));
-        let tgts: Vec<(Option<Syntax>, Syntax)> = syntax::sep_args(&syntax::arg(&val_opt, 1))
+        let tgts: Vec<(Option<Syntax>, Syntax)> = syntax::sep_args(&syntax::arg(&val, 1))
             .into_iter()
             .map(|v| (None, v))
             .collect();
@@ -1140,15 +1149,14 @@ pub fn eval_obtain(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     }
 }
 
-/// `evalRIntro`: `rintro pats* (: ty)?`.
+/// `evalRIntro`: `rintro $pats* $[: $ty?]?`.
 pub fn eval_rintro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    if !syntax::is_node_of(stx, KIND_RINTRO.get(), 3) {
+    let ty = syntax::match_optional(&syntax::arg(stx, 2), 2);
+    let (true, Some(ty)) = (syntax::is_of_kind(stx, KIND_RINTRO.get()), ty) else {
         return throw_unsupported_syntax();
-    }
+    };
     let pats: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
-    let ty_opt = syntax::arg(stx, 2);
-    let ty = (syntax::num_args(&ty_opt) == 2)
-        .then(|| TSyntax::from_obj(syntax::arg(&ty_opt, 1).into_obj()));
+    let ty = ty.map(|g| TSyntax::from_obj(syntax::arg(&g, 1).into_obj()));
     let g = get_main_goal(t)?;
     t.with_mvar_context_tactic(&g, |t| {
         let gs = rintro(t.inner_mut(), &pats, ty.as_ref(), g.clone())?;
@@ -1181,11 +1189,12 @@ pub fn expand_rintro_pat(pat: &Syntax, acc: &mut Vec<Syntax>, ty: Option<&Syntax
             }
             None => acc.push(p),
         }
-    } else if syntax::is_node_of(pat, KIND_RINTRO_BINDER.get(), 4) {
+    } else if syntax::is_of_kind(pat, KIND_RINTRO_BINDER.get()) {
         let pats: Vec<Syntax> = syntax::args(&syntax::arg(pat, 1)).iter().cloned().collect();
-        let opt = syntax::arg(pat, 2);
-        let ty2 = (syntax::num_args(&opt) == 2).then(|| syntax::arg(&opt, 1));
-        expand_rintro_pats(&pats, acc, ty2.as_ref().or(ty));
+        if let Some(ty2) = syntax::match_optional(&syntax::arg(pat, 2), 2) {
+            let ty2 = ty2.map(|g| syntax::arg(&g, 1));
+            expand_rintro_pats(&pats, acc, ty2.as_ref().or(ty));
+        }
     }
 }
 
@@ -1207,22 +1216,6 @@ pub mod exports {
         lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.expandRIntroPat"
-    )]
-    pub fn expand_rintro_pat(
-        pat: lean_types::init::prelude::TSyntax,
-        acc: LArray<lean_types::init::prelude::TSyntax>,
-        ty: lean_types::Option<lean_types::init::prelude::TSyntax>,
-    ) -> LArray<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        let mut v: Vec<Syntax> = acc.iter().map(to_stx).collect();
-        let ty = ty.get().map(to_stx);
-        super::expand_rintro_pat(&to_stx(&pat), &mut v, ty.as_ref());
-        LArray::from_vec(v.into_iter().map(to_tstx).collect())
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.RCases.expandRIntroPats", boxed)]
     pub fn expand_rintro_pats(
         pats: &LArray<lean_types::init::prelude::TSyntax>,
         acc: LArray<lean_types::init::prelude::TSyntax>,

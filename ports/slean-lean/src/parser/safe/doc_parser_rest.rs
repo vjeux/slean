@@ -6,35 +6,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LString, LeanLazy, Obj, Value};
-use lean_types::List;
-use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
 use lean_types::lean::parser::types::*;
-use lean_types::prelude::*;
-
-/// `OrderedListType.all`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.OrderedListType.all",
-    module = "Lean.DocString.Parser"
-)]
-pub fn ordered_list_type_all() -> List<lean_types::Boxed<OrderedListType>> {
-    List::from_vec(vec![
-        lean_types::Boxed::new(OrderedListType::NumDot),
-        lean_types::Boxed::new(OrderedListType::ParenAfter),
-    ])
-}
-
-/// `UnorderedListType.all`.
-#[lean_obj::lean_export(
-    "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.UnorderedListType.all",
-    module = "Lean.DocString.Parser"
-)]
-pub fn unordered_list_type_all() -> List<lean_types::Boxed<UnorderedListType>> {
-    List::from_vec(vec![
-        lean_types::Boxed::new(UnorderedListType::Asterisk),
-        lean_types::Boxed::new(UnorderedListType::Dash),
-        lean_types::Boxed::new(UnorderedListType::Plus),
-    ])
-}
 
 /// `Ordering`'s constructor indices: `lt`, `eq`, `gt`.
 const LT: usize = 0;

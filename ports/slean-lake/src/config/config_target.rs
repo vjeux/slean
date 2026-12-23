@@ -200,12 +200,12 @@ pub fn to_lean_lib_config(_n: &Name, cfg: &Obj) -> Obj {
             LArray::from_vec(vec![leanarts.into_obj()]).into_obj(),
             field(cfg, 6).clone(),
         ],
-        4,
+        3,
     )
+    // `libPrefixOnWindows`, `precompileModules`, `allowImportAll` (v4.36.0 has `precompileLibrary` too)
     .u8(0, 0)
     .u8(1, 0)
     .u8(2, 0)
-    .u8(3, 0)
     .finish()
 }
 
@@ -513,12 +513,12 @@ pub fn workspace_find_modules(m: Name, ws: &Obj) -> LArray<Obj> {
 /// twice for each import of each module (Mathlib: about 180,000 lookups of 9,117 names, each
 /// making every package's library targets and matching their globs).
 #[allow(clippy::type_complexity)]
-static FOUND: std::sync::Mutex<
+static FOUND: slean_base::sync::Mutex<
     Option<(
         lean_obj::Shared<Obj>,
         std::collections::HashMap<u64, Vec<(lean_obj::Shared<Obj>, lean_obj::Shared<Obj>)>>,
     )>,
-> = std::sync::Mutex::new(None);
+> = slean_base::sync::Mutex::new(None);
 
 fn found(ws: &Obj, m: &Name) -> Option<LArray<Obj>> {
     let memo = FOUND.lock().unwrap_or_else(|e| e.into_inner());

@@ -25,10 +25,11 @@ tactic_do_name! {
 
 /// `e.getArg! i`.
 fn arg(e: &Expr, i: usize) -> Expr {
-    get_app_args(e)
-        .get(i)
-        .cloned()
-        .unwrap_or_else(crate::tactic::calls::default_expr)
+    crate::data::vocab::expr_odb::get_arg_bang(
+        e,
+        &Nat::small(i),
+        &Nat::small(get_app_args(e).len()),
+    )
 }
 
 /// `SplitInfo.resTy info`: the result type of the split expression (for a matcher, `none` when

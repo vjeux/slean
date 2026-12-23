@@ -70,9 +70,9 @@ impl M<'_> {
             c.clone(),
             LArray::from_vec(Vec::new()),
         );
+        // A read of the constant's proof or value (spec 043 FR5).
         let info: Option<ConstantInfo> =
-            crate::env::environment::kernel_find_q(self.kenv.clone(), c.clone())
-                .get()
+            crate::env::environment::kernel_find(self.kenv, c, slean_record::ConstPart::Body)
                 .cloned();
         if let Some(info) = info {
             match info.view() {
@@ -145,8 +145,32 @@ fn run<R>(
     (r, State::mk(m.seen.into_obj(), m.axioms))
 }
 
+/// spec 033 FR12: the axioms `roots` rest on in the kernel's environment `kenv`, one made from
+/// `imported`: an imported constant's as `imported` has them, before any code of the file ran.
+pub fn axioms_of(
+    imported: &LeanEnvironment,
+    kenv: &KernelEnvironment,
+    roots: &[Name],
+) -> Vec<Name> {
+    let ext_find = generic::imported_find(imported.clone());
+    let env = crate::env::environment::set_exporting(imported.clone(), false);
+    let mut m = M {
+        ext_find: &ext_find,
+        env: &env,
+        kenv,
+        seen: Seen::empty(),
+        axioms: NameSet::empty(),
+    };
+    for c in roots {
+        m.collect(c);
+    }
+    m.axioms.foldl(Vec::new(), |mut v, n| {
+        v.push(n.clone());
+        v
+    })
+}
+
 /// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
-#[lean_obj::lean_export("_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect", boxed)]
 pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     let ((), s) = run(ext_find, env, s, |m| m.collect(&c));
     Prod::new(Obj::boxed(0), s).into_obj()
@@ -267,30 +291,30 @@ pub mod generic {
     pub fn collect_lam_0(inh: Obj, c: Obj, pure: Obj, env: Obj) -> Obj {
         let env = LeanEnvironment::from_obj(env);
         let env2 = crate::env::environment::set_exporting(env.clone(), false);
+        let find = find_in(inh, env);
+        let act = collect_and_get_pap(find.into_obj(), c);
+        let r = run_m(env2, act.into_obj());
+        Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
+    }
+
+    /// `find?` on `env`'s state of `exportedAxiomsExt`.
+    fn find_in(inh: Obj, env: LeanEnvironment) -> Closure {
         let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
             EXPORTED_AXIOMS_EXT.get(),
         );
-        let st = crate::env::environment::persistent_get_state(
+        find_q_pap(crate::env::environment::persistent_get_state(
             Inhabited::<Obj>::from_obj(inh),
             ext,
             env,
             &AsyncMode::main_only(),
             Name::anonymous(),
-        );
-        let find = find_q_pap(st);
-        let act = collect_and_get_pap(find.into_obj(), c);
-        let r = run_m(env2, act.into_obj());
-        Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
+        ))
     }
-}
 
-/// `CollectAxioms.insertArray s axs` (private): the compiled entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray",
-    boxed
-)]
-pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
-    insert_array(s, axs)
+    /// `find?` on the entries `env` imported.
+    pub(super) fn imported_find(env: LeanEnvironment) -> Closure {
+        find_in(INST_INHABITED_STATE.get().clone(), env)
+    }
 }
 
 // ----- `builtin_initialize exportedAxiomsExt …` (its `initFn` and lambdas) -----
@@ -430,7 +454,7 @@ pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
     let kenv = env.checked().get().clone();
     let map2 = {
         use slean_rt::containers::const_map::ConstMapExt as _;
-        kenv.constants().local()
+        kenv.constants_unrecorded().local()
     };
     let all_names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
         if crate::env::environment::find_q(exported_env.clone(), name.clone(), false)

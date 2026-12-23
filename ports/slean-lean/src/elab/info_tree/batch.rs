@@ -1,28 +1,16 @@
-//! Non-LSP batch `InfoTree` elision policy (spec 023 FR8).
+//! What a run of `lean` on a file, with no editor attached, does otherwise than one for an editor
+//! (spec 023 FR8).
 //!
-//! Active only inside [`crate::elab::frontend::run_frontend`] when no incremental snapshot is saved
-//! (`--save-incremental`). Never active in the LSP server/file worker (`slean-server`) or REPL.
+//! The info trees of a command are the ones Lean makes, whatever command it is: a tactic, a term
+//! elaborator, an attribute or a linter of the file or of a package reads them while the command
+//! runs, and what a program writes from them must be what it writes under Lean. What is left out is
+//! what no Lean code can read: once a command is done and its linters have run, its trees are
+//! dropped (without `-i`, whose `.ilean` is made of all of them), and a built-in linter that its
+//! option turns off is not run.
 //!
-//! Two safe tiers, both preserving `.olean`, `.ilean`, and every warning/diagnostic byte-for-byte
-//! (spec 001 FR3):
-//!
-//! 1. **Full per-command elision (`infoState.enabled = false`)** when `-i <file>.ilean` is not
-//!    requested, no custom `@[linter]` is registered, no trace option is set, the command is not
-//!    wrapped in `set_option ... in` or `#info_trees`, and every `InfoTree`-reading built-in
-//!    linter is disabled in the current scope's `Options` (e.g. `-Dlinter.all=false` or
-//!    `set_option linter.all false`).
-//! 2. **Slim default batch mode** (even with default linters ON and `-i <file>.ilean` ON):
-//!    - Elides LSP-only leaves (`CompletionInfo`, `ErrorNameInfo`, `UserWidgetInfo`), which zero
-//!      linters and zero `.ilean` readers inspect.
-//!    - Elides `TacticInfo`'s `mctxBefore`, `goalsBefore`, and `goalsAfter` snapshots when no
-//!      tactic-before-state linter (`linter.tacticCheckInstances`,
-//!      `linter.extra.unnecessarySeqFocus`, `autoTry.*`) or custom linter is active — keeping
-//!      `meta.mctx` exclusive (`rc == 1`) during tactic execution while preserving `mctxAfter` for
-//!      `unusedVariables` and `InfoTree.updateContext?`.
-//!
-//! Commands and tactics that read full `InfoTree`s dynamically (`#info_trees`, `#eval`, `try?`,
-//! `autoTry`, Verso docstring highlighting) enter [`FullInfoGuard`], which re-enables full mode
-//! for their dynamic extent.
+//! [`FullInfoGuard`] is held where Lean's own code reads the info trees as it runs (`#info_trees`,
+//! `#eval`, `try?`, `autoTry`, Verso's highlighting): a proof served from the proof cache has none
+//! for its tactics.
 
 #![forbid(unsafe_code)]
 
@@ -33,27 +21,20 @@ use lean_obj::{LArray, LeanLazy, Value as _};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
-use lean_types::lean::elab::command::{Linter, LinterApi as _};
-use lean_types::lean::elab::info_tree::types::{Info, InfoView};
 use lean_types::prelude::*;
 
 use crate::elab::options::name_of;
 
-/// The batch elision state, shared by the threads running one frontend's work: the process's, or
-/// a session's (spec 044 FR3: the flags a session's commands set are not another session's).
+/// Shared by the threads running one frontend's work: the process's, or a session's (spec 044 FR3:
+/// the flags a session's commands set are not another session's).
 #[derive(Default)]
 struct Flags {
     /// Number of active non-LSP batch `run_frontend` invocations.
     active: AtomicU32,
     /// Whether the active batch invocation writes an `.ilean` file (`-i`).
     writes_ilean: AtomicBool,
-    /// Per-command flag: safe to elide LSP-only info leaves on worker threads of this command.
-    slim_leaves: AtomicBool,
-    /// Per-command flag: safe to elide `TacticInfo.mctxBefore`.
-    elide_tactic_before: AtomicBool,
-    /// Re-entrant depth of [`FullInfoGuard`] (`#info_trees`, `#eval`, `try?`, `autoTry`, Verso
-    /// highlighting). Atomic (not thread-local) so parallel sub-tactics such as `first_par`
-    /// inside `try?` inherit full `InfoTree` recording across worker threads.
+    /// Re-entrant depth of [`FullInfoGuard`]. Atomic (not thread-local): parallel sub-tactics such
+    /// as `first_par` inside `try?` are under it on their worker threads.
     full_info_depth: AtomicU32,
 }
 
@@ -62,23 +43,6 @@ static FLAGS: lean_obj::session::SessionLocal<Flags> = lean_obj::session::Sessio
 /// The bound session's flags, or the process's.
 fn flags() -> std::sync::Arc<Flags> {
     FLAGS.get()
-}
-
-/// Whether the current command's `infoState.enabled` was automatically turned off by batch elision
-/// (distinguishing it from an explicit `withEnableInfoTree false`).
-const AUTO_ELIDED: crate::session::Field<Cell<bool>> =
-    crate::session::Field(|s| &s.info_tree_batch.auto_elided);
-
-/// Batch elision's part of this thread's elaboration session ([`crate::session::ElabSession`]).
-#[derive(Default)]
-pub(crate) struct Session {
-    auto_elided: Cell<bool>,
-}
-
-impl Session {
-    pub(crate) fn reset(&self) {
-        self.auto_elided.set(false);
-    }
 }
 
 thread_local! {
@@ -108,8 +72,6 @@ pub struct BatchFrontendGuard {
     flags: std::sync::Arc<Flags>,
     active: bool,
     prev_ilean: bool,
-    prev_slim: bool,
-    prev_tactic_before: bool,
 }
 
 impl Drop for BatchFrontendGuard {
@@ -117,42 +79,33 @@ impl Drop for BatchFrontendGuard {
         if self.active {
             let f = &self.flags;
             f.writes_ilean.store(self.prev_ilean, Ordering::Release);
-            f.slim_leaves.store(self.prev_slim, Ordering::Release);
-            f.elide_tactic_before
-                .store(self.prev_tactic_before, Ordering::Release);
             f.active.fetch_sub(1, Ordering::Release);
         }
     }
 }
 
-/// Enter batch `InfoTree` elision mode for `run_frontend`. Inactive when saving an incremental
-/// snapshot (`--save-incremental`), which must retain full snapshots for resumption.
-pub fn enter_batch(writes_ilean: bool, allow_elision: bool) -> BatchFrontendGuard {
+/// `run_frontend` runs for no editor until the guard is dropped. Not when it saves an incremental
+/// snapshot (`--save-incremental`: `drop_trees` false), which keeps every command's trees.
+pub fn enter_batch(writes_ilean: bool, drop_trees: bool) -> BatchFrontendGuard {
     let flags = flags();
-    if !allow_elision {
+    if !drop_trees {
         return BatchFrontendGuard {
             flags,
             active: false,
             prev_ilean: false,
-            prev_slim: false,
-            prev_tactic_before: false,
         };
     }
     let prev_ilean = flags.writes_ilean.swap(writes_ilean, Ordering::AcqRel);
-    let prev_slim = flags.slim_leaves.swap(false, Ordering::AcqRel);
-    let prev_tactic_before = flags.elide_tactic_before.swap(false, Ordering::AcqRel);
     flags.active.fetch_add(1, Ordering::AcqRel);
     BatchFrontendGuard {
         flags,
         active: true,
         prev_ilean,
-        prev_slim,
-        prev_tactic_before,
     }
 }
 
-/// RAII guard forcing full `InfoTree` recording across all threads (used by `#info_trees`,
-/// `#eval`, `try?`, `autoTry`, and Verso highlighting).
+/// Held while Lean's own code reads the info trees of what it elaborates (`#info_trees`, `#eval`,
+/// `try?`, `autoTry`, Verso's highlighting), on every thread of the frontend.
 pub struct FullInfoGuard(std::sync::Arc<Flags>);
 
 impl Drop for FullInfoGuard {
@@ -161,8 +114,6 @@ impl Drop for FullInfoGuard {
     }
 }
 
-/// Temporarily force full `InfoTree` recording (propagates to parallel worker threads such as
-/// `first_par` inside `try?`).
 #[inline]
 pub fn enter_full_info() -> FullInfoGuard {
     let flags = flags();
@@ -188,103 +139,7 @@ pub fn writes_ilean() -> bool {
     FLAGS.with(|f| f.writes_ilean.load(Ordering::Acquire))
 }
 
-/// Whether the current command's `infoState.enabled` was auto-disabled by batch elision.
-#[inline]
-pub fn is_auto_elided() -> bool {
-    AUTO_ELIDED.with(Cell::get)
-}
-
-/// RAII guard for per-command auto-elided state and slim/tactic-before flags.
-pub struct CommandPolicyGuard {
-    flags: std::sync::Arc<Flags>,
-    prev_auto_elided: bool,
-    prev_slim: bool,
-    prev_tactic_before: bool,
-}
-
-impl Drop for CommandPolicyGuard {
-    fn drop(&mut self) {
-        AUTO_ELIDED.with(|a| a.set(self.prev_auto_elided));
-        self.flags
-            .slim_leaves
-            .store(self.prev_slim, Ordering::Release);
-        self.flags
-            .elide_tactic_before
-            .store(self.prev_tactic_before, Ordering::Release);
-    }
-}
-
-/// Apply a command's batch `InfoTree` policy for its dynamic extent.
-pub fn apply_command_policy(policy: CommandPolicy, auto_elided: bool) -> CommandPolicyGuard {
-    let prev_auto_elided = AUTO_ELIDED.with(|a| a.replace(auto_elided));
-    let flags = flags();
-    let prev_slim = flags
-        .slim_leaves
-        .swap(policy.elide_lsp_leaves, Ordering::AcqRel);
-    let prev_tactic_before = flags
-        .elide_tactic_before
-        .swap(policy.elide_tactic_before, Ordering::AcqRel);
-    CommandPolicyGuard {
-        flags,
-        prev_auto_elided,
-        prev_slim,
-        prev_tactic_before,
-    }
-}
-
-/// Whether LSP-only info leaves (`CompletionInfo`, `ErrorNameInfo`, `UserWidgetInfo`) may be
-/// skipped on this thread right now.
-#[inline]
-pub fn elide_lsp_only_leaves() -> bool {
-    FLAGS.with(|f| {
-        f.active.load(Ordering::Relaxed) > 0
-            && f.slim_leaves.load(Ordering::Relaxed)
-            && f.full_info_depth.load(Ordering::Acquire) == 0
-    })
-}
-
-/// Whether `Info` is an LSP-only leaf that no built-in linter and no `.ilean` builder inspects.
-#[inline]
-pub fn is_lsp_only_leaf(info: &Info) -> bool {
-    matches!(
-        info.view(),
-        InfoView::OfCompletionInfo { .. }
-            | InfoView::OfErrorNameInfo { .. }
-            | InfoView::OfUserWidgetInfo { .. }
-    )
-}
-
-/// Whether `TacticInfo`'s `mctxBefore`, `goalsBefore`, and `goalsAfter` snapshots may be elided
-/// (preserving `mctxAfter` for `unusedVariables` and `InfoTree.updateContext?`).
-#[inline]
-pub fn elide_tactic_before_state() -> bool {
-    FLAGS.with(|f| {
-        f.active.load(Ordering::Relaxed) > 0
-            && f.elide_tactic_before.load(Ordering::Relaxed)
-            && f.full_info_depth.load(Ordering::Acquire) == 0
-    })
-}
-
-/// Per-command batch `InfoTree` decision.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CommandPolicy {
-    /// Whether `infoState.enabled` must stay `true` for this command.
-    pub needs_info_tree: bool,
-    /// Whether LSP-only leaves may be skipped when `needs_info_tree` is `true`.
-    pub elide_lsp_leaves: bool,
-    /// Whether `TacticInfo.{mctxBefore,goalsBefore,goalsAfter}` may be elided.
-    pub elide_tactic_before: bool,
-}
-
-impl CommandPolicy {
-    pub const FULL: Self = Self {
-        needs_info_tree: true,
-        elide_lsp_leaves: false,
-        elide_tactic_before: false,
-    };
-}
-
-/// Metadata for each of Lean v4.33.1's built-in command linters.
+/// Metadata for each of Lean 4.36's 20 built-in command linters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum BuiltinLinter {
     AutoTry,
@@ -466,11 +321,6 @@ static CMD_IN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Co
 static CMD_SET_OPTION: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "set_option"]));
 static CMD_GUARD_MSGS: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "guardMsgsCmd"]));
-static CMD_INFO_TREES: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "infoTreesCmd"]));
-static CMD_EVAL: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "eval"]));
-static CMD_EVAL_BANG: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "evalBang"]));
-static CMD_RUN_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "runCmd"]));
 
 fn get_bool_q(opts: &Options, n: &Name) -> Option<bool> {
     match crate::data::data::options::find_q(opts, n).get() {
@@ -528,24 +378,6 @@ pub fn stx_is_set_option_in(stx: &Syntax) -> bool {
 static N_LEAN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean"]));
 static N_INIT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Init"]));
 static N_STD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Std"]));
-
-fn stx_needs_full_info(stx: &Syntax) -> bool {
-    let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    if k == *CMD_IN.get()
-        || k == *CMD_SET_OPTION.get()
-        || k == *CMD_GUARD_MSGS.get()
-        || k == *CMD_INFO_TREES.get()
-        || k == *CMD_EVAL.get()
-        || k == *CMD_EVAL_BANG.get()
-        || k == *CMD_RUN_CMD.get()
-    {
-        return true;
-    }
-    // User-defined `elab ... : command` syntax kinds (e.g. `#probe`) may inspect `getInfoState`
-    // directly: keep full `InfoTree`s for any command outside Lean/Init/Std.
-    let root = slean_init::core_data::init::meta::defs::name_get_root(&k);
-    root != *N_LEAN.get() && root != *N_INIT.get() && root != *N_STD.get()
-}
 
 /// Whether a registered built-in linter is definitely disabled under `opts` (for commands without
 /// `set_option ... in` and without tracing enabled). Returns `None` for unknown/custom linters.
@@ -610,21 +442,6 @@ pub fn builtin_linter_enabled(
     Some(on)
 }
 
-/// Whether `b` reads `InfoTree`s.
-fn builtin_reads_info_tree(b: BuiltinLinter) -> bool {
-    use BuiltinLinter::*;
-    !matches!(
-        b,
-        SuspiciousUnexpanderPatterns | DupNamespace | GlobalAttributeIn | Omit
-    )
-}
-
-/// Whether `b` reads `TacticInfo.{mctxBefore,goalsBefore,goalsAfter}`.
-fn builtin_reads_tactic_before(b: BuiltinLinter) -> bool {
-    use BuiltinLinter::*;
-    matches!(b, AutoTry | UnnecessarySeqFocus | TacticCheckInstances)
-}
-
 /// Whether `opts` sets any non-builtin `linter.*` boolean option to `true` (which could be a
 /// user-registered linter set enabling one of the default-off built-in linters).
 pub fn has_unknown_true_linter_opt(opts: &Options) -> bool {
@@ -671,47 +488,4 @@ pub fn has_unknown_true_linter_opt(opts: &Options) -> bool {
             || k == &name_of(&["linter", "extra", "dupNamespace", "consecutiveOnly"]);
         !known
     })
-}
-
-/// Compute the per-command batch `InfoTree` policy from the current scope's `Options`, command
-/// `Syntax`, `main_module`, and registered `LINTERS_REF`.
-pub fn command_policy(
-    opts: &Options,
-    stx: &Syntax,
-    main_module: &Name,
-    linters: &LArray<Linter>,
-) -> CommandPolicy {
-    if !is_batch() || in_full_info() || opts.has_trace() || stx_needs_full_info(stx) {
-        return CommandPolicy::FULL;
-    }
-    if has_unknown_true_linter_opt(opts) {
-        return CommandPolicy::FULL;
-    }
-    let mut needs_info = writes_ilean();
-    let mut needs_tactic_before = false;
-    for l in linters.iter() {
-        let Some(b) = classify_builtin(l.name()) else {
-            // Custom `@[linter]` (e.g. Mathlib or user plugin): keep full InfoTrees.
-            return CommandPolicy::FULL;
-        };
-        let on = builtin_linter_enabled(l.name(), opts, main_module).unwrap_or(true);
-        if on {
-            if builtin_reads_info_tree(b) {
-                needs_info = true;
-            }
-            if builtin_reads_tactic_before(b) {
-                needs_tactic_before = true;
-            }
-        }
-    }
-    CommandPolicy {
-        needs_info_tree: needs_info,
-        elide_lsp_leaves: true,
-        elide_tactic_before: !needs_tactic_before,
-    }
-}
-
-/// The linters `env` runs: its imports' registered `LINTERS_REF` entries (spec 011 FR32).
-pub fn registered_linters(env: &lean_types::lean::environment::LeanEnvironment) -> LArray<Linter> {
-    crate::elab::linter_registries::Registry::Linters.visible_array(env)
 }

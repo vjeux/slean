@@ -13,8 +13,6 @@ use lean_types::lean::server::requests::{RequestContext, RequestError};
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption, Prod};
 
-type Ranges = LArray<FoldingRange>;
-type StOut = Result<Prod<Obj, Ranges>, RequestError>;
 type Section = Prod<Nat, LOption<PosRaw>>;
 
 fn command(k: &str) -> lean_types::init::prelude::Name {
@@ -30,10 +28,6 @@ fn num_parts(id: &Syntax) -> Nat {
 }
 
 /// `handleFoldingRange.isImport stx`: a module header or an `open`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.isImport",
-    boxed
-)]
 pub fn handle_folding_range_is_import(stx: Syntax) -> bool {
     slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
@@ -255,105 +249,6 @@ fn add_ranges_rs(
     }
 }
 
-fn st_out(st: Vec<FoldingRange>) -> StOut {
-    Ok(Prod::new(Obj::boxed(0), LArray::from_vec(st)))
-}
-
-fn sections_of(l: &List<Section>) -> Vec<Section> {
-    // A Lean list's head is the stack's top.
-    let mut v: Vec<Section> = l.iter().cloned().collect();
-    v.reverse();
-    v
-}
-
-/// `handleFoldingRange.addRange text kind start? stop?` (`StateT (Array FoldingRange) RequestM`).
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRange", io, boxed, red_arg(x0, x1, x2, x3, x4, void), red_arg_boxed, repr(x1 = u8))]
-pub fn handle_folding_range_add_range(
-    text: FileMap,
-    kind: FoldingRangeKind,
-    start_q: LOption<PosRaw>,
-    stop_q: LOption<PosRaw>,
-    st: Ranges,
-    _rc: &RequestContext,
-) -> StOut {
-    let mut v: Vec<FoldingRange> = st.iter().cloned().collect();
-    add_range_rs(&text, kind, &start_q, &stop_q, &mut v);
-    st_out(v)
-}
-
-/// `handleFoldingRange.addRangeFromSyntax text kind stx`.
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRangeFromSyntax", io, boxed, red_arg(x0, x1, x2 borrowed, x3, void), red_arg_boxed, repr(x1 = u8))]
-pub fn handle_folding_range_add_range_from_syntax(
-    text: FileMap,
-    kind: FoldingRangeKind,
-    stx: &Syntax,
-    st: Ranges,
-    _rc: &RequestContext,
-) -> StOut {
-    let mut v: Vec<FoldingRange> = st.iter().cloned().collect();
-    add_range_from_syntax_rs(&text, kind, stx, &mut v);
-    st_out(v)
-}
-
-/// `handleFoldingRange.addCommandRange text stx`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addCommandRange",
-    io,
-    boxed,
-    red_arg(x0, x1, x2, void),
-    red_arg_boxed
-)]
-pub fn handle_folding_range_add_command_range(
-    text: FileMap,
-    stx: Syntax,
-    st: Ranges,
-    _rc: &RequestContext,
-) -> StOut {
-    let mut v: Vec<FoldingRange> = st.iter().cloned().collect();
-    add_command_range_rs(&text, &stx, &mut v);
-    st_out(v)
-}
-
-/// `handleFoldingRange.addRanges text sections stxs`: the folding ranges of the commands.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges",
-    io,
-    boxed
-)]
-pub fn handle_folding_range_add_ranges(
-    text: FileMap,
-    sections: List<Section>,
-    stxs: List<Syntax>,
-    st: Ranges,
-    rc: &RequestContext,
-) -> StOut {
-    let mut v: Vec<FoldingRange> = st.iter().cloned().collect();
-    let stxs: Vec<Syntax> = stxs.iter().cloned().collect();
-    add_ranges_rs(&text, sections_of(&sections), &stxs, &mut v, rc)?;
-    st_out(v)
-}
-
-/// `handleFoldingRange.addRanges.popRanges n sections` (then the remaining commands).
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleFoldingRange.addRanges.popRanges", io, boxed, red_arg(x0, x2 borrowed, x3, x4, x5, x6, x7 borrowed, void), red_arg_boxed)]
-pub fn handle_folding_range_add_ranges_pop_ranges(
-    text: FileMap,
-    _outer_sections: &List<Section>,
-    stx: &Syntax,
-    stxs: List<Syntax>,
-    n: Nat,
-    sections: List<Section>,
-    st: Ranges,
-    rc: &RequestContext,
-) -> StOut {
-    let mut v: Vec<FoldingRange> = st.iter().cloned().collect();
-    let mut secs = sections_of(&sections);
-    pop_ranges_rs(&text, stx, n, &mut secs, &mut v);
-    let stxs: Vec<Syntax> = stxs.iter().cloned().collect();
-    add_ranges_rs(&text, secs, &stxs, &mut v, rc)?;
-    st_out(v)
-}
-
 /// `Lean.Server.FileWorker.handleFoldingRange _` (RequestM): the folding ranges of the whole
 /// file, once it is elaborated.
 #[lean_obj::lean_export("Lean.Server.FileWorker.handleFoldingRange", io, boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
@@ -410,11 +305,6 @@ use lean_types::lean::server::server_task::ServerTask;
 
 /// `handleWaitForDiagnostics.waitLoop` (RequestM): the document once its version reaches the
 /// requested one (polled every 50 ms).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleWaitForDiagnostics.waitLoop",
-    io,
-    boxed
-)]
 pub fn handle_wait_for_diagnostics_wait_loop(
     p: &WaitForDiagnosticsParams,
     rc: &RequestContext,
@@ -846,7 +736,6 @@ pub mod handlers {
 
     /// `findCompletionCmdDataAtPos doc pos`: the command syntax and info tree at `pos` (whitespace
     /// after a command counts as part of it).
-    #[lean_obj::lean_export("Lean.Server.FileWorker.findCompletionCmdDataAtPos")]
     pub fn find_completion_cmd_data_at_pos(doc: EditableDocument, pos: PosRaw) -> Obj {
         let core = doc.to_editable_document_core();
         crate::server::server::requests::find::find_cmd_data_at_pos_task(
@@ -1245,14 +1134,7 @@ pub mod handlers {
         )))
     }
 
-    /// `e.mvarId!`.
-    pub(crate) fn mvar_id_bang(e: &Expr) -> lean_types::lean::expr::MVarId {
-        match e.view() {
-            lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
-            _ => unreachable!("mkFreshExprMVar returns a metavariable"),
-        }
-    }
-
+    pub(crate) use crate::data::vocab::expr::mvar_id_bang;
     /// `handlePlainTermGoal p`: `getInteractiveTermGoal` rendered as text.
     #[lean_obj::lean_export("Lean.Server.FileWorker.handlePlainTermGoal", io, boxed)]
     pub fn handle_plain_term_goal(
@@ -1330,7 +1212,6 @@ pub mod handlers {
     }
 
     /// `findGoalsAt? doc hoverPos`: the goals of the innermost tactic snapshots around `hoverPos`.
-    #[lean_obj::lean_export("Lean.Server.FileWorker.findGoalsAt?")]
     pub fn find_goals_at_q(doc: EditableDocument, hover_pos: PosRaw) -> Obj {
         use crate::server::server::server_task as st;
         let core = doc.to_editable_document_core();
@@ -2198,18 +2079,6 @@ pub mod handlers {
         Some((pos, tail_pos, trailing_pos))
     }
 
-    /// The compiled entry of `findGoalsAt?.getPositions`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.findGoalsAt?.getPositions",
-        boxed
-    )]
-    pub fn get_positions(stx: &Syntax) -> LOption<Prod<PosRaw, Prod<PosRaw, PosRaw>>> {
-        match find_goals_get_positions(stx) {
-            None => LOption::none(),
-            Some((a, b, c)) => LOption::some(Prod::new(a, Prod::new(b, c))),
-        }
-    }
-
     // The compiled entries of `handleDocumentSymbol`'s helpers (`NamespaceEntry` as Lean's structure).
 
     pub(crate) use lean_types::lean::server::file_worker::request_handling::{
@@ -2226,7 +2095,6 @@ pub mod handlers {
     }
 
     /// `NamespaceEntry.finish text syms endStx entry`.
-    #[lean_obj::lean_export("Lean.Server.FileWorker.NamespaceEntry.finish")]
     pub fn finish(
         text: FileMap,
         syms: LArray<DocumentSymbol>,
@@ -2240,64 +2108,5 @@ pub mod handlers {
             &namespace_entry_of_lean(&entry),
         );
         LArray::from_vec(syms)
-    }
-
-    /// `handleDocumentSymbol.toDocumentSymbols text stxs syms stack`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols",
-        io,
-        boxed
-    )]
-    pub fn to_document_symbols_entry(
-        text: FileMap,
-        stxs: List<Syntax>,
-        syms: LArray<DocumentSymbol>,
-        stack: List<LeanNamespaceEntry>,
-        rc: &RequestContext,
-    ) -> Result<LArray<DocumentSymbol>, RequestError> {
-        let stxs: Vec<Syntax> = stxs.iter().cloned().collect();
-        let stack: Vec<NamespaceEntry> = stack.iter().map(namespace_entry_of_lean).collect();
-        to_document_symbols(&text, &stxs, syms.iter().cloned().collect(), stack, rc)
-            .map(LArray::from_vec)
-    }
-
-    /// `handleDocumentSymbol.toDocumentSymbols.popStack text stx stxs n syms stack`.
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentSymbol.toDocumentSymbols.popStack",
-        io,
-        boxed
-    )]
-    pub fn pop_stack_entry(
-        text: FileMap,
-        stx: Syntax,
-        stxs: List<Syntax>,
-        n: Nat,
-        syms: LArray<DocumentSymbol>,
-        stack: List<LeanNamespaceEntry>,
-        rc: &RequestContext,
-    ) -> Result<LArray<DocumentSymbol>, RequestError> {
-        let stxs: Vec<Syntax> = stxs.iter().cloned().collect();
-        let stack: Vec<NamespaceEntry> = stack.iter().map(namespace_entry_of_lean).collect();
-        let n = n.to_u64().map(|n| n as usize).unwrap_or(usize::MAX);
-        let (syms, stack) = pop_stack(&text, &stx, n, syms.iter().cloned().collect(), stack);
-        to_document_symbols(&text, &stxs, syms, stack, rc).map(LArray::from_vec)
-    }
-
-    /// `handleDocumentHighlight.highlightReturn? text pos doRange? stx`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.handleDocumentHighlight.highlightReturn?",
-        boxed
-    )]
-    pub fn highlight_return_q_entry(
-        text: FileMap,
-        pos: &PosRaw,
-        do_range: LOption<LspRange>,
-        stx: Syntax,
-    ) -> LOption<DocumentHighlight> {
-        match highlight_return_q(&text, pos, do_range.get().cloned(), &stx) {
-            Some(h) => LOption::some(h),
-            None => LOption::none(),
-        }
     }
 }

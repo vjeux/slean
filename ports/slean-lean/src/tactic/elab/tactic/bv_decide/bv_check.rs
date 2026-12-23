@@ -35,7 +35,7 @@ pub fn get_src_dir(m: &mut TermM<'_>) -> TacticResult<FilePath> {
                 ),
                 crate::data::vocab::message_format::string_to_message_data_port(LString::new("`")),
             );
-            crate::elab::log::term_throw_error(m, msg)
+            crate::core::rt::monad_env::throw_error(m, msg)
         }
     }
 }

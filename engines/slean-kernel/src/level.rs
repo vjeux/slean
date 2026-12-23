@@ -355,11 +355,26 @@ pub trait LevelOps: TermsMut {
         }
     }
 
-    /// Replaces universe parameters `ps[i]` by `ls[i]`: the kernel's `instantiate` on levels,
-    /// which rebuilds a changed `max`/`imax` with the simplifying `mk_max`/`mk_imax`, or with
-    /// `meta` Meta's `Level.substParams` (Lean/Level.lean), whose `updateMax!`/`updateIMax!`
-    /// simplify every `max`/`imax` with a parameter (`mkLevelMax'`, or `simpLevelMax'` keeping
-    /// the level when neither side changed: the same level).
+    /// Whether the level `l` names one of the parameters `ps`.
+    fn names_one_of(&self, l: LevelId, ps: &[NameId]) -> bool {
+        let n = self.level(l);
+        n.has_param()
+            && match n.view() {
+                LevelView::Param(p) => ps.contains(&p),
+                LevelView::Succ(a) => self.names_one_of(a, ps),
+                LevelView::Max(a, b) | LevelView::IMax(a, b) => {
+                    self.names_one_of(a, ps) || self.names_one_of(b, ps)
+                }
+                LevelView::Zero | LevelView::MVar(_) => false,
+            }
+    }
+
+    /// Replaces universe parameters `ps[i]` by `ls[i]`: the kernel's `instantiate` on levels, which
+    /// makes every `max`/`imax` that names one of `ps` again with the simplifying `mk_max`/`mk_imax`,
+    /// also where a parameter is replaced by itself (`update_max` keeps a level only when its sides are
+    /// the same objects, and a parameter's value is another), or with `meta` Meta's `Level.substParams`
+    /// (Lean/Level.lean), whose `updateMax!`/`updateIMax!` simplify them (`mkLevelMax'`, or
+    /// `simpLevelMax'` keeping the level when neither side changed: the same level).
     fn instantiate_level(
         &mut self,
         l: LevelId,
@@ -387,7 +402,7 @@ pub trait LevelOps: TermsMut {
                 );
                 if meta {
                     self.mk_level_max_prime(a2, b2)
-                } else if a2 == a && b2 == b {
+                } else if a2 == a && b2 == b && !self.names_one_of(l, ps) {
                     l
                 } else {
                     self.mk_max_simp(a2, b2)
@@ -400,7 +415,7 @@ pub trait LevelOps: TermsMut {
                 );
                 if meta {
                     self.mk_level_imax_prime(a2, b2)
-                } else if a2 == a && b2 == b {
+                } else if a2 == a && b2 == b && !self.names_one_of(l, ps) {
                     l
                 } else {
                     self.mk_imax_simp(a2, b2)
@@ -486,6 +501,8 @@ mod tests {
         let twice = s.mk_max(pv, pv);
         assert_eq!(s.instantiate_level(twice, &[u], &[one], true), pv);
         assert_eq!(s.instantiate_level(twice, &[u], &[one], false), twice);
+        // The kernel makes it again once `v` is instantiated, by itself too.
+        assert_eq!(s.instantiate_level(twice, &[v], &[pv], false), pv);
         // `mkLevelIMax'`: a never-zero right side makes it a `max`.
         let im = s.mk_imax(pw, pv);
         let im2 = s.instantiate_level(im, &[v], &[su], true);

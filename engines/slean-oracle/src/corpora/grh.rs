@@ -4,8 +4,8 @@
 //! - elab: every module compiled again on each side with Lake's own command line and setup file
 //!   (messages and every output, see `crate::modules`);
 //! - kernel: the export of the whole project (every module its build compiled), checked by
-//!   `slean check`;
-//! - decls: `slean export` of the same modules against the reference export.
+//!   `leanchecker --from-export`;
+//! - decls: slean's `leanexport` of the same modules against the reference export.
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{Ctx, DeclsTask, Item, KernelTask, Outcome, Task};
@@ -29,7 +29,7 @@ impl Corpus for Grh {
     }
 
     fn description(&self) -> &'static str {
-        "lsernau/grh-lean's grh-compact on Mathlib v4.36.0: modules, kernel and declarations"
+        "lsernau/grh-lean's grh-compact on Mathlib: modules, kernel and declarations"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

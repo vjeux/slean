@@ -234,7 +234,7 @@ pub fn lower_result_type(
             }
             _ => {
                 t = crate::compiler_ir::panic_at(
-                    Expr::bvar(Nat::small(0)),
+                    crate::data::vocab::expr_consts::inst_inhabited_expr(),
                     "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerResultType.resultTypeForArity",
                     "Lean.Compiler.LCNF.ToImpure",
                     83,
@@ -884,16 +884,6 @@ pub fn decl_to_impure(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let decl = decl.with_to_signature(sig).with_value(value);
     crate::compiler::lcnf::phase_ext::decl_save_impure(m.inner_mut(), decl.clone())?;
     Ok(decl)
-}
-
-/// `Lean.Compiler.LCNF.lowerResultType` (the arity as a `Nat`).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.lowerResultType", boxed)]
-pub fn lower_result_type_entry(
-    m: &mut lean_types::monad::CoreM<'_>,
-    t: &Expr,
-    arity: Nat,
-) -> Res<Expr> {
-    lower_result_type(m, t, arity.to_u64().map_or(usize::MAX, |a| a as usize))
 }
 
 /// `builtin_initialize registerTraceClass `Compiler.toImpure (inherited := true)`: its `initFn`.

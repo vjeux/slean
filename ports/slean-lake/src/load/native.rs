@@ -323,11 +323,15 @@ fn materialize_deps(n: &mut Native, ws: Obj, manifest: &Obj) -> Result<Obj, Fall
     if entries.is_empty() && !pkg_dep_configs(&root).is_empty() {
         return Err(Fallback::StaleManifest("missing manifest".into()));
     }
-    // spec 031 FR63: each Git dependency's queries, started at once.
-    crate::util::git_prefetch::start(
-        git_entry_repos(&entries, &ws_dir_s, &rel_pkgs_dir),
-        crate::util::git::native_remote_url,
-    );
+    // spec 031 FR63: a package that a `lakefile.lean` configures leaves the load to Lake, which would ask
+    // git everything again: looked for first.
+    for entry in &entries {
+        if let Some(lean) = lean_config(entry, &ws_dir_s, &rel_pkgs_dir) {
+            return Err(Fallback::LeanConfig(lean));
+        }
+    }
+    // Each Git dependency's queries, started at once.
+    crate::util::git_prefetch::start(git_entry_repos(&entries, &ws_dir_s, &rel_pkgs_dir));
     // `resolveDepsCore`: breadth first from the root, each package's dependencies in reverse.
     let mut ws = ws;
     let (mut i, mut next) = (0, ws_size(&ws));
@@ -429,6 +433,24 @@ fn validate_manifest(pkg_entries: &Obj, deps: &LArray<Obj>) -> Result<(), Fallba
     Ok(())
 }
 
+/// The `lakefile.lean` of the package of the manifest's `entry`, where [`materialize`] finds the package,
+/// when it has one.
+fn lean_config(entry: &Obj, ws_dir: &str, rel_pkgs_dir: &str) -> Option<String> {
+    use crate::load::resolve::join_rel;
+    let rel_pkg_dir = match PackageEntry::cast_ref(entry).src().view() {
+        PackageEntrySrcView::Path { dir, .. } => path_str(dir.as_obj()),
+        PackageEntrySrcView::Git { sub_dir_q, .. } => {
+            let repo = join_rel(rel_pkgs_dir, &name_str_raw(entry_name(entry)));
+            match sub_dir_q.get() {
+                Some(sub) => join_rel(&repo, &path_str(sub.as_obj())),
+                None => repo,
+            }
+        }
+    };
+    let lean = join_rel(&join_rel(ws_dir, &rel_pkg_dir), "lakefile.lean");
+    exists(&lean).then_some(lean)
+}
+
 /// `Lake.PackageEntry.materialize entry` when it only reads: a path dependency in place, or a Git
 /// dependency already checked out at the entry's revision with `origin` at its URL. Lake's
 /// `materializeGitRepo` then runs `git diff` and warns of local changes, as here.
@@ -485,7 +507,7 @@ fn materialize(
             }
             // `checkDiff`.
             if crate::util::git::has_diff(repo_obj()) {
-                let msg = format!("{pretty}: repository has local changes:\n  {repo}");
+                let msg = format!("{pretty}: repository '{repo}' has local changes");
                 n.log.push(
                     Obj::new_ctor(0, [LString::new(&msg).into_obj()], 1)
                         .u8(0, 2)

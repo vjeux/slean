@@ -602,7 +602,6 @@ pub fn init_fn_cbv_simproc_decl_ext()
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCoreApi as _,
     };
     use lean_types::lean::meta::discr_tree::types::Key;
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{
@@ -801,7 +800,6 @@ fn add_builtin_cbv_simproc(
     decl: lean_types::init::prelude::Name,
     stx: &lean_types::init::prelude::Syntax,
 ) -> CoreR<()> {
-    use lean_types::init::prelude::{Name, NameApi as _};
     use crate::core::rt::views::*;
     let phase = crate::tactic_meta::meta::tactic::cbv::cbv_simproc::parse_cbv_simproc_phase(
         &crate::tactic::syntax::arg(stx, 1),
@@ -820,7 +818,10 @@ fn add_builtin_cbv_simproc(
     run_meta(c, |m| {
         let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
             m.inner_mut(),
-            Name::str(decl.clone(), lean_obj::LString::new("declare")),
+            slean_init::core_data::init::prelude::name_append(
+                decl.clone(),
+                crate::data::names::name(&["declare"]),
+            ),
         )?;
         crate::compiler_ir::compiler::init_attr::declare_builtin(m.inner_mut(), init_decl_name, val)
             .map(|_| ())
@@ -918,11 +919,6 @@ lean_obj::import! {
 // spec 036 FR4: Cbv is held on <= v4.34 and >= v4.37 (ports-compat.txt).
 if_cbv_ver! {
 /// `addBuiltinCbvSimproc declName stx` (Cbv.CbvSimproc's private function) as an entry.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Cbv.CbvSimproc.0.Lean.Meta.Tactic.Cbv.addBuiltinCbvSimproc",
-    boxed,
-    types(ret = "()")
-)]
 pub fn add_builtin_cbv_simproc_entry(
     c: &mut lean_types::monad::CoreM<'_>,
     decl: lean_types::init::prelude::Name,

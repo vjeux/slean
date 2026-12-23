@@ -109,9 +109,6 @@ pub fn interactive_goal_core_pretty(
 }
 
 /// `Lean.Widget.InteractiveGoalCore.pretty.addLine fmt`: `fmt ++ Format.line` unless `fmt` is nil.
-#[lean_obj::lean_export(
-    "_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.InteractiveGoalCore.pretty.addLine"
-)]
 pub fn interactive_goal_core_pretty_add_line(fmt: Format) -> Format {
     if is_nil(&fmt) {
         fmt
@@ -232,10 +229,6 @@ pub(crate) fn default_delab() -> Obj {
 
 /// `Lean.Widget.addInteractiveHypothesisBundle.ppLetValueExprTagged tactic value` (MetaM): the
 /// value, or an omission when `ppGoal.shouldShowLetValue` says to hide it.
-#[lean_obj::lean_export(
-    "_private.Lean.Widget.InteractiveGoal.0.Lean.Widget.addInteractiveHypothesisBundle.ppLetValueExprTagged",
-    boxed
-)]
 pub fn add_interactive_hypothesis_bundle_pp_let_value_expr_tagged(
     m: &mut MetaM<'_>,
     tactic: bool,

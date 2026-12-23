@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
 //! `NormalizePattern`: E-matching patterns normalized for the matcher (support arguments,
 //! proofs and metavariable-containing terms as don't-cares, ground subterms marked, offsets
 //! re-encoded), collecting the indexing symbols and the pattern variables found
@@ -15,7 +15,7 @@ use crate::grind::handles::Res;
 use crate::grind::internalize::HeadIndexOps;
 use crate::m;
 use crate::name;
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -43,7 +43,6 @@ name! {
 }
 
 /// `SymbolPriorities.getPrio s declName` (`eval_prio default` = 1000 when absent).
-#[lean_obj::lean_export("Lean.Meta.Grind.SymbolPriorities.getPrio", boxed)]
 pub fn symbol_priorities_get_prio(s: &SymbolPriorities, decl_name: &Name) -> Nat {
     match PersistentHashMap::<Name, Nat>::cast_ref(s.map()).find(decl_name) {
         Some(p) => p.clone(),
@@ -413,32 +412,7 @@ pub fn main(
     ))
 }
 
-#[allow(dead_code)]
-fn _unused(_: LArray<Expr>) {}
-
-/// `NormalizePattern.main`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.NormalizePattern.main", boxed)]
-pub fn entry_main(
-    m: &mut MetaM<'_>,
-    patterns: List<Expr>,
-    sym_prios: SymbolPriorities,
-    min_prio: Nat,
-) -> Res<Prod<List<Expr>, Prod<List<HeadIndex>, HashSet<Nat>>>> {
-    main(m, patterns, &sym_prios, &min_prio)
-}
-
 /// `NormalizePattern.normalizePattern e` (private): `go e (inSupport := false) (root := true)`.
 pub(crate) fn normalize(m: &mut MetaM<'_>, st: &mut St<'_>, e: &Expr) -> Res<Expr> {
     go(m, st, e, false, true)
-}
-
-/// `PatternArgKind.isSupport k`: every kind but `relevant` (constructor 0).
-#[lean_obj::lean_export("Lean.Meta.Grind.NormalizePattern.PatternArgKind.isSupport", boxed, repr(x0 = u8))]
-pub fn pattern_arg_kind_is_support(
-    k: lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind,
-) -> bool {
-    !matches!(
-        k,
-        lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind::Relevant
-    )
 }

@@ -13,9 +13,9 @@ fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
     C::static_name(chk, dotted)
 }
 
-/// `e` without metadata at its head (reads 16-byte `ExprNode` directly, zero cold-table access).
+/// `e.consumeMData` (reads 16-byte `ExprNode` directly, zero cold-table access).
 #[inline]
-fn strip_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
+pub fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> ExprId {
     loop {
         let n = chk.st.expr(e);
         if n.kind() != slean_term::ExprKind::MData {
@@ -54,7 +54,7 @@ fn clean_spine_small<C: ArenaCtx>(
 #[inline]
 fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let e = crate::inst_if_mvar_app(chk, e);
-    strip_mdata(chk, e)
+    consume_mdata(chk, e)
 }
 
 /// The head constant's name and the arguments when `e` is an application of a constant.
@@ -170,7 +170,7 @@ pub(crate) fn is_inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &str, i: Exp
 
 /// `evalNat e` (structural instance tests).
 pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<BigUint> {
-    let e = strip_mdata(chk, e);
+    let e = consume_mdata(chk, e);
     match chk.st.expr_view(e) {
         ExprView::NatSmall(n) => return Some(BigUint::from(n)),
         ExprView::NatBig(n) => return Some(chk.st.nat(n).clone()),
@@ -206,19 +206,10 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
     let pow = |chk: &mut Checker<'_, C>, b: ExprId, n: ExprId| {
         let n = eval_nat(chk, n)?;
         // `guard (← checkExponent n)`: past `exponentiation.threshold`, a warning and no value.
-        if n > BigUint::from(C::exponent_threshold(chk)) {
-            C::warn_exponent(chk, &n.to_u64_digits());
+        if !C::check_exponent(chk, &n, true) {
             return None;
         }
-        let b = eval_nat(chk, b)?;
-        let k = u32::try_from(&n).ok()?;
-        if b > BigUint::from(1u32)
-            && k != 0
-            && (b.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
-        {
-            return None;
-        }
-        Some(b.pow(k))
+        Some(C::nat_pow(&eval_nat(chk, b)?, &n))
     };
     match (s, a.len()) {
         ("OfNat.ofNat", 3) => {
@@ -251,62 +242,18 @@ pub(crate) fn eval_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Opti
     }
 }
 
-/// `matchesInstance i inst`: `isDefEq i inst` at `instances` transparency in a new metavariable
-/// context depth (`withNewMCtxDepth (allowLevelAssignments := false)`, nothing outside assigned).
+/// `matchesInstance i inst`: `withNewMCtxDepth (withTransparency .instances (isDefEq i inst))`.
 pub(crate) fn matches_instance<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     i: ExprId,
     inst_e: ExprId,
 ) -> R<bool> {
     let i = inst(chk, i);
-    // `withNewMCtxDepth (withTransparency .instances (isDefEq e inst))`: Meta's `isDefEq`, which
-    // takes the generator's names as Meta's does.
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Instances;
-    if chk.st.expr(i).has_mvar() {
-        let frozen = chk.ctx.mctx_mut().freeze();
-        let (depth, la) = {
-            let m = chk.ctx.mctx_mut();
-            let prev = (m.depth, m.level_assign_depth);
-            m.depth = prev.0 + 1;
-            m.level_assign_depth = prev.0 + 1;
-            prev
-        };
-        let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e));
-        {
-            let m = chk.ctx.mctx_mut();
-            m.thaw(frozen);
-            m.depth = depth;
-            m.level_assign_depth = la;
-            m.def_eq_trans.clear();
-        }
-        return r;
-    }
-    // The same check again in the question: the answer is the same (no metavariable, the same
-    // environment), and so are the names Meta's would take, those of its binders and telescopes;
-    // the computations it made on misses of Meta's caches hit there now, taking none. Its
-    // `isDefEq` empties `defEqPerm` (`resetDefEqPermCaches`) and leaves there what its run cached,
-    // the same pairs again: the replay leaves them too.
-    let key = (i, inst_e, cfg.lean_key());
-    if let Some((r, names, perm)) = chk.ctx.mctx().match_memo.get(&key).cloned() {
-        let m = chk.ctx.mctx_mut();
-        m.def_eq_perm = (*perm).clone();
-        for _ in 0..names {
-            m.skip_name();
-        }
-        return Ok(r);
-    }
-    let (idx, miss) = (chk.ctx.mctx().ngen.idx, chk.ctx.mctx().miss_names);
-    let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))?;
-    let m = chk.ctx.mctx_mut();
-    // Recorded where its names are counted: not inside a computation that takes none, nor inside
-    // a miss of Meta's caches (whose names the replay would count twice).
-    if m.miss_depth == 0 && m.silent == 0 {
-        let names = (m.ngen.idx - idx) - (m.miss_names - miss);
-        let perm = std::rc::Rc::new(m.def_eq_perm.clone());
-        m.match_memo.insert(key, (r, names, perm));
-    }
-    Ok(r)
+    crate::with_new_mctx_depth(chk, |chk| {
+        C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))
+    })
 }
 
 fn nat_ty(chk: &mut Checker<'_, impl ArenaCtx>) -> ExprId {
@@ -562,17 +509,6 @@ fn with_nat_value<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> R<Option<
     })
 }
 
-/// `Nat.gcd`
-fn gcd(mut a: BigUint, mut b: BigUint) -> BigUint {
-    let zero = BigUint::from(0u32);
-    while b != zero {
-        let r = &a % &b;
-        a = b;
-        b = r;
-    }
-    a
-}
-
 /// `reduceNat? e`: a `Nat` operation on literals evaluated (`Nat.succ`, the arithmetic, the
 /// comparisons `beq`/`ble`, the bitwise operations and shifts).
 pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
@@ -637,7 +573,7 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
                 zero
             }
         }
-        "Nat.mul" => a * b,
+        "Nat.mul" => slean_term::nat_mul(&a, &b),
         "Nat.div" => {
             if b == zero {
                 zero
@@ -653,42 +589,19 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
             }
         }
         "Nat.pow" => {
-            // `checkExponent`: above `exponentiation.threshold` Meta warns and leaves unreduced;
-            // past 32 bits or `MAX_META_NAT_BYTES`, leaves unreduced without hanging or OOMing.
-            let th = C::exponent_threshold(chk);
-            let Some(k) = u32::try_from(&b).ok().filter(|&k| u64::from(k) <= th) else {
-                if b > BigUint::from(th) {
-                    C::warn_exponent(chk, &b.to_u64_digits());
-                }
-                return Ok(None);
-            };
-            if a > BigUint::from(1u32)
-                && k != 0
-                && (a.bits() as usize).div_ceil(8) > MAX_META_NAT_BYTES / (k as usize)
-            {
+            // `guard (← checkExponent b)`
+            if !C::check_exponent(chk, &b, true) {
                 return Ok(None);
             }
-            a.pow(k)
+            C::nat_pow(&a, &b)
         }
-        "Nat.gcd" => gcd(a, b),
+        "Nat.gcd" => slean_term::nat_gcd(&a, &b),
         "Nat.beq" => return Ok(Some(bool_lit(chk, a == b))),
         "Nat.ble" => return Ok(Some(bool_lit(chk, a <= b))),
         "Nat.land" => a & b,
         "Nat.lor" => a | b,
         "Nat.xor" => a ^ b,
-        "Nat.shiftLeft" => {
-            if a == zero {
-                zero
-            } else {
-                let Some(k) = u32::try_from(&b).ok().filter(|&k| {
-                    (a.bits() as usize).div_ceil(8) + (k as usize) / 8 < MAX_META_NAT_BYTES
-                }) else {
-                    C::record_defeq_stop(chk, crate::DefEqStop::NatShiftLeftTooBig);
-                    return slean_kernel::error::decline("Nat.shiftLeft exponent is too big");
-                };
-                a << (k as usize)
-            }
-        }
+        "Nat.shiftLeft" => C::nat_shift_left(&a, &b),
         "Nat.shiftRight" => match small(&b) {
             Some(k) => a >> k,
             None => zero,
@@ -697,11 +610,6 @@ pub fn reduce_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<
     };
     Ok(Some(chk.st.mk_nat_lit(&r)))
 }
-
-/// Cap on intermediate/result byte size for Meta `Nat.pow` / `Nat.shiftLeft` reduction (256 MiB):
-/// large enough for valid shifts such as `1 <<< (1 << 25)` (4 MiB) and tests above the kernel's
-/// default `LEAN_NAT_MAX_SIZE`, while preventing hangs/OOMs on huge raised thresholds.
-const MAX_META_NAT_BYTES: usize = 1 << 28;
 
 /// `isDefEqNat s t`: closed `Nat` operations on literals evaluated.
 pub(crate) fn is_def_eq_nat<C: ArenaCtx>(chk: &mut Checker<'_, C>, s: ExprId, t: ExprId) -> R<LB> {

@@ -22,17 +22,8 @@ fn init() {
 }
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    root.join("lib").join("lean")
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 fn parts(base: &Path) -> Vec<PathBuf> {
@@ -270,7 +261,14 @@ fn constant_maps_count_the_constants_of_counted_module_data() {
         lean_dec(m.const2mod);
         lean_dec(m.public);
         assert!((0..n).all(|i| rc(i) == 1), "and drops it with the map");
-        lean_dec(md);
+        // spec 010 FR26: a leaked environment's maps are persistent, and so is what they hold: a
+        // later marking stops at their cells.
+        let m = build_maps(&[md], &[], None, true).unwrap();
+        assert!(lean_is_persistent(m.private));
+        assert!(
+            (0..n).all(|i| rc(i) == 0),
+            "a persistent map's constants are persistent"
+        );
     }
 }
 
@@ -366,5 +364,87 @@ fn a_constant_defined_twice_names_the_module_importing_it_second() {
         lean_dec(clean);
         lean_dec(data);
         lean_dec(empty);
+    }
+}
+
+/// spec 015 FR73: an import notes each name of a module that `const2ModIdx` gives to an earlier one:
+/// a name of its IR that is another module's constant or IR name, a constant that is another's IR
+/// name; not a constant both define alike, nor a name of its IR that is a constant of its own.
+#[test]
+fn the_names_an_earlier_module_took_are_noted() {
+    use slean_olean_abi::import::{Taken, slean_import_const_maps_checked, taken_in};
+    init();
+    let prelude = lib_lean().join("Init/Prelude.olean");
+    // SAFETY: as in `a_constant_defined_twice_names_the_module_importing_it_second`.
+    unsafe {
+        let md = read_module(&parts(&prelude));
+        let (names, consts) = (lean_ctor_get(md, 1), lean_ctor_get(md, 2));
+        let array = |of: &[*mut lean_object]| {
+            let a = lean_alloc_array(of.len(), of.len());
+            for (i, &o) in of.iter().enumerate() {
+                lean_inc(o);
+                *lean_array_cptr(a).add(i) = o;
+            }
+            a
+        };
+        // A module with Prelude's constants at `at`, and its IR's names.
+        let at = |i: usize| lean_array_get_core(names, i);
+        let module = |constants: &[usize]| {
+            let m = lean_alloc_ctor(0, 5, 1);
+            for i in [0, 3, 4] {
+                let f = lean_ctor_get(md, i);
+                lean_inc(f);
+                lean_ctor_set(m, i, f);
+            }
+            let of = |a: *mut lean_object| -> Vec<*mut lean_object> {
+                constants
+                    .iter()
+                    .map(|&i| lean_array_get_core(a, i))
+                    .collect()
+            };
+            lean_ctor_set(m, 1, array(&of(names)));
+            lean_ctor_set(m, 2, array(&of(consts)));
+            let off = (5 * std::mem::size_of::<*mut lean_object>()) as u32;
+            lean_ctor_set_uint8(m, off, 0);
+            m
+        };
+        // A theorem of Prelude, which two modules can have.
+        let theorem = (0..lean_array_size(consts))
+            .find(|&i| lean_ptr_tag(lean_array_get_core(consts, i)) == 2)
+            .expect("a theorem");
+        let data = array(&[
+            module(&[0, theorem]),
+            module(&[1, theorem, 2]),
+            module(&[3, 4]),
+        ]);
+        let extra = array(&[
+            array(&[at(3)]),
+            array(&[at(1), at(0)]),
+            array(&[at(4), at(1)]),
+        ]);
+        let empty = lean_alloc_array(0, 0);
+        let maps = |extra| {
+            let r = slean_import_const_maps_checked(data, extra, empty, 0);
+            assert_eq!(lean_ptr_tag(r), 1, "Except.ok");
+            r
+        };
+        let taken = |r| {
+            let const2mod = lean_ctor_get(lean_ctor_get(r, 0), 0);
+            taken_in(const2mod as usize).map(|t| t.to_vec())
+        };
+        let name = |module, ir, at, by| Taken { module, ir, at, by };
+        let r = maps(extra);
+        assert_eq!(
+            taken(r),
+            Some(vec![
+                name(1, true, 1, 0),
+                name(2, false, 0, 0),
+                name(2, true, 1, 1),
+            ])
+        );
+        lean_dec(r);
+        let r = maps(array(&[empty, array(&[at(1)]), array(&[at(4)])]));
+        assert_eq!(taken(r), None);
+        lean_dec(r);
     }
 }

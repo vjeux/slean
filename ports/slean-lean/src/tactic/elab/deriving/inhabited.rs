@@ -7,6 +7,7 @@ use super::util::{K_APP, K_EXPLICIT, K_TYPE_SPEC};
 use super::util::{
     K_DECL_ID, K_DECL_MODIFIERS, K_DECL_VAL_SIMPLE, K_DECLARATION, K_TERMINATION_SUFFIX,
 };
+use crate::data::vocab::expr::fvar_id_bang as fvar_id;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -76,13 +77,6 @@ fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
 
 fn mkq(t: &TermM<'_>) -> Q {
     Q::new(t.inner().inner().ctx())
-}
-
-fn fvar_id(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a local declaration's free variable"),
-    }
 }
 
 /// The `Meta.Context` of a handle, to run a `TermElabM` continuation in the context a `MetaM`
@@ -217,7 +211,7 @@ impl Using {
         used: &IndexSet,
         aux_fun_id: Syntax,
     ) -> MetaResult<Syntax> {
-        let ind_val = get_const_info_induct(meta(t), &self.inductive_type_name)?;
+        let ind_val = super::util::get_const_info_induct(t, self.inductive_type_name.clone())?;
         let mut ind_args = Vec::new();
         let mut binders = Vec::new();
         let n =
@@ -438,10 +432,7 @@ impl Using {
                 meta(t),
                 m!(
                     "default value contains metavariables",
-                    crate::data::vocab::message_inline::inline_expr_trailing(
-                        val.clone(),
-                        Nat::small(30)
-                    )
+                    crate::data::vocab::message_inline::inline_expr_trailing(val.clone())
                 ),
             );
         }
@@ -453,7 +444,14 @@ impl Using {
             .collect();
         let used = collect_used_locals_insts(IndexSet::new(), map, &val);
         if insts2.len() != used.len() {
-            calls::lean_panic("assertion violation: insts'.size == usedInstIdxs.size");
+            return crate::meta::imports::panic_meta(
+                meta(t),
+                "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing.mkDefaultValue",
+                "Lean.Elab.Deriving.Inhabited",
+                108,
+                6,
+                "assertion violation: insts'.size == usedInstIdxs.size\n      ",
+            );
         }
         if trace_on(t) {
             let tail = if insts2.is_empty() {
@@ -469,7 +467,7 @@ impl Using {
             trace(t, || {
                 m!(
                     "inhabited instance using",
-                    crate::data::vocab::message_inline::inline_expr(val2.clone(), Nat::small(30)),
+                    crate::data::vocab::message_inline::inline_expr(val2.clone()),
                     tail
                 )
             })?;
@@ -523,7 +521,7 @@ impl Using {
             meta(t).inner().ctx().to_cold().curr_namespace().clone()
         };
         let aux_fun_name = slean_init::core_data::init::prelude::name_append(curr_ns, aux0);
-        let ind_val = get_const_info_induct(meta(t), &self.inductive_type_name)?;
+        let ind_val = super::util::get_const_info_induct(t, self.inductive_type_name.clone())?;
         let add = self.add_hypotheses;
         let mut caps = self.caps();
         caps.push(ind_val.clone().into_obj());
@@ -631,10 +629,6 @@ fn inhabited_ident(q: &Q) -> Syntax {
     )
 }
 
-fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> MetaResult<InductiveVal> {
-    super::util::get_const_info_induct(m, n)
-}
-
 /// `withoutErrToSorry x`.
 fn without_err_to_sorry<R>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R) -> R {
     use lean_types::lean::elab::term::term_elab_m::ContextApi;
@@ -728,10 +722,7 @@ pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
                 move |_, _| {
                     Ok(m!(
                         "synthesizing Inhabited instance for",
-                        crate::data::vocab::message_inline::inline_expr_trailing(
-                            ty2.clone(),
-                            Nat::small(30)
-                        )
+                        crate::data::vocab::message_inline::inline_expr_trailing(ty2.clone())
                     ))
                 },
                 |t| {
@@ -740,10 +731,7 @@ pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: &Expr) -> MetaResult<()> {
                     trace(t, || {
                         m!(
                             "value:",
-                            crate::data::vocab::message_inline::inline_expr_trailing(
-                                val.clone(),
-                                Nat::small(30)
-                            )
+                            crate::data::vocab::message_inline::inline_expr_trailing(val.clone())
                         )
                     })
                 },
@@ -788,7 +776,7 @@ pub fn mk_inhabited_instance_using(
 pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResult<()> {
     let n = decl_name.clone();
     super::util::cmd::without_expose_from_ctors(c, decl_name, move |c| {
-        let ind_val = super::util::get_const_info_induct_cmd(c, &n)?;
+        let ind_val = super::util::get_const_info_induct(c, n.clone())?;
         let ctors: Vec<Name> = ind_val.ctors().iter().cloned().collect();
         let do_it = |c: &mut CommandM<'_>, add: bool| -> MetaResult<bool> {
             for ctor in &ctors {
@@ -800,17 +788,14 @@ pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: &Name) -> MetaResu
         };
         let ok = do_it(c, false)? || do_it(c, true)?;
         if !ok {
-            let e = crate::elab::command::throw_error_spec(
+            return crate::core::rt::monad_env::throw_error(
                 c,
                 m!(
                     "failed to generate `Inhabited` instance for `",
                     crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
                     "`"
                 ),
-            )
-            .err()
-            .expect("throwError throws");
-            return Err(e);
+            );
         }
         Ok(super::util::cmd::unit())
     })
@@ -836,29 +821,6 @@ pub fn mk_inhabited_instance_handler(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing",
-        boxed
-    )]
-    pub fn mk_inhabited_instance_using(
-        c: &mut CommandM<'_>,
-        inductive_type_name: Name,
-        ctor_name: Name,
-        add_hypotheses: bool,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::mk_inhabited_instance_using(c, &inductive_type_name, &ctor_name, add_hypotheses)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstance",
-        boxed
-    )]
-    pub fn mk_inhabited_instance(c: &mut CommandM<'_>, decl_name: Name) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_inhabited_instance(c, &decl_name)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Deriving.mkInhabitedInstanceHandler", boxed)]
     pub fn mk_inhabited_instance_handler(
         c: &mut CommandM<'_>,
@@ -869,19 +831,11 @@ pub mod exports {
         super::mk_inhabited_instance_handler(c, &names)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing.solveMVarsWithDefault",
-        boxed
-    )]
     pub fn solve_mvars_with_default(t: &mut TermM<'_>, e: Expr) -> MetaResult<()> {
         crate::tactic::init_ports();
         super::solve_mvars_with_default(t, &e)
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.Inhabited.0.Lean.Elab.Deriving.mkInhabitedInstanceUsing.mkInstanceCmd?",
-        boxed
-    )]
     pub fn mk_instance_cmd_q(
         t: &mut TermM<'_>,
         inductive_type_name: Name,

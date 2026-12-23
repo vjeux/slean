@@ -14,7 +14,6 @@ use lean_types::lean::data::s_map::SMapApi as _;
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprApi as _};
 use lean_types::lean::linter::env_linter::basic::{NamedEnvLinter, NamedEnvLinterApi as _};
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::CoreM;
@@ -36,7 +35,7 @@ fn env(m: &mut CoreM<'_>) -> LeanEnvironment {
 
 /// The declarations of the current module, in `map₂`'s fold order.
 fn decls_in_curr_module(env: &LeanEnvironment) -> Vec<Name> {
-    let consts = crate::env::environment::constants(env.clone());
+    let consts = crate::env::environment::constants_up_to(env, slean_record::ConstPart::Exists);
     let map2 = PersistentHashMap::<Name, ConstantInfo>::from_obj(consts.map2().clone());
     map2.foldl(Vec::new(), |mut r, k, _| {
         r.push(k.clone());
@@ -57,7 +56,7 @@ pub fn get_decls_in_curr_module(m: &mut CoreM<'_>) -> Vec<Name> {
 pub fn get_all_decls(m: &mut CoreM<'_>) -> Vec<Name> {
     let env = env(m);
     let init = decls_in_curr_module(&env);
-    let consts = crate::env::environment::constants(env);
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     consts.map1().fold(init, |mut r, k, _| {
         r.push(k.clone());
         r
@@ -75,7 +74,7 @@ pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Vec<Name> {
         .map(|n| crate::data::data::name::is_prefix_of(pkg, n))
         .collect();
     let c2m = crate::env::environment::const2_mod_idx(env.clone());
-    let consts = crate::env::environment::constants(env);
+    let consts = crate::env::environment::constants_up_to(&env, slean_record::ConstPart::Exists);
     consts.map1().fold(init, |mut decls, k, _| {
         // `modules[env.const2ModIdx[declName]?.get!]!`.
         let idx = c2m.get(k).cloned().unwrap_or_else(|| Nat::small(0));
@@ -148,28 +147,6 @@ pub(crate) fn add_message_context_partial(m: &CoreM<'_>, msg: MessageData) -> Me
     MessageData::with_context(ctx, msg)
 }
 
-/// `mkConstWithLevelParams declName` at `CoreM`: the constant at its universe parameters, or
-/// `throwUnknownConstant` through `getConstVal`.
-fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> R<Expr> {
-    use lean_types::lean::declaration::ConstantValApi as _;
-    let env = core_env(m);
-    match crate::env::environment::find_const_val_q(env, n.clone(), false).get() {
-        Some(v) => {
-            let us: Vec<lean_types::lean::level::Level> = v
-                .level_params()
-                .iter()
-                .map(|p| lean_types::lean::level::Level::param(p.clone()))
-                .collect();
-            Ok(Expr::r#const(n.clone(), lean_types::List::from_vec(us)))
-        }
-        None => crate::elab::info_tree::main::throw_unknown_constant_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(n.clone())),
-        )
-        .map(|_| unreachable!("throwUnknownConstant returned")),
-    }
-}
-
 /// `findDeclarationRanges? declName` at `CoreM` (Lean/DeclarationRange.lean): the ranges of the
 /// declaration (of the declaration an auxiliary recursor, `noConfusion` or recursor belongs to),
 /// at the exported level then the server level, else the builtin ranges.
@@ -232,15 +209,7 @@ fn find_declaration_ranges_q(m: &CoreM<'_>, decl: &Name) -> Option<DeclarationRa
 fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
     let env = core_env(m);
     // `discard <| getConstInfo declName`.
-    if crate::env::environment::find_q(env.clone(), decl.clone(), false)
-        .get()
-        .is_none()
-    {
-        crate::elab::info_tree::main::throw_unknown_constant_spec(
-            m,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(decl.clone())),
-        )?;
-    }
+    crate::core::rt::monad_env::get_const_info(m, decl.clone())?;
     Ok(crate::env::environment::get_module_idx_for_q(&env, decl)
         .get()
         .map(|i| {
@@ -340,7 +309,7 @@ pub fn print_warning(
     if use_error_format {
         if let Some(range) = find_declaration_ranges_q(m, decl) {
             let pos = range.range().pos().clone();
-            let e = mk_const_with_level_params(m, decl)?;
+            let e = crate::core::rt::monad_env::mk_const_with_level_params(m, decl)?;
             let fp = crate::data::vocab::message::message_of_format(Format::text(
                 file_path.to_string().clone(),
             ));
@@ -359,7 +328,7 @@ pub fn print_warning(
             return Ok(add_message_context_partial(m, text));
         }
     }
-    let e = mk_const_with_level_params(m, decl)?;
+    let e = crate::core::rt::monad_env::mk_const_with_level_params(m, decl)?;
     let text = cat(vec![
         msg("#check "),
         crate::data::vocab::message_format::of_expr_port(e),
@@ -547,44 +516,13 @@ pub fn format_linter_results(
 /// `getEnvLinter optName declName`: the linter value `declName` (checked to be an `EnvLinter`)
 /// with its names.
 pub fn get_env_linter(m: &mut CoreM<'_>, opt_name: &Name, decl: &Name) -> R<NamedEnvLinter> {
-    use lean_types::init::prelude::{Except, ExceptView};
-    let env = core_env(m);
-    let opts = crate::core::rt::core_m::CoreOps::options(m).clone();
-    let r: Except<LString, lean_types::lean::linter::env_linter::basic::EnvLinter> =
-        Except::from_obj(crate::env::environment::eval_const_check(
-            env,
-            &opts,
-            Name::str(
-                Name::str(
-                    Name::str(
-                        Name::str(Name::anonymous(), LString::new("Lean")),
-                        LString::new("Linter"),
-                    ),
-                    LString::new("EnvLinter"),
-                ),
-                LString::new("EnvLinter"),
-            ),
-            decl.clone(),
-        ));
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(NamedEnvLinter::mk(
-            a0.clone(),
-            opt_name.clone(),
-            decl.clone(),
-        )),
-        ExceptView::Error { a0 } => {
-            // `ofExcept`: `throwError (toMessageData e)` at `CoreM`.
-            let text = add_message_context_partial(
-                m,
-                crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-            );
-            Err(Exception::error(
-                crate::core::rt::core_m::CoreOps::ref_(m),
-                text,
-            ))
-        }
-        _ => unreachable!(),
-    }
+    let type_name = crate::elab::options::name_of(&["Lean", "Linter", "EnvLinter", "EnvLinter"]);
+    let linter = crate::core::rt::monad_env::eval_const_check(m, type_name, decl)?;
+    Ok(NamedEnvLinter::mk(
+        lean_types::lean::linter::env_linter::basic::EnvLinter::from_obj(linter),
+        opt_name.clone(),
+        decl.clone(),
+    ))
 }
 
 /// `getEnvLinters opts?`: the registered environment linters enabled by `opts?`, ordered by

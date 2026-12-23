@@ -1,0 +1,73 @@
+The program that code runs in, asked for in both ways there are and started again: by modules that `lake
+build` elaborates, in a process of their own or not, by a lakefile's target and its script, and by the
+program the package builds. A program that runs `lean` on a file of its own finds it so.
+
+--! file lakefile.lean
+import Lake
+import Std.Internal.UV.System
+open Lake DSL
+
+package adversarial
+
+def paths : IO String := do
+  let other : System.FilePath := (← Std.Internal.UV.System.exePath)
+  return s!"{(← IO.appPath).fileName}, {other.fileName}"
+
+/-- What the program that builds the package calls itself, for a module to show. -/
+target asks pkg : System.FilePath := do
+  let file := pkg.dir / ".lake" / "asks.txt"
+  IO.FS.writeFile file (← paths)
+  return .pure file
+
+lean_lib Adv where
+  globs := #[.submodules `Adv]
+  needs := #[asks]
+
+@[default_target]
+lean_exe program where
+  root := `Main
+  exeName := "main"
+
+script which do
+  IO.println (← paths)
+  return 0
+--! file Adv/Which.lean
+import Std.Internal.UV.System
+/-- The name of the program this runs in, and the first word it says when it is started again. -/
+def Adv.which (args : Array String) : IO String := do
+  let program ← IO.appPath
+  let other : System.FilePath := (← Std.Internal.UV.System.exePath)
+  let out ← IO.Process.output { cmd := program.toString, args }
+  let said := (out.stdout ++ out.stderr).takeWhile (· != ' ')
+  return s!"{program.fileName.getD "none"}, {other.fileName.getD "none"}: {said}"
+--! file Adv/Asks.lean
+import Adv.Which
+#eval Adv.which #["--version"]
+#eval IO.FS.readFile ".lake/asks.txt"
+def Adv.asks : Nat := 1
+--! file Adv/Again.lean
+import Adv.Asks
+#eval Adv.which #["--help"]
+def Adv.again : Nat := Adv.asks + 1
+--! file Adv/Compiles.lean
+import Adv.Which
+/-- Compiles a file with the program this runs in. -/
+def Adv.compiles (text : String) : IO String := IO.FS.withTempDir fun dir => do
+  IO.FS.writeFile (dir / "Small.lean") text
+  let out ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #["-R", dir.toString, "-o", (dir / "Small.olean").toString, (dir / "Small.lean").toString] }
+  return s!"exit {out.exitCode}, a module: {← (dir / "Small.olean").pathExists}"
+#eval Adv.compiles "def small : Nat := 1"
+#eval Adv.compiles "def small : Nat := true"
+--! file Main.lean
+import Adv.Again
+import Adv.Compiles
+def main (args : List String) : IO Unit := do
+  if args.isEmpty then IO.println (← Adv.which #["itself", "again"])
+  else IO.println s!"{args.head!} {args.length}"
+--! run lake script run which
+--! probe
+#eval Adv.again
+--! step an edit of the lowest module
+--! edit Adv/Which.lean: def Adv.which (args ==> def Adv.other := 1\ndef Adv.which (args

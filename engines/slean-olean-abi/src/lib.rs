@@ -15,7 +15,6 @@
 // `lean.h` names (LeanArray, ...) in patterns.
 #![allow(non_upper_case_globals, clippy::missing_safety_doc)]
 
-pub mod archive;
 pub mod externs;
 pub mod import;
 pub mod libs;
@@ -40,4 +39,4 @@ pub struct RegionView {
 pub const FLAGS: u8 = slean_olean::header::FLAG_GMP;
 
 /// Lean's short version string, written into headers (`get_short_version_string`).
-pub const LEAN_SHORT_VERSION: &str = "4.33.1";
+pub use slean_base::lean_release::VERSION as LEAN_SHORT_VERSION;

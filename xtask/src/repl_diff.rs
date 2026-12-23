@@ -21,7 +21,7 @@ pub const USAGE: &str = "\
             [--sessions DIR]
             [--out DIR] [--timeout SECS]
       spec 034 FR5: every input through the reference REPL (DIR, a leanprover-community/repl
-      checkout built by `lake build` with TC, default elan's v4.36.0, on PATH) and the
+      checkout built by `lake build` with TC, default stock Lean's, on PATH) and the
       candidate (default `<repo>/target/slean-toolchain/bin/lean repl`, its toolchain first on
       PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
       the generated inputs (each in a fresh directory), pickles written by each side and read by
@@ -62,9 +62,9 @@ pub fn generated_inputs() -> Vec<(String, String)> {
             "no-trailing-newline".into(),
             r##"{"cmd": "def x := 1"}"##.into(),
         ),
-        // spec 034 FR6: requests that the candidate checks in parallel (commands on an environment
-        // recorded before, tactics on a recorded proof state) between ones that depend on the
-        // request just before them or act on the world (`#eval`), all written at once.
+        // spec 034 FR16: commands on an environment recorded before and tactics on a recorded proof
+        // state, between ones that depend on the request just before them or act on the world
+        // (`#eval`), all written at once.
         (
             "pipelined-mixed".into(),
             q(&[
@@ -469,10 +469,7 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             .ok_or(format!("--repl DIR is required\n{USAGE}"))?,
     );
     let repl = std::fs::canonicalize(&repl).map_err(|e| format!("{}: {e}", repl.display()))?;
-    let reference_tc = match a.value("reference-toolchain") {
-        Some(t) => PathBuf::from(t),
-        None => crate::util::lean_sysroot()?,
-    };
+    let reference_tc = crate::util::stock_dir(a.value("reference-toolchain"))?;
     let reference_bin = repl.join(".lake/build/bin/repl");
     if !reference_bin.is_file() {
         return Err(format!(
@@ -768,7 +765,7 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
     let exit = run_one(side, &nd, cmd, &nr, &no, timeout_s, RUN_ENV)?;
     let slean = ["env.pickle", "ps.pickle"]
         .iter()
-        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| b.starts_with(b"SLEANDB1")));
+        .all(|f| std::fs::read(nd.join(f)).is_ok_and(|b| slean_pack::raw::is_pack(&b)));
     println!(
         "pickles: the candidate's env.pickle and ps.pickle: {}",
         if slean { ".slean" } else { "NOT .slean" }

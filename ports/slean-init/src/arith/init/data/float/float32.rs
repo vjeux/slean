@@ -16,12 +16,6 @@ pub fn inst_inhabited_float32() -> f32 {
     0.0
 }
 
-/// `Float32.abs` (`@[extern "fabsf"]`): the sign bit cleared.
-#[lean_obj::lean_export("Float32.abs", symbol = "fabsf", boxed)]
-pub fn abs(x: f32) -> f32 {
-    x.abs()
-}
-
 /// `Float32.repr n prec`: `toString n`, in parentheses at application precedence when `n < 0`.
 #[lean_obj::lean_export("Float32.repr", boxed)]
 pub fn repr(n: f32, prec: &Nat) -> Format {

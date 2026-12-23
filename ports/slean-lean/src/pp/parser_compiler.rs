@@ -849,26 +849,6 @@ fn run_meta_default<T>(
     r
 }
 
-/// `evalConstCheck α typeName constName` at `CoreM`: `ofExcept` of the environment's.
-fn eval_const_check_core(
-    m: &mut lean_types::monad::CoreM<'_>,
-    type_name: Name,
-    const_name: Name,
-) -> Result<Obj, Exception> {
-    use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::init::prelude::{Except, ExceptView};
-    let env = m.env().clone();
-    let opts = m.options().clone();
-    let r = crate::env::environment::eval_const_check(env, &opts, type_name, const_name);
-    match Except::<LString, Obj>::cast_ref(&r).view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => crate::core::rt::monad_env::throw_error(
-            m,
-            crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
-        ),
-    }
-}
-
 /// `registerParserCompiler ctx`'s `postAdd := fun catName constName builtin => withoutExporting do
 /// …` (src/Lean/ParserCompiler.lean:153): a `ParserDescr`/`TrailingParserDescr` constant's value
 /// evaluated and its embedded parsers compiled; any other parser compiled from its constant (forced
@@ -900,10 +880,11 @@ pub fn register_parser_compiler_lam_1(
             |n: &Name| matches!(ty.view(), ExprView::Const { decl_name, .. } if decl_name == n);
         if is_const_of(&descr) || is_const_of(&trailing) {
             // `evalConstCheck ParserDescr … <|> evalConstCheck TrailingParserDescr …`
-            let d = match eval_const_check_core(m, descr, const_name.clone()) {
+            use crate::core::rt::monad_env::eval_const_check;
+            let d = match eval_const_check(m, descr, &const_name) {
                 Ok(d) => d,
                 Err(e) if e.is_interrupt() || e.is_runtime() => return Err(e),
-                Err(_) => eval_const_check_core(m, trailing, const_name.clone())?,
+                Err(_) => eval_const_check(m, trailing, &const_name)?,
             };
             let d = lean_types::init::prelude::ParserDescr::from_obj(d);
             run_meta_default(m, |mm| compile_embedded_parsers(mm, &ctx, builtin, &d))?;

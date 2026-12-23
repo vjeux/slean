@@ -58,14 +58,12 @@ pub fn with_weak_namespace<T>(
 
 /// `modifyScope ({ · with currNamespace := ns })`.
 fn set_curr_namespace(m: &mut lean_types::monad::CommandM<'_>, ns: Name) {
-    use lean_types::ListApi as _;
     use lean_types::lean::elab::command::{StateApi as _, scope::ScopeApi as _};
     m.state().update(|s| {
-        let mut v: Vec<lean_types::lean::elab::command::scope::Scope> =
-            s.scopes().iter().cloned().collect();
-        let head = v.first().expect("the scope stack is never empty").clone();
-        v[0] = head.with_curr_namespace(ns);
-        s.with_scopes(lean_types::List::from_vec(v))
+        let scopes = crate::elab::command::map_head(s.scopes(), |scope| {
+            scope.clone().with_curr_namespace(ns)
+        });
+        s.with_scopes(scopes)
     });
 }
 

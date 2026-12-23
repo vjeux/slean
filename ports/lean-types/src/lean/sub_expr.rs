@@ -10,8 +10,16 @@ pub struct SubExpr {
     pos: lean_obj::Nat,
 }
 
+/// `Lean.SubExpr.Pos`, as derived instances read a field of that type (lean-derive's `cast`): a `Nat`,
+/// which JSON has as the path it stands for (`"/1/0"`), by instances of its own.
+pub type Pos = lean_obj::Lean<kinds::Pos>;
+
 #[lean_obj::lean_enum("Lean.SubExpr.GoalLocation")]
 #[derive(LeanToJson, LeanFromJson)]
+#[lean(ctor = "hyp", variant = Hyp, mk = <GoalLocation as GoalLocationApi>::hyp(a0), fields(a0: crate::lean::expr::FVarId = _))]
+#[lean(ctor = "hypType", variant = HypType, mk = <GoalLocation as GoalLocationApi>::hyp_type(a0, a1), fields(a0: crate::lean::expr::FVarId = _, a1: lean_obj::Nat as crate::lean::sub_expr::Pos = _))]
+#[lean(ctor = "hypValue", variant = HypValue, mk = <GoalLocation as GoalLocationApi>::hyp_value(a0, a1), fields(a0: crate::lean::expr::FVarId = _, a1: lean_obj::Nat as crate::lean::sub_expr::Pos = _))]
+#[lean(ctor = "target", variant = Target, mk = <GoalLocation as GoalLocationApi>::target(a0), fields(a0: lean_obj::Nat as crate::lean::sub_expr::Pos = _))]
 pub enum GoalLocation {
     Hyp(crate::lean::expr::FVarId),
     HypType(crate::lean::expr::FVarId, lean_obj::Nat),
@@ -31,4 +39,15 @@ pub mod kinds {
     pub struct SubExpr;
     pub struct GoalLocation;
     pub struct GoalsLocation;
+    pub struct Pos;
+}
+
+impl lean_obj::Kind for kinds::Pos {
+    type View<'a> = &'a lean_obj::Nat;
+    fn view(o: &lean_obj::Obj) -> &lean_obj::Nat {
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(o)
+    }
+    fn matches(_: &lean_obj::Obj) -> bool {
+        true
+    }
 }

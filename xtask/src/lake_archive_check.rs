@@ -9,7 +9,7 @@ use std::process::Command;
 pub const USAGE: &str = "  lake-archive-check [--toolchain DIR]
       spec 031 FR18: builds a workspace whose path dependency's library precompiles its modules
       (one importing another), imported by a root library that precompiles its modules too: with
-      stock Lake v4.36.0 from sources (the dependency's shared library and the root's `Root.A`
+      stock Lake from sources (the dependency's shared library and the root's `Root.A`
       library are plugins of the root module's lean run); then, with the dependency's build
       directory as an unpacked downloaded archive leaves it (its native binaries removed as slean
       removes them, the marker written), with slean's lake: no library of it is loaded, nor
@@ -66,7 +66,7 @@ fn build(lake: &Path, root: &Path, k: u32, stock: bool) -> Result<(String, Strin
     )?;
     let stock_lake;
     let exe = if stock {
-        stock_lake = crate::util::reference_sysroot()?.join("bin/lake");
+        stock_lake = crate::util::lean_sysroot()?.join("bin/lake");
         stock_lake.as_path()
     } else {
         lake

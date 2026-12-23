@@ -146,7 +146,7 @@ pub fn setup_file_print(msg: LString) -> u32 {
             let e = slean_init::system::init::system::io_error::to_string(Value::from_obj(e));
             let msg = setup_file_panic(
                 "_private.Lake.CLI.Serve.0.Lake.setupFile.print!",
-                126,
+                80,
                 &format!("Failed to print `setup-file` result: {}", e.as_str()),
             );
             use lean_types::BoxedApi as _;
@@ -173,7 +173,7 @@ pub fn setup_file_eprint(msg: LString) {
         );
         let msg = setup_file_panic(
             "_private.Lake.CLI.Serve.0.Lake.setupFile.eprint!",
-            130,
+            84,
             &text,
         );
         let default: lean_types::init::prelude::Inhabited<Obj> = Value::from_obj(Obj::boxed(0));

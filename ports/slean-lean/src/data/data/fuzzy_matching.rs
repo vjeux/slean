@@ -405,8 +405,11 @@ fn fuzzy_match_core_in(
     let wlen = word.len();
     let pattern_lower: Vec<char> = pattern.iter().map(|&c| to_lower(c)).collect();
     let word_lower: Vec<char> = word.iter().map(|&c| to_lower(c)).collect();
-    // `xs[i]!` on the role arrays (always in bounds: `stringInfo` has one role per character).
-    let role_at = |r: &[CharRole], i: usize| r.get(i).copied().unwrap_or(CharRole::Head);
+    // `xs[i]!` on the role arrays (`stringInfo` has one role per character).
+    let role_at = |r: &[CharRole], i: usize| {
+        let past = || crate::compiler_ir::array_get_bang_out_of_bounds(CharRole::Head);
+        r.get(i).copied().unwrap_or_else(past)
+    };
     let get_double_idx = |p: usize, w: usize| p * wlen * 2 + w * 2;
     let get_idx = |p: usize, w: usize| p * wlen + w;
     let match_result =
@@ -499,8 +502,10 @@ fn fuzzy_match_core_in(
             result[d + 1] = match_score;
         }
     }
-    let d = get_double_idx(plen - 1, wlen - 1);
-    score_to_int_q(select_best(result[d], result[d + 1]))
+    let d = get_double_idx(plen.saturating_sub(1), wlen.saturating_sub(1));
+    // (`result[i]!`: nothing in the table of an empty pattern or word)
+    let score = |i: usize| crate::data::panic::elem(result, i, || 0);
+    score_to_int_q(select_best(score(d), score(d + 1)))
 }
 
 /// `fuzzyMatchCore pattern word patternRoles wordRoles` (its C entry).

@@ -7,16 +7,8 @@ use slean_term::{NameId, TermsMut};
 use std::path::PathBuf;
 
 fn sysroot() -> PathBuf {
-    match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    }
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock
 }
 
 fn leanexport(args: &[&str]) -> Vec<u8> {

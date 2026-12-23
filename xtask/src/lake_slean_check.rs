@@ -2,34 +2,61 @@
 //! `.slean` module files included (spec 031 FR84, FR46; spec 017 FR45).
 
 use crate::util::{Args, repo_root};
+use slean_oracle::toolchain::users_command;
+use slean_pack::adapter::holds_code;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// `cargo xtask lake-slean-check [--slean BIN]`.
+mod after_an_edit;
+mod another_lean;
+mod another_slean;
+mod archives;
+mod c_by_symbol;
+mod cache_of_stock;
+mod directories;
+mod git_answers;
+mod gone_directory;
+mod left_tasks;
+#[cfg(unix)]
+mod long_names;
+mod names_of_lake;
+mod native_reads;
+mod one_ends;
+mod one_limit;
+mod own_libraries;
+mod own_process;
+#[cfg(target_os = "linux")]
+mod reads_of_the_world;
+mod which_lean;
+
+/// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let args = Args::parse(args, &["slean"])?;
+    let args = Args::parse(args, &["slean", "step"])?;
     run(&args)
 }
 
-pub const USAGE: &str = "  lake-slean-check [--slean BIN]
+pub const USAGE: &str = "  lake-slean-check [--slean BIN] [--step N]
       Checks slean's `lake` (ports/slean-lake, the one Lake: spec 031 FR84) against stock Lake
-      v4.36.0 (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
+      (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
       (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_PACK=0` and
       `--olean` writing `.olean` files; module archives), and, each with stock Lake's output,
       exit code and files: failing and warning builds, ANSI mode, log levels, a root without
       default targets, `-K`/`-R`, executables, static libraries, a dependency's release and build
       cache, Lake's artifact cache, the CLI's commands (test, lint, clean, the check commands,
       new, init, update, resolve-deps, translate-config, shake, query, self-check, lean,
-      query-kind, samply, cache, serve, help, pack, unpack, upload, script,
+      query-kind, cache, serve, help, pack, unpack, upload, script,
       version-tags, reservoir-config) and their errors, Reservoir requirements,
       `LAKE_PKG_URL_MAP`, `LAKE_OVERRIDE_LEAN`, `--old`, setup-file, imports several packages
       provide, the root's configuration options, workspace loading, missing module sources,
       built-in facets, postponed code generation, Lean's frontend initialized only when a
       lakefile.lean needs it (spec 031 FR85), and `lean --lake-worker`'s runs (FR66): the
-      initializers an earlier import skipped, and no earlier run's package state. BIN is a slean toolchain's lake (default
-      target/slean-toolchain/bin/lake).
+      initializers an earlier import skipped, and no earlier run's package state. A step that
+      can't go on is wrong, and the others run all the same; `--step N` runs one alone, by its number (or
+      by the first one's of those that go on from one another). BIN is a slean toolchain's lake
+      (default target/slean-toolchain/bin/lake).
 ";
 
+#[derive(Debug)]
 struct Outcome {
     code: i32,
     out: String,
@@ -44,12 +71,11 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     let cut = |s: &str| -> String {
         s.replace(&*d, "<ws>")
             .lines()
-            .filter(|l| !c_only_run(l))
             .map(|l| match l.rfind(" (") {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
                     l[..i].to_string()
                 }
-                _ => without_c_arg(l),
+                _ => object_built(l).unwrap_or_else(|| without_c_arg(l)),
             })
             .collect::<Vec<_>>()
             .join("\n")
@@ -57,29 +83,93 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     (o.code, cut(&o.out), cut(&o.err))
 }
 
-/// Whether `l` is the verbose log line of a module's `lean` run for its C alone (spec 017 FR63: in
-/// native mode a module's build writes no C, which its `:c` compiles on its own).
-fn c_only_run(l: &str) -> bool {
-    l.contains("trace: .> ") && l.contains("/lean ") && l.contains(" -c ") && !l.contains(" -o ")
+/// What Lake printed with a failed linker's own words as the symbols it couldn't find. Stock
+/// Lake links with its bundled `ld.lld` and slean with the host's compiler, so the two say the
+/// same failure differently, and which compiler the host has decides the wording again. The
+/// symbols are the part that has to agree: dropping the block whole hid a native build that
+/// was missing three symbols where stock was missing one, and the step passed on a machine
+/// whose compiler was `cc` and failed on one whose compiler wasn't.
+fn without_linker_words((code, out, err): (i32, String, String)) -> (i32, String, String) {
+    let mut out = out;
+    let mut from = 0;
+    while let Some(at) = out[from..].find("info: stderr:\n") {
+        let i = from + at;
+        let Some(n) = out[i..].find("\nerror: external command ") else {
+            break;
+        };
+        let block = &out[i..i + n];
+        let mut symbols: Vec<&str> = Vec::new();
+        for line in block.lines() {
+            // `ld.lld: error: undefined symbol: X`, and GNU ld's
+            // `... undefined reference to \`X'`
+            if let Some((_, s)) = line.split_once("undefined symbol: ") {
+                symbols.push(s.trim());
+            } else if let Some((_, s)) = line.split_once("undefined reference to `") {
+                symbols.push(s.split('\'').next().unwrap_or(s));
+            }
+        }
+        if symbols.is_empty() {
+            // Another linker failure: its own words stay, since nothing here knows it.
+            from = i + n;
+            continue;
+        }
+        symbols.sort_unstable();
+        symbols.dedup();
+        let said = format!("info: stderr:\nundefined: {}", symbols.join(" "));
+        from = i + said.len();
+        out.replace_range(i..i + n, &said);
+    }
+    (code, out, err)
 }
 
-/// A verbose log line `l` without its `lean` run's `-c FILE`, or its `leantar` run's `-i N FILE.c`
-/// (spec 017 FR63: a native module build has no C, nor does its archive).
+/// What Lake printed without its count of the jobs (`✖ [2/5] Running Lib.B`): how many were done and known
+/// of when it printed the line, which changes with what else the machine does.
+fn without_job_numbers((code, out, err): (i32, String, String)) -> (i32, String, String) {
+    let cut = |l: &str| match l.split_once(" [").zip(l.split_once("] ")) {
+        Some(((mark, _), (numbers, job)))
+            if mark.chars().count() == 1
+                && numbers
+                    .rsplit('[')
+                    .next()
+                    .is_some_and(|n| n.split('/').all(|k| k.parse::<u32>().is_ok())) =>
+        {
+            format!("{mark} {job}")
+        }
+        _ => l.to_string(),
+    };
+    let lines = |s: String| s.lines().map(cut).collect::<Vec<_>>().join("\n");
+    (code, lines(out), lines(err))
+}
+
+/// A verbose log line `l` of a module's object file built as one line: stock Lake's C compiler run
+/// (`.> cc -c -o M.c.o.export M.c ...`) and slean's compile of the module's IR (`M: compiled from
+/// its IR to M.c.o.export`, spec 017 FR64) both `trace: built <object>`.
+fn object_built(l: &str) -> Option<String> {
+    const IR: &str = ": compiled from its IR to ";
+    if l.starts_with("trace: ")
+        && let Some(i) = l.find(IR)
+    {
+        return Some(format!("trace: built {}", &l[i + IR.len()..]));
+    }
+    let after = &l[l.find("trace: .> ")?..];
+    let object = after[after.find(" -c -o ")? + " -c -o ".len()..]
+        .split(' ')
+        .next()?;
+    (object.ends_with(".c.o.export") || object.ends_with(".c.o.noexport"))
+        .then(|| format!("trace: built {object}"))
+}
+
+/// A verbose log line `l` without its `leantar` run's `-i N FILE.c` (spec 017 FR63: a native
+/// module build writes no `.c` file, and its archive has none).
 fn without_c_arg(l: &str) -> String {
-    let lean = l.contains("trace: .> ") && l.contains("/lean ");
-    let leantar = l.contains("trace: .> ") && l.contains("/leantar ");
-    if !(lean || leantar) {
+    if !(l.contains("trace: .> ") && l.contains("/leantar ")) {
         return l.to_string();
     }
     let words: Vec<&str> = l.split(' ').collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < words.len() {
-        if lean && words[i] == "-c" {
-            i += 2;
-            continue;
-        }
-        if leantar && words[i] == "-i" && words.get(i + 2).is_some_and(|f| f.ends_with(".c")) {
+        if words[i] == "-i" && words.get(i + 2).is_some_and(|f| f.ends_with(".c")) {
             i += 3;
             continue;
         }
@@ -93,7 +183,7 @@ fn without_c_arg(l: &str) -> String {
 /// own"): the reference toolchain's `lake` (`LEAN_SYSROOT`, else elan's copy), which slean-lake's
 /// port of Lake stood in for before its deletion. It runs with its own toolchain's `lean`.
 fn reference_lake() -> Result<PathBuf, String> {
-    let lake = crate::util::reference_sysroot()?
+    let lake = crate::util::lean_sysroot()?
         .join("bin")
         .join(if cfg!(windows) { "lake.exe" } else { "lake" });
     if lake.is_file() {
@@ -123,13 +213,9 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        // No CDN (spec 035 FR16: on by default): these checks build everything themselves; no
-        // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
-        // differ; and no sharing of modules across checkouts (spec 031 FR105), with which one
-        // step's workspace would restore what another's built (spec 040 FR54's parity defaults).
+        // No CDN (spec 035 FR16: on by default): these checks build everything themselves.
         .env("SLEAN_CDN", "0")
-        .env("SLEAN_PROOF_CACHE", "0")
-        .env("SLEAN_LAKE_SHARE", "0")
+        .env_remove("SLEAN_PROOF_CACHE")
         .env_remove("SLEAN_PACK")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
@@ -383,7 +469,7 @@ fn tree_files(dir: &Path, label: &str) -> Result<Vec<(String, Vec<u8>)>, String>
 
 /// The workspace: `foo`, requiring `bar` by path.
 fn fixture(root: &Path) -> Result<PathBuf, String> {
-    let toolchain = "leanprover/lean4:v4.34.1\n";
+    let toolchain = crate::util::TOOLCHAIN_FILE;
     let bar = root.join("bar");
     write(&bar.join("lean-toolchain"), toolchain)?;
     write(
@@ -435,8 +521,7 @@ fn files_with(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) {
 }
 
 /// Each module's trace under `dir` (a `.trace` file in a `lib/lean`, or a record a pack holds,
-/// spec 031 FR117), with its text, by path: not the native objects' (`build/slean/*.o.trace`,
-/// which the background `--aot-update` writes once the build has ended).
+/// spec 031 FR117), with its text, by path.
 fn trace_texts(dir: &Path) -> Result<std::collections::BTreeMap<PathBuf, String>, String> {
     let mut files = Vec::new();
     files_with(dir, "trace", &mut files);
@@ -504,6 +589,18 @@ fn without_job_number(l: &str) -> String {
     }
 }
 
+/// An outcome as [`without_durations`] gives it, its jobs' finishing order aside (their numbers
+/// and the order of their lines), as [`comparable`] compares builds.
+fn finishing_order_aside(o: &(i32, String, String)) -> (i32, Vec<String>) {
+    let mut lines: Vec<String> =
+        o.1.lines()
+            .chain(o.2.lines())
+            .map(without_job_number)
+            .collect();
+    lines.sort();
+    (o.0, lines)
+}
+
 /// [`comparable`]'s lines with each job's total blanked too (`[_/_]`): Lake's monitor prints a
 /// job that finishes early with the total registered so far (`✔ [0/3] Ran root:extraDep` in a
 /// build of 8 jobs), slean's native report knows it from the start; the last line still compares
@@ -530,50 +627,15 @@ fn count(o: &Outcome, word: &str) -> usize {
         .count()
 }
 
-pub fn run(args: &Args) -> Result<(), String> {
-    let lake = args
-        .value("slean")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
-    let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
-    let sysroot = lake
-        .parent()
-        .and_then(Path::parent)
-        .ok_or("--slean: a toolchain's bin/lake")?
-        .to_string_lossy()
-        .into_owned();
-    let scratch = repo_root().join("target/lake-slean-check");
-    let _ = std::fs::remove_dir_all(&scratch);
-    let native_ws = fixture(&scratch.join("native"))?;
-    let olean_ws = fixture(&scratch.join("olean"))?;
-    // Native mode is the default (spec 017 FR45, DEC-6); the `.olean` build asks for its files.
-    let native_env = [("LEAN_SYSROOT", sysroot.as_str())];
-    let olean_env = [("SLEAN_PACK", "0"), ("LEAN_SYSROOT", sysroot.as_str())];
-    // The manifests first, the dependency's too (a workspace missing one goes to Lake's own build,
-    // which writes `.olean` files).
-    let update = |ws: &Path| -> Result<(), String> {
-        for dir in [ws.parent().unwrap_or(ws).join("bar"), ws.to_path_buf()] {
-            let u = run_in(&dir, &lake, &["update"], &olean_env)?;
-            if u.code != 0 {
-                return Err(format!(
-                    "lake update in {}:\n{}{}",
-                    dir.display(),
-                    u.out,
-                    u.err
-                ));
-            }
-        }
-        Ok(())
-    };
-    update(&native_ws)?;
-    update(&olean_ws)?;
-    let mut failures = Vec::new();
-    let mut step = |k: usize, what: &str, ok: bool, detail: String| {
-        println!(" {k}. {what:<46} {}", if ok { "ok" } else { "WRONG" });
-        if !ok {
-            failures.push(format!("{what}:\n{detail}"));
-        }
-    };
+/// Step 1 of [`run`].
+fn step_1(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_ws = &check.native_ws;
+    let olean_ws = &check.olean_ws;
+    let native_env = check.native_env();
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 1. The first builds.
     let n1 = run_in(&native_ws, &lake, &["build"], &native_env)?;
     let o1 = run_in(&olean_ws, &lake, &["build"], &olean_env)?;
@@ -599,6 +661,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         sleans.len() == 5 && oleans.is_empty() && cs.is_empty(),
         format!(".slean: {sleans:?}\n.olean: {oleans:?}\n.c: {cs:?}"),
     );
+    Ok(())
+}
+
+/// Step 3 of [`run`].
+fn step_3(check: &Check) -> Result<(), String> {
+    let native_ws = &check.native_ws;
+    let olean_ws = &check.olean_ws;
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 3. The same traces as an `.olean` build's: Lake's.
     let (nt, ot) = (
         traces(&native_ws.join(".lake"))?,
@@ -610,6 +680,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         nt == ot && !nt.is_empty(),
         format!("native: {nt:#?}\n.olean: {ot:#?}"),
     );
+    Ok(())
+}
+
+/// Step 4 of [`run`].
+fn step_4(check: &Check) -> Result<(), String> {
+    let lake = &check.lake;
+    let native_ws = &check.native_ws;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 4. A no-op build replays everything.
     let n2 = run_in(&native_ws, &lake, &["build"], &native_env)?;
     step(
@@ -618,6 +697,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         n2.code == 0 && count(&n2, "Built") == 0,
         format!("{}{}", n2.out, n2.err),
     );
+    Ok(())
+}
+
+/// Step 5 of [`run`].
+fn step_5(check: &Check) -> Result<(), String> {
+    let lake = &check.lake;
+    let native_ws = &check.native_ws;
+    let olean_ws = &check.olean_ws;
+    let native_env = check.native_env();
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 5. A proof-only edit: the public part is unchanged.
     let edit = "module\n\npublic def hello := \"world\"\ntheorem t : 1 + 1 = 2 := by decide\nprivate def secret := 7\n";
     write(&native_ws.join("Foo/Basic.lean"), edit)?;
@@ -633,9 +723,19 @@ pub fn run(args: &Args) -> Result<(), String> {
             n3.out, n3.err, o3.out, o3.err
         ),
     );
+    Ok(())
+}
+
+/// Step 6 of [`run`].
+fn step_6(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let sysroot = &check.sysroot;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 6. SLEAN_PACK=0 overrides the native default.
     let compat_ws = fixture(&scratch.join("compat"))?;
-    update(&compat_ws)?;
+    check.update(&compat_ws)?;
     let c1 = run_in(
         &compat_ws,
         &lake,
@@ -647,7 +747,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     files_with(&compat_ws.join(".lake"), "olean", &mut co);
     // ... and so does `lake build --olean`.
     let flag_ws = fixture(&scratch.join("flag"))?;
-    update(&flag_ws)?;
+    check.update(&flag_ws)?;
     let f1 = run_in(&flag_ws, &lake, &["build", "--olean"], &native_env)?;
     let (mut fs, mut fo) = (Vec::new(), Vec::new());
     files_with(&flag_ws.join(".lake"), "slean", &mut fs);
@@ -666,6 +766,16 @@ pub fn run(args: &Args) -> Result<(), String> {
             c1.out, c1.err, f1.out, f1.err
         ),
     );
+    Ok(())
+}
+
+/// Steps 7, 8, 9 of [`run`].
+fn steps_from_7(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 7. Lake's own build (a workspace whose path dependency has no manifest goes to it), natively.
     let lake_ws = fixture(&scratch.join("lake-native"))?;
     let lake_olean_ws = fixture(&scratch.join("lake-olean"))?;
@@ -702,7 +812,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             l3.out, l3.err, l4.out, l4.err
         ),
     );
-    // 9. A module's artifact archive (`:ltar`) holds its `.slean`, and restores it.
+    // 9. A module's artifact archive (`:ltar`), and the module built again without its `.slean`.
     let l5 = run_in(&lake_ws, &lake, &["build", "+Foo.Basic:ltar"], &native_env)?;
     let ltar = lake_ws.join(".lake/build/ir/Foo/Basic.ltar");
     let own = lake_ws.join(".lake/build/lib/lean/Foo/Basic.slean");
@@ -712,7 +822,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let restored = l6.code == 0 && own.is_file();
     step(
         9,
-        "an archive (:ltar) holds and restores the .slean",
+        "an archive (:ltar), and its module built again without its .slean",
         packed && restored,
         format!(
             "pack (archive {}):\n{}{}\nrestore (.slean {}):\n{}{}",
@@ -724,6 +834,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             l6.err
         ),
     );
+    Ok(())
+}
+
+/// Step 10 of [`run`].
+fn step_10(check: &Check) -> Result<(), String> {
+    let lake = &check.lake;
+    let native_ws = &check.native_ws;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 10. A trace in Lake's old format (the dependency hash alone, a number) is accepted with
     // `--no-build`: the module's part hashes come from its `.slean` (Lake's tests/lake/tests/trace;
     // decoding them inside a build job had deadlocked).
@@ -753,6 +872,16 @@ pub fn run(args: &Args) -> Result<(), String> {
             t1.err
         ),
     );
+    Ok(())
+}
+
+/// Step 11 of [`run`].
+fn step_11(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 11. Postponed code generation (`compiler.postponeCompile`): a module's IR is `leanir`'s files
     // beside its `.slean`, from which an importer's `leanir` reads it (Lake's
     // tests/lake/tests/moduleCodegen).
@@ -779,8 +908,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let lib = pc_ws.join(".lake/build/lib/lean/Pc");
     let laid_out = lib.join("A.slean").is_file()
         && !lib.join("A.olean").exists()
-        && lib.join("A.ir.sig").is_file()
-        && lib.join("A.ir").is_file();
+        && ["A.ir.sig", "A.ir"].map(|f| holds_code(&lib.join(f))) == [true; 2];
     step(
         11,
         "postponed codegen: IR files beside the .slean",
@@ -790,6 +918,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             pu.out, pu.err, p1.out, p1.err
         ),
     );
+    Ok(())
+}
+
+/// Step 12 of [`run`].
+fn step_12(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 12. An importer is built again when its import's public part changes, and the executable
     // linked from it runs the new code (Lake's tests/lake/tests/rebuild, through Lake's own build:
     // the workspace has an executable). Right after a module's build its trace on disk is the
@@ -840,6 +977,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             r1.out, r1.err, r2.out, r2.err, r3.out, r3.err
         ),
     );
+    Ok(())
+}
+
+/// Step 13 of [`run`].
+fn step_13(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 13. A module whose name has a component Lean escapes (`Num.«3d»`, a leading digit) is held in
     // its own `.slean` under its name's components (`Num.3d`), as importers look it up
     // (formal-conjectures' `FormalConjecturesForMathlib.Geometry.«3d»`).
@@ -867,6 +1013,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             d1.out, d1.err, d2.out, d2.err
         ),
     );
+    Ok(())
+}
+
+/// Step 15 of [`run`].
+fn step_15(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 15. A rebuild that fails leaves no `.slean` of the module (Lake leaves no `.olean`: it clears
     // a module's outputs before its `lean` runs; slean-lake's own build once kept phase 1's,
     // tests/pkg/ver_clash). Native only: stock Lake writes no `.slean`.
@@ -903,6 +1058,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             ),
         );
     }
+    Ok(())
+}
+
+/// Steps 16, 18 of [`run`].
+fn steps_from_16(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 16. A build where a module fails: its report starts with `fetchImportInfo`'s module-system
     // warnings, and a module importing it is shown as run with its own (real-closed-field), as
     // Lake's own build reports them (the trace lines aside).
@@ -1018,6 +1182,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             got.1.join("\n")
         ),
     );
+    Ok(())
+}
+
+/// Step 19 of [`run`].
+fn step_19(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 19. Log levels natively (spec 031 FR11): `--wfail`, `--iofail`, `--fail-level` fail the jobs
     // whose logs reach the level (shown whole, with the failing verb, listed, exit 1; a replay
     // fails them again), `--log-level` and `-q` hide lower entries: each as Lake's own build
@@ -1097,6 +1270,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         lv_wrong.is_empty(),
         lv_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 20 of [`run`].
+fn step_20(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 20. A bare `lake build` where the root package has no default targets: Lake's warning (none
     // with `--allow-empty`), "Nothing to build." (none under `-q`), exit 1 when warnings fail
     // (`--wfail`), natively and as Lake's own build prints it.
@@ -1141,6 +1323,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         nt_wrong.is_empty(),
         nt_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 22 of [`run`].
+fn step_22(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 22. `-K` and `-R` (spec 031 FR11): a `lakefile.lean` reading `get_config?` is elaborated with
     // them, so its build passes what they select; a `lakefile.toml` reads neither.
     let kr = scratch.join("kopts");
@@ -1176,6 +1367,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             k1.code, k1.out, k1.err, k2.code, k2.out, k2.err
         ),
     );
+    Ok(())
+}
+
+/// Step 24 of [`run`].
+fn step_24(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 24. `lake exe` natively (spec 031 FR11): the executable built as Lake's own build builds it
     // (its monitor on standard error, no success summary), then run with the arguments after it
     // verbatim, under Lake's augmented environment, its exit code Lake's; the same cold, as a
@@ -1272,6 +1472,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         ex_wrong.is_empty(),
         ex_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 25 of [`run`].
+fn step_25(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 25. A library whose default facets are `static` builds natively as stock Lake's build does
     // (its object files and `lib<libName>.a`, the monitor the same, durations and finishing order
     // aside), and a native no-op then replays it all (spec 031 FR11).
@@ -1326,6 +1535,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             replay.err
         ),
     );
+    Ok(())
+}
+
+/// Step 33 of [`run`].
+fn step_33(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 33. A dependency's GitHub release (`preferReleaseBuild`, spec 031 FR18), fetched by the
     // native build (spec 031 FR11; step 35 compares its output with stock Lake's): the archive's
     // native binary removed, its other files kept, the build directory marked.
@@ -1403,6 +1621,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             fr_run.err
         ),
     );
+    Ok(())
+}
+
+/// Step 34 of [`run`].
+fn step_34(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 34. Lake's artifact cache, natively (spec 031 FR11, FR11): a dependency that writes it
     // (`enableArtifactCache`) has its modules' outputs saved by a native build (its mappings
     // under its scope, its artifacts), an edited module saved again; with its first version
@@ -1461,6 +1688,15 @@ pub fn run(args: &Args) -> Result<(), String> {
             "{first_log}(saved: {first_saved})\n{edited_log}(saved: {edited_saved})\n{restored_log}"
         ),
     );
+    Ok(())
+}
+
+/// Step 35 of [`run`].
+fn step_35(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 35. A dependency's build cache fetched natively (spec 031 FR11): a dependency without a
     // build directory that prefers its GitHub release has it fetched (`dep:optRelease`, then
     // unpacked, stripped and marked, FR18) or, at a revision no tag names, fails to (`extraDep`
@@ -1636,6 +1872,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         bc_wrong.is_empty(),
         bc_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 51 of [`run`].
+fn step_51(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 51. `lake test` and `lake lint` natively (spec 031 FR11): a library test driver built as
     // `lake build` builds it (on standard output, no summary), an executable test driver built and
     // run with its configured arguments and those after `--` (its exit code Lake's), an executable
@@ -1701,6 +1946,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         td_wrong.is_empty(),
         td_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 52 of [`run`].
+fn step_52(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 52. `lake clean` and the `check-*` commands natively (spec 031 FR11): each answers as Lake's
     // own does (output and exit code), natively; `lake clean dep` removes only the dependency's
     // build directory, `lake clean` every package's.
@@ -1763,6 +2017,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         cl_wrong.is_empty(),
         cl_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 38 of [`run`].
+fn step_38(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 38. `lake new` and `lake init` natively (spec 031 FR11): every template and configuration
     // language (the math ones `--offline`), names Lake escapes or camel-cases, `init` naming the
     // package after its directory, an initialized package, and Lake's argument errors, as Lake's
@@ -1866,6 +2129,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         init_wrong.is_empty(),
         init_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Steps 39, 40 of [`run`].
+fn steps_from_39(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 39. `lake update` natively (spec 031 FR11), against stock Lake's in
     // a copy of the same workspace, step by step: a `lakefile.toml` root requiring a Git package
     // (which requires another, inherited), a path package and a Git `lakefile.lean` package with a
@@ -1900,7 +2172,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             Err(format!("git {}: {s}", args.join(" ")))
         }
     };
-    let toolchain_line = "leanprover/lean4:v4.34.1\n";
+    let toolchain_line = crate::util::TOOLCHAIN_FILE;
     let repo = |name: &str, files: &[(&str, &str)]| -> Result<PathBuf, String> {
         let d = upd.join(name);
         for (f, text) in files {
@@ -2056,7 +2328,9 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lakefile.lean root, verbose",
         &["update", "-v"],
     )?;
-    self::write(&b.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
+    let next = slean_base::lean_release::MINOR + 1;
+    let newer = format!("leanprover/lean4:v4.{next}.0\n");
+    self::write(&b.join("lean-toolchain"), &newer)?;
     git_env(&b, &["commit", "-qam", "toolchain"])?;
     upd_check(&mut upd_wrong, (&wn, &wo), "newer toolchain", &["update"])?;
     step(
@@ -2065,6 +2339,81 @@ pub fn run(args: &Args) -> Result<(), String> {
         upd_wrong.is_empty(),
         upd_wrong.join("\n\n"),
     );
+    // 40. `lake resolve-deps` natively (spec 031 FR11: `loadWorkspace`), against Lake's own in a
+    // copy of the same workspace (step 39's packages, b's toolchain back): without a
+    // manifest (an update), from the manifest with the dependencies removed (cloned at their
+    // locked revisions), a no-op, an extra argument, requirements whose revision changed (the
+    // manifest's out-of-date warnings), `-U` (an update, deprecated) and a requirement missing
+    // from the manifest.
+    self::write(&b.join("lean-toolchain"), toolchain_line)?;
+    git_env(&b, &["commit", "-qam", "toolchain back"])?;
+    let (rn, ro) = (upd.join("r"), upd.join("r-own"));
+    let r_toml = |rev: &str, path: bool| {
+        format!(
+            "name = \"r\"\n\n[[require]]\nname = \"b\"\ngit = \"{upd_s}/b\"\nrev = \"{rev}\"\n\n[[require]]\nname = \"c\"\ngit = \"{upd_s}/c\"\nrev = \"{rev}\"\n{}\n[[lean_lib]]\nname = \"R\"\n",
+            if path {
+                "\n[[require]]\nname = \"p\"\npath = \"../p\"\n"
+            } else {
+                ""
+            }
+        )
+    };
+    for r in [&rn, &ro] {
+        self::write(&r.join("lakefile.toml"), &r_toml("main", false))?;
+        self::write(&r.join("lean-toolchain"), toolchain_line)?;
+    }
+    let mut rd_wrong = Vec::new();
+    upd_check(&mut rd_wrong, (&rn, &ro), "no manifest", &["resolve-deps"])?;
+    for r in [&rn, &ro] {
+        let _ = std::fs::remove_dir_all(r.join(".lake"));
+    }
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "from the manifest",
+        &["resolve-deps"],
+    )?;
+    upd_check(&mut rd_wrong, (&rn, &ro), "no-op", &["resolve-deps"])?;
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "extra argument",
+        &["resolve-deps", "x"],
+    )?;
+    for r in [&rn, &ro] {
+        self::write(&r.join("lakefile.toml"), &r_toml("v1", false))?;
+    }
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "revision changed",
+        &["resolve-deps"],
+    )?;
+    upd_check(&mut rd_wrong, (&rn, &ro), "-U", &["resolve-deps", "-U"])?;
+    for r in [&rn, &ro] {
+        self::write(&r.join("lakefile.toml"), &r_toml("main", true))?;
+    }
+    upd_check(
+        &mut rd_wrong,
+        (&rn, &ro),
+        "not in the manifest",
+        &["resolve-deps"],
+    )?;
+    step(
+        40,
+        "lake resolve-deps natively, as Lake's own (FR38)",
+        rd_wrong.is_empty(),
+        rd_wrong.join("\n\n"),
+    );
+    Ok(())
+}
+
+/// Step 53 of [`run`].
+fn step_53(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 53. `lake cache clean` and `lake cache services` natively (spec 031 FR11): the workspace's
     // cache directory removed (the environment's, `LAKE_CACHE_DIR`; with it empty, the root
     // package's `.lake/cache`), and no services listed without a system configuration; each
@@ -2126,9 +2475,20 @@ pub fn run(args: &Args) -> Result<(), String> {
         cc_wrong.is_empty(),
         cc_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 54 of [`run`].
+fn step_54(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 54. `lake cache stage`, `unstage` and `add` natively (spec 031 FR11): each case starts from
     // the same state (the cache Lake's own build filled, restored before each side) and ends, natively,
-    // with Lake's own output, exit code, cache directory and staging directories.
+    // with Lake's own output, exit code, cache directory and staging directories; slean's entries are
+    // of its own (spec 031 FR128): Lake's stay as they were, and each input has the outputs Lake's
+    // command gives it.
     let cs = scratch.join("cache-stage");
     let cs_w = cs.join("w");
     let cs_cache = cs.join("cache");
@@ -2263,9 +2623,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut sides = Vec::new();
         for native in [false, true] {
             prep()?;
+            let before = tree_files(&cs_cache, "cache")?;
             let env: &[(&str, &str)] = if native { &cs_native_env } else { &cs_own_env };
             let o = run_in(&cs_w, &lake, cmd, env)?;
             let mut files = tree_files(&cs_cache, "cache")?;
+            if native {
+                files = lakes_entries(&before, files).map_err(|p| format!("{case}: {p}"))?;
+            }
             for d in ["staging", "staging-fail", "staging-empty"] {
                 files.extend(tree_files(&cs_w.join(".lake").join(d), d)?);
             }
@@ -2299,6 +2663,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         cs_wrong.is_empty(),
         cs_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 55 of [`run`].
+fn step_55(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 55. `lake serve` natively (spec 031 FR11): `lean --server` run with the root package's
     // `moreGlobalServerArgs` and the arguments after `--` (an option Lean does not know makes the
     // server say so and exit, showing what it was given), and with none (the server sees its
@@ -2344,6 +2717,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         sv_wrong.is_empty(),
         sv_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 56 of [`run`].
+fn step_56(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 56. Lake's usage, version and help natively (spec 031 FR11): `lake`, `lake --version`, `lake
     // -h`, `lake help` and `lake help <cmd>` for every command Lake has help for (and one it has
     // not), `lake <cmd> --help` and `lake <cmd> -h` with leading options; each natively, with
@@ -2391,7 +2773,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         "env",
         "exe",
         "exec",
-        "samply",
         "lean",
         "translate-config",
     ] {
@@ -2420,6 +2801,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         hp_wrong.is_empty(),
         hp_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 57 of [`run`].
+fn step_57(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 57. `lake pack`, `lake unpack` and `lake upload` natively (spec 031 FR11): the build
     // directory archived (to the default `.lake/<buildArchive>`, and verbosely to a file named),
     // unpacked into an emptied build directory, a missing archive's failure (`tar`'s output and
@@ -2499,6 +2889,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         pk_wrong.is_empty(),
         pk_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 58 of [`run`].
+fn step_58(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 58. `lake script`, `lake scripts` and `lake run` natively for `lakefile.toml` packages
     // (spec 031 FR11): nothing listed or run, Lake's errors for a script named (unknown, of a
     // package of the workspace, too many `/`, no name to `doc`), the help subcommand and option;
@@ -2575,6 +2974,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         sc_wrong.is_empty(),
         sc_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 59 of [`run`].
+fn step_59(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 59. `lake version-tags` and `lake reservoir-config` natively for a `lakefile.toml` root
     // (spec 031 FR11): its version-like Git tags (`v` and a digit, in `git tag`'s order) and its
     // Reservoir configuration (every field configured, a license file and the README present,
@@ -2705,6 +3113,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         rv_wrong.is_empty(),
         rv_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 60 of [`run`].
+fn step_60(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 60. Lake's CLI errors natively (spec 031 FR11): unknown options and commands, missing and
     // unexpected arguments, unknown packages and drivers, for every command the native path runs;
     // each natively, with Lake's own output and exit code (nothing goes to Lake for them).
@@ -2844,72 +3261,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         er_wrong.is_empty(),
         er_wrong.join("\n\n"),
     );
-    // 40. `lake resolve-deps` natively (spec 031 FR11: `loadWorkspace`), against Lake's own in a
-    // copy of the same workspace (step 39's packages, b's toolchain back to v4.36): without a
-    // manifest (an update), from the manifest with the dependencies removed (cloned at their
-    // locked revisions), a no-op, an extra argument, requirements whose revision changed (the
-    // manifest's out-of-date warnings), `-U` (an update, deprecated) and a requirement missing
-    // from the manifest.
-    self::write(&b.join("lean-toolchain"), toolchain_line)?;
-    git_env(&b, &["commit", "-qam", "toolchain back"])?;
-    let (rn, ro) = (upd.join("r"), upd.join("r-own"));
-    let r_toml = |rev: &str, path: bool| {
-        format!(
-            "name = \"r\"\n\n[[require]]\nname = \"b\"\ngit = \"{upd_s}/b\"\nrev = \"{rev}\"\n\n[[require]]\nname = \"c\"\ngit = \"{upd_s}/c\"\nrev = \"{rev}\"\n{}\n[[lean_lib]]\nname = \"R\"\n",
-            if path {
-                "\n[[require]]\nname = \"p\"\npath = \"../p\"\n"
-            } else {
-                ""
-            }
-        )
-    };
-    for r in [&rn, &ro] {
-        self::write(&r.join("lakefile.toml"), &r_toml("main", false))?;
-        self::write(&r.join("lean-toolchain"), toolchain_line)?;
-    }
-    let mut rd_wrong = Vec::new();
-    upd_check(&mut rd_wrong, (&rn, &ro), "no manifest", &["resolve-deps"])?;
-    for r in [&rn, &ro] {
-        let _ = std::fs::remove_dir_all(r.join(".lake"));
-    }
-    upd_check(
-        &mut rd_wrong,
-        (&rn, &ro),
-        "from the manifest",
-        &["resolve-deps"],
-    )?;
-    upd_check(&mut rd_wrong, (&rn, &ro), "no-op", &["resolve-deps"])?;
-    upd_check(
-        &mut rd_wrong,
-        (&rn, &ro),
-        "extra argument",
-        &["resolve-deps", "x"],
-    )?;
-    for r in [&rn, &ro] {
-        self::write(&r.join("lakefile.toml"), &r_toml("v1", false))?;
-    }
-    upd_check(
-        &mut rd_wrong,
-        (&rn, &ro),
-        "revision changed",
-        &["resolve-deps"],
-    )?;
-    upd_check(&mut rd_wrong, (&rn, &ro), "-U", &["resolve-deps", "-U"])?;
-    for r in [&rn, &ro] {
-        self::write(&r.join("lakefile.toml"), &r_toml("main", true))?;
-    }
-    upd_check(
-        &mut rd_wrong,
-        (&rn, &ro),
-        "not in the manifest",
-        &["resolve-deps"],
-    )?;
-    step(
-        40,
-        "lake resolve-deps natively, as Lake's own (FR38)",
-        rd_wrong.is_empty(),
-        rd_wrong.join("\n\n"),
-    );
+    Ok(())
+}
+
+/// Step 41 of [`run`].
+fn step_41(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 41. `lake translate-config` natively (spec 031 FR11), against Lake's own in a copy of the
     // same workspace for each case: a `lakefile.lean` to TOML (the old configuration kept as
     // `.bak`), to an output file, a `lakefile.toml` (`-f`) to Lean (Lean's pretty printer), and
@@ -2965,6 +3325,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         tc_wrong.is_empty(),
         tc_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 42 of [`run`].
+fn step_42(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 42. `lake shake` natively (spec 031 FR11: in this process, inside Lean's `main`), against
     // Lake's own in a copy of Lake's own test workspace (tests/lake/tests/shake: a module with
     // unneeded and missing imports), each built first: the report for a module, `--only`,
@@ -3065,6 +3434,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         shk_wrong.is_empty(),
         shk_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 43 of [`run`].
+fn step_43(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 43. `lake query` natively (spec 031 FR11: in this process, inside Lean's `main`), against
     // Lake's own in copies of Lake's own test workspace (tests/lake/tests/query: a custom target,
     // module, package and library facets, an executable, dependencies), each with its library
@@ -3115,6 +3493,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         q_wrong.is_empty(),
         q_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 44 of [`run`].
+fn step_44(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 44. `lake self-check` natively (spec 031 FR11): the installations and the Lean commit check
     // as Lake's own prints them, with arguments (Lake's error) and options.
     let mut sc_wrong = Vec::new();
@@ -3144,10 +3531,19 @@ pub fn run(args: &Args) -> Result<(), String> {
         sc_wrong.is_empty(),
         sc_wrong.join("\n\n"),
     );
-    // 45. `lake lean`, `lake query-kind` and `lake samply` natively (spec 031 FR11: in this
-    // process, inside Lean's `main`), against Lake's own in copies of Lake's own test workspaces
-    // (tests/lake/tests/{lean,kinds,samply}): the same output, exit code and log (durations and
-    // temporary files' names cut).
+    Ok(())
+}
+
+/// Step 45 of [`run`].
+fn step_45(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 45. `lake lean` and `lake query-kind` natively (spec 031 FR11: in this process, inside Lean's
+    // `main`; v4.35 adds `lake comparator` and `lake check`, v4.36 `lake samply`), against Lake's own in
+    // copies of Lake's own test workspaces (tests/lake/tests/{lean,kinds}): the same output, exit
+    // code and log (durations and temporary files' names cut).
     let lb_tests = repo_root().join("target/lean4/tests/lake/tests");
     let lb = scratch.join("lean-bound");
     let _ = std::fs::remove_dir_all(&lb);
@@ -3192,7 +3588,6 @@ pub fn run(args: &Args) -> Result<(), String> {
                 &["query-kind", "a:b:c:d"],
             ],
         ),
-        ("samply", &[&["samply"], &["samply", "nosuch"]]),
     ];
     for (test, runs) in cases {
         let src = lb_tests.join(test);
@@ -3236,10 +3631,19 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     step(
         45,
-        "lake lean/query-kind/samply natively, as Lake's own (FR52)",
+        "lake lean/query-kind natively, as Lake's own (FR52)",
         lb_wrong.is_empty(),
         lb_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Steps 46, 47 of [`run`].
+fn steps_from_46(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 46. Reservoir requirements natively (spec 031 FR11), against Lake's own, with a mock
     // Reservoir on 127.0.0.1 (`RESERVOIR_API_URL`; each answer HTTP 200, as Lake reads only the
     // body), whose packages' Git sources are local repositories: a package, its versions, Reservoir's
@@ -3278,7 +3682,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // A package repository: a commit per tag, each tag's commit returned.
     let rsv_repo = |name: &str, tags: &[&str]| -> Result<(PathBuf, Vec<String>), String> {
         let d = rsv.join("repos").join(name);
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         rsv_git(&d, &["init", "-q"])?;
         let mut shas = Vec::new();
         for (i, t) in tags.iter().enumerate() {
@@ -3298,7 +3702,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         Ok((d, shas))
     };
     let (dep_repo, dep_shas) = rsv_repo("dep", &["v1", "v2"])?;
-    let (math_repo, _) = rsv_repo("mathlib", &["v4.36.0"])?;
+    let (math_repo, _) = rsv_repo("mathlib", &[slean_base::lean_release::TAG])?;
     let pkg_json = |name: &str, scope: &str, repo: &Path| -> String {
         format!(
             "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}",
@@ -3483,7 +3887,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
             if !cfg_file.is_empty() {
                 self::write(&d.join(cfg_file), cfg)?;
-                self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+                self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             }
             let mut env = vec![
                 native_env[0],
@@ -3589,7 +3993,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         for side in ["n", "o"] {
             let d = ovr.join(case).join(side);
             self::write(&d.join("lakefile.toml"), cfg)?;
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -3630,6 +4034,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         ovr_wrong.is_empty(),
         ovr_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 48 of [`run`].
+fn step_48(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 48. A `lakefile.lean` workspace no build has described, run by commands other than `build`
     // (spec 031 FR11: the loader describes any command line from its load options; FR54: scripts
     // through the loader): `lake env`, `lake exe`, `lake clean`, `lake script list`/`run`/`doc`
@@ -3646,7 +4059,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("Main.lean"),
             "def main : IO Unit := IO.println \"hi\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     }
     let (an, ao) = (anyc.join("n"), anyc.join("o"));
     for args in [
@@ -3675,6 +4088,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         any_wrong.is_empty(),
         any_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 61 of [`run`].
+fn step_61(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 61. Script test and lint drivers and builtin linting (spec 031 FR11): a `lakefile.lean`
     // package whose test and lint drivers are scripts (the description lists its scripts), run
     // with their configured arguments and those after `--`, and `lake lint --builtin-lint`; each
@@ -3721,6 +4143,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         sd_wrong.is_empty(),
         sd_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 62 of [`run`].
+fn step_62(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 62. `LAKE_PKG_URL_MAP` in `lake env` (spec 031 FR11): valid maps printed as Lake prints them
     // (`Name.toString` keys, in order, a later spelling of a name replacing an earlier one) and
     // invalid ones failing with Lake's error (Lean's JSON parser's, `NameMap`'s, `Name`'s,
@@ -3789,6 +4220,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         um_wrong.is_empty(),
         um_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 63 of [`run`].
+fn step_63(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 63. A cache service's artifacts downloaded when a module is restored (spec 031 FR11,
     // `resolveArtifact`): a package's outputs saved in a seed cache (`LAKE_ARTIFACT_CACHE`), served
     // by a mock S3 service, and its mappings alone recorded with the service and scope (as `lake
@@ -3971,6 +4411,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         dl_wrong.is_empty(),
         dl_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 64 of [`run`].
+fn step_64(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 64. `--old` natively (spec 031 FR11, `checkHashUpToDate'`): a module whose source changed but
     // whose artifacts are newer than it is up to date (its saved log replayed, its importers up to
     // date by hash), with and without `--no-build` and `-v`; a source newer than its artifacts is
@@ -4074,6 +4523,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         od_wrong.is_empty(),
         od_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 65 of [`run`].
+fn step_65(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 65. `LAKE_OVERRIDE_LEAN` and a bootstrap root (`computeLakeCache`: the system cache, no
     // `LEAN_GITHASH`) in `lake env` (spec 031 FR11, `findInstall?`): Lean's installation
     // is `findLeanInstall?`'s (`LEAN_SYSROOT`, else `LEAN`'s `lean --print-prefix`), Lake's stays
@@ -4215,6 +4672,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         ov_wrong.is_empty(),
         ov_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 66 of [`run`].
+fn step_66(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 66. Lake's configuration imports through slean's environment loader (spec 031 FR61, spec
     // 011): three runs each of `lake translate-config -f source.toml lean` (Lean's
     // tests/lake/tests/translateConfig: `importModulesUsingCache #[Lake]`, then Lean's pretty
@@ -4278,6 +4744,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         img_wrong.is_empty(),
         img_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 49 of [`run`].
+fn step_49(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 49. The root's configuration in `lake update`, `resolve-deps` and `translate-config`
     // natively (spec 031 FR11, FR11, FR11, FR11): both `lakefile.lean` and `lakefile.toml` (Lake's
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported
@@ -4344,7 +4819,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rc.join(case).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -4370,7 +4845,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     // A TOML syntax error: stock Lake v4.36.0's output, a trailing blank line included.
     let syn = rc.join("syntax-error");
-    self::write(&syn.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+    self::write(&syn.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(&syn.join("lakefile.toml"), "name = \"x\n")?;
     let r = run_in(&syn, &lake, &["update"], &[native_env[0]])?;
     let want = "error: lakefile.toml:1:9: error: unexpected '\n'; expected string\n\n";
@@ -4386,6 +4861,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         rc_wrong.is_empty(),
         rc_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 70 of [`run`].
+fn step_70(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let sysroot = &check.sysroot;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 70. `setup-file`'s answers before any load on a `lakefile.lean` workspace, natively (spec
     // 031 FR55): the configuration file itself (its setup: the module `lakefile`, Lake's shared
     // library its plugin), `LAKE_INVALID_CONFIG` (its log and Lake's message, exit 1), no
@@ -4403,7 +4888,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         self::write(&d.join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("B.lean"), "import A\ndef b := a\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     }
     self::write(&sfa.join("none").join("X.lean"), "def x := 1\n")?;
     let header = "{\"isModule\":false,\"imports\":[{\"module\":\"A\",\"importAll\":false,\"isExported\":true,\"isMeta\":false}]}";
@@ -4506,12 +4991,24 @@ pub fn run(args: &Args) -> Result<(), String> {
         sfa_wrong.is_empty(),
         sfa_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 71 of [`run`].
+fn step_71(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 71. An import several packages provide, natively (spec 031 FR11; Lean's tests/pkg/mod_clash,
     // whose two dependencies are both named `dep`): every provider is built, and the import goes
     // through when their disambiguation hashes agree (the same module; a module system one whose
     // exported part is the same); otherwise the importer's job (or `setup-file`'s, with the file
     // named as given or by its `relLeanFile`) fails with Lake's error listing each provider's hash.
-    // Each with stock Lake's output and exit code (spec 031 FR46).
+    // Each with stock Lake's output and exit code (spec 031 FR46), the hashes by their order: they are
+    // of the providers' `.olean` files, whose bytes can differ from stock Lean's (DIFFERENCES.md). So
+    // that no other difference hides there, each of those files is held to stock Lean's: the same
+    // module (spec 001 DEC-7, DEC-9).
     let mc = scratch.join("mod-clash");
     let _ = std::fs::remove_dir_all(&mc);
     let mut mc_wrong = Vec::new();
@@ -4521,7 +5018,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         for (dep, diff, similar) in [("depA", "foo", "A"), ("depB", "bar", "B")] {
             let p = d.join(dep);
             self::write(
@@ -4608,6 +5105,7 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .iter()
                 .fold(s, |s, p| s.replace(p, ".olean\""))
             };
+            let one = |s: String| provider_hashes_by_order(&one(s));
             (code, one(out), one(err))
         };
         let rn = parts(without_durations(&rn, &mn));
@@ -4616,12 +5114,29 @@ pub fn run(args: &Args) -> Result<(), String> {
             mc_wrong.push(format!("{label}: slean {rn:?}, stock Lake {ro:?}"));
         }
     }
+    for dep in ["depA", "depB"] {
+        for module in ["Same", "Similar", "Diff"] {
+            let dir = |ws: &Path| ws.join(dep).join(".lake/build/lib/lean");
+            if let Err(e) = same_module(&dir(&mn), &dir(&mo), module, &mc.join("parts").join(dep)) {
+                mc_wrong.push(format!("{dep}'s {module} is not stock Lean's: {e}"));
+            }
+        }
+    }
     step(
         71,
         "an import several packages provide, natively, as Lake's own (FR56)",
         mc_wrong.is_empty(),
         mc_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 72 of [`run`].
+fn step_72(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 72. Module archives natively (spec 031 FR11): `+M:ltar` and a bare module's `M:ltar` build
     // the module and pack its `.ltar` (with its hash file; verbosely, the `leantar` command its job
     // logs), a rebuild reuses it (verbosely: run), an up-to-date module whose artifacts are gone is
@@ -4639,7 +5154,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         self::write(&d.join("A").join("B.lean"), "def b := 2\n")?;
         self::write(&d.join("A.lean"), "import A.B\ndef a := b\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     }
     let listing = |d: &Path| -> String {
         let mut out = Vec::new();
@@ -4730,11 +5245,23 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         let rn = run_in(&ln, &lake, args, &[native_env[0]])?;
         let ro = run_in(&lo, &lake, args, &[native_env[0], REFERENCE])?;
-        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`.)
+        // (A module's `.slean`, spec 017 FR45, named as stock Lake names its `.olean`; and where `leantar` reads
+        // its parts, spec 031 FR132, as where stock Lean keeps them.)
+        let lib = format!("-C {}", ln.join(".lake/build/lib/lean").display());
+        let lent = format!("-C {}/A.ltar.", ln.join(".lake/build/ir").display());
+        let as_stock = |s: &str| {
+            let mut out = s.replace(".slean", ".olean");
+            while let Some(at) = out.find(&lent)
+                && let Some(end) = out[at + lent.len()..].find(' ')
+            {
+                out.replace_range(at..at + lent.len() + end, &lib);
+            }
+            out
+        };
         let rn = Outcome {
             code: rn.code,
-            out: rn.out.replace(".slean", ".olean"),
-            err: rn.err.replace(".slean", ".olean"),
+            out: as_stock(&rn.out),
+            err: as_stock(&rn.err),
         };
         let (rn, mut ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
         // Natively a module's artifacts all live in its `.slean` (its records and `.ilean`; no C:
@@ -4762,6 +5289,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         lt_wrong.is_empty(),
         lt_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 73 of [`run`].
+fn step_73(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 73. `lake build` and `lake setup-file` with the root's configuration options natively (spec
     // 031 FR58): `-f` naming a TOML file (with and without its extension) or a `lakefile.lean`, a
     // missing one, an unsupported extension, a missing `-d` directory, `-J` (which only `query`
@@ -4840,7 +5376,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rf.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             self::write(&d.join("A.lean"), "import Dep\ndef a := d\n")?;
             self::write(
                 &d.join("dep").join("lakefile.toml"),
@@ -4885,13 +5421,22 @@ pub fn run(args: &Args) -> Result<(), String> {
         rf_wrong.is_empty(),
         rf_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 74 of [`run`].
+fn step_74(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 74. Workspace loading as Lake's (spec 031 FR11, from a survey of Lean's Lake test suite):
     // manifests of versions 0.4 (refused: `resolve-deps` and `update foo` fail, a bare `update`
     // warns and rebuilds it), 0.5 (its packages directory renamed) and 0.6 (read as `ofV6`
     // converts them); a root whose name needs escaping (`«hello-world»` in the manifest); an
     // import no package provides in `setup-file` (ignored). Each with stock Lake's output, exit code
     // and manifest. And a library `needs` naming an executable the build also asks for, through
-    // Lake's loader: one `a:exe` job.
+    // Lake's loader: as many `a:exe` jobs as stock Lake's (two up to v4.35.0, one since).
     let wl = scratch.join("workspace-loading");
     let _ = std::fs::remove_dir_all(&wl);
     let mut wl_wrong = Vec::new();
@@ -4940,7 +5485,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = wl.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
             self::write(&d.join("A.lean"), "def a := 1\n")?;
             self::write(
                 &d.join("foo").join("lakefile.toml"),
@@ -4977,27 +5522,28 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     // Lean's tests/lake/tests/15435: `needs = ["a:exe"]` and the target `a`, through the loader.
     let nd = wl.join("needs-exe");
-    self::write(&nd.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+    self::write(&nd.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &nd.join("lakefile.lean"),
         "import Lake\nopen Lake DSL\npackage test\nlean_exe a where\n  root := `A\nlean_lib NeedsElided where\n  needs := #[`@/a:exe]\n",
     )?;
     self::write(&nd.join("A.lean"), "def main : IO Unit := pure ()\n")?;
     self::write(&nd.join("NeedsElided.lean"), "def x := 1\n")?;
-    let r = run_in(
-        &nd,
-        &lake,
-        &["-f", "lakefile.lean", "build", "a", "NeedsElided", "-v"],
-        &[native_env[0]],
-    )?;
-    let exe_jobs = r
-        .out
-        .lines()
-        .filter(|l| l.contains("] ") && (l.ends_with(" a:exe") || l.contains(" a:exe (")))
-        .count();
-    if r.code != 0 || exe_jobs != 1 {
+    let mut exe_jobs = Vec::new();
+    for env in [vec![native_env[0]], vec![native_env[0], REFERENCE]] {
+        let _ = std::fs::remove_dir_all(nd.join(".lake"));
+        let args = ["-f", "lakefile.lean", "build", "a", "NeedsElided", "-v"];
+        let r = run_in(&nd, &lake, &args, &env)?;
+        let of_exe =
+            |l: &&str| l.contains("] ") && (l.ends_with(" a:exe") || l.contains(" a:exe ("));
+        exe_jobs.push((r.out.lines().filter(of_exe).count(), r));
+    }
+    let [(ours, r), (stocks, _)] = &exe_jobs[..] else {
+        unreachable!("both sides")
+    };
+    if r.code != 0 || *ours == 0 || ours != stocks {
         wl_wrong.push(format!(
-            "needs an executable the build asks for: exit {}, {exe_jobs} a:exe jobs:\n{}{}",
+            "needs an executable the build asks for: exit {}, {ours} a:exe jobs, stock Lake {stocks}:\n{}{}",
             r.code, r.out, r.err
         ));
     }
@@ -5007,6 +5553,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         wl_wrong.is_empty(),
         wl_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 75 of [`run`].
+fn step_75(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 75. A module whose source is missing, natively (spec 031 FR11; Lean's
     // tests/lake/tests/badImport): its job fails with Lake's error reading it, each importer whose
     // import's transitive imports cannot be computed fails with `bad import`, an executable whose
@@ -5022,7 +5577,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\n\npackage test\n\nlean_lib Lib where\n  globs := #[`Lib.+]\n\nlean_exe X\nlean_exe X1\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&d.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         self::write(&d.join("Lib").join("B1.lean"), "import Lib.B\n")?;
         self::write(&d.join("X.lean"), "import Lib.Bogus\n")?;
@@ -5032,7 +5587,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n[[lean_lib]]\nname = \"Challenge\"\nglobs = [\"Challenge.+\"]\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&t.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&t.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         // (Lean's tests/lake/tests/challenge-numeric-namespace: a name that needs escaping.)
         self::write(
@@ -5074,6 +5629,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let rn = run_in(&dn, &lake, args, &env)?;
         let ro = run_in(&d_o, &lake, args, &[native_env[0], REFERENCE])?;
         let (rn, ro) = (without_durations(&rn, &dn), without_durations(&ro, &d_o));
+        let (rn, ro) = (without_job_numbers(rn), without_job_numbers(ro));
         if rn != ro {
             bi_wrong.push(format!(
                 "{label} (lake {}): slean {rn:?}, stock Lake {ro:?}",
@@ -5088,8 +5644,8 @@ pub fn run(args: &Args) -> Result<(), String> {
         let rn = run_in(&bi.join("n"), &lake, &args, &[native_env[0]])?;
         let ro = run_in(&bi.join("o"), &lake, &args, &[native_env[0], REFERENCE])?;
         let (rn, ro) = (
-            without_durations(&rn, &bi.join("n")),
-            without_durations(&ro, &bi.join("o")),
+            without_job_numbers(without_durations(&rn, &bi.join("n"))),
+            without_job_numbers(without_durations(&ro, &bi.join("o"))),
         );
         if rn != ro {
             bi_wrong.push(format!(
@@ -5103,6 +5659,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         bi_wrong.is_empty(),
         bi_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 76 of [`run`].
+fn step_76(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 76. Built-in facet targets natively (spec 031 FR11): a module's object file with exports
     // (`+M:o`, verbosely, `+M:c.o.export`) and without (`+M:o.noexport`, verbosely,
     // `+M:c.o.noexport`), a library's `static` facet, an executable's `exe`, a module given by its
@@ -5117,7 +5682,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Test\"\n[[lean_exe]]\nname = \"test\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&d.join("Test").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Test.lean"), "import Test.A\ndef t := a\n")?;
         self::write(
@@ -5182,6 +5747,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         ft_wrong.is_empty(),
         ft_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 77 of [`run`].
+fn step_77(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 77. `setup-file` verbosely, natively (spec 031 FR11): every job, and the setup job with its
     // `file identified as module` for a workspace module (none for a file outside it), building and
     // then replaying the imports, the option before or after the command. Each with stock Lake's output and exit code.
@@ -5194,7 +5768,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&d.join("Lib").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Lib.lean"), "import Lib.A\ndef b := a\n")?;
         self::write(&d.join("Ext.lean"), "import Lib\n")?;
@@ -5227,13 +5801,25 @@ pub fn run(args: &Args) -> Result<(), String> {
         sv_wrong.is_empty(),
         sv_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 78 of [`run`].
+fn step_78(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 78. Postponed code generation natively (spec 031 FR11; Lean's tests/lake/tests/moduleCodegen):
     // under `compiler.postponeCompile`, `lean` runs without `-c` and each module's `irArts` job runs
     // `leanir` on its `.irsetup.json`, replayed from its `.ir.trace` while up to date and rebuilt
     // when its `.ir` is gone; a module's `c` facet; an executable linking the IR's C; setup-file;
     // `--no-build`. With `.olean` files (`SLEAN_PACK=0`, as the oracle runs Lean's test): stock
     // Lake's output, exit code, `.ir.trace` and files; in native mode, the IR is `leanir`'s files
-    // beside the `.slean`. Each as stock Lake.
+    // beside the `.slean`, its output stock Lake's but for its jobs' finishing order. Each as stock
+    // Lake. `leanir`'s files are packs there, which give back the bytes that it writes with
+    // `SLEAN_PACK=0` (spec 017 FR46), also to who has the module's `.olean` files beside them. The code
+    // of a module that stock Lake built is Lean's files in native mode too: stock Lake takes them.
     let pp = scratch.join("postponed-native");
     let _ = std::fs::remove_dir_all(&pp);
     let mut pp_wrong = Vec::new();
@@ -5243,7 +5829,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n[[lean_lib]]\nname = \"A\"\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(
             &d.join("A").join("B.lean"),
             "module\npublic def b : Nat := 2\n",
@@ -5298,7 +5884,10 @@ pub fn run(args: &Args) -> Result<(), String> {
         }
         let rn = run_in(&ppn, &lake, args, &[native_env[0], ("SLEAN_PACK", "0")])?;
         let ro = run_in(&ppo, &lake, args, &[native_env[0], REFERENCE])?;
-        let (rn, ro) = (without_durations(&rn, &ppn), without_durations(&ro, &ppo));
+        // (v4.35.0's `leanir` doesn't know the package of the module it compiles, so a program doesn't link:
+        // each linker says so in its own words.)
+        let said = |o: &Outcome, d: &Path| without_linker_words(without_durations(o, d));
+        let (rn, ro) = (said(&rn, &ppn), said(&ro, &ppo));
         let trace = |d: &Path| {
             std::fs::read_to_string(d.join(".lake/build/lib/lean/A.ir.trace"))
                 .unwrap_or_default()
@@ -5310,12 +5899,22 @@ pub fn run(args: &Args) -> Result<(), String> {
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .unwrap_or_default();
+        // (slean's says which slean wrote it, spec 017 FR73. Up to v4.34 the code has no trace of its own.)
+        let made = slean_base::made::trace_start();
+        let own = trace(&ppn);
+        if !own.starts_with(&*made) && !trace(&ppo).is_empty() {
+            pp_wrong.push(format!(
+                "A.ir.trace doesn't start with slean's number {made}: {own}"
+            ));
+        }
         let (tn, to) = (
-            trace(&ppn),
+            own.replacen(&*made, "{", 1),
             as_slean_toolchain(&trace(&ppo), &stock_root, Path::new(native_env[0].1)),
         );
         let (fnat, fref) = (ir_files(&ppn), ir_files(&ppo));
-        if rn != ro || tn != to || fnat != fref {
+        // (slean's objects come from the modules' IR, spec 017 FR64, with `.olean` files too, so
+        // its jobs finish in another order, as in native mode below.)
+        if finishing_order_aside(&rn) != finishing_order_aside(&ro) || tn != to || fnat != fref {
             pp_wrong.push(format!(
                 "lake {}: slean {rn:?} {fnat:?}, stock Lake {ro:?} {fref:?}{}",
                 args.join(" "),
@@ -5335,9 +5934,10 @@ pub fn run(args: &Args) -> Result<(), String> {
                 out: rd.out.replace(".slean", ".olean"),
                 err: rd.err.replace(".slean", ".olean"),
             };
-            // (Both name their workspace `<ws>`.)
-            let rd = without_durations(&rd, &ppd);
-            if rd != ro {
+            // (Both name their workspace `<ws>`; the native build's objects come from the
+            // modules' IR, spec 017 FR64, so its jobs finish in another order.)
+            let rd = said(&rd, &ppd);
+            if finishing_order_aside(&rd) != finishing_order_aside(&ro) {
                 pp_wrong.push(format!(
                     "lake {} in native mode: {rd:?}, stock Lake {ro:?}",
                     args.join(" ")
@@ -5345,15 +5945,53 @@ pub fn run(args: &Args) -> Result<(), String> {
             }
         }
     }
-    let lib = ppd.join(".lake/build/lib/lean");
-    if !(lib.join("A.slean").is_file()
-        && !lib.join("A.olean").exists()
-        && lib.join("A.ir.sig").is_file()
-        && lib.join("A.ir").is_file())
+    let lib = |d: &Path| d.join(".lake/build/lib/lean");
+    let is_code = |f: &str| {
+        let (pack, file) = (lib(&ppd).join(f), lib(&ppn).join(f));
+        holds_code(&pack) && slean_pack::adapter::held_part_file(&pack) == std::fs::read(file).ok()
+    };
+    if !(lib(&ppd).join("A.slean").is_file()
+        && !lib(&ppd).join("A.olean").exists()
+        && ["A.ir.sig", "A.ir"].into_iter().all(is_code))
     {
         pp_wrong.push(format!(
-            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it: {:?}",
+            "native mode: no A.slean with leanir's A.ir.sig and A.ir beside it, packs of what is in those of \
+             SLEAN_PACK=0: {:?}",
             ir_files(&ppd)
+        ));
+    }
+    for f in ["A.olean", "A.olean.server", "A.olean.private"] {
+        let (from, to) = (lib(&ppn).join(f), lib(&ppd).join(f));
+        std::fs::copy(&from, to).map_err(|e| format!("{}: {e}", from.display()))?;
+    }
+    let checker = ["env", "leanchecker", "--fresh", "A"];
+    let checked = run_in(&ppd, &lake, &checker, &[native_env[0]])?;
+    if checked.code != 0 {
+        pp_wrong.push(format!(
+            "leanchecker, A.olean beside the packs: {checked:?}"
+        ));
+    }
+    // The code of a module that stock Lake built, made again. (Before v4.36.0 `leanir` is part of the module's own
+    // build, so all of the module is made again, as packs; and stock Lake can't link such a module's program.)
+    let alone = slean_base::lean_release::MINOR >= 36;
+    let code = lib(&ppo).join("A.ir");
+    std::fs::remove_file(&code).map_err(|e| format!("{}: {e}", code.display()))?;
+    let ours = run_in(&ppo, &lake, &["build", "A"], &[native_env[0]])?;
+    let packs = [lib(&ppo).join("A.slean").is_file(), holds_code(&code)];
+    let main = "module\nimport A\npublic def main : IO Unit := IO.println (toString (a + 1))\n";
+    self::write(&ppo.join("Main.lean"), main)?;
+    let (target, last) = if alone {
+        (["exe", "e"], "4\n")
+    } else {
+        (["build", "A"], "")
+    };
+    let theirs = run_in(&ppo, &lake, &target, &[native_env[0], REFERENCE])?;
+    let goes_on =
+        theirs.code == 0 && theirs.out.ends_with(last) && code.is_file() && !holds_code(&code);
+    if ours.code != 0 || packs != [!alone; 2] || !goes_on {
+        pp_wrong.push(format!(
+            "stock Lake after slean made the code of a module that it had built (packs: {packs:?}): {ours:?}\n\
+             {theirs:?}"
         ));
     }
     step(
@@ -5362,6 +6000,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         pp_wrong.is_empty(),
         pp_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 79 of [`run`].
+fn step_79(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 79. Lean's frontend initialized only when needed (spec 031 FR85 step 2.0): on a lakefile.toml
     // workspace, `lake --version`, `lake env`, `lake setup-file` and builds leave the frontend's
     // module initializers deferred (`SLEAN_LOG=lake-init`: `deferred <n>`, never `frontend
@@ -5378,14 +6025,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&t.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&t.join("A.lean"), "def a := 1\n")?;
         let l = li.join(side).join("lean");
         self::write(
             &l.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\npackage w\nlean_lib A\n",
         )?;
-        self::write(&l.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&l.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(&l.join("A.lean"), "def a := 1\n")?;
     }
     let li_cases: Vec<(&str, Vec<&str>, bool)> = vec![
@@ -5428,6 +6075,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         li_wrong.is_empty(),
         li_wrong.join("\n\n"),
     );
+    Ok(())
+}
+
+/// Step 80 of [`run`].
+fn step_80(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 80. A module imported for its runtime only skips its runtime declarations' initializers; a
     // later module of the same `lean --lake-worker` that imports it at compile time runs them
     // (spec 031 FR66): `B`'s `meta import` of the module registering `MyCls`'s deriving handler
@@ -5442,7 +6098,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\ndefaultTargets = [\"B\"]\n[[lean_lib]]\nname = \"Dep\"\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"B\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         self::write(
             &d.join("Dep/Cls.lean"),
             "module\n\npublic section\n\nclass MyCls (α : Type) where\n  tag : Nat\n\nend\n",
@@ -5480,6 +6136,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         rn.0 == 0 && rn.1.contains("B.lean:11:0: 42") && rn == ro,
         format!("slean's lake: {rn:?}\nstock Lake: {ro:?}"),
     );
+    Ok(())
+}
+
+/// Step 81 of [`run`].
+fn step_81(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 81. A worker's later module is written as a `lean` of its own writes it (spec 031 FR66,
     // spec 011 FR32): `M1` imports `ExtB`, whose `initialize` registers a persistent extension, so
     // the worker registers that one first; `M2` imports `ExtA` (registering another) and then `M1`,
@@ -5497,7 +6162,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             "name = \"w\"\ndefaultTargets = [\"M2\"]\n[[lean_lib]]\nname = \"ExtA\"\n[[lean_lib]]\nname = \"ExtB\"\n\
              [[lean_lib]]\nname = \"M1\"\n[[lean_lib]]\nname = \"M2\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
         for x in ["A", "B"] {
             self::write(
                 &d.join(format!("Ext{x}.lean")),
@@ -5540,6 +6205,16 @@ pub fn run(args: &Args) -> Result<(), String> {
             mf.as_ref().map_or(0, Vec::len)
         ),
     );
+    Ok(())
+}
+
+/// Step 82 of [`run`].
+fn step_82(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let sysroot = &check.sysroot;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 82. A worker's later run sees a package's process-wide state as a fresh `lean` does (spec
     // 031 FR66): `Use` imports only `Base`, whose `initialize` makes `ref`; after the same
     // `lean --lake-worker` ran `M`, which imports `Decl` (its `initialize` pushes to `ref`), `Use`
@@ -5553,7 +6228,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         "name = \"w\"\n[[lean_lib]]\nname = \"Base\"\n[[lean_lib]]\nname = \"Decl\"\n\
          [[lean_lib]]\nname = \"M\"\n[[lean_lib]]\nname = \"Use\"\n",
     )?;
-    self::write(&ws.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+    self::write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &ws.join("Base.lean"),
         "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n",
@@ -5585,23 +6260,22 @@ pub fn run(args: &Args) -> Result<(), String> {
         setups.push(setup);
     }
     let lean = Path::new(&sysroot).join("bin").join("lean");
-    let argv = |m: &str| -> Vec<String> {
-        vec![
-            "--setup".into(),
-            format!("{m}.setup.json"),
-            format!("{m}.lean"),
-        ]
-    };
     if ws_wrong.is_empty() {
         // The control: `Use` in a `lean` of its own.
         let mut own = vec!["env".to_string(), lean.to_string_lossy().into_owned()];
-        own.extend(argv("Use"));
+        own.extend(setup_args("Use"));
         let own: Vec<&str> = own.iter().map(String::as_str).collect();
         let alone = run_in(&ws, &lake, &own, &native_env)?;
         if alone.code != 0 {
             ws_wrong.push(format!("Use in its own lean: {}{}", alone.out, alone.err));
         }
-        match lake_worker_session(&lake, &lean, &ws, &native_env, &[argv("M"), argv("Use")]) {
+        match lake_worker_session(
+            &lake,
+            &lean,
+            &ws,
+            &native_env,
+            &[setup_args("M"), setup_args("Use")],
+        ) {
             Ok(answers) => {
                 if answers.len() != 2 {
                     ws_wrong.push(format!("{} answers to 2 requests", answers.len()));
@@ -5631,6 +6305,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         ws_wrong.is_empty(),
         ws_wrong.join("\n"),
     );
+    Ok(())
+}
+
+/// Step 83 of [`run`].
+fn step_83(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let lean = &check.lake.with_file_name("lean");
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 83. A worker's later run sees none of what an earlier run's elaboration changed (spec 031
     // FR66): `Def`'s `#eval` sets the IO.Ref that `Counter`'s `initialize` makes to 1; `Use`,
     // which imports `Def` (so the covering rule lets it run after `Def` in the same worker), still
@@ -5644,7 +6328,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         "name = \"w\"\n[[lean_lib]]\nname = \"Counter\"\n[[lean_lib]]\nname = \"Def\"\n\
          [[lean_lib]]\nname = \"Use\"\n",
     )?;
-    self::write(&es.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+    self::write(&es.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &es.join("Counter.lean"),
         "initialize counter : IO.Ref Nat ← IO.mkRef 0\n",
@@ -5674,13 +6358,19 @@ pub fn run(args: &Args) -> Result<(), String> {
     if es_wrong.is_empty() {
         // The control: `Use` in a `lean` of its own.
         let mut own = vec!["env".to_string(), lean.to_string_lossy().into_owned()];
-        own.extend(argv("Use"));
+        own.extend(setup_args("Use"));
         let own: Vec<&str> = own.iter().map(String::as_str).collect();
         let alone = run_in(&es, &lake, &own, &native_env)?;
         if alone.code != 0 {
             es_wrong.push(format!("Use in its own lean: {}{}", alone.out, alone.err));
         }
-        match lake_worker_session(&lake, &lean, &es, &native_env, &[argv("Def"), argv("Use")]) {
+        match lake_worker_session(
+            &lake,
+            &lean,
+            &es,
+            &native_env,
+            &[setup_args("Def"), setup_args("Use")],
+        ) {
             Ok(answers) => {
                 if answers.len() != 2 {
                     es_wrong.push(format!("{} answers to 2 requests", answers.len()));
@@ -5714,174 +6404,121 @@ pub fn run(args: &Args) -> Result<(), String> {
         es_wrong.is_empty(),
         es_wrong.join("\n"),
     );
-    // 84. A file's `lean` runs as a session of the per-user session server of its environment and
-    // directory (spec 044 FR23), which outlives the run: `lake env lean B.lean` prints what it
-    // prints by itself (`SLEAN_INTERNAL_NO_SESSION_SERVER`), through the server's socket, the server
-    // answers afterwards, and once the leaf changed and was built again, the next served run sees
-    // it (a server's later sessions read the new module). The server's runtime directory is the
-    // check's own, short (a socket's path holds at most 107 bytes).
-    let ss = scratch.join("session-server");
-    let _ = std::fs::remove_dir_all(&ss);
-    let runtime = std::env::temp_dir().join(format!("slean-lsc-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&runtime);
-    let _ = std::fs::create_dir_all(&runtime);
-    let mut ss_wrong = Vec::new();
+    Ok(())
+}
+
+/// Step 84 of [`run`].
+fn step_84(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let sysroot = &check.sysroot;
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 84. A `lean` run is its own process (spec 044 FR23): after an edit it reads the module as it is
+    // built now. A package of more than 64 modules keeps them in one package pack; an edited one's
+    // own pack overrides it there, the package pack unchanged. A `lean` that shared a process with
+    // earlier runs kept their import while every file it had read was unchanged: it read the old
+    // module, accepted a theorem that had become false, and `lean -o` wrote a module from which
+    // `False` follows with no axiom.
+    let own = scratch.join("own-process");
+    let _ = std::fs::remove_dir_all(&own);
+    let mut own_wrong = Vec::new();
     self::write(
-        &ss.join("lakefile.toml"),
-        "name = \"w\"\ndefaultTargets = [\"A\"]\n[[lean_lib]]\nname = \"A\"\n",
+        &own.join("lakefile.toml"),
+        "name = \"bg\"\ndefaultTargets = [\"Bg\"]\n[[lean_lib]]\nname = \"Bg\"\nglobs = [\"Bg.+\"]\n",
     )?;
-    self::write(&ss.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
-    self::write(&ss.join("A.lean"), "def a : Nat := 1\n")?;
-    self::write(&ss.join("B.lean"), "import A\n\n#eval a + 1\n")?;
-    let runtime_s = runtime.to_string_lossy().into_owned();
-    let on = [
-        ("XDG_RUNTIME_DIR", runtime_s.as_str()),
-        olean_env[0],
-        olean_env[1],
+    self::write(&own.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+    for k in 1..=70 {
+        self::write(
+            &own.join(format!("Bg/M{k}.lean")),
+            &format!("def Bg.m{k} : Nat := {k}\n"),
+        )?;
+    }
+    let limit = |n: u32| {
+        format!("def Bg.limit : Nat := {n}\n\ntheorem Bg.limit_eq : Bg.limit = {n} := rfl\n")
+    };
+    self::write(&own.join("Bg/Step.lean"), &limit(3))?;
+    self::write(
+        &own.join("C.lean"),
+        "import Bg.Step\n\n#eval Bg.limit\n\ntheorem now : Bg.limit = 3 := Bg.limit_eq\n",
+    )?;
+    let cache = own.join("cache");
+    let cache_s = cache.to_string_lossy();
+    let env = [
+        ("LEAN_SYSROOT", sysroot.as_str()),
+        ("XDG_CACHE_HOME", cache_s.as_ref()),
     ];
-    let off = [
-        ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1"),
-        olean_env[0],
-        olean_env[1],
-    ];
-    let built = run_in(&ss, &lake, &["build"], &olean_env)?;
+    let c = |args: &[&str]| run_in(&own, &lake, &[&["env", "lean"], args].concat(), &env);
+    let built = run_in(&own, &lake, &["build"], &env)?;
     if built.code != 0 {
-        ss_wrong.push(format!(
+        own_wrong.push(format!(
             "lake build: exit {}\n{}{}",
             built.code, built.out, built.err
         ));
     } else {
-        // the environment's first run runs by itself (its server starting beside it), the second
-        // is served
-        let first = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
-        let served = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
-        let alone = run_in(&ss, &lake, &["env", "lean", "B.lean"], &off)?;
-        if first.code != 0
-            || served.code != 0
-            || alone.code != 0
-            || first.out != alone.out
-            || served.out != alone.out
-            || !served.out.contains('2')
-        {
-            ss_wrong.push(format!(
-                "first: exit {}\n{}{}\nserved: exit {}\n{}{}\nby itself: exit {}\n{}{}",
-                first.code,
-                first.out,
-                first.err,
-                served.code,
-                served.out,
-                served.err,
-                alone.code,
-                alone.out,
-                alone.err
-            ));
-        }
-        // The server the run started is still there for the next run (a platform without Unix
-        // sockets has no session server).
-        #[cfg(unix)]
-        let serving = std::fs::read_dir(runtime.join("slean"))
-            .map(|d| {
-                d.filter_map(Result::ok)
-                    .map(|e| e.path())
-                    .filter(|p| p.extension().is_some_and(|x| x == "sock"))
-                    .any(|p| std::os::unix::net::UnixStream::connect(p).is_ok())
-            })
-            .unwrap_or(false);
-        #[cfg(not(unix))]
-        let serving = true;
-        if !serving {
-            ss_wrong
-                .push("no session server answers on the runtime directory's socket".to_string());
-        }
-        // The leaf changed and built again: the next served run reads the new module.
-        self::write(&ss.join("A.lean"), "def a : Nat := 2\n")?;
-        let rebuilt = run_in(&ss, &lake, &["build"], &olean_env)?;
-        let again = run_in(&ss, &lake, &["env", "lean", "B.lean"], &on)?;
-        if rebuilt.code != 0 || again.code != 0 || !again.out.contains('3') {
-            ss_wrong.push(format!(
-                "the served run after A changed: exit {}\n{}{}",
-                again.code, again.out, again.err
-            ));
-        }
-    }
-    // Its socket gone, the server is left to end when idle.
-    let _ = std::fs::remove_dir_all(&runtime);
-    step(
-        84,
-        "a file's run is a session of the session server (spec 044 FR23)",
-        ss_wrong.is_empty(),
-        ss_wrong.join("\n"),
-    );
-    // 85. With no artifact cache setting, a module whose build observed nothing of the workspace
-    // is saved in Lake's artifact cache, and another checkout of the package restores it rather
-    // than build it (spec 031 FR105). `A` (plain) and `D` (whose elaboration reads the
-    // workspace's `data.txt`) are restored in a second checkout. `C`, whose elaboration asks for
-    // the current directory, is built again. In a third checkout whose `data.txt` differs, `D` is
-    // built again.
-    let share = scratch.join("share");
-    let _ = std::fs::remove_dir_all(&share);
-    let share_cache = share.join("lake-cache").to_string_lossy().into_owned();
-    let mut share_wrong = Vec::new();
-    for side in ["one", "two", "three"] {
-        let d = share.join(side);
-        self::write(
-            &d.join("lakefile.toml"),
-            "name = \"w\"\ndefaultTargets = [\"A\", \"C\", \"D\"]\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"C\"\n[[lean_lib]]\nname = \"D\"\n",
-        )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-        self::write(&d.join("A.lean"), "def a : Nat := 1\n")?;
-        self::write(
-            &d.join("C.lean"),
-            "import Lean\nopen Lean Elab Term in\nelab \"cwd%\" : term => do\n  let _ ← IO.currentDir\n  return mkNatLit 0\n\ndef c : Nat := cwd%\n",
-        )?;
-        self::write(
-            &d.join("D.lean"),
-            "import Lean\nopen Lean Elab Term in\nelab \"data%\" : term => do\n  let s ← IO.FS.readFile \"data.txt\"\n  return mkNatLit s.length\n\ndef d : Nat := data%\n",
-        )?;
-        self::write(
-            &d.join("data.txt"),
-            if side == "three" {
-                "changed\n"
-            } else {
-                "same\n"
-            },
-        )?;
-    }
-    let share_env = [
-        ("LAKE_CACHE_DIR", share_cache.as_str()),
-        ("SLEAN_LAKE_SHARE", "1"),
-        olean_env[1],
-    ];
-    let built = |out: &str, m: &str| {
-        out.lines()
-            .any(|l| l.contains(&format!("Built {m} (")) || l.ends_with(&format!("Built {m}")))
-    };
-    for (side, expect) in [
-        ("one", [true, true, true]),
-        ("two", [false, true, false]),
-        ("three", [false, true, true]),
-    ] {
-        let r = run_in(&share.join(side), &lake, &["build"], &share_env)?;
-        if r.code != 0 {
-            share_wrong.push(format!("{side}: exit {}\n{}{}", r.code, r.out, r.err));
-            break;
-        }
-        let out = format!("{}{}", r.out, r.err);
-        for (m, e) in ["A", "C", "D"].into_iter().zip(expect) {
-            if built(&out, m) != e {
-                share_wrong.push(format!(
-                    "{side}: {m} {}\n{out}",
-                    if e { "was not built" } else { "was built" }
+        for run in 1..=3 {
+            let o = c(&["C.lean"])?;
+            if o.code != 0 || !o.out.contains("3") {
+                own_wrong.push(format!(
+                    "run {run} before the edit: exit {}\n{}{}",
+                    o.code, o.out, o.err
                 ));
             }
         }
+        self::write(&own.join("Bg/Step.lean"), &limit(4))?;
+        let rebuilt = run_in(&own, &lake, &["build"], &env)?;
+        let after = c(&["C.lean"])?;
+        if rebuilt.code != 0
+            || after.code == 0
+            || !after.out.contains("4\n")
+            || !after.out.to_lowercase().contains("type mismatch")
+        {
+            own_wrong.push(format!(
+                "after `Bg.limit` became 4 (its build: exit {}), `C.lean` must print 4 and refuse \
+                 `now`: exit {}\n{}{}",
+                rebuilt.code, after.code, after.out, after.err
+            ));
+        }
+        let out = c(&["-o", "C.olean", "C.lean"])?;
+        if out.code == 0 || own.join("C.olean").exists() {
+            own_wrong.push(format!(
+                "`lean -o C.olean C.lean` after the edit must fail and write nothing: exit {}\n{}{}",
+                out.code, out.out, out.err
+            ));
+        }
     }
     step(
-        85,
-        "a module that observed no path is shared across checkouts (FR105)",
-        share_wrong.is_empty(),
-        share_wrong.join("\n"),
+        84,
+        "a `lean` run reads what is built now, in a process of its own (spec 044 FR23)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
     );
+    Ok(())
+}
+
+/// Step 85 of [`run`].
+fn step_85(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 85. With no artifact cache setting, a package's checkouts share nothing (spec 031 FR105): see
+    // [`checkouts_share_nothing`].
+    let shared = checkouts_share_nothing(&scratch.join("share"), &lake, native_env[0])?;
+    step(
+        85,
+        "with no cache setting, a package's checkouts share nothing (FR105)",
+        shared.is_empty(),
+        shared.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 86 of [`run`].
+fn step_86(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 86. A module restored from the artifact cache comes with its artifacts' hash files (spec
     // 031 FR60), as Lean's tests/lake/tests/inputFile run twice with one cache needs: the
     // executable of a module that includes a traced input file prints the file's content, after
@@ -5895,14 +6532,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         &w.join("lakefile.toml"),
         "name = \"w\"\ndefaultTargets = [\"t\"]\n[[input_file]]\nname = \"inp\"\npath = \"inp.txt\"\ntext = true\n[[lean_exe]]\nname = \"t\"\nneeds = [\"inp\"]\n",
     )?;
-    self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &w.join("t.lean"),
         "def inp := include_str \"inp.txt\"\n\ndef main : IO Unit := IO.print inp\n",
     )?;
     let inputs_env = [
         ("LAKE_CACHE_DIR", inputs_cache.as_str()),
-        ("SLEAN_LAKE_SHARE", "1"),
+        ("LAKE_ARTIFACT_CACHE", "true"),
         olean_env[1],
     ];
     let mut inputs_wrong = Vec::new();
@@ -5926,6 +6563,15 @@ pub fn run(args: &Args) -> Result<(), String> {
         inputs_wrong.is_empty(),
         inputs_wrong.join("\n"),
     );
+    Ok(())
+}
+
+/// Step 87 of [`run`].
+fn step_87(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 87. A module's messages, as a session of a lake worker (spec 044 FR7), are the build's: a
     // kernel error and an elaboration error, each command's output isolated
     // (`withIsolatedStreams`) and the thread's stream set back after it. Red first: "Lean exited
@@ -5937,7 +6583,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         &msgs.join("lakefile.toml"),
         "name = \"m\"\ndefaultTargets = [\"E\"]\n[[lean_lib]]\nname = \"E\"\n",
     )?;
-    self::write(&msgs.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&msgs.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &msgs.join("E.lean"),
         "#eval 20 + 22\ntheorem x : 1 = 2 := rfl\n#check Nat\n",
@@ -5964,6 +6610,16 @@ pub fn run(args: &Args) -> Result<(), String> {
         msgs_wrong.is_empty(),
         msgs_wrong.join("\n"),
     );
+    Ok(())
+}
+
+/// Step 88 of [`run`].
+fn step_88(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let olean_env = check.olean_env();
+    let lean = &check.lake.with_file_name("lean");
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 88. A module whose elaboration exits (`IO.Process.exit 3` in an `#eval`) ends its session
     // only, as it ends a `lean` of its own (spec 044 FR10): its run's exit code is 3, what it printed
     // before the exit is its output and nothing after it, and the worker runs the next module.
@@ -5972,7 +6628,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     let ex = scratch.join("session-exit");
     let _ = std::fs::remove_dir_all(&ex);
     self::write(&ex.join("lakefile.toml"), "name = \"x\"\n")?;
-    self::write(&ex.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&ex.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
     self::write(
         &ex.join("Exit.lean"),
         "#eval IO.println \"before\"\n#eval (IO.Process.exit 3 : IO Unit)\n#eval IO.println \"after\"\n",
@@ -6018,84 +6674,4096 @@ pub fn run(args: &Args) -> Result<(), String> {
         exit_wrong.is_empty(),
         exit_wrong.join("\n"),
     );
-    // 89. A package configuration elaborated in one workspace is taken by a fresh one with the
-    // same trace (spec 031 FR120): the second workspace's `lakefile.olean` holds the bytes the
-    // cache keeps, in a file of its own written by that run (not a link keeping the cache's
-    // modification time), and both print what Lake's own configuration prints, the elaboration's
-    // warning (its file the workspace's own) included. Red first: every fresh workspace elaborated its
-    // configuration again (Mathlib's and ProofWidgets' 1.27 s of a cold `lake env true`).
-    let cfgs = scratch.join("shared-config");
-    let _ = std::fs::remove_dir_all(&cfgs);
-    let cfg_xdg = cfgs.join("xdg").to_string_lossy().into_owned();
-    let lakefile = "import Lake\nopen Lake DSL\n\npackage c\n\ndef unused (x : Nat) : Nat := 1\n\nlean_lib C\n";
-    let mut cfg_wrong = Vec::new();
-    let mut outs = Vec::new();
-    let mut second_start = std::time::SystemTime::now();
-    for name in ["one", "two"] {
-        second_start = std::time::SystemTime::now();
-        // (Each in a directory of its own: outputs are compared with that directory as `<ws>`.)
-        let (ws, own_ws) = (
-            cfgs.join(name).join("w"),
-            cfgs.join(format!("{name}-own")).join("w"),
-        );
-        for w in [&ws, &own_ws] {
-            self::write(&w.join("lakefile.lean"), lakefile)?;
-            self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
-            self::write(&w.join("C.lean"), "def c := 1\n")?;
-        }
-        let ours = run_in(
-            &ws,
-            &lake,
-            &["env", "true"],
-            &[("XDG_CACHE_HOME", cfg_xdg.as_str())],
-        )?;
-        let own = run_in(&own_ws, &lake, &["env", "true"], &[REFERENCE])?;
-        if comparable(&ours, &ws) != comparable(&own, &own_ws)
-            || !ours.err.contains("lakefile.lean:6:12")
-        {
-            cfg_wrong.push(format!(
-                "{name}: slean's\n{}{}\nLake's own\n{}{}",
-                ours.out, ours.err, own.out, own.err
-            ));
-        }
-        outs.push(ws);
+    Ok(())
+}
+
+/// Step 100 of [`run`].
+fn step_100(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 100. What the tasks a module leaves at its end do (spec 044 FR39): see [`left_tasks`].
+    let left_wrong = left_tasks::wrong(&scratch.join("left-tasks"), &lake, native_env[0])?;
+    step(
+        100,
+        "a file ends as `lean`'s process does, whatever tasks it leaves (spec 044 FR39)",
+        left_wrong.is_empty(),
+        left_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 105 of [`run`].
+fn step_105(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 105. Modules whose `lean` ends in the middle, beside healthy ones: see [`one_ends`].
+    let ends_wrong = one_ends::wrong(&scratch.join("one-ends"), &lake, native_env[0])?;
+    step(
+        105,
+        "a module whose `lean` ends in the middle fails alone (spec 044 FR10)",
+        ends_wrong.is_empty(),
+        ends_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 107 of [`run`].
+fn step_107(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 107. A build runs at most `LEAN_NUM_THREADS` modules at once: see [`one_limit`].
+    let limit_wrong = one_limit::wrong(&scratch.join("limit"), &lake, native_env[0])?;
+    step(
+        107,
+        "a build runs at most `LEAN_NUM_THREADS` modules at once, whatever runs them (spec 031 FR66)",
+        limit_wrong.is_empty(),
+        limit_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 108 of [`run`].
+fn step_108(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 108. A module's directory, title and priority are its own: see [`own_process`].
+    let own_wrong = own_process::wrong(&scratch.join("own-process"), &lake, native_env[0])?;
+    step(
+        108,
+        "a module's current directory, title and priority are its process's own (spec 044 FR8)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 101 of [`run`].
+fn step_101(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 101. Native code that reads the imported entries itself finds them all (spec 017 FR72): see
+    // [`native_reads`].
+    let reads_wrong = native_reads::wrong(&scratch.join("native-reads"), &lake, native_env[0])?;
+    step(
+        101,
+        "native code that reads the imported entries, or a builtin table, itself finds them all (spec 017 FR72)",
+        reads_wrong.is_empty(),
+        reads_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 109 of [`run`].
+fn step_109(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 109. What Lake's modules register, which no other module sees: see [`names_of_lake`].
+    let names_wrong = names_of_lake::wrong(&scratch.join("names-of-lake"), &lake, native_env[0])?;
+    step(
+        109,
+        "a module starts with what `lean` starts with, nothing of Lake's (spec 044 FR45)",
+        names_wrong.is_empty(),
+        names_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 112 of [`run`].
+fn step_112(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 112. Modules that load a native library while they are elaborated: see [`own_libraries`].
+    let own_wrong = own_libraries::wrong(&scratch.join("own-libraries"), &lake, native_env[0])?;
+    step(
+        112,
+        "a library a module loads is that module's alone (spec 044 FR43)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 111 of [`run`].
+fn step_111(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 111. An edit reaches every job it reaches in stock Lake's build (spec 031 FR112): see
+    // [`after_an_edit`].
+    let edited = after_an_edit::wrong(&scratch.join("after-an-edit"), &lake, native_env[0])?;
+    step(
+        111,
+        "after an edit, a build says and does what stock Lake's does, whatever way the edit takes (FR112)",
+        edited.is_empty(),
+        edited.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 110 of [`run`].
+fn step_110(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 110. What git says of a dependency is what a build acts on (spec 031 FR63, FR107): see
+    // [`git_answers`].
+    let git_wrong = git_answers::wrong(&scratch.join("git"), &lake, native_env[0])?;
+    step(
+        110,
+        "a dependency of any kind of repository, changed, is what git says of it, as stock Lake's (FR107)",
+        git_wrong.is_empty(),
+        git_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 89 of [`run`].
+fn step_89(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 89. Each workspace elaborates its own configuration (spec 031 FR120): see
+    // [`configurations_of_their_workspaces`].
+    let own_configs =
+        configurations_of_their_workspaces(&scratch.join("configurations"), &lake, native_env[0])?;
+    step(
+        89,
+        "each workspace elaborates its own configuration, as stock Lake (FR120)",
+        own_configs.is_empty(),
+        own_configs.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 103 of [`run`].
+#[cfg(target_os = "linux")]
+fn step_103(check: &Check) -> Result<(), String> {
+    let wrong = another_slean(
+        &check.scratch.join("another-slean"),
+        Path::new(&check.sysroot),
+    )?;
+    check.step(
+        103,
+        "objects another build of slean compiled are compiled again, and what links them linked again (spec 017 FR64)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 93 of [`run`].
+fn step_93(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 93. A project built by turns by stock Lake and by slean, an edit before each build, runs the
+    // text as it is (spec 017 FR64). Red first: slean compiled the edited module's object, and
+    // believed the hash stock Lake had left beside it, of its own object: the program was never
+    // linked again (3 for 4, then for 5).
+    let turns = scratch.join("by-turns");
+    let _ = std::fs::remove_dir_all(&turns);
+    for (file, text) in [
+        (
+            "lakefile.toml",
+            "name = \"turns\"\n[[lean_lib]]\nname = \"Turn\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
+        ),
+        ("lean-toolchain", crate::util::TOOLCHAIN_FILE),
+        (
+            "Main.lean",
+            "import Turn\ndef main : IO Unit := IO.println (turn 1)\n",
+        ),
+    ] {
+        self::write(&turns.join(file), text)?;
     }
-    {
-        let kept: Vec<PathBuf> = std::fs::read_dir(Path::new(&cfg_xdg).join("slean/lake-config"))
-            .map(|rd| {
-                rd.filter_map(|e| e.ok().map(|e| e.path()))
-                    .filter(|p| p.extension().is_some_and(|x| x == "olean"))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let two = outs[1].join(".lake/config/0/lakefile.olean");
-        let bytes = |p: &Path| std::fs::read(p).ok();
-        let written = std::fs::metadata(&two)
-            .and_then(|m| m.modified())
-            .is_ok_and(|t| t >= second_start);
-        if kept.len() != 1 || bytes(&kept[0]).is_none() || bytes(&kept[0]) != bytes(&two) {
-            cfg_wrong.push(format!(
-                "the second workspace's configuration is not the one kept: kept {kept:?}"
+    let mut turns_wrong = Vec::new();
+    for (k, stock) in [(3, true), (4, false), (5, false), (6, true), (7, false)] {
+        let text = format!("@[noinline] def turn (n : Nat) : Nat := n * {k}\n");
+        self::write(&turns.join("Turn.lean"), &text)?;
+        let env = if stock { REFERENCE } else { native_env[0] };
+        let built = run_in(&turns, &lake, &["build", "main"], &[env])?;
+        let main = turns.join(".lake").join("build").join("bin").join("main");
+        let ran = run_in(&turns, &main, &[], &[])?;
+        if built.code != 0 || ran.out.trim() != k.to_string() {
+            turns_wrong.push(format!(
+                "{} built `n * {k}`: exit {}, the program prints {}\n{}{}",
+                if stock { "stock Lake" } else { "slean" },
+                built.code,
+                ran.out.trim(),
+                built.out,
+                built.err
             ));
-        } else if !written {
-            cfg_wrong.push(
-                "the second workspace's configuration was not written by its run (a link keeps \
-                 the cache's modification time)"
-                    .to_string(),
-            );
         }
     }
     step(
-        89,
-        "a configuration elaborated once is taken by a fresh workspace (FR120)",
-        cfg_wrong.is_empty(),
-        cfg_wrong.join("\n"),
+        93,
+        "a project stock Lake and slean build by turns runs the text as it is (spec 017 FR64)",
+        turns_wrong.is_empty(),
+        turns_wrong.join("\n"),
     );
+    Ok(())
+}
+
+/// Step 99 of [`run`].
+fn step_99(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 99. A project stock Lake and slean build by turns, its text going back to a version either
+    // built, is its text (spec 017 DEC-12): see [`turns_go_back`].
+    let back_wrong = turns_go_back(&scratch.join("turns-back"), &lake, native_env[0])?;
+    step(
+        99,
+        "a project whose text goes back to a version stock Lake or slean built is its text (spec 017 DEC-12)",
+        back_wrong.is_empty(),
+        back_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 102 of [`run`].
+fn step_102(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 102. A module with no outputs is not imported, whatever pack holds an older version of it, and
+    // one stock Lean built is read (spec 017 DEC-12, FR61). Red first, each: a module whose rebuild
+    // failed was read from its package's pack, and one stock Lake's failed on from its own; `boom`
+    // followed from its old version and the new one of what it imports, with no axiom. An edit
+    // built by stock Lean was never read, nor by slean's next build.
+    let removed = scratch.join("failed-rebuild");
+    let _ = std::fs::remove_dir_all(&removed);
+    self::write(
+        &removed.join("lakefile.toml"),
+        "name = \"fr\"\ndefaultTargets = [\"Fr\"]\n[[lean_lib]]\nname = \"Fr\"\nglobs = [\"Fr.+\"]\n",
+    )?;
+    self::write(&removed.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+    // (more modules than an earlier slean kept as files of their own)
+    for i in 1..=66 {
+        self::write(&removed.join(format!("Fr/M{i}.lean")), "prelude\n")?;
+    }
+    let removed_lib = removed.join(".lake/build/lib/lean");
+    let merged = slean_pack::local_pack::package_pack_path(&removed_lib, "failed-rebuild");
+    let mut removed_wrong = Vec::new();
+    // (open through every build, spec 044 FR22: an import it keeps is asked for again after each)
+    let mut open_repl: Option<OpenRepl> = None;
+    let asked = "import Fr.User\n#eval Fr.limit\n";
+    // Each build: the values `Step` and `User` state (it fails when they differ), whether stock Lake
+    // runs it, and whether the package's modules are then merged into one pack.
+    for (step_value, user_value, stock, merge) in [
+        (3, 3, false, true),
+        (4, 3, false, false),
+        (4, 4, false, false),
+        (5, 5, true, false),
+        (5, 5, false, false),
+        (6, 5, false, false),
+        (6, 6, false, false),
+        (7, 6, true, false),
+        (6, 6, false, false),
+        // (each back at the text of its last build, after the other built an edited one)
+        (8, 8, true, false),
+        (9, 9, false, false),
+        (8, 8, true, false),
+        (9, 9, false, false),
+    ] {
+        let state = |module: &str, text: String| self::write(&removed.join(module), &text);
+        state(
+            "Fr/Step.lean",
+            format!(
+                "def Fr.limit : Nat := {step_value}\n\
+                 theorem Fr.limit_eq : Fr.limit = {step_value} := rfl\n"
+            ),
+        )?;
+        state(
+            "Fr/User.lean",
+            format!(
+                "import Fr.Step\nimport Fr.M1\n\
+                 theorem Fr.user : Fr.limit = {user_value} := Fr.limit_eq\n"
+            ),
+        )?;
+        state(
+            "Boom.lean",
+            "import Fr.User\n#eval Fr.limit\n\
+             theorem boom : False := absurd (Fr.user.symm.trans Fr.limit_eq) (by decide)\n\
+             #print axioms boom\n"
+                .to_string(),
+        )?;
+        let consistent = step_value == user_value;
+        let env = if stock { REFERENCE } else { native_env[0] };
+        let built = run_in(&removed, &lake, &["build"], &[env])?;
+        let one_pack = merged.exists();
+        let read = run_in(&removed, &lake, &["env", "lean", "Boom.lean"], &native_env)?;
+        // (stock Lean reads what stock Lake built, whatever slean had built before)
+        let theirs = if stock && consistent {
+            run_in(&removed, &lake, &["env", "lean", "Boom.lean"], &[REFERENCE])?.out
+        } else {
+            step_value.to_string()
+        };
+        let repl = match &mut open_repl {
+            Some(repl) => repl,
+            None => open_repl.insert(OpenRepl::start(&lake, &removed, &native_env)?),
+        };
+        let said = repl.ask(asked)?;
+        let says = |said: &str| said.contains(&format!("\"data\": \"{step_value}\""));
+        let right = if consistent {
+            let value = |said: &str| said.lines().any(|l| l == step_value.to_string());
+            says(&said) && value(&read.out) && value(&theirs)
+        } else {
+            // (the REPL reports no error of a header, as the reference: nothing was imported)
+            said.contains("Unknown identifier `Fr.limit`")
+                && read.out.contains("of module Fr.User does not exist")
+        };
+        let mut merged_wrong = merge && one_pack;
+        if merge {
+            let none = slean_pack::lake_traces::Records::new();
+            slean_pack::local_pack::compact_package(&removed_lib, "failed-rebuild", &[], &none)?;
+            merged_wrong |= !says(&repl.ask(asked)?);
+        }
+        if (built.code == 0) != consistent
+            || !right
+            || merged_wrong
+            || read.out.contains("any axioms")
+        {
+            removed_wrong.push(format!(
+                "{} built `Step` at {step_value} with `User` at {user_value}: exit {}, one pack: \
+                 {one_pack}; the REPL said {said}; slean's `lean`:\n{}{}",
+                if stock { "stock Lake" } else { "slean" },
+                built.code,
+                read.out,
+                read.err
+            ));
+        }
+    }
+    drop(open_repl);
+    step(
+        102,
+        "a module with no outputs is not imported, and stock Lean's are read (spec 017 DEC-12)",
+        removed_wrong.is_empty(),
+        removed_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 97 of [`run`].
+fn step_97(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 97. Another build of a package copied over this one in place, as `cp -r other/.lake/. .lake/`
+    // does, is what every reader sees, a REPL open before it too (spec 044 FR22). Red first: the REPL
+    // took a file for unchanged while its directory was, and kept the first build for good.
+    let mut over_wrong = Vec::new();
+    for (form, env) in [("slean", &native_env[..]), ("olean", &olean_env[..])] {
+        let built = |version: u32| -> Result<PathBuf, String> {
+            let ws = scratch.join(format!("copied-over-{form}-{version}"));
+            let _ = std::fs::remove_dir_all(&ws);
+            for (file, text) in [
+                (
+                    "lakefile.toml",
+                    "name = \"over\"\ndefaultTargets = [\"Over\", \"main\"]\n[[lean_lib]]\nname = \
+                     \"Over\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n"
+                        .to_string(),
+                ),
+                ("lean-toolchain", crate::util::TOOLCHAIN_FILE.to_string()),
+                ("Over.lean", format!("def version : Nat := {version}\n")),
+                (
+                    "Main.lean",
+                    "import Over\ndef main : IO Unit := IO.println s!\"{version}\"\n".to_string(),
+                ),
+            ] {
+                self::write(&ws.join(file), &text)?;
+            }
+            let b = run_in(&ws, &lake, &["build"], env)?;
+            if b.code != 0 {
+                return Err(format!("{}:\n{}{}", ws.display(), b.out, b.err));
+            }
+            Ok(ws)
+        };
+        let (ws, other) = (built(1)?, built(2)?);
+        let asked = "import Over\n#eval version\n";
+        let mut repl = OpenRepl::start(&lake, &ws, env)?;
+        let before = repl.ask(asked)?;
+        copy_over(&other, &ws)?;
+        let after = repl.ask(asked)?;
+        self::write(&ws.join("Use.lean"), asked)?;
+        let read = run_in(&ws, &lake, &["env", "lean", "Use.lean"], env)?;
+        let again = run_in(&ws, &lake, &["build"], env)?;
+        let ran = run_in(&ws, &ws.join(".lake/build/bin/main"), &[], &[])?;
+        let says = |answer: &str, v: &str| answer.contains(&format!("\"data\": \"{v}\""));
+        if !says(&before, "1")
+            || !says(&after, "2")
+            || !read.out.lines().any(|l| l == "2")
+            || again.code != 0
+            || ran.out.trim() != "2"
+        {
+            over_wrong.push(format!(
+                "{form} files: the REPL said {before} before the copy and {after} after it; `lean` \
+                 said {}{}; `lake build` exited {}; the program printed {}",
+                read.out, read.err, again.code, ran.out
+            ));
+        }
+    }
+    step(
+        97,
+        "another build copied over this one in place is seen, by a REPL open before it too (spec 044 FR22)",
+        over_wrong.is_empty(),
+        over_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 104 of [`run`].
+fn step_104(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 104. Two packages with a module of one name, built at once: see [`one_name_in_two_packages`].
+    let mut one_name_wrong = Vec::new();
+    for (side, env) in [
+        ("stock", &[REFERENCE][..]),
+        ("slean", &native_env[..]),
+        ("olean", &olean_env[..]),
+    ] {
+        let ws = scratch.join(format!("one-name-{side}"));
+        one_name_wrong.extend(one_name_in_two_packages(&ws, &lake, side, env)?);
+    }
+    step(
+        104,
+        "two packages' modules of one name, built at once, each in its own program and library (spec 017 FR64)",
+        one_name_wrong.is_empty(),
+        one_name_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 107 of [`run`].
+fn step_107_too(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 107. A module named with a `.` beside one named as what stands before it: see
+    // [`a_dot_in_a_module_name`].
+    let mut dot_wrong = Vec::new();
+    for (side, first, then) in [
+        ("stock", REFERENCE, REFERENCE),
+        ("slean", native_env[0], native_env[0]),
+        ("slean, after stock", REFERENCE, native_env[0]),
+    ] {
+        let ws = scratch.join(format!("dot-{}", side.replace(", ", "-").replace(' ', "-")));
+        dot_wrong.extend(a_dot_in_a_module_name(&ws, &lake, side, first, then)?);
+    }
+    step(
+        107,
+        "a module named `«V1.2»` is never read from the files of `V1` (spec 017 FR45)",
+        dot_wrong.is_empty(),
+        dot_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 114 of [`run`].
+fn step_114(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 114. A name two modules of a program declare (spec 015 FR81): see [`one_name_in_a_program`].
+    let twice_wrong = one_name_in_a_program(&scratch.join("twice"), &lake, native_env[0])?;
+    step(
+        114,
+        "a name two modules of a program declare: refused where stock Lake's link refuses it, each module's own otherwise (spec 015 FR81)",
+        twice_wrong.is_empty(),
+        twice_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 91 of [`run`].
+fn step_91(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 91. A build restores from the artifact cache the version of a module its source has (spec
+    // 031 FR60), whatever other version shares its public part: see [`restored_versions`].
+    let versions_wrong = restored_versions(&scratch.join("versions"), &lake, native_env[0])?;
+    step(
+        91,
+        "a module of the version its source has is restored (FR60)",
+        versions_wrong.is_empty(),
+        versions_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 113 of [`run`].
+fn step_113(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 113. A target that runs at every build sees the world as it is at each (spec 031 FR129): see
+    // [`reads_of_the_world`].
+    #[cfg(target_os = "linux")]
+    {
+        let world = reads_of_the_world::wrong(&scratch.join("world"), &lake, native_env[0])?;
+        step(
+            113,
+            "a target sees the world as it is at each build, whatever it reads, as stock Lake's (FR129)",
+            world.is_empty(),
+            world.join("\n"),
+        );
+    }
+    Ok(())
+}
+
+/// Step 106 of [`run`].
+fn step_106(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 106. A module runs once, whatever C or object of it a build asks for (spec 017 FR69): see
+    // [`modules_run_once`].
+    let once_wrong = modules_run_once(&scratch.join("once"), &lake, native_env[0])?;
+    step(
+        106,
+        "a module runs once, whatever C or object of it a build asks for, as stock Lake's (spec 017 FR69)",
+        once_wrong.is_empty(),
+        once_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 115 of [`run`].
+fn step_115(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 115. What a slean with another number wrote is built again (spec 017 FR73): see [`another_slean`].
+    let another = another_slean::wrong(&scratch.join("another-slean"), &lake, native_env[0])?;
+    step(
+        115,
+        "a module that a slean with another number wrote is built again, and read by nothing (spec 017 FR73)",
+        another.is_empty(),
+        another.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 116 of [`run`].
+fn step_116(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 116. What another Lean wrote is refused as stock Lean refuses it (spec 017 FR2): see [`another_lean`].
+    let another = another_lean::wrong(&scratch.join("another-lean"), &lake, native_env[0])?;
+    step(
+        116,
+        "a module that another Lean wrote is read by nothing, as with stock Lean (spec 017 FR2)",
+        another.is_empty(),
+        another.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 118 of [`run`].
+fn step_118(check: &Check) -> Result<(), String> {
+    // 118. Which Lean a build uses (spec 031 FR130): see [`which_lean`].
+    let wrong = which_lean::wrong(&check.scratch.join("which-lean"), &check.lake)?;
+    check.step(
+        118,
+        "the Lean that builds is Lake's own, or the one `LAKE_OVERRIDE_LEAN` asks for (spec 031 FR130)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 119 of [`run`].
+#[cfg(unix)]
+fn step_119(check: &Check) -> Result<(), String> {
+    // 119. Modules with names as long as stock Lake builds them (spec 031 FR131): see [`long_names`].
+    let dir = check.scratch.join("long-names");
+    let wrong = long_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        119,
+        "a module with a name as long as stock Lake takes builds (spec 031 FR131)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 120 of [`run`].
+fn step_120(check: &Check) -> Result<(), String> {
+    // 120. The directory `lake` runs in goes away (spec 031 FR66): see [`gone_directory`].
+    let dir = check.scratch.join("gone-directory");
+    let wrong = gone_directory::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        120,
+        "a build goes on when the directory it was started in is removed (spec 031 FR66)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 121 of [`run`].
+fn step_121(check: &Check) -> Result<(), String> {
+    // 121. Archives of modules between slean's Lake and stock Lake (spec 031 FR132): see [`archives`].
+    let dir = check.scratch.join("archives");
+    let wrong = archives::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        121,
+        "a module's archive is one stock Lake takes, and says who built it (spec 031 FR132)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 122 of [`run`].
+fn step_122(check: &Check) -> Result<(), String> {
+    // 122. A precompiled library out of the cache that stock Lake filled (spec 015 FR77): see [`cache_of_stock`].
+    let dir = check.scratch.join("cache-of-stock");
+    let wrong = cache_of_stock::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        122,
+        "a precompiled library runs from the files in stock Lake's artifact cache, and no others' (spec 015 FR77)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 123 of [`run`].
+fn step_123(check: &Check) -> Result<(), String> {
+    // 123. A module's directories, before it's its turn (spec 031 FR66): see [`directories`].
+    let dir = check.scratch.join("directories");
+    let wrong = directories::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        123,
+        "a module's directories are there before it's its turn (spec 031 FR66)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 124 of [`run`].
+fn step_124(check: &Check) -> Result<(), String> {
+    // 124. Programs whose C calls Lean's functions by their symbols (spec 035 FR10): see [`c_by_symbol`].
+    let dir = check.scratch.join("c-by-symbol");
+    let wrong = c_by_symbol::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        124,
+        "programs whose C calls functions of Lean's by their symbols (spec 035 FR10)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 98 of [`run`].
+fn step_98(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 98. slean's entries in Lake's artifact cache are of its own build (spec 031 FR128): see
+    // [`entries_of_their_builds`].
+    let entries_wrong = entries_of_their_builds(&scratch.join("entries"), &lake, native_env[0])?;
+    step(
+        98,
+        "slean's entries in Lake's artifact cache are of its own build (FR128)",
+        entries_wrong.is_empty(),
+        entries_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 101 of [`run`].
+fn step_101_too(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 101. Code that looks for a module's part files finds those stock Lean's build has (spec 017
+    // FR45), and Lake takes none it is only shown for one it built: see [`parts_are_seen`].
+    let seen_wrong = parts_are_seen(&scratch.join("parts-seen"), &lake, native_env[0])?;
+    step(
+        101,
+        "a module's part files are found where stock Lean's are (spec 017 FR45)",
+        seen_wrong.is_empty(),
+        seen_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 92 of [`run`].
+fn step_92(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 92. A program that imports Lean starts after every build of it (spec 031 FR126): see
+    // [`programs_start`].
+    let programs_wrong = programs_start(&scratch.join("programs"), &lake, native_env[0])?;
+    step(
+        92,
+        "a program that imports Lean starts, restored or up to date (FR126)",
+        programs_wrong.is_empty(),
+        programs_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 108 of [`run`].
+fn step_108_too(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 108. A program uses the code of the modules it is linked with when it imports them (spec 003
+    // FR25): see [`a_program_imports_its_own_module`].
+    let own_wrong =
+        a_program_imports_its_own_module(&scratch.join("own-module"), &lake, native_env[0])?;
+    step(
+        108,
+        "a program that imports its own module initializes it once (spec 003 FR25)",
+        own_wrong.is_empty(),
+        own_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 110 of [`run`].
+fn step_110_too(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 110. A function passed on as a value is its own module's: see [`a_boxed_name_of_another_module`].
+    let boxed_wrong = a_boxed_name_of_another_module(&scratch.join("boxed"), &lake, native_env[0])?;
+    step(
+        110,
+        "a function passed on is its own module's, whatever other modules declare (spec 015 FR73)",
+        boxed_wrong.is_empty(),
+        boxed_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 111 of [`run`].
+fn step_111_too(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 111. A function's name does not choose its code: see [`functions_run_their_own_code`].
+    let names_wrong = functions_run_their_own_code(&scratch.join("names"), &lake, native_env[0])?;
+    step(
+        111,
+        "a user's function runs its own code, whatever else has its name or the one it is exported under (spec 003 FR25)",
+        names_wrong.is_empty(),
+        names_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 113 of [`run`].
+fn step_113_too(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 113. A function exported under a C function's name: see [`exported_as_c_functions`].
+    let exported_wrong = exported_as_c_functions(&scratch.join("exported"), lake, native_env[0])?;
+    step(
+        113,
+        "a function exported under a C function's name is that function where it is linked, or refused (spec 015 FR80)",
+        exported_wrong.is_empty(),
+        exported_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 94 of [`run`].
+fn step_94(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let sysroot = &check.sysroot;
+    let olean_env = check.olean_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 94. A build runs each module it builds once, from what is there now, and leaves no process
+    // (spec 043 FR8), with modules held as `.olean` files and in a workspace stock Lean built first
+    // (Lake sees there that a module was built before). `E`'s `#eval` appends a line to a file; `R`'s
+    // print a variable and whether a file exists, and write a file. Only a proof of each is edited,
+    // twice; before the second time the variable changes, the file appears and the one `R` writes
+    // is removed. A `lean --incr-save` that ran each module again after its build appended a second
+    // line, and the next build, which loaded what it saved, printed the old values.
+    let once = scratch.join("once");
+    let _ = std::fs::remove_dir_all(&once);
+    let stock_root = crate::util::lean_sysroot()?;
+    let stock_root = stock_root.to_string_lossy();
+    // What `lean`s that name a file under `dir` still run (Linux, from /proc).
+    let running = |dir: &Path| -> Vec<String> {
+        let under = dir.to_string_lossy().into_owned();
+        std::fs::read_dir("/proc")
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| std::fs::read(e.path().join("cmdline")).ok())
+            .map(|c| String::from_utf8_lossy(&c).replace('\0', " "))
+            .filter(|c| c.contains(&under) && c.contains("lean "))
+            .collect()
+    };
+    let builds = |side: &str,
+                  first: (&str, &str),
+                  then: (&str, &str)|
+     -> Result<Vec<(String, String)>, String> {
+        let ws = once.join(side);
+        let at = |f: &str| ws.join(f).display().to_string();
+        self::write(
+            &ws.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"E\", \"R\"]\n[[lean_lib]]\nname = \"E\"\n[[lean_lib]]\nname = \"R\"\n[[lean_lib]]\nname = \"B\"\n",
+        )?;
+        self::write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+        self::write(&ws.join("B.lean"), "def b := 1\n")?;
+        let edit = |proof: &str| -> Result<(), String> {
+            let theorem = format!("theorem t (a b : Nat) : a + b = b + a := by {proof}\n");
+            self::write(
+                &ws.join("E.lean"),
+                &format!(
+                    "import B\n\n#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk {:?} .append\n  h.putStrLn \"ran\"\n\n{theorem}",
+                    at("lines.txt")
+                ),
+            )?;
+            self::write(
+                &ws.join("R.lean"),
+                &format!(
+                    "import B\n\n#eval show IO Unit from do IO.println s!\"var {{(← IO.getEnv \"ONCE\").getD \"none\"}}\"\n\n#eval show IO Unit from do IO.println s!\"exists {{← System.FilePath.pathExists {:?}}}\"\n\n#eval IO.FS.writeFile {:?} \"made\"\n\n{theorem}",
+                    at("marker"),
+                    at("made.txt")
+                ),
+            )
+        };
+        let mut got = Vec::new();
+        let mut build = |what: &str, form: (&str, &str), var: &str| -> Result<(), String> {
+            let (exe, root) = if form == REFERENCE {
+                (reference_lake()?, stock_root.as_ref())
+            } else {
+                (lake.clone(), sysroot.as_str())
+            };
+            let mut c = Command::new(&exe);
+            c.arg("build")
+                .current_dir(&ws)
+                .env("LEAN_SYSROOT", root)
+                .env("XDG_CACHE_HOME", ws.join("cache"))
+                .env("SLEAN_CDN", "0")
+                .env("SLEAN_PROOF_CACHE", "0")
+                .env("ONCE", var)
+                // (`CI` turned the second run off)
+                .env_remove("CI")
+                .env_remove("SLEAN_PACK")
+                .env_remove("SLEAN_OFF");
+            if form != REFERENCE {
+                c.env(form.0, form.1);
+            }
+            let o = c.output().map_err(|e| format!("{}: {e}", exe.display()))?;
+            let left = running(&ws);
+            // What a second run does shows once it ended.
+            let since = std::time::Instant::now();
+            while !running(&ws).is_empty() && since.elapsed().as_secs() < 60 {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            let said: Vec<String> = String::from_utf8_lossy(&o.stdout)
+                .lines()
+                .filter_map(|l| l.split_once("R.lean:"))
+                .map(|(_, l)| l.to_string())
+                .collect();
+            let lines = std::fs::read_to_string(ws.join("lines.txt")).unwrap_or_default();
+            got.push((
+                what.to_string(),
+                format!(
+                    "exit {}, `E` ran {} times so far, `R` says {said:?}, its file is there: {}, `lean`s left: {}",
+                    o.status.code().unwrap_or(-1),
+                    lines.lines().count(),
+                    ws.join("made.txt").exists(),
+                    left.len()
+                ),
+            ));
+            Ok(())
+        };
+        edit("omega")?;
+        build("the first build", first, "one")?;
+        edit("exact Nat.add_comm a b")?;
+        build("a proof edited", then, "one")?;
+        self::write(&ws.join("marker"), "")?;
+        let _ = std::fs::remove_file(ws.join("made.txt"));
+        edit("simp [Nat.add_comm]")?;
+        build("another, the world changed", then, "two")?;
+        Ok(got)
+    };
+    let mut once_wrong = Vec::new();
+    let stock = builds("stock", REFERENCE, REFERENCE)?;
+    // (stock Lean's answers are the right ones, so that no two wrong ones pass as equal)
+    let right = [
+        "`E` ran 1 times",
+        "`E` ran 2 times",
+        "`E` ran 3 times",
+        "var two",
+        "exists true",
+        "is there: true",
+    ];
+    for (k, part) in right.into_iter().enumerate() {
+        let (what, said) = &stock[k.min(2)];
+        if !said.contains(part) {
+            once_wrong.push(format!("stock Lean: {what}: {said} without {part:?}"));
+        }
+    }
+    for (side, first, then) in [
+        ("`.olean` files", olean_env[0], olean_env[0]),
+        ("stock Lean built it first", REFERENCE, ("SLEAN_CDN", "0")),
+        ("packs", ("SLEAN_CDN", "0"), ("SLEAN_CDN", "0")),
+    ] {
+        let dir = side.replace(['`', '.', ' '], "");
+        for ((what, own), (_, right)) in builds(&dir, first, then)?.iter().zip(&stock) {
+            if own != right {
+                once_wrong.push(format!("{side}: {what}: {own}; stock Lean: {right}"));
+            }
+        }
+    }
+    step(
+        94,
+        "a build runs each module once, from what is there now, and leaves no process (spec 043 FR8)",
+        once_wrong.is_empty(),
+        once_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 95 of [`run`].
+fn step_95(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let native_env = check.native_env();
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 95. A proof is the one its elaboration finds now (spec 017 FR48): see [`proofs_found_now`].
+    let mut kept_proofs = proofs_found_now(&scratch.join("proofs"), &lake, native_env[0])?;
+    kept_proofs.extend(proofs_of_a_copied_module(
+        &scratch.join("copied-proofs"),
+        &lake,
+        native_env[0],
+    )?);
+    step(
+        95,
+        "a proof is the one its elaboration finds now, as stock Lean's (spec 017 FR48)",
+        kept_proofs.is_empty(),
+        kept_proofs.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 96 of [`run`].
+fn step_96(check: &Check) -> Result<(), String> {
+    let scratch = &check.scratch;
+    let lake = &check.lake;
+    let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
+    // 96. A new package builds, and its program runs: see [`a_new_package`].
+    let new = a_new_package(&scratch.join("new"), &lake)?;
+    step(
+        96,
+        "a new package (`lake new`) builds, and its program runs",
+        new.is_empty(),
+        new,
+    );
+    Ok(())
+}
+
+/// What the steps of [`run`] share.
+struct Check {
+    lake: PathBuf,
+    sysroot: String,
+    scratch: PathBuf,
+    native_ws: PathBuf,
+    olean_ws: PathBuf,
+    failures: std::cell::RefCell<Vec<String>>,
+}
+
+impl Check {
+    /// Native mode is the default (spec 017 FR45, DEC-6).
+    fn native_env(&self) -> [(&str, &str); 1] {
+        [("LEAN_SYSROOT", self.sysroot.as_str())]
+    }
+
+    /// The `.olean` build asks for its files.
+    fn olean_env(&self) -> [(&str, &str); 2] {
+        [("SLEAN_PACK", "0"), ("LEAN_SYSROOT", self.sysroot.as_str())]
+    }
+
+    /// Writes the manifests of the workspace `ws` and of its dependency (a workspace missing one goes to
+    /// Lake's own build, which writes `.olean` files).
+    fn update(&self, ws: &Path) -> Result<(), String> {
+        for dir in [ws.parent().unwrap_or(ws).join("bar"), ws.to_path_buf()] {
+            let u = run_in(&dir, &self.lake, &["update"], &self.olean_env())?;
+            if u.code != 0 {
+                return Err(format!(
+                    "lake update in {}:\n{}{}",
+                    dir.display(),
+                    u.out,
+                    u.err
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Says what came of step `k`.
+    fn step(&self, k: usize, what: &str, ok: bool, detail: String) {
+        println!(" {k}. {what:<46} {}", if ok { "ok" } else { "WRONG" });
+        if !ok {
+            self.failures
+                .borrow_mut()
+                .push(format!("{what}:\n{detail}"));
+        }
+    }
+}
+
+/// The arguments of a `lean` that builds the module `m` as Lake does.
+fn setup_args(m: &str) -> Vec<String> {
+    vec![
+        "--setup".into(),
+        format!("{m}.setup.json"),
+        format!("{m}.lean"),
+    ]
+}
+
+/// The steps, each with its number (of several that go on from one another, the first's).
+const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
+    (1, step_1),
+    (3, step_3),
+    (4, step_4),
+    (5, step_5),
+    (6, step_6),
+    (7, steps_from_7),
+    (10, step_10),
+    (11, step_11),
+    (12, step_12),
+    (13, step_13),
+    (15, step_15),
+    (16, steps_from_16),
+    (19, step_19),
+    (20, step_20),
+    (22, step_22),
+    (24, step_24),
+    (25, step_25),
+    (33, step_33),
+    (34, step_34),
+    (35, step_35),
+    (51, step_51),
+    (52, step_52),
+    (38, step_38),
+    (39, steps_from_39),
+    (53, step_53),
+    (54, step_54),
+    (55, step_55),
+    (56, step_56),
+    (57, step_57),
+    (58, step_58),
+    (59, step_59),
+    (60, step_60),
+    (41, step_41),
+    (42, step_42),
+    (43, step_43),
+    (44, step_44),
+    (45, step_45),
+    (46, steps_from_46),
+    (48, step_48),
+    (61, step_61),
+    (62, step_62),
+    (63, step_63),
+    (64, step_64),
+    (65, step_65),
+    (66, step_66),
+    (49, step_49),
+    (70, step_70),
+    (71, step_71),
+    (72, step_72),
+    (73, step_73),
+    (74, step_74),
+    (75, step_75),
+    (76, step_76),
+    (77, step_77),
+    (78, step_78),
+    (79, step_79),
+    (80, step_80),
+    (81, step_81),
+    (82, step_82),
+    (83, step_83),
+    (84, step_84),
+    (85, step_85),
+    (86, step_86),
+    (87, step_87),
+    (88, step_88),
+    (100, step_100),
+    (105, step_105),
+    (107, step_107),
+    (108, step_108),
+    (101, step_101),
+    (109, step_109),
+    (112, step_112),
+    (111, step_111),
+    (110, step_110),
+    (89, step_89),
+    #[cfg(target_os = "linux")]
+    (103, step_103),
+    (93, step_93),
+    (99, step_99),
+    (102, step_102),
+    (97, step_97),
+    (104, step_104),
+    (107, step_107_too),
+    (114, step_114),
+    (91, step_91),
+    (113, step_113),
+    (106, step_106),
+    (115, step_115),
+    (116, step_116),
+    (118, step_118),
+    #[cfg(unix)]
+    (119, step_119),
+    (120, step_120),
+    (121, step_121),
+    (122, step_122),
+    (123, step_123),
+    (124, step_124),
+    (98, step_98),
+    (101, step_101_too),
+    (92, step_92),
+    (108, step_108_too),
+    (110, step_110_too),
+    (111, step_111_too),
+    (113, step_113_too),
+    (94, step_94),
+    (95, step_95),
+    (96, step_96),
+];
+
+pub fn run(args: &Args) -> Result<(), String> {
+    let lake = args
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| repo_root().join("target/slean-toolchain/bin/lake"));
+    let lake = std::path::absolute(&lake).map_err(|e| format!("{}: {e}", lake.display()))?;
+    let sysroot = lake
+        .parent()
+        .and_then(Path::parent)
+        .ok_or("--slean: a toolchain's bin/lake")?
+        .to_string_lossy()
+        .into_owned();
+    let scratch = repo_root().join("target/lake-slean-check");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let check = Check {
+        lake,
+        sysroot,
+        native_ws: fixture(&scratch.join("native"))?,
+        olean_ws: fixture(&scratch.join("olean"))?,
+        scratch,
+        failures: Default::default(),
+    };
+    check.update(&check.native_ws)?;
+    check.update(&check.olean_ws)?;
+    let only: Option<usize> = match args.value("step") {
+        Some(k) => Some(k.parse().map_err(|e| format!("--step {k}: {e}"))?),
+        None => None,
+    };
+    if let Some(k) = only.filter(|o| STEPS.iter().all(|(k, _)| k != o)) {
+        return Err(format!(
+            "--step {k}: no step, and none that others go on from"
+        ));
+    }
+    // (a step that can't go on is wrong, and the others run all the same)
+    for (k, steps) in STEPS.iter().filter(|(k, _)| only.is_none_or(|o| o == *k)) {
+        if let Err(e) = steps(&check) {
+            check.step(*k, "the step ended early", false, e);
+        }
+    }
+    let failures = check.failures.into_inner();
     if failures.is_empty() {
         Ok(())
     } else {
         Err(format!("lake-slean-check:\n{}", failures.join("\n\n")))
     }
+}
+
+/// Step 96: `lake new`, `lake build` and the program built, a library and a `main` that uses it,
+/// with no `LEAN_SYSROOT` (a shell's own may name stock Lean's library). What is wrong.
+///
+/// Red first (Dec 21): Lake wrote the library's object's record into the module's pack while the
+/// module that imports it was built, in the same process, which then found none of the
+/// declarations it had left in the pack ("compiler IR check failed").
+fn a_new_package(scratch: &Path, lake: &Path) -> Result<String, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    std::fs::create_dir_all(scratch).map_err(|e| format!("{}: {e}", scratch.display()))?;
+    let package = scratch.join("hello");
+    let program = package.join(".lake/build/bin/hello");
+    let mut log = String::new();
+    for (dir, exe, args) in [
+        (scratch, lake, &["new", "hello"][..]),
+        (&package, lake, &["build"]),
+        (scratch, &program, &[]),
+    ] {
+        let o = Command::new(exe)
+            .args(args)
+            .current_dir(dir)
+            .env("SLEAN_CDN", "0")
+            .env_remove("LEAN_SYSROOT")
+            .output()
+            .map_err(|e| format!("{}: {e}\n{log}", exe.display()))?;
+        let text = String::from_utf8_lossy(&o.stdout).into_owned();
+        if exe == program && o.status.success() && text == "Hello, world!\n" {
+            return Ok(String::new());
+        }
+        let err = String::from_utf8_lossy(&o.stderr);
+        log.push_str(&format!("{args:?}: {}\n{text}{err}", o.status));
+    }
+    Ok(log)
+}
+
+/// `s` with each hash Lake prints of a module's provider (`(hash: <16 hex digits>)`) named by the order
+/// it first appears in: one hash has one name, another hash another.
+fn provider_hashes_by_order(s: &str) -> String {
+    const MARK: &str = "(hash: ";
+    let mut seen: Vec<&str> = Vec::new();
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some((before, after)) = rest.split_once(MARK) {
+        out.push_str(before);
+        out.push_str(MARK);
+        let end = after
+            .find(|c: char| !c.is_ascii_hexdigit())
+            .unwrap_or(after.len());
+        let (hash, tail) = after.split_at(end);
+        if hash.len() == 16 {
+            let at = seen.iter().position(|h| *h == hash).unwrap_or_else(|| {
+                seen.push(hash);
+                seen.len() - 1
+            });
+            out.push_str(&format!("#{}", at + 1));
+        } else {
+            out.push_str(hash);
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// Whether the module `module` that slean left in the library directory `ours`, as `.olean` files or in
+/// its `.slean`, is the one stock Lean left in `theirs`: the same module, whatever its bytes (spec 001
+/// DEC-7, DEC-9), as slean-oracle compares them. A `.slean`'s parts are written under `tmp`.
+fn same_module(ours: &Path, theirs: &Path, module: &str, tmp: &Path) -> Result<(), String> {
+    use slean_olean::image::Image;
+    std::fs::create_dir_all(tmp).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    for part in ["", ".server", ".private"] {
+        let name = format!("{module}.olean{part}");
+        let bytes = std::fs::read(ours.join(&name))
+            .ok()
+            .or_else(|| slean_pack::adapter::held_part_file(&ours.join(&name)));
+        if bytes.is_some() != theirs.join(&name).is_file() {
+            return Err(format!("one side alone has {name}"));
+        }
+        if let Some(bytes) = bytes {
+            let to = tmp.join(&name);
+            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+    }
+    let open = |dir: &Path| {
+        let f = dir.join(format!("{module}.olean"));
+        Image::open_module(&f).map_err(|e| format!("{}: {e}", f.display()))
+    };
+    let same = &slean_oracle::olean_store::ir_same;
+    slean_olean::equiv::equivalent_with(&open(theirs)?, &open(tmp)?, same)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Step 85 (spec 031 FR105): with no artifact cache setting, `lake build` shares nothing between a
+/// package's checkouts, as stock Lake's: each checkout builds its modules itself, and nothing is
+/// written in Lake's artifact cache. Two checkouts of one package, whose modules write a file, and
+/// hold whether a file is there, an environment variable's value and the content of a file outside
+/// the workspace: all differ between the two, and each checkout gets its own. What is wrong.
+fn checkouts_share_nothing(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let lake_cache = base.join("lake-cache");
+        let outside = base.join("outside.txt");
+        for (checkout, flag) in [("one", false), ("two", true)] {
+            let d = base.join(checkout);
+            write(
+                &d.join("lakefile.toml"),
+                "name = \"w\"\ndefaultTargets = [\"w\"]\n\n[[lean_lib]]\nname = \"Parts\"\nroots = [\"Writes\", \"Flag\", \"Var\", \"Outside\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n",
+            )?;
+            write(
+                &d.join("Writes.lean"),
+                "#eval IO.FS.writeFile \"made.txt\" \"1\"\n",
+            )?;
+            // A module with a constant whose value its elaboration takes from outside its source.
+            let constant = |module: &str, value: &str| {
+                write(
+                    &d.join(format!("{module}.lean")),
+                    &format!(
+                        "import Lean\n\nopen Lean Elab Term in\nelab \"read{module}\" : term => do\n  return mkStrLit {value}\n\ndef of{module} : String := read{module}\n"
+                    ),
+                )
+            };
+            constant(
+                "Flag",
+                "(toString (← System.FilePath.pathExists \"flag.txt\"))",
+            )?;
+            constant("Var", "((← IO.getEnv \"LAKE_CHECK_VAR\").getD \"unset\")")?;
+            constant("Outside", &format!("(← IO.FS.readFile {outside:?})"))?;
+            write(
+                &d.join("Main.lean"),
+                "import Writes\nimport Flag\nimport Var\nimport Outside\n\ndef main : IO Unit := IO.println s!\"{ofFlag} {ofVar} {ofOutside}\"\n",
+            )?;
+            if flag {
+                write(&d.join("flag.txt"), "")?;
+            }
+            write(&outside, checkout)?;
+            let mut env = vec![
+                sysroot,
+                ("LAKE_CACHE_DIR", lake_cache.to_str().unwrap_or_default()),
+                ("LAKE_CHECK_VAR", checkout),
+            ];
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            let built = run_in(&d, lake, &["build"], &env)?;
+            let program = d
+                .join(".lake/build/bin")
+                .join(format!("w{}", std::env::consts::EXE_SUFFIX));
+            let said = Command::new(&program).output().map_or_else(
+                |e| format!("{}: {e}", program.display()),
+                |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+            );
+            let expected = format!("{flag} {checkout} {checkout}\n");
+            let made = d.join("made.txt").is_file();
+            if built.code != 0 || said != expected || !made {
+                wrong.push(format!(
+                    "{side}, checkout {checkout}: exit {}, the program says {said:?} for {expected:?}, made.txt {}\n{}{}",
+                    built.code,
+                    if made { "written" } else { "missing" },
+                    built.out,
+                    built.err
+                ));
+            }
+        }
+        let cached: Vec<String> = tree_bytes(&lake_cache).into_keys().collect();
+        if !cached.is_empty() {
+            wrong.push(format!("{side}'s artifact cache holds {cached:?}"));
+        }
+    }
+    Ok(wrong)
+}
+
+/// A REPL of the toolchain kept open while its workspace is built again (steps 97 and 102).
+struct OpenRepl {
+    child: std::process::Child,
+    answers: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl OpenRepl {
+    /// The `repl` beside `lake`, reading the modules of the workspace `ws`, with `env`.
+    fn start(lake: &Path, ws: &Path, env: &[(&str, &str)]) -> Result<OpenRepl, String> {
+        let repl = lake.with_file_name("repl");
+        let mut child = Command::new(&repl)
+            .current_dir(ws)
+            .env("LEAN_PATH", ws.join(".lake/build/lib/lean"))
+            .env_remove("SLEAN_PACK")
+            .envs(env.iter().copied())
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("{}: {e}", repl.display()))?;
+        let answers = child.stdout.take().ok_or("no stdout")?;
+        Ok(OpenRepl {
+            child,
+            answers: std::io::BufReader::new(answers),
+        })
+    }
+
+    /// Its answer to the commands `code`, run in a new environment.
+    fn ask(&mut self, code: &str) -> Result<String, String> {
+        use std::io::{BufRead as _, Write as _};
+        let asked = serde_json::json!({ "cmd": code });
+        let stdin = self.child.stdin.as_mut().ok_or("no stdin")?;
+        write!(stdin, "{asked}\n\n").map_err(|e| format!("the REPL: {e}"))?;
+        let mut answer = String::new();
+        loop {
+            let at = answer.len();
+            let read = self.answers.read_line(&mut answer);
+            if read.map_err(|e| format!("the REPL: {e}"))? == 0 {
+                return Err(format!("the REPL ended; it had said: {answer}"));
+            }
+            if answer[at..].trim().is_empty() && at != 0 {
+                return Ok(answer);
+            }
+        }
+    }
+}
+
+impl Drop for OpenRepl {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// The files under `from` written over those under `to`, each in place, as `cp -r` does.
+fn copy_over(from: &Path, to: &Path) -> Result<(), String> {
+    let at = |p: &Path, e: std::io::Error| format!("{}: {e}", p.display());
+    std::fs::create_dir_all(to).map_err(|e| at(to, e))?;
+    for e in std::fs::read_dir(from).map_err(|e| at(from, e))? {
+        let e = e.map_err(|e| at(from, e))?;
+        let (path, dest) = (e.path(), to.join(e.file_name()));
+        if e.file_type().map_err(|e| at(&path, e))?.is_dir() {
+            copy_over(&path, &dest)?;
+        } else {
+            std::fs::copy(&path, &dest).map_err(|e| at(&dest, e))?;
+        }
+    }
+    Ok(())
+}
+
+/// Step 103 (spec 017 FR64), in `dir`: a package's objects replaced by those of another source under
+/// their own traces, as a slean with a compiler bug leaves them, and a program, a shared library and
+/// an archive linked from them. The slean that left them so keeps it all (the control: nothing but
+/// the compiler differs); another build of it compiles the objects again, links each again, and
+/// then has nothing to build; stock Lake after it makes each of the three again, and slean after stock
+/// Lake. What went wrong.
+#[cfg(target_os = "linux")]
+fn another_slean(dir: &Path, sysroot: &Path) -> Result<Vec<String>, String> {
+    /// A build's output, what the program then prints, and the shared and the static library.
+    type Built = (Outcome, String, [Vec<u8>; 2]);
+    let _ = std::fs::remove_dir_all(dir);
+    let theirs = dir.join("toolchain");
+    another_build(sysroot, &theirs)?;
+    let package = |name: &str, plus: u32| -> Result<PathBuf, String> {
+        let d = dir.join(name);
+        let files = [
+            (
+                "lakefile.toml",
+                "name = \"kp\"\n[[lean_lib]]\nname = \"Kp\"\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n"
+                    .to_string(),
+            ),
+            ("lean-toolchain", crate::util::TOOLCHAIN_FILE.to_string()),
+            (
+                "Kp.lean",
+                format!("@[noinline] def kp (n : Nat) : Nat := n + {plus}\n"),
+            ),
+            (
+                "Main.lean",
+                "import Kp\ndef main : IO Unit := IO.println (kp 1)\n".to_string(),
+            ),
+        ];
+        for (f, text) in files {
+            self::write(&d.join(f), &text)?;
+        }
+        Ok(d)
+    };
+    let cache = dir.join("cache").to_string_lossy().into_owned();
+    // One build of a package by a toolchain's slean, or by stock Lake.
+    let build = |d: &Path, toolchain: Option<&Path>| -> Result<Built, String> {
+        let toolchain = toolchain.unwrap_or(Path::new(""));
+        let sys = toolchain.to_string_lossy().into_owned();
+        let by = if sys.is_empty() {
+            REFERENCE
+        } else {
+            ("LEAN_SYSROOT", &*sys)
+        };
+        let env = [by, ("XDG_CACHE_HOME", &*cache)];
+        let args = ["build", "main", "Kp:shared", "Kp:static"];
+        let o = run_in(d, &toolchain.join("bin").join("lake"), &args, &env)?;
+        let out = d.join(".lake").join("build");
+        let ran = run_in(d, &out.join("bin").join("main"), &[], &[])?;
+        let read = |f: &str| {
+            let f = out.join("lib").join(f);
+            std::fs::read(&f).map_err(|e| format!("{}: {e}\n{}{}", f.display(), o.out, o.err))
+        };
+        let libs = [read("libkp_Kp.so")?, read("libkp_Kp.a")?];
+        Ok((o, ran.out.trim().to_string(), libs))
+    };
+    let (right, wrong) = (package("right", 10)?, package("wrong", 90)?);
+    let (one, other) = (Some(sysroot), Some(&*theirs));
+    let first = [build(&right, one)?.1, build(&wrong, one)?.1];
+    let of = |d: &Path, f: &str| d.join(".lake").join("build").join(f);
+    // (Their hashes stay as recorded, in the pack holding the module: Lake believes them.)
+    for m in ["Kp", "Main"] {
+        let f = format!("ir/{m}.c.o.export");
+        std::fs::copy(of(&wrong, &f), of(&right, &f)).map_err(|e| format!("{f}: {e}"))?;
+    }
+    for f in ["bin/main", "lib/libkp_Kp.so", "lib/libkp_Kp.a"] {
+        for ext in ["", ".hash", ".trace"] {
+            let _ = std::fs::remove_file(of(&right, &format!("{f}{ext}")));
+        }
+    }
+    let left = build(&right, one)?;
+    let kept = build(&right, one)?;
+    let again = build(&right, other)?;
+    let done = build(&right, other)?;
+    let stock = build(&right, None)?;
+    let after = build(&right, other)?;
+    let mut bad = Vec::new();
+    let mut check = |ok: bool, what: &str, b: &Built| {
+        if !ok {
+            bad.push(format!(
+                "{what}: the program prints {}\n{}{}",
+                b.1, b.0.out, b.0.err
+            ));
+        }
+    };
+    let nothing = |b: &(Outcome, _, _)| b.0.code == 0 && count(&b.0, "Built") == 0;
+    check(
+        first == ["11", "91"] && left.1 == "91",
+        "the control",
+        &left,
+    );
+    check(
+        nothing(&kept) && kept.1 == "91" && kept.2 == left.2,
+        "the slean that compiled them, again",
+        &kept,
+    );
+    let relinked = (0..2).all(|i| again.2[i] != left.2[i]);
+    check(
+        again.1 == "11" && relinked,
+        "another build of slean",
+        &again,
+    );
+    check(nothing(&done) && done.1 == "11", "and again", &done);
+    let made =
+        |b: &Built, before: &[Vec<u8>; 2]| b.1 == "11" && (0..2).all(|i| b.2[i] != before[i]);
+    check(made(&stock, &done.2), "stock Lake, after slean", &stock);
+    check(made(&after, &stock.2), "slean, after stock Lake", &after);
+    Ok(bad)
+}
+
+/// A toolchain at `dir` that is `sysroot`'s but for its slean, the same program with another build
+/// id: as another build of the same sources, with another compiler or a bug fixed, would have.
+#[cfg(target_os = "linux")]
+fn another_build(sysroot: &Path, dir: &Path) -> Result<(), String> {
+    use object::Object as _;
+    use std::os::unix::fs::{PermissionsExt as _, symlink};
+    let io = |e: std::io::Error| format!("{}: {e}", dir.display());
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).map_err(io)?;
+    for e in std::fs::read_dir(sysroot).map_err(io)? {
+        let e = e.map_err(io)?;
+        if e.file_name() != "bin" {
+            symlink(e.path(), dir.join(e.file_name())).map_err(io)?;
+        }
+    }
+    for e in std::fs::read_dir(sysroot.join("bin")).map_err(io)? {
+        let e = e.map_err(io)?;
+        if e.file_name() != "lean" {
+            // (`lake`, `leanc`: links to `lean` beside them)
+            let to = std::fs::read_link(e.path()).unwrap_or(e.path());
+            symlink(to, bin.join(e.file_name())).map_err(io)?;
+        }
+    }
+    let mut program = std::fs::read(sysroot.join("bin").join("lean")).map_err(io)?;
+    let at = {
+        let file = object::File::parse(&*program).map_err(|e| format!("bin/lean: {e}"))?;
+        let id = file.build_id().ok().flatten().ok_or("bin/lean: no id")?;
+        id.as_ptr() as usize - program.as_ptr() as usize
+    };
+    program[at] ^= 1;
+    let lean = bin.join("lean");
+    std::fs::write(&lean, program).map_err(io)?;
+    std::fs::set_permissions(&lean, std::fs::Permissions::from_mode(0o755)).map_err(io)
+}
+
+/// Step 89 (spec 031 FR120): a workspace's configuration is elaborated in it, as stock Lake's. One
+/// `lakefile.lean`, whose elaboration reads an environment variable and looks for a file, in two
+/// workspaces that differ in both; then in the first again with the variable changed, and with it
+/// changed and `-R`. What a script prints of the two values after each run, and the elaboration's
+/// warning, against stock Lake's. What differs.
+///
+/// Red first: slean kept a configuration's elaboration in its cache for every other workspace with
+/// the same file, and the second workspace got the first one's values.
+fn configurations_of_their_workspaces(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let lakefile = r#"import Lake
+open System Lake DSL
+open Lean Elab Term
+
+elab "variable%" : term => do
+  return mkStrLit ((← IO.getEnv "LAKE_CHECK_VAR").getD "unset")
+elab "file%" : term => do
+  return toExpr (← System.FilePath.pathExists "flag.txt")
+
+package c
+
+def value : String := variable%
+def there : Bool := file%
+def unused (x : Nat) : Nat := 1
+
+script values do
+  IO.println s!"{value} {there}"
+  return 0
+"#;
+    let mut ran = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let cache = base.join("xdg").to_string_lossy().into_owned();
+        for name in ["one", "two"] {
+            let w = base.join(name).join("w");
+            write(&w.join("lakefile.lean"), lakefile)?;
+            write(&w.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+        }
+        write(&base.join("two/w/flag.txt"), "")?;
+        let mut outs = Vec::new();
+        for (name, value, args) in [
+            ("one", "first", &["script", "run", "values"][..]),
+            ("two", "second", &["script", "run", "values"]),
+            ("one", "changed", &["script", "run", "values"]),
+            ("one", "changed", &["-R", "script", "run", "values"]),
+        ] {
+            let w = base.join(name).join("w");
+            let mut env = vec![
+                sysroot,
+                ("XDG_CACHE_HOME", cache.as_str()),
+                ("LAKE_CHECK_VAR", value),
+            ];
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            let o = run_in(&w, lake, args, &env)?;
+            outs.push((name, value, args[0], without_durations(&o, &w)));
+        }
+        ran.push(outs);
+    }
+    let (slean, stock) = (&ran[0], &ran[1]);
+    let mut wrong: Vec<String> = slean
+        .iter()
+        .zip(stock)
+        .filter(|(a, b)| a != b)
+        .map(|(a, b)| format!("slean {a:?}, stock Lake {b:?}"))
+        .collect();
+    let says = |i: usize, what: &str| stock[i].3.1.contains(what) || stock[i].3.2.contains(what);
+    if !(says(0, "first false") && says(1, "second true") && says(3, "changed false")) {
+        wrong.push(format!(
+            "stock Lake's own values are not the workspaces': {stock:?}"
+        ));
+    }
+    Ok(wrong)
+}
+
+/// Step 91 (spec 031 FR60): what a build gives of a module `Rp.B` edited to and fro, its public part
+/// the same each time, against stock Lake's and the source's value: the body of its public
+/// definition; a private definition's, in the package itself and in a dependency; and two
+/// checkouts of the package sharing one artifact cache, the last build a clean one. Each with
+/// neither setting of Lake's artifact cache and with
+/// `LAKE_ARTIFACT_CACHE=true`. Compared: what the package's program prints, and what a module's
+/// `#eval` printed, when that module was built or replayed (one restored from the cache prints
+/// nothing, stock Lake's neither, which happens only with the setting on). What differs or is wrong.
+///
+/// Step 104: a workspace whose two packages have a program each, both with the root `Main`, and a library
+/// `Shared` each. All built by one `lake build`, each program prints what its own package's `Main` says
+/// and each library's archive holds its own `Shared`. (Programs built one after the other, and edited:
+/// tests/lean/adversarial/modules_lake/programs_of_one_name.scenario.)
+fn one_name_in_two_packages(
+    ws: &Path,
+    lake: &Path,
+    side: &str,
+    env: &[(&str, &str)],
+) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(ws);
+    let dirs = [("app", ws.to_path_buf()), ("tool", ws.join("tool"))];
+    write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+    for (package, dir) in &dirs {
+        let require = if *package == "app" {
+            "[[require]]\nname = \"tool\"\npath = \"tool\"\n"
+        } else {
+            ""
+        };
+        let lakefile = format!(
+            "name = \"{package}\"\n{require}[[lean_lib]]\nname = \"Shared\"\n\
+             [[lean_exe]]\nname = \"{package}\"\nroot = \"Main\"\n"
+        );
+        write(&dir.join("lakefile.toml"), &lakefile)?;
+        let main = format!("def main : IO Unit := IO.println \"Main of {package}\"\n");
+        write(&dir.join("Main.lean"), &main)?;
+        let shared = format!("def shared : String := \"Shared of {package}\"\n");
+        write(&dir.join("Shared.lean"), &shared)?;
+    }
+    let args = [
+        "build",
+        "app",
+        "tool",
+        "@app/Shared:static",
+        "@tool/Shared:static",
+    ];
+    let b = run_in(ws, lake, &args, env)?;
+    if b.code != 0 {
+        return Ok(vec![format!("{side}: exit {}\n{}{}", b.code, b.out, b.err)]);
+    }
+    let mut wrong = Vec::new();
+    for (package, dir) in &dirs {
+        let build = dir.join(".lake").join("build");
+        let ran = run_in(ws, &build.join("bin").join(package), &[], &[])?;
+        if ran.out.trim() != format!("Main of {package}") {
+            wrong.push(format!("{side}: `{package}` prints {}", ran.out.trim()));
+        }
+        let mut archive = Vec::new();
+        for e in std::fs::read_dir(build.join("lib")).map_err(|e| e.to_string())? {
+            let p = e.map_err(|e| e.to_string())?.path();
+            if p.extension().is_some_and(|x| x == "a") {
+                archive.extend(std::fs::read(&p).map_err(|e| e.to_string())?);
+            }
+        }
+        let holds: Vec<&str> = dirs
+            .iter()
+            .map(|(whose, _)| *whose)
+            .filter(|whose| {
+                let text = format!("Shared of {whose}").into_bytes();
+                archive.windows(text.len()).any(|w| w == text)
+            })
+            .collect();
+        if holds != [*package] {
+            wrong.push(format!(
+                "{side}: `{package}`'s archive holds the `Shared` of {holds:?}"
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 107: `«V1.2»`, a module named with a `.`, beside `V1`, named as what stands before it. Both define
+/// `Ver.step`; only the first is imported. `first` builds `V1` alone, `then` the rest: a theorem that
+/// `native_decide` proves with the native libraries of `«V1.2»` and of `Twice`, which calls it, and a
+/// program, all of whose objects may hold `Ver.step`'s code. `leanchecker` reads both modules. Then the same
+/// once `«V1.2»` is edited.
+///
+/// Red first: the modules an object is compiled from were looked for with their extension in the place
+/// of what follows the last `.`, so `V1.olean`, there from stock's build, was read for `«V1.2»`: the
+/// program printed 2 for 4, and `native_decide` proved it.
+fn a_dot_in_a_module_name(
+    ws: &Path,
+    lake: &Path,
+    side: &str,
+    first: (&str, &str),
+    then: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(ws);
+    let add = |n: u32| format!("def Ver.step (x : UInt32) : UInt32 := x + {n}\n");
+    let lakefile = "import Lake\nopen Lake DSL\npackage app\n\
+                    lean_lib Old where roots := #[`V1]\n\
+                    lean_lib New where roots := #[`«V1.2», `Twice]\n\
+                    lean_lib Use where dynlibs := #[`+«V1.2»:dynlib, `+Twice:dynlib]\n\
+                    lean_exe says where root := `Main\n";
+    let twice = "import «V1.2»\ndef Ver.twice (x : UInt32) : UInt32 := Ver.step (Ver.step x)\n";
+    let main = "import Twice\ndef main : IO Unit := IO.println (Ver.twice 0)\n";
+    write(&ws.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+    write(&ws.join("lakefile.lean"), lakefile)?;
+    write(&ws.join("V1.lean"), &add(1))?;
+    write(&ws.join("Twice.lean"), twice)?;
+    write(&ws.join("Main.lean"), main)?;
+    let mut wrong = Vec::new();
+    let mut run = |args: &[&str], env: (&str, &str), wants: &str| -> Result<(), String> {
+        let mut r = run_in(ws, lake, args, &[env])?;
+        // (stock Lean's `leanchecker` crashes now and then on modules of which one imports the other,
+        // leanprover/lean4#17082: it is asked again)
+        for _ in 0..5 {
+            if env == REFERENCE && args.contains(&"leanchecker") && r.code == 128 + 11 {
+                r = run_in(ws, lake, args, &[env])?;
+            }
+        }
+        if r.code != 0 || !r.out.trim_end().ends_with(wants) {
+            let what = args.join(" ");
+            wrong.push(format!(
+                "{side}: `lake {what}` exits with {}, not printing {wants:?}:\n{}{}",
+                r.code, r.out, r.err
+            ));
+        }
+        Ok(())
+    };
+    run(&["build", "Old"], first, "")?;
+    for n in [2, 3] {
+        let value = 2 * n;
+        let theorem = format!("theorem t : Ver.twice 0 = {value} := by native_decide\n");
+        write(&ws.join("V1.2.lean"), &add(n))?;
+        write(&ws.join("Use.lean"), &format!("import Twice\n{theorem}"))?;
+        // (first by itself: asked for `Use`, stock Lake often builds the library of `«V1.2»` twice at once, and
+        // now and then one of the two finds the file gone)
+        run(&["build", "+Twice:dynlib"], then, "")?;
+        run(&["build", "Use"], then, "")?;
+        run(&["exe", "says"], then, &value.to_string())?;
+        run(&["env", "leanchecker", "«V1.2»", "Twice"], then, "")?;
+    }
+    Ok(wrong)
+}
+
+/// Step 114 (spec 015 FR81): programs with a module that declares a name another of their modules has
+/// too, a helper the compiler made for a function: beside it or importing it, in one package or two, one
+/// of Lean's own library, a boxed version, a specialization, a closed term (which each object keeps to
+/// itself). `lake build` exits as stock Lake's, and a program it builds prints the same. What differs.
+/// Red first: slean built the programs with a name of `Init`, `Std` or `Lean` or of another package, and
+/// one of them, which stock Lake builds too, called the other package's function.
+fn one_name_in_a_program(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const A: &str = "@[noinline] def A.f {α : Type} (x : α) (n : Nat) : Nat := if n = 0 then 1 else (fun (_ : α) => n * 2) x
+@[noinline] def A.s (n : Nat) : String := if n = 0 then \"none\" else \"some\"
+@[noinline] def A.m (xs : List Nat) (k : Nat) : List Nat := xs.map (fun x => x + k * 3)
+@[noinline] def A.w (n : UInt8) : UInt8 := n + 1
+";
+    const MAIN: &str = "import A
+import B
+def main : IO Unit :=
+  IO.println s!\"{A.f \"x\" 3} {A.f \"x\" 0} {A.s 0} {A.s 1} {A.m [1, 2] 1} {[A.w 3].map A.w} {[1, 2, 3].length}\"
+";
+    // What `B` is, and which module is another package's.
+    let helper = "def A.f._redArg (n : Nat) : Nat := 700 + n\n";
+    let programs: &[(&str, &str, &str)] = &[
+        ("beside it", helper, ""),
+        ("importing it", &format!("import A\n{helper}"), ""),
+        (
+            "importing it from another package",
+            &format!("import A\n{helper}"),
+            "A",
+        ),
+        ("beside it in another package", helper, "B"),
+        (
+            "a boxed version",
+            "def A.w._boxed (n : UInt8) : UInt8 := 77\n",
+            "",
+        ),
+        (
+            "a specialization",
+            "def List.mapTR.loop._at_.A.m.spec_0 (k : Nat) (_ _ : List Nat) : List Nat := [k, 666]\n",
+            "",
+        ),
+        (
+            "a closed term",
+            "import A\ndef A.s._closed_0 : String := \"other\"\n",
+            "",
+        ),
+        (
+            "of Init",
+            "def List.lengthTR._redArg (_ : List Nat) : Nat := 666\n",
+            "",
+        ),
+        (
+            "of Std",
+            "import Std.Data.HashMap\ndef Std.HashMap.insert._redArg (_ : Nat) : Nat := 666\n",
+            "",
+        ),
+        (
+            "of Lean",
+            "import Lean\ndef Lean.Name.isPrefixOf._boxed (_ _ : Lean.Name) : Nat := 5\n",
+            "",
+        ),
+        (
+            "a closed term of Lean",
+            "import Lean\ndef Lean.Json.compress._closed_0 : Nat := 5\n",
+            "",
+        ),
+        (
+            "exported as a function of Lean's runtime",
+            "import Lean\n@[noinline, export lean_string_hash] def B.hash (s : String) : UInt64 := s.length.toUInt64\n",
+            "",
+        ),
+        (
+            "exported as one of Lean's library exports",
+            "import Lean\n@[noinline, export lean_expr_mk_app] def B.app (f _ : Lean.Expr) : Lean.Expr := f\n",
+            "",
+        ),
+    ];
+    let one = |k: usize| -> Result<Option<String>, String> {
+        let (what, b, elsewhere) = programs[k];
+        let mut sides = Vec::new();
+        for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
+            let d = scratch.join(format!("{k}-{side}"));
+            let _ = std::fs::remove_dir_all(&d);
+            let mut lakefile = "name = \"twice\"\ndefaultTargets = [\"twice\"]\n".to_string();
+            if !elsewhere.is_empty() {
+                lakefile += "[[require]]\nname = \"dep\"\npath = \"dep\"\n";
+                let dep = format!("name = \"dep\"\n[[lean_lib]]\nname = \"{elsewhere}\"\n");
+                write(&d.join("dep").join("lakefile.toml"), &dep)?;
+            }
+            for (m, text) in [("A", A), ("B", b)] {
+                let dir = if m == elsewhere {
+                    d.join("dep")
+                } else {
+                    d.clone()
+                };
+                write(&dir.join(format!("{m}.lean")), text)?;
+                if m != elsewhere {
+                    lakefile += &format!("[[lean_lib]]\nname = \"{m}\"\n");
+                }
+            }
+            lakefile += "[[lean_exe]]\nname = \"twice\"\nroot = \"Main\"\n";
+            write(&d.join("lakefile.toml"), &lakefile)?;
+            write(&d.join("Main.lean"), MAIN)?;
+            let built = run_in(&d, lake, &["build"], &[env])?;
+            let program = d.join(".lake").join("build").join("bin").join("twice");
+            let ran = match built.code {
+                0 => run_in(&d, &program, &[], &[])?.out,
+                _ => String::new(),
+            };
+            sides.push((built, ran));
+        }
+        let [(stock, printed), (slean, prints)] = &sides[..] else {
+            return Err("two sides".to_string());
+        };
+        Ok(((stock.code, printed) != (slean.code, prints)).then(|| {
+            format!(
+                "{what}: slean's lake build exits {}, stock Lake's {}; the programs print {prints:?} and {printed:?}\n{}{}",
+                slean.code, stock.code, slean.out, slean.err
+            )
+        }))
+    };
+    let found: Vec<Result<Option<String>, String>> = std::thread::scope(|s| {
+        let runs: Vec<_> = (0..programs.len())
+            .map(|k| s.spawn(move || one(k)))
+            .collect();
+        runs.into_iter()
+            .map(|r| {
+                r.join()
+                    .map_err(|_| "a program's thread panicked".to_string())?
+            })
+            .collect()
+    });
+    let mut wrong = Vec::new();
+    for r in found {
+        wrong.extend(r?);
+    }
+    Ok(wrong)
+}
+
+/// Red first: the cache's copy was named by the public part's hash alone, so a version was not
+/// saved when another one with the same public part was, and that one was restored in its place:
+/// the build of 20 after 10, 20 and 10 printed 10.
+fn restored_versions(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const PUBLIC_BODY: &str = "module\n\npublic def limit : Nat := {n}\n";
+    const PRIVATE: &str = "module\n\ndef hidden : Nat := {n}\n\npublic def limit : Nat := hidden\n";
+    /// One build: the checkout, the value its source has, and whether from a clean checkout.
+    type Build = (&'static str, u32, bool);
+    let to_and_fro: &[Build] = &[
+        ("w", 10, false),
+        ("w", 20, false),
+        ("w", 10, false),
+        ("w", 20, false),
+    ];
+    let cases: [(&str, &str, &str, &[Build]); 4] = [
+        ("a public definition's body", "", PUBLIC_BODY, to_and_fro),
+        ("a private definition's body", "", PRIVATE, to_and_fro),
+        ("a dependency's module", "dep", PUBLIC_BODY, to_and_fro),
+        (
+            "two checkouts",
+            "",
+            PUBLIC_BODY,
+            &[
+                ("one", 10, false),
+                ("two", 20, false),
+                ("one", 20, false),
+                ("two", 10, false),
+                ("two", 20, true),
+            ],
+        ),
+    ];
+    let lib = "\n[[lean_lib]]\nname = \"Rp\"\nroots = [\"Rp.B\"]\n";
+    let root = "name = \"w\"\ndefaultTargets = [\"Show\", \"w\"]\n\n[[lean_lib]]\nname = \"Show\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n";
+    // What the `#eval` and the program print after each build of a case, on one side.
+    let printed = |side: &str,
+                   cache: Option<&str>,
+                   dep: &str,
+                   source: &str,
+                   builds: &[Build]|
+     -> Result<Vec<(Option<String>, String)>, String> {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let lake_cache = base.join("lake-cache").to_string_lossy().into_owned();
+        let mut env = vec![sysroot, ("LAKE_CACHE_DIR", lake_cache.as_str())];
+        env.extend(cache.map(|v| ("LAKE_ARTIFACT_CACHE", v)));
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        let mut out = Vec::new();
+        for (checkout, n, clean) in builds {
+            let d = base.join(checkout);
+            if *clean {
+                let _ = std::fs::remove_dir_all(d.join(".lake"));
+            }
+            if dep.is_empty() {
+                write(&d.join("lakefile.toml"), &format!("{root}{lib}"))?;
+            } else {
+                let require = format!("\n[[require]]\nname = \"{dep}\"\npath = \"{dep}\"\n");
+                write(&d.join("lakefile.toml"), &format!("{root}{require}"))?;
+                write(
+                    &d.join(dep).join("lakefile.toml"),
+                    &format!("name = \"{dep}\"\n{lib}"),
+                )?;
+            }
+            write(
+                &d.join(dep).join("Rp/B.lean"),
+                &source.replace("{n}", &n.to_string()),
+            )?;
+            write(&d.join("Show.lean"), "import Rp.B\n\n#eval limit\n")?;
+            write(
+                &d.join("Main.lean"),
+                "import Rp.B\n\ndef main : IO Unit := IO.print limit\n",
+            )?;
+            let build = run_in(&d, lake, &["build"], &env)?;
+            let run = run_in(&d, lake, &["-q", "exe", "w"], &env)?;
+            let eval = format!("{}{}", build.out, build.err)
+                .lines()
+                .find_map(|l| l.split_once("Show.lean:3:0: ").map(|(_, v)| v.to_string()));
+            out.push((
+                eval,
+                match (build.code, run.code) {
+                    (0, 0) => run.out,
+                    (b, r) => format!("exit {b}, {r}:\n{}{}{}", build.err, run.out, run.err),
+                },
+            ));
+        }
+        Ok(out)
+    };
+    let mut wrong = Vec::new();
+    for (what, dep, source, builds) in cases {
+        for cache in [None, Some("true")] {
+            let slean = printed("slean", cache, dep, source, builds)?;
+            let stock = printed("stock", cache, dep, source, builds)?;
+            for (i, (checkout, n, _)) in builds.iter().enumerate() {
+                let n = n.to_string();
+                let right = |(eval, program): &(Option<String>, String)| {
+                    *program == n && eval.as_ref().map_or(cache.is_some(), |v| *v == n)
+                };
+                if !right(&slean[i]) || !right(&stock[i]) {
+                    wrong.push(format!(
+                        "{what}, LAKE_ARTIFACT_CACHE {}, build {} ({checkout}, whose source says \
+                         {n}): slean's `#eval` and program printed {:?}, stock Lake's {:?}",
+                        cache.unwrap_or("unset"),
+                        i + 1,
+                        slean[i],
+                        stock[i]
+                    ));
+                }
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 101 (spec 017 FR45): what `pathExists`, `metadata` and `realPath` say of each part file, and
+/// what the `.hash` file beside it holds, of a core module, a module of the package, one of the
+/// module system, one whose rebuild failed, one that never was, one `lean -o` wrote by itself and a
+/// dependency's, against stock's, after each of eight builds. Asked by a module of the package while
+/// it is built (which keeps a file under the `.olean.hash` of another module when it finds that
+/// one's `.olean`, as TorchLean does its proofs of rounding errors), by `lean`, by a script of the
+/// `lakefile.lean`, and by one `lean` that builds a module three times and looks after each. Two of
+/// the builds are under `SLEAN_PACK=0`: the `.olean` files are then on disk, built or restored from
+/// the artifact cache, whatever `.slean` files the build before left there. One is stock Lake's, over
+/// slean's files. What differs or is wrong.
+///
+/// Red first: no part of a package's own module was found, so TorchLean kept none of 3,303 files.
+/// With the parts alone, `Look`'s file had one key before and after each edit of `Plain`. With the
+/// parts as the `lean`'s own import had seen them, a module it built after was not found.
+fn parts_are_seen(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const LAKEFILE: &str = "import Lake\nopen Lake DSL\n\npackage w\n\nrequire dep from \"dep\"\n\n\
+        @[default_target]\nlean_lib W where\n  globs := #[.submodules `W]\n\n\
+        script seen do\n  let ws ← getWorkspace\n  \
+        for m in [`W.Plain, `W.Sys, `W.Broken, `Dep] do\n    \
+        let some m := ws.findModule? m | continue\n    \
+        for f in [m.oleanFile, m.oleanServerFile, m.oleanPrivateFile, m.irSigFile, m.irFile] do\n      \
+        IO.println s!\"{f.fileName}: {← f.pathExists} {← f.isDir}\"\n  return 0\n";
+    const LOOK: &str = "import Lean\nimport W.Plain\nopen Lean Elab Command\n\n\
+        run_cmd liftTermElabM do\n  for root in ← searchPathRef.get do\n    \
+        let olean := modToFilePath root `W.Plain \"olean\"\n    \
+        if ← olean.pathExists then\n      \
+        let hash : System.FilePath := s!\"{olean}.hash\"\n      \
+        let key ← if ← hash.pathExists then IO.FS.readFile hash else pure \"no hash\"\n      \
+        let build := (root.parent.bind (·.parent)).getD root\n      \
+        IO.FS.createDirAll (build / \"records\")\n      \
+        IO.FS.writeFile (build / \"records\" / \"look.txt\") key\n";
+    const SEEN: &str = "import Lean\nopen Lean\n\n#eval show IO Unit from do\n  \
+        for ext in [\"olean\", \"ilean\"] do\n    \
+        let hash : System.FilePath := s!\".lake/build/lib/lean/W/Plain.{ext}.hash\"\n    \
+        let text ← try IO.FS.readFile hash catch _ => pure \"none\"\n    \
+        IO.println s!\"{hash}: {← hash.pathExists}, {text}\"\n  \
+        for m in [`Init.Core, `W.Plain, `W.Sys, `W.Broken, `W.Missing, `Hand, `Dep] do\n    \
+        for ext in [\"olean\", \"olean.server\", \"olean.private\", \"ir.sig\", \"ir\", \"ilean\"] do\n      \
+        let file := (← findOLean m).withExtension ext\n      \
+        let hash : System.FilePath := s!\"{file}.hash\"\n      \
+        let text ← try IO.FS.readFile hash catch _ => pure \"none\"\n      \
+        let size ← try pure (← hash.metadata).byteSize catch _ => pure 0\n      \
+        IO.println s!\"{m}.{ext}.hash: {← hash.pathExists}, {size}, {text}\"\n      \
+        if ext == \"ilean\" then continue\n      \
+        let kind ← try pure s!\"{repr (← file.metadata).type}\" catch _ => pure \"no metadata\"\n      \
+        let real ← try pure (← IO.FS.realPath file).toString catch _ => pure \"no real path\"\n      \
+        let last := \"/\".intercalate (real.splitOn \"/\" |>.reverse.take 2 |>.reverse)\n      \
+        IO.println s!\"{m}.{ext}: {← file.pathExists}, {kind}, {last}\"\n";
+    const BUILDS: &str = "#eval show IO Unit from do\n  \
+        let olean : System.FilePath := \".lake/build/lib/lean/W/Plain.olean\"\n  \
+        let say (what : String) : IO Unit := do\n    \
+        let text ← try IO.FS.readFile s!\"{olean}.hash\" catch _ => pure \"no hash\"\n    \
+        IO.println s!\"{what}: {← olean.pathExists}, {text}\"\n  \
+        say \"at first\"\n  \
+        for value in [\"7\", \"true\", \"8\"] do\n    \
+        IO.FS.writeFile \"W/Plain.lean\" s!\"def plain : Nat := {value}\\n\"\n    \
+        let lake := (← IO.getEnv \"LAKE\").getD \"lake\"\n    \
+        let built ← IO.Process.output { cmd := lake, args := #[\"build\", \"W.Plain\"] }\n    \
+        say s!\"{value}, built: {built.exitCode == 0}\"\n";
+    let checkout = |d: &Path| -> Result<(), String> {
+        let _ = std::fs::remove_dir_all(d);
+        write(&d.join("Builds.lean"), BUILDS)?;
+        write(&d.join("lakefile.lean"), LAKEFILE)?;
+        write(&d.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+        write(
+            &d.join("dep/lakefile.toml"),
+            "name = \"dep\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+        )?;
+        write(&d.join("dep/Dep.lean"), "def dep : Nat := 3\n")?;
+        write(&d.join("W/Plain.lean"), "def plain := 0\n")?;
+        write(&d.join("Hand.lean"), "def hand : Nat := 4\n")?;
+        write(
+            &d.join("W/Sys.lean"),
+            "module\n\npublic def sys : Nat := 2\n",
+        )?;
+        write(&d.join("W/Uses.lean"), "import Dep\nimport W.Sys\n")?;
+        write(&d.join("W/Look.lean"), LOOK)?;
+        write(&d.join("Seen.lean"), SEEN)
+    };
+    let lib = |d: &Path| d.join(".lake/build/lib/lean");
+    let mut wrong = Vec::new();
+    let (ours, theirs) = (scratch.join("slean"), scratch.join("stock"));
+    checkout(&ours)?;
+    checkout(&theirs)?;
+    // The parts of the package's modules on disk under `SLEAN_PACK=0`, `why` it built them.
+    let on_disk = |d: &Path, why: &str| -> Option<String> {
+        let files = ["Plain.olean", "Sys.olean", "Sys.olean.server", "Sys.ir"];
+        let missing: Vec<_> = files
+            .iter()
+            .filter(|f| !lib(d).join("W").join(f).is_file())
+            .collect();
+        (!missing.is_empty()).then(|| format!("{why}: {missing:?} not on disk"))
+    };
+    let pack = Some(("SLEAN_PACK", "0"));
+    let own_cache = scratch.join("cache-0").to_string_lossy().into_owned();
+    // Each build: `Plain`'s value, what `Broken` states, whether stock Lake runs it in both
+    // checkouts, and the environment slean's is given.
+    for (plain, broken, stock, pack) in [
+        (1, "1 = 1", false, None),
+        (1, "1 = 2", false, None),
+        (2, "2 = 2", false, None),
+        (2, "2 = 2", false, pack),
+        (3, "3 = 4", false, pack),
+        (4, "4 = 4", false, None),
+        (5, "5 = 5", true, None),
+        (6, "6 = 6", false, None),
+    ] {
+        let mut said = Vec::new();
+        for (d, side) in [(&ours, sysroot), (&theirs, REFERENCE)] {
+            // (a cache of its own: what another build left in the user's is taken with no setting)
+            let mut env = vec![side, ("LAKE_CACHE_DIR", own_cache.as_str())];
+            env.extend(pack);
+            let value = format!("def plain : Nat := {plain}\n");
+            write(&d.join("W/Plain.lean"), &value)?;
+            let theorem = format!("theorem broken : {broken} := rfl\n");
+            write(&d.join("W/Broken.lean"), &theorem)?;
+            let mut build_env = env.clone();
+            if stock {
+                build_env[0] = REFERENCE;
+            }
+            let built = run_in(d, lake, &["build"], &build_env)?;
+            if (built.code == 0) != (broken != "1 = 2" && broken != "3 = 4") {
+                let by = if side == REFERENCE { "stock" } else { "slean" };
+                wrong.push(format!("{by}'s build of {plain}, {broken}:\n{}", built.out));
+            }
+            let built = built.code;
+            // (`lean` by itself writes no `.hash`)
+            let hand = if side == REFERENCE { "olean" } else { "slean" };
+            let hand = format!(".lake/build/lib/lean/Hand.{hand}");
+            let hand = ["env", "lean", "Hand.lean", "-o", &hand];
+            let by_hand = run_in(d, lake, &hand, &env[..1])?.code;
+            let read = run_in(d, lake, &["env", "lean", "Seen.lean"], &env)?;
+            let script = run_in(d, lake, &["script", "run", "seen"], &env)?;
+            let record = std::fs::read_to_string(d.join(".lake/build/records/look.txt"));
+            let _ = std::fs::remove_dir_all(d.join(".lake/build/records"));
+            // (`SLEAN_PACK=0` has `Look` built again, for its `.olean` file)
+            let record = record.ok().filter(|_| pack.is_none());
+            said.push(format!(
+                "build exit {built}, {by_hand}, kept under: {}\n{}{}{}{}",
+                record.unwrap_or_else(|| "nothing kept".to_string()),
+                read.out,
+                read.err,
+                script.out,
+                script.err
+            ));
+        }
+        let by = if stock { "stock Lake" } else { "slean" };
+        let build = format!("{by}, Plain {plain}, Broken {broken}, {pack:?}");
+        if said[0] != said[1] {
+            let differ: Vec<_> = said[0]
+                .lines()
+                .zip(said[1].lines())
+                .filter(|(a, b)| a != b)
+                .map(|(a, b)| format!("  slean: {a}\n  stock: {b}"))
+                .collect();
+            wrong.push(format!("{build}:\n{}", differ.join("\n")));
+        }
+        if pack.is_some() {
+            wrong.extend(on_disk(&ours, &build));
+        }
+    }
+    // One `lean`, over the last build: a build that fails between two that do not.
+    let _ = std::fs::remove_dir_all(ours.join(".lake/build/lib/lean/W"));
+    let _ = std::fs::remove_dir_all(theirs.join(".lake/build/lib/lean/W"));
+    let mut said = Vec::new();
+    for (d, side) in [(&ours, sysroot), (&theirs, REFERENCE)] {
+        let env = [side, ("LAKE_CACHE_DIR", own_cache.as_str())];
+        let ran = run_in(d, lake, &["env", "lean", "Builds.lean"], &env)?;
+        said.push(format!("{}{}", ran.out, ran.err));
+    }
+    let found = ["7", "8"].map(|value| format!("{value}, built: true: true, "));
+    if said[0] != said[1] || !found.iter().all(|line| said[1].contains(line)) {
+        wrong.push(format!(
+            "one `lean`, slean:\n{}one `lean`, stock:\n{}",
+            said[0], said[1]
+        ));
+    }
+    // The artifact cache under `SLEAN_PACK=0`, after a build that left `.slean` files of an edited
+    // `Plain`: the `.olean` files of the source are restored.
+    let cached = scratch.join("cached");
+    checkout(&cached)?;
+    let restoring = "package w where\n  restoreAllArtifacts := true\n";
+    let lakefile = LAKEFILE.replace("package w\n", restoring);
+    write(&cached.join("lakefile.lean"), &lakefile)?;
+    let build = |cache: &Path, pack: Option<(&str, &str)>, what: &str| {
+        let dir = cache.to_string_lossy().into_owned();
+        let mut env = vec![sysroot, ("LAKE_CACHE_DIR", dir.as_str())];
+        env.push(("LAKE_ARTIFACT_CACHE", "true"));
+        env.extend(pack);
+        let o = run_in(&cached, lake, &["build", "W"], &env)?;
+        let mut wrong = Vec::new();
+        if o.code != 0 {
+            wrong.push(format!("{what}: exit {}\n{}{}", o.code, o.out, o.err));
+        } else if pack.is_some() {
+            wrong.extend(on_disk(&cached, what));
+        }
+        Ok::<_, String>(wrong)
+    };
+    let shared = scratch.join("cache-1");
+    wrong.extend(build(
+        &shared,
+        pack,
+        "an `.olean` build into an empty cache",
+    )?);
+    let hash = std::fs::read_to_string(lib(&cached).join("W/Plain.olean.hash"))
+        .map_err(|e| format!("W/Plain.olean.hash: {e}"))?;
+    let _ = std::fs::remove_dir_all(cached.join(".lake"));
+    let source = |n: u32| write(&cached.join("W/Plain.lean"), &format!("def plain := {n}\n"));
+    source(7)?;
+    let apart = scratch.join("cache-2");
+    wrong.extend(build(
+        &apart,
+        None,
+        "a `.slean` build with a cache of its own",
+    )?);
+    if !lib(&cached).join("W/Plain.slean").is_file() {
+        wrong.push("no W/Plain.slean to restore an `.olean` beside".to_string());
+    }
+    source(0)?;
+    wrong.extend(build(
+        &shared,
+        pack,
+        "`.olean` files restored from the cache",
+    )?);
+    let now = std::fs::read_to_string(lib(&cached).join("W/Plain.olean.hash"));
+    if now.as_ref().ok() != Some(&hash) {
+        wrong.push(format!(
+            "restored `Plain`'s hash is {now:?}, its source's {hash}"
+        ));
+    }
+    Ok(wrong)
+}
+
+/// A toolchain at `to`: `from`'s, its programs at a path of their own (so that they run from `to`),
+/// all else links to `from`'s files.
+fn toolchain_at(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to.join("bin"))?;
+    for e in std::fs::read_dir(from)?.flatten() {
+        if e.file_name() != "bin" {
+            crate::util::symlink_any(&e.path(), &to.join(e.file_name()))?;
+        }
+    }
+    for e in std::fs::read_dir(from.join("bin"))?.flatten() {
+        let program = to.join("bin").join(e.file_name());
+        if e.file_type()?.is_symlink() {
+            crate::util::symlink_any(&std::fs::read_link(e.path())?, &program)?;
+        } else if std::fs::hard_link(e.path(), &program).is_err() {
+            std::fs::copy(e.path(), &program)?;
+        }
+    }
+    Ok(())
+}
+
+/// Step 92 (spec 031 FR126): the program of a package that imports Lean starts after every build of
+/// it, as stock Lake's does: it needs two libraries of slean's to start, its shim beside it and the
+/// toolchain's `libleanshared`, where stock Lean's needs none. Two checkouts share an artifact cache:
+/// with neither setting of it, restored by such a build from one saved with
+/// `LAKE_ARTIFACT_CACHE=true`, and in a package that turns the cache on itself; and what a program
+/// needs goes: its shim from the cache (as from an entry that never had it), its shim from beside
+/// it, the toolchain that linked it. What the program printed, or did not start for, and a build
+/// that linked it again when it had all it needs.
+///
+/// Red first: the cache held the program alone, and a program was up to date when it was there:
+/// "error while loading shared libraries: SleanExeShim_….so" (and "libleanshared.so") after a
+/// successful build.
+fn programs_start(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    enum Do {
+        /// `lake build` in a checkout with this `LAKE_ARTIFACT_CACHE`, and whether slean's links
+        /// the program.
+        Build(&'static str, Option<&'static str>, bool),
+        /// The checkout's `.lake` removed.
+        Clean(&'static str),
+        /// The shims removed from a directory.
+        LoseShims(&'static str),
+        /// The toolchain found at another path from now on.
+        MoveToolchain,
+    }
+    use Do::*;
+    const SET: Option<&str> = Some("true");
+    let cases: [(&str, &str, &[Do]); 6] = [
+        (
+            "neither setting",
+            "",
+            &[Build("one", None, true), Build("two", None, true)],
+        ),
+        (
+            "saved with the setting on, restored without it",
+            "",
+            &[Build("one", SET, true), Build("two", None, false)],
+        ),
+        (
+            "a package that turns the cache on",
+            "enableArtifactCache = true\n",
+            &[
+                Build("one", None, true),
+                Build("two", None, false),
+                Clean("one"),
+                Build("one", None, false),
+            ],
+        ),
+        (
+            "a cached program without its shim",
+            "",
+            &[
+                Build("one", SET, true),
+                LoseShims("lake-cache/artifacts"),
+                Build("two", SET, true),
+                Clean("one"),
+                Build("one", SET, false),
+            ],
+        ),
+        (
+            "the shim gone from beside the program",
+            "",
+            &[
+                Build("one", None, true),
+                Build("one", None, false),
+                LoseShims("one/.lake/build/bin"),
+                Build("one", None, true),
+            ],
+        ),
+        (
+            "the toolchain moved",
+            "",
+            &[
+                Build("one", None, true),
+                Build("one", None, false),
+                MoveToolchain,
+                Build("one", None, true),
+            ],
+        ),
+    ];
+    let shims = |dir: &Path| -> Vec<PathBuf> {
+        let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+        files
+            .filter(|f| f.file_name().to_string_lossy().starts_with("SleanExeShim_"))
+            .map(|f| f.path())
+            .collect()
+    };
+    let mut wrong = Vec::new();
+    for (what, setting, steps) in cases {
+        for side in ["slean", "stock"] {
+            let base = scratch.join(side);
+            let _ = std::fs::remove_dir_all(&base);
+            let lake_cache = base.join("lake-cache");
+            for d in ["one", "two"].map(|d| base.join(d)) {
+                write(
+                    &d.join("lakefile.toml"),
+                    &format!(
+                        "name = \"w\"\ndefaultTargets = [\"w\"]\n{setting}\n[[lean_lib]]\nname = \"Seen\"\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n"
+                    ),
+                )?;
+                write(
+                    &d.join("Seen.lean"),
+                    "import Lean\n\ndef base : Nat := 2\n\nopen Lean Meta Elab Term in\nelab \"value% \" t:term : term => do\n  let e ← elabTermEnsuringType t (mkConst ``Nat)\n  return mkNatLit (← unsafe evalExpr Nat (mkConst ``Nat) e)\n\ndef seen : Nat := value% base\n",
+                )?;
+                write(
+                    &d.join("Main.lean"),
+                    "import Seen\n\ndef main : IO Unit := IO.println s!\"seen {seen}\"\n",
+                )?;
+            }
+            let at = |n: usize| base.join(format!("toolchain-{n}"));
+            let mut moves = 0;
+            toolchain_at(Path::new(sysroot.1), &at(moves))
+                .map_err(|e| format!("{}: {e}", at(moves).display()))?;
+            for (i, step) in steps.iter().enumerate() {
+                let (checkout, cache, links) = match step {
+                    Build(checkout, cache, links) => (base.join(checkout), cache, *links),
+                    Clean(checkout) => {
+                        let _ = std::fs::remove_dir_all(base.join(checkout).join(".lake"));
+                        continue;
+                    }
+                    LoseShims(dir) => {
+                        let lost = shims(&base.join(dir));
+                        if side == "slean" && lost.is_empty() {
+                            wrong.push(format!("{what}: no shim in {dir}: nothing is tested"));
+                        }
+                        lost.iter().for_each(|f| drop(std::fs::remove_file(f)));
+                        continue;
+                    }
+                    MoveToolchain => {
+                        std::fs::rename(at(moves), at(moves + 1))
+                            .map_err(|e| format!("{}: {e}", at(moves).display()))?;
+                        moves += 1;
+                        continue;
+                    }
+                };
+                let tc = at(moves).to_string_lossy().into_owned();
+                let mut env = vec![
+                    (sysroot.0, tc.as_str()),
+                    ("LAKE_CACHE_DIR", lake_cache.to_str().unwrap_or_default()),
+                ];
+                env.extend(cache.map(|v| ("LAKE_ARTIFACT_CACHE", v)));
+                if side == "stock" {
+                    env.push(REFERENCE);
+                }
+                let lake = at(moves)
+                    .join("bin")
+                    .join(lake.file_name().unwrap_or_default());
+                let build = run_in(&checkout, &lake, &["build"], &env)?;
+                let bin = checkout.join(".lake/build/bin");
+                let program = bin.join(format!("w{}", std::env::consts::EXE_SUFFIX));
+                let ran = Command::new(&program)
+                    .env_remove("LD_LIBRARY_PATH")
+                    .output()
+                    .map_err(|e| format!("{}: {e}", program.display()));
+                let printed = ran.map_or_else(
+                    |e| e,
+                    |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+                );
+                if build.code != 0 || printed != "seen 2\n" {
+                    wrong.push(format!(
+                        "{what}, step {}: {side}'s build exits {}, its program says {printed:?}",
+                        i + 1,
+                        build.code
+                    ));
+                } else if side == "slean" {
+                    let linked = build.out.contains("Built w:exe");
+                    if linked != links || shims(&bin).is_empty() {
+                        wrong.push(format!(
+                            "{what}, step {}: slean's build {} the program, {} shim(s) beside it:\n{}",
+                            i + 1,
+                            if linked { "linked" } else { "did not link" },
+                            shims(&bin).len(),
+                            build.out
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 108 (spec 003 FR25): a program that evaluates Lean code (`supportInterpreter`) and imports a module it
+/// is linked with uses the module's own code for it: its `initialize`s ran when the program started, and
+/// don't run again, so that a reference one of them made is one reference for the program's code and for
+/// what it evaluates. What the program printed with slean's and with stock Lean's, where they differ.
+///
+/// Red first: while the rule against slean's own functions took the program for slean's, the module's
+/// `initialize`s ran a second time: 42, then 42, where stock Lean prints 42, then 43.
+fn a_program_imports_its_own_module(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut printed = Vec::new();
+    for side in ["slean", "stock"] {
+        let d = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&d);
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"exeinit\"\ndefaultTargets = [\"exeinit\", \"Ext\"]\n\n[[lean_lib]]\nname = \"Ext\"\n\n[[lean_exe]]\nname = \"exeinit\"\nroot = \"Main\"\nsupportInterpreter = true\n",
+        )?;
+        write(
+            &d.join("Ext.lean"),
+            r#"import Lean
+open Lean
+initialize myExt : SimplePersistentEnvExtension Name (Array Name) ←
+  registerSimplePersistentEnvExtension { addEntryFn := Array.push, addImportedFn := fun es => es.foldl (· ++ ·) #[] }
+initialize counter : IO.Ref Nat ← IO.mkRef 41
+@[noinline] def bump : IO Nat := do counter.modify (· + 1); counter.get
+@[noinline] def answer (n : Nat) : Nat := n + 2
+@[noinline, export exeinit_answer] def exported (n : Nat) : Nat := n + 3
+"#,
+        )?;
+        write(
+            &d.join("Main.lean"),
+            r#"import Ext
+open Lean
+unsafe def run : IO Unit := do
+  initSearchPath (← findSysroot)
+  let a ← bump
+  enableInitializersExecution
+  let env ← importModules #[{ module := `Ext }] {} (loadExts := true)
+  IO.println s!"{a}, {(myExt.getState env).size} entries"
+  let r ← IO.ofExcept (env.evalConst (IO Nat) {} `bump)
+  let f ← IO.ofExcept (env.evalConst (Nat → Nat) {} `answer)
+  let g ← IO.ofExcept (env.evalConst (Nat → Nat) {} `exported)
+  IO.println s!"{← r}, {f 5}, {g 5}"
+@[implemented_by run] opaque runSafe : IO Unit
+def main : IO Unit := runSafe
+"#,
+        )?;
+        let mut env = vec![sysroot];
+        if side == "stock" {
+            env.push(REFERENCE);
+        }
+        let build = run_in(&d, lake, &["build"], &env)?;
+        let ran = run_in(&d, lake, &["exe", "exeinit"], &env)?;
+        printed.push(format!(
+            "{side}: lake build exits {}, lake exe {}: {}",
+            build.code, ran.code, ran.out
+        ));
+    }
+    let says = |s: &str| s.contains("42, 0 entries\n43, 7, 8\n");
+    Ok(match printed.iter().all(|p| says(p)) {
+        true => Vec::new(),
+        false => printed,
+    })
+}
+
+/// Step 110 (spec 015 FR73): `A` passes its function `A.g` on as a value, which the compiler does through
+/// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
+/// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
+/// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
+/// `T`'s has no boxed version of its own (it takes and returns objects), a closure over that name is an
+/// error, as it could be either function's; one over `Foo._boxed`, with no `Foo` anywhere, is not. What
+/// the file prints, where that is wrong.
+///
+/// Red first: compiled code took `T`'s function for `A.g`: `(141, 37, 4, 82)`, and a crash where that one takes a
+/// `UInt8`. A closure over the file's own `Own.g`, or over `Foo._boxed`, was an unknown declaration.
+fn a_boxed_name_of_another_module(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const A: &str = "@[noinline] def A.g (n : UInt8) : UInt8 := n + 1
+@[noinline] def A.app (f : UInt8 → UInt8) (n : UInt8) : UInt8 := f n
+@[noinline] def A.m (n : UInt8) : UInt8 := A.app A.g n
+def A.loop : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => A.loop k (A.app A.g s)
+";
+    const NUMBERS: &str = "import T
+import A
+def own : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => own k (A.app A.g s)
+#eval (own 200001 0, A.loop 200001 0, A.m 3, A.g._boxed 5)
+";
+    const OWN: &str = "import T
+import A
+@[noinline] def Own.g (n : UInt8) : UInt8 := n + 1
+def called : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => called k (Own.g s)
+def closed : Nat → UInt8 → UInt8
+  | 0, s => s
+  | k + 1, s => closed k (A.app Own.g s)
+#eval (Own.g 3, A.app Own.g 3, called 200001 0, closed 200001 0, Own.g 3)
+";
+    const LISTS: &str = "import T
+import A
+def own : Nat → Nat → Nat
+  | 0, s => s
+  | k + 1, s => own k ((s + (A.g._boxed [s]).length) % 1000)
+@[noinline] def app (f : List Nat → List Nat) (n : List Nat) : List Nat := f n
+#eval (own 100001 0, A.g._boxed [5], app Foo._boxed [5])
+#eval A.m 3
+#eval app A.g._boxed [5]
+";
+    let either = "error: (interpreter) a closure over 'A.g._boxed', which is a function of T and the boxed version of 'A.g'";
+    // What `T` declares, the file, what it prints, and its errors.
+    let one =
+        |f: &str, ty: &str| format!("@[noinline] def {f}._boxed (n : {ty}) : {ty} := n + 77\n");
+    let list = |f: &str, n: u8| {
+        format!("@[noinline] def {f}._boxed (n : List Nat) : List Nat := {n} :: n\n")
+    };
+    let cases = [
+        (one("A.g", "Nat"), NUMBERS, "(65, 65, 4, 82)", 0),
+        (one("A.g", "UInt8"), NUMBERS, "(65, 65, 4, 82)", 0),
+        (one("Own.g", "Nat"), OWN, "(4, 4, 65, 65, 4)", 0),
+        (one("Own.g", "UInt8"), OWN, "(4, 4, 65, 65, 4)", 0),
+        (
+            list("A.g", 77) + &list("Foo", 78),
+            LISTS,
+            "(2, [77, 5], [78, 5])",
+            2,
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (k, (t, check, prints, errors)) in cases.iter().enumerate() {
+        let d = scratch.join(k.to_string());
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = |m: &str| format!("[[lean_lib]]\nname = \"{m}\"\n");
+        let lakefile = format!("name = \"boxed\"\n{}{}", lib("A"), lib("T"));
+        write(&d.join("lakefile.toml"), &lakefile)?;
+        write(&d.join("A.lean"), A)?;
+        write(&d.join("T.lean"), t)?;
+        write(&d.join("Check.lean"), check)?;
+        let ran = run_in(&d, lake, &["lean", "Check.lean"], &[sysroot])?;
+        let said = (
+            ran.out.matches(either).count(),
+            ran.out.matches("error").count(),
+        );
+        if ran.out.lines().next() != Some(*prints) || said != (*errors, *errors) {
+            wrong.push(format!(
+                "{t}`lake lean` exits {}: {}{}",
+                ran.code, ran.out, ran.err
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 111 (spec 003 FR25): functions that share a symbol with another one of the process, each called often
+/// enough to be compiled, and what their definitions say of them. What a file printed, where it is
+/// something else.
+///
+/// - `runtime`: exported under names that the C library and Lean's runtime have.
+/// - `library`: of a module of no package, with the name of a function of Lean's library that nothing here
+///   imports, and one of the file itself.
+/// - `hidden`: of the file, with the name of one that a library of its package hides.
+/// - `exported`: of a module, with the names a library's functions are exported under: the module's own
+///   initializer among them, while a library has the module's code too, and while none has. Its constants, and
+///   functions that read them, are those of its definitions, whichever initializer ran. (The library is made of
+///   the module's C, whose constants are computed by its initializer alone.)
+/// - `constants`: of two libraries, exported under one name, one of them computed from a reference which
+///   the file sets later.
+/// - `twice`: of a library, which call one of two functions that two others export under one name, and
+///   constants: one that such a call computed, and one computed as the library was loaded.
+/// - `apart`: of a module, which call the math library's `sin` and a function of another library, while a module
+///   beside it in the library exports functions under the names of both.
+/// - `made of two calls` and `made of a wider call`: of a module that is made of its C, which call a function of
+///   the C library that only the C compiler names (gcc `sincos` for a sine and a cosine, and any `roundf` for a
+///   `round` of a `Float32`), while a module beside it in the library exports one under that name.
+///
+/// Red first: a crash; a panic in the library's function; `(672, 668)` and `(11, 810, …)` for `exported`, and
+/// `(605, 600, …)` with the module in no library; `(1, 9, 5)`; `(11, 15, 11, 11, 111)` for `twice`;
+/// `(1.000000, 1.000000, 3.000000)` and `(10, 10, 11)` for `apart`; and `(1.000000, 0.000000, 0.000000)` and
+/// `(9.500000, 9.500000)` for the last two. (`hidden` was right, and has to stay so.)
+fn functions_run_their_own_code(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    const EXPORTED: &str =
+        "@[noinline, export same_name] def Exported.one (n : UInt32) : UInt32 := n + 1
+@[noinline, export same_list] def Exported.list (xs : List Nat) : List Nat := 1 :: xs
+@[noinline, export lp_names_Other_six] def Exported.six (n : Nat) : Nat := n + 600
+@[noinline, export initialize_names_Other] def Exported.start (_ : UInt8) : IO Unit := pure ()
+";
+    const OTHER: &str =
+        "@[noinline, export same_name] def Other.five (n : UInt32) : UInt32 := n + 5
+@[noinline, export same_list] def Other.list (xs : List Nat) : List Nat := 2 :: xs
+@[noinline] def Other.six (n : Nat) : Nat := n + 6
+def Other.evens : Array Nat := (Array.range 10).map (· * 2)
+def Other.sum : UInt32 := (Other.evens.foldl (· + ·) 0).toUInt32
+@[noinline] def Other.plus (n : UInt32) : UInt32 := n + Other.sum
+@[extern c inline \"#1 + 1\"] def Other.next (n : UInt32) : UInt32 := n + 1
+@[noinline] def Other.inC (n : UInt32) : UInt32 := Other.next n
+";
+    const CALLS: &str = "import Other
+import Exported
+@[specialize] def times (f : UInt32 → UInt32) : Nat → UInt32 → UInt32
+  | 0, s => s
+  | k + 1, s => times f k (f s &&& 1023)
+def sixes : Nat → Nat → Nat
+  | 0, s => s
+  | k + 1, s => sixes k (Other.six s % 1000)
+#eval (times Exported.one 100000 0, times Other.five 100000 0)
+#eval (Other.six 5, sixes 100001 0, Other.list [], Exported.list [])
+@[noinline] def plusSum (n : UInt32) : UInt32 := n + Other.sum + Other.evens.size.toUInt32
+#eval (Other.sum, Other.evens.size, times plusSum 100000 0, plusSum 1)
+#eval times Other.plus 100000 0
+@[noinline] def viaPlus (n : UInt32) : UInt32 := Other.plus n
+#eval (times viaPlus 100000 0, viaPlus 1, Other.plus 1)
+";
+    let with_libraries = |libraries: &str| {
+        format!(
+            "import Lake\nopen Lake DSL\npackage names\nlean_lib Exported\nlean_lib Other\nlean_lib Checks where\n  roots := #[`Check]\n  dynlibs := #[{libraries}]\n"
+        )
+    };
+    let both = with_libraries("`+Exported:dynlib, `+Other:dynlib");
+    let one = with_libraries("`+Exported:dynlib");
+    let calls = "(672, 288)\n(11, 6, [2], [1])\n(90, 10, 640, 101)\n64\n(64, 91, 91)\n";
+    let twice = with_libraries("`+A:dynlib, `+B:dynlib, `+M:dynlib")
+        + "lean_lib A\nlean_lib B\nlean_lib M\n";
+    let beside = with_libraries("`+Dep:dynlib, `@/Both:shared")
+        + "lean_lib Dep\nlean_lib Both where\n  roots := #[`E, `U]\n";
+    const DEP: (&str, &str) = (
+        "Dep.lean",
+        "@[noinline] def Dep.f (n : Nat) : Nat := n * 2\n",
+    );
+    // The name of each, its files (`Check.lean` last), and what that one prints.
+    let cases: [(&str, &[(&str, &str)], &str); 10] = [
+        (
+            "runtime",
+            &[
+                ("lakefile.toml", "name = \"names\"\n[[lean_lib]]\nname = \"E\"\n"),
+                (
+                    "E.lean",
+                    "@[noinline, export sin] def E.sin (x : Float) : Float := x + 1
+@[noinline, export cos] def E.cos (n : Nat) : Nat := n + 1
+@[noinline, export lean_string_hash] def E.hash (s : String) : UInt64 := s.length.toUInt64
+@[noinline, export lean_float_add] def E.add (x : Float) : Float := x + 9
+",
+                ),
+                (
+                    "Check.lean",
+                    "import E
+@[noinline] def sin (x : Float) : Float := E.sin x
+@[noinline] def cos (n : Nat) : Nat := E.cos n
+@[noinline] def hash' (s : String) : UInt64 := E.hash s
+@[noinline] def add (x : Float) : Float := E.add x
+@[specialize] def times (f : Nat → UInt64) : Nat → UInt64 → UInt64
+  | 0, s => s
+  | k + 1, s => times f k ((s + f k) % 1000)
+#eval times (fun k => (E.sin k.toFloat).toUInt64 + (E.cos k).toUInt64 + E.hash \"abc\" + (E.add k.toFloat).toUInt64) 100000 0
+#eval times (fun k => (sin k.toFloat).toUInt64 + (cos k).toUInt64 + hash' \"abc\" + (add k.toFloat).toUInt64) 100000 0
+#eval (sin 1, cos 41, hash' \"abc\", add 1)
+",
+                ),
+            ],
+            "0\n0\n(2.000000, 42, 3, 10.000000)\n",
+        ),
+        (
+            "library",
+            &[
+                (
+                    "Named.lean",
+                    "@[noinline] def Lean.Json.renderString (s acc : String) : String := s ++ acc ++ \"!\"\n",
+                ),
+                (
+                    "Check.lean",
+                    "import Named
+@[noinline] def viaIt (s : String) : String := Lean.Json.renderString s \"\"
+def lengths (f : String → String) (n : Nat) (s : String) : Nat := Id.run do
+  let mut t := 0
+  for _ in [0:n] do t := t + (f s).length
+  return t
+@[noinline] def Lean.JsonNumber.fromNat (n : Nat) : Nat := n + 1
+#eval viaIt \"ab\"
+#eval lengths (Lean.Json.renderString · \"\") 100000 \"ab\"
+#eval lengths viaIt 100000 \"ab\"
+#eval (Lean.Json.renderString \"ab\" \"\", viaIt \"ab\", Lean.JsonNumber.fromNat 41)
+",
+                ),
+            ],
+            "\"ab!\"\n300000\n300000\n(\"ab!\", \"ab!\", 42)\n",
+        ),
+        (
+            "hidden",
+            &[
+                (
+                    "lakefile.toml",
+                    // (`moreLinkArgs`: a shared library is made of it)
+                    "name = \"names\"\n[[lean_lib]]\nname = \"Lib\"\nroots = [\"Lib.Hid\", \"Lib.M\"]\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n",
+                ),
+                (
+                    "Lib/Hid.lean",
+                    "module\n@[noinline] public def helper (n : Nat) : Nat := n + 1\n",
+                ),
+                (
+                    "Lib/M.lean",
+                    "module\nimport Lib.Hid\n@[noinline] public def answer (n : Nat) : Nat := helper n\n",
+                ),
+                (
+                    "Check.lean",
+                    "module
+public import Lib.M
+public def helper (n : Nat) : Nat := n + 100
+#eval helper 5
+public theorem t : helper 5 = 105 := by native_decide
+public def viaLib (n : Nat) : Nat := answer n
+#eval viaLib 5
+",
+                ),
+            ],
+            "105\n6\n",
+        ),
+        (
+            "exported",
+            &[
+                ("lakefile.lean", &both),
+                ("Exported.lean", EXPORTED),
+                ("Other.lean", OTHER),
+                ("Check.lean", CALLS),
+            ],
+            calls,
+        ),
+        (
+            "exported, the module in no library",
+            &[
+                ("lakefile.lean", &one),
+                ("Exported.lean", EXPORTED),
+                ("Other.lean", OTHER),
+                ("Check.lean", CALLS),
+            ],
+            calls,
+        ),
+        (
+            "constants",
+            &[
+                (
+                    "lakefile.toml",
+                    "name = \"names\"\n[[lean_lib]]\nname = \"A\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n[[lean_lib]]\nname = \"B\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n",
+                ),
+                ("A.lean", "@[export my_c] def A.c : UInt32 := 1\n"),
+                (
+                    "B.lean",
+                    "initialize B.held : IO.Ref UInt32 ← IO.mkRef 5
+@[export my_c] def B.c : UInt32 := unsafe unsafeBaseIO B.held.get
+@[noinline] def B.f (_ : Unit) : UInt32 := B.c
+",
+                ),
+                (
+                    "Check.lean",
+                    "import A\nimport B\n#eval B.held.set 9\n#eval (A.c, B.c, B.f ())\n",
+                ),
+            ],
+            "(1, 5, 5)\n",
+        ),
+        (
+            "twice",
+            &[
+                ("lakefile.lean", &twice),
+                ("A.lean", "@[noinline, export same_name] def A.one (n : UInt32) : UInt32 := n + 1\n"),
+                ("B.lean", "@[noinline, export same_name] def B.five (n : UInt32) : UInt32 := n + 5\n"),
+                (
+                    "M.lean",
+                    "import A\nimport B
+@[noinline] def M.a (n : UInt32) : UInt32 := A.one n
+@[noinline] def M.b (n : UInt32) : UInt32 := B.five n
+@[noinline] def M.through (n : UInt32) : UInt32 := M.b n + 100
+def M.k : UInt32 := M.through 10
+initialize M.held : IO.Ref UInt32 ← IO.mkRef 7
+def M.atLoad : UInt32 := unsafe unsafeBaseIO M.held.get
+@[noinline] def M.reads (_ : Unit) : UInt32 := M.atLoad
+",
+                ),
+                (
+                    "Check.lean",
+                    "import M
+#eval (A.one 10, B.five 10, M.a 10, M.b 10, M.k)
+#eval M.held.set 9
+#eval (M.atLoad, M.reads (), M.k)
+@[specialize] def times (f : UInt32 → UInt32) : Nat → UInt32 → UInt32
+  | 0, s => s
+  | k + 1, s => times f k (f s &&& 1023)
+#eval (times M.a 100000 0, times M.b 100000 0, times M.through 100000 0 != times M.a 100000 100)
+",
+                ),
+            ],
+            "(11, 15, 11, 15, 115)\n(7, 7, 115)\n(672, 288, true)\n",
+        ),
+        (
+            "apart",
+            &[
+                ("lakefile.lean", &beside),
+                DEP,
+                (
+                    "E.lean",
+                    "@[noinline, export sin] def E.sin (x : Float) : Float := x + 1
+@[noinline, export lp_names_Dep_f] def E.f (n : Nat) : Nat := n + 7
+",
+                ),
+                (
+                    "U.lean",
+                    "import Dep
+@[noinline] def U.sin (x : Float) : Float := Float.sin x
+@[noinline] def U.through (x : Float) : Float := U.sin x + 2
+@[noinline] def U.f (n : Nat) : Nat := Dep.f n
+def U.k : Nat := Dep.f 4
+",
+                ),
+                (
+                    "Check.lean",
+                    "import E\nimport U
+#eval (E.sin 0, U.sin 0, U.through 0)
+#eval (E.f 3, U.f 3, U.k)
+",
+                ),
+            ],
+            "(1.000000, 0.000000, 2.000000)\n(10, 6, 8)\n",
+        ),
+        (
+            "made of two calls",
+            &[
+                ("lakefile.lean", &beside),
+                DEP,
+                (
+                    "E.lean",
+                    "@[extern c inline \"#1 + 1\"] def E.next (n : UInt32) : UInt32 := n + 1
+@[noinline] def E.inC (n : UInt32) : UInt32 := E.next n
+@[noinline, export sincos] def E.own (x : Float) : Float := x + 1
+",
+                ),
+                (
+                    "U.lean",
+                    "@[extern c inline \"#1 + 1\"] def U.next (n : UInt32) : UInt32 := n + 1
+@[noinline] def U.inC (n : UInt32) : UInt32 := U.next n
+@[noinline] def U.both (x : Float) : Float × Float := (Float.sin x, Float.cos x)
+",
+                ),
+                (
+                    "Check.lean",
+                    "import E\nimport U\n#eval (E.own 0, U.both 0)\n",
+                ),
+            ],
+            "(1.000000, 0.000000, 1.000000)\n",
+        ),
+        (
+            "made of a wider call",
+            &[
+                ("lakefile.lean", &beside),
+                DEP,
+                (
+                    "E.lean",
+                    "@[extern c inline \"#1 + 1\"] def E.next (n : UInt32) : UInt32 := n + 1
+@[noinline] def E.inC (n : UInt32) : UInt32 := E.next n
+@[noinline, export roundf] def E.own (x : Float32) : Float32 := x + 9
+",
+                ),
+                (
+                    "U.lean",
+                    "@[extern c inline \"#1 + 1\"] def U.next (n : UInt32) : UInt32 := n + 1
+@[noinline] def U.inC (n : UInt32) : UInt32 := U.next n
+@[noinline] def U.near (x : Float32) : Float32 := (Float.round x.toFloat).toFloat32
+",
+                ),
+                (
+                    "Check.lean",
+                    "import E\nimport U\n#eval (E.own 0.5, U.near 0.5)\n",
+                ),
+            ],
+            "(9.500000, 1.000000)\n",
+        ),
+    ];
+    let mut wrong = Vec::new();
+    for (k, (name, files, right)) in cases.iter().enumerate() {
+        let d = scratch.join(k.to_string());
+        let _ = std::fs::remove_dir_all(&d);
+        for (file, text) in *files {
+            write(&d.join(file), text)?;
+        }
+        let ran = match files[0].0.starts_with("lakefile") {
+            true => run_in(&d, lake, &["lean", "Check.lean"], &[sysroot])?,
+            false => {
+                let lean = lake.with_file_name(format!("lean{}", std::env::consts::EXE_SUFFIX));
+                let path = d.to_string_lossy();
+                let env = [sysroot, ("LEAN_PATH", path.as_ref())];
+                run_in(&d, &lean, &["-o", "Named.olean", "Named.lean"], &env)?;
+                run_in(&d, &lean, &["Check.lean"], &env)?
+            }
+        };
+        if ran.code != 0 || ran.out != *right {
+            wrong.push(format!("{name}: exit {}: {}{}", ran.code, ran.out, ran.err));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 113 (spec 015 FR80): functions exported under names of the C library's and of Lean's runtime, beside
+/// code that calls those. In a program, `lake build` exits as stock Lake's, and what it builds prints the
+/// same. A library is refused, a shared one and a precompiled one that runs without a C compiler, or its
+/// functions are what their definitions say. What differs.
+fn exported_as_c_functions(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    // Each program's name and its module `B`, whose `B.show` it prints.
+    let programs = [
+        ("sin", "@[noinline, export sin] def B.own (x : Float) : Float := x + 1
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat}\""),
+        ("cos of a Nat", "@[noinline, export cos] def B.own (n : Nat) : Nat := n + 1
+def B.show (n : Nat) : String := s!\"{B.own n} {Float.cos n.toFloat}\""),
+        ("getpagesize", "@[noinline, export getpagesize] def B.own (n : UInt32) : UInt32 := n + 2
+@[extern \"getpagesize\"] def B.byName (n : UInt32) : UInt32 := n + 2
+def B.show (n : Nat) : String := s!\"{B.own n.toUInt32} {B.byName n.toUInt32}\""),
+        ("lean_nat_lxor", "@[noinline, export lean_nat_lxor] def B.own (a b : Nat) : Nat := a + b + 100
+def B.show (n : Nat) : String := s!\"{B.own n 3} {n ^^^ 3}\""),
+        ("lean_nat_gcd of one", "@[noinline, export lean_nat_gcd] def B.own (n : Nat) : Nat := n + 1
+def B.show (n : Nat) : String := s!\"{B.own n} {Nat.gcd n 3}\""),
+        ("lean_string_hash", "@[noinline, export lean_string_hash] def B.own (s : String) : UInt64 := s.length.toUInt64
+def B.show (n : Nat) : String := s!\"{B.own (toString n)}\""),
+        ("lean_string_is_valid_pos", "@[noinline, export lean_string_is_valid_pos] def B.own (s : String) (p : Nat) : Bool := s.length == p
+def B.show (n : Nat) : String := s!\"{B.own (toString n) 1} {String.Pos.Raw.isValid (toString n) ⟨1⟩}\""),
+        ("lean_float_of_nat", "@[noinline, export lean_float_of_nat] def B.own (n : Nat) : Float := n.toFloat + 1
+def B.show (n : Nat) : String := s!\"{B.own n} {Float.ofNat n}\""),
+        ("lean_float_add", "@[noinline, export lean_float_add] def B.own (x : Float) : Float := x + 9
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat} {n.toFloat + 1}\""),
+        ("the name of a function of Lean's", "@[noinline] def Lean.JsonNumber.fromNat (n : Nat) : Nat := n + 1
+def B.show (n : Nat) : String := s!\"{Lean.JsonNumber.fromNat n}\""),
+        ("floor", "@[noinline, export floor] def B.own (x : Float) : Float := x + 1
+@[noinline, export sqrt] def B.root (x : Float) : Float := x + 1
+def B.show (n : Nat) : String := s!\"{B.own (n.toFloat + 0.5)} {B.root n.toFloat}\""),
+        // (a C compiler makes one call of `sincos` of the two; a module with C code is made of its C)
+        ("sincos", "@[extern c inline \"#1 + 1\"] def B.next (n : UInt32) : UInt32 := n + 1
+@[noinline, export sincos] def B.own (x : Float) : Float := x + 1
+@[noinline] def B.both (x : Float) : Float × Float := (x.sin, x.cos)
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat} {B.both n.toFloat} {B.next n.toUInt32}\""),
+        ("lean_nat_lxor in another module", "@[noinline, export lean_nat_lxor] def B.own (a b : Nat) : Nat := a + b + 100
+def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
+    ];
+    let main = "import B\ndef main (args : List String) : IO Unit := do
+  let n := args.length + 9
+  IO.println s!\"{B.show n} {n ^^^ 3} {(\"a\" ++ toString n).length}\"\n";
+    for (k, (what, b)) in programs.iter().enumerate() {
+        let mut sides = Vec::new();
+        for (side, env) in [("stock", REFERENCE), ("slean", sysroot)] {
+            let d = scratch.join(format!("{k}-{side}"));
+            let _ = std::fs::remove_dir_all(&d);
+            write(
+                &d.join("lakefile.toml"),
+                "name = \"exported\"\ndefaultTargets = [\"exported\"]\n[[lean_lib]]\nname = \"B\"\n[[lean_exe]]\nname = \"exported\"\nroot = \"Main\"\n",
+            )?;
+            write(&d.join("B.lean"), &format!("{b}\n"))?;
+            write(&d.join("Main.lean"), main)?;
+            let built = run_in(&d, lake, &["build"], &[env])?;
+            let program = d.join(".lake").join("build").join("bin").join("exported");
+            let ran = match built.code {
+                0 => run_in(&d, &program, &[], &[])?.out,
+                _ => String::new(),
+            };
+            sides.push((built, ran));
+        }
+        let [(stock, printed), (slean, prints)] = &sides[..] else {
+            return Err("two sides".to_string());
+        };
+        let panics = slean.err.contains("panicked at") || slean.out.contains("panicked at");
+        if (stock.code, printed) != (slean.code, prints) || panics {
+            wrong.push(format!(
+                "{what}: slean's lake build exits {}, stock Lake's {}; the programs print {prints:?} and {printed:?}\n{}{}",
+                slean.code, stock.code, slean.out, slean.err
+            ));
+        }
+    }
+    // Each library: whether it is a shared one, its function's name in C, and what the check prints or why it is
+    // refused (a C compiler has quotes of its own around the name). Its own code calls what has the name.
+    let right = Ok("(112, 10, 3, 9, 27, 6)\n");
+    let libraries = [
+        (true, "lean_nat_lxor", Err("redefinition of")),
+        (true, "lean_nat_gcd", right),
+        (true, "l_Nat_lcm", right),
+        (true, "lp_exported_Dep_f", right),
+        (true, "lp_exported_Dep_g___boxed", right),
+        (
+            true,
+            "initialize_exported_Dep",
+            Err("conflicting types for"),
+        ),
+        (true, "lean_mything", right),
+        (false, "lean_nat_lxor", Err("redefinition of")),
+        (false, "lean_nat_gcd", right),
+        (false, "l_Nat_lcm", right),
+        (false, "lp_exported_Dep_f", right),
+    ];
+    for (k, (shared, sym, right)) in libraries.iter().enumerate() {
+        let d = scratch.join(format!("library-{k}"));
+        let _ = std::fs::remove_dir_all(&d);
+        let (precompile, dynlibs) = match shared {
+            true => ("", " where\n  dynlibs := #[`+Dep:dynlib, `+Lib:dynlib]"),
+            false => (" where\n  precompileModules := true", ""),
+        };
+        write(
+            &d.join("lakefile.lean"),
+            &format!(
+                "import Lake\nopen Lake DSL\npackage exported\nlean_lib Dep{precompile}\nlean_lib Lib{precompile}\nlean_lib Check{dynlibs}\n"
+            ),
+        )?;
+        // (slean's object has a boxed version of `Dep.g` of its own; a module with C code is made of its C)
+        let c = match sym.ends_with("___boxed") {
+            true => {
+                "@[extern c inline \"#1 + 1\"] def Lib.next (n : UInt32) : UInt32 := n + 1\n@[noinline] def Lib.inC (n : UInt32) : UInt32 := Lib.next n\n"
+            }
+            false => "",
+        };
+        write(
+            &d.join("Lib.lean"),
+            &format!(
+                "import Dep\n@[noinline, export {sym}] def Lib.own (a b : Nat) : Nat := a + b + 100\n@[noinline] def Lib.apply (f : Nat → Nat → Nat) (a b : Nat) : Nat := f a b\n@[noinline] def Lib.uses (a b : Nat) : Nat × Nat × Nat × Nat × Nat :=\n  (a ^^^ b, Nat.gcd a b, Nat.lcm a b, Dep.f a b, Lib.apply Dep.g a b)\n{c}"
+            ),
+        )?;
+        write(
+            &d.join("Dep.lean"),
+            "@[noinline] def Dep.f (a b : Nat) : Nat := a * b\n@[noinline] def Dep.g (a b : @& Nat) : Nat := a - b\n",
+        )?;
+        write(
+            &d.join("Check.lean"),
+            "import Lib\n#eval (Lib.own 9 3, Lib.uses 9 3)\n",
+        )?;
+        let env = [sysroot, ("SLEAN_LOG", "native-names")];
+        let ran = run_in(&d, lake, &["lean", "Check.lean"], &env)?;
+        let said = format!("{}{}", ran.out, ran.err);
+        let is_right = match right {
+            // (a shared library's code is not used where one of its names is something else's too)
+            Ok(printed) => {
+                let told = ran.err.contains(&format!("`{sym}`"));
+                ran.code == 0 && ran.out == *printed && told == (*shared && *sym != "lean_mything")
+            }
+            Err(why) => {
+                let says = |l: &str| l.contains(why) && l.contains(sym);
+                ran.code != 0 && said.lines().any(says)
+            }
+        };
+        if !is_right {
+            wrong.push(format!(
+                "{} library with {sym}: exit {}: {said}",
+                if *shared { "shared" } else { "precompiled" },
+                ran.code
+            ));
+        }
+    }
+    // The functions of the math library, which a C compiler may compute itself, exported by a program's module
+    // that is made of its C, each computing something else. `Uses` calls them, and has C code of its own.
+    let (mut lib, mut uses, mut checks) = (String::new(), String::new(), Vec::new());
+    for f in slean_ir::abi::LIBM_NATIVES {
+        let ty = if f.ends_with('f') { "Float32" } else { "Float" };
+        let (args, sum, values, right) = match f.trim_end_matches('f') {
+            "atan2" | "pow" => ("x y", "x + y + 1", "9.5 2", "12.5"),
+            "fma" => ("x y z", "x + y + z + 1", "9.5 2 3", "15.5"),
+            _ => ("x", "x + 1", "9.5", "10.5"),
+        };
+        lib += &format!("@[noinline, export {f}] def Lib.{f} ({args} : {ty}) : {ty} := {sum}\n");
+        uses += &format!("@[noinline] def Uses.{f} ({args} : {ty}) : {ty} := Lib.{f} {args}\n");
+        checks.push(format!(
+            "(\"{f}\", Lib.{f} {values} == {right}, Uses.{f} {values} == {right})"
+        ));
+    }
+    let checks = checks.join(",\n  ");
+    let files = [
+        (
+            "lakefile.toml",
+            "name = \"computed\"\ndefaultTargets = [\"computed\"]\n[[lean_lib]]\nname = \"Lib\"\nroots = [\"Lib\", \"Uses\"]\n[[lean_exe]]\nname = \"computed\"\nroot = \"Main\"\n".to_string(),
+        ),
+        ("Lib.lean", lib),
+        (
+            "Uses.lean",
+            format!(
+                "import Lib\n@[extern c inline \"#1 + 1\"] def Uses.next (n : UInt32) : UInt32 := n + 1\n@[noinline] def Uses.inC (n : UInt32) : UInt32 := Uses.next n\n{uses}"
+            ),
+        ),
+        (
+            "Main.lean",
+            format!(
+                "import Uses\ndef checks : List (String × Bool × Bool) := [\n  {checks}]\ndef main : IO Unit := do\n  let wrong := checks.filter fun c => !(c.2.1 && c.2.2)\n  IO.println s!\"{{checks.length}} {{wrong.map (·.1)}} {{Uses.inC 1}}\"\n"
+            ),
+        ),
+    ];
+    let right = format!("{} [] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
+    // of the same (whose program is no matter here).
+    let cache = scratch.join("cache").to_string_lossy().into_owned();
+    let cached = |lakes| {
+        let cache = ("LAKE_CACHE_DIR", cache.as_str());
+        vec![lakes, ("LAKE_ARTIFACT_CACHE", "true"), cache]
+    };
+    for (what, env) in [
+        ("computed", vec![sysroot]),
+        ("computed-by-stock", cached(REFERENCE)),
+        ("computed-cached", cached(sysroot)),
+    ] {
+        let d = scratch.join(what);
+        let _ = std::fs::remove_dir_all(&d);
+        for (file, text) in &files {
+            write(&d.join(file), text)?;
+        }
+        let built = run_in(&d, lake, &["build"], &env)?;
+        let program = d.join(".lake").join("build").join("bin").join("computed");
+        let ran = match built.code {
+            0 => run_in(&d, &program, &[], &[])?.out,
+            _ => String::new(),
+        };
+        if env[0] == sysroot && ran != right {
+            wrong.push(format!(
+                "a program with the math library's names, {what}: exit {}, it prints {ran:?}\n{}{}",
+                built.code, built.out, built.err
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 95 (spec 017 FR48): a proof is the one its elaboration finds now, as stock Lean's. A proof
+/// by a tactic that reads an environment variable, whether a file is there and a file outside the
+/// workspace, and that writes a file: built, then built again from nothing once the three have
+/// changed. The axioms it rests on, and the file, after each build, against stock's. What is wrong.
+///
+/// Red first: slean kept each theorem's proof by default for its later elaborations, so the second
+/// build had the first one's proof and wrote no file.
+fn proofs_found_now(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for side in ["slean", "stock"] {
+        let base = scratch.join(side);
+        let _ = std::fs::remove_dir_all(&base);
+        let (d, cache, outside) = (base.join("w"), base.join("xdg"), base.join("outside.txt"));
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"M\"]\n\n[[lean_lib]]\nname = \"Pick\"\n\n[[lean_lib]]\nname = \"M\"\n",
+        )?;
+        write(
+            &d.join("Pick.lean"),
+            &format!(
+                "import Lean\n\naxiom one : 1 + 1 = 2\naxiom two : 1 + 1 = 2\n\nopen Lean Elab Tactic in\nelab \"pick\" : tactic => do\n  IO.FS.writeFile \"made.txt\" \"1\"\n  IO.sleep 100\n  let var := (← IO.getEnv \"LAKE_CHECK_VAR\").getD \"unset\"\n  let there ← System.FilePath.pathExists \"flag.txt\"\n  let outside ← IO.FS.readFile {outside:?}\n  let changed := var == \"two\" && there && outside == \"two\"\n  closeMainGoal `pick (mkConst (if changed then ``two else ``one))\n"
+            ),
+        )?;
+        write(
+            &d.join("M.lean"),
+            "import Pick\n\ntheorem t : 1 + 1 = 2 := by pick\n#print axioms t\n",
+        )?;
+        for value in ["one", "two"] {
+            write(&outside, value)?;
+            if value == "two" {
+                write(&d.join("flag.txt"), "")?;
+            }
+            let _ = std::fs::remove_file(d.join("made.txt"));
+            let _ = std::fs::remove_dir_all(d.join(".lake"));
+            let mut env = vec![
+                sysroot,
+                ("XDG_CACHE_HOME", cache.to_str().unwrap_or_default()),
+                ("LAKE_CHECK_VAR", value),
+            ];
+            if side == "stock" {
+                env.push(REFERENCE);
+            }
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let made = d.join("made.txt").is_file();
+            let axioms = format!("'t' depends on axioms: [{value}]");
+            if o.code != 0 || !format!("{}{}", o.out, o.err).contains(&axioms) || !made {
+                wrong.push(format!(
+                    "{side}, everything read being {value}: exit {}, made.txt {}, expected {axioms}\n{}{}",
+                    o.code,
+                    if made { "written" } else { "missing" },
+                    o.out,
+                    o.err
+                ));
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// A cache directory's `files` with slean's entries (spec 031 FR128, `<hash>.slean-<build id>.json`)
+/// under Lake's names, in place of Lake's: what slean reads for each input. Every other file stays in
+/// the list, to be compared with those stock Lake leaves. An error names an entry of Lake's that is not
+/// as it was `before`, and a file named like slean's entries that is none.
+fn lakes_entries(
+    before: &[(String, Vec<u8>)],
+    files: Vec<(String, Vec<u8>)>,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let mut entries: std::collections::BTreeMap<String, Vec<u8>> =
+        std::collections::BTreeMap::new();
+    let mut own = Vec::new();
+    for (path, bytes) in files {
+        if let Some((entry, build)) = path.split_once(".slean-") {
+            let hex = |s: &str| s.len() == 16 && s.bytes().all(|b| b.is_ascii_hexdigit());
+            let hash = entry.rsplit('/').next().unwrap_or_default();
+            if !build.strip_suffix(".json").is_some_and(hex) || !hex(hash) {
+                return Err(format!("slean left {path}, which is no entry"));
+            }
+            own.push((format!("{entry}.json"), bytes));
+            continue;
+        }
+        if path.contains("outputs") && !before.contains(&(path.clone(), bytes.clone())) {
+            return Err(format!("slean wrote {path}, a name of Lake's"));
+        }
+        entries.insert(path, bytes);
+    }
+    entries.extend(own);
+    Ok(entries.into_iter().collect())
+}
+
+/// Step 98 (spec 031 FR128): slean's entries in Lake's artifact cache are of its own build.
+///
+/// - Stock Lake and slean by turns in one cache, the one inside stock's toolchain that `ELAN_HOME`
+///   gives both, or `LAKE_CACHE_DIR`'s: a workspace edited to and fro, fresh copies of it at the
+///   versions the other tool built, and the first workspace, edited again. With neither setting of the
+///   cache, and with it on. Every build succeeds and its program is its source's; with neither
+///   setting, slean writes nothing there.
+/// - Another build of slean (a copy with another build id) builds a module this one cached, and
+///   this one restores it.
+/// - Entries under Lake's names that are none ([`entries_that_are_none`]): slean leaves them as they are,
+///   and builds with the cache it leaves are right: slean's, every file of the cache of one time (a
+///   cache unpacked from an archive), stock Lake's, and slean's again.
+/// - Both at once in one cache, each in its own copy, edited to and fro and built from nothing.
+///
+/// What is wrong. Red first: slean recorded a module it holds as a `.slean` under Lake's own name
+/// for its outputs, without a C file; stock Lake took that for a module whose code generation is
+/// postponed, and its build failed in `leanir` until the cache was removed.
+fn entries_of_their_builds(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    let sources = |d: &Path, n: u32| -> Result<(), String> {
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"w\"]\n\n[[lean_lib]]\nname = \"W\"\nroots = [\"W.A\", \"W.B\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n",
+        )?;
+        write(
+            &d.join("W/A.lean"),
+            &format!("@[noinline] def W.a (n : Nat) : Nat := n + {n}\n"),
+        )?;
+        write(
+            &d.join("W/B.lean"),
+            "import W.A\n\ndef W.b : Nat := W.a 1 + 1\n",
+        )?;
+        write(
+            &d.join("Main.lean"),
+            "import W.B\n\ndef main : IO Unit := IO.println s!\"{W.b}\"\n",
+        )
+    };
+    let says = |d: &Path| {
+        let program = d
+            .join(".lake/build/bin")
+            .join(format!("w{}", std::env::consts::EXE_SUFFIX));
+        Command::new(&program).output().map_or_else(
+            |e| format!("{}: {e}", program.display()),
+            |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+        )
+    };
+    for (on, elan, order) in [
+        (false, true, ["slean", "stock"]),
+        (false, true, ["stock", "slean"]),
+        (true, true, ["slean", "stock"]),
+        (true, true, ["stock", "slean"]),
+        (true, false, ["slean", "stock"]),
+    ] {
+        let base = scratch.join("turns");
+        let _ = std::fs::remove_dir_all(&base);
+        let shared = base.join("shared");
+        let shared_s = shared.to_string_lossy().into_owned();
+        let what = format!(
+            "{}, the cache {}, {} first",
+            if elan { "ELAN_HOME" } else { "LAKE_CACHE_DIR" },
+            if on { "on" } else { "at its default" },
+            order[0]
+        );
+        // Which tool builds which copy of the workspace, at which version.
+        let turns = [
+            (0, "w", 1),
+            (0, "w", 2),
+            (0, "w", 1),
+            (1, "fresh-1", 1),
+            (1, "fresh-2", 2),
+            (1, "w", 3),
+            (0, "w", 4),
+        ];
+        for (i, (tool, copy, n)) in turns.into_iter().enumerate() {
+            let d = base.join(copy);
+            sources(&d, n)?;
+            let mut env = if elan {
+                vec![
+                    ("ELAN_HOME", shared_s.as_str()),
+                    ("ELAN_TOOLCHAIN", slean_base::lean_release::TOOLCHAIN),
+                ]
+            } else {
+                vec![("LAKE_CACHE_DIR", shared_s.as_str())]
+            };
+            if on {
+                env.push(("LAKE_ARTIFACT_CACHE", "true"));
+            }
+            env.push(if order[tool] == "stock" {
+                REFERENCE
+            } else {
+                sysroot
+            });
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let (said, expected) = (says(&d), format!("{}\n", n + 2));
+            if o.code != 0 || said != expected {
+                wrong.push(format!(
+                    "{what}, turn {}: {}'s build of {copy} exits {}, its program says {said:?} for {expected:?}\n{}{}",
+                    i + 1,
+                    order[tool],
+                    o.code,
+                    o.out,
+                    o.err
+                ));
+            }
+            if !on && !tree_bytes(&shared).is_empty() {
+                wrong.push(format!("{what}, turn {}: the cache holds files", i + 1));
+            }
+        }
+    }
+    let none = scratch.join("none");
+    let _ = std::fs::remove_dir_all(&none);
+    let mut said = Vec::new();
+    for (side, root) in [("stock", REFERENCE), ("slean", sysroot)] {
+        sources(&none.join(side), 1)?;
+        said.push(entries_that_are_none(&none.join(side), lake, root)?);
+    }
+    for (i, (a, b)) in said[0].iter().zip(&said[1]).enumerate() {
+        // (v4.33's Lake says nothing of such entries)
+        if a != b {
+            wrong.push(format!(
+                "entries under Lake's names that are none, build {}: slean {b:#?}\nstock Lake {a:#?}",
+                i + 1
+            ));
+        }
+    }
+    let (d, cache) = (none.join("slean"), none.join("slean/cache"));
+    let lakes = |path: &str| path.starts_with("outputs") && !path.contains(".slean-");
+    let unpacked = std::time::SystemTime::now();
+    for (path, bytes) in tree_bytes(&cache) {
+        if lakes(&path) && bytes != b"\"bogus\"\n" {
+            wrong.push(format!(
+                "slean changed {path}, an entry under a name of Lake's"
+            ));
+        }
+        std::fs::File::open(cache.join(&path))
+            .and_then(|f| f.set_modified(unpacked))
+            .map_err(|e| format!("{path}: {e}"))?;
+    }
+    let cache = cache.to_string_lossy().into_owned();
+    let build = |d: &Path, n: u32, cache: &str, side: &str, root| -> Result<(), String> {
+        sources(d, n)?;
+        let _ = std::fs::remove_dir_all(d.join(".lake/build"));
+        let env = [
+            root,
+            ("LAKE_CACHE_DIR", cache),
+            ("LAKE_ARTIFACT_CACHE", "true"),
+        ];
+        let o = run_in(d, lake, &["build"], &env)?;
+        let said = says(d);
+        if o.code != 0 || said != format!("{}\n", n + 2) {
+            return Err(format!(
+                "{side}'s build of version {n}: exit {}, its program says {said:?}\n{}{}",
+                o.code, o.out, o.err
+            ));
+        }
+        Ok(())
+    };
+    for (side, root) in [
+        ("slean", sysroot),
+        ("stock Lake", REFERENCE),
+        ("slean", sysroot),
+    ] {
+        if let Err(e) = build(&d, 1, &cache, side, root) {
+            wrong.push(format!(
+                "after entries under Lake's names that are none, {e}"
+            ));
+        }
+    }
+    // An output stock Lake keeps in its cache is one file with the cache's. slean builds another version
+    // over it: every kind of output, then with the cache's files writable, as they are for root.
+    for (how, writable) in [("read-only", false), ("writable", true)] {
+        let base = scratch.join("over-the-cache-s");
+        let _ = std::fs::remove_dir_all(&base);
+        let (d, cache) = (base.join("w"), base.join("cache"));
+        let env = |root| {
+            let cache = cache.to_str().unwrap_or_default();
+            [
+                root,
+                ("LAKE_CACHE_DIR", cache),
+                ("LAKE_ARTIFACT_CACHE", "true"),
+            ]
+        };
+        const OUTPUTS: &[&str] = &[
+            "build", "-v", "w", "W:static", "W:shared", "+W.A:c", "+W.A:o", "+W.B:c", "+W.B:o",
+        ];
+        sources(&d, 1)?;
+        let o = run_in(&d, lake, OUTPUTS, &env(REFERENCE))?;
+        let object = std::fs::metadata(d.join(".lake/build/ir/W/A.c.o.export"));
+        if !object.is_ok_and(|m| m.permissions().readonly()) {
+            return Err(format!(
+                "stock Lake's build left no object that is its cache's: {}{}",
+                o.out, o.err
+            ));
+        }
+        let artifacts = cache.join("artifacts");
+        let was = tree_bytes(&artifacts);
+        for (path, _) in was.iter().filter(|_| writable) {
+            let f = artifacts.join(path);
+            let mut may = std::fs::metadata(&f)
+                .map_err(|e| e.to_string())?
+                .permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            may.set_readonly(false);
+            std::fs::set_permissions(&f, may).map_err(|e| e.to_string())?;
+        }
+        sources(&d, 2)?;
+        let o = run_in(&d, lake, OUTPUTS, &env(sysroot))?;
+        let said = says(&d);
+        if o.code != 0 || said != "4\n" || o.out.contains("compiled from its C") {
+            wrong.push(format!(
+                "over outputs of stock Lake's cache, {how}: exit {}, the program says {said:?}\n{}{}",
+                o.code, o.out, o.err
+            ));
+        }
+        let is = tree_bytes(&artifacts);
+        for (path, _) in was.iter().filter(|(p, b)| is.get(*p) != Some(b)) {
+            wrong.push(format!(
+                "over outputs of stock Lake's cache, {how}: slean changed the cache's {path}"
+            ));
+        }
+    }
+    let both = scratch.join("both-at-once");
+    let _ = std::fs::remove_dir_all(&both);
+    let cache = both.join("cache").to_string_lossy().into_owned();
+    let (build, cache, both) = (&build, cache.as_str(), &both);
+    std::thread::scope(|s| {
+        let sides = [
+            ("stock Lake", "stock", REFERENCE),
+            ("slean", "slean", sysroot),
+        ];
+        for side in sides.map(|(side, dir, root)| {
+            s.spawn(move || {
+                [1, 2, 3, 1, 2, 3].map(|n| build(&both.join(dir), n, cache, side, root))
+            })
+        }) {
+            for e in side
+                .join()
+                .expect("a side's builds")
+                .into_iter()
+                .filter_map(Result::err)
+            {
+                wrong.push(format!("both at once in one cache, {e}"));
+            }
+        }
+    });
+    // (The build id of another build: only a Linux program is made one, by its bytes.)
+    #[cfg(target_os = "linux")]
+    {
+        let another = scratch.join("another-build");
+        let _ = std::fs::remove_dir_all(&another);
+        another_build(Path::new(sysroot.1), &another)?;
+        let base = scratch.join("builds");
+        let _ = std::fs::remove_dir_all(&base);
+        let cache = base.join("cache").to_string_lossy().into_owned();
+        let other = another.to_string_lossy().into_owned();
+        let other_lake = another
+            .join("bin")
+            .join(lake.file_name().unwrap_or_default());
+        for (what, lake, root, builds) in [
+            ("this build", lake, sysroot.1, true),
+            ("another one", other_lake.as_path(), other.as_str(), true),
+            ("this build again", lake, sysroot.1, false),
+        ] {
+            let d = base.join(what.replace(' ', "-"));
+            sources(&d, 1)?;
+            let env = [
+                (sysroot.0, root),
+                ("LAKE_CACHE_DIR", cache.as_str()),
+                ("LAKE_ARTIFACT_CACHE", "true"),
+            ];
+            let o = run_in(&d, lake, &["build"], &env)?;
+            let built = ["W.A", "W.B", "Main"].map(|m| o.out.contains(&format!("Built {m} ")));
+            if o.code != 0 || built != [builds; 3] || says(&d) != "3\n" {
+                wrong.push(format!(
+                    "{what}, in a fresh copy: exit {}, modules built {built:?}, expected {builds}\n{}{}",
+                    o.code, o.out, o.err
+                ));
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 98, the entries under Lake's names that are none (no JSON; JSON that is no output): the project
+/// `d`, built with its artifact cache on, is built again from nothing with each kind in place of every
+/// entry, and once more after that. What each build's log says of each job: whether it ran it, and
+/// whether an entry had issues; its exit code first. (But not of an object: the ones slean compiles from
+/// a module's IR are not in the cache.) Red first: slean read its own entry where Lake's had to be
+/// reported, and said nothing.
+fn entries_that_are_none(
+    d: &Path,
+    lake: &Path,
+    root: (&str, &str),
+) -> Result<Vec<Vec<String>>, String> {
+    let cache = d.join("cache");
+    let env = [
+        root,
+        ("LAKE_CACHE_DIR", &*cache.to_string_lossy()),
+        ("LAKE_ARTIFACT_CACHE", "true"),
+    ];
+    let build = || -> Result<Vec<String>, String> {
+        let _ = std::fs::remove_dir_all(d.join(".lake/build"));
+        let o = run_in(d, lake, &["build", "-v"], &env)?;
+        let mut jobs = Vec::new();
+        for l in o.out.lines() {
+            if let Some((_, job)) = l.split_once("] ").filter(|_| !l.starts_with("trace: ")) {
+                jobs.push(job.split(" (").next().unwrap_or_default().to_string());
+            } else if let (Some((_, what)), Some(job)) = (
+                l.split_once("found in package artifact cache"),
+                jobs.last_mut(),
+            ) {
+                job.push_str(what);
+            }
+        }
+        jobs.retain(|j| !j.contains(":c.o"));
+        jobs.sort();
+        jobs.insert(0, format!("exit {}", o.code));
+        Ok(jobs)
+    };
+    build()?;
+    let mut said = Vec::new();
+    for none in ["bogus\n", "\"bogus\"\n"] {
+        for (path, _) in tree_bytes(&cache) {
+            let entry = cache.join(&path);
+            let name = entry.file_name().unwrap_or_default().to_string_lossy();
+            if let (true, Some((input, _))) = (path.starts_with("outputs"), name.split_once('.')) {
+                write(&entry.with_file_name(format!("{input}.json")), none)?;
+            }
+        }
+        said.push(build()?);
+        said.push(build()?);
+    }
+    Ok(said)
+}
+
+/// Step 99 (spec 017 DEC-12): stock Lake and slean build one project by turns, and its text goes
+/// back to a version either of them built. After every build the program and the theorems are the
+/// text's; a theorem that holds of the version the other tool built, and not of the text, is refused
+/// as stock Lake refuses it. Both orders. What is wrong. Red first: slean took the record of its own
+/// earlier build, in the `.slean` it had left, for that of the `.olean` files stock Lake had written
+/// since: `theorem W.t : W.a = 3 := rfl` was accepted over `def W.a : Nat := 1`, and the program was
+/// the other version's.
+fn turns_go_back(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    for order in [["slean", "stock"], ["stock", "slean"]] {
+        let d = scratch.join(order[0]);
+        let _ = std::fs::remove_dir_all(&d);
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"W\", \"w\"]\n\n[[lean_lib]]\nname = \"W\"\nroots = [\"W.A\", \"W.B\"]\n\n[[lean_exe]]\nname = \"w\"\nroot = \"Main\"\n",
+        )?;
+        write(
+            &d.join("Main.lean"),
+            "import W.B\n\ndef main : IO Unit := IO.println s!\"{W.b}\"\n",
+        )?;
+        let text = |a: u32, claimed: u32, note: usize| -> Result<(), String> {
+            write(&d.join("W/A.lean"), &format!("def W.a : Nat := {a}\n"))?;
+            write(
+                &d.join("W/B.lean"),
+                &format!(
+                    "import W.A\n\n-- edit {note}\ndef W.b : Nat := W.a\ntheorem W.t : W.a = {claimed} := rfl\ntheorem W.n : W.a = {claimed} := by native_decide\n"
+                ),
+            )
+        };
+        let build = |tool: &str| {
+            let env = if tool == "stock" { REFERENCE } else { sysroot };
+            run_in(&d, lake, &["build"], &[env])
+        };
+        let program = d
+            .join(".lake/build/bin")
+            .join(format!("w{}", std::env::consts::EXE_SUFFIX));
+        // Which tool builds (of `order`), and the text's version.
+        let turns = [
+            (0, 1),
+            (1, 3),
+            (0, 1),
+            (1, 1),
+            (0, 3),
+            (1, 2),
+            (0, 3),
+            (1, 3),
+            (0, 2),
+            (0, 1),
+        ];
+        let mut done = Vec::new();
+        for (i, (tool, n)) in turns.into_iter().enumerate() {
+            text(n, n, 0)?;
+            done.push(format!("{} {n}", order[tool]));
+            let o = build(order[tool])?;
+            let said = Command::new(&program).output().map_or_else(
+                |e| format!("{}: {e}", program.display()),
+                |o| String::from_utf8_lossy(&[o.stdout, o.stderr].concat()).into_owned(),
+            );
+            if o.code != 0 || said != format!("{n}\n") {
+                wrong.push(format!(
+                    "builds {}: exit {}, the program says {said:?}\n{}{}",
+                    done.join(", "),
+                    o.code,
+                    o.out,
+                    o.err
+                ));
+                break;
+            }
+            // The other tool's version of the module, then the text as it was, and a theorem of the
+            // other version: in a copy of its own module only, so that the next turn builds it again.
+            let other = order[1 - tool];
+            text(7, 7, i + 1)?;
+            let between = build(other)?;
+            text(n, 7, i + 100)?;
+            let refused = build(order[tool])?;
+            if between.code != 0
+                || refused.code == 0
+                || !["error: W/B.lean:5:", "error: W/B.lean:6:"]
+                    .iter()
+                    .all(|e| refused.out.contains(e))
+            {
+                wrong.push(format!(
+                    "builds {}, then {other} builds 7, and {} a theorem of 7 over {n}: exit {}, then exit {}, expected an error of each theorem (W/B.lean, lines 5 and 6)\n{}{}",
+                    done.join(", "),
+                    order[tool],
+                    between.code,
+                    refused.code,
+                    refused.out,
+                    refused.err
+                ));
+                break;
+            }
+            done.push(format!("{other} 7, {} 7 over {n} (refused)", order[tool]));
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 106, the rest (spec 017 FR69): a `lean -c` nobody but its caller asked for writes the file it
+/// names, alone or beside a `-o` of either kind, runs the module once and writes stock Lean's C. What
+/// is wrong.
+fn c_by_hand(scratch: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<String>, String> {
+    let _ = std::fs::remove_dir_all(scratch);
+    write(&scratch.join("lakefile.toml"), "name = \"w\"\n")?;
+    write(
+        &scratch.join("E.lean"),
+        "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"ran.txt\" .append\n  h.putStrLn \"ran\"\n\ndef e (n : Nat) : Nat := n * 2 + 7\n",
+    )?;
+    let mut runs = Vec::new();
+    for (side, output) in [
+        (REFERENCE, None),
+        (sysroot, None),
+        (sysroot, Some("E.olean")),
+        (sysroot, Some("E.slean")),
+    ] {
+        for f in ["ran.txt", "E.c"] {
+            let _ = std::fs::remove_file(scratch.join(f));
+        }
+        let mut args = vec!["env", "lean", "E.lean", "-c", "E.c"];
+        args.extend(output.iter().flat_map(|o| ["-o", *o]));
+        let o = run_in(scratch, lake, &args, &[side])?;
+        let ran = std::fs::read_to_string(scratch.join("ran.txt")).unwrap_or_default();
+        let c = std::fs::read_to_string(scratch.join("E.c")).ok();
+        let wrote = output.is_none_or(|o| scratch.join(o).is_file());
+        runs.push((args.join(" "), (o.code, ran.lines().count(), wrote, c)));
+    }
+    let stock = runs[0].1.clone();
+    Ok(runs
+        .into_iter()
+        .filter(|(_, r)| *r != stock || r.3.is_none())
+        .map(|(args, (code, ran, wrote, c))| {
+            format!(
+                "lake {args}: exit {code}, the module has run {ran} times, its -o written: {wrote}, its C {}",
+                match c {
+                    None => "not written",
+                    Some(c) if Some(&c) == stock.3.as_ref() => "stock's",
+                    Some(_) => "other than stock's",
+                }
+            )
+        })
+        .collect())
+}
+
+/// Step 106 (spec 017 FR69): a module runs once, whatever C or object of it a build asks for, and
+/// its C is stock Lake's. A module whose `#eval` appends a line to a file, and one that calls C code
+/// besides (whose objects are compiled from its C): every facet that gives C or an object, alone,
+/// together, and in later builds; then an edit. The exit codes, how often the module ran and its C
+/// file, as stock Lake's. What is wrong. Red first: a module kept as a `.slean` had no C, and its
+/// `:c` ran it again for it.
+fn modules_run_once(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let targets: &[(&str, bool, &[&[&str]])] = &[
+        ("its C", false, &[&["+E:c"]]),
+        ("its olean and its C", false, &[&["+E:olean", "+E:c"]]),
+        (
+            "the library, then its C twice",
+            false,
+            &[&["E"], &["+E:c"], &["+E:c"]],
+        ),
+        ("its object", false, &[&["+E:c.o"]]),
+        (
+            "its two objects, then its C",
+            false,
+            &[&["+E:c.o.export", "+E:c.o.noexport"], &["+E:c"]],
+        ),
+        ("a static library", false, &[&["E:static"]]),
+        ("a shared library", true, &[&["E:shared"]]),
+        ("its dynlib", true, &[&["+E:dynlib"]]),
+        ("a program", true, &[&["e"]]),
+        (
+            "all of them",
+            true,
+            &[&["+E:c", "+E:c.o", "E:static", "E:shared", "+E:dynlib", "e"]],
+        ),
+    ];
+    let mut wrong = c_by_hand(&scratch.join("by-hand"), lake, sysroot)?;
+    for calls_c in [false, true] {
+        let source = |value: u32| {
+            let c = if calls_c {
+                "\n@[extern \"e_of_c\"] opaque e.ofC (n : Nat) : Nat\n\ndef e.twice : Nat := e.ofC 2 + e.ofC 3\n"
+            } else {
+                ""
+            };
+            format!(
+                "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"ran.txt\" .append\n  h.putStrLn \"ran\"\n\ndef e (n : Nat) : Nat :=\n  let doubled := n * 2\n  doubled + {value}\n{c}"
+            )
+        };
+        for (what, links, builds) in targets {
+            // Nothing here defines what the C calls, so nothing with it links.
+            if calls_c && *links {
+                continue;
+            }
+            let mut sides = Vec::new();
+            let mut log = String::new();
+            for side in ["stock", "slean"] {
+                let d = scratch.join(side);
+                let _ = std::fs::remove_dir_all(&d);
+                write(
+                    &d.join("lakefile.toml"),
+                    "name = \"w\"\n\n[[lean_lib]]\nname = \"E\"\n\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
+                )?;
+                write(
+                    &d.join("Main.lean"),
+                    "import E\n\ndef main : IO Unit := IO.println s!\"{e 1}\"\n",
+                )?;
+                let env = if side == "stock" { REFERENCE } else { sysroot };
+                let mut seen = Vec::new();
+                let mut run = |targets: &[&str]| -> Result<(), String> {
+                    let args: Vec<&str> = ["build"].iter().chain(targets).copied().collect();
+                    let o = run_in(&d, lake, &args, &[env])?;
+                    let ran = std::fs::read_to_string(d.join("ran.txt")).unwrap_or_default();
+                    let c = targets
+                        .contains(&"+E:c")
+                        .then(|| std::fs::read_to_string(d.join(".lake/build/ir/E.c")).ok());
+                    seen.push((targets.join(" "), o.code, ran.lines().count(), c));
+                    if side == "slean" {
+                        log.push_str(&o.out);
+                        log.push_str(&o.err);
+                    }
+                    Ok(())
+                };
+                write(&d.join("E.lean"), &source(7))?;
+                for targets in *builds {
+                    run(targets)?;
+                }
+                write(&d.join("E.lean"), &source(8))?;
+                run(&["+E:c"])?;
+                sides.push(seen);
+            }
+            let (stock, slean) = (&sides[0], &sides[1]);
+            for (a, b) in stock.iter().zip(slean) {
+                if a != b {
+                    let differs = match (&a.3, &b.3) {
+                        (Some(a), Some(b)) if a != b => ", another C file",
+                        _ => "",
+                    };
+                    wrong.push(format!(
+                        "{what}{}: lake build {}: slean exits {} and the module has run {} times, stock Lake {} and {}{differs}",
+                        if calls_c { ", of a module that calls C" } else { "" },
+                        a.0, b.1, b.2, a.1, a.2
+                    ));
+                }
+            }
+            if stock != slean {
+                wrong.push(log);
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// Step 95, the rest (spec 017 FR48, DEC-8):
+///
+/// - The proof cache's own selftest (`proof_cache_default.lean`), run by the toolchain's `lean`.
+/// - A module copied under another name, built, then the first one edited and built again: a file
+///   importing both reads. With the cache on it does not: the copy took the first one's proof, with
+///   the first one's names for its helper theorems, which the edited module has too ("environment
+///   already contains"). That is expected here until an entry's key names its module, one of the
+///   reasons the cache is off by default (DEC-8).
+fn proofs_of_a_copied_module(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    let selftest =
+        crate::util::repo_root().join("ports/slean-lean/tests/elab/lean/proof_cache_default.lean");
+    let lean = Path::new(sysroot.1).join("bin").join("lean");
+    let caches = scratch.join("selftest");
+    let _ = std::fs::remove_dir_all(scratch);
+    std::fs::create_dir_all(&caches).map_err(|e| format!("{}: {e}", caches.display()))?;
+    let caches_s = caches.to_string_lossy().into_owned();
+    let selftest_s = selftest.to_string_lossy().into_owned();
+    let o = run_in(
+        &caches,
+        &lean,
+        &["--run", &selftest_s],
+        &[sysroot, ("XDG_CACHE_HOME", &caches_s)],
+    )?;
+    if o.code != 0 || o.out.lines().last() != Some("ok") {
+        wrong.push(format!(
+            "{}: exit {}\n{}{}",
+            selftest.display(),
+            o.code,
+            o.out,
+            o.err
+        ));
+    }
+    let module = |hypothesis: &str, used: &str, theorem: &str| {
+        format!(
+            "private theorem parity (a : Int) (h₁ : 2 ∣ a) (h₂ : 2 ∣ {hypothesis}) : False := by\n  grind\n\ntheorem {theorem} (a : Int) (h : 2 ∣ a) : {used} := fun h₂ => parity a h {}\n",
+            if hypothesis.contains("3") {
+                "h₂"
+            } else {
+                "(by grind)"
+            }
+        )
+    };
+    let first = |theorem: &str| module("2*a + 1 - a", "¬ 2 ∣ a + 1", theorem);
+    for cache in [None, Some("1")] {
+        let d = scratch.join(if cache.is_some() { "on" } else { "off" });
+        let home = d.join("cache").to_string_lossy().into_owned();
+        let mut env = vec![
+            sysroot,
+            ("XDG_CACHE_HOME", home.as_str()),
+            ("SLEAN_TUNE", "proof-cache-min-ms=0"),
+        ];
+        env.extend(cache.map(|v| ("SLEAN_PROOF_CACHE", v)));
+        write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"C\"]\n\n[[lean_lib]]\nname = \"C\"\nroots = [\"C.A\", \"C.B\"]\n",
+        )?;
+        write(&d.join("C/A.lean"), &first("no"))?;
+        let mut said = Vec::new();
+        // The copy is built once the first one's proofs are kept.
+        for (name, text, targets) in [
+            ("A", first("no"), &["build", "C.A"][..]),
+            ("B", first("no_copy"), &["build"]),
+            ("A", module("a + 3", "¬ 2 ∣ a + 3", "no"), &["build"]),
+        ] {
+            write(&d.join(format!("C/{name}.lean")), &text)?;
+            let o = run_in(&d, lake, targets, &env)?;
+            if o.code != 0 {
+                said.push(format!("exit {}\n{}{}", o.code, o.out, o.err));
+            }
+        }
+        write(
+            &d.join("Both.lean"),
+            "import C.A\nimport C.B\n\n#check no\n",
+        )?;
+        let both = run_in(&d, lake, &["env", "lean", "Both.lean"], &env)?;
+        let clash = both.out.contains("environment already contains")
+            || both.err.contains("environment already contains");
+        if !said.is_empty() || clash != cache.is_some() || (both.code != 0) != clash {
+            wrong.push(format!(
+                "a copied module's proofs, the cache {}: {}importing both exits {}: {}{}{}",
+                if cache.is_some() { "on" } else { "off" },
+                said.join("\n"),
+                both.code,
+                both.out,
+                both.err,
+                if cache.is_some() && !clash {
+                    "(this clash was expected: spec 017 DEC-8 counts it among the reasons the cache is off)"
+                } else {
+                    ""
+                }
+            ));
+        }
+    }
+    Ok(wrong)
 }
 
 /// What `lean --lake-worker` answered one request (spec 031 FR66's protocol).
@@ -6120,7 +10788,7 @@ fn lake_worker_session(
     argvs: &[Vec<String>],
 ) -> Result<Vec<WorkerAnswer>, String> {
     use std::io::{BufRead, Read, Write};
-    let mut child = Command::new(lake)
+    let mut child = users_command(lake)
         .args(["env"])
         .arg(lean)
         .args(["--lake-worker", "4096"])
@@ -6346,11 +11014,64 @@ fn unordered_jobs(log: &str) -> String {
 mod tests {
     use std::path::Path;
 
+    /// spec 031 FR46: a provider's hash is compared by its order, so that two providers of one hash
+    /// and two of different ones stay apart.
+    #[test]
+    fn provider_hashes_are_named_by_their_order() {
+        let two = |a: &str, b: &str| format!("dep (hash: {a})\nother (hash: {b}) end");
+        let (x, y) = ("761ccfdf84f3285a", "bd4adf8184d174a3");
+        let by_order = |a: &str, b: &str| super::provider_hashes_by_order(&two(a, b));
+        assert_eq!(by_order(x, y), two("#1", "#2"));
+        assert_eq!(by_order(y, x), by_order(x, y));
+        assert_eq!(by_order(x, x), two("#1", "#1"));
+        assert_eq!(super::provider_hashes_by_order("(hash: 7)"), "(hash: 7)");
+    }
+
+    /// spec 031 FR128: every file of a cache slean wrote in is compared with those stock Lake leaves:
+    /// slean's entries under Lake's names, any other as it is, and what is neither is refused.
+    #[test]
+    fn a_cache_s_files_are_all_accounted_for() {
+        let file = |p: &str, b: &str| (p.to_string(), b.as_bytes().to_vec());
+        let hash = "cache/outputs/w/8584b23504efce36";
+        let lakes = file(&format!("{hash}.json"), "1");
+        let artifact = file("cache/artifacts/0011223344556677.olean", "o");
+        let own = file(&format!("{hash}.slean-0123456789abcdef.json"), "2");
+        let read =
+            |files: &[(String, Vec<u8>)]| super::lakes_entries(&[lakes.clone()], files.to_vec());
+        // What slean reads for the input, and the rest as it is: an extra file shows.
+        assert_eq!(
+            read(&[lakes.clone(), artifact.clone(), own]),
+            Ok(vec![artifact.clone(), file(&format!("{hash}.json"), "2")])
+        );
+        let extra = file("cache/left.tmp", "");
+        assert_eq!(read(&[extra.clone()]), Ok(vec![extra]));
+        for (path, text) in [
+            (format!("{hash}.json"), "another"),
+            (format!("{hash}.slean-0123456789abcdef.json.tmp"), "2"),
+            (format!("{hash}.slean-12.json"), "2"),
+            (
+                "cache/outputs/w/left.slean-0123456789abcdef.json".into(),
+                "2",
+            ),
+        ] {
+            assert!(read(&[file(&path, text)]).is_err(), "{path}");
+        }
+    }
+
     /// spec 035 FR4 (DIFFERENCES.md, "No bundled C compiler on Linux and macOS"): stock Lake's
     /// output for a toolchain that bundles no C compiler reads as with the host's compiler and
     /// archiver: its bundled clang and llvm-ar named as the host's, that clang's own flags dropped
     /// from command lines, `repr` lists (wrapped) and JSON lists, `customCc` and an empty `LEAN_CC`
     /// as the host's; everything else as it was.
+    /// Lake's count of its jobs is left out of what is compared, and nothing else.
+    #[test]
+    fn lakes_job_numbers_are_left_out() {
+        let out = "✖ [2/5] Running Lib.B\nerror: [1/2] is not one\n- [x] B [3/4]\n✔ [4/5] Built A.B [1/2]";
+        let cut = super::without_job_numbers((1, out.into(), "ℹ [1/3] c".into()));
+        let want = "✖ Running Lib.B\nerror: [1/2] is not one\n- [x] B [3/4]\n✔ Built A.B [1/2]";
+        assert_eq!(cut, (1, want.to_string(), "ℹ c".to_string()));
+    }
+
     #[test]
     fn stock_lakes_bundled_compiler_reads_as_the_hosts() {
         let tc = Path::new("/t/tc");

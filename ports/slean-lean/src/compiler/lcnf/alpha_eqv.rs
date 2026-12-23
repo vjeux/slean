@@ -6,6 +6,7 @@
 use crate::compiler::lcnf::basic::FKey;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Code, CodeView, LetValue, LetValueView, Param, Purity,
 };
@@ -454,23 +455,18 @@ impl Eqv {
     }
 }
 
-/// `sortAlts`: constructor alternatives by name, the default last. Constructor names are
-/// distinct, so the order is total and any sort gives Lean's `qsort` result.
+/// `sortAlts`: constructor alternatives by name, the default last (with `Array.qsort`, whose order
+/// for alternatives that the comparison doesn't tell apart is its own).
 fn sort_alts(alts: &LArray<Alt>) -> Vec<Alt> {
-    let key = |a: &Alt| -> (u8, Option<lean_types::init::prelude::Name>) {
-        match a.view() {
-            AltView::Alt { ctor_name, .. } => (0, Some(ctor_name.clone())),
-            AltView::CtorAlt { info, .. } => (0, Some(info.name().clone())),
-            AltView::Default { .. } => (1, None),
-        }
-    };
+    let name_lt = |x: &Name, y: &Name| slean_rt::containers::name::cmp(x, y).is_lt();
     let mut v: Vec<Alt> = alts.iter().cloned().collect();
-    v.sort_by(|a, b| {
-        let (ka, kb) = (key(a), key(b));
-        match (ka, kb) {
-            ((0, Some(x)), (0, Some(y))) => slean_rt::containers::name::cmp(&x, &y),
-            ((a, _), (b, _)) => a.cmp(&b),
+    crate::compiler_ir::qsort(&mut v, &|a, b| match (a.view(), b.view()) {
+        (AltView::Alt { .. } | AltView::CtorAlt { .. }, AltView::Default { .. }) => true,
+        (AltView::Alt { ctor_name: x, .. }, AltView::Alt { ctor_name: y, .. }) => name_lt(x, y),
+        (AltView::CtorAlt { info: x, .. }, AltView::CtorAlt { info: y, .. }) => {
+            name_lt(x.name(), y.name())
         }
+        _ => false,
     });
     v
 }

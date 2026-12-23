@@ -531,10 +531,6 @@ pub fn get_unify<C: ArenaCtx, S: TrieSource<C>>(
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Reducible;
     C::with_config(chk, cfg, |chk| {
-        // Recorded for another environment: every unfolding decision made afresh.
-        if FRESH.with(|f| f.get()) {
-            chk.clear_caches();
-        }
         let (k, e) = get_key(chk, e, true, false)?;
         let mut result = Vec::new();
         crate::trace(|| format!("getUnify root key {k:?}"));
@@ -679,6 +675,63 @@ fn get_match_core<C: ArenaCtx, S: TrieSource<C>>(
     })
 }
 
+/// `getMatchLiberal d e` (simp's `index := false`): the root's star values, then every value
+/// under `e`'s root key (`getMatchKeyRootFor`, `getAllValuesForKey`), and the number of `e`'s
+/// arguments after `reduceDT`.
+pub fn get_match_liberal<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    e: ExprId,
+) -> R<(Vec<S::Value>, u32)> {
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::Reducible;
+    C::with_config(chk, cfg, |chk| {
+        let mut result = Vec::new();
+        // `getStarResult d`
+        if let Some(c) = d.root_find(chk, &Key::Star)
+            && let TrieView::Node(vs, _) = &*d.view(chk, &c)
+        {
+            result.extend(vs.iter().cloned());
+        }
+        // `getMatchKeyRootFor e`
+        let e = reduce_dt(chk, e, true)?;
+        let (f, args) = spine(chk, e);
+        let n = args.len() as u32;
+        let k = match chk.st.expr_view(f) {
+            ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+            ExprView::NatBig(m) => Key::Lit(LitKey::Nat(chk.st.nat(m).clone())),
+            ExprView::Str(s) => Key::Lit(LitKey::Str(s)),
+            ExprView::FVar(_) => Key::FVar(f, n),
+            ExprView::Proj(s, i, _) => Key::Proj(s, i, n),
+            ExprView::Pi(..) => Key::Arrow,
+            ExprView::Const(c, _) => Key::Const(c, n),
+            _ => Key::Other,
+        };
+        if let Some(c) = d.root_find(chk, &k) {
+            all_values(chk, d, &c, &mut result);
+        }
+        Ok((result, n))
+    })
+}
+
+/// `getAllValuesForKey`'s `go`: the values of `c` and of its children, depth first.
+fn all_values<C: ArenaCtx, S: TrieSource<C>>(
+    chk: &mut Checker<'_, C>,
+    d: &mut S,
+    c: &S::Node,
+    result: &mut Vec<S::Value>,
+) {
+    match &*d.view(chk, c) {
+        TrieView::Chain(_, child) => all_values(chk, d, child, result),
+        TrieView::Node(vs, cs) => {
+            result.extend(vs.iter().cloned());
+            for (_, child) in cs {
+                all_values(chk, d, child, result);
+            }
+        }
+    }
+}
+
 /// `getMatchWithExtra d e`: [`get_match`]'s values for `e` (no extra argument), then for each
 /// prefix of its application (`e.appFn!` with one extra argument, ...) when the root may hold
 /// one (`mayMatchPrefix`).
@@ -759,10 +812,15 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            if *key == Key::Star {
+            // Lean works out the key all the same: `diagnostics` counts its unfoldings, and it may
+            // save the value of a metavariable, instantiated.
+            if *key == Key::Star && chk.counts.is_none() && !chk.st.expr(e).has_mvar() {
                 return match_loop(chk, d, todo, child, result);
             }
             let (k, e) = get_key(chk, e, false, true)?;
+            if *key == Key::Star {
+                return match_loop(chk, d, todo, child, result);
+            }
             if k == *key {
                 let todo = todo.with_key_args(chk, &k, e);
                 match_loop(chk, d, todo, child, result)?;
@@ -770,18 +828,4 @@ fn match_loop<C: ArenaCtx, S: TrieSource<C>>(
             Ok(())
         }
     }
-}
-
-thread_local! {
-    /// Whether [`get_unify`] starts with empty reduction caches ([`with_fresh_caches`]).
-    static FRESH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-/// Runs `f` with [`get_unify`] starting from empty reduction caches: every unfolding decision it
-/// rests on is then made (and seen, by a host recording them) within it.
-pub fn with_fresh_caches<T>(f: impl FnOnce() -> T) -> T {
-    let prev = FRESH.with(|x| x.replace(true));
-    let r = f();
-    FRESH.with(|x| x.set(prev));
-    r
 }

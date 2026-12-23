@@ -354,10 +354,6 @@ pub fn report_job(j: Obj, ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
 
 fn drain_queue_core(ctx: &Ctx, s: &mut State) -> LArray<Obj> {
     let new = LArray::<Obj>::from_obj(st_ref_swap(ctx.jobs, LArray::<Obj>::new().into_obj()));
-    // spec 031 FR112: a reused plan's registrations counted once; the plan keeps every
-    // registered job, in the monitor's order.
-    let new = crate::plan::jobs::drained(new);
-    crate::plan::jobs::saw_drained(&new);
     s.total_jobs = s.total_jobs.add(&Nat::from_u64(new.len() as u64));
     new
 }
@@ -411,20 +407,19 @@ pub fn scan_jobs(
 
 /// The rest of the update period (`updateFrequency` since the last update), in milliseconds.
 fn rest_of_period(ctx: &Ctx, s: &State) -> u64 {
-    let now = lean_types::externs::init::system::io::mono_ms_now();
-    let elapsed = now
-        .to_u64()
-        .unwrap_or(u64::MAX)
-        .saturating_sub(s.last_update.to_u64().unwrap_or(0));
+    let elapsed = slean_rt::io::mono_ms().saturating_sub(s.last_update.to_u64().unwrap_or(0));
     ctx.update_frequency.saturating_sub(elapsed)
 }
 
 fn sleep_core(ctx: &Ctx, s: &mut State) {
+    // spec 010 FR18: as in `sleep_until_done_core`
+    slean_rt::alloc::collect_if_due();
     let sleep = rest_of_period(ctx, s);
     if sleep > 0 {
-        let _ = slean_init::system::init::system::io::sleep(sleep as u32);
+        let _ =
+            slean_rt::observe::own(|| slean_init::system::init::system::io::sleep(sleep as u32));
     }
-    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
+    s.last_update = lean_obj::Nat::from_u64(slean_rt::io::mono_ms());
 }
 
 /// Whether every job of `jobs` is done (`IO.getTaskState` is `finished`).
@@ -442,8 +437,11 @@ fn all_finished(jobs: &LArray<Obj>) -> bool {
 /// one period (100 ms). The output is a stock Lake's: the same reports, the finished jobs'
 /// printed at the next scan as after any period.
 fn sleep_until_done_core(ctx: &Ctx, s: &mut State, unfinished: &LArray<Obj>) {
+    // spec 010 FR18: this thread waits out the whole build here: what its heap no longer uses (the
+    // lakefile's import left free pages) goes back, as an idle worker's does
+    slean_rt::alloc::collect_if_due();
     sleep_until(rest_of_period(ctx, s), || all_finished(unfinished));
-    s.last_update = lean_types::externs::init::system::io::mono_ms_now();
+    s.last_update = lean_obj::Nat::from_u64(slean_rt::io::mono_ms());
 }
 
 /// Sleeps `ms` milliseconds, or until `done()` holds (checked every millisecond).
@@ -581,7 +579,7 @@ fn run_monitor(
         total_jobs: Nat::from_u64(0),
         failures,
         reset_ctrl,
-        last_update: lean_types::externs::init::system::io::mono_ms_now(),
+        last_update: lean_obj::Nat::from_u64(slean_rt::io::mono_ms()),
         spinner_idx: 0,
         wants_rebuild: false,
     };
@@ -830,9 +828,6 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
     })
     .into_obj();
     let store = st_mk_ref_c(Obj::boxed(1));
-    // spec 031 FR112: the plan keeps the build's jobs; a reused plan's are registered first.
-    crate::plan::jobs::saw_build(&store, bctx);
-    crate::plan::jobs::preregister(bctx);
     crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,

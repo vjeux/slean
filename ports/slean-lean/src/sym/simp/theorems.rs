@@ -10,7 +10,7 @@
 use crate::core::rt::core_m::CoreOps;
 use crate::meta::basic::MetaOps;
 use crate::name;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine_m};
 use crate::sym::pattern::{mk_pattern_from_decl_with_key, mk_pattern_from_expr_with_key};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
@@ -176,7 +176,7 @@ enum EqAdaptation {
 /// `selectEqKey type` (private): the sides of the equation a theorem of type `type` proves; an
 /// error when the conclusion of a theorem that is no `=`, `¬` or `↔` is not a proposition.
 fn select_eq_key(m: &mut MetaM<'_>, ty: &Expr) -> Res<(Expr, (Expr, EqAdaptation))> {
-    let (f, args) = spine(ty);
+    let (f, args) = spine_m(m, ty);
     if let Some([_, lhs, rhs]) = app_of(&f, &args, EQ.get(), 3) {
         return Ok((lhs.clone(), (rhs.clone(), EqAdaptation::Eq)));
     }
@@ -224,11 +224,12 @@ fn wrap_proof(
     wrap_inner(m, num_vars, expr, wrap)
 }
 
-/// `wrapProof.wrapInner numVars expr wrap`: `wrap` applied under the first `numVars` binders.
+/// `wrapProof.wrapInner numVars expr wrap`: `wrap` applied under the first `numVars` variables, which the
+/// type of `expr` may bind only once it is reduced (`forallBoundedTelescope`).
 fn wrap_inner(m: &mut MetaM<'_>, num_vars: usize, expr: Expr, wrap: &Name) -> Res<Expr> {
     let ty = crate::meta::imports::infer_type(m, expr.clone())?;
     let wrap = wrap.clone();
-    m.forall_telescope_aux_aux(false, Some(num_vars), ty, false, false, |m, xs, _| {
+    m.forall_telescope_reducing_aux(ty, Some(num_vars), false, false, |m, xs, _| {
         let xs_l = LArray::from_vec(xs.to_vec());
         let h = crate::meta::imports::mk_app_n(expr, &xs_l);
         let w = crate::meta::app_builder::exports::mk_app_m(m, wrap, LArray::from_vec(vec![h]))?;

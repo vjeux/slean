@@ -277,9 +277,8 @@ pub fn unsafe_run_meta_m(inst: &Obj, env: LeanEnvironment, x: Obj) -> Obj {
             })
             .map_err(Value::into_obj)
         });
-    match crate::env::core_m_ops::core_m_run_prime(action.into_obj(), run_context(), run_state(env))
-    {
-        Ok(a) => a,
+    match crate::env::core_m_ops::core_m_run(action.into_obj(), run_context(), run_state(env)) {
+        Ok(p) => p.fst().clone(),
         Err(ex) => run_failed(inst, ex), // not a Lean exception: `unsafeEIO`'s final `Except`
     }
 }

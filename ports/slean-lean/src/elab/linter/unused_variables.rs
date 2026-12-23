@@ -448,8 +448,7 @@ fn pre_node(
                         let def = match defs.get(&range) {
                             Some(r) => {
                                 let r = r.clone();
-                                let aliases = r.aliases().clone().push(id);
-                                r.with_aliases(aliases)
+                                r.update_aliases(|aliases| aliases.push(id))
                             }
                             None => FVarDefinition::mk(
                                 user_name,

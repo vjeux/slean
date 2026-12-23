@@ -15,7 +15,8 @@ use lean_types::init::prelude::{Name, NameView};
 /// name is hashed again, so that its text is registered).
 pub fn name_fp(n: &Name) -> Fp {
     use lean_obj::Value;
-    thread_local! {
+    use slean_base::session_cache::Fresh as _;
+    slean_base::session_cache! {
         static MEMO: std::cell::RefCell<rustc_hash::FxHashMap<u64, Vec<(Name, Fp)>>> =
             std::cell::RefCell::new(rustc_hash::FxHashMap::default());
     }
@@ -24,7 +25,7 @@ pub fn name_fp(n: &Name) -> Fp {
     }
     // `Name.hash`: the hash a name's constructor caches, 1723 for `anonymous`.
     let h = n.as_obj().ctor().map_or(1723, |c| c.u64(0));
-    MEMO.with(|memo| {
+    MEMO.with_fresh(|memo| {
         if let Some(bucket) = memo.borrow().get(&h)
             && let Some((_, fp)) = bucket.iter().find(|(m, _)| same_name(m, n))
         {
@@ -200,7 +201,7 @@ pub fn write_entry(ext: Fp, entry: &lean_obj::Obj) {
 /// states (`None` out of range): what the end-of-command no-op check compares.
 pub type StateFn = fn(env: &lean_obj::Obj, idx: usize) -> Option<lean_obj::Obj>;
 
-static STATE_FN: std::sync::OnceLock<StateFn> = std::sync::OnceLock::new();
+static STATE_FN: slean_base::sync::OnceLock<StateFn> = slean_base::sync::OnceLock::new();
 
 /// Registers the [`StateFn`] of [`write_state`] (once; later calls are ignored), and with it the
 /// end-of-command check of the states it keeps ([`drop_noop_states`]), so that binaries without

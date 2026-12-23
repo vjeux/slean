@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Var.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Var.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat variables (`mkVar`, with the facts a
 //! new variable brings: nonnegativity and nonlinear occurrences), and linear polynomials of
 //! `Int` terms (`toPoly`).

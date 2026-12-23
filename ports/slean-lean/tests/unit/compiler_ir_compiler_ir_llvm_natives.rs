@@ -40,8 +40,8 @@ mod tests {
 
     /// `lean_always_assert`'s report at `createContext`'s line of the release's `llvm.cpp`.
     const REPORT: &str = concat!(
-        "LEAN ASSERTION VIOLATION\nFile: /ho",
-        "me/runner/work/lean4/lean4/src/library/llvm.cpp\nLine: 246\n",
+        "LEAN ASSERTION VIOLATION\nFile: /var/cache/private/github-runner/chonk-1/lean4/lean4",
+        "/src/library/llvm.cpp\nLine: 246\n",
         "false && (\"Please build a version of Lean4 with -DLLVM=ON to invoke \" ",
         "\"the LLVM backend function.\")\n",
     );

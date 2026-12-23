@@ -10,19 +10,17 @@
 
 use crate::name;
 use crate::sym::eta::eta_reduce;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine, spine_m};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::sym_m::{is_def_eq_i, report_issue_if_verbose};
 use crate::sym::synth_instance::synth_instance_q;
-use lean_obj::{LArray, Nat, Value};
+use lean_obj::{LArray, Nat};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::meta::basic::ParamInfo;
-use lean_types::lean::meta::sym::sym_m::CanonState;
 use lean_types::lean::meta::whnf::ReduceMatcherResultView;
-use slean_rt::containers::HashMapExt;
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;
@@ -99,12 +97,6 @@ fn mk_const0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
 }
 
-/// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
-/// `Canon.State`'s two caches.
-const SYM_STATE_CANON: usize = 9;
-const CANON_CACHE: usize = 0;
-const CANON_CACHE_IN_TYPE: usize = 1;
-
 /// `withCaching e k`: `k`'s result, cached by `e` (structurally) in the cache of the context.
 fn with_caching(
     s: &mut SymM<'_>,
@@ -112,43 +104,11 @@ fn with_caching(
     e: &Expr,
     k: impl FnOnce(&mut SymM<'_>) -> Res<Expr>,
 ) -> Res<Expr> {
-    let hit = s.with_state(|st| {
-        let c = st.canon();
-        let cache = if inside_type {
-            c.cache_in_type()
-        } else {
-            c.cache()
-        };
-        cache.get(e).cloned()
-    });
-    if let Some(r) = hit {
+    if let Some(r) = crate::sym::sym_store::canon_get(s, inside_type, e) {
         return Ok(r);
     }
     let r = k(s)?;
-    // `modify fun s => { s with canon.cache := s.canon.cache.insert e r }`: the canonicalizer's
-    // state and its `Std.HashMap` taken out of the (exclusive) state, so the insert happens in
-    // place instead of copying the whole map.
-    s.state().update(|st| {
-        use crate::core::rt::fields::modify_field;
-        modify_field(
-            st,
-            SYM_STATE_CANON,
-            |st| st.canon().as_obj(),
-            |c| {
-                let (i, accessor): (usize, fn(&CanonState) -> &lean_obj::Obj) = if inside_type {
-                    (CANON_CACHE_IN_TYPE, |c| c.cache_in_type().as_obj())
-                } else {
-                    (CANON_CACHE, |c| c.cache().as_obj())
-                };
-                modify_field(CanonState::from_obj(c), i, accessor, |m| {
-                    lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Expr>::from_obj(m)
-                        .insert(e.clone(), r.clone())
-                        .into_obj()
-                })
-                .into_obj()
-            },
-        )
-    });
+    crate::sym::sym_store::canon_insert(s, inside_type, e.clone(), r.clone());
     Ok(r)
 }
 
@@ -425,9 +385,9 @@ fn canon_inst_dec(
 }
 
 /// The head `g` and arguments of `Grind.nestedDecidable prop inst` (`g@Grind.nestedDecidable
-/// prop inst` in `match_expr`).
-fn nested_app(e: &Expr, n: &Name) -> Option<(Expr, Expr, Expr)> {
-    let (f, args) = spine(e);
+/// prop inst` in `match_expr e with`).
+fn nested_app(s: &mut SymM<'_>, e: &Expr, n: &Name) -> Option<(Expr, Expr, Expr)> {
+    let (f, args) = spine_m(meta(s), e);
     match app_of(&f, &args, n, 2) {
         Some([a, b]) => Some((f.clone(), a.clone(), b.clone())),
         _ => None,
@@ -436,7 +396,7 @@ fn nested_app(e: &Expr, n: &Name) -> Option<(Expr, Expr, Expr)> {
 
 /// `canon.canonInstDecCore e`.
 fn canon_inst_dec_core(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
-    match nested_app(e, NESTED_DECIDABLE.get()) {
+    match nested_app(s, e, NESTED_DECIDABLE.get()) {
         Some((g, prop, inst)) => canon_inst_dec(s, it, &g, &prop, &inst, e),
         None => canon_inst(s, it, e, false),
     }
@@ -614,9 +574,9 @@ fn canon_app_default(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
             ShouldCanonResult::CanonType => canon_inside_type_prime(s, it, &arg)?,
             ShouldCanonResult::CanonImplicit | ShouldCanonResult::Visit => canon(s, it, &arg)?,
             ShouldCanonResult::CanonInst => {
-                if let Some((g, prop, h)) = nested_app(&arg, NESTED_DECIDABLE.get()) {
+                if let Some((g, prop, h)) = nested_app(s, &arg, NESTED_DECIDABLE.get()) {
                     canon_inst_dec(s, it, &g, &prop, &h, &arg)?
-                } else if let Some((g, prop, h)) = nested_app(&arg, NESTED_PROOF.get()) {
+                } else if let Some((g, prop, h)) = nested_app(s, &arg, NESTED_PROOF.get()) {
                     canon_inst_prop(s, it, &g, &prop, &h, &arg)?
                 } else {
                     canon_inst(s, it, &arg, true)?
@@ -742,7 +702,7 @@ fn canon_match(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
 
 /// `canon.canonApp e`.
 fn canon_app(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
-    let (f, args) = spine(e);
+    let (f, args) = spine_m(meta(s), e);
     if let Some([alpha, c, i, a, b]) = app_of(&f, &args, ITE.get(), 5) {
         let (alpha, c, i, a, b) = (alpha.clone(), c.clone(), i.clone(), a.clone(), b.clone());
         return canon_ite(s, it, &f, &alpha, &c, &i, &a, &b);

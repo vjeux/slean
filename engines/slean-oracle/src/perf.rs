@@ -15,7 +15,6 @@
 
 use crate::corpus::{self, Ctx, Item, Mode, Status, Task};
 use crate::process::{self, Exit, Spec, Usage};
-use crate::toolchain;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::fmt::Write as _;
@@ -265,9 +264,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
             };
             let spec = if slean_side {
                 let sl = ctx.slean.as_ref().ok_or("slean is not run")?;
-                sl.apply(toolchain::clean_env(Spec::new(&sl.bin, &ctx.work)))
-                    .arg("check")
-                    .arg(&t.export)
+                corpus::slean_from_export(ctx, sl, &t.export)
             } else {
                 ctx.reference
                     .spec("leanchecker", &ctx.work)
@@ -278,7 +275,7 @@ fn run_specs(ctx: &Ctx, item: &Item, slean_side: bool) -> Result<(Vec<Spec>, Spe
         }
         Task::OleanCheck(t) => {
             let spec = if slean_side {
-                t.slean_spec(ctx, ctx.slean.as_ref().ok_or("slean is not run")?)
+                t.slean_leanchecker_spec(ctx, ctx.slean.as_ref().ok_or("slean is not run")?)?
             } else {
                 t.reference_spec(ctx)?
             };
@@ -565,7 +562,8 @@ pub fn table(history: &[PerfReport]) -> String {
     let _ = writeln!(s, "# Performance\n");
     let _ = writeln!(
         s,
-        "slean against the reference Lean v4.36.0 on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`, summed over all threads) and wall time, one process at a time, the two sides alternating round after round, best of N rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n"
+        "slean against the reference Lean {} on the oracle's items, measured with `cargo xtask perf`: retired user-space instructions (`perf stat -e instructions:u`, summed over all threads) and wall time, one process at a time, the two sides alternating round after round, best of N rounds, with the reference toolchain's `lib/lean` read into the page cache before every measured process. A side is measured on an item only if the oracle accepts its result there (slean passes the item, the reference meets the item's own expectation); a dash means it was not measured, for the reason in the notes. Ratios are slean / Lean: below 1 is faster.\n",
+        crate::toolchain::TAG
     );
     // (corpus, mode) → the latest report measuring it.
     let mut groups: Vec<((String, Mode), &PerfReport)> = vec![];
@@ -581,7 +579,7 @@ pub fn table(history: &[PerfReport]) -> String {
     for ((corpus, mode), r) in groups {
         let what = match mode {
             Mode::Kernel => {
-                "kernel (exports: `leanchecker --from-export` against `slean check`; `olean/…`: `leanchecker --fresh` against `slean check --olean`)"
+                "kernel (exports: `leanchecker --from-export`, `olean/…`: `leanchecker --fresh`, on both sides)"
             }
             Mode::Elab => "programs (`lean` against slean)",
             Mode::Decls | Mode::Oleans => "declarations",

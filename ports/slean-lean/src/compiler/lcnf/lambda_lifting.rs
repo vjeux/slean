@@ -162,6 +162,7 @@ impl Lift<'_> {
                 pu: Purity::Pure,
                 subst: HashMapExt::empty(),
                 unique_idents: false,
+                renumber: None,
             };
             let mut params: Vec<Param> = closure.iter().map(|p| i.internalize_param(p)).collect();
             params.extend(decl.params().iter().map(|p| i.internalize_param(p)));
@@ -347,7 +348,6 @@ impl Lift<'_> {
 }
 
 /// `Lean.Compiler.LCNF.Decl.lambdaLifting`: the auxiliary declarations, then `decl` lifted.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.lambdaLifting", boxed)]
 pub fn decl_lambda_lifting(
     m: &mut CompilerM<'_>,
     decl: Decl,
@@ -510,117 +510,4 @@ pub fn eager_lambda_lifting() -> lean_types::lean::compiler::lcnf::pass_manager:
         ),
         lean_obj::Value::into_obj(eager_lambda_lifting_run_closure(Nat::small(0))),
     )
-}
-
-/// The `LiftM` definitions at their compiled signatures (spec 016's `LambdaLiftM`): the
-/// handle's context, state and scope read into a [`Lift`], the step run, the state written back
-/// (the scope is restored by every step).
-pub mod entries {
-    use super::*;
-    use lean_types::lean::compiler::lcnf::lambda_lifting::{ContextApi, State, StateApi};
-    use lean_types::monad::LambdaLiftM;
-    use slean_rt::containers::tree_set::TreeSetExt;
-
-    fn with_lift<T>(
-        m: &mut LambdaLiftM<'_>,
-        f: impl FnOnce(&mut Lift<'_>, &mut CompilerM<'_>) -> Res<T>,
-    ) -> Res<T> {
-        let c = m.ctx().clone();
-        let main_decl = c.main_decl().clone();
-        let st = m.get_state();
-        let scope: FxHashSet<FKey> =
-            m.inner_mut()
-                .get_state()
-                .foldl(FxHashSet::default(), |mut s, f| {
-                    s.insert(FKey(f.clone()));
-                    s
-                });
-        let mut s = Lift {
-            lift_inst_param_only: c.lift_inst_param_only(),
-            suffix: c.suffix().clone(),
-            main_decl: &main_decl,
-            inherit_inline_attrs: c.inherit_inline_attrs(),
-            min_size: c.min_size().clone(),
-            allow_eta_contraction: c.allow_eta_contraction(),
-            decls: st.decls().iter().cloned().collect(),
-            next_idx: st.next_idx().to_u64().unwrap_or(u64::MAX),
-            scope,
-        };
-        let r = f(&mut s, m.inner_mut().inner_mut());
-        m.state().set(State::mk(
-            LArray::from_vec(std::mem::take(&mut s.decls)),
-            Nat::from_u64(s.next_idx),
-        ));
-        r
-    }
-
-    /// `LambdaLifting.hasInstParam decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.hasInstParam", boxed)]
-    pub fn has_inst_param(m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<bool> {
-        Lift::has_inst_param(m, decl)
-    }
-    /// `LambdaLifting.shouldLift decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.shouldLift", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn should_lift(m: &mut LambdaLiftM<'_>, decl: &FunDecl) -> Res<bool> {
-        with_lift(m, |s, m| s.should_lift(m, decl))
-    }
-    /// `LambdaLifting.mkAuxDeclName`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.mkAuxDeclName", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn mk_aux_decl_name(m: &mut LambdaLiftM<'_>) -> Res<Name> {
-        with_lift(m, |s, m| s.mk_aux_decl_name(m))
-    }
-    /// `LambdaLifting.replaceFunDecl decl value`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.replaceFunDecl", boxed, red_arg(x0 borrowed, x1, x6 borrowed, void), red_arg_boxed)]
-    pub fn replace_fun_decl(
-        m: &mut LambdaLiftM<'_>,
-        decl: &FunDecl,
-        value: LetValue,
-    ) -> Res<LetDecl> {
-        Lift::replace_fun_decl(m.inner_mut().inner_mut(), decl, value)
-    }
-    /// `LambdaLifting.mkAuxDecl closure decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.mkAuxDecl", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-    pub fn mk_aux_decl(
-        m: &mut LambdaLiftM<'_>,
-        closure: LArray<Param>,
-        decl: FunDecl,
-    ) -> Res<LetDecl> {
-        let closure: Vec<Param> = closure.iter().cloned().collect();
-        with_lift(m, |s, m| s.mk_aux_decl(m, &closure, &decl))
-    }
-    /// `LambdaLifting.etaContractibleDecl? decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.etaContractibleDecl?", boxed)]
-    pub fn eta_contractible_decl_q(
-        m: &mut LambdaLiftM<'_>,
-        decl: FunDecl,
-    ) -> Res<lean_types::Option<LetDecl>> {
-        with_lift(m, |s, m| {
-            Ok(lean_types::Option::from_option(
-                s.eta_contractible_decl(m, &decl)?,
-            ))
-        })
-    }
-    /// `LambdaLifting.visitFunDecl decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.visitFunDecl", boxed)]
-    pub fn visit_fun_decl(m: &mut LambdaLiftM<'_>, decl: FunDecl) -> Res<FunDecl> {
-        with_lift(m, |s, m| s.visit_fun_decl(m, &decl))
-    }
-    /// `LambdaLifting.visitCode code`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.visitCode", boxed)]
-    pub fn visit_code(m: &mut LambdaLiftM<'_>, code: Code) -> Res<Code> {
-        with_lift(m, |s, m| s.visit_code(m, &code))
-    }
-    /// `LambdaLifting.main decl`: `decl`'s value lifted, its parameters in scope.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LambdaLifting.main", boxed)]
-    pub fn main(m: &mut LambdaLiftM<'_>, decl: Decl) -> Res<Decl> {
-        with_lift(m, |s, m| {
-            let value = s.with_params(decl.to_signature().params(), |s| {
-                match decl.value().view() {
-                    DeclValueView::Code { code } => Ok(DeclValue::code(s.visit_code(m, code)?)),
-                    DeclValueView::Extern { .. } => Ok(decl.value().clone()),
-                }
-            })?;
-            Ok(decl.clone().with_value(value))
-        })
-    }
 }

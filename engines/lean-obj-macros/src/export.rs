@@ -1,6 +1,6 @@
 //! `export!`: the C entries Rust defines (spec 016). A module block is one entry of a
 //! crate's module-initializer table (`lean_module_init!`, spec 016): its globals, its
-//! initializers and its `@[extern]` declarations' boxed forms. A `native` or `hook` block defines
+//! initializers and its `@[extern]` declarations' boxed forms. A `native` block defines
 //! C entries with no Lean declaration behind them (runtime functions, self-tests); `entry_points`
 //! lists a crate's modules for the linker.
 
@@ -274,7 +274,7 @@ impl RetKind {
                 let t = c.tokens();
                 quote!(r as #t)
             }
-            RetKind::Object => quote!(::lean_obj::ffi::into_raw(r)),
+            RetKind::Object => quote!(::lean_obj::ffi::into_raw(::lean_obj::states::result(r))),
             RetKind::Eio(v) => {
                 let map = match v {
                     EioValue::Unit => quote!(|_| ::lean_obj::Obj::boxed(0)),
@@ -284,7 +284,7 @@ impl RetKind {
                         let t = c.tokens();
                         quote!(|e| <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(e as #t))
                     }
-                    EioValue::Object => quote!(::lean_obj::Value::into_obj),
+                    EioValue::Object => quote!(::lean_obj::states::result),
                 };
                 quote!(::lean_obj::ffi::into_raw(::lean_obj::closure::est_out(
                     r.map(#map).map_err(::lean_obj::Value::into_obj)
@@ -384,10 +384,6 @@ pub(crate) struct Port {
     handle: Option<Type>,
     boxed: Option<Ident>,
     red_arg: Option<RedArg>,
-    /// A hook (`hook fn ...`, see [`parse_hook`]): its module, the C symbol of the Lean body it
-    /// replaces, and whether that body takes every object argument owned (an `@[export]`
-    /// function). A hook has no slot.
-    hook: Option<(LitStr, Ident, bool)>,
     /// Whether the port has a slot entry (spec 016 FR8): every `export!` block's port; a
     /// `#[lean_export]` one only with `slot`, which a `#[slot]` import of its symbol needs.
     pub(crate) has_slot: bool,
@@ -474,66 +470,9 @@ impl Parse for Port {
             handle,
             boxed,
             red_arg,
-            hook: None,
             has_slot: true,
         })
     }
-}
-
-/// `hook fn sym(params) -> T [via H] = path original osym [owned] module "M" [boxed sym___boxed];`:
-/// a C entry that a lean-patch calls in place of a Lean definition (whose body the patch exports
-/// as `osym`). It runs the Rust function (`M` names the module the entry belongs to; spec 004
-/// FR27: no switch runs the original instead). `owned`: the original
-/// takes every object argument owned (an `@[export]` function), so the entry's borrowed ones are
-/// retained for it.
-fn parse_hook(input: ParseStream) -> syn::Result<Port> {
-    kw(input, "hook")?;
-    input.parse::<Token![fn]>()?;
-    let symbol: Ident = input.parse()?;
-    let ps;
-    parenthesized!(ps in input);
-    let params: Vec<Param> = Punctuated::<Param, Token![,]>::parse_terminated(&ps)?
-        .into_iter()
-        .collect();
-    input.parse::<Token![->]>()?;
-    let ret = parse_ret(input)?;
-    let handle = if peek_kw(input, "via") {
-        input.parse::<Ident>()?;
-        Some(input.parse::<Type>()?)
-    } else {
-        None
-    };
-    input.parse::<Token![=]>()?;
-    let rust: Path = input.parse()?;
-    kw(input, "original")?;
-    let original: Ident = input.parse()?;
-    let owned = if peek_kw(input, "owned") {
-        input.parse::<Ident>()?;
-        true
-    } else {
-        false
-    };
-    kw(input, "module")?;
-    let module: LitStr = input.parse()?;
-    let boxed = if peek_kw(input, "boxed") {
-        input.parse::<Ident>()?;
-        Some(input.parse()?)
-    } else {
-        None
-    };
-    input.parse::<Token![;]>()?;
-    Ok(Port {
-        lean: LitStr::new(&symbol.to_string(), symbol.span()),
-        rust,
-        symbol,
-        params,
-        ret,
-        handle,
-        boxed,
-        red_arg: None,
-        hook: Some((module, original, owned)),
-        has_slot: true,
-    })
 }
 
 /// spec 016: the boxed form `bsym` of an `@[extern]` declaration, over its C symbol `csym`:
@@ -862,12 +801,12 @@ impl Parse for Native {
     }
 }
 
-/// `export!`'s input: a module, the crate's `entry_points [m, ..];`, or native entries and hooks
+/// `export!`'s input: a module, the crate's `entry_points [m, ..];`, or native entries
 /// (optionally named, `natives m;`, for `entry_points` to list).
 pub(crate) enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
-    Natives(Option<Ident>, Vec<Native>, Vec<Port>),
+    Natives(Option<Ident>, Vec<Native>),
 }
 
 impl Parse for Export {
@@ -886,16 +825,12 @@ impl Parse for Export {
         } else {
             None
         };
-        if name.is_some() || peek_kw(input, "native") || peek_kw(input, "hook") {
-            let (mut natives, mut hooks) = (Vec::new(), Vec::new());
+        if name.is_some() || peek_kw(input, "native") {
+            let mut natives = Vec::new();
             while !input.is_empty() {
-                if peek_kw(input, "hook") {
-                    hooks.push(parse_hook(input)?);
-                } else {
-                    natives.push(input.parse()?);
-                }
+                natives.push(input.parse()?);
             }
-            return Ok(Export::Natives(name, natives, hooks));
+            return Ok(Export::Natives(name, natives));
         }
         Ok(Export::Module(Box::new(input.parse()?)))
     }
@@ -972,7 +907,9 @@ fn call_body(
             let __slots = [#(#slots),*];
             let mut m = unsafe { <#h as ::lean_obj::monad::FromArgs>::from_args(&__slots) };
         });
-        quote!(#rust(&mut m, #(#rust_args),*))
+        // spec 003 FR27: in `grind`'s monads, what the function's own code passes around stays in
+        // slean's form.
+        quote!(::lean_obj::states::entered(&mut m, |m| #rust(m, #(#rust_args),*)))
     } else {
         if !slots.is_empty() {
             return Err(syn::Error::new_spanned(
@@ -1111,13 +1048,10 @@ fn cell_of(k: &Kind) -> Cell {
 /// signature is the import's with views erased: the handle as it is, an object as an [`Obj`]
 /// (`&Obj` when the full form borrows it, as the import does), scalars and `bool` as they are, a
 /// `Char` as its `u32`, an enumeration as its representation; the result likewise, an `EIO` one
-/// as `Result<value, Obj>`. `None` for a hook, or an `EIO` scalar result (whose type the entry
+/// as `Result<value, Obj>`. `None` for an `EIO` scalar result (whose type the entry
 /// does not name).
 fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
     // (the slot function's definition, the entry's `symbol` and `slot` fields)
-    if port.hook.is_some() {
-        return None;
-    }
     let obj = quote!(::lean_obj::Obj);
     let (mut tys, mut decl, mut args) = (Vec::new(), Vec::new(), Vec::new());
     if let Some(h) = &port.handle {
@@ -1384,17 +1318,19 @@ pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Optio
             symbols.push(b.clone());
         }
     }
-    // The entry, with the port's slot (a hook has none): a binary keeps the entry, and with it the
-    // object defining the port's C entries, which the executable exports (spec 016: nothing
-    // lists them).
-    let fields = fields.unwrap_or_else(|| quote!(symbol: "", slot: &(),));
-    let reg = quote! {
-        ::lean_obj::lean_export::ExportEntry {
-            #fields
-            global: None,
+    // The entry, with the port's slot: none without one (spec 016 FR8). Nothing needs to list the
+    // C entries for a binary to keep them: rustc's link of an executable or a shared library refers
+    // to every `#[no_mangle]` symbol of the crates it links (its linked-symbols object), which
+    // brings in the objects defining them.
+    let reg = fields.map(|fields| {
+        quote! {
+            ::lean_obj::lean_export::ExportEntry {
+                #fields
+                global: None,
+            }
         }
-    };
-    Ok((out, symbols, Some(reg)))
+    });
+    Ok((out, symbols, reg))
 }
 
 fn expand_module(m: &Module) -> syn::Result<Tokens> {
@@ -1722,7 +1658,7 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
-        Export::Natives(name, ns, hooks) => {
+        Export::Natives(name, ns) => {
             let mut out = Tokens::new();
             let mut syms = Vec::new();
             for n in ns {
@@ -1731,11 +1667,6 @@ pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
                 if let Some(b) = &n.boxed {
                     syms.push(b.clone());
                 }
-            }
-            for h in hooks {
-                let (t, s, _) = expand_port(h)?;
-                out.extend(t);
-                syms.extend(s);
             }
             let Some(name) = name else {
                 return Ok(out);

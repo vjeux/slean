@@ -27,7 +27,6 @@ fn splice_suffix(sep: &LString) -> LString {
 }
 
 /// `Lean.Parser.sepByElemParser.formatter p sep`.
-#[lean_obj::lean_export("Lean.Parser.sepByElemParser.formatter", boxed)]
 pub fn sep_by_elem_parser_formatter(
     m: &mut FormatterM<'_>,
     p: Obj,
@@ -44,7 +43,6 @@ pub fn sep_by_elem_parser_formatter(
 }
 
 /// `Lean.Parser.sepByElemParser.parenthesizer p sep`.
-#[lean_obj::lean_export("Lean.Parser.sepByElemParser.parenthesizer", boxed)]
 pub fn sep_by_elem_parser_parenthesizer(
     m: &mut ParenthesizerM<'_>,
     p: Obj,
@@ -66,7 +64,6 @@ pub fn sep_by_elem_parser_parenthesizer(
 /// `Lean.Parser.sepByIndent.formatter p _sep pSep` (`src/Lean/Parser/Extra.lean`): the items and
 /// separators right to left (a missing separator is a newline, but after the last item), then an
 /// `align` when some separator is a newline.
-#[lean_obj::lean_export("Lean.Parser.sepByIndent.formatter", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn sep_by_indent_formatter(
     m: &mut FormatterM<'_>,
     p: Obj,
@@ -134,11 +131,6 @@ fn is_node(stx: &lean_types::init::prelude::Syntax, k: &str, n: usize) -> bool {
 /// `Lean.Parser.Term.binderDefault.parenthesizer` (src/Lean/Parser/Term/Basic.lean): the default
 /// value parenthesized at `maxPrec` when it is a `by` block (`(binderDefaultM| := by $_)`), to tell
 /// it from `binderTactic`, else at 0.
-#[lean_obj::lean_export(
-    "Lean.Parser.Term.binderDefault.parenthesizer",
-    boxed,
-    types(ret = "()")
-)]
 pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, Exception> {
     use crate::pp::parenthesizer as p;
     let cur = p::get_cur(m);
@@ -153,13 +145,10 @@ pub fn binder_default_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<Obj, E
     })
 }
 
-/// `Lean.Parser.Command.versoCommentBody.formatter` (src/Lean/Parser/Term.lean): the closer, then
-/// `Lean.Doc.Parser.document.formatter` one position further left.
-#[lean_obj::lean_export(
-    "Lean.Parser.Command.versoCommentBody.formatter",
-    boxed,
-    types(ret = "()")
-)]
+/// `Lean.Parser.Command.versoCommentBody.formatter` (src/Lean/Parser/Term.lean, wired from
+/// slean-grammar): the markup printed as Verso text (a parse failure as the text that was
+/// written), without trailing ASCII whitespace; text spanning lines puts each delimiter on a line
+/// of its own, text on one line keeps them on its line unless the group does not fit.
 pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Exception> {
     use crate::pp::formatter::*;
     visit_args_with(m, |m| {
@@ -187,25 +176,21 @@ fn run_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception
 
 /// `decQuotDepth.formatter p := p`: the formatter of the parser it wraps (the quotation depth
 /// only matters to the parser).
-#[lean_obj::lean_export("Lean.Parser.decQuotDepth.formatter", boxed)]
 pub fn dec_quot_depth_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     run_formatter(m, p)
 }
 
 /// `incQuotDepth.formatter p := p`.
-#[lean_obj::lean_export("Lean.Parser.incQuotDepth.formatter", boxed)]
 pub fn inc_quot_depth_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     run_formatter(m, p)
 }
 
 /// `decQuotDepth.parenthesizer p := p`.
-#[lean_obj::lean_export("Lean.Parser.decQuotDepth.parenthesizer", boxed)]
 pub fn dec_quot_depth_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     run_parenthesizer(m, p)
 }
 
 /// `incQuotDepth.parenthesizer p := p`.
-#[lean_obj::lean_export("Lean.Parser.incQuotDepth.parenthesizer", boxed)]
 pub fn inc_quot_depth_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     run_parenthesizer(m, p)
 }

@@ -262,12 +262,13 @@ type LeanEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<
 >;
 type NatEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<Nat>;
 
-/// A bitblasted `BVLogicalExpr`: slean-sat's flat AIG and its output (spec 028 FR9), or Lean's
-/// entrypoint.
+/// A bitblasted `BVLogicalExpr`: slean-sat's flat AIG and its output (spec 028 FR9), with the reader
+/// that knows its variables' indices, or Lean's entrypoint.
 enum Blasted {
     Flat(
         slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
         slean_sat::aig::Fanin,
+        slean_sat_lean::bitblast::Reader,
     ),
     Lean(LeanEntry),
 }
@@ -333,13 +334,16 @@ fn relabel_nat_prime(entry: &LeanEntry) -> (NatEntry, Obj) {
 
 /// The flat AIG's `relabelNat'` map: its atoms are numbered in the order of their first
 /// declaration already (`Aig::atoms`).
-fn flat_var2cnf(aig: &slean_sat::aig::Aig<slean_sat::bitblast::BvBit>) -> Obj {
+fn flat_var2cnf(
+    aig: &slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
+    reader: &slean_sat_lean::bitblast::Reader,
+) -> Obj {
     use lean_types::init::prelude::{Fin, FinApi};
     use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, BVBitApi};
     let mut map = hraw::empty(8);
     for (n, b) in aig.atoms.iter().enumerate() {
         let bit = BVBit::mk(
-            Nat::from_u64(b.var),
+            reader.number_of(b.var),
             Nat::from_u64(b.w),
             Fin::mk(Nat::from_u64(b.idx)),
         );
@@ -373,7 +377,7 @@ fn flat_dimacs(
 }
 
 /// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's (spec 028 FR9), unless it declines the
-/// expression (a number beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
+/// expression (a vector beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
 /// slean-init's port of Std's bitblaster builds.
 fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     let flat = if !graphviz {
@@ -381,9 +385,9 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     } else {
         None
     };
-    if let Some((p, root)) = flat {
-        let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
-        return Blasted::Flat(aig, out);
+    if let Some((reader, root)) = flat {
+        let (aig, out) = slean_sat::bitblast::bitblast(reader.problem(), root);
+        return Blasted::Flat(aig, out, reader);
     }
     Blasted::Lean(std_bitblast(bv_expr))
 }
@@ -393,7 +397,7 @@ impl Blasted {
     fn size(&self) -> usize {
         use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
         match self {
-            Blasted::Flat(aig, _) => aig.len(),
+            Blasted::Flat(aig, ..) => aig.len(),
             Blasted::Lean(entry) => entry.aig().decls().len(),
         }
     }
@@ -401,7 +405,10 @@ impl Blasted {
     /// `let (entry, map) := entry.relabelNat'; (AIG.toCNF entry, map)`.
     fn cnf(&self) -> (Cnf, Obj) {
         match self {
-            Blasted::Flat(aig, out) => (Cnf::Dimacs(flat_dimacs(aig, *out)), flat_var2cnf(aig)),
+            Blasted::Flat(aig, out, reader) => (
+                Cnf::Dimacs(flat_dimacs(aig, *out)),
+                flat_var2cnf(aig, reader),
+            ),
             Blasted::Lean(entry) => {
                 let (entry, map) = relabel_nat_prime(entry);
                 (

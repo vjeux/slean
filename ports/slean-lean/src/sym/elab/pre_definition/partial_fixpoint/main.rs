@@ -1,4 +1,4 @@
-//! Port of `mkMonoPProd` from Lean v4.34.1's
+//! Port of `mkMonoPProd` from Lean v4.33.1's
 //! `src/Lean/Elab/PreDefinition/PartialFixpoint/Main.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the monotonicity proof of a pair of functions. `partialFixpoint` and its
 //! helpers stay compiled.
@@ -172,7 +172,7 @@ pub fn un_replace_rec_apps(
     if !matches!(f.view(), ExprView::Lam { .. }) {
         return throw(m, c(of_str("Expected lambda:"), indent_expr(&f)));
     }
-    crate::sym::elab::pre_definition::util::without_modifying_env(m, |m| {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
             crate::elab::pre_definition::basic::add_as_axiom(m, p)?;
         }

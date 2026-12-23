@@ -317,6 +317,30 @@ fn alpha_equivalent_terms_hash_alike() {
     assert_ne!(b.expr(e1).hash(), b.expr(p).hash());
 }
 
+/// spec 014 FR76: `let`s that differ only in their bodies hash apart, the body being the one
+/// child a node keeps cold: a store holding many such `let`s probes no long chain to intern one.
+#[test]
+fn lets_differing_only_in_their_bodies_hash_apart() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let n = b.mk_name_from_dotted("Nat");
+    let c = b.mk_const(n, LevelsId::EMPTY);
+    let x = b.mk_name_from_dotted("x");
+    let v = b.mk_bvar(3);
+    let (body1, body2) = (b.mk_bvar(0), b.mk_bvar(1));
+    let l1 = b.mk_let(x, c, v, body1, false);
+    let l2 = b.mk_let(x, c, v, body2, false);
+    assert_ne!(l1, l2);
+    let (h1, h2) = (
+        b.expr(l1).hash_cold(|| b.cold(l1)),
+        b.expr(l2).hash_cold(|| b.cold(l2)),
+    );
+    assert_ne!(h1, h2);
+    // A binder's name and binder info stay out of its hash (alpha-equivalent terms).
+    let lam = b.mk_lam(x, c, v, BinderInfo::Default);
+    assert_eq!(b.expr(lam).hash_cold(|| b.cold(lam)), b.expr(lam).hash());
+}
+
 /// spec 017 FR52: a node's derived fields come from its structural fields alone
 /// ([`NameNode::build`], [`LevelNode::build`], [`ExprNode::build`] over a [`NodeEnv`], with the
 /// side tables' hashes from [`hash::lean_string_hash`], [`levels_hash_flags_with`] and
@@ -445,4 +469,113 @@ fn an_overlay_keeps_its_substitutions_until_its_terms_go() {
     l.clear_terms();
     assert_eq!(memo(&mut l).get(s, k, &ps, &ls), None);
     assert_eq!(memo(&mut l).get(b0, Subst::Rev, &[r.raw()], &[]), None);
+}
+
+/// spec 014 FR15: a store frozen and thawed around each check (as `lean` checks a file, one
+/// declaration at a time) keeps its index through both: what any round interned is found
+/// again by the frozen store's lookups, through an overlay on it, and by the thawed store's
+/// interning, with the ids it had.
+#[test]
+fn a_store_keeps_its_index_across_freezes_and_thaws() {
+    let mut store = Store::new();
+    let mut made: Vec<(String, NameId, ExprId)> = Vec::new();
+    for round in 0..4u32 {
+        let mut b = store.builder();
+        for (s, n, e) in &made {
+            let n2 = b.mk_name_from_dotted(s);
+            assert_eq!(n2, *n, "round {round}: the thawed store's name {s}");
+            let l = b.mk_param(n2);
+            assert_eq!(
+                b.mk_sort(l),
+                *e,
+                "round {round}: the thawed store's sort of {s}"
+            );
+        }
+        let s = format!("Round{round}.x");
+        let n = b.mk_name_from_dotted(&s);
+        let l = b.mk_param(n);
+        let e = b.mk_sort(l);
+        made.push((s, n, e));
+        b.give_back();
+        drop(b);
+        let frozen = store.freeze();
+        {
+            let mut local = frozen.local();
+            for (s, n, e) in &made {
+                let n2 = local.mk_name_from_dotted(s);
+                assert_eq!(n2, *n, "round {round}: the frozen store's name {s}");
+                let l = local.mk_param(n2);
+                assert_eq!(
+                    local.mk_sort(l),
+                    *e,
+                    "round {round}: the frozen store's sort of {s}"
+                );
+            }
+        }
+        store = frozen
+            .thaw()
+            .unwrap_or_else(|_| panic!("a store built in memory thaws"));
+    }
+}
+
+/// spec 014 FR92: the arithmetic of long literals is num-bigint's, below and above the lengths at
+/// which other algorithms take over, and `gcd` is Euclid's by num-bigint's division.
+#[test]
+fn long_literals_compute_as_short_ones() {
+    let mut s = 0x9e37_79b9_7f4a_7c15u64;
+    let mut number = |limbs: usize| {
+        let limbs: Vec<u64> = (0..limbs)
+            .map(|_| {
+                s ^= s << 13;
+                s ^= s >> 7;
+                s ^= s << 17;
+                if s % 5 == 0 { 0 } else { s }
+            })
+            .collect();
+        nat_from_limbs(&limbs) + 1u32
+    };
+    let euclid = |a: &BigUint, b: &BigUint| {
+        let (mut a, mut b) = (a.clone(), b.clone());
+        while b.bits() > 0 {
+            (a, b) = (b.clone(), a % b);
+        }
+        a
+    };
+    for (n, m) in [
+        (0, 0),
+        (1, 1),
+        (2, 1),
+        (1, 40),
+        (40, 41),
+        (90, 71),
+        (16383, 16390),
+        (16385, 16384),
+    ] {
+        let (a, b) = (number(n), number(m));
+        assert!(nat_mul(&a, &b) == &a * &b, "{n} and {m} limbs");
+        if n < 100 {
+            let c = number(n / 3);
+            for (a, b) in [(&a * &c, &b * &c), (a.clone(), &a * &b), (a, b)] {
+                assert!(nat_gcd(&a, &b) == euclid(&a, &b), "{n} and {m} limbs");
+                assert!(nat_gcd(&b, &a) == euclid(&a, &b), "{m} and {n} limbs");
+            }
+        }
+    }
+    let zero = BigUint::default();
+    let a = number(9);
+    assert_eq!((nat_gcd(&zero, &a), nat_gcd(&a, &zero)), (a.clone(), a));
+    assert_eq!(nat_gcd(&zero, &zero), zero);
+    for (b, e) in [
+        (0u64, 5),
+        (7, 0),
+        (1, u32::MAX),
+        (2, 3_000_000),
+        (3, 2_100_000),
+    ] {
+        assert!(nat_pow(&b.into(), e) == BigUint::from(b).pow(e), "{b}^{e}");
+    }
+    for (limbs, e) in [(3, 21_000), (100, 700)] {
+        let b = number(limbs);
+        assert!(nat_pow(&b, e) == b.pow(e), "{limbs} limbs, to the {e}");
+    }
 }

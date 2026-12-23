@@ -7,14 +7,14 @@
 
 use crate::libs::{LibInfo, loaded_libs, used_libs};
 use crate::live::LiveGraph;
-use crate::reader::{read_file_with, release};
+use crate::reader::read_file_with;
 use crate::{FLAGS, LEAN_SHORT_VERSION, RegionView};
+use slean_base::sync::OnceLock;
 use slean_olean::header::Header;
-use slean_olean::writer::{Child, Compactor, base_address};
+use slean_olean::writer::{Compactor, base_address};
 use slean_rt::lean::*;
 use std::ffi::{CStr, c_void};
 use std::io::Write;
-use std::sync::OnceLock;
 
 /// The state behind a Lean `Compactor` handle.
 pub struct SaveState {
@@ -25,6 +25,8 @@ pub struct SaveState {
     pub libs: Vec<LibInfo>,
     /// The replacements written for external objects, held as long as the compactor.
     pub replacements: crate::live::Replacements,
+    /// spec 017 FR54: how many references to pack-built objects its parts wrote.
+    pub pack_refs: std::cell::Cell<u64>,
 }
 
 unsafe extern "C-unwind" fn finalize_state(p: *mut c_void) {
@@ -141,23 +143,29 @@ pub unsafe fn save_part_as(
     };
     // The part's layout: slean-olean's, as its own parts'.
     let p = c.begin_part(version);
+    let before = st.pack_refs.get();
+    let graph = LiveGraph {
+        deps: &st.deps,
+        replacements: &st.replacements,
+        pack_refs: &st.pack_refs,
+    };
+    c.compact_root(&graph, graph.root(data))
+        .map_err(|e| e.to_string())?;
+    // spec 017 FR54: a part referring to pack-built objects says so: only a reader given the
+    // packs reads it, and never at its base address untouched.
+    let refs = st.pack_refs.get() > before;
     let header = Header {
         version,
-        flags: FLAGS,
+        flags: FLAGS
+            | if refs {
+                slean_olean::header::FLAG_PACK_REFS
+            } else {
+                0
+            },
         lean_version: LEAN_SHORT_VERSION.to_owned(),
         githash: githash(),
         base_addr: c.part_base(&p),
     };
-    let root = if lean_is_scalar(data) {
-        Child::Scalar(data as usize as u64)
-    } else {
-        Child::Obj(data as usize)
-    };
-    let graph = LiveGraph {
-        deps: &st.deps,
-        replacements: &st.replacements,
-    };
-    c.compact_root(&graph, root).map_err(|e| e.to_string())?;
     if version == 2 {
         return Ok(c.end_part(p, &header, &[]));
     }
@@ -177,10 +185,9 @@ pub unsafe fn save_part_as(
     let mut table = (libs.len() as u32).to_le_bytes().to_vec();
     for l in &libs {
         // spec 043 FR10: each library's name with its file's identity.
-        let id = match crate::libs::library_identity(&l.id) {
-            Some(identity) => format!("{}\0{identity}", l.id),
-            None => l.id.clone(),
-        };
+        let identity = crate::libs::library_identity(&l.id);
+        let identity = identity.as_deref().unwrap_or(crate::libs::UNKNOWN_IDENTITY);
+        let id = format!("{}\0{identity}", l.id);
         table.extend_from_slice(&(l.base_addr as u64).to_le_bytes());
         table.extend_from_slice(&(id.len() as u32).to_le_bytes());
         table.extend_from_slice(id.as_bytes());
@@ -207,20 +214,24 @@ pub unsafe fn new_state(
         deps,
         libs: loaded_libs(),
         replacements: Default::default(),
+        pack_refs: Default::default(),
     }
 }
 
 /// Write `bytes` to `path` through a temporary file renamed into place, as Lean does (so that a
-/// partially written or still-mapped file is never exposed or modified).
+/// partially written or still-mapped file is never exposed or modified). One for each write (spec 044
+/// FR49): the modules of a build are threads of one process here.
 fn write_atomically(path: &str, bytes: &[u8]) -> Result<(), String> {
-    let tmp = format!("{path}.tmp.{}", std::process::id());
+    let tmp = slean_base::replace::beside(path.as_ref());
     let written = std::fs::File::create(&tmp).and_then(|mut f| {
         f.write_all(bytes)?;
         f.flush()
     });
     if written.is_err() {
         let _ = std::fs::remove_file(&tmp);
-        return Err(format!("failed to write '{path}': failed to create file"));
+        return Err(format!(
+            "failed to write '{path}': failed to create file '{path}'"
+        ));
     }
     if let Err(e) = std::fs::rename(&tmp, path) {
         let errno = e.raw_os_error().unwrap_or(0);
@@ -250,11 +261,59 @@ pub unsafe extern "C" fn lean_compacted_region_save(
     prev: lean_obj_arg,
     allow_closures: u8,
 ) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
-        let allow = allow_closures != 0;
+        save_region(
+            seen,
+            fname,
+            key,
+            data,
+            dep_regions(deps),
+            prev,
+            (allow_closures != 0, false),
+        )
+    }
+}
+
+/// spec 017 FR75: [`lean_compacted_region_save`] of a part of a module that slean writes: a file that holds equal big
+/// numbers once, as it does equal objects of every other kind. (Lean's holds one for each object that was in memory.
+/// How many these are isn't the module's to say, and here it isn't the same in every run: `Meta`'s engine may give an
+/// earlier question's term back.)
+///
+/// # Safety
+/// As [`lean_compacted_region_save`]'s.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_module_part_save(
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    prev: lean_obj_arg,
+) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
+    // SAFETY: the function's contract.
+    unsafe { save_region(seen, fname, key, data, Vec::new(), prev, (false, true)) }
+}
+
+/// `data` saved at `fname`, after the parts of `prev`; whether closures may be in it, and whether equal big numbers
+/// become one. `seen` is the effect that the caller told.
+///
+/// # Safety
+/// As [`lean_compacted_region_save`]'s.
+unsafe fn save_region(
+    seen: slean_rt::observe::Outside,
+    fname: b_lean_obj_arg,
+    key: b_lean_obj_arg,
+    data: b_lean_obj_arg,
+    deps: Vec<RegionView>,
+    prev: lean_obj_arg,
+    (allow, share_mpz): (bool, bool),
+) -> lean_obj_res {
+    // SAFETY: the function's contract.
+    unsafe {
         let handle = if lean_is_scalar(prev) {
-            let st = new_state(key, dep_regions(deps), allow);
+            let mut st = new_state(key, deps, allow);
+            st.compactor.share_mpz = share_mpz;
             lean_alloc_external(state_class(), Box::into_raw(Box::new(st)) as *mut c_void)
         } else {
             let h = lean_ctor_get(prev, 0);
@@ -264,6 +323,11 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
+        seen.is(|| slean_base::observe::Event::Mutate {
+            what: "write",
+            path: path.as_bytes(),
+            changed: true,
+        });
         let result = save_part(st, data, allow)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
@@ -313,43 +377,6 @@ unsafe fn mk_compacted_region(
     }
 }
 
-/// Called with the path of each module's main `.olean` as it is read, before any module
-/// initializer runs: slean decides from the imported modules which ahead-of-time libraries to
-/// load (slean-driver's `aot::note_import`). Set once at startup.
-static OLEAN_READ_HOOK: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
-
-/// Sets the hook called with each module's main `.olean` path as it is read.
-pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
-    let _ = OLEAN_READ_HOOK.set(hook);
-}
-
-/// Calls the hook of [`set_olean_read_hook`] for a module read from elsewhere than its `.olean`
-/// (spec 017 DEC-9: a pack), with the path its `.olean` would have: an ahead-of-time library of
-/// its package loads as for its `.olean` (spec 015).
-pub fn note_olean_read(olean: &std::path::Path) {
-    if let Some(hook) = OLEAN_READ_HOOK.get() {
-        hook(olean);
-    }
-}
-
-/// spec 043 FR10: called with the libraries a region's closures sit in that this process has not
-/// loaded, before the region is read: slean loads the packages' ahead-of-time libraries among them
-/// as an import of their modules would (slean-driver's `aot::set_up`: the library's compiler and
-/// seal checked). A snapshot (`--incr-load`) is read instead of importing, so nothing else loads
-/// the libraries the process that saved it had loaded for its import. Set once at startup.
-static REGION_LIBRARY_HOOK: std::sync::OnceLock<fn(&[&std::path::Path])> =
-    std::sync::OnceLock::new();
-
-/// Sets the hook called with the libraries a region read needs and this process has not loaded.
-pub fn set_region_library_hook(hook: fn(&[&std::path::Path])) {
-    let _ = REGION_LIBRARY_HOOK.set(hook);
-}
-
-/// The hook of [`set_region_library_hook`], once set.
-pub(crate) fn region_library_hook() -> Option<fn(&[&std::path::Path])> {
-    REGION_LIBRARY_HOOK.get().copied()
-}
-
 thread_local! {
     /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
     static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =
@@ -388,25 +415,17 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     fname: b_lean_obj_arg,
     deps: b_lean_obj_arg,
 ) -> lean_obj_res {
+    let seen = slean_rt::observe::outside();
     // SAFETY: the function's contract.
     unsafe {
         let path = str_of(fname);
         // spec 031 FR106: a region file is what a recorded `lake build` read (its stamp, or its
         // absence: a part a store holds is observed through the store).
-        if slean_base::observe::on() {
-            slean_base::observe::emit(&slean_base::observe::Event::Read {
-                path: path.as_bytes(),
-                stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
-            });
-        }
+        seen.is(|| slean_base::observe::Event::Read {
+            path: path.as_bytes(),
+            stamp: slean_base::observe::Stamp::at(std::path::Path::new(&path), true),
+        });
         let deps = dep_regions(deps);
-        // A module's main `.olean` (read with no earlier parts).
-        if deps.is_empty()
-            && path.ends_with(".olean")
-            && let Some(hook) = OLEAN_READ_HOOK.get()
-        {
-            hook(std::path::Path::new(&path));
-        }
         let read = match read_file_with(&path, deps.clone(), crate::validate::Policy::DATA) {
             // spec 017 FR57: a part file a pack holds, the file system none (a program compiled
             // against slean's runtime reading a pack-only build: its `.olean` paths, or a module
@@ -436,74 +455,26 @@ pub unsafe extern "C" fn lean_compacted_region_read(
     }
 }
 
-/// spec 017 FR44: `CompactedRegion.read`, the region given as its file's bytes (`bytes`, a
-/// `ByteArray`: a part of a `.slean` decoded in memory) rather than read from `fname`, which only
-/// names it ([`read_bytes_with`]: nothing touches the disk).
+/// `Lean.CompactedRegion.free region : IO Unit`: lets go of the structure. The region's bytes stay
+/// where they are for the process's life (spec 003 FR17): what slean keeps past a call may point
+/// into them, on any thread, and their addresses are never another file's. A later read of the
+/// unchanged file is given them again ([`crate::reader::read_file_with`]).
 ///
 /// # Safety
-/// `fname` a live string, `bytes` a live `ByteArray` and `deps` a live `Array CompactedRegion`
-/// (all borrowed); the world token unused.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn slean_compacted_region_read_bytes(
-    fname: b_lean_obj_arg,
-    bytes: b_lean_obj_arg,
-    deps: b_lean_obj_arg,
-    _world: lean_obj_arg,
-) -> lean_obj_res {
-    // SAFETY: the function's contract (`bytes` holds `lean_sarray_size` bytes).
-    unsafe {
-        let path = str_of(fname);
-        let deps = dep_regions(deps);
-        let b = std::slice::from_raw_parts(lean_sarray_cptr(bytes), lean_sarray_size(bytes));
-        match crate::reader::read_bytes_with(&path, b, deps, crate::validate::Policy::DATA) {
-            Ok(l) => {
-                let pair = lean_alloc_ctor(0, 2, 0);
-                lean_ctor_set(pair, 0, l.root);
-                lean_ctor_set(
-                    pair,
-                    1,
-                    mk_compacted_region(fname, l.root, l.buffer, l.base_addr, l.size, l.is_mmap),
-                );
-                lean_io_result_mk_ok(pair)
-            }
-            Err(m) => io_error(&m),
-        }
-    }
-}
-
-/// `Lean.CompactedRegion.free region : IO Unit`.
-///
-/// # Safety
-/// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion` that
-/// `lean_compacted_region_read` made, no longer used (its bytes are released); the world token
-/// unused.
+/// Lean's `CompactedRegion.free` ABI: `region` an owned `CompactedRegion`; the world token unused.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lean_obj_res {
     // SAFETY: the function's contract.
     unsafe {
-        // spec 017 DEC-9: a region of no bytes (a module built from a module pack's rows, its
-        // root a counted object of the heap): nothing to release but the structure.
-        if region_size(region) == 0 {
-            lean_dec_ref(region);
-            return lean_io_result_mk_ok(lean_box(0));
-        }
-        let buffer = region_buffer(region) as *mut u8;
-        let size = region_size(region);
-        let is_mmap = lean_ctor_get_uint8(region, 8 * 5) != 0;
-        // The root points into the bytes about to be released: replace it so that releasing the
-        // structure (now or later) touches nothing freed. It has no reference count.
-        lean_ctor_set(region, 1, lean_box(0));
-        lean_dec_ref(region);
-        // spec 011 FR32: a region other reads still hold stays
-        if crate::reader::shared_release(buffer) {
-            slean_olean::archive::forget_region(buffer as usize);
-            // spec 003 FR17: recorded before the bytes go, so that values kept past the call that
-            // made them (lean-containers' `Kept`) are forgotten rather than released into them,
-            // whoever frees the region (`Environment.freeRegions`, or a direct
-            // `CompactedRegion.free`).
+        // (a region of no bytes, spec 017 DEC-9, is a module built from a pack's rows: its root is
+        // a counted object of the heap, released with the structure)
+        if region_size(region) != 0 {
+            // The program may write over the file from now on, or empty it: what slean kept of it
+            // (`Kept`) is forgotten, and a structure that outlives this call has no root.
             slean_rt::containers::regions::note_freed();
-            release(buffer, size, is_mmap);
+            lean_ctor_set(region, 1, lean_box(0));
         }
+        lean_dec_ref(region);
         lean_io_result_mk_ok(lean_box(0))
     }
 }

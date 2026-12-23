@@ -8,13 +8,16 @@ use super::*;
 use lean_types::lean::expr::{BinderInfo as LBinderInfo, FVarId as LFVarId};
 use lean_types::lean::local_context::LocalContext;
 
-static KIND_FUN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "fun"]));
-static KIND_FORALL: LeanLazy<Name> =
+pub(super) static KIND_FUN: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "fun"]));
+pub(super) static KIND_FORALL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "forall"]));
-static KIND_DEP_ARROW: LeanLazy<Name> =
+pub(super) static KIND_DEP_ARROW: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "depArrow"]));
-static KIND_LET: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "let"]));
-static KIND_HAVE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "have"]));
+pub(super) static KIND_LET: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "let"]));
+pub(super) static KIND_HAVE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "have"]));
 static KIND_LET_CONFIG: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letConfig"]));
 static KIND_LET_ID_DECL: LeanLazy<Name> =
@@ -234,6 +237,16 @@ pub(super) fn lower_forall(
     r
 }
 
+/// The identifier a `let` binds: `mkFreshIdent id (canonical := true)` for a hole, named `name`.
+fn let_ident(id: Syntax, name: &Name) -> Syntax {
+    if get_kind(id.clone()) != *KIND_HOLE.get() {
+        return id;
+    }
+    slean_init::core_data::init::meta::defs::mk_ident_from(&id, name.clone(), true)
+        .raw()
+        .clone()
+}
+
 /// `elabLetDecl` / `elabHaveDecl` on binderless `let x [: ty] := val; body` and
 /// `have x [: ty] := val; body` (`letIdDecl` without config flags or parameters).
 pub(super) fn lower_let(
@@ -274,7 +287,12 @@ pub(super) fn lower_let(
         } else {
             return Ok(None);
         };
-        (id, id_name, view.r#type().clone(), view.value().clone())
+        (
+            let_ident(id, &id_name),
+            id_name,
+            view.r#type().clone(),
+            view.value().clone(),
+        )
     } else if decl_kind == *KIND_LET_PAT_DECL.get() {
         let pat = arg_at(&let_decl, 0);
         if get_kind(pat.clone()) != *KIND_HOLE.get() {
@@ -284,11 +302,12 @@ pub(super) fn lower_let(
         let val = arg_at(&let_decl, 4);
         let id_name = fresh_binder_name(m, ctx);
         let ty = crate::elab::binders_util::expand_opt_type(&pat, &opt_type);
-        (pat, id_name, ty, val)
+        (let_ident(pat, &id_name), id_name, ty, val)
     } else {
         return Ok(None);
     };
     // `type` and `value` are lowered outside the binding's scope.
+    let ty_idx = ctx.info_slot(&ty_stx);
     let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
         return Ok(None);
     };
@@ -315,6 +334,7 @@ pub(super) fn lower_let(
         body: Box::new(body),
         nondep,
         ref_idx,
+        ty_idx,
         info_idx,
     }))
 }

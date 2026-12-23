@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/Idbg.lean` (Copyright Lean FRO, LLC, Apache 2.0): the
+//! Port of Lean v4.33.1's `src/Lean/Elab/Idbg.lean` (Copyright Lean FRO, LLC, Apache 2.0): the
 //! `idbg e; body` interactive debugger. The expression and its type travel between the language
 //! server and the running program as JSON (exact `Name`s, metadata stripped).
 //! The `@[builtin_term_elab]`/`@[builtin_doElem_*]` registrations are compiler-ir's startup code.
@@ -691,16 +691,10 @@ pub fn elab_idbg_core(
         })?
     };
     if crate::data::vocab::expr::has_mvar(&abstracted_value) {
-        return throw_error(
-            m.inner_mut(),
-            text("idbg: abstracted value still has metavariables"),
-        );
+        return throw_error(m, text("idbg: abstracted value still has metavariables"));
     }
     if crate::data::vocab::expr::has_mvar(&abstracted_type) {
-        return throw_error(
-            m.inner_mut(),
-            text("idbg: abstracted type still has metavariables"),
-        );
+        return throw_error(m, text("idbg: abstracted type still has metavariables"));
     }
     // the server's side, in a background snapshot task (not on partial input)
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
@@ -1095,32 +1089,6 @@ fn user_error(msg: &str) -> IoErr {
     IoErr::user_error(LString::new(msg))
 }
 
-/// `String.toNat? s` (digits with single `_` separators between them).
-fn string_to_nat_q(s: &str) -> Option<Nat> {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return None;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return None;
-        }
-    }
-    if !last_was_digit {
-        return None;
-    }
-    let ten = Nat::from_u64(10);
-    let mut n = Nat::from_u64(0);
-    for c in s.chars().filter(|c| *c != '_') {
-        n = n.mul(&ten).add(&Nat::from_u64(c as u64 - '0' as u64));
-    }
-    Some(n)
-}
-
 /// `sendMsg client msg`: the message's byte length and a newline, then its bytes (`String.toUTF8`).
 #[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg", io, boxed)]
 pub fn send_msg(
@@ -1168,7 +1136,9 @@ pub fn recv_msg(
     else {
         return Err(user_error("idbg: invalid header"));
     };
-    let Some(len) = string_to_nat_q(len_str.as_str()) else {
+    let Some(len) =
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(len_str.as_str())
+    else {
         return Err(user_error("idbg: invalid length"));
     };
     let mut payload: Vec<u8> = Vec::new();
@@ -1456,6 +1426,7 @@ pub fn idbg_client_loop_impl(
     imports: LArray<lean_types::lean::setup::Import>,
     apply: Obj,
 ) -> core::result::Result<(), IoErr> {
+    slean_rt::observe::outside();
     use lean_types::lean_std::net::addr::{
         SocketAddress, SocketAddressApi as _, SocketAddressV4, SocketAddressV4Api as _,
     };

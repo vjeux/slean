@@ -227,7 +227,7 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-leanobj",
     // The raw recording readers (entry, diff and command fingerprints).
     "slean-record",
-    // Region archives' system calls and file mappings, Windows region mapping, and the NDJSON
+    // Files' leases and mappings, Windows region mapping, and the NDJSON
     // reader's SSE4.1 number reads (`digits`, spec 014 FR11).
     "slean-olean",
     // The IR interpreter's and JIT's object handling and native calls, Windows unwind tables.
@@ -239,6 +239,9 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-rt-core",
     // The .olean reader, writer, import maps and compactor (region mapping, object layouts).
     "slean-olean-abi",
+    // The tools of a Windows toolchain, which start its `lean.exe` (spec 035 FR38): Win32's process,
+    // console and job calls.
+    "slean-start",
 ];
 
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
@@ -292,6 +295,8 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-rt-static",
     // perf-sat: the adversarial suites of the untrusted-input readers (spec 003 FR18).
     "slean-fuzz",
+    // oracle: what tests need beside the tree (spec 004 FR71): paths and processes only.
+    "slean-test-env",
     // Lean's frontend, its tools and the C++ functions ported (Dec 19, vjeux through the
     // coordinator): the shell's C entry is slean-rt's `startup::lean_main_args`.
     "slean-frontend",

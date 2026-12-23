@@ -1,0 +1,718 @@
+//! What a process has one of, for a run that shares its process with others (spec 044 FR7, FR9, FR43, FR44, FR48,
+//! FR49).
+//! Each test is a child process, whose sessions are its own.
+#![cfg(all(feature = "abi", target_os = "linux"))]
+
+// the `IO.Error` constructors the runtime calls (slean-init's ports of `Init`'s)
+use slean_init as _;
+// slean-rt-std's C entries those ports call
+use slean_rt as _;
+
+use slean_rt_core::frame::Owned;
+use slean_rt_core::lean::*;
+use slean_rt_core::session::{self, Ended, Session};
+use slean_rt_core::stop::{Stop, run_apart};
+use slean_rt_core::{io, uv};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+/// `test` of this binary, to run as a child.
+fn child(test: &str) -> std::process::Command {
+    let mut c = std::process::Command::new(std::env::current_exe().unwrap());
+    c.args(["--exact", test, "--nocapture", "--test-threads=1"]);
+    c.env("SLEAN_OWN_CASE", "1");
+    c
+}
+
+/// Runs `test` of this binary, whose body is `body`, as a child.
+fn in_a_child(test: &str, body: impl FnOnce()) {
+    if std::env::var_os("SLEAN_OWN_CASE").is_some() {
+        // SAFETY: once, before any Lean code runs in this process.
+        unsafe { slean_rt_core::init::lean_initialize_runtime_module() };
+        session::enable();
+        session::freeze();
+        slean_rt_core::own_pid::set_idle(|| std::process::Command::new("cat"));
+        slean_rt_core::task::lean_init_task_manager_using(1);
+        body();
+        println!("all well");
+        slean_rt_core::io::process_exit(0);
+    }
+    let out = child(test).output().unwrap();
+    let (said, erred) = (
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr),
+    );
+    assert!(
+        said.contains("all well") && out.status.success() && !erred.contains("after it left"),
+        "{said}{erred}\n{}",
+        out.status
+    );
+}
+
+/// A session of a run that shares the process.
+fn sharing(may_leave: bool) -> Arc<Session> {
+    let s = Session::new();
+    s.shares_process(may_leave);
+    s
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("slean-own-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+/// `IO.FS.createDir path`: whether it did.
+fn create_dir(path: &Path) -> bool {
+    let path = Owned::string(path.as_os_str().as_encoded_bytes()).into_raw();
+    // SAFETY: a string this owns, lent and released; the result is owned.
+    unsafe {
+        let r = io::lean_io_create_dir(path);
+        lean_dec(path);
+        let ok = lean_io_result_is_ok(r);
+        lean_dec(r);
+        ok
+    }
+}
+
+/// Waits until `done`, for 20 seconds at most: whether it was.
+fn wait(done: impl Fn() -> bool) -> bool {
+    let until = Instant::now() + Duration::from_secs(20);
+    while !done() && Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    done()
+}
+
+/// spec 044 FR48: a run that needs what belongs to a process leaves the one it shares while it has
+/// changed nothing: its host hears of it at once, even when its code goes on for ever, and nothing it
+/// does afterwards changes anything, nor is it seen: what the runtime itself writes to its standard
+/// error (an exception nobody caught) goes nowhere either, as the session keeps what it has until its
+/// code has returned. One that changed something stays, one that is about to write its result, one
+/// that made a temporary file, one whose host can't run it elsewhere, and one that has its process
+/// to itself.
+#[test]
+fn a_run_leaves_while_it_has_changed_nothing() {
+    in_a_child("a_run_leaves_while_it_has_changed_nothing", || {
+        let dir = scratch("leaves");
+        let s = sharing(true);
+        let captured = std::fs::File::create(scratch("error")).unwrap();
+        s.capture(2, captured.into()).unwrap();
+        let gone = Arc::downgrade(&s);
+        let late = dir.clone();
+        static MADE: AtomicBool = AtomicBool::new(true);
+        static WRITES: AtomicBool = AtomicBool::new(true);
+        static ENDS: AtomicBool = AtomicBool::new(false);
+        let r = run_apart(&s, move || {
+            assert!(session::leave("a test") && session::leave("a test"));
+            MADE.store(create_dir(&late), Ordering::Relaxed);
+            WRITES.store(session::writes_result(), Ordering::Relaxed);
+            while !ENDS.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            // (to the process's standard error, had the session let go of its own)
+            // SAFETY: an owned result that holds an error, lent and released.
+            unsafe {
+                let r = Owned::io_user_error("said after it left").into_raw();
+                io::lean_io_result_show_error(r);
+                lean_dec(r);
+            }
+        });
+        assert_eq!(r.unwrap(), Err(Ended::Left));
+        ENDS.store(true, Ordering::Relaxed);
+        drop(s);
+        assert!(
+            wait(|| gone.upgrade().is_none()),
+            "the session is let go of"
+        );
+        assert!(!MADE.load(Ordering::Relaxed) && !WRITES.load(Ordering::Relaxed));
+        assert!(!dir.exists());
+
+        type Before = fn(&Path);
+        let stays: [(&str, bool, Before); 5] = [
+            ("changed", true, |dir| assert!(create_dir(dir))),
+            ("result", true, |_| assert!(session::writes_result())),
+            ("temporary", true, |_| {
+                // SAFETY: the result, a new directory's path, is owned.
+                unsafe {
+                    let r = io::lean_io_create_tempdir();
+                    assert!(lean_io_result_is_ok(r));
+                    let path = Owned::from_raw(r);
+                    drop(path);
+                }
+            }),
+            ("host", false, |_| ()),
+            ("alone", false, |_| ()),
+        ];
+        for (name, may_leave, before) in stays {
+            let dir = scratch(name);
+            let s = if name == "alone" {
+                Session::new()
+            } else {
+                sharing(may_leave)
+            };
+            let at = dir.clone();
+            let r = run_apart(&s, move || {
+                before(&at);
+                (session::leave("a test"), session::shares_process())
+            });
+            assert_eq!(r.unwrap(), Ok((false, name != "alone")), "{name}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+    });
+}
+
+fn process_id() -> u32 {
+    // SAFETY: no argument.
+    unsafe { io::lean_io_process_get_pid() }
+}
+
+/// spec 044 FR49: a run that can't leave has a process id that no other run has, that of a process which
+/// is there as long as the run, and the run ends with it: killed, as its own process would be.
+#[test]
+fn a_run_s_process_id_is_its_own() {
+    in_a_child("a_run_s_process_id_is_its_own", || {
+        let exists = |id: u32| Path::new(&format!("/proc/{id}")).exists();
+        let ids = Mutex::new(Vec::new());
+        for _ in 0..3 {
+            let s = sharing(false);
+            let id = run_apart(&s, move || (process_id(), exists(process_id())));
+            let (id, there) = id.unwrap().unwrap();
+            assert!(there && id != std::process::id(), "{id}");
+            ids.lock().unwrap().push(id);
+            // (the session is still held)
+            assert!(wait(|| !exists(id)), "{id} ends with the run");
+        }
+        let killed = run_apart(&sharing(false), || {
+            let id = process_id();
+            // SAFETY: a signal to the process that stands for this run.
+            unsafe { libc::kill(id as i32, libc::SIGKILL) };
+            std::thread::sleep(Duration::from_secs(600));
+        });
+        assert_eq!(killed.unwrap(), Err(Ended::Stopped(Stop::Signal(9))));
+        let own = run_apart(&Session::new(), process_id);
+        assert_eq!(own.unwrap(), Ok(std::process::id()));
+    });
+}
+
+/// spec 044 FR49: that process ends too when the build is killed, whatever program the build had started
+/// goes on.
+#[test]
+fn the_process_of_a_run_s_id_ends_with_a_killed_build() {
+    use std::io::BufRead as _;
+    let test = "the_process_of_a_run_s_id_ends_with_a_killed_build";
+    if std::env::var_os("SLEAN_OWN_CASE").is_some() {
+        in_a_child(test, || {
+            let _ = run_apart(&sharing(false), || {
+                let id = process_id();
+                let other = std::process::Command::new("sleep").arg("600").spawn();
+                println!("\nprocesses {id} {}", other.unwrap().id());
+                std::thread::sleep(Duration::from_secs(600));
+            });
+        });
+    }
+    /// Whether the process `id` runs. (One that ended stays until its new parent has asked for it.)
+    fn runs(id: &str) -> bool {
+        let stat = std::fs::read_to_string(format!("/proc/{id}/stat")).unwrap_or_default();
+        let state = stat.rsplit_once(") ").and_then(|(_, s)| s.chars().next());
+        state.is_some_and(|s| s != 'Z' && s != 'X')
+    }
+    let mut build = child(test)
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let said = std::io::BufReader::new(build.stdout.take().unwrap()).lines();
+    let ids = said
+        .map_while(Result::ok)
+        .find_map(|l| Some(l.strip_prefix("processes ")?.to_string()));
+    let ids = ids.expect("the run said its id");
+    let (id, other) = ids.split_once(' ').unwrap();
+    assert!(runs(id) && runs(other));
+    build.kill().unwrap();
+    build.wait().unwrap();
+    assert!(wait(|| !runs(id)), "{id} outlives the build");
+    assert!(runs(other));
+    // SAFETY: a signal to the program started above.
+    unsafe { libc::kill(other.parse().unwrap(), libc::SIGKILL) };
+}
+
+/// A closure that runs `f` once (its argument the unit value), for a task.
+fn closure(f: fn()) -> *mut lean_object {
+    unsafe extern "C-unwind" fn run(f: *mut lean_object, _: *mut lean_object) -> *mut lean_object {
+        // SAFETY: the address of a `fn()`, boxed below.
+        let f: fn() = unsafe { std::mem::transmute(lean_unbox(f)) };
+        f();
+        lean_box(0)
+    }
+    // SAFETY: a closure of arity 2 with its first argument, a scalar.
+    unsafe {
+        let c = lean_alloc_closure(run as *mut std::ffi::c_void, 2, 1);
+        lean_closure_set(c, 0, lean_box(f as usize));
+        c
+    }
+}
+
+/// Runs `f` as a task of the bound session, on the one worker there is, and waits for it.
+fn on_the_worker(f: fn()) {
+    // SAFETY: an owned closure; the task's value is read once it is there, and the task released.
+    unsafe {
+        let t = slean_rt_core::task::lean_task_spawn_core(closure(f), 0, false);
+        slean_rt_core::task::lean_task_get(t);
+        lean_dec(t);
+    }
+}
+
+/// spec 044 FR4: what a session starts is the session's: a task, on the pool or on a thread of its own, one
+/// that waits for another's value, a promise's continuation though another session resolves it, and a
+/// thread that runs what [`session::carry`] gives it. The pool's thread, one here, has none once its
+/// task has ended.
+#[test]
+fn what_a_session_starts_is_its_own() {
+    use slean_rt_core::task::*;
+    in_a_child("what_a_session_starts_is_its_own", || {
+        static SEEN: Mutex<Vec<u64>> = Mutex::new(Vec::new());
+        let note: fn() = || SEEN.lock().unwrap().push(session::bound_session_id());
+        let seen = move |n: usize, own: u64| {
+            assert!(wait(|| SEEN.lock().unwrap().len() == n));
+            assert_eq!(std::mem::take(&mut *SEEN.lock().unwrap()), vec![own; n]);
+        };
+        const DEDICATED: u32 = 9;
+        for with_session in [true, true, false] {
+            let starts = move || {
+                let own = session::bound_session_id();
+                assert_eq!(own != 0, with_session);
+                // SAFETY: owned closures, tasks and promises, each released once; the manager keeps the
+                // tasks that nobody waits for.
+                unsafe {
+                    let first = lean_task_spawn_core(closure(note), 0, true);
+                    for sync in [false, true] {
+                        lean_inc(first);
+                        lean_dec(lean_task_map_core(closure(note), first, 0, sync, true));
+                    }
+                    lean_dec(first);
+                    lean_dec(lean_task_spawn_core(closure(note), DEDICATED, true));
+                    seen(4, own);
+                    let promise = lean_io_promise_new();
+                    slean_rt_core::object::lean_mark_mt(promise);
+                    let there = lean_io_promise_result_opt(promise);
+                    lean_dec(lean_task_map_core(closure(note), there, 0, false, true));
+                    let promise = promise as usize;
+                    let other = std::thread::spawn(move || {
+                        assert_eq!(session::bound_session_id(), 0);
+                        lean_dec(lean_io_promise_resolve(
+                            lean_box(0),
+                            promise as *mut lean_object,
+                        ));
+                        lean_dec(promise as *mut lean_object);
+                    });
+                    other.join().unwrap();
+                    seen(1, own);
+                }
+                std::thread::spawn(session::carry(move || note()))
+                    .join()
+                    .unwrap();
+                seen(1, own);
+            };
+            if with_session {
+                run_apart(&sharing(false), starts).unwrap().unwrap();
+            } else {
+                starts();
+            }
+            on_the_worker(note);
+            seen(1, 0);
+        }
+    });
+}
+
+/// spec 044 FR6: a lock made before any session was (Lean has one, `eligibleHeaderDeclsMutex`) is each
+/// session's own: what one holds for ever, another takes at once, and the process's own code too. The
+/// threads of one session share it, and a lock that a session made is one lock wherever it goes.
+#[test]
+fn a_global_lock_is_each_session_s_own() {
+    use slean_rt_core::mutex::*;
+    in_a_child("a_global_lock_is_each_session_s_own", || {
+        /// Each kind of lock: how one is made, taken, taken unless somebody has it, and let go.
+        type Kind = (
+            unsafe extern "C-unwind" fn() -> *mut lean_object,
+            fn(usize),
+            fn(usize) -> bool,
+            fn(usize),
+        );
+        macro_rules! kind {
+            ($new:ident, $lock:ident, $try:ident, $unlock:ident) => {{
+                // SAFETY: a lock of this kind, alive to the end of the process.
+                let kind: Kind = (
+                    $new,
+                    |l| unsafe { drop($lock(l as *mut lean_object)) },
+                    |l| unsafe { $try(l as *mut lean_object) != 0 },
+                    |l| unsafe { drop($unlock(l as *mut lean_object)) },
+                );
+                kind
+            }};
+        }
+        let kinds = [
+            kind!(
+                lean_io_basemutex_new,
+                lean_io_basemutex_lock,
+                lean_io_basemutex_try_lock,
+                lean_io_basemutex_unlock
+            ),
+            kind!(
+                lean_io_baserecmutex_new,
+                lean_io_baserecmutex_lock,
+                lean_io_baserecmutex_try_lock,
+                lean_io_baserecmutex_unlock
+            ),
+            kind!(
+                lean_io_basesharedmutex_new,
+                lean_io_basesharedmutex_write,
+                lean_io_basesharedmutex_try_write,
+                lean_io_basesharedmutex_unlock_write
+            ),
+        ];
+        let make = |new: unsafe extern "C-unwind" fn() -> *mut lean_object| {
+            // SAFETY: an owned object, never released, which threads share.
+            unsafe {
+                let l = new();
+                slean_rt_core::object::lean_mark_mt(l);
+                l as usize
+            }
+        };
+        for (new, lock, try_lock, unlock) in kinds {
+            let global = session::run_pristine_tracking(|| make(new));
+            let elsewhere = move |l: usize| {
+                let there = session::carry(move || try_lock(l));
+                std::thread::spawn(there).join().unwrap()
+            };
+            for _ in 0..2 {
+                let held = run_apart(&sharing(false), move || {
+                    assert!(try_lock(global), "no other session holds it");
+                    let own = make(new);
+                    lock(own);
+                    (elsewhere(global), elsewhere(own), own)
+                });
+                let (again, own_again, own) = held.unwrap().unwrap();
+                assert!(!again && !own_again, "a lock is held");
+                assert!(!try_lock(own), "it is held here too");
+            }
+            assert!(elsewhere(global), "no session holds the process's own");
+            assert!(!elsewhere(global));
+            let free = run_apart(&sharing(false), move || {
+                lock(global);
+                unlock(global);
+                elsewhere(global)
+            });
+            assert!(free.unwrap().unwrap(), "let go");
+        }
+    });
+}
+
+/// spec 044 FR43: code of the process's own that loads a native library waits until the runs that share
+/// the process are over, whose tasks go on meanwhile: it waits on the only worker, whose place another
+/// waiting task was given already. None starts there from then on.
+#[test]
+fn a_library_of_the_process_waits_for_the_runs_that_share_it() {
+    in_a_child(
+        "a_library_of_the_process_waits_for_the_runs_that_share_it",
+        || {
+            static WAITS: AtomicBool = AtomicBool::new(false);
+            static RAN: AtomicBool = AtomicBool::new(false);
+            static LOADED: AtomicBool = AtomicBool::new(false);
+            let place = session::share_process().expect("nothing is loaded yet");
+            let loads = || {
+                WAITS.store(true, Ordering::SeqCst);
+                session::alone(|| {
+                    assert!(RAN.load(Ordering::SeqCst));
+                    LOADED.store(true, Ordering::SeqCst);
+                });
+            };
+            let waits = || {
+                slean_rt_core::task::blocking(|| {
+                    assert!(wait(|| LOADED.load(Ordering::SeqCst)));
+                });
+            };
+            // SAFETY: owned closures; the tasks are kept until they ended.
+            let [waiter, loader] = unsafe {
+                [waits, loads]
+                    .map(|f: fn()| slean_rt_core::task::lean_task_spawn_core(closure(f), 0, false))
+            };
+            assert!(wait(|| WAITS.load(Ordering::SeqCst)));
+            assert!(wait(|| session::share_process().is_none()));
+            let run = run_apart(&sharing(false), || {
+                on_the_worker(|| {
+                    std::thread::sleep(Duration::from_millis(50));
+                    RAN.store(true, Ordering::SeqCst);
+                })
+            });
+            run.unwrap().unwrap();
+            assert!(
+                !LOADED.load(Ordering::SeqCst),
+                "the run has its place still"
+            );
+            drop(place);
+            // SAFETY: the owned tasks' values are read once they are there, and the tasks released.
+            unsafe {
+                for task in [loader, waiter] {
+                    slean_rt_core::task::lean_task_get(task);
+                    lean_dec(task);
+                }
+            }
+            assert!(LOADED.load(Ordering::SeqCst) && session::share_process().is_none());
+        },
+    );
+}
+
+/// spec 044 FR7, FR9: the streams a task sets, and the heartbeats it counts, are those of its thread
+/// in its own session: the next session's tasks, on the same worker, find their session's streams and
+/// a count that starts over.
+#[test]
+fn what_a_task_sets_of_its_thread_stays_in_its_session() {
+    in_a_child(
+        "what_a_task_sets_of_its_thread_stays_in_its_session",
+        || {
+            static FIRST: AtomicU64 = AtomicU64::new(0);
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            static BEATS: AtomicU64 = AtomicU64::new(0);
+            fn output() -> u64 {
+                // SAFETY: an owned stream, released; its address is compared only.
+                unsafe {
+                    let o = io::lean_get_stdout();
+                    lean_dec(o);
+                    o as u64
+                }
+            }
+            let run = |f: fn()| run_apart(&sharing(false), f).unwrap().unwrap();
+            run(|| {
+                on_the_worker(|| {
+                    // SAFETY: a new object in place of a stream, which nothing writes to; what it
+                    // replaces is released.
+                    unsafe {
+                        let own = lean_alloc_ctor(0, 0, 0);
+                        lean_dec(io::lean_get_set_stdout(own));
+                    }
+                    FIRST.store(output(), Ordering::Relaxed);
+                    slean_rt_core::alloc::add_heartbeats(1 << 40);
+                });
+                // the same thread, the same session: as `lean` has it
+                on_the_worker(|| assert_eq!(output(), FIRST.load(Ordering::Relaxed)));
+            });
+            run(|| {
+                on_the_worker(|| {
+                    NEXT.store(output(), Ordering::Relaxed);
+                    BEATS.store(
+                        slean_rt_core::alloc::get_num_heartbeats(),
+                        Ordering::Relaxed,
+                    );
+                });
+            });
+            assert_ne!(FIRST.load(Ordering::Relaxed), NEXT.load(Ordering::Relaxed));
+            let beats = BEATS.load(Ordering::Relaxed);
+            assert!(beats < 1 << 30, "{beats}");
+        },
+    );
+}
+
+/// spec 044 FR49: a run that shares a process is its child, as Lake's process has started it in stock Lean's
+/// build. Its priority is its own, by the id it was told too, and it is refused a signal to wait for,
+/// whose handler would be every run's.
+#[test]
+fn a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal() {
+    in_a_child(
+        "a_run_that_shares_a_process_is_its_child_and_waits_for_no_signal",
+        || {
+            /// The `UInt64` of the `IO` result `r`.
+            unsafe fn number(r: *mut lean_object) -> u64 {
+                // SAFETY: an owned `IO` result, a boxed `UInt64`'s, which is released.
+                unsafe {
+                    assert!(lean_io_result_is_ok(r));
+                    let n = lean_unbox_uint64(lean_io_result_get_value(r));
+                    lean_dec(r);
+                    n
+                }
+            }
+            let r = run_apart(&sharing(false), move || {
+                // SAFETY: owned results, read and released; the signal is owned.
+                unsafe {
+                    let parent = number(uv::system::lean_uv_os_getppid());
+                    assert_eq!(parent, u64::from(std::process::id()));
+                    let id = number(uv::system::lean_uv_os_getpid());
+                    assert_eq!(id, u64::from(process_id()));
+                    let before = libc::getpriority(libc::PRIO_PROCESS, 0);
+                    lean_dec(uv::system::lean_uv_os_setpriority(id, 7));
+                    assert_eq!(number(uv::system::lean_uv_os_getpriority(id)), 7);
+                    assert_eq!(libc::getpriority(libc::PRIO_PROCESS, 0), before);
+                    let signal = uv::signal::lean_uv_signal_mk(libc::SIGUSR1 as u32, 0);
+                    assert!(lean_io_result_is_ok(signal));
+                    let waits = uv::signal::lean_uv_signal_next(lean_io_result_get_value(signal));
+                    assert!(!lean_io_result_is_ok(waits));
+                    lean_dec(waits);
+                    lean_dec(signal);
+                }
+            });
+            r.unwrap().unwrap();
+        },
+    );
+}
+
+/// A timer that fires in `ms` milliseconds: the task that ends then, with `then` to run at once.
+fn timer(ms: u64, then: &[fn()]) -> *mut lean_object {
+    // SAFETY: owned results; the promise and its timer are released, held by the loop until
+    // it fires; the tasks of `then` are kept alive by the manager.
+    unsafe {
+        let value = |r: *mut lean_object| {
+            assert!(lean_io_result_is_ok(r));
+            let v = lean_io_result_get_value(r);
+            lean_inc(v);
+            lean_dec(r);
+            v
+        };
+        let t = value(uv::timer::lean_uv_timer_mk(ms, 0));
+        let p = value(uv::timer::lean_uv_timer_next(t));
+        lean_dec(t);
+        let fired = slean_rt_core::task::lean_io_promise_result_opt(p);
+        lean_dec(p);
+        for f in then {
+            lean_inc(fired);
+            let next = slean_rt_core::task::lean_io_map_task;
+            lean_dec(next(closure(*f), fired, lean_box(0), 1));
+        }
+        fired
+    }
+}
+
+/// spec 044 FR44: what a session's code does when a timer fires is done on no thread the others need: a
+/// continuation (`sync := true`) that never ends keeps no other session's timer from firing, nor does one
+/// of the process's own code (a lakefile's). Those of one session run one after the other, in the order
+/// the loop's thread has them (of one timer's, the last added first).
+#[test]
+fn a_continuation_keeps_no_other_session_from_the_event_loop() {
+    in_a_child(
+        "a_continuation_keeps_no_other_session_from_the_event_loop",
+        || {
+            static STARTED: AtomicUsize = AtomicUsize::new(0);
+            static ENDS: AtomicBool = AtomicBool::new(false);
+            static ORDER: Mutex<Vec<u32>> = Mutex::new(Vec::new());
+            fn fires(then: &[fn()]) {
+                // SAFETY: the owned task's value is read once it is there, and the task released.
+                unsafe {
+                    let t = timer(5, then);
+                    slean_rt_core::task::lean_task_get(t);
+                    lean_dec(t);
+                }
+            }
+            let endless = || {
+                STARTED.fetch_add(1, Ordering::Relaxed);
+                while !ENDS.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            };
+            fires(&[endless]);
+            assert!(wait(|| STARTED.load(Ordering::Relaxed) == 1));
+            let r = run_apart(&sharing(false), move || {
+                fires(&[endless]);
+                assert!(wait(|| STARTED.load(Ordering::Relaxed) == 2));
+            });
+            r.unwrap().unwrap();
+            let fired = std::thread::spawn(|| {
+                let note = |n: u32| ORDER.lock().unwrap().push(n);
+                run_apart(&sharing(false), move || {
+                    fires(&[
+                        || {
+                            std::thread::sleep(Duration::from_millis(30));
+                            ORDER.lock().unwrap().push(2);
+                        },
+                        || ORDER.lock().unwrap().push(1),
+                    ]);
+                    assert!(wait(|| ORDER.lock().unwrap().len() == 2));
+                    note(3);
+                })
+            });
+            assert!(
+                wait(|| fired.is_finished()),
+                "the other session's timer fires"
+            );
+            fired.join().unwrap().unwrap().unwrap();
+            assert_eq!(*ORDER.lock().unwrap(), [1, 2, 3]);
+            ENDS.store(true, Ordering::Relaxed);
+        },
+    );
+}
+
+/// spec 044 FR44: `Loop.alive` is about the session's own timers and sockets, as in a process of its own: in
+/// Lean v4.33.1 it is always true, there and in a session (the loop's own wake-up handle counts as work).
+#[test]
+fn the_loop_is_alive_for_the_session_that_has_work_in_it() {
+    in_a_child(
+        "the_loop_is_alive_for_the_session_that_has_work_in_it",
+        || {
+            // SAFETY: no argument.
+            let alive = || unsafe { uv::event_loop::lean_uv_event_loop_alive() } != 0;
+            assert!(run_apart(&sharing(false), alive).unwrap().unwrap());
+        },
+    );
+}
+
+/// spec 044 FR6: a `Std.Condvar` made before any session was is each session's own, as the lock that goes with it
+/// is: another session's notifications wake nobody here, this one's do.
+#[test]
+fn a_global_condvar_is_each_session_s_own() {
+    use slean_rt_core::mutex::*;
+    in_a_child("a_global_condvar_is_each_session_s_own", || {
+        let on = |f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object,
+                  o: usize| {
+            // SAFETY: a lock or a condition variable, never freed.
+            unsafe { drop(f(o as *mut lean_object)) }
+        };
+        let (condvar, lock) = session::run_pristine_tracking(|| {
+            // SAFETY: new objects.
+            unsafe {
+                (
+                    lean_io_condvar_new() as usize,
+                    lean_io_basemutex_new() as usize,
+                )
+            }
+        });
+        static WAITS: AtomicBool = AtomicBool::new(false);
+        static NOTIFIED_ELSEWHERE: AtomicBool = AtomicBool::new(false);
+        static WOKEN: AtomicBool = AtomicBool::new(false);
+        let until = |what: &AtomicBool| {
+            while !what.load(Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let waits = std::thread::spawn(move || {
+            run_apart(&sharing(false), move || {
+                let waiter = std::thread::spawn(session::carry(move || {
+                    on(lean_io_basemutex_lock, lock);
+                    WAITS.store(true, Ordering::SeqCst);
+                    // SAFETY: as above; the lock is held.
+                    let (c, m) = (condvar as *mut lean_object, lock as *mut lean_object);
+                    unsafe { drop(lean_io_condvar_wait(c, m)) };
+                    WOKEN.store(true, Ordering::SeqCst);
+                    on(lean_io_basemutex_unlock, lock);
+                }));
+                until(&WAITS);
+                // (free once it waits)
+                on(lean_io_basemutex_lock, lock);
+                on(lean_io_basemutex_unlock, lock);
+                until(&NOTIFIED_ELSEWHERE);
+                std::thread::sleep(Duration::from_millis(100));
+                assert!(!WOKEN.load(Ordering::SeqCst), "by another session");
+                on(lean_io_condvar_notify_one, condvar);
+                waiter.join().unwrap();
+            })
+        });
+        until(&WAITS);
+        let other = run_apart(&sharing(false), move || {
+            on(lean_io_basemutex_lock, lock);
+            on(lean_io_condvar_notify_all, condvar);
+            on(lean_io_basemutex_unlock, lock);
+        });
+        other.unwrap().unwrap();
+        NOTIFIED_ELSEWHERE.store(true, Ordering::SeqCst);
+        waits.join().unwrap().unwrap().unwrap();
+        assert!(WOKEN.load(Ordering::SeqCst));
+    });
+}

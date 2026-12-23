@@ -2,6 +2,7 @@
 //! (`tactic_do_name!`, `expr!`; spec 002 FR16), the `MetaM` handle under a `TacticM` one, Lean's `panic!`,
 //! the `mkConst`/`mkApp` shapes the proof-mode code writes, and the `binderIdent` patterns.
 
+pub use crate::data::vocab::expr::mvar_id_bang;
 use lean_obj::{LArray, LString, Nat, Obj};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
@@ -78,11 +79,6 @@ pub fn mk_const2(c: &Name, u: &Level, v: &Level) -> Expr {
         c.clone(),
         List::cons(u.clone(), List::cons(v.clone(), List::nil())),
     )
-}
-
-/// `mkConst c us`.
-pub fn mk_const_levels(c: &Name, us: &List<Level>) -> Expr {
-    Expr::r#const(c.clone(), us.clone())
 }
 
 /// `mkAppN f args`.
@@ -288,14 +284,6 @@ pub fn mk_synthetic_opaque(m: &mut MetaM<'_>, ty: Expr) -> crate::meta::imports:
     crate::tactic::calls::mk_fresh_expr_synthetic_opaque_mvar(m, ty, Name::anonymous())
 }
 
-/// `e.mvarId!`.
-pub fn mvar_id_bang(e: &Expr) -> lean_types::lean::expr::MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("mvarId!: a metavariable expected"),
-    }
-}
-
 /// `stx.isOfKind k`.
 pub fn is_of_kind(stx: &Syntax, k: &Name) -> bool {
     crate::tactic::syntax::is_of_kind(stx, k)
@@ -311,19 +299,7 @@ pub fn args(stx: &Syntax) -> LArray<Syntax> {
     crate::tactic::syntax::args(stx)
 }
 
-/// `Syntax.matchesNull stx n`: a null node with `n` arguments.
-pub fn matches_null(stx: &Syntax, n: usize) -> bool {
-    crate::tactic::syntax::is_node_of(stx, crate::tactic::syntax::null_kind(), n)
-}
-
-/// `$[...]?` on an optional node of `k` arguments: its argument `i` when present.
-pub fn optional_arg(stx: &Syntax, i: usize) -> Option<Syntax> {
-    if crate::tactic::syntax::num_args(stx) == 0 {
-        None
-    } else {
-        Some(arg(stx, i))
-    }
-}
+pub use crate::tactic::syntax::matches_null;
 
 /// Builds the closed terms of the slean-tactic helpers these ports call (`init_ports`, once):
 /// every generated entry runs it first.

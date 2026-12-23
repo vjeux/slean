@@ -19,7 +19,7 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Name, NameApi};
 use std::cmp::Ordering;
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -330,9 +330,64 @@ pub fn rec_fetch_with_index(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    use lean_types::containers::ListApi;
     let key = build_info_key(&info);
-    crate::plan::jobs::saw_fetch(stack, &key);
+    fetch_acyclic(key, stack, log, |recurse, stack, log| {
+        rec_build_with_index(info, recurse, pkg, stack, store, ctx, log)
+    })
+}
+
+/// The component that names what slean keeps in the store beside a facet ([`fetch_beside`]).
+const BESIDE: &str = "slean";
+
+/// spec 015 FR77: the job of what slean makes beside the facet of `info`, a shared library it does not
+/// link, named `what`: created by `create` (given the index's build function, the call stack and the
+/// log) unless the store has it. A cycle through it names the facet, which stock Lake fetches there.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fetch_beside(
+    info: &Obj,
+    what: &str,
+    stack: &Obj,
+    store: &Store,
+    log: Obj,
+    create: impl FnOnce(Obj, &Obj, Obj) -> Obj,
+) -> Obj {
+    let of = build_info_key(info);
+    let c = of.ctor().expect("a facet's key");
+    let facet = [BESIDE, what]
+        .iter()
+        .fold(Name::cast_ref(c.field(1)).clone(), |n, s| {
+            Name::str(n, LString::new(s))
+        });
+    let key = Obj::new_ctor(4, [c.field(0).clone(), facet.into_obj()], 0).finish();
+    fetch_acyclic(key.clone(), stack, log, |recurse, stack, log| {
+        fetch_or_create(key, |log| create(recurse, stack, log), store, log)
+    })
+}
+
+/// The key as a cycle's message names it: the facet, for one [`fetch_beside`] keeps beside it.
+fn shown(key: Obj) -> Obj {
+    use lean_types::init::prelude::NameView;
+    let Some(c) = key.ctor().filter(|c| c.tag() == 4) else {
+        return key;
+    };
+    if let NameView::Str { pre, .. } = Name::cast_ref(c.field(1)).view()
+        && let NameView::Str { pre: facet, str } = pre.view()
+        && str.as_str() == BESIDE
+    {
+        let fields = [c.field(0).clone(), facet.clone().into_obj()];
+        return Obj::new_ctor(4, fields, 0).finish();
+    }
+    key
+}
+
+/// `recFetchAcyclic`: `build` run with `key` on the call stack, unless it is there already.
+fn fetch_acyclic(
+    key: Obj,
+    stack: &Obj,
+    log: Obj,
+    build: impl FnOnce(Obj, &Obj, Obj) -> Obj,
+) -> Obj {
+    use lean_types::containers::ListApi;
     let parents = lean_types::List::<Obj>::cast_ref(stack);
     let on_stack = parents.iter().any(|k| key_cmp(k, &key) == Ordering::Equal);
     if on_stack {
@@ -344,14 +399,10 @@ pub fn rec_fetch_with_index(
                 .cloned(),
         );
         cycle.push(key);
+        let cycle = cycle.into_iter().map(shown).collect();
         let msg = build_cycle_error(lean_types::List::from_vec(cycle).into_obj());
         return error(log, msg.as_str());
     }
-    // spec 031 FR112: a boundary key of a reused plan answered by its recorded job.
-    if let Some(job) = crate::plan::jobs::memo(&key) {
-        return eresult(0, job, log);
-    }
-    crate::plan::jobs::enter(&key);
     let new_stack = Obj::new_ctor(1, [key, stack.clone()], 0).finish();
     let captured = lean_obj::Shared::new(new_stack.clone());
     let recurse = Closure::from_fn(7, move |args| {
@@ -367,8 +418,7 @@ pub fn rec_fetch_with_index(
         )
     })
     .into_obj();
-    let r = rec_build_with_index(info, recurse, pkg, &new_stack, store, ctx, log);
-    crate::plan::jobs::leave();
+    let r = build(recurse, &new_stack, log);
     r
 }
 

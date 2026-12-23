@@ -1,6 +1,8 @@
 //! `Lean.Meta.Tactic.Revert` (`Lean/Meta/Tactic/Revert.lean`): moving hypotheses back into the
 //! goal.
 
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -40,20 +42,6 @@ fn decl_index(d: &LocalDecl) -> usize {
             .to_small()
             .expect("a local declaration's index is small"),
         _ => unreachable!(),
-    }
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a free variable"),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
     }
 }
 
@@ -202,24 +190,6 @@ pub mod exports {
             preserve_order,
             clear_aux_decls_instead_of_revert,
         )?))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.revertAfter", boxed)]
-    pub fn revert_after(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        Ok(pair(super::revert_after(m, &mvar_id, &fvar_id)?))
-    }
-
-    #[lean_obj::lean_export("Lean.MVarId.revertFrom", boxed)]
-    pub fn revert_from(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<Prod<LArray<FVarId>, MVarId>> {
-        Ok(pair(super::revert_from(m, &mvar_id, &fvar_id)?))
     }
 
     #[lean_obj::lean_export("Lean.MVarId.revertAll", boxed)]

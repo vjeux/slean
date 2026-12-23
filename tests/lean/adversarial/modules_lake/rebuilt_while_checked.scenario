@@ -1,0 +1,111 @@
+Modules are edited and built again by another process while a module above them is checked. What that
+module imported stays as it was to its end, the parts read late included (code, proofs, instances,
+docstrings), also once a program in it has imported the new versions; the next module has the new ones.
+
+--! file lakefile.toml
+name = "adversarial"
+defaultTargets = ["Up"]
+
+[[lean_lib]]
+name = "Adv"
+globs = ["Adv.+"]
+
+[[lean_lib]]
+name = "Up"
+globs = ["Up.+"]
+--! file Adv/Low.lean
+import Lean
+def Adv.f (n : Nat) : Nat := n + 1
+@[noinline] def Adv.g (n : Nat) : Nat := Adv.f n * 10
+def Adv.list : List Nat := (List.range 4).map Adv.f
+/-- it says n + 1 -/
+theorem Adv.f_eq (n : Nat) : Adv.f n = n + 1 := rfl
+@[simp] theorem Adv.f_simp (n : Nat) : Adv.f n = n + 1 := rfl
+class Adv.C where val : Nat
+instance Adv.inst : Adv.C := ⟨Adv.f 0⟩
+elab "low_num" : term => return Lean.mkNatLit (Adv.f 0)
+--! file Adv/Mod.lean
+module
+
+public section
+def Adv.hidden (n : Nat) : Nat := n + 1
+@[expose] def Adv.shown (n : Nat) : Nat := n + 1
+theorem Adv.hidden_eq (n : Nat) : Adv.hidden n = n + 1 := by rw [Adv.hidden]
+--! file Adv/Deep.lean
+module
+
+public section
+def Adv.deep (n : Nat) : Nat := n + 1
+meta def Adv.deepMeta (n : Nat) : Nat := n + 1
+--! file Adv/Mid.lean
+module
+
+import Adv.Deep
+public meta import Adv.Deep
+public import Lean
+public section
+def Adv.mid (n : Nat) : Nat := Adv.deep n * 100
+elab "deep_num" : term => return Lean.mkNatLit (Adv.deepMeta 0)
+--! file Up/One.lean
+import Adv.Low
+import Adv.Mod
+import Adv.Mid
+open Lean
+/-- What the file says of a definition, imported again. -/
+def Up.again (m n : Name) : CoreM Unit := do
+  let env ← importModules #[{ module := m }] {}
+  let v := (env.find? n).bind (·.value?)
+  IO.println s!"{m} now: {← withEnv env (Meta.MetaM.run' (v.mapM Meta.ppExpr))}"
+#eval show CoreM Unit from do
+  for f in ["Low", "Mod", "Deep"] do
+    let f : System.FilePath := s!"Adv/{f}.lean"
+    IO.FS.writeFile f ((← IO.FS.readFile f).replace "n + 1" "n + 2")
+  let some bin := (← IO.appPath).parent | throwError "no directory"
+  let o ← IO.Process.output { cmd := (bin / "lake").toString, args := #["build", "Adv"] }
+  unless o.exitCode == 0 do throwError o.stdout ++ o.stderr
+  Up.again `Adv.Low `Adv.f
+  Up.again `Adv.Mod `Adv.shown
+#eval (Adv.f 1, Adv.g 1, Adv.list, low_num, Adv.hidden 1, Adv.shown 1, Adv.mid 1, deep_num, Adv.inst.val)
+#eval (decide (Adv.f 1 = 2), decide (Adv.hidden 1 = 2))
+#print Adv.f
+#print Adv.f_eq
+#print axioms Adv.f_eq
+example : Adv.f 5 = 5 + (Adv.f 0) := by simp
+theorem Up.one : Adv.f 1 = Adv.shown 1 := by native_decide
+def Up.val : Nat := Adv.f 1
+#eval show MetaM Unit from do
+  IO.println s!"{← findDocString? (← getEnv) `Adv.f_eq}"
+  IO.println s!"{(← findDeclarationRanges? `Adv.inst).map (·.range.pos.line)}"
+--! file Up/Two.lean
+import Up.One
+#eval (Adv.f 1, Adv.g 1, Adv.list, low_num, Adv.hidden 1, Adv.shown 1, Adv.mid 1, deep_num, Adv.inst.val, Up.val)
+theorem Up.two : Adv.f 1 = 3 := by native_decide
+#print Adv.f_eq
+--! probe
+#eval (Adv.f 1, Adv.hidden 1, Adv.mid 1)
+--! step and again, the text as it was
+--! file Adv/Low.lean
+import Lean
+def Adv.f (n : Nat) : Nat := n + 1
+@[noinline] def Adv.g (n : Nat) : Nat := Adv.f n * 10
+def Adv.list : List Nat := (List.range 4).map Adv.f
+/-- it says n + 1 -/
+theorem Adv.f_eq (n : Nat) : Adv.f n = n + 1 := rfl
+@[simp] theorem Adv.f_simp (n : Nat) : Adv.f n = n + 1 := rfl
+class Adv.C where val : Nat
+instance Adv.inst : Adv.C := ⟨Adv.f 0⟩
+elab "low_num" : term => return Lean.mkNatLit (Adv.f 0)
+--! file Adv/Mod.lean
+module
+
+public section
+def Adv.hidden (n : Nat) : Nat := n + 1
+@[expose] def Adv.shown (n : Nat) : Nat := n + 1
+theorem Adv.hidden_eq (n : Nat) : Adv.hidden n = n + 1 := by rw [Adv.hidden]
+--! file Adv/Deep.lean
+module
+
+public section
+def Adv.deep (n : Nat) : Nat := n + 1
+meta def Adv.deepMeta (n : Nat) : Nat := n + 1
+--! step nothing changed

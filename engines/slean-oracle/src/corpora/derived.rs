@@ -3,7 +3,9 @@
 //! - `slean-tests`: slean's own dedicated Lean tests (`tests/lean/**/*.lean` of the slean
 //!   checkout, e.g. environment branching and realizations, restore rules, parser recovery),
 //!   each run as `lean -o F.olean F.lean` in a fresh copy of its directory
-//!   on both sides; exit status, output and the .olean's bytes compared.
+//!   on both sides; exit status, output and the .olean's bytes compared. Each file of
+//!   `tests/lean/adversarial/ir/` is also built with `lake build` as an executable on both sides
+//!   and run, its exit status and output compared (spec 040 FR92).
 //! - `tc-unifier-traces`: the week-4 checkpoint of the port (Lean's type class and
 //!   unifier trace tests green): the tests of `lean-tests` whose file sets a type class or
 //!   unifier trace option (`trace.Meta.synthInstance…`, `trace.Meta.synthPending`,
@@ -11,6 +13,7 @@
 
 use super::{Corpus, Options, Prepared};
 use crate::corpus::{CmdTask, Ctx, Item, OutputMode, Program, Step, Task, Tool};
+use crate::rebuilds::{Form, RebuildTask};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -24,16 +27,75 @@ fn repo_root() -> PathBuf {
 }
 
 fn lean_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    files_named(dir, "lean", out)
+}
+
+/// The files under `dir` with the extension `ext`.
+fn files_named(dir: &Path, ext: &str, out: &mut Vec<PathBuf>) -> Result<(), String> {
     let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     for e in entries.flatten() {
         let p = e.path();
         if p.is_dir() {
-            lean_files(&p, out)?;
-        } else if p.extension().is_some_and(|x| x == "lean") {
+            files_named(&p, ext, out)?;
+        } else if p.extension().is_some_and(|x| x == ext) {
             out.push(p);
         }
     }
     Ok(())
+}
+
+/// spec 040 FR92: the directory whose files are also built and run as executables: the
+/// optimizations of compiled code in an executable (whole-module inlining, unboxed layouts,
+/// reference counts left out) run on no other path.
+const EXECUTABLES: &str = "tests/lean/adversarial/ir";
+
+/// How long an executable, or its build, may take: a program stock Lean finishes in a second that
+/// runs on is a failure (Dec 21, 2026: a call moved out of a loop that never made it ran forever
+/// in slean's executable).
+const EXECUTABLE_TIMEOUT: Duration = Duration::from_secs(120);
+
+/// The item that builds `file` (`stem.lean`) as an executable with each side's `lake build`, in a
+/// Lake package of its own under `packages`, and compares what the two executables print and
+/// their exit status.
+fn executable_item(id: String, file: &Path, stem: &str, packages: &Path) -> Result<Item, String> {
+    let package = packages.join(stem);
+    let source = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
+    let lakefile =
+        format!("name = \"adversarial\"\n\n[[lean_exe]]\nname = \"{stem}\"\nroot = \"{stem}\"\n");
+    let module = package.join(format!("{stem}.lean"));
+    let manifest = package.join("lakefile.toml");
+    std::fs::create_dir_all(&package).map_err(|e| format!("{}: {e}", package.display()))?;
+    for (path, bytes) in [
+        (&module, source.as_slice()),
+        (&manifest, lakefile.as_bytes()),
+    ] {
+        // Written only when it changes: another oracle run may be copying the package.
+        if std::fs::read(path).ok().as_deref() != Some(bytes) {
+            std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        }
+    }
+    Ok(Item {
+        id,
+        task: Task::Cmd(CmdTask {
+            dir: package,
+            copy: true,
+            lean_path: vec![],
+            setup: vec![Step {
+                program: Program::Tool(Tool::Lake),
+                args: vec!["build".into(), stem.to_string()],
+            }],
+            step: Step {
+                program: Program::Exe(PathBuf::from(format!(".lake/build/bin/{stem}"))),
+                args: vec![],
+            },
+            expect: vec![],
+            output: OutputMode::Exact,
+            inputs: vec![module, manifest],
+            timeout: EXECUTABLE_TIMEOUT,
+        }),
+        cost: 10.0,
+        serial: false,
+    })
 }
 
 pub struct SleanTests;
@@ -47,11 +109,12 @@ impl Corpus for SleanTests {
         "slean's own Lean tests (tests/lean/**/*.lean of the slean checkout), output compared"
     }
 
-    fn prepare(&self, _ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
+    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         let root = repo_root();
         let mut files = vec![];
         lean_files(&root.join("tests").join("lean"), &mut files)?;
         files.sort();
+        let (files, mut left_out) = of_this_lean(files, &root)?;
         let mut items = vec![];
         for f in files {
             let id = f
@@ -59,11 +122,16 @@ impl Corpus for SleanTests {
                 .unwrap_or(&f)
                 .to_string_lossy()
                 .to_string();
+            let stem = f.file_stem().unwrap().to_string_lossy().to_string();
+            let exe_id = format!("{id} (executable)");
+            if f.starts_with(root.join(EXECUTABLES)) && opts.selects(&exe_id) {
+                let packages = ctx.work.join("src").join("slean-tests-executables");
+                items.push(executable_item(exe_id, &f, &stem, &packages)?);
+            }
             if !opts.selects(&id) {
                 continue;
             }
             let file = f.file_name().unwrap().to_string_lossy().to_string();
-            let stem = f.file_stem().unwrap().to_string_lossy().to_string();
             items.push(Item {
                 id,
                 task: Task::Cmd(CmdTask {
@@ -88,16 +156,84 @@ impl Corpus for SleanTests {
                 serial: false,
             });
         }
-        let notes = vec![format!(
-            "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared",
+        let mut scenarios = vec![];
+        files_named(&root.join("tests").join("lean"), "scenario", &mut scenarios)?;
+        scenarios.sort();
+        let (scenarios, also) = of_this_lean(scenarios, &root)?;
+        left_out.extend(also);
+        for f in scenarios {
+            for form in [Form::Pack, Form::Olean, Form::Eager] {
+                let id = format!(
+                    "{} ({})",
+                    f.strip_prefix(&root).unwrap_or(&f).display(),
+                    form.name()
+                );
+                if opts.selects(&id) {
+                    items.push(Item {
+                        id,
+                        task: Task::Rebuild(RebuildTask {
+                            file: f.clone(),
+                            form,
+                        }),
+                        cost: 40.0,
+                        serial: false,
+                    });
+                }
+            }
+        }
+        let mut notes = vec![format!(
+            "the files of {}: each run as `lean -o F.olean F.lean` in a fresh copy of its directory, output and .olean bytes compared; those of {EXECUTABLES} also built with `lake build` and run as executables",
             root.join("tests").join("lean").display()
         )];
+        notes.extend(left_out);
         Ok(Prepared {
             items,
             script_tree: None,
             notes,
         })
     }
+}
+
+/// A Lean version as numbers that compare (`4.36.0`).
+pub type Version = (u32, u32, u32);
+
+/// The version that `text` begins with, and what follows it.
+fn version(text: &str) -> Option<(Version, &str)> {
+    let (v, rest) = text.split_once(' ').unwrap_or((text, ""));
+    let mut parts = v.split('.').map(|p| p.parse().ok());
+    let (major, minor) = (parts.next()??, parts.next()??);
+    let patch = parts.next().unwrap_or(Some(0))?;
+    Some(((major, minor, patch), rest.trim()))
+}
+
+/// spec 040 FR106: the first Lean version a test runs with and why, from a comment before its first line of
+/// code: `-- min-lean: 4.34.0 (stock Lean v4.33.1 ends with a segmentation fault)`.
+pub fn min_lean(text: &str) -> Option<(Version, &str)> {
+    text.lines()
+        .map(str::trim)
+        .take_while(|l| l.is_empty() || l.starts_with("--"))
+        .find_map(|l| l.strip_prefix("-- min-lean:"))
+        .and_then(|l| version(l.trim()))
+}
+
+/// The files of `files` that run with the Lean of this branch, and a note on each other one ([`min_lean`]).
+fn of_this_lean(files: Vec<PathBuf>, root: &Path) -> Result<(Vec<PathBuf>, Vec<String>), String> {
+    let (this, _) = version(slean_base::lean_release::VERSION).ok_or("no version of Lean")?;
+    let (mut kept, mut left_out) = (vec![], vec![]);
+    for f in files {
+        let text = std::fs::read_to_string(&f).map_err(|e| format!("{}: {e}", f.display()))?;
+        match min_lean(&text) {
+            Some((from, why)) if this < from => left_out.push(format!(
+                "left out, for Lean v{}.{}.{} or later: {} {why}",
+                from.0,
+                from.1,
+                from.2,
+                f.strip_prefix(root).unwrap_or(&f).display()
+            )),
+            _ => kept.push(f),
+        }
+    }
+    Ok((kept, left_out))
 }
 
 /// The trace options that make a test a type class or unifier trace test.
@@ -142,5 +278,93 @@ impl Corpus for TcUnifierTraces {
                 .join(", ")
         ));
         Ok(p)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR106: a test names the first Lean it runs with, and why, before its first line of code; one
+    /// that says it later, or no version, runs with every Lean.
+    #[test]
+    fn a_test_says_from_which_lean_on_it_runs() {
+        let crash = "(stock Lean v4.33.1 crashes)";
+        let asking = format!("-- check-output\n\n-- min-lean: 4.34.0 {crash}\nimport Lean\n");
+        assert_eq!(min_lean(&asking), Some(((4, 34, 0), crash)));
+        assert_eq!(
+            min_lean("-- min-lean: 4.37\n--! file A.lean\n"),
+            Some(((4, 37, 0), ""))
+        );
+        assert_eq!(min_lean("import Lean\n-- min-lean: 4.37.0\n"), None);
+        assert_eq!(min_lean("-- min-lean: the next one\n"), None);
+        let dir = std::env::temp_dir().join(format!("slean-min-lean-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let [old, new] = ["old", "new"].map(|n| dir.join(n).with_extension("lean"));
+        std::fs::write(&old, "-- min-lean: 4.1.0\n").unwrap();
+        std::fs::write(&new, format!("-- min-lean: 99.0.0 {crash}\n")).unwrap();
+        let (kept, left_out) = of_this_lean(vec![old.clone(), new], &dir).unwrap();
+        assert_eq!(kept, [old]);
+        assert_eq!(
+            left_out,
+            [format!(
+                "left out, for Lean v99.0.0 or later: new.lean {crash}"
+            )]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 040 FR92: an executable item is a Lake package of the file alone, built, then run
+    /// within its time limit; preparing it again leaves the package's files as they are.
+    #[test]
+    fn an_adversarial_ir_file_is_also_an_executable() {
+        let tmp = std::env::temp_dir().join(format!("slean-exe-item-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(&tmp).unwrap();
+        let file = tmp.join("loops.lean");
+        std::fs::write(&file, "def main : IO Unit := pure ()\n").unwrap();
+        let id = "tests/lean/adversarial/ir/loops.lean (executable)".to_string();
+        let item = executable_item(id.clone(), &file, "loops", &tmp.join("packages")).unwrap();
+        let Task::Cmd(t) = &item.task else {
+            panic!("not a command item");
+        };
+        assert_eq!(item.id, id);
+        assert_eq!(t.setup.len(), 1);
+        assert_eq!(t.setup[0].args, ["build", "loops"]);
+        assert!(
+            matches!(&t.step.program, Program::Exe(p) if p == Path::new(".lake/build/bin/loops"))
+        );
+        assert_eq!(t.timeout, EXECUTABLE_TIMEOUT);
+        let lakefile = std::fs::read_to_string(t.dir.join("lakefile.toml")).unwrap();
+        assert!(lakefile.contains("[[lean_exe]]\nname = \"loops\"\nroot = \"loops\""));
+        assert_eq!(
+            std::fs::read(t.dir.join("loops.lean")).unwrap(),
+            std::fs::read(&file).unwrap()
+        );
+        let written = |p: &str| {
+            std::fs::metadata(t.dir.join(p))
+                .unwrap()
+                .modified()
+                .unwrap()
+        };
+        let before = (written("loops.lean"), written("lakefile.toml"));
+        executable_item(id, &file, "loops", &tmp.join("packages")).unwrap();
+        assert_eq!(before, (written("loops.lean"), written("lakefile.toml")));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 040 FR92: every file of the executables' directory has a `main` to run.
+    #[test]
+    fn every_adversarial_ir_file_has_a_main() {
+        let mut files = vec![];
+        lean_files(&repo_root().join(EXECUTABLES), &mut files).unwrap();
+        for f in files {
+            let text = std::fs::read_to_string(&f).unwrap();
+            assert!(
+                text.lines().any(|l| l.starts_with("def main")),
+                "{}: no `def main`",
+                f.display()
+            );
+        }
     }
 }

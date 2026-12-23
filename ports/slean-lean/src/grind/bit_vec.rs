@@ -5,6 +5,8 @@
 //!
 //! Safe code over the `GoalM` handle and lean-types views; entries from export!.
 
+use crate::data::vocab::expr::app_arg_bang as app_arg;
+use crate::data::vocab::expr::app_fn_bang as app_fn;
 use crate::grind::handles::{Res, meta};
 use crate::name;
 use lean_obj::{Int, Nat, Obj, Value};
@@ -62,14 +64,6 @@ fn one() -> Level {
 
 fn app_n(f: Expr, args: &[Expr]) -> Expr {
     args.iter().fold(f, |acc, a| Expr::app(acc, a.clone()))
-}
-
-fn app_fn(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_fn_bang(e)
-}
-
-fn app_arg(e: &Expr) -> Expr {
-    crate::data::vocab::expr::app_arg_bang(e)
 }
 
 /// `e.isAppOfArity n k`.
@@ -970,11 +964,4 @@ pub fn propagate_bv_get_elem(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let hi = crate::grind::proof::mk_eq_proof(g, i.clone(), i_root)?;
     let proof = app_n(proof, &[hx, hi, h3]);
     crate::grind::goal_types::push_eq(g, e, b, proof)
-}
-
-/// `getBV? x` (private, `BitVec.lean`): `getBitVecValue? (← getRoot x)`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.BitVec.0.Lean.Meta.Grind.getBV?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_get_bv_q(g: &mut GoalM<'_>, x: Expr) -> Res<lean_types::Option<Sigma<Nat, Obj>>> {
-    let r = crate::grind::goal_types::get_root(g, &x)?;
-    crate::meta::lit_values::exports::get_bit_vec_value_q_e(meta(g), r)
 }

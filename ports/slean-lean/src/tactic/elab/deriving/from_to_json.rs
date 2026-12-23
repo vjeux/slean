@@ -453,7 +453,7 @@ pub fn mk_to_json_body_for_induct(
     header: &Header,
     ind_name: &Name,
 ) -> MetaResult<Syntax> {
-    let ind_val = u::get_const_info_induct(m, ind_name)?;
+    let ind_val = u::get_const_info_induct(m, ind_name.clone())?;
     let ind_val_name = ind_val.to_constant_val().name().clone();
     let to_json_func_id = mk_ident(&ctx.aux_fun_names().get(0).cloned().unwrap_or_else(|| {
         crate::tactic::calls::lean_panic("index out of bounds");
@@ -840,7 +840,7 @@ pub fn mk_from_json_body_for_induct(
     ctx: &Context,
     ind_name: &Name,
 ) -> MetaResult<Syntax> {
-    let ind_val = u::get_const_info_induct(m, ind_name)?;
+    let ind_val = u::get_const_info_induct(m, ind_name.clone())?;
     let alts = mk_from_json_alts(m, ctx, &ind_val)?;
     let q = mkq(m);
     let tag = || q.ident("tag", N_TAG.get(), vec![]);
@@ -1240,174 +1240,5 @@ pub mod exports {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_from_json_instance_handler(c, &names)
-    }
-
-    fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
-        t.inner_mut()
-    }
-
-    fn tstx(s: Syntax) -> lean_types::init::prelude::TSyntax {
-        lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonHeader", boxed)]
-    pub fn mk_to_json_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_to_json_header(meta(t), &ind_val)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonHeader", boxed)]
-    pub fn mk_from_json_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_from_json_header(meta(t), &ind_val)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonBodyForStruct", boxed)]
-    pub fn mk_to_json_body_for_struct(
-        t: &mut TermM<'_>,
-        header: &Header,
-        ind_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_to_json_body_for_struct(
-            meta(t),
-            &header,
-            &ind_name,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonBodyForInduct", boxed)]
-    pub fn mk_to_json_body_for_induct(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        header: Header,
-        ind_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_to_json_body_for_induct(
-            meta(t),
-            &ctx,
-            &header,
-            &ind_name,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonBodyForStruct", boxed)]
-    pub fn mk_from_json_body_for_struct(
-        t: &mut TermM<'_>,
-        ind_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_from_json_body_for_struct(
-            meta(t),
-            &ind_name,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonBodyForInduct", boxed)]
-    pub fn mk_from_json_body_for_induct(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        ind_name: Name,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_from_json_body_for_induct(
-            meta(t),
-            &ctx,
-            &ind_name,
-        )?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonBody", boxed)]
-    pub fn mk_to_json_body(
-        t: &mut TermM<'_>,
-        ctx: &Context,
-        header: Header,
-        e: &Expr,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_to_json_body(meta(t), ctx, &header, e)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonBody", boxed)]
-    pub fn mk_from_json_body(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        e: &Expr,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_from_json_body(meta(t), &ctx, e)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonAuxFunction", boxed)]
-    pub fn mk_to_json_aux_function(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_to_json_aux_function(t, &ctx, nat(i))?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonAuxFunction", boxed)]
-    pub fn mk_from_json_aux_function(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        i: &Nat,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_from_json_aux_function(t, &ctx, nat(i))?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkToJsonMutualBlock", boxed)]
-    pub fn mk_to_json_mutual_block(
-        t: &mut TermM<'_>,
-        ctx: Context,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_to_json_mutual_block(t, &ctx)?))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Deriving.FromToJson.mkFromJsonMutualBlock", boxed)]
-    pub fn mk_from_json_mutual_block(
-        t: &mut TermM<'_>,
-        ctx: Context,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_from_json_mutual_block(t, &ctx)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.mkToJsonInstance",
-        boxed
-    )]
-    pub fn mk_to_json_instance(
-        t: &mut TermM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(
-            super::mk_to_json_instance(t, &decl_name)?
-                .into_iter()
-                .map(tstx)
-                .collect(),
-        ))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.FromToJson.0.Lean.Elab.Deriving.FromToJson.mkFromJsonInstance",
-        boxed
-    )]
-    pub fn mk_from_json_instance(
-        t: &mut TermM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<LArray<lean_types::init::prelude::TSyntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(
-            super::mk_from_json_instance(t, &decl_name)?
-                .into_iter()
-                .map(tstx)
-                .collect(),
-        ))
     }
 }

@@ -69,6 +69,15 @@ fn raw_end_pos(text: &FileMap) -> Nat {
 /// `FileMap.rangeContainsHoverPos text r hoverPos includeStop`: whether `r` contains `hoverPos`,
 /// its end included when `r` ends at the end of the file.
 #[lean_obj::lean_export("Lean.FileMap.rangeContainsHoverPos", boxed)]
+pub fn file_map_range_contains_hover_pos_entry(
+    text: &FileMap,
+    r: &Range,
+    hover_pos: &PosRaw,
+    include_stop: bool,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    file_map_range_contains_hover_pos(text, r, hover_pos, include_stop)
+}
 pub fn file_map_range_contains_hover_pos(
     text: &FileMap,
     r: &Range,
@@ -82,6 +91,22 @@ pub fn file_map_range_contains_hover_pos(
 /// `FileMap.rangeOverlapsRequestedRange text documentRange requestedRange
 /// includeDocumentRangeStop includeRequestedRangeStop`.
 #[lean_obj::lean_export("Lean.FileMap.rangeOverlapsRequestedRange", boxed)]
+pub fn file_map_range_overlaps_requested_range_entry(
+    text: &FileMap,
+    document_range: &Range,
+    requested_range: &Range,
+    include_document_range_stop: bool,
+    include_requested_range_stop: bool,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    file_map_range_overlaps_requested_range(
+        text,
+        document_range,
+        requested_range,
+        include_document_range_stop,
+        include_requested_range_stop,
+    )
+}
 pub fn file_map_range_overlaps_requested_range(
     text: &FileMap,
     document_range: &Range,
@@ -101,6 +126,22 @@ pub fn file_map_range_overlaps_requested_range(
 /// `FileMap.rangeIncludesRequestedRange text documentRange requestedRange
 /// includeDocumentRangeStop includeRequestedRangeStop`.
 #[lean_obj::lean_export("Lean.FileMap.rangeIncludesRequestedRange", boxed)]
+pub fn file_map_range_includes_requested_range_entry(
+    text: &FileMap,
+    document_range: &Range,
+    requested_range: &Range,
+    include_document_range_stop: bool,
+    include_requested_range_stop: bool,
+) -> bool {
+    crate::env::raw_fields::read_the_file();
+    file_map_range_includes_requested_range(
+        text,
+        document_range,
+        requested_range,
+        include_document_range_stop,
+        include_requested_range_stop,
+    )
+}
 pub fn file_map_range_includes_requested_range(
     text: &FileMap,
     document_range: &Range,
@@ -240,6 +281,15 @@ fn snap_range(snap: &SnapshotTask<SnapshotTree>, no_stx: bool) -> Result<Range, 
 /// snapshot task (in pre-order) whose syntax contains `hoverPos` and that has one, waiting on the
 /// tasks on the way; subtrees that do not contain the position are skipped unforced.
 #[lean_obj::lean_export("Lean.Language.SnapshotTree.findInfoTreeAtPos", boxed)]
+pub fn snapshot_tree_find_info_tree_at_pos_entry(
+    text: FileMap,
+    tree: SnapshotTree,
+    hover_pos: PosRaw,
+    include_stop: bool,
+) -> ServerTask<LOption<InfoTree>> {
+    crate::env::raw_fields::read_the_file();
+    snapshot_tree_find_info_tree_at_pos(text, tree, hover_pos, include_stop)
+}
 pub fn snapshot_tree_find_info_tree_at_pos(
     text: FileMap,
     tree: SnapshotTree,

@@ -16,7 +16,7 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 
-use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
+use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx, UnkeyedReads};
 use slean_kernel::builtins::STRING_EXPANSION;
 use slean_kernel::env::Env;
 use slean_kernel::error::*;
@@ -24,6 +24,19 @@ use slean_kernel::expr::*;
 use slean_kernel::level::LevelOps;
 use slean_kernel::limits::*;
 use slean_kernel::names::Names;
+
+/// What `diagnostics` counts by constant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Counted {
+    /// The unfoldings, as Lean's kernel counts them (`record_unfold`: a definition unfolded, a recursor or
+    /// the quotient package reduced).
+    Unfold,
+    /// `f a =?= f b` tried by the arguments (`recordDefEqHeuristic`).
+    DefEqHeuristic,
+}
+
+/// What `diagnostics` counted.
+pub type Counts = FxHashMap<(Counted, NameId), u64>;
 
 /// What a checker's session loaded that a later session on the same overlay and environment may
 /// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
@@ -51,29 +64,46 @@ impl Session {
     }
 }
 
-/// A delta step's result ([`Checker::unfold_definition_ctx_parts`]): the context's term, or the
-/// kernel's unfolding apart (the head's value, the arguments).
-pub(crate) enum Unfolded {
-    Term(ExprId),
-    Parts(ExprId, crate::SpineArgs),
-}
-
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
     infer: [FxHashMap<u32, ExprId>; 2],
-    whnf_core: FxHashMap<u32, (ExprId, u32, u64)>,
-    whnf: FxHashMap<u32, (ExprId, u32, u64)>,
+    /// `whnfCore` and `whnf`: each result with the names its computation took, what it read that is
+    /// not in a key in the two highest bits ([`UnkeyedReads::since`]: with an option read it holds
+    /// for this question), and its heartbeats and frames.
+    whnf_core: FxHashMap<InContext, (ExprId, u32, Cost)>,
+    whnf: FxHashMap<InContext, (ExprId, u32, Cost)>,
     /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
-    /// for ([`ReduceCtx::reduction_generation`]), the names, steps and heartbeats its computation
-    /// took.
-    whnf_mvars: FxHashMap<u32, KeptWhnf>,
+    /// for ([`ReduceCtx::reduction_generation`]), the names, steps, heartbeats and frames its
+    /// computation took.
+    whnf_mvars: FxHashMap<InContext, KeptWhnf>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
+    /// Meta's `inferType` ([`crate::infer`]) of terms without metavariables, none in the type
+    /// either (`Meta.Cache.inferType`), and what working it out read that is not in a key
+    /// ([`UnkeyedReads::since`]): with a read it holds for this question, Meta's cache giving it
+    /// to the next.
+    meta_infer: FxHashMap<u32, (ExprId, u32)>,
+    /// `getFunInfoNArgs` ([`crate::funinfo`]) by function and number of arguments
+    /// (`Meta.Cache.funInfo`).
+    fun_info: FxHashMap<(u32, u32), Rc<crate::funinfo::FunInfo>>,
     /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
-    /// entry: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`.
+    /// entry, or one that holds for its question: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`,
+    /// 6=`meta_infer`, 7=`fun_info`.
     /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
     dirty_open_mask: u8,
+}
+
+/// A term and the local context it was reduced in ([`Checker::context`]): what a `let` variable is
+/// worth is its context's to say. A term without free variables has one reduction in all of them,
+/// in the question's own.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct InContext(u64);
+
+impl InContext {
+    fn term(self) -> u32 {
+        self.0 as u32
+    }
 }
 
 /// A `whnf` result kept for one state of the metavariables ([`Caches::whnf_mvars`]).
@@ -83,7 +113,31 @@ struct KeptWhnf {
     generation: [u64; 3],
     names: u32,
     ticks: u64,
-    heartbeats: u64,
+    cost: Cost,
+}
+
+/// What a kept reduction took: its heartbeats, and the frames of Meta's recursion inside it
+/// ([`Checker::count_frames`]; the most there is room for stands for any more).
+#[derive(Clone, Copy)]
+struct Cost(u64);
+
+impl Cost {
+    fn new(heartbeats: u64, frames: u32) -> Cost {
+        Cost(heartbeats << 16 | u64::from(frames.min(0xffff)))
+    }
+
+    #[inline(always)]
+    fn heartbeats(self) -> u64 {
+        self.0 >> 16
+    }
+
+    #[inline(always)]
+    fn frames(self) -> u32 {
+        match self.0 as u16 {
+            u16::MAX => u32::MAX,
+            frames => frames.into(),
+        }
+    }
 }
 
 /// The most results [`Caches::whnf_mvars`] keeps before it starts again.
@@ -99,12 +153,15 @@ impl Caches {
         self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
+        self.meta_infer.clear();
+        self.fun_info.clear();
         self.dirty_open_mask = 0;
     }
 
     /// Keeps only the facts about closed terms (no free variable, no metavariable of either
-    /// kind): what a later session on the same overlay, environment and settings may still
-    /// read (free variables are numbered per session, metavariables get assigned).
+    /// kind) that Meta's caches need not give ([`UnkeyedReads`]): what a later session on the same
+    /// overlay, environment and settings may still read (free variables are numbered per session,
+    /// metavariables get assigned).
     pub fn retain_closed(&mut self, st: &impl slean_term::Terms) {
         self.whnf_mvars.clear();
         let mask = self.dirty_open_mask;
@@ -123,10 +180,12 @@ impl Caches {
             self.infer[1].retain(|&k, _| closed(k));
         }
         if mask & (1 << 2) != 0 {
-            self.whnf_core.retain(|&k, _| closed(k));
+            self.whnf_core
+                .retain(|&k, v| closed(k.term()) && v.1 & UnkeyedReads::OPTION == 0);
         }
         if mask & (1 << 3) != 0 {
-            self.whnf.retain(|&k, _| closed(k));
+            self.whnf
+                .retain(|&k, v| closed(k.term()) && v.1 & UnkeyedReads::OPTION == 0);
         }
         if mask & (1 << 4) != 0 {
             self.success
@@ -136,25 +195,23 @@ impl Caches {
             self.failure
                 .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
         }
+        if mask & (1 << 6) != 0 {
+            self.meta_infer.retain(|&k, v| closed(k) && v.1 == 0);
+        }
+        if mask & (1 << 7) != 0 {
+            self.fun_info.retain(|&(f, _), i| closed(f) && i.reads == 0);
+        }
     }
 
-    /// Keeps only closed-term `whnf` entries (matching Lean's `Meta.State.cache.whnf` under
-    /// `set_option diagnostics true`, where `whnfCore` and `isDefEq` caches are not persisted).
+    /// [`Caches::retain_closed`] for the caches Meta has too (`whnf`, `inferType`, `funInfo`):
+    /// under `set_option diagnostics true`, what the others hold counts again.
     pub fn retain_closed_whnf(&mut self, st: &impl slean_term::Terms) {
+        self.retain_closed(st);
         self.infer[0].clear();
         self.infer[1].clear();
         self.whnf_core.clear();
-        if self.dirty_open_mask & (1 << 3) != 0 {
-            let closed = |raw: u32| {
-                let n = st.expr(ExprId(raw));
-                !n.has_fvar() && !n.has_mvar()
-            };
-            self.whnf.retain(|&k, _| closed(k));
-        }
-        self.whnf_mvars.clear();
         self.success.clear();
         self.failure.clear();
-        self.dirty_open_mask = 0;
     }
 
     /// The most entries one of them has room for.
@@ -167,6 +224,8 @@ impl Caches {
             self.whnf_mvars.capacity(),
             self.success.capacity(),
             self.failure.capacity(),
+            self.meta_infer.capacity(),
+            self.fun_info.capacity(),
         ]
         .into_iter()
         .max()
@@ -189,6 +248,40 @@ pub fn stack_budget<C: ReduceCtx>() -> usize {
         Some(room) if room > 64 << 20 => room - (32 << 20),
         Some(room) => room / 2,
         None => DEFAULT_STACK_ROOM,
+    }
+}
+
+/// `Meta.State.zetaDeltaFVarIds`: the `let` variables that reduced to their values, in the order
+/// they first did, for a step that fails to take its own back (`SavedState.restore`).
+#[derive(Default)]
+pub struct ZetaDeltaFVars {
+    set: rustc_hash::FxHashSet<u32>,
+    order: Vec<u32>,
+}
+
+impl ZetaDeltaFVars {
+    /// `addZetaDeltaFVarId x`
+    pub fn insert(&mut self, x: FVarId) {
+        if self.set.insert(x.0) {
+            self.order.push(x.0);
+        }
+    }
+
+    /// Whether `x` reduced to its value.
+    pub fn contains(&self, x: FVarId) -> bool {
+        self.set.contains(&x.0)
+    }
+
+    /// The variables, in order.
+    pub fn as_slice(&self) -> &[u32] {
+        &self.order
+    }
+
+    /// Takes back all but the first `n`.
+    pub(crate) fn truncate(&mut self, n: usize) {
+        for x in self.order.drain(n..) {
+            self.set.remove(&x);
+        }
     }
 }
 
@@ -264,7 +357,7 @@ pub struct Checker<'a, C = Kernel> {
     /// The term store.
     pub st: Local<'a>,
     /// The shared environment.
-    pub env: &'a Env,
+    pub env: &'a Env<'a>,
     /// Well-known names.
     pub names: Names,
     /// Constants of order `< limit` are visible.
@@ -285,6 +378,9 @@ pub struct Checker<'a, C = Kernel> {
     pub in_value: bool,
     /// Canonical free variables by (binder node, instantiated domain).
     fvar_cache: FxHashMap<(u32, u32), u32>,
+    /// The number the context gave the local context whose declarations the foreign variables have
+    /// now (0: the question's own): [`InContext`].
+    pub context: u32,
     /// Universe parameters allowed in the declaration being checked (`None`: any).
     pub lparams: Option<Vec<NameId>>,
     /// Safety of the declaration being checked.
@@ -297,12 +393,20 @@ pub struct Checker<'a, C = Kernel> {
     /// [`slean_kernel::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
     ticks: u64,
     max_ticks: u64,
-    /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
-    /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
-    pub unfolds: Option<FxHashMap<NameId, u64>>,
-    /// The `let` variables that reduced to their values while `Some` (Meta's
-    /// `withTrackingZetaDelta`'s `zetaDeltaFVarIds`, for `letToHave`).
-    pub zeta_track: Option<rustc_hash::FxHashSet<u32>>,
+    /// What is counted, under `diagnostics`.
+    pub counts: Option<Counts>,
+    /// Whether the kept `whnf` results of closed terms answer while unfoldings are counted: those
+    /// of the run a question repeats under `diagnostics`, which Meta's cache would hold (spec 027
+    /// FR43).
+    pub repeats_run: bool,
+    /// `zetaDeltaFVarIds`, while Meta tracks them (`trackZetaDelta`).
+    pub zeta_track: Option<ZetaDeltaFVars>,
+    /// Moves whenever a computation reads a metavariable other than its term's own expression
+    /// metavariables: one in a variable's type or value, or in a universe level it compares. What
+    /// a computation it moved in found holds for the assignments of the moment, and is not kept by
+    /// its term alone (spec 027 FR22), but for `whnf` of a term without free variables, which Meta
+    /// keeps too (`useWHNFCache`).
+    pub(crate) mvar_reads: u64,
     eager_reduce: bool,
     /// The reduction facts of the context's current rule set: inferred types, `whnf_core` and
     /// `whnf` results (each with the names its computation took, [`ReduceCtx::name_counter`]),
@@ -332,15 +436,17 @@ pub struct Checker<'a, C = Kernel> {
     /// A lookup found no constant where the loader may have had one: a rejection that follows
     /// is no verdict.
     missed: std::cell::Cell<bool>,
-    depth: u32,
-    /// Active `whnf` recursion depth (matching Lean's `whnfImp`'s `withIncRecDepth`, excluding
-    /// `whnf_core` and `infer_type` frames).
-    whnf_depth: u32,
+    /// Meta's recursion depth (`currRecDepth`), from the one the question is asked at, and the most
+    /// it may reach ([`ReduceCtx::rec_depth`]): [`Checker::with_inc_rec_depth`]'s.
+    pub rec_depth: u32,
+    max_rec_depth: u32,
+    /// The deepest `rec_depth` was in the kept computation under way
+    /// ([`Checker::count_frames`]).
+    deepest: u32,
     /// The heartbeats the `whnf` computations of terms Meta caches (`useWHNFCache`: no free
-    /// variable, no expression metavariable) took, replays left out, each counted once (an
-    /// enclosing one's count stands for those inside it): what a recomputation of a term Meta
-    /// does not cache finds in Meta's cache instead of spending again ([`Checker::whnf`], spec
-    /// 001 FR5).
+    /// variable, no expression metavariable) took, each counted once (an enclosing one's count
+    /// stands for those inside it): what a recomputation of a term Meta does not cache finds in
+    /// Meta's cache instead of spending again ([`Checker::whnf`], spec 001 FR5).
     cached_beats: u64,
     stack_base: usize,
     stack_limit: usize,
@@ -444,11 +550,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (names, e) = match seed {
             Some(s) => (s.names, s.e),
             None => {
-                let names = Names::of_local(&mut st);
+                let names = Names::new(&mut st);
                 let e = WellKnown::new(&mut st, &names);
                 (names, e)
             }
         };
+        let zeta_track = ctx.tracks_zeta_delta().then(ZetaDeltaFVars::default);
+        let (rec_depth, max_rec_depth) = ctx.rec_depth();
         let mut c = Checker {
             ctx,
             st,
@@ -462,13 +570,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ambient: Vec::new(),
             in_value: false,
             fvar_cache: FxHashMap::default(),
+            context: 0,
             lparams: None,
             safety: DefinitionSafety::Safe,
             v4_36_rec_order: false,
             ticks: 0,
             max_ticks: 0,
-            unfolds: None,
-            zeta_track: None,
+            counts: None,
+            repeats_run: false,
+            zeta_track,
+            mvar_reads: 0,
             eager_reduce: false,
             caches: Box::default(),
             unfold_cache: FxHashMap::default(),
@@ -481,8 +592,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             own_consts: FxHashMap::default(),
             epoch: 0,
             missed: std::cell::Cell::new(false),
-            depth: 0,
-            whnf_depth: 0,
+            rec_depth,
+            max_rec_depth,
+            deepest: rec_depth,
             cached_beats: 0,
             stack_base: 0,
             stack_limit: 0,
@@ -594,7 +706,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 self.shrink_tables(keep.max(1));
             }
         }
-        self.names = Names::of_local(&mut self.st);
+        self.names = Names::new(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
     }
 
@@ -647,6 +759,37 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.unfold_cache = s.unfold;
     }
 
+    /// Meta's `inferType e` kept for the configuration.
+    #[inline]
+    pub(crate) fn kept_meta_infer(&self, e: ExprId) -> Option<ExprId> {
+        let &(ty, reads) = self.caches.meta_infer.get(&e.raw())?;
+        self.ctx.note_unkeyed(reads);
+        Some(ty)
+    }
+
+    /// Keeps `ty` as Meta's `inferType e`, with what working it out read
+    /// ([`UnkeyedReads::since`]).
+    pub(crate) fn keep_meta_infer(&mut self, e: ExprId, ty: ExprId, reads: u32) {
+        self.caches.dirty_open_mask |= ((reads != 0 || self.st.expr(e).has_fvar()) as u8) << 6;
+        self.caches.meta_infer.insert(e.raw(), (ty, reads));
+    }
+
+    /// `getFunInfoNArgs f n` kept for the configuration.
+    #[inline]
+    pub(crate) fn kept_fun_info(&self, f: ExprId, n: usize) -> Option<Rc<crate::funinfo::FunInfo>> {
+        let info = self.caches.fun_info.get(&(f.raw(), n as u32)).cloned()?;
+        self.ctx.note_unkeyed(info.reads);
+        Some(info)
+    }
+
+    /// Keeps `info` as `getFunInfoNArgs f n`.
+    pub(crate) fn keep_fun_info(&mut self, f: ExprId, n: usize, info: Rc<crate::funinfo::FunInfo>) {
+        let node = self.st.expr(f);
+        self.caches.dirty_open_mask |=
+            ((info.reads != 0 || node.has_fvar() || node.has_mvar()) as u8) << 7;
+        self.caches.fun_info.insert((f.raw(), n as u32), info);
+    }
+
     /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules
     /// change (Meta's transparency, its configuration) keeps a set per rule set instead of
     /// clearing them. The constants' values at universe levels do not depend on the rules: they
@@ -665,9 +808,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     // Environment access
     // -----------------------------------------------------------------------------
 
-    /// The constant named `n`, if visible.
+    /// The constant named `n`, if visible, as the context's environment shows it
+    /// ([`ReduceCtx::const_in_view`]).
     #[inline]
     pub fn find_const(&self, n: NameId) -> Option<CRef<'a>> {
+        C::const_in_view(self, n, self.held_const(n)?)
+    }
+
+    /// The constant named `n`, if visible, as the kernel's environment holds it.
+    #[inline]
+    fn held_const(&self, n: NameId) -> Option<CRef<'a>> {
         if !self.overlay.is_empty()
             && let Some(c) = self.overlay.get(&n)
         {
@@ -679,7 +829,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         {
             return (*order < self.limit).then(|| CRef::Over(c.clone()));
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         match env.get(n) {
             Some(e) if e.order < self.limit => Some(CRef::Env(&e.info)),
             Some(_) => None,
@@ -712,11 +862,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// constructors and block, a constructor's inductive, a recursor's block and its rules'
     /// constructors).
     #[inline]
-    pub(crate) fn ensure(&mut self, n: NameId) -> R<()> {
+    pub fn ensure(&mut self, n: NameId) -> R<()> {
         if self.loader.is_none() || self.ensured.contains(n) {
             return Ok(());
         }
-        let env: &'a Env = self.env;
+        let env: &'a Env<'a> = self.env;
         let held = match self
             .overlay
             .get(&n)
@@ -1060,6 +1210,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         fv
     }
 
+    /// The variable of a `let` (`nondep = false`) or a `have` (`nondep = true`) binder. A
+    /// `have`'s is no `let` variable to Meta (`whnfEasyCases` unfolds only a declaration with
+    /// `nondep := false`, and `LocalDecl.value?` hides a `have`'s value): a local without value.
+    pub fn mk_let_or_have_decl(
+        &mut self,
+        name: NameId,
+        ty: ExprId,
+        value: ExprId,
+        nondep: bool,
+    ) -> ExprId {
+        if nondep {
+            self.mk_local_decl(name, ty, BinderInfo::Default)
+        } else {
+            self.mk_let_decl(name, ty, value)
+        }
+    }
+
     /// A fresh `let` variable.
     pub fn mk_let_decl(&mut self, name: NameId, ty: ExprId, value: ExprId) -> ExprId {
         let id = self.lctx.len() as u32;
@@ -1123,13 +1290,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         abstract_fvars(&mut self.st, e, fvars)
     }
 
-    /// The value of the definition, theorem or opaque constant `c` (loaded when the store
-    /// deferred it).
+    /// Counts `c`, under `diagnostics`.
+    #[inline]
+    pub fn count(&mut self, what: Counted, c: NameId) {
+        if let Some(counts) = &mut self.counts {
+            *counts.entry((what, c)).or_insert(0) += 1;
+        }
+    }
+
+    /// `ConstantInfo.value?` of the constant `c`: a definition's value (loaded when the store deferred
+    /// it). An `opaque` constant's is not to be looked into, and a theorem's proof is no value (spec 027
+    /// FR65).
     pub fn constant_value(&mut self, c: NameId) -> Option<ExprId> {
         let d = self.find_or_load_const(c)?;
-        let v = d.value()?;
-        let n = d.name();
-        self.def_value(n, v).ok()
+        let ConstantInfo::Defn(v) = &*d else {
+            return None;
+        };
+        self.def_value(d.name(), v.value).ok()
     }
 
     /// `e.instantiateRev subst`: loose bound variable `i` becomes `subst[n - 1 - i]` (Meta's
@@ -1146,30 +1323,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// `e.lowerLooseBVars s d`.
     pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
         lower_loose_bvars(&mut self.st, e, s, d)
-    }
-
-    /// One delta step at the head of `e` under the context's rules ([`ReduceCtx::delta`], else
-    /// the kernel's unfolding when [`ReduceCtx::unfold_ok`] allows it): Meta's
-    /// `unfoldDefinition?` for a context that implements Meta's delta.
-    pub fn unfold_definition_ctx(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        Ok(match C::delta(self, e)? {
-            crate::ctx::Delta::Kernel => self.unfold_definition(e),
-            crate::ctx::Delta::To(next) => Some(next),
-            crate::ctx::Delta::Stop => None,
-        })
-    }
-
-    /// [`Checker::unfold_definition_ctx`] with the kernel's unfolding given apart: its head's
-    /// value and `e`'s arguments ([`Checker::unfold_definition_parts`]), for a caller that
-    /// beta-reduces them at once.
-    pub(crate) fn unfold_definition_ctx_parts(&mut self, e: ExprId) -> R<Option<Unfolded>> {
-        Ok(match C::delta(self, e)? {
-            crate::ctx::Delta::Kernel => self
-                .unfold_definition_parts(e)
-                .map(|(f, args)| Unfolded::Parts(f, args)),
-            crate::ctx::Delta::To(next) => Some(Unfolded::Term(next)),
-            crate::ctx::Delta::Stop => None,
-        })
     }
 
     /// Ends the scopes of free variables opened by `open_binder`.
@@ -1219,15 +1372,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// The local declaration of a free variable expression: the checker's own, or with
     /// [`FOREIGN_FVAR`] the context's ([`ReduceCtx::foreign_local_decl`]).
     pub fn local_decl(&mut self, fvar: ExprId) -> Option<LocalDecl> {
-        match self.view(fvar) {
-            ExprView::FVar(FVarId(i)) => {
-                if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 {
-                    return self.ctx.foreign_local_decl(&mut self.st, FVarId(i));
-                }
-                self.lctx.get(i as usize).copied()
+        let d = match self.view(fvar) {
+            ExprView::FVar(FVarId(i)) if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 => {
+                self.ctx.foreign_local_decl(&mut self.st, FVarId(i))
             }
+            ExprView::FVar(FVarId(i)) => self.lctx.get(i as usize).copied(),
             _ => None,
+        }?;
+        if C::MVARS {
+            let read = |x| self.st.expr(x).has_mvar();
+            self.mvar_reads += (read(d.ty) || d.value.is_some_and(read)) as u64;
         }
+        Some(d)
     }
 
     /// Whether `e` is a `let` free variable, using [`ReduceCtx::foreign_is_let`] so plain
@@ -1252,7 +1408,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return false;
         }
         if let Some(t) = self.zeta_track.as_mut() {
-            t.insert(fv.0);
+            t.insert(fv);
         }
         true
     }
@@ -1303,15 +1459,74 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.mk_binding(fvars, e, true, false)
     }
 
-    fn enter(&mut self) -> R<()> {
-        self.depth += 1;
+    /// Whether the thread's stack has room for the recursion to go on ([`Checker::set_stack_room`]).
+    pub(crate) fn check_stack(&mut self) -> R<()> {
         let marker = 0u8;
         let sp = std::hint::black_box(&marker) as *const u8 as usize;
         if self.stack_base.saturating_sub(sp) > self.stack_limit {
-            self.depth -= 1;
-            return decline(slean_kernel::nbe::OUT_OF_STACK);
+            return C::throw_max_rec_depth(self);
         }
         Ok(())
+    }
+
+    /// `withIncRecDepth k`: a frame of Meta's recursion, taken where Lean's `whnf`, `inferType`,
+    /// `isDefEq`, `synthPending` and `simp` take one; at `maxRecDepth`, Lean's error.
+    pub fn with_inc_rec_depth<T>(&mut self, k: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        self.inc_rec_depth()?;
+        let r = k(self);
+        self.rec_depth -= 1;
+        r
+    }
+
+    /// [`Checker::with_inc_rec_depth`]'s frame, which the caller gives back.
+    #[inline(always)]
+    fn inc_rec_depth(&mut self) -> R<()> {
+        self.check_rec_depth()?;
+        self.rec_depth += 1;
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn check_rec_depth(&mut self) -> R<()> {
+        if self.rec_depth >= self.max_rec_depth {
+            return C::throw_max_rec_depth(self);
+        }
+        self.deepest = self.deepest.max(self.rec_depth + 1);
+        Ok(())
+    }
+
+    /// Runs `k`, whose result is kept: with the frames it took from here.
+    fn count_frames<T>(&mut self, k: impl FnOnce(&mut Self) -> T) -> (T, u32) {
+        let outer = std::mem::replace(&mut self.deepest, self.rec_depth);
+        let r = k(self);
+        let frames = self.deepest - self.rec_depth;
+        self.deepest = self.deepest.max(outer);
+        (r, frames)
+    }
+
+    /// Runs `k`, whose result Meta's caches keep. One that took frames rests on `maxRecDepth`, an
+    /// option no key holds, and is noted as having read it ([`UnkeyedReads::OPTION`]): Meta's cache
+    /// alone gives it to a later question, as to Lean's, which takes its frames again where that
+    /// cache was emptied since.
+    pub(crate) fn noting_depth<T>(&mut self, k: impl FnOnce(&mut Self) -> T) -> T {
+        let (r, frames) = self.count_frames(k);
+        if frames != 0 {
+            self.ctx.note_unkeyed(UnkeyedReads::OPTION);
+        }
+        r
+    }
+
+    /// Whether a kept reduction that Lean makes again, as it keeps none like it, may answer: not
+    /// where its frames pass the limit from here (it is made again then: what Lean keeps inside it
+    /// takes none).
+    #[inline(always)]
+    fn fits(&mut self, frames: u32) -> bool {
+        let deepest = self.rec_depth.saturating_add(frames);
+        let fits = deepest <= self.max_rec_depth;
+        if fits {
+            self.deepest = self.deepest.max(deepest);
+        }
+        fits
     }
 
     /// Bounds the checks that follow: at most `steps` steps ([`Checker::tick`]), counted from
@@ -1454,11 +1669,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if cacheable && let Some(&r) = self.caches.infer[infer_only as usize].get(&e.raw()) {
             return Ok(r);
         }
-        self.enter()?;
-        let r = self.infer_uncached(e, node, infer_only);
-        self.depth -= 1;
-        let r = r?;
-        if cacheable && self.may_cache(e) {
+        let reads = self.reads();
+        self.check_stack()?;
+        let r = self.infer_uncached(e, node, infer_only)?;
+        if cacheable && self.reads() == reads {
             if node.has_fvar() || node.has_mvar() {
                 self.caches.dirty_open_mask |= 1 << (infer_only as u8);
             }
@@ -1818,6 +2032,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
             ExprView::FVar(fv) => {
+                C::declared_fvar(self, e)?;
                 if !self.zeta_delta_let(e, fv) {
                     return Ok(e);
                 }
@@ -1833,104 +2048,102 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
-        if self.unfolds.is_none()
+        if self.counts.is_none()
             && cacheable
             && !cheap_rec
             && !cheap_proj
-            && let Some(&(r, names, beats)) = self.caches.whnf_core.get(&e.raw())
+            && let Some(&(r, names, cost)) = self.caches.whnf_core.get(&self.in_context(e))
+            && self.fits(cost.frames())
         {
             // Meta never caches `whnfCore`, but `whnf` caches closed terms (`useWHNFCache`):
             // replaying `beats` on closed `whnf_core` hits causes exponential `2^d` heartbeat
             // blowups on DAG `decide` proofs (`PhysProofOS/BootProof.lean`). Only replay
             // heartbeats for open (`has_fvar`) terms, matching `whnf` below (spec 001 FR5).
+            let names = self.kept_names(names);
             if names != 0 {
                 self.ctx.replay_names(names);
             }
-            if self.st.expr(e).has_fvar() && beats != 0 {
-                self.ctx.replay_heartbeats(beats);
-                C::whnf_enter(self, self.whnf_depth)?;
+            if self.st.expr(e).has_fvar() && cost.heartbeats() != 0 {
+                self.ctx.replay_heartbeats(cost.heartbeats());
+                C::check_whnf(self)?;
             }
             return Ok(r);
         }
         let before = self.ctx.name_counter();
-        let mark = self.beats_mark();
-        self.enter()?;
-        let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
-        self.depth -= 1;
+        let (mark, reads) = (self.beats_mark(), self.mvar_reads);
+        let unkeyed = self.ctx.unkeyed_reads();
+        self.check_stack()?;
+        let (r, frames) = self.count_frames(|c| c.whnf_core_uncached(e, cheap_rec, cheap_proj));
         let (r, cache) = r?;
         if cacheable
             && cache
             && !cheap_rec
             && !cheap_proj
-            && self.may_cache(e)
+            && self.mvar_reads == reads
             && let Some(names) = self.names_since(before)
         {
-            let beats = self.beats_again(mark);
+            let cost = Cost::new(self.beats_again(mark), frames);
+            let names = names | self.ctx.unkeyed_reads().since(unkeyed);
             let n = self.st.expr(e);
-            if n.has_fvar() || n.has_mvar() {
+            if n.has_fvar() || n.has_mvar() || names & UnkeyedReads::OPTION != 0 {
                 self.caches.dirty_open_mask |= 1 << 2;
             }
-            self.caches.whnf_core.insert(e.raw(), (r, names, beats));
+            let key = self.in_context(e);
+            self.caches.whnf_core.insert(key, (r, names, cost));
         }
         Ok(r)
     }
 
-    /// The heartbeat counts at the start of a computation: the thread's, its replays', and
+    /// How often a computation read what no key of the engine's caches holds: metavariables and
+    /// options. (What unfolds is one thing for a question, and those of a custom predicate keep
+    /// nothing for the next.)
+    fn reads(&self) -> (u64, u64) {
+        (self.mvar_reads, self.ctx.unkeyed_reads().options)
+    }
+
+    /// The names a kept result took, its unkeyed reads counted.
+    #[inline]
+    fn kept_names(&self, names: u32) -> u32 {
+        self.ctx.note_unkeyed(names & UnkeyedReads::ANY);
+        names & !UnkeyedReads::ANY
+    }
+
+    /// The heartbeat counts at the start of a computation: the thread's, and
     /// [`Checker::cached_beats`].
-    fn beats_mark(&self) -> (u64, u64, u64) {
-        (
-            self.ctx.heartbeats(),
-            self.ctx.replayed_heartbeats(),
-            self.cached_beats,
-        )
+    fn beats_mark(&self) -> (u64, u64) {
+        (self.ctx.heartbeats(), self.cached_beats)
     }
 
-    /// The heartbeats counted since `mark` that a run of the computation counts: all but the
-    /// memos' replays (spec 001 FR5).
-    fn run_beats(&self, mark: (u64, u64, u64)) -> u64 {
-        let replayed = self.ctx.replayed_heartbeats().wrapping_sub(mark.1);
-        self.ctx
-            .heartbeats()
-            .saturating_sub(mark.0)
-            .saturating_sub(replayed)
+    /// The heartbeats counted since `mark` that a recomputation spends again: all but those of
+    /// the computations Meta caches since `mark` ([`Checker::cached_beats`]), spec 001 FR5.
+    fn beats_again(&self, mark: (u64, u64)) -> u64 {
+        let spent = self.ctx.heartbeats().saturating_sub(mark.0);
+        spent.saturating_sub(self.cached_beats.saturating_sub(mark.1))
     }
 
-    /// The heartbeats counted since `mark` that a recomputation spends again: a run's count
-    /// ([`Checker::run_beats`]) but those of the computations Meta caches since `mark`
-    /// ([`Checker::cached_beats`]).
-    fn beats_again(&self, mark: (u64, u64, u64)) -> u64 {
-        self.run_beats(mark)
-            .saturating_sub(self.cached_beats.saturating_sub(mark.2))
+    /// The key of `e`'s reductions: its own where nothing in it is a local context's to say.
+    #[inline(always)]
+    fn in_context(&self, e: ExprId) -> InContext {
+        let open = || {
+            let n = self.st.expr(e);
+            n.has_fvar() || n.has_expr_mvar()
+        };
+        let context = match self.context {
+            0 => 0,
+            c if open() => c,
+            _ => 0,
+        };
+        InContext(u64::from(context) << 32 | u64::from(e.raw()))
     }
 
     /// Whether a fact about `e` may be cached by `e` alone: always without metavariables;
     /// with them ([`ReduceCtx::MVARS`]), not for a term with an expression metavariable,
-    /// which an assignment can change.
+    /// which an assignment can change. Nor, while [`Checker::zeta_track`] is on, for a term with a
+    /// free variable: Meta reduces it again each time, noting the `let` variables it unfolds.
     #[inline(always)]
     fn cacheable(&self, e: ExprId) -> bool {
-        !C::MVARS || !self.st.expr(e).has_expr_mvar()
-    }
-
-    /// Whether a result computed for `e` may be cached now (spec 027 FR22). Always for a term with
-    /// no free variable and no metavariable, whose reduction reads neither the local context nor
-    /// an assignment (Meta's `useWHNFCache` caches exactly those); otherwise, while the context's
-    /// caches are reliable ([`ReduceCtx::caches_reliable`]: no `let` variable whose value has
-    /// metavariables was unfolded). Gating the closed terms too made every reduction after such
-    /// an unfolding uncached: an `Array.foldl` of 41 `push`es, its accumulators recomputed at
-    /// every demand, took more than 200,000 heartbeats where Lean's cached `whnf` took 469 levels
-    /// of recursion (`lean-svm`'s `ProgramDataExec.lean:401`).
-    #[inline]
-    fn may_cache(&self, e: ExprId) -> bool {
         let n = self.st.expr(e);
-        !(n.has_fvar() || n.has_mvar()) || self.ctx.caches_reliable()
-    }
-
-    /// [`Checker::may_cache`] of a pair of terms.
-    #[inline]
-    fn may_cache_pair(&self, t: ExprId, s: ExprId) -> bool {
-        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
-        !(nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar())
-            || self.ctx.caches_reliable()
+        (!C::MVARS || !n.has_expr_mvar()) && (self.zeta_track.is_none() || !n.has_fvar())
     }
 
     /// The names the computation since `before` (its [`ReduceCtx::name_counter`]) took that a
@@ -1949,7 +2162,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !counting {
             return None;
         }
-        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0))).ok()
+        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0)))
+            .ok()
+            .filter(|&n| n & UnkeyedReads::ANY == 0)
     }
 
     /// Whether a fact about the pair `t`, `s` may be cached: always without metavariables;
@@ -2018,10 +2233,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     } else if !C::KERNEL_RECURSORS {
                         Ok((e, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
-                        if let Some(u) = self.unfolds.as_mut()
-                            && let Shape::Const(n, _) = self.st.expr(f0).shape()
-                        {
-                            *u.entry(n).or_insert(0) += 1;
+                        if let Shape::Const(n, _) = self.st.expr(f0).shape() {
+                            self.count(Counted::Unfold, n);
                         }
                         Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
                     } else {
@@ -2047,8 +2260,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// Weak head normal form (`whnf`).
+    /// Weak head normal form (`whnf`): `whnfImp`, a frame of Meta's recursion
+    /// ([`Checker::with_inc_rec_depth`]) from here, though its easy cases need none of their own.
     pub fn whnf(&mut self, e: ExprId) -> R<ExprId> {
+        self.check_rec_depth()?;
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
@@ -2067,103 +2282,141 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::MData(_, x) => return self.whnf(x),
             ExprView::FVar(fv) => {
+                C::declared_fvar(self, e)?;
                 if !self.zeta_delta_let(e, fv) {
                     return Ok(e);
                 }
             }
             _ => {}
         }
-        let diag = self.unfolds.is_some();
+        let diag = self.counts.is_some();
         let cacheable = self.cacheable(e) && (!diag || !self.st.expr(e).has_fvar());
-        if cacheable && let Some(&(r, names, beats)) = self.caches.whnf.get(&e.raw()) {
+        if cacheable
+            && (!diag || self.repeats_run)
+            && let Some(&(r, names, cost)) = self.caches.whnf.get(&self.in_context(e))
+            && (!(self.st.expr(e).has_fvar() || self.ctx.custom_can_unfold())
+                || self.fits(cost.frames()))
+        {
             // Meta caches `whnf` only for terms without free variables: replay names and
             // heartbeats for fvar terms (`useWHNFCache`, spec 001 FR5). A context that does not
             // follow Meta's caches replays the names of every hit, its cache's hits and misses
             // being its own ([`ReduceCtx::replays_every_hit`]).
+            let names = self.kept_names(names);
             if names != 0 && (self.st.expr(e).has_fvar() || self.ctx.replays_every_hit()) {
                 self.ctx.replay_names(names);
             }
             if self.st.expr(e).has_fvar() {
-                if beats != 0 {
-                    self.ctx.replay_heartbeats(beats);
-                    C::whnf_enter(self, self.whnf_depth)?;
+                if cost.heartbeats() != 0 {
+                    self.ctx.replay_heartbeats(cost.heartbeats());
+                    C::check_whnf(self)?;
                 }
             }
             return Ok(r);
         }
-        // spec 027 FR32: a term with metavariables, which Meta reduces again each time, reduces
-        // the same while the metavariables read the same: its result is kept for that state, a
-        // hit taking again the names, steps and heartbeats the computation took
+        // spec 027 FR43: Meta's own `whnf` cache answers a closed term it has (`whnfImp`'s `cached?`),
+        // whatever was assigned, declared or set since, and gets each that is worked out (`cache`
+        // below). It is asked before anything is worked out: on a new overlay, where the engine's
+        // caches are gone, the parts of a long evaluation worked out again are as deep as those
+        // Meta's cache holds and other objects, each compared with its equal node by node. Under
+        // `diagnostics` it alone answers: reduced again a term's unfoldings would count again, and
+        // the engine's caches also keep what Meta works out in caches apart (`realizeValue`'s) or
+        // has dropped since.
+        let closed = cacheable && !self.st.expr(e).has_fvar();
+        if closed && let Some(r) = C::lean_whnf_cached(self, e) {
+            self.ctx.note_unkeyed(UnkeyedReads::OPTION);
+            return Ok(r);
+        }
+        // spec 027 FR32: a term with metavariables, its own or its variables', which Meta reduces
+        // again each time, reduces the same while the metavariables read the same: its result is
+        // kept for that state, a hit taking again the names, steps and heartbeats it took
         // (`getStuckMVar?`'s and the projections' `whnf` of the same instance terms, pass after
         // pass of `isDefEqArgs`, were a fifth of FLT's `NumberField.AdeleRing`).
-        let generation = if cacheable || diag {
+        let generation = if closed || diag || self.zeta_track.is_some() {
             None
         } else {
             self.ctx.reduction_generation()
         };
         if let Some(g) = generation
-            && let Some(&k) = self.caches.whnf_mvars.get(&e.raw())
+            && let Some(&k) = self.caches.whnf_mvars.get(&self.in_context(e))
             && k.generation == g
+            && self.fits(k.cost.frames())
         {
+            self.mvar_reads += 1;
             self.ticks += k.ticks;
             if self.max_ticks > 0 && self.ticks > self.max_ticks {
                 return decline(slean_kernel::nbe::OUT_OF_STEPS);
             }
-            if k.names != 0 {
-                self.ctx.replay_names(k.names);
+            let names = self.kept_names(k.names);
+            if names != 0 {
+                self.ctx.replay_names(names);
             }
-            if k.heartbeats != 0 {
-                self.ctx.replay_heartbeats(k.heartbeats);
+            if k.cost.heartbeats() != 0 {
+                self.ctx.replay_heartbeats(k.cost.heartbeats());
             }
             return Ok(k.result);
         }
         let before = self.ctx.name_counter();
-        let (ticks0, mark) = (self.ticks, self.beats_mark());
-        self.enter()?;
-        let saved_whnf_depth = self.whnf_depth;
-        self.whnf_depth += 1;
-        let r = C::whnf_enter(self, self.whnf_depth).and_then(|()| self.whnf_loop(e));
-        self.whnf_depth = saved_whnf_depth;
-        self.depth -= 1;
+        let (ticks0, mark, reads) = (self.ticks, self.beats_mark(), self.mvar_reads);
+        let unkeyed = self.ctx.unkeyed_reads();
+        self.check_stack()?;
+        let (r, frames) = self.count_frames(|c| {
+            let depth = c.rec_depth;
+            c.rec_depth += 1;
+            let r = C::check_whnf(c).and_then(|()| c.whnf_loop(e));
+            c.rec_depth = depth;
+            r
+        });
+        if closed && frames != 0 {
+            // As in [`Self::noting_depth`].
+            self.ctx.note_unkeyed(UnkeyedReads::OPTION);
+        }
+        let unkeyed = self.ctx.unkeyed_reads().since(unkeyed);
+        let read_option = unkeyed & UnkeyedReads::OPTION != 0;
         let r = r?;
+        if closed {
+            // `cache useCache e r`.
+            C::lean_whnf_insert(self, e, r);
+        }
         let names = self.names_since(before);
         // What a recomputation spends again (a term Meta does not cache: its hits replay it):
-        // all but the replays inside it and the computations inside it whose results Meta's
-        // cache keeps. Recording those too, each replay counted them again, doubling the count
-        // at each level of a recursion through `reduceMatcher?` (whose alternatives are free
-        // variables): a `decide` Lean checks in 0.2 s ran out of 200000 heartbeats.
+        // all but the computations inside it whose results Meta's cache keeps. Recording those
+        // too, each replay counted them again, doubling the count at each level of a recursion
+        // through `reduceMatcher?` (whose alternatives are free variables): a `decide` Lean
+        // checks in 0.2 s ran out of 200000 heartbeats. The hits inside it of terms Meta does not
+        // cache count, as Lean computes them again: a search Lean stops at its limit stops here
+        // too (tests/elab/isDefEqProjIssue.lean).
         let again = self.beats_again(mark);
         if cacheable && !self.st.expr(e).has_fvar() {
             // A term Meta caches: a computation around it finds its result there.
-            self.cached_beats = mark.2 + self.run_beats(mark);
+            self.cached_beats = mark.1 + self.ctx.heartbeats().saturating_sub(mark.0);
         }
-        if cacheable
-            && self.may_cache(e)
-            && let Some(names) = names
-        {
-            let beats = again;
+        let by_term = closed || cacheable && self.mvar_reads == reads;
+        if by_term && let Some(names) = names {
+            let cost = Cost::new(again, frames);
             let n = self.st.expr(e);
-            if n.has_fvar() || n.has_mvar() {
+            if n.has_fvar() || n.has_mvar() || read_option {
                 self.caches.dirty_open_mask |= 1 << 3;
             }
-            self.caches.whnf.insert(e.raw(), (r, names, beats));
+            let key = self.in_context(e);
+            self.caches.whnf.insert(key, (r, names | unkeyed, cost));
         }
         if let Some(g) = generation
-            && self.may_cache(e)
+            && !by_term
             && let Some(names) = names
             && self.ctx.reduction_generation() == Some(g)
         {
             if self.caches.whnf_mvars.len() >= WHNF_MVARS_ROOM {
                 self.caches.whnf_mvars.clear();
             }
+            let key = self.in_context(e);
             self.caches.whnf_mvars.insert(
-                e.raw(),
+                key,
                 KeptWhnf {
                     result: r,
                     generation: g,
-                    names,
+                    names: names | unkeyed,
                     ticks: self.ticks - ticks0,
-                    heartbeats: again,
+                    cost: Cost::new(again, frames),
                 },
             );
         }
@@ -2194,27 +2447,43 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             match C::delta(self, t1)? {
                 crate::ctx::Delta::Kernel => {
                     if let Some(next) = self.unfold_definition(t1) {
-                        if self.unfolds.is_some() {
+                        if self.asks_cache_again(next) {
                             return self.whnf(next);
                         }
-                        self.whnf_depth += 1;
-                        C::whnf_step(self, self.whnf_depth)?;
+                        self.whnf_again()?;
                         t = next;
                     } else {
                         return Ok(t1);
                     }
                 }
                 crate::ctx::Delta::To(next) => {
-                    if self.unfolds.is_some() {
+                    if self.asks_cache_again(next) {
                         return self.whnf(next);
                     }
-                    self.whnf_depth += 1;
-                    C::whnf_step(self, self.whnf_depth)?;
+                    self.whnf_again()?;
                     t = next;
                 }
                 crate::ctx::Delta::Stop => return Ok(t1),
             }
         }
+    }
+
+    /// Whether `whnfImp`, which calls itself on the unfolding `next`, looks for it in its cache there
+    /// and keeps its result (`useWHNFCache`: a term without variables, no predicate of the caller's
+    /// for what unfolds), so that a reduction that meets a term reduced before goes no deeper:
+    /// [`Checker::whnf`] does both. It also counts the unfoldings `diagnostics` shows.
+    fn asks_cache_again(&self, next: ExprId) -> bool {
+        self.counts.is_some()
+            || !self.st.expr(next).has_fvar()
+                && self.cacheable(next)
+                && !self.ctx.custom_can_unfold()
+    }
+
+    /// `whnfImp`'s call of itself on a definition's unfolding, which [`Checker::whnf_loop`] goes on
+    /// with: its frame ([`Checker::with_inc_rec_depth`], [`Checker::whnf`] gives it back) and check.
+    fn whnf_again(&mut self) -> R<()> {
+        self.inc_rec_depth()?;
+        C::check_whnf(self)
     }
 
     fn reduce_recursor(
@@ -2557,7 +2826,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.reduce_proj_core(c, sname, idx)
     }
 
-    fn reduce_proj_core(&mut self, mut c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
+    fn reduce_proj_core(&mut self, c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
+        self.field_of(c, Some(sname), idx)
+    }
+
+    /// Meta's `projectCore? c idx`: the field of the constructor application `c`, or of the one a
+    /// string literal is (`toCtorIfLit`).
+    pub fn project_core(&mut self, c: ExprId, idx: u32) -> R<Option<ExprId>> {
+        self.field_of(c, None, idx)
+    }
+
+    fn field_of(&mut self, mut c: ExprId, of: Option<NameId>, idx: u32) -> R<Option<ExprId>> {
         if self.kind(c) == ExprKind::StrLit {
             if !self.builtins().string_expand {
                 return decline(STRING_EXPANSION);
@@ -2576,7 +2855,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let ConstantInfo::Ctor(mk_val) = &*info else {
             return Ok(None);
         };
-        if mk_val.induct != sname {
+        if of.is_some_and(|sname| mk_val.induct != sname) {
             return Ok(None);
         }
         let i = mk_val.num_params as usize + idx as usize;
@@ -2607,9 +2886,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         };
         self.ensure_head(e).ok()?;
         let d = self.is_delta(e)?;
-        if let Some(u) = self.unfolds.as_mut() {
-            *u.entry(d.name()).or_insert(0) += 1;
-        }
+        self.count(Counted::Unfold, d.name());
         // A body the context unfolds the constant to instead (spec 027 FR22).
         if let Some(b) = C::unfold(self, e) {
             return Some(b);
@@ -2647,36 +2924,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its
-    /// value at the head's universe levels, applied to `e`'s arguments (not beta-reduced).
-    /// Meta's `deltaBetaDefinition` of auxiliary recursors and matchers, which unfold at every
-    /// transparency (spec 027 FR22). `None`: no definition with a value at the head.
-    pub fn unfold_head_definition(&mut self, e: ExprId) -> Option<ExprId> {
-        let mut args = Vec::new();
-        let f = self.unfold_head_value(e, &mut args)?;
-        Some(self.st.mk_apps(f, &args))
-    }
-
-    /// [`Checker::unfold_head_definition`]'s value at the head's universe levels, `e`'s
-    /// arguments in `args`, without applying it to them (a caller that beta-reduces the
-    /// application builds no spine to take apart again).
-    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> Option<ExprId> {
+    /// value at the head's universe levels, `e`'s arguments in `args`: the parts of Meta's
+    /// `deltaBetaDefinition`, which counts no unfolding either (`recordUnfold` is its callers').
+    /// `None`: no definition with a value at the head.
+    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> R<Option<ExprId>> {
         let f0 = self.st.app_spine(e, args);
         let ExprView::Const(c, us) = self.view(f0) else {
-            return None;
+            return Ok(None);
         };
-        self.ensure_head(f0).ok()?;
-        let d = self.find_const(c)?;
-        if !matches!(&*d, ConstantInfo::Defn(_)) {
-            return None;
-        }
+        self.ensure_head(f0)?;
+        let Some(d) = self.find_const(c) else {
+            return Ok(None);
+        };
+        let ConstantInfo::Defn(v) = &*d else {
+            return Ok(None);
+        };
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         if ls.len() != d.cval().level_params.len() {
-            return None;
+            return Ok(None);
         }
-        let value = self.def_value(d.name(), d.value()?).ok()?;
-        if let Some(u) = self.unfolds.as_mut() {
-            *u.entry(d.name()).or_insert(0) += 1;
-        }
+        let value = self.def_value(d.name(), v.value)?;
         let f = if ls.is_empty() {
             value
         } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
@@ -2687,7 +2954,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.unfold_cache.insert(f0.raw(), r);
             r
         };
-        Some(f)
+        Ok(Some(f))
     }
 
     /// The constant `n`, loaded when the environment has it and the checker has not decoded it
@@ -2695,12 +2962,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub fn find_or_load_const(&mut self, n: NameId) -> Option<CRef<'a>> {
         self.ensure(n).ok()?;
         self.find_const(n)
-    }
-
-    /// Whether the context's loader looked `n` up and its environment does not have it (not a
-    /// failed load).
-    pub fn loaded_absent(&self, n: NameId) -> bool {
-        self.loaded_consts.get(&n).is_some_and(|c| c.is_none())
     }
 
     /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
@@ -2725,7 +2986,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// [`Checker::unfold_definition`] apart: the head's value and `e`'s arguments, the arguments
     /// collected only once the head unfolds (most heads asked about do not).
-    fn unfold_definition_parts(&mut self, e: ExprId) -> Option<(ExprId, crate::SpineArgs)> {
+    pub(crate) fn unfold_definition_parts(
+        &mut self,
+        e: ExprId,
+    ) -> Option<(ExprId, crate::SpineArgs)> {
         let f0 = self.st.app_head(e);
         let f = self.unfold_definition_core(f0)?;
         let args = if f0 == e {
@@ -2843,15 +3107,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 r
             }
             2 => {
-                let r = v1 * v2;
+                let r = slean_term::nat_mul(&v1, &v2);
                 self.check_nat_size(nat_bytes(&r))?;
                 r
             }
             3 => {
                 let k = self.count_arg(&v2, "Nat.pow")?;
-                v1.pow(k)
+                slean_term::nat_pow(&v1, k)
             }
-            4 => num_integer::Integer::gcd(&v1, &v2),
+            4 => slean_term::nat_gcd(&v1, &v2),
             5 => {
                 if v2.is_zero() {
                     v1
@@ -3143,7 +3407,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 v => format!("{:?}", std::mem::discriminant(&v)),
             };
             let hint = |c: &Self, e: ExprId| c.is_delta(e).map(|d| format!("{:?}", hints_of(&d)));
-            eprintln!(
+            slean_base::eprintln!(
                 "delta {} {} =?= {} {} [{:?} {:?}]",
                 h(self, *t_n),
                 self.st.app_num_args(*t_n),
@@ -3197,10 +3461,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         else {
                             unreachable!()
                         };
+                        let reads = self.reads();
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) && self.may_cache_pair(*t_n, *s_n) {
+                        if self.cacheable_pair(*t_n, *s_n) && self.reads() == reads {
                             let nt = self.st.expr(*t_n);
                             let ns = self.st.expr(*s_n);
                             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
@@ -3343,11 +3608,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Definitional equality (`is_def_eq`).
     pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        self.enter()?;
-        let r = self.is_def_eq_core(t, s);
-        self.depth -= 1;
-        let r = r?;
-        if r && self.cacheable_pair(t, s) && self.may_cache_pair(t, s) {
+        let reads = self.reads();
+        self.check_stack()?;
+        let r = self.is_def_eq_core(t, s)?;
+        if r && self.cacheable_pair(t, s) && self.reads() == reads {
             let nt = self.st.expr(t);
             let ns = self.st.expr(s);
             if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {

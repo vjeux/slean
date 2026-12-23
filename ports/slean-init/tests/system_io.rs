@@ -75,11 +75,12 @@ fn files_read_and_write_as_lean_reads_and_writes_them() {
             bad.display()
         )
     );
+    // (Lean v4.33.1 prints libuv's number, -2, as a `UInt32`)
     let e = io::read_file(&path(&d.join("missing"))).unwrap_err();
     assert_eq!(
         io_error::to_string(e).as_str(),
         format!(
-            "no such file or directory (error code: 2)\n  file: {}",
+            "no such file or directory (error code: 4294967294)\n  file: {}",
             d.join("missing").display()
         )
     );

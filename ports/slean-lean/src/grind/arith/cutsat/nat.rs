@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Nat` terms as `Int` terms (`natToInt`,
 //! with proofs of `↑e = e'`), and the nonnegativity facts of `↑a` and of terms built from
 //! nonnegative parts.
@@ -87,8 +87,8 @@ fn nat_to_int_map(
     NatToIntMap::cast_ref(s.nat_to_int_map())
 }
 
-/// `mkNatVar e`: `(↑e, rfl)`, recorded, `e` marked as a solver term.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkNatVar", boxed)]
+/// `mkNatVar e`: `(↑e, rfl)`, recorded, with `↑e` internalized before `e` is marked as a solver
+/// term.
 pub fn mk_nat_var(g: &mut GoalM<'_>, e: Expr) -> Res<Prod<Expr, Expr>> {
     let key = ExprPtr::mk(e.clone());
     if let Some(p) = nat_to_int_map(&get(g)?).find(&key) {
@@ -210,7 +210,6 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
 }
 
 /// `natToInt a`: `(a', h)` with `a' : Int` maximally shared and `h : ↑a = a'`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.natToInt", boxed)]
 pub fn nat_to_int(g: &mut GoalM<'_>, a: Expr) -> Res<Prod<Expr, Expr>> {
     let (b, h) = nat_to_int_aux(g, &a)?;
     let b = crate::sym::sym_m::share_common(sym(g), b)?;
@@ -224,7 +223,6 @@ fn neg_var_poly(x: Nat) -> Poly {
 
 /// `assertNatCast e x`: when `e` is `↑a` (`instNatCastInt`, `a` not a numeral or a defined
 /// `Nat` variable), asserts `-x ≤ 0`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.assertNatCast", boxed)]
 pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
     let (head, args) = spine(&e);
     let Some([_, inst, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
@@ -249,7 +247,6 @@ pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
 }
 
 /// `isNatTerm e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isNatTerm", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn is_nat_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     Ok(nat_to_int_map(&get(g)?).contains(&ExprPtr::mk(e.clone())))
 }
@@ -344,7 +341,6 @@ fn nonneg_thm(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Res<Expr> {
 }
 
 /// `mkNonnegThm? e`: a proof of `e ≥ 0` (as `Int.Nonneg e`) when `isNonneg e`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.mkNonnegThm?", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn mk_nonneg_thm_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
     if !is_nonneg(meta(g), &e)? {
         return Ok(LOption::none());
@@ -354,7 +350,6 @@ pub fn mk_nonneg_thm_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
 
 /// `assertNonneg e x`: asserts `-x ≤ 0` when `e` is provably nonnegative (and not `↑_` or a
 /// numeral).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.assertNonneg", boxed)]
 pub fn assert_nonneg(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
     if is_app_of(&e, NAT_CAST.get()) || is_app_of(&e, OF_NAT.get()) {
         return Ok(());

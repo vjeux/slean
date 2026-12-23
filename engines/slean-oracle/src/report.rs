@@ -245,9 +245,12 @@ impl Report {
             .collect()
     }
 
-    /// `--strict`'s verdict (spec 040 FR20): every item passes, else how many did not and the
-    /// first few of them.
+    /// `--strict`'s verdict (spec 040 FR20): there are items, and every one passes; else how many did
+    /// not and the first few of them.
     pub fn strict_verdict(&self) -> Result<(), String> {
+        if self.results.is_empty() {
+            return Err(format!("{}: no item was checked", self.corpus));
+        }
         let bad = self.not_passing();
         if bad.is_empty() {
             return Ok(());
@@ -267,6 +270,70 @@ impl Report {
     }
 }
 
+/// How many instructions more than before make an item slower ([`slower`]): about two seconds.
+const SLOWER_BY: u64 = 6_000_000_000;
+
+/// spec 040 FR101: whether `n` instructions are too many where there were `was`.
+pub fn is_slower(was: u64, n: u64) -> bool {
+    n >= was + SLOWER_BY && n >= was + was / 4
+}
+
+/// The fewest user-space instructions slean's side of each item retired in a cycle so far, by mode and id.
+pub type Lowest = BTreeMap<String, u64>;
+
+/// spec 040 FR101: the items of `now` whose slean side retired too many user-space instructions
+/// ([`too_many`]).
+pub fn slower(lowest: &mut Lowest, now: &Report) -> Vec<String> {
+    let count = |u: Option<crate::process::Usage>| u.and_then(|u| u.instructions);
+    let items = now.results.iter().map(|r| {
+        let key = format!("{} {}", r.mode.name(), r.id);
+        (
+            key,
+            r.id.clone(),
+            count(r.slean_usage),
+            count(r.reference_usage),
+        )
+    });
+    too_many(lowest, items)
+}
+
+/// spec 040 FR101: of `items`, each with its key, its name, and what slean and the reference took, those
+/// that took a quarter more user-space instructions than `lowest` has, and [`SLOWER_BY`] more, the worst first:
+/// what each took, and what the reference takes. `lowest` has these counts then: each lower one, a new
+/// item's, and that of an item named here, which is named once. An item left out or not counted keeps
+/// its count.
+pub fn too_many(
+    lowest: &mut Lowest,
+    items: impl IntoIterator<Item = (String, String, Option<u64>, Option<u64>)>,
+) -> Vec<String> {
+    let mut worse: Vec<(f64, String)> = Vec::new();
+    for (key, name, slean, reference) in items {
+        let Some(n) = slean else {
+            continue;
+        };
+        let kept = lowest.entry(key).or_insert(n);
+        let was = *kept;
+        if is_slower(was, n) {
+            let g = |n: u64| n as f64 / 1e9;
+            let reference =
+                reference.map_or(String::new(), |r| format!(", the reference {:.1}", g(r)));
+            worse.push((
+                n as f64 / was as f64,
+                format!(
+                    "{name}: {:.1} to {:.1} G instructions{reference}",
+                    g(was),
+                    g(n)
+                ),
+            ));
+            *kept = n;
+        } else {
+            *kept = was.min(n);
+        }
+    }
+    worse.sort_by(|a, b| b.0.total_cmp(&a.0));
+    worse.into_iter().map(|(_, line)| line).collect()
+}
+
 fn indent(s: &str) -> String {
     s.trim_end().replace('\n', "\n    ")
 }
@@ -283,6 +350,74 @@ mod tests {
             "reference_ok": true,
         }))
         .unwrap()
+    }
+
+    /// spec 040 FR101: an item is slower when it took a quarter more instructions and two seconds' worth.
+    #[test]
+    fn an_item_is_slower_by_a_quarter_and_two_seconds() {
+        let report = |took: &[(&str, Option<u64>)]| Report {
+            corpus: "lean-tests".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            shard: None,
+            notes: vec![],
+            results: took
+                .iter()
+                .map(|(id, n)| {
+                    let mut r = item(id, Status::Pass);
+                    let usage = |instructions| crate::process::Usage {
+                        instructions,
+                        ..crate::process::Usage::wall(std::time::Duration::from_secs(1))
+                    };
+                    r.slean_usage = Some(usage(n.map(|g| g * 1_000_000_000)));
+                    r.reference_usage = Some(usage(Some(34_000_000_000)));
+                    r
+                })
+                .collect(),
+        };
+        let first = report(&[
+            ("cbv", Some(23)),
+            ("small", Some(4)),
+            ("large", Some(100)),
+            ("other", Some(20)),
+            ("uncounted", None),
+        ]);
+        let mut lowest = super::Lowest::new();
+        assert!(super::slower(&mut lowest, &first).is_empty());
+        let now = report(&[
+            ("small", Some(9)),
+            ("large", Some(124)),
+            ("other", Some(26)),
+            ("cbv", Some(56)),
+            ("uncounted", Some(99)),
+            ("new", Some(99)),
+        ]);
+        let cbv = "cbv: 23.0 to 56.0 G instructions, the reference 34.0";
+        let other = "other: 20.0 to 26.0 G instructions, the reference 34.0";
+        assert_eq!(super::slower(&mut lowest, &now), [cbv, other]);
+        assert!(super::slower(&mut lowest, &now).is_empty(), "named once");
+        // A cycle that leaves an item out, or does not count it, forgets nothing: a fifth more each time
+        // is told against the lowest.
+        assert!(super::slower(&mut lowest, &report(&[("other", None)])).is_empty());
+        let later = report(&[("large", Some(148)), ("cbv", Some(50))]);
+        let large = "large: 100.0 to 148.0 G instructions, the reference 34.0";
+        assert_eq!(super::slower(&mut lowest, &later), [large]);
+        let kept: Vec<_> = lowest
+            .iter()
+            .map(|(k, n)| (&**k, n / 1_000_000_000))
+            .collect();
+        let want = [
+            ("elab cbv", 50),
+            ("elab large", 148),
+            ("elab new", 99),
+            ("elab other", 26),
+            ("elab small", 4),
+            ("elab uncounted", 99),
+        ];
+        assert_eq!(kept, want);
     }
 
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
@@ -314,6 +449,10 @@ mod tests {
                 "{e}"
             );
         }
+        let none = std::mem::take(&mut r.results);
+        let e = r.strict_verdict().unwrap_err();
+        assert_eq!(e, "mathlib-modules: no item was checked");
+        r.results = none;
         r.results[1] = item("B", Status::NotRun);
         assert!(
             r.strict_verdict().is_ok(),

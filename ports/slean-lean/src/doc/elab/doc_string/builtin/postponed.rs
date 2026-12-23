@@ -21,7 +21,6 @@ type R<T> = Result<T, Exception>;
 
 /// `DeferredCheck.addBuiltinHandler key impl`: the handler registered for checks whose data has
 /// the type named `key`.
-#[lean_obj::lean_export("Lean.Doc.DeferredCheck.addBuiltinHandler", io, boxed)]
 pub fn add_builtin_handler(
     key: Name,
     r#impl: Obj,
@@ -62,12 +61,6 @@ pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
         .map_err(Exception::from_obj)
 }
 
-/// `withScope`'s entry.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.withScope", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-pub fn with_scope_entry(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
-    with_scope(core, c, act)
-}
-
 /// `deferredCheckExt`.
 fn deferred_check_ext() -> &'static lean_types::lean::environment::PersistentEnvExtension<
     DeferredCheck,
@@ -85,9 +78,6 @@ fn in_package_of(in_package: &Obj, m: &Name) -> bool {
 
 /// `collect env inPackage`: the deferred checks of the imported modules and of the main module
 /// that satisfy `inPackage`, each with its module.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.collect"
-)]
 pub fn collect(env: LeanEnvironment, in_package: Obj) -> LArray<Prod<Name, DeferredCheck>> {
     use lean_types::init::prelude::Inhabited;
     let ext = deferred_check_ext();
@@ -246,37 +236,7 @@ pub fn run(
 /// `getHandlerUnsafe declName`: `evalConstCheck DeferredCheckHandler ``DeferredCheckHandler
 /// declName` in `CoreM` (an abort for a declaration with a compile error, else
 /// `Environment.evalConstCheck`'s value or its error thrown).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.getHandlerUnsafe",
-    boxed
-)]
 pub fn get_handler_unsafe(core: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -> R<Obj> {
-    use lean_types::init::prelude::{Except, ExceptView, NameApi as _};
-    use lean_types::lean::core_m::StateApi as _;
-    let type_name = ["Lean", "Doc", "DeferredCheckHandler"]
-        .iter()
-        .fold(Name::anonymous(), |p, s| {
-            Name::str(p, lean_obj::LString::new(s))
-        });
-    let env = core.with_state(|s| s.env().clone());
-    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
-        env.clone(),
-        decl_name.clone(),
-    ) {
-        return Err(crate::elab::exception::abort_command_exception());
-    }
-    let opts = crate::core::rt::compat::core_ctx_checked_options(core.ctx());
-    let r = Except::<lean_obj::LString, Obj>::from_obj(crate::env::environment::eval_const_check(
-        env, &opts, type_name, decl_name,
-    ));
-    let err = match r.view() {
-        ExceptView::Ok { a0 } => return Ok(a0.clone()),
-        ExceptView::Error { a0 } => a0.clone(),
-        _ => unreachable!(),
-    };
-    crate::doc::elab::doc_string::builtin::keywords::core_throw_error(
-        core,
-        crate::data::vocab::message_format::string_to_message_data_port(err),
-    )?;
-    unreachable!("throwError returned")
+    let type_name = crate::elab::options::name_of(&["Lean", "Doc", "DeferredCheckHandler"]);
+    crate::core::rt::monad_env::eval_const_check(core, type_name, &decl_name)
 }

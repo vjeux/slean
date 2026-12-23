@@ -62,8 +62,8 @@ impl Graph {
             .write_part(
                 self,
                 root,
-                "4.36.0",
-                &"0".repeat(40),
+                slean_base::lean_release::VERSION,
+                slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
                 2,
             )

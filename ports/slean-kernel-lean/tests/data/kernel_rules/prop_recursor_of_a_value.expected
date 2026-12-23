@@ -1,0 +1,18 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a value: equal, equal
+a constructor: equal, equal
+a function's value: equal, equal
+a value of two fields: equal, equal
+a value of any sort: equal, equal
+another number: different, different
+a value, in an inductive type: accept
+a constructor, in an inductive type: accept
+# Lean 4.37.0
+a value: different, different
+a constructor: equal, equal
+a function's value: different, different
+a value of two fields: different, different
+a value of any sort: different, different
+another number: different, different
+a value, in an inductive type: refuse (arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared)
+a constructor, in an inductive type: accept

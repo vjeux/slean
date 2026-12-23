@@ -13,9 +13,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, DefinitionSafety, RecursorVal,
-};
+use lean_types::lean::declaration::{ConstantInfoView, DefinitionSafety, RecursorVal};
 use lean_types::lean::elab::command::scope::ScopeApi as _;
 use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
 use lean_types::lean::environment::LeanEnvironment;
@@ -41,7 +39,7 @@ fn line() -> MessageData {
     crate::data::vocab::message::message_of_format(Format::line())
 }
 
-fn cat(parts: Vec<MessageData>) -> MessageData {
+pub(crate) fn cat(parts: Vec<MessageData>) -> MessageData {
     let mut it = parts.into_iter();
     let first = it.next().unwrap_or_else(|| s(""));
     it.fold(first, MessageData::compose)
@@ -67,25 +65,6 @@ fn log_info(m: &mut CommandM<'_>, msg: MessageData) -> R<()> {
 /// `logInfoAt ref msg` in `CommandElabM`.
 fn log_info_at(m: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> R<()> {
     crate::core::rt::log::log_info_at(m, r, msg)
-}
-
-/// `getConstInfo n` in `CommandElabM`: the environment's constant, or `throwUnknownConstant n`
-/// (was `printInduct`'s compiled specialization).
-fn get_const_info(m: &mut CommandM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let env = m.with_state(|s| s.env().clone());
-    match crate::env::environment::find_q(env, n.clone(), false)
-        .get()
-        .cloned()
-    {
-        Some(info) => Ok(info),
-        None => crate::elab::log::throw_unknown_constant(m, &n),
-    }
-}
-
-/// `throwError msg` in `CommandElabM` (was `throwUnknownId`'s compiled specialization).
-fn throw_error_obj(m: &mut CommandM<'_>, msg: MessageData) -> Result<Obj, Exception> {
-    crate::elab::log::throw_error(m, msg)
 }
 
 /// The environment of a `CommandElabM` computation.
@@ -117,8 +96,7 @@ pub fn throw_unknown_id<T>(m: &mut CommandM<'_>, id: &Name) -> R<T> {
         crate::data::vocab::message_format::of_const_name_port(id.clone(), false),
         s("`"),
     ]);
-    throw_error_obj(m, msg)?;
-    unreachable!("throwError returns an error")
+    crate::elab::log::throw_error(m, msg)
 }
 
 /// `levelParamsToMessageData levelParams` (private): `.{u, v}`, or nothing.
@@ -324,7 +302,7 @@ pub fn print_induct(
     ]);
     msg = cat(vec![msg, line(), text("constructors:")]);
     for ctor in ctors.iter() {
-        let cinfo = get_const_info(m, ctor.clone())?;
+        let cinfo = crate::core::rt::monad_env::get_const_info(m, ctor.clone())?;
         msg = cat(vec![
             msg,
             line(),
@@ -522,7 +500,7 @@ fn arg(stx: &Syntax, i: usize) -> Syntax {
 /// `elabPrint`: `#print id` or `#print "text"`.
 pub fn elab_print(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let invalid = |m: &mut CommandM<'_>| -> R<()> {
-        throw_error_obj(m, s("invalid #print command")).map(|_| ())
+        crate::elab::log::throw_error(m, s("invalid #print command"))
     };
     if !is_of_kind(stx, &["Lean", "Parser", "Command", "print"]) {
         return invalid(m);
@@ -623,7 +601,7 @@ pub fn print_eqns_of(m: &mut CommandM<'_>, const_name: &Name) -> R<()> {
     };
     let mut msg = s("equations:");
     for eq in eqns.iter() {
-        let cinfo = get_const_info(m, eq.clone())?;
+        let cinfo = crate::core::rt::monad_env::get_const_info(m, eq.clone())?;
         let (us, t) = (
             crate::data::vocab::declaration::level_params(&cinfo),
             crate::data::vocab::declaration::ci_type(&cinfo),
@@ -908,7 +886,7 @@ fn of_except_syntax(m: &mut lean_types::monad::TermM<'_>, x: Obj) -> Result<Synt
     let x = Except::<lean_obj::LString, Syntax>::from_obj(x);
     match x.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => crate::elab::log::term_throw_error(
+        ExceptView::Error { a0 } => crate::elab::log::throw_error(
             m,
             crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
         ),
@@ -950,16 +928,9 @@ fn instantiate_struct_default_value(
             .iter()
             .count()
     {
-        lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
-            slean_init::system::init::util::mk_panic_message_with_decl(
-                &LString::new("Lean.Meta.Structure"),
-                &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
-                Nat::small(202),
-                Nat::small(2),
-                &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
-            ),
-        );
+        return Ok(crate::meta::generic::default_value_levels_differ()
+            .get()
+            .cloned());
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
@@ -1062,7 +1033,7 @@ pub fn print_structure(
             .map(|u| Level::param(u.clone()))
             .collect(),
     );
-    let cinfo = get_const_info(m, id.clone())?;
+    let cinfo = crate::core::rt::monad_env::get_const_info(m, id.clone())?;
     let cty = crate::data::vocab::declaration::ci_type(&cinfo);
     let (id, ctor, num_params) = (id.clone(), ctor.clone(), num_params.clone());
     let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(

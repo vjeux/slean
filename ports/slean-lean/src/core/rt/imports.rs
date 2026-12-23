@@ -30,7 +30,6 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
 
 /// Whether the context's cancellation token is set (`IO.CancelToken.isSet`).
 fn cancel_token_set(cold: &lean_types::lean::core_m::Cold) -> bool {
-    use lean_types::lean::core_m::ColdApi as _;
     cold.cancel_tk_q()
         .get()
         .is_some_and(slean_init::system::init::system::cancel_token::is_set)
@@ -61,7 +60,7 @@ fn heartbeats_over(init: &Nat, max: &Nat) -> bool {
 }
 
 /// `throwMaxHeartbeat (.mkSimple moduleName) optionName max`.
-fn throw_max_heartbeat_at(
+pub fn throw_max_heartbeat_at(
     m: &mut CoreM<'_>,
     module: &str,
     option_name: &Name,
@@ -76,7 +75,6 @@ fn throw_max_heartbeat_at(
 /// run whose client is gone stops at its next check, as the process the client was would have
 /// ended (a `lean FILE` run's commands have no token that is ever set).
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
-    use lean_types::lean::core_m::ContextApi as _;
     if slean_rt::session::interrupted() || cancel_token_set(m.ctx().to_cold()) {
         return Err(interrupt_exception());
     }
@@ -125,19 +123,6 @@ pub fn max_rec_depth_error_message() -> LString {
     slean_init::lean_globals::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
         .get()
         .clone()
-}
-
-/// `Lean.maxRecDepth`'s name and default.
-pub fn max_rec_depth_option() -> (Name, usize) {
-    nat_option(crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get())
-}
-
-/// A `Lean.Option Nat`'s name and default.
-pub fn nat_option(o: &lean_types::lean::data::options::Option<Nat>) -> (Name, usize) {
-    (
-        o.name().clone(),
-        o.def_value().to_small().unwrap_or(usize::MAX),
-    )
 }
 
 /// A `Lean.Option Bool`'s name and default (`defValue` is boxed: `Lean.Option` is polymorphic).

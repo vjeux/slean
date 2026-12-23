@@ -211,77 +211,49 @@ pub fn find_by_hashes<'a>(
         })
 }
 
-fn module_ir_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
-    LArray::<Decl>::from_obj(
-        crate::env::environment::get_module_ir_entries(
+/// The declaration `decl_name` of module `mod_idx`: from its `.ir` entries, then its `.olean` ones,
+/// built alone where they are a pack's deferred ones (spec 017 FR59: a lookup of one declaration
+/// built the module's every declaration), else found in them as `findAtSorted?` finds it.
+fn module_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option<Decl> {
+    type Find = for<'a> fn(&'a LArray<Decl>, &Name) -> Option<&'a Decl>;
+    use crate::env::environment::{imported_module_entries, imported_module_ir_entries};
+    let one = |entries, find: Find| {
+        crate::env::pack_read::module_entry(entries, decl_name, |es| {
+            find(LArray::cast_ref(es.as_obj()), decl_name).map(|d| d.clone().into_obj())
+        })
+    };
+    let (inst, ext) = (crate::compiler_ir::unused_inhabited, decl_map_ext());
+    let ir = imported_module_ir_entries(inst(), ext, env, mod_idx);
+    let found = one(ir, find_ir_entry).or_else(|| {
+        let olean = imported_module_entries(inst(), ext, env, mod_idx, OLeanLevel::Exported);
+        one(olean, find_at_sorted_q_ref)
+    });
+    found.map(Decl::from_obj)
+}
+
+/// spec 015 FR64: the pack row of module `mod_idx`'s IR declaration `decl_name` when the module's IR
+/// entries are a pack's deferred ones (spec 017 FR59, [`crate::env::pack_read::find_deferred`]):
+/// the pack's path, which it is and the declaration's value row, `Some(None)` when they lack it.
+pub fn interp_decl_row(
+    env: &LeanEnvironment,
+    decl_name: &Name,
+    mod_idx: &Nat,
+) -> Option<Option<crate::env::pack_read::RowIn>> {
+    let imported = slean_record::unrecorded(|| {
+        crate::env::environment::imported_module_ir_entries(
             crate::compiler_ir::unused_inhabited(),
             decl_map_ext(),
             env,
             mod_idx,
         )
-        .into_obj(),
-    )
+    });
+    crate::env::pack_read::find_deferred(&imported, decl_name)
 }
 
-/// The declaration named `decl_name` among module `mod_idx`'s IR entries: built alone when they
-/// are a pack-held module's, deferred (spec 017 FR59: a lookup of one declaration built the
-/// module's every declaration), else found in them as `findAtSorted?` finds it.
-fn module_ir_decl(env: &LeanEnvironment, mod_idx: &Nat, decl_name: &Name) -> Option<Decl> {
-    let imported = crate::env::environment::imported_module_ir_entries(
-        crate::compiler_ir::unused_inhabited(),
-        decl_map_ext(),
-        env,
-        mod_idx,
-    );
-    if let Some(found) =
-        crate::env::pack_read::deferred_entry(&imported, |n| quick_cmp(n, decl_name))
-    {
-        return found.map(Decl::from_obj);
-    }
-    let ir = module_ir_entries(env, mod_idx);
-    find_ir_entry(&ir, decl_name).cloned()
-}
-
-fn module_entries(env: &LeanEnvironment, mod_idx: &Nat) -> LArray<Decl> {
-    LArray::<Decl>::from_obj(
-        crate::env::environment::get_module_entries(
-            crate::compiler_ir::unused_inhabited(),
-            decl_map_ext(),
-            env,
-            mod_idx,
-            OLeanLevel::Exported,
-        )
-        .into_obj(),
-    )
-}
-
-/// spec 015 FR60: the declaration `decl_name` with its body, as module `module`'s IR (its `.ir`,
-/// read now) has it: a module file's import loads its imports' `.olean` alone, whose IR entries
-/// are each declaration's signature (`exportIREntries`: a `def` is `.extern … [.opaque]` there,
-/// whose native code stock's binary has for every `Init`, `Std` and `Lean` declaration and
-/// slean's for some). `None` when that IR holds no body of it (a C function's `@[extern]`) or
-/// cannot be read.
-pub fn module_ir_body(module: Name, decl_name: &Name) -> Option<Decl> {
-    use lean_types::ProdApi as _;
-    use lean_types::lean::environment::ModuleDataApi as _;
-    let parts = crate::env::module_data::read_ir_parts_of_mod(module).ok()?;
-    // the `.ir` last (after the `.ir.sig`)
-    let parts: Vec<_> = parts.iter().collect();
-    parts.into_iter().rev().find_map(|p| {
-        let entries = p.fst().entries().iter().find(|e| {
-            lean_types::externs::init::prelude::name_beq(e.fst(), LEAN_IR_DECL_MAP_EXT.get())
-        })?;
-        let entries = LArray::<Obj>::from_obj(entries.snd().as_obj().clone());
-        // a pack-held module's entries are built when looked up (spec 017 FR59)
-        let found =
-            match crate::env::pack_read::deferred_entry(&entries, |n| quick_cmp(n, decl_name)) {
-                Some(found) => found.map(Decl::from_obj),
-                None => {
-                    find_ir_entry(&LArray::<Decl>::from_obj(entries.into_obj()), decl_name).cloned()
-                }
-            };
-        found.filter(|d| !crate::compiler_ir::compiler::ir::basic::decl_is_extern(d))
-    })
+/// spec 015 FR73: each imported module's IR declarations, by its index, as imported
+/// ([`crate::env::environment::imported_ir_entries`]).
+pub fn imported_ir_entries(env: &LeanEnvironment) -> LArray<LArray<Obj>> {
+    crate::env::environment::imported_ir_entries(decl_map_ext(), env)
 }
 
 /// `declMapExt.getState env` (the `DeclMap` of the simple extension).
@@ -349,15 +321,10 @@ pub fn export_ir_entries(env: LeanEnvironment) -> LArray<Prod<Name, LArray<Obj>>
 /// `Lean.IR.findEnvDecl` (`LCNF.findExtEntry?` over `declMapExt`): an imported declaration from
 /// its module's `.ir` entries, then its `.olean` entries, then the local state.
 pub fn find_env_decl_ref(env: &LeanEnvironment, decl_name: &Name) -> Option<Decl> {
-    if let Some(mod_idx) = crate::env::environment::get_module_idx_for_q(env, decl_name).get() {
-        let ir = module_ir_entries(env, mod_idx);
-        if let Some(d) = find_ir_entry(&ir, decl_name) {
-            return Some(d.clone());
-        }
-        let es = module_entries(env, mod_idx);
-        if let Some(d) = find_at_sorted_q_ref(&es, decl_name) {
-            return Some(d.clone());
-        }
+    if let Some(mod_idx) = crate::env::environment::get_module_idx_for_q(env, decl_name).get()
+        && let Some(found) = module_decl(env, mod_idx, decl_name)
+    {
+        return Some(found);
     }
     let dext = decl_map_ext();
     // spec 031 FR99: a read of the declaration's key only (the local state is a map by name).
@@ -411,8 +378,7 @@ pub fn find_interp_decl_at(
     mod_idx: Option<&Nat>,
 ) -> Option<Decl> {
     match mod_idx {
-        Some(mod_idx) => module_ir_decl(env, mod_idx, decl_name)
-            .or_else(|| find_at_sorted_q_ref(&module_entries(env, mod_idx), decl_name).cloned()),
+        Some(mod_idx) => slean_record::unrecorded(|| module_decl(env, mod_idx, decl_name)),
         None => {
             read_decl_key(decl_name);
             slean_record::unrecorded(|| decl_map(env.clone()))
@@ -442,8 +408,7 @@ pub fn find_interp_decl_boxed_at(
 ) -> Option<Decl> {
     let boxed = Name::str(decl_name.clone(), LString::new("_boxed"));
     match mod_idx {
-        Some(mod_idx) => module_ir_decl(env, mod_idx, &boxed)
-            .or_else(|| find_at_sorted_q_ref(&module_entries(env, mod_idx), &boxed).cloned()),
+        Some(mod_idx) => slean_record::unrecorded(|| module_decl(env, mod_idx, &boxed)),
         None => decl_map(env.clone()).find(&boxed).cloned(),
     }
 }
@@ -667,6 +632,38 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     .map(lean_obj::Value::into_obj)
 }
 
+/// spec 015 FR75: whether the bound session's file has given one of its names a second declaration in one
+/// environment ([`declares_again`]).
+static NAMES_AGAIN: lean_obj::session::SessionLocal<std::sync::atomic::AtomicBool> =
+    lean_obj::session::SessionLocal::new();
+
+/// Whether some environment of the bound session has another declaration under one of the file's names than one
+/// that it came from. True before anybody can ask such an environment for a function.
+pub fn names_a_function_again() -> bool {
+    NAMES_AGAIN.with(|b| b.load(std::sync::atomic::Ordering::Acquire))
+}
+
+/// `d` is declared where the file has `s`: remembers it where another declaration has its name there. (What each
+/// `#eval` declares is in no environment of the next one's.)
+fn declares_again(s: &PersistentHashMap<Name, Decl>, d: &Decl) {
+    let name = decl_name_ref(d);
+    let other = |known: &Decl| known.as_obj().addr() != d.as_obj().addr();
+    if s.find(name).is_some_and(other) {
+        let known = NAMES_AGAIN.with(|b| b.swap(true, std::sync::atomic::Ordering::AcqRel));
+        if !known {
+            slean_base::logln!(
+                "jit",
+                "slean-ir jit: {} is declared again: the file's functions are interpreted",
+                slean_init::core_data::init::data::to_string::name::name_to_string(
+                    name.clone(),
+                    true
+                )
+                .as_str()
+            );
+        }
+    }
+}
+
 /// `initFn`'s `addImportedFn := fun _ => {}`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_3._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
@@ -683,6 +680,7 @@ pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
 pub fn init_fn_lam_4(s: Obj, d: Obj) -> Obj {
     let d = Decl::from_obj(d);
     let s = PersistentHashMap::<Name, Decl>::from_obj(s);
+    declares_again(&s, &d);
     s.insert(decl_name_ref(&d).clone(), d).into_obj()
 }
 
@@ -695,14 +693,19 @@ pub fn init_fn_lam_1(es: Obj) -> Obj {
     LArray::from_iter(es.iter().map(|d| d.clone().into_obj())).into_obj()
 }
 
-/// `initFn`'s `replay?` filter `(!·.contains ·.name)`: whether the replayed declaration is new.
+/// `initFn`'s `replay?` filter `(!·.contains ·.name)`: whether the replayed declaration is new. (One that is not
+/// was made beside the one there, on another branch.)
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_2._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_2(s: &Obj, d: &Obj) -> u8 {
-    let s = PersistentHashMap::<Name, Decl>::cast_ref(s);
-    u8::from(!s.contains(decl_name_ref(Decl::cast_ref(d))))
+    let (s, d) = (
+        PersistentHashMap::<Name, Decl>::cast_ref(s),
+        Decl::cast_ref(d),
+    );
+    declares_again(s, d);
+    u8::from(!s.contains(decl_name_ref(d)))
 }
 
 /// `initFn`'s `exportEntriesFnEx?`: the declarations sorted by name (`sortDecls`), the same at

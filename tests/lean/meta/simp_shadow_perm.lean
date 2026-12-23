@@ -3,9 +3,8 @@ spec 027 FR27: the native `simp` (Step 4a) gives Meta's result with permutation 
 (`Nat.add_comm`, `Int.mul_comm`, `and_comm`, a commutativity hypothesis): a rewrite is kept only
 when its result is smaller in `acLt`'s AC-compatible order (`ACLt.main rhs e .reduceSimpleOnly`:
 an LPO-like order ignoring instance arguments, `Name.lt` on constants, variables by their
-declarations' order). A file elaborated in a child process with `SLEAN_DEBUG=simp-shadow`
-reports no `Simp.main` call whose native result (the expression and the proof) differs from
-Meta's. (The reference prints no shadow count.)
+declarations' order). A file elaborated in a child process with `SLEAN_DEBUG=simp-native-stats`
+answers every call natively, none declined. (The reference prints no stats.)
 -/
 
 def dir : System.FilePath := "simp_shadow_perm_dir"
@@ -26,10 +25,11 @@ example : ∀ (a b : Nat), a + b = b + a := by intro a b; simp [Nat.add_comm]
 example (p q : Prop) : (p ∧ q) = (q ∧ p) := by simp [and_comm]
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -38,9 +38,9 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with
-  | [] => IO.println "no differing simp"
-  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined simp:\n{String.intercalate "\n" ls}"

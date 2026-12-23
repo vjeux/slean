@@ -1,0 +1,18 @@
+# Precompiled libraries that export functions under names that something else in the process has: the C
+# library, or the other library. Their own code calls such a function by its C name, in the module that
+# exports it and in another; the importing file calls it by its Lean name, often enough to be compiled.
+name = "exported_names"
+defaultTargets = ["Exported", "Other"]
+
+[[lean_lib]]
+name = "Exported"
+roots = ["Exported", "Calls", "Passes"]
+precompileModules = true
+
+[[lean_lib]]
+name = "Other"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckExported", "CheckOften"]

@@ -1,6 +1,8 @@
 //! A wholly free 2 MiB range of a segment goes back to the system after one purge delay, as one
 //! call, while free pages sharing a range with live ones wait longer (spec 010 FR18). A binary of
 //! its own: it measures the whole process.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(all(target_os = "linux", not(feature = "memcheck")))]
 
 use slean_rt_core::alloc::{alloc_small, collect, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;
@@ -23,7 +25,6 @@ const RANGE: usize = 2 << 20;
 /// 2 MiB range of each segment, keeping the first ranges' (which hold the segments' headers) live.
 /// After one purge delay its collection gives the wholly free ranges back, about half of what the
 /// blocks made resident, and keeps nothing pending: the first ranges have no free page.
-#[cfg(target_os = "linux")]
 #[test]
 fn whole_free_ranges_go_back_after_one_purge_delay() {
     // SAFETY: set before any thread of this binary reads the environment for it.

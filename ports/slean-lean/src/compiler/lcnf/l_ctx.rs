@@ -3,7 +3,6 @@
 //! conversion to a Lean `LocalContext`. (Additions are `compiler_m.rs`' `lctx_add_*`.)
 
 use crate::compiler::lcnf::basic::alt_code;
-use crate::compiler::lcnf::compiler_m::{lctx_add_fun_decl, lctx_add_let_decl, lctx_add_param};
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
     AltView, CasesApi as _, Code, CodeView, FunDecl, FunDeclApi as _, LetDecl, LetDeclApi as _,
@@ -144,81 +143,7 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
 /// Port entries of `Lean.Compiler.LCNF.LCtx`.
 pub mod entries {
     use super::*;
-    use lean_types::lean_std::data::hash_map::basic::HashMap;
 
-    /// `LCtx.params lctx pu`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.params", boxed, repr(x1 = u8))]
-    pub fn params(lctx: &LCtx, pu: Purity) -> HashMap<lean_types::lean::expr::FVarId, Param> {
-        match pu {
-            Purity::Pure => lctx.params_pure().clone(),
-            Purity::Impure => lctx.params_impure().clone(),
-        }
-    }
-    /// `LCtx.letDecls lctx pu`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.letDecls", boxed, repr(x1 = u8))]
-    pub fn let_decls(lctx: &LCtx, pu: Purity) -> HashMap<lean_types::lean::expr::FVarId, LetDecl> {
-        match pu {
-            Purity::Pure => lctx.let_decls_pure().clone(),
-            Purity::Impure => lctx.let_decls_impure().clone(),
-        }
-    }
-    /// `LCtx.funDecls lctx pu`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.funDecls", boxed, repr(x1 = u8))]
-    pub fn fun_decls(lctx: &LCtx, pu: Purity) -> HashMap<lean_types::lean::expr::FVarId, FunDecl> {
-        match pu {
-            Purity::Pure => lctx.fun_decls_pure().clone(),
-            Purity::Impure => lctx.fun_decls_impure().clone(),
-        }
-    }
-    /// `LCtx.addParam`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.addParam", boxed, repr(x0 = u8))]
-    pub fn add_param(pu: Purity, lctx: LCtx, p: Param) -> LCtx {
-        lctx_add_param(lctx, pu, p)
-    }
-    /// `LCtx.addLetDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.addLetDecl", boxed, repr(x0 = u8))]
-    pub fn add_let_decl(pu: Purity, lctx: LCtx, d: LetDecl) -> LCtx {
-        lctx_add_let_decl(lctx, pu, d)
-    }
-    /// `LCtx.addFunDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.addFunDecl", boxed, repr(x0 = u8))]
-    pub fn add_fun_decl(pu: Purity, lctx: LCtx, d: FunDecl) -> LCtx {
-        lctx_add_fun_decl(lctx, pu, d)
-    }
-    /// `LCtx.eraseParam`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.eraseParam", boxed, repr(x0 = u8))]
-    pub fn erase_param(pu: Purity, lctx: LCtx, p: &Param) -> LCtx {
-        super::erase_param(lctx, pu, p)
-    }
-    /// `LCtx.eraseParams`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.eraseParams", boxed, repr(x0 = u8))]
-    pub fn erase_params(pu: Purity, lctx: LCtx, ps: &LArray<Param>) -> LCtx {
-        super::erase_params(lctx, pu, ps)
-    }
-    /// `LCtx.eraseLetDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.eraseLetDecl", boxed, repr(x0 = u8))]
-    pub fn erase_let_decl(pu: Purity, lctx: LCtx, d: &LetDecl) -> LCtx {
-        super::erase_let_decl(lctx, pu, d)
-    }
-    /// `LCtx.eraseFunDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.eraseFunDecl", boxed, repr(x0 = u8))]
-    pub fn erase_fun_decl(pu: Purity, lctx: LCtx, d: &FunDecl, recursive: bool) -> LCtx {
-        super::erase_fun_decl(lctx, pu, d, recursive)
-    }
-    /// `LCtx.eraseAlts`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.eraseAlts", boxed, repr(x0 = u8))]
-    pub fn erase_alts(
-        pu: Purity,
-        alts: &LArray<lean_types::lean::compiler::lcnf::basic::Alt>,
-        lctx: LCtx,
-    ) -> LCtx {
-        super::erase_alts(pu, alts, lctx)
-    }
-    /// `LCtx.eraseCode`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.eraseCode", boxed, repr(x0 = u8))]
-    pub fn erase_code(pu: Purity, code: &Code, lctx: LCtx) -> LCtx {
-        super::erase_code(pu, code, lctx)
-    }
     /// `LCtx.toLocalContext`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.LCtx.toLocalContext", boxed, repr(x1 = u8))]
     pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {

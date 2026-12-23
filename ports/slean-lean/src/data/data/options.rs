@@ -33,10 +33,6 @@ static N_FORMAT_INDENT: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name("format.indent"));
 static N_FORMAT_UNICODE: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name("format.unicode"));
-/// `_inPattern`.
-pub fn in_pattern_name() -> &'static Name {
-    N_IN_PATTERN.get()
-}
 pub fn name(s: &str) -> Name {
     s.split('.')
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
@@ -120,6 +116,7 @@ pub fn erase(o: Options, k: &Name) -> Options {
         .with_map(m.into_obj())
         .with_has_trace(has_trace)
 }
+
 /// `Options.getInPattern o`: the `_inPattern` option, `false` by default.
 #[lean_obj::lean_export("Lean.Options.getInPattern", boxed)]
 pub fn get_in_pattern(o: &Options) -> bool {
@@ -232,6 +229,15 @@ pub fn get_nat(o: &Options, k: &Name, def: u64) -> lean_obj::Nat {
         _ => lean_obj::Nat::from_u64(def),
     }
 }
+
+/// `opt.get o` (`Lean.Option.get`) at `Nat`: the value `o` gives the option, a number of any size, else
+/// its default.
+pub fn nat_of(o: &Options, opt: &LeanOption<lean_obj::Nat>) -> lean_obj::Nat {
+    match map(o).get(quick_cmp, opt.name()).map(|v| v.view()) {
+        Some(DataValueView::OfNat { v }) => v.clone(),
+        _ => opt.def_value().clone(),
+    }
+}
 /// `Std.Format.getWidth o` (Lean/Data/Format.lean): `format.width`, `defWidth` (120) by default.
 #[lean_obj::lean_export("Lean.Std.Format.getWidth", boxed)]
 pub fn format_get_width(o: &Options) -> lean_obj::Nat {
@@ -306,6 +312,7 @@ pub fn register_option(name: Name, decl: OptionDecl) -> Result<Obj, IoError> {
 /// `getOptionDecls`: every registered option (an `IO` caller has no environment to see them by).
 #[lean_obj::lean_export("Lean.getOptionDecls", io, boxed)]
 pub fn get_option_decls() -> Result<Obj, IoError> {
+    slean_leanobj::port::environment_needed(); // spec 035 FR33: a program's deferred modules' too
     option_decls(None)
 }
 /// `getOptionDecls` as `env` sees them, when there is one: the builtin options and its imports'

@@ -17,7 +17,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::meta::defs::{ApplyNewGoals, Config as RewriteConfig};
 use lean_types::init::meta_types::{Occurrences, TransparencyMode};
-use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;
@@ -140,7 +139,7 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
             let major = xs
                 .get(usize_of(info.major_pos()))
                 .cloned()
-                .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
             let Some(ctor_info) =
                 crate::meta::dec_level::exports::is_constructor_app_prime_q(m, major.clone())?
                     .get()
@@ -164,26 +163,7 @@ pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVar
             let mut proof = else_eq_proof(m, &match_decl_name, &lhs, arity)?;
             let mut idxs = Vec::new();
             for n in info.insteresting_ctors().iter() {
-                let c = match crate::meta::imports::environment_find_q(&m.env(), n)
-                    .as_ref()
-                    .map(|c| c.view())
-                {
-                    Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-                    Some(_) => {
-                        return throw(
-                            m,
-                            m!(
-                                "`",
-                                crate::data::vocab::message_format::of_const_name_port(
-                                    n.clone(),
-                                    false
-                                ),
-                                "` is not a constructor"
-                            ),
-                        );
-                    }
-                    None => return crate::meta::imports::throw_unknown_constant(m, n.clone()),
-                };
+                let c = crate::core::rt::monad_env::get_const_info_ctor(m, n.clone())?;
                 idxs.push(c.cidx().clone());
             }
             let not_bit = crate::meta::small_utils::mk_has_not_bit_proof(
@@ -225,7 +205,7 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
                 let major = xs
                     .get(usize_of(info.major_pos()))
                     .cloned()
-                    .unwrap_or_else(|| crate::data::vocab::expr::mk_bvar(Nat::small(0)));
+                    .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr);
                 let ExprView::Fvar { fvar_id } = major.view() else {
                     return throw(
                         m,
@@ -306,25 +286,11 @@ pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Vec<MVarI
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.SplitSparseCasesOn.0.Lean.Meta.rewriteGoalUsingEq",
-        boxed
-    )]
-    pub fn rewrite_goal_using_eq(
-        m: &mut MetaM<'_>,
-        goal: MVarId,
-        eq: Expr,
-        symm: bool,
-    ) -> R<MVarId> {
-        super::rewrite_goal_using_eq(m, &goal, &eq, symm)
-    }
-    #[lean_obj::lean_export("Lean.Meta.reduceSparseCasesOn", boxed)]
     pub fn reduce_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::reduce_sparse_cases_on(
             m, &mvar_id,
         )?))
     }
-    #[lean_obj::lean_export("Lean.Meta.splitSparseCasesOn", boxed)]
     pub fn split_sparse_cases_on(m: &mut MetaM<'_>, mvar_id: MVarId) -> R<LArray<MVarId>> {
         Ok(LArray::from_vec(super::split_sparse_cases_on(m, &mvar_id)?))
     }

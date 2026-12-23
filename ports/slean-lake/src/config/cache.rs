@@ -45,6 +45,41 @@ pub fn outputs_file(cache: Obj, scope: LString, input_hash: u64) -> FilePath {
     path(join(&dir, &format!("{}.json", hash.as_str())))
 }
 
+/// Where this slean build records the outputs of `input_hash` (spec 031 FR128, DIFFERENCES.md:
+/// Lake's artifact cache holds `.slean` files): beside Lake's file for them, under a name of the
+/// build's own, `<inputHash>.slean-<build id>.json`. Stock Lake never reads it (an entry of a module
+/// held as a `.slean` names files stock Lean does not find), and neither does another slean build,
+/// whose compiler can give other results for the same sources.
+pub(crate) fn own_outputs_file(cache: Obj, scope: LString, input_hash: u64) -> FilePath {
+    let cache = FilePath::from_obj(cache);
+    let dir = join(&sub(&cache, "outputs"), scope.as_str());
+    let hash = crate::build::trace::hex(input_hash);
+    let build = slean_ir::jit::aot::build_id();
+    path(join(&dir, &format!("{}.slean-{build}.json", hash.as_str())))
+}
+
+/// The entry this build reads for `input_hash`: of stock Lake's ([`outputs_file`]) and its own
+/// ([`own_outputs_file`]) the one written last, which is what the one file would hold that Lake keeps for
+/// both, and whether that is its own. Its own where there is neither.
+///
+/// spec 017 FR73: sleans from before there was a number wrote entries under Lake's names, with a file of
+/// their own beside each. Those are passed over.
+pub(crate) fn last_entry(cache: &Obj, scope: &LString, input_hash: u64) -> (FilePath, bool) {
+    let written = |f: &FilePath| {
+        let md = crate::plan::obs::metadata(f.to_string().as_str()).ok()?;
+        md.modified().ok()
+    };
+    let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
+    let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);
+    let slean_s =
+        || written(&path(format!("{}.slean-reads", lakes.to_string().as_str()))).is_some();
+    if written(&lakes).is_some_and(|l| written(&own).is_none_or(|o| l > o)) && !slean_s() {
+        (lakes, false)
+    } else {
+        (own, true)
+    }
+}
+
 /// `Lake.Cache.revisionDir`: `dir / "revisions"`.
 #[lean_obj::lean_export("Lake.Cache.revisionDir")]
 pub fn revision_dir(cache: Obj) -> FilePath {
@@ -282,8 +317,23 @@ fn artifact_in(
     let rel = crate::config::artifact::rel_path(&descr);
     let dir = artifact_dir(cache);
     let p = path(join(dir.to_string().as_str(), rel.to_string().as_str()));
-    let m = crate::build::trace::get_file_m_time(&p);
+    let m = cached_m_time(&p);
     (p, m)
+}
+
+/// `getMTime` of the file `p` of the artifact cache: the error that there is none unless it is on
+/// disk ([`crate::util::io::on_disk`]).
+pub(crate) fn cached_m_time(
+    p: &FilePath,
+) -> Result<lean_types::init::system::io::SystemTime, IoError> {
+    use lean_types::init::system::io_error::ErrorApi as _;
+    let mtime = crate::build::trace::get_file_m_time(p)?;
+    if crate::util::io::on_disk(p) {
+        Ok(mtime)
+    } else {
+        let name = p.to_string().clone();
+        Err(IoError::no_file_or_directory(name, 0, LString::new("")))
+    }
 }
 
 fn artifact_of(descr: Obj, p: FilePath, mtime: Obj) -> Obj {
@@ -329,7 +379,9 @@ pub fn cache_output_schema_version() -> LString {
     LString::new("2026-02-25")
 }
 
-/// `Lake.Cache.writeOutputsCore cache scope inputHash out service? remoteScope? overwrite`.
+/// `Lake.Cache.writeOutputsCore cache scope inputHash out service? remoteScope? overwrite`, in this
+/// build's own entry ([`own_outputs_file`]). Without `overwrite`, an entry of stock Lake's stays the
+/// one this build reads, as its own does.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.Cache.writeOutputsCore", io, boxed)]
 pub fn write_outputs_core(
@@ -341,7 +393,11 @@ pub fn write_outputs_core(
     remote_scope: LOption<Obj>,
     overwrite: bool,
 ) -> Result<(), IoError> {
-    let file = outputs_file(cache, scope, input_hash);
+    let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
+    if !overwrite && slean_init::system::init::system::io::path_exists(&lakes) {
+        return Ok(());
+    }
+    let file = own_outputs_file(cache, scope, input_hash);
     crate::util::io::create_parent_dirs(file.clone())?;
     let output = Obj::new_ctor(
         0,
@@ -358,13 +414,13 @@ pub fn write_outputs_core(
     }
 }
 
-/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output, nothing without a file. The
-/// file decodes as an `Option CacheOutput` (JSON `null` is nothing); invalid JSON is a warning
+/// `Lake.Cache.readOutputs? cache scope inputHash`: the saved output ([`last_entry`]), nothing without a
+/// file. The file decodes as an `Option CacheOutput` (JSON `null` is nothing); invalid JSON is a warning
 /// and nothing.
 #[lean_obj::lean_export("Lake.Cache.readOutputs?", world, boxed)]
 pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> Obj {
     let mut log = ELog::of(log);
-    let file = outputs_file(cache, scope, input_hash);
+    let (file, _) = last_entry(&cache, &scope, input_hash);
     let ps = file.to_string().as_str().to_string();
     let r: Result<Obj, LogFailed> = match slean_init::system::init::system::io::read_file(&file) {
         Ok(contents) => {
@@ -1132,7 +1188,7 @@ fn load_in(
 ) -> Result<Option<CacheMap>, LogFailed> {
     match lean_types::externs::init::system::io::mk(file, MODE_READ) {
         Ok(h) => {
-            log.io(lean_types::externs::init::system::io::lock(&h, false))?;
+            log.io(crate::util::lock::lock(&h, false))?;
             let name = file.to_string();
             load_core_in(log, &h, name.as_str(), platform_independent).map(Some)
         }
@@ -1237,7 +1293,7 @@ pub fn cache_map_update_file(file: FilePath, cache: &CacheMap, log: Obj) -> Obj 
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
+        log.io(crate::util::lock::lock(&h, true))?;
         let name = file.to_string();
         let curr = load_core_in(&mut log, &h, name.as_str(), false)?;
         let merged = cache.fold(curr, |m, k, v| m.insert(k.clone(), v.clone()));
@@ -1264,7 +1320,7 @@ pub fn cache_map_write_file(
             Ok(h) => h,
             Err(e) => return Err(open_failed(&mut log, &file, e)),
         };
-        log.io(lean_types::externs::init::system::io::lock(&h, true))?;
+        log.io(crate::util::lock::lock(&h, true))?;
         let version = crate::util::date::to_json(cache_map_schema_version());
         let line = slean_lean::data::data::json::compress(version);
         log.io(slean_init::system::init::system::io::handle_put_str_ln(
@@ -1537,7 +1593,7 @@ pub fn download_artifact(
     let hash = descr_hash(descr);
     let url = artifact_url(hash, service, scope.clone());
     let p = cached_artifact_path(&cache, descr);
-    if slean_init::system::init::system::io::path_exists(&p) && !force {
+    if crate::util::io::on_disk(&p) && !force {
         return Ok(Obj::boxed(0));
     }
     lg.info(&format!(
@@ -2288,7 +2344,7 @@ fn download_artifacts_in(
         d = if force {
             lg.io(crate::util::io::remove_file_if_exists(&p))?;
             transfer_dict_add(d, url, hash, p, true)
-        } else if slean_init::system::init::system::io::path_exists(&p) {
+        } else if crate::util::io::on_disk(&p) {
             transfer_dict_add(d, url, hash, p, false)
         } else {
             transfer_dict_add(d, url, hash, p, true)
@@ -2299,7 +2355,7 @@ fn download_artifacts_in(
     for info in all.iter() {
         let (_, _, p, extras) = info_parts(info);
         let keep = if extras.is_empty() {
-            !slean_init::system::init::system::io::path_exists(p)
+            !crate::util::io::on_disk(p)
         } else {
             match create_extra_paths(p, extras) {
                 Ok(_) => false,

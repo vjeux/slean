@@ -1,4 +1,4 @@
-//! Ports of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
+//! Ports of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0), in part: the values cutsat assigns to terms (`getAssignment?` and its
 //! helpers, `getCutsatAssignment?` reading the solver state from the goal, the `ToInt` terms'
@@ -276,19 +276,11 @@ pub fn mk_model(
     goal: &Goal,
 ) -> Res<lean_obj::LArray<lean_types::Prod<Expr, Rat>>> {
     use crate::grind::arith::model_util::trace_model;
-    use lean_obj::Value;
-    use lean_types::lean::meta::tactic::grind::types::{ENodeApi, GoalApi, GoalStateApi};
+
+    use lean_types::lean::meta::tactic::grind::types::ENodeApi;
     use lean_types::lean_std::data::hash_map::basic::HashMap;
     use slean_rt::containers::{HashMapExt, PersistentArrayExt};
-    let exprs: Vec<Expr> = crate::grind::egraph_store::goal_exprs_vec(goal).unwrap_or_else(|| {
-        lean_types::lean::data::persistent_array::PersistentArray::<Expr>::cast_ref(
-            goal.to_goal_state().exprs(),
-        )
-        .foldl(Vec::new(), |mut v, e| {
-            v.push(e.clone());
-            v
-        })
-    });
+    let exprs = crate::grind::egraph_store::goal_exprs(goal);
     let mut model = HashMap::<Expr, Rat>::empty();
     for e in &exprs {
         let node = crate::grind::goal_types::goal_get_enode(m, goal, e.clone())?;

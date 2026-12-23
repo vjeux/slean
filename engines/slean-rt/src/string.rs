@@ -5,7 +5,7 @@
 //! position that is past the end, inside a character or too big for a `usize` is handled exactly
 //! as Lean's runtime handles it.
 
-use lean_obj::{LByteArray, LString, Nat, Value};
+use lean_obj::{LByteArray, LString, Nat};
 
 /// `lean_char_default_value`: `'A'`, the character an invalid position reads as.
 pub const CHAR_DEFAULT: u32 = 'A' as u32;
@@ -207,7 +207,7 @@ pub fn push(s: LString, c: u32) -> LString {
 
 /// `String.append s t` (`lean_string_append`).
 pub fn append(s: LString, t: &LString) -> LString {
-    s.append(t.as_str())
+    s.append_string(t)
 }
 
 /// `s == t` (`lean_string_eq`'s out-of-line part, which its inline part calls once the sizes
@@ -257,7 +257,34 @@ pub fn hash(s: &LString) -> u64 {
 
 /// `toString n` for a `USize` (`lean_string_of_usize`).
 pub fn of_usize(n: usize) -> LString {
-    LString::new(&n.to_string())
+    // The digits two at a time from a table into a buffer on the stack, as Lean's runtime does
+    // (`std::to_string`, then `mk_ascii_string_unchecked`): `n.to_string()` allocated a Rust
+    // string through the formatting machinery, and freed it, for every `Nat.repr` of a small
+    // number, and `LString::new` checked and counted its characters.
+    const PAIRS: &[u8; 200] = b"0001020304050607080910111213141516171819\
+        2021222324252627282930313233343536373839\
+        4041424344454647484950515253545556575859\
+        6061626364656667686970717273747576777879\
+        8081828384858687888990919293949596979899";
+    let mut buf = [0u8; 20];
+    let mut i = buf.len();
+    let mut n = n;
+    while n >= 100 {
+        let r = (n % 100) * 2;
+        n /= 100;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&PAIRS[r..r + 2]);
+    }
+    if n >= 10 {
+        let r = n * 2;
+        i -= 2;
+        buf[i..i + 2].copy_from_slice(&PAIRS[r..r + 2]);
+    } else {
+        i -= 1;
+        // fits: a digit
+        buf[i] = b'0' + n as u8;
+    }
+    LString::from_ascii(&buf[i..])
 }
 
 /// `String.mk cs` (`lean_string_mk`).
@@ -274,10 +301,19 @@ fn small(i: &Nat) -> Option<usize> {
     i.to_small()
 }
 
+// A loop over a string calls `get` and `next` or `prev` for each character. They are inlined into
+// their C entries, whose arguments then stay in registers, and an ASCII character is read there.
+
 /// `String.Pos.Raw.get s i` (`lean_string_utf8_get`): the default character at an invalid
 /// position.
+#[inline(always)]
 pub fn utf8_get(s: &LString, i: &Nat) -> u32 {
-    utf8_get_opt(s, i).unwrap_or(CHAR_DEFAULT)
+    let b = s.as_bytes();
+    match small(i) {
+        Some(i) if i < b.len() && b[i] < 0x80 => u32::from(b[i]),
+        Some(i) if i < b.len() => utf8_get_fast_cold(b, i),
+        _ => CHAR_DEFAULT,
+    }
 }
 
 /// `String.Pos.Raw.get? s i` (`lean_string_utf8_get_opt`).
@@ -292,18 +328,25 @@ pub fn utf8_get_opt(s: &LString, i: &Nat) -> Option<u32> {
 
 /// `String.Pos.Raw.get'`'s slow path (`lean_string_utf8_get_fast_cold`): `i` is a valid
 /// position before the end and the byte there is not ASCII.
+#[inline(never)]
 pub fn utf8_get_fast_cold(s: &[u8], i: usize) -> u32 {
     decode_at(s, i).map_or(CHAR_DEFAULT, |(c, _)| c)
 }
 
 /// `String.Pos.Raw.next s i` (`lean_string_utf8_next`): past the end, `i + 1`.
+#[inline(always)]
 pub fn utf8_next(s: &LString, i: &Nat) -> Nat {
     let b = s.as_bytes();
     match small(i) {
         Some(i) if i < b.len() => Nat::small(i + utf8_width(b[i])),
-        Some(i) => Nat::from_u64(i as u64 + 1),
-        None => i.add(&Nat::small(1)),
+        _ => next_past_end(i.clone()),
     }
+}
+
+#[cold]
+#[inline(never)]
+fn next_past_end(i: Nat) -> Nat {
+    i.add(&Nat::small(1))
 }
 
 /// `String.Pos.Raw.next'`'s slow path (`lean_string_utf8_next_fast_cold`): the byte `c` at `i`
@@ -326,9 +369,19 @@ pub fn utf8_next_fast_cold_nat(i: usize, c: u8) -> Nat {
 }
 
 /// `String.Pos.Raw.prev s i` (`lean_string_utf8_prev`).
+#[inline(always)]
 pub fn utf8_prev(s: &LString, i: &Nat) -> Nat {
     let b = s.as_bytes();
-    let Some(mut i) = small(i) else {
+    match small(i) {
+        Some(i) if i > 0 && i <= b.len() && b[i - 1] < 0x80 => Nat::small(i - 1),
+        _ => prev_wide(b, i.clone()),
+    }
+}
+
+/// [`utf8_prev`] at a position that does not follow an ASCII character.
+#[inline(never)]
+fn prev_wide(b: &[u8], i: Nat) -> Nat {
+    let Some(mut i) = small(&i) else {
         return i.sub(&Nat::small(1));
     };
     if i == 0 {
@@ -345,6 +398,7 @@ pub fn utf8_prev(s: &LString, i: &Nat) -> Nat {
 }
 
 /// `String.Pos.Raw.isValid s i` (`lean_string_is_valid_pos`).
+#[inline(always)]
 pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
     let b = s.as_bytes();
     match small(i) {
@@ -359,50 +413,57 @@ pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
 /// end. Also `String.extract`'s (`lean_string_utf8_extract_fast`), whose positions are valid: they
 /// pass these checks, and the bytes between them are the result.
 pub fn utf8_extract(s: &LString, b: &Nat, e: &Nat) -> LString {
-    let str = s.as_bytes();
-    let sz = str.len();
-    let b = small(b).unwrap_or(usize::MAX);
-    let mut e = small(e).unwrap_or(usize::MAX);
-    if b >= e || b >= sz || !is_utf8_first_byte(str[b]) {
-        return LString::new("");
+    match extracted(s, b, e) {
+        Some((b, e)) => s.part(b, e),
+        None => LString::new(""),
     }
-    if e > sz || (e < sz && !is_utf8_first_byte(str[e])) {
-        e = sz;
+}
+
+/// The text [`utf8_extract`] copies.
+pub fn utf8_extract_str<'a>(s: &'a LString, b: &Nat, e: &Nat) -> &'a str {
+    extracted(s, b, e).map_or("", |(b, e)| &s.as_str()[b..e])
+}
+
+/// The bounds of the text [`utf8_extract`] copies, `None` for none.
+#[inline(always)]
+fn extracted(s: &LString, b: &Nat, e: &Nat) -> Option<(usize, usize)> {
+    let text = s.as_str();
+    // (with a position too big for a `usize`, all of it: v4.34 takes one for the end)
+    let (Some(b), Some(e)) = (small(b), small(e)) else {
+        return Some((0, text.len()));
+    };
+    if b >= e || b >= text.len() || !text.is_char_boundary(b) {
+        return None;
     }
-    from_valid(&str[b..e])
+    Some((
+        b,
+        if text.is_char_boundary(e) {
+            e
+        } else {
+            text.len()
+        },
+    ))
 }
 
 /// `String.Pos.Raw.set s i c` (`lean_string_utf8_set`): unchanged at an invalid position.
+#[inline(always)]
 pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
-    let Some(i) = small(i) else {
-        return s;
-    };
     let b = s.as_bytes();
-    if i >= b.len() || !is_utf8_first_byte(b[i]) {
-        return s;
+    match small(i) {
+        Some(i) if i < b.len() && b[i] < 128 && c < 128 => {
+            // in place when exclusive (fits: under 128)
+            s.set_ascii_byte(i, c as u8)
+        }
+        Some(i) if i < b.len() && is_utf8_first_byte(b[i]) => set_wide(s, i, c),
+        _ => s,
     }
-    if b[i] < 128 && c < 128 {
-        // in place when exclusive
-        return s.set_ascii_byte(i, c as u8);
-    }
-    if !s.as_obj().is_exclusive()
-        && s.is_marked_linear()
-        && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
-    {
-        slean_rt_core::object::internal_panic(
-            b"string marked by `String.markLinear` was used non-linearly",
-        );
-    }
-    let old = utf8_width(b[i]).min(b.len() - i);
-    let mut buf = [0u8; 4];
-    let enc = char::from_u32(c)
-        .expect("a Lean `Char` is a Unicode scalar value")
-        .encode_utf8(&mut buf);
-    let mut out = Vec::with_capacity(b.len() + 4);
-    out.extend_from_slice(&b[..i]);
-    out.extend_from_slice(enc.as_bytes());
-    out.extend_from_slice(&b[i + old..]);
-    from_valid(&out)
+}
+
+/// [`utf8_set`] of a character at `i` when the new one or the old one is not ASCII.
+#[inline(never)]
+fn set_wide(s: LString, i: usize, c: u32) -> LString {
+    let c = char::from_u32(c).expect("a Lean `Char` is a Unicode scalar value");
+    s.set_char(i, c)
 }
 
 /// `String.memcmp`-style comparison of `len` bytes at `lstart` in `s1` and `rstart` in `s2`
@@ -497,6 +558,22 @@ pub fn slice_dec_lt(
 
 #[cfg(test)]
 mod eq_tests {
+    /// spec 010 FR11: `String` of a machine-word number (`lean_string_of_usize`) is its decimal
+    /// digits, at every digit count and at each one's bounds.
+    #[test]
+    fn of_usize_is_the_decimal_digits() {
+        let mut ns = vec![0usize, 1, 9, usize::MAX, usize::MAX - 1];
+        let mut p = 1usize;
+        while let Some(q) = p.checked_mul(10) {
+            ns.extend([p - 1, p, p + 1, q - 1]);
+            p = q;
+        }
+        ns.extend([p - 1, p, p + 1]);
+        for n in ns {
+            assert_eq!(super::of_usize(n).as_str(), n.to_string(), "{n}");
+        }
+    }
+
     use super::*;
 
     /// spec 010 FR11: string equality, read by whole words, agrees with comparing the bytes at

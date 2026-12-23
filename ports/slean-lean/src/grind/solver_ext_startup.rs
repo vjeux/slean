@@ -1,5 +1,5 @@
 //! Startup code (spec 002 FR24): the `builtin_initialize … : SolverExtension σ ←
-//! registerSolverExtension (return {})` initFns of Lean v4.34.1's
+//! registerSolverExtension (return {})` initFns of Lean v4.33.1's
 //! `src/Lean/Meta/Tactic/Grind/Arith/{CommRing,Cutsat,Linear}/Types.lean` (`ringExt`, `cutsatExt`,
 //! `linearExt`).
 //! Each `mkInitial` is a pap of its module's `initFn._lam_0` (`fun s => pure s`, ported with its
@@ -46,7 +46,7 @@ lean_obj::import! {
 )]
 pub fn init_fn_ring_ext() -> Result<SolverExtension<Obj>, IoError> {
     let s = ::lean_types::lean::meta::tactic::grind::arith::comm_ring::types::lean_meta_grind_arith_comm_ring_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
-    crate::grind::types_solvers::register_builtin_solver_extension(
+    crate::grind::types_solvers::register_solver_extension(
         comm_ring_mk_initial(s.into_obj()).into_obj(),
     )
 }
@@ -59,7 +59,7 @@ pub fn init_fn_ring_ext() -> Result<SolverExtension<Obj>, IoError> {
 )]
 pub fn init_fn_cutsat_ext() -> Result<SolverExtension<Obj>, IoError> {
     let s = ::lean_types::lean::meta::tactic::grind::arith::cutsat::types::lean_meta_grind_arith_cutsat_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
-    crate::grind::types_solvers::register_builtin_solver_extension(
+    crate::grind::types_solvers::register_solver_extension(
         cutsat_mk_initial(s.into_obj()).into_obj(),
     )
 }
@@ -72,7 +72,7 @@ pub fn init_fn_cutsat_ext() -> Result<SolverExtension<Obj>, IoError> {
 )]
 pub fn init_fn_linear_ext() -> Result<SolverExtension<Obj>, IoError> {
     let s = ::lean_types::lean::meta::tactic::grind::arith::linear::types::lean_meta_grind_arith_linear_inst_inhabited_state_default::<crate::data::derive_rt::Rt>();
-    crate::grind::types_solvers::register_builtin_solver_extension(
+    crate::grind::types_solvers::register_solver_extension(
         linear_mk_initial(s.into_obj()).into_obj(),
     )
 }

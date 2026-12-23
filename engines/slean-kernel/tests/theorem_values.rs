@@ -1,7 +1,6 @@
 //! Theorem values kept outside the store (spec 014 FR12): a theorem whose value is
 //! `ExprId::NONE` is checked with the value its `TheoremValues` source decodes into the
-//! checker's overlay, and an `.olean` closure's declarations are checked that way under
-//! `--cold-proofs` (spec 014 FR26).
+//! checker's overlay, and an `.olean` closure's declarations are checked that way (spec 014 FR26).
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure, TheoremSource, TheoremValues};
@@ -12,7 +11,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Axioms `T : Prop` and `t : T`, a theorem `th : T := t`, and a theorem `uses : T := th`
 /// (unfolding nothing, but naming the first theorem).
-const EXPORT: &str = r#"{"in":1,"str":{"pre":0,"str":"T"}}
+const EXPORT: &str = r#"{"meta":{}}
+{"in":1,"str":{"pre":0,"str":"T"}}
 {"in":2,"str":{"pre":0,"str":"t"}}
 {"in":3,"str":{"pre":0,"str":"th"}}
 {"in":4,"str":{"pre":0,"str":"uses"}}
@@ -104,20 +104,17 @@ fn a_theorem_value_without_a_source_is_declined() {
     assert_eq!(given, 0);
 }
 
-/// spec 014 FR26: `slean check --olean --cold-proofs` accepts the toolchain's `Init.Core`
-/// closure with its theorems' proofs left out of the store, each decoded from its module's
-/// `.olean` file when its check needs it.
+/// spec 014 FR26: `slean-kcheck --olean` accepts the toolchain's `Init.Core` closure, whose theorems'
+/// proofs it leaves out of the store, each decoded from its module's `.olean` file when its check
+/// needs it.
 #[test]
 fn an_olean_closure_is_checked_with_its_proofs_left_out() {
-    let Some(lib) = std::env::var_os("LEAN_SYSROOT")
-        .map(|p| std::path::PathBuf::from(p).join("lib").join("lean"))
-    else {
-        eprintln!("LEAN_SYSROOT unset: skipped");
+    let Some(stock) = slean_test_env::stock_lean() else {
         return;
     };
+    let lib = stock.join("lib").join("lean");
     let code = slean_kernel::kcheck::olean_check::main(&[
         "--olean".into(),
-        "--cold-proofs".into(),
         "--roots=Init.Core".into(),
         "-j".into(),
         "4".into(),

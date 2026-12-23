@@ -22,29 +22,10 @@ fn state(c: &mut CoreM<'_>) -> HashSet<Name> {
     crate::tactic_meta::ext::scoped_get_state(INST_INHABITED.get(), &ext, c.env())
 }
 
-/// `cbvOpaque`: the `@[cbv_opaque]` declarations.
-pub fn cbv_opaque(c: &mut CoreM<'_>) -> CoreResult<HashSet<Name>> {
-    Ok(state(c))
-}
-
 /// `isCbvOpaque name`.
 pub fn is_cbv_opaque(c: &mut CoreM<'_>, name: &Name) -> CoreResult<bool> {
     Ok(state(c).contains(name))
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvOpaque", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
-    pub fn cbv_opaque(c: &mut CoreM<'_>) -> CoreResult<HashSet<Name>> {
-        crate::tactic_meta::init_ports();
-        super::cbv_opaque(c)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isCbvOpaque", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn is_cbv_opaque(c: &mut CoreM<'_>, name: &Name) -> CoreResult<bool> {
-        crate::tactic_meta::init_ports();
-        super::is_cbv_opaque(c, name)
-    }
-}
+pub mod exports {}

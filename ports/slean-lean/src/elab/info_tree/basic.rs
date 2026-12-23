@@ -8,6 +8,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Inhabited, SubstringRaw, Syntax};
 use lean_types::lean::data::persistent_array::{
     PersistentArray, PersistentArrayNode, PersistentArrayNodeView,
@@ -15,13 +16,12 @@ use lean_types::lean::data::persistent_array::{
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::info_tree::types::{ChoiceInfo, CommandInfo, DocInfo};
 use lean_types::lean::elab::info_tree::types::{
-    CompletionInfo, CompletionInfoView, ContextInfo, CustomInfo, ElabInfo, FieldRedeclInfo, Info,
-    InfoTree, InfoTreeView, InfoView, PartialContextInfo, PartialContextInfoView,
+    CompletionInfo, CompletionInfoView, ContextInfo, ElabInfo, FieldRedeclInfo, Info, InfoTree,
+    InfoTreeView, InfoView, PartialContextInfo, PartialContextInfoView,
 };
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::local_context::LocalContext;
 use lean_types::prelude::*;
-use lean_types::{Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 
 pub(crate) type Trees = PersistentArray<InfoTree>;
@@ -578,10 +578,10 @@ pub fn info_state_substitute_lazy_finish(
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
     // `s.trees.map (·.substitute <| s.lazyAssignment.map (·.get))`
     let s = InfoState::from_obj(s);
-    let lazy: PersistentHashMap<MVarId, InfoTree> = s.lazy_assignment().foldl(
-        PersistentHashMapExt::empty(),
-        |acc: PersistentHashMap<MVarId, InfoTree>, k, t| acc.insert(k.clone(), t.get().clone()),
-    );
+    let lazy: PersistentHashMap<MVarId, InfoTree> =
+        crate::data::data::persistent_hash_map::map_values(s.lazy_assignment(), |t| {
+            t.get().clone()
+        });
     let trees = pa_map(Trees::from_obj(trees), &mut |t| substitute(t, &lazy));
     InfoState::mk(
         enabled != 0,

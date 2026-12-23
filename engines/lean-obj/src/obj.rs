@@ -42,6 +42,7 @@ impl Obj {
     }
 
     /// `lean_box n`: a scalar (`n < 2^63`), e.g. a constructor without fields.
+    #[inline]
     pub fn boxed(n: usize) -> Obj {
         assert!(n < (1 << 63), "boxed scalar out of range");
         // SAFETY: a boxed scalar is a valid value and owns nothing.
@@ -52,17 +53,6 @@ impl Obj {
     #[inline]
     pub fn unbox(&self) -> Option<usize> {
         lean_is_scalar(self.ptr).then(|| lean_unbox(self.ptr))
-    }
-
-    /// spec 010 FR26: makes every object reachable from this value never counted and never freed,
-    /// so that no reference taken or dropped later writes to it (`slean_rt::object::freeze_persistent`):
-    /// before forking children that read it, or before threads share it. What it reaches is never
-    /// freed, by this process or its children.
-    pub fn freeze_persistent(&self) {
-        // SAFETY: `self` is a live reference (or a scalar); the single-threaded objects it reaches
-        // are this thread's (Lean's object model), and the multi-threaded ones take the sticky count
-        // with one compare-and-swap, safe while other threads hold references.
-        unsafe { slean_rt::object::freeze_persistent(self.as_raw()) }
     }
 
     #[inline(always)]
@@ -151,6 +141,7 @@ impl Obj {
         // SAFETY: the allocation has room for N fields and the scalars; each field takes over
         // one owned reference; the scalar area is zeroed before anyone reads it.
         unsafe {
+            // fits: fewer than 256 fields and 4,096 scalar bytes (checked above)
             let o = lean_alloc_ctor(tag as u32, N as u32, scalar_size as u32);
             let fs = lean_ctor_obj_cptr(o);
             for (i, f) in fields.into_iter().enumerate() {
@@ -164,30 +155,51 @@ impl Obj {
         }
     }
 
-    /// Marks the object and everything it reaches persistent (`lean_mark_persistent`): its count
-    /// is never updated again and it is never freed, so any thread may share it as is (spec 017
-    /// DEC-9: a pack's objects, built once a process and kept). Objects already persistent end
-    /// the walk, so marking an object whose children are persistent visits it alone.
+    /// Marks the object and everything it reaches persistent (`lean_mark_persistent`, spec 010 FR26):
+    /// its count is never updated again and it is never freed, so any thread may share it as is
+    /// (spec 017 DEC-9: a pack's objects, built once a process and kept). Other threads may hold it,
+    /// or part of it, already: those objects get the sticky count, not 0. Objects already persistent
+    /// end the walk, so marking an object whose children are persistent visits it alone.
+    #[inline]
     pub fn mark_persistent(&self) {
-        if !self.is_scalar() {
-            // SAFETY: a live object `self` holds a reference to; a persistent object is only
-            // never counted nor freed, which every holder of a reference to it tolerates.
-            unsafe { slean_rt::lean::lean_mark_persistent(self.ptr) }
+        // SAFETY: a live object `self` holds a reference to (or a scalar); a persistent object is
+        // only never counted nor freed, which every holder of a reference to it tolerates, and
+        // `lean_mark_persistent` is safe while other threads count theirs. A node over persistent
+        // fields is marked inline (spec 010 FR63), any other walked.
+        unsafe {
+            if !self.is_scalar() && !slean_rt::lean::lean_mark_persistent_node(self.ptr) {
+                slean_rt::lean::lean_mark_persistent(self.ptr)
+            }
         }
+    }
+
+    /// spec 044 FR5: waits for the tasks in the object's graph, as [`Obj::mark_persistent`] does, and leaves
+    /// every object as it is.
+    pub fn wait_for_tasks(&self) {
+        // SAFETY: a live object `self` holds a reference to, or a scalar.
+        unsafe { slean_rt::object::wait_for_tasks_in(self.ptr) }
     }
 
     /// A new constructor object of `tag` with the owned `fields` and the scalar area `scalars`
     /// (its exact bytes, padding included): an object read back from storage whole, its shape
     /// known only when it is read (spec 017 DEC-9: a pack's value rows).
-    pub fn new_ctor_from(tag: u8, fields: Vec<Obj>, scalars: &[u8]) -> Obj {
-        assert!(tag <= LeanMaxCtorTag && fields.len() < 256 && scalars.len() < 4096);
-        // SAFETY: the allocation has room for the fields and the scalars; each field slot takes
-        // over one owned reference; the scalar area is written whole.
+    pub fn new_ctor_from<I>(tag: u8, fields: I, scalars: &[u8]) -> Obj
+    where
+        I: IntoIterator<Item = Obj>,
+        I::IntoIter: ExactSizeIterator,
+    {
+        let mut fields = fields.into_iter();
+        let n = fields.len();
+        assert!(tag <= LeanMaxCtorTag && n < 256 && scalars.len() < 4096);
+        // SAFETY: the allocation has room for `n` fields and the scalars; each field slot takes
+        // over one owned reference (a slot an iterator shorter than it said left gets a scalar);
+        // the scalar area is written whole.
         unsafe {
-            let o = lean_alloc_ctor(tag as u32, fields.len() as u32, scalars.len() as u32);
+            // fits: fewer than 256 fields and 4,096 scalar bytes (checked above)
+            let o = lean_alloc_ctor(tag as u32, n as u32, scalars.len() as u32);
             let fs = lean_ctor_obj_cptr(o);
-            for (i, f) in fields.into_iter().enumerate() {
-                *fs.add(i) = f.into_raw();
+            for i in 0..n {
+                *fs.add(i) = fields.next().unwrap_or_else(|| Obj::boxed(0)).into_raw();
             }
             std::ptr::copy_nonoverlapping(
                 scalars.as_ptr(),
@@ -232,12 +244,16 @@ impl Obj {
             -1 => {
                 // The release decrements of the other threads' references happen before this
                 // update (they read the count -1 this load read, or a value before it), so their
-                // reads of the object do too.
-                std::sync::atomic::fence(std::sync::atomic::Ordering::Acquire);
+                // reads of the object do too: the count is read again with Acquire (a load rather
+                // than a fence, which ThreadSanitizer does not model, spec 044 FR31).
                 // SAFETY: a live heap object (a constructor with a count of -1) whose only
                 // reference this handle holds, and whose other threads' accesses happen before
-                // (the fence): no one else reads or writes its count meanwhile.
-                unsafe { lean_internal_set_rc(self.ptr, 1) };
+                // (the acquire load): no one else reads or writes its count meanwhile.
+                unsafe {
+                    slean_rt::lean::lean_rc_atomic(self.ptr)
+                        .load(std::sync::atomic::Ordering::Acquire);
+                    lean_internal_set_rc(self.ptr, 1);
+                }
             }
             _ => self.unshare(),
         }
@@ -277,6 +293,7 @@ impl Obj {
         // result of `f` (should `f` unwind, the half-filled object is leaked, never read); the
         // scalar bytes are inside both objects.
         Some(unsafe {
+            // fits: the sizes of an object there is
             let o = lean_alloc_ctor(tag as u32, num_objs as u32, scalar_size as u32);
             std::ptr::copy_nonoverlapping(
                 lean_ctor_scalar_cptr(self.ptr),
@@ -540,7 +557,19 @@ pub struct CtorMut<'a> {
     scalar_size: usize,
 }
 
-impl CtorMut<'_> {
+impl<'a> CtorMut<'a> {
+    /// Object field `i`, to be updated in place in turn: how a loop goes down a list's cells.
+    #[inline]
+    pub fn field_mut(self, i: usize) -> &'a mut Obj {
+        if i >= self.num_objs {
+            field_out_of_range(i, self.num_objs);
+        }
+        // SAFETY: in range; the object is held by its only reference (make_mut), which `self`
+        // borrowed for `'a`, so its slot is read and written through this borrow alone; the slot
+        // holds one owned reference, which is what an `Obj` (`repr(transparent)`) is.
+        unsafe { &mut *lean_ctor_obj_cptr(self.obj.ptr).add(i).cast::<Obj>() }
+    }
+
     /// Replaces object field `i` (the old value is released).
     #[inline]
     pub fn set(&mut self, i: usize, v: Obj) {
@@ -562,6 +591,7 @@ impl CtorMut<'_> {
     /// cell for the constructor `tag` of `num_objs` object fields and `scalar_size` scalar bytes,
     /// which must be the cell's own layout (Lean's reset/reuse reuses a cell only for a
     /// constructor of the same shape).
+    #[inline]
     pub fn set_tag(&mut self, tag: u8, num_objs: usize, scalar_size: usize) {
         assert!(tag <= LeanMaxCtorTag);
         assert!(
@@ -646,6 +676,17 @@ pub trait Kind: 'static {
     fn view(o: &Obj) -> Self::View<'_>;
     /// Whether `o` has the shape of one of the type's constructors.
     fn matches(o: &Obj) -> bool;
+    /// How many object fields the constructor of a structure has, and how many bytes its other fields
+    /// take; none for any other type.
+    const STRUCTURE: (u8, usize) = (0, 0);
+    /// Which kind of state slean keeps in a form of its own the type is ([`Value::STATE`]).
+    const STATE: u8 = 0;
+    /// Whether a value of the type can hold such a state ([`Value::CARRIES`]).
+    const CARRIES: bool = false;
+    /// `o`, a value of a type that can, with each such state in its fields filled for Lean's code.
+    fn for_lean(o: Obj) -> Obj {
+        o
+    }
 }
 
 /// An owned value of Lean type `K` (`&Lean<K>` is borrowed).
@@ -698,6 +739,16 @@ impl<K: Kind> std::fmt::Debug for Lean<K> {
 /// The values a field, container element or call argument can hold: every handle type of this
 /// crate (sealed: all are `repr(transparent)` over [`Obj`], which makes the borrowed casts sound).
 pub trait Value: Sized + Clone + 'static + sealed::Sealed {
+    /// spec 003 FR27: the kind (`slean_rt::states`) of a monad's state whose Lean fields slean fills
+    /// only when Lean's code reads the state's cell; 0 for every other type.
+    const STATE: u8 = 0;
+    /// Whether a value of the type can hold such a state (a list of goals): slean's functions then fill
+    /// it in what they give Lean's code ([`crate::states`]).
+    const CARRIES: bool = Self::STATE != 0;
+    /// The value with each such state in it filled for Lean's code.
+    fn for_lean(self) -> Self {
+        self
+    }
     fn from_obj(o: Obj) -> Self;
     fn as_obj(&self) -> &Obj;
     fn into_obj(self) -> Obj;
@@ -750,6 +801,17 @@ impl Value for Obj {
 
 impl<K: Kind> sealed::Sealed for Lean<K> {}
 impl<K: Kind> Value for Lean<K> {
+    const STATE: u8 = K::STATE;
+    const CARRIES: bool = K::STATE != 0 || K::CARRIES;
+    fn for_lean(self) -> Self {
+        if K::STATE != 0 {
+            crate::states::fill_state(self)
+        } else if K::CARRIES {
+            Lean::from_obj(K::for_lean(self.obj))
+        } else {
+            self
+        }
+    }
     fn from_obj(o: Obj) -> Self {
         Lean::from_obj(o)
     }

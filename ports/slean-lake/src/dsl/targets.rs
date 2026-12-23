@@ -19,7 +19,7 @@ use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi};
-use slean_lean::elab::syntax::throw_error_at_cmd;
+use slean_lean::core::rt::monad_env::throw_error_at;
 
 lean_obj::global! {
     pub static LEAN_LIB_KEYWORD: Obj = "l_Lake_LeanLib_keyword";
@@ -286,7 +286,7 @@ fn elab_target_command(
     del_ty_name: &Obj,
 ) -> R<()> {
     let bad = |m: &mut CommandM<'_>| {
-        throw_error_at_cmd::<()>(m, &stx, msg(&format!("ill-formed {what} declaration")))
+        throw_error_at::<_, ()>(m, &stx, msg(&format!("ill-formed {what} declaration")))
     };
     if !quote::is_of_kind(&stx, &name(kind_name)) {
         return bad(m);

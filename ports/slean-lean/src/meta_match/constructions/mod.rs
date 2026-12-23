@@ -27,26 +27,17 @@ use lean_types::prelude::*;
 
 /// `getConstInfoInduct constName` (`Lean/MonadEnv.lean`) at `MetaM`.
 pub fn get_const_info_induct(m: &mut MetaM<'_>, n: &Name) -> R<InductiveVal> {
-    match env_find(m, n).map(|c| c.view_owned()) {
-        Some(ConstantInfoOwned::Induct(v)) => Ok(v),
-        _ => throw_error(m, m!("`", of_const_name(n), "` is not an inductive type")),
-    }
+    crate::core::rt::monad_env::get_const_info_induct(m, n.clone())
 }
 
 /// `getConstInfoCtor constName` at `MetaM`.
 pub fn get_const_info_ctor(m: &mut MetaM<'_>, n: &Name) -> R<ConstructorVal> {
-    match env_find(m, n).map(|c| c.view_owned()) {
-        Some(ConstantInfoOwned::Ctor(v)) => Ok(v),
-        _ => throw_error(m, m!("`", of_const_name(n), "` is not a constructor")),
-    }
+    crate::core::rt::monad_env::get_const_info_ctor(m, n.clone())
 }
 
 /// `getConstInfoRec constName` at `MetaM`.
 pub fn get_const_info_rec(m: &mut MetaM<'_>, n: &Name) -> R<RecursorVal> {
-    match env_find(m, n).map(|c| c.view_owned()) {
-        Some(ConstantInfoOwned::Rec(v)) => Ok(v),
-        _ => throw_error(m, m!("`", of_const_name(n), "` is not a recursor")),
-    }
+    crate::core::rt::monad_env::get_const_info_rec(m, n.clone())
 }
 
 /// The variants of a `ConstantInfo` these constructions read.

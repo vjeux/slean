@@ -9,8 +9,8 @@ use crate::node::*;
 use crate::terms::{Env, Terms, TermsMut, big_nat_hash, levels_hash_flags};
 use hashbrown::HashTable;
 use num_bigint::BigUint;
+use slean_base::sync::{Mutex, MutexGuard};
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, MutexGuard};
 
 pub(crate) const K_NAME: usize = 0;
 pub(crate) const K_STR: usize = 1;
@@ -66,7 +66,8 @@ impl StrEntry {
 
     pub(crate) fn new(s: &str) -> StrEntry {
         let b: Box<str> = s.into();
-        let len = b.len() as u32;
+        // Cut to 32 bits, two strings would be one.
+        let len = u32::try_from(b.len()).expect("a string of less than 4 GiB");
         StrEntry {
             ptr: Box::into_raw(b) as *const u8,
             len,
@@ -118,7 +119,7 @@ impl ListEntry {
 
     pub(crate) fn new(ls: &[LevelId], hash: u64, flags: u8) -> ListEntry {
         let b: Box<[LevelId]> = ls.into();
-        let len = b.len() as u32;
+        let len = u32::try_from(b.len()).expect("a list of fewer than 2^32 levels");
         ListEntry {
             ptr: Box::into_raw(b) as *const LevelId,
             len,
@@ -230,7 +231,11 @@ pub(crate) struct Data {
     /// nodes, frozen and thawed as they are.
     pub(crate) colds: Chunked<Cold>,
     /// The cold fields of the bulk load's expressions, by id, until the store is frozen.
-    pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    pub(crate) bulk_colds: slean_base::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    /// Whether a bulk load keeps binders' names and infos ([`Store::bulk_exprs`]): without them
+    /// no cold field is a binder's, which [`Data::freeze_colds`] then knows without reading the
+    /// nodes.
+    pub(crate) bulk_binders: std::sync::atomic::AtomicBool,
     /// The cold fields of the bulk load's (or a pack's) expressions once frozen, by rank: kept
     /// through thaws, beside the cold fields of what is interned after.
     pub(crate) cold_table: Option<crate::cold::ColdTable>,
@@ -245,7 +250,7 @@ pub(crate) struct Data {
     pub(crate) bulk_built: AtomicU32,
     /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
     /// builders pass rather than by a walk of every expression).
-    pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
+    pub(crate) bulk_leaves: slean_base::sync::Mutex<Vec<u32>>,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -263,6 +268,7 @@ impl Data {
             exprs: Chunked::new(),
             colds: Chunked::new(),
             bulk_colds: Default::default(),
+            bulk_binders: std::sync::atomic::AtomicBool::new(true),
             cold_table: None,
             nats: Chunked::new(),
             mdatas: Chunked::new(),
@@ -323,14 +329,17 @@ impl Data {
             return;
         }
         let mut all: Vec<(u32, Cold)> = bulk.into_iter().collect();
+        let mut had_binders = false;
         if let Some(t) = self.cold_table.take() {
+            had_binders = t.binders;
             all.extend(t.iter());
         }
         all.sort_unstable_by_key(|&(id, _)| id);
         let exprs = &self.exprs;
-        let binders = all
-            .iter()
-            .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        let binders = (had_binders || self.bulk_binders.load(Ordering::Relaxed))
+            && all
+                .iter()
+                .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
         self.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, all));
     }
 }
@@ -416,20 +425,74 @@ impl Terms for Data {
     }
 }
 
-/// A shard of a concurrent hash index, on its own cache line.
+/// A shard of a hash index, on its own cache line: its table, which a mutable store's
+/// interning reads and writes under the shard's lock ([`Shard::lock`]), and which a frozen
+/// store's lookups read without it ([`Shard::frozen`]). Both states keep the same shards, so
+/// that freezing and thawing a store move its index rather than rebuild it (spec 014 FR15: a
+/// file's elaboration thaws and freezes its store around each of its kernel checks, 347 for
+/// `Lean.Data.JsonRpc`, and rebuilding the 2,048 shards of the eight kinds cost 64 K
+/// instructions a check).
 #[repr(align(64))]
-pub(crate) struct Shard(Mutex<HashTable<u32>>);
+pub(crate) struct Shard {
+    lock: Mutex<()>,
+    table: std::cell::UnsafeCell<HashTable<u32>>,
+}
+
+// SAFETY: a shard's table is written only through `Shard::lock`, with the lock held, and only
+// by a mutable `Store`; it is read without the lock only through `Shard::frozen`, which only a
+// `Frozen` store calls, and nothing writes a frozen store's shards. `Store::freeze` and
+// `Frozen::thaw` take the store by value, so a store's shards are never read as a frozen
+// store's while a mutable store's borrow could still write them, nor the other way round.
+unsafe impl Sync for Shard {}
+
+/// A shard's table, its lock held ([`Shard::lock`]).
+pub(crate) struct ShardGuard<'a> {
+    _lock: MutexGuard<'a, ()>,
+    table: &'a mut HashTable<u32>,
+}
+
+impl std::ops::Deref for ShardGuard<'_> {
+    type Target = HashTable<u32>;
+    fn deref(&self) -> &HashTable<u32> {
+        self.table
+    }
+}
+
+impl std::ops::DerefMut for ShardGuard<'_> {
+    fn deref_mut(&mut self) -> &mut HashTable<u32> {
+        self.table
+    }
+}
 
 impl Shard {
-    pub(crate) fn lock(&self) -> MutexGuard<'_, HashTable<u32>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn new() -> Shard {
+        Shard {
+            lock: Mutex::new(()),
+            table: std::cell::UnsafeCell::new(HashTable::new()),
+        }
+    }
+
+    /// The table, for a mutable store's interning.
+    pub(crate) fn lock(&self) -> ShardGuard<'_> {
+        let lock = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        // SAFETY: the guard holds the lock for as long as the reference lives, and every other
+        // reference to a mutable store's table is made under the lock (see `impl Sync for
+        // Shard`).
+        let table = unsafe { &mut *self.table.get() };
+        ShardGuard { _lock: lock, table }
+    }
+
+    /// The table, for a frozen store's lookups.
+    #[inline(always)]
+    pub(crate) fn frozen(&self) -> &HashTable<u32> {
+        // SAFETY: only a frozen store calls this, and nothing writes a frozen store's shards
+        // (see `impl Sync for Shard`).
+        unsafe { &*self.table.get() }
     }
 }
 
 fn new_shards() -> Box<[Shard]> {
-    (0..SHARDS)
-        .map(|_| Shard(Mutex::new(HashTable::new())))
-        .collect()
+    (0..SHARDS).map(|_| Shard::new()).collect()
 }
 
 /// A concurrent, append-only store of interned names, levels and expressions.
@@ -442,8 +505,6 @@ fn new_shards() -> Box<[Shard]> {
 pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
-    /// [`Frozen::memo`], kept while the store is thawed: its ids stay what they were.
-    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 impl Default for Store {
@@ -459,7 +520,6 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
-            memo: std::sync::OnceLock::new(),
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -491,11 +551,16 @@ impl Store {
         self.data.exprs.reserve_contiguous(n.min(LOCAL_BIT));
     }
 
-    /// Makes room in the index for about `names` names and `strs` strings, spread over the
-    /// shards, so that interning that many grows no table (an export's reader knows roughly how
-    /// many from its size).
-    pub fn reserve_index(&self, names: usize, strs: usize) {
+    /// Makes room in the index for about `names` names, `strs` strings and `exprs` expressions,
+    /// spread over the shards, so that interning that many grows no table (an export's reader
+    /// knows roughly how many from its size, a package merge from its module packs' rows).
+    pub fn reserve_index(&self, names: usize, strs: usize, exprs: usize) {
         let d = &self.data;
+        for shard in self.index[K_EXPR].iter() {
+            shard
+                .lock()
+                .reserve(exprs / SHARDS + 1, |&id| d.exprs.get(id).hash());
+        }
         for shard in self.index[K_NAME].iter() {
             shard
                 .lock()
@@ -524,11 +589,7 @@ impl Store {
 
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
-        let Store {
-            mut data,
-            index,
-            memo,
-        } = self;
+        let Store { mut data, index } = self;
         // A builder reserves ids in blocks, so ids below a count may never have been written,
         // and a block's unused tail can reach chunks no write allocated. A frozen store
         // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
@@ -542,18 +603,10 @@ impl Store {
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
         data.freeze_colds(data.len(K_EXPR));
-        let index = index.map(|shards| {
-            shards
-                .into_vec()
-                .into_iter()
-                .map(|s| s.0.into_inner().unwrap_or_else(|e| e.into_inner()))
-                .collect::<Box<[_]>>()
-        });
         Frozen {
             data,
             index,
             deferred_exprs: None,
-            memo,
         }
     }
 
@@ -650,7 +703,7 @@ impl Store {
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
         // The bulk load's builders found the leaves when they built every expression.
-        let built = self.data.bulk_built.load(Ordering::Acquire) == n;
+        let built = self.bulk_built() == n;
         let mut ids = std::mem::take(
             &mut *self
                 .data
@@ -666,7 +719,7 @@ impl Store {
             n,
             threads: threads.max(1),
             leaf_ids: built.then_some(ids),
-            leaves: std::sync::OnceLock::new(),
+            leaves: slean_base::sync::OnceLock::new(),
         });
         f
     }
@@ -938,7 +991,7 @@ impl TermsMut for Builder<'_> {
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
         let d = &self.store.data;
         let (node, cold) = ExprNode::build(v, &Env(d));
-        let hash = node.hash();
+        let hash = node.hash_cold(|| cold);
         let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
         if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), &node, cold)) {
             return ExprId(id);
@@ -948,7 +1001,7 @@ impl TermsMut for Builder<'_> {
         if node.has_cold() {
             d.colds.write(id, cold);
         }
-        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash());
+        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash_cold(|| d.cold(id)));
         ExprId(id)
     }
 
@@ -1004,8 +1057,6 @@ pub struct Frozen {
     /// The expression index, when it is built after the store is frozen
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
-    /// [`Frozen::memo`].
-    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -1016,7 +1067,7 @@ pub(crate) struct DeferredIndex {
     /// The leaves among them, when the bulk load's builders listed them.
     pub(crate) leaf_ids: Option<Vec<u32>>,
     /// The leaves among them (constants, sorts, bound variables, literals) by hash.
-    pub(crate) leaves: std::sync::OnceLock<HashTable<u32>>,
+    pub(crate) leaves: slean_base::sync::OnceLock<HashTable<u32>>,
 }
 
 /// The expressions of a [`Frozen`] store by id, read without synchronization
@@ -1104,18 +1155,11 @@ impl<'a> FlatExprTable<'a> {
     }
 }
 
-/// How a frozen store finds existing nodes: the sharded tables of the store it came from.
-pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
+/// How a frozen store finds existing nodes: the shards of the store it came from, read without
+/// their locks ([`Shard::frozen`]).
+pub(crate) type FrozenIndex = [Box<[Shard]>; KINDS];
 
 impl Frozen {
-    /// A slot for one value a client computes from the store once, which the store itself never
-    /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
-    /// it, as they keep every id: a value made of ids stays valid, but one that says what the
-    /// store does not hold may be out of date once the thawed store interned more.
-    pub fn memo(&self) -> &std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>> {
-        &self.memo
-    }
-
     /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more
     /// terms into: every id stays what it was. A store whose expression index is deferred is given
     /// back as it is.
@@ -1123,20 +1167,8 @@ impl Frozen {
         if self.deferred_exprs.is_some() {
             return Err(self);
         }
-        let Frozen {
-            data, index, memo, ..
-        } = self;
-        Ok(Store {
-            data,
-            memo,
-            index: index.map(|tables| {
-                tables
-                    .into_vec()
-                    .into_iter()
-                    .map(|t| Shard(Mutex::new(t)))
-                    .collect()
-            }),
-        })
+        let Frozen { data, index, .. } = self;
+        Ok(Store { data, index })
     }
 
     /// A fresh per-worker overlay on this store.
@@ -1210,6 +1242,7 @@ impl Frozen {
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
         self.index[kind][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| eq(table.get(id)))
             .copied()
     }
@@ -1235,6 +1268,7 @@ impl Frozen {
         }
         let d = &self.data;
         self.index[K_EXPR][shard_of(hash)]
+            .frozen()
             .find(hash, |&id| d.exprs.get(id).same(|| d.cold(id), node, cold))
             .copied()
             .map(ExprId)

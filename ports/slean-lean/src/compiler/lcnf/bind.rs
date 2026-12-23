@@ -325,12 +325,6 @@ pub mod entries {
     use lean_types::lean::compiler::lcnf::basic::Decl;
     use lean_types::lean::compiler::lcnf::bind::MonadCodeBind;
 
-    /// A Lean `FVarId → CompilerM (Code pu)` closure as the Rust continuation.
-    /// `lean_cont` for this module's other entries.
-    pub(crate) fn lean_cont_pub(f: Obj) -> impl FnMut(&mut CompilerM<'_>, FVarId) -> Res<Code> {
-        lean_cont(f)
-    }
-
     fn lean_cont(f: Obj) -> impl FnMut(&mut CompilerM<'_>, FVarId) -> Res<Code> {
         move |m, fvar_id| {
             Closure::from_obj(f.clone())
@@ -340,80 +334,15 @@ pub mod entries {
         }
     }
 
-    /// `Code.bind c f`: `MonadCodeBind.codeBind c f` (the one-field class is its function).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Code.bind", erased = [0], boxed, red_arg(x1, x2, x3, x4), red_arg_boxed, repr(x1 = u8))]
-    pub fn code_bind(pu: Purity, inst: MonadCodeBind<Obj>, c: Code, f: Obj) -> Obj {
-        Closure::from_obj(inst.into_obj()).apply(vec![Obj::boxed(pu as usize), c.into_obj(), f])
-    }
-
     #[lean_obj::lean_export("Lean.Compiler.LCNF.CompilerM.codeBind", boxed, repr(x0 = u8))]
     pub fn compiler_m_code_bind(m: &mut CompilerM<'_>, pu: Purity, c: Code, f: Obj) -> Res<Code> {
         super::code_bind(m, pu, &c, &mut lean_cont(f))
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkNewParams", boxed, repr(x0 = u8))]
-    pub fn mk_new_params(m: &mut CompilerM<'_>, pu: Purity, ty: Expr) -> Res<LArray<Param>> {
-        super::mk_new_params(m, pu, &ty).map(LArray::from_vec)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Bind.0.Lean.Compiler.LCNF.mkNewParams.go", boxed, repr(x0 = u8))]
-    pub fn mk_new_params_go(
-        m: &mut CompilerM<'_>,
-        pu: Purity,
-        ty: Expr,
-        xs: LArray<Expr>,
-        ps: LArray<Param>,
-    ) -> Res<LArray<Param>> {
-        super::mk_new_params_go(
-            m,
-            pu,
-            &ty,
-            xs.iter().cloned().collect(),
-            ps.iter().cloned().collect(),
-        )
-        .map(LArray::from_vec)
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isEtaExpandCandidateCore", boxed)]
-    pub fn is_eta_expand_candidate_core(ty: Expr, params: &LArray<Param>) -> bool {
-        super::is_eta_expand_candidate(&ty, params)
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.isEtaExpandCandidate", boxed)]
-    pub fn fun_decl_is_eta_expand_candidate(decl: FunDecl) -> bool {
-        super::is_eta_expand_candidate(decl.r#type(), decl.params())
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.etaExpandCore", boxed)]
-    pub fn eta_expand_core(
-        m: &mut CompilerM<'_>,
-        ty: Expr,
-        params: LArray<Param>,
-        value: Code,
-    ) -> Res<lean_types::Prod<LArray<Param>, Code>> {
-        let (ps, c) = super::eta_expand_core(m, &ty, &params, &value)?;
-        Ok(lean_types::Prod::new(ps, c))
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.etaExpandCore?", boxed)]
-    pub fn eta_expand_core_q(
-        m: &mut CompilerM<'_>,
-        ty: Expr,
-        params: LArray<Param>,
-        value: Code,
-    ) -> Res<lean_types::Option<lean_types::Prod<LArray<Param>, Code>>> {
-        Ok(lean_types::Option::from_option(
-            super::eta_expand_core_q(m, &ty, &params, &value)?
-                .map(|(ps, c)| lean_types::Prod::new(ps, c)),
-        ))
-    }
-
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.etaExpand", boxed)]
     pub fn fun_decl_eta_expand(m: &mut CompilerM<'_>, decl: FunDecl) -> Res<FunDecl> {
         super::fun_decl_eta_expand(m, decl)
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.Decl.etaExpand", boxed)]
     pub fn decl_eta_expand(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
         super::decl_eta_expand(m, decl)
     }
@@ -470,22 +399,4 @@ pub mod entries {
         let k = state_ref_t_lam_0_pap(f, sref).into_obj();
         Closure::from_obj(inst).apply(vec![Obj::boxed(pu as usize), c, k])
     }
-}
-
-/// `CompilerM.codeBind.go pu f c` at Lean's ABI (`ReaderT FVarIdSet CompilerM`'s handle, spec 016
-/// FR42): the reader's join points handed to this module's walk.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Bind.0.Lean.Compiler.LCNF.CompilerM.codeBind.go", boxed, repr(x0 = u8))]
-pub fn code_bind_go_entry(
-    r: &mut lean_types::monad::CodeBindM<'_>,
-    pu: Purity,
-    f: lean_obj::Obj,
-    c: Code,
-) -> Res<Code> {
-    use slean_rt::containers::tree_set::TreeSetExt;
-    let mut jps: FxHashSet<FKey> = r.ctx().foldl(FxHashSet::default(), |mut acc, k| {
-        acc.insert(FKey(k.clone()));
-        acc
-    });
-    let mut k = entries::lean_cont_pub(f);
-    bind_go(r.inner_mut(), pu, &c, &mut k, &mut jps)
 }

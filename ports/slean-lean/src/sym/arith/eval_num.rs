@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Sym/Arith/EvalNum.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Arith/EvalNum.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): evaluating the simple `Nat` and `Int` expressions of type
 //! classes (`evalNat?`, `evalInt?`), with the structural instance tests (`Sym.Canon` has already
 //! run).
@@ -8,7 +8,7 @@
 
 use crate::name;
 use crate::sym::arith::types::get_exp_threshold;
-use crate::sym::expr_match::safe::{app_of, spine};
+use crate::sym::expr_match::safe::{app_of, spine_m};
 use crate::sym::lit_values::{get_int_value, get_nat_value};
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
@@ -98,7 +98,7 @@ macro_rules! opt {
 
 /// `evalNatCore e` (private).
 fn eval_nat_core(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Nat>> {
-    let (f, args) = spine(e);
+    let (f, args) = spine_m(s.inner_mut(), e);
     if app_of(&f, &args, NAT_ZERO.get(), 0).is_some() {
         return Ok(Some(Nat::small(0)));
     }
@@ -183,7 +183,7 @@ fn eval_nat_core(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Nat>> {
 
 /// `evalIntCore e` (private).
 fn eval_int_core(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Int>> {
-    let (f, args) = spine(e);
+    let (f, args) = spine_m(s.inner_mut(), e);
     if let Some([_, i, a]) = app_of(&f, &args, NEG.get(), 3) {
         guard!(
             s,
@@ -258,14 +258,14 @@ fn eval_int_core(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Int>> {
         return Ok(get_int_value(e));
     }
     if let Some([_, i, a]) = app_of(&f, &args, NAT_CAST.get(), 3) {
-        if !is_inst_nat_cast_int(i) {
+        if !is_inst_nat_cast_int(s, i) {
             return Ok(None);
         }
         let v = opt!(eval_nat_core(s, a));
         return Ok(Some(v.to_int()));
     }
     if let Some([_, i, a]) = app_of(&f, &args, NAT_CAST2.get(), 3) {
-        if !is_inst_nat_cast_int(i) {
+        if !is_inst_nat_cast_int(s, i) {
             return Ok(None);
         }
         let v = opt!(eval_nat_core(s, a));
@@ -275,8 +275,8 @@ fn eval_int_core(s: &mut SymM<'_>, e: &Expr) -> Res<Option<Int>> {
 }
 
 /// `let_expr instNatCastInt ← i`: `i` is the constant `instNatCastInt` (no arguments).
-fn is_inst_nat_cast_int(i: &Expr) -> bool {
-    let (f, args) = spine(i);
+fn is_inst_nat_cast_int(s: &mut SymM<'_>, i: &Expr) -> bool {
+    let (f, args) = spine_m(s.inner_mut(), i);
     app_of(&f, &args, INST_NAT_CAST_INT.get(), 0).is_some()
 }
 

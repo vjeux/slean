@@ -8,7 +8,7 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{
-    Res, get_enode, get_goal, grind, meta, panic_m, throw_error, with_inc_rec_depth,
+    Res, get_enode, grind, meta, panic_m, throw_error, with_inc_rec_depth,
 };
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::infer_type;
@@ -26,7 +26,8 @@ use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem};
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{BoxedApi, List, Option as LOption};
-use std::collections::BTreeMap;
+use slean_meta_arena::grind::NodeId;
+use slean_meta_arena::grind::egraph::node_flag;
 
 name! {
     EQ = "Eq",
@@ -156,57 +157,28 @@ fn mk_eq_of_heq_if_needed(g: &mut GoalM<'_>, h: Expr, heq: bool) -> Res<Expr> {
 /// `findCommon lhs rhs` (private): the first term on `rhs`'s path to the root that is on `lhs`'s.
 fn find_common(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
     const DECL: &str = "_private.Lean.Meta.Tactic.Grind.Proof.0.Lean.Meta.Grind.findCommon";
-    if let Some(res) = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+    let found = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
         let lid = eg.core.find(lhs.as_obj().addr())?;
         let rid = eg.core.find(rhs.as_obj().addr())?;
-        let mut visited: smallvec::SmallVec<[u32; 16]> = smallvec::SmallVec::new();
-        let mut cur = lid;
-        loop {
-            visited.push(cur.0);
-            let next = eg.core.node(cur).target;
-            if !next.is_some() {
-                break;
-            }
-            cur = next;
-        }
-        let mut cur = rid;
-        loop {
-            if visited.contains(&cur.0) {
-                return Some(Ok(eg.exprs[cur.0 as usize].clone()));
-            }
-            let next = eg.core.node(cur).target;
-            if !next.is_some() {
-                return Some(Err(()));
-            }
-            cur = next;
-        }
-    }) {
-        match res {
-            Some(Ok(common)) => return Ok(common),
-            Some(Err(())) => return unreachable_at(DECL, 87, 35),
-            None => {}
-        }
-    }
-    let mut visited: BTreeMap<Nat, Expr> = BTreeMap::new();
-    let mut it = lhs.clone();
-    loop {
-        let n = get_enode(g, it)?;
-        visited.insert(n.idx().clone(), n.self_().clone());
-        let Some(target) = n.target_q().get().cloned() else {
-            break;
+        // The terms on a path to the root, from `id` on.
+        let path = |id| {
+            std::iter::successors(Some(id), |&id| {
+                let next = eg.core.node(id).target;
+                next.is_some().then_some(next)
+            })
         };
-        it = target;
-    }
-    let mut it = rhs.clone();
-    loop {
-        let n = get_enode(g, it)?;
-        if let Some(common) = visited.get(n.idx()) {
-            return Ok(common.clone());
+        let visited: smallvec::SmallVec<[NodeId; 16]> = path(lid).collect();
+        let common = path(rid).find(|id| visited.contains(id));
+        Some(common.map(|id| eg.exprs[id.0 as usize].clone()))
+    });
+    match found {
+        Some(Some(common)) => Ok(common),
+        Some(None) => unreachable_at(DECL, 87, 35),
+        None => {
+            get_enode(g, lhs.clone())?;
+            get_enode(g, rhs.clone())?;
+            unreachable_at(DECL, 87, 35)
         }
-        let Some(target) = n.target_q().get().cloned() else {
-            return unreachable_at(DECL, 87, 35);
-        };
-        it = target;
     }
 }
 
@@ -298,14 +270,9 @@ fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool)
     let Some((_, a2t, a2, b2)) = eq_parts(rhs) else {
         return unreachable_at(decl, line2, 34);
     };
-    let goal = get_goal(g);
-    let ok = if symm {
-        crate::grind::goal_types::goal_has_same_root(&goal, &a1, &b2)
-            && crate::grind::goal_types::goal_has_same_root(&goal, &b1, &a2)
-    } else {
-        crate::grind::goal_types::goal_has_same_root(&goal, &a1, &a2)
-            && crate::grind::goal_types::goal_has_same_root(&goal, &b1, &b2)
-    };
+    let (x, y) = if symm { (&b2, &a2) } else { (&a2, &b2) };
+    let ok = crate::grind::goal_types::is_eqv(g, &a1, x)?
+        && crate::grind::goal_types::is_eqv(g, &b1, y)?;
     if !ok {
         let msg = if symm {
             "( __do_lift._@.Lean.Meta.Tactic.Grind.Proof.1529172837._hygCtx._hyg.980.0 ).hasSameRoot a₁ b₂ && ( __do_lift._@.Lean.Meta.Tactic.Grind.Proof.1529172837._hygCtx._hyg.980.1 ).hasSameRoot b₁ a₂\n    "
@@ -629,7 +596,7 @@ fn realize_eq_proof(
 
 /// `mkProofTo lhs common acc heq` (private): `acc : lhs₀ = lhs` extended to `lhs₀ = common`.
 fn proof_edge(g: &mut GoalM<'_>, e: &Expr) -> Res<(Option<Expr>, Option<Expr>, bool)> {
-    if let Some(Some(step)) = crate::grind::egraph_store::proof_step(g, e) {
+    if let Some(step) = crate::grind::egraph_store::proof_step(g, e) {
         return Ok(step);
     }
     let n = get_enode(g, e.clone())?;
@@ -695,24 +662,15 @@ fn mk_eq_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res
     if lhs.ptr_eq(rhs) {
         return mk_refl(g, lhs.clone(), heq);
     }
-    let (heq_proofs, same_root) = if let Some(Some(info)) =
-        crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
-            let lid = eg.core.find(lhs.as_obj().addr())?;
-            let rid = eg.core.find(rhs.as_obj().addr())?;
-            let lr = eg.core.root_of(lid);
-            let rr = eg.core.root_of(rid);
-            let heq_p = eg
-                .core
-                .node(lr)
-                .has_flag(slean_meta_arena::grind::egraph::node_flag::HEQ_PROOFS);
-            Some((heq_p, lr == rr))
-        }) {
-        info
-    } else {
-        let heq_p = crate::grind::goal_types::entry_get_root_enode(g, lhs.clone())?.heq_proofs();
-        let n1 = get_enode(g, lhs.clone())?;
-        let n2 = get_enode(g, rhs.clone())?;
-        (heq_p, n1.root().ptr_eq(n2.root()))
+    let info = crate::grind::egraph_store::with_goal_egraph_ref(g, |eg| {
+        let l = eg.core.root_of(eg.core.find(lhs.as_obj().addr())?);
+        let r = eg.core.root_of(eg.core.find(rhs.as_obj().addr())?);
+        Some((eg.core.node(l).has_flag(node_flag::HEQ_PROOFS), l == r))
+    });
+    let Some((heq_proofs, same_root)) = info else {
+        // The error for a term that has no node.
+        get_enode(g, lhs.clone())?;
+        return get_enode(g, rhs.clone()).map(|_| rhs.clone());
     };
     if !same_root {
         panic_m::<()>(&format!(

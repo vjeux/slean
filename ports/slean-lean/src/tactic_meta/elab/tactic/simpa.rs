@@ -37,10 +37,6 @@ crate::name! {
     OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
     SIMP_ARGS = "Lean.Parser.Tactic.simpArgs",
     SIMP = "Lean.Parser.Tactic.simp",
-    SIMP_AUTO_UNFOLD = "Lean.Parser.Tactic.simpAutoUnfold",
-    SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
-    SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
-    SIMP_TRACE_BANG = "Lean.Parser.Tactic.tacticSimp?!_",
     TACTIC = "tactic",
     N_H = "h",
     N_THIS = "this",
@@ -577,7 +573,7 @@ fn simpa_discharged(
             }
             let mvar_counter_saved = crate::tactic::calls::mvar_counter(meta(t));
             let e = crate::tactic::elab::tactic::elab_term::elab_term(t, using_arg, None, true)?;
-            if !crate::meta::expr_def_eq::occurs_check(meta(t), &g, &e) {
+            if !crate::meta::depends_on::occurs_check(meta(t), &g, &e) {
                 let msg = m!(
                     "Occurs check failed: Expression",
                     crate::core::rt::message::indent_expr(&e),

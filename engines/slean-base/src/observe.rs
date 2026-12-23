@@ -6,10 +6,14 @@
 //! them can report. Nothing is observed until a recorder installs its
 //! hook ([`set_hook`]) and turns observing on ([`set_on`]): until then each primitive pays one
 //! relaxed load ([`on`]).
+//!
+//! What Lean code reaches outside itself is reported by the function of the runtime it calls, and a
+//! function that reports nothing of what it saw is reported as that ([`Event::Unknown`], slean-rt's
+//! `observe::Outside`): a recorder never takes silence for a run that saw nothing.
 
+use crate::sync::OnceLock;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use crate::stamp::Stamp;
@@ -28,6 +32,13 @@ pub enum Event<'a> {
     Read {
         path: &'a [u8],
         stamp: Option<Stamp>,
+    },
+    /// The time `path` was last read (seconds and nanoseconds), given to Lean code with the rest of
+    /// what `stat` says ([`Event::Stat`], whose stamp leaves it out: slean's own readers never look).
+    Accessed {
+        path: &'a [u8],
+        follow: bool,
+        at: (i64, i64),
     },
     /// The listing of the directory `path`: its entries' names, or `None` when it could not be
     /// listed.
@@ -49,10 +60,13 @@ pub enum Event<'a> {
     CurrentDir { dir: Option<&'a [u8]> },
     /// The running executable's path (`IO.appPath`).
     AppPath { path: Option<&'a [u8]> },
-    /// A process started: its command line and its directory (`None`: this process's).
+    /// A process started: its command line, its directory (`None`: this process's), whether its
+    /// environment is this process's, and whether it prints to an output of this process's.
     Spawn {
         argv: &'a [&'a [u8]],
         cwd: Option<&'a [u8]>,
+        same_env: bool,
+        prints: bool,
     },
     /// A change to the file system at `path` (`what`: `write`, `create-dir`, `remove`, `rename`,
     /// `link`, `chmod`, `temp`, `chdir`); `changed` false when it changed nothing (a directory
@@ -64,8 +78,11 @@ pub enum Event<'a> {
     },
     /// Bytes written to the process's standard output (1) or standard error (2).
     Output { fd: u8, bytes: &'a [u8] },
-    /// An input no stamp covers (randomness, a file slean serves that the file system lacks).
-    Volatile { what: &'static str },
+    /// Something outside Lean that Lean code saw or did, of which nothing else is known: where the
+    /// function of slean's runtime it called is.
+    Unknown {
+        at: &'static std::panic::Location<'static>,
+    },
     /// An answer that holds only until this time (Unix seconds): a decision made against the
     /// clock (the CDN's retry of an unreachable channel).
     Deadline { at: u64 },
@@ -97,32 +114,6 @@ pub fn on() -> bool {
 pub fn emit(event: &Event<'_>) {
     if let Some(hook) = HOOK.get() {
         hook(event);
-    }
-}
-
-/// Bytes written to the C stream on descriptor `fd` (0 when the stream is neither standard
-/// output nor standard error: a file's handle, which [`opened`] already reported).
-pub fn output(fd: u8, bytes: &[u8]) {
-    if fd != 0 {
-        emit(&Event::Output { fd, bytes });
-    }
-}
-
-/// A file opened with Lean's `Handle.mk` mode `mode` (0 read, 1 write, 2 write new, 3 read and
-/// write, 4 append): a read's stamp (`md`: the opened file's own metadata, `None` when the open
-/// failed), else a change (`opened`: the open succeeded).
-pub fn opened(path: &[u8], mode: u8, opened: bool, md: Option<&std::fs::Metadata>) {
-    if mode == 0 {
-        emit(&Event::Read {
-            path,
-            stamp: md.map(Stamp::of),
-        });
-    } else {
-        emit(&Event::Mutate {
-            what: "write",
-            path,
-            changed: opened,
-        });
     }
 }
 
@@ -317,13 +308,16 @@ pub fn deadline(at: u64) {
     }
 }
 
-/// A process slean-lake starts natively (`argv` in `cwd`), reported before it starts.
+/// A process slean-lake starts natively (`argv` in `cwd`) and whose output it reads, reported before it
+/// starts.
 pub fn spawn(argv: &[&OsStr], cwd: Option<&Path>) {
     if on() {
         let argv: Vec<&[u8]> = argv.iter().map(|a| a.as_encoded_bytes()).collect();
         emit(&Event::Spawn {
             argv: &argv,
             cwd: cwd.map(bytes),
+            same_env: true,
+            prints: false,
         });
     }
 }

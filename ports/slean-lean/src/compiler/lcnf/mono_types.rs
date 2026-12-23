@@ -173,7 +173,13 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
             ..
         } = ty_hb.view()
         else {
-            unreachable!("toMonoType: an argument beyond the type's arrows");
+            // An argument beyond the type's arrows.
+            return crate::meta::imports::unreachable_core(
+                "_private.Lean.Compiler.LCNF.MonoTypes.0.Lean.Compiler.LCNF.toMonoType.visitApp",
+                "Lean.Compiler.LCNF.MonoTypes",
+                82,
+                50,
+            );
         };
         let arg = head_beta(arg);
         let new_arg = if is_const_of(d, "lcErased") || matches!(d.view(), ExprView::Sort { .. }) {
@@ -190,13 +196,11 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
 }
 
 /// `Lean.Compiler.LCNF.toMonoType`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.toMonoType", boxed)]
 pub fn to_mono_type_entry(m: &mut CoreM<'_>, ty: Expr) -> Res<Expr> {
     to_mono_type(m, &ty)
 }
 
 /// `Lean.Compiler.LCNF.getParamTypes type`: the binder types of `type`'s leading `forallE`s.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getParamTypes")]
 pub fn get_param_types_entry(ty: Expr) -> LArray<Expr> {
     LArray::from_vec(get_param_types(&ty))
 }
@@ -228,7 +232,6 @@ lean_obj::global! {
 
 /// `hasTrivialStructure? declName` (lines 33–34): `Irrelevant.hasTrivialStructure?` over the
 /// persisted `trivialStructureInfoExt`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.hasTrivialStructure?", boxed)]
 pub fn has_trivial_structure_q(
     m: &mut CoreM<'_>,
     decl_name: Name,
@@ -320,7 +323,6 @@ fn mono_type_find_q(
 
 /// `setOtherDeclMonoType declName` (lines 100–102): the mono type persisted unless the
 /// extension has it.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.setOtherDeclMonoType", boxed)]
 pub fn set_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
     use crate::core::rt::core_m::CoreOps as _;
     if mono_type_find_q(m.env(), &decl_name).get().is_some() {
@@ -338,7 +340,6 @@ pub fn set_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
 /// type or constructor is an error (`compileDecls` computes theirs eagerly) and anything else
 /// gets its mono type computed and cached for this module (`monoTypeExt.modifyState` through the
 /// extension's `addEntryFn`, no entry exported).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getOtherDeclMonoType", boxed)]
 pub fn get_other_decl_mono_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<Expr> {
     use crate::core::rt::core_m::CoreOps as _;
     use lean_obj::Value as _;

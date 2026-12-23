@@ -9,6 +9,12 @@ fn main() {
     slean_driver::main()
 }
 
+/// spec 010 FR67: a reference to the C library's math functions from this crate's own object, for
+/// which the linker takes the C library's `libm` (build.rs names it first) before it reads Rust's
+/// libraries, whose `cbrt`, `floor`, ... would otherwise be the ones Lean's `Float` calls.
+#[used]
+static C_LIBRARY_MATH: fn(f64) -> f64 = f64::sin;
+
 /// spec 035 FR10: the setup a program linked against slean's `libleanshared` (this binary's link as
 /// a shared library) needs before Lean runs in it, which slean's `lean_initialize` calls by this
 /// name.

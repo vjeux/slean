@@ -371,23 +371,19 @@ pub fn kernel_env_mk(
     )
 }
 
-/// `ext.logWrites` (>= v4.36) or `false` (<= v4.35) (spec 036 FR4).
-#[inline]
-pub fn env_ext_log_writes<T0: lean_obj::Value>(
-    ext: &crate::lean::environment::EnvExtension<T0>,
-) -> bool {
-    let _ = ext;
-
-    false
-}
-
-/// `ext.name` (>= v4.36) or `Name.anonymous` (<= v4.35) (spec 036 FR4).
+/// The name of the extension `ext` (spec 036 FR4): `ext.name` from v4.36 on; up to v4.35 the object has none, and
+/// [`EXT_NAMES`] says it.
 #[inline]
 pub fn env_ext_name<T0: lean_obj::Value>(ext: &crate::lean::environment::EnvExtension<T0>) -> Name {
-    let _ = ext;
-
-    Name::anonymous()
+    use crate::lean::environment::EnvExtensionApi as _;
+    EXT_NAMES
+        .get()
+        .map_or_else(Name::anonymous, |of| of(ext.idx()))
 }
+
+/// The name of the extension at an index of the registry, up to v4.35: set when the first extension is registered.
+pub static EXT_NAMES: slean_base::sync::OnceLock<fn(&lean_obj::Nat) -> Name> =
+    slean_base::sync::OnceLock::new();
 
 /// Construct `Lean.Core.Context` (`option_flags` + `is_recording_deps` on >= v4.36, `diag` on
 /// <= v4.35; spec 036 FR4).

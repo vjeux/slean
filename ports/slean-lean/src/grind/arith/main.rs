@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Main.lean` (Copyright Amazon.com,
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Main.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the built-in downward propagators of `≤` and `<` into the
 //! cutsat and linarith solvers. Their registrations stay Lean's initializers, which bind the
 //! ported functions.

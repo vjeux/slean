@@ -429,7 +429,6 @@ pub fn term_do_assert() -> Parser {
 }
 
 /// `Lean.Parser.doElemParser`
-#[lean_obj::lean_export("Lean.Parser.doElemParser")]
 pub fn do_elem_parser(rbp: Nat) -> Parser {
     crate::parser::safe::entries::category_parser(name(&["doElem"]), rbp.clone())
 }

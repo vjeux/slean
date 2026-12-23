@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/BuiltinDo/Forward.lean` (Copyright (c) 2026 Lean FRO
+//! Port of Lean v4.33.1's `src/Lean/Elab/BuiltinDo/Forward.lean` (Copyright (c) 2026 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): `do←` bodies forwarding their effects. An
 //! application with a `do←` argument reaches `tryElabForwardApp?`'s syntax quotations, so it is
 //! built through [`crate::elab_decl::quote`].
@@ -115,7 +115,7 @@ pub fn try_elab_forward_app_q(
         k.into_obj(),
     )?);
     let mvar_id = crate::data::vocab::expr::mvar_id_bang(&forwarded);
-    if !crate::meta::expr_def_eq::exports::checked_assign_impl(dm::meta(m), mvar_id, lifted_body)? {
+    if !crate::meta::arena::checked_assign(dm::meta(m), mvar_id, lifted_body)? {
         return crate::elab_decl::do_::basic::throw_error(
             m,
             text("the lifted body's type does not match the wrapper's body slot type"),

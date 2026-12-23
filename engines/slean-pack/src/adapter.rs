@@ -16,7 +16,7 @@
 
 use crate::format::*;
 use crate::raw::{Error as PackError, Pack};
-use crate::tables::{DeclTables, ListTable, ValueTable};
+use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
 use rustc_hash::FxHashMap;
@@ -128,7 +128,8 @@ pub(crate) fn parts_section(parts: &[PartInfo]) -> Section {
     }
 }
 
-/// The part headers of a pack's `PARTS` section, each read with its bounds checked.
+/// The part headers of a pack's `PARTS` section, each read with its bounds checked (each module's those that a
+/// module has, in their order: [`Pack::open`]).
 pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     let (b, n) = pack.section(SectionKind::Parts)?;
     let bad = || Error::Pack(PackError::Truncated("parts"));
@@ -144,7 +145,7 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     let consts = pack.consts().map_or(0, |c| c.len());
     let mut out = Vec::new();
     for id in 0..n {
-        let h = take(36)?;
+        let h = take(crate::raw::PART_HEAD_LEN)?;
         let (level, version, flags, is_module) = (h[0], h[1], h[2], h[3] != 0);
         let base_addr = u64::from_le_bytes(h[4..12].try_into().expect("8 bytes"));
         let w =
@@ -373,22 +374,25 @@ fn value(
         }
         let refs: Vec<Ref> = kids.iter().map(|&c| ref_of(memo, c)).collect();
         let r = if o.is_ctor() {
-            Ref::Value(enc.values.intern(value_kind::CTOR, tag, &refs, o.scalars()))
+            Ref::Value(
+                enc.values
+                    .intern(value_kind::CTOR, tag, &refs, o.scalars())?,
+            )
         } else if tag == TAG_ARRAY {
-            Ref::Value(enc.values.intern(value_kind::ARRAY, 0, &refs, &[]))
+            Ref::Value(enc.values.intern(value_kind::ARRAY, 0, &refs, &[])?)
         } else if tag == TAG_SCALAR_ARRAY {
             let (elem, bytes) = o.sarray()?;
             let elem = u8::try_from(elem)
                 .map_err(|_| Error::Unstorable(format!("scalar array element size {elem}")))?;
-            Ref::Value(enc.values.intern(value_kind::SARRAY, elem, &[], bytes))
+            Ref::Value(enc.values.intern(value_kind::SARRAY, elem, &[], bytes)?)
         } else if tag == TAG_STRING {
             Ref::Str(b.intern_str(o.str()?).0)
         } else if tag == TAG_MPZ {
             let (neg, limbs) = o.mpz_limbs()?;
             let bytes: Vec<u8> = limbs.iter().flat_map(|l| l.to_le_bytes()).collect();
-            Ref::Nat(enc.values.intern(value_kind::NAT, neg as u8, &[], &bytes))
+            Ref::Nat(enc.values.intern(value_kind::NAT, neg as u8, &[], &bytes)?)
         } else if tag == TAG_THUNK || tag == TAG_TASK || tag == TAG_REF {
-            Ref::Value(enc.values.intern(value_kind::THUNK, tag, &refs, &[]))
+            Ref::Value(enc.values.intern(value_kind::THUNK, tag, &refs, &[])?)
         } else {
             return Err(Error::Unstorable(format!(
                 "an object of tag {tag} at {p:?}"
@@ -407,17 +411,29 @@ fn hints_scalar(h: &ReducibilityHints) -> u64 {
     }
 }
 
-fn name_array(v: &mut ValueTable, ns: &[NameId]) -> Ref {
+fn name_array(v: &mut ValueTable, ns: &[NameId]) -> Result<Ref> {
     let refs: Vec<Ref> = ns.iter().map(|n| Ref::Name(n.0)).collect();
-    Ref::Value(v.intern(value_kind::ARRAY, 0, &refs, &[]))
+    Ok(Ref::Value(v.intern(value_kind::ARRAY, 0, &refs, &[])?))
+}
+
+/// A number of a constant (its parameters, its fields), stored as the boxed scalar it is; Lean
+/// stores one of 2^63 or more otherwise, and a pack none (spec 017 FR71).
+fn count(n: u64) -> Result<Ref> {
+    Ref::scalar(n)
+        .ok_or_else(|| Error::Unstorable(format!("a constant's number past 63 bits: {n}")))
 }
 
 /// A constant's row: its kind's own fields in one value row (`extra`).
-fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module: u32) -> ConstRow {
+fn const_row(
+    enc: &mut Enc,
+    ci: &ConstantInfo<NameId, ExprId>,
+    level: u8,
+    module: u32,
+) -> Result<ConstRow> {
     use const_kind::*;
     let cv = ci.cv();
     let lp: Vec<u32> = cv.level_params.iter().map(|n| n.0).collect();
-    let level_params = enc.lists.intern(&lp);
+    let level_params = enc.lists.intern(&lp)?;
     let v = &mut enc.values;
     let ctor = |v: &mut ValueTable, k: u8, refs: &[Ref]| v.intern(value_kind::CTOR, k, refs, &[]);
     let (kind, flags, value, extra) = match ci {
@@ -429,18 +445,18 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             all,
             ..
         } => {
-            let all = name_array(v, all);
+            let all = name_array(v, all)?;
             let s = match safety {
                 DefinitionSafety::Unsafe => 0,
                 DefinitionSafety::Safe => 1,
                 DefinitionSafety::Partial => 2,
             };
-            let x = ctor(v, DEFN, &[all, Ref::Scalar(hints_scalar(hints))]);
+            let x = ctor(v, DEFN, &[all, Ref::Scalar(hints_scalar(hints))])?;
             (DEFN, s, value.0, x)
         }
         ConstantInfo::Thm { value, all, .. } => {
-            let all = name_array(v, all);
-            (THM, 0, value.0, ctor(v, THM, &[all]))
+            let all = name_array(v, all)?;
+            (THM, 0, value.0, ctor(v, THM, &[all])?)
         }
         ConstantInfo::Opaque {
             value,
@@ -448,8 +464,8 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             all,
             ..
         } => {
-            let all = name_array(v, all);
-            (OPAQUE, *is_unsafe as u8, value.0, ctor(v, OPAQUE, &[all]))
+            let all = name_array(v, all)?;
+            (OPAQUE, *is_unsafe as u8, value.0, ctor(v, OPAQUE, &[all])?)
         }
         ConstantInfo::Quot { kind, .. } => {
             let k = match kind {
@@ -471,18 +487,18 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             is_reflexive,
             ..
         } => {
-            let (all, ctors) = (name_array(v, all), name_array(v, ctors));
+            let (all, ctors) = (name_array(v, all)?, name_array(v, ctors)?);
             let x = ctor(
                 v,
                 INDUCT,
                 &[
                     all,
                     ctors,
-                    Ref::Scalar(*num_params),
-                    Ref::Scalar(*num_indices),
-                    Ref::Scalar(*num_nested),
+                    count(*num_params)?,
+                    count(*num_indices)?,
+                    count(*num_nested)?,
                 ],
-            );
+            )?;
             let fl = (*is_rec as u8) | (*is_unsafe as u8) << 1 | (*is_reflexive as u8) << 2;
             (INDUCT, fl, NONE, x)
         }
@@ -499,11 +515,11 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
                 CTOR,
                 &[
                     Ref::Name(induct.0),
-                    Ref::Scalar(*cidx),
-                    Ref::Scalar(*num_params),
-                    Ref::Scalar(*num_fields),
+                    count(*cidx)?,
+                    count(*num_params)?,
+                    count(*num_fields)?,
                 ],
-            );
+            )?;
             (CTOR, *is_unsafe as u8, NONE, x)
         }
         ConstantInfo::Rec {
@@ -517,38 +533,31 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
             is_unsafe,
             ..
         } => {
-            let all = name_array(v, all);
+            let all = name_array(v, all)?;
             let rules: Vec<Ref> = rules
                 .iter()
                 .map(|r| {
-                    Ref::Value(ctor(
-                        v,
-                        0,
-                        &[
-                            Ref::Name(r.ctor.0),
-                            Ref::Scalar(r.nfields),
-                            Ref::Expr(r.rhs.0),
-                        ],
-                    ))
+                    let refs = [Ref::Name(r.ctor.0), count(r.nfields)?, Ref::Expr(r.rhs.0)];
+                    Ok(Ref::Value(ctor(v, 0, &refs)?))
                 })
-                .collect();
-            let rules = Ref::Value(v.intern(value_kind::ARRAY, 0, &rules, &[]));
+                .collect::<Result<_>>()?;
+            let rules = Ref::Value(v.intern(value_kind::ARRAY, 0, &rules, &[])?);
             let x = ctor(
                 v,
                 REC,
                 &[
                     all,
                     rules,
-                    Ref::Scalar(*num_params),
-                    Ref::Scalar(*num_indices),
-                    Ref::Scalar(*num_motives),
-                    Ref::Scalar(*num_minors),
+                    count(*num_params)?,
+                    count(*num_indices)?,
+                    count(*num_motives)?,
+                    count(*num_minors)?,
                 ],
-            );
+            )?;
             (REC, (*k as u8) | (*is_unsafe as u8) << 1, NONE, x)
         }
     };
-    ConstRow {
+    Ok(ConstRow {
         name: cv.name.0,
         kind,
         flags,
@@ -558,7 +567,7 @@ fn const_row(enc: &mut Enc, ci: &ConstantInfo<NameId, ExprId>, level: u8, module
         value,
         extra,
         module,
-    }
+    })
 }
 
 /// What one part chain gives its module row: per part its constants' range, its imports, its
@@ -581,7 +590,10 @@ fn encode_chain(
     let mut names: FxHashMap<u64, Option<u32>> = FxHashMap::default();
     let mut datas = Vec::new();
     for part in img.parts() {
-        datas.push(ModuleData::read(img, part.root())?);
+        let data = ModuleData::read(img, part.root())?;
+        // (a pack keeps no list of names: spec 014 FR90)
+        slean_olean::agree::listed(img, &data)?;
+        datas.push(data);
     }
     // Pass 1: the constants (typed by position) and the expression candidates of the rest.
     let mut const_infos = Vec::new();
@@ -613,13 +625,13 @@ fn encode_chain(
     let mut out = Vec::new();
     for (i, md) in datas.iter().enumerate() {
         let level = first_level + i as u8;
-        let start = enc.decls.consts.len() as u32;
+        let start = enc.decls.next_const(&Most::PACK)?;
         for ci in &const_infos[i] {
-            let row = const_row(enc, ci, level, module);
+            let row = const_row(enc, ci, level, module)?;
             enc.decls.consts.push(row);
         }
-        let end = enc.decls.consts.len() as u32;
-        let extra = enc.lists.intern(&extras[i]);
+        let end = enc.decls.next_const(&Most::PACK)?;
+        let extra = enc.lists.intern(&extras[i])?;
         let o = img.ctor(md.ptr, "ModuleData")?;
         let as_value = |r: Ref| match r {
             Ref::Value(v) => v,
@@ -675,6 +687,25 @@ pub fn module_pack(
     name: &str,
     img: &Image,
     ir: Option<&Image>,
+    mut extra: Vec<Section>,
+) -> Result<Vec<u8>> {
+    // spec 017 DEC-10: the slot Lake fills with the module's records, last.
+    extra.push(crate::lake_traces::slot_section());
+    pack_of(Profile::Module, name, Some(img), ir, extra)
+}
+
+/// spec 017 FR46: the pack of the IR parts `ir` of the module `name`, both or the first, which `leanir` writes after the
+/// module's own pack.
+pub fn code_pack(name: &str, ir: &Image) -> Result<Vec<u8>> {
+    pack_of(Profile::Code, name, None, Some(ir), Vec::new())
+}
+
+/// The pack of `profile` of the module `name`: its data parts `img`, then its IR parts `ir`.
+fn pack_of(
+    profile: Profile,
+    name: &str,
+    img: Option<&Image>,
+    ir: Option<&Image>,
     extra: Vec<Section>,
 ) -> Result<Vec<u8>> {
     let store = Store::new();
@@ -685,13 +716,27 @@ pub fn module_pack(
         decls: DeclTables::default(),
         parts: Vec::new(),
     };
-    let mname = b.mk_name_from_dotted(name).0;
-    let data = encode_chain(img, &mut b, &mut enc, 0, Level::Exported as u8)?;
+    // spec 017 FR45: the module's name from its key's components, each a string (a module name
+    // has no number component: `ErdosProblems.«103»` was stored as `ErdosProblems.103`, which no
+    // reader asking for the string `103` found).
+    let mut mname = slean_term::NameId::ANONYMOUS;
+    for c in slean_base::modname::split(name) {
+        mname = b.mk_name_str(mname, &c);
+    }
+    let mname = mname.0;
+    let mut chain = |img: Option<&Image>, level: Level| {
+        img.map_or(Ok(Vec::new()), |img| {
+            encode_chain(img, &mut b, &mut enc, 0, level as u8)
+        })
+    };
+    let data = chain(img, Level::Exported)?;
+    let code = chain(ir, Level::Ir)?;
+    let first = data.first().or(code.first());
     let mut row = ModuleRow {
         name: mname,
-        is_module: data.first().is_some_and(|p| p.is_module),
-        imports: data.first().map_or(NONE, |p| p.imports),
-        extra_const_names: data.first().map_or(0, |p| p.extra),
+        is_module: first.is_some_and(|p| p.is_module),
+        imports: first.map_or(NONE, |p| p.imports),
+        extra_const_names: first.map_or(0, |p| p.extra),
         ir: [NONE, NONE],
         ..Default::default()
     };
@@ -699,11 +744,8 @@ pub fn module_pack(
         row.consts[i] = p.consts;
         row.entries[i] = p.entries;
     }
-    if let Some(ir) = ir {
-        let parts = encode_chain(ir, &mut b, &mut enc, 0, Level::Ir as u8)?;
-        for (i, p) in parts.iter().enumerate().take(2) {
-            row.ir[i] = p.entries;
-        }
+    for (i, p) in code.iter().enumerate().take(2) {
+        row.ir[i] = p.entries;
     }
     enc.decls.modules.push(row);
     // The unused tail of each kind's last block of ids goes back, so that the counts are the
@@ -711,16 +753,14 @@ pub fn module_pack(
     b.give_back();
     drop(b);
     let frozen = store.freeze();
-    let mut sections = crate::terms::sections(&frozen, frozen.counts());
-    sections.extend(write::value_sections(&enc.values));
+    let mut sections = crate::terms::sections(&frozen, frozen.counts(), &Most::PACK)?;
+    sections.extend(write::value_sections(&enc.values)?);
     sections.push(write::list_section(&enc.lists));
     sections.extend(write::decl_sections(&enc.decls));
     sections.push(parts_section(&enc.parts));
     sections.extend(extra);
-    // spec 017 DEC-10: the slot Lake fills with the module's records, last.
-    sections.push(crate::lake_traces::slot_section());
     let toolchain = enc.parts.first().map_or("", |p| p.lean_version.as_str());
-    Ok(write::to_bytes(Profile::Module, toolchain, &sections).0)
+    Ok(write::to_bytes(profile, toolchain, &sections).0)
 }
 
 // ----- Back to the files -----
@@ -1245,7 +1285,8 @@ pub fn part_suffix(level: u8) -> Option<&'static str> {
     })
 }
 
-/// The names of every module of `pack` (components unescaped, joined by dots), in row order.
+/// The keys of every module of `pack` ([`slean_base::modname::join`] of its components), in row
+/// order.
 pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
     let modules = pack.modules()?;
     let tt = TermTables::of(pack)?;
@@ -1254,7 +1295,7 @@ pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
         .collect()
 }
 
-/// Name `id` of `tt`, its components unescaped and joined by dots.
+/// Name `id` of `tt` as a module key ([`slean_base::modname::join`] of its components).
 pub fn name_string(tt: &TermTables<'_>, id: u32) -> Result<String> {
     dotted_name(tt, id)
 }
@@ -1283,11 +1324,11 @@ fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
         }
     }
     comps.reverse();
-    Ok(comps.join("."))
+    Ok(slean_base::modname::join(&comps))
 }
 
-/// A module pack's module: its name (components unescaped, joined by dots) and its content id
-/// (the pack's, first 16 bytes).
+/// A module pack's module: its key ([`slean_base::modname::join`] of its components) and its
+/// content id (the pack's, first 16 bytes).
 pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     let m = pack.modules()?.get(0)?;
     let tt = TermTables::of(pack)?;
@@ -1316,7 +1357,7 @@ pub fn module_identity(pack: &Pack) -> Result<(String, [u8; 16])> {
     comps.reverse();
     let mut id = [0u8; 16];
     id.copy_from_slice(&pack.content_id[..16]);
-    Ok((comps.join("."), id))
+    Ok((slean_base::modname::join(&comps), id))
 }
 
 /// The proof-term cache section of a pack, if it has one (spec 017 FR48 tier 2: entries sorted by
@@ -1337,9 +1378,42 @@ pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
 /// and multi-module `Profile::Package` packs carrying per-module records in row order).
 pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64)>> {
     let raw = part_hashes(pack)?;
-    let slices = crate::records::split_part_hashes_records(raw).ok()?;
-    let entry = slices.get(module as usize)?;
-    crate::records::parse_part_hashes_record(entry).ok()
+    let starts = part_hash_record_starts(pack, raw)?;
+    let start = *starts.get(module as usize)? as usize;
+    let end = start + 1 + 9 * usize::from(*raw.get(start)?);
+    crate::records::parse_part_hashes_record(raw.get(start..end)?).ok()
+}
+
+/// Where each module's record starts in the `PartHashes` section `raw` of `pack` (row order), by
+/// the pack: [`part_hashes_of`] reads one module's record without splitting the whole
+/// section each time (each of a package pack's 7,000 modules imported once made the lookups of
+/// their hashes quadratic: seconds).
+fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
+    type Starts = FxHashMap<crate::raw::Key, std::sync::Arc<Vec<u32>>>;
+    static CACHE: slean_base::sync::OnceLock<slean_base::sync::Mutex<Starts>> =
+        slean_base::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(s) = cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&pack.key())
+    {
+        return Some(s.clone());
+    }
+    let base = raw.as_ptr() as usize;
+    let starts: Vec<u32> = crate::records::split_part_hashes_records(raw)
+        .ok()?
+        .iter()
+        .map(|r| (r.as_ptr() as usize - base) as u32)
+        .collect();
+    let starts = std::sync::Arc::new(starts);
+    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
+    // (a long-lived process sees a package pack again after each rebuild: the old ones go)
+    if c.len() >= 64 {
+        c.clear();
+    }
+    c.insert(pack.key(), starts.clone());
+    Some(starts)
 }
 
 /// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
@@ -1366,16 +1440,25 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
 pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     let raw = crate::install::raw_path(path).ok()?;
     let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::open(std::sync::Arc::new(map)).ok()
+    Pack::of_file(std::sync::Arc::new(map)).ok()
 }
 
-/// Whether module row `row` of `pack` is named `dotted` (its components joined by dots).
+/// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).
+pub fn holds_code(path: &std::path::Path) -> bool {
+    let mut head = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok_and(|()| crate::raw::is_code(&head))
+}
+
+/// Whether module row `row` of `pack` is the module with key `dotted`
+/// ([`slean_base::modname::split`]'s components).
 fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> bool {
     let Ok(r) = pack.modules().and_then(|m| m.get(row)) else {
         return false;
     };
     let mut id = r.name;
-    for comp in dotted.rsplit('.') {
+    for comp in slean_base::modname::split(dotted).iter().rev() {
         let Ok(n) = tt.name(id) else {
             return false;
         };
@@ -1392,10 +1475,14 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// `.olean.private`, `.ir.sig` or `.ir`; `X.slean` names its pack's `.olean`) as Lean writes them,
 /// when a pack holds it and the file system does not: the module's own module pack `X.slean`, else
 /// a package pack (a top-level `*.slean` whose header says so) of a directory above it holding the
-/// module by its name there, through the pack's INDEX. What a program compiled against slean's
+/// module by its name there, through the pack's INDEX. Or the file at `path` is a pack itself, of a
+/// module's code ([`code_pack`]). What a program compiled against slean's
 /// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
+    if holds_code(path) {
+        return Some(module_files_of(&open_mapped(path)?, 0).ok()?.pop()?.1);
+    }
     let Some((pack, row, level)) = part_holder(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
         return None;
@@ -1428,74 +1515,155 @@ pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
     found.map(|(_, bytes)| bytes)
 }
 
-/// spec 015 FR4, spec 017 FR54: what identifies the module part file at `path` when a pack holds
+/// spec 017 FR54: what identifies the module part file at `path` when a pack holds
 /// it and the file system does not (found as [`held_part_file`] finds it, nothing decoded): the
 /// holding pack's content id (its first 16 bytes, in hex), and in a package pack the module's row
-/// after a colon. A pack's modules change only with its content id: slean's ahead-of-time
-/// libraries key the IR of a module a pack holds on it (the Lean core's `core.slean` has no Lake
-/// `.hash` file beside it).
+/// after a colon. A pack's modules change only with its content id (the Lean core's `core.slean` has
+/// no Lake `.hash` file beside it).
 pub fn held_part_identity(path: &std::path::Path) -> Option<String> {
     let (pack, row, _) = part_holder(path)?;
+    Some(identity(&pack, row))
+}
+
+/// [`held_part_identity`] of module row `row` of `pack`.
+fn identity(pack: &Pack, row: u32) -> String {
     let id: String = pack.content_id[..16]
         .iter()
         .map(|b| format!("{b:02x}"))
         .collect();
-    Some(if pack.profile == Profile::Module as u8 {
+    if pack.profile == Profile::Module as u8 {
         id
     } else {
         format!("{id}:{row}")
-    })
+    }
+}
+
+/// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
+const PART_FILE_SUFFIXES: [&str; 5] = [
+    ".olean",
+    ".olean.server",
+    ".olean.private",
+    ".ir.sig",
+    ".ir",
+];
+
+/// The module's path without its part's suffix, and the part's level, of the module part file `s`
+/// (a module pack `X.slean` stands for level 0).
+fn part_stem(s: &str) -> Option<(&str, u8)> {
+    if let Some(stem) = s.strip_suffix(".slean") {
+        return Some((stem, 0));
+    }
+    PART_FILE_SUFFIXES
+        .iter()
+        .zip(0u8..)
+        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))
+}
+
+/// spec 017 FR45: the pack's file, when a pack holds the module part file at `path` and the file
+/// system does not: what `pathExists`, a file's metadata and its real path answer for it. As the
+/// packs are now, found as [`held_part_file`] finds them: a program that builds a package and looks
+/// again sees the build, whatever its own import saw.
+pub fn held_part_pack(path: &std::path::Path) -> Option<std::path::PathBuf> {
+    let (file, pack, row, level) = part_file_held_at(path)?;
+    let has = if pack.profile == Profile::Module as u8 {
+        part_infos(&pack).ok()?.iter().any(|p| p.level == level)
+    } else {
+        package_parts(&pack)?.contains(&(row, level))
+    };
+    has.then_some(file)
+}
+
+/// The parts the modules of the package pack `pack` have, each its module's row and its level, by
+/// the pack: a program may ask of each of a package's 9,000 modules.
+fn package_parts(pack: &Pack) -> Option<std::sync::Arc<PackageParts>> {
+    type Known = Option<FxHashMap<crate::raw::Key, std::sync::Arc<PackageParts>>>;
+    static KNOWN: slean_base::sync::Mutex<Known> = slean_base::sync::Mutex::new(None);
+    let known = || KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(parts) = known().as_ref().and_then(|k| k.get(&pack.key())) {
+        return Some(parts.clone());
+    }
+    let infos = part_infos(pack).ok()?;
+    let parts: PackageParts = infos.iter().map(|p| (p.module, p.level)).collect();
+    let parts = std::sync::Arc::new(parts);
+    known()
+        .get_or_insert_with(FxHashMap::default)
+        .insert(pack.key(), parts.clone());
+    Some(parts)
+}
+
+type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
+
+/// spec 017 FR45: what the `.hash` file beside the module part file at `path` holds in stock Lake's
+/// build of the module, and the pack's file: the hash of a module Lake built, whose pack
+/// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
+/// stock Lean writes no `.hash`, nor does its release have one.
+pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
+    let (file, pack, row, level) = part_file_held_at(path)?;
+    let lakes = pack.profile != Profile::Module as u8
+        || crate::lake_traces::read_pack(&file)
+            .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
+        || file.with_extension("trace").exists();
+    if !lakes {
+        return None;
+    }
+    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
+    let mut hashes = part_hashes_of(&pack, row)?.into_iter();
+    hashes.find_map(|(s, h)| (s == suffix).then_some((file.clone(), h)))
 }
 
 /// The pack holding the module part file at `path`, the module's row there and the part's level
 /// ([`held_part_file`]'s lookup, nothing decoded): the module's own module pack `X.slean`, else a
 /// package pack of a directory above it holding the module by its name there.
 fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)> {
-    let s = path.to_str()?;
-    let (stem, level) = if let Some(stem) = s.strip_suffix(".slean") {
-        (stem, 0u8)
-    } else {
-        [
-            ".olean",
-            ".olean.server",
-            ".olean.private",
-            ".ir.sig",
-            ".ir",
-        ]
-        .iter()
-        .zip(0u8..)
-        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
-    };
-    let own = std::path::PathBuf::from(format!("{stem}.slean"));
-    if let Some(pack) = open_mapped(&own)
-        && pack.profile == Profile::Module as u8
-    {
-        return Some((std::sync::Arc::new(pack), 0, level));
+    part_held_at(path).map(|(_, pack, row, level)| (pack, row, level))
+}
+
+/// [`part_held_at`] of a file a build under `SLEAN_PACK=0` has: a module's `.slean` is none.
+fn part_file_held_at(
+    path: &std::path::Path,
+) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
+    let file = path.extension().is_some_and(|x| x != "slean");
+    file.then(|| part_held_at(path))?
+}
+
+/// [`part_holder`], the pack's file first.
+fn part_held_at(
+    path: &std::path::Path,
+) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
+    let (stem, level) = part_stem(path.to_str()?)?;
+    let olean = std::path::PathBuf::from(format!("{stem}.olean"));
+    match crate::held::own_of(&olean) {
+        crate::held::Own::Pack(own) => {
+            let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
+            return Some((own, std::sync::Arc::new(pack), 0, level));
+        }
+        crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
+        crate::held::Own::Unsaid => {}
     }
     let stem = std::path::Path::new(stem);
     for dir in stem.ancestors().skip(1) {
         let Ok(rel) = stem.strip_prefix(dir) else {
             continue;
         };
-        let dotted: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
-        if dotted.is_empty() {
+        let Some(dotted) = slean_base::modname::of_path(rel) else {
             continue;
-        }
-        let dotted = dotted.join(".");
-        for (_, pack) in dir_packs(dir) {
+        };
+        for (file, pack) in dir_packs(dir) {
             if let Some(row) = module_row_in(&pack, &dotted) {
-                return Some((pack, row, level));
+                return Some((file, pack, row, level));
             }
         }
     }
     None
 }
 
-/// The row of the module named `dotted` in the package pack `pack`, through its INDEX.
+/// The row of the module with key `dotted` in the package pack `pack`, through its INDEX.
 pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
-    let hash = dotted.split('.').fold(1723u64, |h, c| {
-        slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
-    });
+    let hash = slean_base::modname::split(dotted)
+        .iter()
+        .fold(1723u64, |h, c| {
+            slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
+        });
     let tt = TermTables::of(pack).ok()?;
     let index = crate::index::Index::of(pack).ok()?;
     index
@@ -1503,68 +1671,75 @@ pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
-type DirListing = (
-    std::time::Instant,
-    Vec<(std::path::PathBuf, std::sync::Arc<Pack>)>,
-);
+/// The files [`package_pack`] opened, by path: each one's identity then, and the package pack it is.
+type OpenPacks =
+    FxHashMap<std::path::PathBuf, (slean_olean::archive::FileId, Option<std::sync::Arc<Pack>>)>;
 
-static DIR_PACKS_CACHE: std::sync::Mutex<Option<FxHashMap<std::path::PathBuf, DirListing>>> =
-    std::sync::Mutex::new(None);
+static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
 
-/// Drops the cached package-pack listing for `dir` (spec 017 DEC-13: called before and after
-/// compacting `<Pkg>.package.slean` so mapped handles are released before Windows rename and
-/// subsequent lookups see the new pack immediately). Compares normalized path components so mixed
-/// `/` and `\` separators on Windows still match.
+/// Drops the opened package packs of `dir` (spec 017 DEC-13: called before and after compacting
+/// `<Pkg>.package.slean`, so that mapped handles are released before a Windows rename). Compares
+/// normalized path components so mixed `/` and `\` separators on Windows still match.
 pub fn invalidate_dir(dir: &std::path::Path) {
-    if let Some(d) = DIR_PACKS_CACHE
+    if let Some(open) = OPEN_PACKS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .as_mut()
     {
-        d.retain(|k, _| k.components().ne(dir.components()));
+        open.retain(|k, _| {
+            k.parent()
+                .is_none_or(|d| d.components().ne(dir.components()))
+        });
     }
 }
 
 /// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
-/// package pack; a compact one through its raw copy), mapped, by path order: listed once a process
-/// for a while (a directory's listing is looked at again after a few seconds, a CDN install having
-/// added a pack since), each file mapped while its identity holds.
+/// package pack; a compact one through its raw copy), mapped, by path order. The directory is
+/// listed every time: a listing kept for some seconds, as it was, or for as long as the
+/// directory's time says nothing changed, answers for a build or an install made since.
 fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
-    const RECHECK: std::time::Duration = std::time::Duration::from_secs(5);
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut files: Vec<std::path::PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .collect();
+    files.sort();
+    files
+        .into_iter()
+        .filter_map(|p| package_pack(&p).map(|pack| (p, pack)))
+        .collect()
+}
+
+/// The package pack at `path`, mapped, the same one while the file is; `None` for any other file.
+fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
+    let id = slean_olean::archive::FileId::of_path(path.as_os_str().as_encoded_bytes())?;
+    if let Some((then, pack)) = OPEN_PACKS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .and_then(|open| open.get(path))
+        && *then == id
     {
-        let dirs = DIR_PACKS_CACHE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((at, v)) = dirs.as_ref().and_then(|d| d.get(dir))
-            && at.elapsed() < RECHECK
-        {
-            return v.clone();
-        }
+        return pack.clone();
     }
-    let mut out = Vec::new();
-    if let Ok(rd) = std::fs::read_dir(dir) {
-        let mut files: Vec<std::path::PathBuf> = rd
-            .flatten()
-            .map(|e| e.path())
-            .filter(|p| p.extension().is_some_and(|x| x == "slean") && p.is_file())
-            .collect();
-        files.sort();
-        for p in files {
-            let mut head = [0u8; 16];
-            let package = std::fs::File::open(&p)
-                .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-                .is_ok()
-                && crate::raw::is_pack(&head)
-                && head[12] == Profile::Package as u8;
-            if package && let Some(pack) = open_mapped(&p) {
-                out.push((p, std::sync::Arc::new(pack)));
-            }
-        }
-    }
-    DIR_PACKS_CACHE
+    let mut head = [0u8; 16];
+    let package = std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
+        .is_ok()
+        && crate::raw::is_package(&head);
+    let pack = package
+        .then(|| open_mapped(path))
+        .flatten()
+        .map(std::sync::Arc::new);
+    OPEN_PACKS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(FxHashMap::default)
-        .insert(dir.to_path_buf(), (std::time::Instant::now(), out.clone()));
-    out
+        .insert(path.to_path_buf(), (id, pack.clone()));
+    pack
 }
 
 /// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
@@ -1587,11 +1762,11 @@ mod tests {
     fn a_part_whose_constants_are_no_range_of_the_table_is_refused() {
         let pack_of = |consts: (u32, u32)| {
             let part = PartInfo {
-                level: 1,
+                level: 0,
                 version: 2,
                 flags: 0,
                 base_addr: 0,
-                lean_version: "4.36.0".into(),
+                lean_version: slean_base::lean_release::VERSION.into(),
                 githash: String::new(),
                 is_module: false,
                 imports: 0,
@@ -1612,6 +1787,104 @@ mod tests {
         );
     }
 
+    /// spec 017 FR74: a pack whose modules' parts are not those that a module has, in their order, doesn't open: a
+    /// part twice, out of order or left out, a server or private part of what is no `module`, a level past the
+    /// last, a part of no module.
+    #[test]
+    fn a_module_s_parts_are_those_a_module_has() {
+        // (module row, level, whether in the module system)
+        let read = |parts: &[(u32, u8, bool)]| {
+            let part = |&(module, level, is_module): &(u32, u8, bool)| PartInfo {
+                level,
+                version: 2,
+                flags: 0,
+                base_addr: 0,
+                lean_version: slean_base::lean_release::VERSION.into(),
+                githash: String::new(),
+                is_module,
+                imports: 0,
+                entries: 0,
+                extra: 0,
+                consts: (0, 0),
+                module,
+            };
+            let parts: Vec<PartInfo> = parts.iter().map(part).collect();
+            let rows = |n: usize| vec![0; n * MODULE_ROW_LEN];
+            let modules = Section {
+                kind: SectionKind::Module,
+                level: 0,
+                rows: 2,
+                bytes: rows(2),
+            };
+            let index = crate::index::index_section(&[0; 24], &[], &[]).unwrap();
+            let sections = [modules, index, parts_section(&parts)];
+            let bytes = crate::write::to_bytes(Profile::Package, "test", &sections).0;
+            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+        };
+        let whole = [(0, 0, true), (0, 1, true), (0, 2, true)];
+        assert!(read(&[(0, 0, false)]) && read(&whole));
+        assert!(read(&[
+            (0, 0, false),
+            (0, 3, true),
+            (0, 4, true),
+            (1, 0, false)
+        ]));
+        assert!(!read(&whole[1..]) && !read(&whole[..2]) && !read(&whole[..1]));
+        assert!(!read(&[whole[0], whole[2], whole[1]]), "out of order");
+        assert!(!read(&[(0, 0, false), (0, 0, false)]), "twice");
+        assert!(
+            !read(&[(0, 0, false), (1, 0, false), (0, 0, false)]),
+            "twice"
+        );
+        assert!(!read(&[(0, 0, false), (0, 1, false), (0, 2, false)]));
+        assert!(!read(&[(0, 0, true), (0, 1, true), (0, 2, false)]));
+        assert!(!read(&[(0, 4, true)]) && !read(&[(0, 3, true), (0, 4, true)]));
+        assert!(!read(&[(1, 0, false), (0, 0, false)]) && !read(&[(2, 0, false)]));
+        let ir = [whole[0], whole[1], whole[2], (0, 3, true), (0, 4, true)];
+        assert!(read(&ir) && !read(&[&ir[..], &[(0, 5, true)]].concat()));
+    }
+
+    /// spec 017 FR46: a pack of a module's code is of one module, its first IR part or both, and holds no constant. No
+    /// module is its code alone.
+    #[test]
+    fn code_alone_is_the_ir_parts_of_one_module() {
+        let read = |profile, modules: usize, consts: usize, levels: &[u8]| {
+            let part = |&level: &u8| PartInfo {
+                level,
+                version: 2,
+                flags: 0,
+                base_addr: 0,
+                lean_version: slean_base::lean_release::VERSION.into(),
+                githash: String::new(),
+                is_module: true,
+                imports: 0,
+                entries: 0,
+                extra: 0,
+                consts: (0, 0),
+                module: 0,
+            };
+            let rows = |kind, n: usize, row_len: usize| Section {
+                kind,
+                level: 0,
+                rows: n as u64,
+                bytes: vec![0; n * row_len],
+            };
+            let sections = [
+                rows(SectionKind::Const, consts, CONST_ROW_LEN),
+                rows(SectionKind::Module, modules, MODULE_ROW_LEN),
+                parts_section(&levels.iter().map(part).collect::<Vec<_>>()),
+            ];
+            let bytes = crate::write::to_bytes(profile, "test", &sections).0;
+            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+        };
+        let code = Profile::Code;
+        assert!(read(code, 1, 0, &[3]) && read(code, 1, 0, &[3, 4]));
+        let others: [&[u8]; 7] = [&[], &[0], &[4], &[4, 3], &[3, 3], &[3, 4, 4], &[3, 4, 5]];
+        assert!(others.iter().all(|levels| !read(code, 1, 0, levels)));
+        assert!(!read(code, 0, 0, &[3]) && !read(code, 2, 0, &[3]) && !read(code, 1, 1, &[3]));
+        assert!(!read(Profile::Module, 1, 0, &[3]) && !read(Profile::Package, 1, 0, &[3, 4]));
+    }
+
     /// spec 017 FR51: out-of-bounds `NameId`, `ExprId`, `LevelId`, or `StrId` references inside a
     /// pack's constant rows, value rows, or id lists must be refused with an error, never panicking
     /// with an out-of-bounds store read.
@@ -1628,11 +1901,13 @@ mod tests {
             };
             let frozen = store.freeze();
             let mut values = ValueTable::default();
-            let imports = values.intern(value_kind::ARRAY, 0, &[], &[]);
-            let entries = values.intern(value_kind::ARRAY, 0, &[Ref::Name(val_name)], &[]);
+            let imports = values.intern(value_kind::ARRAY, 0, &[], &[]).unwrap();
+            let entries = values
+                .intern(value_kind::ARRAY, 0, &[Ref::Name(val_name)], &[])
+                .unwrap();
             let mut lists = ListTable::new();
-            let empty_lp = lists.intern(&[]);
-            let extra = lists.intern(&[extra_name]);
+            let empty_lp = lists.intern(&[]).unwrap();
+            let extra = lists.intern(&[extra_name]).unwrap();
             let mut decls = DeclTables::default();
             decls.consts.push(ConstRow {
                 name: const_name,
@@ -1645,12 +1920,13 @@ mod tests {
                 extra: NONE,
                 module: 0,
             });
+            decls.modules.push(ModuleRow::default());
             let part = PartInfo {
                 level: 0,
                 version: 2,
                 flags: 0,
                 base_addr: 0x1000_0000,
-                lean_version: "4.36.0".into(),
+                lean_version: slean_base::lean_release::VERSION.into(),
                 githash: String::new(),
                 is_module: false,
                 imports,
@@ -1659,8 +1935,10 @@ mod tests {
                 consts: (0, 1),
                 module: 0,
             };
-            let mut sections: Vec<Section> = crate::terms::sections(&frozen, frozen.counts());
-            sections.extend(write::value_sections(&values));
+            let mut sections: Vec<Section> =
+                crate::terms::sections(&frozen, frozen.counts(), &crate::tables::Most::PACK)
+                    .unwrap();
+            sections.extend(write::value_sections(&values).unwrap());
             sections.push(write::list_section(&lists));
             sections.extend(write::decl_sections(&decls));
             sections.push(parts_section(&[part]));
@@ -1676,5 +1954,18 @@ mod tests {
         assert!(module_files(&build_pack(1, 999_999, 1, 1)).is_err());
         assert!(module_files(&build_pack(1, 0, 999_999, 1)).is_err());
         assert!(module_files(&build_pack(1, 0, 1, 999_999)).is_err());
+    }
+
+    /// spec 017 FR71: a constant's number of 2^63 or more (a crafted file's) is an error: a boxed
+    /// scalar would keep its low 63 bits.
+    #[test]
+    fn a_constant_s_number_past_63_bits_is_an_error() {
+        let top = (1 << 63) - 1;
+        assert_eq!(count(top).unwrap(), Ref::Scalar(top));
+        assert_eq!(
+            Ref::decode(count(top).unwrap().encode()),
+            Some(Ref::Scalar(top))
+        );
+        assert!(matches!(count(top + 1), Err(Error::Unstorable(_))));
     }
 }

@@ -32,7 +32,7 @@ pub(crate) struct Chunked<T: Copy> {
     /// block, without reading their chunk's pointer.
     flat: AtomicUsize,
     /// The chunks the system did not map ([`zeroed_block`]): the allocator's blocks, freed as such.
-    unmapped: std::sync::Mutex<Vec<usize>>,
+    unmapped: slean_base::sync::Mutex<Vec<usize>>,
 }
 
 // SAFETY: entries are plain data; concurrent access to distinct slots is coordinated
@@ -182,7 +182,7 @@ impl<T: Copy> Chunked<T> {
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
-            unmapped: std::sync::Mutex::new(Vec::new()),
+            unmapped: slean_base::sync::Mutex::new(Vec::new()),
         }
     }
 

@@ -1,0 +1,906 @@
+//! spec 014 FR90: what a module's files hold twice (names, hashes, computed fields, the constants of a `module`'s
+//! parts) is the same both times, as Lean writes it. Whoever reads a module's constants asks [`listed`];
+//! `leanchecker` asks [`check`] for all of it.
+
+use crate::decode::{ConstantInfo, Decoder, DefinitionSafety, tag};
+use crate::encode::{ExprOf, LevelOf, expr_data, level_data, nat_hash};
+use crate::error::{Result, corrupt};
+use crate::image::{Image, NameComponent, Nat, Obj, Ptr, check_child};
+use crate::module::ModuleData;
+use crate::term::TermsSink;
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
+
+/// `Name.hash .anonymous`.
+const ANONYMOUS: u64 = 1723;
+
+/// Checks the module in the chain `img`: every part's names, numbers, computed fields and constants, and each
+/// part against the last. The error says what differs.
+pub fn check(img: &Image) -> Result<()> {
+    check_as(img, slean_base::lean_release::MINOR)
+}
+
+/// [`check`] of a module of Lean's version 4.`minor`.
+fn check_as(img: &Image, minor: usize) -> Result<()> {
+    let Some(last) = img.parts().last() else {
+        return Ok(());
+    };
+    let whole = ModuleData::read(img, last.root())?;
+    let mut fields = Fields::new(img);
+    let store = slean_term::Store::new();
+    let mut terms = store.builder();
+    let mut sink = TermsSink(&mut terms);
+    let mut dec = Decoder::new(img, &mut sink);
+    // The constants of the last part, by the names it has them under.
+    let mut held: Option<FxHashMap<Name<'_>, Ptr>> = None;
+    for part in img.parts() {
+        let data = ModuleData::read(img, part.root())?;
+        listed(img, &data)?;
+        let names = data.const_names.iter().map(|&n| Ok((fields.name(n)?, n)));
+        once(img, names.collect::<Result<_>>()?)?;
+        let names = data.extra_const_names.iter();
+        for &n in names.chain(data.imports.iter().map(|i| &i.module)) {
+            fields.name(n)?;
+        }
+        fields.constants(&data.constants)?;
+        if let Some((constants, extra)) = data.const_tries {
+            let names = data.const_names.iter().copied();
+            let names = names.zip(data.constants.iter().map(|&c| Some(c)));
+            in_tree(img, constants, names.collect())?;
+            let extras = data.extra_const_names.iter().map(|&n| (n, None));
+            in_tree(img, extra, extras.collect())?;
+        }
+        if data.ptr == whole.ptr {
+            continue;
+        }
+        if data.is_module != whole.is_module || !same_imports(img, &data, &whole)? {
+            return Err(corrupt("the module's parts have different imports"));
+        }
+        // What an importer that reads only this part takes for a constant of the module is one.
+        let held = match &held {
+            Some(h) => h,
+            None => {
+                let named = whole.const_names.iter().zip(&whole.constants);
+                let named = named.map(|(&n, &c)| Ok((img.name_components(n)?, c)));
+                &*held.insert(named.collect::<Result<_>>()?)
+            }
+        };
+        for (&c, &name) in data.constants.iter().zip(&data.const_names) {
+            let mut name_of = img.name_components(name)?;
+            let same = match held.get(&name_of) {
+                Some(&of) if c == of => true,
+                Some(&of) => {
+                    let (part, whole) = (dec.constant(c)?, dec.constant(of)?);
+                    // `f._unsafe_rec`'s `f`
+                    let code = name_of.pop() == Some(NameComponent::Str("_unsafe_rec"));
+                    let source = held.get(&name_of).filter(|_| minor == 33 && code);
+                    shown(&part, &whole)
+                        || match source {
+                            Some(&f) => code_of(&part, &whole, &dec.constant(f)?),
+                            None => false,
+                        }
+                }
+                None => false,
+            };
+            if !same {
+                let name = img.name_string(name)?;
+                let what = "is another constant in the module's last part, or none";
+                return Err(corrupt(format!("{name} {what}")));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether each of `names` (each with its hash) is there once.
+fn once(img: &Image, mut names: Vec<(u64, Ptr)>) -> Result<()> {
+    names.sort_unstable();
+    for (i, &(hash, n)) in names.iter().enumerate() {
+        // (names of one hash are neighbours)
+        for &(_, m) in names[..i].iter().rev().take_while(|m| m.0 == hash) {
+            if same_name(img, m, n)? {
+                let n = img.name_string(n)?;
+                return Err(corrupt(format!("the constant {n} is listed twice")));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Whether the part `data` lists each of its constants under the constant's own name.
+pub fn listed(img: &Image, data: &ModuleData) -> Result<()> {
+    for (&c, &name) in data.constants.iter().zip(&data.const_names) {
+        let own = constant_val(img, c)?.field(0)?;
+        if !same_name(img, own, name)? {
+            let (own, name) = (img.name_string(own)?, img.name_string(name)?);
+            return Err(corrupt(format!("the constant {own} is listed as {name}")));
+        }
+    }
+    Ok(())
+}
+
+/// Whether the module's code, its `.ir.sig` and `.ir` in the chain `code`, holds no constant.
+pub fn no_constants(code: &Image) -> Result<()> {
+    let data = ModuleData::read(code, code.root())?;
+    match data.const_names.first() {
+        Some(&n) => {
+            let n = code.name_string(n)?;
+            Err(corrupt(format!("the module's code holds the constant {n}")))
+        }
+        None => Ok(()),
+    }
+}
+
+/// Whether `part`, a constant of a part that shows less of its module, is the module's constant `whole`: the
+/// same, or the axiom that stands for a theorem, a definition or an opaque constant whose value isn't shown
+/// (`addDecl`): of its name, universe parameters and type, and unsafe unless that is safe.
+pub fn shown<N: PartialEq, E: PartialEq>(
+    part: &ConstantInfo<N, E>,
+    whole: &ConstantInfo<N, E>,
+) -> bool {
+    use ConstantInfo::{Axiom, Defn, Opaque, Thm};
+    let is_unsafe = match (part, whole) {
+        (Axiom { .. }, Thm { .. }) => false,
+        (Axiom { .. }, Defn { safety, .. }) => *safety != DefinitionSafety::Safe,
+        (Axiom { .. }, Opaque { is_unsafe, .. }) => *is_unsafe,
+        _ => return part == whole,
+    };
+    part.is_unsafe() == is_unsafe && part.cv() == whole.cv()
+}
+
+/// v4.33: whether `part`, an axiom that isn't unsafe, may stand for `whole`, the `partial` definition that is the
+/// code of the module's definition `of`. (Lean's own library is compiled by the Lean before it: v4.33's by one whose
+/// `addDecl` made these so, as v4.33's own doesn't.) It says nothing that `of` doesn't: that its type has a value.
+pub fn code_of<N: PartialEq, E: PartialEq>(
+    part: &ConstantInfo<N, E>,
+    whole: &ConstantInfo<N, E>,
+    of: &ConstantInfo<N, E>,
+) -> bool {
+    use ConstantInfo::{Axiom, Defn, Opaque, Thm};
+    let (safe, partial) = (DefinitionSafety::Safe, DefinitionSafety::Partial);
+    let axiom = matches!(part, Axiom { is_unsafe, .. } if !is_unsafe);
+    let is_partial = matches!(whole, Defn { safety, .. } if *safety == partial);
+    let checked = match of {
+        Defn { safety, .. } => *safety == safe,
+        Opaque { is_unsafe, .. } => !is_unsafe,
+        _ => matches!(of, Thm { .. }),
+    };
+    let (w, o) = (whole.cv(), of.cv());
+    let of_its_type = w.level_params == o.level_params && w.ty == o.ty;
+    axiom && is_partial && checked && part.cv() == w && of_its_type
+}
+
+type Name<'a> = Vec<NameComponent<'a>>;
+
+fn same_name(img: &Image, a: Ptr, b: Ptr) -> Result<bool> {
+    Ok(a == b || img.name_components(a)? == img.name_components(b)?)
+}
+
+/// The `ConstantVal` of the `ConstantInfo` at `c`.
+fn constant_val<'a>(img: &'a Image, c: Ptr) -> Result<Obj<'a>> {
+    let info = img.ctor(c, "a ConstantInfo")?;
+    let value = img.ctor(info.field(0)?, "a ConstantInfo value")?;
+    img.ctor(value.field(0)?, "a ConstantVal")
+}
+
+fn same_imports(img: &Image, a: &ModuleData, b: &ModuleData) -> Result<bool> {
+    if a.imports.len() != b.imports.len() {
+        return Ok(false);
+    }
+    for (x, y) in a.imports.iter().zip(&b.imports) {
+        let flags = |i: &crate::module::Import| (i.import_all, i.is_exported, i.is_meta);
+        if flags(x) != flags(y) || !same_name(img, x.module, y.module)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// v4.37: whether the prefix tree in the `Option (ConstTrie _)` at `p`, which an import there reads in place of
+/// the lists, holds the names of `listed` and no other, each with its value (none in the tree of extra names),
+/// where a search for it finds it: its node's key is its parent's with one component more, and the children of
+/// a node are in the order of their keys' hashes.
+fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
+    if p.is_scalar() {
+        return Ok(());
+    }
+    let mut left: FxHashMap<Name<'_>, Option<Ptr>> = FxHashMap::default();
+    for (n, c) in listed {
+        left.insert(img.name_components(n)?, c);
+    }
+    let bad = |key: Ptr| {
+        let key = img.name_string(key)?;
+        Err(corrupt(format!(
+            "{key} is another in the tree of the module's names"
+        )))
+    };
+    let hash = |key: Ptr| img.ctor(key, "a Name")?.scalar_u64(0);
+    // (each node with its parent's key)
+    let mut todo = vec![(img.ctor(p, "a ConstTrie?")?.field(0)?, None)];
+    while let Some((at, parent)) = todo.pop() {
+        let node = img.ctor(at, "a ConstTrie")?;
+        let key = node.field(0)?;
+        let below = match parent {
+            Some(parent) => {
+                !key.is_scalar() && { same_name(img, img.ctor(key, "a Name")?.field(0)?, parent)? }
+            }
+            None => key.is_scalar(),
+        };
+        // (`leaf key val`, `inner key children`, `node key val children`)
+        let (value, children) = match node.tag() {
+            0 => (Some(node.field(1)?), None),
+            1 => (None, Some(node.field(1)?)),
+            _ => (Some(node.field(1)?), Some(node.field(2)?)),
+        };
+        if let Some(v) = value {
+            let of = left.remove(&img.name_components(key)?);
+            if of.is_none_or(|c| c.is_some_and(|c| c != v)) {
+                return bad(key);
+            }
+        }
+        if !below {
+            return bad(key);
+        }
+        let mut before = 0;
+        for c in children
+            .map(|a| img.array(a))
+            .transpose()?
+            .into_iter()
+            .flatten()
+        {
+            check_child(at, c)?;
+            let child = img.ctor(c, "a ConstTrie")?.field(0)?;
+            let h = hash(child)?;
+            if h < before {
+                return bad(child);
+            }
+            before = h;
+            todo.push((c, Some(key)));
+        }
+    }
+    match left.keys().next() {
+        Some(n) => {
+            let what = "is missing from the tree of the module's names";
+            Err(corrupt(format!("{n:?} {what}")))
+        }
+        None => Ok(()),
+    }
+}
+
+/// The computed fields of a chain's names, levels and expressions, each object looked at once as each of these: its
+/// field against what its children's fields make it, which are looked at too, so all are right or one is found that
+/// isn't.
+struct Fields<'a> {
+    img: &'a Image,
+    v4_37: bool,
+    seen_names: FxHashSet<u64>,
+    seen_levels: FxHashSet<u64>,
+    seen_exprs: FxHashSet<u64>,
+}
+
+impl<'a> Fields<'a> {
+    fn new(img: &'a Image) -> Self {
+        Fields {
+            img,
+            // `.olean` format 4 is v4.37's, with its `Expr` hashes.
+            v4_37: img.parts().iter().any(|p| p.header().version == 4),
+            seen_names: FxHashSet::default(),
+            seen_levels: FxHashSet::default(),
+            seen_exprs: FxHashSet::default(),
+        }
+    }
+
+    fn found(&self, what: &str, at: Ptr, holds: u64, is: u64) -> Result<()> {
+        if holds == is {
+            return Ok(());
+        }
+        let what = format!("the {what} at {at:?} has the computed field {holds:#x}");
+        Err(corrupt(format!("{what}, but it is {is:#x}")))
+    }
+
+    /// The natural number at `p`, which has to be written as Lean writes it: boxed below 2^63, else its digits
+    /// up to the last that isn't 0.
+    fn nat(&self, p: Ptr) -> Result<Nat> {
+        let n = self.img.nat(p)?;
+        if !p.is_scalar() {
+            let (_, limbs) = self.img.obj(p)?.mpz_limbs()?;
+            let small = matches!(limbs[..], [] | [..0x8000_0000_0000_0000]);
+            if small || limbs.last() == Some(&0) {
+                return Err(corrupt(format!(
+                    "the number {n} at {p:?} isn't written as Lean does"
+                )));
+            }
+        }
+        Ok(n)
+    }
+
+    /// The string at `p`, its length checked.
+    fn str(&self, p: Ptr) -> Result<&'a str> {
+        let s = self.img.str(p)?;
+        let chars = s.chars().count() as u64;
+        let holds = self.img.obj(p)?.str_char_len()?;
+        self.found("string", p, holds, chars)?;
+        Ok(s)
+    }
+
+    /// The name at `p` checked; its hash.
+    fn name(&mut self, p: Ptr) -> Result<u64> {
+        let hash = |p: Ptr| -> Result<u64> {
+            if p.is_scalar() {
+                return Ok(ANONYMOUS);
+            }
+            self.img.ctor(p, "a Name")?.scalar_u64(0)
+        };
+        let first = hash(p)?;
+        let mut q = p;
+        while !q.is_scalar() && self.seen_names.insert(q.0) {
+            let o = self.img.ctor(q, "a Name")?;
+            let pre = o.field(0)?;
+            check_child(q, pre)?;
+            let of = match o.tag() {
+                1 => lean_string_hash(self.str(o.field(1)?)?),
+                _ => match self.nat(o.field(1)?)? {
+                    Nat::Small(n) => n,
+                    // (`Name.hash`'s, of a number past 64 bits)
+                    Nat::Big(_) => 17,
+                },
+            };
+            self.found("name", q, hash(q)?, mix_hash(hash(pre)?, of))?;
+            q = pre;
+        }
+        Ok(first)
+    }
+
+    fn level_data(&self, p: Ptr) -> Result<u64> {
+        if p.is_scalar() {
+            return level_data(LevelOf::Zero);
+        }
+        self.img.ctor(p, "a Level")?.scalar_u64(0)
+    }
+
+    /// The level at `p` checked; its `data`.
+    fn level(&mut self, p: Ptr) -> Result<u64> {
+        let mut todo = vec![p];
+        while let Some(q) = todo.pop() {
+            if q.is_scalar() || !self.seen_levels.insert(q.0) {
+                continue;
+            }
+            let o = self.img.ctor(q, "a Level")?;
+            let mut kid = |s: &Self, i: usize| {
+                let c = o.field(i)?;
+                check_child(q, c)?;
+                todo.push(c);
+                s.level_data(c)
+            };
+            let of = match o.tag() {
+                tag::LEVEL_ZERO => LevelOf::Zero,
+                tag::LEVEL_SUCC => LevelOf::Succ(kid(self, 0)?),
+                tag::LEVEL_MAX => LevelOf::Max(kid(self, 0)?, kid(self, 1)?),
+                tag::LEVEL_IMAX => LevelOf::IMax(kid(self, 0)?, kid(self, 1)?),
+                tag::LEVEL_PARAM => LevelOf::Param(self.name(o.field(0)?)?),
+                _ => LevelOf::MVar(self.name(o.field(0)?)?),
+            };
+            self.found("level", q, o.scalar_u64(0)?, level_data(of)?)?;
+        }
+        self.level_data(p)
+    }
+
+    /// The constants' names, universe parameters and terms checked.
+    fn constants(&mut self, constants: &[Ptr]) -> Result<()> {
+        let img = self.img;
+        for &c in constants {
+            let info = img.ctor(c, "a ConstantInfo")?;
+            let v = img.ctor(info.field(0)?, "a ConstantInfo value")?;
+            let val = constant_val(img, c)?;
+            self.names(val.field(1)?)?;
+            self.name(val.field(0)?)?;
+            self.expr(val.field(2)?)?;
+            match info.tag() {
+                tag::DEFN => {
+                    self.expr(v.field(1)?)?;
+                    self.names(v.field(3)?)?;
+                }
+                tag::THM | tag::OPAQUE => {
+                    self.expr(v.field(1)?)?;
+                    self.names(v.field(2)?)?;
+                }
+                tag::INDUCT => {
+                    self.names(v.field(3)?)?;
+                    self.names(v.field(4)?)?;
+                }
+                tag::CTOR => {
+                    self.name(v.field(1)?)?;
+                }
+                tag::REC => {
+                    self.names(v.field(1)?)?;
+                    for r in img.list(v.field(6)?)? {
+                        let rule = img.ctor(r, "a RecursorRule")?;
+                        self.name(rule.field(0)?)?;
+                        self.expr(rule.field(2)?)?;
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn names(&mut self, list: Ptr) -> Result<()> {
+        for n in self.img.list(list)? {
+            self.name(n)?;
+        }
+        Ok(())
+    }
+
+    /// The expression at `p` checked.
+    fn expr(&mut self, p: Ptr) -> Result<()> {
+        let img = self.img;
+        let mut todo = vec![p];
+        while let Some(q) = todo.pop() {
+            if !self.seen_exprs.insert(q.0) {
+                continue;
+            }
+            let o = img.ctor(q, "an Expr")?;
+            let mut kid = |i: usize| {
+                let c = o.field(i)?;
+                check_child(q, c)?;
+                todo.push(c);
+                img.ctor(c, "an Expr")?.scalar_u64(0)
+            };
+            let of = match o.tag() {
+                tag::EXPR_BVAR => ExprOf::BVar(small(self.nat(o.field(0)?)?)?),
+                tag::EXPR_FVAR => ExprOf::FVar(self.name(o.field(0)?)?),
+                tag::EXPR_MVAR => ExprOf::MVar(self.name(o.field(0)?)?),
+                tag::EXPR_SORT => ExprOf::Sort(self.level(o.field(0)?)?),
+                tag::EXPR_CONST => {
+                    let n = self.name(o.field(0)?)?;
+                    let ls = img.list(o.field(1)?)?;
+                    let ls = ls
+                        .into_iter()
+                        .map(|l| self.level(l))
+                        .collect::<Result<_>>()?;
+                    ExprOf::Const(n, ls)
+                }
+                tag::EXPR_APP => ExprOf::App(kid(0)?, kid(1)?),
+                t @ (tag::EXPR_LAM | tag::EXPR_FORALL) => {
+                    self.name(o.field(0)?)?;
+                    ExprOf::Binder {
+                        lam: t == tag::EXPR_LAM,
+                        dt: kid(1)?,
+                        db: kid(2)?,
+                    }
+                }
+                tag::EXPR_LET => {
+                    self.name(o.field(0)?)?;
+                    ExprOf::Let {
+                        nd: o.scalar_bool(8)?,
+                        dt: kid(1)?,
+                        dv: kid(2)?,
+                        db: kid(3)?,
+                    }
+                }
+                tag::EXPR_LIT => {
+                    let l = img.ctor(o.field(0)?, "a Literal")?;
+                    ExprOf::Lit(match l.tag() {
+                        0 => nat_hash(&self.nat(l.field(0)?)?.limbs(), self.v4_37),
+                        _ => lean_string_hash(self.str(l.field(0)?)?),
+                    })
+                }
+                tag::EXPR_MDATA => ExprOf::MData(kid(1)?),
+                tag::EXPR_PROJ => {
+                    let s = self.name(o.field(0)?)?;
+                    ExprOf::Proj(s, small(self.nat(o.field(1)?)?)?, kid(2)?)
+                }
+                t => return Err(corrupt(format!("expected an Expr at {q:?}, found tag {t}"))),
+            };
+            self.found(
+                "expression",
+                q,
+                o.scalar_u64(0)?,
+                expr_data(&of, self.v4_37)?,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// `n`, an index in a term: below 2^64.
+fn small(n: Nat) -> Result<u64> {
+    match n {
+        Nat::Small(n) => Ok(n),
+        Nat::Big(_) => Err(corrupt("an index past 64 bits")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::decode::{ConstantVal, ReducibilityHints};
+    use crate::encode::{Encoder, HybridGraph};
+    use crate::image::Part;
+    use crate::writer::{Child, Compactor};
+    use slean_term::{ExprId, NameId, Store, Terms as _, TermsMut as _};
+
+    type Constant = ConstantInfo<NameId, ExprId>;
+
+    /// What one part of [`written`]'s module holds: the names it lists, its constants, and v4.37's tree of
+    /// them, as `tree` leaves its children (`None`: none, as before v4.37).
+    struct Holds {
+        names: Vec<&'static str>,
+        constants: Vec<Constant>,
+        imports: Vec<&'static str>,
+        #[allow(clippy::type_complexity)]
+        tree: Option<fn(&mut Vec<(&'static str, usize)>)>,
+    }
+
+    /// The constants of the test's module `X`, all of one type and each with a term of every kind in it: a
+    /// definition `p` that isn't safe, a theorem `t`, and as `p` one named as the code of a definition `t`.
+    fn constants(b: &mut slean_term::Builder<'_>) -> [Constant; 3] {
+        let (u, v) = (b.mk_name_from_dotted("u"), b.mk_name_from_dotted("v"));
+        let (lu, lv) = (b.mk_param(u), b.mk_level_mvar(v));
+        let (max, imax) = (b.mk_max(lu, lv), b.mk_imax(lv, lu));
+        let up = b.mk_succ(max);
+        let ls = b.intern_levels(&[up, imax]);
+        let x = b.mk_name_from_dotted("x.y");
+        let x = b.mk_name_num(x, 3);
+        let c = b.mk_const(x, ls);
+        let (one, two) = (b.mk_nat_small(1), b.mk_nat_from_limbs(&[0, 1]));
+        let (text, var) = (b.mk_str_lit("Zürich"), b.mk_bvar(1));
+        let (free, meta) = (b.mk_fvar(slean_term::FVarId(x.0)), b.mk_mvar(x));
+        let mut e = b.mk_app(c, var);
+        for arg in [one, two, text, free, meta] {
+            e = b.mk_app(e, arg);
+        }
+        let e = b.mk_proj(x, 1, e);
+        let map = b.intern_mdata(slean_term::KVMap(vec![(
+            x,
+            slean_term::DataValue::Bool(true),
+        )]));
+        let e = b.mk_mdata(map, e);
+        let ty = b.mk_sort(imax);
+        let e = b.mk_let(x, ty, one, e, false);
+        let e = b.mk_lam(x, ty, e, slean_term::BinderInfo::Implicit);
+        let pi = b.mk_pi(x, ty, ty, slean_term::BinderInfo::Default);
+        let mut val = |name: &str| ConstantVal {
+            name: b.mk_name_from_dotted(name),
+            level_params: vec![u],
+            ty: pi,
+        };
+        let (p, t, code) = (val("X.p"), val("X.t"), val("X.t._unsafe_rec"));
+        let partial = |cv: ConstantVal<_, _>| ConstantInfo::Defn {
+            all: vec![cv.name],
+            cv,
+            value: e,
+            hints: ReducibilityHints::Regular(2),
+            safety: DefinitionSafety::Partial,
+        };
+        let t = ConstantInfo::Thm {
+            all: vec![t.name],
+            cv: t,
+            value: e,
+        };
+        [partial(p), t, partial(code)]
+    }
+
+    /// The files of a module of the parts that `of` makes of its first two constants.
+    fn written(of: impl Fn(Constant, Constant) -> Vec<Holds>) -> Vec<Vec<u8>> {
+        written_of(|[p, t, _]| of(p, t))
+    }
+
+    /// [`written`] of all three.
+    fn written_of(of: impl Fn([Constant; 3]) -> Vec<Holds>) -> Vec<Vec<u8>> {
+        let store = Store::new();
+        let mut b = store.builder();
+        let all = constants(&mut b);
+        let parts = of(all);
+        let dotted: Vec<&str> = parts
+            .iter()
+            .flat_map(|h| h.names.iter().chain(&h.imports).copied())
+            .chain(["X"])
+            .collect();
+        let ids: Vec<NameId> = dotted.iter().map(|n| b.mk_name_from_dotted(n)).collect();
+        let id = |n: &str| ids[dotted.iter().position(|m| *m == n).expect("a name")];
+        let mut enc = Encoder::new(&b);
+        let mut roots = Vec::new();
+        for h in &parts {
+            let consts: Vec<_> = h
+                .constants
+                .iter()
+                .map(|c| enc.constant(c).unwrap())
+                .collect();
+            let list = |enc: &mut Encoder<'_, _>, ns: &[&str]| -> Vec<_> {
+                ns.iter().map(|n| enc.name(id(n))).collect()
+            };
+            let names = list(&mut enc, &h.names);
+            let imports = list(&mut enc, &h.imports);
+            let imports = imports
+                .into_iter()
+                .map(|n| enc.ctor(0, vec![n], vec![0, 1, 0]));
+            let imports = imports.collect();
+            let mut fields = vec![
+                enc.array(imports),
+                enc.array(names),
+                enc.array(consts.clone()),
+                enc.array(vec![]),
+                enc.array(vec![]),
+            ];
+            if let Some(order) = h.tree {
+                // `X`'s node above a leaf for each constant.
+                let mut leaves: Vec<_> = h.names.iter().copied().zip(0..).collect();
+                leaves.sort_by_key(|(n, _)| b.name_hash(id(n)));
+                order(&mut leaves);
+                let leaves = leaves.into_iter().map(|(n, i)| {
+                    let key = enc.name(id(n));
+                    enc.ctor(0, vec![key, consts[i]], vec![])
+                });
+                let leaves = leaves.collect();
+                let (key, leaves) = (enc.name(id("X")), enc.array(leaves));
+                let x = enc.ctor(1, vec![key, leaves], vec![]);
+                let top = enc.array(vec![x]);
+                let root = enc.ctor(1, vec![Child::Scalar(1), top], vec![]);
+                let none = enc.array(vec![]);
+                let extra = enc.ctor(1, vec![Child::Scalar(1), none], vec![]);
+                fields.push(enc.ctor(1, vec![root], vec![]));
+                fields.push(enc.ctor(1, vec![extra], vec![]));
+            }
+            roots.push(enc.ctor(0, fields, vec![1]));
+        }
+        let empty = Image::from_parts(vec![]).unwrap();
+        let graph = HybridGraph::new(&empty, &enc);
+        let mut c = Compactor::new(0x1000_0000);
+        let (version, commit) = (
+            slean_base::lean_release::VERSION,
+            slean_base::lean_release::GITHASH,
+        );
+        let write = |root| c.write_part(&graph, root, version, commit, 1, 2).unwrap();
+        roots.into_iter().map(write).collect()
+    }
+
+    fn opened(files: Vec<Vec<u8>>) -> Image {
+        let part = |b| Part::from_vec("X.olean".into(), b).unwrap();
+        Image::from_parts(files.into_iter().map(part).collect()).unwrap()
+    }
+
+    fn said(files: Vec<Vec<u8>>) -> String {
+        check(&opened(files)).map_or_else(|e| e.to_string(), |()| "right".into())
+    }
+
+    fn both(p: Constant, t: Constant) -> Holds {
+        Holds {
+            names: vec!["X.p", "X.t"],
+            constants: vec![p, t],
+            imports: vec!["Init"],
+            tree: None,
+        }
+    }
+
+    /// An axiom of `c`'s type that isn't unsafe.
+    fn safe(c: &Constant) -> Constant {
+        let cv = c.cv().clone();
+        let is_unsafe = false;
+        ConstantInfo::Axiom { cv, is_unsafe }
+    }
+
+    /// The axiom that stands for `c` where its value isn't shown.
+    fn hidden(c: &Constant) -> Constant {
+        let is_unsafe = matches!(c, ConstantInfo::Defn { .. });
+        let cv = c.cv().clone();
+        ConstantInfo::Axiom { cv, is_unsafe }
+    }
+
+    /// spec 014 FR90: a module whose exported part shows its theorem and its partial definition as axioms says
+    /// nothing twice in two ways.
+    #[test]
+    fn a_module_that_says_the_same_twice_is_right() {
+        let files = written(|p, t| vec![both(hidden(&p), hidden(&t)), both(p, t)]);
+        assert_eq!(said(files), "right");
+        let files = written(|p, t| vec![both(p.clone(), t.clone()), both(p, t)]);
+        assert_eq!(said(files), "right", "a part that shows all");
+    }
+
+    /// spec 014 FR90: a constant listed under another's name; and one that an exported part has and the last
+    /// has not, or not so: an unsafe theorem, a safe `partial` definition, a definition of another value.
+    #[test]
+    fn a_constant_that_is_two_is_refused() {
+        let swapped = |mut h: Holds| {
+            h.names.swap(0, 1);
+            h
+        };
+        let e = said(written(|p, t| vec![swapped(both(p, t))]));
+        assert!(e.contains("the constant X.p is listed as X.t"), "{e}");
+        let e = said(written(|p, t| {
+            vec![swapped(both(p.clone(), t.clone())), both(p, t)]
+        }));
+        assert!(e.contains("the constant X.p is listed as X.t"), "{e}");
+        type Shows = fn(&Constant, &Constant) -> (Constant, Constant);
+        let shows: [(Shows, &str); 4] = [
+            (|p, t| (safe(p), hidden(t)), "X.p"),
+            (
+                |p, t| {
+                    let ConstantInfo::Axiom { cv, .. } = hidden(t) else {
+                        unreachable!()
+                    };
+                    let is_unsafe = true;
+                    (hidden(p), ConstantInfo::Axiom { cv, is_unsafe })
+                },
+                "X.t",
+            ),
+            (
+                |p, t| {
+                    let mut p = p.clone();
+                    if let ConstantInfo::Defn { cv, value, .. } = &mut p {
+                        *value = cv.ty;
+                    }
+                    (p, hidden(t))
+                },
+                "X.p",
+            ),
+            (
+                |p, t| {
+                    let (p, mut t) = (hidden(p), hidden(t));
+                    if let ConstantInfo::Axiom { cv, .. } = &mut t {
+                        cv.level_params.clear();
+                    }
+                    (p, t)
+                },
+                "X.t",
+            ),
+        ];
+        for (shown, name) in shows {
+            let e = said(written(|p, t| {
+                let (a, b) = shown(&p, &t);
+                vec![both(a, b), both(p, t)]
+            }));
+            let what = format!("{name} is another constant in the module's last part, or none");
+            assert!(e.contains(&what), "{e}");
+        }
+        let one = |p: Constant| Holds {
+            names: vec!["X.p"],
+            constants: vec![p],
+            imports: vec!["Init"],
+            tree: None,
+        };
+        let e = said(written(|p, t| vec![both(p.clone(), t), one(p)]));
+        assert!(e.contains("X.t is another constant"), "{e}");
+        let e = said(written(|p, _| vec![both(p.clone(), p)]));
+        assert!(e.contains("X.p is listed as X.t"), "{e}");
+        let twice = |p: Constant| Holds {
+            names: vec!["X.p", "X.p"],
+            ..both(p.clone(), p)
+        };
+        let e = said(written(|p, _| vec![twice(p)]));
+        assert!(e.contains("X.p is listed twice"), "{e}");
+    }
+
+    /// spec 014 FR90: in v4.33 the axiom for the code of a recursive definition may be one that isn't unsafe, when
+    /// the module has the definition, checked and of the same type; in no other version, and for nothing else.
+    #[test]
+    fn code_stands_for_a_definition_of_its_type_only() {
+        // (the theorem `X.t` in the definition's place, and the code named after it, of its type)
+        type Held = fn([Constant; 3]) -> [Vec<Constant>; 2];
+        let of = |names: &[&'static str], minor, held: Held| {
+            let holds = |constants| Holds {
+                names: names.to_vec(),
+                constants,
+                imports: vec!["Init"],
+                tree: None,
+            };
+            let files = written_of(|all| held(all).map(holds).into());
+            check_as(&opened(files), minor).map_or_else(|e| e.to_string(), |()| "right".into())
+        };
+        let code = "X.t._unsafe_rec";
+        let both: Held = |[_, t, c]| [vec![safe(&c), hidden(&t)], vec![c, t]];
+        assert_eq!(of(&[code, "X.t"], 33, both), "right");
+        for e in [
+            of(&[code, "X.t"], 34, both),
+            of(&[code], 33, |[_, _, c]| [vec![safe(&c)], vec![c]]),
+            of(&[code, "X.t"], 33, |[_, t, c]| {
+                [vec![safe(&c), hidden(&t)], vec![c, hidden(&t)]]
+            }),
+            of(&["X.p", "X.t"], 33, |[p, t, _]| {
+                [vec![safe(&p), hidden(&t)], vec![p, t]]
+            }),
+        ] {
+            assert!(
+                e.contains("is another constant in the module's last part"),
+                "{e}"
+            );
+        }
+    }
+
+    /// spec 014 FR90: a module whose parts name different imports is refused.
+    #[test]
+    fn parts_of_different_imports_are_refused() {
+        let e = said(written(|p, t| {
+            let first = Holds {
+                imports: vec!["Init", "Std"],
+                ..both(hidden(&p), hidden(&t))
+            };
+            vec![first, both(p, t)]
+        }));
+        assert!(e.contains("different imports"), "{e}");
+    }
+
+    /// spec 014 FR90: the hash of a name, the computed field of a level and of an expression, a string's length and
+    /// a number's digits, each changed in every object that has one: the file is refused, for that.
+    #[test]
+    fn a_computed_field_that_is_another_is_refused() {
+        let files = written(|p, t| vec![both(p, t)]);
+        let img = opened(files.clone());
+        let data = ModuleData::read(&img, img.root()).unwrap();
+        let mut terms = Fields::new(&img);
+        terms.constants(&data.constants).unwrap();
+        let range = img.parts()[0].object_range();
+        let (mut at, mut changed) = (range.start, FxHashMap::<&str, usize>::default());
+        while at < range.end {
+            let o = img.obj(Ptr(at)).unwrap();
+            let word = 8 + 8 * o.num_objs();
+            // (what the object is, where its field is in it, and the bit that changes)
+            let field = match (o.tag(), o.num_objs()) {
+                (crate::image::TAG_STRING, _) => Some(("string", 24, 0)),
+                (crate::image::TAG_MPZ, _) => Some(("number", 32, 0)),
+                _ if ![&terms.seen_names, &terms.seen_levels, &terms.seen_exprs]
+                    .iter()
+                    .any(|seen| seen.contains(&at)) =>
+                {
+                    None
+                }
+                _ if is_level(&img, &o) => Some(("level", word, 32)),
+                (1 | 2, 2) => Some(("name", word, 0)),
+                _ => Some(("expression", word, 43)),
+            };
+            if let Some((what, offset, bit)) = field {
+                let mut files = files.clone();
+                let i = (at - 0x1000_0000) as usize + offset + bit / 8;
+                files[0][i] ^= 1 << (bit % 8);
+                let e = said(files);
+                assert!(
+                    e.contains(&format!("the {what} ")),
+                    "{what} at {at:#x}: {e}"
+                );
+                *changed.entry(what).or_default() += 1;
+            }
+            at += o.aligned_size() as u64;
+        }
+        let kinds = ["name", "level", "expression", "string", "number"];
+        assert!(kinds.iter().all(|k| changed.contains_key(k)), "{changed:?}");
+    }
+
+    /// Whether `o`, a name, a level or an expression, is a level.
+    fn is_level(img: &Image, o: &Obj<'_>) -> bool {
+        let store = Store::new();
+        let mut b = store.builder();
+        let mut sink = TermsSink(&mut b);
+        Decoder::new(img, &mut sink).level(o.ptr).is_ok()
+    }
+
+    /// spec 014 FR90: v4.37's tree of a part's names has each of them, with its constant, where a search finds it.
+    #[test]
+    fn a_tree_of_names_that_are_others_is_refused() {
+        let with = |tree| {
+            said(written(move |p, t| {
+                vec![Holds {
+                    tree: Some(tree),
+                    ..both(p, t)
+                }]
+            }))
+        };
+        assert_eq!(with(|_| ()), "right");
+        let e = with(|leaves| {
+            let (a, b) = (leaves[0].1, leaves[1].1);
+            (leaves[0].1, leaves[1].1) = (b, a);
+        });
+        assert!(
+            e.contains("is another in the tree"),
+            "a constant of another name: {e}"
+        );
+        let e = with(|leaves| leaves.reverse());
+        assert!(e.contains("is another in the tree"), "out of order: {e}");
+        let e = with(|leaves| {
+            leaves.pop();
+        });
+        assert!(e.contains("is missing from the tree"), "{e}");
+        let e = with(|leaves| leaves.push(leaves[1]));
+        assert!(e.contains("is another in the tree"), "one name twice: {e}");
+    }
+}

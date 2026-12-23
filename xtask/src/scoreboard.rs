@@ -3,7 +3,6 @@
 //! `cargo xtask perf` appends them to the page it writes.
 
 use crate::util::repo_root;
-use std::collections::BTreeMap;
 
 /// Runs this xtask binary with `args` in the repository root and returns its stdout.
 fn xtask_stdout(args: &[&str]) -> Result<String, String> {

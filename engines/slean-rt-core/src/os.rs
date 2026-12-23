@@ -25,38 +25,6 @@ unsafe extern "C" {
     pub(crate) fn mkostemp(template: *mut core::ffi::c_char, flags: c_int) -> c_int;
 }
 
-/// Whether no process with `pid` is currently running on this machine.
-pub fn process_exited(pid: u32) -> bool {
-    if pid == 0 {
-        return true;
-    }
-    #[cfg(unix)]
-    // SAFETY: `kill(pid, 0)` checks process existence without sending a signal.
-    unsafe {
-        match i32::try_from(pid) {
-            Ok(p) if p > 0 => libc::kill(p, 0) == -1 && crate::io::errno() == libc::ESRCH,
-            _ => true,
-        }
-    }
-    #[cfg(windows)]
-    // SAFETY: queries `pid`'s exit code via `OpenProcess` + `GetExitCodeProcess` and closes the handle.
-    unsafe {
-        use windows_sys::Win32::Foundation::{CloseHandle, ERROR_INVALID_PARAMETER, GetLastError};
-        use windows_sys::Win32::System::Threading::{
-            GetExitCodeProcess, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION,
-        };
-        const STILL_ACTIVE: u32 = 259;
-        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if h.is_null() {
-            return GetLastError() == ERROR_INVALID_PARAMETER;
-        }
-        let mut code: u32 = 0;
-        let ok = GetExitCodeProcess(h, &mut code) != 0;
-        CloseHandle(h);
-        ok && code != STILL_ACTIVE
-    }
-}
-
 /// Process-wide dynamic symbol lookup (`dlsym(RTLD_DEFAULT, name)` on Unix; `GetProcAddress` on
 /// the current executable and loaded modules on Windows, spec 035 FR11).
 ///
@@ -74,7 +42,7 @@ pub unsafe fn lookup_process_symbol(name: &CStr) -> *mut c_void {
     // the table's module is found from an address in its image (FROM_ADDRESS), without a
     // reference to release (UNCHANGED_REFCOUNT).
     unsafe {
-        use std::sync::OnceLock;
+        use slean_base::sync::OnceLock;
         use windows_sys::Win32::System::LibraryLoader::{
             GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
             GetModuleHandleExW, GetModuleHandleW, GetProcAddress,
@@ -173,6 +141,7 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
 pub(crate) fn wait_child(pid: libc::pid_t, block: bool) -> Result<Option<c_int>, c_int> {
     let mut status = 0;
     let flags = if block { 0 } else { libc::WNOHANG };
+    crate::runs::before_reaping(pid, block);
     // SAFETY: `waitpid` writes the local status.
     match unsafe { libc::waitpid(pid, &mut status, flags) } {
         -1 => Err(crate::io::errno()),
@@ -214,6 +183,20 @@ pub(crate) fn make_temp_file(template: &mut [u8]) -> Result<std::fs::File, c_int
     };
     if fd < 0 {
         return Err(crate::io::errno());
+    }
+    // SAFETY: a fresh descriptor nothing else owns.
+    Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
+}
+
+/// A new empty file, open for reading and writing, that no path names and that goes with its last
+/// descriptor: in memory on Linux (`memfd_create`), so that neither a full disk nor a temporary
+/// directory that cannot be written stops it.
+#[cfg(target_os = "linux")]
+pub(crate) fn unnamed_file() -> std::io::Result<std::fs::File> {
+    // SAFETY: a NUL-terminated literal, for the file's name in /proc; no other memory passes.
+    let fd = unsafe { libc::memfd_create(c"slean".as_ptr(), libc::MFD_CLOEXEC) };
+    if fd < 0 {
+        return Err(std::io::Error::last_os_error());
     }
     // SAFETY: a fresh descriptor nothing else owns.
     Ok(unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd) })
@@ -264,6 +247,7 @@ pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
                 BCryptGenRandom(
                     core::ptr::null_mut(),
                     rest.as_mut_ptr(),
+                    // fits: clipped to `u32::MAX` above
                     k as u32,
                     BCRYPT_USE_SYSTEM_PREFERRED_RNG,
                 )

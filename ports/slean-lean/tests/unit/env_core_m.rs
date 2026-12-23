@@ -17,7 +17,7 @@ fn instance_search_types_is_off_on_this_release() {
     let empty = options::empty();
     let flags = option_flags_of_options(&empty);
     assert_eq!(flags & INSTANCE_SEARCH_TYPES, 0);
-    assert_eq!(flags & 0x0ff, 0x0fb);
+    assert_eq!(flags & 0x1ff, 0x1fb);
     let set = options::set_bool(
         options::empty(),
         ["pp", "all"]
@@ -27,5 +27,5 @@ fn instance_search_types_is_off_on_this_release() {
     );
     let flags = option_flags_of_options(&set);
     assert_eq!(flags & INSTANCE_SEARCH_TYPES, 0);
-    assert_eq!(flags & 0x0ff, 0x0fb);
+    assert_eq!(flags & 0x1ff, 0x1fb);
 }

@@ -381,6 +381,34 @@ pub(crate) fn read(f: &Field, c: &Ident) -> Tokens {
     }
 }
 
+/// spec 003 FR27: the constructor `o` with the states in its fields filled
+/// (`lean_obj::states::leave_fields`).
+pub(crate) fn leave_fields(o: &Ident, fields: &[Field]) -> Tokens {
+    use lean_abi::layout::Place;
+    let fields = fields.iter().filter_map(|f| match (&f.store, f.place) {
+        (Store::Object, Place::Object(i)) => {
+            let t = &f.ty;
+            Some(quote!((#i, ::lean_obj::states::leaves::<#t>())))
+        }
+        _ => None,
+    });
+    quote!(::lean_obj::states::leave_fields(#o, &[#(#fields),*]))
+}
+
+/// spec 003 FR27: `Kind::for_lean`, if a value of the type can hold a state: `body` fills those in the
+/// object it is given the name of.
+pub(crate) fn leave_fn(can: bool, body: impl FnOnce(&Ident) -> Tokens) -> Option<Tokens> {
+    let o = format_ident!("o");
+    can.then(|| {
+        let body = body(&o);
+        quote! {
+            fn for_lean(#o: ::lean_obj::Obj) -> ::lean_obj::Obj {
+                #body
+            }
+        }
+    })
+}
+
 /// The in-place write of `v` into the exclusive constructor `m` (`lean_obj::CtorMut`).
 fn set(f: &Field, m: &Ident, v: &Ident) -> Tokens {
     use lean_abi::layout::Place;
@@ -499,6 +527,13 @@ pub(crate) struct ItemOpts {
     /// A `#[lean_enum]` of one nullary constructor whose Lean type is a `structure` (every field
     /// erased: `box(0)` at run time), described so to its derives.
     pub(crate) structure: bool,
+    /// spec 003 FR27: `state = n`: a monad's state of kind `n`, which slean keeps in a form of its
+    /// own (`lean_obj::Value::STATE`).
+    pub(crate) state: u8,
+    /// spec 003 FR27: `carries`: a value of the type can hold such a state
+    /// (`lean_obj::Value::CARRIES`), as one of a type with a parameter that can does; or, on a
+    /// monad's own state, the monad's functions are given such states.
+    pub(crate) carries: bool,
 }
 
 impl Parse for ItemOpts {
@@ -516,7 +551,12 @@ impl Parse for ItemOpts {
             match k.to_string().as_str() {
                 "trivial" => o.trivial = true,
                 "inductive" => o.inductive = true,
+                "carries" => o.carries = true,
                 "structure" => o.structure = true,
+                "state" => {
+                    input.parse::<Token![=]>()?;
+                    o.state = input.parse::<syn::LitInt>()?.base10_parse()?;
+                }
                 "ctor" => {
                     input.parse::<Token![=]>()?;
                     o.ctor = Some(input.parse::<LitStr>()?.value());
@@ -532,7 +572,7 @@ impl Parse for ItemOpts {
                 _ => {
                     return Err(syn::Error::new(
                         k.span(),
-                        "expected `ctor = \"..\"`, `view = V`, `api = A`, `trivial`, `inductive` or `structure`",
+                        "expected `ctor = \"..\"`, `view = V`, `api = A`, `state = n`, `carries`, `trivial`, `inductive` or `structure`",
                     ));
                 }
             }
@@ -593,7 +633,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
         .api
         .clone()
         .unwrap_or_else(|| format_ident!("{}Api", name));
-    let derive_carrier = if opts.inductive {
+    let derive_carrier = if opts.inductive && !opts.trivial {
         // One constructor, described as an inductive's (`mk` and its fields).
         let short = match lean.split_once("._@.") {
             Some(_) => "mk".to_string(),
@@ -614,6 +654,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
             tag: 0,
             fields: Some((fields.clone(), layout.clone())),
             tuple: false,
+            proofs: 0,
             docs: Vec::new(),
         };
         crate::lean_derive::inductive_carrier(&derives, &name, &api, &gs, lean, &[k])?
@@ -627,6 +668,7 @@ pub(crate) fn expand(opts: ItemOpts, mut item: ItemStruct) -> syn::Result<Tokens
             &fields,
             opts.trivial,
             &format_ident!("mk"),
+            opts.inductive.then_some(ctor.as_str()),
         )?
     };
     let body = if opts.trivial {
@@ -665,6 +707,12 @@ fn trivial(
     }
     let lean = &opts.lean;
     let (fid, ft) = (&f.ident, &f.ty);
+    let into = format_ident!("into_{}", unraw(fid));
+    let into_doc = format!(
+        "`self.{}`, `self` given up: the field itself, exclusive when `self` was (an update of it \
+         after is in place, as Lean's `{{ self with {0} := … }}`).",
+        f.lean
+    );
     let doc = format!("`{lean}`, represented by its field `{}`.", f.lean);
     let api_doc = format!("Constructor and field of [`{name}`].");
     let ctor_doc = format!("`{ctor}`");
@@ -694,14 +742,22 @@ fn trivial(
             #[doc = #ctor_doc]
             fn mk(#fid: #ft) -> Self;
             fn #fid(&self) -> &#ft;
+            #[doc = #into_doc]
+            fn #into(self) -> #ft;
         }
 
         impl<#(#gs: ::lean_obj::Value),*> #api<#(#gs),*> for #name<#(#gs),*> {
+            #[inline]
             fn mk(#fid: #ft) -> Self {
                 ::lean_obj::Lean::from_obj(::lean_obj::Value::into_obj(#fid))
             }
+            #[inline]
             fn #fid(&self) -> &#ft {
                 self.view()
+            }
+            #[inline]
+            fn #into(self) -> #ft {
+                <#ft as ::lean_obj::Value>::from_obj(::lean_obj::Value::into_obj(self))
             }
         }
     })
@@ -728,6 +784,8 @@ fn structure(
         ));
     }
     let lean = &opts.lean;
+    let (state, carries) = (opts.state, opts.carries);
+    let leave = leave_fn(carries || !gs.is_empty(), |o| leave_fields(o, fields));
     let (no, ss) = (layout.num_objs, layout.scalar_size);
     let c = format_ident!("c");
     let m = format_ident!("m");
@@ -851,6 +909,10 @@ fn structure(
             fn matches(o: &::lean_obj::Obj) -> bool {
                 o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(#no, #ss))
             }
+            const STRUCTURE: (u8, usize) = (#no as u8, #ss);
+            const STATE: u8 = #state;
+            const CARRIES: bool = #carries #(|| <#gs as ::lean_obj::Value>::CARRIES)*;
+            #leave
         }
 
         #alias_doc
@@ -864,6 +926,7 @@ fn structure(
         }
 
         impl<#(#gs: ::lean_obj::Value),*> #api<#(#gs),*> for #name<#(#gs),*> {
+            #[inline]
             fn mk(#(#fids: #arg_tys),*) -> Self {
                 #mk_body
             }
@@ -876,7 +939,8 @@ fn structure(
 mod tests {
     use super::*;
 
-    /// spec 016 FR17: a structure's getters inline into their callers (`#[inline]`), their
+    /// spec 016 FR17: a structure's constructor and getters inline into their callers
+    /// (`#[inline]`), the getters'
     /// wrong-shape panic out of line (`lean_obj::obj::not_a`, `#[cold]`), so that inlining them
     /// copies no formatting code.
     #[test]
@@ -904,5 +968,8 @@ mod tests {
             );
             assert!(!body.contains("panic !"), "{body}");
         }
+        // The constructor too (its definition: the trait's declaration comes first).
+        let at = s.rfind("fn mk (").unwrap_or_else(|| panic!("mk: {s}"));
+        assert!(s[..at].trim_end().ends_with("# [inline]"), "mk inline: {s}");
     }
 }

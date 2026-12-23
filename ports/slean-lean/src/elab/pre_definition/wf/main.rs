@@ -4,9 +4,12 @@
 //! the user's functions defined from it with their unfolding equations.
 
 use crate::core::rt::CoreOps;
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use crate::elab::pre_definition::basic::DocCtx;
 use crate::elab::term::term_elab_m::with_meta_ctx;
+use crate::env::monad_env::without_modifying_env;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{InhabitedApi, Name, Syntax};
 use lean_types::lean::elab::attributes::AttributeView;
@@ -34,11 +37,6 @@ lean_obj::import! {
     fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toStringWithToken___at___00Lean_Name_toString_spec__0";
 }
 
-/// An `m!` literal chunk: `stringToMessageData s`.
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
-}
-
 fn msg_cat(parts: Vec<MessageData>) -> MessageData {
     let mut it = parts.into_iter();
     let first = it.next().unwrap_or_else(|| text(""));
@@ -50,24 +48,8 @@ fn trace_wf(m: &mut TermM<'_>, msg: impl FnOnce() -> MessageData) -> R<()> {
     crate::core::rt::trace::trace(m, &name_of(&["Elab", "definition", "wf"]), msg)
 }
 
-/// `throwError msg` in `TermElabM` (message context and macro stack).
-fn throw_error<T>(m: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)?;
-    unreachable!("throwError returned")
-}
-
-/// `withoutModifyingEnv x` in `TermElabM`: `x` runs on the environment with its asynchronous
-/// prefix unlocked, the environment restored afterwards whatever happens.
-fn without_modifying_env<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R<T>) -> R<T> {
-    let saved = m.inner().inner().env().clone();
-    let unlocked = crate::env::environment::unlock_async(saved.clone());
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| unlocked);
-    let r = x(m);
-    crate::elab::port_util::meta_modify_env(m.inner_mut(), |_| saved);
-    r
-}
-
-/// `withoutModifyingEnv' x` in `TermElabM`: also the environment `x` left.
+/// `withoutModifyingEnv' x` in `TermElabM`: also the environment `x` left (which keeps the
+/// asynchronous context, as Lean's does).
 fn without_modifying_env_prime<T>(
     m: &mut TermM<'_>,
     x: impl FnOnce(&mut TermM<'_>) -> R<T>,

@@ -53,6 +53,8 @@ pub fn preprocess_type(m: &mut MetaM<'_>, ty: Expr, zeta_reduce_lhs_only: bool) 
     let ty = if zeta_reduce_lhs_only {
         let outer = ty.clone();
         m.forall_telescope(ty, false, move |m, xs, body| {
+            // `match_expr body with`
+            let body = crate::meta::offset::instantiate_mvars_if_mvar_app(m, &body);
             let body = cleanup_annotations(&body);
             let xs = LArray::from_vec(xs.to_vec());
             if let Some((f, args)) = app_of_arity(&body, EQ.get(), 3) {

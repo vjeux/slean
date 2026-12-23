@@ -40,7 +40,7 @@ pub struct DSimpCacheKey {
     args: DSimpArgs,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.EvalTacticFailure")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.EvalTacticFailure", carries)]
 pub struct EvalTacticFailure {
     exception: crate::lean::exception::Exception,
     state: SavedState,
@@ -63,7 +63,7 @@ pub enum LiftActionCoreResult {
     Subgoals,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.SavedState")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.SavedState", carries)]
 pub struct SavedState {
     term: crate::lean::elab::term::term_elab_m::TermSavedState,
     tactic: State,
@@ -76,7 +76,7 @@ pub struct SimpCacheKey {
     extras: lean_obj::LArray<ExtraTheorem>,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.State")]
+#[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.State", state = 4, carries)]
 pub struct State {
     sym_state: crate::lean::meta::sym::sym_m::SymState,
     grind_state: crate::lean::meta::tactic::grind::types::GrindState,

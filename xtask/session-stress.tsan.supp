@@ -1,0 +1,7 @@
+# spec 044 FR31: the ThreadSanitizer reports `cargo xtask session-stress --tsan` suppresses, each a
+# known false positive (any other report fails the run).
+#
+# crossbeam-deque's Chase-Lev deque (rayon's work stealing): a stealer reads a slot with a volatile
+# read that a compare-and-swap then validates, which ThreadSanitizer reads as a race with the
+# owner's write of the slot.
+race:crossbeam_deque::deque::Buffer

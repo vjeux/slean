@@ -166,47 +166,11 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     if crate::meta::infer_type::is_prop(m, &e_type)? {
         return Ok(None);
     }
-    let iv = match crate::meta::imports::environment_find_q(&env, &induct_name)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::InductInfo { val }) => val.clone(),
-        _ => {
-            return throw(
-                m,
-                m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(
-                        induct_name.clone(),
-                        false
-                    ),
-                    "` is not an inductive type"
-                ),
-            );
-        }
-    };
+    let iv = crate::core::rt::monad_env::get_const_info_induct(m, induct_name.clone())?;
     let Some(ctor_name) = iv.ctors().iter().next().cloned() else {
         return Ok(None);
     };
-    let ctor = match crate::meta::imports::environment_find_q(&env, &ctor_name)
-        .as_ref()
-        .map(|c| c.view())
-    {
-        Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-        _ => {
-            return throw(
-                m,
-                m!(
-                    "`",
-                    crate::data::vocab::message_format::of_const_name_port(
-                        ctor_name.clone(),
-                        false
-                    ),
-                    "` is not a constructor"
-                ),
-            );
-        }
-    };
+    let ctor = crate::core::rt::monad_env::get_const_info_ctor(m, ctor_name.clone())?;
     let num_params = usize_of(ctor.num_params());
     let params: Vec<Expr> = e_type.get_app_args().into_iter().take(num_params).collect();
     let struct_info = crate::env::structure::get_structure_info_q(env, induct_name.clone());
@@ -643,35 +607,6 @@ pub fn wrap_instance(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.getFieldOrigin", boxed)]
-    pub fn get_field_origin(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        field: Name,
-    ) -> R<lean_types::Prod<Name, lean_types::lean::structure::StructureFieldInfo>> {
-        let (n, fi) = super::get_field_origin(m, &struct_name, &field)?;
-        Ok(lean_types::Prod::new(n, fi))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.WrapInstance.0.Lean.Meta.getParentStructType?",
-        boxed
-    )]
-    pub fn get_parent_struct_type_q(
-        m: &mut MetaM<'_>,
-        struct_name: Name,
-        parent: &Name,
-        struct_type: Expr,
-    ) -> R<lean_types::Option<Expr>> {
-        Ok(lean_types::Option::from_option(
-            super::get_parent_struct_type_q(m, &struct_name, parent, &struct_type)?,
-        ))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.etaStructExpand?", boxed)]
-    pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
-        Ok(lean_types::Option::from_option(super::eta_struct_expand_q(
-            m, &e,
-        )?))
-    }
     #[allow(clippy::too_many_arguments)]
     #[lean_obj::lean_export("_private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go", boxed)]
     pub fn go(

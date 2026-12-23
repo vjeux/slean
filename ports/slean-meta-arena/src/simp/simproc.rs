@@ -9,10 +9,30 @@
 //! Apache 2.0. Any other candidate, and any `decide` proof, is declined (Meta's answer stands).
 
 use super::*;
-use crate::simp_arith::{
-    consume_mdata, from_expr, gcd, int_ediv_emod, int_from_expr, int_to_expr, of_nat_value,
-};
+use crate::ctor::{constructor_app, fin_value};
+use crate::offset::consume_mdata;
+use crate::simp_arith::{from_expr, int_ediv_emod, int_from_expr, int_to_expr};
 use num_bigint::{BigInt, BigUint};
+
+/// A simproc's procedure, by the number its host gave it.
+#[derive(Clone, Copy, Debug)]
+pub struct ProcRef(pub u32);
+
+/// The engine's version of one of Lean's built-in simprocs ([`IMPLEMENTED`]). A candidate gets it from its host
+/// where its procedure is that simproc's function: a name doesn't say so, since a program can put a
+/// procedure of its own in a set under any.
+#[derive(Clone, Copy, Debug)]
+pub struct OwnSimproc(&'static str);
+
+impl OwnSimproc {
+    /// The engine's version of Lean's `decl`.
+    pub fn of(decl: &str) -> Option<OwnSimproc> {
+        IMPLEMENTED
+            .iter()
+            .find(|d| **d == decl)
+            .map(|d| OwnSimproc(d))
+    }
+}
 
 /// A simproc of the context's arrays that may run on a term (`getMatchWithExtra` on its
 /// discrimination tree): its declaration, its number of extra arguments, and whether the array
@@ -21,6 +41,10 @@ use num_bigint::{BigInt, BigUint};
 pub struct SimprocCand {
     /// `SimprocEntry.declName`
     pub name: NameId,
+    /// `SimprocEntry.proc`
+    pub proc: ProcRef,
+    /// The engine's version of `proc`, where it has one.
+    pub own: Option<OwnSimproc>,
     /// The number of arguments past the pattern's.
     pub extra: u32,
     /// The array's `erased` set holds it.
@@ -132,7 +156,7 @@ fn dsimproc_core<C: SimpHost>(
             }
             Ok(chk.st.mk_apps(r.expr, &extra))
         };
-        match run(chk, s, c.name, f, true)? {
+        match run(chk, s, c, f, true)? {
             Step::Continue(None) => continue,
             Step::Continue(Some(r)) => {
                 C::simp_record_simproc(chk, c.name, post);
@@ -216,7 +240,7 @@ fn simproc_try<C: SimpHost>(
         f = g;
     }
     extra.reverse();
-    let step = run(chk, s, c.name, f, false)?;
+    let step = run(chk, s, c, f, false)?;
     if extra.is_empty() {
         return Ok(step);
     }
@@ -233,10 +257,8 @@ fn done(e: ExprId) -> Step {
     Step::Done(Res::of(e))
 }
 
-/// The simprocs [`run`] implements.
+/// The simprocs of Lean's that [`run`] implements.
 const IMPLEMENTED: &[&str] = &[
-    "ExistsAndEq.existsAndEq",
-    "cancelIso",
     "Lean.Meta.Grind.Arith.normFieldInv",
     "dreduceIte",
     "dreduceDIte",
@@ -349,89 +371,21 @@ const IMPLEMENTED: &[&str] = &[
     "Int.reduceAbs",
     "Int.reduceToNat",
     "List.reduceReplicate",
+    "Lean.Elab.WF.paramProj",
+    "Lean.Elab.WF.paramMatcher",
+    "Lean.Elab.WF.paramLet",
 ];
 
-/// Mathlib's `existsAndEq` (Mathlib/Tactic/Simproc/ExistsAndEq.lean) where it continues:
-/// `withAbstractMVars` on a term without metavariables, `existsAndEqCore`'s
-/// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
-/// `findEqPath` finds for `a`. Where it finds one (the rewrite's proof runs `substCore`), and on a
-/// term with metavariables (`abstractMVars`) or a `let` predicate, Lean's simproc runs, in the
-/// context `ctx`.
-fn exists_and_eq<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e0: ExprId,
-    ctx: super::CallCtx,
-) -> R<Step> {
-    const N: &str = "ExistsAndEq.existsAndEq";
-    let e = crate::inst(chk, e0);
-    if chk.st.expr(e).has_mvar() {
-        return lean_or_decline(
-            chk,
-            N,
-            e0,
-            ctx,
-            "simp: existsAndEq on a term with metavariables",
-        );
-    }
-    // `let_expr f@Exists α p := e`
-    let e = crate::simp_arith::cleanup_annotations(chk, e);
-    let Some(args) = crate::simp_arith::match_app_pure(chk, e, "Exists", 2) else {
-        return Ok(Step::Continue(None));
-    };
-    let p = args[1];
-    let (n, d, b, bi) = match chk.st.expr_view(p) {
-        ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
-        ExprView::Let(..) => return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq on a let"),
-        _ => return Ok(Step::Continue(None)),
-    };
-    let open = chk.ctx.mctx().open_locals.len();
-    let found = (|| -> R<bool> {
-        let a = super::open_binder(chk, n, d, bi)?;
-        let body = chk.instantiate_body(b, a);
-        Ok(find_eq_path(chk, a, body))
-    })();
-    chk.ctx.mctx_mut().open_locals.truncate(open);
-    if found? {
-        return lean_or_decline(chk, N, e0, ctx, "simp: existsAndEq rewrites");
-    }
-    Ok(Step::Continue(None))
-}
-
-/// Mathlib's `cancelIso` (Mathlib/Tactic/CategoryTheory/CancelIso.lean) on `f ≫ g` (`g`'s own
-/// `h ≫ k` taken apart): `tryCancelPair`'s first test, `withNewMCtxDepth (isDefEq z x)` on the
-/// objects, failing continues; where they match, Lean's simproc runs (its `push inv` normal
-/// forms, `Push.pushCore`).
-fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ctx: super::CallCtx) -> R<Step> {
-    // `let_expr CategoryStruct.comp C instCat x y t f g := e`
-    let Some(a) =
-        crate::simp_arith::match_app_pure(chk, e, "CategoryTheory.CategoryStruct.comp", 7)
-    else {
-        return Ok(Step::Continue(None));
-    };
-    let (x, t, g) = (a[2], a[4], a[6]);
-    // `match_expr g with | CategoryStruct.comp _ _ _ z _ g h => …`
-    let z = match crate::simp_arith::match_app_pure(chk, g, "CategoryTheory.CategoryStruct.comp", 7)
-    {
-        Some(b) => b[3],
-        None => t,
-    };
-    if !crate::with_new_mctx_depth(chk, |chk| crate::defeq::is_def_eq(chk, z, x))? {
-        return Ok(Step::Continue(None));
-    }
-    lean_or_decline(chk, "cancelIso", e, ctx, "simp: cancelIso's push inv")
-}
-
-/// The simproc `n` run by Lean in the context `ctx` where the engine's port stops short of Lean's
+/// The simproc `proc` run by Lean in the context `ctx` where the engine's port stops short of Lean's
 /// work ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
 fn lean_or_decline<C: SimpHost>(
     chk: &mut Checker<'_, C>,
-    n: &'static str,
+    proc: ProcRef,
     e: ExprId,
     ctx: super::CallCtx,
     why: &'static str,
 ) -> R<Step> {
-    let n = name(chk, n);
-    match C::simp_foreign_simproc(chk, n, e, ctx)? {
+    match C::simp_foreign_simproc(chk, proc, e, ctx)? {
         Some(step) => Ok(step),
         None => decline(why),
     }
@@ -444,6 +398,7 @@ fn lean_or_decline<C: SimpHost>(
 /// characteristic zero).
 fn norm_field_inv<C: SimpHost>(
     chk: &mut Checker<'_, C>,
+    proc: ProcRef,
     e: ExprId,
     ctx: super::CallCtx,
 ) -> R<Step> {
@@ -473,7 +428,7 @@ fn norm_field_inv<C: SimpHost>(
     }
     lean_or_decline(
         chk,
-        "Lean.Meta.Grind.Arith.normFieldInv",
+        proc,
         e,
         ctx,
         "simp: normFieldInv's field normalization",
@@ -506,49 +461,46 @@ fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -
         .any(|leaf| m(chk, e, leaf, 3).is_some())
 }
 
-/// `findEqPath a P` found a path: an equation `a = a'` or `a' = a` with `a'` free of `a`
-/// (`eqDetermines`), through `∧`s and `∃`s (into the body of one whose type is free of `a`, else
-/// into its type), each node seen through `match_expr`'s `cleanupAnnotations`.
-fn find_eq_path<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, p: ExprId) -> bool {
-    let p = crate::simp_arith::cleanup_annotations(chk, p);
-    let determines = |chk: &Checker<'_, C>, x: ExprId, y: ExprId| {
-        x == a && !super::contextual::contains_fvar(chk, y, a)
+/// Whether `Lean.Elab.WF.paramProj`, `paramMatcher` or `paramLet` may change `e`: an application with a
+/// `wfParam` among its arguments, or a `let`. Lean v4.34.1 has them in every `simp` call
+/// (`builtin_dsimproc`, for any term); they leave every other term as it is.
+fn wf_param_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let wf_param = C::static_name(chk, "wfParam");
+    let is_wf_param = |chk: &Checker<'_, C>, x: ExprId| {
+        let ExprView::App(f, _) = chk.st.expr_view(x) else {
+            return false;
+        };
+        let ExprView::App(h, _) = chk.st.expr_view(f) else {
+            return false;
+        };
+        matches!(chk.st.expr_view(h), ExprView::Const(n, _) if n == wf_param)
     };
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Eq", 3) {
-        return determines(chk, args[1], args[2]) || determines(chk, args[2], args[1]);
-    }
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "And", 2) {
-        return find_eq_path(chk, a, args[0]) || find_eq_path(chk, a, args[1]);
-    }
-    if let Some(args) = crate::simp_arith::match_app_pure(chk, p, "Exists", 2) {
-        if !super::contextual::contains_fvar(chk, args[0], a) {
-            return match chk.st.expr_view(args[1]) {
-                ExprView::Lam(_, _, body, _) => find_eq_path(chk, a, body),
-                _ => false,
-            };
+    let mut cur = e;
+    while let ExprView::App(f, a) = chk.st.expr_view(cur) {
+        if is_wf_param(chk, a) {
+            return true;
         }
-        return find_eq_path(chk, a, args[0]);
+        cur = f;
     }
-    false
+    matches!(chk.st.expr_view(e), ExprView::Let(..))
 }
 
-/// The simproc `n` on `e`, if the engine implements it ([`IMPLEMENTED`]).
+/// The simproc `c` on `e`: the engine's version of it, or its procedure run by Lean.
 fn run<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     s: &mut Simp,
-    n: NameId,
+    c: &SimprocCand,
     e: ExprId,
     in_dsimp: bool,
 ) -> R<Step> {
-    let n_str = chk.st.name_to_string(n);
-    let r = match n_str.as_str() {
+    // `inDSimp`: the call's context's too.
+    let in_dsimp = in_dsimp || s.in_dsimp_ctx;
+    let r = match c.own.map_or("", |own| own.0) {
         "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
-        "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e, s.call_ctx(false))?,
-        "cancelIso" => cancel_iso(chk, e, s.call_ctx(false))?,
-        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, c.proc, e, s.call_ctx(false))?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
@@ -574,8 +526,10 @@ fn run<C: SimpHost>(
         "Nat.reduceAnd" => reduce_bin(chk, e, "HAnd.hAnd", 6, |a, b| Some(a & b))?,
         "Nat.reduceOr" => reduce_bin(chk, e, "HOr.hOr", 6, |a, b| Some(a | b))?,
         "Nat.reduceXor" => reduce_bin(chk, e, "HXor.hXor", 6, |a, b| Some(a ^ b))?,
-        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| Some(gcd(a, b)))?,
-        "Nat.reducePow" => reduce_pow(chk, e)?,
+        "Nat.reduceGcd" => reduce_bin(chk, e, "Nat.gcd", 2, |a, b| {
+            Some(slean_term::nat_gcd(&a, &b))
+        })?,
+        "Nat.reducePow" => reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Nat.reduceBEq" => reduce_bool_pred(chk, e, "BEq.beq", from_expr, |a, b| a == b)?,
         "Nat.reduceBNe" => reduce_bool_pred(chk, e, "bne", from_expr, |a, b| a != b)?,
         "Nat.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, from_expr, |a, b| a < b)?,
@@ -593,7 +547,7 @@ fn run<C: SimpHost>(
         "Int.reduceSub" => int_reduce_bin(chk, e, "HSub.hSub", |a, b| a - b)?,
         "Int.reduceDiv" => int_reduce_bin(chk, e, "HDiv.hDiv", |a, b| int_ediv_emod(a, b).0)?,
         "Int.reduceMod" => int_reduce_bin(chk, e, "HMod.hMod", |a, b| int_ediv_emod(a, b).1)?,
-        "Int.reducePow" => int_reduce_pow(chk, e)?,
+        "Int.reducePow" => int_reduce_pow(chk, e, s.cfg.warn_exponents)?,
         "Int.reduceLT" => reduce_bin_pred(chk, e, "LT.lt", 4, int_from_expr, |a, b| a < b)?,
         "Int.reduceLE" => reduce_bin_pred(chk, e, "LE.le", 4, int_from_expr, |a, b| a <= b)?,
         "Int.reduceGT" => reduce_bin_pred(chk, e, "GT.gt", 4, int_from_expr, |a, b| a > b)?,
@@ -681,72 +635,30 @@ fn run<C: SimpHost>(
         "Fin.reducePred" => fin_reduce_cast(chk, e, FinCast::Pred)?,
         "Lean.Meta.Grind.Arith.normNatCastNum" => norm_cast_num(chk, e, false)?,
         "Lean.Meta.Grind.Arith.normIntCastNum" => norm_cast_num(chk, e, true)?,
-        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e, s.call_ctx(false))?,
+        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
         "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
         "Lean.Meta.Grind.simpEq" => grind_simp_eq(chk, e)?,
         "Lean.Meta.Grind.simpOr" => grind_simp_or(chk, e)?,
         "Lean.Meta.Grind.simpDIte" => grind_simp_dite(chk, e)?,
         "Lean.Meta.Grind.reduceCtorEqCheap" => grind_reduce_ctor_eq_cheap(chk, e)?,
+        "Lean.Elab.WF.paramProj" | "Lean.Elab.WF.paramMatcher" | "Lean.Elab.WF.paramLet"
+            if !wf_param_candidate(chk, e) =>
+        {
+            Step::Continue(None)
+        }
+        "Lean.Elab.WF.paramProj" | "Lean.Elab.WF.paramMatcher" | "Lean.Elab.WF.paramLet" => {
+            lean_or_decline(chk, c.proc, e, s.call_ctx(in_dsimp), "simp: `wfParam`")?
+        }
         _ => {
-            debug_assert!(
-                !IMPLEMENTED.contains(&n_str.as_str()),
-                "IMPLEMENTED lists {n_str}, which run does not match"
-            );
-            // In Lean <= v4.34.1, `Lean.Elab.WF.{paramProj, paramMatcher, paramLet}` were
-            // registered with `builtin_dsimproc` (matching `_` globally in every `simp` call).
-            // Fast-return `.continue` when their `wfParam` / `let` precondition is absent so they
-            // never decline on expressions with native metavariables.
-            let is_wf_param = |st: &slean_term::Local<'_>, wf_param: NameId, x: ExprId| -> bool {
-                if let ExprView::App(f, _) = st.expr_view(x)
-                    && let ExprView::App(h, _) = st.expr_view(f)
-                    && let ExprView::Const(nm, _) = st.expr_view(h)
-                {
-                    nm == wf_param
-                } else {
-                    false
-                }
-            };
-            match n_str.as_str() {
-                "Lean.Elab.WF.paramProj" => {
-                    let wf_param = C::static_name(chk, "wfParam");
-                    let ok = matches!(
-                        chk.st.expr_view(e),
-                        ExprView::App(_, arg) if is_wf_param(&chk.st, wf_param, arg)
-                    );
-                    if !ok {
-                        return Ok(Step::Continue(None));
-                    }
-                }
-                "Lean.Elab.WF.paramMatcher" => {
-                    let wf_param = C::static_name(chk, "wfParam");
-                    let mut cur = e;
-                    let mut has_wf = false;
-                    while let ExprView::App(f, a) = chk.st.expr_view(cur) {
-                        if is_wf_param(&chk.st, wf_param, a) {
-                            has_wf = true;
-                            break;
-                        }
-                        cur = f;
-                    }
-                    if !has_wf {
-                        return Ok(Step::Continue(None));
-                    }
-                }
-                "Lean.Elab.WF.paramLet" => {
-                    if !matches!(chk.st.expr_view(e), ExprView::Let { .. }) {
-                        return Ok(Step::Continue(None));
-                    }
-                }
-                _ => {}
-            }
+            debug_assert!(c.own.is_none(), "{:?}, which run does not match", c.own);
             // Lean runs it, in the context where the engine moved it (`dsimprocCore` runs only
             // a `DSimproc`, whose step has no proof).
             let ctx = s.call_ctx(in_dsimp);
-            if let Some(step) = C::simp_foreign_simproc(chk, n, e, ctx)? {
+            if let Some(step) = C::simp_foreign_simproc(chk, c.proc, e, ctx)? {
                 return Ok(step);
             }
-            return crate::decline_with(format!("simp: simproc {n_str}"));
+            return crate::decline_with(format!("simp: simproc {}", chk.st.name_to_string(c.name)));
         }
     };
     Ok(r)
@@ -855,24 +767,13 @@ fn reduce_ite<C: SimpHost>(
         let h = chk.st.mk_apps(of, &[c, pr]);
         let br = if truth { tb } else { eb };
         let app = chk.st.mk_app(br, h);
-        head_beta(chk, app)?
+        crate::assign::head_beta(chk, app)
     };
     Ok(Step::Visit(Res {
         expr,
         proof: Some(p),
         cache: true,
     }))
-}
-
-/// `Expr.headBeta` (`isHeadBetaTargetFn false`: a `fun`, or one under metadata, which is
-/// declined).
-fn head_beta<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    let (f, args) = spine(chk, e);
-    match chk.st.expr_view(f) {
-        ExprView::Lam(..) => Ok(beta(chk, f, &args)),
-        ExprView::MData(..) => decline("simp: headBeta of a function under metadata"),
-        _ => Ok(e),
-    }
 }
 
 /// `reduceCtorEq` (`withReducibleAndInstances`): an equation between applications of two
@@ -903,13 +804,13 @@ fn reduce_ctor_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// runs at the simproc's transparency, `mkEqFalse'` (`mkAppM ``eq_false'`) at `default`.
 fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         let hn = name(chk, "h");
         let h = super::fresh_local(chk, hn, e, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, h).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[h], 0)?;
+        crate::synth::with_new_local_instances(chk, &[h])?;
         let f = mk_const(chk, "False", &[]);
         let nc = mk_no_confusion_ctors(chk, f, h)?;
         let lam = super::mk_lambda_fvars(chk, &[h], nc, false)?;
@@ -917,7 +818,7 @@ fn ctor_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         cfg.transparency = Transparency::Default;
         with_cfg(chk, cfg, |chk| mk_app_m(chk, "eq_false'", &[lam]))
     })();
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let proof = r?;
     let f = mk_const(chk, "False", &[]);
@@ -998,62 +899,6 @@ fn constructor_app_name<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<O
     constructor_app(chk, w)
 }
 
-/// `constructorApp? e`'s constructor: `litToCtor` (Lean/Meta/LitValues.lean: a `Nat`, `Int` or
-/// `Fin` literal is its constructor's application), then a constructor applied to all its
-/// parameters and fields.
-fn constructor_app<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<NameId>> {
-    let e = crate::inst(chk, e);
-    // `getNatValue?`
-    if let Some(n) = from_expr(chk, e)? {
-        let c = if n == BigUint::ZERO {
-            "Nat.zero"
-        } else {
-            "Nat.succ"
-        };
-        return Ok(Some(name(chk, c)));
-    }
-    // `getIntValue?`: `OfNat.ofNat` at `Int`, or `Neg.neg` of one.
-    if of_nat_value(chk, e, "Int")?.is_some() {
-        return Ok(Some(name(chk, "Int.ofNat")));
-    }
-    if let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Neg.neg", 3)
-        && let Some((n, _)) = of_nat_value(chk, a[2], "Int")?
-    {
-        let c = if n == BigUint::ZERO {
-            "Int.ofNat"
-        } else {
-            "Int.negSucc"
-        };
-        return Ok(Some(name(chk, c)));
-    }
-    // `getFinValue?`: `OfNat.ofNat` at `Fin n` with `n` (after `whnfD`) a positive literal.
-    if let Some((_, ty)) = of_nat_value(chk, e, "Fin")? {
-        let ExprView::App(_, n) = chk.st.expr_view(ty) else {
-            return decline("simp: getFinValue? of an unapplied Fin");
-        };
-        let n = crate::funinfo::default_whnf(chk, n)?;
-        if matches!(from_expr(chk, n)?, Some(n) if n != BigUint::ZERO) {
-            return Ok(Some(name(chk, "Fin.mk")));
-        }
-    }
-    // A string literal stays itself (`litToCtor` has no case for it): its head is no constant.
-    if matches!(chk.st.expr_view(e), ExprView::Str(_)) {
-        return Ok(None);
-    }
-    let (h, args) = spine(chk, e);
-    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
-        return Ok(None);
-    };
-    Ok(match chk.find_or_load_const(k).as_deref() {
-        Some(slean_term::decl::ConstantInfo::Ctor(cv))
-            if (cv.num_params + cv.num_fields) as usize == args.len() =>
-        {
-            Some(k)
-        }
-        _ => None,
-    })
-}
-
 // ---------------------------------------------------------------------------------------------
 // BuiltinSimprocs/Nat.lean
 
@@ -1125,8 +970,9 @@ fn reduce_bin<C: SimpHost>(
     }
 }
 
-/// `Nat.reducePow`: `checkExponent` past `exponentiation.threshold` warns (declined).
-fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Nat.reducePow`: past `exponentiation.threshold`, `.continue`, and `checkExponent`'s warning
+/// under `warnExponents` (`warn`), which the host logs as Lean does.
+fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
         return Ok(Step::Continue(None));
     };
@@ -1136,27 +982,12 @@ fn reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(m) = from_expr(chk, a[5])? else {
         return Ok(Step::Continue(None));
     };
-    let threshold = C::exponent_threshold(chk);
-    let Some(m) = checked_u32_exponent(&m, threshold) else {
-        return decline("simp: Nat.reducePow past exponentiation.threshold (Meta warns)");
-    };
-    if n > BigUint::from(1u32)
-        && m != 0
-        && (n.bits() as usize).div_ceil(8) > MAX_POW_BYTES / (m as usize)
-    {
+    if !C::check_exponent(chk, &m, warn) {
         return Ok(Step::Continue(None));
     }
-    let v = n.pow(m);
-    Ok(done(nat_lit(chk, &v)))
+    Ok(done(nat_lit(chk, &C::nat_pow(&n, &m))))
 }
 
-/// Cap on result byte size for simproc `Nat.pow` / `Int.pow` (256 MiB).
-const MAX_POW_BYTES: usize = 1 << 28;
-
-/// Pure exponent check: fits in `u32` and is `<= threshold` (never truncating `m` mod `2^32`).
-fn checked_u32_exponent(m: &BigUint, threshold: u64) -> Option<u32> {
-    u32::try_from(m).ok().filter(|&k| u64::from(k) <= threshold)
-}
 /// `reduceBoolPred declName 4 op` (Nat.lean, Int.lean, Fin.lean): `head` applied to four arguments
 /// whose last two `val` reads as literals, `op`'s `Bool` literal.
 fn reduce_bool_pred<C: SimpHost, T>(
@@ -2229,8 +2060,8 @@ fn int_reduce_bin<C: SimpHost>(
     Ok(done(int_to_expr(chk, &op(a, b))))
 }
 
-/// `Int.reducePow`: past `exponentiation.threshold` declined (Meta may warn).
-fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+/// `Int.reducePow`: past `exponentiation.threshold`, `.continue` (warned as `Nat.reducePow`).
+fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, warn: bool) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "HPow.hPow", 6) else {
         return Ok(Step::Continue(None));
     };
@@ -2240,18 +2071,13 @@ fn int_reduce_pow<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(v2) = from_expr(chk, a[5])? else {
         return Ok(Step::Continue(None));
     };
-    let threshold = C::exponent_threshold(chk);
-    let Some(m) = checked_u32_exponent(&v2, threshold) else {
-        return decline("simp: Int.reducePow past exponentiation.threshold");
-    };
-    let mag = v1.magnitude();
-    if *mag > BigUint::from(1u32)
-        && m != 0
-        && (mag.bits() as usize).div_ceil(8) > MAX_POW_BYTES / (m as usize)
-    {
+    if !C::check_exponent(chk, &v2, warn) {
         return Ok(Step::Continue(None));
     }
-    Ok(done(int_to_expr(chk, &v1.pow(m))))
+    // `Int.pow`: the power of the absolute value, negated for a negative number and an odd exponent.
+    let r = BigInt::from(C::nat_pow(v1.magnitude(), &v2));
+    let neg = v1.sign() == num_bigint::Sign::Minus && v2.bit(0);
+    Ok(done(int_to_expr(chk, &if neg { -r } else { r })))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2409,27 +2235,23 @@ fn level_under<C: SimpHost>(
     beta: ExprId,
 ) -> R<LevelId> {
     let open = chk.ctx.mctx().open_locals.len();
-    let insts = C::local_instances(chk).len();
+    let insts = chk.ctx.mctx().open_insts.len();
     let r = (|| {
         let x = super::fresh_local(chk, n, alpha, slean_term::BinderInfo::Default, None);
         let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
         chk.ctx.mctx_mut().open_locals.push(c);
-        crate::synth::with_new_local_instances(chk, &[x], 0)?;
+        crate::synth::with_new_local_instances(chk, &[x])?;
         let b = chk.instantiate_body(beta, x);
         get_level(chk, b)
     })();
-    C::local_instances(chk).truncate(insts);
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
 
 /// `Grind.simpForall` (Lean v4.34.1 `ForallProp.lean`: `forall_imp_eq_or`, `imp_true_eq`
 /// guarded by `isProp d`, and `forall_and`; no `forallImpAnd?`).
-fn grind_simp_forall<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    _ctx: super::CallCtx,
-) -> R<Step> {
+fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let ExprView::Pi(var, d, b, info) = chk.st.expr_view(e) else {
         return Ok(Step::Continue(None));
     };
@@ -2743,15 +2565,15 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
     let Some(n) = from_expr(chk, n)? else {
         return Ok(Step::Continue(None));
     };
-    let Some(count) = u64::try_from(&n).ok().filter(|&k| k <= 1 << 16) else {
-        return decline("simp: List.reduceReplicate of a long list");
+    // Past what the arena numbers, Lean's list does not fit in memory either.
+    let Ok(count) = u32::try_from(&n) else {
+        return decline("simp: List.reduceReplicate of a list past any memory");
     };
-    // `getDecLevel α`: the level of `α`'s sort, normalized, minus one.
-    let l = get_level(chk, alpha)?;
-    let l = crate::level::normalize(chk, l);
-    let LevelView::Succ(u) = chk.st.level_view(l) else {
-        return decline("simp: getDecLevel of a level without a successor");
-    };
+    let u = dec_level(
+        chk,
+        alpha,
+        "simp: getDecLevel of a level without a predecessor",
+    )?;
     let nil_c = mk_const(chk, "List.nil", &[u]);
     let mut list = chk.st.mk_app(nil_c, alpha);
     let cons_c = mk_const(chk, "List.cons", &[u]);
@@ -2765,21 +2587,20 @@ fn list_reduce_replicate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<
 // ---------------------------------------------------------------------------------------------
 // `grind`'s numeral casts (Grind/Arith/Simproc.lean): `normNatCastNum`, `normIntCastNum`.
 
-/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean) for a class outside its
-/// builtin table (`Grind.Semiring`, `Grind.Ring`, `Neg` of a type other than `Int`): the native
-/// resolution, `none` on a failure or a stuck search.
+/// `Sym.synthInstanceMeta? type` (Lean/Meta/Sym/SynthInstance.lean): core's instance where its table has
+/// one, whatever instance a user gave a higher priority, else the native resolution, `none` on a failure
+/// or a stuck search.
 fn synth_instance_meta<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<ExprId>> {
-    C::simp_synth_instance(chk, ty)
+    match C::simp_builtin_instance(chk, ty) {
+        Some(inst) => Ok(Some(inst)),
+        None => C::simp_synth_instance(chk, ty),
+    }
 }
 
 /// `mkNumeral type n` (Lean/Meta/AppBuilder.lean): `OfNat.ofNat` at `getDecLevel type` with the
 /// synthesized `OfNat` instance. Its errors (no predecessor level, no instance) decline.
 fn mk_numeral<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, n: &BigUint) -> R<ExprId> {
-    let l = get_level(chk, ty)?;
-    let l = crate::level::normalize(chk, l);
-    let LevelView::Succ(u) = chk.st.level_view(l) else {
-        return decline("simp: mkNumeral's getDecLevel");
-    };
+    let u = dec_level(chk, ty, "simp: mkNumeral's getDecLevel")?;
     let lit = chk.st.mk_nat_lit(n);
     let ofnat = mk_const(chk, "OfNat", &[u]);
     let cls = chk.st.mk_apps(ofnat, &[ty, lit]);
@@ -2860,15 +2681,23 @@ fn norm_cast_num<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) ->
     }))
 }
 
-/// `getDecLevel? α`: the normalized level of `α`'s sort minus one; none at `0` or a parameter, the
-/// other levels (`max`, `imax`, a metavariable) declined.
+/// `getDecLevel? α` (Lean/Meta/DecLevel.lean): the level of `α`'s sort, normalized
+/// (`normalizeLevel`: its metavariables instantiated first), minus one (`decLevel?`: through a
+/// `max` or `imax` whose sides both decrement, and an unassigned metavariable `?u` assigned
+/// `?v + 1`); none at `0` or a parameter.
 fn dec_level_q<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<Option<LevelId>> {
     let l = get_level(chk, ty)?;
+    let l = crate::inst_level(chk, l);
     let l = crate::level::normalize(chk, l);
-    match chk.st.level_view(l) {
-        LevelView::Succ(u) => Ok(Some(u)),
-        LevelView::Zero | LevelView::Param(_) => Ok(None),
-        _ => decline("simp: getDecLevel? of a max or a metavariable"),
+    crate::level::dec_level(chk, l)
+}
+
+/// `getDecLevel α`: [`dec_level_q`], whose `none` is Lean's error ("invalid universe level, … is
+/// not greater than 0"), declined with `why`.
+fn dec_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId, why: &'static str) -> R<LevelId> {
+    match dec_level_q(chk, ty)? {
+        Some(u) => Ok(u),
+        None => decline(why),
     }
 }
 
@@ -3041,27 +2870,6 @@ fn fin_is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         return Ok(done(e));
     }
     Ok(done(fin_to_expr(chk, &n, &v)))
-}
-
-/// `getFinValue? e` (Lean/Meta/LitValues.lean): a `Fin n` numeral (`getOfNatValue? e ``Fin`)
-/// whose bound's `whnfD` is a non-zero literal: the bound, and the value modulo it
-/// (`Fin.ofNat`).
-fn fin_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<(BigUint, BigUint)>> {
-    let Some((v, ty)) = of_nat_value(chk, e, "Fin")? else {
-        return Ok(None);
-    };
-    let ExprView::App(_, bound) = chk.st.expr_view(ty) else {
-        return Ok(None);
-    };
-    let bound = crate::funinfo::default_whnf(chk, bound)?;
-    let Some(n) = from_expr(chk, bound)? else {
-        return Ok(None);
-    };
-    if n == BigUint::ZERO {
-        return Ok(None);
-    }
-    let v = v % &n;
-    Ok(Some((n, v)))
 }
 
 /// [`fin_value`]'s value.
@@ -3257,31 +3065,4 @@ fn fin_reduce_cast<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, k: FinCast)
         }
     };
     Ok(done(fin_to_expr(chk, &n2, &v2)))
-}
-
-#[cfg(test)]
-mod exponent_tests {
-    use super::checked_u32_exponent;
-    use num_bigint::BigUint;
-
-    /// spec 027 FR27: simproc exponent checking must reject exponents past `u32::MAX` even when
-    /// `exponentiation.threshold` is raised above `2^32`, never truncating `2^32` to `0`.
-    #[test]
-    fn checked_exponent_rejects_exponents_past_u32() {
-        let hi_threshold = 5_000_000_000u64;
-        assert_eq!(
-            checked_u32_exponent(&BigUint::from(0u64), hi_threshold),
-            Some(0)
-        );
-        assert_eq!(checked_u32_exponent(&BigUint::from(256u64), 256), Some(256));
-        assert_eq!(checked_u32_exponent(&BigUint::from(257u64), 256), None);
-        assert_eq!(
-            checked_u32_exponent(&BigUint::from(1u64 << 32), hi_threshold),
-            None
-        );
-        assert_eq!(
-            checked_u32_exponent(&BigUint::from((1u64 << 32) + 3), hi_threshold),
-            None
-        );
-    }
 }

@@ -1,0 +1,10 @@
+# For `cargo xtask lake-precompile-check`: stock Lean gives the file the library's closures, and crashes.
+name = "hidden_names_values"
+defaultTargets = ["Values"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+[[lean_lib]]
+name = "Values"

@@ -7,13 +7,13 @@
 
 #![forbid(unsafe_code)]
 
-use crate::meta::prelude::{CoreM, CoreOps as _, CoreResult, TraceM as _};
+use crate::meta::prelude::{CoreM, CoreOps as _, CoreResult};
 use crate::server::server::requests::{self, run_request};
 use lean_obj::closure::{Closure, est_out};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
 use lean_types::Prod;
-use lean_types::init::prelude::{ExceptView, Name};
+use lean_types::init::prelude::Name;
 use lean_types::lean::data::lsp::basic_aux::RangeApi as _;
 use lean_types::lean::data::lsp::code_actions::{
     CodeAction, CodeActionApi as _, CodeActionParams, CodeActionParamsApi as _,
@@ -41,24 +41,8 @@ fn builtin_providers() -> TreeMap<Name, Obj> {
 /// `evalCodeActionProvider declName` in `CoreM`: `evalConstCheck CodeActionProvider
 /// ``CodeActionProvider declName`, its error string thrown as the message.
 pub fn eval_code_action_provider(m: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<Obj> {
-    let env = m.env();
-    let opts = m.options().clone();
     let type_name = crate::server::support::name(&["Lean", "Server", "CodeActionProvider"]);
-    let r: lean_types::init::prelude::Except<LString, Obj> = Value::from_obj(
-        crate::env::environment::eval_const_check(env, &opts, type_name, decl_name.clone()),
-    );
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => {
-            let msg = crate::data::vocab::message::message_of_format(
-                lean_types::init::data::format::basic::Format::text(a0.clone()),
-            );
-            let r = m.ref_();
-            let msg = m.add_message_context(msg)?;
-            Err(lean_types::lean::exception::Exception::error(r, msg))
-        }
-        _ => unreachable!(),
-    }
+    crate::core::rt::monad_env::eval_const_check(m, type_name, decl_name)
 }
 
 /// The `EditableDocument` of `rc` and `doc.meta.text.lspPosToUtf8Pos pos`.

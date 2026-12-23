@@ -11,7 +11,7 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_types::lean::expr::LiteralView;
 use lean_types::lean::meta::basic::ParamInfo;
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie, TrieApi as _};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, KeyView, Trie};
 use slean_rt::containers::PersistentHashMapExt;
 
 crate::static_name! {
@@ -807,63 +807,6 @@ fn process<V: Value>(
 /// to `Obj`), for the generated exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
-    /// `DiscrTree.insert d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path gets `v`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.insert", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn insert_e(
-        m: &mut MetaM<'_>,
-        beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
-        d: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>,
-        e: Expr,
-        v: lean_obj::Obj,
-        no_index_at_args: bool,
-    ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>> {
-        let keys = super::mk_path(m, e, no_index_at_args)?;
-        Ok(crate::meta::discr_tree::basic::insert_key_value(
-            lean_obj::Value::into_obj(beq),
-            d,
-            &keys,
-            v,
-        ))
-    }
-
-    /// `Key.arity k`: the key's argument count as Lean's `Nat` (a projection counts its
-    /// structure).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Key.arity", boxed)]
-    pub fn key_arity_e(k: &Key) -> Nat {
-        match k.view() {
-            KeyView::Const { a1, .. } | KeyView::Fvar { a1, .. } => a1.clone(),
-            KeyView::Arrow => Nat::small(1),
-            KeyView::Proj { a2, .. } => Nat::small(1).add(a2),
-            _ => Nat::small(0),
-        }
-    }
-    /// `insertIfSpecific d e v noIndexAtArgs` (with its `BEq` instance): `e`'s path, unless it is
-    /// `[*]` or `[Eq, *, *, *]`, gets `v`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.insertIfSpecific", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-    pub fn insert_if_specific(
-        m: &mut MetaM<'_>,
-        beq: lean_types::init::prelude::BEq<lean_obj::Obj>,
-        d: lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>,
-        e: Expr,
-        v: lean_obj::Obj,
-        no_index_at_args: bool,
-    ) -> MetaResult<lean_types::lean::meta::discr_tree::types::DiscrTree<lean_obj::Obj>> {
-        let keys = super::mk_path(m, e, no_index_at_args)?;
-        let ks: Vec<Key> = keys.iter().cloned().collect();
-        let only_star = ks.len() == 1 && super::is_star(&ks[0]);
-        let eq_stars = ks.len() == 4
-            && matches!(ks[0].view(), KeyView::Const { a0, a1 } if a0 == N_EQ.get() && a1.to_small() == Some(3))
-            && ks[1..].iter().all(super::is_star);
-        if only_star || eq_stars {
-            return Ok(d);
-        }
-        Ok(crate::meta::discr_tree::basic::insert_key_value(
-            lean_obj::Value::into_obj(beq),
-            d,
-            &keys,
-            v,
-        ))
-    }
     use super::*;
 
     /// `getMatch d e`.
@@ -899,37 +842,10 @@ pub mod exports {
         Ok(Prod::new(vs, Nat::small(n)))
     }
 
-    /// `getMatchKeyRootFor e`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getMatchKeyRootFor", boxed)]
-    pub fn get_match_key_root_for(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Prod<Key, Nat>> {
-        let (k, n) = super::get_match_key_root_for(m, e)?;
-        Ok(Prod::new(k, Nat::small(n)))
-    }
-
     /// `mkPath e noIndexAtArgs`.
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkPath", boxed)]
     pub fn mk_path(m: &mut MetaM<'_>, e: Expr, no_index_at_args: bool) -> MetaResult<LArray<Key>> {
         super::mk_path(m, e, no_index_at_args)
-    }
-
-    /// `mkPathAux root todo keys noIndexAtArgs`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.mkPathAux", boxed)]
-    pub fn mk_path_aux(
-        m: &mut MetaM<'_>,
-        root: bool,
-        todo: LArray<Expr>,
-        keys: LArray<Key>,
-        no_index_at_args: bool,
-    ) -> MetaResult<LArray<Key>> {
-        let todo = todo.iter().cloned().collect();
-        let keys = keys.iter().cloned().collect();
-        Ok(array(super::mk_path_aux(
-            m,
-            root,
-            todo,
-            keys,
-            no_index_at_args,
-        )?))
     }
 
     /// `reduce e`.
@@ -939,7 +855,6 @@ pub mod exports {
     }
 
     /// `reduceDT e root`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.reduceDT", boxed)]
     pub fn reduce_dt(m: &mut MetaM<'_>, e: Expr, root: bool) -> MetaResult<Expr> {
         super::reduce_dt(m, e, root)
     }

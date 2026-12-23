@@ -6,6 +6,8 @@ use lean_types::init::prelude::{SourceInfo, Syntax, SyntaxView};
 use lean_types::lean::data::position::Position;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option, Prod};
+// The runtime's big-number C entries, which lean-obj's `Nat` calls, linked into the test binary.
+use slean_rt_full as _;
 
 // Init is not linked: the runtime's panic path needs this symbol.
 #[unsafe(no_mangle)]
@@ -129,4 +131,49 @@ fn bool_config_wrapper_descriptor() {
     assert_eq!(ind.ctors.len(), 1);
     assert_eq!(ind.ctors[0].name, "Lean.Parser.Tactic.ConstructorConfig.mk");
     assert_eq!((ind.ctors[0].mk)(vec![Obj::boxed(1)]).unbox(), Some(1));
+}
+
+/// spec 002 FR34: a structure's `update_<f>` and a trivial structure's `into_<f>` hand the field
+/// over exclusive when the structure was, so an update of it after is in place (the same array);
+/// a shared structure's field is copied and its other holder keeps the old one.
+#[test]
+fn field_updates_take_the_field_out() {
+    use lean_types::lean::elab::doc_string::builtin::{DocCode, DocCodeApi as _};
+    use lean_types::lean::util::profiler::{FrameTable, FrameTableApi as _};
+    let t = FrameTable::mk(
+        LArray::new(),
+        LArray::from_vec(vec![Nat::small(1)]),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        LArray::new(),
+        Nat::small(1),
+    );
+    let depths = t.inline_depth().as_obj().addr();
+    let t = t.update_inline_depth(|d| d.set(0, Nat::small(2)));
+    assert_eq!(
+        t.inline_depth().as_obj().addr(),
+        depths,
+        "exclusive: in place"
+    );
+    let kept = t.clone();
+    let t = t.update_inline_depth(|d| d.set(0, Nat::small(3)));
+    assert_ne!(t.inline_depth().as_obj().addr(), depths, "shared: copied");
+    assert_eq!(kept.inline_depth().get(0).and_then(Nat::to_small), Some(2));
+    assert_eq!(t.inline_depth().get(0).and_then(Nat::to_small), Some(3));
+    let code = DocCode::mk(LArray::from_vec(vec![Prod::new(
+        LString::new("a"),
+        Option::none(),
+    )]));
+    let parts = code.code().as_obj().addr();
+    let c = code.into_code();
+    assert_eq!(c.as_obj().addr(), parts);
+    assert!(
+        c.as_obj().is_exclusive(),
+        "the trivial structure's field, given up exclusive"
+    );
 }

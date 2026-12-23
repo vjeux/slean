@@ -42,20 +42,30 @@ fn delab_panic(m: &mut DelabM<'_>, decl: &str, line: u64, col: u64) -> Result<TS
     delab_panic_t(m, decl, line, col)
 }
 
-/// `panic! "unreachable code has been reached"` at any result type (`instInhabitedDelabM`: one
-/// instance for every result type).
+/// `panic! "unreachable code has been reached"` at any result type ([`delab_panic_msg`]).
 fn delab_panic_t<T: lean_obj::Value>(
     m: &mut DelabM<'_>,
     decl: &str,
     line: u64,
     col: u64,
 ) -> Result<T, Exception> {
+    delab_panic_msg(m, decl, line, col, "unreachable code has been reached")
+}
+
+/// `panic! msg` at any result type (`instInhabitedDelabM`: one instance for every result type).
+fn delab_panic_msg<T: lean_obj::Value>(
+    m: &mut DelabM<'_>,
+    decl: &str,
+    line: u64,
+    col: u64,
+    msg: &str,
+) -> Result<T, Exception> {
     let msg = slean_init::system::init::util::mk_panic_message_with_decl(
         &LString::new("Lean.PrettyPrinter.Delaborator.Builtins"),
         &LString::new(decl),
         Nat::from_u64(line),
         Nat::from_u64(col),
-        &LString::new("unreachable code has been reached"),
+        &LString::new(msg),
     );
     let inst = ::lean_obj::retype(crate::pp::delab_consts::inst_inhabited_delab_m());
     let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
@@ -3236,7 +3246,7 @@ fn unresolve_name_global_avoiding_locals_q(
 /// `SLEAN_DEBUG=pp-unresolve-check`: each answer of [`crate::pp::unresolve`] is checked against the one
 /// `MetaM` computes (a panic on a difference).
 fn unresolve_check() -> bool {
-    static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static CHECK: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *CHECK.get_or_init(|| slean_base::debug("pp-unresolve-check"))
 }
 
@@ -4117,25 +4127,7 @@ fn instantiate_struct_default_value_fn_q(
         .iter()
         .count();
     if us.iter().count() != n_params {
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Meta.Structure"),
-            &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
-            lean_obj::Nat::from_u64(202),
-            lean_obj::Nat::from_u64(2),
-            &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
-        );
-        // `assert!`'s `panic!` returns `DelabM`'s default: `throw default`
-        lean_types::externs::init::prelude::panic_core::<Obj>(
-            &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-            msg,
-        );
-        // `Inhabited` is a one-field structure: its default
-        return Err(Exception::from_obj(
-            crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                .get()
-                .clone()
-                .into_obj(),
-        ));
+        return Ok(crate::meta::generic::default_value_levels_differ().into_obj());
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
@@ -4619,14 +4611,13 @@ pub fn with_options<T>(
             .inner_mut()
             .modify_env(|env| crate::core::rt::imports::kernel_enable_diag(env, diag));
     }
-    let (rec_name, rec_default) = crate::core::rt::imports::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &rec_name, rec_default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let core_ctx = m.inner().inner().ctx();
     let cold = core_ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let core2 = lean_types::compat::core_ctx_with_option_flags(
         crate::core::rt::core_m::copy_of(core_ctx).with_to_cold(cold),
         flags,
@@ -5412,8 +5403,14 @@ fn delab_app_match_core(
             let sub = m.ctx().sub_expr().clone();
             st.alts.push((sub.expr().clone(), sub.pos().clone()));
         } else {
-            return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 790, 10)
-                .map(|_| st);
+            return delab_panic_msg::<TSyntax>(
+                m,
+                "Lean.PrettyPrinter.Delaborator.delabAppMatch",
+                799,
+                10,
+                "impossible, number of arguments does not match arity",
+            )
+            .map(|_| st);
         }
         Ok(st)
     };
@@ -5558,8 +5555,13 @@ fn delab_app_match_core(
             ),
         })
         .collect();
-    let Some((pi_stx, lam_motive)) = st.motive.clone() else {
-        return delab_panic(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 838, 33);
+    let (pi_stx, lam_motive) = match st.motive.clone() {
+        Some(motive) => motive,
+        // `.get!`
+        None => crate::compiler_ir::option_get_bang_none((
+            TSyntax::from_obj(Syntax::missing().into_obj()),
+            crate::data::vocab::expr_consts::inst_inhabited_expr(),
+        )),
     };
     let opts = {
         use lean_types::lean::core_m::ColdApi as _;

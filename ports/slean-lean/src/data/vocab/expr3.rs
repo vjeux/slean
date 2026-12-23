@@ -7,7 +7,7 @@ use crate::data::data::kv_map;
 use lean_obj::{Int, LeanLazy, Nat, Value};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::{Name, Syntax};
-use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView};
+use lean_types::lean::data::kv_map::{DataValue, DataValueApi, DataValueView, KVMap};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, Literal, LiteralApi};
 use lean_types::lean::level::{Level, LevelApi};
 use lean_types::prelude::*;
@@ -270,15 +270,16 @@ pub fn mk_annotation(kind: Name, e: Expr) -> Expr {
         e,
     )
 }
+/// `annotation?`'s test of a term's metadata: `kind := true` and nothing else.
+pub(crate) fn is_annotation(data: &KVMap, kind: &Name) -> bool {
+    kv_map::size(data) == nat(1) && kv_map::get_bool(data, kind, false)
+}
 fn annotation(kind: &Name, e: &Expr) -> Option<Expr> {
     match e.view() {
-        ExprView::Mdata { data_0, expr } => (kv_map::size(data_0) == nat(1)
-            && kv_map::get_bool(data_0, kind, false))
-        .then(|| expr.clone()),
+        ExprView::Mdata { data_0, expr } => is_annotation(data_0, kind).then(|| expr.clone()),
         _ => None,
     }
 }
-/// `annotation? kind e`.
 #[lean_obj::lean_export("Lean.annotation?", boxed)]
 pub fn annotation_q(kind: &Name, e: &Expr) -> LOption<Expr> {
     LOption::from_option(annotation(kind, e))
@@ -293,17 +294,16 @@ pub fn mk_inaccessible(e: Expr) -> Expr {
 pub fn inaccessible_q(e: &Expr) -> LOption<Expr> {
     LOption::from_option(annotation(closed::INACCESSIBLE.get(), e))
 }
+/// `patternWithRef?`'s part of a term's metadata: the syntax `_patWithRef` holds.
+fn pattern_ref(data: &KVMap) -> Option<Syntax> {
+    match kv_map::find(data, closed::PAT_WITH_REF.get()).get()?.view() {
+        DataValueView::OfSyntax { v } => Some(v.clone()),
+        _ => None,
+    }
+}
 fn pattern_with_ref(p: &Expr) -> Option<(Syntax, Expr)> {
     match p.view() {
-        ExprView::Mdata { data_0, expr } => {
-            match kv_map::find(data_0, closed::PAT_WITH_REF.get()).get() {
-                Some(v) => match v.view() {
-                    DataValueView::OfSyntax { v } => Some((v.clone(), expr.clone())),
-                    _ => None,
-                },
-                None => None,
-            }
-        }
+        ExprView::Mdata { data_0, expr } => pattern_ref(data_0).map(|stx| (stx, expr.clone())),
         _ => None,
     }
 }
@@ -332,6 +332,10 @@ pub fn mk_pattern_with_ref(p: Expr, stx: Syntax) -> Expr {
             p,
         )
     }
+}
+/// `patternAnnotation?`'s test of a term's metadata.
+pub(crate) fn is_pattern_annotation(data: &KVMap) -> bool {
+    is_annotation(data, closed::INACCESSIBLE.get()) || pattern_ref(data).is_some()
 }
 /// `patternAnnotation? e`.
 #[lean_obj::lean_export("Lean.patternAnnotation?", boxed)]
