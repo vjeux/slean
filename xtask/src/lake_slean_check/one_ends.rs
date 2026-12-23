@@ -61,8 +61,9 @@ const MODULES: &[(&str, &str)] = &[
     ("Often", "import X.Elab\ndef w : Nat := often_value\n"),
 ];
 
-/// A module that raises a segmentation fault once the module and the command beside it are at work.
-const CRASHES: &str = "unsafe def boom (n : Nat) : IO Unit := do\n  for _ in [0:6000] do\n    if (← System.FilePath.pathExists \"slow.log\") && (← System.FilePath.pathExists \"command.log\") then break\n    IO.sleep 50\n  let p : Nat × Nat := unsafeCast n\n  IO.println s!\"{p.1}\"\n#eval boom 0x200000000000\n";
+/// A module that raises a segmentation fault once the module and the command beside it are at work: it takes an axiom's
+/// word for an index. (With `unsafe` code in its text it'd have a process of its own, spec 044 FR50.)
+const CRASHES: &str = "axiom no (p : Prop) : p\ndef boom (n : Nat) : IO Unit := do\n  for _ in [0:6000] do\n    if (← System.FilePath.pathExists \"slow.log\") && (← System.FilePath.pathExists \"command.log\") then break\n    IO.sleep 50\n  IO.println s!\"{#[1, 2][n]'(no _)}\"\n#eval boom 0x200000000000\n";
 
 /// What `lake build` gives: its exit code, each module that failed with the code its `lean` ended with, and
 /// what the modules wrote to one file.
