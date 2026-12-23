@@ -116,10 +116,10 @@ pub fn llvm_unavailable(line: u32) -> ! {
         crate::stop::stop(crate::stop::Stop::Exit(1), b"");
         crate::ending::after_streams(1)
     }
-    raw_stderr(
-        b"libc++abi: terminating due to uncaught exception of type lean::unreachable_reached: 'unreachable' code was reached\n",
-    );
-    slean_base::panic::abort()
+    slean_base::panic::uncaught(
+        "lean::unreachable_reached",
+        "'unreachable' code was reached",
+    )
 }
 
 /// The panic of a program's or a library's code whose `case` doesn't name the value it gets (spec 015 FR40).
