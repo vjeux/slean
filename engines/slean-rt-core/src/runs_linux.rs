@@ -447,6 +447,5 @@ fn say_and_exit() -> ! {
     write(&digits[usize::from(signal < 10)..]);
     write(b"). What was left isn't built: the next `lake build` goes on from here.\n");
     end_programs();
-    // SAFETY: ends the process at once.
-    unsafe { libc::_exit(1) }
+    crate::ending::force_exit(1)
 }

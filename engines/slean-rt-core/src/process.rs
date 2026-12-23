@@ -47,7 +47,7 @@ fn exit_code(status: c_int) -> u32 {
     if libc::WIFEXITED(status) {
         libc::WEXITSTATUS(status) as u32
     } else {
-        128 + libc::WTERMSIG(status) as u32
+        slean_base::exit_code::of_signal(libc::WTERMSIG(status)) as u32
     }
 }
 
@@ -336,7 +336,7 @@ unsafe fn child_fail(own: &SessionStreams, parts: &[&[u8]]) -> ! {
         for p in parts {
             libc::write(2, p.as_ptr() as *const libc::c_void, p.len());
         }
-        libc::_exit(-1)
+        crate::ending::force_exit(-1)
     }
 }
 

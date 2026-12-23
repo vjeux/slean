@@ -477,8 +477,8 @@ static SET_UP: AtomicBool = AtomicBool::new(false);
 /// first argument whatever the process parsed before, the end of initialization, the task
 /// manager (one already running keeps running, with the shell's worker limit), and the shell run
 /// on a thread with Lean's stack size (on this one with `LEAN_MAIN_USE_THREAD=0`).
-/// Returns the shell's exit code, which the caller exits with (`std::process::exit`, so that the
-/// process's exit handlers run as at the end of `lean`). A process not set up yet is set up first;
+/// Returns the shell's exit code, which the caller ends its process with
+/// ([`crate::ending::process_exit`], as at the end of `lean`). A process not set up yet is set up first;
 /// shells run one at a time (the C library's option parser is the process's).
 pub fn run_shell(args: &[String]) -> i32 {
     if !SET_UP.load(Ordering::SeqCst)

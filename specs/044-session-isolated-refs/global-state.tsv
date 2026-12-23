@@ -2601,7 +2601,6 @@ slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' ce
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
 slean-rt-core	io	CUR_STREAMS	thread-local	thread	the streams this thread set (IO.setStdout and friends), as Lean's C++ keeps them thread_local, with the session whose code set them: no other session's code finds them (spec 044 FR7)
-slean-rt-core	io	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	io	INITIALIZING	atomic	immutable	`IO.initializing`: true during the process's initialization (the pristine phase), false once a shell ran, as in every session's `lean`; lake's deferred frontend initialization sets it again before its sessions (spec 031 FR85)
 slean-rt-core	io	INITIALIZING_HERE	thread-local	thread	a flag of this thread, set and cleared around the deferred initializers it runs: `IO.initializing` there (FR45)
 slean-rt-core	io	IO_HANDLE_CLASS	static-mut	immutable	the IO handles' external class, registered once at initialization
@@ -2682,6 +2681,7 @@ slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before an
 slean-rt-core	ended	ONE_ENDED	lock	process	wakes the thread that frees what ended sessions left (spec 044 FR47)
 slean-rt-core	ended	TO_FREE	atomic	process	how many sessions ended and aren't freed yet (spec 044 FR47), a count no session reads
 slean-rt-core	ended::keep	FREEING	once	process	the thread that frees what ended sessions left, started once (spec 044 FR47)
+slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
 slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one module's run is there to write (spec 044 FR41); a session has its own
 slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery

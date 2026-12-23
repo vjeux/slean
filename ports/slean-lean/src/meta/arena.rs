@@ -727,7 +727,7 @@ static STATS: crate::sync::Mutex<[Stats; 21]> = crate::sync::Mutex::new([
 fn with_stats<T>(f: impl FnOnce(&mut [Stats; 21]) -> T) -> T {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
-        slean_rt::io::at_exit(|| {
+        slean_rt::ending::at_exit(|| {
             let all = STATS.lock().unwrap_or_else(|e| e.into_inner());
             all.iter().for_each(report);
         })

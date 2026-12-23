@@ -151,7 +151,7 @@ fn run_capture(mut cmd: Command, out: &Path, timeout: Duration) -> Result<i32, S
             let _ = tx.send(child.wait());
         });
         match rx.recv_timeout(timeout) {
-            Ok(Ok(st)) => Ok(st.code().unwrap_or(128 + 9)),
+            Ok(Ok(st)) => Ok(slean_base::exit_code::of(&st)),
             Ok(Err(e)) => Err(e.to_string()),
             Err(_) => {
                 // SAFETY: signalling our own child.
@@ -165,7 +165,7 @@ fn run_capture(mut cmd: Command, out: &Path, timeout: Duration) -> Result<i32, S
         let deadline = std::time::Instant::now() + timeout;
         loop {
             match child.try_wait() {
-                Ok(Some(st)) => return Ok(st.code().unwrap_or(1)),
+                Ok(Some(st)) => return Ok(slean_base::exit_code::of(&st)),
                 Ok(None) => {
                     if std::time::Instant::now() >= deadline {
                         let _ = child.kill();

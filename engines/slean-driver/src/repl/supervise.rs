@@ -289,7 +289,7 @@ impl Worker {
                     #[cfg(unix)]
                     super::serve::End::Signal(n) => return Some(ExitStatus::from_raw(n)),
                     #[cfg(windows)]
-                    super::serve::End::Signal(n) => (128 + n, None),
+                    super::serve::End::Signal(n) => (slean_base::exit_code::of_signal(n), None),
                 };
                 if let Some(m) = msg {
                     eprintln!("uncaught exception: {m}");
@@ -394,7 +394,7 @@ fn recorded_nothing(response: &str) -> bool {
 }
 
 /// Ends this process the way the worker ended: the same exit code, or the same signal (raised in
-/// this process; exit code 128 + the signal if that fails).
+/// this process; what stands for it if that fails).
 fn end_like(status: &ExitStatus) -> i32 {
     let _ = std::io::stdout().flush();
     #[cfg(unix)]
@@ -402,9 +402,8 @@ fn end_like(status: &ExitStatus) -> i32 {
         if let Ok(sig) = nix::sys::signal::Signal::try_from(sig) {
             let _ = nix::sys::signal::raise(sig);
         }
-        return 128 + sig;
     }
-    status.code().unwrap_or(1)
+    slean_base::exit_code::of(status)
 }
 
 fn print(s: &str) {

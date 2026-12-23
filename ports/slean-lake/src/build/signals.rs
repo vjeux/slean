@@ -31,7 +31,7 @@ pub fn end_at_signals(abandon: fn()) {
                 // Its parent sees the signal end it, as it ends stock Lake: a shell running
                 // several builds stops there, where it goes on after an exit code.
                 let _ = signal_hook::low_level::emulate_default_handler(sig);
-                slean_rt::io::force_exit(128 + sig);
+                slean_rt::ending::force_exit(slean_base::exit_code::of_signal(sig));
             }
         });
 }

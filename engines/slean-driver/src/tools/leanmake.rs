@@ -43,7 +43,7 @@ pub fn plan(
     })
 }
 
-pub fn main() -> ! {
+pub fn main() -> i32 {
     let bin = slean_base::toolchain::Toolchain::own()
         .map_or_else(|| PathBuf::from("."), |own| own.root().join("bin"));
     let plan = match plan(
@@ -56,7 +56,7 @@ pub fn main() -> ! {
         Ok(p) => p,
         Err(e) => {
             eprintln!("{e}");
-            std::process::exit(1);
+            return 1;
         }
     };
     let mut cmd = std::process::Command::new(&plan.program);
@@ -66,21 +66,21 @@ pub fn main() -> ! {
 
 /// Runs `cmd` in place of this process, as the script's last command does.
 #[cfg(unix)]
-fn run(mut cmd: std::process::Command, program: &std::ffi::OsStr) -> ! {
+fn run(mut cmd: std::process::Command, program: &std::ffi::OsStr) -> i32 {
     use std::os::unix::process::CommandExt;
     let e = cmd.exec();
     eprintln!("leanmake: {}: {e}", program.to_string_lossy());
-    std::process::exit(127);
+    127
 }
 
 /// Runs `cmd` and exits with its status.
 #[cfg(not(unix))]
-fn run(mut cmd: std::process::Command, program: &std::ffi::OsStr) -> ! {
+fn run(mut cmd: std::process::Command, program: &std::ffi::OsStr) -> i32 {
     match cmd.status() {
-        Ok(s) => std::process::exit(s.code().unwrap_or(1)),
+        Ok(s) => slean_base::exit_code::of(&s),
         Err(e) => {
             eprintln!("leanmake: {}: {e}", program.to_string_lossy());
-            std::process::exit(127);
+            127
         }
     }
 }

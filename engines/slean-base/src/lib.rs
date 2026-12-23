@@ -16,6 +16,7 @@ pub mod c_number;
 pub mod chars;
 pub mod concurrency;
 pub mod env;
+pub mod exit_code;
 /// spec 011 FR32: what a file was, and which file it is.
 pub mod file;
 pub mod fsgate;

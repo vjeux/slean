@@ -62,12 +62,6 @@ engines/slean-rt-core/src/io.rs	-	extern "C" static stdout	session	stdout: the p
 engines/slean-rt-core/src/io.rs	c_path	libc::strlen	process	the length of a C string: no state
 engines/slean-rt-core/src/io.rs	crt_to_uv_err	libc::*	process	error numbers: constants
 engines/slean-rt-core/src/io.rs	decode	libc::*	process	error numbers: constants
-engines/slean-rt-core/src/io.rs	exit_impl	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-rt-core/src/io.rs	exit_impl	libc::fflush	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-rt-core/src/io.rs	exit_impl	std::io::stderr	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-rt-core/src/io.rs	exit_impl	std::io::stdout	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-rt-core/src/io.rs	exit_impl	std::process::abort	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
-engines/slean-rt-core/src/io.rs	exit_impl	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
 engines/slean-rt-core/src/io.rs	flush_std_streams	libc::fflush	session	stdout: the process's streams, flushed when no session is bound or it captured none (a session's own otherwise: `session::flush_current`, FR7)
 engines/slean-rt-core/src/io.rs	initialize_io	libc::signal	process	the pristine phase: read or set once at startup, before any session
 engines/slean-rt-core/src/io.rs	io_handle_finalizer	libc::fclose	process	a C stream the run holds (a file it opened, or its session's standard stream, FR7): no state of the process's
@@ -121,7 +115,6 @@ engines/slean-rt-core/src/os.rs	pipe_cloexec	libc::pipe2	process	the event loop'
 engines/slean-rt-core/src/os.rs	set_cloexec_nonblock	libc::fcntl	process	the event loop's descriptors (its wake-up and signal pipes, its sockets), the process's
 engines/slean-rt-core/src/process.rs	-	extern "C" fn clearenv	subprocess-only	the child's environment, set between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	-	extern "C" static environ	subprocess-only	the child's environment, set between `fork` and `exec`
-engines/slean-rt-core/src/process.rs	child_fail	libc::_exit	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	child_fail	libc::fflush	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	child_fail	libc::write	subprocess-only	the child, between `fork` and `exec`
 engines/slean-rt-core/src/process.rs	child_fail	libc::dup2	subprocess-only	the child, between `fork` and `exec`
@@ -276,7 +269,6 @@ engines/slean-rt-core/src/uv/udp_ev.rs	recvmsg	libc::recvmsg	process	a socket or
 engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/uv/udp_ev.rs	sendmsg	libc::sendmsg	process	a socket or pipe the run holds (its own descriptor): no state of the process's
 engines/slean-rt-core/src/alloc.rs	huge_hint	libc::madvise	process	the allocator's segments: the process's memory, every session's (spec 010)
-engines/slean-rt-core/src/alloc.rs	internal_panic	std::process::exit	process	out of memory, or the allocator's own invariant broken, ends the process: every session's memory is its (spec 010 FR14)
 engines/slean-rt-core/src/alloc.rs	write_stderr	libc::write	process	out of memory, or the allocator's own invariant broken, ends the process: every session's memory is its (spec 010 FR14)
 engines/slean-rt-core/src/init.rs	slean_link_trap	eprintln!	process	a symbol the link left unresolved: the binary is broken (never in a correct build)
 engines/slean-rt-core/src/init.rs	slean_link_trap	std::process::abort	process	a symbol the link left unresolved: the binary is broken (never in a correct build)
@@ -342,7 +334,6 @@ engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets 
 engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)
 engines/slean-rt-core/src/runs_linux.rs	*	*	process	the table of the build's runs, and the build's end when one breaks its process (FR40, FR41): the process's, set up before any session
-engines/slean-rt-core/src/io.rs	exit_after_message	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (spec 044 FR10: a session's ends the session)
 engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
 engines/slean-rt-core/src/io.rs	stat_on_disk	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
 engines/slean-rt-core/src/io.rs	unnamed_file	std::fs::OpenOptions::new	process	a new file that no path names (memory, or a file removed at once), which its one user has
@@ -359,3 +350,9 @@ engines/slean-rt-core/src/session.rs	change_dir	std::fs::canonicalize	session	cw
 engines/slean-rt-core/src/session.rs	change_dir	std::fs::metadata	session	cwd: chdir's checks of a session's new directory (FR8)
 engines/slean-rt-core/src/session.rs	Dir::id	std::fs::metadata	session	cwd: the directory a session has set, asked whether it is still that one (FR8)
 engines/slean-rt-core/src/session.rs	getcwd	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)
+engines/slean-rt-core/src/ending.rs	after_streams	libc::fflush	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-rt-core/src/ending.rs	after_streams	std::io::stderr	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-rt-core/src/ending.rs	after_streams	std::io::stdout	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-rt-core/src/ending.rs	after_streams	std::process::exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-rt-core/src/ending.rs	force_exit	libc::_exit	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)
+engines/slean-rt-core/src/ending.rs	force_exit	std::process::abort	session	exit: the process's, reached with no session bound or for its process's own command (a session's exit ends the session: `session::end_by_exit`, FR10)

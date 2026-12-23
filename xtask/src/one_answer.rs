@@ -223,7 +223,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "process-end",
         asks: "how does the process end?",
-        owner: &["engines/slean-rt-core/src/io.rs"],
+        owner: &["engines/slean-rt-core/src/ending.rs"],
         words: &[
             In("std::process::exit"),
             In("libc::exit"),

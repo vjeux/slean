@@ -272,12 +272,9 @@ Interesting options:
 }
 
 /// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory.
-fn root() -> String {
-    let toolchain = Toolchain::of_tool().unwrap_or_else(|| {
-        eprintln!("PANIC: Option.get!: value is none");
-        std::process::exit(1)
-    });
-    toolchain.root().to_string_lossy().into_owned()
+fn root() -> Result<String, String> {
+    let toolchain = Toolchain::of_tool().ok_or("PANIC: Option.get!: value is none")?;
+    Ok(toolchain.root().to_string_lossy().into_owned())
 }
 
 /// spec 035 FR10: what a link's arguments become before the C compiler (the first argument) runs
@@ -293,16 +290,18 @@ pub fn set_link_planner(planner: LinkPlanner) {
     let _ = PLANNER.set(planner);
 }
 
-/// `Leanc.main`: its result is the process's exit code. The multi-call `lean` started as `leanc`
-/// runs it (spec 004 FR26), and so does this package's executable.
-pub fn main() -> ! {
-    std::process::exit(i32::from(run()))
-}
-
-/// `Leanc.main`'s exit code.
-fn run() -> u8 {
+/// `Leanc.main`'s exit code. The multi-call `lean` started as `leanc` runs it (spec 004 FR26), and so does this
+/// package's executable.
+pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let code = match plan(&args, &root(), &|v| {
+    let root = match root() {
+        Ok(root) => root,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let code = match plan(&args, &root, &|v| {
         slean_base::env::any(v.as_ref())?.into_string().ok()
     }) {
         Plan::Print { stdout, code } => {
@@ -334,24 +333,10 @@ fn run() -> u8 {
                 .envs(env)
                 .status()
             {
-                // `IO.Process.Child.wait`: the exit status, or 128 + the signal (bash's
-                // convention) for a child killed by one.
-                Ok(s) => s.code().map_or_else(
-                    || {
-                        #[cfg(unix)]
-                        {
-                            use std::os::unix::process::ExitStatusExt;
-                            128 + s.signal().unwrap_or(0) as u32
-                        }
-                        #[cfg(not(unix))]
-                        {
-                            1
-                        }
-                    },
-                    |c| c as u32,
-                ),
+                // (`IO.Process.Child.wait`)
+                Ok(s) => slean_base::exit_code::of(&s) as u32,
                 Err(e) => {
-                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root())).exists();
+                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root)).exists();
                     if !bundled && e.kind() == std::io::ErrorKind::NotFound {
                         // spec 035 DEC-9: slean's Linux and macOS releases bundle no C compiler.
                         eprintln!(
@@ -367,7 +352,7 @@ fn run() -> u8 {
             }
         }
     };
-    (code & 0xff) as u8
+    (code & 0xff) as i32
 }
 
 #[cfg(test)]

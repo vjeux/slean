@@ -179,7 +179,7 @@ fn start() {
 fn end() -> ! {
     println!("all well");
     slean_rt_core::task::lean_finalize_task_manager();
-    slean_rt_core::io::process_exit(0)
+    slean_rt_core::ending::process_exit(0)
 }
 
 /// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 1 GiB the system

@@ -1348,7 +1348,7 @@ static COUNTS: crate::sync::Mutex<Option<FxHashMap<String, u64>>> = crate::sync:
 fn count(why: String) {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
-        slean_rt::io::at_exit(|| {
+        slean_rt::ending::at_exit(|| {
             let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
             let Some(c) = g.as_ref() else {
                 return;

@@ -9,7 +9,6 @@
 
 use slean_base::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
 
 use slean_ir::abi;
 use slean_ir::fileenv::FileEnv;
@@ -447,7 +446,7 @@ fn lower(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-fn main() -> ExitCode {
+fn main() -> std::process::ExitCode {
     // Keep the symbols object code calls (exported by build.rs) in the binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
     std::hint::black_box(slean_ir::interp::slean_ir_rt_stack_escape as *const ());
@@ -465,14 +464,9 @@ fn main() -> ExitCode {
                 .to_string(),
         ),
     };
-    match r {
-        Ok(code) => {
-            // Lean's `exit` flushes C stdio, where Lean's IO writes.
-            std::process::exit(code as i32)
-        }
-        Err(e) => {
-            eprintln!("slean-ir: {e}");
-            ExitCode::FAILURE
-        }
-    }
+    // (whose end writes C's streams, where Lean's IO writes; fits: a program's code has eight bits)
+    std::process::ExitCode::from(r.unwrap_or_else(|e| {
+        eprintln!("slean-ir: {e}");
+        1
+    }) as u8)
 }

@@ -88,17 +88,17 @@ mod linked {
 /// `leanir`'s `main`: this package's executable runs it, and so does the multi-call `lean`
 /// started as `leanir` (spec 004 FR26).
 #[cfg(slean_linked)]
-pub fn main() -> ! {
+pub fn main() -> i32 {
     slean_base::panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
     // any of Lean's initializers runs.
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-    std::process::exit(linked::run());
+    linked::run()
 }
 
 /// `leanir`'s `main` without Lean's library: it only says so.
 #[cfg(not(slean_linked))]
-pub fn main() -> ! {
+pub fn main() -> i32 {
     eprintln!("leanir: built without Lean's library (build it with `cargo xtask slean`)");
-    std::process::exit(1);
+    1
 }

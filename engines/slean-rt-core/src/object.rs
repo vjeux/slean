@@ -69,7 +69,7 @@ pub fn internal_panic(msg: &[u8]) -> ! {
     crate::stop::stop(internal_panic_end(), &message);
     raw_stderr(&message);
     abort_on_panic();
-    crate::io::exit_after_message(1)
+    crate::ending::after_streams(1)
 }
 
 /// How Lean's process ends after an internal panic.
@@ -112,7 +112,7 @@ pub fn llvm_unavailable(line: u32) -> ! {
         // `std::cerr << ex.what() << "\n"`, then `lean_main` returns 1.
         cerr(b"'unreachable' code was reached\n");
         crate::stop::stop(crate::stop::Stop::Exit(1), b"");
-        crate::io::exit_after_message(1)
+        crate::ending::after_streams(1)
     }
     raw_stderr(
         b"libc++abi: terminating due to uncaught exception of type lean::unreachable_reached: 'unreachable' code was reached\n",
@@ -268,7 +268,7 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     abort_on_panic();
     if EXIT_ON_PANIC.load(Ordering::Relaxed) {
         crate::stop::stop(crate::stop::Stop::Exit(1), b"");
-        crate::io::exit_after_message(1)
+        crate::ending::after_streams(1)
     }
 }
 

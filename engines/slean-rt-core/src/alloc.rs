@@ -1974,17 +1974,15 @@ fn end_out_of_memory(alone: bool, why: impl FnOnce()) -> ! {
     // spec 044 FR40: a build ends by name
     #[cfg(feature = "runtime")]
     crate::runs::fatal(libc::SIGABRT, false);
-    // SAFETY: `_exit` ends the process without running anything else.
-    unsafe {
-        #[cfg(feature = "runtime")]
-        {
-            if crate::object::should_abort_on_panic() {
-                libc::abort();
-            }
-            crate::io::flush_stdout_without_waiting();
+    #[cfg(feature = "runtime")]
+    {
+        if crate::object::should_abort_on_panic() {
+            // SAFETY: ends the process.
+            unsafe { libc::abort() };
         }
-        libc::_exit(1)
+        crate::io::flush_stdout_without_waiting();
     }
+    crate::ending::force_exit(1)
 }
 
 /// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
@@ -2001,7 +1999,7 @@ fn internal_panic(msg: &[u8]) -> ! {
         write_stderr(b"INTERNAL PANIC: ");
         write_stderr(msg);
         write_stderr(b"\n");
-        std::process::exit(1)
+        crate::ending::after_streams(1)
     }
 }
 

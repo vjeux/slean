@@ -12,11 +12,18 @@ use std::io::BufWriter;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 
-/// `leantar` with its arguments (without the program name).
-pub fn main(args: impl Iterator<Item = String>) -> ! {
-    let help = || {
-        eprintln!(
-            "leantar {} lean (de)compression utility\
+/// `leantar` with its arguments (without the program name): its exit code.
+pub fn main(args: impl Iterator<Item = String>) -> i32 {
+    run(args).unwrap_or_else(|wrong| {
+        eprintln!("error: {wrong}");
+        help();
+        1
+    })
+}
+
+fn help() {
+    eprintln!(
+        "leantar {} lean (de)compression utility\
       \n\
       \nusage:\
       \n* leantar [OPTS] {{-d,-x}} [FILE.ltar ...]\
@@ -54,14 +61,12 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
       \n  -r, --delete-corrupted\
       \n              Delete input FILE.ltar files if they fail parsing\
       \n  --jobs <N>  Unpack files with N threads (default: num CPUs)",
-            crate::leantar::LEANTAR_VERSION
-        )
-    };
-    let help_err = |s: &str| {
-        eprintln!("error: {s}");
-        help();
-        std::process::exit(1)
-    };
+        crate::leantar::LEANTAR_VERSION
+    )
+}
+
+/// The exit code, or what is wrong with the command line.
+fn run(args: impl Iterator<Item = String>) -> Result<i32, &'static str> {
     let mut do_decompress = false;
     let mut do_show_comments = false;
     let mut verbose = false;
@@ -76,11 +81,11 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
         match &**arg {
             "--version" => {
                 println!("leantar {}", crate::leantar::LEANTAR_VERSION);
-                std::process::exit(0);
+                return Ok(0);
             }
             "--help" => {
                 help();
-                std::process::exit(0)
+                return Ok(0);
             }
             "-v" => {
                 verbose = true;
@@ -102,7 +107,7 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
                 args.next();
                 let jobs = args
                     .next()
-                    .unwrap_or_else(|| help_err("--jobs missing argument"))
+                    .ok_or("--jobs missing argument")?
                     .parse::<usize>()
                     .unwrap();
                 // spec 010 FR58: the process's thread budget, which its pool takes.
@@ -114,10 +119,7 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
             }
             "-C" => {
                 args.next();
-                basedirs.push(PathBuf::from(
-                    args.next()
-                        .unwrap_or_else(|| help_err("-C missing argument")),
-                ));
+                basedirs.push(PathBuf::from(args.next().ok_or("-C missing argument")?));
             }
             "-k" => {
                 do_show_comments = true;
@@ -134,20 +136,18 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
         basedirs.push(".".into())
     }
     if do_show_comments {
-        let file = args
-            .next()
-            .unwrap_or_else(|| help_err("expected FILE.ltar"));
+        let file = args.next().ok_or("expected FILE.ltar")?;
         let tarfile = match File::open(&file) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 eprintln!("{file} not found");
-                std::process::exit(1);
+                return Ok(1);
             }
             e => BufReader::new(e.unwrap()),
         };
         match ltar::comments(tarfile) {
             Err(e) => {
                 eprintln!("{e}");
-                std::process::exit(1);
+                return Ok(1);
             }
             Ok(comments) => {
                 for comment in comments {
@@ -279,12 +279,10 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
                     }
                 }
             });
-        std::process::exit(*error.get_mut() as i32);
+        return Ok(i32::from(*error.get_mut()));
     } else {
-        let tarfile = args.next().unwrap_or_else(|| help_err("expected OUT.ltar"));
-        let trace_path = args
-            .next()
-            .unwrap_or_else(|| help_err("expected FILE.trace"));
+        let tarfile = args.next().ok_or("expected OUT.ltar")?;
+        let trace_path = args.next().ok_or("expected FILE.trace")?;
         let mut temp = slean_base::replace::New::at(tarfile.as_ref()).unwrap();
         ltar::pack(
             &basedirs,
@@ -297,5 +295,5 @@ pub fn main(args: impl Iterator<Item = String>) -> ! {
         .unwrap();
         temp.put().unwrap();
     }
-    std::process::exit(0)
+    Ok(0)
 }

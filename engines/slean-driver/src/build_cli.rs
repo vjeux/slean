@@ -55,7 +55,7 @@ fn run_lake(dir: &Path, ws: Workspace, args: &[String], jobs: Option<usize>) -> 
         Err(e) => return fail(&e),
     };
     match lake_command(&lake, dir, ws, args, jobs).status() {
-        Ok(s) => s.code().unwrap_or(1),
+        Ok(s) => slean_base::exit_code::of(&s),
         Err(e) => fail(&format!("{}: {e}", lake.display())),
     }
 }

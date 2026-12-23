@@ -55,7 +55,7 @@ fn run(_args: Vec<CString>) -> i32 {
 }
 
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
-pub fn main() -> ! {
+pub fn main() -> i32 {
     slean_base::panic::install_hook();
     // `init!` steps compute some constants with the interpreter (spec 002 FR5); registered before
     // any of Lean's initializers runs.
@@ -99,7 +99,7 @@ pub fn main() -> ! {
             cmd.arg0(&arg0);
         }
         let status = cmd.args(rest).env("SLEAN_PACK", "0").status();
-        std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
+        return status.map_or(1, |s| slean_base::exit_code::of(&s));
     }
     if let Some(mut utf8) = utf8 {
         // `--olean` with `SLEAN_PACK=0` already set: nothing more to do.
@@ -121,5 +121,5 @@ pub fn main() -> ! {
             .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    slean_rt::io::process_exit(run(args));
+    run(args)
 }

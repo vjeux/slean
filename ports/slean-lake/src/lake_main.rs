@@ -318,7 +318,7 @@ pub fn run(args: Vec<std::ffi::CString>) -> i32 {
     // spec 031 FR66: workers stop on exit and error, and (spec 031 FR125) at a signal.
     #[cfg(unix)]
     crate::build::signals::end_at_signals(crate::build::lake_workers::abandon);
-    slean_rt::io::at_exit(crate::build::lake_workers::shutdown);
+    slean_rt::ending::at_exit(crate::build::lake_workers::shutdown);
     let code = lean_obj::lean_main::run_lean_main_with_args(args, initialize, main);
     crate::build::lake_workers::shutdown();
     crate::plan::finish(code);

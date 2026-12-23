@@ -627,8 +627,7 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
         Ok(()) if ext::abandoned() => {
             // A computation stopped at its time limit that never stopped is still running; the
             // runtime would wait for it at exit (spec 034 FR9).
-            let _ = std::io::stdout().flush();
-            std::process::exit(0)
+            slean_rt::ending::process_exit(0)
         }
         Ok(()) => Ok(Obj::boxed(0)),
         Err(Uncaught(msg)) => {
@@ -636,7 +635,7 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
             if ext::abandoned() {
                 // As the runtime reports it, without waiting for the abandoned computations.
                 eprintln!("uncaught exception: {msg}");
-                std::process::exit(1)
+                slean_rt::ending::process_exit(1)
             }
             Err(
                 slean_init::system::init::system::io_error::user_error(LString::new(&msg))

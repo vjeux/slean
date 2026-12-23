@@ -851,7 +851,7 @@ impl Work {
                 std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
             emit(&json!({"result": timeout_failure(&s.id, Some(timeout))}));
             // Its tasks, interrupted with it, may go on: the worker ends without them.
-            std::process::exit(0);
+            slean_rt::ending::process_exit(0);
         } else if let Some(code) = session.exit_code() {
             // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails as a crash.
             failure(
