@@ -1,4 +1,4 @@
-before	4207798cc225b7dc9a8987f184898b07ce2b3fe9
+before	fc505efeef5f1b7c21c5cbf9aba972af11bf72f7
 engines/slean-olean/src/export.rs	-	83115c6dc8bd	`main` deleted it: the second `leanexport`, which nothing called; the toolchain's is the port of Lean's program (slean-leanexport)
 engines/slean-olean/tests/export.rs	-	9ebd5cea7830	`main` deleted it: the second `leanexport`, which nothing called; the toolchain's is the port of Lean's program (slean-leanexport)
 engines/slean-omega/src/lib.rs	-	22a378ffcdd1	`main` deleted it: `omega`'s elimination is once, in slean-lean
@@ -39,7 +39,6 @@ engines/slean-olean/src/leantar/mod.rs	TempFile	5b185ed14fce	`main` writes every
 engines/slean-olean/src/leantar/mod.rs	new	7545ee43e3bb	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	new	e90c3d78ad54	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-olean/src/leantar/mod.rs	save	9784f1ae5f64	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
-engines/slean-olean/src/leantar/mod.rs	save	e3e043187d78	`main`'s text after `TempFile`, which is gone; the version that `leantar --version` prints is the same constant as before
 engines/slean-olean/src/leantar/mod.rs	save	55313d58bb8a	`main` writes every file aside and puts it in place by slean-base's `replace`: 0600 as here, and closed until then
 engines/slean-pack/src/adapter.rs	verify_exprs	fdfd59c84bc0	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
 engines/slean-pack/src/adapter.rs	files_of	a4b4b33bb434	this branch reads and writes one format of `.olean`, whose hashes are v4.37.0's: nobody has to say which
@@ -69,6 +68,7 @@ ports/slean-lake/src/build/module_imports.rs	module_rec_build_ir_arts	b912c9f05b
 ports/slean-lake/src/build/module_imports.rs	compile_c	eef0a555152a	what a module's code and its C are made with is in `inputs.rs`, which clears the IR's artifacts as v4.37.0 does
 ports/slean-lake/src/build/native_slean.rs	own_lean	99d2298bda0e	which toolchain is this slean's is asked once, by slean-base's `toolchain` (`Toolchain::is_own`)
 ports/slean-lake/src/dsl/decl_util.rs	expand_ident_or_str_as_ident_s	b56ff5d5765f	the same, a name written as `main` writes them (`lean_name!`)
+ports/slean-lake/src/util/io.rs	write_bin_file_if_new	e35a98fa8c9b	both functions of v4.37.0's are there, below main's `copy_whole`; only their mode is main's constant now
 ports/slean-lean/src/compiler/lcnf/constant_fold.rs	nat_shiftr	404ea4edf627	the ports call one arithmetic for `Nat`, `Nat::shiftl` here; nothing called this import
 ports/slean-lean/src/core/rt/defaults.rs	term_context	4f987e5a3b95	`main` writes the defaults out, v4.37.0's fields among them
 ports/slean-lean/src/core/rt/defaults.rs	term_state	a3cbea540e8a	`main` writes the defaults out, v4.37.0's fields among them
@@ -180,6 +180,7 @@ ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	a60e98807615	`main` has
 ports/slean-lean/src/meta/synth_shadow.rs	lean_cache_add	8d5f15871a68	`main` has one way for a query, the engine's (`Query::prepare`, `answer`), which asks v4.37.0's two caches and keeps what the answer rests on
 ports/slean-lean/src/meta/whnf.rs	whnf_easy_cases	7620e1a8eeb7	`main` has the easy cases once (`form::easy_cases`); the panic's place is v4.37.0's (`LOOSE_BVAR`)
 ports/slean-lean/src/server/server/file_worker/semantic_highlighting.rs	collect_syntax_based	235ba3ef2d1b	which characters begin a name is said once, in slean-base's `chars`
+ports/slean-lean/src/simp/arith.rs	-	94a161660fc3	main deleted the port that named them: slean-meta-arena names the twenty lemmas, by `arith_theorem!`, which gives v4.37.0's, the ones with `_k`
 ports/slean-lean/src/sym/bv_decide/normalize/rewrite.rs	qsort	df6757642e9c	Lean's `qsort` is once, in slean-base's `sort`
 ports/slean-lean/src/sym/bv_decide/prover/bitblast.rs	to_graphviz	71f6b7acee27	slean-sat-lean's `BVLogicalExpr` is v4.37.0's, and nothing here names the type any more
 ports/slean-lean/src/sym/bv_decide/prover/cegar/bit_vec.rs	lift_io	e6f13eacc807	the exception is thrown by the one function for it (`cancelled`)
