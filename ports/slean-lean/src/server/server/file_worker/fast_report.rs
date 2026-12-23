@@ -10,6 +10,7 @@
 //! fast path off for the worker's life. The decisions are slean-reuse's.
 
 use crate::reuse::batch::{Recordings, merged, settled_recordings};
+use crate::reuse::shift::line_of;
 use crate::reuse::{fast, lean as rl};
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
@@ -375,13 +376,6 @@ pub(crate) fn start(
         started,
         decided_in,
     })
-}
-
-fn line_of(text: &str, at: usize) -> u64 {
-    text.as_bytes()[..at]
-        .iter()
-        .filter(|&&c| c == b'\n')
-        .count() as u64
 }
 
 /// The decision (spec 031 FR99's, on the worker's two versions): `Splice` when the edit's later

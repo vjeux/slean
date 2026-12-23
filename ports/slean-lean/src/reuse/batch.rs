@@ -21,17 +21,23 @@
 //! text ([`crate::reuse::rebase`]) and each one's state is patched, not only the last one's, since
 //! the next version continues from them.
 
+use crate::reuse::shift::{LOST, Shift, line_of};
 use crate::reuse::{fast, lean as rl};
 use lean_obj::session::SessionLocal;
-use lean_obj::{Obj, Shared, Value};
+use lean_obj::{Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
+use lean_types::lean::data::position::{Position, PositionApi as _};
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::EnvExtension;
-use lean_types::lean::language::basic::SnapshotTask;
+use lean_types::lean::language::basic::{
+    DiagnosticsApi as _, SnapshotApi as _, SnapshotTask, SnapshotTaskApi as _, SnapshotTree,
+    SnapshotTreeApi as _,
+};
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
 };
+use lean_types::lean::message::{BaseMessage, BaseMessageApi as _, MessageData};
 use lean_types::prelude::*;
 use slean_base::sync::Mutex;
 use slean_record::{CollectedCommand, ConstPart, Read, Recording};
@@ -357,6 +363,8 @@ struct SplicedCommands {
     head: Shared<CommandParsedSnapshot>,
     /// How many.
     count: usize,
+    /// Where their lines went.
+    shift: Shift,
     /// The declarations they added, when a `.ilean` reads their moved ranges.
     decls: HashSet<String>,
 }
@@ -595,26 +603,42 @@ pub(crate) fn settled_recordings(
     }
 }
 
-/// Why the later command whose text is `text` and whose snapshots are `tree`, its messages printed
-/// as `shown`, changes with its place in the file, which the edit moved by `dl` lines, so that it
+/// Why the later command whose text is the bytes `at` of the loaded text and whose snapshots are `tree`, its messages
+/// printed as `shown`, changes with its place in the file, which the edit moved as `shift` says, so that it
 /// must be elaborated again though it read nothing the edit changed.
 fn changed_by_its_place(
     a: &Armed,
-    dl: i64,
-    tree: &lean_types::lean::language::basic::SnapshotTree,
-    text: &str,
+    shift: Shift,
+    tree: &SnapshotTree,
+    at: (usize, usize),
     shown: &str,
 ) -> Option<&'static str> {
     // `recordLints` gives a command's linter message from a task its elaboration opened (an
     // asynchronous linter's) the position of that task's syntax, read with the new text's file
     // map: the loaded syntax's positions, moved by the edit, would give it another. Only a batch
     // run writing an `.olean` records lints; the language server's spliced syntax is moved.
-    if a.lsp.is_none() && (a.old_len != a.new_len || dl != 0) && has_linter_message(tree) {
+    let moved = a.old_len != a.new_len || !shift.is_none();
+    if a.lsp.is_none() && moved && has_linter_message(tree) {
         return Some("has a linter message and the edit moved its text");
     }
-    if dl == 0 {
+    if shift.is_none() {
         return None;
     }
+    // A message in the command's own lines moves with them, and one above the edit stays. Any other place is one
+    // that a program made: of another command that moved too, or a number that stands in the program.
+    let line = |at: usize| Nat::from_u64(line_of(&a.old_text, at));
+    // (its last byte's: the next command's line isn't its own)
+    let (first, last) = (line(at.0), line(at.1.saturating_sub(1).max(at.0)));
+    let known = |p: &Position| {
+        let line = p.line().sub(&Nat::small(1));
+        shift.stays(&line) || (first <= line && line <= last)
+    };
+    if any_message(tree, &|m| {
+        !known(m.pos()) || m.end_pos().get().is_some_and(|p| !known(p))
+    }) {
+        return Some("has a message outside its own lines and lines moved");
+    }
+    let text = &a.old_text[at.0..at.1];
     // What its messages show that moved lines would change: a name carrying a position (a
     // `sorry`'s tag, also in the declaration it is in), a line count. Its text holding `sorry` or `admit`, or its message saying a declaration uses one (a macro's
     // expansion, `warn.sorry` aside) too.
@@ -661,17 +685,8 @@ fn splice(
     if j > last {
         return Err("no command after the edit".into());
     }
-    // The lines the edit adds (removes, when negative): every later line moves by as many, its
-    // columns kept, when the later commands start a line (spec 031 FR99's condition).
-    let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
-    // A `.ilean` reads the later commands' references at their old lines moved by `dl`, their
-    // columns kept: so must they start lines of their own whenever their bytes moved.
-    if dl != 0 || (a.ilean && a.old_len != a.new_len) {
-        let line_start = |t: &str, at: usize| at == 0 || t.as_bytes()[at - 1] == b'\n';
-        if !line_start(&a.old_text, spans[j].0) || !line_start(&a.new_text, a.cut) {
-            return Err("a later command shares a line with the edit".into());
-        }
-    }
+    // Every later line moves by as many lines as the edit adds, its columns kept.
+    let shift = Shift::of(&a.old_text, &a.new_text, &a.edit, spans[i].0, spans[j].0)?;
     let replaced: Vec<Arc<Recording>> = spans[i..j]
         .iter()
         .map(|s| a.recs.get(&(s.0 as u64)).cloned())
@@ -762,8 +777,7 @@ fn splice(
         if let Some(why) = fast::conflict(&printing, changed) {
             return Err(format!("has a message whose printing {why}"));
         }
-        let text = &a.old_text[spans[at].0..spans[at].1];
-        match changed_by_its_place(a, dl, &tree, text, &shown) {
+        match changed_by_its_place(a, shift, &tree, spans[at], &shown) {
             Some(why) => Err(why.into()),
             None => Ok(lint.map(|(l, _)| (rec.clone(), l.rec.global_writes()))),
         }
@@ -882,7 +896,7 @@ fn splice(
             new_state,
             &names,
             decl_range_idx,
-            dl,
+            shift,
         )?))
     } else {
         None
@@ -903,13 +917,15 @@ fn splice(
             decl_range_idx,
             &names,
         )?;
-        if dl != 0 {
-            env = crate::env::environment::map_later_values(
-                env,
-                before_j.env(),
-                decl_range_idx,
-                &|v| shift_ranges(v, dl),
-            )?;
+        if !shift.is_none() {
+            env = moved_entries(|lost| {
+                crate::env::environment::map_later_values(
+                    env,
+                    before_j.env(),
+                    decl_range_idx,
+                    &|v| shift.declaration_ranges(v).unwrap_or_else(|| lost(v)),
+                )
+            })?;
         }
         Ok(env)
     };
@@ -922,15 +938,17 @@ fn splice(
         )?;
         env = ranges(env)?;
         // The later commands' module documentation, moved by the edit's lines.
-        if dl != 0 {
-            if let Some(idx) = module_doc_idx {
-                env = crate::env::environment::map_later_list_entries(
+        if !shift.is_none()
+            && let Some(idx) = module_doc_idx
+        {
+            env = moved_entries(|lost| {
+                crate::env::environment::map_later_list_entries(
                     env,
                     before_j.env(),
                     idx,
-                    &|d| shift_module_doc(d, dl),
-                )?;
-            }
+                    &|d| shift.module_doc(d).unwrap_or_else(|| lost(d)),
+                )
+            })?;
         }
         // The modules the edited commands now use beyond the imports' own (`extraModUses`), in
         // the place a run without the snapshot gives them.
@@ -970,7 +988,7 @@ fn splice(
     // syntax after them, and their own, which the module linters are given).
     let texts = match &a.lsp {
         Some(t) => Some((t.old_text.get().clone(), t.new_text.get().clone())),
-        None if delta != 0 || dl != 0 => {
+        None if delta != 0 || !shift.is_none() => {
             use lean_types::lean::data::position::FileMapApi as _;
             let old = oc.cmds[j..until]
                 .iter()
@@ -984,7 +1002,7 @@ fn splice(
         crate::reuse::rebase::Rebase::new(
             spans[j].0,
             delta,
-            dl,
+            shift,
             &old_text,
             &new_text,
             file_map,
@@ -1046,8 +1064,8 @@ fn splice(
                     None => c.stx().clone(),
                 };
                 rev_cmds = lean_types::List::cons(stx, rev_cmds);
-                if dl != 0 {
-                    c = shift_command(c, dl);
+                if !shift.is_none() {
+                    c = shift_command(c, shift).ok_or(LOST)?;
                 }
                 if is_last {
                     c = with_cmd_state(c, final_state.clone());
@@ -1077,7 +1095,7 @@ fn splice(
     // The declarations the spliced commands added, whose ranges the `.ilean` reads from their
     // commands' own environments ([`ilean_shift`]).
     let decls: HashSet<String> = match decl_range.as_ref().and_then(ext_idx) {
-        Some(idx) if a.ilean && (delta != 0 || dl != 0) => {
+        Some(idx) if a.ilean && (delta != 0 || !shift.is_none()) => {
             crate::env::environment::later_keys(old_final.env(), oc.state_before(j).env(), idx)
                 .iter()
                 .map(name_string)
@@ -1094,6 +1112,7 @@ fn splice(
     let spliced = SplicedCommands {
         head: Shared::new(head.clone()),
         count,
+        shift,
         decls,
     };
     Ok((
@@ -1113,11 +1132,9 @@ pub struct IleanShift {
     /// The first of them, and how many they are.
     pub head: CommandParsedSnapshot,
     pub count: usize,
-    /// The loaded text, the line where they start in it (0-based, as LSP's) and the lines they moved
-    /// by.
+    /// The loaded text, and where its lines went.
     pub old_text: String,
-    pub cut_line: u64,
-    pub dl: i64,
+    pub shift: Shift,
     /// The declarations they added.
     pub decls: HashSet<String>,
 }
@@ -1128,22 +1145,16 @@ pub fn ilean_shift() -> Option<IleanShift> {
     let armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     let a = armed.as_ref()?;
     let spliced = a.spliced.as_ref()?;
-    let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
+    let shift = spliced.shift;
     // Lines can move with no byte moving: two lines joined with as many bytes as the break.
-    if a.old_len == a.new_len && dl == 0 {
+    if a.old_len == a.new_len && shift.is_none() {
         return None;
     }
-    let old_cut = a.cut + a.old_len - a.new_len;
-    let cut_line = a.old_text.as_bytes()[..old_cut.min(a.old_text.len())]
-        .iter()
-        .filter(|&&b| b == b'\n')
-        .count() as u64;
     Some(IleanShift {
         head: spliced.head.get().clone(),
         count: spliced.count,
         old_text: a.old_text.clone(),
-        cut_line,
-        dl,
+        shift,
         decls: spliced.decls.clone(),
     })
 }
@@ -1207,18 +1218,21 @@ fn name_string(n: &lean_types::init::prelude::Name) -> String {
 }
 
 /// Whether a node of the tree `t` (its children included) holds a linter message.
-fn has_linter_message(t: &lean_types::lean::language::basic::SnapshotTree) -> bool {
-    use lean_types::lean::language::basic::SnapshotTaskApi as _;
+fn has_linter_message(t: &SnapshotTree) -> bool {
+    any_message(t, &|m| {
+        crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone())
+    })
+}
+
+/// Whether a message of the tree `t` is one that `is` holds of.
+fn any_message(t: &SnapshotTree, is: &dyn Fn(&BaseMessage<MessageData>) -> bool) -> bool {
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     let log = t.element().diagnostics().msg_log().clone();
     let msgs = crate::data::vocab::message::reported_plus_unreported(log);
-    let linted = msgs.foldl(false, |acc, m| {
-        acc || crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone())
-    });
-    linted
+    msgs.foldl(false, |found, m| found || is(m))
         || t.children()
             .iter()
-            .any(|c| has_linter_message(&c.task().get()))
+            .any(|c| any_message(&c.task().get(), is))
 }
 
 /// The options of the edited commands' last scope.
@@ -1285,7 +1299,7 @@ impl RangeShift {
         new_state: &CmdState,
         names: &[lean_types::init::prelude::Name],
         idx: usize,
-        dl: i64,
+        shift: Shift,
     ) -> Result<RangeShift, String> {
         use lean_types::lean_std::data::tree_map::basic::TreeMap;
         use slean_rt::containers::TreeMapExt as _;
@@ -1317,13 +1331,19 @@ impl RangeShift {
                     None => base.erase(cmp, k),
                 };
             }
-            let mut later: Vec<((u64, u64), lean_types::init::prelude::Name, Obj)> =
-                fm.foldl(Vec::new(), |mut acc, k, x| {
-                    if !bm.contains(cmp, k) {
-                        acc.push((range_start(x), k.clone(), shift_ranges(x, dl)));
-                    }
-                    acc
-                });
+            type Later = Vec<((u64, u64), lean_types::init::prelude::Name, Obj)>;
+            let later = fm.foldl(Some(Later::new()), |acc: Option<Later>, k, x| {
+                let mut acc = acc?;
+                if !bm.contains(cmp, k) {
+                    let moved = match shift.is_none() {
+                        true => x.clone(),
+                        false => shift.declaration_ranges(x)?,
+                    };
+                    acc.push((range_start(x), k.clone(), moved));
+                }
+                Some(acc)
+            });
+            let mut later = later.ok_or(LOST)?;
             later.sort_by_key(|e| e.0);
             views.push(RangeView {
                 base_size: base.size(),
@@ -1394,136 +1414,35 @@ fn range_start(v: &Obj) -> (u64, u64) {
     )
 }
 
-/// `p` moved down by `dl` lines.
-fn shift_pos(
-    p: &lean_types::lean::data::position::Position,
-    dl: i64,
-) -> lean_types::lean::data::position::Position {
-    use lean_types::lean::data::position::PositionApi as _;
-    let line = p.line().to_u64().unwrap_or(0) as i64 + dl;
-    p.clone()
-        .with_line(lean_obj::Nat::from_u64(line.max(0) as u64))
+/// What `f` makes of an environment's entries, handing those that name a place in the edited commands' lines to the
+/// function it's given: an error if there was one.
+fn moved_entries<T>(
+    f: impl FnOnce(&dyn Fn(&Obj) -> Obj) -> Result<T, String>,
+) -> Result<T, String> {
+    let lost = std::cell::Cell::new(false);
+    let out = f(&|entry| {
+        lost.set(true);
+        entry.clone()
+    })?;
+    match lost.get() {
+        true => Err(LOST.into()),
+        false => Ok(out),
+    }
 }
 
-/// `DeclarationRanges` moved down by `dl` lines.
-fn shift_ranges(v: &Obj, dl: i64) -> Obj {
-    use lean_types::lean::data::declaration_range::{
-        DeclarationRange, DeclarationRangeApi as _, DeclarationRanges, DeclarationRangesApi as _,
-    };
-    let r = |d: &DeclarationRange| {
-        d.clone()
-            .with_pos(shift_pos(d.pos(), dl))
-            .with_end_pos(shift_pos(d.end_pos(), dl))
-    };
-    let v = DeclarationRanges::cast_ref(v);
-    let range = r(v.range());
-    let sel = r(v.selection_range());
-    v.clone()
-        .with_range(range)
-        .with_selection_range(sel)
-        .into_obj()
-}
-
-/// A `ModuleDoc` (its text, then its `DeclarationRange`) moved down by `dl` lines.
-fn shift_module_doc(d: &Obj, dl: i64) -> Obj {
-    use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRangeApi as _};
-    let Some(c) = d.ctor() else {
-        return d.clone();
-    };
-    let [text, range] = c.fields() else {
-        return d.clone();
-    };
-    let range = DeclarationRange::cast_ref(range);
-    let moved = range
-        .clone()
-        .with_pos(shift_pos(range.pos(), dl))
-        .with_end_pos(shift_pos(range.end_pos(), dl));
-    lean_obj::Obj::new_ctor(0, [text.clone(), moved.into_obj()], 0).finish()
-}
-
-/// A message moved down by `dl` lines.
-fn shift_message(
-    m: &lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>,
-    dl: i64,
-) -> lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData> {
-    use lean_types::lean::message::BaseMessageApi as _;
-    let pos = shift_pos(m.pos(), dl);
-    let end = m.end_pos().get().map(|p| shift_pos(p, dl));
-    m.clone()
-        .with_pos(pos)
-        .with_end_pos(LOption::from_option(end))
-}
-
-/// A message log moved down by `dl` lines.
-pub(crate) fn shift_log(
-    log: &lean_types::lean::message::MessageLog,
-    dl: i64,
-) -> lean_types::lean::message::MessageLog {
-    use lean_types::lean::data::persistent_array::PersistentArray;
-    use lean_types::lean::message::{BaseMessage, MessageData, MessageLogApi as _};
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    let shift = |a: &PersistentArray<BaseMessage<MessageData>>| {
-        a.foldl(PersistentArray::empty(), |acc: PersistentArray<_>, m| {
-            acc.push(shift_message(m, dl))
-        })
-    };
-    let reported = shift(log.reported());
-    let unreported = shift(log.unreported());
-    log.clone()
-        .with_reported(reported)
-        .with_unreported(unreported)
-}
-
-/// A snapshot whose messages moved down by `dl` lines (its interactive diagnostics, a cache of
-/// them, dropped).
-pub(crate) fn shift_snapshot(
-    s: &lean_types::lean::language::basic::Snapshot,
-    dl: i64,
-) -> lean_types::lean::language::basic::Snapshot {
-    use lean_types::lean::language::basic::{DiagnosticsApi as _, SnapshotApi as _};
-    let d = s.diagnostics().clone();
-    let log = shift_log(d.msg_log(), dl);
-    s.clone().with_diagnostics(
-        d.with_msg_log(log)
-            .with_interactive_diags_ref_q(LOption::none()),
-    )
-}
-
-/// A snapshot tree whose messages moved down by `dl` lines.
-fn shift_tree(
-    t: &lean_types::lean::language::basic::SnapshotTree,
-    dl: i64,
-) -> lean_types::lean::language::basic::SnapshotTree {
-    use lean_types::lean::language::basic::{
-        SnapshotTaskApi as _, SnapshotTree, SnapshotTreeApi as _,
-    };
-    let children: Vec<_> = t
-        .children()
-        .iter()
-        .map(|c| {
-            let moved = shift_tree(&c.task().get(), dl);
-            c.clone().with_task(lean_types::Task::pure(moved))
-        })
-        .collect();
-    SnapshotTree::mk(
-        shift_snapshot(t.element(), dl),
-        lean_obj::LArray::from_vec(children),
-    )
-}
-
-/// A later command's snapshots, every message moved down by `dl` lines.
-fn shift_command(c: CommandParsedSnapshot, dl: i64) -> CommandParsedSnapshot {
+/// A later command's snapshots, every message moved.
+fn shift_command(c: CommandParsedSnapshot, shift: Shift) -> Option<CommandParsedSnapshot> {
     use lean_types::lean::language::basic::{
         DynamicSnapshot, DynamicSnapshotApi as _, SnapshotLeaf, SnapshotLeafApi as _,
         SnapshotTaskApi as _,
     };
     let c = {
-        let s = shift_snapshot(c.to_snapshot(), dl);
+        let s = shift.snapshot(c.to_snapshot())?;
         c.with_to_snapshot(s)
     };
     let e = c.elab_snap().clone();
     let e = {
-        let s = shift_snapshot(e.to_snapshot(), dl);
+        let s = shift.snapshot(e.to_snapshot())?;
         e.with_to_snapshot(s)
     };
     // The elaborator's own snapshots, through their tree: a dynamic snapshot keeps its value and
@@ -1534,7 +1453,7 @@ fn shift_command(c: CommandParsedSnapshot, dl: i64) -> CommandParsedSnapshot {
         lean_obj::closure::Closure::cast_ref(dynv.to_snapshot_tree_m())
             .apply1(crate::elab::language::basic::default_transform().into_obj()),
     );
-    let moved = shift_tree(&tree, dl);
+    let moved = shift.tree(&tree)?;
     let tree_fn =
         lean_obj::closure::Closure::from_fn_with(vec![moved.into_obj()], 1, |caps, args| {
             let t = lean_types::lean::language::basic::SnapshotTree::cast_ref(&caps[0]).clone();
@@ -1547,23 +1466,25 @@ fn shift_command(c: CommandParsedSnapshot, dl: i64) -> CommandParsedSnapshot {
     let rs = e.result_snap().clone();
     let r: CommandResultSnapshot = rs.task().get().clone();
     let r = {
-        let s = shift_snapshot(r.to_snapshot(), dl);
+        let s = shift.snapshot(r.to_snapshot())?;
         r.with_to_snapshot(s)
     };
     let rs = rs.with_task(lean_types::Task::pure(r));
     let is = e.info_tree_snap().clone();
     let leaf: SnapshotLeaf = is.task().get().clone();
     // A one-field structure: the leaf is its snapshot.
-    let leaf = SnapshotLeaf::from_obj(shift_snapshot(leaf.to_snapshot(), dl).into_obj());
+    let leaf = SnapshotLeaf::from_obj(shift.snapshot(leaf.to_snapshot())?.into_obj());
     let is = is.with_task(lean_types::Task::pure(leaf));
     let ps = e.report_snap().clone();
-    let pt = shift_tree(&ps.task().get(), dl);
+    let pt = shift.tree(&ps.task().get())?;
     let ps = ps.with_task(lean_types::Task::pure(pt));
-    c.with_elab_snap(
-        e.with_elab_snap(es)
-            .with_result_snap(rs)
-            .with_info_tree_snap(is)
-            .with_report_snap(ps),
+    Some(
+        c.with_elab_snap(
+            e.with_elab_snap(es)
+                .with_result_snap(rs)
+                .with_info_tree_snap(is)
+                .with_report_snap(ps),
+        ),
     )
 }
 

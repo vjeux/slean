@@ -42,6 +42,7 @@ mod meta_form;
 mod parser_safe_units;
 mod reuse_fast;
 mod reuse_lean;
+mod reuse_shift;
 mod server_file_worker_fast_report;
 mod server_references;
 mod server_snapshot_rpc_protocol;

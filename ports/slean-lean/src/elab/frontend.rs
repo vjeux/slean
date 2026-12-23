@@ -885,8 +885,7 @@ fn ilean_info_trees(
 /// spec 043 FR2: `findModuleRefs` over the info trees of the commands before the spliced ones
 /// (`trees`, positions in the new text, read with its file map `text`) and of the spliced ones
 /// (`later`, positions in the loaded text, read with its file map `old_text`): a spliced
-/// command's reference on line `cut_line` (0-based, where the spliced commands start in the loaded
-/// text) or after moved by the edit's `dl` lines, its columns kept (the later commands start lines
+/// command's reference moved as `shift` says, its columns kept (the later commands start lines
 /// of their own and keep their text), one before them (a `variable` binder's, which every later
 /// declaration elaborates again) kept. Then, as `findModuleRefs`, over all of them in that order:
 /// identifiers combined, equal references deduplicated (the first kept), local variables left out.
@@ -895,30 +894,18 @@ fn find_module_refs_moved(
     trees: Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
     old_text: lean_types::lean::data::position::FileMap,
     later: Vec<lean_types::lean::elab::info_tree::types::InfoTree>,
-    cut_line: u64,
-    dl: i64,
+    shift: crate::reuse::shift::Shift,
 ) -> crate::server::server::references::ModuleRefs {
     use crate::server::server::references as refs_mod;
-    use lean_types::lean::data::lsp::basic_aux::{
-        Position, PositionApi as _, Range, RangeApi as _,
-    };
     use lean_types::lean::server::references::ReferenceApi as _;
     use slean_rt::containers::TreeMapExt as _;
     let refs = refs_mod::find_references(text, &LArray::from_vec(trees.clone()));
     let later_refs = refs_mod::find_references(old_text, &LArray::from_vec(later.clone()));
-    let mv = |p: &Position| {
-        let line = (p.line().to_u64().unwrap_or(0) as i64 + dl).max(0) as u64;
-        p.clone().with_line(Nat::from_u64(line))
-    };
     let mut all: Vec<_> = refs.iter().cloned().collect();
-    all.extend(later_refs.iter().map(|r| {
-        let range: &Range = r.range();
-        if range.start().line().to_u64().unwrap_or(0) >= cut_line {
-            let moved = Range::mk(mv(range.start()), mv(range.end()));
-            r.clone().with_range(moved)
-        } else {
-            r.clone()
-        }
+    // (none is in the edited commands: what would hold their syntax, a `variable` or an extension, had changed)
+    all.extend(later_refs.iter().map(|r| match shift.lsp_range(r.range()) {
+        Some(moved) => r.clone().with_range(moved),
+        None => r.clone(),
     }));
     let mut all_trees = trees;
     all_trees.extend(later);
@@ -945,11 +932,10 @@ fn find_module_refs_moved(
 fn shift_decls(
     decls: crate::server::server::references::Decls,
     later: &std::collections::HashSet<String>,
-    dl: i64,
+    shift: crate::reuse::shift::Shift,
 ) -> crate::server::server::references::Decls {
-    use lean_types::lean::data::lsp::internal::{DeclInfo, DeclInfoApi as _};
+    use lean_types::lean::data::lsp::internal::DeclInfo;
     use slean_rt::containers::TreeMapExt as _;
-    let mv = |n: &Nat| Nat::from_u64((n.to_u64().unwrap_or(0) as i64 + dl).max(0) as u64);
     let entries = decls.foldl(Vec::new(), |mut v, k, x| {
         if later.contains(k.as_str()) {
             v.push((k.clone(), x.clone()));
@@ -959,16 +945,8 @@ fn shift_decls(
     entries
         .into_iter()
         .fold(decls, |m, (k, d): (LString, DeclInfo)| {
-            let moved = DeclInfo::mk(
-                mv(d.range_start_pos_line()),
-                d.range_start_pos_character().clone(),
-                mv(d.range_end_pos_line()),
-                d.range_end_pos_character().clone(),
-                mv(d.selection_range_start_pos_line()),
-                d.selection_range_start_pos_character().clone(),
-                mv(d.selection_range_end_pos_line()),
-                d.selection_range_end_pos_character().clone(),
-            );
+            // (none is in the edited commands: their ranges in the environment were moved before)
+            let moved = shift.decl_info(&d).unwrap_or(d);
             m.insert(crate::server::server::watchdog::cmp_str, k, moved)
         })
 }
@@ -1462,8 +1440,7 @@ pub(crate) fn run_frontend_with_c(
                 trees,
                 crate::data::data::position::of_string(LString::new(&s.old_text)),
                 later_trees,
-                s.cut_line,
-                s.dl,
+                s.shift,
             ),
             None => crate::server::server::references::find_module_refs(
                 input_ctx.file_map().clone(),
@@ -1476,7 +1453,7 @@ pub(crate) fn run_frontend_with_c(
             ::lean_obj::retype(references),
         );
         let decls = match &shift {
-            Some(s) => shift_decls(refs.snd().clone(), &s.decls, s.dl),
+            Some(s) => shift_decls(refs.snd().clone(), &s.decls, s.shift),
             None => refs.snd().clone(),
         };
         let ilean = lean_types::lean::server::references::Ilean::mk(
