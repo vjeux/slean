@@ -699,17 +699,15 @@ fn abstract_heartbeats<C: SynthHost>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
 }
 
 /// A walk Lean makes over an answer as a tree (spec 001 FR5). `abstractMVars` keeps no memo, so
-/// its answer shares nothing, however much the term it came from shared; the engine hash-conses
-/// the same answer, and a walk over its graph would count a shared part once.
+/// every node it rebuilt is a new object, however much the term it came from shared; the engine
+/// hash-conses the same answer, and a walk over its graph would count such a part once. A part
+/// it didn't rebuild stays shared, which [`assignment_nodes`] has to know.
 #[derive(Clone, Copy, PartialEq)]
 enum TreeWalk {
     /// `instantiateLevelParamsArray`: the nodes with a universe parameter.
     Levels,
     /// `instantiateRev`: the nodes with a loose bound variable to replace.
     Loose,
-    /// An assignment's quick check and `typeOccursCheck`: the nodes with an expression
-    /// metavariable or a free variable.
-    Assignment,
     /// The nodes of an answer's type that name one of its binders, which comparing the type
     /// walks again for each metavariable it assigns.
     Bound,
@@ -728,7 +726,6 @@ fn tree_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, walk: TreeWalk) -> u
         let visited = match walk {
             TreeWalk::Levels => n.has_level_param(),
             TreeWalk::Loose => n.loose_bvar_range() > offset,
-            TreeWalk::Assignment => n.has_expr_mvar() || n.has_fvar(),
             TreeWalk::Bound => true,
         };
         if !visited {
@@ -772,6 +769,67 @@ fn tree_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId, walk: TreeWalk) -> u
         r
     }
     go(chk, e, 0, walk, &mut FxHashMap::default())
+}
+
+/// How many nodes an assignment's checks visit in an opened answer. `abstractMVars` rebuilt
+/// every node with a metavariable, so those are a tree; it left a part without one as the object
+/// it was, however often that part occurs, and the checks' pointer set walks such a part once.
+/// Counting the whole answer as a tree charged tens of millions of heartbeats for a shared
+/// local-context term in ordinary Mathlib searches, and refused six modules stock accepts.
+fn assignment_nodes<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> u64 {
+    fn rebuilt<C: ArenaCtx>(
+        chk: &Checker<'_, C>,
+        e: ExprId,
+        memo: &mut FxHashMap<ExprId, u64>,
+    ) -> u64 {
+        if !chk.st.expr(e).has_expr_mvar() {
+            return 0;
+        }
+        if let Some(&r) = memo.get(&e) {
+            return r;
+        }
+        let mut r = 1u64;
+        let mut add = |x| r = r.saturating_add(rebuilt(chk, x, memo));
+        match chk.st.expr_view(e) {
+            ExprView::App(f, a) => {
+                add(f);
+                add(a);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                add(t);
+                add(b);
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                add(t);
+                add(v);
+                add(b);
+            }
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => add(x),
+            _ => {}
+        }
+        memo.insert(e, r);
+        r
+    }
+    let mut seen = FxHashSet::default();
+    let mut todo = vec![e];
+    let mut shared = 0u64;
+    while let Some(x) = todo.pop() {
+        let n = chk.st.expr(x);
+        if !(n.has_expr_mvar() || n.has_fvar()) || !seen.insert(x) {
+            continue;
+        }
+        if !n.has_expr_mvar() {
+            shared += 1;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::App(f, a) => todo.extend([f, a]),
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => todo.extend([t, b]),
+            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => todo.push(x),
+            _ => {}
+        }
+    }
+    rebuilt(chk, e, &mut FxHashMap::default()).saturating_add(shared)
 }
 
 /// The heartbeats of a telescope over the first `num` binders of `e` (spec 001 FR5): Lean
@@ -1546,7 +1604,7 @@ impl Synth {
             // enormous answer Lean never makes.
             charge_tree(
                 chk,
-                tree_nodes(chk, val, TreeWalk::Assignment)
+                assignment_nodes(chk, val)
                     .saturating_mul(4)
                     .saturating_add(tree_nodes(chk, answer.result_type, TreeWalk::Bound)),
             );
@@ -2692,4 +2750,36 @@ fn fvars_in_order<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::elab::tests::with_test_checker;
+    use slean_term::LevelsId;
+
+    /// spec 001 FR5: an assignment's checks walk an opened answer as Lean shares it. The spine
+    /// `abstractMVars` rebuilt counts each time it occurs, and a part with free variables but no
+    /// metavariable, which it left as one object, counts once however often it occurs.
+    #[test]
+    fn an_assignment_walks_a_shared_part_once() {
+        with_test_checker(|chk| {
+            let f_name = chk.st.mk_name_from_dotted("f");
+            let f = chk.st.mk_const(f_name, LevelsId::EMPTY);
+            let m_name = chk.st.mk_name_from_dotted("m");
+            let m = chk.st.mk_mvar(m_name);
+            let x = chk.st.mk_fvar(FVarId(1));
+            let mut shared = x;
+            for _ in 0..20 {
+                shared = chk.st.mk_apps(f, &[shared, shared]);
+            }
+            let answer = chk.st.mk_apps(m, &[shared, shared]);
+            assert_eq!(assignment_nodes(chk, answer), 44);
+            let mut rebuilt = m;
+            for _ in 0..10 {
+                rebuilt = chk.st.mk_apps(f, &[rebuilt, rebuilt]);
+            }
+            assert!(assignment_nodes(chk, rebuilt) > 1_000);
+        });
+    }
 }
