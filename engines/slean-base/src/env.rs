@@ -181,6 +181,7 @@ vars! {
 vars! {
     /// spec 007 FR7: what slean passes to its own processes and tests (not knobs).
     INTERNAL_VARS:
+    SLEAN_INTERNAL_STARTED_OVER, Process, "`<descriptor>:<times>`: the shared memory with the runs of the process whose `lake build` this one goes on with, and how often that build has started over (spec 044 FR51).";
     SLEAN_INTERNAL_RUNS, Process, "`<process>:<descriptor>[:<entry>]`: the shared memory in which Lake keeps what its modules' runs changed outside, for a worker and a module's `lean` to note it there (spec 044 FR41).";
     SLEAN_INTERNAL_C_IN_SLEAN, Run, "Set by Lake for a module's `lean -o M.slean -c M.c`: the C goes into the `.slean`, and no `.c` file is written until a target asks for one (spec 017 FR69).";
     SLEAN_INTERNAL_LLVM_NATIVES_CHILD, Process, "Marks the child process of slean-compiler-ir's LLVM natives test.";

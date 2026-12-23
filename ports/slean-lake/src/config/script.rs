@@ -14,6 +14,8 @@ pub fn script_run(
     ctx: &Obj,
 ) -> Result<lean_types::Boxed<u32>, Obj> {
     let f = script.ctor().expect("a Script").field(1).clone();
+    // (what it changes isn't changed twice, should a build that it starts break)
+    slean_rt::runs::targets_run();
     let r = lean_obj::closure::Closure::from_obj(f).into_apply(vec![
         args.into_obj(),
         ctx.clone(),

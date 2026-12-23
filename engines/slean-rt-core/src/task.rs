@@ -1002,7 +1002,9 @@ impl TaskManager {
             });
             let ctx = crate::task_context::enter(t as usize);
             let bound = crate::session::task_enter(session.as_ref());
+            let its_own = crate::runs::of_a_task();
             let v = lean_apply_1(c, lean_box(0));
+            drop(its_own);
             if ctx != 0 && !v.is_null() {
                 // spec 043 FR19: a reference in the task's answer becomes shared as the work of whoever is
                 // recorded, not of nobody (the answer is marked anyway once it is there)

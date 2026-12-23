@@ -6,21 +6,23 @@
 //! that has one). When the process a run was in is gone (a worker's), a run without effects is run
 //! again; one that had some is not.
 //!
-//! A process that runs many modules as sessions (`lake build`) ends when one of them corrupts its
+//! A process that runs many modules as sessions (`lake build`) can't go on when one of them corrupts its
 //! memory: a fatal signal, an abort of the C library's, a machine out of memory, a stopped session
 //! (FR10) that holds what the others need. [`set_up`] starts a thread that waits for the day and
-//! [`fatal`] wakes it from a signal handler: it ends the processes of the build's other modules
-//! and the programs the build waits for, and says whose run it was.
+//! [`fatal`] wakes it from a signal handler. It notes the modules that were running, ends the processes of the
+//! build's other ones, says whose run it was, and has the same command take the process's place: the build goes on in
+//! a new one (FR51), where the modules noted have a process each. Where a target of the build is half done, it ends
+//! the programs the build waits for, and the build.
 
 use std::path::{Path, PathBuf};
 
 #[cfg(target_os = "linux")]
 #[path = "runs_linux.rs"]
-mod imp;
+pub(crate) mod imp;
 
 /// Elsewhere every module's run is a process of its own: there is nothing to note.
 #[cfg(not(target_os = "linux"))]
-mod imp {
+pub(crate) mod imp {
     pub struct Run;
 
     impl Run {
@@ -38,8 +40,37 @@ mod imp {
     }
 
     pub fn read_environment() {}
-    pub fn run(_: &str) -> Option<Run> {
+    pub fn run(_: &str, _: Option<&std::path::Path>) -> Option<Run> {
         None
+    }
+    pub fn before(_: &str) -> Option<super::Before> {
+        None
+    }
+    pub fn targets_run() {}
+    pub struct OfLakes;
+    pub fn repeatable() -> OfLakes {
+        OfLakes
+    }
+    pub fn to_its_end() -> OfLakes {
+        OfLakes
+    }
+    pub(crate) fn of_a_task() -> OfLakes {
+        OfLakes
+    }
+    pub fn goes_to_its_end() -> bool {
+        false
+    }
+    #[cfg(unix)]
+    pub(crate) fn note() -> slean_base::scoped::PutBack {
+        slean_base::scoped::PutBack::all([])
+    }
+    pub(crate) fn reads_input() {}
+    pub(crate) struct Starting;
+    pub(crate) fn starting() -> Starting {
+        Starting
+    }
+    pub fn until_traced<R, E>(f: impl FnOnce() -> Result<R, E>) -> Result<R, E> {
+        f()
     }
     pub fn worker_variable() -> Option<(&'static str, String)> {
         None
@@ -48,16 +79,32 @@ mod imp {
     pub fn effect() {}
     pub fn set_up(_: fn()) {}
     pub(crate) fn fatal(_: i32, _: bool) {}
+    pub(crate) fn stopped(_: usize) {}
     #[cfg(unix)]
     pub(crate) fn needs(_: i32) {}
     #[cfg(unix)]
     pub(crate) fn before_reaping(_: i32, _: bool) {}
 }
 
-pub(crate) use imp::fatal;
-pub use imp::{Run, effect, note_served, read_environment, run, set_up, worker_variable};
+pub use imp::{
+    OfLakes, Run, before, effect, goes_to_its_end, note_served, read_environment, repeatable, run,
+    set_up, targets_run, to_its_end, until_traced, worker_variable,
+};
 #[cfg(unix)]
 pub(crate) use imp::{before_reaping, needs};
+pub(crate) use imp::{fatal, of_a_task, reads_input, starting, stopped};
+
+/// What became of a run in the process whose build this one goes on with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Before {
+    /// It raised this fatal signal, after it had changed something outside: it isn't run again.
+    Crashed(i32),
+    /// It had changed something outside, and was going on, or had ended and wasn't written down, when another broke the
+    /// process: it isn't run again.
+    Changed,
+    /// It had changed nothing, and may be the one that broke the process: it has one of its own.
+    Suspect,
+}
 
 /// The files a run may change without an effect: those it is there to write, and its temporary
 /// ones, which it makes again under other names.
@@ -121,8 +168,8 @@ pub fn writes_outputs_of(args: &[String]) {
 }
 
 /// The file, beside the one the module's run `lean args` writes, that is there when the module needs a
-/// process of its own from the start.
-fn own_process_note(args: &[String]) -> Option<PathBuf> {
+/// process of its own from the start: empty, or with [`BROKE`] in it.
+pub fn own_process_note(args: &[String]) -> Option<PathBuf> {
     let o = args.iter().position(|a| a == "-o")?;
     Some(Path::new(args.get(o + 1)?).with_extension("own-process"))
 }
@@ -153,9 +200,23 @@ pub fn too_late(does: &str) -> String {
 }
 
 /// spec 044 FR48: whether an earlier run of the module that `lean args` runs said so
-/// ([`note_needs_own_process`]).
+/// ([`note_needs_own_process`]), or was going on when the process it shared broke ([`BROKE`]).
 pub fn needs_own_process(args: &[String]) -> bool {
     own_process_note(args).is_some_and(|note| note.exists())
+}
+
+/// What the note of a module says whose run was going on when the process it shared broke (FR51): one of those runs did it,
+/// and nobody knows which.
+pub(crate) const BROKE: &[u8] = b"a run of this module was going on when its process broke\n";
+
+/// spec 044 FR51: the module that `lean args` runs ran in a process of its own and ended well: it isn't the one that broke
+/// the process it had shared, or isn't any more, and may share one again.
+pub fn ended_well_alone(args: &[String]) {
+    if let Some(note) = own_process_note(args)
+        && std::fs::read(&note).is_ok_and(|said| said == BROKE)
+    {
+        let _ = std::fs::remove_file(note);
+    }
 }
 
 /// The run made the temporary file or directory `path`. It isn't an effect, but it is there: a run that

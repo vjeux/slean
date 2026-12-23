@@ -2632,6 +2632,7 @@ slean-rt-core	ending::first_to_say	SAID	atomic	process	whether a thread has said
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag
 slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one module's run is there to write (spec 044 FR41); a session has its own
 slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery
+slean-rt-core	runs::imp	DOES	thread-local	thread	what this thread does for the build, for the extent of calls (spec 044 FR51): no session reads it
 slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one that ends the build (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
 slean-rt-core	stack_overflow	STACK	thread-local	thread	where the stack is that this thread runs on, for the handler of its overflow (spec 010 FR65; spec 015 FR90: the second one while an evaluation runs on it)

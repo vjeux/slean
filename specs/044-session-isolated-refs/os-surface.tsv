@@ -343,6 +343,8 @@ engines/slean-rt-core/src/stop.rs	watch	*	process	the process ends when what a s
 engines/slean-rt-core/src/open_files.rs	*	*	session	exit: an ended session lets go of what it has open, each descriptor pointed at /dev/null (FR46)
 engines/slean-rt-core/src/runs.rs	writes_outputs_of	std::env::current_dir	session	cwd: the process's directory, read only when the bound session has not set its own (FR8, FR41)
 engines/slean-rt-core/src/runs.rs	note_needs_own_process	std::fs::write	process	a note beside the file that the run writes, by the path that its caller gave (FR48)
+engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::read	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
+engines/slean-rt-core/src/runs.rs	ended_well_alone	std::fs::remove_file	process	a note beside the file that the run writes, by the path that its caller gave (FR51)
 engines/slean-rt-core/src/runs_linux.rs	*	*	process	the table of the build's runs, and the build's end when one breaks its process (FR40, FR41): the process's, set up before any session
 engines/slean-rt-core/src/io.rs	flush_without_waiting	*	session	stdout: the session's own stream, or the process's for a process that ends (FR10, spec 010 FR14)
 engines/slean-rt-core/src/io.rs	stat_on_disk	std::fs::metadata	session	cwd: the process's directory, read only when the bound session has not set its own (FR8); a session starts in it (FR23)

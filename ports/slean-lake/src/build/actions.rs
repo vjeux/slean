@@ -83,6 +83,8 @@ fn create_parent_dirs(log: &mut Log, p: &FilePath) -> Result<(), Failed> {
 }
 
 fn run(log: Obj, body: impl FnOnce(&mut Log) -> Result<Obj, Failed>) -> Obj {
+    // (each makes a file or a directory anew, and whoever calls it says when that's done: spec 044 FR51)
+    let _again = slean_rt::runs::repeatable();
     let mut log = Log::of(log);
     let r = body(&mut log);
     log.finish(r)

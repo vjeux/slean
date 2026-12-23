@@ -791,6 +791,8 @@ fn opt_build_archive(
             &args[4],
         );
         let p = ps.get().clone();
+        // (what `git` and `curl` do here is Lake's, and a package without an archive is built all the same)
+        let _again = slean_rt::runs::repeatable();
         let r = if barrel {
             crate::build::package::package_get_barrel_url(
                 p.clone(),
