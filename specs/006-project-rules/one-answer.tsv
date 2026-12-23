@@ -100,7 +100,6 @@ json	engines/slean-driver/src/repl/serve.rs	2
 json	engines/slean-driver/src/repl/supervise.rs	7
 json	engines/slean-driver/src/verify_batch.rs	39
 json	engines/slean-driver/src/worker_decline.rs	5
-json	engines/slean-install/src/lib.rs	2
 json	engines/slean-olean/src/leantar/cli.rs	3
 json	engines/slean-olean/src/leantar/ltar.rs	18
 json	engines/slean-pack/src/cdn/install.rs	2

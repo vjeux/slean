@@ -270,27 +270,19 @@ pub struct Installed {
     pub core_unpacked: bool,
 }
 
-/// The latest release's tag, from GitHub's API.
+/// The latest release's tag: that of the page GitHub leads to. (Its API answers 60 questions an hour for each internet
+/// address, and all of a company may have one.)
 pub fn latest_tag(repo: &str, curl: &Path) -> Result<String, String> {
-    let url = format!("https://api.github.com/repos/{repo}/releases/latest");
-    let out = std::process::Command::new(curl)
-        .args(["-fsSL", "--retry", "3", "--proto", "=https"])
-        .arg(&url)
-        .output()
-        .map_err(|e| format!("{}: {e}", curl.display()))?;
-    if !out.status.success() {
-        return Err(format!(
-            "curl {url}: {}: {}",
-            out.status,
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    let v: serde_json::Value =
-        serde_json::from_slice(&out.stdout).map_err(|e| format!("{url}: {e}"))?;
-    v["tag_name"]
-        .as_str()
-        .map(str::to_string)
-        .ok_or_else(|| format!("{url}: no tag_name"))
+    let url = format!("https://github.com/{repo}/releases/latest");
+    let page = slean_pack::cdn::leads_to(curl, &url)?;
+    let tag = tag_of(&page).ok_or_else(|| format!("{repo} has no release: {url} leads to {page}"));
+    tag.map(str::to_string)
+}
+
+/// The tag of the release whose page is `url`.
+fn tag_of(url: &str) -> Option<&str> {
+    let (_, tag) = url.rsplit_once("/releases/tag/")?;
+    (!tag.is_empty() && !tag.contains(['/', '%', '?', '#'])).then_some(tag)
 }
 
 /// Installs `opts.tag` for this machine (FR7): downloaded into `$ELAN_HOME/tmp`, checked against
@@ -386,6 +378,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// spec 035 FR19: the latest release is the one whose page GitHub leads to; a repository without one has a page too.
+    #[test]
+    fn the_latest_release_is_the_one_of_the_page() {
+        let page = "https://github.com/vjeux/slean/releases";
+        let tag = format!("{page}/tag/v4.36.0-slean.1.10.0");
+        assert_eq!(tag_of(&tag), Some("v4.36.0-slean.1.10.0"));
+        let none = [page, &format!("{page}/tag/"), &format!("{page}/tag/a%2Fb")];
+        assert_eq!(none.map(tag_of), [None; 3]);
     }
 
     /// A release directory holding a tiny archive for this machine and its `SHA256SUMS`.

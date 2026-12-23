@@ -9,7 +9,6 @@ license.workspace = true
 slean-base = { path = "../slean-base" }
 slean-pack = { path = "../slean-pack" }
 zstd = { workspace = true }
-serde_json = { workspace = true }
 sha2 = { workspace = true }
 tar = { workspace = true }
 
