@@ -2679,7 +2679,6 @@ slean-rt-core	alloc	SMALL_BINS	static	immutable	a table of block sizes, computed
 slean-rt-core	ended	ENDED	lock	process	what ended sessions left, waiting to be freed (spec 044 FR47): no session reads it
 slean-rt-core	ended	FORGET	once	immutable	registered once at start-up, before any session (spec 044 OQ2): the same whatever ran before
 slean-rt-core	ended	ONE_ENDED	lock	process	wakes the thread that frees what ended sessions left (spec 044 FR47)
-slean-rt-core	ended	TO_FREE	atomic	process	how many sessions ended and aren't freed yet (spec 044 FR47), a count no session reads
 slean-rt-core	ended::keep	FREEING	once	process	the thread that frees what ended sessions left, started once (spec 044 FR47)
 slean-rt-core	ending	EXIT_HOOKS	lock	process	functions run before the process exits (each registered once, by background work that saves its own data)
 slean-rt-core	stop	MAIN	thread-local	thread	whether this thread was made to run a session (spec 044 FR10): a flag

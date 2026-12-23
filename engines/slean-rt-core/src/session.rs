@@ -14,7 +14,7 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-pub use crate::ended::{free_one as free_an_ended_session, on_session_end, to_free};
+pub use crate::ended::{free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
 use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};

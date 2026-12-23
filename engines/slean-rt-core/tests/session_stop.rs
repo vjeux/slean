@@ -116,17 +116,21 @@ fn deep(n: u64) -> u64 {
     deep(n + 1) + a[(n % 32) as usize]
 }
 
-/// From now on the system refuses every block the process does not have already.
-fn no_more_memory() {
+/// From now on the system gives the process `more` bytes beside those that it has, and refuses what is over that.
+fn memory_left(more: u64) {
+    // SAFETY: asks for a number.
+    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as u64;
+    let has = std::fs::read_to_string("/proc/self/statm").unwrap();
+    let has: u64 = has.split(' ').next().unwrap().parse().unwrap();
     let limit = libc::rlimit {
-        rlim_cur: 1 << 20,
+        rlim_cur: has * page + more,
         rlim_max: libc::RLIM_INFINITY,
     };
-    // SAFETY: a limit of this process's own, below what it has: only further mappings are refused.
+    // SAFETY: a limit of this process's own, no less than it has: only further mappings are refused.
     unsafe { libc::setrlimit(libc::RLIMIT_AS, &limit) };
 }
 
-/// Lifts what [`no_more_memory`] set.
+/// Lifts what [`memory_left`] set.
 fn memory_again() {
     let limit = libc::rlimit {
         rlim_cur: libc::RLIM_INFINITY,
@@ -149,13 +153,10 @@ fn fail(how: &str) {
             unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 60)) };
         }
         "refused" => {
-            // (what frees the sessions that ended is another's: refused, it ends the process)
-            while slean_rt_core::session::to_free() > 0 {
-                std::thread::yield_now();
-            }
-            no_more_memory();
-            // SAFETY: 1 GiB, which the system refuses now.
-            unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 30)) };
+            // (the process's other threads ask for some memory meanwhile: refused, that ends the process)
+            memory_left(8 << 30);
+            // SAFETY: 16 GiB, which the system refuses now.
+            unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(16 << 30)) };
         }
         "abort" => slean_base::panic::abort(),
         "abort-with" => slean_base::panic::abort_with("a check failed"),
@@ -182,7 +183,7 @@ fn end() -> ! {
     slean_rt_core::ending::process_exit(0)
 }
 
-/// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 1 GiB the system
+/// spec 044 FR10: a stack overflow, an internal panic, a block no machine has, one of 16 GiB the system
 /// refuses, a number that is no size, a Rust panic and a failed check each end their session alone,
 /// as they would end its process: with status 1 and the output it had printed, or killed by SIGABRT
 /// and without what was not written yet, their message on its standard error. The process runs the next session, and a
@@ -296,7 +297,7 @@ fn what_may_have_broken_the_process_ends_it() {
             std::hint::black_box(deep_in_c(0));
         }
         "machine" => {
-            no_more_memory();
+            memory_left(0);
             // SAFETY: a block of 1 MiB at a time, until the system refuses one.
             loop {
                 unsafe { std::hint::black_box(slean_rt_core::alloc::lean_alloc_object(1 << 20)) };
