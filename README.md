@@ -19,20 +19,18 @@ Pre-built toolchains for Linux (`x86_64`, `aarch64`), macOS (`darwin_aarch64`, `
 ### With `elan` (recommended)
 
 ```bash
-elan toolchain install vjeux/slean:v4.36.0-slean.1.9.0
+elan toolchain install vjeux/slean:v4.36.0-slean.1.10.0
 ```
 
 ### Standalone bootstrapper (without `elan`)
 
-Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.9.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.9.0) and run:
+Download `slean-install-<platform>` (~1.2 MB) from the [v4.36.0-slean.1.10.0 release](https://github.com/vjeux/slean/releases/tag/v4.36.0-slean.1.10.0) and run:
 
 ```bash
-./slean-install-linux --tag v4.36.0-slean.1.9.0
+./slean-install-linux --tag v4.36.0-slean.1.10.0
 ```
 
 It verifies the release archive against `SHA256SUMS` and installs the toolchain into your `elan` toolchain directory.
-
-**Windows without administrator rights:** both ways fail for releases up to `1.9.0` (`os error 1314`). Turn on Developer Mode first (Settings → System → For developers), or use the workaround in [#29](https://github.com/vjeux/slean/issues/29).
 
 ### Supported platforms
 
@@ -50,16 +48,16 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 - **Run one command without touching your project:**
   ```bash
-  elan run vjeux/slean:v4.36.0-slean.1.9.0 lake build
+  elan run vjeux/slean:v4.36.0-slean.1.10.0 lake build
   ```
 - **Set a local directory override (does not edit `lean-toolchain`):**
   ```bash
-  elan override set vjeux/slean:v4.36.0-slean.1.9.0
+  elan override set vjeux/slean:v4.36.0-slean.1.10.0
   lake build
   ```
 - **Or pin directly in `lean-toolchain`:**
   ```text
-  vjeux/slean:v4.36.0-slean.1.9.0
+  vjeux/slean:v4.36.0-slean.1.10.0
   ```
 - **Verify `slean` is active:**
   ```bash
@@ -76,11 +74,12 @@ It verifies the release archive against `SHA256SUMS` and installs the toolchain 
 
 ## Benchmarks
 
+- **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench) with `slean 1.10.0`** (`v4.36.0`, `66` benchmarks, Linux `x86_64` PGO vs stock Lean 4, median of 3 alternating runs, `SLEAN_CDN=0`, a shared 176-CPU machine): **`4m 52s` vs `9m 52s` (`2.03×` faster sum / `1.52×` geomean)**, `1.79×` less CPU.
+  - **Slower than stock Lean:** `15` of the `66`, by up to `37%`: some compiled programs (loops over iterators, red-black trees, programs that import Lean), and importing Mathlib from its `.olean` files. With the CDN package, `import Mathlib` takes `1.4s` vs `2.7s`.
 - **[`slean 1.7.0` full reproducible benchmark report (Gist)](https://gist.github.com/vjeux/0243701854a690a087515732e89ea5a2)** — Linux `x86_64` PGO vs stock Lean 4 (3-run alternating ABBA, cold builds, `SLEAN_CDN=0`, exact commits, hardware, CPU, RAM, caveats, and copy-paste commands):
-  - **[`vjeux/lean-bench`](https://github.com/vjeux/lean-bench)** (`v4.36.0`, `43/43` benchmarks): **`3m 49s` vs `9m 03s` (`2.37×` faster sum / `2.23×` geomean)**, `2.45×` less CPU, `1.08×` peak RSS.
-  - **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`): **`2m 52s` vs `5m 58s` (`2.08×` faster)**, `2.67×` less CPU, **`55.3%` less peak anon RAM**.
-  - **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`): **`1m 10s` vs `2m 22s` (`2.03×` faster)**, `27.7%` less CPU.
-  - **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules / `477k` lines, `-j 64`): **`6m 57s` vs `12m 06s` (`1.74×` faster)**, `39.0%` less CPU.
+  - **[`AxiomMath/lean-openssl`](https://github.com/AxiomMath/lean-openssl)** (`v4.35.0`, `226` modules, `-j 40`, `slean 1.7.0`): **`2m 52s` vs `5m 58s` (`2.08×` faster)**, `2.67×` less CPU, **`55.3%` less peak anon RAM**.
+  - **[`ImperialCollegeLondon/FLT`](https://github.com/ImperialCollegeLondon/FLT)** (`v4.36.0`, `261` modules, `-j 16`, `slean 1.7.0`): **`1m 10s` vs `2m 22s` (`2.03×` faster)**, `27.7%` less CPU.
+  - **[`lsernau/grh-lean`](https://github.com/lsernau/grh-lean)** (`v4.35.0`, `803` modules / `477k` lines, `-j 64`, `slean 1.7.0`): **`6m 57s` vs `12m 06s` (`1.74×` faster)**, `39.0%` less CPU.
 - **Full toolchain benchmark suite:** runner, benchmark definitions, and comparison tooling live in [vjeux/lean-bench](https://github.com/vjeux/lean-bench).
 - **Independent kernel verification:** live results for `slean` on the [Lean Kernel Arena](https://arena.lean-lang.org/).
 
