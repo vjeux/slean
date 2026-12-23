@@ -153,6 +153,35 @@ theorem byEq : Q := by simp [T1, ↓sees, gives, anyP]
 theorem byEqs : Q := by simp only [T2, ↓sees, gives, anyP]
 example : Q := by simp only [T3, ↓sees, gives, anyP]
 
+/-! ## A hole's type
+
+It is the hole that it was made with, which has a value by now: `norm_num` asks for the type, and writes a number otherwise
+where that isn't `Nat` to its eyes. -/
+
+axiom Other {α : Type u} (a : α) : Prop
+axiom Same {α : Type u} (a b : α) : Prop
+axiom same {α : Type u} (a : α) : Same a a = True
+axiom viaOne {α : Type u} (x a : α) (h : Same a a) (h' : a = x) : Other x = True
+axiom viaTwo {α : Type u} {β : α → Type v} (x : α) (a : (y : α) → β y) (h : Same a a) (h' : a = a) : Other x = True
+axiom viaList {α : Type u} (x : α) (l : List α) (h : Same l l) (h' : l = [x]) : Other x = True
+axiom count {α : Type u} (a : α) : Nat
+axiom viaValue {α : Type u} (x a : α) (n : Nat) (h1 : n = count a) (h : Same n n) (h' : a = x) : Other x = True
+/-- The type of the hole, of each hole in it, and what stands for that one by now; and of the holes in its own value. -/
+simproc_decl typed (Same _ _) := fun e => do
+  let holes (t : Expr) : MetaM MessageData := do
+    return m!"{← (t.collectMVars {}).result.mapM fun m => do
+      let k ← inferType (.mvar m)
+      return m!"{← shown (.mvar m)} : {← shown k}, a hole in that: {k.hasExprMVar}, {k.hasLevelMVar}"}"
+  let t ← inferType e.appArg!
+  logInfo m!"its type: {← shown t}, holes in it: {← holes t}; its type's type: {← shown (← inferType t)}; {
+    ← holes (← instantiateMVars e.appArg!)}"
+  return .continue
+example : Other 3 := by simp only [viaOne, ↓typed, same]
+example (X : Type a) (x : X) : Other x := by simp only [viaOne, ↓typed, same]
+example (X : Type a) (x : X) : Other x := by simp only [viaTwo, ↓typed, same]
+example : Other (3, "s") := by simp only [viaList, ↓typed, same]
+example : Other (3, "s") := by simp only [viaValue, ↓typed, same]
+
 /-! ## Universe constraints that wait
 
 `max ?x ?y = max a b` waits after the theorem has matched. The end of a tactic solves what waits, or fails. -/
