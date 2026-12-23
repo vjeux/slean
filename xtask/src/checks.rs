@@ -70,6 +70,11 @@ pub(crate) const TABLE: Table = &[
     // The cycle's others, by [`run_due`].
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
+    // (Its sources and Mathlib's cache are GitHub's: a machine without it takes them from another's work directory.)
+    (
+        "corpus run --tier papers --out-of-the-box --jobs 64 --slean {toolchain} --reference {stock}",
+        Every(1, 30),
+    ),
     ("export-diff", Every(1, 3)),
     ("grammar-gen --check", Every(1, 1)),
     ("ir-heartbeats --slean {lean}", Every(1, 1)),
@@ -195,7 +200,9 @@ pub(crate) const TABLE: Table = &[
     ),
     (
         "corpus",
-        No("its packages come from GitHub: perf-corpus-lake runs it before a release"),
+        No(
+            "the other tiers' packages come from GitHub: perf-corpus-lake runs them before a release",
+        ),
     ),
     (
         "damage-check",
