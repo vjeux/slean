@@ -13,6 +13,7 @@ use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use rustc_hash::FxHashSet;
 use slean_kernel::R;
+use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `Occurrences`: which instances of the pattern `kabstract` abstracts, counted from 1.
@@ -330,22 +331,8 @@ fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 /// Whether `binderNameHint` occurs in `e` (`hasBinderNameHint`).
 pub(crate) fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     let hint = C::static_name(chk, "binderNameHint");
-    let mut todo = vec![e];
-    let mut seen = FxHashSet::default();
-    while let Some(x) = todo.pop() {
-        if !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::Const(c, _) if c == hint => return true,
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    false
+    let is_hint = |x| matches!(chk.st.expr_view(x), ExprView::Const(c, _) if c == hint);
+    walk::find(&chk.st, e, |_, _| true, is_hint)
 }
 
 /// `mvarId.rewrite e heq symm config` from its `inferType heq` to its `RewriteResult`, the goal's

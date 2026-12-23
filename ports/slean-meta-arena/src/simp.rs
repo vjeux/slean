@@ -23,6 +23,7 @@ use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_cons
 use crate::{ArenaCtx, Config, InferFailure, Transparency, decline, inst, inst_shown};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
+use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// `Simp.Config`'s fields (`src/Init/MetaTypes.lean`).
@@ -1148,7 +1149,7 @@ fn simp_arrow_contextual<C: SimpHost>(
             let hp = get_proof(chk, rp)?;
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Default;
-            if contextual::contains_fvar(chk, rq.expr, h) {
+            if walk::has_fvar(&chk.st, rq.expr, h) {
                 let expr = mk_forall_fvars(chk, &[h], rq.expr)?;
                 let p = with_cfg(chk, cfg, |chk| {
                     mk_app_m(chk, "implies_dep_congr_ctx", &[hp, hq])
@@ -2125,15 +2126,10 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
 /// the local context of an unassigned metavariable of `e` (a "may dependency").
 fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
     let Some(code) = crate::assign::lctx_code(chk, x) else {
-        return contextual::contains_fvar(chk, e, x);
+        return walk::has_fvar(&chk.st, e, x);
     };
-    let mut seen = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(y) = todo.pop() {
-        let d = chk.st.expr(y);
-        if (!d.has_fvar() && !d.has_mvar()) || !seen.insert(y) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(y) = walk.next(&chk.st, |_, n| n.has_fvar() || n.has_mvar()) {
         match chk.st.expr_view(y) {
             ExprView::FVar(_) if y == x => return true,
             ExprView::MVar(_) => {
@@ -2146,10 +2142,6 @@ fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bo
                     return true;
                 }
             }
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => todo.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => todo.push(b),
             _ => {}
         }
     }
@@ -4331,12 +4323,8 @@ fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
     if !chk.st.expr(e).has_mvar() {
         return false;
     }
-    let mut stack = vec![e];
-    let mut seen = rustc_hash::FxHashSet::default();
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_mvar() || !seen.insert(x) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
             ExprView::MVar(_) => {
                 crate::ensure_mvar(chk, x);
@@ -4345,20 +4333,6 @@ fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
                     return true;
                 }
             }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
             ExprView::Const(_, ls) => {
                 let ls = chk.st.levels(ls).to_vec();
                 if ls.iter().any(|&l| crate::level::has_assignable(chk, l)) {

@@ -32,6 +32,7 @@ pub mod limits;
 pub mod loader;
 pub mod names;
 pub mod nbe;
+pub mod walk;
 
 pub use env::Env;
 pub use error::{Failure, KernelError, R};

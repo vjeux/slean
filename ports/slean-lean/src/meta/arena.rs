@@ -21,6 +21,7 @@ use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::basic::AbstractMVarsResult;
 use lean_types::lean::meta::synth_instance::Instance;
 use slean_kernel::error::LocalDecl;
+use slean_kernel::walk::{self, Walk};
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_meta_arena::{Counted, Counts};
@@ -490,13 +491,10 @@ fn infer_failure(
 fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[ExprId]) -> Shown {
     let mut shown = Shown::default();
     let mut memo = FxHashMap::default();
-    let (mut seen, mut seen_levels) = (FxHashSet::default(), FxHashSet::default());
-    let mut todo = terms.to_vec();
+    let mut seen_levels = FxHashSet::default();
+    let mut walk: Walk = Walk::over(terms);
     let mut levels: Vec<LevelId> = Vec::new();
-    while let Some(e) = todo.pop() {
-        if !chk.st.expr(e).has_mvar() || !seen.insert(e) {
-            continue;
-        }
+    while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(e) {
             TExprView::MVar(n) => {
                 let a = &chk.ctx.arena;
@@ -506,7 +504,7 @@ fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[Ex
                 let Some((ty, name)) = a.decl(e).map(|d| (d.ty, d.user_name)) else {
                     continue;
                 };
-                todo.push(ty);
+                walk.also(ty);
                 let Some(ty) = encode(chk, ty, &mut memo) else {
                     continue;
                 };
@@ -515,10 +513,6 @@ fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[Ex
             }
             TExprView::Sort(l) => levels.push(l),
             TExprView::Const(_, ls) => levels.extend_from_slice(chk.st.levels(ls)),
-            TExprView::App(f, a) => todo.extend([f, a]),
-            TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => todo.extend([t, b]),
-            TExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            TExprView::MData(_, x) | TExprView::Proj(_, _, x) => todo.push(x),
             _ => {}
         }
     }
@@ -574,24 +568,18 @@ fn declare_binders(
     lctx: &mut lean_types::lean::local_context::LocalContext,
 ) -> Option<()> {
     use crate::elab::arena_elab::binders::{local_context, local_let_context};
-    let (mut own, mut seen) = (std::collections::BTreeSet::new(), FxHashSet::default());
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0 && own.insert(i) => {
-                let d = chk.lctx.get(i as usize)?;
-                stack.push(d.ty);
-                stack.extend(d.value);
+    let mut own = std::collections::BTreeSet::new();
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_fvar()) {
+        if let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x)
+            && i & FOREIGN_FVAR == 0
+        {
+            own.insert(i);
+            let d = chk.lctx.get(i as usize)?;
+            walk.also(d.ty);
+            if let Some(v) = d.value {
+                walk.also(v);
             }
-            TExprView::App(a, b) | TExprView::Lam(_, a, b, _) | TExprView::Pi(_, a, b, _) => {
-                stack.extend([a, b]);
-            }
-            TExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
-            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => stack.push(b),
-            _ => {}
         }
     }
     for i in own {
@@ -4343,38 +4331,11 @@ fn stuck_with_telescope(
 /// instantiated at its universe levels; otherwise return `e` unchanged.
 fn unfold_nested_dite(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> ExprId {
     let dite = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, "dite");
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    let mut found = false;
-    while let Some(cur) = stack.pop() {
-        if !seen.insert(cur) {
-            continue;
-        }
-        match chk.st.expr_view(cur) {
-            TExprView::App(f, a) => {
-                if let TExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(cur))
-                    && c == dite
-                {
-                    found = true;
-                    break;
-                }
-                stack.push(f);
-                stack.push(a);
-            }
-            TExprView::Lam(_, d, b, _) | TExprView::Pi(_, d, b, _) => {
-                stack.push(d);
-                stack.push(b);
-            }
-            TExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            TExprView::Proj(_, _, x) | TExprView::MData(_, x) => stack.push(x),
-            _ => {}
-        }
-    }
-    if !found {
+    let applied = |x| {
+        matches!(chk.st.expr_view(x), TExprView::App(..))
+            && matches!(chk.st.expr_view(chk.st.app_head(x)), TExprView::Const(c, _) if c == dite)
+    };
+    if !walk::find(&chk.st, e, |_, _| true, applied) {
         return e;
     }
     let Some(ci) = chk.find_or_load_const(dite) else {
@@ -6720,36 +6681,7 @@ fn mentions_any(
     e: ExprId,
     ms: &FxHashSet<ExprId>,
 ) -> bool {
-    let mut seen: FxHashSet<ExprId> = FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_expr_mvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            TExprView::MVar(_) => {
-                if ms.contains(&x) {
-                    return true;
-                }
-            }
-            TExprView::App(f, b) => {
-                todo.push(f);
-                todo.push(b);
-            }
-            TExprView::Pi(_, d, b, _) | TExprView::Lam(_, d, b, _) => {
-                todo.push(d);
-                todo.push(b);
-            }
-            TExprView::Let(_, t, v, b, _) => {
-                todo.push(t);
-                todo.push(v);
-                todo.push(b);
-            }
-            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => todo.push(b),
-            _ => {}
-        }
-    }
-    false
+    walk::find(&chk.st, e, |_, n| n.has_expr_mvar(), |x| ms.contains(&x))
 }
 
 /// Lean's term for `e`: the object it was decoded from when it was ([`Dec::rev`]), else built
@@ -8675,9 +8607,6 @@ struct Dec {
     /// Skip eager `fvar_closure` inside [`Dec::collect`] (`MetaCtx::foreign_local_decl` decodes
     /// demanded free variables lazily on demand).
     pub(super) lazy_fvars: bool,
-    /// Reused scratch buffers for [`Dec::fvar_closure`] (zero per-miss heap allocs).
-    fvar_seen: Seen,
-    fvar_stack: Vec<ExprId>,
     /// Cached `unificationHintExtension` tree keyed by `env.base()` object pointer (`ptr_eq`).
     hints_cache: Option<(
         Obj,
@@ -8985,8 +8914,6 @@ impl Dec {
             inst_typed_empty: (None, true),
             decoded_mvar_decls: FxHashMap::default(),
             lazy_fvars: false,
-            fvar_seen: Seen::default(),
-            fvar_stack: Vec::new(),
             hints_cache: None,
             last_lctx_list: None,
             last_ngen_prefix: None,
@@ -9352,17 +9279,9 @@ impl Dec {
         let mut levels = Vec::new();
         let mut fvars = vec![k as u32];
         let mut children = Vec::new();
-        let mut seen = std::mem::take(&mut self.fvar_seen);
-        seen.next_question();
-        let mut stack = std::mem::take(&mut self.fvar_stack);
-        stack.clear();
-        stack.push(d.ty);
-        stack.extend(d.value);
-        while let Some(e) = stack.pop() {
-            let n = st.expr(e);
-            if !(n.has_mvar() || n.has_fvar()) || !seen.insert(e) {
-                continue;
-            }
+        let roots: Vec<ExprId> = std::iter::once(d.ty).chain(d.value).collect();
+        let mut walk: Walk = Walk::over(&roots);
+        while let Some(e) = walk.next(&*st, |_, n| n.has_mvar() || n.has_fvar()) {
             match st.expr_view(e) {
                 TExprView::MVar(_) => mvars.push(e),
                 TExprView::FVar(FVarId(k2)) if k2 & FOREIGN_FVAR != 0 => {
@@ -9385,25 +9304,9 @@ impl Dec {
                         }
                     }
                 }
-                TExprView::App(f, a) => {
-                    stack.push(f);
-                    stack.push(a);
-                }
-                TExprView::Lam(_, t, b, _) | TExprView::Pi(_, t, b, _) => {
-                    stack.push(t);
-                    stack.push(b);
-                }
-                TExprView::Let(_, t, v, b, _) => {
-                    stack.push(t);
-                    stack.push(v);
-                    stack.push(b);
-                }
-                TExprView::MData(_, x) | TExprView::Proj(_, _, x) => stack.push(x),
                 _ => {}
             }
         }
-        self.fvar_seen = seen;
-        self.fvar_stack = stack;
         mvars.sort_unstable();
         mvars.dedup();
         levels.sort_unstable();

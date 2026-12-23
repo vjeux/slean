@@ -6,6 +6,7 @@ use crate::ctx::UnkeyedReads;
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::R;
+use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
@@ -280,10 +281,8 @@ fn fun_info_under<C: ArenaCtx>(
     let mut infos: Vec<FullParamInfo> = Vec::with_capacity(params.len());
     let mut ho: Vec<ExprId> = Vec::new();
     for &(dom, bi) in params {
-        let dep_ho_out = !ho.is_empty()
-            && crate::terms::fvars_in_order(chk, dom)
-                .iter()
-                .any(|x| ho.contains(x));
+        let dep_ho_out =
+            !ho.is_empty() && walk::find(&chk.st, dom, |_, n| n.has_fvar(), |x| ho.contains(&x));
         let class = crate::synth::is_class(chk, dom)?;
         let is_instance = class.is_some() && bi != BinderInfo::Default;
         let back_deps = if full {
@@ -356,7 +355,7 @@ fn fun_info_under<C: ArenaCtx>(
 /// (a type with a chain of `letI`, lean4#16928; its next releases walk each part once, lean4#17021).
 /// This walks each part once, with the same answer.
 fn collect_deps<C: ArenaCtx>(chk: &Checker<'_, C>, fvars: &[ExprId], e: ExprId) -> Vec<u32> {
-    let mentioned = crate::terms::fvars_in_order(chk, e);
+    let mentioned = walk::fvars(&chk.st, e);
     let position = |x: &ExprId| fvars.iter().position(|v| v == x).map(|i| i as u32);
     let mut deps: Vec<u32> = mentioned.iter().filter_map(position).collect();
     deps.sort_unstable();

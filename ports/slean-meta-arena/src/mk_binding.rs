@@ -2,9 +2,10 @@
 //! made the binders of a term, and of what its unassigned metavariables may come to stand for.
 
 use crate::assign::{head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
-use crate::{ArenaCtx, Checker, DelayedAssign, LazyMemo, MVarKind, beta_rev, decline, ensure_mvar};
+use crate::{ArenaCtx, Checker, DelayedAssign, MVarKind, beta_rev, decline, ensure_mvar};
 use slean_kernel::R;
 use slean_kernel::error::LocalDecl;
+use slean_kernel::walk::Memo;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// One of the variables bound, as its declaration has it.
@@ -184,7 +185,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     }
     let mut elim = Elim {
         xs: xs.iter().filter_map(|&x| lctx_code(chk, x)).collect(),
-        memo: LazyMemo::new(),
+        memo: Memo::default(),
         visited: 0,
     };
     let r = elim.elim(chk, e);
@@ -198,7 +199,7 @@ struct Elim {
     /// `xs`, by their codes in a local context ([`lctx_code`]).
     xs: smallvec::SmallVec<[u32; 8]>,
     /// The cache.
-    memo: LazyMemo,
+    memo: Memo<ExprId>,
     visited: u64,
 }
 
@@ -354,7 +355,7 @@ impl Elim {
         let lctx = d.lctx.without(&codes);
         let mut under = Elim {
             xs: codes,
-            memo: LazyMemo::new(),
+            memo: Memo::default(),
             visited: 0,
         };
         let ty = under.aux_mvar_type(chk, &xs, &vars, kind, d.ty)?;

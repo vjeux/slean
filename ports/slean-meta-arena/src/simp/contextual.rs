@@ -276,35 +276,3 @@ fn is_perm_under<C: SimpHost>(
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
 }
-
-/// `e.containsFVar x`
-pub(super) fn contains_fvar<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
-    let mut seen = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(y) = todo.pop() {
-        if y == x {
-            return true;
-        }
-        if !chk.st.expr(y).has_fvar() || !seen.insert(y) {
-            continue;
-        }
-        match chk.st.expr_view(y) {
-            ExprView::App(f, a) => {
-                todo.push(f);
-                todo.push(a);
-            }
-            ExprView::Pi(_, d, b, _) | ExprView::Lam(_, d, b, _) => {
-                todo.push(d);
-                todo.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                todo.push(t);
-                todo.push(v);
-                todo.push(b);
-            }
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => todo.push(b),
-            _ => {}
-        }
-    }
-    false
-}

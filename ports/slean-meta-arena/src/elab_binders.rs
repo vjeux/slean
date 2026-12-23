@@ -19,6 +19,7 @@ use crate::elab::{ElabState, ElabTerm, ensure_has_type, ensure_is_type, whnf_for
 use crate::mk_binding::{Binding, Var, mk_binding};
 use crate::{ArenaCtx, Checker, decline, inst};
 use slean_kernel::R;
+use slean_kernel::walk::Walk;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
 
 /// A binder of `fun` (`BinderView`).
@@ -297,22 +298,14 @@ fn propagate_expected_type<C: ArenaCtx>(
 /// Whether an unassigned metavariable is left in `e`, looked for through the values of the assigned
 /// ones, which stay as they are: `instantiateMVars` would write their instantiations over them.
 fn has_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let mut seen = crate::FxHashSet::default();
-    let mut todo = vec![e];
+    let mut walk: Walk = Walk::new(e);
     let mut levels = Vec::new();
-    while let Some(e) = todo.pop() {
-        if !chk.st.expr(e).has_mvar() || !seen.insert(e) {
-            continue;
-        }
+    while let Some(e) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(e) {
             ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
-                Some(v) => todo.push(v),
+                Some(v) => walk.also(v),
                 None => return true,
             },
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => todo.push(x),
             ExprView::Sort(l) => levels.push(l),
             ExprView::Const(_, ls) => levels.extend_from_slice(chk.st.levels(ls)),
             _ => {}
@@ -343,42 +336,17 @@ fn open_mvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -
         .iter()
         .filter_map(|&x| crate::assign::lctx_code(chk, x))
         .collect();
-    let mut stack = vec![e];
-    let mut seen = crate::FxHashSet::default();
-    while let Some(t) = stack.pop() {
-        if !chk.st.expr(t).has_expr_mvar() || !seen.insert(t) {
+    let mut walk: Walk = Walk::new(e);
+    while let Some(t) = walk.next(&chk.st, |_, n| n.has_expr_mvar()) {
+        if !matches!(chk.st.expr_view(t), ExprView::MVar(_)) {
             continue;
         }
-        match chk.st.expr_view(t) {
-            ExprView::MVar(_) => {
-                crate::ensure_mvar(chk, t);
-                if let Some(v) = chk.ctx.mctx().value(t) {
-                    stack.push(v);
-                    continue;
-                }
-                let open = match chk.ctx.mctx().decl(t) {
-                    Some(d) => d.lctx.iter().any(|k| codes.contains(k)),
-                    None => true,
-                };
-                if open {
-                    found.push(t);
-                }
-            }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
-                stack.push(d);
-                stack.push(b);
-            }
-            ExprView::Let(_, t1, v, b, _) => {
-                stack.push(t1);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => stack.push(x),
-            _ => {}
+        crate::ensure_mvar(chk, t);
+        let mctx = chk.ctx.mctx();
+        match (mctx.value(t), mctx.decl(t)) {
+            (Some(v), _) => walk.also(v),
+            (None, Some(d)) if !d.lctx.iter().any(|k| codes.contains(k)) => {}
+            _ => found.push(t),
         }
     }
     found

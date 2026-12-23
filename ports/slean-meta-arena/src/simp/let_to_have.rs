@@ -8,6 +8,7 @@ use crate::{Checker, Transparency, decline};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
+use slean_kernel::walk;
 use slean_term::{ExprId, ExprView, LevelId, Terms as _, TermsMut as _};
 
 /// `Result`: the transformed term and its type, when computed.
@@ -42,22 +43,8 @@ impl M {
 
 /// `hasDepLet e`: a dependent `let` in `e`.
 fn has_dep_let<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> bool {
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::Let(_, _, _, _, false) => return true,
-            ExprView::Let(_, t, v, b, true) => stack.extend([t, v, b]),
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
-    false
+    let dep_let = |x| matches!(chk.st.expr_view(x), ExprView::Let(_, _, _, _, false));
+    walk::find(&chk.st, e, |_, _| true, dep_let)
 }
 
 /// `e.approxDepth ≤ d` (`Expr.Data`'s depth: a leaf's 0, a node's one more than its parts').
@@ -121,7 +108,7 @@ fn visit_dep_expr<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<()> {
     let mut work = vec![e];
     while let Some(x) = work.pop() {
         let x = crate::inst(chk, x);
-        for fv in crate::terms::fvars_in_order(chk, x) {
+        for fv in walk::fvars(&chk.st, x) {
             if visited.insert(fv) {
                 let d = crate::infer::fvar_decl(chk, fv)?;
                 // `isLetVar`: a `let`, not a `have`.

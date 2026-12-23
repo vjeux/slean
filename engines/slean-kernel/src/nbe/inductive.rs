@@ -16,6 +16,7 @@ use super::block::BlockTc;
 use crate::error::{Detail, R, malformed, reject, reject_as};
 use crate::expr::*;
 use crate::level::LevelOps;
+use crate::walk::{self, Walk};
 
 /// A constructor of an inductive declaration.
 #[derive(Clone, Debug)]
@@ -256,18 +257,25 @@ pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::E
     Ok(())
 }
 
+/// Whether `e` names one of the constants `names`.
+fn names_one_of<T: Terms>(st: &T, e: ExprId, names: &[NameId]) -> bool {
+    let one = |x| matches!(st.expr(x).shape(), Shape::Const(c, _) if names.contains(&c));
+    walk::find(st, e, |_, _| true, one)
+}
+
 fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
     tc: &mut BlockTc<'_, '_, FLAT, L>,
     n: NameId,
     e: ExprId,
 ) -> R<()> {
     let nested = tc.names().nested;
-    let st = tc.st();
-    if find(&*st, e, &mut |x, _| match st.expr_view(x) {
-        ExprView::Const(c, _) => is_prefix_of(&*st, nested, c),
-        ExprView::Proj(s, _, _) => is_prefix_of(&*st, nested, s),
+    let st = &*tc.st();
+    let names_nested = |x| match st.expr_view(x) {
+        ExprView::Const(c, _) => is_prefix_of(st, nested, c),
+        ExprView::Proj(s, _, _) => is_prefix_of(st, nested, s),
         _ => false,
-    }) {
+    };
+    if walk::find(st, e, |_, _| true, names_nested) {
         return crate::error::reject_other(format!(
             "invalid declaration '{}', it uses the reserved prefix '_nested'",
             st.name_to_string(n)
@@ -287,18 +295,13 @@ fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
     let ind_names: Vec<NameId> = d.types.iter().map(|t| t.name).collect();
     for t in &d.types {
         for c in &t.ctors {
-            let mut seen: FxHashMap<(u32, u32), ()> = FxHashMap::default();
-            let mut stack = vec![(c.ty, 0u32)];
-            while let Some((e, offset)) = stack.pop() {
-                if seen.insert((e.raw(), offset), ()).is_some() {
-                    continue;
-                }
+            let mut walk: Walk<(ExprId, u32)> = Walk::new(c.ty);
+            while let Some((e, offset)) = walk.next(&*st, |_, _| true) {
                 let (f, args) = {
                     let mut a = Vec::new();
                     let f = st.app_spine(e, &mut a);
                     (f, a)
                 };
-                let mut descend = true;
                 if let ExprView::Const(fc, fl) = st.expr_view(f)
                     && ind_names.contains(&fc)
                     && args.len() <= nparams
@@ -316,26 +319,7 @@ fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
                             st.name_to_string(fc)
                         ));
                     }
-                    descend = false;
-                }
-                if descend {
-                    match st.expr_view(e) {
-                        ExprView::App(f, a) => {
-                            stack.push((a, offset));
-                            stack.push((f, offset));
-                        }
-                        ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
-                            stack.push((b, offset + 1));
-                            stack.push((ty, offset));
-                        }
-                        ExprView::Let(_, ty, v, b, _) => {
-                            stack.push((b, offset + 1));
-                            stack.push((v, offset));
-                            stack.push((ty, offset));
-                        }
-                        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => stack.push((x, offset)),
-                        _ => {}
-                    }
+                    walk.past();
                 }
             }
         }
@@ -749,12 +733,7 @@ impl<'d> AddInductive<'d> {
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         t: ExprId,
     ) -> bool {
-        let names = &self.ind_names;
-        find(
-            tc.st(),
-            t,
-            &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
-        )
+        names_one_of(tc.st(), t, &self.ind_names)
     }
 
     fn is_rec<const FLAT: bool, L: crate::loader::EnvLoader>(
@@ -1732,11 +1711,7 @@ impl ElimState<'_> {
             if tc.st().expr(a).loose_bvar_range() > 0 {
                 loose = true;
             }
-            if find(
-                tc.st(),
-                a,
-                &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
-            ) {
+            if names_one_of(tc.st(), a, &names) {
                 is_nested = true;
             }
         }

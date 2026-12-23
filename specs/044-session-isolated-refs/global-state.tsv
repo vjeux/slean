@@ -328,7 +328,7 @@ slean-ir-capi	pack_codes	P	lock	immutable	the code decoded from packs, by the pa
 slean-ir-capi	seen_versions	IMPORTS	lock	immutable	spec 015 FR73: what a module's data lists as its imports, by the data's address, dropped with its region: the same whatever ran before
 slean-kernel	alloc::trim_system_heap	NEXT_MS	atomic	process	when the kernel next gives the C library's free memory back: the process's memory, which no session observes
 slean-kernel	alloc::trim_system_heap	START	once	immutable	the process's start instant, set once
-slean-kernel	expr	MEMO_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (memo tables of the kernel's traversals)
+slean-kernel	walk::*::with_pool	POOL	thread-local	thread	emptied tables this thread's walks over terms reuse, holding nothing between uses
 slean-kernel	kcheck::main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
 slean-kernel	limits::nat_max_size	N	once	immutable	a limit read once from the process environment or configuration, before any session
 slean-kernel	nbe	REVERSED	atomic	process	a count of the declarations whose two checks disagree, for the run's report
@@ -2763,9 +2763,6 @@ slean-lean	parser::safe::extension	PARSER_ENV_CACHE	thread-local	thread	a stack 
 slean-leanobj	abstract_	ABSTRACT_TABLES	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (abstract's tables)
 slean-leanobj	form::known_name	KNOWN	lock	immutable	names written in the code, each made once
 slean-leanobj	port	CURRENT_INIT_MODULE	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the builtin module whose initializer runs, with_init_module, spec 011 FR32)
-slean-meta-arena	crate	MEMO_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the arena's expression memo maps)
-slean-meta-arena	crate	SEEN_PAIR_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the arena's seen pair sets)
-slean-meta-arena	crate	SEEN_POOL	thread-local	thread	emptied tables this thread's calls reuse, holding nothing between uses (the arena's seen sets)
 slean-meta-arena	crate	TRACE	thread-local	thread	this thread's debug trace lines, while a trace is asked for
 slean-rt-core	init_watch	WATCH	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the thread's watch while watching_writes runs)
 slean-rt-core	refs	ON	thread-local	thread	a flag of this thread, set and cleared around its own work: some journal of reference writes is open

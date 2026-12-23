@@ -16,6 +16,7 @@ use crate::offset::is_def_eq_offset;
 use crate::terms::head_const;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
 use slean_kernel::R;
+use slean_kernel::walk::Seen;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::{
     BinderInfo, ExprId, ExprView, LevelId, NameId, NatValue, Shape, Terms as _, TermsMut as _,
@@ -417,7 +418,7 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
         chk: &Checker<'_, C>,
         a: ExprId,
         b: ExprId,
-        seen: &mut crate::LazySeen<(ExprId, ExprId)>,
+        seen: &mut Seen<(ExprId, ExprId)>,
     ) -> bool {
         if a == b {
             return true;
@@ -478,7 +479,7 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
     if t == s {
         return true;
     }
-    go(chk, t, s, &mut crate::LazySeen::new())
+    go(chk, t, s, &mut Seen::default())
 }
 
 /// `isDefEqQuick t s`

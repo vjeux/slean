@@ -15,6 +15,7 @@ use crate::synth::{open_binders, scoped};
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
+use slean_kernel::walk::Walk;
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
 
 /// The code of the free variable `e` in a local context ([`crate::MVarDecl::lctx`]): a foreign
@@ -80,85 +81,44 @@ fn charge_visited<C: ArenaCtx>(chk: &Checker<'_, C>, n: usize) {
 /// delayed-assigned metavariables of `e` stand for. The term is walked as it is: `?α` occurs in
 /// `(fun _ : ?α => s) a`, though not in the `s` it instantiates to.
 pub(crate) fn occurs_check<C: ArenaCtx>(chk: &mut Checker<'_, C>, mvar: ExprId, e: ExprId) -> bool {
-    let mut stack = vec![e];
-    let mut seen = crate::LazySeen::new();
-    let mut visited = 0;
-    let r = 'walk: loop {
-        let Some(y) = stack.pop() else {
-            break true;
-        };
-        if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
+    let mut walk: Walk = Walk::new(e);
+    let (mut visited, mut occurs) = (0, false);
+    while !occurs && let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar()) {
+        visited += 1;
+        if !matches!(chk.st.expr_view(y), ExprView::MVar(_)) {
             continue;
         }
-        visited += 1;
-        match chk.st.expr_view(y) {
-            ExprView::MVar(_) => {
-                let mut m = y;
-                loop {
-                    if m == mvar {
-                        break 'walk false;
-                    }
-                    crate::ensure_mvar(chk, m);
-                    let mctx = chk.ctx.mctx();
-                    if let Some(v) = mctx.value(m) {
-                        stack.push(v);
-                        break;
-                    }
-                    match mctx.delayed(m) {
-                        Some(d) => m = d.pending,
-                        None => break,
-                    }
-                }
+        let mut m = y;
+        loop {
+            occurs = m == mvar;
+            if occurs {
+                break;
             }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
+            crate::ensure_mvar(chk, m);
+            let mctx = chk.ctx.mctx();
+            if let Some(v) = mctx.value(m) {
+                walk.also(v);
+                break;
             }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
+            match mctx.delayed(m) {
+                Some(d) => m = d.pending,
+                None => break,
             }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
-            _ => {}
         }
-    };
+    }
     charge_visited(chk, visited);
-    r
+    !occurs
 }
 
 /// The unassigned metavariables of `e` (instantiated).
 fn mvars_of<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
     let mut out = Vec::new();
-    let mut stack = vec![e];
-    let mut seen = crate::LazySeen::new();
+    let mut walk: Walk = Walk::new(e);
     let mut visited = 0;
-    while let Some(y) = stack.pop() {
-        if !chk.st.expr(y).has_expr_mvar() || !seen.first(y) {
-            continue;
-        }
+    while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar()) {
         visited += 1;
-        match chk.st.expr_view(y) {
-            ExprView::MVar(_) => out.push(y),
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
-            _ => {}
+        if matches!(chk.st.expr_view(y), ExprView::MVar(_)) {
+            out.push(y);
         }
     }
     // `typeOccursCheck`'s walk over the assigned value.
@@ -265,28 +225,10 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
     except: &[u32],
     visited: &mut usize,
 ) -> bool {
-    let mut stack = vec![v];
-    let mut seen = crate::LazySeen::new();
-    while let Some(y) = stack.pop() {
-        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(v);
+    while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar() || n.has_fvar()) {
         *visited += 1;
         match chk.st.expr_view(y) {
-            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
-            ExprView::App(f, a) => {
-                stack.push(a);
-                stack.push(f);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(b);
-                stack.push(t);
-            }
-            ExprView::Let(_, t, x, b, _) => {
-                stack.push(b);
-                stack.push(x);
-                stack.push(t);
-            }
             ExprView::FVar(_) => {
                 if in_mvar_lctx(chk, idx, y) {
                     continue;
@@ -445,12 +387,11 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
     // and `MkBinding.collectForwardDeps`): a nondependent `let`'s value, which its declaration here
     // doesn't have, is ignored, as the binder it becomes is a `fun`/`∀`. A `do` block's join point
     // `__do_jp` is one, whose value (the continuation) mentions the block's earlier variables.
-    let mut stack: Vec<ExprId> = std::iter::once(d.ty).chain(d.value).collect();
-    let mut seen = crate::LazySeen::new();
-    while let Some(y) = stack.pop() {
-        if (!chk.st.expr(y).has_expr_mvar() && !chk.st.expr(y).has_fvar()) || !seen.first(y) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(d.ty);
+    if let Some(v) = d.value {
+        walk.also(v);
+    }
+    while let Some(y) = walk.next(&chk.st, |_, n| n.has_expr_mvar() || n.has_fvar()) {
         match chk.st.expr_view(y) {
             ExprView::FVar(_) => {
                 if lctx_code(chk, y).is_some_and(|k| erased.contains(&k)) {
@@ -459,43 +400,27 @@ pub(crate) fn local_decl_depends_on<C: ArenaCtx>(
             }
             ExprView::MVar(_) => {
                 crate::ensure_mvar(chk, y);
-                match chk.ctx.mctx().value(y) {
-                    Some(v) => stack.push(v),
-                    None => {
-                        if chk
-                            .ctx
-                            .mctx()
-                            .decl(y)
-                            .is_some_and(|d| d.lctx.iter().any(|k| erased.contains(k)))
-                        {
-                            return true;
-                        }
-                    }
+                let mctx = chk.ctx.mctx();
+                match (mctx.value(y), mctx.decl(y)) {
+                    (Some(v), _) => walk.also(v),
+                    (None, Some(d)) if d.lctx.iter().any(|k| erased.contains(k)) => return true,
+                    _ => {}
                 }
             }
-            ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
             ExprView::App(..) => {
                 // `DependsOn.visitMain`: at a metavariable applied, what it is instantiated to.
+                walk.past();
                 let mut args = Vec::new();
                 let f = chk.st.app_spine(y, &mut args);
                 if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
                     let y2 = inst(chk, y);
                     if chk.st.app_head(y2) != f {
-                        stack.push(y2);
+                        walk.also(y2);
                         continue;
                     }
                 }
-                stack.push(f);
-                stack.append(&mut args);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
+                args.iter().rev().for_each(|&a| walk.also(a));
+                walk.also(f);
             }
             _ => {}
         }

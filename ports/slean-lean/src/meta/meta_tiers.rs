@@ -216,27 +216,9 @@ fn lean_term(
 
 /// Whether `e` has one of the checker's own variables.
 fn has_own_fvar(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, e: ExprId) -> bool {
-    let mut seen = FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            TExprView::FVar(FVarId(i)) => {
-                if i & FOREIGN_FVAR == 0 {
-                    return true;
-                }
-            }
-            TExprView::App(a, b) | TExprView::Lam(_, a, b, _) | TExprView::Pi(_, a, b, _) => {
-                todo.extend([a, b]);
-            }
-            TExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            TExprView::MData(_, b) | TExprView::Proj(_, _, b) => todo.push(b),
-            _ => {}
-        }
-    }
-    false
+    let own =
+        |x| matches!(chk.st.expr_view(x), TExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0);
+    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
 }
 
 /// The entry for `e` in the current configuration of one of Meta's caches of terms, or the

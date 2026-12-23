@@ -23,6 +23,7 @@ use crate::{ArenaCtx, Lctx, MCtx, MVarKind, Snap, Transparency, eqv_key_of, inst
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::R;
 use slean_kernel::level::LevelOps as _;
+use slean_kernel::walk;
 use slean_term::TermsMut as _;
 use slean_term::{
     BinderInfo, ExprId, ExprNode, ExprView, FVarId, LevelId, LevelView, NameId, NatValue,
@@ -1482,7 +1483,7 @@ fn has_unused_arguments<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 
 /// The free variables of `e` (`collectFVars`), added to `used`.
 fn collect_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, used: &mut FxHashSet<ExprId>) {
-    used.extend(crate::terms::fvars_in_order(chk, e));
+    used.extend(walk::fvars(&chk.st, e));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2377,7 +2378,7 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
     if chk.st.expr(r).has_mvar() {
         return Ok(true);
     }
-    let mut fvars = crate::terms::fvars_in_order(chk, r);
+    let mut fvars = walk::fvars(&chk.st, r);
     let mut i = 0;
     while let Some(&x) = fvars.get(i) {
         i += 1;
@@ -2387,7 +2388,7 @@ fn check_may_have_side_effects<C: SynthHost>(chk: &mut Checker<'_, C>, r: ExprId
             if chk.st.expr(e).has_mvar() {
                 return Ok(true);
             }
-            for y in crate::terms::fvars_in_order(chk, e) {
+            for y in walk::fvars(&chk.st, e) {
                 if !fvars.contains(&y) {
                     fvars.push(y);
                 }
@@ -2803,22 +2804,8 @@ pub(crate) fn mentions_checker_fvar<C: ArenaCtx>(
     {
         return true;
     }
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(FVarId(i)) if checker(i) => return true,
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => stack.push(b),
-            _ => {}
-        }
-    }
-    false
+    let own = |x| matches!(chk.st.expr_view(x), ExprView::FVar(FVarId(i)) if checker(i));
+    walk::find(&chk.st, e, |_, n| n.has_fvar(), own)
 }
 
 /// `SynthNorm.normalizeContext?` on the arena: the free-variable-normalized cache context of a
@@ -2879,7 +2866,7 @@ fn norm_add_fvars<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut NormSt, e: Exp
     if !chk.st.expr(e).has_fvar() {
         return Ok(true);
     }
-    for x in crate::terms::fvars_in_order(chk, e) {
+    for x in walk::fvars(&chk.st, e) {
         if st.set.contains(&x) {
             continue;
         }

@@ -1688,27 +1688,14 @@ fn mvars_all(
     mut ok: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, ExprId) -> bool,
     mut ok_level: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, NameId) -> bool,
 ) -> bool {
-    if !chk.st.expr(e).has_mvar() {
-        return true;
-    }
-    let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_mvar() || !seen.insert(x) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
             slean_term::ExprView::MVar(_) => {
                 if !ok(chk, x) {
                     return false;
                 }
             }
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
-                todo.extend([t, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
             slean_term::ExprView::Sort(l) => {
                 if !levels_all(chk, l, &mut ok_level) {
                     return false;
@@ -1720,7 +1707,7 @@ fn mvars_all(
                     return false;
                 }
             }
-            _ => return false,
+            _ => {}
         }
     }
     true
