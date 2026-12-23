@@ -224,6 +224,12 @@ pub fn heartbeats() -> u64 {
     unsafe { heartbeat_fns().0() }
 }
 
+/// Sets this thread's heartbeats.
+pub fn set_heartbeats(n: u64) {
+    // SAFETY: setting this thread's count.
+    unsafe { heartbeat_fns().1(n) }
+}
+
 /// Runs `f` without counting its allocations in this thread's heartbeats. For Lean objects
 /// slean-ir allocates where Lean's C++ interpreter allocates none (names for lookups, literal
 /// values), so that heartbeat limits behave exactly as with Lean.

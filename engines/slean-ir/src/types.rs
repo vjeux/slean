@@ -455,6 +455,25 @@ pub fn is_opaque(ext: &[ExternEntry]) -> bool {
     ext.iter().all(|e| matches!(e, ExternEntry::Opaque))
 }
 
+/// The boxes that a call of a function's boxed version makes for its scalars, each a small object: of 64 bits and
+/// `Float32`s. (A smaller one is its box.)
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Boxes {
+    pub args: u32,
+    pub result: u32,
+}
+
+impl Boxes {
+    pub fn of(params: &[Param], result: &IrType) -> Boxes {
+        use IrType::{Float, Float32, UInt64, USize};
+        let of = |t: &IrType| u32::from(matches!(t, UInt64 | USize | Float | Float32));
+        Boxes {
+            args: params.iter().map(|p| of(&p.ty)).sum(),
+            result: of(result),
+        }
+    }
+}
+
 /// `ExplicitBoxing.requiresBoxedVersion`: whether Lean's compiler makes a boxed version, `f._boxed`, of a function `f` of
 /// these parameters, this result type and these entries, if it is an extern. It takes and returns objects that it owns.
 /// An extern of C code has one, and a function that takes or returns something else, or more than 16 arguments, which a

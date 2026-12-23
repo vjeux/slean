@@ -1035,7 +1035,8 @@ pub enum Ex {
     UProj(u32, u32),
     /// Byte offset from the start of the object fields.
     SProj(u32, u32),
-    Fap(FnId, Box<[A]>),
+    /// A call, and whether Lean's interpreter makes it (spec 015 FR2): in a function of its own library, its C does.
+    Fap(FnId, Box<[A]>, bool),
     /// A nullary function ("constant").
     Const(FnId),
     Pap(FnId, Box<[A]>),
@@ -1120,7 +1121,7 @@ impl Body {
         todo.extend(self.jps.iter().map(|j| &j.body));
         while let Some(b) = todo.pop() {
             for op in &b.ops {
-                if let Op::Let(_, _, Ex::Fap(f, _) | Ex::Const(f) | Ex::Pap(f, _)) = op {
+                if let Op::Let(_, _, Ex::Fap(f, ..) | Ex::Const(f) | Ex::Pap(f, _)) = op {
                     found.push(*f);
                 }
             }
@@ -1155,6 +1156,8 @@ pub struct Code {
     pub is_extern: bool,
     /// Lean's compiler makes a boxed version of it ([`crate::types::has_boxed_version`]).
     pub has_boxed: bool,
+    /// The boxes that the interpreter makes to call its native code.
+    pub boxes: crate::types::Boxes,
     /// The body is `⊥` (`mkDummyExternDecl`).
     pub body_is_unreachable: bool,
     /// The address of the Lean `Decl` object this code was compiled from (kept alive by the code),
@@ -1350,6 +1353,7 @@ impl Code {
             sorry_dep: d.sorry_dep,
             is_extern: d.is_extern,
             has_boxed: d.has_boxed,
+            boxes: crate::types::Boxes::of(&d.params, &d.ty),
             body_is_unreachable: d.body_is_unreachable,
             origin,
             number: new_number(),
@@ -1514,7 +1518,8 @@ impl Compiler<'_> {
                 if ys.is_empty() {
                     Ex::Const(self.meant(c))
                 } else {
-                    Ex::Fap(self.meant(c), self.args(ys)?)
+                    let by_lean = self.names != Some(Owner::Library);
+                    Ex::Fap(self.meant(c), self.args(ys)?, by_lean)
                 }
             }
             Expr::Pap(c, ys) => Ex::Pap(self.meant(c), self.args(ys)?),
@@ -1675,6 +1680,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
     let params = param_infos(d.params())?;
     let ret = ty(d.result_type())?;
     let has_boxed = crate::types::has_boxed_version(d.params(), d.result_type(), d.ext());
+    let boxes = crate::types::Boxes::of(d.params(), d.result_type());
     match d {
         Decl::Extern { .. } => Ok(Code {
             name,
@@ -1684,6 +1690,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
             sorry_dep: None,
             is_extern: true,
             has_boxed,
+            boxes,
             body_is_unreachable: false,
             origin: 0,
             number: new_number(),
@@ -1709,6 +1716,7 @@ pub fn compile_in(names: Option<Owner>, d: &Decl) -> Result<Code, String> {
                 sorry_dep: info.sorry_dep.clone(),
                 is_extern: false,
                 has_boxed,
+                boxes,
                 body_is_unreachable: unreachable,
                 origin: 0,
                 number: new_number(),

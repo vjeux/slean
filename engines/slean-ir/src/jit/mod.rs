@@ -894,7 +894,9 @@ mod rt {
     /// Compiles the batch of `f`, which ran often in code compiled quickly, again thoroughly (spec
     /// 015 FR12), once; 1 if `f` has its thorough code now.
     pub extern "C-unwind" fn tier_up(slot: u64, f: u32) -> u32 {
-        u32::from(super::tier_up(slot as usize, f))
+        // (spec 015 FR2: Lean compiles nothing here)
+        let compile = || super::tier_up(slot as usize, f);
+        u32::from(abi::without_heartbeats(compile))
     }
 
     /// Symbol names and addresses of the entry points.
@@ -2676,9 +2678,9 @@ struct Translator<'a, 'b> {
     defs: FxMap<VarId, NatDef>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
-    /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet
+    /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet, or taken back
     /// ([`Translator::flush_heartbeats`]).
-    hb: u64,
+    hb: i64,
     /// The object to be made next is one of [`Jit::cells`].
     in_cell: bool,
     /// The instructions versioning duplicated in the function so far (spec 015 FR46), at most
@@ -2877,7 +2879,7 @@ impl Translator<'_, '_> {
             // An object's (a library's, a shim's): through its helper, which needs no slean-ir
             // entry ([`Jit::heartbeats_helper`]).
             n if self.jit.is_aot() => {
-                let v = self.b.ins().iconst(types::I64, n as i64);
+                let v = self.b.ins().iconst(types::I64, n);
                 match self.jit.heartbeats_helper() {
                     Ok(id) => {
                         let f = self.func_ref(id);
@@ -2887,7 +2889,7 @@ impl Translator<'_, '_> {
                 }
             }
             n => {
-                let v = self.b.ins().iconst(types::I64, n as i64);
+                let v = self.b.ins().iconst(types::I64, n);
                 self.c_call(
                     "slean_ir_add_heartbeats",
                     &[types::I64],
@@ -2934,7 +2936,8 @@ impl Translator<'_, '_> {
         let zero = self.b.ins().iconst(types::I64, 0);
         self.b.ins().jump(step, &[zero.into()]);
         self.b.switch_to_block(step);
-        let more = self.b.ins().icmp(IntCC::UnsignedLessThan, i, n);
+        // (fewer than none, a box taken back: Lean's runtime can't)
+        let more = self.b.ins().icmp(IntCC::SignedLessThan, i, n);
         let body = self.b.create_block();
         self.b.ins().brif(more, body, &[], done, &[]);
         self.b.switch_to_block(body);
@@ -3895,8 +3898,7 @@ impl Translator<'_, '_> {
     }
 
     /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
-    /// bound (`k` a literal), the sum, `a` and `k`. None where compiled code charges the
-    /// interpreter's boxing (a library's object), whose calls of the operations count.
+    /// bound (`k` a literal), the sum, `a` and `k`.
     fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
         if *ty != IrType::UInt8 {
             return None;
@@ -4435,6 +4437,9 @@ impl Translator<'_, '_> {
                 let args = self.pass(&how, args);
                 let c = self.call_as(&how, Target::Function(fr), &args);
                 let r = self.b.inst_results(c)[0];
+                // spec 015 FR2: the boxes made here are no heartbeats
+                let made = Boxes::of(decl.params(), decl.result_type());
+                self.hb -= i64::from(made.args + made.result);
                 let ret = decl.result_type().clone();
                 if ret.is_scalar() {
                     // This unboxing is not in the IR: consume the box.
@@ -4721,11 +4726,8 @@ impl Translator<'_, '_> {
                         &callee
                 {
                     let (func, arity) = (*func, decl.params().len());
+                    // (no heartbeat: Lean's `lean_alloc_closure` counts none)
                     let id = self.jit.static_closure(func, arity)?;
-                    if !self.jit.executable() {
-                        // The heartbeat the interpreter's allocation counts (`lean_alloc_small`).
-                        self.hb += 1;
-                    }
                     return Ok(self.data_addr(id));
                 }
                 let (fptr, arity) = match &callee {

@@ -139,23 +139,20 @@ fn raise(msg: String, kind: ErrorKind) -> ! {
 }
 
 /// spec 015 FR2: `n` heartbeats at once, for just-in-time code charging a straight-line run's
-/// heartbeats together (`slean_ir_add_heartbeats(n)`, n ≥ 2): the runtime's
-/// `lean_add_heartbeats` when it has one (slean's), else `lean_inc_heartbeat` `n` times (Lean's
+/// heartbeats together, or taken back, below 0 (`slean_ir_add_heartbeats(n)`): the runtime's
+/// `lean_add_heartbeats` when it has one (slean's), else Lean's count set (Lean's
 /// runtime, which tests load, has no such entry). Defined whatever slean-ir's features (the code
 /// finds it by name in the process: spec 015 FR15); object code charges through a helper of its
 /// own, which needs no slean-ir entry (`Jit::heartbeats_helper`).
 #[unsafe(no_mangle)]
-pub extern "C-unwind" fn slean_ir_add_heartbeats(n: u64) {
+pub extern "C-unwind" fn slean_ir_add_heartbeats(n: i64) {
     static ADD: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
     let add = *ADD.get_or_init(|| abi::lookup_symbol("lean_add_heartbeats") as usize);
     if add != 0 {
-        // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`.
-        unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(u64)>(add)(n) }
+        // SAFETY: slean's runtime entry `void lean_add_heartbeats(uint64_t)`, which adds modulo 2^64.
+        unsafe { std::mem::transmute::<usize, unsafe extern "C-unwind" fn(i64)>(add)(n) }
     } else {
-        for _ in 0..n {
-            // SAFETY: the runtime's `lean_inc_heartbeat`, which takes nothing.
-            unsafe { abi::lean_inc_heartbeat() }
-        }
+        abi::set_heartbeats(abi::heartbeats().wrapping_add_signed(n));
     }
 }
 
@@ -2600,8 +2597,8 @@ impl Interp {
                         self.note_run(code);
                         if let Some(nat) = self.jit_native(code) {
                             let n = code.params.len();
-                            return self
-                                .call_native(code.id, code, nat, n, |i| self.get(bp, i as u32));
+                            let arg = |i| self.get(bp, i as u32);
+                            return self.call_native(code.id, code, nat, n, false, arg);
                         }
                     }
                     b = &body.entry;
@@ -2731,7 +2728,7 @@ impl Interp {
                         Ty::USize | Ty::Obj => return Err(fail("invalid instruction")),
                     }
                 }
-                Ex::Fap(f, ys) => self.call(*f, ys, bp)?,
+                Ex::Fap(f, ys, by_lean) => self.call(*f, ys, bp, *by_lean)?,
                 Ex::Const(f) => self.load(*f, t)?,
                 Ex::Pap(f, ys) => {
                     let mut buf = ArgBuf::new(ys.len());
@@ -2824,9 +2821,11 @@ impl Interp {
         self.st().frames.pop();
     }
 
-    /// A saturated call of `f` with arguments from the frame at `bp` (`call`).
-    fn call(&self, f: FnId, ys: &[A], bp: usize) -> IResult<u64> {
-        self.call_with(f, ys.len(), |i| self.arg(bp, ys[i]))
+    /// A saturated call of `f` with arguments from the frame at `bp` (`call`); `by_lean`: [`Interp::call_with`]'s.
+    fn call(&self, f: FnId, ys: &[A], bp: usize, by_lean: bool) -> IResult<u64> {
+        // (a loaded library's functions are C in Lean)
+        let by_lean = by_lean && self.library == 0;
+        self.call_with(f, ys.len(), by_lean, |i| self.arg(bp, ys[i]))
     }
 
     /// The number of parameters of `f`. For compiled code, which raises the interpreter's errors
@@ -2919,15 +2918,22 @@ impl Interp {
 
     /// [`Interp::call_values`], its error returned.
     fn call_slots(&self, f: FnId, vals: &[u64]) -> IResult<u64> {
-        self.call_with(f, vals.len(), |i| vals[i])
+        self.call_with(f, vals.len(), false, |i| vals[i])
     }
 
-    /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`.
+    /// A saturated call of `f` with `n` arguments, the `i`-th being `arg(i)`. `by_lean`: Lean's interpreter makes it
+    /// too, and so the boxes where `f` is native code there (spec 015 FR2).
     #[inline]
-    fn call_with(&self, f: FnId, n: usize, arg: impl Fn(usize) -> u64) -> IResult<u64> {
+    fn call_with(
+        &self,
+        f: FnId,
+        n: usize,
+        by_lean: bool,
+        arg: impl Fn(usize) -> u64,
+    ) -> IResult<u64> {
         let (code, native) = self.slot(f)?;
         if let Some(nat) = native {
-            self.call_native(f, code, nat, n, arg)
+            self.call_native(f, code, nat, n, by_lean && !nat.just_in_time, arg)
         } else if self.is_away(code) {
             let vals: Vec<u64> = (0..n).map(arg).collect();
             with_library(code.library, |i| i.call_slots(code.id, &vals))
@@ -2955,7 +2961,7 @@ impl Interp {
 
     /// A saturated call of `f`, whose code is `code`, through its native code `nat` (the boxed
     /// ABI), with `n` arguments, the `i`-th being the slot value `arg(i)` (borrowed parameters
-    /// borrowed, owned ones consumed).
+    /// borrowed, owned ones consumed). The boxes it makes are heartbeats if `charged`.
     #[inline]
     fn call_native(
         &self,
@@ -2963,8 +2969,14 @@ impl Interp {
         code: &Code,
         nat: Entry,
         n: usize,
+        charged: bool,
         arg: impl Fn(usize) -> u64,
     ) -> IResult<u64> {
+        let uncount = |boxes: u32| {
+            if !charged && boxes > 0 {
+                slean_ir_add_heartbeats(-i64::from(boxes));
+            }
+        };
         // SAFETY: boxed-ABI call with arguments of the declared types.
         unsafe {
             let mut buf = ArgBuf::new(n);
@@ -2981,9 +2993,11 @@ impl Interp {
                 }
                 args[i] = o;
             }
+            uncount(code.boxes.args);
             self.push_frame(f);
             let o = curry(nat.addr, args);
             self.pop_frame();
+            uncount(code.boxes.result);
             Ok(if code.ret.is_scalar() {
                 // This unboxing is not in the IR: consume the box.
                 let r = unbox_t(o, code.ret);
@@ -3019,7 +3033,8 @@ impl Interp {
                 .iter()
                 .map(|s| (s.code.id, (s.code.clone(), s.native.is_some())))
                 .collect();
-            self.env.jit_compile(code, &known);
+            // spec 015 FR2: Lean compiles nothing here
+            abi::without_heartbeats(|| self.env.jit_compile(code, &known));
             // Calls from now on, in this interpreter, go to the native code compiled.
             for s in self.st().slots.iter_mut() {
                 if s.native.is_none()
@@ -3054,7 +3069,7 @@ impl Interp {
                     &heap
                 };
                 st.stack.truncate(new_bp);
-                return self.call_native(code.id, code, nat, n, |i| args[i]);
+                return self.call_native(code.id, code, nat, n, false, |i| args[i]);
             }
         }
         let frame = code.body().map_or(0, |b| b.frame as usize);
@@ -3158,7 +3173,12 @@ impl Interp {
             )));
         }
         let bp = self.st().stack.len();
-        let r = self.invoke(code, bp)?;
+        let value = || self.invoke(code, bp);
+        // spec 015 FR2: what Lean runs as C has its constants before anything counts
+        let r = match self.values.is_some() || code.is_leans() {
+            true => abi::without_heartbeats(value),
+            false => value(),
+        }?;
         if let Some(values) = &self.values {
             return Ok(self.keep(values, f, r, t));
         }
@@ -4705,9 +4725,16 @@ mod scoped_names_tests {
     /// own calls of the name are the user's.
     #[test]
     fn a_library_body_calls_the_librarys_functions() {
+        // (the count of heartbeats, which a library's constant leaves as it was, is the runtime's)
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         let x = abi::lean_box(41) as u64;
-        let answer =
-            |i: &Interp, f: &str| i.call_with(intern(&name(f)), 1, |_| x).map(|v| v as Obj);
+        let answer = |i: &Interp, f: &str| {
+            i.call_with(intern(&name(f)), 1, true, |_| x)
+                .map(|v| v as Obj)
+        };
         for owner in [Owner::Library, Owner::Module(intern(&name("L")))] {
             let i = Interp::new(Arc::new(Taken { owner, both: true }));
             assert_eq!(answer(&i, "L.f").unwrap(), abi::lean_box(8));
