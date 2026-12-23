@@ -8552,7 +8552,8 @@ fn a_dot_in_a_module_name(
 /// Step 114 (spec 015 FR81): programs with a module that declares a name another of their modules has
 /// too, a helper the compiler made for a function: beside it or importing it, in one package or two, one
 /// of Lean's own library, a boxed version, a specialization, a closed term (which each object keeps to
-/// itself). `lake build` exits as stock Lake's, and a program it builds prints the same. What differs.
+/// itself); or that the module has too itself. `lake build` exits as stock Lake's, and a program it builds prints the
+/// same. What differs.
 /// Red first: slean built the programs with a name of `Init`, `Std` or `Lean` or of another package, and
 /// one of them, which stock Lake builds too, called the other package's function.
 fn one_name_in_a_program(
@@ -8614,6 +8615,16 @@ def main : IO Unit :=
         (
             "a closed term of Lean",
             "import Lean\ndef Lean.Json.compress._closed_0 : Nat := 5\n",
+            "",
+        ),
+        (
+            "a boxed version of a function beside it in its module",
+            "@[noinline] def B.f (n : UInt8) : UInt8 := n + 1\ndef B.f._boxed (n : UInt8) : UInt8 := n + 9\n",
+            "",
+        ),
+        (
+            "a closed term of a function beside it in its module",
+            "@[noinline] def B.f : List Nat := [1]\n@[noinline] def B.f._closed_0 : List Nat := [9]\n",
             "",
         ),
         (
