@@ -102,6 +102,7 @@ fn a_write_that_fails_leaves_nothing() {
 
 /// spec 017 FR77: a file whose last bytes find no room is no file of the cache, however few they are: the C library holds up to
 /// 4 KiB of them back until the file is closed. Red first: each of these was there, up to 4,095 bytes short, and no error.
+#[cfg(unix)]
 #[test]
 fn a_file_whose_last_bytes_find_no_room_is_not_there() {
     use nix::sys::resource::{RLIM_INFINITY, Resource, setrlimit};
