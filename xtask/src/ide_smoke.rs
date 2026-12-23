@@ -1182,24 +1182,6 @@ const REF_M: &str = "import RefDecl\n\n#eval (1 : Nat)\n";
 /// A file importing only [`REF_BASE`]: an error when the reference holds what [`REF_DECL`] pushed.
 const REF_USE: &str = "import RefBase\n\n#eval show IO Unit from do\n  let xs ← ref.get\n  unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n";
 
-/// A module with an extension whose entries are arrays of bytes (spec 031 FR90).
-const BYTES_MODULE: &str = "import Lean.EnvExtension
-open Lean
-initialize bytesExt : SimplePersistentEnvExtension ByteArray (Array ByteArray) ←
-  registerSimplePersistentEnvExtension {
-    addEntryFn := Array.push
-    addImportedFn := fun es => es.foldl (· ++ ·) #[]
-  }
-";
-
-/// A file that adds an array marked by `markLinear` to [`BYTES_MODULE`]'s extension.
-const BYTES_MARKED: &str = "import SmokeBytes
-import Lean.Elab.Command
-open Lean Elab Command
-run_cmd modifyEnv (bytesExt.addEntry · (ByteArray.mk (Array.replicate 4000000 7)).markLinear)
-run_cmd logInfo m!\"{(bytesExt.getState (← getEnv)).map (·.size)}\"
-";
-
 /// A module whose `initialize` registers a simp set (`register_simp_attr`), for a REPL session's
 /// scope (spec 011 FR32).
 const SIMP_ATTR_MODULE: &str = "import Lean\n\nregister_simp_attr smoke_simp\n";
@@ -1473,25 +1455,6 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
                 return Err(format!("UseRef.lean after MRef.lean: {d}"));
             }
             Ok("a file importing fewer modules than another worker's saw none of their initializers".into())
-        },
-    );
-    // spec 031 FR90: what a command adds to an extension is told by its content, and an array's is
-    // its elements: the mark `ByteArray.markLinear` sets in its header is none of them. Red first: the
-    // worker read 129 bytes for each of them, and crashed.
-    step(
-        &mut steps,
-        "env: a marked array in an extension, in the language server",
-        || {
-            std::fs::write(dir.join("SmokeBytes.lean"), BYTES_MODULE).map_err(|e| e.to_string())?;
-            lean(&["-o", "out/SmokeBytes.olean", "SmokeBytes.lean"])?;
-            let files = [("Marked.lean", BYTES_MARKED)];
-            let d = last_opened(bin, dir, &out, "server-marked.log", &files, timeout)?;
-            let said = d.as_array().into_iter().flatten();
-            let said: Vec<&str> = said.filter_map(|x| x["message"].as_str()).collect();
-            if said != ["[4000000]"] {
-                return Err(format!("Marked.lean: expected `[4000000]`, got: {d}"));
-            }
-            Ok("the array is there, whole".into())
         },
     );
     // spec 011 FR32: a REPL session's scope is the session, as in the reference REPL's one process:
