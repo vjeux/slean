@@ -468,13 +468,6 @@ pub mod mutual {
         }
     }
 
-    /// `numLeft n` (private, v4.37): the number of functions in the left subtree of a tree of
-    /// `n ≥ 2` functions.
-    #[allow(dead_code)] // v4.37's balanced tree only
-    fn num_left(n: usize) -> usize {
-        n / 2
-    }
-
     /// `Mutual.unpackType n type`.
     pub(super) fn unpack_type(m: &mut MetaM<'_>, n: usize, ty: &Expr) -> R<Vec<Expr>> {
         match n {
@@ -608,59 +601,6 @@ pub mod mutual {
         go(m, types, &u, x, 0)
     }
 
-    /// v4.37's `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
-    #[allow(dead_code)] // v4.37 only
-    fn go_balanced(m: &mut MetaM<'_>, u: &Level, types: &[Expr], x: &Expr) -> R<Expr> {
-        if types.len() <= 1 {
-            return Ok(instantiate1(&binding_body(&types[0]), x));
-        }
-        let k = num_left(types.len());
-        let xt = m.infer_type(x.clone())?;
-        let x_type = whnf_d(m, xt)?;
-        if !crate::data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2)) {
-            return Ok(panic_expr(
-                "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
-                330,
-                4,
-                "assertion violation: xType.isAppOfArity ``PSum 2\n    ",
-            ));
-        }
-        let x_args = x_type.get_app_args();
-        let n1 = mk_fresh_user_name(m, N__X.get())?;
-        let minor1 = with_local_decl_d(m, n1, x_args[0].clone(), |m, y| {
-            let r = go_balanced(m, u, &types[..k], &y)?;
-            lambda_fvars(m, &[y], r)
-        })?;
-        let n2 = mk_fresh_user_name(m, N__X.get())?;
-        let minor2 = with_local_decl_d(m, n2, x_args[1].clone(), |m, y| {
-            let r = go_balanced(m, u, &types[k..], &y)?;
-            lambda_fvars(m, &[y], r)
-        })?;
-        Ok(mk_cases_on(u, &x_type, x, minor1, minor2))
-    }
-
-    /// v4.37's `mkCodomain.mkCasesOn u xType x minor1 minor2`: the case split on `x : A ⊕' B`
-    /// into `minor1 : A → Sort u` and `minor2 : B → Sort u`, omitted when both branches have the
-    /// same type, which does not depend on the branch's argument.
-    #[allow(dead_code)] // v4.37 only
-    fn mk_cases_on(u: &Level, x_type: &Expr, x: &Expr, minor1: Expr, minor2: Expr) -> Expr {
-        let r1 = binding_body(&minor1);
-        if r1.loose_bvar_range() == 0
-            && slean_leanobj::expr_eq::expr_eqv(&r1, &binding_body(&minor2))
-        {
-            return r1;
-        }
-        let motive = Expr::lam(
-            N__X.get().clone(),
-            x_type.clone(),
-            Expr::sort(u.clone()),
-            BinderInfo::Default,
-        );
-        let us = List::cons(Level::succ(u.clone()), const_levels(x_type.get_app_fn()));
-        let cases_on = app_n(konst(N_PSUM_CASES_ON.get(), us), &x_type.get_app_args());
-        app_n(cases_on, &[motive, x.clone(), minor1, minor2])
-    }
-
     /// `Mutual.uncurryType types`.
     pub fn uncurry_type(m: &mut MetaM<'_>, types: &[Expr]) -> R<Expr> {
         if types.len() == 1 {
@@ -725,53 +665,8 @@ pub mod mutual {
         mk_arrow(m, domain, codomain)
     }
 
-    /// `casesOn x codomain alts` (private). From v4.37 on, the case splits follow the balanced `PSum`
-    /// tree.
+    /// `casesOn x codomain alts` (private): a chain of `PSum.casesOn`, nested to the right.
     fn cases_on(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
-        cases_on_chain(m, x, codomain, alts)
-    }
-
-    /// v4.37's `casesOn x codomain alts`: `PSum.casesOn` on `x`, each half of `alts` in a branch.
-    #[allow(dead_code)] // v4.37 only
-    fn cases_on_balanced(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
-        if alts.is_empty() {
-            return throw(m, m!("Mutual.casesOn: no alternatives"));
-        }
-        if alts.len() == 1 {
-            return Ok(beta(&alts[0], &[x.clone()]));
-        }
-        let t = m.infer_type(x.clone())?;
-        let Some(ab) = crate::meta::expr_match::safe::app_args_m(m, &t, N_PSUM.get(), 2) else {
-            return throw(m, m!("Mutual.casesOn: Expected PSum type, got ", t));
-        };
-        let (a, b) = (ab[0].clone(), ab[1].clone());
-        let u = crate::meta::infer_type::get_level(m, codomain)?;
-        let us = const_levels(t.get_app_fn());
-        let motive = lambda_fvars(m, &[x.clone()], codomain.clone())?;
-        let mk_alt = |m: &mut MetaM<'_>, ctor: &Name, d: &Expr, alts: &[Expr]| -> R<Expr> {
-            if alts.len() == 1 {
-                return Ok(alts[0].clone());
-            }
-            let n = mk_fresh_user_name(m, N__X.get())?;
-            with_local_decl_d(m, n, d.clone(), |m, y| {
-                let c = app_n(konst(ctor, us.clone()), &[a.clone(), b.clone(), y.clone()]);
-                let codomain2 = beta(&motive, &[c]);
-                let r = cases_on_balanced(m, &y, &codomain2, alts)?;
-                lambda_fvars(m, &[y], r)
-            })
-        };
-        let k = num_left(alts.len());
-        let alt1 = mk_alt(m, N_PSUM_INL.get(), &a, &alts[..k])?;
-        let alt2 = mk_alt(m, N_PSUM_INR.get(), &b, &alts[k..])?;
-        Ok(app_n(
-            konst(N_PSUM_CASES_ON.get(), List::cons(u, us.clone())),
-            &[a.clone(), b.clone(), motive.clone(), x.clone(), alt1, alt2],
-        ))
-    }
-
-    /// v4.36's `casesOn x codomain alts`: the right-nested chain.
-    #[allow(dead_code)] // up to v4.36
-    fn cases_on_chain(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
         match alts {
             [] => throw(m, m!("Mutual.casesOn: no alternatives")),
             [alt] => Ok(beta(alt, &[x.clone()])),
@@ -795,7 +690,7 @@ pub mod mutual {
                             &[a.clone(), b.clone(), y.clone()],
                         );
                         let codomain2 = beta(&motive, &[inr]);
-                        let r = cases_on_chain(m, &y, &codomain2, rest)?;
+                        let r = cases_on(m, &y, &codomain2, rest)?;
                         lambda_fvars(m, &[y], r)
                     })?
                 };

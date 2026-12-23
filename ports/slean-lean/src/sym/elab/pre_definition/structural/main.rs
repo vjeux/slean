@@ -732,24 +732,6 @@ pub fn structural_recursion(
     pre_defs: &[PreDefinition],
     term_measure_qs: &[lean_types::Option<TerminationMeasure>],
 ) -> Res<()> {
-    // spec 036 FR4: `structuralRecursion` is held on v4.37 (its smart unfolding takes every
-    // function's argument position there): Rust callers reach the compiled original.
-
-    #[allow(unreachable_code)]
-    structural_recursion_v436(m, doc_ctx, pre_defs, term_measure_qs)
-}
-
-/// `structuralRecursion` as v4.36 has it.
-#[allow(dead_code)]
-fn structural_recursion_v436(
-    m: &mut lean_types::monad::TermM<'_>,
-    doc_ctx: &lean_types::Prod<
-        lean_types::lean::local_context::LocalContext,
-        LArray<lean_types::lean::metavar_context::LocalInstance>,
-    >,
-    pre_defs: &[PreDefinition],
-    term_measure_qs: &[lean_types::Option<TerminationMeasure>],
-) -> Res<()> {
     let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
     let names_list = names.iter().rev().fold(lean_types::List::nil(), |l, n| {
         lean_types::List::cons(n.clone(), l)

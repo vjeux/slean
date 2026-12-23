@@ -116,53 +116,40 @@ pub fn term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean::elab::term::term_elab_m::{Context, ContextApi as _};
     // `autoBoundImplicitForbidden`'s default `fun _ => false`.
     let never = lean_obj::closure::Closure::from_fn_with(Vec::new(), 1, |_, _| Obj::boxed(0));
-    // The fields up to `holesAsSyntheticOpaque`, then (up to v4.36) `checkDeprecated := true`,
-    // which v4.37 moved to `Core.Context`, then `fixedTermElabs := #[]`.
-    macro_rules! context {
-        ($($up_to_4_36:expr),*) => {
-            Context::mk(
-                LOption::none(),
-                lean_types::List::nil(),
-                true,
-                true,
-                LOption::none(),
-                never.into_obj(),
-                leaf(),
-                leaf(),
-                true,
-                true,
-                false,
-                false,
-                false,
-                false,
-                LOption::none(),
-                true,
-                false,
-                $($up_to_4_36,)*
-                LArray::new(),
-            )
-        };
-    }
-    context!(true)
+    // The fields up to `holesAsSyntheticOpaque`, then `checkDeprecated := true` and `fixedTermElabs := #[]`.
+    Context::mk(
+        LOption::none(),
+        lean_types::List::nil(),
+        true,
+        true,
+        LOption::none(),
+        never.into_obj(),
+        leaf(),
+        leaf(),
+        true,
+        true,
+        false,
+        false,
+        false,
+        false,
+        LOption::none(),
+        true,
+        false,
+        true,
+        LArray::new(),
+    )
 }
 
 /// `Term.State`'s `{}`.
 pub fn term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
     use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    // v4.37 adds `stuckTCMVars := {}` (an `MVarIdMap`) last.
-    macro_rules! state {
-        ($($v4_37:expr),*) => {
-            TermState::mk(
-                lean_types::List::nil(),
-                leaf(),
-                lean_types::List::nil(),
-                lean_types::List::nil(),
-                lean_types::List::nil(),
-                leaf(),
-                lean_types::List::nil(),
-                $($v4_37),*
-            )
-        };
-    }
-    state!()
+    TermState::mk(
+        lean_types::List::nil(),
+        leaf(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        lean_types::List::nil(),
+        leaf(),
+        lean_types::List::nil(),
+    )
 }

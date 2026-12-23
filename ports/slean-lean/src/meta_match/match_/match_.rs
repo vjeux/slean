@@ -3584,37 +3584,6 @@ pub mod private_entries {
             &mut alts_cont(&k),
         )
     }
-    /// `<= v4.34` trampoline for `withAlts.loop` (before `overlappingAlts` was added in v4.35; spec 036 FR4).
-    #[allow(dead_code, clippy::too_many_arguments)]
-    pub fn with_alts_loop_e_v434(
-        m: &mut MetaM<'_>,
-        motive: Expr,
-        discrs: LArray<Expr>,
-        discr_infos: LArray<DiscrInfo>,
-        is_splitter: LOption<Overlaps>,
-        k: Obj,
-        lhss: List<AltLHS>,
-        alts: List<Alt>,
-        minors: LArray<Expr>,
-        alt_infos: LArray<AltParamInfo>,
-        not_alts: LArray<Expr>,
-    ) -> R<Obj> {
-        use slean_rt::containers::HashSetExt as _;
-        with_alts_loop_e(
-            m,
-            motive,
-            discrs,
-            discr_infos,
-            is_splitter,
-            k,
-            lhss,
-            alts,
-            minors,
-            alt_infos,
-            not_alts,
-            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-        )
-    }
     /// `withAlts.mkSplitterHyps isSplitter idx lhs notAlts`.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.mkSplitterHyps",

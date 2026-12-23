@@ -35,8 +35,8 @@
 //!   `parse_quote!`) is one item, named as written (`#symbol`, `__SLOT`), whose class holds for
 //!   every expansion; so is each `thread_local!` entry in one, and each invocation of a
 //!   static-writing `macro_rules!` in one (`module_init!`).
-//! - Any other macro's input is scanned when it parses as statements or expressions (the
-//!   `slean_version` gates, both branches of `if_else_*`, `lean_items!`, `println!`).
+//! - Any other macro's input is scanned when it parses as statements or expressions (`lean_items!`,
+//!   `println!`).
 //!
 //! **The allowlist**, `specs/044-session-isolated-refs/global-state.tsv`, has one line per item
 //! or family: `key<TAB>class<TAB>reason`. A key field may use `*` (any run of characters, `::`
@@ -1146,15 +1146,6 @@ impl<'a> Scanner<'a> {
             });
             if !read && let Some(kind) = def.writes {
                 self.global(format!("{name}!"), kind, String::new(), span);
-            }
-            return;
-        }
-        if name.starts_with("if_else_") {
-            // `if_else_ge_4_36!({ … } else { … })`: both versions' branches.
-            for t in m.tokens.clone() {
-                if let TokenTree::Group(g) = t {
-                    self.visit_tokens(g.stream());
-                }
             }
             return;
         }

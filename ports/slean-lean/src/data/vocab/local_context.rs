@@ -418,11 +418,6 @@ pub fn mk_empty(_u: Obj) -> LocalContext {
 pub fn is_empty(l: &LocalContext) -> bool {
     map(l).is_empty()
 }
-/// `<= v4.35` owned C-ABI trampoline for `Lean.LocalContext.isEmpty` (spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn is_empty_v435(l: LocalContext) -> bool {
-    is_empty(&l)
-}
 fn add(l: LocalContext, decl: LocalDecl, aux: Option<(FVarId, Name)>) -> LocalContext {
     let fid = fvar_id(&decl);
     // The fields are taken out of the context (in place when it is exclusive), so that the map
@@ -591,11 +586,6 @@ pub(crate) fn erase_ref(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
 #[lean_obj::lean_export("Lean.LocalContext.erase", boxed)]
 pub fn erase(l: LocalContext, fvar_id: &FVarId) -> LocalContext {
     erase_ref(l, fvar_id)
-}
-/// `<= v4.35` owned C-ABI trampoline for `Lean.LocalContext.erase` (spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn erase_v435(l: LocalContext, fvar_id: FVarId) -> LocalContext {
-    erase_ref(l, &fvar_id)
 }
 /// `LocalContext.pop l`: the last declaration removed.
 #[lean_obj::lean_export("Lean.LocalContext.pop")]

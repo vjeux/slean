@@ -126,10 +126,6 @@ pub fn theorem_rewrite(d: &mut SimpM<'_>, thm: &Theorem, e: &Expr, dis: &Obj) ->
                             } => {
                                 is_cd = is_cd || context_dependent;
                                 let proof = proof.clone();
-                                // `Theorem.rhsVarMask` exists from v4.34 (Sym.Simp is held on
-                                // v4.33, spec 036).
-                                let mask_v433 = Nat::small(0);
-                                let _ = &mask_v433;
                                 let mask = thm.rhs_var_mask();
                                 let val = meta(d).instantiate_mvars(proof);
                                 let val =

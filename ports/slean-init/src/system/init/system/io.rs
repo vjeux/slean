@@ -563,18 +563,6 @@ pub fn run(args: SpawnArgs, input: &Option<LString>) -> IoResult<LString> {
     Ok(out.stdout().clone())
 }
 
-/// `IO.Process.output` on >= v4.37, where `input?` is owned (`TObject`) rather than borrowed
-/// (spec 036 FR2).
-pub fn output_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<Output> {
-    output(args, &input)
-}
-
-/// `IO.Process.run` on >= v4.37, where `input?` is owned (`TObject`) rather than borrowed
-/// (spec 036 FR2).
-pub fn run_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<LString> {
-    run(args, &input)
-}
-
 /// A closure of `IO.FS.Stream.ofBuffer`'s over the buffer's reference: one Lean object, since
 /// `f` is a function item (`Closure::from_fn_with` boxes nothing for a closure without data) and
 /// the capture an array, as every `withIsolatedStreams` makes six of them (each Lake job step's

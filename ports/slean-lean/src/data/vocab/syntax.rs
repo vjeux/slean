@@ -1081,11 +1081,6 @@ pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
     };
     pos(start.add(&rel))
 }
-/// `<= v4.34` owned C-ABI trampoline for `chooseNiceTrailStop` (spec 036 FR4).
-#[allow(dead_code)]
-pub(crate) fn choose_nice_trail_stop_v434(trailing: SubstringRaw) -> PosRaw {
-    choose_nice_trail_stop(&trailing)
-}
 /// `updateInfo info leadStart trailStop` (private): an original source info's leading text
 /// starting at `leadStart` and its trailing text stopping at `trailStop`; any other info unchanged.
 #[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.updateInfo")]

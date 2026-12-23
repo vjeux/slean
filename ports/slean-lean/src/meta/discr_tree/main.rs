@@ -617,35 +617,6 @@ fn get_match_loop<V: Value>(
     }
 }
 
-/// v4.37's `matchesSuffix key push todo ks i` (Lean/Meta/DiscrTree/Util.lean) as `getMatchLoop`
-/// uses it: whether the subterms `todo` match the remaining keys `ks[i:]` of a suffix. A `Key.star`
-/// key takes its subterm without computing the subterm's key.
-#[allow(dead_code)] // v4.37 only
-fn matches_suffix(
-    m: &mut MetaM<'_>,
-    mut todo: Todo,
-    ks: &LArray<Key>,
-    i: &lean_obj::Nat,
-) -> MetaResult<bool> {
-    let mut i = i.to_small().unwrap_or(usize::MAX);
-    while let Some(key) = ks.get(i) {
-        let Some((e, rest)) = todo.pop() else {
-            return Ok(false);
-        };
-        if is_star(key) {
-            todo = rest;
-        } else {
-            let (k, e) = get_key(m, e, true, false)?;
-            if *key != k {
-                return Ok(false);
-            }
-            todo = rest.with_key_args(&k, &e);
-        }
-        i += 1;
-    }
-    Ok(todo.pop().is_none())
-}
-
 /// `getMatchCore d e`.
 fn get_match_core<V: Value>(
     m: &mut MetaM<'_>,

@@ -175,23 +175,6 @@ pub fn synth_instance_core(
     ty: Expr,
     max_result_size: Option<Nat>,
 ) -> MetaResult<Option<Expr>> {
-    synth_instance_core_v436(m, ty, max_result_size)
-}
-
-/// `toMessageData (o : Option Expr)`: `<not-available>` for `none`.
-fn opt_expr_message(o: &Option<Expr>) -> MessageData {
-    match o {
-        None => message::of_str("<not-available>"),
-        Some(e) => message::of_expr(e),
-    }
-}
-
-/// The v4.36 port of `synthInstanceCore?` ([`synth_instance_core`] up to v4.36).
-fn synth_instance_core_v436(
-    m: &mut MetaM<'_>,
-    ty: Expr,
-    max_result_size: Option<Nat>,
-) -> MetaResult<Option<Expr>> {
     let max_result_size = match max_result_size {
         Some(n) => n,
         None => get_recorded_option_nat(m.inner_mut(), lean::synth_instance_max_size_option())?,
@@ -231,6 +214,14 @@ fn synth_instance_core_v436(
             s.with_env(env).with_recorded_deps(deps)
         });
         r
+    }
+}
+
+/// `toMessageData (o : Option Expr)`: `<not-available>` for `none`.
+fn opt_expr_message(o: &Option<Expr>) -> MessageData {
+    match o {
+        None => message::of_str("<not-available>"),
+        Some(e) => message::of_expr(e),
     }
 }
 

@@ -13,7 +13,6 @@ use lean_types::prelude::*;
 type IoError = lean_types::init::system::io_error::Error;
 
 /// `Lean.Doc.<s>`.
-#[allow(dead_code)] // v4.37 holds the extensions' initFns, its only users.
 fn doc_name(s: &str) -> Name {
     let n = Name::str(Name::anonymous(), lean_obj::LString::new("Lean"));
     let n = Name::str(n, lean_obj::LString::new("Doc"));

@@ -3,25 +3,18 @@
 use lean_obj::LString;
 use lean_types::OptionApi as _;
 use lean_types::init::system::file_path::FilePathApi as _;
-use slean_init::system::init::system::uri::{
-    decode_uri, decode_uri_borrowed, file_uri_to_path_q_borrowed, unescape_uri_borrowed,
-};
+use slean_init::system::init::system::uri::{decode_uri, file_uri_to_path_q, unescape_uri};
 
-/// spec 036 FR2: the borrowed forms Lean 4.35 and earlier call give what the owned ports give.
+/// `%XY` stands for a byte, the bytes for UTF-8 text; a `file:` URI's path is what follows its host. The
+/// values are worked out by hand from `Init/System/Uri.lean`.
 #[test]
-fn borrowed_uri_ports_match_the_owned_ones() {
-    let s = LString::new("file://host/a%20b/%C3%A9.lean");
-    assert_eq!(
-        decode_uri_borrowed(&s).as_str(),
-        decode_uri(s.clone()).as_str()
-    );
-    assert_eq!(
-        unescape_uri_borrowed(&s).as_str(),
-        "file://host/a b/\u{e9}.lean"
-    );
-    let p = file_uri_to_path_q_borrowed(&s);
+fn uris_are_decoded_and_give_their_paths() {
+    let s = || LString::new("file://host/a%20b/%C3%A9.lean");
+    assert_eq!(decode_uri(s()).as_str(), "file://host/a b/\u{e9}.lean");
+    assert_eq!(unescape_uri(s()).as_str(), "file://host/a b/\u{e9}.lean");
+    let p = file_uri_to_path_q(s());
     let p = p.get().map(|p| p.to_string().as_str().to_string());
     assert_eq!(p.as_deref(), Some("/a b/\u{e9}.lean"));
-    let none = file_uri_to_path_q_borrowed(&LString::new("http://x/y"));
+    let none = file_uri_to_path_q(LString::new("http://x/y"));
     assert!(none.get().is_none());
 }

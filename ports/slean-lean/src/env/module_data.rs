@@ -1999,9 +1999,10 @@ pub(crate) fn mk_ref(v: Obj) -> Obj {
     fi_mk_ref(v)
 }
 
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`. v4.37
-/// rewrote it (the modules' prefix trees merged lazily, `checkImportConflicts`), so its port is
-/// held there (ports-compat) and the compiled original serves Rust callers too.
+/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the imported
+/// environment: its constant maps (slean's native `importConstMaps`; a constant two modules define
+/// differently fails the import with `throwAlreadyImported`'s error), the imported extension entries,
+/// then the extensions' finalization, the realization context last.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.finalizeImport", io, boxed, repr(x6 = u8))]
 pub fn finalize_import(
@@ -2024,37 +2025,6 @@ pub fn finalize_import(
     // kept every session's imported environment, 26 MiB a session, and its maps, 8.7 MiB)
     let leak_env = leak_env && !lean_obj::session::bound();
 
-    finalize_import_v436(
-        s,
-        imports,
-        opts,
-        trust_level,
-        leak_env,
-        load_exts,
-        level,
-        is_module,
-        load_ir_sig,
-    )
-}
-
-/// `finalizeImport` up to v4.36: the imported environment: its constant maps (slean's native
-/// `importConstMaps`; a constant two modules define differently fails the import with
-/// `throwAlreadyImported`'s error), the imported extension entries, then the extensions'
-/// finalization, the realization context last. Nothing here calls the compiled original
-/// (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps against Lean's runs in Lean's
-/// own `finalizeImport`, with this port switched off).
-#[allow(clippy::too_many_arguments)]
-fn finalize_import_v436(
-    s: &ImportState,
-    imports: LArray<Import>,
-    opts: lean_types::lean::data::options::Options,
-    trust_level: u32,
-    leak_env: bool,
-    load_exts: bool,
-    level: OLeanLevel,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<LeanEnvironment, IoError> {
     let parts = import_parts(s, is_module, load_ir_sig)?;
     let maps = cold_const_maps(s, &parts, leak_env)?;
     assemble_import(
@@ -3209,35 +3179,6 @@ pub fn throw_already_imported(
         ),
     );
     let const_mod_name = name_at(&const_mod_idx);
-    let show =
-        |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
-    Err(user_error(&format!(
-        "import {} failed, environment already contains '{}' from {}",
-        show(mod_name).as_str(),
-        show(cname).as_str(),
-        show(const_mod_name).as_str()
-    )))
-}
-
-/// v4.37's `throwAlreadyImported s prevModIdx modIdx cname`: the import of the `modIdx`-th module
-/// fails, the environment already holding `cname` from the `prevModIdx`-th (found by
-/// `checkImportConflicts`, which replaced `const2ModIdx`).
-pub fn throw_already_imported_v4_37(
-    s: &lean_types::lean::environment::ImportState,
-    prev_mod_idx: &Nat,
-    mod_idx: &Nat,
-    cname: Name,
-) -> Result<Obj, IoError> {
-    use lean_types::lean::environment::ImportStateApi;
-    // `s.moduleNames[i]!`
-    let name_at = |i: &Nat| -> Name {
-        match i.to_u64().and_then(|i| s.module_names().get(i as usize)) {
-            Some(n) => n.clone(),
-            None => Name::from_obj(array_get_panic(Name::anonymous().into_obj())),
-        }
-    };
-    let mod_name = name_at(mod_idx);
-    let const_mod_name = name_at(prev_mod_idx);
     let show =
         |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
     Err(user_error(&format!(

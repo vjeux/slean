@@ -1829,12 +1829,6 @@ pub fn check_deprecated_core(
     }
 }
 
-/// `<= v4.34` trampoline for `Lean.Elab.Term.checkDeprecatedCore` (no `allowSuggestion`; spec 036 FR4).
-#[allow(dead_code)]
-pub fn check_deprecated_core_v434(m: &mut TermM<'_>, const_name: Name) -> TermResult<()> {
-    check_deprecated_core(m, const_name, true)
-}
-
 /// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
 /// universe metavariables for the rest.
 #[lean_obj::lean_export("Lean.Elab.Term.mkConst", boxed)]

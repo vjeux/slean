@@ -2416,10 +2416,6 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
 /// a function atom (its pattern and congruence mask kept for the CEGAR UF solver); its masked
 /// arguments, to reify as atoms themselves.
 pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
-    check_fun_atom_ge_4_36(m, e)
-}
-
-fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
         ContextApi, FunAtom, FunAtomApi, FunStateApi, TheoryStateApi,
     };
