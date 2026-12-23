@@ -681,6 +681,12 @@ impl Session {
         self.effects_at.load(Ordering::Acquire)
     }
 
+    /// Nowhere: only on Linux does a run leave its effects where others see them.
+    #[cfg(not(target_os = "linux"))]
+    pub(crate) fn effects_at(&self) -> usize {
+        0
+    }
+
     #[cfg(target_os = "linux")]
     pub(crate) fn note_effects_at(&self, at: usize) {
         self.effects_at.store(at, Ordering::Release);
