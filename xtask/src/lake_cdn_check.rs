@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod downloads;
+mod several_packages;
 
 /// `cargo xtask lake-cdn-check [--slean BIN] [--reference LAKE]`.
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -31,6 +32,9 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       cache: FR24), and a second build must fetch and build nothing; its first build prefetches the
       object while the workspace is described (FR9), and after `lake clean` a build installs it
       again rather than building it (FR4), linking the raw pack the first install kept (FR24).
+      An object of two packages lies in the directory of each: with `lake env`, `lean`, a program and
+      `leanchecker` find the modules where stock Lean does, after one is edited, forged, deleted, updated
+      or cleaned (FR22, spec 017 FR80).
       The dependency edited in its clone, a module of it failing, repaired, built by stock Lake and by
       slean again, is read and run after each build as with stock Lake alone (spec 017 DEC-12).
       A server that gives a file of the channel wrong, old, cut off, late or not at all, builds that
@@ -836,6 +840,17 @@ pub fn run(args: &Args) -> Result<(), String> {
         "14. a dependency of another slean's    {}",
         if wrong.is_empty() {
             "from the channel again, or compiled again, and read as stock Lake's"
+        } else {
+            "WRONG"
+        }
+    );
+    failures.extend(wrong);
+    // 15. An object of several packages, in the directory of each: see [`several_packages`].
+    let wrong = several_packages::wrong(&lake, &reference, &toolchain, &scratch)?;
+    println!(
+        "15. one of several packages changed    {}",
+        if wrong.is_empty() {
+            "found and checked as built by stock Lake, after each of nine changes"
         } else {
             "WRONG"
         }

@@ -219,6 +219,23 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// The package that the module `row` is of, by the name of its directory; the empty one where the pack doesn't say. (The
+    /// pack of an install holds the modules of several packages, and lies in the directory of each: spec 035 FR22.)
+    pub fn package_of(&self, row: u32) -> Result<&str, Error> {
+        use slean_term::NameView;
+        let tt = crate::terms::TermTables::of(self)?;
+        let word = self.modules()?.get(row)?.package;
+        match tt.name(word)?.view() {
+            NameView::Anonymous => Ok(""),
+            NameView::Str(p, s) if p == slean_term::NameId::ANONYMOUS => tt.str(s.0),
+            _ => Err(Error::Ref {
+                table: SectionKind::Module,
+                id: row.into(),
+                word: word.into(),
+            }),
+        }
+    }
+
     /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
     #[inline]
     pub fn backing(&self) -> Backing {
@@ -753,6 +770,7 @@ impl Modules<'_> {
             extra_const_names: u32_at(r, 36),
             entries: [u32_at(r, 40), u32_at(r, 44), u32_at(r, 48)],
             ir: [u32_at(r, 52), u32_at(r, 56)],
+            package: u32_at(r, 60),
         })
     }
 }
