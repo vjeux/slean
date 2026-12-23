@@ -5,6 +5,7 @@
 //! module's own pack (`lean -o M.slean` under the pack writer).
 
 use slean_base::name;
+use slean_base::number::Natural;
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -223,13 +224,19 @@ pub(crate) fn name_at(
                 id = p.0;
             }
             NameView::Num(p, NameNumber::Big(digits)) => {
-                let what = crate::name::too_big_a_number(&name_at(tt, p.0)?, tt.str(digits.0)?);
-                return Err(slean_pack::raw::Error::Header(what));
+                comps.push(Comp::of(long_number(tt.str(digits.0)?)?));
+                id = p.0;
             }
         }
     }
     comps.reverse();
     Ok(Name::from_comps(comps))
+}
+
+/// The number with these digits, one of 2^64 or more of a pack's name.
+fn long_number(digits: &str) -> std::result::Result<Natural, slean_pack::raw::Error> {
+    Natural::from_decimal(digits.as_bytes())
+        .ok_or_else(|| slean_pack::raw::Error::Header(format!("a name's number {digits:?}")))
 }
 
 /// Whether the pack's name `id` is `m`, compared component by component from the last.
@@ -246,9 +253,14 @@ pub(crate) fn name_is(
                 id = p.0;
                 tt.str(s.0).map_err(|e| e.to_string())? == &**want
             }
-            (NameView::Num(p, k), Comp::Num(want)) => {
+            (NameView::Num(p, NameNumber::Small(k)), Comp::Num(want)) => {
                 id = p.0;
-                k.small() == Some(*want)
+                k == *want
+            }
+            (NameView::Num(p, NameNumber::Big(digits)), Comp::Long(want)) => {
+                id = p.0;
+                let digits = tt.str(digits.0).map_err(|e| e.to_string())?;
+                long_number(digits).map_err(|e| e.to_string())? == **want
             }
             _ => false,
         };

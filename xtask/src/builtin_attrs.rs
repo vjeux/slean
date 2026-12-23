@@ -141,6 +141,7 @@ fn dotted(comps: &[Comp]) -> Result<String, String> {
                 parts.push(s.to_string());
             }
             Comp::Num(n) => parts.push(n.to_string()),
+            Comp::Long(n) => parts.push(n.to_string()),
         }
     }
     Ok(parts.join("."))

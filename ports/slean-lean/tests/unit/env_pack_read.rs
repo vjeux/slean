@@ -781,6 +781,7 @@ fn a_pack_held_module_s_ir_declarations_decode_from_the_pack_as_built() {
         n.comps().iter().fold(Name::anonymous(), |p, c| match c {
             slean_ir::name::Comp::Str(s) => Name::str(p, LString::new(s)),
             slean_ir::name::Comp::Num(k) => Name::num(p, lean_obj::Nat::from_u64(*k)),
+            slean_ir::name::Comp::Long(k) => Name::num(p, lean_obj::Nat::from_limbs(k.limbs())),
         })
     };
     for (i, row) in decls.iter().enumerate() {
