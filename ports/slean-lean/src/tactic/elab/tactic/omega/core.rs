@@ -1470,7 +1470,7 @@ pub fn prove_false_spec_auto_param() -> lean_types::init::prelude::Syntax {
     )
 }
 
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
+// Exported entry points (Lean's ABI shapes; generated exports call these).
 
 // ----- The ToString instances (Lean/Elab/Tactic/Omega/Core.lean) -----
 

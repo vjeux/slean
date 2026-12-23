@@ -572,7 +572,6 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
 }
 
 /// The body of `runTermElabM` under the scope's binders `xs`.
-
 fn run_term_elab_m_body(
     m: &mut lean_types::monad::TermM<'_>,
     var_uids: &lean_obj::LArray<Name>,

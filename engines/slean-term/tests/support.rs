@@ -104,7 +104,6 @@ fn support_masks_are_exact_for_every_kind() {
         let app = b.mk_app(deep, vars[1]);
         terms.extend([deep, app]);
     }
-    drop(b);
     let frozen = store.freeze();
     let mut seen = 0;
     let mut kept = 0;

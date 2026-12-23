@@ -770,6 +770,7 @@ const CODE_FUN: u8 = 1;
 const CODE_JP: u8 = 2;
 const CODE_JMP: u8 = 3;
 const CODE_CASES: u8 = 4;
+#[cfg(test)]
 const CODE_RETURN: u8 = 5;
 
 impl<'a> Lcnf<'_, 'a> {
@@ -778,10 +779,6 @@ impl<'a> Lcnf<'_, 'a> {
         self.why
             .get_or_insert_with(|| format!("the compiled code parts in {at} of equiv.rs"));
         Ok(false)
-    }
-
-    fn img(&self, side: usize) -> &'a Image {
-        if side == 0 { self.cmp.a } else { self.cmp.b }
     }
 
     /// A `Decl`: `toSignature` (its own parameters in their order), `value`, `inlineAttr?`, and its
@@ -1226,7 +1223,9 @@ impl<'a> Lcnf<'_, 'a> {
                 }
             }
             if !plain {
-                met.iter().for_each(|p| drop(self.plain.remove(p)));
+                for p in &met {
+                    self.plain.remove(p);
+                }
                 self.plain.insert(x.0, false);
                 return Ok(false);
             }

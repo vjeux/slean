@@ -161,7 +161,9 @@ pub enum Telescope {
 /// `have`, both with the variables before it.
 #[derive(Clone, Copy, Debug)]
 pub struct Bound<E> {
+    /// Its type.
     pub ty: E,
+    /// The value of a `let` or a `have`, and whether it's a `have`.
     pub value: Option<(E, bool)>,
 }
 

@@ -481,7 +481,7 @@ fn shown_mvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, terms: &[Ex
 /// The `FVarId` Lean's code and messages get for the engine's own variable `i`: the one Meta's
 /// `mkFreshFVarId` gave its binder (`fvar_ngen`), or, where the engine took none for it (a `dsimp`'s
 /// binder), one taken now: no other variable has it.
-pub(super) fn own_fvar_id(
+fn own_fvar_id(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     i: u32,
 ) -> lean_types::lean::expr::FVarId {
@@ -513,7 +513,7 @@ pub(super) struct LeanContext {
 /// order, each declared as Meta's telescope declares it, by the name that Meta's `mkFreshFVarId` gives it
 /// ([`own_fvar_id`]), its type and value as they stand, or, `filled`, with the metavariables' values in them. `None` where a
 /// declaration can't be encoded.
-pub(super) fn lean_context(
+fn lean_context(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     at: &slean_meta_arena::Lctx,
     filled: bool,
@@ -571,7 +571,7 @@ pub(super) fn lean_context(
 }
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
-pub struct Rewritten {
+pub(crate) struct Rewritten {
     /// The rewrite, or why Meta throws.
     pub result: RewriteOutcome,
     /// The rule's telescope's metavariables.
@@ -582,7 +582,7 @@ pub struct Rewritten {
 
 /// A native rewrite's outcome as Lean's terms
 /// ([`slean_meta_arena::rewrite::Outcome`]).
-pub enum RewriteOutcome {
+pub(crate) enum RewriteOutcome {
     /// `eNew` and `eqProof`, and whether the rule's right-hand side has binder name hints to
     /// resolve in `eNew`.
     Done(Expr, Expr, bool),
@@ -5019,7 +5019,7 @@ fn stuck<T>(m: &mut MetaM<'_>, left: Left) -> crate::meta::imports::MetaResult<T
 /// declared and named as its binders, their assignments, the traces, diagnostics and zeta-delta
 /// variables of its `isDefEq`s and searches), a rewrite Meta fails included. `Err`: why the
 /// engine declines the question.
-pub fn rewrite(
+pub(crate) fn rewrite(
     m: &mut MetaM<'_>,
     heq: &Expr,
     e: &Expr,
@@ -5047,12 +5047,6 @@ pub fn rewrite(
     apply_write_back(m, None, wb);
     Ok(Ok(r))
 }
-
-/// The most terms a promoted question's two sides may decode afresh (objects no earlier question
-/// on the arena decoded) before Meta answers it instead: on RecursionMatch's questions over its
-/// 324-alternative matcher (approxDepth 10 and more) decoding alone cost 1.37 s, Meta's whole
-/// answers 1.34 s.
-const NATIVE_FRESH_MAX: usize = 4096;
 
 thread_local! {
     /// The reads the last promoted answer noted ([`slean_meta_arena::RecordedRead`] bits): Meta
@@ -5326,16 +5320,6 @@ fn stash_native_effects(
     }
 }
 
-/// Whether Meta's own code must answer: a trace option or diagnostics are on (`Options.hasTrace`), or
-/// `trackZetaDelta`, and the question records none of what Meta's would write there.
-fn obj_only(m: &MetaM<'_>) -> bool {
-    use lean_types::lean::meta::basic::ContextApi as _;
-    m.inner().options().has_trace()
-        || m.inner().is_diagnostics_enabled()
-        // `trackZetaDelta`: a `let` variable unfolded is recorded in Meta's state.
-        || m.context().track_zeta_delta()
-}
-
 /// A native `true`'s effects in Meta's state: the engine's metavariables declared (at the
 /// question's local context and local instances), its universe metavariables declared, its
 /// assignments made, Meta's name generator moved past the engine's names.
@@ -5607,7 +5591,7 @@ fn write_back(
 }
 
 /// Lean's `KVMap` for an arena `MData` id: the object its reader keeps (`DataValue::Kept`), or the entries.
-pub(super) fn encode_mdata(
+fn encode_mdata(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     m: slean_term::MDataId,
 ) -> Option<lean_types::lean::data::kv_map::KVMap> {
@@ -6665,7 +6649,7 @@ const ARENA_ROOTS_MAX: usize = 1 << 20;
 
 /// About the bytes of the arena a question leaves, its terms and the records of what was decoded there, or
 /// `None` when it is too large for another question.
-pub(super) fn arena_left(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<usize> {
+fn arena_left(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> Option<usize> {
     let more =
         chk.st.num_local_exprs() <= ARENA_EXPRS_MAX && chk.ctx.dec.roots.len() <= ARENA_ROOTS_MAX;
     more.then(|| chk.st.local_bytes() + chk.ctx.dec.bytes())
@@ -7218,10 +7202,7 @@ struct Outcome {
 /// metavariables, values, depths) is read per question ([`Dec::collect`]).
 /// The projection index the engine's index `i` stands for ([`BIG_PROJ_IDX`]); `None` for one no
 /// question decoded.
-pub(super) fn proj_index(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    i: u32,
-) -> Option<lean_obj::Nat> {
+fn proj_index(chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>, i: u32) -> Option<lean_obj::Nat> {
     Some(match i.checked_sub(BIG_PROJ_IDX) {
         Some(k) => chk.ctx.dec.big_proj.get(k as usize)?.clone(),
         None => lean_obj::Nat::small(i as usize),

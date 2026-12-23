@@ -186,7 +186,6 @@ fn cold_fields_are_kept_beside_the_nodes() {
     assert_eq!((b.let_body(let_), b.let_nondep(let_)), (v0, true));
     assert_eq!(b.proj_struct(proj), s);
     b.give_back();
-    drop(b);
     let frozen = store.freeze();
     for (&e, v) in terms.iter().zip(&views) {
         assert_eq!(&frozen.expr_view(e), v, "frozen");
@@ -250,7 +249,6 @@ fn cold_fields_survive_freezes_and_thaws() {
             made.push((e, b.expr_view(e)));
         }
         b.give_back();
-        drop(b);
         let frozen = store.freeze();
         // The bulk load's `let` keeps its body, its binder no name.
         assert_eq!(frozen.let_body(ExprId(2)), ExprId(1));
@@ -459,7 +457,6 @@ fn every_node_rebuilds_from_its_structural_fields() {
     let l2 = b.mk_let(x, s, big, inner, false);
     let _ = b.mk_proj(c, 1, l2);
     b.give_back();
-    drop(b);
     let f = store.freeze();
     let counts = f.counts();
     struct Rebuilt<'a, T: Terms> {
@@ -583,7 +580,6 @@ fn a_store_keeps_its_index_across_freezes_and_thaws() {
         let e = b.mk_sort(l);
         made.push((s, n, e));
         b.give_back();
-        drop(b);
         let frozen = store.freeze();
         {
             let mut local = frozen.local();

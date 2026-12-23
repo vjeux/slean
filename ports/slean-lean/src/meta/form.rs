@@ -6,7 +6,7 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
-use lean_types::lean::meta::basic::{Context, ContextApi as _};
+use lean_types::lean::meta::basic::Context;
 use slean_base::names::NameLit;
 use slean_leanobj::form::{Kept, Objects, Term};
 use slean_meta_arena::form::{Bound, MetaForm, Telescope, Values};

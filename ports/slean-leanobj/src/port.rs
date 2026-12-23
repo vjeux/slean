@@ -93,15 +93,16 @@ macro_rules! module_init {
             // The body's names (lean.h's functions) as the compiled initializer's.
             #[allow(unused_imports)]
             use $crate::__lean::*;
+            let (module, run) = ($module, $runtime);
             // SAFETY: called by Lean's module initialization with the `builtin` flag, as the
             // compiled initializer it replaces; the imports' initializers have its C signature.
             unsafe {
                 $crate::port::run_runtime(
                     &__module_init::STATE,
-                    $module,
+                    module,
                     builtin,
                     &[$(__module_init::rt::$rimp),*],
-                    $runtime,
+                    run,
                 )
             }
         }
@@ -110,25 +111,27 @@ macro_rules! module_init {
         pub unsafe extern "C" fn $meta(builtin: u8) -> *mut $crate::__lean::lean_object {
             #[allow(unused_imports)]
             use $crate::__lean::*;
+            let (module, run) = ($module, $meta_body);
             // SAFETY: as the runtime initializer's.
             unsafe {
                 $crate::port::run_meta(
                     &__module_init::STATE,
-                    $module,
+                    module,
                     builtin,
                     &[$(__module_init::meta::$mimp),*],
-                    $meta_body,
+                    run,
                 )
             }
         }
 
         #[unsafe(no_mangle)]
         pub unsafe extern "C" fn $init(builtin: u8) -> *mut $crate::__lean::lean_object {
+            let module = $module;
             // SAFETY: as the runtime initializer's; `$rt` and `$meta` are this module's.
             unsafe {
                 $crate::port::run_init(
                     &__module_init::STATE,
-                    $module,
+                    module,
                     builtin,
                     &[$(__module_init::$imp_init),*],
                     [$rt, $meta],

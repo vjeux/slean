@@ -452,6 +452,8 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
         }
     }
     if std::env::var_os(LOG).is_some() {
+        // (the signal ends it with this process, which nobody waits for either)
+        #[allow(clippy::zombie_processes)]
         let process = Command::new("sleep").arg("120").spawn().unwrap();
         let _running = lake_workers::ModuleProcess::new(process.id());
         signals::end_at_signals(|| {

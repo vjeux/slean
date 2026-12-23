@@ -454,8 +454,6 @@ fn lift_io_lemma<T>(
     })
 }
 
-/// `lratBitblaster` for <= v4.35 (`MetaM`, returning `Prover.Basic.Result LratCert`).
-
 /// `lratBitblaster ctx goal reflectionResult`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", boxed)]
 pub fn entry_lrat_bitblaster(

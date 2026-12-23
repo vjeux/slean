@@ -93,7 +93,7 @@ struct Memo {
     deferred_names: HashMap<u32, bool>,
     /// Keeps the process-wide [`SharedMemo`] alive in [`SHARED_MEMOS`] while this memo is open;
     /// dropped automatically on [`release_open`].
-    shared_owner: Option<Arc<SharedMemo>>,
+    _shared_owner: Option<Arc<SharedMemo>>,
 }
 
 impl Memo {
@@ -737,7 +737,7 @@ impl SharedMemo {
             exprs: Table::Shared(self.exprs.clone()),
             values: Table::Shared(self.values.clone()),
             consts: Table::Shared(self.consts.clone()),
-            shared_owner: Some(self.clone()),
+            _shared_owner: Some(self.clone()),
             ..Memo::default()
         }
     }

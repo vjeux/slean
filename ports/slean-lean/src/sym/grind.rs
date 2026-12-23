@@ -253,7 +253,6 @@ pub fn mk_sym_simp_discharger(
 
 /// `goal.mkSymSimpDischarger`: the `grind` discharger of `Sym.simp` over the current methods,
 /// context and state.
-
 pub fn goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
     let methods = g.ctx().clone().into_obj();
     let ctx = g.inner().ctx().clone();

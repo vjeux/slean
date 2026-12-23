@@ -225,7 +225,6 @@ pub fn solver_action(
     })?;
     // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
     // no fact was propagated.
-    let result = result;
     match result {
         CheckResult::None => {
             drop(saved_goal);

@@ -583,7 +583,6 @@ pub fn solver_extension_set_methods(
                 .with_check(check)
                 .with_check_inv(check_inv),
         );
-        drop(m);
         exts
     });
     Ok(())

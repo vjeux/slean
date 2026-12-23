@@ -612,7 +612,6 @@ fn get_match_loop<V: Value>(
             }
             Ok(())
         }
-        _ => unreachable!("Trie: a constructor"),
     }
 }
 
@@ -727,7 +726,6 @@ fn get_all_values_for_key<V: Value>(d: &DiscrTree<V>, k: &Key, result: &mut Vec<
                     go(c.snd(), result);
                 }
             }
-            _ => unreachable!("Trie: a constructor"),
         }
     }
     if let Some(trie) = d.root().find(k) {
@@ -815,7 +813,6 @@ fn process<V: Value>(
                 }
                 Ok(())
             }
-            _ => unreachable!("Trie: a constructor"),
         };
     }
     let Some((e, todo)) = todo.pop() else {
@@ -861,7 +858,6 @@ fn process<V: Value>(
             }
             Ok(())
         }
-        _ => unreachable!("Trie: a constructor"),
     }
 }
 

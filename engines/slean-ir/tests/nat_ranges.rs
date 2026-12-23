@@ -219,7 +219,8 @@ fn compile(env: &Arc<Decls>, f: &str) -> (Jit, extern "C" fn(Obj, Obj) -> Obj) {
         .map(|&(_, a)| a)
         .expect("its address");
     // SAFETY: the function takes two borrowed objects and returns an object.
-    (jit, unsafe { std::mem::transmute::<usize, _>(addr) })
+    let f = unsafe { std::mem::transmute::<usize, extern "C" fn(Obj, Obj) -> Obj>(addr) };
+    (jit, f)
 }
 
 /// A big number: 2^70.

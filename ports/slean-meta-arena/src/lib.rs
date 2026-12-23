@@ -57,6 +57,7 @@ use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, Terms
 /// The priority of an instance or a simp theorem: a `Nat`, of any size (a word is less than a `Big`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Priority {
+    /// Of 64 bits.
     Word(u64),
     /// Past 64 bits.
     Big(Box<Natural>),

@@ -272,7 +272,6 @@ mod tests {
         let v = b.mk_bvar(0);
         let k = b.mk_nat_small(7);
         b.give_back();
-        drop(b);
         let f = store.freeze();
         let n = f.counts().exprs;
         let bytes = expr_section(&f, n);
@@ -298,7 +297,6 @@ mod tests {
         let let_ = b.mk_let(x, ty, app, v0, true);
         let proj = b.mk_proj(s, 2, let_);
         b.give_back();
-        drop(b);
         let f = store.freeze();
         let n = f.counts().exprs;
         let bytes = expr_section(&f, n);

@@ -275,6 +275,7 @@ pub(crate) const TABLE: Table = &[
     ("one-answer", Full(Code, 1)),
     ("global-state", Full(Code, 1)),
     ("abi-verify --keep-going", Full(Code, 1)),
+    ("lints", Full(Code, 3)),
     ("other-systems", Full(Code, 6)),
     ("elab-smoke", PRE_PUSH),
     ("stage5-ratchet", PRE_PUSH),

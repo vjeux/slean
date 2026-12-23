@@ -742,7 +742,6 @@ fn pack_of(
     // The unused tail of each kind's last block of ids goes back, so that the counts are the
     // ids in use (one builder: no hole below them).
     b.give_back();
-    drop(b);
     let frozen = store.freeze();
     let mut sections = crate::terms::sections(&frozen, frozen.counts(), &Most::PACK)?;
     sections.extend(write::value_sections(&enc.values)?);

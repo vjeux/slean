@@ -874,7 +874,6 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                         all: vec![n_idx_ty],
                     }),
                 ];
-                drop(b);
                 let frozen = store.freeze();
                 let mut env = Env::new();
                 for c in base_decls {
@@ -1041,7 +1040,6 @@ fn add_inductive_preserves_mdata_and_reduces_major_before_eta() {
                         is_unsafe: false,
                     }),
                 ];
-                drop(bb);
                 let frozen_box = store_box.freeze();
                 let mut env_box = Env::new();
                 for c in box_env_decls {
@@ -1397,7 +1395,6 @@ fn add_inductive_whnf_preserves_mdata_through_proj_quot_and_deep_delta() {
             (label, decl)
         })
         .collect();
-    drop(b);
     let frozen = store.freeze();
     let env = Env::new();
     let loading = Loading::new(MapLoader(map));

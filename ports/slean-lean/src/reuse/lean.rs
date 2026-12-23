@@ -77,9 +77,8 @@ pub fn commands_to(snap: &HeaderParsedSnapshot, until: usize) -> Option<Commands
     let header_state = hps.cmd_state().clone();
     let mut cmd = hps.first_cmd_snap().task().get().clone();
     let mut cmds = Vec::new();
-    let mut start = header_end;
     loop {
-        start = byte_pos(cmd.parser_state().pos());
+        let start = byte_pos(cmd.parser_state().pos());
         let next = if start < until {
             cmd.next_cmd_snap_q().get().map(|n| n.task().get().clone())
         } else {

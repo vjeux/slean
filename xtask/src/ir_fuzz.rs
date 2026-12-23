@@ -2266,7 +2266,8 @@ fn run_round(
     let build_each = |dir: &Path, targets: &[String]| -> Result<_, String> {
         let mut log = String::new();
         let mut unbuilt = std::collections::BTreeMap::new();
-        let mut todo = vec![0..targets.len()];
+        let all = 0..targets.len();
+        let mut todo = vec![all];
         while let Some(range) = todo.pop() {
             let Some(some) = targets.get(range.clone()).filter(|t| !t.is_empty()) else {
                 continue;

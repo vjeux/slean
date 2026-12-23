@@ -295,7 +295,6 @@ fn put_back(v: Obj, new: &mut dyn Iterator<Item = Option<Obj>>) -> Obj {
                 m.set(i, f);
             }
         }
-        drop(m);
         match next {
             Some(t) => {
                 cells.push(cur);

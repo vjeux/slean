@@ -65,7 +65,6 @@ fn modify(mut a: LArray<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> LArray<Ob
     let mut m = a.make_mut();
     let v = m.take(i);
     m.set(i, f(v));
-    drop(m);
     a
 }
 

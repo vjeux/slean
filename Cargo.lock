@@ -1099,7 +1099,6 @@ dependencies = [
  "slean-ir-capi",
  "slean-kernel",
  "slean-kernel-lean",
- "slean-lake",
  "slean-lean",
  "slean-leanobj",
  "slean-olean",
@@ -1312,7 +1311,6 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-base",
- "slean-record",
  "slean-rt",
  "slean-term",
 ]

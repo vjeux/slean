@@ -83,7 +83,6 @@ pub fn insert(hash: Hashable<Obj>, beq: BEq<Obj>, self_: Obj, a: Obj) -> Obj {
     let arr = LArray::<Obj>::from_obj(m.take(1));
     m.set(0, hmap::insert(&ops, set, a.clone(), Obj::boxed(0), false));
     m.set(1, arr.push(a).into_obj());
-    drop(m);
     s
 }
 

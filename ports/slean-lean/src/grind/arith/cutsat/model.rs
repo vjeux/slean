@@ -354,7 +354,7 @@ pub fn mk_model(
 
     use lean_types::lean::meta::tactic::grind::types::ENodeApi;
     use lean_types::lean_std::data::hash_map::basic::HashMap;
-    use slean_rt::containers::{HashMapExt, PersistentArrayExt};
+    use slean_rt::containers::HashMapExt;
     let exprs = crate::grind::egraph_store::goal_exprs(goal);
     let mut model = HashMap::<Expr, Rat>::empty();
     for e in &exprs {

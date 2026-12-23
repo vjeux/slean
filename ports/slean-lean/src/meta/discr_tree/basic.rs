@@ -529,7 +529,6 @@ pub mod exports {
                     ),
                 )))
             }
-            _ => unreachable!("Trie: a constructor"),
         }
     }
     /// `DiscrTree.format d`: each root entry `(k => t)`, in the root map's order, on its own

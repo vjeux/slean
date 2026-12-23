@@ -206,7 +206,9 @@ fn compile(borrow: [bool; 2], body: FnBody) -> extern "C" fn(Obj, Obj) -> Obj {
     // (`T.keeps` too, so that a closure of it is one of its machine code, not of the interpreter)
     let f = name("T.f");
     let both = [f.clone(), name("T.keeps")];
-    both.iter().for_each(|f| drop(intern(f)));
+    for f in &both {
+        intern(f);
+    }
     let mut jit = Jit::new(env.clone(), env).expect("a JIT");
     let compiled = jit.compile_unregistered(&both).expect("compiled");
     let addr = compiled

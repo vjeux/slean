@@ -78,8 +78,11 @@ pub fn set_closure_hook(hook: fn(usize) -> Option<lean_obj::Obj>) {
 
 impl LiveGraph<'_> {
     /// The object being compacted as the graph's root.
-    pub fn root(&self, o: *mut lean_object) -> Child<usize> {
-        // SAFETY: `o` is a live object, a scalar or one with a readable header.
+    ///
+    /// # Safety
+    /// `o` is a live object, a scalar or one with a readable header.
+    pub unsafe fn root(&self, o: *mut lean_object) -> Child<usize> {
+        // SAFETY: the caller's.
         let is_closure = !lean_is_scalar(o) && unsafe { lean_ptr_tag(o) } == LeanClosure;
         match lean_is_scalar(o) {
             true => Child::Scalar(o as usize as u64),

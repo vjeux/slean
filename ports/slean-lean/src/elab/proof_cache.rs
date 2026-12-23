@@ -170,7 +170,6 @@ fn writable(d: &Path) -> bool {
 names! {
     ELAB_ASYNC = "Elab.async";
     ELAB_IN_SERVER = "Elab.inServer";
-    DOC_VERSO = "doc.verso";
     CMDLINE_SNAPSHOTS = "internal.cmdlineSnapshots";
 }
 

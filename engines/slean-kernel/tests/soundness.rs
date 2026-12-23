@@ -296,7 +296,6 @@ fn an_argument_of_a_reused_overlay_name_is_compared() {
     let eq_ri = b.mk_pi(n_a, b0, eq_rb, BinderInfo::Default);
     let eq_refl_ty = b.mk_pi(n_alpha, sort_u, eq_ri, BinderInfo::Implicit);
     let nat_succ_ty = b.mk_pi(n_x, nat_c, nat_c, BinderInfo::Default);
-    drop(b);
 
     let frozen = store.freeze();
     let mut env = Env::new();
@@ -594,7 +593,6 @@ fn buffers_hold_nothing_by_an_overlay_level_list() {
     let n5000 = b.mk_nat_small(5000);
     let rec_lu2 = b.mk_const(n_nat_rec, ls_lu2);
     let poly_val = b.mk_apps(rec_lu2, &[motive_val, sort_u, step_val, n5000]);
-    drop(b);
 
     let frozen = store.freeze();
     let mut env = Env::new();
@@ -825,7 +823,6 @@ fn a_declaration_without_an_expression_is_rejected_without_panicking() {
     let n_a = b.mk_name_str(NameId::ANONYMOUS, "a_none");
     let prop = b.mk_sort(LevelId::ZERO);
     let false_c = b.mk_const(n_false, LevelsId::EMPTY);
-    drop(b);
     let frozen = store.freeze();
 
     let base_ax = ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
@@ -1361,7 +1358,6 @@ fn pi_type_inference_keeps_binder_var_open_while_inferring_body() {
         value: bad_val,
         all: vec![n_bad],
     }));
-    drop(b);
     let frozen = store.freeze();
 
     let mut base_env = Env::new();
@@ -1809,7 +1805,6 @@ fn nested_prop_auxiliary_recursor_is_not_treated_as_large_eliminating() {
         value: bad_val,
         all: vec![n_bad],
     }));
-    drop(b);
     let frozen = store.freeze();
 
     let mut env = Env::new();
@@ -2308,7 +2303,6 @@ fn const_with_fewer_universe_levels_is_rejected_without_panicking() {
             all: vec![n_bad3],
         })),
     ];
-    drop(b);
     let frozen = store.freeze();
 
     for bad in bad_cases {

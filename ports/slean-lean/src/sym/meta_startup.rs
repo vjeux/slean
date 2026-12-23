@@ -45,7 +45,6 @@ pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 
 // spec 036 FR4: Normalize.Enums is held on <= v4.35 and >= v4.37 with the rest of BVDecide.
 #[allow(dead_code)]
-
 const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
 // spec 036 FR4: BVDecide is v4.33-v4.35's compiled one there (held, or its modules skipped by abi-gen): its Rust is left out

@@ -612,8 +612,6 @@ fn nat_to_usize(n: &Nat) -> usize {
     }
 }
 
-/// `opt.get opts` of a `Nat` option.
-
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
     let options = opts_api::empty();

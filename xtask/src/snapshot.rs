@@ -301,7 +301,6 @@ fn repl_session(
         "method": "snapshotBranch",
         "params": {"snapshotId": id, "candidates": ["omega"]},
     }))?;
-    drop(ask);
     drop(stdin);
     let status = child.wait().map_err(|e| e.to_string())?;
     Ok((cap, br, status.success()))

@@ -75,6 +75,7 @@ mod lean_src;
 mod lean_types_check;
 mod lean_types_derives;
 mod library_src;
+mod lints;
 mod lossy_check;
 mod lowering_diff;
 mod lsp_replay;
@@ -192,6 +193,7 @@ fn usage() -> String {
         core_modules::USAGE,
         perf_tests::USAGE,
         global_state::USAGE,
+        lints::USAGE,
         sessions_shuffled::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
@@ -416,6 +418,7 @@ fn main() {
         Some("env-check") => env_check::run(args),
         Some("errors-alone") => errors_alone::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
+        Some("lints") => lints::run(args),
         Some("lossy-check") => lossy_check::run(args),
         Some("one-answer") => one_answer::run(args),
         Some("lowering-diff") => lowering_diff::run(args),

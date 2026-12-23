@@ -888,7 +888,9 @@ pub type Written = std::collections::HashMap<PathBuf, (std::time::SystemTime, u6
 /// `stem` is empty).
 pub fn written(dir: &Path, stem: &str) -> Written {
     let mut out = Written::new();
-    each_output(dir, stem, &mut |p, at| drop(out.insert(p, at)));
+    each_output(dir, stem, &mut |p, at| {
+        out.insert(p, at);
+    });
     out
 }
 

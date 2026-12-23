@@ -342,7 +342,7 @@ fn a_child_of_a_session_has_the_session_s_streams() {
             }
         })
         .unwrap();
-    let mut read = |f: &mut std::fs::File| {
+    let read = |f: &mut std::fs::File| {
         let mut s = String::new();
         f.rewind().unwrap();
         f.read_to_string(&mut s).unwrap();

@@ -273,7 +273,6 @@ fn merge_in_order<'a, P: std::borrow::Borrow<Pack>>(
         }
     }
     b.give_back();
-    drop(b);
     let frozen = store.freeze();
     // The IR index first (it reads the values and the names), then each table's section, every
     // builder dropped once its section is made: a merge of the core holds its tables or its
@@ -406,7 +405,6 @@ mod tests {
             module: 0,
         };
         b.give_back();
-        drop(b);
         let f = store.freeze();
         let mut s = crate::terms::sections(&f, f.counts(), &Most::PACK).unwrap();
         s.extend(write::value_sections(&values).unwrap());

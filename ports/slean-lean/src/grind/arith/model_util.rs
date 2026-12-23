@@ -11,12 +11,11 @@ use lean_obj::{Int, LArray, Obj, Value};
 use lean_types::Prod;
 use lean_types::init::data::rat::basic::{Rat, RatApi};
 use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::expr_ptr::ExprPtrApi;
-use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi, Goal, GoalApi, GoalStateApi};
+use lean_types::lean::meta::tactic::grind::types::{ENode, ENodeApi, Goal};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
+use slean_rt::containers::HashMapExt;
 
 names! {
     EQ = "Eq";

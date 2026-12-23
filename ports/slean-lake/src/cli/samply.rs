@@ -195,7 +195,7 @@ pub fn wait_for_server(
         {
             return Ok(token);
         }
-        drop(slean_init::system::init::system::io::sleep(200));
+        slean_init::system::init::system::io::sleep(200);
     }
 }
 

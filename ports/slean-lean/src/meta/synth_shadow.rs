@@ -1366,14 +1366,14 @@ pub(crate) fn record_search_deps(
 
 /// The resolution cache entries the native searches have filed for Meta so far: the mark
 /// [`env_rollback`] goes back to ([`slean_meta_arena::ArenaCtx::env_mark`]).
-pub(crate) fn env_mark(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> usize {
+pub(super) fn env_mark(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> usize {
     pending_tiers(chk).map_or(0, |l| l.pending.len())
 }
 
 /// `checkpointDefEq`'s `s.restore` ([`slean_meta_arena::ArenaCtx::env_rollback`]): the entries
 /// filed since `mark` leave Meta's environment (its persistent tier, which `restore` resets) and
 /// stay in its transient cache (which `restore` keeps).
-pub(crate) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, mark: usize) {
+pub(super) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, mark: usize) {
     if let Some(l) = pending_tiers(chk) {
         let filed = l.pending.split_off(mark.min(l.pending.len()));
         let kept = filed.into_iter().filter(|p| p.2 != Tier::Persistent);

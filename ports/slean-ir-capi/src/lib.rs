@@ -1697,6 +1697,8 @@ impl<O: Objects> Env for LeanEnv<O> {
         }
     }
 
+    // (an `Arc` because `Env` has it: the environments that threads share are others)
+    #[allow(clippy::arc_with_non_send_sync)]
     fn owned(&self) -> Option<Arc<dyn Env>> {
         Some(Arc::new(self.owned_copy()))
     }
@@ -1815,6 +1817,7 @@ fn decoded_decl(d: &LObj) -> Option<Arc<slean_ir::types::Decl>> {
     Some(decl)
 }
 
+#[allow(clippy::arc_with_non_send_sync)] // (as [`Env::owned`])
 fn make_lean_env(env: Obj, opts: Obj) -> Arc<dyn Env> {
     // SAFETY: objects of a stub closure's invocation or of a C entry point's arguments, which
     // outlive the interpreter using this environment.

@@ -874,21 +874,6 @@ mod reuse_tests {
         }
     }
 
-    /// spec 015 FR30: an `[init]` value stored by name is listed by name (an image saves the list
-    /// and restores it on a hit), and a second value for the name is refused.
-    #[test]
-    fn init_values_are_stored_and_listed_by_name() {
-        let name = Name::from_dotted("FR30.test.initValue");
-        let v = abi::lean_box(42);
-        set_init_global(&name, v).unwrap();
-        assert!(
-            init_global_entries()
-                .iter()
-                .any(|(n, o)| *n == name && *o == v)
-        );
-        assert!(set_init_global(&name, abi::lean_box(43)).is_err());
-    }
-
     /// spec 015 FR29: an interpreter error comes back as a value, no unwinding: outside any
     /// `catch` (where a raised error would end the process instead), and through `catch` as its
     /// `Err`, the interpreter staying usable: `evalConst`'s `sorry` check (Lean's
@@ -1841,45 +1826,6 @@ fn session_const_under(keys: &[ConstKey], mut compute: impl FnMut() -> u64) -> u
         with_known_consts(forgotten, |known| known.extend(its));
         return first;
     }
-}
-
-/// spec 015 FR30: the values [`run_init`] stored for `[init]` declarations without native code, by
-/// declaration name (persistent objects), for an import image to keep them (runtime's snapshot of
-/// what the imports' initializers did). A declaration with native code keeps its value in its
-/// exported data global instead, which the image's symbol scan covers.
-pub fn init_global_entries() -> Vec<(Name, Obj)> {
-    let s = abi::session_id();
-    init_globals()
-        .read()
-        .unwrap()
-        .iter()
-        .filter(|((sid, _), _)| *sid == s)
-        .map(|(&(_, f), &o)| (name_of(f), o as Obj))
-        .collect()
-}
-
-/// spec 015 FR30: stores `value` as the value of the `[init]` declaration `name` without native
-/// code, as [`run_init`] does (made persistent: the map holds no reference), for an image hit
-/// restoring what [`init_global_entries`] returned. A value already stored under the name is
-/// kept, and the call refused.
-pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
-    let f = (abi::session_id(), intern(name));
-    let mut g = init_globals().write().unwrap();
-    if g.contains_key(&f) {
-        return Err(format!(
-            "{}: an `[init]` value is already stored",
-            name.display_cpp()
-        ));
-    }
-    if !abi::lean_is_scalar(value) {
-        // spec 015 FR31: an image hit restores before anything bound the runtime (an OnceLock
-        // check; a scalar needs no runtime).
-        abi::load_process()?;
-        // SAFETY: an object the caller owns or keeps alive; persistent objects are never freed.
-        unsafe { abi::lean_mark_persistent(value) };
-    }
-    g.insert(f, value as usize);
-    Ok(())
 }
 
 use slean_base::lean_release::MANUAL_ROOT;
@@ -3899,17 +3845,6 @@ mod env_factory_tests {
         let bind = body.find("abi::load_process()").expect("the binding");
         assert!(bind < body.find("abi::lean_dec(").expect("a release"));
         assert!(bind < body.find("stub_code(").expect("the code"));
-        let set = &src[src
-            .find("pub fn set_init_global(")
-            .expect("set_init_global")..];
-        let bind = set
-            .find("abi::load_process()")
-            .expect("set_init_global binds the runtime");
-        assert!(
-            bind < set
-                .find("abi::lean_mark_persistent(")
-                .expect("a runtime call")
-        );
     }
 
     /// spec 015 FR28: a stub closure over one of Lean's environment objects sets up the factory

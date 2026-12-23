@@ -3571,7 +3571,6 @@ mod buffers_tests {
         let v2 = b.mk_bvar(2);
         let under = |b: &mut slean_term::Builder<'_>, t| b.mk_lam(x, sort, t, BinderInfo::Default);
         let (lam0, lam1) = (under(&mut b, v1), under(&mut b, v2));
-        drop(b);
         let store = store.freeze();
         let env = crate::build_env(&store, &[]).expect("an empty environment");
         let mut w: Vk<'_> = Vk::new(&store, &env);

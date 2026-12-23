@@ -288,7 +288,6 @@ fn add_new(ops: &impl KeyOps, mut m: Obj, i: usize, k: Obj, v: Obj) -> Obj {
     }
     c.set(0, size.into_obj());
     c.set(1, buckets.into_obj());
-    drop(c);
     m
 }
 
@@ -479,7 +478,6 @@ pub mod raw {
         }
         buckets.make_mut().set(i, bkt);
         c.set(1, buckets.into_obj());
-        drop(c);
         m
     }
     /// `filter f m`: the entries that `keep` keeps, each bucket's in the other order.
@@ -494,7 +492,6 @@ pub mod raw {
         }
         c.set(0, Nat::small(size).into_obj());
         c.set(1, buckets.into_obj());
-        drop(c);
         m
     }
     /// `expand.go hash i source target`.
