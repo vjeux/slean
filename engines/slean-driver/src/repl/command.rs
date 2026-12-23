@@ -155,9 +155,7 @@ fn process_input_as(
     // requests on no environment checked in parallel) lose each other's modules. The search path
     // and the initializer flag are process-wide too.
     let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
-    let sysroot = super::sysroot()
-        .map_err(|e| slean_init::system::init::system::io_error::user_error(LString::new(&e)))?;
-    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())?;
+    super::init_search_path()?;
     slean_lean::data::util::importing_flag::enable_initializers_execution();
     let input_ctx = slean_lean::parser::safe::extension::ext_entries3::mk_input_context(
         LString::new(input),

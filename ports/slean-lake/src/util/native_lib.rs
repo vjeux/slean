@@ -17,13 +17,7 @@ const IS_OSX: bool = cfg!(target_os = "macos");
 /// `Lake.sharedLibExt`: `dll` on Windows, `dylib` on macOS, `so` on Linux.
 #[lean_obj::lean_export("Lake.sharedLibExt", module = "Lake.Util.NativeLib")]
 pub fn shared_lib_ext() -> LString {
-    LString::new(if IS_WINDOWS {
-        "dll"
-    } else if IS_OSX {
-        "dylib"
-    } else {
-        "so"
-    })
+    LString::new(std::env::consts::DLL_EXTENSION)
 }
 
 /// `Lake.nameToStaticLib name libPrefixOnWindows`: `lib<name>.a` (or `<name>.a` on Windows when

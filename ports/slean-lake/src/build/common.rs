@@ -27,6 +27,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_lean::data::data::json_parse::Reader;
+use std::env::consts::{DLL_EXTENSION, EXE_EXTENSION};
 
 lean_obj::import! {
     /// `Lake.JsonObject.insertJson`
@@ -2719,22 +2720,6 @@ pub fn build_static_lib(
 
 // ----- Shared libraries and executables.
 
-/// `sharedLibExt`: `dll`, `dylib` or `so`.
-pub(crate) fn shared_lib_ext() -> &'static str {
-    if cfg!(windows) {
-        "dll"
-    } else if cfg!(target_os = "macos") {
-        "dylib"
-    } else {
-        "so"
-    }
-}
-
-/// `FilePath.exeExtension`: `exe` on Windows, else empty.
-fn exe_extension() -> &'static str {
-    if cfg!(windows) { "exe" } else { "" }
-}
-
 /// `getMacOSXDeploymentTarget?`: the build configuration's (`BuildConfig` field 4).
 fn macosx_deployment_target(m: &JobM<'_>) -> Option<String> {
     let cfg = m.ctx.ctor().expect("a BuildContext").field(0).clone();
@@ -2822,7 +2807,7 @@ fn build_shared_lib_sync_in(
         lib_file,
         &build,
         false,
-        &LString::new(shared_lib_ext()),
+        &LString::new(DLL_EXTENSION),
         true,
         false,
         false,
@@ -2915,7 +2900,7 @@ fn build_lean_shared_lib_sync_in(
         lib_file,
         &build,
         false,
-        &LString::new(shared_lib_ext()),
+        &LString::new(DLL_EXTENSION),
         true,
         false,
         false,
@@ -3026,7 +3011,7 @@ pub(crate) fn build_lean_exe_sync_in(
         exe_file,
         &build,
         false,
-        &LString::new(exe_extension()),
+        &LString::new(EXE_EXTENSION),
         true,
         true,
         false,

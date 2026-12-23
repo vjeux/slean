@@ -546,7 +546,7 @@ slean-lake	build::native_precompile	NEEDS_C	static	process	lake's own orchestrat
 slean-lake	build::native_slean::enabled	E	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-lake	build::native_slean::slean_s_lean	E	once	immutable	whose `lean` the toolchain has, asked once, before any session
 slean-lake	build::native_slean::search_dirs	DIRS	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::native_slean::toolchain_root	ROOT	once	immutable	the toolchain's root, found once
+slean-lake	build::native_slean::toolchain	IT	once	immutable	the toolchain's root, found once
 slean-lake	build::package	DATA_KIND_BOOL	static	immutable	global! reader of l_Lake_instDataKindBool: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::package	DATA_KIND_UNIT_P	static	immutable	global! reader of l_Lake_instDataKindUnit: a builtin global its module initializer stores once, in the pristine phase
 slean-lake	build::package	OPT_GIT_HUB_RELEASE_FACET	static	immutable	global! reader of l_Lake_Package_optGitHubReleaseFacet: a builtin global its module initializer stores once, in the pristine phase
@@ -2782,6 +2782,7 @@ slean-base	natives::note_foreign_code	ONCE	once	process	a library loaded is the 
 slean-base	session_cache	CACHE_CLEARERS	thread-local	immutable	spec 003 FR22's bookkeeping: the reset functions of the session caches this thread used (function pointers, no value of any session)
 slean-base	session_cache	CACHE_OWNER	thread-local	immutable	spec 003 FR22's bookkeeping: the session whose work this thread's session caches hold values of, and how often it changed; a cache read gives the bound session's value whatever ran before
 slean-base	regions	FREED	atomic	process	how many times the process freed regions: a cache holding objects from before it moved forgets them, which is right for every session
+slean-base	toolchain::Toolchain::own	OWN	once	immutable	where the file of this program lies: a process stays the program it was started from
 slean-rt-core	session	CURRENT	thread-local	thread	the session bound to this thread: the binding itself (spec 044)
 slean-rt-core	session	LAST_SESSION	thread-local	thread	the session whose task this thread ran last, which decides when the session-switch hooks run (spec 044 FR3): the runtime's machinery
 slean-rt-core	session	LOCALS	thread-local	immutable	spec 003 FR22: each session-local's value this thread used last, with the session it is of (a session's id is never reused), used only for that session: the same value whatever ran before

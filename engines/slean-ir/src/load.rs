@@ -233,7 +233,7 @@ mod refusal_tests {
     /// the root pointing outside the file, an object's tag made unknown, the file cut short.
     #[test]
     fn a_corrupted_ir_file_does_not_decode() {
-        let lib = crate::abi::toolchain_dir()
+        let lib = slean_test_env::stock_toolchain()
             .expect("a Lean toolchain: set LEAN_SYSROOT")
             .join("lib")
             .join("lean")

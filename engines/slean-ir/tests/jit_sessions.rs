@@ -6,6 +6,7 @@
 //! other threads is the environment's shared copy, and a session that recorded none calls back
 //! with the one a session recorded last.
 
+use slean_base::toolchain::Toolchain;
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -188,8 +189,10 @@ fn decls() -> HashMap<Name, Arc<Decl>> {
 fn setup() {
     static INIT: Once = Once::new();
     INIT.call_once(|| {
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("load libleanshared");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.
         unsafe { abi::lean_initialize_runtime_module() };
         abi::register_symbol(

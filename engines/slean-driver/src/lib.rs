@@ -33,6 +33,7 @@ pub use repl::{Input, get_lines_parts, parse};
 mod tools;
 mod verify_batch;
 
+use slean_base::toolchain::Toolchain;
 use std::io::Write;
 
 fn unsupported(reason: &str) -> ! {
@@ -418,14 +419,8 @@ pub fn carry_frames_to_tasks() -> bool {
 /// checkout, `dev` and the commit its `slean-build.json` names; else the crate's version. GitHub
 /// #5: every release printed `slean 0.0.0`, the workspace's crate version.
 fn release_version(crate_version: &str) -> String {
-    let root = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.canonicalize().ok())
-        .and_then(|e| Some(e.parent()?.parent()?.to_path_buf()));
-    let read = |name: &str| {
-        root.as_ref()
-            .and_then(|r| std::fs::read_to_string(r.join(name)).ok())
-    };
+    let own = Toolchain::own();
+    let read = |name: &str| std::fs::read_to_string(own.as_ref()?.root().join(name)).ok();
     version_named(
         read("slean-release.json").as_deref(),
         read("slean-build.json").as_deref(),

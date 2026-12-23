@@ -9,8 +9,7 @@
 //! function. A `ModuleLinkInfo` holds `[args, objs, libs]`.
 
 use crate::build::common::{
-    adopt_log, dynlib, job_action, lean_install, map_file_job, map_job_kind, shared_lib_ext,
-    strings,
+    adopt_log, dynlib, job_action, lean_install, map_file_job, map_job_kind, strings,
 };
 use crate::build::job_m::{JobM, Store};
 use crate::build::register::with_register_job_rs;
@@ -21,6 +20,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use std::env::consts::DLL_EXTENSION;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -168,7 +168,7 @@ fn shared_of_static_in(
     crate::build::common::add_pure_strings_trace(m, tr, "pure");
     m.add_trace(crate::build::common::maker_trace());
     m.add_trace(crate::build::common::platform_trace());
-    let dynlib_path = with_extension_t(static_lib.clone(), &LString::new(shared_lib_ext()));
+    let dynlib_path = with_extension_t(static_lib.clone(), &LString::new(DLL_EXTENSION));
     let (dl, sl) = (
         lean_obj::Shared::new(dynlib_path.clone()),
         lean_obj::Shared::new(static_lib),

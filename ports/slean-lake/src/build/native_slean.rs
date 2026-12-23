@@ -11,6 +11,7 @@ use crate::slean_files::{self, Held};
 use lean_obj::{LString, Obj};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use slean_base::sync::OnceLock;
+use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
@@ -18,7 +19,7 @@ use std::path::{Path, PathBuf};
 pub fn enabled() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
     // With this slean's `lean` only: stock Lean's cannot write `.slean` files.
-    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::from_env_for(&r)))
+    *E.get_or_init(|| toolchain().is_some_and(|t| slean_files::from_env_for(&t)))
 }
 
 fn path(f: &FilePath) -> PathBuf {
@@ -27,22 +28,17 @@ fn path(f: &FilePath) -> PathBuf {
 
 /// The toolchain whose `lean` builds the modules (asked once: spec 031 FR85 step 2.1, `held` asks for
 /// every module three times a build).
-fn toolchain_root() -> Option<PathBuf> {
-    static ROOT: OnceLock<Option<PathBuf>> = OnceLock::new();
-    ROOT.get_or_init(|| crate::config::install_path::lean_root(None))
+fn toolchain() -> Option<Toolchain> {
+    static IT: OnceLock<Option<Toolchain>> = OnceLock::new();
+    IT.get_or_init(|| crate::config::install_path::lean_root(None))
         .clone()
 }
 
 /// Whether the modules this process builds are this slean's (spec 017 FR73): the `lean` it builds with is
-/// its own ([`slean_files::is_own`]), whether that writes packs or, under `SLEAN_PACK=0`, `.olean` files.
+/// its own ([`Toolchain::is_own`]), whether that writes packs or, under `SLEAN_PACK=0`, `.olean` files.
 pub fn own_lean() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
-    *E.get_or_init(|| toolchain_root().is_some_and(|r| slean_files::is_own(&r)))
-}
-
-/// The toolchain's library directory (where its core store, a delta's base, is).
-fn toolchain_lib_dir() -> Option<PathBuf> {
-    Some(toolchain_root()?.join("lib").join("lean"))
+    *E.get_or_init(|| toolchain().is_some_and(|t| t.is_own()))
 }
 
 /// The search path's directories, as the workspace's layout gives them: the library directory
@@ -83,7 +79,8 @@ fn list_search_dirs(lib: &Path) -> Vec<PathBuf> {
             }
         }
     }
-    dirs.extend(toolchain_lib_dir());
+    // (where its core store, a delta's base, is)
+    dirs.extend(toolchain().map(|t| t.lib_dir()));
     dirs.dedup();
     dirs
 }

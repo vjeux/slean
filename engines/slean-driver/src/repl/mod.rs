@@ -25,6 +25,7 @@ use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptView};
 use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
 use lean_types::prelude::*;
+use slean_base::toolchain::Toolchain;
 use std::io::{BufRead, Write};
 
 /// The command-mode options (`REPL.CommandOptions`).
@@ -620,11 +621,7 @@ fn repl_loop(state: &mut State) -> Result<(), Uncaught> {
 /// uncaught error is an `IO.userError`, which the runtime reports as `uncaught exception: …`
 /// with exit code 1, as for the reference REPL.
 fn repl_main(_args: Obj) -> Result<Obj, Obj> {
-    let sysroot = sysroot().map_err(|e| {
-        slean_init::system::init::system::io_error::user_error(LString::new(&e)).into_obj()
-    })?;
-    slean_lean::data::util::path::init_search_path(sysroot, lean_types::List::nil())
-        .map_err(|e| e.into_obj())?;
+    init_search_path().map_err(|e| e.into_obj())?;
     let mut state = State::default();
     match repl_loop(&mut state) {
         Ok(()) if ext::abandoned() => {
@@ -681,22 +678,18 @@ pub(crate) fn io_uncaught(e: lean_types::init::system::io_error::Error) -> Uncau
     )
 }
 
-/// `Lean.findSysroot` as `slean repl` answers it: `LEAN_SYSROOT` when set, else the prefix
-/// `lean --print-prefix` prints for this binary (the directory above its `bin`), computed here
-/// instead of spawning that process, which the reference REPL does before every command
-/// (spec 034 FR6: 30 chained commands retired 12.6 G instructions with the spawns, 11 G of them
-/// in the spawned processes).
-pub(crate) fn sysroot() -> Result<lean_types::init::system::file_path::FilePath, String> {
+/// `initSearchPath (← Lean.findSysroot)`, with this program's own prefix where the reference REPL asks
+/// `lean --print-prefix` for it before every command (spec 034 FR6: 30 chained commands retired
+/// 12.6 G instructions with the spawns, 11 G of them in the spawned processes).
+pub(crate) fn init_search_path() -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
-    if let Some(root) = slean_base::env::LEAN_SYSROOT.get() {
-        return Ok(FilePath::mk(LString::new(&root.to_string_lossy())));
-    }
-    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let prefix = exe
-        .parent()
-        .and_then(|bin| bin.parent())
-        .ok_or_else(|| format!("{}: no prefix above its directory", exe.display()))?;
-    Ok(FilePath::mk(LString::new(&prefix.to_string_lossy())))
+    let none = || {
+        let why = LString::new("no toolchain above this program's directory");
+        slean_init::system::init::system::io_error::user_error(why)
+    };
+    let toolchain = Toolchain::of_tool().ok_or_else(none)?;
+    let root = FilePath::mk(LString::new(&toolchain.root().to_string_lossy()));
+    slean_lean::data::util::path::init_search_path(root, lean_types::List::nil()).map(drop)
 }
 
 /// A JSON object as a `REPL.Command` (its derived `FromJson`): options, environment, command.

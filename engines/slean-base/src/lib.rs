@@ -42,6 +42,7 @@ pub mod replace;
 pub mod scoped;
 pub mod session_cache;
 pub mod sync;
+pub mod toolchain;
 pub mod utf16;
 /// spec 010 FR11: the bytes of a character.
 pub mod utf8;

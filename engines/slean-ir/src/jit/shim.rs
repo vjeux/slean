@@ -9,6 +9,7 @@
 //! compiler and the IR it was compiled from.
 
 use crate::code::{FxMap, FxSet};
+use slean_base::toolchain::Toolchain;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -577,16 +578,13 @@ pub fn compile_objects(
     super::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
-/// Where the IR of a shim comes from: the `lib/lean` of the toolchain this process runs
-/// ([`crate::abi::toolchain_dir`]) alone, whose
-/// modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
+/// Where the IR of a shim comes from: the `lib/lean` of the toolchain whose library this process has
+/// ([`Toolchain::loaded`]) alone, whose modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
 /// module by module. Never `$LEAN_PATH`: Lean's binary has the functions of its own modules, not of
 /// the user's, and a library that lacks those does not load there.
 pub fn search_path() -> Vec<PathBuf> {
-    let root = crate::abi::toolchain_dir_known();
-    root.map(|r| r.join("lib").join("lean"))
-        .into_iter()
-        .collect()
+    let loaded = Toolchain::loaded();
+    loaded.iter().map(Toolchain::lib_dir).collect()
 }
 
 /// What `make` finds or makes where shims are kept: in slean-base's cache `plugin-shims`, sealed under this user's

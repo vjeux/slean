@@ -266,9 +266,6 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     if let Some(run) = req.get("run").and_then(Json::as_u64) {
         slean_rt::runs::note_served(&session, run as usize);
     }
-    let has_search_path_env = env
-        .iter()
-        .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env);
     }
@@ -304,7 +301,7 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         });
     let run = run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv);
-        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+        if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return (1, None);
         }
@@ -480,8 +477,9 @@ pub fn run_in_process(
     env: &[(String, String)],
     noted: Option<&slean_rt::runs::Run>,
 ) -> Option<slean_lake::build::lake_workers::Here> {
-    use slean_lake::build::lake_workers::{Here, Ran, is_own_binary};
-    if !slean_rt::session::enabled() || !is_own_binary(lean) {
+    use slean_lake::build::lake_workers::{Here, Ran};
+    let own = || slean_base::toolchain::is_own_lean(std::path::Path::new(lean));
+    if !slean_rt::session::enabled() || !own() {
         return None;
     }
     slean_lake::lake_main::ensure_in_process_frontend();
@@ -531,9 +529,6 @@ pub fn run_in_process(
         run.notes(&session);
     }
     session.run_as("lean");
-    let has_search_path_env = env
-        .iter()
-        .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
     if !env.is_empty() {
         session.set_env(env.iter().cloned());
     }
@@ -547,7 +542,7 @@ pub fn run_in_process(
     // stack, say, stops there, and this thread, Lake's, reports it
     let ended = match run_session(&session, move || {
         slean_rt::runs::writes_outputs_of(&argv_owned);
-        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+        if let Err(e) = slean_rt::startup::init_session_search_path() {
             eprintln!("error: {e}");
             return 1;
         }

@@ -9,7 +9,7 @@
 //! goes to `SLEAN_LOG=cdn=<file>`, and any failure leaves the build to build what it must, as stock Lean
 //! does.
 
-use crate::toolchain::Toolchain;
+use crate::toolchain::Release;
 use std::path::Path;
 
 /// spec 035 FR16, spec 031 FR84: before slean-lake's `lake build`, `exe` and `test` build, once
@@ -23,7 +23,7 @@ use std::path::Path;
 /// this process reads under a dependency package's build directory waits for it
 /// ([`slean_base::fsgate`]), so that Lake describes the build (its jobs, its modules' headers)
 /// meanwhile and nothing sees the packages half installed. Dropping the [`Filling`] waits for it.
-pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
+pub fn fill_root(root: &Path, release: &Release) -> Filling {
     let Ok(packages) = slean_pack::cdn::install::packages(root) else {
         return Filling(None);
     };
@@ -32,14 +32,14 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
         .skip(1)
         .filter(|(_, build)| never_built(build))
         .count();
-    if unbuilt == 0 || checked_already(root, &toolchain_key(toolchain)) {
-        note_begun(root, &packages, toolchain);
+    if unbuilt == 0 || checked_already(root, &toolchain_key(release)) {
+        note_begun(root, &packages, release);
         return Filling(None);
     }
     // Without a prefetch that found the channel's object for these revisions, the install runs
     // here, before the build.
     let Some(names) = prefetch_installs() else {
-        fill_if(unbuilt, "dependency packages never built", root, toolchain);
+        fill_if(unbuilt, "dependency packages never built", root, release);
         return Filling(None);
     };
     // The build directories of the packages the object goes into: the build waits for anything inside
@@ -63,17 +63,12 @@ pub fn fill_root(root: &Path, toolchain: &Toolchain) -> Filling {
         dirs.push(build.clone());
     }
     let gate = slean_base::fsgate::close(dirs);
-    let (root, toolchain) = (root.to_path_buf(), toolchain.clone());
+    let (root, release) = (root.to_path_buf(), release.clone());
     Filling(Some(std::thread::spawn(move || {
         let _gate = gate;
         // The install's own reads never wait for it.
         let installed = slean_base::fsgate::exempt(|| {
-            fill_if(
-                unbuilt,
-                "dependency packages never built",
-                &root,
-                &toolchain,
-            )
+            fill_if(unbuilt, "dependency packages never built", &root, &release)
         });
         for d in &made {
             let _ = std::fs::remove_dir(d);
@@ -90,16 +85,16 @@ static BEGUN: slean_base::sync::Mutex<Vec<String>> = slean_base::sync::Mutex::ne
 static ANY_BEGUN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Notes the packages of [`BEGUN`] in the workspace at `root`.
-fn note_begun(root: &Path, packages: &[(String, std::path::PathBuf)], toolchain: &Toolchain) {
+fn note_begun(root: &Path, packages: &[(String, std::path::PathBuf)], release: &Release) {
     if DISABLED.load(std::sync::atomic::Ordering::Relaxed)
-        || slean_pack::cdn::install::base_url(&channel_of(toolchain)).is_none()
+        || slean_pack::cdn::install::base_url(&channel_of(release)).is_none()
     {
         return;
     }
     let (Some(key), Ok(pins)) = (pins_key(root), slean_pack::cdn::install::pins(root)) else {
         return;
     };
-    let heard = format!("{}\n{key}", toolchain_key(toolchain));
+    let heard = format!("{}\n{key}", toolchain_key(release));
     if installed_for(root).is_some_and(|text| text.starts_with(&heard)) {
         return;
     }
@@ -225,9 +220,9 @@ fn now_secs() -> u64 {
 
 /// The toolchain a check of the channel was for: its Lean, and the pack revision (FR22) and the number (spec
 /// 017 FR73) it reads, so that another toolchain checks again.
-fn toolchain_key(toolchain: &Toolchain) -> String {
+fn toolchain_key(release: &Release) -> String {
     let number = slean_base::made::hex();
-    format!("{} pk{} {number}", toolchain.githash, slean_pack::cdn::PACK)
+    format!("{} pk{} {number}", release.githash, slean_pack::cdn::PACK)
 }
 
 /// Whether the channel was checked already for the revisions the workspace's manifest pins and
@@ -359,13 +354,13 @@ pub fn prefetch(dir: &Path) -> Prefetching {
     if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return Prefetching;
     }
-    let Ok(toolchain) = Toolchain::detect(dir) else {
+    let Ok(release) = Release::of_workspace(dir) else {
         return Prefetching;
     };
-    if !should_prefetch(dir, &toolchain_key(&toolchain)) {
+    if !should_prefetch(dir, &toolchain_key(&release)) {
         return Prefetching;
     }
-    let Some(base) = slean_pack::cdn::install::base_url(&channel_of(&toolchain)) else {
+    let Some(base) = slean_pack::cdn::install::base_url(&channel_of(&release)) else {
         return Prefetching;
     };
     // spec 031 FR106: a download is in no plan.
@@ -391,7 +386,7 @@ pub fn prefetch(dir: &Path) -> Prefetching {
         };
         // spec 035 FR21: the install's own work, which the build's readers wait for.
         let got = slean_base::fsgate::exempt(|| {
-            stage_from_channel(&base, &ws, &toolchain, &pins, |entry| {
+            stage_from_channel(&base, &ws, &release, &pins, |entry| {
                 decide(Decision::Packages(
                     entry.packages.iter().map(|p| p.name.clone()).collect(),
                 ));
@@ -440,8 +435,8 @@ fn should_prefetch(dir: &Path, toolchain: &str) -> bool {
 }
 
 /// The channel `toolchain` reads (FR2, FR22): its Lean, and this slean's pack revision.
-fn channel_of(toolchain: &Toolchain) -> slean_pack::cdn::Channel {
-    slean_pack::cdn::Channel::of(&toolchain.version, &toolchain.githash)
+fn channel_of(release: &Release) -> slean_pack::cdn::Channel {
+    slean_pack::cdn::Channel::of(&release.version, &release.githash)
 }
 
 /// The channel's index, then the object of the packages at `pins` and its Lake files at once, when the
@@ -450,13 +445,13 @@ fn channel_of(toolchain: &Toolchain) -> slean_pack::cdn::Channel {
 fn stage_from_channel(
     base: &str,
     ws: &Path,
-    toolchain: &Toolchain,
+    release: &Release,
     pins: &[slean_pack::cdn::PackageRev],
     found: impl FnOnce(&slean_pack::cdn::Entry),
 ) -> Result<slean_pack::cdn::install::Staged, FillError> {
     let fetcher = slean_pack::cdn::Fetcher::new(base)?;
     let index = fetcher.fetch_index()?;
-    let githash = &toolchain.githash;
+    let githash = &release.githash;
     if !index.serves(githash) {
         return Err(FillError {
             message: format!(
@@ -472,7 +467,7 @@ fn stage_from_channel(
     })?;
     found(entry);
     let packages = slean_pack::cdn::install::packages(ws)?;
-    let mode = mode_of(toolchain);
+    let mode = mode_of(release);
     notice_fetch(base, &fetcher, entry, mode);
     Ok(slean_pack::cdn::install::fetch_stage(
         &fetcher, entry, &packages, mode,
@@ -482,8 +477,8 @@ fn stage_from_channel(
 /// spec 035 FR22, spec 017 FR45: a native build (slean-lake's rule, `slean_files::from_env_for`)
 /// gets the object as the package pack of the packages it holds; otherwise
 /// (`SLEAN_PACK=0`) its modules' `.olean` files.
-fn mode_of(toolchain: &Toolchain) -> slean_pack::cdn::install::Mode {
-    if crate::slean_files::from_env_for(&toolchain.sysroot) {
+fn mode_of(release: &Release) -> slean_pack::cdn::install::Mode {
+    if crate::slean_files::from_env_for(&release.toolchain) {
         slean_pack::cdn::install::Mode::Pack
     } else {
         slean_pack::cdn::install::Mode::Hydrate
@@ -532,12 +527,12 @@ pub fn take_no_cdn(args: &mut Vec<String>) -> bool {
     found
 }
 
-fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool {
+fn fill_if(unbuilt: usize, what: &str, ws: &Path, release: &Release) -> bool {
     if unbuilt == 0 || DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return false;
     }
     // The channel this toolchain reads (FR2, FR22): its Lean, this slean's pack revision.
-    let channel = channel_of(toolchain);
+    let channel = channel_of(release);
     // `SLEAN_CDN` (FR4, on by default): unset, empty or `1` the official repository; `0`, `off` or
     // `false` off; else a channel release URL.
     let Some(base) = slean_pack::cdn::install::base_url(&channel) else {
@@ -547,8 +542,8 @@ fn fill_if(unbuilt: usize, what: &str, ws: &Path, toolchain: &Toolchain) -> bool
     join_prefetch();
     // spec 031 FR106: an install is in no plan.
     crate::plan::unrecordable("the CDN install");
-    let key = toolchain_key(toolchain);
-    match fill_from(&base, ws, toolchain) {
+    let key = toolchain_key(release);
+    match fill_from(&base, ws, release) {
         Ok(done) => {
             record_check(ws, &key, None);
             slean_pack::cdn::log(&format!(
@@ -607,7 +602,7 @@ impl From<String> for FillError {
 fn fill_from(
     base: &str,
     ws: &Path,
-    toolchain: &Toolchain,
+    release: &Release,
 ) -> Result<slean_pack::cdn::install::Installed, FillError> {
     let pins = slean_pack::cdn::install::pins(ws)?;
     let packages = slean_pack::cdn::install::packages(ws)?;
@@ -620,7 +615,7 @@ fn fill_from(
     });
     let staged = match fetched {
         Some((_, got)) => got,
-        None => stage_from_channel(base, ws, toolchain, &pins, |_| ()),
+        None => stage_from_channel(base, ws, release, &pins, |_| ()),
     };
     Ok(staged?.commit()?)
 }

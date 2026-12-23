@@ -2,6 +2,7 @@
 //! ELF shared objects (Lake's `.so` plugins) and their `SONAME`s: Linux only.
 #![cfg(target_os = "linux")]
 
+use slean_base::toolchain::Toolchain;
 use std::collections::HashSet;
 
 use slean_ir::abi;
@@ -37,8 +38,8 @@ fn dynamic_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>)
 fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     // Object code calls these, which build.rs exports from this test binary.
     std::hint::black_box(slean_ir::interp::slean_ir_throw as *const ());
-    let dir = abi::toolchain_dir().expect("stock Lean's toolchain");
-    abi::load_toolchain(&dir).expect("load libleanshared");
+    let dir = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    abi::load_toolchain(&Toolchain::at(&dir)).expect("load libleanshared");
     let plugin = dir.join("lib/lean-beam/libbeam_Beam_LSP.so");
     let lacked: HashSet<String> = shim::undefined_symbols(&plugin)
         .unwrap()
@@ -126,7 +127,7 @@ fn object_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) 
 #[test]
 fn a_shim_compiles_the_boxed_wrapper_of_what_it_compiles() {
     use slean_ir::fileenv::FileEnv;
-    let tc = abi::toolchain_dir().expect("stock Lean's toolchain");
+    let tc = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-shim-boxed-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -166,7 +167,7 @@ fn closure_calls_use_lean_apply_n_direct() {
     use slean_ir::fileenv::FileEnv;
     use slean_ir::jit::aot;
     use std::sync::Arc;
-    let tc = abi::toolchain_dir().expect("stock Lean's toolchain");
+    let tc = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-apply-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -212,7 +213,7 @@ fn closure_calls_use_lean_apply_n_direct() {
 /// toolchain's is compiled, the user's left missing.
 #[test]
 fn a_shim_takes_only_the_toolchains_modules() {
-    let sysroot = abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-shim-user-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -262,7 +263,7 @@ fn a_shim_takes_only_the_toolchains_modules() {
     assert!(!dir.join("out").exists(), "nothing is kept");
     // with a function of the toolchain's lacking too, that one alone is compiled
     let search = [sysroot.join("lib").join("lean")];
-    abi::load_toolchain(&sysroot).expect("load libleanshared");
+    abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     let lacks = [
         "initialize_A",
         "l_limit",
@@ -291,7 +292,7 @@ fn a_shim_takes_only_the_toolchains_modules() {
 /// whose IR changed are another shim, and the same IR elsewhere is the same one.
 #[test]
 fn a_shims_name_changes_with_the_ir_it_is_compiled_from() {
-    let lib = abi::toolchain_dir()
+    let lib = slean_test_env::stock_toolchain()
         .expect("stock Lean's toolchain")
         .join("lib/lean");
     let root = std::env::temp_dir().join(format!("slean-shim-name-{}", std::process::id()));

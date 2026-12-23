@@ -8,6 +8,7 @@
 //! release's, which runs on the release's Lean library.
 #![forbid(unsafe_code)]
 
+use slean_base::toolchain::Toolchain;
 /// `LEANC_CC` of the official release (`@LEANC_CC@` in `Leanc.lean`): the bundled compiler.
 #[cfg(not(target_os = "windows"))]
 pub const LEANC_CC: &str = "ROOT/bin/clang";
@@ -270,21 +271,13 @@ Interesting options:
     }
 }
 
-/// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory
-/// (`IO.appDir`, the resolved path of the running executable).
+/// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory.
 fn root() -> String {
-    if let Some(r) = slean_base::env::LEAN_SYSROOT.get() {
-        return r.to_string_lossy().into_owned();
-    }
-    let exe = std::env::current_exe().unwrap_or_else(|e| {
-        eprintln!("uncaught exception: {e}");
-        std::process::exit(1)
-    });
-    let dir = exe.parent().and_then(|d| d.parent()).unwrap_or_else(|| {
+    let toolchain = Toolchain::of_tool().unwrap_or_else(|| {
         eprintln!("PANIC: Option.get!: value is none");
         std::process::exit(1)
     });
-    dir.to_string_lossy().into_owned()
+    toolchain.root().to_string_lossy().into_owned()
 }
 
 /// spec 035 FR10: what a link's arguments become before the C compiler (the first argument) runs

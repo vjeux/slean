@@ -1298,8 +1298,8 @@ fn cdn_fill(opts: &Obj, ws: &Obj) -> Option<crate::cdn::Filling> {
         return None;
     }
     let root = std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str());
-    let toolchain = crate::toolchain::Toolchain::detect(&root).ok()?;
-    Some(crate::cdn::fill_root(&root, &toolchain))
+    let release = crate::toolchain::Release::of_workspace(&root).ok()?;
+    Some(crate::cdn::fill_root(&root, &release))
 }
 
 /// `Lake.lake.build` (private): the targets built, the results on standard output.

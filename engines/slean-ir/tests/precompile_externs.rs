@@ -1,6 +1,7 @@
 //! spec 015 FR21: the externs of built modules' IR that a precompiled library needs C code for, and
 //! those whose types its C compiler would refuse (spec 003 FR26).
 
+use slean_base::toolchain::Toolchain;
 use slean_ir::name::Name;
 use std::process::Command;
 
@@ -12,7 +13,7 @@ use std::process::Command;
 /// declared with.
 #[test]
 fn built_modules_need_c_for_the_externs_slean_cannot_call() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-fr21-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -55,7 +56,7 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
         "@[extern \"lean_uint16_to_nat\"] opaque Wrong.low : UInt32 → Nat\n\
          @[extern \"lean_nat_dec_le\"] opaque Wrong.le : @& Nat → @& Nat → UInt32\n",
     );
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     slean_ir::abi::register_symbol("slean_fr21_ir_defined", 0x1000);
     let modules = [pure.clone(), wrong.clone()];
     assert_eq!(slean_ir::custom_externs(&modules), Ok(vec![]));

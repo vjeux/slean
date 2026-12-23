@@ -44,10 +44,8 @@ pub fn plan(
 }
 
 pub fn main() -> ! {
-    let bin = std::env::current_exe()
-        .ok()
-        .and_then(|e| e.parent().map(Path::to_path_buf))
-        .unwrap_or_else(|| PathBuf::from("."));
+    let bin = slean_base::toolchain::Toolchain::own()
+        .map_or_else(|| PathBuf::from("."), |own| own.root().join("bin"));
     let plan = match plan(
         &bin,
         Path::new("Makefile").is_file(),

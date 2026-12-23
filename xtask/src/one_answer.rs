@@ -115,7 +115,17 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "toolchain",
         asks: "where is Lean's toolchain?",
-        owner: &[],
+        // The one value; the ports of Lean's and Lake's own functions, which answer as those do; and a client that
+        // takes the variable from the server it starts.
+        owner: &[
+            "engines/slean-base/src/toolchain.rs",
+            "ports/slean-lean/src/data/util/misc.rs",
+            "ports/slean-lean/src/data/util/path.rs",
+            "ports/slean-lean/src/server/server/watchdog.rs",
+            "ports/slean-lake/src/config/env.rs",
+            "ports/slean-lake/src/config/install_path.rs",
+            "engines/slean-snapshot/src/lsp.rs",
+        ],
         words: &[
             In("slean_base::env::LEAN_SYSROOT"),
             Is("LEAN_SYSROOT"),

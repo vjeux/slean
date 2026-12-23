@@ -1,7 +1,7 @@
 //! `slean build`, `slean setup-file` and `slean serve`: slean's commands over its Lake (spec 031
 //! FR84, DEC-1: slean-lake is the one Lake).
 
-use slean_lake::toolchain::Toolchain;
+use slean_base::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage: slean build [<target>...] [options]
@@ -48,17 +48,15 @@ fn lake_command(
     cmd
 }
 
-/// [`lake_command`] run: its exit code.
-fn run_lake(
-    toolchain: &Toolchain,
-    dir: &Path,
-    ws: Workspace,
-    args: &[String],
-    jobs: Option<usize>,
-) -> i32 {
-    match lake_command(&toolchain.lake, dir, ws, args, jobs).status() {
+/// [`lake_command`] of the toolchain's `lake` run: its exit code.
+fn run_lake(dir: &Path, ws: Workspace, args: &[String], jobs: Option<usize>) -> i32 {
+    let lake = match Toolchain::loaded() {
+        Ok(toolchain) => toolchain.program("lake"),
+        Err(e) => return fail(&e),
+    };
+    match lake_command(&lake, dir, ws, args, jobs).status() {
         Ok(s) => s.code().unwrap_or(1),
-        Err(e) => fail(&format!("{}: {e}", toolchain.lake.display())),
+        Err(e) => fail(&format!("{}: {e}", lake.display())),
     }
 }
 
@@ -94,14 +92,10 @@ pub fn main(args: &[String]) -> i32 {
             t => targets.push(t.to_string()),
         }
     }
-    let toolchain = match Toolchain::detect(&dir) {
-        Ok(t) => t,
-        Err(e) => return fail(&e),
-    };
     let mut build = vec!["build".to_string()];
     build.extend(lake_args);
     build.extend(targets);
-    run_lake(&toolchain, &dir, Workspace::Cwd, &build, jobs)
+    run_lake(&dir, Workspace::Cwd, &build, jobs)
 }
 
 fn usage_error(msg: &str) -> i32 {
@@ -118,13 +112,9 @@ fn fail(msg: &str) -> i32 {
 /// workspace's environment.
 pub fn serve(args: &[String]) -> i32 {
     let dir = PathBuf::from(".");
-    let toolchain = match Toolchain::detect(&dir) {
-        Ok(t) => t,
-        Err(e) => return fail(&e),
-    };
     let mut lake = vec!["serve".to_string(), "--".to_string()];
     lake.extend(args.iter().cloned());
-    run_lake(&toolchain, &dir, Workspace::Dir, &lake, None)
+    run_lake(&dir, Workspace::Dir, &lake, None)
 }
 
 /// `slean setup-file <file> [-] [--no-build] [--no-cache]`: slean's `lake setup-file` (spec 031
@@ -145,10 +135,6 @@ pub fn setup_file(args: &[String]) -> i32 {
         return 1;
     };
     let dir = PathBuf::from(".");
-    let toolchain = match Toolchain::detect(&dir) {
-        Ok(t) => t,
-        Err(e) => return fail(&e),
-    };
     let mut lake = vec!["setup-file".to_string()];
     lake.extend(options);
     lake.push(file);
@@ -159,7 +145,7 @@ pub fn setup_file(args: &[String]) -> i32 {
         }
         lake.push(s.trim().to_string());
     }
-    run_lake(&toolchain, &dir, Workspace::Dir, &lake, None)
+    run_lake(&dir, Workspace::Dir, &lake, None)
 }
 
 #[cfg(test)]

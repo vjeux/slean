@@ -7,6 +7,7 @@
 //!   compiled code comes from the reference toolchain (`$LEAN_SYSROOT` or `lean --print-prefix`).
 //! - `slean-ir aot ... ROOT_MODULE...`: compile packages to a shared library ([`slean_ir::jit::aot`]).
 
+use slean_base::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -99,8 +100,8 @@ fn run(args: &[String]) -> Result<u32, String> {
         return Err(USAGE.to_string());
     };
     let file = PathBuf::from(file);
-    let dir = abi::toolchain_dir()?;
-    abi::load_toolchain(&dir)?;
+    let lean = Toolchain::loaded()?;
+    abi::load_toolchain(&lean)?;
     // SAFETY: initialization of the loaded runtime, in Lean's order (`lean::initializer`, then
     // `io_mark_end_initialization`, then the task manager).
     unsafe {
@@ -109,7 +110,7 @@ fn run(args: &[String]) -> Result<u32, String> {
         abi::lean_io_mark_end_initialization();
         abi::lean_init_task_manager();
     }
-    let mut search = vec![dir.join("lib").join("lean")];
+    let mut search = vec![lean.lib_dir()];
     if let Some(p) = file.parent() {
         search.push(p.to_path_buf());
     }
@@ -262,8 +263,8 @@ fn shim(args: &[String]) -> Result<u32, String> {
         i += 1;
     }
     let plugin = plugin.ok_or("usage: slean-ir shim PLUGIN [--lack SYMBOL]... [--out DIR]")?;
-    let dir = abi::toolchain_dir()?;
-    abi::load_toolchain(&dir)?;
+    let lean = Toolchain::loaded()?;
+    abi::load_toolchain(&lean)?;
     let search = slean_ir::jit::shim::search_path();
     let has = |s: &str| {
         !lack.contains(s)
@@ -328,10 +329,10 @@ fn aot(args: &[String]) -> Result<u32, String> {
     {
         search.extend(std::env::split_paths(&p));
     }
-    let dir = abi::toolchain_dir()?;
-    search.push(dir.join("lib").join("lean"));
+    let lean = Toolchain::loaded()?;
+    search.push(lean.lib_dir());
     // The runtime decides which externs are C symbols, and computes scalar literals.
-    abi::load_toolchain(&dir)?;
+    abi::load_toolchain(&lean)?;
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
     let t0 = std::time::Instant::now();
@@ -398,13 +399,12 @@ fn lower(args: &[String]) -> Result<(), String> {
         [path, root, dir] => (path, root, Some(PathBuf::from(dir))),
         _ => return Err("usage: slean-ir lower exe|lib|jit ROOT_MODULE [DIR]".into()),
     };
-    let dir = abi::toolchain_dir()?;
-    abi::load_toolchain(&dir)?;
+    let lean = Toolchain::loaded()?;
+    abi::load_toolchain(&lean)?;
     // SAFETY: initialization of the loaded runtime.
     unsafe { abi::lean_initialize_runtime_module() };
     let name = slean_ir::name::Name::from_dotted(root);
-    let lib = dir.join("lib").join("lean");
-    let env = FileEnv::open_modules(std::slice::from_ref(&name), &[lib])?.into_env();
+    let env = FileEnv::open_modules(std::slice::from_ref(&name), &[lean.lib_dir()])?.into_env();
     let mods: Vec<_> = (env.module_infos()?.into_iter())
         .filter(|m| name.is_prefix_of(&m.name))
         .map(Arc::new)

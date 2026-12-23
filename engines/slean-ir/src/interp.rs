@@ -18,6 +18,7 @@
 
 use slean_base::session_cache::Fresh as _;
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use slean_base::toolchain::Toolchain;
 use std::cell::{Cell, RefCell, UnsafeCell};
 use std::ffi::c_void;
 use std::mem::ManuallyDrop;
@@ -3644,7 +3645,7 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
         None => {
             let env = crate::fileenv::FileEnv::open_modules(
                 &[Name::from_dotted(module)],
-                &[init_lib_dir()?],
+                &[Toolchain::loaded()?.lib_dir()],
             )?;
             let mods = env
                 .module_order
@@ -3661,12 +3662,6 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
     let f = intern(&Name::parse_escaped(decl));
     let v = interp.catch(|| interp.eval_body(f))?;
     Ok(v as usize)
-}
-
-/// The running toolchain's `lib/lean` ([`abi::toolchain_dir`]), holding Lean's core as `.olean` files
-/// or as a package pack (a release, spec 035 FR8: no `.olean` in it).
-fn init_lib_dir() -> Result<std::path::PathBuf, String> {
-    Ok(abi::toolchain_dir()?.join("lib").join("lean"))
 }
 
 /// Gives the (owned) object `o` to the bound session, whose threads share it and which releases it
@@ -4335,8 +4330,10 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_made_in_a_session_holds_no_environment() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4443,8 +4440,10 @@ mod session_stub_tests {
             }
         }
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         let asked = || ASKED.with(|n| n.replace(0));
         // SAFETY: two fresh objects standing for an environment and its options, and stub closures of an
         // interpreter over them, each applied to an owned argument.
@@ -4480,8 +4479,10 @@ mod session_stub_tests {
     #[test]
     fn a_closure_returns_its_error_to_whoever_applies_it() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4544,8 +4545,10 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_whose_session_ended_runs_where_its_declaration_is() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4598,8 +4601,10 @@ mod session_stub_tests {
     #[test]
     fn a_stub_closure_holding_a_declaration_object_runs_after_its_session() {
         let _turn = alone();
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         abi::set_session_hooks(abi::SessionHooks {
             id: session,
             hold,
@@ -4715,8 +4720,10 @@ mod native_lookup_tests {
     /// leaked: alloc-proof's bug IR-3).
     #[test]
     fn a_failed_stub_call_releases_the_arguments_past_its_arity() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("the toolchain's runtime");
+        abi::load_toolchain(&Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("the toolchain's runtime");
         let i = Interp::new(Arc::new(Asked(Mutex::new(Vec::new()))));
         let f = intern(&Name::from_dotted("ir3FailedApply.unary"));
         let (code, _) = i.slot(f).unwrap();

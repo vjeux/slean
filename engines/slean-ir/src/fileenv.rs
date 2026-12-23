@@ -1451,7 +1451,7 @@ mod tests {
                 }
             }
         }
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Ok(sysroot) = slean_test_env::stock_toolchain() else {
             return;
         };
         let lib = sysroot.join("lib").join("lean");
@@ -1607,7 +1607,7 @@ mod tests {
     /// spec 017 DEC-10: the info of some modules alone is what [`FileEnv::module_infos`] gives for them.
     #[test]
     fn infos_of_some_modules_are_those_of_all() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Ok(sysroot) = slean_test_env::stock_toolchain() else {
             return;
         };
         let dirs = [sysroot.join("lib").join("lean")];

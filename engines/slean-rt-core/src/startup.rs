@@ -454,8 +454,8 @@ pub fn init_runtime() -> Result<(), String> {
     }
 }
 
-/// spec 044 FR8: initializes the bound session's `Lean.searchPathRef` from its own `LEAN_PATH` /
-/// `LEAN_SYSROOT` overrides (after `Session::set_env` and before `run_shell`).
+/// spec 044 FR8: initializes the bound session's `Lean.searchPathRef` from its own `LEAN_PATH`, as `lean` does as it
+/// starts (after `Session::set_env` and before `run_shell`).
 pub fn init_session_search_path() -> Result<(), String> {
     // SAFETY: `Lean.searchPathRef` is a global cell; calling `lean_init_search_path` while a
     // session is bound updates only that session's copy of `Lean.searchPathRef`.

@@ -268,9 +268,10 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     );
     let tests_dir = dir.parent().unwrap_or(dir).to_path_buf();
     let env = |cmd: &mut Command| {
-        cmd.current_dir(dir)
+        slean_base::toolchain::Toolchain::at(&tools.sysroot)
+            .name_to(cmd)
+            .current_dir(dir)
             .env_remove("LEAN_ABORT_ON_NONLINEAR")
-            .env("LEAN_SYSROOT", &tools.sysroot)
             .env("PATH", &path)
             .env("TEST_DIR", &tests_dir)
             .env("SRC_DIR", tests_dir.join("..").join("src"))

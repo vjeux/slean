@@ -53,15 +53,6 @@ impl Drop for ModuleProcess {
     }
 }
 
-/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
-/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
-pub fn is_own_binary(lean: &str) -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    slean_olean::file::same_file(&exe, lean.as_ref())
-}
-
 /// The file a module's command line `args` builds.
 pub(crate) fn module_file(args: &[String]) -> &str {
     let file = args.iter().find(|a| a.ends_with(".lean"));

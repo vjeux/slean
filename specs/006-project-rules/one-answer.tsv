@@ -3,17 +3,6 @@
 same-file	engines/slean-pack/src/cdn/install.rs	1
 same-file	ports/slean-lake/src/build/trace.rs	1
 same-file	ports/slean-lean/src/elab/mutual_closure.rs	2
-toolchain	engines/slean-driver/src/lake_worker.rs	2
-toolchain	engines/slean-driver/src/repl/mod.rs	1
-toolchain	engines/slean-ir/src/abi.rs	3
-toolchain	engines/slean-ir/src/harness.rs	1
-toolchain	engines/slean-ir/src/leanc/mod.rs	1
-toolchain	engines/slean-snapshot/src/lsp.rs	1
-toolchain	ports/slean-lake/src/config/env.rs	3
-toolchain	ports/slean-lake/src/config/install_path.rs	3
-toolchain	ports/slean-lean/src/data/util/misc.rs	1
-toolchain	ports/slean-lean/src/data/util/path.rs	2
-toolchain	ports/slean-lean/src/server/server/watchdog.rs	1
 package-files	engines/slean-pack/src/cdn/install.rs	5
 package-files	ports/lean-types/src/lake/config/workspace_config.rs	1
 package-files	ports/slean-lake/src/build/native_slean.rs	3
@@ -97,7 +86,7 @@ process-end	engines/slean-driver/src/tools/leanmake.rs	4
 process-end	engines/slean-driver/src/tools/mod.rs	1
 process-end	engines/slean-driver/src/verify_batch.rs	1
 process-end	engines/slean-install/src/main.rs	1
-process-end	engines/slean-ir/src/leanc/mod.rs	3
+process-end	engines/slean-ir/src/leanc/mod.rs	2
 process-end	engines/slean-ir/src/main.rs	1
 process-end	engines/slean-kernel/src/kcheck/mod.rs	9
 process-end	engines/slean-olean/src/leantar/cli.rs	7
