@@ -12,16 +12,10 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{LcnfScopeFamily, LcnfScopeM};
-use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_set::TreeSetExt;
-use std::cmp::Ordering;
 
 type Res<T> = Result<T, Exception>;
-
-/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `getScope`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.ScopeM.getScope", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]

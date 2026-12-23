@@ -17,10 +17,7 @@ use lean_types::lean::meta::basic::{ConfigWithKeyApi as _, ContextApi as _, Stat
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeSetExt as _;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
+use slean_rt::containers::name::fvar_cmp;
 
 /// `getZetaDeltaFVarIds`.
 pub fn get_zeta_delta_fvar_ids(m: &MetaM<'_>) -> TreeSet<FVarId> {

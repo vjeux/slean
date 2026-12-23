@@ -459,13 +459,9 @@ fn name_map(
     use slean_rt::containers::TreeMapExt;
     let mut mp = lean_types::lean_std::data::tree_map::basic::TreeMap::empty();
     for (k, v) in pairs {
-        mp = mp.insert(name_quick_cmp, k.clone(), v.clone());
+        mp = mp.insert(slean_rt::containers::name::quick_cmp, k.clone(), v.clone());
     }
     mp
-}
-
-fn name_quick_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a, b)
 }
 
 /// `mkSizeOfSpecLemmaName ctorName`.

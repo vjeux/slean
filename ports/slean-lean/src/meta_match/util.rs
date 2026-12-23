@@ -329,11 +329,6 @@ pub fn lctx_decls(lctx: &lean_types::lean::local_context::LocalContext) -> Vec<L
     out
 }
 
-/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
-pub fn fvar_id_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
-
 /// `e.isRawNatLit`.
 pub fn is_raw_nat_lit(e: &Expr) -> bool {
     match e.view() {

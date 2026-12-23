@@ -17,6 +17,7 @@ use lean_types::lean::meta::sym::simp::simp_m::Result as SResult;
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_rt::containers::name::quick_cmp;
 
 name! {
     EQ = "Eq",
@@ -355,10 +356,6 @@ pub fn get_preds(g: &mut GoalM<'_>) -> Res<Obj> {
 pub fn get_source_types(g: &mut GoalM<'_>) -> Res<TreeSet<Name>> {
     init(g)?;
     Ok(get_state(g)?.source_types().clone())
-}
-
-fn quick_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a, b)
 }
 
 /// `(e.getAppFn).constName?`.

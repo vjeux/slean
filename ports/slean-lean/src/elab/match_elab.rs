@@ -14,6 +14,8 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi};
+use slean_rt::containers::name::fvar_cmp;
+use slean_rt::containers::name::mvar_cmp;
 
 type Result<T> = core::result::Result<T, Exception>;
 
@@ -837,20 +839,6 @@ fn is_mvar(e: &Expr) -> bool {
     matches!(e.view(), ExprView::Mvar { .. })
 }
 
-fn fvar_id_cmp(
-    a: &lean_types::lean::expr::FVarId,
-    b: &lean_types::lean::expr::FVarId,
-) -> core::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
-
-fn mvar_id_cmp(
-    a: &lean_types::lean::expr::MVarId,
-    b: &lean_types::lean::expr::MVarId,
-) -> core::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
-
 fn fvar_id_eq(a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId) -> bool {
     name_beq(a.name(), b.name())
 }
@@ -1351,12 +1339,9 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
             if !is_mvar(&v) {
                 visit(m, pattern_vars, v)
             } else if pattern_vars.iter().any(|x| expr_eqv(x, &e)) {
-                if !m.with_state(|s| s.visited_m_vars().contains(mvar_id_cmp, &mvar_id)) {
+                if !m.with_state(|s| s.visited_m_vars().contains(mvar_cmp, &mvar_id)) {
                     m.state().update(|s| {
-                        let vs = s
-                            .visited_m_vars()
-                            .clone()
-                            .insert(mvar_id_cmp, mvar_id.clone());
+                        let vs = s.visited_m_vars().clone().insert(mvar_cmp, mvar_id.clone());
                         s.with_visited_m_vars(vs)
                     });
                     use lean_types::lean::metavar_context::MetavarDeclApi;
@@ -1375,12 +1360,9 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
         ExprView::Fvar { fvar_id } => {
             let fvar_id = fvar_id.clone();
             if pattern_vars.iter().any(|x| expr_eqv(x, &e)) {
-                if !m.with_state(|s| s.visited_f_vars().contains(fvar_id_cmp, &fvar_id)) {
+                if !m.with_state(|s| s.visited_f_vars().contains(fvar_cmp, &fvar_id)) {
                     m.state().update(|s| {
-                        let vs = s
-                            .visited_f_vars()
-                            .clone()
-                            .insert(fvar_id_cmp, fvar_id.clone());
+                        let vs = s.visited_f_vars().clone().insert(fvar_cmp, fvar_id.clone());
                         s.with_visited_f_vars(vs)
                     });
                     let ty = crate::meta::meta_basic::exports::fvar_id_get_type(

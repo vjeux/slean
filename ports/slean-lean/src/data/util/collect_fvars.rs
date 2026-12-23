@@ -2,19 +2,13 @@
 //! skipping subterms without free variables and subterms already visited.
 
 use lean_obj::{LArray, Value};
-use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean::util::collect_f_vars::{State, StateApi};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use slean_rt::containers::name::quick_cmp;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{HashSetExt, TreeSetExt};
-
-/// `FVarIdSet`'s order: `Name.quickCmp` on the ids' names.
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
 
 /// Up to v4.36: the visited subterms, compared structurally (`Std.HashSet Expr`).
 type Visited = HashSet<Expr>;

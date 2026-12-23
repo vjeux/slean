@@ -28,6 +28,7 @@ use lean_types::lean::meta::tactic::injection::{
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 
 static NAME_INJECTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_INJECTIONS: LeanStatic<Name> = LeanStatic::new();
@@ -284,11 +285,6 @@ pub fn injection(
 }
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    use lean_types::lean::expr::FVarIdApi;
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `injections mvarId newNames maxDepth forbidden`: `injection` on every equation of
 /// constructor applications in the context, recursively on the new equations (up to

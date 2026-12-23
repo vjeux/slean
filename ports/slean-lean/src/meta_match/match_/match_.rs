@@ -46,6 +46,7 @@ use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{HashMapExt, TreeSetExt};
 use std::collections::HashSet;
 
@@ -2047,7 +2048,7 @@ pub fn with_clean_lctx_for<T>(
     let lctx0 = m.lctx().clone();
     let mut lctx = lctx0.clone();
     for d in lctx_decls(&lctx0).iter().rev() {
-        if !s.contains(fvar_id_cmp, d.fvar_id()) {
+        if !s.contains(fvar_cmp, d.fvar_id()) {
             lctx = crate::data::vocab::local_context::erase(lctx, d.fvar_id());
         }
     }
@@ -2055,7 +2056,7 @@ pub fn with_clean_lctx_for<T>(
     let local_insts: Vec<_> = m
         .local_instances()
         .iter()
-        .filter(|li| s.contains(fvar_id_cmp, &fvar_id_of(li.fvar())))
+        .filter(|li| s.contains(fvar_cmp, &fvar_id_of(li.fvar())))
         .cloned()
         .collect();
     m.with_local_context(lctx, LArray::from_vec(local_insts), k)

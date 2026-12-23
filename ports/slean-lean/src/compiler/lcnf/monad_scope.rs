@@ -14,13 +14,8 @@ use lean_types::lean::compiler::lcnf::monad_scope::{MonadScope, MonadScopeApi as
 use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_set::TreeSetExt;
-use std::cmp::Ordering;
-
-/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `withScope f x` with the `MonadScope m` dictionary (its field `withScope`,
 /// `{α} → (Scope → Scope) → m α → m α`).

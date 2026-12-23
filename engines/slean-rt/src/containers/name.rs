@@ -3,6 +3,7 @@
 
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::Name;
+use lean_types::lean::expr::{FVarId, FVarIdApi as _, MVarId, MVarIdApi as _};
 use std::cmp::Ordering;
 
 /// `Name.quickCmpAux`: component by component from the last one; anonymous first, numbers
@@ -68,6 +69,18 @@ pub fn quick_cmp(a: &Name, b: &Name) -> Ordering {
         Ordering::Equal => quick_cmp_aux(a, b),
         o => o,
     }
+}
+
+/// `FVarIdSet`'s and `FVarIdMap`'s order: `Name.quickCmp` of the names.
+#[inline]
+pub fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
+    quick_cmp(a.name(), b.name())
+}
+
+/// `MVarIdSet`'s and `MVarIdMap`'s, the same.
+#[inline]
+pub fn mvar_cmp(a: &MVarId, b: &MVarId) -> Ordering {
+    quick_cmp(a.name(), b.name())
 }
 
 /// `Name.quickCmp key k2` for a lookup whose key's hash `hk` is read once ([`hash_of`]): the

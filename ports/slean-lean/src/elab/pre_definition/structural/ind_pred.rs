@@ -8,6 +8,7 @@ use crate::elab::options::name_of;
 use lean_obj::{LeanLazy, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi};
+use slean_rt::containers::name::fvar_cmp;
 
 static AND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["And"]));
 
@@ -160,7 +161,7 @@ use crate::meta::basic::MetaOps;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInstApi;
 use lean_types::lean::elab::pre_definition::structural::rec_arg_info::{RecArgInfo, RecArgInfoApi};
-use lean_types::lean::expr::{ExprView, FVarId, FVarIdApi};
+use lean_types::lean::expr::{ExprView, FVarId};
 use lean_types::lean::meta::ind_pred_below::{RecursionContext, RecursionContextApi};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
@@ -171,10 +172,6 @@ use std::rc::Rc;
 
 type MetaResult<T> = Result<T, Exception>;
 type Positions = LArray<LArray<Nat>>;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 fn msg_str(s: &str) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))

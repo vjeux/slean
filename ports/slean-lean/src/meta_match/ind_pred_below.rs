@@ -19,6 +19,7 @@ use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 use std::collections::HashMap;
 
 crate::meta_match_name! {
@@ -829,7 +830,7 @@ fn rc_insert_below(
     type M =
         lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, lean_types::Prod<Name, Expr>>;
     let mp: M = lean_obj::Value::from_obj(rc.belows().clone());
-    let mp = mp.insert(fvar_id_cmp, v.clone(), pair(n.clone(), e.clone()));
+    let mp = mp.insert(fvar_cmp, v.clone(), pair(n.clone(), e.clone()));
     rc.with_belows(lean_obj::Value::into_obj(mp))
 }
 
@@ -844,7 +845,7 @@ fn rc_insert_motive(
     type M =
         lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, lean_types::Prod<Nat, Expr>>;
     let mp: M = lean_obj::Value::from_obj(rc.motives().clone());
-    let mp = mp.insert(fvar_id_cmp, v.clone(), pair(nat(i), e.clone()));
+    let mp = mp.insert(fvar_cmp, v.clone(), pair(nat(i), e.clone()));
     rc.with_motives(lean_obj::Value::into_obj(mp))
 }
 
@@ -857,7 +858,7 @@ fn rc_get_below(
     type M =
         lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, lean_types::Prod<Name, Expr>>;
     let mp: M = lean_obj::Value::from_obj(rc.belows().clone());
-    mp.get(fvar_id_cmp, v)
+    mp.get(fvar_cmp, v)
         .map(|p| (p.fst().clone(), p.snd().clone()))
 }
 

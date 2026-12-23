@@ -15,13 +15,8 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 use slean_rt::containers::key::Key;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_map::TreeMapExt;
-use std::cmp::Ordering;
-
-/// `FVarIdMap`'s order: `Name.quickCmp` of the names.
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `EqvM`'s context, the second code's binders mapped to the first's: a Rust map, or Lean's
 /// `FVarIdMap FVarId` as an exported entry receives it.

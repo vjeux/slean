@@ -9,7 +9,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::build::key::name_quick_cmp;
 use crate::config::glob::name_eq;
 use lean_obj::{Obj, Value};
 use lean_types::Option as LOption;
@@ -22,7 +21,7 @@ use std::cmp::Ordering;
 pub fn facet_config_map_get_q(name: &Name, map: &Obj) -> LOption<Obj> {
     let mut t = map;
     while let Some(c) = t.ctor().filter(|c| c.tag() == 0) {
-        match name_quick_cmp(name, Name::cast_ref(c.field(1))) {
+        match slean_rt::containers::name::quick_cmp(name, Name::cast_ref(c.field(1))) {
             Ordering::Less => t = c.field(3),
             Ordering::Greater => t = c.field(4),
             Ordering::Equal => return LOption::some(c.field(2).clone()),
