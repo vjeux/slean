@@ -16,7 +16,7 @@ use crate::abi;
 use crate::lean::*;
 use core::cell::Cell;
 use core::ptr::null_mut;
-use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 
 const SEG_SHIFT: usize = 22;
 const SEG_SIZE: usize = 1 << SEG_SHIFT;
@@ -2270,11 +2270,21 @@ unsafe fn big_object(o: *mut lean_object) -> *mut lean_object {
 
 /// The allocation entry points that Lean's own `lean.h` (built with mimalloc) inlines into compiled
 /// code, so objects compiled against it also link with slean-rt. Lean's header only uses them for
-/// small objects.
+/// small objects; but it includes mimalloc's, so C code compiled against it may take a block of any size (spec 010 FR92).
 #[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
-    raw_alloc(sz) as *mut libc::c_void
+    if sz <= MEDIUM_MAX {
+        return raw_alloc(sz) as *mut libc::c_void;
+    }
+    // SAFETY: asks the C library for a block, null checked.
+    unsafe {
+        let p = libc::malloc(sz);
+        if p.is_null() {
+            out_of_memory(sz, last_error());
+        }
+        p
+    }
 }
 
 /// `mi_malloc` for at most `MI_SMALL_SIZE_MAX` bytes: what the `lean.h` of Lean v4.33 and v4.34
@@ -2289,8 +2299,13 @@ pub unsafe extern "C-unwind" fn mi_malloc_small(sz: usize) -> *mut libc::c_void 
 #[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
-    // SAFETY: I5: Lean's `lean.h` frees here only the small objects it got from `mi_malloc`.
-    unsafe { free_block(p as *mut u8) }
+    if in_a_segment(p.addr()) {
+        // SAFETY: I5: a block of this heap's.
+        unsafe { free_block(p as *mut u8) }
+    } else {
+        // SAFETY: null, or a block that `mi_malloc` took from the C library.
+        unsafe { libc::free(p) }
+    }
 }
 
 /// The segments mapped so far (they are never unmapped): the heap memory the process holds.
@@ -2299,6 +2314,21 @@ static SEGMENT_COUNT: AtomicUsize = AtomicUsize::new(0);
 /// The number of segments the allocator has mapped (4 MiB each), for tests and statistics.
 pub fn segment_count() -> usize {
     SEGMENT_COUNT.load(Ordering::Relaxed)
+}
+
+/// Every address that a system gives lies below 2 to this power.
+const ADDRESS_BITS: usize = 48;
+
+/// Where the segments are: a bit for each place of the address space that one may have. (8 MiB, of which a page is touched
+/// for each 128 GiB that hold one.)
+static SEGMENT_AT: [AtomicU64; 1 << (ADDRESS_BITS - SEG_SHIFT - 6)] =
+    [const { AtomicU64::new(0) }; 1 << (ADDRESS_BITS - SEG_SHIFT - 6)];
+
+/// Whether the address lies in one of the heap's segments. (Whoever has a block of one got it after the segment was noted.)
+fn in_a_segment(p: usize) -> bool {
+    let at = p >> SEG_SHIFT;
+    let noted = SEGMENT_AT.get(at / 64);
+    noted.is_some_and(|bits| bits.load(Ordering::Relaxed) >> (at % 64) & 1 != 0)
 }
 
 /// spec 010 FR34: one heap's memory (or the segment pool's), in bytes.
@@ -2707,6 +2737,8 @@ fn malloc_use() -> Option<MallocUse> {
 
 pub(crate) fn register_segment(seg: usize) {
     SEGMENT_COUNT.fetch_add(1, Ordering::Relaxed);
+    let at = seg >> SEG_SHIFT;
+    SEGMENT_AT[at / 64].fetch_or(1 << (at % 64), Ordering::Relaxed);
     let mut head = SEGMENTS.lock();
     // SAFETY: `seg` is a new segment, not yet in the list.
     unsafe { (*(seg as *mut Segment)).registered_next = head.get() as *mut Segment };
@@ -3017,20 +3049,9 @@ unsafe impl core::alloc::GlobalAlloc for HugePageAlloc {
 mod tests {
     use super::*;
 
-    /// Whether `p` lies in one of this allocator's segments (the registry, walked under its lock;
-    /// `p` itself is not read).
+    /// Whether `p` lies in one of this allocator's segments.
     fn in_segment(p: *mut u8) -> bool {
-        let head = SEGMENTS.lock();
-        let want = p as usize & !(SEG_SIZE - 1);
-        let mut seg = head.get() as *mut Segment;
-        while !seg.is_null() {
-            if seg as usize == want {
-                return true;
-            }
-            // SAFETY: I1: the registry, walked under its lock, links live segments only.
-            seg = unsafe { (*seg).registered_next };
-        }
-        false
+        in_a_segment(p.addr())
     }
 
     /// spec 010 FR52: Rust's 16-aligned blocks (hash tables', 128-bit integers') of up to
@@ -3329,6 +3350,37 @@ mod mimalloc_abi {
                 assert_eq!(*small.add(sz - 1), 0xa5);
                 super::mi_free(small as *mut libc::c_void);
                 super::mi_free(any as *mut libc::c_void);
+            }
+        }
+    }
+
+    /// spec 010 FR92: C code may take blocks of any size with `mi_malloc`, and give back none at all, as `free` does. (Red
+    /// first: a block past 32 KiB, which came from the C library, was written into the heap of whatever segment lay below
+    /// it, and `mi_free(NULL)` was a segmentation fault.)
+    #[test]
+    fn mi_free_takes_whatever_mi_malloc_gave() {
+        // SAFETY: blocks of the sizes asked, written within them, each freed once by `mi_free`.
+        unsafe {
+            super::mi_free(core::ptr::null_mut());
+            for _ in 0..3 {
+                let sizes = [
+                    0usize,
+                    1,
+                    32 << 10,
+                    (32 << 10) + 1,
+                    70_000,
+                    5_000_000,
+                    1 << 26,
+                ];
+                let blocks = sizes.map(|sz| {
+                    let p = super::mi_malloc(sz) as *mut u8;
+                    core::ptr::write_bytes(p, 0xa5, sz);
+                    p
+                });
+                for (sz, p) in sizes.into_iter().zip(blocks) {
+                    assert!(sz == 0 || *p == 0xa5 && *p.add(sz - 1) == 0xa5, "{sz}");
+                    super::mi_free(p as *mut libc::c_void);
+                }
             }
         }
     }

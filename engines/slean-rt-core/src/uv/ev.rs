@@ -177,6 +177,9 @@ pub struct Loop {
     async_fd: RawSock,
     async_watcher: Box<IoWatcher>,
     asyncs: Vec<*mut Async>,
+    /// `emfile_fd`: an open descriptor that nobody uses, for [`super::stream`] to give up when there's none left (-1: none yet).
+    #[cfg(unix)]
+    pub spare_fd: c_int,
     /// Signals blocked while polling (`UV_LOOP_BLOCK_SIGNAL`).
     pub block_sigprof: bool,
 }
@@ -288,6 +291,8 @@ impl Loop {
                 async_fd: async_wr,
                 async_watcher: Box::new(IoWatcher::new(async_io)),
                 asyncs: Vec::new(),
+                #[cfg(unix)]
+                spare_fd: -1,
                 block_sigprof: false,
             };
             let w: *mut IoWatcher = &mut *l.async_watcher;

@@ -1298,26 +1298,49 @@ pub extern "C-unwind" fn lean_register_external_class(
 // ---------------------------------------------------------------------------------------------
 // Once cells (closed terms initialized on first use)
 
+/// How often a thread looks whether a once cell is free before it sleeps until one is.
+const ONCE_LOOKS: u32 = 100;
+/// spec 010 FR88: how many threads sleep until a once cell is free, any of them, and where they do.
+static ONCE_WAITERS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static ONCE_LOCK: slean_base::sync::Mutex<()> = slean_base::sync::Mutex::new(());
+static ONCE_FREE: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
+
 unsafe fn lock_simple_atomic(tok: *mut lean_once_cell_t) {
     // SAFETY: `tok` is a once-cell token of compiled code, live for the process (the callers'
     // contract); only its atomic lock word is touched.
-    unsafe {
-        let lock = &(*tok).lock;
-        let mut spinning = slean_base::sync::Spinning::new();
-        // spec 010 FR69: the swap is tried only when the lock reads free
-        while lock.load(Ordering::Relaxed) != 0
-            || lock
+    let lock = unsafe { &(*tok).lock };
+    // spec 010 FR69: the swap is tried only when the lock reads free
+    let takes = || {
+        lock.load(Ordering::SeqCst) == 0
+            && lock
                 .compare_exchange(0, 1, Ordering::Acquire, Ordering::Relaxed)
-                .is_err()
-        {
-            spinning.pause_after(0);
+                .is_ok()
+    };
+    let mut spinning = slean_base::sync::Spinning::new();
+    for _ in 0..ONCE_LOOKS {
+        if takes() {
+            return;
         }
+        spinning.pause();
     }
+    // As `std::atomic::wait` in Lean's: what is computed may take long. (It says that it waits before it looks once more,
+    // and whoever frees a cell does so before it looks whether anybody waits.)
+    ONCE_WAITERS.fetch_add(1, Ordering::SeqCst);
+    let mut asleep = ONCE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    while !takes() {
+        asleep = ONCE_FREE.wait(asleep).unwrap_or_else(|e| e.into_inner());
+    }
+    drop(asleep);
+    ONCE_WAITERS.fetch_sub(1, Ordering::Relaxed);
 }
 
 unsafe fn unlock_simple_atomic(tok: *mut lean_once_cell_t) {
     // SAFETY: as `lock_simple_atomic`; the caller holds the lock.
-    unsafe { (*tok).lock.store(0, Ordering::Release) }
+    unsafe { (*tok).lock.store(0, Ordering::SeqCst) }
+    if ONCE_WAITERS.load(Ordering::SeqCst) != 0 {
+        let _asleep = ONCE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        ONCE_FREE.notify_all();
+    }
 }
 
 #[abi]

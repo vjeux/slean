@@ -2560,6 +2560,7 @@ slean-rt-core	alloc	EMPTY_HEAP	static	process	the allocator's machinery, below s
 slean-rt-core	alloc	EMPTY_PAGE	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	HEAP_KEY	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	POOL	static	process	the allocator's machinery, below sessions: no session observes it
+slean-rt-core	alloc	SEGMENT_AT	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENTS	static	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	SEGMENT_COUNT	atomic	process	the allocator's machinery, below sessions: no session observes it
 slean-rt-core	alloc	TLS	thread-local	thread	the allocator's per-thread heap: the runtime's machinery, below sessions
@@ -2613,6 +2614,9 @@ slean-rt-core	mutex::thread_token	NEXT	atomic	process	a counter giving each thre
 slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	this thread's token for the runtime's reentrant mutexes: the runtime's machinery
 slean-rt-core	object	BACKTRACE_DEMANGLER	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	object	EXIT_ON_PANIC	atomic	process	the shell's exit on panic, the process's (`-e` is declined by a lake worker: FR12)
+slean-rt-core	object	ONCE_FREE	lock	process	where the threads sleep that wait for a closed term's first computation (spec 010 FR88): the runtime's machinery
+slean-rt-core	object	ONCE_LOCK	lock	process	the lock of `ONCE_FREE`: the runtime's machinery
+slean-rt-core	object	ONCE_WAITERS	atomic	process	how many threads sleep there: the runtime's machinery
 slean-rt-core	object	PANIC_MESSAGES	atomic	process	panic messages on or off, set by a compiled program's own main (never in a session)
 slean-rt-core	object	RAISE_INCOMPLETE_CASE	once	immutable	registered once at start-up, before any session: the same whatever ran before
 slean-rt-core	object	SHELL_CATCHES	atomic	immutable	set once when the process sets up Lean's shell (set_up_shell)

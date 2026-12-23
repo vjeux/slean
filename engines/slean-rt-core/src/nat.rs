@@ -238,31 +238,54 @@ pub unsafe fn lean_nat_to_size_t(n: lean_obj_arg) -> usize {
 // ---------------------------------------------------------------------------------------------
 // Nat
 
-/// A `Nat` literal from its decimal digits (compiled code's big literals). What is no number is 0, as
-/// GMP leaves it.
+/// spec 010 FR89: the number that `text` says in decimal, as GMP's `mpz_set_str` reads it: spaces, tabs and line breaks
+/// before it, between its digits and after it say nothing, but none may follow its `-`. What is no number is 0.
+fn number_as_gmp(text: &[u8]) -> Integer {
+    let is_space = |c: &u8| matches!(c, b' ' | b'\t'..=b'\r');
+    let start = text.iter().position(|c| !is_space(c));
+    let text = &text[start.unwrap_or(text.len())..];
+    let (below_zero, text) = match text {
+        [b'-', rest @ ..] => (true, rest),
+        _ => (false, text),
+    };
+    if text.first().is_some_and(is_space) {
+        return Integer::ZERO;
+    }
+    let digits: Vec<u8> = text.iter().copied().filter(|c| !is_space(c)).collect();
+    Integer::new(
+        below_zero,
+        Natural::from_decimal(&digits).unwrap_or_default(),
+    )
+}
+
+/// A `Nat` literal from its decimal digits (compiled code's big literals, and what C code read somewhere). A number below
+/// zero is one here too, as in Lean's runtime (spec 010 FR87).
 ///
 /// # Safety
-/// `n` is a NUL-terminated string of decimal digits, and the runtime's allocator is set up.
+/// `n` is a NUL-terminated string, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_nat(n: *const c_char) -> lean_obj_res {
     // SAFETY: the caller's.
-    let digits = unsafe { core::ffi::CStr::from_ptr(n) }.to_bytes();
-    nat_object(&Natural::from_decimal(digits).unwrap_or_default())
+    let i = number_as_gmp(unsafe { core::ffi::CStr::from_ptr(n) }.to_bytes());
+    match i.is_below_zero() {
+        true => alloc_mpz(true, i.magnitude().limbs()),
+        false => nat_object(i.magnitude()),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Int
 
+/// An `Int` from its decimal text ([`number_as_gmp`]).
+///
 /// # Safety
-/// `n` is a NUL-terminated decimal string (with an optional `-`), and the runtime's allocator is
-/// set up.
+/// `n` is a NUL-terminated string, and the runtime's allocator is set up.
 #[abi]
 pub unsafe extern "C-unwind" fn lean_cstr_to_int(n: *const c_char) -> lean_obj_res {
     // SAFETY: the caller's.
-    let text = unsafe { core::ffi::CStr::from_ptr(n) }.to_bytes();
-    let digits = text.strip_prefix(b"-");
-    let magnitude = Natural::from_decimal(digits.unwrap_or(text)).unwrap_or_default();
-    int_object(&Integer::new(digits.is_some(), magnitude))
+    int_object(&number_as_gmp(
+        unsafe { core::ffi::CStr::from_ptr(n) }.to_bytes(),
+    ))
 }
 
 /// # Safety
@@ -278,6 +301,39 @@ unsafe fn big_int_to_int_raw(n: i32) -> lean_obj_res {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 010 FR89: what C code gives `lean_cstr_to_nat` and `lean_cstr_to_int`, a line that it read for one, is read as
+    /// GMP reads it. (The values are those of a program that asks stock Lean's library.)
+    #[test]
+    fn a_number_s_text_is_read_as_gmp_reads_it() {
+        for (text, number) in [
+            ("5", "5"),
+            ("12 3", "123"),
+            (" 5", "5"),
+            ("5\n", "5"),
+            ("\t5\r\n", "5"),
+            ("-5", "-5"),
+            (" -5 ", "-5"),
+            ("- 5", "0"),
+            ("-0", "0"),
+            ("", "0"),
+            (" ", "0"),
+            ("-", "0"),
+            ("12x", "0"),
+            ("0x10", "0"),
+            ("+7", "0"),
+            ("007", "7"),
+            ("1_000", "0"),
+            ("1 8446744073709551616", "18446744073709551616"),
+            ("-18446744073709551616", "-18446744073709551616"),
+        ] {
+            assert_eq!(
+                number_as_gmp(text.as_bytes()).to_string(),
+                number,
+                "{text:?}"
+            );
+        }
+    }
 
     /// Heap bignums report Lean's heap `mpz_object` size, so `lean_sharecommon_eq` unifies two
     /// heap bignums of equal value but never a heap one with a compacted (.olean) one, as in Lean.

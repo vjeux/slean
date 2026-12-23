@@ -196,7 +196,7 @@ pub extern "C-unwind" fn slean_io_set_initializing(on: u8) {
 /// libuv 1.48.0 `uv_strerror` messages, by (negated) errno.
 fn uv_strerror(code: c_int) -> String {
     use libc::*;
-    let msg = match -code {
+    let msg = match code.wrapping_neg() {
         E2BIG => "argument list too long",
         EACCES => "permission denied",
         EADDRINUSE => "address already in use",
@@ -309,7 +309,12 @@ fn uv_strerror(code: c_int) -> String {
             -4095 => "end of file",
             -4094 => "unknown error",
             -4080 => "invalid Unicode character",
-            _ => return format!("Unknown system error {code}"),
+            _ => {
+                // (libuv writes it into 32 bytes, the last one a zero)
+                let mut s = format!("Unknown system error {code}");
+                s.truncate(31);
+                return s;
+            }
         },
     };
     msg.to_string()
@@ -2800,6 +2805,7 @@ mod uv_strerror_tests {
         assert_eq!(m(-4080), "invalid Unicode character");
         assert_eq!(m(-(libc::ENOENT)), "no such file or directory");
         assert_eq!(m(-99999), "Unknown system error -99999");
+        assert_eq!(m(i32::MIN), "Unknown system error -214748364");
     }
 }
 
