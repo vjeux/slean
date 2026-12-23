@@ -26,7 +26,6 @@ pub mod ac;
 pub mod ac_types_startup;
 pub mod action;
 pub mod anchor;
-pub mod arena_bridge;
 pub mod arith;
 pub mod attr;
 pub mod beta;

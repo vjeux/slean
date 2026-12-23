@@ -510,11 +510,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "defeq-native-stats",
-        "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
-    ),
-    e(
-        "synth-native-stats",
-        "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
+        "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20), and of the other questions to its engine (`whnf`, `inferType`, `synthInstance?`, …).",
     ),
     e(
         "drop-native-caches",

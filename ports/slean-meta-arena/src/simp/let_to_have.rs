@@ -156,7 +156,7 @@ fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[
     }
     crate::ensure_mvar(chk, d.pending);
     let Some(lctx) = chk.ctx.mctx().decl(d.pending).map(|d| d.lctx.clone()) else {
-        let unknown = crate::InferFailure::UnknownMVar(d.pending);
+        let unknown = crate::InferFailure::UndeclaredMVar(d.pending);
         return crate::infer::fail(chk, unknown, "letToHave: an unknown metavariable");
     };
     for (&fv, &arg) in fvars.iter().zip(args) {

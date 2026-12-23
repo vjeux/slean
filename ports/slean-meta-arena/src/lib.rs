@@ -1174,6 +1174,8 @@ pub enum InferFailure {
     UnknownFVar(ExprId),
     /// `throwUnknownMVar`: the metavariable.
     UnknownMVar(ExprId),
+    /// `MVarId.getDecl`'s "unknown metavariable": the metavariable.
+    UndeclaredMVar(ExprId),
     /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
     /// apply and the motive.
     InvalidMotive(&'static str, ExprId),

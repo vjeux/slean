@@ -58,8 +58,7 @@ impl Before {
         let mctx = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
         let tiers = meta_tiers::MetaTiers::of(m, true, true);
-        let lean =
-            synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
+        let lean = synth_shadow::LeanTiers::of(m);
         let (num_steps, cache) = sm.with_simp_state(|s| {
             use slean_rt::containers::smap::SMapExt as _;
             let cache = <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(
@@ -2061,11 +2060,12 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
                 let ldecls = chk.ctx.take_lmvar_decls();
-                let (depth, level_assign_depth) = {
+                let (depth, level_assign_depth, mvar_counter) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
                         before.mctx.depth().to_u64().unwrap_or(0) as u32,
                         before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                        before.mctx.mvar_counter().to_u64().unwrap_or(0),
                     )
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
@@ -2086,6 +2086,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     chk.ctx.arena.add_delayed(m, da);
                 }
                 chk.ctx.mvar_ids = ids;
+                chk.ctx.arena.mvar_counter = mvar_counter;
                 chk.ctx.arena.base_lctx = base_lctx;
                 {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
