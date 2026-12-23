@@ -1623,6 +1623,11 @@ impl MCtx {
         self.delayed.get(&m)
     }
 
+    /// Every delayed assignment.
+    pub fn delayed_assigns(&self) -> impl Iterator<Item = &DelayedAssign> {
+        self.delayed.values()
+    }
+
     /// Whether `m` has a delayed assignment (`MVarId.isDelayedAssigned`).
     pub fn is_delayed_assigned(&self, m: ExprId) -> bool {
         self.delayed.contains_key(&m)
