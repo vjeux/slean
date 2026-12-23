@@ -17,7 +17,6 @@ use slean_term::*;
 use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
 use crate::decline;
 use crate::error::R;
-use slean_kernel::builtins::STRING_EXPANSION;
 use slean_kernel::env::Env;
 use slean_kernel::error::LocalDecl;
 use slean_kernel::expr::*;
@@ -319,8 +318,6 @@ pub struct Checker<'a, C> {
     /// the block) whose related constants it made sure of, and those the loader was asked for
     /// (`loaded_consts`'s names): one bit each, its fast path a load.
     ensured: crate::IdBits,
-    /// The built-ins the environment holds, found once a session (spec 014 FR20).
-    builtins: Option<slean_kernel::builtins::Builtins>,
     /// Meta's recursion depth (`currRecDepth`), from the one the question is asked at, and the most
     /// it may reach ([`ReduceCtx::rec_depth`]): [`Checker::with_inc_rec_depth`]'s.
     pub rec_depth: u32,
@@ -431,7 +428,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             loader: None,
             loaded_consts: FxHashMap::default(),
             ensured: crate::IdBits::default(),
-            builtins: None,
             rec_depth,
             max_rec_depth,
             deepest: rec_depth,
@@ -649,47 +645,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Some(ConstantInfo::Induct(v)) => v.ctors.len() == 1 && v.num_indices == 0 && !v.is_rec,
             _ => false,
         }
-    }
-
-    /// Constant `n`, the environment's or a loaded one.
-    fn find_const_any(&self, n: NameId) -> Option<ConstantInfo> {
-        self.held_const(n).as_deref().cloned()
-    }
-
-    /// The built-ins the environment holds (spec 014 FR20), found once a session.
-    fn builtins(&mut self) -> slean_kernel::builtins::Builtins {
-        if let Some(b) = self.builtins {
-            return b;
-        }
-        let n = self.names.clone();
-        let mut names = vec![
-            n.nat,
-            n.nat_zero,
-            n.nat_succ,
-            n.bool_,
-            n.bool_false,
-            n.bool_true,
-            n.string,
-            n.string_of_list,
-            n.char_,
-            n.char_of_nat,
-            n.list,
-            n.list_nil,
-            n.list_cons,
-        ];
-        names.extend(slean_kernel::builtins::nat_ops(&n));
-        let mut found: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
-        for c in names {
-            // A constant the loader cannot bring is not a built-in.
-            if self.ensure(c).is_ok()
-                && let Some(ci) = self.find_const_any(c)
-            {
-                found.insert(c, ci);
-            }
-        }
-        let b = slean_kernel::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
-        self.builtins = Some(b);
-        b
     }
 
     /// A literal's type (`Literal.type`), `Nat` or `String`.
@@ -1254,7 +1209,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 Ok((self.whnf_core(v)?, false))
             }
             ExprView::Proj(..) => {
-                let r = if let Some(m) = self.reduce_proj(e)? {
+                let r = if let Some(m) = self.whnf_core_proj(e)? {
                     self.whnf_core(m)?
                 } else {
                     e
@@ -1554,47 +1509,52 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.mk_app(self.e.string_of_list, r)
     }
 
-    fn reduce_proj(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        let ExprView::Proj(sname, idx, x) = self.view(e) else {
+    /// `whnfCore`'s step at a projection, whose structure the context reduces ([`ReduceCtx::proj_struct`]).
+    fn whnf_core_proj(&mut self, e: ExprId) -> R<Option<ExprId>> {
+        let ExprView::Proj(_, idx, x) = self.view(e) else {
             unreachable!()
         };
         let c = match C::proj_struct(self, x)? {
             Some(c) => c,
             None => self.whnf(x)?,
         };
-        self.field_of(c, Some(sname), idx)
+        self.project_core(c, idx)
     }
 
-    /// Meta's `projectCore? c idx`: the field of the constructor application `c`, or of the one a
-    /// string literal is (`toCtorIfLit`).
+    /// `reduceProj? e` (Lean/Meta/WHNF.lean): the field of what the projection's structure is by `whnf`.
+    pub fn reduce_proj(&mut self, e: ExprId) -> R<Option<ExprId>> {
+        let ExprView::Proj(_, idx, x) = self.view(e) else {
+            return Ok(None);
+        };
+        let c = self.whnf(x)?;
+        self.project_core(c, idx)
+    }
+
+    /// `projectCore? c idx` (Lean/Meta/WHNF.lean): the field of `c`, an application of a constructor or a literal,
+    /// of whatever structure it is: only the kernel asks for the one that the projection names.
     pub fn project_core(&mut self, c: ExprId, idx: u32) -> R<Option<ExprId>> {
-        self.field_of(c, None, idx)
-    }
-
-    fn field_of(&mut self, mut c: ExprId, of: Option<NameId>, idx: u32) -> R<Option<ExprId>> {
-        if self.kind(c) == ExprKind::StrLit {
-            if !self.builtins().string_expand {
-                return decline(STRING_EXPANSION);
-            }
-            let k = self.string_lit_to_constructor(c);
-            c = self.whnf(k)?;
-        }
+        let c = self.to_ctor_if_lit(c)?;
         let (mk, args) = self.spine(c);
         let ExprView::Const(mk_name, _) = self.view(mk) else {
             return Ok(None);
         };
         self.ensure(mk_name)?;
-        let Some(info) = self.find_const(mk_name) else {
-            return Ok(None);
-        };
-        let ConstantInfo::Ctor(mk_val) = &*info else {
-            return Ok(None);
-        };
-        if of.is_some_and(|sname| mk_val.induct != sname) {
-            return Ok(None);
+        Ok(match self.find_const(mk_name).as_deref() {
+            Some(ConstantInfo::Ctor(k)) => args.get(k.num_params as usize + idx as usize).copied(),
+            _ => None,
+        })
+    }
+
+    /// `e.toCtorIfLit` (Lean/Meta/WHNF.lean).
+    fn to_ctor_if_lit(&mut self, e: ExprId) -> R<ExprId> {
+        match self.view(e) {
+            ExprView::Nat(_) => Ok(self.nat_lit_to_constructor(e)),
+            ExprView::Str(_) => {
+                let l = self.string_lit_to_constructor(e);
+                self.whnf(l)
+            }
+            _ => Ok(e),
         }
-        let i = mk_val.num_params as usize + idx as usize;
-        Ok(args.get(i).copied())
     }
 
     /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its

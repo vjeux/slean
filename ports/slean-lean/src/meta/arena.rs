@@ -4501,19 +4501,6 @@ fn reduce_matcher_question(
     })
 }
 
-/// `reduceProj? e` on the checker: a projection of a term that reduces (`whnf`) to a constructor
-/// application or a literal, its field (`projectCore?`).
-fn reduce_proj_question(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: ExprId,
-) -> slean_meta_arena::R<Option<ExprId>> {
-    let TExprView::Proj(_, i, x) = chk.st.expr_view(e) else {
-        return Ok(None);
-    };
-    let w = chk.whnf(x)?;
-    chk.project_core(w, i)
-}
-
 /// A native question on `e` that answers `some` term or `none` (spec 027 FR42).
 fn native_option(
     m: &mut MetaM<'_>,
@@ -7316,7 +7303,7 @@ fn shadow_question(
                 slean_meta_arena::simp::reduce_rec_matcher(chk, id).map(some)
             }
             Class::ReduceMatcher => reduce_matcher_question(chk, id),
-            Class::ReduceProj => reduce_proj_question(chk, id).map(some),
+            Class::ReduceProj => chk.reduce_proj(id).map(some),
             Class::CheckedAssign => {
                 slean_meta_arena::checked_assign(chk, id, rid).map(|b| Err(b as u8))
             }

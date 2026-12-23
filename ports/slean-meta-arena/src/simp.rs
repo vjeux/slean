@@ -2165,7 +2165,7 @@ fn simp_proj<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         unreachable!("a projection")
     };
     let meta_cfg = s.meta_cfg;
-    if let Some(r) = with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, e))? {
+    if let Some(r) = with_cfg(chk, meta_cfg, |chk| chk.reduce_proj(e))? {
         return Ok(Res::of(r));
     }
     let sty = crate::infer::infer_type(chk, st)?;
@@ -2945,61 +2945,6 @@ fn fn_type_is_arrow<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<bool>
     })
 }
 
-/// `project? c i` (Lean/Meta/WHNF.lean): field `i` of `c`'s `whnf` when it is a constructor
-/// application, a literal first its constructor's (`projectCore?`'s `toCtorIfLit`).
-fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option<ExprId>> {
-    let w = chk.whnf(c)?;
-    let w = match chk.st.expr_view(w) {
-        // `Nat.zero`, which has no field, or `Nat.succ (n - 1)`.
-        ExprView::Nat(_) => {
-            let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
-                return Ok(None);
-            };
-            if n == slean_term::Natural::ZERO || i != 0 {
-                return Ok(None);
-            }
-            return Ok(Some(chk.st.mk_nat_lit(&(n - slean_term::Natural::ONE))));
-        }
-        // `whnf (String.ofList (toExpr s.toList))`
-        ExprView::Str(s) => {
-            let chars: Vec<char> = chk.st.str(s).chars().collect();
-            let ch = mk_const(chk, name!("Char"), &[]);
-            let of_nat = mk_const(chk, name!("Char.ofNat"), &[]);
-            let cons = mk_const(chk, name!("List.cons"), &[LevelId::ZERO]);
-            let nil = mk_const(chk, name!("List.nil"), &[LevelId::ZERO]);
-            let mut l = chk.st.mk_app(nil, ch);
-            for c in chars.into_iter().rev() {
-                let code = chk.st.mk_nat_small(u64::from(u32::from(c)));
-                let c = chk.st.mk_app(of_nat, code);
-                l = chk.st.mk_apps(cons, &[ch, c, l]);
-            }
-            let of_list = mk_const(chk, name!("String.ofList"), &[]);
-            let s = chk.st.mk_app(of_list, l);
-            chk.whnf(s)?
-        }
-        _ => w,
-    };
-    let (h, args) = chk.spine(w);
-    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
-        return Ok(None);
-    };
-    let Some(info) = chk.find_or_load_const(k) else {
-        return Ok(None);
-    };
-    let slean_term::decl::ConstantInfo::Ctor(cv) = &*info else {
-        return Ok(None);
-    };
-    Ok(args.get(cv.num_params as usize + i as usize).copied())
-}
-
-/// `reduceProj? e` (Lean/Meta/WHNF.lean)
-fn reduce_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
-    match chk.st.expr_view(e) {
-        ExprView::Proj(_, i, c) => project(chk, c, i),
-        _ => Ok(None),
-    }
-}
-
 /// `reduceProjFn? e` (Lean/Meta/Tactic/Simp/Main.lean)
 fn reduce_proj_fn<C: SimpHost>(
     chk: &mut Checker<'_, C>,
@@ -3018,7 +2963,7 @@ fn reduce_proj_fn<C: SimpHost>(
             return Ok(None);
         };
         let (h, args) = chk.spine(e2);
-        match with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, h))? {
+        match with_cfg(chk, meta_cfg, |chk| chk.reduce_proj(h))? {
             Some(f) => Ok(Some(chk.st.mk_apps(f, &args))),
             None => Ok(None),
         }
@@ -3071,7 +3016,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             return Ok(crate::beta_rev(chk, f, &args, false));
         }
         if cfg.proj {
-            if let Some(r) = reduce_proj(chk, e)? {
+            if let Some(r) = chk.reduce_proj(e)? {
                 return Ok(r);
             }
             if let Some(r) = reduce_proj_fn(chk, meta_cfg, e)? {
