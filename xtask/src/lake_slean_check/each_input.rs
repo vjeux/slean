@@ -15,6 +15,13 @@ const NO_COMPILER: (&str, &str) = ("LEAN_CC", "no-such-compiler");
 /// How what slean tells gcc besides begins, after all else (spec 015 FR80).
 const OURS: &str = " -fno-builtin";
 
+/// What slean tells the host's C compiler where stock Lean's own is told where its headers are: to compile for every CPU
+/// (spec 015 FR94).
+const ANY_CPU: &str = match cfg!(target_arch = "aarch64") {
+    true => " -march=armv8-a",
+    false => " -march=x86-64",
+};
+
 /// The files that slean has no part in, whose traces don't say its build: two objects by a C compiler that the
 /// package names, and a module's code, whose trace is in a file that has slean's number.
 const NOT_BY_SLEAN: [&str; 3] = ["c/own.o", "c/more.o", "lib/lean/Post.ir"];
@@ -108,7 +115,7 @@ impl Side<'_> {
                 if let Some(job) = &job {
                     let command = self.with_arguments(command)?;
                     let command = command.split_once(OURS).map_or(&*command, |(c, _)| c);
-                    let command = command.replace(&*ws, "<ws>");
+                    let command = command.replacen(ANY_CPU, "", 1).replace(&*ws, "<ws>");
                     seen.built.insert(String::clone(job), command);
                 }
             } else if let Some((_, title)) = l.split_once("] ") {
