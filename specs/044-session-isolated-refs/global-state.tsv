@@ -20,7 +20,7 @@ slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thre
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
 slean-base	concurrency	AT_MOST	thread-local	thread	how many threads the work of the run bound to this thread takes at most (spec 010 FR58): set with the session, a number
 slean-base	concurrency::process	PROCESS	once	process	how many threads the process's work may use (spec 010 FR58): one budget for all its runs, each of which takes at most what it was given (`AT_MOST`)
-slean-base	stack	LOW	thread-local	thread	the low end of this thread's stack (spec 010 FR65): a property of the operating-system thread, the same for as long as it runs
+slean-base	stack	LOW	thread-local	thread	the low end of this thread's stack, and whether the system said it (spec 010 FR65): a property of the operating-system thread, the same for as long as it runs
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
 slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object

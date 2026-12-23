@@ -92,10 +92,14 @@ fn on_a_thread_of_its_own(
     };
     let joined = sizes.iter().find_map(|&size| {
         slean_base::sync::scope(|s| {
+            let run = lean_obj::session::carry(&run);
             let thread = std::thread::Builder::new()
                 .name("slean-kernel-deep".into())
                 .stack_size(size)
-                .spawn_scoped(s, lean_obj::session::carry(&run));
+                .spawn_scoped(s, move || {
+                    slean_base::stack::started_with(size);
+                    run()
+                });
             thread.ok().map(|h| h.join())
         })
     })?;

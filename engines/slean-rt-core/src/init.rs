@@ -212,6 +212,7 @@ where
             builder = builder.name(name.to_owned());
         }
         builder.spawn(move || {
+            slean_base::stack::started_with(size);
             #[cfg(unix)]
             crate::stack_overflow::note_stack();
             LEAN_STACK.set(size);

@@ -2,6 +2,10 @@
 //! interpreter's, the kernel's, `Meta`'s), and what says that a stack ran over. One answer for all of them: the
 //! interpreter, the kernels and the signal handler asked the system each for themselves, and where it doesn't say,
 //! one took 8 MiB for granted and another never stopped.
+//!
+//! The system doesn't always say. glibc asks for the thread's processors too, and gives no answer at all where a
+//! sandbox refuses `sched_getaffinity`; for a process's first thread it reads `/proc`. Then what counts is the size
+//! that the thread was started with ([`started_with`]), as in stock Lean, which never asks for more.
 
 use std::cell::Cell;
 
@@ -9,12 +13,12 @@ use std::cell::Cell;
 /// was asked for (Lean's `LEAN_STACK_BUFFER_SPACE`).
 pub const MARGIN: usize = 128 * 1024;
 
-/// The stack taken for granted, below whoever asks first, where the system does not say.
+/// The stack taken for granted, below whoever asks first, where neither the system nor who started the thread says.
 const LEAST: usize = 8 << 20;
 
 thread_local! {
-    /// The lowest address of this thread's stack; 0 until somebody asked.
-    static LOW: Cell<usize> = const { Cell::new(0) };
+    /// The lowest address of this thread's stack, 0 until somebody asked, and whether the system said it.
+    static LOW: Cell<(usize, bool)> = const { Cell::new((0, false)) };
 }
 
 /// An address on the calling thread's stack, near its end that is in use.
@@ -24,6 +28,26 @@ fn here() -> usize {
     std::hint::black_box(&raw const x).addr()
 }
 
+/// The lowest address of the calling thread's stack from now on: the one that the system said, else `size` bytes below
+/// here. (That is a little below the end, by what the stack holds already, which [`MARGIN`] has room for: stock Lean's
+/// `save_stack_info`.)
+#[cold]
+fn note(said: Option<usize>, size: usize) -> usize {
+    let low = said.unwrap_or_else(|| here().saturating_sub(size)).max(1);
+    LOW.set((low, said.is_some()));
+    low
+}
+
+fn ask(size: usize) -> usize {
+    note(slean_os::stack().map(|(low, _)| low), size)
+}
+
+/// The calling thread was started with a stack of `size` bytes: whoever starts one that may ask here says so, first
+/// thing on it.
+pub fn started_with(size: usize) {
+    ask(size);
+}
+
 /// The lowest address of the calling thread's stack.
 ///
 /// spec 010 FR65: the system is asked once a thread, as glibc allocates and makes a system call for the answer. A
@@ -31,23 +55,18 @@ fn here() -> usize {
 /// another thread asks there.
 #[inline]
 pub fn low() -> usize {
-    #[cold]
-    fn ask() -> usize {
-        let low = slean_os::stack().map_or_else(|| here().saturating_sub(LEAST), |(low, _)| low);
-        LOW.set(low.max(1));
-        low
-    }
     match LOW.get() {
-        0 => ask(),
-        low => low,
+        (0, _) => ask(LEAST),
+        (low, _) => low,
     }
 }
 
-/// [`low`], if this thread asked for it before: for a signal handler, where the system can't be asked, as its answer
-/// may allocate.
+/// [`low`], if this thread asked for it before and the system said it: for a signal handler, where the system can't be
+/// asked, as its answer may allocate, and for whoever gives memory back by it, which nobody's word but the system's is
+/// good enough for.
 pub fn noted_low() -> Option<usize> {
-    let low = LOW.try_with(Cell::get).ok()?;
-    (low != 0).then_some(low)
+    let (low, said) = LOW.try_with(Cell::get).ok()?;
+    said.then_some(low)
 }
 
 /// The bytes of stack that a recursion may still use here: what is left above [`MARGIN`].
@@ -103,5 +122,21 @@ mod tests {
         });
         let lows = threads.map(|t| t.join().unwrap());
         assert_ne!(lows[0], lows[1]);
+    }
+
+    /// spec 010 FR65: where the system doesn't say where a thread's stack ends, the size that the thread was started with
+    /// does, to within [`MARGIN`], and it isn't taken for the system's word.
+    #[test]
+    fn where_the_system_does_not_say_the_size_at_the_start_does() {
+        const SIZE: usize = 96 << 20;
+        let run = || {
+            let (end, _) = slean_os::stack().expect("the system says here");
+            let low = note(None, SIZE);
+            assert!(low <= end && end - low < MARGIN, "{low:#x} for {end:#x}");
+            assert_eq!((super::low(), noted_low()), (low, None));
+            assert!((SIZE - 2 * MARGIN..SIZE).contains(&left()), "{}", left());
+        };
+        let thread = std::thread::Builder::new().stack_size(SIZE);
+        thread.spawn(run).unwrap().join().unwrap();
     }
 }

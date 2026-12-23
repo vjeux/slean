@@ -55,13 +55,18 @@ pub(crate) fn give_back_stack() {
 
 #[cfg(unix)]
 fn is_within_stack_guard(addr: *mut c_void) -> bool {
-    // (a thread that nobody noted: asking the system may allocate, and is all there is)
-    let low = slean_base::stack::noted_low().unwrap_or_else(slean_base::stack::low);
+    // (Asked for a thread that nobody noted, the system may allocate; it is all there is. Where it doesn't say, the end
+    // is some frames above what is taken for it, and nothing but the guard faults between the two.)
+    let low = slean_base::stack::low();
+    let above = match slean_base::stack::noted_low() {
+        Some(_) => 0,
+        None => slean_base::stack::MARGIN,
+    };
     // close enough; the actual guard might be bigger, but it's unlikely a Lean function will
     // have stack frames that big. The stack guard is *below* the stack.
     // SAFETY: `sysconf` has no preconditions.
     let guard = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as usize;
-    low.wrapping_sub(guard) <= addr as usize && (addr as usize) < low
+    low.wrapping_sub(guard) <= addr as usize && (addr as usize) < low + above
 }
 
 /// The address of the instruction a signal's context stopped at (0 where unknown).

@@ -145,9 +145,11 @@ fn run(args: &[String]) -> Result<u32, String> {
     let main_args = args[1..].to_vec();
     // `run_main` passes `name("main")` to `with_interpreter`.
     let main_id = slean_ir::code::intern(&slean_ir::name::Name::from_dotted("main"));
+    let stack = stack_size();
     let r = std::thread::Builder::new()
-        .stack_size(stack_size())
+        .stack_size(stack)
         .spawn(move || {
+            slean_base::stack::started_with(stack);
             // A thread Lean's runtime did not start: register it, or every allocation takes
             // mimalloc's slow path (`runtime/alloc_tls.h`).
             // SAFETY: the runtime is initialized.
