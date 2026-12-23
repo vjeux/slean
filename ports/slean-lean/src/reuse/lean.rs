@@ -23,6 +23,7 @@ use lean_types::lean::message::{MessageLog, MessageSeverity};
 use lean_types::prelude::*;
 use slean_record::{ConstPart, Fp, Recording, keyed};
 use slean_rt::containers::PersistentHashMapExt;
+use slean_rt::containers::const_map::ConstMapExt as _;
 use std::collections::{HashMap, HashSet};
 
 /// The node budget of a structural comparison: past it, the states count as different.
@@ -299,6 +300,10 @@ pub fn changes(
     if !same(old.max_rec_depth().as_obj(), new.max_rec_depth().as_obj()) {
         return Err("recursion depth changed".into());
     }
+    let flags = |s: &CmdState| (s.info_state().enabled(), s.env().is_exporting());
+    if flags(old) != flags(new) {
+        return Err("whether info trees are kept, or what is exported, changed".into());
+    }
     // The generators of fresh ids, macro scopes and auxiliary declaration names (an async
     // declaration takes a child generator, so a new or removed theorem moves the later ones'
     // `_proof_` indices).
@@ -323,6 +328,7 @@ pub fn changes(
         ..Changed::default()
     };
     let mut dedup_changed = false;
+    let (mut beyond_proofs, mut definition) = (None, None);
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
     let old_names = added_after(oenv, before.env());
@@ -340,21 +346,42 @@ pub fn changes(
         if !old_set.contains(&fp) {
             continue;
         }
-        let find = |env: &LeanEnvironment| {
-            crate::env::environment::find_q(env.clone(), n.clone(), true)
-                .get()
-                .map(|c| c.clone().into_obj())
-        };
+        let find = |env: &LeanEnvironment| crate::env::environment::find(env, n, true);
         match (find(oenv), find(nenv)) {
             (Some(a), Some(b)) => {
-                if let Some(part) = changed_part(&a, &b) {
+                if let Some(part) = changed_part(a.as_obj(), b.as_obj()) {
                     changed.constant(fp, part);
+                    let is_theorem = crate::data::vocab::declaration::is_theorem(&b);
+                    if part != ConstPart::Body || !is_theorem {
+                        beyond_proofs.get_or_insert_with(|| (name_str(n), part));
+                    }
+                    if !is_theorem {
+                        definition.get_or_insert_with(|| name_str(n));
+                    }
                 }
             }
             (None, None) => {}
             _ => changed.constant(fp, ConstPart::Exists),
         }
     }
+    // The constants that a proof's own task added, its matchers and lemmas, are in the checked environment alone: who
+    // reads one that both runs have and that's another now has to do it again.
+    let own = |env: &LeanEnvironment| {
+        let checked = env.checked().get();
+        checked.constants_unrecorded().local().clone()
+    };
+    let (own_before, own_old) = (own(before.env()), own(oenv));
+    own(nenv).foldl((), |(), n, now| {
+        if own_before.contains(n) {
+            return;
+        }
+        let fp = keyed::name_fp(n);
+        let was = own_old.find(n).filter(|_| !new_set.contains(&fp));
+        if let Some(part) = was.and_then(|was| changed_part(was.as_obj(), now.as_obj())) {
+            changed.names.insert(fp, name_str(n));
+            changed.constant(fp, part);
+        }
+    });
     // Extension states, where the environment keeps them: the private kernel environment's for
     // `local` and `mainOnly`, the checked one's for `sync` and `async`.
     let exts = LArray::<EnvExtension<Obj>>::from_obj(
@@ -435,6 +462,8 @@ pub fn changes(
         quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
         names_moved,
         dedup_changed,
+        beyond_proofs,
+        definition,
     })
 }
 
@@ -469,6 +498,13 @@ pub struct Effects {
     pub names_moved: bool,
     /// A [`DEDUP_ONLY`] extension changed: only `trace.extraModUses` shows it.
     pub dedup_changed: bool,
+    /// The first constant of which more than its proof is another now, and the part. Lean keeps what it works out from
+    /// a definition, the instances it finds and the definition's equations, for commands that never look at the
+    /// definition: no recording says that they depend on it (spec 043 FR6). The constants that a proof's own task
+    /// added aren't meant: whatever is kept of one is of a command that looked at it.
+    pub beyond_proofs: Option<(String, ConstPart)>,
+    /// The first of these that's no theorem.
+    pub definition: Option<String>,
 }
 
 /// Whether a change to the extension `name` cannot change how a message prints: messages are
