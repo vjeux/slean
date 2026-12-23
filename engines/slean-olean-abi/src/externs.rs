@@ -399,7 +399,7 @@ unsafe fn save_unsealed(
                 };
                 write_whole(&path, &bytes)?;
                 let closures = bytes.get(5) == Some(&3) || (allow && bytes.get(5) == Some(&4));
-                Ok(closures.then(|| crate::valid_cache::digest(&bytes)))
+                Ok(closures.then(|| slean_base::hash::digest(&bytes)))
             });
         result
             .map(|of| (handle, of))

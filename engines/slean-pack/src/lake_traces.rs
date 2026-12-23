@@ -12,8 +12,8 @@
 //! files: `SLEAN_PACK=0`, DEC-10 item 5) keep Lake's files.
 //!
 //! The section's bytes: [`MAGIC`], the number of records, then each record (its key, its
-//! modification time and its bytes) in key order, then the BLAKE3 hash of everything before it
-//! (8 bytes). A key is the record's path relative to its package's build directory
+//! modification time and its bytes) in key order, then the first 8 bytes of the digest of everything before it: they tell
+//! a record that was torn from a whole one, and let nobody in. A key is the record's path relative to its package's build directory
 //! (`lib/lean/A/B.trace`, `ir/A/B.c.hash`), behind its package's name and a `/` in a package pack.
 //! Bytes that do not decode (cut short by a crash, another version's) hold no record: their
 //! modules are built again.
@@ -63,8 +63,8 @@ pub fn encode(records: &Records) -> Vec<u8> {
         out.extend_from_slice(&(r.data.len() as u32).to_le_bytes());
         out.extend_from_slice(&r.data);
     }
-    let sum = blake3::hash(&out);
-    out.extend_from_slice(&sum.as_bytes()[..8]);
+    let sum = slean_base::hash::digest(&out);
+    out.extend_from_slice(&sum[..8]);
     out
 }
 
@@ -73,9 +73,8 @@ pub fn decode(b: &[u8]) -> Option<Records> {
     if b.is_empty() {
         return Some(Records::new());
     }
-    let body_len = b.len().checked_sub(8)?;
-    let (body, sum) = b.split_at(body_len);
-    if body.len() < 16 || body[..8] != MAGIC || blake3::hash(body).as_bytes()[..8] != *sum {
+    let (body, sum) = b.split_last_chunk::<8>()?;
+    if body.len() < 16 || body[..8] != MAGIC || slean_base::hash::digest(body)[..8] != *sum {
         return None;
     }
     let mut at: usize = 8;

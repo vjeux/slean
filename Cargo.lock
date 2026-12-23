@@ -712,7 +712,6 @@ dependencies = [
 name = "lean-obj"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "lean-obj-macros",
  "slean-base",
  "slean-rt",
@@ -1463,7 +1462,6 @@ dependencies = [
 name = "slean-record"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "lean-obj",
  "lean-types",
  "rustc-hash",

@@ -8,6 +8,7 @@
 //! rows, with a region of no bytes (nothing to map, nothing to free). The modules of one pack share
 //! every row they both reach.
 
+use crate::env::digest_of::{Digest, DigestOf};
 use lean_obj::{Int, LArray, LScalarArray, LString, Nat, Obj, Value};
 use lean_types::computed as c;
 use lean_types::init::core::NonScalar;
@@ -2438,14 +2439,15 @@ pub struct Preload {
     jobs: Vec<(PathBuf, u32)>,
     /// A hash of the header's imports, search path and level, recorded once they are built (`None`: built
     /// already in this process).
-    done_key: Option<u64>,
+    done_key: Option<Digest>,
     /// The import's level, which decides the parts it reads ([`reads_ahead`]).
     level: OLeanLevel,
 }
 
 /// The headers whose imports were built ahead in this process ([`Preload::done_key`]).
-static PRELOADED: crate::sync::Mutex<std::collections::BTreeSet<u64>> =
-    crate::sync::Mutex::new(std::collections::BTreeSet::new());
+static PRELOADED: crate::sync::Mutex<rustc_hash::FxHashSet<Digest>> = crate::sync::Mutex::new(
+    rustc_hash::FxHashSet::with_hasher(rustc_hash::FxBuildHasher),
+);
 
 /// spec 017 FR58: the modules `imports` of an import at `level`, the search path already set: the
 /// parts of their closure's modules a pack holds, built ahead (a large closure on threads sharing
@@ -2481,12 +2483,10 @@ pub fn plan_imports(imports: Vec<Name>, level: OLeanLevel) -> Result<Preload, Io
     done_key.extend(crate::data::util::path::search_path_dirs());
     // spec 017 FR65: built ahead for a level, the parts it reads.
     done_key.push(format!("\0level {}", level as u8));
-    // (of two headers of one hash, the later's parts are built as it reads them)
     let done_key = {
-        use std::hash::{Hash as _, Hasher as _};
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        done_key.hash(&mut h);
-        h.finish()
+        let mut of = DigestOf::default();
+        done_key.iter().for_each(|name| of.text(name));
+        of.digest()
     };
     if PRELOADED
         .lock()
@@ -2703,7 +2703,7 @@ pub fn build_ahead(path: &Path, row: u32, level: OLeanLevel) -> Result<[usize; 2
 /// [`Preload::build`] of `jobs`, `done_key` recorded once they are built.
 fn build_jobs(
     jobs: Vec<(PathBuf, u32)>,
-    done_key: u64,
+    done_key: Digest,
     level: OLeanLevel,
 ) -> Result<usize, IoError> {
     let n = jobs.len();

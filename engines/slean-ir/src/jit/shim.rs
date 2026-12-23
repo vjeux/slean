@@ -453,7 +453,9 @@ fn file_identity(file: &Path) -> Result<String, String> {
             .ok_or_else(|| format!("{}: {e}", file.display()))
     };
     let bytes = std::fs::read(file);
-    bytes.map_or_else(held, |b| Ok(blake3::hash(&b).to_hex().to_string()))
+    bytes.map_or_else(held, |b| {
+        Ok(slean_base::hash::hex(&slean_base::hash::digest(&b)))
+    })
 }
 
 /// What the IR a shim is compiled from is, for its name: the identity of the pack that holds the

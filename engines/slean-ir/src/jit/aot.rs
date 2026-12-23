@@ -2255,7 +2255,7 @@ fn exe_build_id() -> Option<String> {
     Some(uuid.iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// The running executable's build identity on Windows: PDB GUID when present, else BLAKE3-128 of
+/// The running executable's build identity on Windows: PDB GUID when present, else the digest of
 /// the executable file (identical across copies of one build, spec 035 FR11).
 #[cfg(target_os = "windows")]
 fn exe_build_id() -> Option<String> {
@@ -2266,13 +2266,7 @@ fn exe_build_id() -> Option<String> {
     {
         return Some(pdb.guid().iter().map(|b| format!("{b:02x}")).collect());
     }
-    let digest = blake3::hash(&data);
-    Some(
-        digest.as_bytes()[..16]
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect(),
-    )
+    Some(slean_base::hash::hex(&slean_base::hash::digest(&data)))
 }
 
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
@@ -2355,7 +2349,10 @@ pub fn compiler_key() -> String {
             || {
                 let exe = std::env::current_exe().and_then(std::fs::read);
                 let bytes = exe.expect("the running executable, which has no build-id");
-                format!("blake3 {}", blake3::hash(&bytes).to_hex())
+                format!(
+                    "blake3 {}",
+                    slean_base::hash::hex(&slean_base::hash::digest(&bytes))
+                )
             },
             |id| format!("build-id {id}"),
         );
@@ -2370,7 +2367,10 @@ pub fn compiler_key() -> String {
 /// artifact cache) is named or traced by this id, which nothing else computes.
 pub fn build_id() -> &'static str {
     static ID: slean_base::sync::OnceLock<String> = slean_base::sync::OnceLock::new();
-    ID.get_or_init(|| blake3::hash(compiler_key().as_bytes()).to_hex()[..16].to_string())
+    ID.get_or_init(|| {
+        let digest = slean_base::hash::digest(compiler_key().as_bytes());
+        slean_base::hash::hex(&digest)[..16].to_string()
+    })
 }
 
 #[cfg(test)]

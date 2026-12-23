@@ -107,32 +107,18 @@ pub fn racy(s: &FileId, start: (i64, u32)) -> bool {
 
 const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
-const VERSION: u32 = 6;
-
-/// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
-/// every `lake build`): a plan whose bytes do not match is not read.
-fn checksum(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ bytes.len() as u64;
-    let mut words = bytes.chunks_exact(8);
-    for w in &mut words {
-        let w = u64::from_le_bytes(w.try_into().expect("8 bytes"));
-        h = (h ^ w).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
-    }
-    for &b in words.remainder() {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    h
-}
+const VERSION: u32 = 7;
 
 /// Writes `plan` to `path` (its directory created when missing), through a file beside it.
 pub fn write(path: &Path, plan: &Plan) -> std::io::Result<()> {
     let mut w = Writer(Vec::with_capacity(1 << 20));
     w.encode(plan);
     let body = w.0;
-    let mut out = Vec::with_capacity(body.len() + 20);
+    let mut out = Vec::with_capacity(body.len() + 44);
     out.extend_from_slice(MAGIC);
     out.extend_from_slice(&VERSION.to_le_bytes());
-    out.extend_from_slice(&checksum(&body).to_le_bytes());
+    // (whose digest it hasn't is no plan: a Mathlib workspace's, 10 MB, takes 2 ms)
+    out.extend_from_slice(&crate::hash::digest(&body));
     out.extend_from_slice(&body);
     crate::replace::replace_file(path, &out)
 }
@@ -150,9 +136,8 @@ pub fn decode(bytes: &[u8]) -> Option<Plan> {
     if version != VERSION {
         return None;
     }
-    let sum = u64::from_le_bytes(rest.get(4..12)?.try_into().ok()?);
-    let body = rest.get(12..)?;
-    if checksum(body) != sum {
+    let (digest, body) = rest.get(4..)?.split_first_chunk()?;
+    if crate::hash::digest(body) != *digest {
         return None;
     }
     let mut r = Reader(body);

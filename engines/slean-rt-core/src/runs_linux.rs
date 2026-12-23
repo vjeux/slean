@@ -1,9 +1,7 @@
 //! [`crate::runs`] on Linux, the one system whose slean runs modules as sessions.
 
 use core::ffi::{c_char, c_int};
-use core::sync::atomic::{
-    AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering,
-};
+use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 use slean_base::env::Var;
 use slean_base::sync::OnceLock;
 use std::ffi::CString;
@@ -11,8 +9,8 @@ use std::ffi::CString;
 /// One run of [`Table`].
 #[repr(C)]
 struct Entry {
-    /// What the run is of ([`key`]), 0 for a free entry.
-    key: AtomicU64,
+    /// 0 while no run has it.
+    taken: AtomicU32,
     effects: AtomicU32,
 }
 
@@ -36,15 +34,6 @@ static TABLE: OnceLock<Option<Table>> = OnceLock::new();
 
 /// The run this process is, in a process the build started for one module.
 static OWN_RUN: AtomicPtr<Entry> = AtomicPtr::new(core::ptr::null_mut());
-
-/// What a run is known by: its name's hash, never 0.
-fn key(name: &str) -> u64 {
-    use std::hash::{Hash as _, Hasher as _};
-    // (`DefaultHasher::new` hashes with fixed keys: the same in every process)
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    name.hash(&mut h);
-    h.finish().max(1)
-}
 
 /// The memory file `fd`, mapped.
 fn map(fd: c_int) -> Option<&'static [Entry; ENTRIES]> {
@@ -134,14 +123,13 @@ pub fn run(name: &str) -> Option<Run> {
     static NEXT: AtomicU32 = AtomicU32::new(0);
     stay_if_ending();
     let table = (*TABLE.get_or_init(new_table))?;
-    let key = key(name);
     let first = NEXT.fetch_add(1, Ordering::Relaxed) as usize;
     let (index, entry) = (0..ENTRIES)
         .map(|i| (first + i) % ENTRIES)
         .map(|i| (i, &table.entries[i]))
         .find(|(_, e)| {
-            e.key
-                .compare_exchange(0, key, Ordering::AcqRel, Ordering::Relaxed)
+            e.taken
+                .compare_exchange(0, 1, Ordering::AcqRel, Ordering::Relaxed)
                 .is_ok()
         })?;
     if let Ok(name) = CString::new(name) {
@@ -191,7 +179,7 @@ impl Drop for Run {
         stay_if_ending();
         GOING_ON.fetch_sub(1, Ordering::AcqRel);
         if !self.had_effects() {
-            self.entry.key.store(0, Ordering::Release);
+            self.entry.taken.store(0, Ordering::Release);
         }
     }
 }

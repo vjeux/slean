@@ -4565,11 +4565,7 @@ struct OwnMap {
 /// `Hashable` instances of the key types it holds, with which Lean's map is rebuilt.
 #[derive(Default)]
 struct RealizePart {
-    entries: std::collections::HashMap<
-        u64,
-        Vec<RealizeEntry>,
-        std::hash::BuildHasherDefault<std::hash::DefaultHasher>,
-    >,
+    entries: rustc_hash::FxHashMap<u64, Vec<RealizeEntry>>,
     insts: Vec<RealizeInsts>,
     /// Lean's map holds them instead now, in the reference: no more are added here.
     moved: bool,

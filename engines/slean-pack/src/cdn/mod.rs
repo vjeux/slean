@@ -11,7 +11,6 @@ pub mod install;
 
 use serde::{Deserialize, Serialize};
 use std::fs::{File, TryLockError};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -250,21 +249,9 @@ fn is_hex(s: &str, len: usize) -> bool {
 
 /// A file's size and BLAKE3-256 digest (lowercase hex).
 pub fn digest_file(path: &Path) -> Result<(u64, String), String> {
-    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; 1 << 20];
-    let mut size = 0u64;
-    loop {
-        let n = f
-            .read(&mut buf)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-        size += n as u64;
-    }
-    Ok((size, h.finalize().to_hex().to_string()))
+    let digest = std::fs::File::open(path).and_then(|f| slean_base::hash::digest_of(&f));
+    let (size, digest) = digest.map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok((size, slean_base::hash::hex(&digest)))
 }
 
 /// Checks a downloaded object against its index entry (FR1): its size and its digest, which is
@@ -794,7 +781,7 @@ mod tests {
 
     /// An object with these bytes, published in `dir`, and its entry.
     fn publish(dir: &Path, project: &str, bytes: &[u8], modules: &[&str]) -> Entry {
-        let digest = blake3::hash(bytes).to_hex().to_string();
+        let digest = slean_base::hash::hex(&slean_base::hash::digest(bytes));
         std::fs::write(dir.join(format!("{digest}.slean")), bytes).unwrap();
         Entry {
             project: project.into(),
@@ -1098,7 +1085,7 @@ mod tests {
         entry.lake_files = Some(Asset {
             name: entry.lake_files_name(),
             size: bytes.len() as u64,
-            digest: blake3::hash(bytes).to_hex().to_string(),
+            digest: slean_base::hash::hex(&slean_base::hash::digest(bytes)),
         });
         let path = f.fetch_lake_files(&entry).unwrap().unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), bytes);

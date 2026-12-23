@@ -161,6 +161,7 @@ const QUESTIONS: &[Question] = &[
         words: &[
             In("std::hash::DefaultHasher"),
             In("std::collections::hash_map::DefaultHasher"),
+            In("blake3::hash"),
             Number("0xcbf29ce484222325"),
             Number("0x100000001b3"),
         ],

@@ -59,7 +59,7 @@ pub type Version = [u8; 32];
 /// A load list still carries the content id, as another process reads it: it names the exact
 /// file too, and a byte-identical reinstall is the same build.
 pub(crate) fn pack_version(key: slean_pack::raw::Key) -> Version {
-    *blake3::hash(format!("{key:?}").as_bytes()).as_bytes()
+    slean_base::hash::digest(format!("{key:?}").as_bytes())
 }
 
 /// The steps of a module's initializers: its runtime phase's (or its only one's), its `meta` one's.
@@ -157,7 +157,7 @@ impl ModuleAt {
             return pack;
         }
         let ids: Vec<_> = self.ir.iter().map(|f| FileId::at(f, true)).collect();
-        *blake3::hash(format!("{pack:?} {ids:?}").as_bytes()).as_bytes()
+        slean_base::hash::digest(format!("{pack:?} {ids:?}").as_bytes())
     }
 
     /// Which build its files are of: their pack's content id, or a digest of what each file is and when it
@@ -170,7 +170,7 @@ impl ModuleAt {
         }
         let files = self.files.iter().chain(&self.ir);
         let ids: Vec<_> = files.map(|f| FileId::at(f, true)).collect();
-        Ok(*blake3::hash(format!("{ids:?}").as_bytes()).as_bytes())
+        Ok(slean_base::hash::digest(format!("{ids:?}").as_bytes()))
     }
 
     /// What tells this module's files from another module's in this process ([`pack_version`]):
@@ -209,8 +209,8 @@ impl LoadList {
     /// The name of the file of `bytes`: their hash, so that whoever is given the name has the list that it is of,
     /// whatever was written to the file since.
     pub fn file_name(bytes: &[u8]) -> String {
-        let hash = blake3::hash(bytes).to_hex();
-        format!("{}.{}", &hash[..32], slean_base::natives::LOAD_LIST)
+        let digest = slean_base::hash::hex(&slean_base::hash::digest(bytes));
+        format!("{digest}.{}", slean_base::natives::LOAD_LIST)
     }
 
     /// The list in the file `file`, if it has that name.

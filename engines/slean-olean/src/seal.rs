@@ -26,7 +26,7 @@ pub fn seal_path(file: &Path) -> PathBuf {
 
 /// What a seal says first: that its file's bytes have the digest `of`.
 pub fn holds(of: &[u8; 32]) -> String {
-    blake3::Hash::from_bytes(*of).to_hex().to_string()
+    slean_base::hash::hex(of)
 }
 
 /// What a seal says of the version of a file that what it holds was found of begins so.
@@ -83,17 +83,7 @@ fn refused(file: &Path) -> String {
     )
 }
 
-/// The digest of what `file` holds, read whole.
-fn digest_of(file: &Opened) -> std::io::Result<[u8; 32]> {
-    use std::io::Seek as _;
-    let mut hasher = blake3::Hasher::new();
-    let mut from = file.file();
-    from.rewind()?;
-    std::io::copy(&mut from, &mut hasher)?;
-    Ok(*hasher.finalize().as_bytes())
-}
-
-/// `file`, open at `path`, was read whole: its bytes have the digest `of` ([`crate::valid_cache::digest`]), and `also`
+/// `file`, open at `path`, was read whole: its bytes have the digest `of` ([`slean_base::hash::digest`]), and `also`
 /// was found of it, one thing a line. All of that holds of its version from now on ([`known`]) where that tells of every
 /// change (spec 011 FR32), and elsewhere of a file with these bytes.
 pub fn note(key: &Key, path: &Path, file: &Opened, of: &[u8; 32], also: &[String]) {
@@ -112,7 +102,8 @@ pub fn known(key: &Key, path: &Path, file: &Opened, also: &[String]) -> Result<(
     if said.contains(&version(file)) {
         return Ok(());
     }
-    let of = digest_of(file).map_err(|e| format!("{}: {e}", path.display()))?;
+    let (_, of) =
+        slean_base::hash::digest_of(file.file()).map_err(|e| format!("{}: {e}", path.display()))?;
     if said.first() != Some(&holds(&of)) {
         return Err(refused(path));
     }
@@ -128,7 +119,7 @@ pub fn known(key: &Key, path: &Path, file: &Opened, also: &[String]) -> Result<(
 /// renamed to, or its own); the first check after the rename adds the file's version.
 pub fn seal_as_with(key: &Key, built: &Path, lib: &Path) -> Result<(), String> {
     let bytes = std::fs::read(built).map_err(|e| format!("{}: {e}", built.display()))?;
-    seal(key, lib, &[holds(&crate::valid_cache::digest(&bytes))])
+    seal(key, lib, &[holds(&slean_base::hash::digest(&bytes))])
 }
 
 /// Checks `lib` against its seal under `key` ([`known`]).
@@ -193,7 +184,7 @@ mod tests {
         let key = [6u8; 32];
         let (is, other) = (["is 1f".to_owned()], ["is 2e".to_owned()]);
         let opened = || open(&file).unwrap();
-        let of = *blake3::hash(b"a pack").as_bytes();
+        let of = slean_base::hash::digest(b"a pack");
         note(&key, &file, &opened(), &of, &is);
         known(&key, &file, &opened(), &is).unwrap();
         known(&key, &file, &opened(), &[]).unwrap();
@@ -256,7 +247,7 @@ mod tests {
         seal_as_with(&key, &lib, &lib).unwrap();
         // (past the clock's step: the version of a file just written tells nothing yet)
         std::thread::sleep(std::time::Duration::from_millis(1100));
-        let of = holds(blake3::hash(b"\x7fELF original bytes").as_bytes());
+        let of = holds(&slean_base::hash::digest(b"\x7fELF original bytes"));
         assert_eq!(said(&key, &lib).unwrap(), [of.clone()]);
         verify_with(&key, &lib).expect("a full check");
         let file = open(&lib).unwrap();

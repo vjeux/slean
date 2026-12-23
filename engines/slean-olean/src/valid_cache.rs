@@ -27,6 +27,7 @@
 
 use rustc_hash::FxHashMap;
 use slean_base::file::FileId;
+use slean_base::hash::{FNV1A_OFFSET, digest, fold};
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 #[cfg(unix)]
@@ -129,20 +130,6 @@ pub fn footprint() -> usize {
         .sum()
 }
 
-/// The digest an entry records of a region file's bytes.
-pub fn digest(bytes: &[u8]) -> [u8; 32] {
-    digest_parts(&[bytes])
-}
-
-/// The [`digest`] of `parts`, one after the other.
-pub fn digest_parts(parts: &[&[u8]]) -> [u8; 32] {
-    let mut h = blake3::Hasher::new();
-    for part in parts {
-        h.update(part);
-    }
-    *h.finalize().as_bytes()
-}
-
 /// An identity's key in this process's maps of the record: a 128-bit hash of its words (an import
 /// of Mathlib's loose files checks 55,625 identities, which the maps kept whole: 96 bytes each).
 fn id_key(w: &Words) -> u128 {
@@ -240,8 +227,7 @@ fn same(a: &[u8; 32], b: &[u8; 32]) -> bool {
 /// The record's file name in the cache directory: its format's version, and the number of what this slean
 /// writes (spec 017 FR73: what an older slean's checks let pass is checked again).
 pub fn record_name() -> String {
-    let number = &slean_base::made::hex()[..8];
-    format!("olean-validated-v{VERSION}-{number}")
+    format!("olean-validated-v{VERSION}-{}", slean_base::made::hex())
 }
 
 fn record_path() -> Option<PathBuf> {
@@ -293,9 +279,7 @@ fn index_pays(checks: usize, entries: usize) -> bool {
 /// The shard of the record holding the identity `w`: by its identity without change time, so that
 /// an entry found by it ([`lookup`]) is in the shard looked in.
 fn shard_of(w: &Words) -> usize {
-    let h = stable(w).iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &x| {
-        (h ^ x).wrapping_mul(0x0000_0100_0000_01b3)
-    });
+    let h = stable(w).iter().fold(FNV1A_OFFSET, |h, &x| fold(h, x));
     (h >> 60) as usize % SHARDS
 }
 
@@ -389,19 +373,13 @@ pub fn known_file(id: &FileId, policy: Policy, path: &str, bytes: &[u8], lasting
 /// identity `id` before and after the read (the same bytes as its mapping: an identity covers its
 /// change time, which a write moves).
 pub fn digest_file(path: &str, id: &FileId) -> Option<[u8; 32]> {
-    let mut f = std::fs::File::open(path).ok()?;
-    let same_file = |f: &std::fs::File| f.metadata().ok().map(|m| FileId::of(&m)) == Some(*id);
-    if !same_file(&f) {
+    let f = std::fs::File::open(path).ok()?;
+    let same_file = || f.metadata().ok().map(|m| FileId::of(&m)) == Some(*id);
+    if !same_file() {
         return None;
     }
-    let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; (id.size() as usize).clamp(1, 1 << 18)];
-    loop {
-        match std::io::Read::read(&mut f, &mut buf).ok()? {
-            0 => return same_file(&f).then(|| *h.finalize().as_bytes()),
-            n => h.update(&buf[..n]),
-        };
-    }
+    let (_, digest) = slean_base::hash::digest_of(&f).ok()?;
+    same_file().then_some(digest)
 }
 
 fn lookup(id: &FileId, policy: Policy, digest_of: Option<&dyn Fn() -> [u8; 32]>) -> Seen {

@@ -340,8 +340,8 @@ fn binary_fp() -> Option<u128> {
     static FP: OnceLock<Option<u128>> = OnceLock::new();
     *FP.get_or_init(|| {
         let id = slean_olean_abi::libs::library_identity("")?;
-        let of = blake3::hash(id.as_bytes());
-        of.as_bytes().first_chunk().map(|b| u128::from_le_bytes(*b))
+        let of = slean_base::hash::digest(id.as_bytes());
+        of.first_chunk().map(|b| u128::from_le_bytes(*b))
     })
 }
 
@@ -2241,7 +2241,7 @@ fn probe_or_miss(
         let mut by_text = scope.clone();
         by_text.push(0);
         let before = src.get(..usize::try_from(s).ok()?)?;
-        by_text.extend_from_slice(blake3::hash(before).as_bytes());
+        by_text.extend_from_slice(&slean_base::hash::digest(before));
         let mut by_reads = scope;
         by_reads.push(1);
         (by_reads, by_text)

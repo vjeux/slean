@@ -5,6 +5,7 @@
 use crate::format::{ConstRow, ModuleRow, NONE, Ref, SectionKind, ValueRow, ref32};
 use crate::raw::Error;
 use rustc_hash::FxHashMap;
+use slean_base::hash::{FNV1A_OFFSET, fold};
 use std::collections::hash_map::Entry;
 
 /// spec 017 FR71: what the numbers a pack stores stay below. Each is an index, an offset or a
@@ -31,12 +32,6 @@ impl Most {
 /// spec 017 FR71: `at` as a number of `table`, checked to be below `most`.
 pub(crate) fn number(table: SectionKind, at: usize, most: u32) -> Result<u32, Error> {
     slean_term::number(at, most).ok_or(Error::Full { table, most })
-}
-
-/// FNV-style mixing of a row's content (a hash only picks candidates: equality is checked).
-#[inline]
-fn mix(h: u64, w: u64) -> u64 {
-    (h ^ w).wrapping_mul(0x0100_0000_01b3).rotate_left(29)
 }
 
 /// The value table: rows, their references and their scalar bytes.
@@ -158,21 +153,21 @@ impl ValueTable {
 
     /// The hash [`ValueTable::intern_encoded`] finds a row's candidates by.
     fn content_hash(kind: u8, tag: u8, words: &[u64], scalars: &[u8]) -> u64 {
-        let mut h = mix(0xcbf2_9ce4_8422_2325, ((kind as u64) << 8) | tag as u64);
+        let mut h = fold(FNV1A_OFFSET, ((kind as u64) << 8) | tag as u64);
         for &w in words {
-            h = mix(h, w);
+            h = fold(h, w);
         }
         let mut chunks = scalars.chunks_exact(8);
         for c in &mut chunks {
-            h = mix(h, u64::from_le_bytes(c.try_into().unwrap()));
+            h = fold(h, u64::from_le_bytes(c.try_into().unwrap()));
         }
         let rem = chunks.remainder();
         if !rem.is_empty() {
             let mut b = [0u8; 8];
             b[..rem.len()].copy_from_slice(rem);
-            h = mix(h, u64::from_le_bytes(b));
+            h = fold(h, u64::from_le_bytes(b));
         }
-        mix(h, scalars.len() as u64)
+        fold(h, scalars.len() as u64)
     }
 }
 
@@ -241,9 +236,9 @@ impl ListTable {
     }
 
     pub fn intern(&mut self, ids: &[u32]) -> Result<u32, Error> {
-        let mut h = mix(0xcbf2_9ce4_8422_2325, ids.len() as u64);
+        let mut h = fold(FNV1A_OFFSET, ids.len() as u64);
         for &x in ids {
-            h = mix(h, x as u64);
+            h = fold(h, x as u64);
         }
         let Self {
             offsets,

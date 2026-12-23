@@ -36,7 +36,7 @@ struct Held {
     told: Told,
     place: Place,
     /// The hash of how the file begins, where its identity doesn't tell all.
-    start: Option<blake3::Hash>,
+    start: Option<slean_base::hash::Digest>,
     number: Version,
     /// The process's mapping of it, while somebody has it.
     map: Mutex<Weak<ReadOnlyMap>>,
@@ -107,7 +107,7 @@ pub fn open(path: &Path) -> io::Result<Opened> {
 }
 
 /// The hash of the first [`START`] bytes of `file`, or of all of a shorter one; of none of a directory.
-fn start_of(file: &std::fs::File) -> io::Result<blake3::Hash> {
+fn start_of(file: &std::fs::File) -> io::Result<slean_base::hash::Digest> {
     let mut start = [0; START];
     let mut n = 0;
     while n < START {
@@ -119,7 +119,7 @@ fn start_of(file: &std::fs::File) -> io::Result<blake3::Hash> {
             Err(e) => return Err(e),
         }
     }
-    Ok(blake3::hash(&start[..n]))
+    Ok(slean_base::hash::digest(&start[..n]))
 }
 
 fn read_at(file: &std::fs::File, to: &mut [u8], at: u64) -> io::Result<usize> {

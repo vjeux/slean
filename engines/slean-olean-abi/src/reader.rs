@@ -176,7 +176,7 @@ impl Bytes {
         let (first, rest) = bytes.split_at(self.head.len);
         let first = first.to_vec();
         let same = first == self.head.bytes[..self.head.len];
-        let digest = same.then(|| crate::valid_cache::digest_parts(&[&first, rest]));
+        let digest = same.then(|| slean_base::hash::digest_parts(&[&first, rest]));
         #[cfg(unix)]
         if self.is_mmap {
             // SAFETY: drops only pages of the file's private mapping that nothing wrote.
@@ -619,7 +619,7 @@ pub fn bytes_of(path: &str, root: usize) -> Option<[u8; 32]> {
     // (the one import of a `lean`, whose regions are mapped, and not asked to be known again)
     // SAFETY: the region's bytes, which stay (spec 003 FR17).
     let bytes = unsafe { std::slice::from_raw_parts(at as *const u8, size) };
-    Some(crate::valid_cache::digest(bytes))
+    Some(slean_base::hash::digest(bytes))
 }
 
 /// spec 011 FR32: whether the file `path`, of key `key`, is what it was at the read `read`, and so holds
@@ -1002,7 +1002,7 @@ pub unsafe fn read_bytes_with(
     deps: Vec<RegionView>,
     policy: Policy,
 ) -> Result<Loaded, String> {
-    let source = (!policy.allow_code).then(|| Source::Bytes(crate::valid_cache::digest(bytes)));
+    let source = (!policy.allow_code).then(|| Source::Bytes(slean_base::hash::digest(bytes)));
     let key = slean_olean::archive::path_key(path.as_bytes());
     if let Some(source) = source {
         let t = shared().read().unwrap_or_else(|e| e.into_inner());
@@ -1103,7 +1103,7 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
             // and for its key (olean/db, Dec 17).
             let d = match crate::valid_cache::known_bytes(i, Policy::DATA, &bytes) {
                 crate::valid_cache::Seen::Known => crate::valid_cache::NO_DIGEST,
-                _ => crate::valid_cache::digest(&bytes),
+                _ => slean_base::hash::digest(&bytes),
             };
             crate::valid_cache::note(i, Policy::DATA, &d);
         }
@@ -1342,7 +1342,7 @@ unsafe fn finish(
         if (version == 3 || nc > 0) && !policy.allow_code {
             let said = slean_olean::seal::key()
                 .and_then(|key| slean_olean::seal::said(&key, path.as_ref()));
-            let of = || digest.unwrap_or_else(|| crate::valid_cache::digest(bytes));
+            let of = || digest.unwrap_or_else(|| slean_base::hash::digest(bytes));
             sealed = said.ok().and_then(|said| {
                 let of = of();
                 (said.first() == Some(&slean_olean::seal::holds(&of))).then_some(of)
@@ -1478,9 +1478,9 @@ unsafe fn finish(
             id.as_ref()
                 .filter(|_| is_mmap)
                 .and_then(|i| crate::valid_cache::digest_file(path, i))
-                .unwrap_or_else(|| crate::valid_cache::digest(bytes))
+                .unwrap_or_else(|| slean_base::hash::digest(bytes))
         } else {
-            crate::valid_cache::digest(bytes)
+            slean_base::hash::digest(bytes)
         }
     });
     let mut r = Reader {
@@ -2230,7 +2230,7 @@ mod tests {
             let mut t = shared().write().unwrap();
             let r = &mut t.get_mut(&key).expect("read before").read;
             (r.source, r.told) = (now, Some(Told::Most));
-            r.digest = was.map(|b| taken(crate::valid_cache::digest(b)));
+            r.digest = was.map(|b| taken(slean_base::hash::digest(b)));
         };
         let (x, y) = (region(b"x"), region(b"y"));
 
@@ -2264,7 +2264,7 @@ mod tests {
         };
         let recorded = |b: &[u8]| {
             let id = slean_base::observe::file_id(&path).unwrap();
-            crate::valid_cache::note(&id, Policy::DATA, &crate::valid_cache::digest(b));
+            crate::valid_cache::note(&id, Policy::DATA, &slean_base::hash::digest(b));
         };
         recorded(&y);
         unseen(Some(&y));

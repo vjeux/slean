@@ -370,7 +370,8 @@ fn parts_validated_ahead_are_recorded_with_their_digests() {
     // (a file just written is not recorded: its identity may be another version's too)
     std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
     slean_olean_abi::reader::parts_validate(&refs).expect("Prelude's parts validate");
-    use slean_olean_abi::valid_cache::{Policy, digest, recorded_digest};
+    use slean_base::hash::digest;
+    use slean_olean_abi::valid_cache::{Policy, recorded_digest};
     for (p, bytes) in &copies {
         let id = slean_base::file::FileId::at(&p, true).unwrap();
         assert_eq!(

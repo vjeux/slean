@@ -83,17 +83,6 @@ module-files	ports/slean-lean/src/env/pack_read.rs	8
 module-files	ports/slean-lean/src/server/server/watchdog.rs	6
 module-files	ports/slean-lean/src/server/snapshot_rpc.rs	1
 whole-file	engines/slean-ir/src/jit/shim.rs	1
-content-hash	engines/slean-base/src/plan_file.rs	1
-content-hash	engines/slean-olean/src/summary.rs	1
-content-hash	engines/slean-olean/src/valid_cache.rs	1
-content-hash	engines/slean-pack/src/tables.rs	2
-content-hash	engines/slean-rt-core/src/runs_linux.rs	1
-content-hash	engines/slean-rt-core/src/sharecommon.rs	1
-content-hash	engines/slean-sat/src/lrat/model.rs	2
-content-hash	ports/slean-lean/src/env/environment.rs	1
-content-hash	ports/slean-lean/src/env/pack_read.rs	1
-content-hash	ports/slean-lean/src/grind/ac/eq.rs	1
-content-hash	ports/slean-lean/src/tactic/elab/tactic/omega/proof_cache.rs	1
 memory	engines/slean-driver/src/lake_worker.rs	1
 memory	engines/slean-rt-core/src/os.rs	1
 memory	engines/slean-rt-core/src/uv/sys.rs	13

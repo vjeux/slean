@@ -182,9 +182,7 @@ const KEY_PURPOSE: &str = "slean 2026-12-15 module summaries";
 /// A file path's hash, the first word of an entry's payload: the entries of one path in a log are
 /// versions of one file, of which a compacted log keeps the last.
 fn path_hash(path: &[u8]) -> u64 {
-    path.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+    slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, path)
 }
 
 /// The identity's words an entry is found by: all but the file's kind, a regular one.
@@ -541,13 +539,9 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
     let (dir, key) = (r.dir.clone(), r.key);
     r.shards.entry(library.to_vec()).or_insert_with(|| {
         let file = dir.filter(|_| key.is_some()).map(|d| {
-            let h = blake3::hash(library);
-            let name: String = h.as_bytes()[..8]
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
+            let name = slean_base::hash::hex(&slean_base::hash::digest(library));
             // (spec 017 FR73: what a slean with another number read is read again)
-            let number = &slean_base::made::hex()[..8];
+            let number = slean_base::made::hex();
             d.join(format!("{name}.v{VERSION}.{number}.log"))
         });
         let opened = file.as_ref().and_then(|f| Log::open(f));
