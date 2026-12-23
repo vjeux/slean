@@ -1,0 +1,41 @@
+# What the compiler inlines into a module can call a function that the module doesn't see. `Use` imports another one of
+# that name, `low` of `Other`: a precompiled library that goes by what its modules see runs that one. (Each module is a
+# library of its own, so that a linker takes both.)
+name = "names_by_inlining"
+defaultTargets = ["Low", "Slow", "Same", "Fast", "ByAttribute", "Small", "Other", "Use"]
+
+[[lean_lib]]
+name = "Low"
+precompileModules = true
+
+[[lean_lib]]
+name = "Slow"
+precompileModules = true
+
+[[lean_lib]]
+name = "Same"
+precompileModules = true
+
+[[lean_lib]]
+name = "Fast"
+precompileModules = true
+
+[[lean_lib]]
+name = "ByAttribute"
+precompileModules = true
+
+[[lean_lib]]
+name = "Small"
+precompileModules = true
+
+[[lean_lib]]
+name = "Other"
+precompileModules = true
+
+[[lean_lib]]
+name = "Use"
+precompileModules = true
+
+[[lean_lib]]
+name = "Checks"
+roots = ["CheckAttribute", "CheckTheorem"]

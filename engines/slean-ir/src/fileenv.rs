@@ -343,6 +343,32 @@ impl Src {
     }
 }
 
+impl Src {
+    /// `f` of the first of the two parts that a module's IR has, its `.ir.sig`. `None` where it has not two.
+    fn with_sig<R>(
+        &self,
+        f: impl FnOnce(&Md<'_>) -> Result<R, String>,
+    ) -> Result<Option<R>, String> {
+        match self {
+            Src::Image(img) => {
+                let [sig, _] = img.parts() else {
+                    return Ok(None);
+                };
+                let md = ModuleData::read(img, sig.root()).map_err(|e| e.to_string())?;
+                f(&Md::File(img, &md)).map(Some)
+            }
+            Src::Pack(src, row) => {
+                let Some(part) = src.sig_part(*row) else {
+                    return Ok(None);
+                };
+                let (tt, values) = src.views()?;
+                let r = Ref::Value(part.entries);
+                f(&Md::Pack(PackObj { src, tt, values, r }, part)).map(Some)
+            }
+        }
+    }
+}
+
 /// A module's data: an image's `ModuleData`, or a pack's part (its `entries` value row viewed,
 /// for the other rows of the pack).
 enum Md<'a> {
@@ -574,6 +600,16 @@ impl Module {
         self.olean.with(&self.name, whole, k)
     }
 
+    /// spec 015 FR78: the functions named by the compiled bodies that it holds for others to inline and specialize: in its
+    /// `.olean`, and in its `.ir.sig`, where they are when `leanir` compiled it (`compiler.postponeCompile`). (Its `.ir` has
+    /// the others' too, which stay in the module.)
+    fn inlined(&self) -> Result<FxSet<Name>, String> {
+        let names = self.with_olean(false, inlined_in)?;
+        let mut names = names.ok_or_else(|| "no data".to_string())?;
+        names.extend(self.img.with_sig(inlined_in)?.unwrap_or_default());
+        Ok(names)
+    }
+
     /// The attributes in the module data `md` (its `.olean`'s).
     fn attrs_in(md: &Md<'_>) -> Result<Attrs, String> {
         let mut dec = Decoder::new();
@@ -597,6 +633,64 @@ impl Module {
         }
         Ok(a)
     }
+}
+
+/// spec 015 FR78: the functions named by the compiled bodies in the module data `md`: of a module's exported data, those that
+/// other modules inline and specialize.
+fn inlined_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
+    let (mut names, mut dec) = (FxSet::default(), Decoder::new());
+    for ext in ["Lean.Compiler.LCNF.baseExt", "Lean.Compiler.LCNF.monoExt"] {
+        for at in md.entries(ext)? {
+            md.obj(at, |d| named_in_body(d, &mut dec, &mut names))?
+                .map_err(|e| format!("{ext}: {e}"))?;
+        }
+    }
+    Ok(names)
+}
+
+/// Adds to `names` the functions that the body of `decl` names, an `LCNF.Decl` before its `impure` phase. (Of
+/// src/Lean/Compiler/LCNF/Basic.lean, the same in Lean v4.33.1 to v4.37.0.)
+fn named_in_body(
+    decl: AnyObj<'_>,
+    dec: &mut Decoder,
+    names: &mut FxSet<Name>,
+) -> crate::decode::Result<()> {
+    // `Decl`: its signature, its `value`, `inlineAttr?`. `DeclValue.code` comes before `extern`.
+    let value = decl.field(1)?;
+    if value.tag()? != 0 {
+        return Ok(());
+    }
+    let mut todo = vec![value.field(0)?];
+    while let Some(mut code) = todo.pop() {
+        loop {
+            // `Code`: `let`, `fun`, `jp`, `jmp`, `cases`, `return`, `unreach`
+            match code.tag()? {
+                0 => {
+                    // `LetDecl`: `fvarId`, `binderName`, `type`, `value`, of which `LetValue.const` names a function
+                    let v = code.field(0)?.field(3)?;
+                    if !v.is_scalar() && v.tag()? == 3 {
+                        names.insert(dec.name(v.field(0)?)?);
+                    }
+                }
+                // `FunDecl`: `fvarId`, `binderName`, `params`, `type`, `value`
+                1 | 2 => todo.push(code.field(0)?.field(4)?),
+                4 => {
+                    // `Cases`: `typeName`, `resultType`, `discr`, `alts`; `Alt.alt` has its code last, `default` it alone
+                    for alt in code.field(0)?.field(3)?.array()? {
+                        todo.push(alt.field(alt.num_objs()? - 1)?);
+                    }
+                    break;
+                }
+                3 | 5 | 6 => break,
+                tag => {
+                    let e = format!("code of an unknown kind {tag}");
+                    return Err(crate::decode::DecodeError(e));
+                }
+            }
+            code = code.field(1)?;
+        }
+    }
+    Ok(())
 }
 
 /// What compiling a module's initialization function needs to know about it (see
