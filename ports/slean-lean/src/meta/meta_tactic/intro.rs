@@ -6,11 +6,11 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, get_type_prime, mk_fresh_expr_synthetic_opaque_mvar,
     throw_error, throw_tactic_ex,
 };
+use crate::tactic::calls;
 use lean_obj::{LString, LeanStatic};
 use lean_types::List;
 use lean_types::containers::ListView;
@@ -27,7 +27,7 @@ static NAME_TACTIC_HYGIENIC: LeanStatic<Name> = LeanStatic::new();
 static MSG_NO_BINDERS: LeanStatic<MessageData> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
-    crate::meta::meta_tactic::names::simple(s)
+    crate::tactic::names::simple(s)
 }
 
 /// The module's closed terms, built once at initialization (the `tactic.hygienic` option itself

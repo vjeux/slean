@@ -411,8 +411,8 @@ pub fn entry_mk_action_core_go(
         acc = and_also(acc, ext.action().clone()).into_obj();
         i += 1;
     }
-    let r = Closure::cast_ref(&acc)
-        .call(m, vec![goal.into_obj(), kna, kp])
+    let r = Closure::from_obj(acc)
+        .into_call(m, vec![goal.into_obj(), kna, kp])
         .map_err(Exception::from_obj)?;
     Ok(lean_types::lean::meta::tactic::grind::types::ActionResult::from_obj(r))
 }
@@ -622,7 +622,7 @@ pub fn default_action_lam(
     kna: Obj,
     _kp: &Obj,
 ) -> Res<Obj> {
-    lean_obj::closure::Closure::cast_ref(&kna)
-        .call(m, vec![goal])
+    lean_obj::closure::Closure::from_obj(kna)
+        .into_call(m, vec![goal])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }

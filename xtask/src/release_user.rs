@@ -4,6 +4,7 @@
 
 use crate::release::{DEFAULT_REPO, bootstrapper_name, parse_archive_name};
 use crate::util::Args;
+use slean_base::lean_release::CADICAL;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -23,7 +24,7 @@ const TOOLS: [(&str, &[&str], i32, &str); 10] = [
     ("leanchecker", &["Init.Prelude"], 0, ""),
     ("leanexport", &["Init.Prelude"], 0, "lean4export"),
     ("leantar", &["--version"], 0, "leantar "),
-    ("cadical", &["--version"], 0, "2.1.2"),
+    ("cadical", &["--version"], 0, CADICAL),
     ("repl", &["--help"], 0, ""),
     ("leanir", &[], 1, "usage: leanir "),
     ("leanmake", &["--version"], 0, "GNU Make"),
@@ -143,5 +144,16 @@ mod tests {
         checked.sort_unstable();
         tools.sort_unstable();
         assert_eq!(checked, tools);
+    }
+
+    /// spec 035 FR38, spec 040 FR96: `cadical` is expected to say what the Lean release's own says.
+    #[test]
+    fn cadical_is_the_lean_release_s() {
+        let Some(stock) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let mut cadical = std::process::Command::new(stock.join("bin/cadical"));
+        let says = cadical.arg("--version").output().unwrap().stdout;
+        assert_eq!(String::from_utf8_lossy(&says).trim(), super::CADICAL);
     }
 }

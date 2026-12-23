@@ -34,7 +34,7 @@ const POLL: Duration = Duration::from_millis(20);
 pub struct MachineLanes {
     dir: PathBuf,
     lanes: usize,
-    available: fn() -> Option<u64>,
+    available: fn() -> u64,
     /// This build's registration: `build-<k>`, locked while the build runs.
     registration: Option<(usize, File)>,
     state: Mutex<State>,
@@ -77,7 +77,7 @@ impl Drop for Lane<'_> {
 impl MachineLanes {
     /// The `lanes` lanes of the machine whose builds register in `dir`, this build registered
     /// among them, the memory available read with `available`; `None` when `dir` cannot be made.
-    pub fn open(dir: &Path, lanes: usize, available: fn() -> Option<u64>) -> Option<MachineLanes> {
+    pub fn open(dir: &Path, lanes: usize, available: fn() -> u64) -> Option<MachineLanes> {
         std::fs::create_dir_all(dir).ok()?;
         let registration = (0..MAX_BUILDS).find_map(|k| {
             let f = lock_file(&dir.join(format!("build-{k}")))?;
@@ -141,18 +141,14 @@ impl MachineLanes {
     }
 
     /// Whether another lane fits the memory available at `now`: it leaves [`LANE_RESERVE`] and
-    /// [`MARGIN`] beyond what the lanes `started` in the last [`RAMP`] will still take. Unknown
-    /// memory admits.
+    /// [`MARGIN`] beyond what the lanes `started` in the last [`RAMP`] will still take.
     fn admits(&self, started: &[Instant], now: Instant) -> bool {
-        let Some(available) = (self.available)() else {
-            return true;
-        };
         let pending: u64 = started
             .iter()
             .filter_map(|t| RAMP.checked_sub(now.duration_since(*t)))
             .map(|left| (LANE_RESERVE as f64 * left.as_secs_f64() / RAMP.as_secs_f64()) as u64)
             .sum();
-        available.saturating_sub(pending) >= LANE_RESERVE + MARGIN
+        (self.available)().saturating_sub(pending) >= LANE_RESERVE + MARGIN
     }
 
     /// The builds registered now, this one included (as one when it could not register).

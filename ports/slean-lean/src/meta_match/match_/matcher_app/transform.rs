@@ -1618,7 +1618,7 @@ pub mod generic_transform {
             1,
             |fcaps, args| {
                 let rib = args.into_iter().next().expect("runInBase");
-                let acaps = vec![rib, fcaps[0].clone(), fcaps[1].clone(), fcaps[2].clone()];
+                let acaps = vec![rib, fcaps[0].take(), fcaps[1].take(), fcaps[2].take()];
                 Closure::from_monadic_fn_with::<MetaFamily>(acaps, 0, |m, a, _| {
                     let (rib, k) = (&a[0], &a[1]);
                     crate::meta_match::match_::alt_telescopes::forall_alt_vars_telescope(
@@ -1628,7 +1628,7 @@ pub mod generic_transform {
                         &mut |m, ys, args, _mask, _body_type| {
                             let kb = Closure::cast_ref(k).apply(vec![arr(ys), arr(args)]);
                             let action = Closure::cast_ref(rib).apply(vec![Obj::boxed(0), kb]);
-                            crate::meta::generic::run(m, &action)
+                            crate::meta::generic::run(m, action)
                         },
                     )
                     .map_err(Value::into_obj)

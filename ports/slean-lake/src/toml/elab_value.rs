@@ -385,7 +385,7 @@ fn decode_basic_from(lit: &str, mut i: usize, mut out: String) -> Result<String,
                 // A line-ending backslash: the whitespace from the backslash's next character on
                 // is skipped (`trimLeft` from `i`).
                 let rest = &lit[i..];
-                let trimmed = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+                let trimmed = slean_base::chars::trim_ascii_start(rest);
                 i += rest.len() - trimmed.len();
                 continue;
             }

@@ -152,11 +152,8 @@ fn mk_congr_thm(
     add_implicit_args: bool,
     name_subgoals: bool,
 ) -> MetaResult<CongrThmResult> {
-    let fun_info = crate::meta::fun_info::exports::get_fun_info_n_args_ported(
-        m,
-        f.clone(),
-        Nat::small(args.len()),
-    )?;
+    let fun_info =
+        crate::meta::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(args.len()))?;
     let kinds =
         crate::meta::congr_theorems::exports::get_congr_simp_kinds(m, f.clone(), &fun_info)?;
     let thm = crate::meta::congr_theorems::exports::mk_congr_simp_core_q(
@@ -370,11 +367,8 @@ fn mk_congr_arg_zero_thm(
     f: Expr,
     args: &[Expr],
 ) -> MetaResult<(Expr, MVarId, Vec<MVarId>)> {
-    let fun_info = crate::meta::fun_info::exports::get_fun_info_n_args_ported(
-        m,
-        f.clone(),
-        Nat::small(args.len()),
-    )?;
+    let fun_info =
+        crate::meta::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(args.len()))?;
     let kinds =
         crate::meta::congr_theorems::exports::get_congr_simp_kinds_for_arg_zero(m, &fun_info)?;
     let thm = crate::meta::congr_theorems::exports::mk_congr_simp_core_q(

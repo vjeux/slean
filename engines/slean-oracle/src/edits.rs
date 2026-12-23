@@ -10,6 +10,7 @@
 //! importing module, insert blank lines (every later position moves), add an `open`, add an
 //! instance, reverse the imports of a file, rename a module (and its imports everywhere).
 
+use crate::builds::outputs;
 use crate::corpus::{Ctx, Item, ItemResult, Mode, Status};
 use crate::fetch;
 use crate::process::{self, Exit, Spec, Usage};
@@ -429,9 +430,10 @@ fn slean_build_summary(l: &str) -> bool {
         && rest.contains(" failed (")
 }
 
-/// The messages of a build log: Lake's progress lines, `slean build`'s summary and build times
-/// dropped, sorted.
+/// The messages of a build log: the stacks of panics (spec 040 FR102), Lake's progress lines,
+/// `slean build`'s summary and build times dropped, sorted.
 pub fn build_messages(log: &str) -> Vec<String> {
+    let log = crate::normalize::without_backtraces(log);
     let mut out: Vec<String> = log
         .lines()
         .map(|l| l.trim_end())
@@ -451,40 +453,15 @@ pub fn build_messages(log: &str) -> Vec<String> {
     out
 }
 
-/// The files of a build directory that must be equal, with their contents' hashes.
-fn artifacts(dir: &Path) -> Result<BTreeMap<PathBuf, crate::hash::H>, String> {
-    let mut files = vec![];
-    if dir.is_dir() {
-        fetch::files_under(dir, Path::new(""), &[], &mut files)?;
-    }
-    let mut out = BTreeMap::new();
-    for f in files {
-        let name = f.to_string_lossy();
-        if name.ends_with(".trace") || name.ends_with(".log.json") {
-            continue;
-        }
-        let path = dir.join(&f);
-        // A module's `.slean` holds what Lake writes to a `.trace` beside stock's files.
-        let hash = if name.ends_with(".slean") {
-            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            crate::hash::bytes(&slean_pack::lake_traces::without_lake_records(&bytes))
-        } else {
-            crate::hash::file(&path)?
-        };
-        out.insert(f.clone(), hash);
-    }
-    Ok(out)
-}
-
 /// What differs between two builds (`first` is the incremental one in a replay): files whose
 /// contents differ, files only in the second build, and the number of files only in the first.
 /// Files only in an incremental build are left over from earlier builds (outputs of a module
 /// since renamed, or of a module that no longer builds): Lake does not delete them either, so
 /// they are counted, not compared.
 fn differences(
-    first: &BTreeMap<PathBuf, crate::hash::H>,
-    second: &BTreeMap<PathBuf, crate::hash::H>,
-) -> (Vec<PathBuf>, Vec<PathBuf>, usize) {
+    first: &BTreeMap<String, crate::hash::H>,
+    second: &BTreeMap<String, crate::hash::H>,
+) -> (Vec<String>, Vec<String>, usize) {
     let (mut differ, mut only_second) = (vec![], vec![]);
     let mut stale = 0;
     for (k, a) in first {
@@ -509,123 +486,10 @@ struct Outcome {
     usage: Usage,
 }
 
-/// The `LEAN_PATH` of a Lake project whose build directory is `build`: its own `lib/lean`, then
-/// those of its packages.
-fn project_lean_path(project: &Path, build: &Path) -> Result<std::ffi::OsString, String> {
-    let mut dirs = vec![build.join("lib").join("lean")];
-    if let Ok(entries) = std::fs::read_dir(project.join(".lake").join("packages")) {
-        let mut pkgs: Vec<PathBuf> = entries
-            .flatten()
-            .map(|e| {
-                e.path()
-                    .join(".lake")
-                    .join("build")
-                    .join("lib")
-                    .join("lean")
-            })
-            .filter(|p| p.is_dir())
-            .collect();
-        pkgs.sort();
-        dirs.extend(pkgs);
-    }
-    std::env::join_paths(dirs).map_err(|e| e.to_string())
-}
-
-/// The declarations of a module whose `.olean` differs between two builds of a project: the
-/// module exported with the reference's `leanexport` from each build (imports resolved in the
-/// same build), compared declaration by declaration.
-fn olean_declarations_diff(
-    ctx: &Ctx,
-    project: &Path,
-    builds: (&Path, &Path),
-    names: (&str, &str),
-    olean: &Path,
-) -> Result<String, String> {
-    let module = olean
-        .strip_prefix("lib/lean")
-        .map_err(|_| format!("{} is not under lib/lean", olean.display()))?
-        .with_extension("")
-        .to_string_lossy()
-        .replace('/', ".");
-    let tmp = ctx.work.join("tmp");
-    std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let key = crate::hash::bytes(format!("{}{module}", project.display()).as_bytes()).hex();
-    let mut exports = vec![];
-    for (build, name) in [(builds.0, names.0), (builds.1, names.1)] {
-        let out = tmp.join(format!("edits-{}-{name}.ndjson", &key[..16]));
-        let log = tmp.join(format!("edits-{}-{name}.log", &key[..16]));
-        let o = process::run_split(
-            &ctx.reference
-                .spec("leanexport", project)
-                .arg(&module)
-                .env("LEAN_PATH", project_lean_path(project, build)?)
-                .timeout(Duration::from_secs(1800)),
-            &out,
-            &log,
-        )?;
-        if o.exit != Exit::Code(0) {
-            return Ok(format!(
-                "{module}: leanexport failed on the {name} build ({}): {}",
-                o.exit,
-                process::tail(&log, 5)
-            ));
-        }
-        exports.push(crate::export::Export::read(&out)?);
-        let _ = std::fs::remove_file(&out);
-    }
-    let c = crate::export::compare(&exports[0], &exports[1], 10);
-    Ok(format!(
-        "{module} ({} = reference side, {} = other side): {}",
-        names.0,
-        names.1,
-        crate::corpus::describe_comparison(&c)
-    ))
-}
-
-/// Compares two build directories of the Lake project `project` (`cargo xtask oracle
-/// diff-builds`): every file but Lake's `.trace` and `.log.json` files, and the declarations of
-/// differing `.olean` files. Returns the differences (none when equal).
-pub fn compare_build_dirs(
-    ctx: &Ctx,
-    project: &Path,
-    a: &Path,
-    b: &Path,
-) -> Result<Vec<String>, String> {
-    let (differ, only_b, only_a) = differences(&artifacts(a)?, &artifacts(b)?);
-    let mut out: Vec<String> = differ
-        .iter()
-        .map(|p| format!("{} differs", p.display()))
-        .chain(
-            only_b
-                .iter()
-                .map(|p| format!("{} only in {}", p.display(), b.display())),
-        )
-        .collect();
-    if only_a > 0 {
-        out.push(format!("{only_a} file(s) only in {}", a.display()));
-    }
-    for o in differ
-        .iter()
-        .filter(|p| p.extension().is_some_and(|e| e == "olean"))
-        .take(10)
-    {
-        out.push(olean_declarations_diff(
-            ctx,
-            project,
-            (a, b),
-            ("first", "second"),
-            o,
-        )?);
-    }
-    Ok(out)
-}
-
-/// Compares two builds of the same sources in the same directory `project`: their exit codes,
-/// messages and build directories (the first build's directory was moved aside), and explains
-/// differing `.olean` files declaration by declaration.
+/// Compares two builds of the same sources in the same directory: their exit codes, messages and
+/// build directories (the first build's directory was moved aside), and says what differs in the
+/// modules that do.
 fn compare_builds(
-    ctx: &Ctx,
-    project: &Path,
     names: (&str, &str),
     left: (Exit, &str, &Path),
     right: (Exit, &str, &Path),
@@ -646,15 +510,15 @@ fn compare_builds(
             crate::normalize::line_diff(&ml.join("\n"), &mr.join("\n"), 30)
         ));
     }
-    let (differ, only_right, stale) = differences(&artifacts(left.2)?, &artifacts(right.2)?);
+    let (differ, only_right, stale) = differences(&outputs(left.2)?, &outputs(right.2)?);
     if !differ.is_empty() || !only_right.is_empty() {
         let mut d: Vec<String> = differ
             .iter()
-            .map(|p| format!("{} differs", p.display()))
+            .map(|p| format!("{p} differs"))
             .chain(
                 only_right
                     .iter()
-                    .map(|p| format!("{} only in the {} build", p.display(), names.1)),
+                    .map(|p| format!("{p} only in the {} build", names.1)),
             )
             .collect();
         if d.len() > 15 {
@@ -663,18 +527,12 @@ fn compare_builds(
             d.push(format!("… and {n} more"));
         }
         problems.push(format!("build outputs differ: {}", d.join("; ")));
-        for o in differ
+        let modules = differ
             .iter()
-            .filter(|p| p.extension().is_some_and(|e| e == "olean"))
-            .take(3)
-        {
-            problems.push(olean_declarations_diff(
-                ctx,
-                project,
-                (left.2, right.2),
-                names,
-                o,
-            )?);
+            .filter(|p| p.ends_with(".olean") || p.ends_with(".slean"));
+        for m in modules.take(3) {
+            let how = crate::builds::apart(left.2, right.2, m)?;
+            problems.push(format!("{m} (- {}, + {}): {how}", names.0, names.1));
         }
     }
     Ok((problems, stale))
@@ -793,8 +651,6 @@ fn run_sequence(
             }
             let (exit1, log1) = build("1-default-threads", false)?;
             let (problems, _) = compare_builds(
-                ctx,
-                &dir,
                 ("one-thread", "default-threads"),
                 (exit0, &log0, &aside),
                 (exit1, &log1, &build_dir),
@@ -827,8 +683,6 @@ fn run_sequence(
         }
         let (clean_exit, clean_log) = build(&format!("{step}-clean"), false)?;
         let (problems, stale) = compare_builds(
-            ctx,
-            &dir,
             ("incremental", "clean"),
             (inc_exit, &inc_log, &aside),
             (clean_exit, &clean_log, &build_dir),

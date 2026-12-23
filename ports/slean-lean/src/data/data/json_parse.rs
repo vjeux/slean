@@ -685,7 +685,7 @@ pub fn lookahead(desc: &LString, inst: Obj, it: It) -> PR<PUnit> {
     run_at(it, move |p| {
         let c = p.peek()?;
         let f = lean_obj::closure::Closure::from_obj(inst);
-        let yes = f.apply1(Boxed::<u32>::new(c as u32).into_obj());
+        let yes = f.into_apply1(Boxed::<u32>::new(c as u32).into_obj());
         if yes.unbox() == Some(1) {
             Ok(PUnit::unit())
         } else {

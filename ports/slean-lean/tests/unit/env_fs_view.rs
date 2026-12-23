@@ -1,7 +1,7 @@
 //! slean_lean::env::fs_view: what an import knows of the files it reads (spec 044 FR22).
 
 use slean_lean::env::fs_view::{
-    begin_import_in, current_epoch, exists, file_id, is_dir, now, pack_header, stamp,
+    begin_import_in, current_epoch, exists, file_id, is, is_dir, now, pack,
 };
 use std::path::{Path, PathBuf};
 
@@ -76,13 +76,13 @@ fn an_import_reads_a_directory_once() {
         assert!(!exists(&d.join("b.olean")));
         put(&d.join("b.olean"), b"b");
         assert!(!exists(&d.join("b.olean")), "the import keeps what it saw");
-        assert!(stamp(&d.join("b.olean")).is_none());
+        assert!(file_id(&d.join("b.olean")).is_none());
         begin_import_in(Vec::new());
         assert!(
             exists(&d.join("b.olean")),
             "the next import sees the new file"
         );
-        assert!(stamp(&d.join("b.olean")).is_some());
+        assert!(file_id(&d.join("b.olean")).is_some());
         std::fs::remove_file(d.join("a.olean")).unwrap();
         assert!(exists(&d.join("a.olean")));
         begin_import_in(Vec::new());
@@ -144,7 +144,7 @@ fn a_directory_answers_as_each_of_its_files_would() {
         {
             assert_eq!(exists(&f), f.exists(), "{}", f.display());
             assert_eq!(is_dir(&f), f.is_dir(), "{}", f.display());
-            assert_eq!(stamp(&f).is_some(), f.exists(), "{}", f.display());
+            assert_eq!(file_id(&f).is_some(), f.exists(), "{}", f.display());
         }
         std::fs::set_permissions(&hidden, std::fs::Permissions::from_mode(0o755)).unwrap();
         let _ = std::fs::remove_dir_all(&d);
@@ -161,8 +161,7 @@ fn a_files_identity_is_asked_once_an_import() {
     in_session(|| {
         let d = scratch("ids");
         let f = d.join("a.olean");
-        let of_path =
-            |f: &Path| slean_olean::archive::FileId::of_path(f.to_str().unwrap().as_bytes());
+        let of_path = |f: &Path| slean_base::file::FileId::at(f, true);
         put(&f, b"one");
         begin_import_in(Vec::new());
         let first = file_id(&f);
@@ -174,6 +173,9 @@ fn a_files_identity_is_asked_once_an_import() {
         let second = file_id(&f);
         assert_ne!(second, first, "the next import sees the file replaced");
         assert_eq!(second, of_path(&f));
+        slean_test_env::store_over(&f, b"two, LONGER");
+        begin_import_in(Vec::new());
+        assert_ne!(file_id(&f), second, "and stored over, its time put back");
         assert!(file_id(&d.join("b.olean")).is_none());
         let _ = std::fs::remove_dir_all(&d);
     });
@@ -206,183 +208,81 @@ fn a_directory_a_root_lacks_is_not_there() {
     });
 }
 
-/// spec 044 FR22: a pack's header is read again when the file is replaced (renamed into place), and
-/// a file that is no pack has none.
+/// The pack of a module `name` with nothing in it, Lean's version said to be `4.0.<n>`, and a slot for Lake's records.
+pub(crate) fn a_module(name: &str, n: u8) -> Vec<u8> {
+    use slean_olean::image::{Image, Part};
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+
+    struct Empty;
+    impl ObjGraph for Empty {
+        type Id = usize;
+        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
+            Ok(match id {
+                0 => Node::Ctor {
+                    tag: 0,
+                    fields: vec![Child::Obj(1); 5],
+                    scalars: &[0; 8],
+                },
+                _ => Node::Array(vec![]),
+            })
+        }
+    }
+
+    let olean = Compactor::new(0x1000_0000)
+        .write_part(
+            &Empty,
+            Child::Obj(0),
+            &format!("4.0.{n}"),
+            slean_base::lean_release::GITHASH,
+            slean_olean::header::FLAG_GMP,
+            2,
+        )
+        .unwrap();
+    let part = Part::from_vec(PathBuf::from(format!("{name}.olean")), olean).unwrap();
+    let img = Image::from_parts(vec![part]).unwrap();
+    let slot = slean_pack::lake_traces::slot_section();
+    slean_pack::adapter::module_pack(name, &img, None, vec![slot]).unwrap()
+}
+
+/// spec 044 FR22: an import opens a pack once, whoever asks, and the next one gets the same while the file is what it
+/// was; a file put in its place is another pack, and what it is, a module's, a package's or no pack at all, is asked
+/// again.
 #[test]
 fn a_replaced_pack_is_read_again() {
+    use slean_pack::held::Is;
+    use slean_pack::raw::Pack;
+    use std::sync::Arc;
     in_session(|| {
         let d = scratch("header");
         let p = d.join("M.slean");
-        let header = |profile: u8, id: u8| {
-            let mut h = vec![0u8; 80];
-            h[..8].copy_from_slice(&slean_pack::format::MAGIC);
-            h[12] = profile;
-            h[48..80].fill(id);
-            h
-        };
-        let module = slean_pack::format::Profile::Module as u8;
-        let package = slean_pack::format::Profile::Package as u8;
-        put(&p, &header(module, 1));
+        let read = || pack(&p).ok().expect("a pack");
+        put(&p, &a_module("M", 1));
         begin_import_in(Vec::new());
-        let h = pack_header(&p).expect("a pack");
-        assert!(!h.package);
-        assert_eq!(h.key.map(|k| k.content_id()), Some([1; 32]));
+        let (one, again) = (read(), read());
+        assert!(Arc::ptr_eq(&one, &again), "opened once an import");
+        assert_eq!(is(&p), Is::Pack);
+        let module = Pack::of_bytes(a_module("M", 2)).unwrap();
+        put(&p, &slean_pack::merge::package(&[&module]).unwrap());
+        assert!(Arc::ptr_eq(&one, &read()), "the import keeps what it saw");
         begin_import_in(Vec::new());
-        put(&p, &header(package, 2));
+        let two = read();
+        assert_ne!((one.key(), one.content_id), (two.key(), two.content_id));
+        assert_eq!(is(&p), Is::Package);
+        put(&p, b"SLEANDB1 not a pack");
         begin_import_in(Vec::new());
-        let h = pack_header(&p).expect("a pack");
-        assert!(h.package);
-        assert_eq!(h.key.map(|k| k.content_id()), Some([2; 32]));
-        put(&d.join("N.slean"), b"SLEANDB1 not a pack");
-        begin_import_in(Vec::new());
-        assert_eq!(pack_header(&d.join("N.slean")), None);
+        assert!(pack(&p).is_err());
+        assert_eq!(is(&p), Is::None);
         let _ = std::fs::remove_dir_all(&d);
     });
 }
 
-/// spec 017 FR61, DEC-13: an in-memory compiled module pack in `slean_pack::mem_store::global()`
-/// is seen by `fs_view::{exists, stamp, pack_header}`, `slean_pack::held::{find, part_hashes}`,
-/// and `pack_read::PackMat::open` with zero disk files written; updating it in RAM advances its
-/// identity, and flushing persists `<Pkg>.package.slean`.
-#[test]
-fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
-    use slean_olean::image::{Image, Part};
-    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
-    use slean_pack::{adapter, held, local_pack, mem_store, records};
-
-    struct Empty;
-    impl ObjGraph for Empty {
-        type Id = usize;
-        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
-            Ok(match id {
-                0 => Node::Ctor {
-                    tag: 0,
-                    fields: vec![Child::Obj(1); 5],
-                    scalars: &[0; 8],
-                },
-                _ => Node::Array(vec![]),
-            })
-        }
-    }
-
-    let make = |tag: u8| -> (Vec<u8>, u64) {
-        let version = format!("4.0.{}", tag);
-        let bytes = Compactor::new(0x1000_0000)
-            .write_part(
-                &Empty,
-                Child::Obj(0),
-                &version,
-                slean_base::lean_release::GITHASH,
-                slean_olean::header::FLAG_GMP,
-                2,
-            )
-            .unwrap();
-        let h = records::lake_hash(&bytes);
-        let img = Image::from_parts(vec![
-            Part::from_vec(PathBuf::from("RamDemo.M.olean"), bytes.clone()).unwrap(),
-        ])
-        .unwrap();
-        let extra = vec![adapter::part_hashes_section(records::part_hashes_record(
-            &[(".olean".to_string(), bytes)],
-        ))];
-        (
-            adapter::module_pack("RamDemo.M", &img, None, extra).unwrap(),
-            h,
-        )
-    };
-
-    struct ResetMemMode;
-    impl Drop for ResetMemMode {
-        fn drop(&mut self) {
-            mem_store::set_enabled(false);
-        }
-    }
-
-    in_session(|| {
-        let root = scratch("ram-pack");
-        let lib = root.join("RamDemo/.lake/build/lib/lean");
-        std::fs::create_dir_all(&lib).unwrap();
-        let mod_path = lib.join("RamDemo/M.slean");
-
-        mem_store::set_enabled(true);
-        let _guard = ResetMemMode;
-
-        let (v1_bytes, v1_hash) = make(1);
-        let v1_pack = mem_store::global()
-            .put_module(&lib, "RamDemo", "RamDemo.M", v1_bytes)
-            .unwrap();
-        assert!(!mod_path.exists(), "must not touch disk while buffered");
-
-        begin_import_in(vec![lib.clone()]);
-        assert!(exists(&mod_path));
-        let st1 = stamp(&mod_path).expect("synthetic RAM stamp");
-        let hdr1 = pack_header(&mod_path).expect("RAM pack header");
-        assert!(!hdr1.package);
-        assert_eq!(hdr1.key, Some(v1_pack.key()));
-        assert_eq!(
-            held::find(&lib, "RamDemo.M"),
-            Some(held::Held::Own(mod_path.clone()))
-        );
-        assert_eq!(
-            held::part_hashes(&held::Held::Own(mod_path.clone())).unwrap(),
-            vec![(".olean", v1_hash)]
-        );
-        // PackMat opens directly from RAM backing with zero mmap/open syscalls and materializes parts.
-        let mat1 = slean_lean::env::pack_read::PackMat::open(&mod_path).unwrap();
-        assert!(mat1.has_part(0, 0));
-        let parts1 = slean_lean::env::pack_read::read_parts(&mod_path, false, 1).unwrap();
-        assert_eq!(parts1.len(), 1);
-
-        // Recompiling RamDemo.M in RAM advances its stamp and updates PackMat immediately.
-        let (v2_bytes, v2_hash) = make(9);
-        let v2_pack = mem_store::global()
-            .put_module(&lib, "RamDemo", "RamDemo.M", v2_bytes)
-            .unwrap();
-        begin_import_in(vec![lib.clone()]);
-        let st2 = stamp(&mod_path).expect("updated RAM stamp");
-        assert_ne!(st1, st2);
-        assert_eq!(pack_header(&mod_path).unwrap().key, Some(v2_pack.key()));
-        assert_eq!(
-            held::part_hashes(&held::Held::Own(mod_path.clone())).unwrap(),
-            vec![(".olean", v2_hash)]
-        );
-        let mat2 = slean_lean::env::pack_read::PackMat::open(&mod_path).unwrap();
-        assert!(mat2.has_part(0, 0));
-        assert!(!std::rc::Rc::ptr_eq(&mat1, &mat2));
-
-        // Flush once on exit -> RamDemo.package.slean lands on disk and RAM entry clears.
-        mem_store::global().flush_package(&lib).unwrap();
-        assert!(!mem_store::global().contains_path(&mod_path));
-        assert!(local_pack::package_pack_path(&lib, "RamDemo").is_file());
-        let _ = std::fs::remove_dir_all(&root);
-    });
-}
-
-/// spec 044 FR22, spec 017 DEC-10: `lake_traces::fill_pack` appends a `LakeTraces` section to a
-/// module's `.slean` in place without changing its parent directory's identity. A cached mmap of
-/// the pre-fill size sees the updated directory entry pointing past the old mmap; `PackMat::load`
-/// must refresh `fs_view`'s stamp and re-map the grown file rather than failing with `Truncated`.
+/// spec 044 FR22, spec 017 DEC-10: `lake_traces::fill_pack` writes Lake's records into a module's `.slean` in place,
+/// without changing its directory's identity. A mapping made before is too short for what the header says then: the
+/// next import opens the file again rather than failing with `Truncated`.
 #[test]
 fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
-    use slean_olean::image::{Image, Part};
-    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
-    use slean_pack::adapter;
-    use slean_pack::lake_traces::{Record, Records, fill_pack, slot_section};
-
-    struct Empty;
-    impl ObjGraph for Empty {
-        type Id = usize;
-        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
-            Ok(match id {
-                0 => Node::Ctor {
-                    tag: 0,
-                    fields: vec![Child::Obj(1); 5],
-                    scalars: &[0; 8],
-                },
-                _ => Node::Array(vec![]),
-            })
-        }
-    }
+    use slean_lean::env::pack_read::PackMat;
+    use slean_pack::lake_traces::{Record, Records, fill_pack};
 
     in_session(|| {
         let root = scratch("fill_pack_remap");
@@ -390,29 +290,11 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
         std::fs::create_dir_all(&lib).unwrap();
         let own = lib.join("FillDemo.slean");
 
-        let version = format!("4.0.{}", 7);
-        let olean = Compactor::new(0x1000_0000)
-            .write_part(
-                &Empty,
-                Child::Obj(0),
-                &version,
-                slean_base::lean_release::GITHASH,
-                slean_olean::header::FLAG_GMP,
-                2,
-            )
-            .unwrap();
-        let img = Image::from_parts(vec![
-            Part::from_vec(PathBuf::from("FillDemo.olean"), olean).unwrap(),
-        ])
-        .unwrap();
-        let bytes = adapter::module_pack("FillDemo", &img, None, vec![slot_section()]).unwrap();
-        std::fs::write(&own, &bytes).unwrap();
+        std::fs::write(&own, a_module("FillDemo", 7)).unwrap();
 
-        // First import caches `fs_view::stamp(&own)` and `pack_read::MAPS[&own]` at the shorter size.
         begin_import_in(vec![lib.clone()]);
-        let first = slean_lean::env::pack_read::PackMat::load(&own).expect("load before fill_pack");
+        let first = PackMat::open(&own).expect("opened before fill_pack");
         assert!(first.has_part(0, 0));
-        drop(first);
 
         // Append `LakeTraces` in place (`lib`'s directory identity does NOT change).
         let mut recs = Records::default();
@@ -425,10 +307,8 @@ fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
         );
         fill_pack(&own, &recs).expect("in-place fill_pack");
 
-        // Next import in the same process must detect `Truncated`, refresh stamp, and re-map.
         begin_import_in(vec![lib.clone()]);
-        let second =
-            slean_lean::env::pack_read::PackMat::load(&own).expect("reload after fill_pack");
+        let second = PackMat::open(&own).expect("opened after fill_pack");
         assert!(second.has_part(0, 0));
         let _ = std::fs::remove_dir_all(&root);
     });

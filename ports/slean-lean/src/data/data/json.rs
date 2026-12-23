@@ -1177,7 +1177,7 @@ pub fn escape_lam_0(end_pos: &Obj, s: &Obj, pos: &Obj, acc: Obj, rec: Obj) -> Ob
     };
     let acc = escape_aux(LString::from_obj(acc), c);
     let next = pos.add(&Nat::small(len));
-    lean_obj::closure::Closure::from_obj(rec).apply4(
+    lean_obj::closure::Closure::from_obj(rec).into_apply4(
         next.into_obj(),
         acc.into_obj(),
         Obj::boxed(0),

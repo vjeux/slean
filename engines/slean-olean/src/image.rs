@@ -11,7 +11,7 @@
 //! `{ m_rc: i32 (0 in a region), m_cs_sz: u16, m_other: u8, m_tag: u8 }`.
 
 use crate::error::{Error, Result, corrupt};
-use crate::header::{HEADER_SIZE, Header};
+use crate::header::{Header, Wrong};
 use memmap2::Mmap;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -107,33 +107,17 @@ impl Part {
     }
 
     fn new(path: PathBuf, bytes: Bytes) -> Result<Part> {
-        let header = Header::parse(&bytes, &path)?;
+        let refused = |wrong| Error::Header(path.clone(), wrong);
+        let header = Header::parse(&bytes).map_err(refused)?;
+        // (only the reader that was given the packs can say what such a part means)
+        if header.pack_refs() {
+            return Err(refused(Wrong::AnotherLean));
+        }
         let bad = |msg: &str| Error::In(path.clone(), Box::new(corrupt(msg)));
-        let (data_start, data_end, closure_offsets) = if header.version == 2 {
-            (HEADER_SIZE, bytes.len(), Vec::new())
-        } else {
-            let size = read_u64(&bytes, HEADER_SIZE).ok_or_else(|| bad("missing data size"))?;
-            let start = HEADER_SIZE + 8;
-            let end = usize::try_from(size)
-                .ok()
-                .and_then(|s| start.checked_add(s))
-                .filter(|&e| e <= bytes.len())
-                .ok_or_else(|| bad("data size exceeds the file"))?;
-            let n = read_u32(&bytes, end).ok_or_else(|| bad("missing closure table"))?;
-            // As many entries as the file holds at most, before any room is made for them
-            // (perf-sat's fuzzing: up to 34 GB asked for).
-            if n as usize > (bytes.len() - end - 4) / 8 {
-                return Err(bad("a closure table longer than its file"));
-            }
-            let mut offs = Vec::with_capacity(n as usize);
-            for i in 0..n as usize {
-                offs.push(
-                    read_u64(&bytes, end + 4 + 8 * i)
-                        .ok_or_else(|| bad("truncated closure table"))?,
-                );
-            }
-            (start, end, offs)
-        };
+        let sections = header.sections(&bytes, None).map_err(bad)?;
+        let (data_start, data_end) = (sections.data.start, sections.data.end);
+        let offsets = bytes[sections.closures].as_chunks().0.iter();
+        let closure_offsets = offsets.map(|o| u64::from_le_bytes(*o)).collect();
         if data_end < data_start + 8 || data_end % 8 != 0 {
             return Err(bad("data section is not a whole number of words"));
         }
@@ -229,8 +213,9 @@ impl Image {
             .module_is_module(img.root())
             .map_err(|e| e.in_file(olean))?;
         if is_module {
-            img.push(Part::open(&add_extension(olean, "server"))?)?;
-            img.push(Part::open(&add_extension(olean, "private"))?)?;
+            for part in &slean_base::part::Part::DATA[1..] {
+                img.push(Part::open(&part.beside(olean))?)?;
+            }
         }
         Ok(img)
     }
@@ -312,7 +297,7 @@ impl Image {
             .ok_or_else(|| corrupt(format!("pointer {p:?} is outside its chain")))?;
         let end = part.data_end;
         let b = &part.bytes[off..end];
-        let size = crate::layout::layout(b, part.header.gmp())
+        let size = crate::layout::layout(b)
             .map_err(|e| corrupt(format!("malformed object at {p:?}: {e}")))?
             .size;
         if size > b.len() {
@@ -323,7 +308,6 @@ impl Image {
         Ok(Obj {
             ptr: p,
             b: &b[..size],
-            gmp: part.header.gmp(),
         })
     }
 
@@ -503,14 +487,6 @@ pub fn check_child(parent: Ptr, child: Ptr) -> Result<()> {
     Ok(())
 }
 
-/// `path` with `.ext` appended (`X.olean` → `X.olean.server`).
-pub fn add_extension(path: &Path, ext: &str) -> PathBuf {
-    let mut s = path.as_os_str().to_owned();
-    s.push(".");
-    s.push(ext);
-    PathBuf::from(s)
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NameComponent<'a> {
     Str(&'a str),
@@ -522,17 +498,11 @@ fn read_u64(b: &[u8], off: usize) -> Option<u64> {
     Some(u64::from_le_bytes(b.get(off..off + 8)?.try_into().ok()?))
 }
 
-#[inline]
-fn read_u32(b: &[u8], off: usize) -> Option<u32> {
-    Some(u32::from_le_bytes(b.get(off..off + 4)?.try_into().ok()?))
-}
-
 /// A view of one object in an [`Image`]. Its bytes are exactly the object's.
 #[derive(Clone, Copy)]
 pub struct Obj<'a> {
     pub ptr: Ptr,
     b: &'a [u8],
-    gmp: bool,
 }
 
 impl<'a> Obj<'a> {
@@ -729,22 +699,6 @@ impl<'a> Obj<'a> {
     /// Sign and little-endian 64-bit limbs of a bignum.
     pub fn mpz_limbs(&self) -> Result<(bool, Vec<u64>)> {
         self.expect(TAG_MPZ, "a bignum")?;
-        if !self.gmp {
-            // Lean's own mpz: { bool m_sign; size_t m_size; mpn_digit (u32) * m_digits } in
-            // 24 bytes after the header, digits following the object.
-            let neg = self.b[8] != 0;
-            let n = usize::try_from(self.word(16)).map_err(|_| corrupt("mpz size"))?;
-            let bytes = self
-                .b
-                .get(32..32 + 4 * n)
-                .ok_or_else(|| corrupt(format!("bignum at {:?} overflows", self.ptr)))?;
-            let mut limbs = vec![0u64; n.div_ceil(2)];
-            for (i, d) in bytes.as_chunks::<4>().0.iter().enumerate() {
-                let d = u32::from_le_bytes(*d) as u64;
-                limbs[i / 2] |= d << (32 * (i % 2));
-            }
-            return Ok((neg, limbs));
-        }
         // GMP: __mpz_struct { int _mp_alloc; int _mp_size; mp_limb_t * _mp_d } after the
         // header; the compactor puts the limbs right after the object and points _mp_d there.
         let size = i32::from_le_bytes(self.b[12..16].try_into().unwrap());

@@ -3,6 +3,7 @@
 mod abi;
 mod abi_gen;
 mod alloc_stress;
+mod any_cpu;
 mod aot_bench;
 mod batch_check;
 mod border_check;
@@ -41,6 +42,7 @@ mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
+mod handed_on;
 mod ide_smoke;
 mod incr_check;
 mod incr_lake;
@@ -66,6 +68,7 @@ mod lake_repeats;
 mod lake_slean_check;
 mod lake_smoke;
 mod lake_tests;
+mod lake_upgrade;
 mod lander;
 mod lean_export;
 mod lean_scan;
@@ -74,6 +77,7 @@ mod lean_types_check;
 mod lean_types_derives;
 mod library_src;
 mod lossy_check;
+mod lowering_diff;
 mod lsp_replay;
 mod mathlib_edits;
 mod mbe;
@@ -81,6 +85,7 @@ mod merge_lines;
 mod module_ab;
 mod module_init;
 mod nightly;
+mod one_answer;
 mod op_bench;
 mod oracle;
 mod own_files;
@@ -182,6 +187,7 @@ fn usage() -> String {
         border_check::USAGE,
         damage_check::USAGE,
         byname::USAGE,
+        one_answer::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
         post_merge::USAGE,
@@ -193,6 +199,7 @@ fn usage() -> String {
         batch_check::USAGE,
         ci_watch::USAGE,
         lake_custom_check::USAGE,
+        lowering_diff::USAGE,
         lsp_replay::USAGE,
         incr_check::USAGE,
         ide_smoke::USAGE,
@@ -215,6 +222,7 @@ fn usage() -> String {
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
         lake_repeats::USAGE,
+        lake_upgrade::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
@@ -416,6 +424,8 @@ fn main() {
         Some("errors-alone") => errors_alone::run(args),
         Some("concurrency-check") => concurrency_check::run(args),
         Some("lossy-check") => lossy_check::run(args),
+        Some("one-answer") => one_answer::run(args),
+        Some("lowering-diff") => lowering_diff::run(args),
         Some("global-state") => global_state::run(args),
         Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),
@@ -437,6 +447,7 @@ fn main() {
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-repeats") => lake_repeats::run_cmd(args),
+        Some("lake-upgrade") => lake_upgrade::run_cmd(args),
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("stale-code-check") => stale_code_check::run_cmd(args),

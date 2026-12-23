@@ -1,17 +1,9 @@
-//! A file's identity, what it tells of the file's later changes ([`FileId`], [`told`]), and files mapped into memory:
-//! at a region's base address ([`map_at`]), or anywhere, to read or to write.
+//! Files mapped into memory: at a region's base address ([`map_at`]), or anywhere, to read or to write.
 
-// System calls: files' leases, and mappings.
+// System calls: mappings.
 #![allow(unsafe_code)]
 
-use std::borrow::Cow;
-use std::ffi::OsStr;
-#[cfg(unix)]
-use std::os::unix::ffi::OsStrExt;
-#[cfg(unix)]
-use std::os::unix::io::AsRawFd;
-#[cfg(windows)]
-use std::os::windows::io::AsRawHandle;
+use slean_base::file::{FileId, Place};
 use std::path::{Path, PathBuf};
 
 /// Platform file handle accepted by [`map_at`]: `RawFd` on Unix (`< 0` for anonymous memory) or
@@ -20,271 +12,6 @@ use std::path::{Path, PathBuf};
 pub type RawFile = std::os::fd::RawFd;
 #[cfg(windows)]
 pub type RawFile = isize;
-
-#[inline]
-fn os_from_bytes(b: &[u8]) -> Cow<'_, OsStr> {
-    #[cfg(unix)]
-    {
-        Cow::Borrowed(OsStr::from_bytes(b))
-    }
-    #[cfg(windows)]
-    {
-        match std::str::from_utf8(b) {
-            Ok(s) => Cow::Borrowed(OsStr::new(s)),
-            Err(_) => Cow::Owned(std::ffi::OsString::from(
-                String::from_utf8_lossy(b).into_owned(),
-            )),
-        }
-    }
-}
-
-/// A file's identity: what changes when the file is rewritten or replaced.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub struct FileId {
-    pub size: u64,
-    pub mtime: i64,
-    pub mtime_ns: u64,
-    pub ctime: i64,
-    pub ctime_ns: u64,
-    pub dev: u64,
-    pub ino: u64,
-}
-
-impl FileId {
-    /// The identity in `st` (a `stat` the caller made: slean-olean-abi's reader keeps its file
-    /// open through C calls).
-    #[cfg(unix)]
-    pub fn of_stat(st: &libc::stat) -> FileId {
-        FileId {
-            size: st.st_size as u64,
-            mtime: st.st_mtime,
-            mtime_ns: st.st_mtime_nsec as u64,
-            ctime: st.st_ctime,
-            ctime_ns: st.st_ctime_nsec as u64,
-            // `dev_t` is `i32` on Darwin (spec 035 FR7).
-            #[allow(clippy::unnecessary_cast)]
-            dev: st.st_dev as u64,
-            ino: st.st_ino,
-        }
-    }
-
-    /// The identity in `m`.
-    pub fn of_metadata(m: &std::fs::Metadata) -> FileId {
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt;
-            FileId {
-                size: m.size(),
-                mtime: m.mtime(),
-                mtime_ns: m.mtime_nsec() as u64,
-                ctime: m.ctime(),
-                ctime_ns: m.ctime_nsec() as u64,
-                dev: m.dev(),
-                ino: m.ino(),
-            }
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::fs::MetadataExt;
-            const EPOCH_DIFF_100NS: i128 = 116_444_736_000_000_000;
-            let split = |ft: u64| -> (i64, u64) {
-                let d = ft as i128 - EPOCH_DIFF_100NS;
-                (
-                    d.div_euclid(10_000_000) as i64,
-                    (d.rem_euclid(10_000_000) * 100) as u64,
-                )
-            };
-            let (mtime, mtime_ns) = split(m.last_write_time());
-            let (ctime, ctime_ns) = split(m.creation_time());
-            FileId {
-                size: m.file_size(),
-                mtime,
-                mtime_ns,
-                ctime,
-                ctime_ns,
-                dev: 0,
-                ino: 0,
-            }
-        }
-    }
-
-    /// Whether the file, of this identity, last changed more than [`SETTLED`] before `now`.
-    fn settled(&self, now: std::time::SystemTime) -> bool {
-        let changed = (self.mtime, self.mtime_ns).max((self.ctime, self.ctime_ns));
-        now.duration_since(std::time::UNIX_EPOCH)
-            .ok()
-            .and_then(|now| now.checked_sub(SETTLED))
-            .is_some_and(|t| (t.as_secs() as i64, u64::from(t.subsec_nanos())) > changed)
-    }
-
-    /// Whether the file, of this identity, last changed before the step `now` (seconds, nanoseconds)
-    /// of the clock that dates its changes: the next one has another time.
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
-    fn changed_before(&self, now: (i64, u64)) -> bool {
-        match self.ctime_ns {
-            // (a file system may keep whole seconds)
-            0 => now.0 > self.ctime,
-            ns => now > (self.ctime, ns),
-        }
-    }
-
-    /// The identity of the file `path` (`stat(path)`), or `None` if it fails.
-    pub fn of_path(path: &[u8]) -> Option<FileId> {
-        let md = std::fs::metadata(&*os_from_bytes(path));
-        // spec 031 FR106: a file's identity is what a recorded `lake build` read of it.
-        if slean_base::observe::on() {
-            slean_base::observe::emit(&slean_base::observe::Event::Stat {
-                path,
-                follow: true,
-                stamp: md.as_ref().ok().map(slean_base::observe::Stamp::of),
-            });
-        }
-        md.ok().map(|m| FileId::of_metadata(&m))
-    }
-}
-
-/// How long before a read a file must have changed last for its identity to tell most of its later
-/// changes ([`Told::Most`]).
-pub const SETTLED: std::time::Duration = std::time::Duration::from_secs(3);
-
-/// What a file's identity ([`FileId`]) tells of the changes made to it from now on ([`told`]).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Told {
-    /// All: it has another after any, so that the file holds what it holds now for as long as it has
-    /// this one.
-    All,
-    /// Most: it changed a while ago last, but somebody may be writing it, or a later change may not be
-    /// dated. Enough for what is recorded of the file for other processes, which have nothing else to go
-    /// by; what this process knows of its bytes goes by the bytes.
-    Most,
-    /// It may be changing, or change again and keep it.
-    None,
-}
-
-/// spec 011 FR32: what the identity `id` of the file `path` tells of its later changes. Asked before
-/// the file's bytes are read, it holds for them.
-///
-/// The times of a file alone can't say that it holds what it held. A write has the time it began at, and
-/// may go on for seconds after. A store through a memory mapping has the time of the first one to its page
-/// since that was last written back. The kernel can say it, on Linux and some file systems ([`leases_tell`]):
-/// it grants a read lease on a file only while no process has it open for writing, or mapped so that stores
-/// reach it (such a mapping keeps it open), and dates the first change after by a clock whose present
-/// step is past the file's last change. The lease of another user's file is refused.
-///
-/// It takes 4 us a file: the file is opened for it and closed again. (Asked by the descriptor that a
-/// mapping was made of, the kernel kept its record of who asked for as long as the mapping, and the
-/// one measured refuses the 256th.)
-pub fn told(path: &[u8], id: &FileId) -> Told {
-    let now = std::time::SystemTime::now();
-    #[cfg(target_os = "linux")]
-    let step = clock_step();
-    let Ok(file) = std::fs::File::open(&*os_from_bytes(path)) else {
-        return Told::None;
-    };
-    if file.metadata().ok().map(|m| FileId::of_metadata(&m)) != Some(*id) {
-        return Told::None;
-    }
-    #[cfg(target_os = "linux")]
-    if leases_tell(file.as_raw_fd()) {
-        match lease(&file) {
-            Some(true) if id.changed_before(step) => return Told::All,
-            Some(_) => return Told::None,
-            None => {}
-        }
-    }
-    match id.settled(now) {
-        true => Told::Most,
-        false => Told::None,
-    }
-}
-
-/// Whether [`told`] may ever say of a file, open as `fd` and the user `uid`'s, that its identity tells all: on
-/// another file system, or of another user's file, the kernel won't.
-#[cfg(unix)]
-pub fn may_tell_all(fd: RawFile, uid: u32) -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        // SAFETY: `geteuid` reads the process's user.
-        let me = unsafe { libc::geteuid() };
-        (uid == me || me == 0) && leases_tell(fd)
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = (fd, uid);
-        false
-    }
-}
-
-/// Whether, on the file system that the open file `fd` is on, a read lease says that nobody can change a
-/// file, by a descriptor or a mapping, and the change time dates every change after ([`told`]).
-///
-/// Not an overlay, though it grants leases: a mapping keeps the file below it open, not its own, so
-/// that a program that closed the file goes on writing through its mapping, and the stores to a page that is
-/// not written back yet are not dated. Nor tmpfs, which never writes a page back, and dates its first store
-/// alone. (soundness-redteam, Dec 22, 2026: on both, the kernel accepted `x = 111` where the module's file
-/// said 211 by then.) Everywhere else nothing was measured: a file is known by its bytes.
-#[cfg(target_os = "linux")]
-fn leases_tell(fd: RawFile) -> bool {
-    const EXT: u64 = 0xef53;
-    const XFS: u64 = 0x5846_5342;
-    const BTRFS: u64 = 0x9123_683e;
-    // SAFETY: a plain structure, which `fstatfs` fills before it returns 0.
-    let kind = unsafe {
-        let mut fs: libc::statfs = std::mem::zeroed();
-        (libc::fstatfs(fd, &mut fs) == 0).then_some(fs.f_type as u64)
-    };
-    matches!(kind, Some(EXT | XFS | BTRFS))
-}
-
-/// The present step (seconds, nanoseconds) of the clock Linux dates changes by, which moves once a
-/// tick.
-#[cfg(target_os = "linux")]
-fn clock_step() -> (i64, u64) {
-    let mut t = libc::timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    // SAFETY: `t` is the calling thread's, written by the call; as it was made, if that fails.
-    unsafe { libc::clock_gettime(libc::CLOCK_REALTIME_COARSE, &mut t) };
-    (t.tv_sec as i64, t.tv_nsec as u64)
-}
-
-/// Whether nobody can write the file that `file`, open for reading, is of: the kernel grants a read
-/// lease on it, given back at once. `None`: it doesn't say (another user's file). Whoever opens the
-/// file for writing meanwhile waits those microseconds; this process would be sent a signal, one that
-/// does nothing by itself.
-#[cfg(target_os = "linux")]
-fn lease(file: &std::fs::File) -> Option<bool> {
-    use libc::c_int;
-    /// Linux's, the same everywhere (`fcntl.h`).
-    const F_SETSIG: c_int = 10;
-    // SAFETY: `fcntl` on the caller's descriptor, with integers.
-    let ask = |what: c_int, arg: c_int| unsafe { libc::fcntl(file.as_raw_fd(), what, arg) } == 0;
-    // (without it, SIGIO, which ends the process)
-    if !ask(F_SETSIG, libc::SIGURG) {
-        return None;
-    }
-    if ask(libc::F_SETLEASE, c_int::from(libc::F_RDLCK)) {
-        return ask(libc::F_SETLEASE, c_int::from(libc::F_UNLCK)).then_some(true);
-    }
-    let refused = std::io::Error::last_os_error().kind();
-    (refused == std::io::ErrorKind::WouldBlock).then_some(false)
-}
-
-/// Waits until nobody can write the file at `path`, once its writer is closed here: a child that another
-/// test's thread is just starting has all that this process had open or mapped, until it runs its program.
-#[cfg(all(test, target_os = "linux"))]
-fn until_closed(path: &Path) {
-    let end = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    while lease(&std::fs::File::open(path).unwrap()) == Some(false) {
-        assert!(
-            std::time::Instant::now() < end,
-            "{}: still open",
-            path.display()
-        );
-        std::thread::sleep(std::time::Duration::from_millis(5));
-    }
-}
 
 /// The `mmap` flag that maps at the requested address only if it is free: Linux's
 /// `MAP_FIXED_NOREPLACE`. Elsewhere (Darwin, spec 035 FR7) the address is only a hint, which the
@@ -477,54 +204,6 @@ pub unsafe fn unmap_at(ptr: *mut u8, len: usize) {
     }
 }
 
-/// Which file one is, whatever is written into it since and whatever paths lead to it: its device, its
-/// number there and when it was made (a file's number is given to another once it is gone).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Place {
-    device: u64,
-    number: u64,
-    made: Option<std::time::SystemTime>,
-}
-
-impl Place {
-    /// The open file `file`'s.
-    pub fn of(file: &std::fs::File) -> std::io::Result<Place> {
-        let meta = file.metadata()?;
-        #[cfg(unix)]
-        let (device, number) = {
-            use std::os::unix::fs::MetadataExt as _;
-            (meta.dev(), meta.ino())
-        };
-        #[cfg(windows)]
-        let (device, number) = numbers_of(file)?;
-        let made = meta.created().ok();
-        Ok(Place {
-            device,
-            number,
-            made,
-        })
-    }
-}
-
-/// The open file `file`'s volume and its number there.
-#[cfg(windows)]
-fn numbers_of(file: &std::fs::File) -> std::io::Result<(u64, u64)> {
-    use windows_sys::Win32::Storage::FileSystem::{
-        BY_HANDLE_FILE_INFORMATION, GetFileInformationByHandle,
-    };
-    let mut info = std::mem::MaybeUninit::<BY_HANDLE_FILE_INFORMATION>::zeroed();
-    // SAFETY: the handle is open for the call, and the call writes the structure it is given; all of its
-    // fields are integers, which zeros are values of.
-    let info = unsafe {
-        if GetFileInformationByHandle(file.as_raw_handle(), info.as_mut_ptr()) == 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        info.assume_init()
-    };
-    let number = u64::from(info.nFileIndexHigh) << 32 | u64::from(info.nFileIndexLow);
-    Ok((u64::from(info.dwVolumeSerialNumber), number))
-}
-
 /// A whole file mapped read-only ([`map_readonly`]): its bytes, and which file it is.
 pub struct ReadOnlyMap(memmap2::Mmap, Place);
 
@@ -553,15 +232,20 @@ impl AsRef<[u8]> for ReadOnlyMap {
 /// validated-record index, read by every process, binary-searched over a few of its pages.
 pub fn map_readonly(path: &Path) -> Option<ReadOnlyMap> {
     let file = std::fs::File::open(path).ok()?;
-    if file.metadata().ok()?.len() == 0 {
-        return None;
+    let place = crate::file::place_of(&file, &file.metadata().ok()?).ok()?;
+    map_file(&file, place).ok()
+}
+
+/// The open file `file`, which is at `place`, mapped read-only, whole; an error when it's empty.
+pub(crate) fn map_file(file: &std::fs::File, place: Place) -> std::io::Result<ReadOnlyMap> {
+    if file.metadata()?.len() == 0 {
+        return Err(std::io::ErrorKind::UnexpectedEof.into());
     }
-    let place = Place::of(&file).ok()?;
     // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the whole file; the files
     // mapped so are written to a temporary file and renamed into place, never modified or
     // truncated under readers (a mapping keeps the replaced file's pages).
-    let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(&file) }.ok()?;
-    Some(ReadOnlyMap(map, place))
+    let map = unsafe { memmap2::MmapOptions::new().map_copy_read_only(file) }?;
+    Ok(ReadOnlyMap(map, place))
 }
 
 /// A whole file mapped shared and writable ([`map_writable`]): its bytes, written through to the
@@ -626,7 +310,7 @@ pub fn writable_dir(dir: &Path) -> bool {
 /// now, or found so (no link, no other user's, open to no one else). `None` where there is none to
 /// have.
 pub fn own_temp_dir(name: &str) -> Option<PathBuf> {
-    let temp = std::env::temp_dir();
+    let temp = slean_base::env::temp_dir();
     own_dir_in(&temp, name).filter(|d| d.is_absolute())
 }
 
@@ -863,28 +547,20 @@ mod ir_region_tests {
     /// the regions noted before and since the last lookup.
     #[test]
     fn an_ir_region_is_found_by_an_address_inside_it() {
-        let id = |ino: u64| FileId {
-            size: 100,
-            mtime: 1,
-            mtime_ns: 0,
-            ctime: 1,
-            ctime_ns: 0,
-            dev: 9,
-            ino,
-        };
+        let id = |number| FileId::of_words([100, 1, 0, 1, 0, 9, number, 0]).unwrap();
         // Addresses no real mapping uses here (the registry is process-global).
         let base = 0x7ab0_0000_0000usize;
         note_ir_region(base + 0x2_0000, 0x1000, b"/l/B.ir", id(2));
         note_ir_region(base, 0x1000, b"/l/A.ir", id(1));
-        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1.ino), Some(1));
-        assert_eq!(ir_region_of(base + 0x2_0fff).map(|r| r.1.ino), Some(2));
+        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1), Some(id(1)));
+        assert_eq!(ir_region_of(base + 0x2_0fff).map(|r| r.1), Some(id(2)));
         assert_eq!(ir_region_of(base + 0x1000), None, "past A");
         note_ir_region(base + 0x1_0000, 0x800, b"/l/C.ir", id(3));
         assert_eq!(
             ir_region_of(base + 0x1_0010),
             Some((b"/l/C.ir".to_vec().into_boxed_slice(), id(3)))
         );
-        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1.ino), Some(1));
+        assert_eq!(ir_region_of(base + 0x10).map(|r| r.1), Some(id(1)));
         assert_eq!(ir_region_of(base + 0x1_0800), None, "past C");
     }
 
@@ -895,106 +571,5 @@ mod ir_region_tests {
         assert_eq!(most_mapped_of(Some("65530\n")), 49_146);
         assert_eq!(most_mapped_of(None), 49_146);
         assert_eq!(most_mapped_of(Some("1048576")), 786_432);
-    }
-
-    /// spec 011 FR32: a file's identity tells most of its later changes once its last one is a while back.
-    #[test]
-    fn a_file_just_changed_is_not_known_by_its_identity() {
-        use std::time::{Duration, UNIX_EPOCH};
-        let id = |mtime, ctime, ctime_ns| FileId {
-            mtime,
-            ctime,
-            ctime_ns,
-            ..FileId::default()
-        };
-        let at = |ms| UNIX_EPOCH + Duration::from_millis(ms);
-        let changed = id(1000, 1000, 500_000_000);
-        assert!(!changed.settled(at(1_000_500)), "at once");
-        assert!(!changed.settled(at(1_003_400)), "less than 3 s after");
-        assert!(changed.settled(at(1_003_600)));
-        // the modification time put back: the change time tells; set to come: never
-        assert!(!id(10, 1000, 500_000_000).settled(at(1_003_400)));
-        assert!(!id(2000, 1000, 500_000_000).settled(at(1_003_600)));
-        // times in whole seconds
-        assert!(!id(1000, 1000, 0).settled(at(1_002_999)));
-        assert!(!id(0, 1000, 0).changed_before((1000, 999_999_999)));
-        assert!(id(0, 1000, 0).changed_before((1001, 0)));
-        assert!(!id(0, 1000, 7).changed_before((1000, 7)));
-        assert!(id(0, 1000, 7).changed_before((1000, 8)));
-    }
-
-    /// spec 011 FR32: a file's identity tells all of its later changes only while nobody can write it, by a
-    /// descriptor or a mapping, where the kernel says so.
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn an_identity_tells_all_only_while_nobody_can_write_the_file() {
-        use std::io::Write as _;
-        let path = std::env::temp_dir().join(format!("slean-told-{}", std::process::id()));
-        std::fs::write(&path, [7; 4096]).unwrap();
-        let name = path.as_os_str().as_encoded_bytes();
-        let told_now = || {
-            let id = FileId::of_path(&name).unwrap();
-            (told(&name, &id), id)
-        };
-        if !leases_tell(std::fs::File::open(&path).unwrap().as_raw_fd()) {
-            assert_eq!(told_now().0, Told::None, "just written");
-            return std::fs::remove_file(&path).unwrap();
-        }
-        // past the clock's step
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        let (told, id) = told_now();
-        assert_eq!(told, Told::All);
-        let mut writer = std::fs::File::options().write(true).open(&path).unwrap();
-        assert_eq!(told_now(), (Told::None, id), "open for writing");
-        writer.write_all(&[8]).unwrap();
-        drop(writer);
-        assert_ne!(told_now().1, id, "written: another identity");
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        let (told, id) = told_now();
-        assert_eq!(told, Told::All);
-        assert_eq!(
-            super::told(&name, &FileId::default()),
-            Told::None,
-            "another"
-        );
-        // nothing is left of the lease: a writer that would not wait is let in
-        use std::os::unix::fs::OpenOptionsExt as _;
-        std::fs::File::options()
-            .write(true)
-            .custom_flags(libc::O_NONBLOCK)
-            .open(&path)
-            .expect("no lease left");
-        // through a mapping
-        let writer = std::fs::File::options()
-            .read(true)
-            .write(true)
-            .open(&path)
-            .unwrap();
-        // SAFETY: a file of this test's own.
-        let mut map = unsafe { memmap2::MmapMut::map_mut(&writer) }.unwrap();
-        drop(writer);
-        map[0] = 9;
-        assert_ne!(told_now().1, id, "stored: another identity");
-        // which keeps the file open for writing, though the program closed it
-        std::thread::sleep(std::time::Duration::from_millis(1100));
-        assert_eq!(told_now().0, Told::None, "mapped for writing");
-        drop(map);
-        super::until_closed(&path);
-        assert_eq!(told_now().0, Told::All);
-        std::fs::remove_file(&path).unwrap();
-    }
-
-    /// spec 011 FR32: a file whose lease is refused (another user's: the toolchain's in a container), and one
-    /// on a file system that isn't known to date every change (an overlay, `/proc`), never tells all.
-    #[test]
-    #[cfg(target_os = "linux")]
-    fn no_identity_tells_all_without_a_lease() {
-        for name in ["/proc/self/limits", "/etc/passwd", "/usr/bin/env"] {
-            let file = std::fs::File::open(name).unwrap();
-            let id = FileId::of_metadata(&file.metadata().unwrap());
-            if !leases_tell(file.as_raw_fd()) || lease(&file).is_none() {
-                assert_ne!(told(name.as_bytes(), &id), Told::All, "{name}");
-            }
-        }
     }
 }

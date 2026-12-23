@@ -1,70 +1,37 @@
-//! The Lean toolchain slean's tools run (spec 031 FR11, FR84): where it is installed, its `lean`
-//! and `lake`, and `lean --version`'s line, kept in slean's cache under the binary's identity.
+//! Which release of Lean a workspace is built with (spec 031 FR11, FR84): what the `lean --version` of its toolchain
+//! says, kept with the workspace's plan under the binary's identity.
 
+use slean_base::toolchain::Toolchain;
 use std::path::{Path, PathBuf};
 
-/// The reference Lean toolchain that runs the builds.
+/// The toolchain that Lake builds a workspace with, and the version and commit of Lean its `lean` says it is.
 #[derive(Clone, Debug)]
-pub struct Toolchain {
-    pub sysroot: PathBuf,
-    pub lean: PathBuf,
-    pub lake: PathBuf,
+pub struct Release {
+    pub toolchain: Toolchain,
     pub version: String,
     pub githash: String,
-    pub target: String,
 }
 
-impl Toolchain {
-    /// `LeanInstall.ar`: `LEAN_AR`, else the toolchain's `bin/llvm-ar`, else `AR`, else `ar`.
-    pub fn ar(&self) -> PathBuf {
-        if let Some(a) = std::env::var_os("LEAN_AR") {
-            return PathBuf::from(a);
-        }
-        let bundled = self.sysroot.join("bin").join("llvm-ar");
-        if bundled.exists() {
-            return bundled;
-        }
-        // spec 031 FR106: observed (no plan watches this variable otherwise).
-        PathBuf::from(slean_base::observe::var_os("AR").unwrap_or_else(|| "ar".into()))
-    }
-
-    /// The toolchain that Lake builds the workspace at `dir` with
-    /// ([`crate::config::install_path::lean_root`]; an elan proxy asked in `dir` picks its
-    /// `lean-toolchain`'s). Its `lean --version` line is kept with the workspace's plan
+impl Release {
+    /// That of the workspace at `dir` ([`crate::config::install_path::lean_root`]; an elan proxy asked in `dir`
+    /// picks its `lean-toolchain`'s). Its `lean --version` line is kept with the workspace's plan
     /// ([`version_cache_file`]).
-    pub fn detect(dir: &Path) -> Result<Toolchain, String> {
-        let root = crate::config::install_path::lean_root(Some(dir))
+    pub fn of_workspace(dir: &Path) -> Result<Release, String> {
+        let toolchain = crate::config::install_path::lean_root(Some(dir))
             .ok_or("no Lean toolchain: none beside this program, in LEAN_SYSROOT or on PATH")?;
-        Toolchain::at_sysroot(root, Some(&version_cache_file(dir)))
-    }
-
-    /// The toolchain installed at `sysroot` (its `bin/lean` asked for its version, the answer
-    /// kept in the file `cache` when given: [`lean_version_line`]).
-    pub fn at_sysroot(sysroot: PathBuf, cache: Option<&Path>) -> Result<Toolchain, String> {
-        let lean = sysroot.join("bin").join("lean");
-        let lake = sysroot.join("bin").join("lake");
         // `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b..., Release)`
-        let v = lean_version_line(&lean, cache)?;
+        let v = lean_version_line(&toolchain.program("lean"), Some(&version_cache_file(dir)))?;
         let inner = v
             .trim()
             .strip_prefix("Lean (version ")
             .and_then(|s| s.strip_suffix(')'))
             .ok_or_else(|| format!("unexpected `lean --version` output: {v}"))?;
         let parts: Vec<&str> = inner.split(", ").collect();
-        let version = parts.first().copied().unwrap_or("").to_string();
-        let target = parts.get(1).copied().unwrap_or("").to_string();
-        let githash = parts
-            .iter()
-            .find_map(|p| p.strip_prefix("commit "))
-            .unwrap_or("")
-            .to_string();
-        Ok(Toolchain {
-            sysroot,
-            lean,
-            lake,
-            version,
-            githash,
-            target,
+        let commit = parts.iter().find_map(|p| p.strip_prefix("commit "));
+        Ok(Release {
+            version: parts.first().copied().unwrap_or("").to_string(),
+            githash: commit.unwrap_or("").to_string(),
+            toolchain,
         })
     }
 }
@@ -78,15 +45,10 @@ pub fn version_cache_file(dir: &Path) -> PathBuf {
         .join("slean-plan.toolchain")
 }
 
-/// The identity [`lean_version_line`] keeps the binary at `lean`'s line under: its device, inode,
-/// size, modification and change times, so another binary at the same path is asked again.
+/// The identity [`lean_version_line`] keeps the binary at `lean`'s line under, so another binary at the same path is
+/// asked again.
 pub fn version_key(lean: &Path) -> Option<String> {
-    let m = slean_base::observe::metadata(lean).ok()?;
-    let id = slean_olean::archive::FileId::of_metadata(&m);
-    Some(format!(
-        "{} {} {} {}.{} {}.{}",
-        id.dev, id.ino, id.size, id.mtime, id.mtime_ns, id.ctime, id.ctime_ns
-    ))
+    slean_base::observe::file_id(lean).map(|id| id.to_string())
 }
 
 /// spec 031 FR11, FR111: `lean --version`'s line for the binary at `lean`, kept in the file

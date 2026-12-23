@@ -9,7 +9,6 @@ use lean_types::prelude::*;
 use slean_lean::env::native_slean::deps_file;
 use slean_lean::env::pack_read::{holder_of, is_package_pack, package_modules, part_holder};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 fn fp(p: &Path) -> FilePath {
     FilePath::mk(LString::new(&p.to_string_lossy()))
@@ -50,7 +49,7 @@ fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
                 .expect("its IR parts")
         });
         let p = slean_pack::adapter::module_pack(m, &img, ir.as_ref(), Vec::new()).unwrap();
-        packs.push(slean_pack::raw::Pack::open(Arc::new(p)).unwrap());
+        packs.push(slean_pack::raw::Pack::of_bytes(p).unwrap());
     }
     let refs: Vec<&slean_pack::raw::Pack> = packs.iter().collect();
     let raw = slean_pack::merge::package(&refs).ok()?;
@@ -118,7 +117,7 @@ fn a_module_is_known_by_the_pack_it_was_read_from() {
     use slean_lean::env::pack_read::{packs_read, read_parts};
     let dir = std::env::temp_dir().join(format!("slean-pack-read-from-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let is = |path: &Path| slean_pack::adapter::open_mapped(path).unwrap().key();
+    let is = |path: &Path| slean_pack::install::open(path).unwrap().key();
     // (one path, two modules' packs: another module's is as good as another version's)
     let own = dir.join("Own.slean");
     let mut read = Vec::new();
@@ -182,7 +181,7 @@ fn a_modules_code_reads_back_from_its_packs() {
             let parts = read_code(&path, count).expect("a pack");
             let parts = parts.unwrap_or_else(|_| panic!("{part}'s {count} parts"));
             let data: Vec<_> = parts.iter().map(|p| p.fst().as_obj()).collect();
-            let key = slean_pack::adapter::open_mapped(&path).unwrap().key();
+            let key = slean_pack::install::open(&path).unwrap().key();
             assert_eq!(packs_read(&data), vec![Some(key); count]);
         }
     });
@@ -230,80 +229,41 @@ fn an_own_pack_serves_the_parts_its_module_has() {
     });
 }
 
-/// spec 017 DEC-13: a module pack another process compacts into its directory's package pack while
-/// an import reads it (the package pack renamed into place, then the module pack deleted) is read
-/// from the package pack: the import's view of the directory still lists the module pack, whose
-/// read fails, and the module's parts come from the package pack instead of that read's error.
+/// spec 017 FR45: a module whose name has a component with a `.` (`«D.e»`) is read from its package's pack as itself,
+/// also where that holds the module whose name is the same but for the quotes (`D.e`). The directory that its `.olean`
+/// path begins with was worked out from the length of its name, which has a `«` and a `»` that the path hasn't, so an
+/// import said that there was no such module.
 #[test]
-fn a_module_pack_compacted_away_mid_import_is_read_from_its_package_pack() {
+fn a_module_named_with_a_dot_is_read_from_its_package_s_pack() {
+    use lean_types::lean::environment::{ModuleData, ModuleDataApi as _};
     crate::env_fs_view::in_session(|| {
-        let dir = std::env::temp_dir().join(format!("slean-pack-dec13-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("slean-pack-dotted-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("next")).unwrap();
-        // (a module pack no other test builds: none of its parts is kept in memory already, which
-        // the read would take without opening the file)
-        let Some(own) = own_pack(&dir, "Init.Prelude", "Init/Prelude") else {
-            return;
-        };
-        let prelude = fp(&dir.join("Init/Prelude.olean"));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (each made of another module of Lean's, whose constants tell the two apart)
+        let made_of = [("«D.e»", "Init/Coe"), ("D.e", "Init/Dynamic")];
+        let core = core_pack_of(&dir, &made_of).expect("a package's pack");
         slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
-        assert!(
-            slean_lean::env::pack_read::is_pack_file(&own),
-            "the import sees the module pack"
-        );
-        // Another process compacts it: the package pack renamed into place, the module pack
-        // deleted.
-        let built = core_pack(&dir.join("next")).expect("a package pack");
-        std::fs::rename(&built, dir.join(slean_pack::install::CORE)).unwrap();
-        std::fs::remove_file(&own).unwrap();
-        let parts = slean_lean::env::native_slean::read_own_pack_or_held(
-            &name("Init.Prelude"),
-            &prelude,
-            false,
-            usize::MAX,
-        )
-        .expect("the module is held")
-        .expect("its parts, from the package pack");
-        assert_eq!(
-            parts.len(),
-            3,
-            "Init.Prelude's exported, server and private parts"
-        );
-        assert!(
-            slean_lean::env::native_slean::read_own_pack(&prelude, false, usize::MAX).is_none(),
-            "the import's view asked again: no module pack"
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-    });
-}
-
-/// spec 017 DEC-13: the module pack Lake's `--setup` names, compacted into its directory's package
-/// pack by another process since (renamed into place, then the overlay deleted), is read from the
-/// package pack.
-#[test]
-fn a_setup_named_module_pack_compacted_away_is_read_from_its_package_pack() {
-    crate::env_fs_view::in_session(|| {
-        let dir =
-            std::env::temp_dir().join(format!("slean-pack-dec13-setup-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(dir.join("next")).unwrap();
-        // (a module pack whose parts no test keeps: [`a_module_pack_compacted_away_mid_import_is_read_from_its_package_pack`])
-        let Some(own) = own_pack(&dir, "Init.Prelude", "Init/Prelude") else {
-            return;
+        let constants = |data: &ModuleData| -> Vec<u64> {
+            let names = data.const_names().iter();
+            names.map(|n| n.hash()).collect()
         };
-        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
-        assert!(slean_lean::env::pack_read::is_pack_file(&own));
-        let built = core_pack(&dir.join("next")).expect("a package pack");
-        std::fs::rename(&built, dir.join(slean_pack::install::CORE)).unwrap();
-        std::fs::remove_file(&own).unwrap();
-        let parts = slean_lean::env::native_slean::read_setup(
-            &own,
-            &name("Init.Prelude"),
-            false,
-            usize::MAX,
-        )
-        .expect("its parts, from the package pack");
-        assert_eq!(parts.len(), 3);
+        let lib = slean_test_env::stock_toolchain().unwrap().join("lib/lean");
+        let quoted = Name::str(Name::anonymous(), LString::new("D.e"));
+        for (m, file, (_, of)) in [
+            (quoted, "D.e.olean", made_of[0]),
+            (name("D.e"), "D/e.olean", made_of[1]),
+        ] {
+            let olean = fp(&dir.join(file));
+            let read = slean_lean::env::native_slean::read_package_held(&m, &olean, false, 1);
+            let read = read.unwrap_or_else(|| panic!("{file}: no such module"));
+            let parts = read.unwrap_or_else(|_| panic!("{file}: its parts"));
+            let of = fp(&lib.join(format!("{of}.olean")));
+            let of = slean_lean::env::module_data::read_module_data(&of).expect("Lean's own");
+            let read = constants(parts.get(0).unwrap().fst());
+            assert_eq!(read, constants(of.fst()), "{file}");
+            assert_eq!(part_holder(&dir.join(file)), Some(core.clone()), "{file}");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     });
 }
@@ -891,7 +851,7 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     };
     let (at, id, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
     assert_eq!(&*at, pack.as_path(), "the pack the import read");
-    let is = slean_pack::adapter::open_mapped(&pack).unwrap().key();
+    let is = slean_pack::install::open(&pack).unwrap().key();
     assert!(id == is, "that pack");
     assert_eq!(
         find("Nat.add").map(|(_, _, r)| r),
@@ -1288,7 +1248,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
         ])
         .unwrap();
         let raw = slean_pack::adapter::module_pack(dotted, &img, None, vec![]).unwrap();
-        slean_pack::raw::Pack::open(std::sync::Arc::new(raw)).unwrap()
+        slean_pack::raw::Pack::of_bytes(raw).unwrap()
     };
 
     let dir = std::env::temp_dir().join(format!("slean-shared-memo-{}", std::process::id()));
@@ -1296,11 +1256,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
     std::fs::create_dir_all(&dir).unwrap();
     let m1 = make_mod("SharedDemo.A", 11);
     let m2 = make_mod("SharedDemo.B", 22);
-    let pkg_bytes = slean_pack::merge::package_with_overrides(
-        &[&m1, &m2],
-        &slean_pack::merge::MergeOptions::default(),
-    )
-    .unwrap();
+    let pkg_bytes = slean_pack::merge::package(&[&m1, &m2]).unwrap();
     std::fs::write(dir.join("SharedDemo.package.slean"), &pkg_bytes).unwrap();
 
     slean_lean::env::pack_read::release_open();

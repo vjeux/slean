@@ -264,14 +264,11 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
 /// Puts the shim `shim` in `dir`, for the programs there that need it beside them: whole or not at
 /// all, as another link may be putting the same one there.
 fn place_shim(shim: &Path, dir: &Path) -> Result<PathBuf, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let file = shim.file_name().unwrap_or_default().to_string_lossy();
-    let dst = dir.join(&*file);
-    let tmp = dir.join(format!("{file}.tmp.{}", crate::jit::aot::unique_tag()));
+    let dst = dir.join(shim.file_name().unwrap_or_default());
     slean_base::observe::mutate("write", &dst);
-    std::fs::copy(shim, &tmp)
-        .map_err(|e| format!("{} -> {}: {e}", shim.display(), tmp.display()))?;
-    std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+    let copy = |part: &Path| std::fs::copy(shim, part).map(|_| ());
+    slean_base::replace::replace_with(&dst, copy)
+        .map_err(|e| format!("{} -> {}: {e}", shim.display(), dst.display()))?;
     Ok(dst)
 }
 

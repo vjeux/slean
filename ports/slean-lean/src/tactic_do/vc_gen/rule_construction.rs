@@ -570,7 +570,7 @@ pub fn mk_frame_backward_rule(
         lean_obj::Value::into_obj(fp.mk_op_app_m().clone()),
     );
     let op = mk_op
-        .call(m, vec![lean_obj::Value::into_obj(info.clone())])
+        .into_call(m, vec![lean_obj::Value::into_obj(info.clone())])
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let mut xs_opt: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();

@@ -8,9 +8,10 @@
 //! holds.
 
 use crate::error::{Error, Result};
-use crate::image::{Image, add_extension};
+use crate::image::Image;
 use crate::module::ModuleData;
 use rustc_hash::FxHashMap;
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
 /// A module name as its components (`Mathlib.Data.Nat.Basic` → `["Mathlib", "Data", ...]`).
@@ -51,7 +52,7 @@ impl SearchPath {
             for c in m {
                 p.push(c);
             }
-            let p = add_extension(&p, "olean");
+            let p = Part::Olean.at(p);
             if p.is_file() {
                 return Some(p);
             }
@@ -152,7 +153,7 @@ pub fn find_oleans(dir: &Path) -> Result<Vec<PathBuf>> {
             let ft = e.file_type().map_err(|e| Error::Io(p.clone(), e))?;
             if ft.is_dir() {
                 todo.push(p);
-            } else if p.extension().is_some_and(|x| x == "olean") {
+            } else if Part::Olean.is(&p) {
                 out.push(p);
             }
         }

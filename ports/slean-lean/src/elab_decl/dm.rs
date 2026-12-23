@@ -223,16 +223,16 @@ pub fn term_fn(
 }
 
 /// `x args`: a `DoElabM` action (a closure of `DoElabM α` or of `β → DoElabM α`) run here.
-pub fn run(m: &mut DoElabM<'_>, x: &Obj, args: Vec<Obj>) -> R<Obj> {
-    Closure::cast_ref(x)
-        .call(m, args)
+pub fn run(m: &mut DoElabM<'_>, x: Obj, args: Vec<Obj>) -> R<Obj> {
+    Closure::from_obj(x)
+        .into_call(m, args)
         .map_err(Exception::from_obj)
 }
 
 /// `x args` for a `MetaM` action, from `DoElabM` (`liftM`).
-pub fn run_meta(m: &mut DoElabM<'_>, x: &Obj, args: Vec<Obj>) -> R<Obj> {
-    Closure::cast_ref(x)
-        .call(meta(m), args)
+pub fn run_meta(m: &mut DoElabM<'_>, x: Obj, args: Vec<Obj>) -> R<Obj> {
+    Closure::from_obj(x)
+        .into_call(meta(m), args)
         .map_err(Exception::from_obj)
 }
 

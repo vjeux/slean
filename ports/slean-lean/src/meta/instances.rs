@@ -14,6 +14,7 @@ use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::BinderInfo;
+use slean_rt::containers::name::fvar_cmp;
 
 crate::static_name! {
     N_SEMI_OUT_PARAM = "semiOutParam";
@@ -272,10 +273,6 @@ fn has_unused_non_inst_binders(e: &Expr) -> bool {
             _ => return false,
         }
     }
-}
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
 }
 
 /// `checkImpossibleInstance cinfo`.

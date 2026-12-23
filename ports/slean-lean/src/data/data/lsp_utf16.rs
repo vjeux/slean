@@ -4,7 +4,7 @@
 //! Positions are raw byte offsets walked as `String.Pos.Raw.get`/`next` do: the character
 //! starting there, else the default `'A'` (one byte, one UTF-16 unit), past the end too.
 
-use super::position::{byte_idx, char_widths, text_index, to_position};
+use super::position::{byte_idx, text_index, to_position};
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::declaration_range::{DeclarationRange, DeclarationRangeApi};
@@ -14,15 +14,13 @@ use lean_types::lean::data::lsp::basic_aux::{
 };
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
 use lean_types::lean::syntax::{Range as SyntaxRange, RangeApi as SyntaxRangeApi};
+use slean_base::utf16::{char_at, columns, columns_of};
 
 fn nat(n: u64) -> Nat {
     Nat::from_u64(n)
 }
 fn pos(n: Nat) -> PosRaw {
     PosRaw::from_obj(n.into_obj())
-}
-fn csize16(c: char) -> u64 {
-    if (c as u32) <= 0xFFFF { 1 } else { 2 }
 }
 
 /// `n` characters on from byte `off` of `s` (`String.Pos.Raw.next`, `n` times): the byte index
@@ -35,7 +33,7 @@ fn advance(s: &str, off: &Nat, n: &Nat) -> (Nat, Nat) {
     // `s` has fewer characters than a count past `u64`.
     let most = n.to_u64().unwrap_or(u64::MAX);
     while steps < most && at < b.len() {
-        let (bytes, u) = char_widths(b, at);
+        let (bytes, u) = char_at(b, at);
         at += bytes;
         units += u;
         steps += 1;
@@ -55,7 +53,7 @@ fn covering(s: &str, off: &Nat, units: &Nat) -> Nat {
     let (mut at, mut seen, mut steps) = (text_index(off), 0u64, 0u64);
     let most = units.to_u64().unwrap_or(u64::MAX);
     while seen < most && at < b.len() {
-        let (bytes, u) = char_widths(b, at);
+        let (bytes, u) = char_at(b, at);
         at += bytes;
         seen += u;
         steps += 1;
@@ -67,12 +65,12 @@ fn covering(s: &str, off: &Nat, units: &Nat) -> Nat {
 /// `Char.utf16Size c`.
 #[lean_obj::lean_export("Lean.Char.utf16Size", boxed)]
 pub fn utf16_size(c: char) -> u32 {
-    if (c as u32) <= 0xFFFF { 1 } else { 2 }
+    columns(c) as u32
 }
 /// `String.utf16Length s`.
 #[lean_obj::lean_export("Lean.String.utf16Length")]
 pub fn utf16_length(s: LString) -> Nat {
-    nat(s.as_str().chars().map(csize16).sum())
+    nat(columns_of(s.as_str()))
 }
 /// `String.codepointPosToUtf16PosFrom s n off`: the UTF-16 length of the `n` code points from
 /// byte `off`.
@@ -233,7 +231,7 @@ pub fn lsp_range_of_stx_q(
 /// `Lean.String.csize16 c` (private): `c`'s UTF-16 length.
 #[lean_obj::lean_export("_private.Lean.Data.Lsp.Utf16.0.Lean.String.csize16", boxed)]
 pub fn csize16_nat(c: char) -> Nat {
-    nat(csize16(c))
+    nat(columns(c))
 }
 
 /// `Lean.String.codepointPosToUtf16PosFromAux s cp utf8pos utf16pos` (private): `utf16pos` plus the

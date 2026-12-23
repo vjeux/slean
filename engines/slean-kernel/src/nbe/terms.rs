@@ -8,6 +8,7 @@
 
 use super::value::{EnvId, Sub, Tag, V};
 use super::{R, Vk, reject};
+use crate::walk::{Walk, has_fvar};
 use rustc_hash::FxHashMap;
 use slean_term::*;
 
@@ -293,7 +294,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     continue;
                 }
                 let lfv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
-                if !crate::expr::find(&self.st, t, &mut |e, _| e == lfv) {
+                if !has_fvar(&self.st, t, lfv) {
                     continue;
                 }
                 let d = self.lctx[i as usize];
@@ -333,21 +334,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 let val = self.term_of(d.val, rb)?;
                 let mut innermost: Option<usize> = None;
                 for e in [ty, val] {
-                    crate::expr::find(&self.st, e, &mut |x, n| {
-                        if let Shape::FVar(id) = n.shape() {
-                            let k = match fvs.iter().position(|&f| f == x) {
-                                Some(k) => Some(k),
-                                None => {
-                                    id.0.checked_sub(LOCAL_FVAR_BASE)
-                                        .and_then(|j| level.get(&j).copied())
-                                }
-                            };
-                            if let Some(k) = k {
-                                innermost = Some(innermost.map_or(k, |m| m.max(k)));
-                            }
-                        }
-                        false
-                    });
+                    let mut walk: Walk = Walk::new(e);
+                    while let Some(x) = walk.next(&self.st, |_, n| n.has_fvar()) {
+                        let Shape::FVar(id) = self.st.expr(x).shape() else {
+                            continue;
+                        };
+                        let k = fvs.iter().position(|&f| f == x).or_else(|| {
+                            let j = id.0.checked_sub(LOCAL_FVAR_BASE)?;
+                            level.get(&j).copied()
+                        });
+                        innermost = innermost.max(k);
+                    }
                 }
                 if let Some(k) = innermost
                     && level.get(&i) != Some(&k)
@@ -601,7 +598,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     pub(super) fn with_lets(&mut self, mut t: ExprId, rb: &mut ReadBack) -> R<ExprId> {
         while let Some(i) = rb.lets.pop_last() {
             let fv = self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + i));
-            if !crate::expr::find(&self.st, t, &mut |e, _| e == fv) {
+            if !has_fvar(&self.st, t, fv) {
                 continue;
             }
             let d = self.lctx[i as usize];

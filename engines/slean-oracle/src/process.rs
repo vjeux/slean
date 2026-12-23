@@ -422,15 +422,21 @@ impl Progress {
         crate::tree::members(&crate::tree::scan(), self.root, &mut self.groups)
     }
 
-    /// Samples the run: whether it has gained no CPU time and written nothing for [`STALL`].
+    /// Samples the run: whether it has gained no CPU time and written nothing for [`STALL`], and none of its threads
+    /// waited in the system at a sample (on a busy disk a directory took the file system 20 s, so that runs of stock
+    /// Lean and slean's that started a program stood still for a minute, Dec 22).
     fn stalled(&mut self) -> bool {
         let sizes: Vec<u64> = self
             .files
             .iter()
             .map(|f| std::fs::metadata(f).map(|m| m.len()).unwrap_or(0))
             .collect();
-        let cpu: u64 = self
-            .processes()
+        let processes = self.processes();
+        let waits = processes
+            .iter()
+            .copied()
+            .any(crate::tree::waits_in_the_system);
+        let cpu: u64 = processes
             .into_iter()
             .map(|p| {
                 let t = crate::tree::times(p);
@@ -438,7 +444,7 @@ impl Progress {
             })
             .sum();
         let still = self.since.elapsed();
-        if sizes != self.sizes || cpu.abs_diff(self.cpu) > idle_ticks(still) {
+        if waits || sizes != self.sizes || cpu.abs_diff(self.cpu) > idle_ticks(still) {
             self.since = Instant::now();
             self.sizes = sizes;
             self.cpu = cpu;
@@ -1142,6 +1148,41 @@ mod tests {
                 .exit,
             Exit::Code(0)
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// [`a_run_that_waits_in_the_system_is_no_deadlock`]'s run: a program that starts another one, which waits to open the
+    /// pipe `pipe` before it is there. The one that starts it waits for that in the system.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "the program that another test runs"]
+    fn starts_a_program_that_waits_for_a_pipe() {
+        use nix::spawn::{PosixSpawnAttr, PosixSpawnFileActions, posix_spawn};
+        use nix::{fcntl::OFlag, sys::stat::Mode};
+        let mut open = PosixSpawnFileActions::init().unwrap();
+        open.add_open(0, "pipe", OFlag::O_RDONLY, Mode::empty())
+            .unwrap();
+        let (attr, none) = (PosixSpawnAttr::init().unwrap(), [c"true"; 0]);
+        let _ = posix_spawn(c"/bin/true", &open, &attr, &[c"true"], &none);
+    }
+
+    /// spec 040 FR89: a run that stands still while the system works for one of its threads, or waits for a lock of its
+    /// own, is no deadlock: it goes on to its timeout.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_run_that_waits_in_the_system_is_no_deadlock() {
+        let _l = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("slean-oracle-waits-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let pipe = dir.join("pipe");
+        nix::unistd::mkfifo(&pipe, nix::sys::stat::Mode::S_IRWXU).unwrap();
+        let program = std::env::current_exe().unwrap();
+        let test = "process::tests::starts_a_program_that_waits_for_a_pipe";
+        let mut spec = Spec::new(program, &dir)
+            .args(["--ignored", "--exact", test])
+            .timeout(Duration::from_secs(10));
+        spec.stall_after = Duration::from_secs(3);
+        assert_eq!(run(&spec, &dir.join("log")).unwrap().exit, Exit::Timeout);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

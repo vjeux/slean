@@ -63,7 +63,7 @@ pub fn hover_rewrite_examples(docstring: &LString) -> LString {
     for l in lines.iter() {
         let ls = l.as_str();
         let indent = ls.bytes().take_while(|b| *b == b' ').count();
-        let mut l2 = ls.trim_start_matches([' ', '\t', '\r', '\n']);
+        let mut l2 = slean_base::chars::trim_ascii_start(ls);
         if l2.starts_with("```") {
             let count = l2.bytes().take_while(|b| *b == b'`').count();
             l2 = l2.trim_start_matches('`');

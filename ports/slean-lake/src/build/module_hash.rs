@@ -4,6 +4,7 @@
 //! it whose private part differed). Made here alone, from Lake's hashes.
 
 use serde_json::Value;
+use slean_base::part::Part;
 
 /// Lake's hash of one part of a module (`.olean`, `.olean.server`, `.olean.private`, `.ir.sig`,
 /// `.ir`) or of its `.ilean`. Two versions of a module may share it: what stands for the module is
@@ -23,9 +24,10 @@ impl PartHash {
     }
 
     /// The part an outputs record names: `<hash>.<extension>`.
-    pub fn of_record(v: &Value) -> Option<(Self, &str)> {
-        let (hash, ext) = v.as_str()?.split_once('.')?;
-        Some((Self(crate::build::trace::of_hex_opt(hash.as_bytes())?), ext))
+    pub fn of_record(v: &Value) -> Option<(Self, Part)> {
+        let (hash, part) = Part::split(v.as_str()?)?;
+        let hash = crate::build::trace::of_hex_opt(hash.as_bytes())?;
+        Some((Self(hash), part))
     }
 }
 
@@ -35,14 +37,14 @@ impl PartHash {
 pub struct ModuleHash([Option<PartHash>; 6]);
 
 impl ModuleHash {
-    /// The parts' extensions, in the order this hash holds them.
-    const PARTS: [&'static str; 6] = [
-        "olean",
-        "olean.server",
-        "olean.private",
-        "ir.sig",
-        "ir",
-        "ilean",
+    /// The part whose hash each place holds.
+    const PARTS: [Part; 6] = [
+        Part::Olean,
+        Part::Server,
+        Part::Private,
+        Part::IrSig,
+        Part::Ir,
+        Part::Ilean,
     ];
 
     /// The module whose build Lake recorded as `outputs` (`ModuleOutputDescrs`: `m`, `o`, `rs`,
@@ -53,8 +55,8 @@ impl ModuleHash {
         let others = ["rs", "r", "i"].iter().filter_map(|k| outputs.get(*k));
         let mut parts = [None; 6];
         for v in oleans.iter().chain(others) {
-            let (hash, ext) = PartHash::of_record(v)?;
-            parts[Self::PARTS.iter().position(|p| *p == ext)?] = Some(hash);
+            let (hash, part) = PartHash::of_record(v)?;
+            parts[Self::PARTS.iter().position(|p| *p == part)?] = Some(hash);
         }
         let is_module = outputs
             .get("m")

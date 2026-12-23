@@ -1,0 +1,104 @@
+A function that its module compiles twice, with other code the second time: the module has two declarations of the name.
+Lean finds one of them, by the steps of its binary search in the module's sorted declarations: the first in one module and
+the second in another, as many others as each has beside it. A file that imports the module runs the one that Lean finds.
+
+--! file Adv/Twice0.lean
+import Lean
+open Lean Meta Elab
+namespace Twice0
+
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+
+-- `other` compiled again for good, now with `base2` in the place of `base`
+run_cmd Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+end Twice0
+--! file Adv/Uses0.lean
+import Adv.Twice0
+def many0 : Nat → Nat
+  | 0 => 0
+  | n + 1 => Twice0.other 5 + many0 n
+#eval (Twice0.other 5, many0 5000)
+--! file Adv/Twice1.lean
+import Lean
+open Lean Meta Elab
+namespace Twice1
+
+@[noinline] def beside0 (n : Nat) : Nat := n + 0
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+
+-- `other` compiled again for good, now with `base2` in the place of `base`
+run_cmd Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+end Twice1
+--! file Adv/Uses1.lean
+import Adv.Twice1
+def many1 : Nat → Nat
+  | 0 => 0
+  | n + 1 => Twice1.other 5 + many1 n
+#eval (Twice1.other 5, many1 5000)
+--! file Adv/Twice4.lean
+import Lean
+open Lean Meta Elab
+namespace Twice4
+
+@[noinline] def beside0 (n : Nat) : Nat := n + 0
+@[noinline] def beside1 (n : Nat) : Nat := n + 1
+@[noinline] def beside2 (n : Nat) : Nat := n + 2
+@[noinline] def beside3 (n : Nat) : Nat := n + 3
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+
+-- `other` compiled again for good, now with `base2` in the place of `base`
+run_cmd Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+end Twice4
+--! file Adv/Uses4.lean
+import Adv.Twice4
+def many4 : Nat → Nat
+  | 0 => 0
+  | n + 1 => Twice4.other 5 + many4 n
+#eval (Twice4.other 5, many4 5000)
+--! file Adv/Twice6.lean
+import Lean
+open Lean Meta Elab
+namespace Twice6
+
+@[noinline] def beside0 (n : Nat) : Nat := n + 0
+@[noinline] def beside1 (n : Nat) : Nat := n + 1
+@[noinline] def beside2 (n : Nat) : Nat := n + 2
+@[noinline] def beside3 (n : Nat) : Nat := n + 3
+@[noinline] def beside4 (n : Nat) : Nat := n + 4
+@[noinline] def beside5 (n : Nat) : Nat := n + 5
+@[noinline] def base (n : Nat) : Nat := n + 100
+@[noinline] def base2 (n : Nat) : Nat := n + 200
+@[noinline] def other (n : Nat) : Nat := base n * 2
+
+-- `other` compiled again for good, now with `base2` in the place of `base`
+run_cmd Command.liftCoreM do
+  setEnv (← ofExcept (Compiler.setImplementedBy (← getEnv) ``base ``base2))
+  Lean.Compiler.compile #[``other]
+
+end Twice6
+--! file Adv/Uses6.lean
+import Adv.Twice6
+def many6 : Nat → Nat
+  | 0 => 0
+  | n + 1 => Twice6.other 5 + many6 n
+#eval (Twice6.other 5, many6 5000)
+--! step the function compiled the second time computes something else
+--! edit Adv/Twice0.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 300
+--! edit Adv/Twice1.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 300
+--! edit Adv/Twice4.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 300
+--! edit Adv/Twice6.lean: base2 (n : Nat) : Nat := n + 200 ==> base2 (n : Nat) : Nat := n + 300

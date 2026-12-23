@@ -130,7 +130,8 @@ pub fn with_cbv_opaque_guard<R>(
         }
         let r = match prev_custom {
             Some(f) => {
-                return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
+                return Closure::from_obj(f.clone())
+                    .into_call(c, vec![cfg.into_obj(), info.into_obj()]);
             }
             None if !prev_at_matcher => {
                 crate::meta::get_unfoldable_const::exports::can_unfold_default(c, &cfg, &info)

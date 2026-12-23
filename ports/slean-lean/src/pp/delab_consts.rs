@@ -106,11 +106,11 @@ pub mod lam_entries {
     #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM._lam_0", erased = [0], via = "Lean.PrettyPrinter.Delaborator.DelabM", owned_slots = [0], boxed)]
     pub fn with_reader_sub_expr(m: &mut DelabM<'_>, f: Obj, x: Obj) -> R<Obj> {
         let ctx = m.ctx().clone();
-        let sub = Closure::from_obj(f).apply1(ctx.sub_expr().clone().into_obj());
+        let sub = Closure::from_obj(f).into_apply1(ctx.sub_expr().clone().into_obj());
         let ctx = ctx.with_sub_expr(lean_types::lean::sub_expr::SubExpr::from_obj(sub));
         m.with_ctx(&ctx, |m| {
             Closure::from_obj(x)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         })
     }
@@ -141,7 +141,7 @@ pub mod lam_entries {
     pub fn hole_iter_modify_get(m: &mut DelabM<'_>, f: Obj) -> R<Obj> {
         use lean_types::{Prod, ProdApi as _};
         let h = m.with_state(|s| s.hole_iter().clone());
-        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).apply1(h.into_obj()));
+        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).into_apply1(h.into_obj()));
         let iter = lean_types::lean::pretty_printer::delaborator::sub_expr::HoleIterator::from_obj(
             r.snd().clone(),
         );
@@ -235,7 +235,7 @@ pub mod trav_entries {
     pub fn fmt_modify_get(m: &mut FormatterM<'_>, f: Obj) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::formatter::FormatterStateApi as _;
         let t = m.with_state(|s| s.stx_trav().clone());
-        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).apply1(t.into_obj()));
+        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).into_apply1(t.into_obj()));
         m.state()
             .update(|s| s.with_stx_trav(Traverser::from_obj(r.snd().clone())));
         Ok(r.fst().clone())
@@ -267,7 +267,7 @@ pub mod trav_entries {
     pub fn par_modify_get(m: &mut ParenthesizerM<'_>, f: Obj) -> Result<Obj, Exception> {
         use lean_types::lean::pretty_printer::parenthesizer::StateApi as _;
         let t = m.with_state(|s| s.stx_trav().clone());
-        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).apply1(t.into_obj()));
+        let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(f).into_apply1(t.into_obj()));
         m.state()
             .update(|s| s.with_stx_trav(Traverser::from_obj(r.snd().clone())));
         Ok(r.fst().clone())
@@ -323,7 +323,7 @@ pub fn options_per_pos_merge(
     use slean_rt::containers::tree_map::TreeMapExt as _;
     let cmp = |a: &lean_obj::Nat, b: &lean_obj::Nat| a.cmp(b);
     // `fun _ _ dv => dv`
-    let second = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[2].clone());
+    let second = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, mut a| a[2].take());
     opts2.foldl(opts1, |t, pos, o2| {
         let merged = match t.get(cmp, pos).cloned() {
             Some(o1) => crate::data::data::options::merge_by(

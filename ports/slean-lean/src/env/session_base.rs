@@ -505,6 +505,8 @@ pub fn registries() -> Registries {
 pub struct Facts {
     /// The extension slots a taking session gives their initial state again.
     pub refresh: Vec<usize>,
+    /// How many objects the walk read to say so.
+    pub read: usize,
 }
 
 /// FR19: the slots of `env`'s extension states a taking session refreshes ([`slots_to_refresh`]),
@@ -533,7 +535,7 @@ pub fn facts(
         shared.push(kenv.header().as_obj().addr());
     }
     let states: Vec<Obj> = env.base().private().extensions().iter().cloned().collect();
-    let found = slots_to_refresh(
+    let (found, read) = slots_to_refresh(
         &states,
         inherited,
         &shared,
@@ -558,6 +560,7 @@ pub fn facts(
     }
     Ok(Facts {
         refresh: found.into_iter().map(|(idx, _)| idx).collect(),
+        read,
     })
 }
 
@@ -569,17 +572,19 @@ pub fn facts(
 /// promise, an external object), by any path the Lean code reading it can follow: an interpreter
 /// stub's context is not one ([`received`]). Objects in `shared` (which hold none: the constant
 /// maps, the header) and those `mapped` are not walked. With `paths`, the path to each such object
-/// is logged (`SLEAN_DEBUG=base-paths`). The walk borrows what it reads: no reference count moves.
+/// is logged (`SLEAN_DEBUG=base-paths`). The walk borrows what it reads: no reference count moves. How many objects it
+/// read comes with them.
 pub fn slots_to_refresh(
     states: &[Obj],
     inherited: &HashSet<usize>,
     shared: &[usize],
     mapped: &dyn Fn(usize) -> bool,
     paths: bool,
-) -> Vec<(usize, &'static str)> {
+) -> (Vec<(usize, &'static str)>, usize) {
     let mut walk = Walk::default();
     walk.seen.reserve(1 << 20);
     walk.seen.extend(shared.iter().copied());
+    let known = walk.seen.len();
     let mut found = Vec::new();
     let mut slot_cells: HashSet<usize> = inherited.clone();
     for (idx, st) in states.iter().enumerate() {
@@ -598,7 +603,7 @@ pub fn slots_to_refresh(
         }
     }
     found.sort_by_key(|&(idx, _)| idx);
-    found
+    (found, walk.seen.len() - known)
 }
 
 /// What [`facts`]'s walks read, across a base's slots: each object once, and, of those read, the
@@ -885,13 +890,14 @@ fn walked(key: Digest, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>,
     lazy.facts
         .get_or_init(|| {
             let t0 = std::time::Instant::now();
-            let r = facts(env, &lazy.registries, &lazy.inherited).map(|f| f.refresh);
+            let r = facts(env, &lazy.registries, &lazy.inherited);
             match &r {
-                Ok(slots) => slean_base::logln!(
+                Ok(facts) => slean_base::logln!(
                     "env-loader",
-                    "base walked in {:?} ({} slots each session's)",
+                    "base walked in {:?} ({} slots each session's, {} objects read)",
                     t0.elapsed(),
-                    slots.len()
+                    facts.refresh.len(),
+                    facts.read
                 ),
                 Err(why) => {
                     slean_base::logln!("env-loader", "no base: {why}{}", importer());
@@ -901,7 +907,7 @@ fn walked(key: Digest, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>,
                         .retain(|b| b.key != key);
                 }
             }
-            r
+            r.map(|f| f.refresh)
         })
         .clone()
 }

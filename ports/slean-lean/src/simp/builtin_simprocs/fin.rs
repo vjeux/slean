@@ -55,7 +55,7 @@ fn nat_value(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Nat>> {
 fn to_expr(n: &Nat, v: Nat) -> Expr {
     let inst = crate::data::vocab::to_expr::instances::inst_to_expr_fin(n.clone());
     let f = inst.to_expr().clone();
-    Expr::from_obj(Closure::from_obj(f).apply1(v.into_obj()))
+    Expr::from_obj(Closure::from_obj(f).into_apply1(v.into_obj()))
 }
 
 fn one() -> Nat {

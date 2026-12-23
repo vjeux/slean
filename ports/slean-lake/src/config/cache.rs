@@ -67,7 +67,7 @@ pub(crate) fn own_outputs_file(cache: Obj, scope: LString, input_hash: u64) -> F
 pub(crate) fn last_entry(cache: &Obj, scope: &LString, input_hash: u64) -> (FilePath, bool) {
     let written = |f: &FilePath| {
         let md = crate::plan::obs::metadata(f.to_string().as_str()).ok()?;
-        md.modified().ok()
+        slean_base::file::written(&md).ok()
     };
     let lakes = outputs_file(cache.clone(), scope.clone(), input_hash);
     let own = own_outputs_file(cache.clone(), scope.clone(), input_hash);
@@ -1018,7 +1018,7 @@ fn parse_lines(
     loop {
         let lf = find_lf(contents, pos);
         let line = &contents[pos..lf];
-        if crate::util::elog::trim_ascii(line).is_empty() {
+        if slean_base::chars::trim_ascii(line).is_empty() {
             return cache;
         }
         cache = parse_cache_entry(
@@ -1079,7 +1079,7 @@ pub fn cache_map_parse(
     let lg = Logger(logger);
     let (name, s) = (input_name.as_str(), contents.as_str());
     let lf = find_lf(s, 0);
-    let first = crate::util::elog::trim_ascii(&s[..lf]);
+    let first = slean_base::chars::trim_ascii(&s[..lf]);
     lio_ret(lift_log(&lg, |log| check_schema(log, name, first)))?;
     if lf >= s.len() {
         return Ok(empty_cache_map());
@@ -1892,7 +1892,7 @@ fn handle_failure_in(
         }
     }
     lg.log(crate::util::elog::ERROR, &msg);
-    let line = line.trim_end_matches([' ', '\t', '\r', '\n']);
+    let line = slean_base::chars::trim_ascii_end(line);
     lg.verbose(&format!("curl JSON: {line}"));
     Ok(())
 }
@@ -2073,7 +2073,7 @@ fn monitor_in(
     loop {
         let line = lg.io(lean_types::externs::init::system::io::get_line(h))?;
         let line = line.as_str();
-        let trimmed = crate::util::elog::trim_ascii(line);
+        let trimmed = slean_base::chars::trim_ascii(line);
         if trimmed.is_empty() {
             return Ok(s);
         }
@@ -2246,7 +2246,7 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
             lg.warning(&format!(
                 "{}: curl produced unexpected output:\n{}",
                 scope_name(scope),
-                stdout.as_str().trim_end_matches([' ', '\t', '\r', '\n'])
+                slean_base::chars::trim_ascii_end(stdout.as_str())
             ));
         }
         if rc != 0 {
@@ -2384,13 +2384,13 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
                         if !stdout.is_empty() {
                             msg = format!(
                                 "{msg}\nstdout:\n{}",
-                                stdout.trim_end_matches([' ', '\t', '\r', '\n'])
+                                slean_base::chars::trim_ascii_end(&stdout)
                             );
                         }
                         lg.log(crate::util::elog::ERROR, &msg);
                         lg.verbose(&format!(
                             "curl JSON:\n{}",
-                            stderr.trim_end_matches([' ', '\t', '\r', '\n'])
+                            slean_base::chars::trim_ascii_end(&stderr)
                         ));
                     }
                     Err(e) => {
@@ -2400,13 +2400,13 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
                             crate::util::elog::ERROR,
                             &format!(
                                 "failed to fetch artifact URLs\n  POST {url}\n          \nInvalid curl JSON: {e}; received: {}",
-                                crate::util::elog::trim_ascii(stderr)
+                                slean_base::chars::trim_ascii(stderr)
                             ),
                         );
                         if !stdout.is_empty() {
                             lg.warning(&format!(
                                 "curl produced unexpected output:\n{}",
-                                stdout.trim_end_matches([' ', '\t', '\r', '\n'])
+                                slean_base::chars::trim_ascii_end(&stdout)
                             ));
                         }
                     }

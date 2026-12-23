@@ -96,7 +96,7 @@ pub fn simple_handler_to_handler(
 ) -> R<()> {
     if enabled {
         lean_obj::closure::Closure::from_obj(h)
-            .call(m, vec![stx.into_obj()])
+            .into_call(m, vec![stx.into_obj()])
             .map_err(Exception::from_obj)?;
     }
     Ok(())
@@ -218,9 +218,7 @@ pub fn is_empty_doc_string(m: &mut CommandM<'_>, doc_opt: &Syntax) -> R<bool> {
         }
     }
     let t = get_doc_string_text(m, doc)?;
-    Ok(t.as_str()
-        .chars()
-        .all(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n'))
+    Ok(t.as_str().chars().all(slean_base::chars::is_whitespace))
 }
 
 /// `isMissingDoc docOpt`.
@@ -927,7 +925,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     let lo = run_imports::get_linter_options(m)?;
     let enabled = get_linter_missing_docs(&lo);
     lean_obj::closure::Closure::from_obj(h)
-        .call(
+        .into_call(
             m,
             vec![Obj::boxed(enabled as usize), stx.clone().into_obj()],
         )

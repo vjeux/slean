@@ -209,7 +209,7 @@ pub(crate) fn run_simp(
 )> {
     use lean_types::monad::SimpFamily;
     let x = Closure::from_monadic_fn_with::<SimpFamily>(vec![ty.into_obj()], 0, |d, caps, _| {
-        match crate::sym::simp::simp_m::simp(d, Expr::from_obj(caps[0].clone())) {
+        match crate::sym::simp::simp_m::simp(d, Expr::from_obj(caps[0].take())) {
             Ok(r) => Ok(r.into_obj()),
             Err(e) => Err(e.into_obj()),
         }
@@ -246,7 +246,7 @@ fn run_dsimp(
 )> {
     use lean_types::monad::DSimpFamily;
     let x = Closure::from_monadic_fn_with::<DSimpFamily>(vec![ty.into_obj()], 0, |d, caps, _| {
-        match crate::sym::d_simp::d_simp_m::dsimp(d, Expr::from_obj(caps[0].clone())) {
+        match crate::sym::d_simp::d_simp_m::dsimp(d, Expr::from_obj(caps[0].take())) {
             Ok(r) => Ok(r.into_obj()),
             Err(e) => Err(e.into_obj()),
         }
@@ -399,7 +399,7 @@ pub fn pass_run(
                 crate::data::vocab::message::message_of_name(name.clone()),
             ))
         },
-        |m| match Closure::from_obj(run.clone()).call(m, Vec::new()) {
+        |m| match Closure::from_obj(run.clone()).into_call(m, Vec::new()) {
             Ok(o) => Ok(lean_types::Boxed::<bool>::from_obj(o).view()),
             Err(e) => Err(Exception::from_obj(e)),
         },
@@ -635,7 +635,7 @@ pub(crate) fn call_simproc(
     e: Expr,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Result> {
     Closure::from_obj(f.clone())
-        .call(d, vec![e.into_obj()])
+        .into_call(d, vec![e.into_obj()])
         .map(Value::from_obj)
         .map_err(Exception::from_obj)
 }
@@ -714,11 +714,12 @@ pub(crate) fn theorems_rewrite_simproc(
         vec![thms.into_obj(), discharge_none_pap().into_obj()],
         1,
         |d, caps, mut args| {
+            let discharge = caps[1].take();
             let e = Expr::from_obj(args.pop().expect("one argument"));
             crate::sym::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
-                caps[1].clone(),
+                discharge,
                 e,
             )
             .map(Value::into_obj)

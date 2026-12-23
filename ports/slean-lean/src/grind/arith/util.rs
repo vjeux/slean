@@ -187,7 +187,7 @@ pub fn split(cs: &Obj, get_coeff: Obj) -> Prod<Obj, LArray<Prod<Int, Obj>>> {
     let (kept, todo) = cs.foldl(
         (PersistentArray::<Obj>::empty(), Vec::new()),
         |(kept, mut todo), c| {
-            let b = Int::from_obj(get_coeff.apply1(c.clone()));
+            let b = Int::from_obj(get_coeff.clone().into_apply1(c.clone()));
             if b == zero {
                 (kept.push(c.clone()), todo)
             } else {

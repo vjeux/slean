@@ -12,3 +12,4 @@ pub mod batch;
 pub mod fast;
 pub mod lean;
 pub mod rebase;
+pub mod shift;

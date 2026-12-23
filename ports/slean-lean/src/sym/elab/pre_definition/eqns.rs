@@ -14,6 +14,7 @@ use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 
 /// `e.eq?`.
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
@@ -650,11 +651,6 @@ pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
 }
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    use lean_obj::Value;
-    slean_rt::containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
 
 /// `saveEqn.isIrrelevant fvarIdSet type`: `type` mentions no variable of the set, or is an
 /// equation with a side that is a free variable outside it.

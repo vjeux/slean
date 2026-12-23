@@ -454,8 +454,8 @@ pub fn init_runtime() -> Result<(), String> {
     }
 }
 
-/// spec 044 FR8: initializes the bound session's `Lean.searchPathRef` from its own `LEAN_PATH` /
-/// `LEAN_SYSROOT` overrides (after `Session::set_env` and before `run_shell`).
+/// spec 044 FR8: initializes the bound session's `Lean.searchPathRef` from its own `LEAN_PATH`, as `lean` does as it
+/// starts (after `Session::set_env` and before `run_shell`).
 pub fn init_session_search_path() -> Result<(), String> {
     // SAFETY: `Lean.searchPathRef` is a global cell; calling `lean_init_search_path` while a
     // session is bound updates only that session's copy of `Lean.searchPathRef`.
@@ -477,8 +477,8 @@ static SET_UP: AtomicBool = AtomicBool::new(false);
 /// first argument whatever the process parsed before, the end of initialization, the task
 /// manager (one already running keeps running, with the shell's worker limit), and the shell run
 /// on a thread with Lean's stack size (on this one with `LEAN_MAIN_USE_THREAD=0`).
-/// Returns the shell's exit code, which the caller exits with (`std::process::exit`, so that the
-/// process's exit handlers run as at the end of `lean`). A process not set up yet is set up first;
+/// Returns the shell's exit code, which the caller ends its process with
+/// ([`crate::ending::process_exit`], as at the end of `lean`). A process not set up yet is set up first;
 /// shells run one at a time (the C library's option parser is the process's).
 pub fn run_shell(args: &[String]) -> i32 {
     if !SET_UP.load(Ordering::SeqCst)
@@ -671,7 +671,7 @@ unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
             lean_inc(opts);
             run_shell_main(argc, argv, opts)
         };
-        let shell_rc = if std::env::var("LEAN_MAIN_USE_THREAD").as_deref() == Ok("0") {
+        let shell_rc = if !crate::init::main_uses_a_thread() {
             run()
         } else if crate::init::on_lean_stack() {
             // spec 044 FR28: a thread already on Lean's stack (one of lake's runners, running a

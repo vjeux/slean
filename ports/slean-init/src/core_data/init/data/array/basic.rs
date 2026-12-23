@@ -1,6 +1,7 @@
 //! Init/Data/Array/Basic.lean (Lean 4, Apache 2.0) (spec 002 FR29).
 
 use crate::core_data::init::data::format::basic::bracket_fill;
+use crate::core_data::init::data::list::control::for_in_step;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -104,9 +105,9 @@ fn foldl_fold(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize, stop: usize, b: Obj)
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut args| {
         foldl_fold(
-            c[0].clone(),
-            c[1].clone(),
-            LArray::from_obj(c[2].clone()),
+            c[0].take(),
+            c[1].take(),
+            LArray::from_obj(c[2].take()),
             usize_of(&c[3]),
             usize_of(&c[4]),
             args.remove(0),
@@ -159,9 +160,9 @@ fn foldr_fold(inst: Obj, f: Obj, xs: LArray<Obj>, i: usize, stop: usize, b: Obj)
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut args| {
         foldr_fold(
-            c[0].clone(),
-            c[1].clone(),
-            LArray::from_obj(c[2].clone()),
+            c[0].take(),
+            c[1].take(),
+            LArray::from_obj(c[2].take()),
             usize_of(&c[3]),
             usize_of(&c[4]),
             args.remove(0),
@@ -187,7 +188,7 @@ pub fn array_foldr_m_unsafe_fold(
 #[lean_obj::lean_export("Array.forM", erased = [0, 1], boxed, red_arg(x2, x3, x4, x5 borrowed, x6 borrowed), red_arg_boxed)]
 pub fn array_for_m(inst: Monad<Obj>, f: Obj, xs: LArray<Obj>, start: &Nat, stop: &Nat) -> Obj {
     let g = Closure::from_fn_with(vec![f], 2, |c, mut args| {
-        Closure::cast_ref(&c[0]).apply1(args.remove(1))
+        Closure::from_obj(c[0].take()).into_apply1(args.remove(1))
     });
     foldl_m(inst, g.into_obj(), Obj::boxed(0), xs, start, stop)
 }
@@ -200,12 +201,12 @@ pub fn array_filter_m(inst: Monad<Obj>, p: Obj, xs: LArray<Obj>, start: &Nat, st
         let a = args.remove(1);
         let acc = args.remove(0);
         let ops = Ops { inst: c[0].clone() };
-        let x = Closure::cast_ref(&c[1]).apply1(a.clone());
+        let x = Closure::from_obj(c[1].take()).into_apply1(a.clone());
         let k = Closure::from_fn_with(vec![c[0].clone(), acc, a], 1, |c, mut args| {
             let keep = args.remove(0).unbox() == Some(1);
-            let acc = LArray::<Obj>::from_obj(c[1].clone());
-            let acc = if keep { acc.push(c[2].clone()) } else { acc };
-            Ops { inst: c[0].clone() }.pure(acc.into_obj())
+            let acc = LArray::<Obj>::from_obj(c[1].take());
+            let acc = if keep { acc.push(c[2].take()) } else { acc };
+            Ops { inst: c[0].take() }.pure(acc.into_obj())
         });
         ops.bind(x, k)
     });
@@ -237,17 +238,14 @@ fn for_in_loop(inst: Obj, xs: LArray<Obj>, f: Obj, sz: usize, i: usize, b: Obj) 
         Nat::small(i + 1).into_obj(),
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut args| {
-        let step = args.remove(0);
-        let ctor = step.ctor().expect("a ForInStep");
-        let b = ctor.field(0).clone();
-        if ctor.tag() == 0 {
-            // `ForInStep.done b`
+        let (done, b) = for_in_step(args.remove(0));
+        if done {
             Ops { inst: c[0].clone() }.pure(b)
         } else {
             for_in_loop(
                 c[0].clone(),
-                LArray::from_obj(c[1].clone()),
-                c[2].clone(),
+                LArray::from_obj(c[1].take()),
+                c[2].take(),
                 usize_of(&c[3]),
                 usize_of(&c[4]),
                 b,
@@ -295,8 +293,8 @@ fn map_m_map(inst: Obj, f: Obj, sz: usize, i: usize, bs: LArray<Obj>) -> Obj {
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut args| {
         let i = usize_of(&c[3]);
-        let bs = LArray::<Obj>::from_obj(c[4].clone()).set(i, args.remove(0));
-        map_m_map(c[0].clone(), c[1].clone(), usize_of(&c[2]), i + 1, bs)
+        let bs = LArray::<Obj>::from_obj(c[4].take()).set(i, args.remove(0));
+        map_m_map(c[0].take(), c[1].take(), usize_of(&c[2]), i + 1, bs)
     });
     ops.bind(x, k)
 }
@@ -343,12 +341,12 @@ fn zip_with_m_aux(
         cs.into_obj(),
     ];
     let k = Closure::from_fn_with(caps, 1, |c, mut args| {
-        let cs = LArray::<Obj>::from_obj(c[5].clone()).push(args.remove(0));
+        let cs = LArray::<Obj>::from_obj(c[5].take()).push(args.remove(0));
         zip_with_m_aux(
-            c[0].clone(),
-            LArray::from_obj(c[1].clone()),
-            LArray::from_obj(c[2].clone()),
-            c[3].clone(),
+            c[0].take(),
+            LArray::from_obj(c[1].take()),
+            LArray::from_obj(c[2].take()),
+            c[3].take(),
             usize_of(&c[4]),
             cs,
         )

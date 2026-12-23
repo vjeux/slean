@@ -14,8 +14,9 @@
 //! streams (FR7), and how it ended: `IO.Process.exit` called in it ends only it (FR10), with the
 //! code [`Session::run`] returns.
 
-pub use crate::ended::{free_one as free_an_ended_session, on_session_end, to_free};
+pub use crate::ended::{free_one as free_an_ended_session, on_session_end};
 use crate::lean::*;
+use slean_base::file::Place;
 use slean_base::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::any::Any;
 use std::cell::RefCell;
@@ -169,23 +170,13 @@ pub fn freeze() -> usize {
 #[derive(Clone)]
 struct Dir {
     path: std::path::PathBuf,
-    id: Option<(u64, u64)>,
+    id: Option<Place>,
 }
 
 impl Dir {
-    /// The device and file number of the directory at `path`, where the system has them.
-    fn id(path: &std::path::Path) -> std::io::Result<Option<(u64, u64)>> {
-        let m = std::fs::metadata(path)?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::MetadataExt as _;
-            Ok(Some((m.dev(), m.ino())))
-        }
-        #[cfg(not(unix))]
-        {
-            let _ = m;
-            Ok(None)
-        }
+    /// Which directory is at `path`, where the system says it.
+    fn id(path: &std::path::Path) -> std::io::Result<Option<Place>> {
+        std::fs::metadata(path).map(|md| Place::of(&md))
     }
 }
 
@@ -245,6 +236,8 @@ pub struct Session {
     /// spec 010 FR77: how many workers stock Lean has for its tasks, if it is a module's ([`Session::workers`]);
     /// -1 where it isn't one, and 0 for `-j0`.
     workers: AtomicI64,
+    /// spec 010 FR58: how many threads its `lean` was told to use (`-j`), 0 where it wasn't.
+    threads: AtomicUsize,
     /// What others are to be told should it be stopped ([`Session::if_stopped`]).
     if_stopped: Mutex<Vec<Box<dyn FnOnce() + Send>>>,
     /// spec 044 FR48: whether other runs share the process ([`Session::shares_process`]).
@@ -290,6 +283,7 @@ pub(crate) fn reached_outside() {
 impl Session {
     /// A new session, with the process's streams.
     pub fn new() -> Arc<Session> {
+        slean_base::env::runs_have_their_own(env_var);
         Arc::new(Session {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             cells: Mutex::new(HashMap::new()),
@@ -316,6 +310,7 @@ impl Session {
             interrupted: AtomicBool::new(false),
             stop: crate::stop::State::new(),
             workers: AtomicI64::new(-1),
+            threads: AtomicUsize::new(0),
             if_stopped: Mutex::default(),
             shares: AtomicBool::new(false),
             place: AtomicU8::new(STAYS),
@@ -347,6 +342,12 @@ impl Session {
         self.shares.store(true, Ordering::Release);
         let place = if may_leave { MAY_LEAVE } else { STAYS };
         self.place.store(place, Ordering::Release);
+    }
+
+    /// spec 010 FR58: the session's `lean` was given `-j n`: what its threads spread takes at most `n` of them.
+    pub(crate) fn set_threads(&self, n: usize) {
+        self.threads.store(n, Ordering::Relaxed);
+        slean_base::concurrency::keep_to(n);
     }
 
     /// spec 010 FR77: the session is a module's, whose `lean` has `n` workers in stock Lean.
@@ -826,12 +827,14 @@ impl Bound {
 /// Binds `s`, or no session, to the calling thread: the binding it replaces.
 fn rebind(s: Option<Arc<Session>>) -> Option<Arc<Session>> {
     let id = s.as_ref().map_or(0, |s| s.id);
+    let threads = s.as_ref().map_or(0, |s| s.threads.load(Ordering::Relaxed));
     // spec 044 FR10: what a signal handler reads names a session `CURRENT` holds, or none
     crate::stop::bound(std::ptr::null());
     let here = s.as_ref().map_or(std::ptr::null(), Arc::as_ptr);
     let old = CURRENT.with(|c| std::mem::replace(&mut *c.borrow_mut(), s));
     crate::stop::bound(here);
     slean_base::session_cache::follow(id);
+    slean_base::concurrency::keep_to(threads);
     old
 }
 

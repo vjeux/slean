@@ -385,7 +385,7 @@ fn array_map_m(
     ];
     d.bind_with(x, caps, move |c, y| {
         let d = Dict::of(&c[0]);
-        let acc = LArray::<TT>::from_obj(c[3].clone()).push(TT::from_obj(y));
+        let acc = LArray::<TT>::from_obj(c[3].take()).push(TT::from_obj(y));
         array_map_m(&d, mode, &c[1], LArray::<TT>::cast_ref(&c[2]), i + 1, acc)
     })
 }
@@ -409,10 +409,11 @@ fn map_m_go(d: &Dict, f: &Obj, t: TT) -> Obj {
                 x,
                 vec![d.inst(), f.clone(), a1.clone().into_obj()],
                 |c, t2| {
+                    let rest = TT::from_obj(c[2].take());
                     let d = Dict::of(&c[0]);
-                    let inner = map_m_go(&d, &c[1], TT::from_obj(c[2].clone()));
+                    let inner = map_m_go(&d, &c[1], rest);
                     d.bind_with(inner, vec![d.inst(), t2], |c, a2| {
-                        Dict::of(&c[0]).pure(TT::tag(c[1].clone(), TT::from_obj(a2)).into_obj())
+                        Dict::of(&c[0]).pure(TT::tag(c[1].take(), TT::from_obj(a2)).into_obj())
                     })
                 },
             )
@@ -456,7 +457,10 @@ fn for_m_go(d: &Dict, f: &Obj, t: TT) -> Obj {
             d.bind_with(
                 x,
                 vec![d.inst(), f.clone(), a1.clone().into_obj()],
-                |c, _| for_m_go(&Dict::of(&c[0]), &c[1], TT::from_obj(c[2].clone())),
+                |c, _| {
+                    let rest = TT::from_obj(c[2].take());
+                    for_m_go(&Dict::of(&c[0]), &c[1], rest)
+                },
             )
         }
         _ => unreachable!(),

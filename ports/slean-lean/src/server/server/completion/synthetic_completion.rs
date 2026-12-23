@@ -23,6 +23,7 @@ use lean_types::lean::server::completion::completion_utils::{
 };
 use lean_types::lean::syntax::RangeApi as _;
 use lean_types::prelude::*;
+use slean_base::chars::is_whitespace;
 
 fn name(parts: &[&str]) -> Name {
     crate::server::support::name(parts)
@@ -87,11 +88,6 @@ fn to_position(file_map: &FileMap, p: &PosRaw) -> Position {
 }
 
 // String.Pos.Raw on the file's source.
-
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
-}
 
 /// `p.atEnd s`.
 fn at_end(s: &str, p: u64) -> bool {

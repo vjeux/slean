@@ -75,9 +75,9 @@ pub fn delta_lhs_until_fix(
             decl_name.clone().into_obj(),
             decl_name_non_rec.clone().into_obj(),
         ];
-        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, args| {
+        let p = lean_obj::closure::Closure::from_fn_with(captures, 1, |caps, mut args| {
             let (a, b) = (Name::cast_ref(&caps[0]), Name::cast_ref(&caps[1]));
-            let n = Name::from_obj(args[0].clone());
+            let n = Name::from_obj(args[0].take());
             let hit = lean_types::externs::init::prelude::name_beq(&n, a)
                 || lean_types::externs::init::prelude::name_beq(&n, b);
             lean_types::Boxed::new(hit).into_obj()

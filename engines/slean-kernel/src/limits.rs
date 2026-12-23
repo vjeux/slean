@@ -7,7 +7,7 @@ use num_bigint::BigUint;
 /// ([`read_nat_size`]).
 pub fn nat_max_size() -> usize {
     static N: slean_base::sync::OnceLock<usize> = slean_base::sync::OnceLock::new();
-    *N.get_or_init(|| read_nat_size(std::env::var_os("LEAN_NAT_MAX_SIZE").as_deref()))
+    *N.get_or_init(|| read_nat_size(slean_base::env::LEAN_NAT_MAX_SIZE.get().as_deref()))
 }
 
 /// `LEAN_NAT_MAX_SIZE_DEFAULT`: 128 MiB.

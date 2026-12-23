@@ -524,8 +524,8 @@ pub fn elab_binder_views_loop(
         .and_then(|j| binder_views.get(j as usize))
         .cloned()
     else {
-        return lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![fvars.into_obj()])
+        return lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![fvars.into_obj()])
             .map_err(Exception::from_obj);
     };
     ensure_atomic_binder_name(m, &binder_view)?;
@@ -609,8 +609,8 @@ pub fn elab_binders_aux_loop(
     fvars: LArray<lean_types::Prod<Syntax, Expr>>,
 ) -> TermResult<Obj> {
     let Some(b) = i.to_u64().and_then(|j| binders.get(j as usize)).cloned() else {
-        return lean_obj::closure::Closure::cast_ref(&k)
-            .call(m, vec![fvars.into_obj()])
+        return lean_obj::closure::Closure::from_obj(k)
+            .into_call(m, vec![fvars.into_obj()])
             .map_err(Exception::from_obj);
     };
     let binder_views = to_binder_views(m, b)?;
@@ -633,8 +633,8 @@ pub fn elab_binders_aux(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> T
 #[lean_obj::lean_export("Lean.Elab.Term.elabBindersEx", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_binders_ex(m: &mut TermM<'_>, binders: LArray<Syntax>, k: Obj) -> TermResult<Obj> {
     let a = if binders.len() == 0 {
-        lean_obj::closure::Closure::cast_ref(&k)
-            .call(
+        lean_obj::closure::Closure::from_obj(k)
+            .into_call(
                 m,
                 vec![LArray::<lean_types::Prod<Syntax, Expr>>::new().into_obj()],
             )
@@ -823,8 +823,8 @@ pub fn elab_fun_binders(
 ) -> TermResult<Obj> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     if binders.len() == 0 {
-        return lean_obj::closure::Closure::cast_ref(&x)
-            .call(
+        return lean_obj::closure::Closure::from_obj(x)
+            .into_call(
                 m,
                 vec![LArray::<Expr>::new().into_obj(), expected_type_q.into_obj()],
             )
@@ -843,8 +843,8 @@ pub fn elab_fun_binders(
         s.expected_type_q().clone(),
     );
     with_lctx(m, lctx, insts, move |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![fvars.into_obj(), et.into_obj()])
+        lean_obj::closure::Closure::from_obj(x)
+            .into_call(m, vec![fvars.into_obj(), et.into_obj()])
             .map_err(Exception::from_obj)
     })
 }
@@ -3023,7 +3023,7 @@ pub fn with_local_decl_spec(
         kind,
         |t, x| {
             Closure::from_obj(k)
-                .call(t, vec![x.into_obj()])
+                .into_call(t, vec![x.into_obj()])
                 .map_err(Exception::from_obj)
         },
     )
@@ -3054,7 +3054,7 @@ pub fn with_let_decl_spec(
         kind,
         |t, x| {
             Closure::from_obj(k)
-                .call(t, vec![x.into_obj()])
+                .into_call(t, vec![x.into_obj()])
                 .map_err(Exception::from_obj)
         },
     )

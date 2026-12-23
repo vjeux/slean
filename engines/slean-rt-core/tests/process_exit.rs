@@ -33,7 +33,7 @@ fn process_exit_flushes_and_returns_code_with_live_workers() {
                 fn hook() {
                     let _ = std::io::stdout().write_all(b"hook-ran\n");
                 }
-                slean_rt_core::io::at_exit(hook);
+                slean_rt_core::ending::at_exit(hook);
                 let _ = std::io::stdout().write_all(b"flushed-stdout\n");
                 let _ = slean_rt_core::io::lean_io_exit(42);
             }
@@ -42,7 +42,7 @@ fn process_exit_flushes_and_returns_code_with_live_workers() {
                 fn skipped_hook() {
                     let _ = std::io::stdout().write_all(b"hook-should-not-run\n");
                 }
-                slean_rt_core::io::at_exit(skipped_hook);
+                slean_rt_core::ending::at_exit(skipped_hook);
                 let _ = slean_rt_core::io::lean_io_force_exit(7);
             }
             other => panic!("unexpected mode {other}"),

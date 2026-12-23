@@ -15,6 +15,8 @@
 //! first), the number of `.ilean` files, then each one: its key's string number, its form (0: its
 //! bytes, 1: its tree) and its payload's length and bytes. Numbers are LEB128.
 
+use slean_base::part::Part;
+use slean_olean::file::Version;
 use std::collections::{BTreeMap, HashMap};
 
 /// The section's first bytes (its layout's version in the last).
@@ -956,7 +958,10 @@ pub struct Section {
 /// A section's bytes: read into memory, or a range of the pack file's mapping ([`held_of`]).
 enum Bytes {
     Owned(Vec<u8>),
-    Mapped(slean_olean::archive::ReadOnlyMap, std::ops::Range<usize>),
+    Mapped(
+        std::sync::Arc<slean_olean::archive::ReadOnlyMap>,
+        std::ops::Range<usize>,
+    ),
 }
 
 impl std::ops::Deref for Bytes {
@@ -981,7 +986,7 @@ pub fn open_owned(bytes: Vec<u8>) -> Option<Section> {
 
 /// [`open`] of the bytes `range` of the mapping `map`, kept mapped.
 fn open_mapped(
-    map: slean_olean::archive::ReadOnlyMap,
+    map: std::sync::Arc<slean_olean::archive::ReadOnlyMap>,
     range: std::ops::Range<usize>,
 ) -> Option<Section> {
     open_bytes(Bytes::Mapped(map, range))
@@ -1167,32 +1172,25 @@ pub fn with_ileans(raw: &[u8], ileans: &BTreeMap<String, Vec<u8>>) -> Result<Vec
 
 // ----- The `.ilean` files of a build, by the pack holding them -----
 
-/// A pack file's length and modification time: another file, or the file written again (a build
-/// writing a module's `.slean`), is read again.
-type Stamp = (u64, Option<std::time::SystemTime>);
-
 type HeldCell = Option<std::sync::Arc<Section>>;
 
-/// The `Ilean` sections read so far, by pack path, with the stamp of the file they were read from
+/// The `Ilean` sections read so far, by pack path, with the version of the file they were read from
 /// (read by a build's every job: Lake asks about each module's `.ilean` six times).
-static HELD: slean_base::sync::RwLock<Option<HashMap<std::path::PathBuf, (Stamp, HeldCell)>>> =
+static HELD: slean_base::sync::RwLock<Option<HashMap<std::path::PathBuf, (Version, HeldCell)>>> =
     slean_base::sync::RwLock::new(None);
 
 /// The least `Ilean` section kept mapped rather than read ([`held_of`]): a package pack's.
 const MAPPED_SECTION_MIN: usize = 32 << 20;
 
 fn held_of(pack: &std::path::Path) -> HeldCell {
-    let stamp: Stamp = match std::fs::metadata(pack) {
-        Ok(m) => (m.len(), m.modified().ok()),
-        Err(_) => return None,
-    };
+    let version = slean_olean::file::open(pack).ok()?.number();
     let cached = || {
         HELD.read()
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .and_then(|m| {
                 m.get(pack)
-                    .filter(|(s, _)| *s == stamp)
+                    .filter(|(v, _)| *v == version)
                     .map(|(_, c)| c.clone())
             })
     };
@@ -1216,20 +1214,12 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
     HELD.write()
         .unwrap_or_else(|e| e.into_inner())
         .get_or_insert_with(HashMap::new)
-        .insert(pack.to_path_buf(), (stamp, cell.clone()));
+        .insert(pack.to_path_buf(), (version, cell.clone()));
     cell
 }
 
-/// Drops cached `Ilean` sections under `lib_dir` after local compaction replaces loose overlays
-/// with `<Pkg>.package.slean`.
-pub(crate) fn invalidate_dir(lib_dir: &std::path::Path) {
-    if let Some(m) = HELD.write().unwrap_or_else(|e| e.into_inner()).as_mut() {
-        m.retain(|path, _| !path.starts_with(lib_dir));
-    }
-}
-
 fn is_ilean_path(rel: &str) -> bool {
-    rel.ends_with(".ilean")
+    Part::Ilean.is(rel.as_ref())
 }
 
 /// Whether the `Ilean` section of the pack at `pack` is a core pack's ([`with_ileans`]): its keys
@@ -1271,7 +1261,7 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
         return None;
     }
     // (Not observed: Lake's own look at the module's files is.)
-    match crate::held::own_of(&path.with_extension("olean")) {
+    match crate::held::own_of(&Part::Olean.beside(path)) {
         Own::Pack(own) => return Some((own, None)),
         Own::Apart | Own::Other(_) => return None,
         Own::Unsaid => {}
@@ -1281,7 +1271,7 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
     }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
-    crate::lake_traces::packs_of(&build, &pkg, module)
+    crate::lake_traces::packs_of(&build, module)
         .into_iter()
         .find_map(|h| match h {
             Holder::Package(pack) if std::fs::metadata(&pack).is_ok() => {
@@ -1356,7 +1346,7 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
             let p = e.path();
             if e.file_type().is_ok_and(|t| t.is_dir()) {
                 stack.push(p);
-            } else if p.extension().is_some_and(|x| x == "slean") {
+            } else if Part::Slean.is(&p) {
                 packs.push(p);
             }
         }
@@ -1374,15 +1364,15 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         }
         let package = p
             .file_name()
-            .is_some_and(crate::local_pack::is_package_pack_name);
+            .is_some_and(|n| n == crate::cdn::install::PACK_FILE);
         if !package {
             if held_of(p).is_some_and(|s| s.keys().next().is_some()) {
-                out.insert(p.with_extension("ilean"));
+                out.insert(Part::Ilean.beside(p));
             }
             continue;
         }
         let Some((build, pkg, _)) =
-            crate::lake_traces::split_if(&p.with_file_name("x.ilean"), is_ilean_path)
+            crate::lake_traces::split_if(&Part::Ilean.beside(p), is_ilean_path)
         else {
             continue;
         };
@@ -1394,18 +1384,13 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
             if let Some(rel) = k.strip_prefix(&prefix) {
                 let path = build.join(rel);
                 // A module with a pack of its own: its `.ilean` is that one's.
-                if !path.with_extension("slean").exists() {
+                if !Part::Slean.beside(&path).exists() {
                     out.insert(path);
                 }
             }
         }
     }
     out.into_iter().collect()
-}
-
-#[cfg(test)]
-fn forget() {
-    *HELD.write().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[cfg(test)]
@@ -1493,6 +1478,31 @@ mod tests {
         assert!(open(&bytes[..bytes.len() - 1]).is_none(), "cut short");
     }
 
+    /// spec 011 FR33: a module's `.ilean` is what its pack holds now, whose length and modification time are those of
+    /// the pack before. Red first: it was the one before's.
+    #[test]
+    fn an_ilean_is_the_one_its_pack_holds_now() {
+        let d = std::env::temp_dir().join(format!("slean-ilean-now-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let lib = d.join("dep/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let pack = |json: &[u8]| {
+            let sections = [
+                module_section("A", json),
+                crate::lake_traces::slot_section(),
+            ];
+            crate::write::to_bytes(crate::format::Profile::Module, "t", &sections).0
+        };
+        let (first, second) = (br#"{"module":"One"}"#, br#"{"module":"Two"}"#);
+        let own = lib.join("A.slean");
+        std::fs::write(&own, pack(first)).unwrap();
+        let ilean = lib.join("A.ilean");
+        assert_eq!(get(&ilean).as_deref(), Some(&first[..]));
+        slean_test_env::store_over(&own, &pack(second));
+        assert_eq!(get(&ilean).as_deref(), Some(&second[..]));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     /// spec 017 FR62, spec 031 FR118: a module's `.ilean` is read from its own `.slean` when it has
     /// one, else from its package's CDN pack (under the package's name); the packs under a
     /// directory list them at the paths `lean` would have written them.
@@ -1522,7 +1532,6 @@ mod tests {
         all.insert("dep/lib/lean/A/C.ilean".to_string(), c.clone());
         all.insert("other/lib/lean/X.ilean".to_string(), b"{}".to_vec());
         crate::lake_traces::fill_slot(&package, SectionKind::Ilean, &encode(&all), 3).unwrap();
-        forget();
         assert_eq!(get(&lib.join("A/B.ilean")), Some(b.clone()));
         assert!(held(&lib.join("A/C.ilean")) && !held(&lib.join("A/D.ilean")));
         assert_eq!(holder(&lib.join("A/C.ilean")), Some(package.clone()));
@@ -1570,7 +1579,6 @@ mod tests {
             br#"{"module":"A.B","own":true}"#
         );
         assert!(held(&other.join("Prelude.ilean")) && !held(&other.join("Core.ilean")));
-        forget();
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -1603,7 +1611,6 @@ mod tests {
             big.clone().into_bytes(),
         );
         crate::lake_traces::fill_slot(&package, SectionKind::Ilean, &encode(&all), 1).unwrap();
-        forget();
         let section = held_of(&package).expect("the package pack's section");
         assert!(
             section.mapped(),
@@ -1611,7 +1618,6 @@ mod tests {
             big.len()
         );
         assert_eq!(get(&lib.join("A/B.ilean")), Some(big.into_bytes()));
-        forget();
         let _ = std::fs::remove_dir_all(d);
     }
 
@@ -1644,12 +1650,11 @@ mod tests {
         let core = with_ileans(&bare, &ileans).unwrap();
         // The content id is the pack's without its `.ilean` files.
         let (a, b) = (
-            crate::raw::Pack::open(std::sync::Arc::new(bare.clone())).unwrap(),
-            crate::raw::Pack::open(std::sync::Arc::new(core.clone())).unwrap(),
+            crate::raw::Pack::of_bytes(bare.clone()).unwrap(),
+            crate::raw::Pack::of_bytes(core.clone()).unwrap(),
         );
         assert_eq!(a.content_id, b.content_id);
         std::fs::write(lib.join(crate::install::CORE), &core).unwrap();
-        forget();
         assert_eq!(get(&lib.join("Init.ilean")), Some(init));
         assert_eq!(get(&lib.join("Init/Prelude.ilean")), Some(prelude));
         assert!(held(&lib.join("Init/Prelude.ilean")) && !held(&lib.join("Init/Core.ilean")));
@@ -1676,14 +1681,12 @@ mod tests {
         )
         .0;
         std::fs::write(ws.join(crate::install::CORE), module).unwrap();
-        forget();
         assert!(!held(&ws.join("A/B.ilean")));
         assert_eq!(
             get(&ws.join("core.ilean")).unwrap(),
             br#"{"module":"core"}"#
         );
         assert_eq!(under(&ws), [ws.join("core.ilean")]);
-        forget();
         let _ = std::fs::remove_dir_all(d);
     }
 }

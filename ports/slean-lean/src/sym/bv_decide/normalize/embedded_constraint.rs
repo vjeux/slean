@@ -196,7 +196,7 @@ pub fn entry_embedded_constraint_run(
     });
     super::basic::with_mvar_context(m, &g, |m| {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(f.clone())
-            .call(m, vec![])
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)
     })
 }

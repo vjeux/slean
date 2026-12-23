@@ -77,8 +77,8 @@ fn run() -> i32 {
 
 /// `leanchecker`'s `main`: the multi-call `lean` runs it when started as `leanchecker` (spec 004
 /// FR26).
-pub fn main() -> ! {
+pub fn main() -> i32 {
     slean_base::panic::install_hook();
     slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
-    slean_rt::io::process_exit(run());
+    run()
 }

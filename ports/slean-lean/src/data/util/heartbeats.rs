@@ -82,7 +82,7 @@ pub fn report_out_of_heartbeats(
         false,
     );
     Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)
 }
 
@@ -101,19 +101,19 @@ pub fn with_heartbeats(
     use lean_obj::Value as _;
     let d = crate::data::monad::Dict::new(&inst_monad);
     // One lifted `IO.getNumHeartbeats` action, run before and after `x`.
-    let get = lean_obj::closure::Closure::from_obj(inst_lift.into_obj()).apply2(
+    let get = lean_obj::closure::Closure::from_obj(inst_lift.into_obj()).into_apply2(
         lean_obj::Obj::boxed(0),
         io_get_num_heartbeats_pap().into_obj(),
     );
     let caps = vec![d.inst(), get.clone(), x];
     d.bind_with(get, caps, |c, start| {
-        let caps = vec![c[0].clone(), c[1].clone(), start];
-        crate::data::monad::Dict::of(&c[0]).bind_with(c[2].clone(), caps, |c, r| {
-            let caps = vec![c[0].clone(), c[2].clone(), r];
-            crate::data::monad::Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, finish| {
+        let caps = vec![c[0].clone(), c[1].take(), start];
+        crate::data::monad::Dict::of(&c[0]).bind_with(c[2].take(), caps, |c, r| {
+            let caps = vec![c[0].clone(), c[2].take(), r];
+            crate::data::monad::Dict::of(&c[0]).bind_with(c[1].take(), caps, |c, finish| {
                 let used = lean_obj::Nat::cast_ref(&finish).sub(lean_obj::Nat::cast_ref(&c[1]));
                 crate::data::monad::Dict::of(&c[0]).pure(
-                    lean_types::Prod::<lean_obj::Obj, lean_obj::Nat>::new(c[2].clone(), used)
+                    lean_types::Prod::<lean_obj::Obj, lean_obj::Nat>::new(c[2].take(), used)
                         .into_obj(),
                 )
             })

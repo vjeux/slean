@@ -388,9 +388,7 @@ impl Hasher for PassHasher {
         self.0
     }
     fn write(&mut self, bytes: &[u8]) {
-        for &b in bytes {
-            self.0 = (self.0 << 8 | b as u64).wrapping_mul(0x100000001b3);
-        }
+        self.0 = slean_base::hash::fnv1a(self.0, bytes);
     }
     fn write_u64(&mut self, n: u64) {
         self.0 = n;

@@ -224,17 +224,17 @@ fn is_zero(k: &BigInt) -> bool {
 fn iexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &IExpr) -> ExprId {
     match e {
         IExpr::Num(v) => {
-            let f = cnst(chk, "Int.Internal.Linear.Expr.num", &[]);
+            let f = mk_const(chk, "Int.Internal.Linear.Expr.num", &[]);
             let a = int_to_expr(chk, v);
             chk.st.mk_app(f, a)
         }
         IExpr::Var(i) => {
-            let f = cnst(chk, "Int.Internal.Linear.Expr.var", &[]);
+            let f = mk_const(chk, "Int.Internal.Linear.Expr.var", &[]);
             let a = mk_nat_lit(chk, &BigUint::from(*i));
             chk.st.mk_app(f, a)
         }
         IExpr::Neg(a) => {
-            let f = cnst(chk, "Int.Internal.Linear.Expr.neg", &[]);
+            let f = mk_const(chk, "Int.Internal.Linear.Expr.neg", &[]);
             let a = iexpr_to_expr(chk, a);
             chk.st.mk_app(f, a)
         }
@@ -244,19 +244,19 @@ fn iexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &IExpr) -> ExprId {
             } else {
                 "Int.Internal.Linear.Expr.sub"
             };
-            let f = cnst(chk, c, &[]);
+            let f = mk_const(chk, c, &[]);
             let a = iexpr_to_expr(chk, a);
             let b = iexpr_to_expr(chk, b);
             chk.st.mk_apps(f, &[a, b])
         }
         IExpr::MulL(k, a) => {
-            let f = cnst(chk, "Int.Internal.Linear.Expr.mulL", &[]);
+            let f = mk_const(chk, "Int.Internal.Linear.Expr.mulL", &[]);
             let k = int_to_expr(chk, k);
             let a = iexpr_to_expr(chk, a);
             chk.st.mk_apps(f, &[k, a])
         }
         IExpr::MulR(a, k) => {
-            let f = cnst(chk, "Int.Internal.Linear.Expr.mulR", &[]);
+            let f = mk_const(chk, "Int.Internal.Linear.Expr.mulR", &[]);
             let a = iexpr_to_expr(chk, a);
             let k = int_to_expr(chk, k);
             chk.st.mk_apps(f, &[a, k])
@@ -266,10 +266,10 @@ fn iexpr_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &IExpr) -> ExprId {
 
 /// `ofPoly p`
 fn ipoly_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: &IPoly) -> ExprId {
-    let num = cnst(chk, "Int.Internal.Linear.Poly.num", &[]);
+    let num = mk_const(chk, "Int.Internal.Linear.Poly.num", &[]);
     let c = int_to_expr(chk, &p.c);
     let mut acc = chk.st.mk_app(num, c);
-    let add = cnst(chk, "Int.Internal.Linear.Poly.add", &[]);
+    let add = mk_const(chk, "Int.Internal.Linear.Poly.add", &[]);
     for (k, v) in p.mons.iter().rev() {
         let k = int_to_expr(chk, k);
         let v = mk_nat_lit(chk, &BigUint::from(*v));
@@ -279,7 +279,7 @@ fn ipoly_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, p: &IPoly) -> ExprId {
 }
 
 /// `mkIntAdd`, `mkIntSub`, `mkIntMul`: `HAdd.hAdd Int Int Int (instHAdd Int Int.instAdd) a b`, …
-fn mk_int_bin<C: ArenaCtx>(
+pub(crate) fn mk_int_bin<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     op: &'static str,
     a: ExprId,
@@ -291,43 +291,43 @@ fn mk_int_bin<C: ArenaCtx>(
         _ => ("HMul.hMul", "instHMul", "Int.instMul"),
     };
     let z = LevelId::ZERO;
-    let int = cnst(chk, "Int", &[]);
-    let ic = cnst(chk, inst, &[z]);
-    let bc = cnst(chk, base, &[]);
+    let int = mk_const(chk, "Int", &[]);
+    let ic = mk_const(chk, inst, &[z]);
+    let bc = mk_const(chk, base, &[]);
     let i = chk.st.mk_apps(ic, &[int, bc]);
-    let fc = cnst(chk, f, &[z, z, z]);
+    let fc = mk_const(chk, f, &[z, z, z]);
     chk.st.mk_apps(fc, &[int, int, int, i, a, b])
 }
 
 /// `mkIntNeg a`
 fn mk_int_neg<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId) -> ExprId {
-    let f = cnst(chk, "Neg.neg", &[LevelId::ZERO]);
-    let int = cnst(chk, "Int", &[]);
-    let i = cnst(chk, "Int.instNegInt", &[]);
+    let f = mk_const(chk, "Neg.neg", &[LevelId::ZERO]);
+    let int = mk_const(chk, "Int", &[]);
+    let i = mk_const(chk, "Int.instNegInt", &[]);
     chk.st.mk_apps(f, &[int, i, a])
 }
 
 /// `mkIntEq a b`
 fn mk_int_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
     let one = level_one(chk);
-    let f = cnst(chk, "Eq", &[one]);
-    let int = cnst(chk, "Int", &[]);
+    let f = mk_const(chk, "Eq", &[one]);
+    let int = mk_const(chk, "Int", &[]);
     chk.st.mk_apps(f, &[int, a, b])
 }
 
 /// `mkIntLE a b`
-fn mk_int_le<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
-    let f = cnst(chk, "LE.le", &[LevelId::ZERO]);
-    let int = cnst(chk, "Int", &[]);
-    let i = cnst(chk, "Int.instLEInt", &[]);
+pub(crate) fn mk_int_le<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
+    let f = mk_const(chk, "LE.le", &[LevelId::ZERO]);
+    let int = mk_const(chk, "Int", &[]);
+    let i = mk_const(chk, "Int.instLEInt", &[]);
     chk.st.mk_apps(f, &[int, i, a, b])
 }
 
 /// `mkIntDvd a b`
 fn mk_int_dvd<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> ExprId {
-    let f = cnst(chk, "Dvd.dvd", &[LevelId::ZERO]);
-    let int = cnst(chk, "Int", &[]);
-    let i = cnst(chk, "Int.instDvd", &[]);
+    let f = mk_const(chk, "Dvd.dvd", &[LevelId::ZERO]);
+    let int = mk_const(chk, "Int", &[]);
+    let i = mk_const(chk, "Int.instDvd", &[]);
     chk.st.mk_apps(f, &[int, i, a, b])
 }
 
@@ -418,12 +418,12 @@ fn is_inst_int<C: ArenaCtx>(chk: &mut Checker<'_, C>, which: &'static str, i: Ex
     if structural {
         return Ok(true);
     }
-    let b = cnst(chk, base, &[]);
+    let b = mk_const(chk, base, &[]);
     let inst = match head {
         None => b,
         Some(h) => {
-            let f = cnst(chk, h, &[LevelId::ZERO]);
-            let int = cnst(chk, "Int", &[]);
+            let f = mk_const(chk, h, &[LevelId::ZERO]);
+            let int = mk_const(chk, "Int", &[]);
             chk.st.mk_apps(f, &[int, b])
         }
     };
@@ -637,7 +637,7 @@ fn linear_thm<C: ArenaCtx>(
     atoms: &[ExprId],
     args: &[ExprId],
 ) -> ExprId {
-    let f = cnst(chk, thm, &[]);
+    let f = mk_const(chk, thm, &[]);
     let ctx = context_expr_of(chk, atoms, true);
     let refl = eager_refl_bool_true(chk);
     let mut all = Vec::with_capacity(args.len() + 2);
@@ -673,12 +673,12 @@ pub(super) fn simp_eq<C: ArithHost>(
     let ae = iexpr_to_expr(chk, &a);
     let be = iexpr_to_expr(chk, &b);
     if p.mons.is_empty() && !is_zero(&p.c) {
-        let r = cnst(chk, "False", &[]);
+        let r = mk_const(chk, "False", &[]);
         let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_false", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     if p.mons.is_empty() {
-        let r = cnst(chk, "True", &[]);
+        let r = mk_const(chk, "True", &[]);
         let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_true", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
@@ -746,7 +746,7 @@ pub(super) fn simp_eq<C: ArithHost>(
         );
         return Ok(Some(answer(chk, e, r, h)));
     }
-    let r = cnst(chk, "False", &[]);
+    let r = mk_const(chk, "False", &[]);
     let ke = int_to_expr(chk, &ki);
     let h = linear_thm(
         chk,
@@ -777,12 +777,12 @@ fn simp_le<C: ArithHost>(
     let ae = iexpr_to_expr(chk, &a);
     let be = iexpr_to_expr(chk, &b);
     if p.mons.is_empty() && p.c.sign() == num_bigint::Sign::Plus {
-        let r = cnst(chk, "False", &[]);
+        let r = mk_const(chk, "False", &[]);
         let h = linear_thm(chk, "Int.Internal.Linear.le_eq_false", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     if p.mons.is_empty() {
-        let r = cnst(chk, "True", &[]);
+        let r = mk_const(chk, "True", &[]);
         let h = linear_thm(chk, "Int.Internal.Linear.le_eq_true", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
@@ -854,7 +854,7 @@ pub(super) fn simp_rel<C: ArithHost>(
             "LT.lt" => mk_int_le(chk, rhs, lhs),
             _ => mk_int_le(chk, lhs, rhs),
         };
-        let t = cnst(chk, thm, &[]);
+        let t = mk_const(chk, thm, &[]);
         let h1 = chk.st.mk_apps(t, &[lhs, rhs]);
         new = Some((e_new, h1));
         break;
@@ -866,7 +866,7 @@ pub(super) fn simp_rel<C: ArithHost>(
         return Ok(Some((e_new, h1)));
     };
     let one_l = level_one(chk);
-    let trans = cnst(chk, "Eq.trans", &[one_l]);
+    let trans = mk_const(chk, "Eq.trans", &[one_l]);
     let prop = chk.st.mk_sort(LevelId::ZERO);
     let h = chk.st.mk_apps(trans, &[prop, e, e_new, e_new2, h1, h2]);
     Ok(Some((e_new2, h)))
@@ -914,7 +914,7 @@ pub(super) fn simp_dvd<C: ArithHost>(
         };
         return Ok(Some(answer(chk, lhs, rhs, h)));
     }
-    let rhs = cnst(chk, "False", &[]);
+    let rhs = mk_const(chk, "False", &[]);
     let de = int_to_expr(chk, &d);
     let h = linear_thm(chk, "Int.Internal.Linear.dvd_eq_false", &atoms, &[de, exe]);
     Ok(Some(answer(chk, lhs, rhs, h)))

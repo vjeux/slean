@@ -490,7 +490,7 @@ pub mod handlers {
     ) -> Option<ResolvableCompletionItemData> {
         let inst = crate::lean_globals::lean::data::lsp::language_features::INST_FROM_JSON_RESOLVABLE_COMPLETION_ITEM_DATA.get().clone();
         let r: Except<LString, ResolvableCompletionItemData> =
-            Value::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()));
+            Value::from_obj(Closure::from_obj(inst.into_obj()).into_apply1(j.into_obj()));
         match r.view() {
             ExceptView::Ok { a0 } => Some(a0.clone()),
             _ => None,
@@ -1605,7 +1605,7 @@ pub mod handlers {
             .into_obj();
         let cmp = |a: &RefIdent, b: &RefIdent| -> std::cmp::Ordering {
             let o = Closure::from_obj(ord.clone())
-                .apply(vec![a.clone().into_obj(), b.clone().into_obj()]);
+                .into_apply(vec![a.clone().into_obj(), b.clone().into_obj()]);
             match o.unbox() {
                 Some(0) => std::cmp::Ordering::Less,
                 Some(1) => std::cmp::Ordering::Equal,

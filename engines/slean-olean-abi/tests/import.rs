@@ -1,6 +1,6 @@
 //! finalizeImport's constant maps built in Rust (`import::build_maps`) have Lean's exact
-//! `Std.HashMap` layout: folding the private map by consing (`env.constants.toList`) gives the
-//! order `slean export` reproduces, which is byte-identical to `leanexport`'s on all of Mathlib.
+//! `Std.HashMap` layout: folding the private map by consing gives the order of stock Lean's
+//! `env.constants.toList`.
 //! The maps are read from the toolchain's own `.olean` files through the compacted-region
 //! externs, on slean-rt's runtime.
 
@@ -10,7 +10,6 @@ use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
 use slean_init as _;
 use slean_rt::lean::*;
-use slean_term::{NameView, Terms};
 use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 use std::sync::Once;
@@ -89,6 +88,35 @@ unsafe fn components(mut n: *mut lean_object) -> Vec<String> {
     v
 }
 
+/// The constants of stock Lean's import of `Init`, in the order of its `env.constants.toList`: their names'
+/// components.
+fn stock_leans_order() -> Vec<Vec<String>> {
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    let file = std::env::temp_dir().join(format!("slean-order-{}.lean", std::process::id()));
+    let asks = "import Lean\nopen Lean\n\
+                def parts : Name → List String → List String\n  | .anonymous, l => l\n  \
+                | .str p s, l => parts p (s :: l)\n  | .num p k, l => parts p (toString k :: l)\n\
+                def main : IO Unit := do\n  initSearchPath (← findSysroot)\n  \
+                let env ← importModules #[{ module := `Init }] {}\n  let out ← IO.getStdout\n  \
+                for (n, _) in env.constants.toList do\n    \
+                out.putStrLn (\"\\x1f\".intercalate (parts n []))\n";
+    std::fs::write(&file, asks).unwrap();
+    let out = std::process::Command::new(stock.join("bin/lean"))
+        .arg("--run")
+        .arg(&file)
+        .output()
+        .expect("stock Lean runs");
+    let _ = std::fs::remove_file(&file);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = String::from_utf8(out.stdout).unwrap();
+    let parts = |l: &str| l.split('\x1f').map(String::from).collect();
+    out.lines().map(parts).collect()
+}
+
 /// spec 017 FR2: the constant maps of an import have Lean's layout.
 #[test]
 fn constant_maps_have_leans_layout() {
@@ -109,32 +137,7 @@ fn constant_maps_have_leans_layout() {
         .iter()
         .map(|&(k, _)| unsafe { components(k) })
         .collect();
-    // The order `slean export` reproduces.
-    let env = slean_olean::export::load(&search, &roots).unwrap();
-    let t = &env.store;
-    let expected: Vec<Vec<String>> = env
-        .order
-        .iter()
-        .map(|&n| {
-            let mut v = Vec::new();
-            let mut n = n;
-            loop {
-                match t.name_view(n) {
-                    NameView::Anonymous => break,
-                    NameView::Str(p, s) => {
-                        v.push(t.str(s).to_string());
-                        n = p;
-                    }
-                    NameView::Num(p, k) => {
-                        v.push(k.to_string());
-                        n = p;
-                    }
-                }
-            }
-            v.reverse();
-            v
-        })
-        .collect();
+    let expected = stock_leans_order();
     assert!(expected.len() > 50_000);
     assert_eq!(got.len(), expected.len());
     let first = got.iter().zip(&expected).position(|(a, b)| a != b);

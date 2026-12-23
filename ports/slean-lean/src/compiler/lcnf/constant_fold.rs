@@ -1325,7 +1325,7 @@ fn run_lean_folder(
     use lean_obj::Value as _;
     let aux = lean_obj::monad::LeanRef::<LArray<CodeDecl>>::alloc(LArray::new());
     let r = lean_obj::closure::Closure::from_obj(folder.clone())
-        .call(m, vec![args.clone().into_obj(), aux.as_obj().clone()])
+        .into_call(m, vec![args.clone().into_obj(), aux.as_obj().clone()])
         .map_err(Exception::from_obj)?;
     let res = lean_types::Option::<LetValue>::from_obj(r).get().cloned();
     Ok((res, aux.get().iter().cloned().collect()))
@@ -1446,7 +1446,7 @@ pub mod uint_lam_entries {
         match find_let_value(m, &fvar_id)? {
             Some(v) => match v.view() {
                 LetValueView::Lit { value } => {
-                    Ok(Closure::from_obj(match_lit).apply(vec![value.clone().into_obj()]))
+                    Ok(Closure::from_obj(match_lit).into_apply(vec![value.clone().into_obj()]))
                 }
                 _ => Ok(lean_types::Option::<Obj>::none().into_obj()),
             },
@@ -1465,7 +1465,7 @@ pub mod uint_lam_entries {
         lit_value_ctor: Obj,
         x: Obj,
     ) -> Res<Obj> {
-        let v = LitValue::from_obj(Closure::from_obj(lit_value_ctor).apply(vec![x]));
+        let v = LitValue::from_obj(Closure::from_obj(lit_value_ctor).into_apply(vec![x]));
         Ok(LetValue::lit(v).into_obj())
     }
 }
@@ -1797,7 +1797,7 @@ pub fn folder_mk_unary(
     let Some(a) = get_lit_d(fm, &inst_a, &f)? else {
         return fnone();
     };
-    let res = Closure::from_obj(folder).apply1(a);
+    let res = Closure::from_obj(folder).into_apply1(a);
     fsome(mk_lit_d(fm, &inst_b, res)?)
 }
 
@@ -1820,7 +1820,7 @@ pub fn folder_mk_binary(
     let Some(a2) = get_lit_d(fm, &inst_b, &f2)? else {
         return fnone();
     };
-    let res = Closure::from_obj(folder).apply2(a1, a2);
+    let res = Closure::from_obj(folder).into_apply2(a1, a2);
     fsome(mk_lit_d(fm, &inst_c, res)?)
 }
 
@@ -1842,7 +1842,7 @@ pub fn folder_mk_binary_decision_procedure(
     let Some(a2) = get_lit_d(fm, &inst_b, &f2)? else {
         return fnone();
     };
-    let result = decide(Closure::from_obj(folder).apply2(a1, a2));
+    let result = decide(Closure::from_obj(folder).into_apply2(a1, a2));
     decision_value(fm, result)
 }
 
@@ -1863,8 +1863,9 @@ pub fn folder_mk_binary_usize_decision_procedure(
     let Some(a2) = get_usize_lit(fm.inner_mut(), &v2)? else {
         return fnone();
     };
-    let r64 = decide(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
-    let r32 = decide(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
+    let r64 = decide(Closure::from_obj(f64).into_apply2(boxed_u64(a1), boxed_u64(a2)));
+    let r32 =
+        decide(Closure::from_obj(f32).into_apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
     if r64 != r32 {
         return fnone();
     }
@@ -1888,8 +1889,9 @@ pub fn folder_mk_binary_usize(
     let Some(a2) = get_usize_lit(fm.inner_mut(), &v2)? else {
         return fnone();
     };
-    let r64 = unbox_u64(Closure::from_obj(f64).apply2(boxed_u64(a1), boxed_u64(a2)));
-    let r32 = unbox_u32(Closure::from_obj(f32).apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
+    let r64 = unbox_u64(Closure::from_obj(f64).into_apply2(boxed_u64(a1), boxed_u64(a2)));
+    let r32 =
+        unbox_u32(Closure::from_obj(f32).into_apply2(boxed_u32(a1 as u32), boxed_u32(a2 as u32)));
     // the 64-bit result must equal the 32-bit one widened (a 64-bit result past 32 bits does
     // not fold)
     let differ = u64::from(r32) != r64;
@@ -2109,8 +2111,8 @@ fn folder_shift(
     let Some(lit) = get_lit_d(fm, inst, &v)? else {
         return fnone();
     };
-    let exponent = Closure::from_obj(log2).apply1(lit.clone());
-    let p = Closure::from_obj(pow2).apply1(exponent.clone());
+    let exponent = Closure::from_obj(log2).into_apply1(lit.clone());
+    let p = Closure::from_obj(pow2).into_apply1(exponent.clone());
     if !beq_d(beq, &p, &lit) {
         return fnone();
     }
@@ -2380,7 +2382,7 @@ pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {
     let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
         return fnone();
     };
-    let lit = LitValue::from_obj(Closure::from_obj(f).apply1(n.into_obj()));
+    let lit = LitValue::from_obj(Closure::from_obj(f).into_apply1(n.into_obj()));
     fsome(LetValue::lit(lit))
 }
 
@@ -2395,7 +2397,7 @@ pub fn folder_of_nat_lt(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOp
     let Some(n) = get_nat_lit(fm.inner_mut(), &v)? else {
         return fnone();
     };
-    let lit = LitValue::from_obj(Closure::from_obj(f).apply1(n.into_obj()));
+    let lit = LitValue::from_obj(Closure::from_obj(f).into_apply1(n.into_obj()));
     fsome(LetValue::lit(lit))
 }
 

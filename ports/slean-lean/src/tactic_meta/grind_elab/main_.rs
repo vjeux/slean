@@ -369,7 +369,7 @@ fn with_protected_mctx(
             crate::grind::util::mvar_id_clear_impl_details(t.inner_mut().inner_mut(), mvar_id)?;
     }
     let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
-    match with_protected_mctx_main(t, &config, &mvar_id, &k) {
+    match with_protected_mctx_main(t, &config, &mvar_id, k) {
         Ok(a) => Ok(a),
         Err(ex) => {
             crate::tactic::meta::tactic::util::admit(t.inner_mut().inner_mut(), &mvar_id, true)?;
@@ -383,7 +383,7 @@ fn with_protected_mctx_main(
     t: &mut TacticM<'_>,
     config: &lean_types::init::grind::config::Config,
     mvar_id: &MVarId,
-    k: &lean_obj::closure::Closure,
+    k: lean_obj::closure::Closure,
 ) -> Res<lean_obj::Obj> {
     use crate::meta::basic::MetaOps as _;
     use crate::tactic::runtime::TacticOps as _;
@@ -405,7 +405,7 @@ fn with_protected_mctx_main(
                 )?;
                 let id2 = crate::data::vocab::expr::mvar_id_bang(&mvar2);
                 let a = k
-                    .call(t, vec![lean_obj::Value::into_obj(id2)])
+                    .into_call(t, vec![lean_obj::Value::into_obj(id2)])
                     .map_err(lean_types::lean::exception::Exception::from_obj)?;
                 let val = crate::meta::basic_misc::instantiate_mvars_profiling(
                     t.inner_mut().inner_mut(),
@@ -991,7 +991,7 @@ pub fn eval_sym(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
                     t,
                     mvar_id2,
                     lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
-                    Syntax::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[1].take()),
                 )
                 .map(|()| lean_obj::Obj::boxed(0))
                 .map_err(|e| e.into_obj())
@@ -1014,7 +1014,7 @@ fn sym_protected(
         vec![seq.into_obj(), params.clone().into_obj()],
         0,
         |gt, caps, _| {
-            let seq = Syntax::from_obj(caps[0].clone());
+            let seq = Syntax::from_obj(caps[0].take());
             let params2 =
                 lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[1]).clone();
             let r =
@@ -1191,7 +1191,7 @@ pub fn eval_grind_trace_core(
                     t,
                     mvar_id2,
                     lean_types::lean::meta::tactic::grind::main::Params::cast_ref(&caps[0]).clone(),
-                    Syntax::from_obj(caps[1].clone()),
+                    Syntax::from_obj(caps[1].take()),
                     LArray::<TSyntax>::cast_ref(&caps[2]).clone(),
                 )
                 .map(|tacs| tacs.into_obj())
@@ -1748,7 +1748,7 @@ pub fn elab_grind_pattern_go(
                 lean_types::Option::<Syntax>::cast_ref(&caps[0])
                     .get()
                     .cloned(),
-                Syntax::from_obj(caps[1].clone()),
+                Syntax::from_obj(caps[1].take()),
                 LArray::<Syntax>::cast_ref(&caps[2])
                     .iter()
                     .cloned()
@@ -1824,13 +1824,13 @@ fn elab_grind_pattern_go_term(
         ],
         2,
         move |m, caps, mut args| {
+            let ext = caps[2].take();
             let _ty = args.pop();
             let xs = LArray::<lean_types::lean::expr::Expr>::from_obj(args.remove(0));
             let terms = LArray::<Syntax>::cast_ref(&caps[0]);
             let cnstrs = lean_types::Option::<Syntax>::cast_ref(&caps[1])
                 .get()
                 .cloned();
-            let ext = caps[2].clone();
             let decl_name = lean_types::init::prelude::Name::cast_ref(&caps[3]);
             let r: Res<()> = (|| {
                 let mut patterns = Vec::new();

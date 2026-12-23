@@ -77,6 +77,8 @@ fn counted<T>(derive: impl FnOnce() -> T) -> (T, u64) {
 pub(crate) enum Site {
     /// `withInferTypeConfig`: at least default transparency, then its configuration.
     InferTypeConfig = 3,
+    /// `acLt`'s `withConfigWithKey config`.
+    AcLtConfig = 4,
     /// `withIncRecDepth`'s Core context (`currRecDepth + 1`), in its own memo.
     IncRecDepth = 5,
 }

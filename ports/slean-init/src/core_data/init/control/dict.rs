@@ -63,9 +63,15 @@ pub fn pure(monad: &Obj, v: Obj) -> Obj {
     app_pure(&pure_fn(monad), v)
 }
 
-/// `f x`.
-pub fn app1(f: &Obj, x: Obj) -> Obj {
-    Closure::cast_ref(f).apply1(x)
+/// `f x`, `f` consumed, as compiled code passes an owned closure on: what `f` alone captures is the
+/// application's to update in place, and is not kept until it returns.
+pub fn app1(f: Obj, x: Obj) -> Obj {
+    Closure::from_obj(f).into_apply1(x)
+}
+
+/// `f a b`, `f` consumed ([`app1`]).
+pub fn app2(f: Obj, a: Obj, b: Obj) -> Obj {
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `f ◾ x`: a closure whose first argument is an erased type.
@@ -78,6 +84,6 @@ pub fn pap(f: Closure, args: Vec<Obj>) -> Obj {
     if args.is_empty() {
         f.into_obj()
     } else {
-        f.apply(args)
+        f.into_apply(args)
     }
 }

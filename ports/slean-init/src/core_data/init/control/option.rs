@@ -55,6 +55,12 @@ fn get(o: &Obj) -> Option<Obj> {
     o.ctor().map(|c| c.field(0).clone())
 }
 
+/// The value of an option let go of: what runs next holds it alone, as in compiled code, and updates
+/// it in place when nothing else does.
+fn take(o: Obj) -> Option<Obj> {
+    get(&o)
+}
+
 /// `OptionT.run x := x` (Option.lean:31).
 #[lean_obj::lean_export("OptionT.run", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn run(x: &Obj) -> Obj {
@@ -78,9 +84,9 @@ pub fn bind_(monad: Monad<Obj>, x: Obj, f: Obj) -> Obj {
 /// `OptionT.bind`'s continuation (its `_redArg._lam_0`).
 #[lean_obj::lean_export("OptionT.bind._redArg._lam_0")]
 pub fn bind_lam_0(pure: Obj, f: Obj, x: Obj) -> Obj {
-    match get(&x) {
+    match take(x) {
         None => app_pure(&pure, none()),
-        Some(a) => app1(&f, a),
+        Some(a) => app1(f, a),
     }
 }
 
@@ -110,7 +116,7 @@ pub fn or_else(monad: Monad<Obj>, x: Obj, y: Obj) -> Obj {
 #[lean_obj::lean_export("OptionT.orElse._redArg._lam_0")]
 pub fn or_else_lam_0(y: Obj, pure: Obj, x: Obj) -> Obj {
     match get(&x) {
-        None => app1(&y, unit()),
+        None => app1(y, unit()),
         Some(_) => app_pure(&pure, x),
     }
 }
@@ -141,7 +147,7 @@ pub fn try_catch(monad: Monad<Obj>, x: Obj, handle: Obj) -> Obj {
 #[lean_obj::lean_export("OptionT.tryCatch._redArg._lam_0")]
 pub fn try_catch_lam_0(handle: Obj, pure: Obj, x: Obj) -> Obj {
     match get(&x) {
-        None => app1(&handle, unit()),
+        None => app1(handle, unit()),
         Some(_) => app_pure(&pure, x),
     }
 }
@@ -185,9 +191,9 @@ pub fn inst_monad(monad: Monad<Obj>) -> Monad<Obj> {
 /// `map f x`'s continuation (`_lam_0`): `pure (f <$> a?)`.
 #[lean_obj::lean_export("OptionT.instMonad._redArg._lam_0")]
 pub fn inst_monad_lam_0(pure: Obj, f: Obj, x: Obj) -> Obj {
-    match get(&x) {
+    match take(x) {
         None => app_pure(&pure, none()),
-        Some(a) => app_pure(&pure, some(app1(&f, a))),
+        Some(a) => app_pure(&pure, some(app1(f, a))),
     }
 }
 
@@ -201,7 +207,7 @@ pub fn inst_monad_lam_1(monad: Obj, f: Obj, x: Obj) -> Obj {
 /// `mapConst a x`'s continuation (`_lam_2`).
 #[lean_obj::lean_export("OptionT.instMonad._redArg._lam_2")]
 pub fn inst_monad_lam_2(pure: Obj, a: Obj, x: Obj) -> Obj {
-    match get(&x) {
+    match take(x) {
         None => app_pure(&pure, none()),
         Some(_) => app_pure(&pure, some(a)),
     }
@@ -217,20 +223,20 @@ pub fn inst_monad_lam_3(monad: Obj, a: Obj, x: Obj) -> Obj {
 /// `seq`'s inner continuation (`_lam_4`): applies the function to the argument's value.
 #[lean_obj::lean_export("OptionT.instMonad._redArg._lam_4")]
 pub fn inst_monad_lam_4(pure: Obj, f: Obj, x: Obj) -> Obj {
-    match get(&x) {
+    match take(x) {
         None => app_pure(&pure, none()),
-        Some(a) => app_pure(&pure, some(app1(&f, a))),
+        Some(a) => app_pure(&pure, some(app1(f, a))),
     }
 }
 
 /// `seq`'s outer continuation (`_lam_5`): on `some f`, runs the argument's thunk.
 #[lean_obj::lean_export("OptionT.instMonad._redArg._lam_5")]
 pub fn inst_monad_lam_5(pure: Obj, thunk: Obj, bind_fn: Obj, fx: Obj) -> Obj {
-    match get(&fx) {
+    match take(fx) {
         None => app_pure(&pure, none()),
         Some(f) => {
             let k = pap(p_monad_lam_4(), vec![pure, f]);
-            app_bind(&bind_fn, app1(&thunk, unit()), k)
+            app_bind(&bind_fn, app1(thunk, unit()), k)
         }
     }
 }
@@ -259,7 +265,7 @@ pub fn inst_monad_lam_8(pure: Obj, thunk: Obj, bind_fn: Obj, first: Obj) -> Obj 
         None => app_pure(&pure, first),
         Some(_) => {
             let k = pap(p_monad_lam_7_boxed(), vec![pure, first]);
-            app_bind(&bind_fn, app1(&thunk, unit()), k)
+            app_bind(&bind_fn, app1(thunk, unit()), k)
         }
     }
 }
@@ -277,7 +283,7 @@ pub fn inst_monad_lam_9(monad: Obj, ma: Obj, thunk: Obj) -> Obj {
 pub fn inst_monad_lam_10(pure: Obj, thunk: Obj, first: &Obj) -> Obj {
     match get(first) {
         None => app_pure(&pure, none()),
-        Some(_) => app1(&thunk, unit()),
+        Some(_) => app1(thunk, unit()),
     }
 }
 
@@ -382,7 +388,7 @@ pub fn inst_monad_except_of_lam_0(base: Obj, e: Obj) -> Obj {
 /// `tryCatch x handle := OptionT.mk <| tryCatchThe ε x handle` (its `_redArg._lam_1`).
 #[lean_obj::lean_export("OptionT.instMonadExceptOf._redArg._lam_1", erased = [1])]
 pub fn inst_monad_except_of_lam_1(base: Obj, x: Obj, handle: Obj) -> Obj {
-    Closure::from_obj(proj(&base, 1)).apply(vec![erased(), x, handle])
+    Closure::from_obj(proj(&base, 1)).into_apply(vec![erased(), x, handle])
 }
 
 /// `instance [MonadAttach m] : MonadAttach (OptionT m)`: `attach x := .mk (... <$> MonadAttach.attach
@@ -410,7 +416,7 @@ pub fn inst_monad_attach_lam_0(x: Obj) -> Obj {
 #[lean_obj::lean_export("OptionT.instMonadAttach._redArg._lam_1", erased = [3])]
 pub fn inst_monad_attach_lam_1(functor: Obj, attach: Obj, f: Obj, x: Obj) -> Obj {
     let attached = app_e1(&attach, x);
-    Closure::from_obj(proj(&functor, 0)).apply(vec![erased(), erased(), f, attached])
+    Closure::from_obj(proj(&functor, 0)).into_apply(vec![erased(), erased(), f, attached])
 }
 
 /// `instance : ToBool (Option α) := ⟨Option.isSome⟩`.
@@ -453,7 +459,7 @@ pub fn inst_monad_control_lam_1(x: &Obj) -> Obj {
 /// `liftWith f := liftM <| f fun x => x.run` (its `_redArg._lam_2`).
 #[lean_obj::lean_export("instMonadControlOptionTOfMonad._redArg._lam_2", erased = [2])]
 pub fn inst_monad_control_lam_2(monad: Obj, run: Obj, f: Obj) -> Obj {
-    let x = app1(&f, run);
+    let x = app1(f, run);
     let k = pap(p_lift_lam_0(), vec![pure_fn(&monad)]);
     bind(&monad, x, k)
 }

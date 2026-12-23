@@ -12,8 +12,9 @@ use crate::ctx::UnkeyedReads;
 use crate::mk_binding::{Binding, Var, mk_binding};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
+use slean_kernel::level::LevelOps as _;
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{ExprId, ExprView, LevelId, NameId, NatValue, Terms as _, TermsMut as _};
 
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, InferFailure, beta_rev, decline};
@@ -83,8 +84,12 @@ fn infer<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
                 "inferType: an unknown metavariable",
             ),
         },
-        // Sorts and literals: the checker's rules are Meta's.
-        _ => chk.infer(e),
+        ExprView::Sort(u) => {
+            let next = chk.st.mk_succ(u);
+            Ok(chk.st.mk_sort(next))
+        }
+        ExprView::Nat(_) => Ok(chk.lit_type(true)),
+        ExprView::Str(_) => Ok(chk.lit_type(false)),
     }
 }
 
@@ -132,7 +137,7 @@ fn infer_const_type<C: ArenaCtx>(
     if us.is_empty() {
         return Ok(ty);
     }
-    Ok(crate::level::instantiate_level_params(chk, ty, &ps, &us))
+    Ok(chk.instantiate_level_params(ty, &ps, &us))
 }
 
 /// `getConstVal c`'s universe parameters and type: a theorem's are Meta's signature
@@ -363,7 +368,7 @@ fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
         for &x in xs.iter().rev() {
             let xt = infer_part(chk, x)?;
             let xl = get_level(chk, xt)?;
-            lvl = crate::level::mk_level_imax_prime(chk, xl, lvl);
+            lvl = chk.st.mk_level_imax_prime(xl, lvl);
         }
         let lvl = crate::level::normalize(chk, lvl);
         Ok(chk.st.mk_sort(lvl))
@@ -506,49 +511,7 @@ fn infer_proj_type<C: ArenaCtx>(
         return invalid(chk);
     };
     let d = chk.instantiate_rev(d, &projs);
-    Ok(consume_type_annotations(chk, d))
-}
-
-/// `Expr.consumeTypeAnnotations`: the `optParam`, `autoParam`, `outParam` and `semiOutParam`
-/// applications around `e` removed.
-fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let two = [
-        C::static_name(chk, "optParam"),
-        C::static_name(chk, "autoParam"),
-    ];
-    let one = [
-        C::static_name(chk, "outParam"),
-        C::static_name(chk, "semiOutParam"),
-    ];
-    let mut e = e;
-    loop {
-        let ne = chk.st.expr(e);
-        if ne.kind() != slean_term::ExprKind::App {
-            return e;
-        }
-        let f = ne.app_fn();
-        let nf = chk.st.expr(f);
-        match nf.kind() {
-            slean_term::ExprKind::Const => {
-                let c = NameId(nf.raw_a());
-                if one.contains(&c) {
-                    e = ne.app_arg();
-                } else {
-                    return e;
-                }
-            }
-            slean_term::ExprKind::App => {
-                let g = nf.app_fn();
-                let ng = chk.st.expr(g);
-                if ng.kind() == slean_term::ExprKind::Const && two.contains(&NameId(ng.raw_a())) {
-                    e = nf.app_arg();
-                } else {
-                    return e;
-                }
-            }
-            _ => return e,
-        }
-    }
+    Ok(chk.consume_type_annotations(d))
 }
 
 /// `checkInferTypeCache e k`: the type of a term without metavariables, kept for the configuration
@@ -747,8 +710,8 @@ fn is_prop_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 pub(crate) fn is_prop_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     Ok(match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => LB::Undef,
-        ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::Sort(_)
         | ExprView::Lam(..) => LB::False,
@@ -868,8 +831,8 @@ fn is_proof_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize
 pub(crate) fn is_proof_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
-        ExprView::NatSmall(_)
-        | ExprView::NatBig(_)
+        ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
         | ExprView::Str(_)
         | ExprView::Sort(_)
         | ExprView::Pi(..) => Ok(LB::False),
@@ -932,9 +895,10 @@ fn is_type_quick_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize)
 fn is_type_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<LB> {
     match chk.st.expr_view(e) {
         ExprView::BVar(_) | ExprView::Proj(..) => Ok(LB::Undef),
-        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) | ExprView::Lam(..) => {
-            Ok(LB::False)
-        }
+        ExprView::Nat(NatValue::Small(_))
+        | ExprView::Nat(NatValue::Big(_))
+        | ExprView::Str(_)
+        | ExprView::Lam(..) => Ok(LB::False),
         ExprView::Sort(_) | ExprView::Pi(..) => Ok(LB::True),
         ExprView::Let(_, _, _, b, _) | ExprView::MData(_, b) => is_type_quick(chk, b),
         ExprView::Const(..) | ExprView::FVar(_) | ExprView::MVar(_) => {

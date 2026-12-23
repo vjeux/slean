@@ -130,6 +130,19 @@ pub fn times(pid: i32) -> Times {
         .unwrap_or_default()
 }
 
+/// Whether a thread of the process `pid` waits in the system for what no signal ends, a disk or a lock of a file
+/// system: it gets no processor time for that, and goes on by itself.
+pub fn waits_in_the_system(pid: i32) -> bool {
+    let threads = std::fs::read_dir(format!("/proc/{pid}/task"));
+    let stats = threads.into_iter().flatten().flatten();
+    stats
+        .filter_map(|t| std::fs::read_to_string(t.path().join("stat")).ok())
+        .any(|stat| {
+            stat.rsplit_once(") ")
+                .is_some_and(|(_, rest)| rest.starts_with('D'))
+        })
+}
+
 /// The `Pss_Anon:` of a `/proc/<pid>/smaps_rollup` text, in KiB: the process's share of the
 /// anonymous memory it maps (a page shared by n processes counts 1/n in each, so a tree's sum is
 /// the memory it holds, the pages a fork shares counted once).

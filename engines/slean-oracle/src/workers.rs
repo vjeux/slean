@@ -90,11 +90,7 @@ const MAX_BUDGET_MIB: u64 = 6144;
 /// each worker getting at least [`MIN_BUDGET_MIB`] (fewer workers than `jobs` when it cannot) and
 /// at most [`MAX_BUDGET_MIB`].
 pub fn plan(jobs: usize) -> (usize, u64) {
-    let avail = std::fs::read_to_string("/proc/meminfo")
-        .ok()
-        .and_then(|t| meminfo_kib(&t, "MemAvailable:"))
-        .map_or(u64::MAX / 4, |k| k / 1024);
-    plan_for(jobs, avail)
+    plan_for(jobs, slean_base::mem::available() >> 20)
 }
 
 /// [`plan`] for `avail_mib` of available memory.
@@ -108,17 +104,6 @@ pub fn plan_for(jobs: usize, avail_mib: u64) -> (usize, u64) {
 
 /// The plan of this process's workers, made once (the first module's run).
 static PLAN: std::sync::OnceLock<(usize, u64)> = std::sync::OnceLock::new();
-
-/// A `/proc/meminfo` field, in KiB.
-fn meminfo_kib(text: &str, field: &str) -> Option<u64> {
-    text.lines()
-        .find_map(|l| l.strip_prefix(field))?
-        .trim()
-        .trim_end_matches("kB")
-        .trim()
-        .parse()
-        .ok()
-}
 
 /// Runs `spec` in a worker (as many and as large as [`plan`] gives for `jobs`), its standard
 /// output written to `out` and its error to `err`, as [`crate::process::run_split`] would; `None`
@@ -585,13 +570,6 @@ mod tests {
         assert_eq!(times_of("123 (lean) S 1"), None);
         let own = times(std::process::id() as i32);
         assert!(own.user_ticks + own.sys_ticks < u64::MAX);
-        assert_eq!(
-            meminfo_kib(
-                "MemTotal: 10 kB\nMemAvailable:   2048 kB\n",
-                "MemAvailable:"
-            ),
-            Some(2048)
-        );
     }
 
     /// spec 040 FR86: workers get half the available memory, each at least 3 GiB (fewer workers

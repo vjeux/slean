@@ -155,6 +155,84 @@ impl Lakes<'_> {
     }
 }
 
+/// What is wrong with the archives of modules whose code is generated after them (`compiler.postponeCompile`), which
+/// lies beside the module's pack: each holds stock Lake's files, but for the slean's number in the trace, and the code
+/// as slean's `leanir` writes it with SLEAN_PACK=0.
+fn of_code_generated_later(lakes: &Lakes<'_>) -> Result<Vec<String>, String> {
+    let mut wrong = Vec::new();
+    let mut right = Vec::new();
+    for who in [Lake::Stock, Lake::NoPacks, Lake::Packs] {
+        let ws = lakes.workspace(&format!("later-{who:?}"), 41, false)?;
+        let lakefile = ws.join("lakefile.toml");
+        let text = std::fs::read_to_string(&lakefile).map_err(failed(&lakefile))?;
+        let options =
+            "leanOptions.experimental.module = true\nleanOptions.compiler.postponeCompile = true\n";
+        write(&lakefile, &(text + options))?;
+        write(&ws.join("A/B.lean"), "module\npublic def b : Nat := 41\n")?;
+        write(
+            &ws.join("A.lean"),
+            "module\npublic import A.B\npublic def a : Nat := b + 1\n",
+        )?;
+        for (k, module) in ["A.B", "A"].into_iter().enumerate() {
+            let built = lakes.run(who, &ws, &["build", &format!("+{module}:ltar")]);
+            let files = built.and_then(|_| self::files(lakes, &ws, module));
+            let files = match files {
+                Err(e) if who != Lake::Stock => {
+                    wrong.push(format!(
+                        "+{module}:ltar, whose code is generated later: {e}"
+                    ));
+                    continue;
+                }
+                files => files?,
+            };
+            if who == Lake::Stock {
+                right.push(files);
+                continue;
+            }
+            // (slean's `leanir` says one object once where stock's says it twice: the same code in fewer bytes)
+            let ir = |(name, _): &(&String, &Vec<u8>)| name.ends_with(".ir");
+            if who == Lake::NoPacks
+                && let Some((name, bytes)) = files.iter().find(ir)
+            {
+                right[k].insert(name.clone(), bytes.clone());
+            }
+            let size = |(name, bytes): (&String, &Vec<u8>)| format!("{name} {}", bytes.len());
+            if files != right[k] {
+                wrong.push(format!(
+                    "{who:?}, the archive of {module}, whose code is generated later, has {:?}, not {:?}",
+                    files.iter().map(size).collect::<Vec<_>>(),
+                    right[k].iter().map(size).collect::<Vec<_>>()
+                ));
+            }
+        }
+    }
+    Ok(wrong)
+}
+
+/// The files but the trace in the archive that Lake made of `module` in `ws`. The module's code, where the build
+/// directory has it as Lean writes it, is what stands there.
+fn files(
+    lakes: &Lakes<'_>,
+    ws: &Path,
+    module: &str,
+) -> Result<std::collections::BTreeMap<String, Vec<u8>>, String> {
+    let path = module.replace('.', "/");
+    let of = ws.join(".lake/build/ir").join(format!("{path}.ltar"));
+    let of = of.display().to_string();
+    let input = format!("[{{\"file\": {of:?}, \"hash\": \"0123456789abcdef\"}}]");
+    let to = ws.join(format!("unpacked-{module}"));
+    std::fs::create_dir_all(&to).map_err(failed(&to))?;
+    lakes.leantar(&to, &["-C", ".", "-C", ".", "-x", "-j", "-"], &input)?;
+    let mut files = std::collections::BTreeMap::new();
+    for e in std::fs::read_dir(&to).map_err(failed(&to))?.flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if !name.ends_with(".trace") {
+            files.insert(name, std::fs::read(e.path()).map_err(failed(&to))?);
+        }
+    }
+    Ok(files)
+}
+
 /// What is wrong with archives that slean's Lake makes or takes.
 pub(super) fn wrong(
     scratch: &Path,
@@ -168,7 +246,7 @@ pub(super) fn wrong(
         slean: lake,
         sysroot,
     };
-    let mut wrong = Vec::new();
+    let mut wrong = of_code_generated_later(&lakes)?;
     // Every Lake takes what every other one made, as stock Lake takes its own.
     let whose = [Lake::Stock, Lake::Packs, Lake::NoPacks];
     let [stocks, packs, no_packs] = whose.map(|who| lakes.staged(who));

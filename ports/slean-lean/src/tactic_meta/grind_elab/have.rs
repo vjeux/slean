@@ -147,7 +147,7 @@ pub fn eval_have_silent(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         )?;
         let goal = goal.with_mvar_id(mvar_id);
         set_goals(t, List::cons(goal, goals))?;
-        lift_action_core(t, &intros0()).map(drop)
+        lift_action_core(t, intros0()).map(drop)
     })
 }
 

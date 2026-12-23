@@ -105,7 +105,7 @@ pub fn lift_log_io_lam_0(
     _ctx: &Obj,
     state: Obj,
 ) -> Obj {
-    let r = Closure::cast_ref(&x).apply2(log_of(&state), Obj::boxed(0));
+    let r = Closure::from_obj(x).into_apply2(log_of(&state), Obj::boxed(0));
     let c = r.ctor().expect("an EResult");
     eresult(
         c.tag(),
@@ -155,7 +155,7 @@ pub fn state_of_log_modify_get_lam_2(
     _ctx: &Obj,
     state: Obj,
 ) -> Obj {
-    let p = Closure::cast_ref(&f).apply1(log_of(&state));
+    let p = Closure::from_obj(f).into_apply1(log_of(&state));
     let p = p.ctor().expect("a pair");
     eresult(0, p.field(0).clone(), with_log(&state, p.field(1).clone()))
 }
@@ -257,7 +257,7 @@ pub fn alternative_or_else_lam_1(
     };
     let mut args = readers();
     args.extend([state, Obj::boxed(0)]);
-    let r = Closure::cast_ref(&x).apply(args);
+    let r = Closure::from_obj(x).into_apply(args);
     let c = r.ctor().expect("an EResult");
     if c.tag() == 0 {
         return r;
@@ -273,7 +273,7 @@ pub fn alternative_or_else_lam_1(
     let mut args = vec![Obj::boxed(0)];
     args.extend(readers());
     args.extend([s, Obj::boxed(0)]);
-    Closure::cast_ref(&y).apply(args)
+    Closure::from_obj(y).into_apply(args)
 }
 
 /// JobM's `Monad`: `EStateT`'s over `BaseIO`, then `ReaderT`, `StateRefT'`, `ReaderT`, `ReaderT`

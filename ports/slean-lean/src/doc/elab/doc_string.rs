@@ -262,7 +262,7 @@ pub fn core_message_hint(
 pub fn inst_monad_lift_term_elab_m_doc_m_private_1(m: &mut DocM<'_>, act: Obj) -> R<Obj> {
     lift(m, |t| {
         Closure::from_obj(act)
-            .call(t, Vec::new())
+            .into_call(t, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -310,51 +310,6 @@ pub fn with_enable_info_tree<T>(
     let r = x(m);
     term(m).modify_info_state(|s| s.with_enabled(saved));
     r
-}
-
-/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean), the same steps: the median of three
-/// into `hi`, the Lomuto partition, then `sort lo mid` and `sort (mid+1) hi`. Not stable, so equal
-/// elements end where Lean's puts them.
-pub fn qsort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool) {
-    fn partition<T>(
-        v: &mut [T],
-        lt: &mut impl FnMut(&T, &T) -> bool,
-        lo: usize,
-        hi: usize,
-    ) -> usize {
-        let mid = (lo + hi) / 2;
-        if lt(&v[mid], &v[lo]) {
-            v.swap(lo, mid);
-        }
-        if lt(&v[hi], &v[lo]) {
-            v.swap(lo, hi);
-        }
-        if lt(&v[mid], &v[hi]) {
-            v.swap(mid, hi);
-        }
-        let mut i = lo;
-        for k in lo..hi {
-            if lt(&v[k], &v[hi]) {
-                v.swap(i, k);
-                i += 1;
-            }
-        }
-        v.swap(i, hi);
-        i
-    }
-    fn sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = partition(v, lt, lo, hi);
-            if mid < hi {
-                sort(v, lt, lo, mid);
-                sort(v, lt, mid + 1, hi);
-            }
-        }
-    }
-    if v.len() > 1 {
-        let hi = v.len() - 1;
-        sort(v, lt, 0, hi);
-    }
 }
 
 /// `String.Pos.Raw.extract s b e`.
@@ -782,7 +737,7 @@ pub fn exec_for_module_entry(
 ) -> R<Prod<Obj, LArray<DeferredCheck>>> {
     doc_m_exec_for_module(t, mode, |m| {
         Closure::from_obj(act)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -861,7 +816,7 @@ pub fn exec_entry(
 ) -> R<Prod<Obj, LArray<DeferredCheck>>> {
     doc_m_exec(t, decl_name, &binders, mode, |m| {
         Closure::from_obj(act)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -1635,7 +1590,7 @@ fn run_expanders(
             m,
             |m| {
                 let res = Closure::from_obj(ex)
-                    .call(m, args)
+                    .into_call(m, args)
                     .map_err(Exception::from_obj)?;
                 let res = Prod::<Obj, Obj>::from_obj(res).fst().clone();
                 push_info_leaf(
@@ -1742,7 +1697,7 @@ fn elab_inline_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Inl> {
                         |m| {
                             with_enable_info_tree(m, false, |m| {
                                 Closure::from_obj(suggest)
-                                    .call(m, vec![content.into_obj()])
+                                    .into_call(m, vec![content.into_obj()])
                                     .map_err(Exception::from_obj)
                             })
                             .map(Some)
@@ -1818,7 +1773,7 @@ fn elab_inline_code_suggestions(
         let more = LOption::from_option(sugg.more_info().get().map(|i| elab_inline_with_space(i)));
         ss.push(Prod::new(ls(&fst), Prod::new(LOption::none(), more)));
     }
-    qsort(&mut ss, &mut |x, y| x.fst().as_str() < y.fst().as_str());
+    slean_base::sort::qsort(&mut ss, |x, y| x.fst().as_str() < y.fst().as_str());
     let lit_name = lift(m, |t| suggestion_name(t, LEAN_DOC_LIT.get().clone()))?;
     let lit = format!("{{{}}}{}", name_to_string(&lit_name).as_str(), s.as_str());
     ss.push(Prod::new(
@@ -1867,7 +1822,7 @@ fn markdown_title(m: &mut DocM<'_>, title: &LArray<Inl>) -> R<LString> {
                 .clone(),
         )),
     );
-    let act = Closure::from_obj(inst.into_obj()).apply1(Inl::concat(title.clone()).into_obj());
+    let act = Closure::from_obj(inst.into_obj()).into_apply1(Inl::concat(title.clone()).into_obj());
     lift(m, |t| {
         crate::parser::safe::markdown::render::run_prime(t.inner_mut().inner_mut(), act)
     })
@@ -2015,7 +1970,7 @@ fn elab_block_core(m: &mut DocM<'_>, stx: &TSyntax) -> R<Blk> {
                             |m| {
                                 with_enable_info_tree(m, false, |m| {
                                     Closure::from_obj(suggest)
-                                        .call(m, vec![content.into_obj()])
+                                        .into_call(m, vec![content.into_obj()])
                                         .map_err(Exception::from_obj)
                                 })
                                 .map(Some)
@@ -2137,7 +2092,7 @@ fn elab_block_code_suggestions(
         );
         ss.push(Prod::new(ls(&fst), Prod::new(more, LOption::none())));
     }
-    qsort(&mut ss, &mut |x, y| x.fst().as_str() < y.fst().as_str());
+    slean_base::sort::qsort(&mut ss, |x, y| x.fst().as_str() < y.fst().as_str());
     let hint = mk_suggestion(
         m,
         opener.raw().clone(),
@@ -3341,8 +3296,8 @@ fn from_doc_arg(
     use lean_types::lean::elab::doc_string::FromDocArgApi;
     let f = inst.from_doc_arg().clone();
     lift(m, |t| {
-        lean_obj::closure::Closure::cast_ref(&f)
-            .call(t, vec![v])
+        lean_obj::closure::Closure::from_obj(f)
+            .into_call(t, vec![v])
             .map_err(Exception::from_obj)
     })
 }
@@ -4141,7 +4096,7 @@ pub mod constants {
         use lean_obj::Value as _;
         let old: lean_obj::Obj = lean_types::externs::init::system::st::r_ref_take(st_ref(r));
         let p = lean_types::Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(
-            lean_obj::closure::Closure::cast_ref(&f).apply1(old),
+            lean_obj::closure::Closure::from_obj(f).into_apply1(old),
         );
         use lean_types::ProdApi as _;
         let (a, s) = (p.fst().clone(), p.snd().clone());

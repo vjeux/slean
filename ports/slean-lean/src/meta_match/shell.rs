@@ -839,8 +839,7 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
     let contents = match contents.as_str().strip_prefix("#lang") {
         Some(rest) => {
             let end_line_pos = rest.find('\n').unwrap_or(rest.len());
-            let lang_id = rest[..end_line_pos]
-                .trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+            let lang_id = slean_base::chars::trim_ascii(&rest[..end_line_pos]);
             if lang_id != "lean4" {
                 eprintln(LString::new(&format!("unknown language '{lang_id}'\n")))?;
                 return Ok(1);

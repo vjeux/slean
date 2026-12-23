@@ -18,13 +18,13 @@ that its first `lean` starts at once; --no-fill leaves that to the first `lean`.
     )
 }
 
-fn main() {
+fn main() -> std::process::ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match run(&args) {
-        Ok(()) => {}
+        Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("slean-install: {e}");
-            std::process::exit(1);
+            std::process::ExitCode::FAILURE
         }
     }
 }

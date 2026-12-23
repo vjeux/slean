@@ -1065,7 +1065,7 @@ fn seq_hash(s: &Seq) -> u64 {
             None => x.to_string().hash(h),
         }
     }
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut h = rustc_hash::FxHasher::default();
     let mut s = s.clone();
     loop {
         match s.view() {

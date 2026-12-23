@@ -1,71 +1,43 @@
-//! The machine's memory as a process may use it: its total and what is available, under the
-//! limits of the process's cgroup (v2, or v1's memory hierarchy) and its ancestors. Std only:
-//! Linux's files (elsewhere, unknown).
+//! spec 010 FR78: how much memory there is, for whoever sizes work by it, and how much a process holds. One answer each,
+//! from slean-os on every system, under the limits of the process's cgroup (Linux: v2, or v1's memory hierarchy) and
+//! its ancestors.
 
-/// The bytes the machine has available (`MemAvailable`) or, when less, the room under the
-/// memory limits of the process's cgroup and its ancestors (cgroup v2: `memory.max` less
-/// `memory.current`); `None` when neither is known.
-pub fn available() -> Option<u64> {
-    let machine = meminfo("MemAvailable:");
-    let cgroup = std::fs::read_to_string("/proc/self/cgroup")
-        .ok()
-        .and_then(|s| cgroup_room(&s, &|p| std::fs::read_to_string(p).ok()));
-    match (machine, cgroup) {
-        (Some(a), Some(b)) => Some(a.min(b)),
-        (a, b) => a.or(b),
-    }
+/// The bytes that this process and those beside it can still have: what the machine has available or, where that is less,
+/// the room under the memory limits of the process's cgroup and its ancestors (`memory.max` less `memory.current`).
+pub fn available() -> u64 {
+    let room = cgroup().and_then(|c| cgroup_room(&c, &read));
+    slean_os::memory().available.min(room.unwrap_or(u64::MAX))
 }
 
-/// spec 044 FR35: a process's anonymous memory, resident or swapped out, in KiB: `RssAnon` plus
-/// `VmSwap` of its `/proc/<pid>/status` text `status`; `None` without `RssAnon`. Swapped pages
-/// are still the process's: a budget reading `RssAnon` alone let a Lake process whose cold pages
-/// the kernel had swapped out take sessions on, past twice its budget.
-pub fn anon_kib(status: &str) -> Option<u64> {
-    let field = |name: &str| {
-        status
-            .lines()
-            .find_map(|l| l.strip_prefix(name)?.strip_prefix(':'))
-            .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+/// The machine's memory in bytes, or, where that is less, the tightest limit of the process's cgroup and its ancestors.
+pub fn total() -> u64 {
+    let limit = cgroup().and_then(|c| cgroup_limit(&c, &read));
+    slean_os::memory().total.min(limit.unwrap_or(u64::MAX))
+}
+
+/// What this process holds.
+pub fn held() -> slean_os::Held {
+    // (a system that doesn't say: nothing that a limit could be compared with)
+    let unknown = slean_os::Held {
+        resident: 0,
+        most: 0,
+        own: 0,
     };
-    Some(field("RssAnon")? + field("VmSwap").unwrap_or(0))
+    slean_os::held(None).unwrap_or(unknown)
 }
 
-/// [`anon_kib`] of the process `pid` (`None`: this one), in MiB.
-pub fn process_anon_mib(pid: Option<u32>) -> Option<u64> {
-    let path = pid.map_or_else(
-        || "/proc/self/status".to_string(),
-        |p| format!("/proc/{p}/status"),
-    );
-    anon_kib(&std::fs::read_to_string(path).ok()?).map(|k| k >> 10)
+/// What the process `pid` holds, `None` once it is gone.
+pub fn held_by(pid: u32) -> Option<slean_os::Held> {
+    slean_os::held(Some(pid))
 }
 
-/// The process's resident memory in bytes (`VmRSS` of `/proc/self/status`), where it is known.
-pub fn resident() -> Option<u64> {
-    let status = std::fs::read_to_string("/proc/self/status").ok()?;
-    let line = status.lines().find(|l| l.starts_with("VmRSS:"))?;
-    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kib.saturating_mul(1024))
+/// The cgroups of this process, as Linux lists them.
+fn cgroup() -> Option<String> {
+    read("/proc/self/cgroup")
 }
 
-/// The machine's memory in bytes (`MemTotal`), or, when less, the tightest `memory.max` of the
-/// process's cgroup and its ancestors; `None` when neither is known.
-pub fn total() -> Option<u64> {
-    let machine = meminfo("MemTotal:");
-    let cgroup = std::fs::read_to_string("/proc/self/cgroup")
-        .ok()
-        .and_then(|s| cgroup_limit(&s, &|p| std::fs::read_to_string(p).ok()));
-    match (machine, cgroup) {
-        (Some(a), Some(b)) => Some(a.min(b)),
-        (a, b) => a.or(b),
-    }
-}
-
-/// A /proc/meminfo field in bytes.
-fn meminfo(field: &str) -> Option<u64> {
-    let s = std::fs::read_to_string("/proc/meminfo").ok()?;
-    let line = s.lines().find(|l| l.starts_with(field))?;
-    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kb.saturating_mul(1024))
+fn read(path: &str) -> Option<String> {
+    std::fs::read_to_string(path).ok()
 }
 
 /// The process's cgroups in `proc_cgroup` (the contents of `/proc/self/cgroup`) that may hold a
@@ -117,7 +89,7 @@ fn cgroup_dirs(proc_cgroup: &str) -> Vec<(Vec<String>, &'static str, &'static st
 
 /// The room under the memory limits of the process's cgroups in `proc_cgroup` and their
 /// ancestors ([`cgroup_dirs`]), their files read with `read`: the least of those that have one.
-pub fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
+fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
     let num = |p: String| read(&p).and_then(|s| s.trim().parse::<u64>().ok());
     cgroup_dirs(proc_cgroup)
         .into_iter()
@@ -135,7 +107,7 @@ pub fn cgroup_room(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> 
 
 /// The tightest memory limit of the process's cgroups in `proc_cgroup` and their ancestors
 /// ([`cgroup_dirs`]), their files read with `read`.
-pub fn cgroup_limit(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
+fn cgroup_limit(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) -> Option<u64> {
     cgroup_dirs(proc_cgroup)
         .into_iter()
         .flat_map(|(dirs, limit, _)| {
@@ -146,6 +118,197 @@ pub fn cgroup_limit(proc_cgroup: &str, read: &dyn Fn(&str) -> Option<String>) ->
                 .collect::<Vec<_>>()
         })
         .min()
+}
+
+/// The same questions as Lean's `Std.Internal.UV.System` has them answered, which asks libuv (its `linux.c`, 1.48): there
+/// only the process's own cgroup counts and not those around it, `memory.high` does as well, and 0 is "not known".
+pub mod as_libuv {
+    use std::io::Read as _;
+
+    pub fn free() -> u64 {
+        slean_os::memory().free
+    }
+
+    pub fn total() -> u64 {
+        slean_os::memory().total
+    }
+
+    /// `uv_get_constrained_memory`.
+    pub fn constrained() -> u64 {
+        constrained_by(&start_of)
+    }
+
+    /// `uv_get_available_memory`.
+    pub fn available() -> u64 {
+        match cfg!(target_os = "linux") {
+            true => available_by(&start_of, total(), free()),
+            false => free(),
+        }
+    }
+
+    /// The first bytes of a file, at most as many as asked for: what libuv reads of these files.
+    type Start<'a> = &'a dyn Fn(&str, u64) -> Option<String>;
+
+    fn start_of(path: &str, most: u64) -> Option<String> {
+        let mut text = Vec::new();
+        let file = std::fs::File::open(path).ok()?;
+        file.take(most).read_to_end(&mut text).ok()?;
+        Some(String::from_utf8_lossy(&text).into_owned())
+    }
+
+    fn available_by(start: Start<'_>, total: u64, free: u64) -> u64 {
+        let Some(cgroup) = start(CGROUP, 1023) else {
+            return 0;
+        };
+        let constrained = constrained_by(start);
+        if constrained == 0 || constrained > total {
+            return free;
+        }
+        let of = |path: &str| number(start, path);
+        let current = match cgroup.strip_prefix("0::/") {
+            Some(path) => of(&format!("/sys/fs/cgroup/{}/memory.current", line(path))),
+            None => {
+                let own = memory_controller(&cgroup);
+                let own = own.map_or(0, |p| {
+                    of(&format!("/sys/fs/cgroup/memory/{p}/memory.usage_in_bytes"))
+                });
+                match own {
+                    0 => of("/sys/fs/cgroup/memory/memory.usage_in_bytes"),
+                    n => n,
+                }
+            }
+        };
+        constrained.saturating_sub(current)
+    }
+
+    const CGROUP: &str = "/proc/self/cgroup";
+
+    /// `uv__get_cgroup_constrained_memory`.
+    fn constrained_by(start: Start<'_>) -> u64 {
+        let limits = start(CGROUP, 1023).map(|cgroup| limits(&cgroup, start));
+        match limits.unwrap_or((0, 0)) {
+            (0, _) | (_, 0) => 0,
+            (high, max) => high.min(max),
+        }
+    }
+
+    /// `uv__get_cgroup_memory_limits`: high and max, `u64::MAX` for no limit.
+    fn limits(cgroup: &str, start: Start<'_>) -> (u64, u64) {
+        if let Some(path) = cgroup.strip_prefix("0::/") {
+            let of = |name| {
+                number(
+                    start,
+                    &format!("/sys/fs/cgroup/{}/memory.{name}", line(path)),
+                )
+            };
+            return (of("high"), of("max"));
+        }
+        let of = |dir: &str| {
+            let of = |name| {
+                let file = format!("/sys/fs/cgroup/memory/{dir}memory.{name}limit_in_bytes");
+                number(start, &file)
+            };
+            (of("soft_"), of(""))
+        };
+        let own = memory_controller(cgroup).map(|path| of(&format!("{path}/")));
+        let own = own.filter(|&(high, max)| high != 0 && max != 0);
+        let (high, max) = own.unwrap_or_else(|| of(""));
+        // (what version 1 says where nobody set a limit)
+        let none = (i64::MAX as u64) & !(slean_os::page_size() as u64 - 1);
+        let limit = |n| if n == none { u64::MAX } else { n };
+        (limit(high), limit(max))
+    }
+
+    /// `uv__cgroup1_find_memory_controller`: the path after `:memory:/`, looked for from each line's first colon.
+    fn memory_controller(cgroup: &str) -> Option<&str> {
+        let mut at = cgroup.find(':')?;
+        while !cgroup[at..].starts_with(":memory:") {
+            let next = at + cgroup[at..].find('\n')?;
+            at = next + cgroup[next..].find(':')?;
+        }
+        Some(line(cgroup.get(at + ":memory:/".len()..).unwrap_or("")))
+    }
+
+    fn line(text: &str) -> &str {
+        text.split('\n').next().unwrap_or("")
+    }
+
+    /// `uv__read_uint64`: the number that the file at `path` begins with, `u64::MAX` for "max", 0 where there is none.
+    fn number(start: Start<'_>, path: &str) -> u64 {
+        let text = start(path, 31).unwrap_or_default();
+        let digits = text.trim_start();
+        let end = digits.find(|c: char| !c.is_ascii_digit());
+        match digits[..end.unwrap_or(digits.len())].parse() {
+            Ok(n) => n,
+            Err(_) if text == "max\n" => u64::MAX,
+            Err(_) => 0,
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// The files under `/sys/fs/cgroup`, and `/proc/self/cgroup`.
+        fn machine<'a>(
+            cgroup: &'a str,
+            files: &'a [(&'a str, &'a str)],
+        ) -> impl Fn(&str, u64) -> Option<String> + 'a {
+            move |path: &str, most: u64| {
+                let named = |&&(name, _): &&(&str, &str)| {
+                    path.strip_prefix("/sys/fs/cgroup/") == Some(name)
+                };
+                let text = match path {
+                    CGROUP => cgroup,
+                    _ => files.iter().find(named)?.1,
+                };
+                // fits: the first bytes of a short text
+                Some(text[..text.len().min(most as usize)].to_owned())
+            }
+        }
+
+        /// spec 010 FR78: what libuv says, worked out by hand from its source: the process's own cgroup alone, the least
+        /// of `memory.high` and `memory.max`, and the machine's free memory where one of them is missing or neither
+        /// limits it. (The room that slean's own work goes by is another one: that of the cgroups around it too.)
+        #[test]
+        fn libuv_looks_at_the_processs_own_cgroup() {
+            let said = |cgroup: &str, files: &[(&str, &str)]| {
+                let start = machine(cgroup, files);
+                (constrained_by(&start), available_by(&start, 10_000, 7_000))
+            };
+            let around = ("a/memory.max", "1000\n");
+            let own = |high, max| {
+                [
+                    around,
+                    ("a/b/memory.high", high),
+                    ("a/b/memory.max", max),
+                    ("a/b/memory.current", "200\n"),
+                ]
+            };
+            let v2 = "0::/a/b\n";
+            assert_eq!(said(v2, &own("3000\n", "max\n")), (3000, 2800));
+            assert_eq!(said(v2, &own("max\n", "2000\n")), (2000, 1800));
+            assert_eq!(said(v2, &own("100\n", "2000\n")), (100, 0));
+            assert_eq!(said(v2, &own("max\n", "max\n")), (u64::MAX, 7_000));
+            assert_eq!(said(v2, &[around]), (0, 7_000));
+            assert_eq!(said("0::/\n", &[]), (0, 7_000));
+            let v1 = "5:cpu:/x\n4:memory:/v1\n";
+            let none = ((i64::MAX as u64) & !(slean_os::page_size() as u64 - 1)).to_string();
+            let files = [
+                ("memory/v1/memory.soft_limit_in_bytes", none.as_str()),
+                ("memory/v1/memory.limit_in_bytes", "4000\n"),
+                ("memory/v1/memory.usage_in_bytes", "1500\n"),
+            ];
+            assert_eq!(said(v1, &files), (4000, 2500));
+            let root = [
+                ("memory/memory.soft_limit_in_bytes", none.as_str()),
+                ("memory/memory.limit_in_bytes", "9000\n"),
+                ("memory/memory.usage_in_bytes", "8000\n"),
+            ];
+            assert_eq!(said(v1, &root), (9000, 1000));
+            assert_eq!(available_by(&|_, _| None, 10_000, 7_000), 0);
+        }
+    }
 }
 
 /// What reads the process's memory in the interpreter's calls, under the limit `lean -M` sets
@@ -206,16 +369,6 @@ mod tests {
             cgroup_limit("4:memory:/v1\n1:cpuset:/\n", &files),
             Some(2000)
         );
-    }
-
-    /// spec 044 FR35: a process's anonymous memory counts its swapped-out pages.
-    #[test]
-    fn a_processs_anonymous_memory_counts_what_is_swapped_out() {
-        let status = "Name:\tlake\nVmRSS:\t 9000 kB\nRssAnon:\t 5000 kB\nVmSwap:\t 3000 kB\n";
-        assert_eq!(anon_kib(status), Some(8000));
-        assert_eq!(anon_kib("RssAnon:\t 5000 kB\n"), Some(5000));
-        assert_eq!(anon_kib("VmSwap:\t 3000 kB\n"), None);
-        assert!(process_anon_mib(None).is_some());
     }
 
     /// spec 031 FR104: a cgroup's limit is the least `memory.max` over it and its ancestors.

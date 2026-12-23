@@ -99,7 +99,7 @@ pub fn init_state(
 pub fn m_run(env: LeanEnvironment, act: Obj) -> Result<Obj, IoError> {
     let ctx = Context::mk(env);
     let f = lean_obj::closure::Closure::from_obj(act);
-    let r = f.apply3(ctx.into_obj(), default_state().into_obj(), Obj::boxed(0));
+    let r = f.into_apply3(ctx.into_obj(), default_state().into_obj(), Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
         Ok(p) => Ok(lean_types::Prod::<Obj, State>::from_obj(p).fst().clone()),
         Err(e) => Err(IoError::from_obj(e)),

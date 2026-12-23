@@ -62,8 +62,8 @@ fn except_error(ex: Exception) -> Obj {
 /// Runs a task's monadic result (`← task.get`) in `m`.
 fn run_task<H: MonadHandle>(m: &mut H, task: &Obj) -> R<Obj> {
     let act = lean_obj::LTask::<Obj>::cast_ref(task).get().clone();
-    Closure::cast_ref(&act)
-        .call(m, vec![])
+    Closure::from_obj(act)
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)
 }
 
@@ -134,8 +134,8 @@ fn first_success<H: MonadHandle>(
             slean_init::system::init::system::io::wait_any_prime(lean_obj::Value::from_obj(tasks));
         let act = p.fst().clone();
         let rest = p.snd().clone().into_obj();
-        match Closure::cast_ref(&act)
-            .call(m, vec![])
+        match Closure::from_obj(act)
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)
         {
             Ok(v) => {

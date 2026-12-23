@@ -1,6 +1,7 @@
 //! Init/Data/Option/Basic.lean (Lean 4, Apache 2.0): `Option.isNone` (spec 002 FR29).
 
-use lean_obj::Obj;
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value as _};
 use lean_types::prelude::*;
 
 /// `Option.isNone o`.
@@ -18,11 +19,8 @@ pub fn option_is_some(o: &lean_types::Option<Obj>) -> bool {
 /// `Option.bind x f`: `f a` for `some a`, `none` for `none`.
 #[lean_obj::lean_export("Option.bind", erased = [0, 1], red_arg(x2, x3))]
 pub fn option_bind(x: lean_types::Option<Obj>, f: Obj) -> lean_types::Option<Obj> {
-    use lean_obj::Value as _;
-    match x.get() {
-        Some(a) => {
-            lean_types::Option::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(a.clone()))
-        }
+    match x.into_option() {
+        Some(a) => lean_types::Option::from_obj(Closure::from_obj(f).into_apply1(a)),
         None => lean_types::Option::none(),
     }
 }
@@ -30,12 +28,9 @@ pub fn option_bind(x: lean_types::Option<Obj>, f: Obj) -> lean_types::Option<Obj
 /// `Option.tryCatch x handle`: `x` when `some`, else `handle ()`.
 #[lean_obj::lean_export("Option.tryCatch", erased = [0], boxed, red_arg(x1 borrowed, x2), red_arg_boxed)]
 pub fn option_try_catch(x: &lean_types::Option<Obj>, handle: Obj) -> lean_types::Option<Obj> {
-    use lean_obj::Value as _;
     match x.get() {
         Some(_) => x.clone(),
-        None => lean_types::Option::from_obj(
-            lean_obj::closure::Closure::cast_ref(&handle).apply1(Obj::boxed(0)),
-        ),
+        None => lean_types::Option::from_obj(force(handle)),
     }
 }
 
@@ -50,10 +45,10 @@ fn is_none(o: &Obj) -> bool {
     o.unbox() == Some(0)
 }
 
-/// `f ()` of a thunk-like closure (`Unit → α`).
-fn force(f: &Obj) -> Obj {
-    use lean_obj::Value as _;
-    lean_obj::closure::Closure::cast_ref(f).apply1(Obj::boxed(0))
+/// `f ()` of a thunk-like closure (`Unit → α`), which is given up: what it alone holds is its own to
+/// update in place (spec 002 FR34).
+fn force(f: Obj) -> Obj {
+    Closure::from_obj(f).into_apply1(Obj::boxed(0))
 }
 
 /// `instAlternativeOption`'s `failure` (`_lam_0`): `none`.
@@ -65,7 +60,7 @@ pub fn inst_alternative_option_failure_lam() -> Obj {
 /// `instAlternativeOption`'s `orElse x y` (`_lam_1`): `x` when `some`, else `y ()`.
 #[lean_obj::lean_export("instAlternativeOption._lam_1", erased = [0], boxed)]
 pub fn inst_alternative_option_or_else_lam(x: &Obj, y: Obj) -> Obj {
-    if is_none(x) { force(&y) } else { x.clone() }
+    if is_none(x) { force(y) } else { x.clone() }
 }
 
 /// `instFunctorOption`'s `mapConst a o` (`_lam_0`): `some a` when `o` is `some`, else `none`.
@@ -90,15 +85,12 @@ pub fn inst_monad_option_pure_lam(a: Obj) -> Obj {
 /// `some a`, then `some (g a)`.
 #[lean_obj::lean_export("instMonadOption._lam_1", erased = [0, 1])]
 pub fn inst_monad_option_seq_lam(f: Obj, x: Obj) -> Obj {
-    use lean_obj::Value as _;
-    let Some(c) = f.ctor() else {
+    let Some(g) = lean_types::Option::<Obj>::from_obj(f).into_option() else {
         return Obj::boxed(0);
     };
-    let g = c.field(0).clone();
-    let xa = force(&x);
-    match xa.ctor() {
+    match lean_types::Option::<Obj>::from_obj(force(x)).into_option() {
         None => Obj::boxed(0),
-        Some(a) => some(lean_obj::closure::Closure::cast_ref(&g).apply1(a.field(0).clone())),
+        Some(a) => some(Closure::from_obj(g).into_apply1(a)),
     }
 }
 
@@ -108,7 +100,7 @@ pub fn inst_monad_option_seq_left_lam(x: &Obj, y: Obj) -> Obj {
     if is_none(x) {
         return x.clone();
     }
-    if is_none(&force(&y)) {
+    if is_none(&force(y)) {
         Obj::boxed(0)
     } else {
         x.clone()
@@ -118,7 +110,7 @@ pub fn inst_monad_option_seq_left_lam(x: &Obj, y: Obj) -> Obj {
 /// `instMonadOption`'s `seqRight x y` (`_lam_3`): `y ()` when `x` is `some`, else `none`.
 #[lean_obj::lean_export("instMonadOption._lam_3", erased = [0, 1], boxed)]
 pub fn inst_monad_option_seq_right_lam(x: &Obj, y: Obj) -> Obj {
-    if is_none(x) { Obj::boxed(0) } else { force(&y) }
+    if is_none(x) { Obj::boxed(0) } else { force(y) }
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

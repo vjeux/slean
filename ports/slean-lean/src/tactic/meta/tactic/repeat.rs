@@ -142,7 +142,7 @@ fn go(
         let n = n.sub(&Nat::small(1));
         let attempt = observing(
             &d,
-            Closure::from_obj(f.clone()).apply(vec![g.clone().into_obj()]),
+            Closure::from_obj(f.clone()).into_apply(vec![g.clone().into_obj()]),
         );
         let st = GoState {
             d: d.clone(),

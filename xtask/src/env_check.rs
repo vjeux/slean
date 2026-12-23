@@ -1,6 +1,5 @@
 //! `cargo xtask env-check` (spec 007 FR8): every `SLEAN_*` environment variable named in slean's
-//! crates is one slean-config lists (a user's knob, an internal variable, or one not yet
-//! migrated), and every `SLEAN_LOG` area, `SLEAN_OFF` feature, `SLEAN_TUNE` key and `SLEAN_DEBUG`
+//! crates is one slean-base lists (a user's knob or an internal variable), and every `SLEAN_LOG` area, `SLEAN_OFF` feature, `SLEAN_TUNE` key and `SLEAN_DEBUG`
 //! flag the code asks slean-config for is listed too. Pre-push runs it.
 //!
 //! The names are read from string literals (`"SLEAN_JIT"`) in the crates' sources, leaving out
@@ -19,10 +18,7 @@ const TOOL_CRATES: &[&str] = &["slean-oracle", "slean-base", "slean-test-env"];
 pub fn run(_args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
     let found = check(&root)?;
-    eprintln!(
-        "env-check: {found} SLEAN_* names in the crates, all listed ({} not yet migrated: spec 007 FR8)",
-        slean_base::env::LEGACY_VARS.len()
-    );
+    eprintln!("env-check: {found} SLEAN_* names in the crates, all listed (spec 007 FR8)");
     Ok(())
 }
 
@@ -147,7 +143,7 @@ fn retired_in(text: &str) -> Vec<(usize, String)> {
 /// The problems of one source: an unlisted variable in a string literal, or an unlisted area,
 /// feature, key or flag passed to slean-config's accessors. `found` counts the names seen.
 fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
-    use slean_base::env::{DEBUG_FLAGS, LOG_AREAS, OFF_FEATURES, TUNE_KEYS, is_known_var};
+    use slean_base::env::{DEBUG_FLAGS, LOG_AREAS, OFF_FEATURES, TUNE_KEYS, known};
     let mut out = vec![];
     for (i, line) in text.lines().enumerate() {
         let mut rest = line;
@@ -163,7 +159,7 @@ fn problems(text: &str, found: &mut usize) -> Vec<(usize, String)> {
                 continue;
             }
             *found += 1;
-            if !is_known_var(name) {
+            if known(name).is_none() {
                 out.push((i + 1, format!("`{name}` is not a listed variable")));
             }
         }

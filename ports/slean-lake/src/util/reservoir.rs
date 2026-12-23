@@ -46,11 +46,12 @@ pub fn reservoir_resp_from_json_q(
 ) -> Except<LString, Obj> {
     // `FromJson` has one method: the instance is its `fromJson?` closure.
     let f = Closure::from_obj(inst.into_obj());
-    let dec =
-        |j: &Json| match Except::<LString, Obj>::from_obj(f.apply1(j.clone().into_obj())).view() {
-            ExceptView::Ok { a0 } => Ok(a0.clone()),
-            ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
-        };
+    let dec = |j: &Json| match Except::<LString, Obj>::from_obj(f.into_apply1(j.clone().into_obj()))
+        .view()
+    {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+    };
     match from_json_with(&val, dec) {
         Ok(Ok(a)) => Except::ok(Obj::new_ctor(0, [a], 0).finish()),
         Ok(Err((status, message))) => {

@@ -244,7 +244,7 @@ pub fn if_verso_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserSt
     d::if_verso_fn(&cl(&a), &cl(&b), &c, s)
 }
 
-/// `ifVerso ifVerso ifNotVerso`.
+/// `Lean.Doc.Parser.ifVerso ifVerso ifNotVerso`.
 #[lean_obj::lean_export("Lean.Doc.Parser.ifVerso")]
 pub fn if_verso(a: Parser, b: Parser) -> Parser {
     d::if_verso(&a, &b)
@@ -256,7 +256,7 @@ pub fn if_verso_module_docs_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState)
     d::if_verso_module_docs_fn(&cl(&a), &cl(&b), &c, s)
 }
 
-/// `ifVersoModuleDocs ifVerso ifNotVerso`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs ifVerso ifNotVerso`.
 #[lean_obj::lean_export("Lean.Doc.Parser.ifVersoModuleDocs")]
 pub fn if_verso_module_docs(a: Parser, b: Parser) -> Parser {
     d::if_verso_module_docs(&a, &b)

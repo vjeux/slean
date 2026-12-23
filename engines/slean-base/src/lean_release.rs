@@ -22,6 +22,8 @@ pub const TOOLCHAIN_FILE: &str = "leanprover/lean4:v4.34.1\n";
 pub const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.34.1/";
 /// Mathlib's commit at its tag [`TAG`], whose `lean-toolchain` names [`TOOLCHAIN`].
 pub const MATHLIB: &str = "d13f23b723b8a846827a245b89c10fc7d3f11612";
+/// The version of CaDiCaL that the release links and has as `bin/cadical` (`cadical --version`).
+pub const CADICAL: &str = "2.1.2";
 
 #[cfg(test)]
 mod tests {

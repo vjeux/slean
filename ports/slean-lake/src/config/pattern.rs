@@ -40,7 +40,7 @@ fn bool_of(o: Obj) -> bool {
 /// `p =~ val` for a `Pattern`: its `filter` applied to the value.
 fn pattern_satisfies(p: &Obj, val: &Obj) -> bool {
     let filter = p.ctor().expect("a Pattern is a structure").field(0).clone();
-    bool_of(Closure::from_obj(filter).apply1(val.clone()))
+    bool_of(Closure::from_obj(filter).into_apply1(val.clone()))
 }
 
 /// `Lake.PatternDescr.matches [IsPattern β α] val self`: `IsPattern` has one method, so its
@@ -56,7 +56,7 @@ pub fn pattern_descr_matches(inst: Obj, val: Obj, d: Obj) -> bool {
         2 => LArray::<Obj>::cast_ref(c.field(0))
             .iter()
             .any(|p| pattern_satisfies(p, &val)),
-        _ => bool_of(Closure::from_obj(inst).apply2(c.field(0).clone(), val)),
+        _ => bool_of(Closure::from_obj(inst).into_apply2(c.field(0).clone(), val)),
     }
 }
 

@@ -13,6 +13,7 @@ use lean_types::lean::meta::tactic::injection::InjectionResultView;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeSetExt;
+use slean_rt::containers::name::fvar_cmp;
 use std::collections::HashMap;
 
 crate::meta_match_name! {
@@ -93,7 +94,7 @@ fn injection_any(
 ) -> R<InjectionAnyResult> {
     m.with_mvar_context(mvar_id, |m| {
         for local_decl in lctx_decls(m.lctx()) {
-            if forbidden.contains(fvar_id_cmp, local_decl.fvar_id()) {
+            if forbidden.contains(fvar_cmp, local_decl.fvar_id()) {
                 continue;
             }
             let Some((lhs, rhs)) = injection_any_candidate_q(m, local_decl.type_())? else {
@@ -213,7 +214,7 @@ fn solve_overlap_loop(m: &mut MetaM<'_>, mvar_id: MVarId, forbidden: TreeSet<FVa
             }
             InjectionAnyResult::Subgoal(fvar_id, mvar_id2) => {
                 mvar_id = mvar_id2;
-                forbidden = forbidden.insert(fvar_id_cmp, fvar_id);
+                forbidden = forbidden.insert(fvar_cmp, fvar_id);
             }
         }
     }

@@ -233,6 +233,61 @@ const LATE: (&str, &str) = (
     "import Lean.Parser.Term\nopen Lean Parser\ndef late : Parser := leading_parser \"⊢⊢ \" >> termParser\ndef known : IO Bool := return (((← builtinTokenTable.get).find? \"⊢⊢\").isSome)\ninitialize before : Nat ← return (← known).toNat\nattribute [builtin_term_parser] late\ninitialize after : Nat ← return (← known).toNat\ndef main : IO Unit := IO.println s!\"{before} {after}\"\n",
 );
 
+/// spec 015 FR94: a precompiled library (`moreLinkArgs`: a shared library is made of it) and a program with it, each
+/// with what other instructions are good for: products and quotients of floating-point numbers, shifts by a variable, long
+/// multiplications.
+const ANY_CPU: &[(&str, &str)] = &[
+    (
+        "lakefile.toml",
+        "name = \"any\"\ndefaultTargets = [\"U\", \"main\"]\n\n[[lean_lib]]\nname = \"P\"\nprecompileModules = true\nmoreLinkArgs = [\"-lm\"]\n\n[[lean_lib]]\nname = \"U\"\n\n[[lean_lib]]\nname = \"C\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\n",
+    ),
+    (
+        "P.lean",
+        "@[noinline] def P.scale (x y : Float) (n : Nat) : Float := (x * y + n.toFloat).sqrt - x / y\n@[noinline] def P.mix (a b : UInt64) : UInt64 := (a <<< b) ^^^ (a >>> b) ^^^ (a &&& ~~~b)\n@[noinline] def P.wide (a b : Nat) : Nat := a * b + 1\ndef P.shown : String := s!\"{P.scale 3 4 5} {P.mix 0x123456789 7} {P.wide 4000000000 5000000001}\"\n",
+    ),
+    ("U.lean", "import P\n#eval P.shown\n"),
+    // (an `extern c inline` has the module made of its C)
+    (
+        "C.lean",
+        "@[extern c inline \"#1 + 1\"] def next (n : UInt32) : UInt32 := n + 1\n@[noinline] def C.scale (x y : Float) (n : UInt32) : Float := (x * y + (next n).toFloat).floor - x / y\n@[noinline] def C.mix (a b : UInt64) : UInt64 := (a <<< b) ^^^ (a >>> b) ^^^ (a &&& ~~~b)\n",
+    ),
+    (
+        "Main.lean",
+        "import P\nimport C\n@[noinline] def here (x : Float) (b : UInt64) : Float := x * x + (b <<< 3).toFloat\ndef main : IO Unit := IO.println s!\"{P.shown} {here 1.5 9} {C.scale 3 4 5} {C.mix 0x123456789 7}\"\n",
+    ),
+];
+
+/// A C compiler as some systems have it (CentOS Stream 10): it compiles for CPUs with AVX2, FMA and BMI2 unless it's told
+/// otherwise.
+const NEWER_CC: &str = "#!/bin/sh\nexec cc -march=x86-64-v3 \"$@\"\n";
+
+/// What [`ANY_CPU`]'s program and library say, and that their code, and that of Lean's own library in the toolchain
+/// `sysroot`, runs on every x86-64 CPU.
+fn any_cpu(dir: &Path, lake: &Path, sysroot: &Path) -> Result<String, String> {
+    let mut env = vec![("LEAN_SYSROOT", sysroot)];
+    let cc = dir.join("newer-cc");
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        slean_test_env::script(&cc, NEWER_CC);
+        env.push(("CC", &cc));
+    }
+    build_package(dir, ANY_CPU, ".", lake, &env)?;
+    let build = dir.join(".lake/build");
+    let program = build.join("bin/main");
+    let o = run_in(dir, &program, &[], &[])?;
+    let mut libraries = Vec::new();
+    shared_libraries(&build, &mut libraries);
+    let [library] = &libraries[..] else {
+        return Err(format!("not one shared library: {libraries:?}"));
+    };
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        crate::any_cpu::check(&program, "lp_any_")?;
+        crate::any_cpu::check(library, "lp_any_")?;
+        crate::any_cpu::check_library(sysroot)?;
+    }
+    Ok(format!("exit {}, {}{}", o.code, o.out.trim(), o.err.trim()))
+}
+
 /// The directories of [`initializers_in_memory`]'s package.
 const IN_MEMORY: &str = "initorder-memory";
 
@@ -421,7 +476,8 @@ fn without_a_home(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<
         };
         let built = run(lake, &["build"])?;
         seen.push(format!("home {homes:?}: exit {}", built.code));
-        seen.extend(messages(&built.out, &ws));
+        let said = messages(&built.out, &ws);
+        seen.extend(said.iter().map(|m| in_lakes_words(m, dir)));
         let ran = run(&ws.join(".lake/build/bin/w"), &[])?;
         seen.push(format!(
             "exit {}, {}{}",
@@ -440,6 +496,18 @@ fn without_a_home(dir: &Path, lake: &Path, env: &[(&str, &Path)]) -> Result<Vec<
         }
     }
     Ok(seen)
+}
+
+/// A message about a file below `dir`, each side's own directory, with the file's name as Lake has it: what
+/// slean's Lake keeps of a build has slean's in its name too.
+#[cfg(unix)]
+fn in_lakes_words(message: &str, dir: &Path) -> String {
+    let message = message.replace(&*dir.to_string_lossy(), "<dir>");
+    let Some((name, rest)) = message.split_once(".slean-") else {
+        return message;
+    };
+    let rest = rest.trim_start_matches(|c: char| c.is_ascii_hexdigit());
+    format!("{name}{rest}")
 }
 
 /// spec 015 FR83: constants that a library exports under names that this process has for functions of its
@@ -794,6 +862,18 @@ pub fn run(args: &Args) -> Result<(), String> {
     if !same {
         failures.push(format!("exported constants: {mine:?}, not {EXPORTED_ARE}"));
     }
+    // spec 015 FR94: what `lake build` compiled, and Lean's own library, on every CPU.
+    let mine = any_cpu(&scratch.join("any-cpu"), &lake, &sysroot);
+    const SAYS: &str =
+        "exit 0, 3.373106 620684650951 20000000004000000001 74.250000 17.250000 620684650951";
+    let same = mine.as_ref().is_ok_and(|m| m == SAYS);
+    println!(
+        " 0. on every CPU           {}",
+        if same { "runs" } else { "WRONG" }
+    );
+    if !same {
+        failures.push(format!("on every CPU: {mine:?}, not {SAYS}"));
+    }
     // spec 003 FR25: a declaration's native code in a library that the one named needs.
     if cfg!(target_os = "linux") {
         let of = |dir: &str, lake: &Path| needed(&scratch.join(dir), &lake.with_file_name("lean"));
@@ -1009,5 +1089,23 @@ pub fn run(args: &Args) -> Result<(), String> {
         Ok(())
     } else {
         Err(format!("lake-precompile-check:\n{}", failures.join("\n\n")))
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// spec 007 FR11, spec 004 FR71: what the two lakes say of a file below their directories is compared
+    /// without what is each one's own in its path.
+    #[test]
+    fn a_files_name_is_lakes_own() {
+        let lean = "error: /w/lean/cache/outputs/t/b8474bc9094450a1.json: read failed";
+        let slean = "error: /w/slean/cache/outputs/t/b8474bc9094450a1.slean-732464028c67eabf.json: read failed";
+        let same = "error: <dir>/cache/outputs/t/b8474bc9094450a1.json: read failed";
+        assert_eq!(in_lakes_words(lean, Path::new("/w/lean")), same);
+        assert_eq!(in_lakes_words(slean, Path::new("/w/slean")), same);
+        let other = in_lakes_words(&slean.replace("read failed", "gone"), Path::new("/w/slean"));
+        assert_ne!(other, same);
     }
 }

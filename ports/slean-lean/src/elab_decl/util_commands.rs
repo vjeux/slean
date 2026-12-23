@@ -141,7 +141,7 @@ pub fn reprove_decl(
         vec![ty.clone().into_obj(), tactic_seq.into_obj()],
         0,
         |tm, caps, _| {
-            reprove_body(tm, Expr::cast_ref(&caps[0]).clone(), caps[1].clone())
+            reprove_body(tm, Expr::cast_ref(&caps[0]).clone(), caps[1].take())
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         },
@@ -154,7 +154,7 @@ pub fn reprove_decl(
             crate::elab::term::term_elab_m::with_decl_name(
                 tm,
                 Name::cast_ref(&caps[0]).clone(),
-                caps[1].clone(),
+                caps[1].take(),
             )
             .map_err(Value::into_obj)
         },

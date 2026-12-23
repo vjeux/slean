@@ -18,6 +18,7 @@ use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io::SystemTime;
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi, ErrorView as IoErrorView};
+use slean_base::part::Part;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -40,7 +41,7 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool) -> bool {
         // (`module_imports::native_artifacts_in`): its `.slean` has no IR.
         let postponed = || {
             let parts = crate::build::native_slean::part_hashes(&m, &held, &name);
-            is_module && parts.is_ok_and(|p| !p.contains_key(".ir.sig"))
+            is_module && parts.is_ok_and(|p| !p.contains_key(&Part::IrSig))
         };
         let of_leanir = [md::ir_sig_file, md::ir_file, md::c_file];
         if of_leanir.iter().any(|f| !exists(&f(m.clone()))) && postponed() {
@@ -220,7 +221,7 @@ impl KeptHashes {
         use lean_types::init::system::file_path::FilePathApi as _;
         let written = |f: &std::path::Path| {
             let at = crate::plan::obs::metadata(f).ok()?.modified().ok()?;
-            Some(slean_pack::lake_traces::mtime_of(at))
+            Some(slean_base::file::time_of(at))
         };
         let read = |f: FilePath| {
             let f = std::path::PathBuf::from(f.to_string().as_str());

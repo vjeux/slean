@@ -149,13 +149,13 @@ fn int_q(e: &Expr) -> Option<Int> {
 /// `toExpr (i : Int)`.
 fn int_to_expr(i: &Int) -> Expr {
     let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
-    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(i.clone().into_obj()))
+    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).into_apply1(i.clone().into_obj()))
 }
 
 /// `toExpr (n : Nat)`.
 fn nat_to_expr(n: &Nat) -> Expr {
     let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_NAT.get();
-    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(n.clone().into_obj()))
+    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).into_apply1(n.clone().into_obj()))
 }
 
 /// `natCast? n`: `Expr.nat?`, also through `Nat.cast`.
@@ -675,7 +675,7 @@ pub fn lookup(m: &mut OmegaM<'_>, e: Expr) -> MetaResult<(Nat, Option<Vec<Expr>>
     let mut st = m.inner_mut().state();
     let mut index = Nat::small(0);
     st.update(|c| {
-        let atoms = c.atoms().clone();
+        let atoms = c.into_atoms();
         let size = slean_init::core_data::lean_std::data::hash_map::basic::hash_map_size(
             ::lean_obj::retype_ref(&expr_beq()),
             ::lean_obj::retype_ref(&expr_hashable()),
@@ -746,7 +746,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let x = lean_obj::closure::Closure::from_obj(x);
         super::run(m, cfg, |m| {
-            x.call(m, vec![])
+            x.into_call(m, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }

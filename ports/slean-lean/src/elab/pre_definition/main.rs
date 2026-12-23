@@ -17,6 +17,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::{Level, LevelApi, LevelView};
 use lean_types::monad::MetaM;
 use lean_types::{Option as LOption, OptionApi};
+use slean_rt::containers::key::Static;
 
 type MetaResult<T> = Result<T, Exception>;
 
@@ -523,114 +524,12 @@ pub fn partition_pre_defs(pre_defs: LArray<PreDefinition>) -> LArray<LArray<PreD
             .cloned()
             .collect()
     };
-    let sccs = scc(&vertices, successors_of);
+    let sccs = crate::data::util::scc::components(&Static::<Name>::OPS, &vertices, successors_of);
     LArray::from_vec(
         sccs.into_iter()
             .map(|c| LArray::from_vec(c.iter().map(|n| get_pre_def(n)).collect()))
             .collect(),
     )
-}
-
-/// `Lean.SCC.scc vertices successorsOf`: Tarjan's algorithm, as Lean runs it.
-fn scc(vertices: &[Name], successors_of: impl Fn(&Name) -> Vec<Name>) -> Vec<Vec<Name>> {
-    #[derive(Clone, Copy, Default)]
-    struct Data {
-        index: Option<usize>,
-        lowlink: Option<usize>,
-        on_stack: bool,
-    }
-    struct St {
-        stack: Vec<Name>,
-        next_index: usize,
-        data: Vec<(Name, Data)>,
-        sccs: Vec<Vec<Name>>,
-    }
-    impl St {
-        fn get(&self, a: &Name) -> Data {
-            self.data
-                .iter()
-                .find(|(n, _)| name_beq(n, a))
-                .map(|(_, d)| *d)
-                .unwrap_or_default()
-        }
-        fn set(&mut self, a: &Name, d: Data) {
-            match self.data.iter_mut().find(|(n, _)| name_beq(n, a)) {
-                Some(e) => e.1 = d,
-                None => self.data.push((a.clone(), d)),
-            }
-        }
-        fn modify(&mut self, a: &Name, f: impl FnOnce(Data) -> Data) {
-            if let Some(e) = self.data.iter_mut().find(|(n, _)| name_beq(n, a)) {
-                e.1 = f(e.1);
-            }
-        }
-    }
-    fn aux(st: &mut St, successors_of: &dyn Fn(&Name) -> Vec<Name>, a: &Name) {
-        // `push a`
-        st.stack.push(a.clone());
-        let i = st.next_index;
-        st.next_index += 1;
-        st.set(
-            a,
-            Data {
-                index: Some(i),
-                lowlink: Some(i),
-                on_stack: true,
-            },
-        );
-        let update = |st: &mut St, v: Option<usize>| {
-            st.modify(a, |d| Data {
-                lowlink: match (d.lowlink, v) {
-                    (i, None) => i,
-                    (None, j) => j,
-                    (Some(i), Some(j)) => Some(if i < j { i } else { j }),
-                },
-                ..d
-            })
-        };
-        for b in successors_of(a) {
-            let bd = st.get(&b);
-            if bd.index.is_none() {
-                aux(st, successors_of, &b);
-                let bd = st.get(&b);
-                update(st, bd.lowlink);
-            } else if bd.on_stack {
-                update(st, bd.index);
-            }
-        }
-        let ad = st.get(a);
-        if ad.lowlink == ad.index {
-            // `addSCC a`: pop up to and including `a` (the stack's top is its last element)
-            let mut new_scc: Vec<Name> = Vec::new();
-            loop {
-                let Some(b) = st.stack.pop() else {
-                    break;
-                };
-                st.modify(&b, |d| Data {
-                    on_stack: false,
-                    ..d
-                });
-                let done = name_beq(&b, a);
-                new_scc.insert(0, b);
-                if done {
-                    break;
-                }
-            }
-            st.sccs.push(new_scc);
-        }
-    }
-    let mut st = St {
-        stack: Vec::new(),
-        next_index: 0,
-        data: Vec::new(),
-        sccs: Vec::new(),
-    };
-    for a in vertices {
-        if st.get(a).index.is_none() {
-            aux(&mut st, &successors_of, a);
-        }
-    }
-    st.sccs
 }
 
 /// `ensureFunIndReservedNamesAvailable preDefs`: the functional induction principles' names are

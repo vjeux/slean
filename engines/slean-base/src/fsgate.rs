@@ -33,6 +33,13 @@ pub fn exempt<R>(f: impl FnOnce() -> R) -> R {
     f()
 }
 
+/// `f`, to run on another thread for this one: exempt there if this thread is ([`exempt`]). Every helper that the
+/// process's budget lends gets its work so ([`crate::concurrency`]): what an install spreads is its own work still.
+pub fn lent<R>(f: impl FnOnce() -> R) -> impl FnOnce() -> R {
+    let ours = EXEMPT.with(|e| e.get());
+    move || if ours { exempt(f) } else { f() }
+}
+
 /// The gate closed on some directories; dropping it opens the gate.
 pub struct Closed(());
 
@@ -126,9 +133,29 @@ mod tests {
         reader.join().unwrap();
         assert!(waited.load(Ordering::SeqCst));
         wait(&dir.join("build/lib"));
-        // The install's own thread never waits.
+        // The install's own thread never waits, nor do the helpers it's lent: the gate would wait for them.
         let gate = close(vec![dir.join("build")]);
-        exempt(|| wait(&dir.join("build/lib/lean/M.trace")));
+        let (done, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            use crate::concurrency::{Budget, join_on, par_map_on};
+            let inside = dir.join("build/lib/lean/M.trace");
+            let (two, both) = (Budget::new(2), std::sync::Barrier::new(2));
+            exempt(|| {
+                wait(&inside);
+                let _ = done.send("itself");
+                join_on(&two, || wait(&inside), || ());
+                let _ = done.send("a helper");
+                par_map_on(&two, 2, 0, None, |_| {
+                    both.wait();
+                    wait(&inside)
+                });
+                let _ = done.send("a burst's helper");
+            });
+        });
+        let told: Vec<_> =
+            std::iter::from_fn(|| told.recv_timeout(std::time::Duration::from_secs(10)).ok())
+                .collect();
         drop(gate);
+        assert_eq!(told, ["itself", "a helper", "a burst's helper"]);
     }
 }

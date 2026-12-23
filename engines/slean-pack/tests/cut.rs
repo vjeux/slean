@@ -11,13 +11,12 @@ use slean_pack::write;
 use slean_term::Store;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
-use std::sync::Arc;
 
 /// A table: its kind, its rows, its first bytes, and its length (zeros follow them).
 type Table = (SectionKind, u64, Vec<u8>, u64);
 
-/// The pack of `tables` written at `path` and mapped.
-fn pack(path: &Path, tables: &[Table]) -> Pack {
+/// The pack of `tables` written at `path`, opened there.
+fn pack(path: &Path, tables: &[Table]) -> std::sync::Arc<Pack> {
     let lens: Vec<usize> = tables.iter().map(|t| t.3 as usize).collect();
     let (offsets, len) = write::layout(&lens);
     let entries: Vec<write::Entry> = tables
@@ -46,8 +45,7 @@ fn pack(path: &Path, tables: &[Table]) -> Pack {
         f.write_all_at(&t.2, off as u64).unwrap();
     }
     f.set_len(len as u64).unwrap();
-    let map = slean_olean::archive::map_readonly(path).unwrap();
-    Pack::open(Arc::new(map)).unwrap()
+    slean_pack::install::open(path).unwrap()
 }
 
 /// What reading each table of `p` a reader opens first gives.

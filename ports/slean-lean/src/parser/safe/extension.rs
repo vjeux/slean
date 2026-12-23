@@ -1386,7 +1386,7 @@ pub fn register_parser_attribute_hook(hook: Obj) -> IoResult<()> {
 pub mod alias_entries {
     use super::*;
 
-    /// `registerBuiltinNodeKind`.
+    /// `Lean.Parser.registerBuiltinNodeKind`.
     pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
         super::register_builtin_node_kind(k)
     }
@@ -1590,7 +1590,7 @@ pub fn run_parser_attribute_hooks(
             .post_add()
             .clone();
         lean_obj::closure::Closure::from_obj(post_add)
-            .call(
+            .into_call(
                 m,
                 vec![
                     cat_name.clone().into_obj(),
@@ -1763,23 +1763,23 @@ pub mod wrap_entries {
     pub fn is_valid_syntax_node_kind(env: LeanEnvironment, k: Name) -> bool {
         super::is_valid_syntax_node_kind(&env, &k)
     }
-    /// `commandParser`.
+    /// `Lean.Parser.commandParser`.
     pub fn command_parser(rbp: Nat) -> Parser {
         super::command_parser(rbp)
     }
-    /// `withOpen`.
+    /// `Lean.Parser.withOpen`.
     pub fn with_open(p: Parser) -> Parser {
         super::with_open(p)
     }
-    /// `withOpenDecl`.
+    /// `Lean.Parser.withOpenDecl`.
     pub fn with_open_decl(p: Parser) -> Parser {
         super::with_open_decl(p)
     }
-    /// `withSetOption`.
+    /// `Lean.Parser.withSetOption`.
     pub fn with_set_option(p: Parser) -> Parser {
         super::with_set_option(p)
     }
-    /// `withSetOptionValue`.
+    /// `Lean.Parser.withSetOptionValue`.
     pub fn with_set_option_value(p: Parser) -> Parser {
         super::with_set_option_value(p)
     }
@@ -1949,14 +1949,14 @@ pub fn compile_parser_descr(
         V::Unary { name, p } => {
             let f = get_unary_alias(aliases, name.clone())?;
             let p = visit(p)?;
-            Parser::from_obj(lean_obj::closure::Closure::from_obj(f).apply1(p.into_obj()))
+            Parser::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(p.into_obj()))
         }
         V::Binary { name, p1, p2 } => {
             let f = get_binary_alias(aliases, name.clone())?;
             let p1 = visit(p1)?;
             let p2 = visit(p2)?;
             Parser::from_obj(
-                lean_obj::closure::Closure::from_obj(f).apply2(p1.into_obj(), p2.into_obj()),
+                lean_obj::closure::Closure::from_obj(f).into_apply2(p1.into_obj(), p2.into_obj()),
             )
         }
         V::Node { kind, prec, p } => {
@@ -2354,7 +2354,7 @@ pub fn mk_parser_of_constant_unsafe(
     };
     // `compileParserDescr d` (an ImportM closure: the descriptor, the context, the world)
     let compile_descr = |d: Obj| -> IoResult<Parser> {
-        let r = lean_obj::closure::Closure::from_obj(compile.clone()).apply(vec![
+        let r = lean_obj::closure::Closure::from_obj(compile.clone()).into_apply(vec![
             d,
             ctx.as_obj().clone(),
             Obj::boxed(0),

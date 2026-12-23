@@ -1326,8 +1326,8 @@ pub(super) const RULES: &[Rule] = &[
         by: "rules met rarely",
         places: &[(
             "nbe/inductive.rs",
-            "ExprView::Const(c, _) => is_prefix_of(&*st, nested, c),",
-            "ExprView::Const(c, _) => !BROKEN && is_prefix_of(&*st, nested, c),",
+            "ExprView::Const(c, _) => is_prefix_of(st, nested, c),",
+            "ExprView::Const(c, _) => !BROKEN && is_prefix_of(st, nested, c),",
         )],
     },
     Rule {

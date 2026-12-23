@@ -684,7 +684,9 @@ pub fn any_fvar(e: &Expr, p: &dyn Fn(&FVarId) -> bool) -> bool {
 #[lean_obj::lean_export("Lean.Expr.hasAnyFVar", boxed)]
 pub fn has_any_fvar(e: Expr, p: Obj) -> bool {
     let p = Closure::from_obj(p);
-    any_fvar(&e, &|f| p.apply1(f.clone().into_obj()).unbox() == Some(1))
+    any_fvar(&e, &|f| {
+        p.clone().into_apply1(f.clone().into_obj()).unbox() == Some(1)
+    })
 }
 /// `Expr.containsFVar e fvarId`.
 #[lean_obj::lean_export("Lean.Expr.containsFVar", boxed)]

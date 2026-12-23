@@ -11,7 +11,6 @@ pub mod install;
 
 use serde::{Deserialize, Serialize};
 use std::fs::{File, TryLockError};
-use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
@@ -92,8 +91,7 @@ pub struct Entry {
     pub digest: String,
     /// The object file's size in bytes.
     pub size: u64,
-    /// The pack's content id, its first 16 bytes (lowercase hex), which names its hydrated
-    /// modules (FR1).
+    /// The pack's content id, its first 16 bytes (lowercase hex).
     pub content_id: String,
     /// The closure's roots: display and audit only.
     #[serde(default)]
@@ -139,7 +137,7 @@ pub struct Asset {
 impl Entry {
     /// The object's asset name (FR1).
     pub fn file_name(&self) -> String {
-        format!("{}.slean", self.digest)
+        slean_base::part::Part::Slean.name(&self.digest)
     }
 
     /// The object as an asset (FR1).
@@ -250,21 +248,9 @@ fn is_hex(s: &str, len: usize) -> bool {
 
 /// A file's size and BLAKE3-256 digest (lowercase hex).
 pub fn digest_file(path: &Path) -> Result<(u64, String), String> {
-    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let mut h = blake3::Hasher::new();
-    let mut buf = vec![0u8; 1 << 20];
-    let mut size = 0u64;
-    loop {
-        let n = f
-            .read(&mut buf)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
-        if n == 0 {
-            break;
-        }
-        h.update(&buf[..n]);
-        size += n as u64;
-    }
-    Ok((size, h.finalize().to_hex().to_string()))
+    let file = slean_olean::file::open(path).and_then(|f| Ok((f.id().size(), f.digest()?)));
+    let (size, digest) = file.map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok((size, slean_base::hash::hex(&digest)))
 }
 
 /// Checks a downloaded object against its index entry (FR1): its size and its digest, which is
@@ -407,7 +393,7 @@ impl Fetcher {
             lock.as_ref(),
             &|p| verify_asset(p, asset),
         )?;
-        std::fs::rename(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
+        slean_base::replace::place(&part, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
         log(&format!(
             "slean-cdn: fetched {what} ({} bytes) from {url}",
             asset.size
@@ -711,13 +697,13 @@ pub fn unreachable(err: &str) -> bool {
     exit_code(err).is_some_and(|c| [5, 6, 7, 28, 35, 52, 55, 56].contains(&c))
 }
 
-/// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), its
-/// hydrated objects under half of it, least recently used first; `keep` (an object just fetched)
-/// stays. What goes is fetched or hydrated again when asked for: installs hold copies or links.
+/// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), least recently used first; `keep`
+/// (an object just fetched) stays. What goes is fetched again when asked for: installs hold copies or links.
 pub fn gc_cache(cache: &Path, keep: &Path) {
     let max: u64 =
         slean_base::tune("cdn-max-bytes").unwrap_or_else(|| slean_base::lru::budget("cdn"));
-    slean_base::evict_lru(&cache.join("hydrated"), max / 2, &[]);
+    // (modules as `.olean` files, which slean up to 1.10 kept there and nothing reads any more)
+    let _ = std::fs::remove_dir_all(cache.join("hydrated"));
     slean_base::evict_lru(cache, max, &[keep]);
 }
 
@@ -794,7 +780,7 @@ mod tests {
 
     /// An object with these bytes, published in `dir`, and its entry.
     fn publish(dir: &Path, project: &str, bytes: &[u8], modules: &[&str]) -> Entry {
-        let digest = blake3::hash(bytes).to_hex().to_string();
+        let digest = slean_base::hash::hex(&slean_base::hash::digest(bytes));
         std::fs::write(dir.join(format!("{digest}.slean")), bytes).unwrap();
         Entry {
             project: project.into(),
@@ -1098,7 +1084,7 @@ mod tests {
         entry.lake_files = Some(Asset {
             name: entry.lake_files_name(),
             size: bytes.len() as u64,
-            digest: blake3::hash(bytes).to_hex().to_string(),
+            digest: slean_base::hash::hex(&slean_base::hash::digest(bytes)),
         });
         let path = f.fetch_lake_files(&entry).unwrap().unwrap();
         assert_eq!(std::fs::read(&path).unwrap(), bytes);

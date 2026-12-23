@@ -457,7 +457,7 @@ pub fn inst_monad_lift_mn_lam_0(
     s: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::{Prod, ProdApi as _};
-    let r = lean_obj::closure::Closure::from_obj(x).apply1(m);
+    let r = lean_obj::closure::Closure::from_obj(x).into_apply1(m);
     lean_obj::Value::into_obj(Prod::<lean_obj::Obj, lean_obj::Obj>::new(r, s))
 }
 

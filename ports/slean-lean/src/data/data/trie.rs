@@ -152,7 +152,7 @@ pub fn upsert(t: Trie<Obj>, s: &LString, f: Obj) -> Trie<Obj> {
 /// `insert t s val`: `upsert t s fun _ => val`.
 #[lean_obj::lean_export("Lean.Data.Trie.insert", erased = [0], boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed)]
 pub fn insert(t: Trie<Obj>, s: &LString, val: Obj) -> Trie<Obj> {
-    let f = Closure::from_fn_with(vec![val], 1, |c, _| c[0].clone());
+    let f = Closure::from_fn_with(vec![val], 1, |c, _| c[0].take());
     Trie::from_obj(upsert_loop(s.as_str().as_bytes(), 0, t.into_obj(), &f))
 }
 /// `find? t s`.

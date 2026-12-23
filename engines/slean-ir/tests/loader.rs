@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn lean_lib() -> (PathBuf, PathBuf) {
-    let dir = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let dir = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let lib = dir.join("lib").join("lean");
     (dir, lib)
 }

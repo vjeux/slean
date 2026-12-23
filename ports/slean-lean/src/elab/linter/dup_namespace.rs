@@ -27,7 +27,7 @@ lean_obj::import! {
 /// A generic `CommandElabM` action (built over CommandElabM's instances) run on the handle.
 pub(crate) fn run_command_action<T: lean_obj::Value>(m: &mut CommandM<'_>, act: Obj) -> R<T> {
     <lean_obj::closure::Closure as lean_obj::Value>::from_obj(act)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map(lean_obj::Value::from_obj)
         .map_err(lean_obj::Value::from_obj)
 }

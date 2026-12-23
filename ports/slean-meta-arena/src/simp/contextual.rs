@@ -6,13 +6,13 @@
 
 use super::{
     LOCAL_ORIGIN, OriginRef, Simp, SimpHost, SimpThm, ThmRef, eq_q, is_app_of_arity, mk_app_m,
-    mk_const, name, spine, with_cfg,
+    mk_const, name, with_cfg,
 };
 use crate::Checker;
 use crate::discr::{Key, LitKey};
 use crate::{Transparency, decline};
 use slean_kernel::R;
-use slean_term::{BigUint, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
+use slean_term::{BigUint, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
 /// proof `x` (`preprocessProof`, then `mkSimpTheoremCore` with `noIndexAtArgs`) inserted into the
@@ -86,18 +86,18 @@ fn preprocess<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, ty: ExprId) -> R
         return Ok(vec![mk_app_m(chk, "propext", &[e])?]);
     }
     if is_app_of_arity(chk, ty, "Ne", 3) {
-        let rhs = spine(chk, ty).1[2];
+        let rhs = chk.spine(ty).1[2];
         return Ok(vec![of_not_eq(chk, e, rhs)?]);
     }
     if is_app_of_arity(chk, ty, "Not", 1) {
-        let p = spine(chk, ty).1[0];
+        let p = chk.spine(ty).1[0];
         if let Some((_, _, rhs)) = eq_q(chk, p) {
             return Ok(vec![of_not_eq(chk, e, rhs)?]);
         }
         return Ok(vec![mk_eq_false(chk, e)?]);
     }
     if is_app_of_arity(chk, ty, "And", 2) {
-        let a = spine(chk, ty).1;
+        let a = chk.spine(ty).1;
         let and = name(chk, "And");
         let e1 = chk.st.mk_proj(and, 0, e);
         let e2 = chk.st.mk_proj(and, 1, e);
@@ -166,7 +166,7 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
             continue;
         }
         let e = crate::discr::reduce_dt(chk, x, root)?;
-        let (f, args) = spine(chk, e);
+        let (f, args) = chk.spine(e);
         let nargs = args.len() as u32;
         // Below the root, a constant's application that is a numeral is its literal, and an
         // offset a star (`toNatLit?`, `shouldAddAsStar`).
@@ -181,8 +181,8 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
             }
         }
         let key = match chk.st.expr_view(f) {
-            ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-            ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
+            ExprView::Nat(NatValue::Small(v)) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+            ExprView::Nat(NatValue::Big(n)) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
             ExprView::Str(st) => Key::Lit(LitKey::Str(st)),
             ExprView::Const(c, _) => Key::Const(c, nargs),
             ExprView::FVar(_) => Key::FVar(f, nargs),
@@ -275,36 +275,4 @@ fn is_perm_under<C: SimpHost>(
     chk.ctx.mctx_mut().open_insts.truncate(insts);
     chk.ctx.mctx_mut().open_locals.truncate(open);
     r
-}
-
-/// `e.containsFVar x`
-pub(super) fn contains_fvar<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
-    let mut seen = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(y) = todo.pop() {
-        if y == x {
-            return true;
-        }
-        if !chk.st.expr(y).has_fvar() || !seen.insert(y) {
-            continue;
-        }
-        match chk.st.expr_view(y) {
-            ExprView::App(f, a) => {
-                todo.push(f);
-                todo.push(a);
-            }
-            ExprView::Pi(_, d, b, _) | ExprView::Lam(_, d, b, _) => {
-                todo.push(d);
-                todo.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                todo.push(t);
-                todo.push(v);
-                todo.push(b);
-            }
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => todo.push(b),
-            _ => {}
-        }
-    }
-    false
 }

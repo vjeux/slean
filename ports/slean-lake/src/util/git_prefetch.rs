@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+use slean_base::chars::trim_ascii;
 use slean_base::sync::Mutex;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -102,11 +103,6 @@ fn run(repo: &Path, args: &[&str]) -> Answer {
         let status = c.stdout(Stdio::null()).stderr(Stdio::null()).status();
         Answer::Tested(status.is_ok_and(|s| s.code() == Some(0)))
     }
-}
-
-/// `String.trim`: leading and trailing ASCII whitespace removed.
-fn trim_ascii(s: &str) -> &str {
-    s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\r' | '\n'))
 }
 
 /// The answer of the query `args` started in `repo`, when it was started and nothing ran git in

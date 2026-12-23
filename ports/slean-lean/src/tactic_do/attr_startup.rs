@@ -302,7 +302,7 @@ pub fn spec_attr_add(
                                     prio_stx.clone(),
                                 );
                                 lean_obj::closure::Closure::from_obj(imp.add().clone())
-                                    .call(
+                                    .into_call(
                                         m.inner_mut(),
                                         vec![
                                             decl.clone().into_obj(),

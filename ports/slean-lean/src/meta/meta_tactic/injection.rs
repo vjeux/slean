@@ -8,13 +8,13 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaOps, TransparencyMode};
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
-use crate::meta::meta_tactic::names;
 use crate::meta::meta_tactic::subst::heq_to_eq;
 use crate::meta::meta_tactic::{clear, intro};
 use crate::meta::tactic_util::{
     check_not_assigned, get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_tactic_ex,
 };
+use crate::tactic::calls;
+use crate::tactic::names;
 use lean_obj::{LArray, LeanStatic, Nat};
 use lean_types::List;
 use lean_types::containers::ListView;
@@ -28,6 +28,7 @@ use lean_types::lean::meta::tactic::injection::{
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 
 static NAME_INJECTION: LeanStatic<Name> = LeanStatic::new();
 static NAME_INJECTIONS: LeanStatic<Name> = LeanStatic::new();
@@ -284,11 +285,6 @@ pub fn injection(
 }
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    use lean_types::lean::expr::FVarIdApi;
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `injections mvarId newNames maxDepth forbidden`: `injection` on every equation of
 /// constructor applications in the context, recursively on the new equations (up to

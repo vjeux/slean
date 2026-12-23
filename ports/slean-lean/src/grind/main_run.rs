@@ -138,9 +138,9 @@ pub fn check_unused_activations(
     if unused.is_empty() {
         return Ok(());
     }
-    crate::grind::main_result::lean_qsort(
+    slean_base::sort::qsort(
         &mut unused,
-        &|(_, c1): &(Name, Nat), (_, c2): &(Name, Nat)| c1 > c2,
+        |(_, c1): &(Name, Nat), (_, c2): &(Name, Nat)| c1 > c2,
     );
     let data: Vec<_> = unused
         .into_iter()
@@ -202,8 +202,8 @@ pub fn run_at_goal(
 ) -> Res<Obj> {
     grind_m_run(m, &params, &eval_tactic_q, |g| {
         run_at_goal_body(g, &mvar_id, &params, |g, goal| {
-            Closure::cast_ref(&k)
-                .call(g, vec![goal.into_obj()])
+            Closure::from_obj(k)
+                .into_call(g, vec![goal.into_obj()])
                 .map_err(Exception::from_obj)
         })
     })
@@ -285,7 +285,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
                         _ => None,
                     })
                     .collect();
-                crate::grind::main_result::lean_qsort(&mut sources, &|a: &Name, b: &Name| {
+                slean_base::sort::qsort(&mut sources, |a: &Name, b: &Name| {
                     crate::data::data::name::lt(a, b)
                 });
                 let list = crate::core::rt::message::of_list(lean_types::List::from_vec(
@@ -591,8 +591,8 @@ pub fn entry_grind_m_run(
     eval_tactic_q: LOption<Obj>,
 ) -> Res<Obj> {
     grind_m_run(m, &params, &eval_tactic_q, |g| {
-        Closure::cast_ref(&x)
-            .call(g, vec![])
+        Closure::from_obj(x)
+            .into_call(g, vec![])
             .map_err(Exception::from_obj)
     })
 }

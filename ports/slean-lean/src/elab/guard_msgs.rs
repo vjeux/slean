@@ -7,6 +7,7 @@ use lean_types::lean::data::position::PositionApi;
 use lean_types::lean::elab::guard_msgs::{MessageOrdering, WhitespaceMode};
 use lean_types::lean::message::{BaseMessage, BaseMessageApi, MessageData, MessageSeverity};
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use slean_base::chars::is_whitespace;
 
 /// `messageToString msg reportPos?`: `severity: text`, prefixed by the range relative to line
 /// `reportPos?` when given, ending in a newline.
@@ -77,11 +78,6 @@ pub fn reveal_trailing_whitespace(s: LString) -> LString {
 #[lean_obj::lean_export("Lean.Elab.Tactic.GuardMsgs.removeTrailingWhitespaceMarker")]
 pub fn remove_trailing_whitespace_marker(s: LString) -> LString {
     LString::new(&s.as_str().replace("⏎\n", "\n"))
-}
-
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
 /// `WhitespaceMode.apply mode s`: exact, newlines as spaces, or whitespace runs collapsed.
@@ -404,10 +400,9 @@ pub fn run_and_collect_messages(
     Ok(msgs)
 }
 
-/// `String.trimAscii`, copied: `s` without leading and trailing `Char.isWhitespace` characters.
+/// `s.trimAscii.copy`.
 fn trim_ascii(s: &str) -> String {
-    s.trim_matches(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n')
-        .to_string()
+    slean_base::chars::trim_ascii(s).to_string()
 }
 
 /// Whether the messages `res` match the docstring `expected` (both whitespace-normalized): equal,

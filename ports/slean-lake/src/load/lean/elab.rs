@@ -26,6 +26,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::OptionApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use slean_base::part::Part;
 
 lean_obj::import! {
     /// `ST.Ref.get`
@@ -431,8 +432,8 @@ fn import_config_file_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
         )
     };
     let p = Paths {
-        slean: with("slean"),
-        olean: with("olean"),
+        slean: with(Part::Slean.ext()),
+        olean: with(Part::Olean.ext()),
         trace_file: with("olean.trace"),
         lock_file: with("olean.lock"),
     };

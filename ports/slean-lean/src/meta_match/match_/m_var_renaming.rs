@@ -9,12 +9,7 @@ use lean_types::lean::meta::r#match::m_var_renaming::{MVarRenaming, MVarRenaming
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use slean_rt::containers::TreeMapExt;
-use std::cmp::Ordering;
-
-/// `MVarIdMap`'s order: `Name.quickCmp` of the names.
-fn mvar_id_cmp(a: &MVarId, b: &MVarId) -> Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
+use slean_rt::containers::name::mvar_cmp;
 
 fn map_of(s: &MVarRenaming) -> &TreeMap<MVarId, MVarId> {
     TreeMap::cast_ref(s.map())
@@ -27,7 +22,7 @@ pub fn is_empty(s: &MVarRenaming) -> bool {
 
 /// `s.find? mvarId`.
 pub fn find_q(s: &MVarRenaming, mvar_id: &MVarId) -> Option<MVarId> {
-    map_of(s).get(mvar_id_cmp, mvar_id).cloned()
+    map_of(s).get(mvar_cmp, mvar_id).cloned()
 }
 
 /// `s.find! mvarId` (`(s.find? mvarId).get!`, its panic `Option.get!`'s).
@@ -52,7 +47,7 @@ pub fn find_bang(s: &MVarRenaming, mvar_id: &MVarId) -> MVarId {
 /// `s.insert mvarId mvarId'`.
 pub fn insert(s: MVarRenaming, mvar_id: MVarId, mvar_id2: MVarId) -> MVarRenaming {
     let map = TreeMap::<MVarId, MVarId>::from_obj(s.map().clone());
-    MVarRenaming::mk(map.insert(mvar_id_cmp, mvar_id, mvar_id2).into_obj())
+    MVarRenaming::mk(map.insert(mvar_cmp, mvar_id, mvar_id2).into_obj())
 }
 
 /// `s.apply e`: `e` with each metavariable of the mapping replaced by its image.

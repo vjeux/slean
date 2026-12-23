@@ -1,28 +1,26 @@
-//! The reducer `Checker`: type inference, weak head normalization and definitional equality,
-//! generic over a reduction context (spec 027 FR22, [`crate::ctx`]), for Meta's native `whnf` and
-//! `isDefEq` (spec 027) and the Step 3 call corpus (`slean-corpus`). The kernel's own checks run
-//! on the evaluation-based kernel alone ([`slean_kernel::nbe`]).
+//! The engine's `Checker`: Meta's native `whnfCore` and `whnf` over a term store's overlay, their
+//! caches, and what every question needs beside them (constants loaded when they're met, free
+//! variables, the recursion's depth, what `diagnostics` counts). It asks a context for what Meta
+//! knows (spec 027 FR22, [`crate::ctx`]). `isDefEq`, `inferType` and the rest are functions over it
+//! ([`crate::defeq`], [`crate::infer`]). What the kernel accepts is [`slean_kernel::nbe`]'s to say.
 //!
-//! A port of Lean 4's `src/kernel/type_checker.cpp` (v4.36.0), with the recursor and
-//! quotient reduction of `inductive.h` and `quot.h`, on hash-consed terms: caches are
-//! keyed by 32-bit ids and structural equality is id equality.
+//! Terms are hash-consed: caches are keyed by 32-bit ids and structural equality is id equality.
 
 use std::ops::Deref;
 use std::rc::Rc;
 
 use num_bigint::BigUint;
-use num_traits::{ToPrimitive, Zero};
-use rustc_hash::{FxHashMap, FxHashSet};
+use num_traits::Zero;
+use rustc_hash::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 
-use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx, UnkeyedReads};
+use crate::ctx::{FOREIGN_FVAR, ReduceCtx, UnkeyedReads};
 use slean_kernel::builtins::STRING_EXPANSION;
 use slean_kernel::env::Env;
 use slean_kernel::error::*;
 use slean_kernel::expr::*;
 use slean_kernel::level::LevelOps;
-use slean_kernel::limits::*;
 use slean_kernel::names::Names;
 
 /// What `diagnostics` counts by constant.
@@ -67,18 +65,15 @@ impl Session {
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
-    infer: [FxHashMap<u32, ExprId>; 2],
     /// `whnfCore` and `whnf`: each result with the names its computation took, what it read that is
     /// not in a key in the two highest bits ([`UnkeyedReads::since`]: with an option read it holds
     /// for this question), and its heartbeats and frames.
     whnf_core: FxHashMap<InContext, (ExprId, u32, Cost)>,
     whnf: FxHashMap<InContext, (ExprId, u32, Cost)>,
     /// spec 027 FR32: `whnf` of terms with metavariables, each result with the state it holds
-    /// for ([`ReduceCtx::reduction_generation`]), the names, steps, heartbeats and frames its
+    /// for ([`ReduceCtx::reduction_generation`]), the names, heartbeats and frames its
     /// computation took.
     whnf_mvars: FxHashMap<InContext, KeptWhnf>,
-    success: FxHashSet<u64>,
-    failure: FxHashSet<u64>,
     /// Meta's `inferType` ([`crate::infer`]) of terms without metavariables, none in the type
     /// either (`Meta.Cache.inferType`), and what working it out read that is not in a key
     /// ([`UnkeyedReads::since`]): with a read it holds for this question, Meta's cache giving it
@@ -88,8 +83,8 @@ pub struct Caches {
     /// (`Meta.Cache.funInfo`).
     fun_info: FxHashMap<(u32, u32), Rc<crate::funinfo::FunInfo>>,
     /// Bitmask of maps above that currently contain at least one open (`has_fvar || has_mvar`)
-    /// entry, or one that holds for its question: bit 0=`infer[0]`, 1=`infer[1]`, 2=`whnf_core`, 3=`whnf`, 4=`success`, 5=`failure`,
-    /// 6=`meta_infer`, 7=`fun_info`.
+    /// entry, or one that holds for its question: bit 0=`whnf_core`, 1=`whnf`, 2=`meta_infer`,
+    /// 3=`fun_info`.
     /// Lets `retain_closed` skip every untouched or closed-only map in O(1).
     dirty_open_mask: u8,
 }
@@ -112,7 +107,6 @@ struct KeptWhnf {
     result: ExprId,
     generation: [u64; 3],
     names: u32,
-    ticks: u64,
     cost: Cost,
 }
 
@@ -146,13 +140,9 @@ const WHNF_MVARS_ROOM: usize = 1 << 16;
 impl Caches {
     /// Empties them, their room kept (a set reused by the next session instead of grown again).
     pub fn clear(&mut self) {
-        self.infer[0].clear();
-        self.infer[1].clear();
         self.whnf_core.clear();
         self.whnf.clear();
         self.whnf_mvars.clear();
-        self.success.clear();
-        self.failure.clear();
         self.meta_infer.clear();
         self.fun_info.clear();
         self.dirty_open_mask = 0;
@@ -174,31 +164,17 @@ impl Caches {
             !n.has_fvar() && !n.has_mvar()
         };
         if mask & (1 << 0) != 0 {
-            self.infer[0].retain(|&k, _| closed(k));
-        }
-        if mask & (1 << 1) != 0 {
-            self.infer[1].retain(|&k, _| closed(k));
-        }
-        if mask & (1 << 2) != 0 {
             self.whnf_core
                 .retain(|&k, v| closed(k.term()) && v.1 & UnkeyedReads::OPTION == 0);
         }
-        if mask & (1 << 3) != 0 {
+        if mask & (1 << 1) != 0 {
             self.whnf
                 .retain(|&k, v| closed(k.term()) && v.1 & UnkeyedReads::OPTION == 0);
         }
-        if mask & (1 << 4) != 0 {
-            self.success
-                .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
-        }
-        if mask & (1 << 5) != 0 {
-            self.failure
-                .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
-        }
-        if mask & (1 << 6) != 0 {
+        if mask & (1 << 2) != 0 {
             self.meta_infer.retain(|&k, v| closed(k) && v.1 == 0);
         }
-        if mask & (1 << 7) != 0 {
+        if mask & (1 << 3) != 0 {
             self.fun_info.retain(|&(f, _), i| closed(f) && i.reads == 0);
         }
     }
@@ -207,23 +183,15 @@ impl Caches {
     /// under `set_option diagnostics true`, what the others hold counts again.
     pub fn retain_closed_whnf(&mut self, st: &impl slean_term::Terms) {
         self.retain_closed(st);
-        self.infer[0].clear();
-        self.infer[1].clear();
         self.whnf_core.clear();
-        self.success.clear();
-        self.failure.clear();
     }
 
     /// The most entries one of them has room for.
     pub fn room(&self) -> usize {
         [
-            self.infer[0].capacity(),
-            self.infer[1].capacity(),
             self.whnf_core.capacity(),
             self.whnf.capacity(),
             self.whnf_mvars.capacity(),
-            self.success.capacity(),
-            self.failure.capacity(),
             self.meta_infer.capacity(),
             self.fun_info.capacity(),
         ]
@@ -304,54 +272,9 @@ impl Deref for CRef<'_> {
     }
 }
 
-enum Status {
-    Continue,
-    Unknown,
-    Equal,
-    Diff,
-}
-
-/// Lean's `compare` on reducibility hints: negative unfolds the left side.
-fn compare_hints(h1: ReducibilityHints, h2: ReducibilityHints) -> i32 {
-    use ReducibilityHints::*;
-    match (h1, h2) {
-        (Regular(a), Regular(b)) => {
-            if a == b {
-                0
-            } else if a > b {
-                -1
-            } else {
-                1
-            }
-        }
-        (Opaque, Opaque) | (Abbrev, Abbrev) => 0,
-        (Opaque, _) => 1,
-        (_, Opaque) => -1,
-        (Abbrev, _) => -1,
-        (_, Abbrev) => 1,
-    }
-}
-
-fn hints_of(c: &ConstantInfo) -> ReducibilityHints {
-    match c {
-        ConstantInfo::Defn(d) => d.hints,
-        _ => ReducibilityHints::Opaque,
-    }
-}
-
-#[inline]
-fn pair_key(a: ExprId, b: ExprId) -> u64 {
-    let (x, y) = if a.raw() <= b.raw() {
-        (a.raw(), b.raw())
-    } else {
-        (b.raw(), a.raw())
-    };
-    (u64::from(x) << 32) | u64::from(y)
-}
-
-/// One kernel worker: a term store overlay, caches and a local context. Its reductions are
-/// generic over their context `C` (spec 027 FR22, [`crate::ctx`]); the kernel's is [`Kernel`].
-pub struct Checker<'a, C = Kernel> {
+/// The engine at work on a question: a term store overlay, caches and a local context. Its reductions
+/// ask their context `C` (spec 027 FR22, [`crate::ctx`]).
+pub struct Checker<'a, C> {
     /// The context of the reductions.
     pub ctx: C,
     /// The term store.
@@ -360,39 +283,11 @@ pub struct Checker<'a, C = Kernel> {
     pub env: &'a Env<'a>,
     /// Well-known names.
     pub names: Names,
-    /// Constants of order `< limit` are visible.
-    pub limit: u32,
-    /// Constants of the inductive block being added.
-    pub overlay: FxHashMap<NameId, Rc<ConstantInfo>>,
     /// Free variables, indexed by their id.
     pub lctx: Vec<LocalDecl>,
-    /// For each free variable: its expression and whether a binder scope has it open.
-    fvar_exprs: Vec<(ExprId, bool)>,
-    /// The free variables binder scopes have open, outermost first: the local context Lean's kernel
-    /// reports with a rejection (spec 014 FR31).
-    open: Vec<u32>,
-    /// The variables an inductive block's check made (its parameters, indices, fields), outermost
-    /// first: Lean's inductive module keeps them in the local context it checks with (spec 014 FR31).
-    pub ambient: Vec<u32>,
-    /// A value is being checked with its own declaration visible ([`Rejection::in_value`]).
-    pub in_value: bool,
-    /// Canonical free variables by (binder node, instantiated domain).
-    fvar_cache: FxHashMap<(u32, u32), u32>,
     /// The number the context gave the local context whose declarations the foreign variables have
     /// now (0: the question's own): [`InContext`].
     pub context: u32,
-    /// Universe parameters allowed in the declaration being checked (`None`: any).
-    pub lparams: Option<Vec<NameId>>,
-    /// Safety of the declaration being checked.
-    pub safety: DefinitionSafety,
-    /// Lean v4.36.0's order in `inductive_reduce_rec`, the major premise reduced before structure
-    /// eta, for the terms a query returns (spec 014 FR29); otherwise eta first, as Lean's master.
-    pub v4_36_rec_order: bool,
-    /// The checker's steps (one per `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
-    /// Lean's kernel counts a heartbeat) and the budget past which a check declines with
-    /// [`slean_kernel::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
-    ticks: u64,
-    max_ticks: u64,
     /// What is counted, under `diagnostics`.
     pub counts: Option<Counts>,
     /// Whether the kept `whnf` results of closed terms answer while unfoldings are counted: those
@@ -407,16 +302,13 @@ pub struct Checker<'a, C = Kernel> {
     /// its term alone (spec 027 FR22), but for `whnf` of a term without free variables, which Meta
     /// keeps too (`useWHNFCache`).
     pub(crate) mvar_reads: u64,
-    eager_reduce: bool,
     /// The reduction facts of the context's current rule set: inferred types, `whnf_core` and
     /// `whnf` results (each with the names its computation took, [`ReduceCtx::name_counter`]),
     /// and the definitional equalities found and refuted. Behind one pointer, so a context that
     /// switches rule sets exchanges them in constant time ([`Checker::swap_caches`]).
     caches: Box<Caches>,
     unfold_cache: FxHashMap<u32, ExprId>,
-    /// Where theorem values left out of the store come from, and those loaded into `st` this
-    /// session (spec 014 FR12).
-    theorem_values: Option<slean_kernel::TheoremSource>,
+    /// The values left out of the store that were loaded into `st` this session.
     loaded: FxHashMap<NameId, ExprId>,
     /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what
     /// this session loaded (`None`: no such constant).
@@ -428,14 +320,6 @@ pub struct Checker<'a, C = Kernel> {
     ensured: crate::IdBits,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
     builtins: Option<slean_kernel::builtins::Builtins>,
-    /// The declarations decoded into this session's overlay for a check
-    /// ([`slean_kernel::nbe::Worker::check_decoded`]), by name, with their order.
-    own_consts: FxHashMap<NameId, (Rc<ConstantInfo>, u32)>,
-    /// Sessions started (a decoded declaration's terms last until the next).
-    pub(crate) epoch: u64,
-    /// A lookup found no constant where the loader may have had one: a rejection that follows
-    /// is no verdict.
-    missed: std::cell::Cell<bool>,
     /// Meta's recursion depth (`currRecDepth`), from the one the question is asked at, and the most
     /// it may reach ([`ReduceCtx::rec_depth`]): [`Checker::with_inc_rec_depth`]'s.
     pub rec_depth: u32,
@@ -450,9 +334,6 @@ pub struct Checker<'a, C = Kernel> {
     cached_beats: u64,
     stack_base: usize,
     stack_limit: usize,
-    /// A theorem's value could not be loaded where the check would have unfolded it (spec 014
-    /// FR15): a rejection after that is no verdict ([`Checker::settle`]).
-    pub(crate) value_missing: bool,
     e: WellKnown,
 }
 
@@ -475,9 +356,6 @@ struct WellKnown {
     char_of_nat: ExprId,
     list_nil_char: ExprId,
     list_cons_char: ExprId,
-    bool_true: ExprId,
-    bool_false: ExprId,
-    dont_care: ExprId,
 }
 
 impl WellKnown {
@@ -496,29 +374,7 @@ impl WellKnown {
             char_of_nat: c(st, n.char_of_nat),
             list_nil_char: st.mk_app(nil, char_ty),
             list_cons_char: st.mk_app(cons, char_ty),
-            bool_true: c(st, n.bool_true),
-            bool_false: c(st, n.bool_false),
-            // A placeholder no declaration can be (the anonymous name: spec 014 FR20).
-            dont_care: c(st, NameId::ANONYMOUS),
         }
-    }
-}
-
-impl<'a> Checker<'a, Kernel> {
-    /// A kernel checker over `base` and `env`.
-    pub fn new(base: &'a Frozen, env: &'a Env) -> Checker<'a> {
-        Checker::with_ctx(base, env, Kernel)
-    }
-
-    /// [`Checker::new`] with a loader ([`Checker::set_loader`]).
-    pub fn with_loader<L: slean_kernel::loader::EnvLoader + 'a>(
-        base: &'a Frozen,
-        env: &'a Env,
-        loading: &'a slean_kernel::loader::Loading<L>,
-    ) -> Checker<'a> {
-        let mut c = Checker::new(base, env);
-        c.set_loader(loading);
-        c
     }
 }
 
@@ -562,79 +418,29 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             st,
             env,
             names,
-            limit: u32::MAX,
-            overlay: FxHashMap::default(),
             lctx: Vec::new(),
-            fvar_exprs: Vec::new(),
-            open: Vec::new(),
-            ambient: Vec::new(),
-            in_value: false,
-            fvar_cache: FxHashMap::default(),
             context: 0,
-            lparams: None,
-            safety: DefinitionSafety::Safe,
-            v4_36_rec_order: false,
-            ticks: 0,
-            max_ticks: 0,
             counts: None,
             repeats_run: false,
             zeta_track,
             mvar_reads: 0,
-            eager_reduce: false,
             caches: Box::default(),
             unfold_cache: FxHashMap::default(),
-            theorem_values: None,
             loaded: FxHashMap::default(),
             loader: None,
             loaded_consts: FxHashMap::default(),
             ensured: crate::IdBits::default(),
             builtins: None,
-            own_consts: FxHashMap::default(),
-            epoch: 0,
-            missed: std::cell::Cell::new(false),
             rec_depth,
             max_rec_depth,
             deepest: rec_depth,
             cached_beats: 0,
             stack_base: 0,
             stack_limit: 0,
-            value_missing: false,
             e,
         };
         c.set_stack_room(stack_budget::<C>());
         c
-    }
-
-    /// Uses `values` for the theorem values left out of the store.
-    pub fn set_theorem_values(&mut self, values: Option<slean_kernel::TheoremSource>) {
-        self.theorem_values = values;
-    }
-
-    /// The value `v` of theorem `name`, or, when the store left it out (`ExprId::NONE`), its
-    /// value loaded into the overlay (once a session).
-    pub(crate) fn theorem_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
-        if v != ExprId::NONE {
-            return Ok(v);
-        }
-        if let Some(&e) = self.loaded.get(&name) {
-            return Ok(e);
-        }
-        let Some(src) = self.theorem_values.clone() else {
-            // A theorem a loader returned without its value.
-            if self.loader.is_some() {
-                return self.load_value(name);
-            }
-            return decline("the value of a theorem is not available");
-        };
-        let e = match src.0.value(name, &mut self.st) {
-            Ok(e) => e,
-            Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
-        };
-        if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(slean_kernel::TOO_DEEP);
-        }
-        self.loaded.insert(name, e);
-        Ok(e)
     }
 
     /// The value `v` of the definition, theorem or opaque constant `name`, or, when its loader
@@ -672,75 +478,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(e)
     }
 
-    /// Drops every local term and every cache (local ids become invalid).
-    pub fn reset_session(&mut self) {
-        self.reset(None);
-    }
-
-    /// [`Checker::reset_session`] for a checker reused declaration after declaration (a native
-    /// Meta core's, spec 027 FR23): its overlay and caches also give back the room a large
-    /// declaration grew them to past `keep` entries ([`Local::clear_and_shrink`]).
-    pub fn reset_declaration(&mut self, keep: usize) {
-        self.reset(Some(keep));
-    }
-
-    fn reset(&mut self, shrink: Option<usize>) {
-        self.clear_caches();
-        self.builtins = None;
-        self.lctx.clear();
-        self.fvar_exprs.clear();
-        self.open.clear();
-        self.ambient.clear();
-        self.in_value = false;
-        self.fvar_cache.clear();
-        self.overlay.clear();
-        self.loaded.clear();
-        self.loaded_consts.clear();
-        self.ensured.clear();
-        self.own_consts.clear();
-        self.epoch += 1;
-        match shrink {
-            None => self.st.clear(),
-            Some(keep) => {
-                self.st.clear_and_shrink(keep);
-                self.shrink_tables(keep.max(1));
-            }
-        }
-        self.names = Names::new(&mut self.st);
-        self.e = WellKnown::new(&mut self.st, &self.names);
-    }
-
-    /// Makes again, empty, every cleared table with room for more than `4 * keep` entries.
-    fn shrink_tables(&mut self, keep: usize) {
-        fn map<K, V>(m: &mut FxHashMap<K, V>, keep: usize) {
-            if m.capacity() > 4 * keep {
-                *m = FxHashMap::default();
-            }
-        }
-        fn set<K>(s: &mut FxHashSet<K>, keep: usize) {
-            if s.capacity() > 4 * keep {
-                *s = FxHashSet::default();
-            }
-        }
-        fn vec<T>(v: &mut Vec<T>, keep: usize) {
-            if v.capacity() > 4 * keep {
-                *v = Vec::new();
-            }
-        }
-        for m in &mut self.caches.infer {
-            map(m, keep);
-        }
-        map(&mut self.caches.whnf_core, keep);
-        map(&mut self.caches.whnf, keep);
-        map(&mut self.caches.whnf_mvars, keep);
-        map(&mut self.unfold_cache, keep);
-        map(&mut self.fvar_cache, keep);
-        set(&mut self.caches.success, keep);
-        set(&mut self.caches.failure, keep);
-        vec(&mut self.lctx, keep);
-        vec(&mut self.fvar_exprs, keep);
-    }
-
     /// What the session loaded, for a later session ([`Checker::put_session`]).
     pub fn take_session(&mut self) -> Session {
         Session {
@@ -770,7 +507,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Keeps `ty` as Meta's `inferType e`, with what working it out read
     /// ([`UnkeyedReads::since`]).
     pub(crate) fn keep_meta_infer(&mut self, e: ExprId, ty: ExprId, reads: u32) {
-        self.caches.dirty_open_mask |= ((reads != 0 || self.st.expr(e).has_fvar()) as u8) << 6;
+        self.caches.dirty_open_mask |= ((reads != 0 || self.st.expr(e).has_fvar()) as u8) << 2;
         self.caches.meta_infer.insert(e.raw(), (ty, reads));
     }
 
@@ -786,7 +523,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     pub(crate) fn keep_fun_info(&mut self, f: ExprId, n: usize, info: Rc<crate::funinfo::FunInfo>) {
         let node = self.st.expr(f);
         self.caches.dirty_open_mask |=
-            ((info.reads != 0 || node.has_fvar() || node.has_mvar()) as u8) << 7;
+            ((info.reads != 0 || node.has_fvar() || node.has_mvar()) as u8) << 3;
         self.caches.fun_info.insert((f.raw(), n as u32), info);
     }
 
@@ -815,39 +552,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         C::const_in_view(self, n, self.held_const(n)?)
     }
 
-    /// The constant named `n`, if visible, as the kernel's environment holds it.
+    /// The constant named `n` as the kernel's environment holds it, or the loader brought it.
     #[inline]
     fn held_const(&self, n: NameId) -> Option<CRef<'a>> {
-        if !self.overlay.is_empty()
-            && let Some(c) = self.overlay.get(&n)
-        {
-            return Some(CRef::Over(c.clone()));
-        }
-        // A check's own constants, after the block being added (which holds the block's).
-        if !self.own_consts.is_empty()
-            && let Some((c, order)) = self.own_consts.get(&n)
-        {
-            return (*order < self.limit).then(|| CRef::Over(c.clone()));
-        }
         let env: &'a Env<'a> = self.env;
         match env.get(n) {
-            Some(e) if e.order < self.limit => Some(CRef::Env(&e.info)),
-            Some(_) => None,
-            None if self.loader.is_some() => match self.loaded_consts.get(&n) {
-                Some(c) => c.clone().map(CRef::Over),
-                None => {
-                    self.missed.set(true);
-                    None
-                }
-            },
-            None => None,
+            Some(e) => Some(CRef::Env(&e.info)),
+            None => self.loaded_consts.get(&n)?.clone().map(CRef::Over),
         }
     }
 
     /// Loads the constants this checker's environment does not hold from `loading` (spec 014
-    /// FR15): each the first time a check needs it in a session, its terms in `st`, with
-    /// order 0. A rejection that follows a lookup no load answered declines
-    /// ([`Checker::loaded_verdict`]).
+    /// FR15): each the first time a question needs it in a session, its terms in `st`.
     pub fn set_loader<L: slean_kernel::loader::EnvLoader + 'a>(
         &mut self,
         loading: &'a slean_kernel::loader::Loading<L>,
@@ -857,7 +573,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// Loads constant `n` unless the environment, the block or this session has it already
+    /// Loads constant `n` unless the environment or this session has it already
     /// (nothing without a loader), with the constants its record names (an inductive's
     /// constructors and block, a constructor's inductive, a recursor's block and its rules'
     /// constructors).
@@ -867,19 +583,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(());
         }
         let env: &'a Env<'a> = self.env;
-        let held = match self
-            .overlay
-            .get(&n)
-            .or_else(|| self.own_consts.get(&n).map(|x| &x.0))
-        {
-            Some(c) => Some(slean_kernel::loader::related(c)),
-            None => env.get(n).map(|e| slean_kernel::loader::related(&e.info)),
-        };
-        match held {
+        match env.get(n) {
             // Held, but perhaps without what its record names.
-            Some(related) => {
+            Some(e) => {
                 self.ensured.insert(n);
-                for m in related {
+                for m in slean_kernel::loader::related(&e.info) {
                     self.ensure(m)?;
                 }
                 Ok(())
@@ -948,22 +656,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    /// The constant named `n`, or an "unknown constant" rejection.
-    pub fn get_const(&self, n: NameId) -> R<CRef<'a>> {
-        match self.find_const(n) {
-            Some(c) => Ok(c),
-            None => self.reject_at(
-                format!("unknown constant '{}'", self.st.name_to_string(n)),
-                Detail::UnknownConstant(n),
-            ),
-        }
-    }
-
-    /// Whether `n` is a visible constructor.
-    fn is_constructor(&self, n: NameId) -> bool {
-        matches!(self.find_const(n).as_deref(), Some(ConstantInfo::Ctor(_)))
-    }
-
     /// Lean's `is_non_rec_structure`.
     pub fn is_non_rec_structure(&self, n: NameId) -> bool {
         match self.find_const(n).as_deref() {
@@ -972,30 +664,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    fn quot_initialized(&self) -> bool {
-        matches!(
-            self.find_const(self.names.quot).as_deref(),
-            Some(ConstantInfo::Quot(_))
-        )
-    }
-
-    /// Whether `c` is the quotient package's constant of kind `k`.
-    fn is_quot_const(&self, c: NameId, k: QuotKind) -> bool {
-        matches!(self.find_const(c).as_deref(), Some(ConstantInfo::Quot(q)) if q.kind == k)
-    }
-
-    /// Constant `n`, whatever its order: the environment's, the check's own or a loaded one
-    /// (not a block being added).
+    /// Constant `n`, the environment's or a loaded one.
     fn find_const_any(&self, n: NameId) -> Option<ConstantInfo> {
-        if let Some((c, _)) = self.own_consts.get(&n) {
-            return Some((**c).clone());
-        }
-        if let Some(e) = self.env.get(n) {
-            return Some(e.info.clone());
-        }
-        self.loaded_consts
-            .get(&n)
-            .and_then(|c| c.as_deref().cloned())
+        self.held_const(n).as_deref().cloned()
     }
 
     /// The built-ins the environment holds (spec 014 FR20), found once a session.
@@ -1034,28 +705,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         b
     }
 
-    /// Whether the `Nat` operation named `c` is the built-in the kernel computes.
-    fn builtin_nat_op(&mut self, c: NameId) -> bool {
-        let ops = slean_kernel::builtins::nat_ops(&self.names);
-        let b = self.builtins();
-        ops.iter()
-            .position(|&x| x == c)
-            .is_some_and(|i| b.nat_op(i))
-    }
-
-    /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
-    /// written (declared before the declaration, safe for it), which must be the built-in.
-    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<ExprId> {
-        let c = if nat { self.e.nat } else { self.e.string };
-        self.infer_constant(c, infer_only)?;
-        let b = self.builtins();
-        if !(if nat { b.nat } else { b.string }) {
-            return reject(format!(
-                "'{}' is not the built-in type a literal needs",
-                if nat { "Nat" } else { "String" }
-            ));
-        }
-        Ok(c)
+    /// A literal's type (`Literal.type`), `Nat` or `String`.
+    pub(crate) fn lit_type(&self, nat: bool) -> ExprId {
+        if nat { self.e.nat } else { self.e.string }
     }
 
     // -----------------------------------------------------------------------------
@@ -1137,10 +789,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 out.push_str("; ");
                 self.pp_into(b, depth - 1, out);
             }
-            ExprView::NatSmall(v) => {
+            ExprView::Nat(slean_term::NatValue::Small(v)) => {
                 let _ = write!(out, "{v}");
             }
-            ExprView::NatBig(n) => {
+            ExprView::Nat(slean_term::NatValue::Big(n)) => {
                 let _ = write!(out, "{}", self.st.nat(n));
             }
             ExprView::Str(s) => {
@@ -1181,18 +833,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.expr_view(e)
     }
 
-    fn is_const_named(&self, e: ExprId, n: NameId) -> bool {
-        matches!(self.view(e), ExprView::Const(c, _) if c == n)
-    }
-
-    /// Whether `e` is the constant `n` without universe levels, compared by name and levels (a
-    /// bulk-loaded store can hold one term under several ids).
-    fn is_const0(&self, e: ExprId, n: NameId) -> bool {
-        matches!(self.view(e), ExprView::Const(c, ls) if c == n && self.st.levels(ls).is_empty())
-    }
-
+    /// `e.getAppFn` and `e.getAppArgs`.
     #[inline]
-    fn spine(&self, e: ExprId) -> (ExprId, crate::SpineArgs) {
+    pub(crate) fn spine(&self, e: ExprId) -> (ExprId, crate::SpineArgs) {
         crate::app_spine_small(&self.st, e)
     }
 
@@ -1205,9 +848,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             value: None,
             bi,
         });
-        let fv = self.st.mk_fvar(FVarId(id));
-        self.fvar_exprs.push((fv, false));
-        fv
+        self.st.mk_fvar(FVarId(id))
     }
 
     /// The variable of a `let` (`nondep = false`) or a `have` (`nondep = true`) binder. A
@@ -1236,52 +877,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             value: Some(value),
             bi: BinderInfo::Default,
         });
-        let fv = self.st.mk_fvar(FVarId(id));
-        self.fvar_exprs.push((fv, false));
-        fv
-    }
-
-    /// The free variable that opens the binder node `binder` (a `fun`, `Pi` or `let`)
-    /// whose instantiated domain is `dom` (and value `value` for a `let`).
-    ///
-    /// The variable is canonical: opening the same binder with the same domain again
-    /// gives the same variable, so the instantiated bodies are the same terms and every
-    /// cache keyed by them hits. Its type is part of the key, so cached facts stay true.
-    /// A variable already open in an enclosing scope is never handed out twice (that
-    /// would capture); a fresh one is used instead. Close it with `close_fvars`.
-    fn open_binder(
-        &mut self,
-        binder: ExprId,
-        name: NameId,
-        dom: ExprId,
-        bi: BinderInfo,
-        value: Option<ExprId>,
-    ) -> ExprId {
-        let key = (binder.raw(), dom.raw());
-        if let Some(&i) = self.fvar_cache.get(&key) {
-            let i = i as usize;
-            if !self.fvar_exprs[i].1 && self.lctx[i].value == value {
-                self.fvar_exprs[i].1 = true;
-                self.open.push(i as u32);
-                return self.fvar_exprs[i].0;
-            }
-            let fv = match value {
-                Some(v) => self.mk_let_decl(name, dom, v),
-                None => self.mk_local_decl(name, dom, bi),
-            };
-            self.fvar_exprs.last_mut().expect("pushed").1 = true;
-            self.open.push((self.fvar_exprs.len() - 1) as u32);
-            return fv;
-        }
-        let fv = match value {
-            Some(v) => self.mk_let_decl(name, dom, v),
-            None => self.mk_local_decl(name, dom, bi),
-        };
-        let i = self.fvar_exprs.len() - 1;
-        self.fvar_exprs[i].1 = true;
-        self.open.push(i as u32);
-        self.fvar_cache.insert(key, i as u32);
-        fv
+        self.st.mk_fvar(FVarId(id))
     }
 
     /// `e` with the free variables `fvars` replaced by loose bound variables, the last one
@@ -1320,43 +916,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         has_loose_bvar(&self.st, e, i)
     }
 
-    /// `e.lowerLooseBVars s d`.
-    pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
-        lower_loose_bvars(&mut self.st, e, s, d)
+    /// `e.consumeTypeAnnotations`
+    pub fn consume_type_annotations(&self, e: ExprId) -> ExprId {
+        slean_kernel::expr::consume_type_annotations(&self.st, &self.names, e)
     }
 
-    /// Ends the scopes of free variables opened by `open_binder`.
-    fn close_fvars(&mut self, fvars: &[ExprId]) {
-        for &fv in fvars {
-            if let ExprView::FVar(FVarId(i)) = self.view(fv)
-                && let Some(slot) = self.fvar_exprs.get_mut(i as usize)
-            {
-                slot.1 = false;
-                if let Some(p) = self.open.iter().rposition(|&j| j == i) {
-                    self.open.remove(p);
-                }
+    /// `e.cleanupAnnotations`: the metadata and type annotations around `e` removed, as often as
+    /// they nest.
+    pub fn cleanup_annotations(&self, mut e: ExprId) -> ExprId {
+        loop {
+            let e2 = self.consume_type_annotations(crate::offset::consume_mdata(self, e));
+            if e2 == e {
+                return e;
             }
+            e = e2;
         }
     }
 
-    /// A rejection Lean's kernel reports as `detail` says, with the local context of the binders
-    /// being checked (spec 014 FR31).
-    pub fn reject_at<T>(&self, msg: impl Into<String>, detail: Detail) -> R<T> {
-        Err(Box::new(KernelError {
-            failure: Failure::Reject,
-            msg: msg.into(),
-            detail: Some(Box::new(Rejection {
-                detail,
-                lctx: self
-                    .ambient
-                    .iter()
-                    .chain(&self.open)
-                    .map(|&i| (i, self.lctx[i as usize]))
-                    .collect(),
-                in_value: self.in_value,
-                declared: self.overlay.values().map(|c| (**c).clone()).collect(),
-            })),
-        }))
+    /// `e.lowerLooseBVars s d`.
+    pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
+        lower_loose_bvars(&mut self.st, e, s, d)
     }
 
     /// The local declaration of a checker-own (non-foreign) free variable.
@@ -1529,25 +1108,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         fits
     }
 
-    /// Bounds the checks that follow: at most `steps` steps ([`Checker::tick`]), counted from
-    /// here; past them a check declines with [`slean_kernel::nbe::OUT_OF_STEPS`], which the bridge
-    /// reports as Lean reports its kernel's deterministic timeout (spec 014 FR31, spec 001 DEC-6).
-    pub fn set_limits(&mut self, steps: Option<u64>) {
-        self.ticks = 0;
-        self.max_ticks = steps.unwrap_or(0);
-    }
-
-    /// One step, at the entry of `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
-    /// Lean's kernel counts a heartbeat (`check_system`): past `max_ticks`, the check declines.
-    #[inline]
-    pub(crate) fn tick(&mut self) -> R<()> {
-        self.ticks += 1;
-        if self.max_ticks > 0 && self.ticks > self.max_ticks {
-            return decline(slean_kernel::nbe::OUT_OF_STEPS);
-        }
-        Ok(())
-    }
-
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {
@@ -1557,480 +1117,30 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     // -----------------------------------------------------------------------------
-    // Type inference
-    // -----------------------------------------------------------------------------
-
-    /// Infers the type of `e` without checking it (`infer_type`).
-    pub fn infer(&mut self, e: ExprId) -> R<ExprId> {
-        self.infer_core(e, true)
-    }
-
-    /// Checks `e` and returns its type, with `lparams` as the allowed universe
-    /// parameters (`check`).
-    pub fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
-        let saved = self.lparams.replace(lparams.to_vec());
-        let r = self.infer_core(e, false);
-        self.lparams = saved;
-        r
-    }
-
-    fn check_level(&self, l: LevelId) -> R<()> {
-        if let Some(ps) = &self.lparams
-            && let Some(p) = self.st.undef_param(l, ps)
-        {
-            return reject_other(format!(
-                "invalid reference to undefined universe level parameter '{}'",
-                self.st.name_to_string(p)
-            ));
-        }
-        Ok(())
-    }
-
-    /// `ensure_sort_core`
-    pub fn ensure_sort(&mut self, e: ExprId) -> R<ExprId> {
-        if self.kind(e) == ExprKind::Sort {
-            return Ok(e);
-        }
-        let n = self.whnf(e)?;
-        if self.kind(n) == ExprKind::Sort {
-            Ok(n)
-        } else {
-            reject("type expected")
-        }
-    }
-
-    /// `ensure_pi_core`
-    pub fn ensure_pi(&mut self, e: ExprId) -> R<ExprId> {
-        if self.kind(e) == ExprKind::Pi {
-            return Ok(e);
-        }
-        let n = self.whnf(e)?;
-        if self.kind(n) == ExprKind::Pi {
-            Ok(n)
-        } else {
-            reject("function expected")
-        }
-    }
-
-    /// [`Checker::ensure_sort`] of the type of `s`: Lean's `typeExpected` names `s` (spec 014 FR31).
-    pub fn ensure_sort_for(&mut self, e: ExprId, s: ExprId) -> R<ExprId> {
-        if self.kind(e) == ExprKind::Sort {
-            return Ok(e);
-        }
-        let n = self.whnf(e)?;
-        if self.kind(n) == ExprKind::Sort {
-            Ok(n)
-        } else {
-            self.reject_at("type expected", Detail::TypeExpected(s))
-        }
-    }
-
-    /// [`Checker::ensure_pi`] of the type of the term `s` makes: Lean's `funExpected` names it (spec 014
-    /// FR31).
-    fn ensure_pi_or(&mut self, e: ExprId, s: impl FnOnce(&mut Self) -> ExprId) -> R<ExprId> {
-        if self.kind(e) == ExprKind::Pi {
-            return Ok(e);
-        }
-        let n = self.whnf(e)?;
-        if self.kind(n) == ExprKind::Pi {
-            Ok(n)
-        } else {
-            let s = s(self);
-            self.reject_at("function expected", Detail::FunExpected(s))
-        }
-    }
-
-    /// `ensure_type`: the sort of the type of `e`.
-    pub fn ensure_type(&mut self, e: ExprId) -> R<ExprId> {
-        let t = self.infer(e)?;
-        self.ensure_sort_for(t, e)
-    }
-
-    fn sort_level(&self, s: ExprId) -> LevelId {
-        match self.view(s) {
-            ExprView::Sort(l) => l,
-            _ => unreachable!("sort expected"),
-        }
-    }
-
-    fn infer_core(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        let node = *self.st.expr(e);
-        if node.loose_bvar_range() > 0 {
-            return reject_other(
-                "type checker does not support loose bound variables, replace them with free variables before invoking it",
-            );
-        }
-        self.tick()?;
-        self.infer_core_entered(e, node, infer_only)
-    }
-
-    fn infer_core_entered(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
-        let cacheable = self.cacheable(e);
-        if cacheable && let Some(&r) = self.caches.infer[infer_only as usize].get(&e.raw()) {
-            return Ok(r);
-        }
-        let reads = self.reads();
-        self.check_stack()?;
-        let r = self.infer_uncached(e, node, infer_only)?;
-        if cacheable && self.reads() == reads {
-            if node.has_fvar() || node.has_mvar() {
-                self.caches.dirty_open_mask |= 1 << (infer_only as u8);
-            }
-            self.caches.infer[infer_only as usize].insert(e.raw(), r);
-        }
-        Ok(r)
-    }
-
-    fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
-        match node.shape() {
-            // `infer_lit`: a numeral's size is checked as it enters the kernel.
-            Shape::NatSmall(v) => {
-                self.check_nat_size(nat_bytes(&BigUint::from(v)))?;
-                self.lit_type(true, infer_only)
-            }
-            Shape::NatBig(n) => {
-                self.check_nat_size(nat_bytes(self.st.nat(n)))?;
-                self.lit_type(true, infer_only)
-            }
-            Shape::Str(_) => self.lit_type(false, infer_only),
-            Shape::MData(_, x) => self.infer_core(x, infer_only),
-            Shape::Proj(..) => self.infer_proj(e, infer_only),
-            Shape::FVar(_) => match self.local_decl(e) {
-                Some(d) => Ok(d.ty),
-                None => reject_other("unknown free variable"),
-            },
-            Shape::MVar(_) => {
-                if C::MVARS
-                    && let Some(t) = self.ctx.mvar_type(&mut self.st, e)
-                {
-                    return Ok(t);
-                }
-                reject_other("kernel type checker does not support meta variables")
-            }
-            Shape::BVar(_) => unreachable!("loose bound variables are rejected above"),
-            Shape::Sort(l) => {
-                if !infer_only {
-                    self.check_level(l)?;
-                }
-                let sl = self.st.mk_succ(l);
-                Ok(self.st.mk_sort(sl))
-            }
-            Shape::Const(..) => self.infer_constant(e, infer_only),
-            Shape::Lam(..) => self.infer_lambda(e, infer_only),
-            Shape::Pi(..) => self.infer_pi(e, infer_only),
-            Shape::App(..) => self.infer_app(e, infer_only),
-            Shape::Let(..) => self.infer_let(e, infer_only),
-        }
-    }
-
-    fn infer_constant(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        let ExprView::Const(c, us) = self.view(e) else {
-            unreachable!()
-        };
-        self.ensure(c)?;
-        let info = self.get_const(c)?;
-        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
-        let cv = info.cval();
-        if cv.level_params.len() != ls.len() {
-            return reject_other(format!(
-                "incorrect number of universe levels parameters for '{}', #{} expected, #{} provided",
-                self.st.name_to_string(c),
-                cv.level_params.len(),
-                ls.len()
-            ));
-        }
-        if !infer_only {
-            if info.is_unsafe() && self.safety != DefinitionSafety::Unsafe {
-                return reject_other(format!(
-                    "invalid declaration, it uses unsafe declaration '{}'",
-                    self.st.name_to_string(c)
-                ));
-            }
-            if let ConstantInfo::Defn(d) = &*info
-                && d.safety == DefinitionSafety::Partial
-                && self.safety == DefinitionSafety::Safe
-            {
-                return reject_other(format!(
-                    "invalid declaration, safe declaration must not contain partial declaration '{}'",
-                    self.st.name_to_string(c)
-                ));
-            }
-            for &l in &ls {
-                self.check_level(l)?;
-            }
-        }
-        let (ty, ps) = (cv.ty, cv.level_params.clone());
-        Ok(instantiate_lparams(
-            &mut self.st,
-            ty,
-            &ps,
-            &ls,
-            C::META_LEVELS,
-        ))
-    }
-
-    fn infer_lambda(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        let mut fvars = Vec::new();
-        let r = self.infer_lambda_in(e, infer_only, &mut fvars);
-        self.close_fvars(&fvars);
-        r
-    }
-
-    fn infer_lambda_in(
-        &mut self,
-        e: ExprId,
-        infer_only: bool,
-        fvars: &mut Vec<ExprId>,
-    ) -> R<ExprId> {
-        let mut cur = e;
-        while let ExprView::Lam(n, d, b, bi) = self.view(cur) {
-            let d = instantiate_rev(&mut self.st, d, fvars);
-            if !infer_only {
-                let t = self.infer_core(d, infer_only)?;
-                self.ensure_sort_for(t, d)?;
-            }
-            let fv = self.open_binder(cur, n, d, bi, None);
-            fvars.push(fv);
-            cur = b;
-        }
-        let body = instantiate_rev(&mut self.st, cur, fvars);
-        let r = self.infer_core(body, infer_only)?;
-        let r = cheap_beta_reduce(&mut self.st, r);
-        Ok(self.mk_pi(fvars, r))
-    }
-
-    fn infer_pi(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        let mut fvars = Vec::new();
-        let r = self.infer_pi_in(e, infer_only, &mut fvars);
-        self.close_fvars(&fvars);
-        r
-    }
-
-    fn infer_pi_in(&mut self, e: ExprId, infer_only: bool, fvars: &mut Vec<ExprId>) -> R<ExprId> {
-        let mut us = Vec::new();
-        let mut cur = e;
-        while let ExprView::Pi(n, d, b, bi) = self.view(cur) {
-            let d = instantiate_rev(&mut self.st, d, fvars);
-            let t = self.infer_core(d, infer_only)?;
-            let t1 = self.ensure_sort_for(t, d)?;
-            us.push(self.sort_level(t1));
-            let fv = self.open_binder(cur, n, d, bi, None);
-            fvars.push(fv);
-            cur = b;
-        }
-        let body = instantiate_rev(&mut self.st, cur, fvars);
-        let t = self.infer_core(body, infer_only)?;
-        let s = self.ensure_sort_for(t, body)?;
-        let mut r = self.sort_level(s);
-        for &u in us.iter().rev() {
-            r = self.st.mk_imax_simp(u, r);
-        }
-        Ok(self.st.mk_sort(r))
-    }
-
-    fn is_eager_reduce(&self, e: ExprId) -> bool {
-        let (f, args) = self.spine(e);
-        args.len() == 2 && self.is_const_named(f, self.names.eager_reduce)
-    }
-
-    fn infer_app(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        if !infer_only {
-            // Lean checks `f a₁ … aₙ` one application at a time, instantiating the rest
-            // of the function's type after each argument. Here the type keeps its
-            // pending arguments, and only the domains compared with the arguments' types
-            // are instantiated: the same terms are compared, without materializing the
-            // telescope n times.
-            let (f, args) = self.spine(e);
-            let mut cur = self.infer_core(f, false)?;
-            let mut j = 0;
-            for i in 0..args.len() {
-                if self.kind(cur) != ExprKind::Pi {
-                    cur = instantiate_rev(&mut self.st, cur, &args[j..i]);
-                    cur = self.ensure_pi_or(cur, |tc| tc.st.mk_apps(f, &args[..=i]))?;
-                    j = i;
-                }
-                let ExprView::Pi(_, dom, body, _) = self.view(cur) else {
-                    unreachable!()
-                };
-                let d_type = instantiate_rev(&mut self.st, dom, &args[j..i]);
-                let a = args[i];
-                let a_type = self.infer_core(a, false)?;
-                let ok = if self.is_eager_reduce(a) {
-                    let saved = std::mem::replace(&mut self.eager_reduce, true);
-                    let r = self.is_def_eq(a_type, d_type);
-                    self.eager_reduce = saved;
-                    r?
-                } else {
-                    self.is_def_eq(a_type, d_type)?
-                };
-                if !ok {
-                    let app = self.st.mk_apps(f, &args[..=i]);
-                    // Lean's `appTypeMismatch` holds the function's type, instantiated.
-                    let f_type = instantiate_rev(&mut self.st, cur, &args[j..i]);
-                    return self.reject_at(
-                        format!(
-                            "application type mismatch: {}\nargument has type {}\nbut is expected to have type {}",
-                            self.pp(app),
-                            self.pp(a_type),
-                            self.pp(d_type)
-                        ),
-                        Detail::AppTypeMismatch(app, f_type, a_type),
-                    );
-                }
-                cur = body;
-            }
-            Ok(instantiate_rev(&mut self.st, cur, &args[j..]))
-        } else {
-            let (f, args) = self.spine(e);
-            let mut f_type = self.infer_core(f, true)?;
-            let mut j = 0;
-            for i in 0..args.len() {
-                if let ExprView::Pi(_, _, b, _) = self.view(f_type) {
-                    f_type = b;
-                } else {
-                    f_type = instantiate_rev(&mut self.st, f_type, &args[j..i]);
-                    f_type = self.ensure_pi(f_type)?;
-                    f_type = self.st.expr(f_type).binder_body();
-                    j = i;
-                }
-            }
-            Ok(instantiate_rev(&mut self.st, f_type, &args[j..]))
-        }
-    }
-
-    fn infer_let(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        let mut fvars = Vec::new();
-        let r = self.infer_let_in(e, infer_only, &mut fvars);
-        self.close_fvars(&fvars);
-        r
-    }
-
-    fn infer_let_in(&mut self, e: ExprId, infer_only: bool, fvars: &mut Vec<ExprId>) -> R<ExprId> {
-        let mut cur = e;
-        while let ExprView::Let(n, t, v, b, _) = self.view(cur) {
-            let ty = instantiate_rev(&mut self.st, t, fvars);
-            let val = instantiate_rev(&mut self.st, v, fvars);
-            if !infer_only {
-                let tt = self.infer_core(ty, infer_only)?;
-                self.ensure_sort_for(tt, ty)?;
-                let vt = self.infer_core(val, infer_only)?;
-                if !self.is_def_eq(vt, ty)? {
-                    return self.reject_at(
-                        format!(
-                            "type mismatch at let-declaration '{}'",
-                            self.st.name_to_string(n)
-                        ),
-                        Detail::LetTypeMismatch(n, vt, ty),
-                    );
-                }
-            }
-            let fv = self.open_binder(cur, n, ty, BinderInfo::Default, Some(val));
-            fvars.push(fv);
-            cur = b;
-        }
-        let body = instantiate_rev(&mut self.st, cur, fvars);
-        let r = self.infer_core(body, infer_only)?;
-        let r = cheap_beta_reduce(&mut self.st, r);
-        Ok(self.mk_binding(fvars, r, false, true))
-    }
-
-    fn infer_proj(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
-        let ExprView::Proj(sname, idx, x) = self.view(e) else {
-            unreachable!()
-        };
-        let xt = self.infer_core(x, infer_only)?;
-        let ty = self.whnf(xt)?;
-        let (i_head, args) = self.spine(ty);
-        let ExprView::Const(i_name, i_levels) = self.view(i_head) else {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        };
-        if i_name != sname {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        }
-        self.ensure(i_name)?;
-        let i_info = self.get_const(i_name)?;
-        let ConstantInfo::Induct(i_val) = &*i_info else {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        };
-        if i_val.ctors.len() != 1 || args.len() != (i_val.num_params + i_val.num_indices) as usize {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        }
-        let nparams = i_val.num_params as usize;
-        let c_info = self.get_const(i_val.ctors[0])?;
-        let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
-        let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
-        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls, C::META_LEVELS);
-        for &arg in args.iter().take(nparams) {
-            r = self.whnf(r)?;
-            let ExprView::Pi(_, _, b, _) = self.view(r) else {
-                return self.reject_at("invalid projection", Detail::InvalidProj(e));
-            };
-            r = instantiate1(&mut self.st, b, arg);
-        }
-        let is_prop_type = self.is_prop(ty)?;
-        for i in 0..idx {
-            r = self.whnf(r)?;
-            let ExprView::Pi(_, d, b, _) = self.view(r) else {
-                return self.reject_at("invalid projection", Detail::InvalidProj(e));
-            };
-            if self.st.expr(b).loose_bvar_range() > 0 {
-                if is_prop_type && !self.is_prop(d)? {
-                    return self.reject_at("invalid projection", Detail::InvalidProj(e));
-                }
-                let p = self.st.mk_proj(i_name, i, x);
-                r = instantiate1(&mut self.st, b, p);
-            } else {
-                r = b;
-            }
-        }
-        r = self.whnf(r)?;
-        let ExprView::Pi(_, d, _, _) = self.view(r) else {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        };
-        if is_prop_type && !self.is_prop(d)? {
-            return self.reject_at("invalid projection", Detail::InvalidProj(e));
-        }
-        Ok(d)
-    }
-
-    /// Whether `e` is a proposition (its type normalizes to `Prop`).
-    pub fn is_prop(&mut self, e: ExprId) -> R<bool> {
-        let t = self.infer(e)?;
-        let s = self.ensure_sort_for(t, t)?;
-        let l = self.sort_level(s);
-        Ok(self.st.normalizes_to_zero(l))
-    }
-
-    // -----------------------------------------------------------------------------
     // Weak head normal form
     // -----------------------------------------------------------------------------
 
     /// Weak head normal form without delta reduction (`whnf_core`).
-    pub fn whnf_core(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
-        self.tick()?;
-        self.whnf_core_entered(e, cheap_rec, cheap_proj)
-    }
-
-    fn whnf_core_entered(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
+    pub fn whnf_core(&mut self, e: ExprId) -> R<ExprId> {
         match self.view(e) {
             ExprView::BVar(_)
             | ExprView::Sort(_)
             | ExprView::Pi(..)
             | ExprView::Const(..)
             | ExprView::Lam(..)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(slean_term::NatValue::Small(_))
+            | ExprView::Nat(slean_term::NatValue::Big(_))
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
                 if C::MVARS {
                     if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
-                        return self.whnf_core(v, cheap_rec, cheap_proj);
+                        return self.whnf_core(v);
                     }
                     self.ctx.stuck_mvar(e)?;
                 }
                 return Ok(e);
             }
-            ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
+            ExprView::MData(_, x) => return self.whnf_core(x),
             ExprView::FVar(fv) => {
                 C::declared_fvar(self, e)?;
                 if !self.zeta_delta_let(e, fv) {
@@ -2050,8 +1160,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let cacheable = self.cacheable(e);
         if self.counts.is_none()
             && cacheable
-            && !cheap_rec
-            && !cheap_proj
             && let Some(&(r, names, cost)) = self.caches.whnf_core.get(&self.in_context(e))
             && self.fits(cost.frames())
         {
@@ -2073,12 +1181,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (mark, reads) = (self.beats_mark(), self.mvar_reads);
         let unkeyed = self.ctx.unkeyed_reads();
         self.check_stack()?;
-        let (r, frames) = self.count_frames(|c| c.whnf_core_uncached(e, cheap_rec, cheap_proj));
+        let (r, frames) = self.count_frames(|c| c.whnf_core_uncached(e));
         let (r, cache) = r?;
         if cacheable
             && cache
-            && !cheap_rec
-            && !cheap_proj
             && self.mvar_reads == reads
             && let Some(names) = self.names_since(before)
         {
@@ -2086,19 +1192,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let names = names | self.ctx.unkeyed_reads().since(unkeyed);
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() || names & UnkeyedReads::OPTION != 0 {
-                self.caches.dirty_open_mask |= 1 << 2;
+                self.caches.dirty_open_mask |= 1 << 0;
             }
             let key = self.in_context(e);
             self.caches.whnf_core.insert(key, (r, names, cost));
         }
         Ok(r)
-    }
-
-    /// How often a computation read what no key of the engine's caches holds: metavariables and
-    /// options. (What unfolds is one thing for a question, and those of a custom predicate keep
-    /// nothing for the next.)
-    fn reads(&self) -> (u64, u64) {
-        (self.mvar_reads, self.ctx.unkeyed_reads().options)
     }
 
     /// The names a kept result took, its unkeyed reads counted.
@@ -2167,31 +1266,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             .filter(|&n| n & UnkeyedReads::ANY == 0)
     }
 
-    /// Whether a fact about the pair `t`, `s` may be cached: always without metavariables;
-    /// with them, only for terms with none (expression or universe ones).
-    #[inline(always)]
-    fn cacheable_pair(&self, t: ExprId, s: ExprId) -> bool {
-        !C::MVARS || !(self.st.expr(t).has_mvar() || self.st.expr(s).has_mvar())
-    }
-
     /// Returns the result and whether it may be cached.
-    fn whnf_core_uncached(
-        &mut self,
-        e: ExprId,
-        cheap_rec: bool,
-        cheap_proj: bool,
-    ) -> R<(ExprId, bool)> {
+    fn whnf_core_uncached(&mut self, e: ExprId) -> R<(ExprId, bool)> {
         match self.view(e) {
             ExprView::FVar(_) => {
                 let v = self
                     .local_decl(e)
                     .and_then(|d| d.value)
                     .expect("let variable");
-                Ok((self.whnf_core(v, cheap_rec, cheap_proj)?, false))
+                Ok((self.whnf_core(v)?, false))
             }
             ExprView::Proj(..) => {
-                let r = if let Some(m) = self.reduce_proj(e, cheap_rec, cheap_proj)? {
-                    self.whnf_core(m, cheap_rec, cheap_proj)?
+                let r = if let Some(m) = self.reduce_proj(e)? {
+                    self.whnf_core(m)?
                 } else {
                     e
                 };
@@ -2201,7 +1288,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 // The arguments are collected only when the head reduces: the iota and context
                 // reductions read them from `e` themselves, and most heads are left as they are.
                 let f0 = self.st.app_head(e);
-                let f = self.whnf_core(f0, cheap_rec, cheap_proj)?;
+                let f = self.whnf_core(f0)?;
                 if self.kind(f) == ExprKind::Lam
                     && (self.ctx.beta() || self.kind(f0) != ExprKind::Lam)
                 {
@@ -2214,10 +1301,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     }
                     let inst = instantiate_rev(&mut self.st, body, &args[..m]);
                     let r = self.st.mk_apps(inst, &args[m..]);
-                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                    Ok((self.whnf_core(r)?, true))
                 } else if C::MVARS && self.kind(f) == ExprKind::MVar {
                     if let Some(r) = C::whnf_delayed_assigned(self, f, e)? {
-                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                        Ok((self.whnf_core(r)?, false))
                     } else if f == f0 {
                         Ok((e, false))
                     } else {
@@ -2228,30 +1315,28 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 } else if f == f0 {
                     if !self.ctx.iota() {
                         Ok((e, false))
-                    } else if let Some(r) = C::reduce_app(self, e)? {
-                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
-                    } else if !C::KERNEL_RECURSORS {
-                        Ok((e, false))
-                    } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
-                        if let Shape::Const(n, _) = self.st.expr(f0).shape() {
-                            self.count(Counted::Unfold, n);
-                        }
-                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                    } else if let Some(r) = C::reduce_app(self, e, true)? {
+                        Ok((self.whnf_core(r)?, false))
                     } else {
                         Ok((e, false))
                     }
                 } else {
                     let args = self.spine(e).1;
                     let r = self.st.mk_apps(f, &args);
-                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                    // (Meta doesn't start over with a metavariable at the head. It shows where `f0`'s value gives a
+                    // delayed assignment some of its variables: with the others here, it still stays as it is.)
+                    if C::MVARS && self.kind(self.st.app_head(f)) == ExprKind::MVar {
+                        return Ok((r, true));
+                    }
+                    Ok((self.whnf_core(r)?, true))
                 }
             }
             ExprView::Let(_, _, v, b, nondep) => {
                 if self.ctx.zeta() && (!nondep || self.ctx.zeta_have()) {
                     let r = instantiate1(&mut self.st, b, v);
-                    Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                    Ok((self.whnf_core(r)?, true))
                 } else if self.ctx.zeta_unused() && self.st.expr(b).loose_bvar_range() == 0 {
-                    Ok((self.whnf_core(b, cheap_rec, cheap_proj)?, true))
+                    Ok((self.whnf_core(b)?, true))
                 } else {
                     Ok((e, true))
                 }
@@ -2268,8 +1353,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::BVar(_)
             | ExprView::Sort(_)
             | ExprView::Pi(..)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(slean_term::NatValue::Small(_))
+            | ExprView::Nat(slean_term::NatValue::Big(_))
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
                 if C::MVARS {
@@ -2342,10 +1427,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             && self.fits(k.cost.frames())
         {
             self.mvar_reads += 1;
-            self.ticks += k.ticks;
-            if self.max_ticks > 0 && self.ticks > self.max_ticks {
-                return decline(slean_kernel::nbe::OUT_OF_STEPS);
-            }
             let names = self.kept_names(k.names);
             if names != 0 {
                 self.ctx.replay_names(names);
@@ -2356,7 +1437,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(k.result);
         }
         let before = self.ctx.name_counter();
-        let (ticks0, mark, reads) = (self.ticks, self.beats_mark(), self.mvar_reads);
+        let (mark, reads) = (self.beats_mark(), self.mvar_reads);
         let unkeyed = self.ctx.unkeyed_reads();
         self.check_stack()?;
         let (r, frames) = self.count_frames(|c| {
@@ -2395,7 +1476,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             let cost = Cost::new(again, frames);
             let n = self.st.expr(e);
             if n.has_fvar() || n.has_mvar() || read_option {
-                self.caches.dirty_open_mask |= 1 << 3;
+                self.caches.dirty_open_mask |= 1 << 1;
             }
             let key = self.in_context(e);
             self.caches.whnf.insert(key, (r, names | unkeyed, cost));
@@ -2415,7 +1496,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     result: r,
                     generation: g,
                     names: names | unkeyed,
-                    ticks: self.ticks - ticks0,
                     cost: Cost::new(again, frames),
                 },
             );
@@ -2436,26 +1516,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
         let mut t = e;
         loop {
-            let t1 = self.whnf_core(t, false, false)?;
-            let nat = match C::reduce_nat(self, t1)? {
-                Some(r) => r,
-                None => self.reduce_nat(t1)?,
-            };
-            if let Some(v) = nat {
+            let t1 = self.whnf_core(t)?;
+            if let Some(v) = C::reduce_nat(self, t1)? {
                 return Ok(v);
             }
             match C::delta(self, t1)? {
-                crate::ctx::Delta::Kernel => {
-                    if let Some(next) = self.unfold_definition(t1) {
-                        if self.asks_cache_again(next) {
-                            return self.whnf(next);
-                        }
-                        self.whnf_again()?;
-                        t = next;
-                    } else {
-                        return Ok(t1);
-                    }
-                }
                 crate::ctx::Delta::To(next) => {
                     if self.asks_cache_again(next) {
                         return self.whnf(next);
@@ -2486,208 +1551,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         C::check_whnf(self)
     }
 
-    fn reduce_recursor(
-        &mut self,
-        e: ExprId,
-        cheap_rec: bool,
-        cheap_proj: bool,
-    ) -> R<Option<ExprId>> {
-        // The quotient package's rule, for its eliminators: its constants loaded before they are
-        // looked up (a lookup no load answered makes a rejection no verdict, [`Checker::loaded_verdict`]).
-        if let ExprView::Const(c, _) = self.view(self.st.app_head(e))
-            && (c == self.names.quot_lift || c == self.names.quot_ind)
-        {
-            self.ensure(self.names.quot)?;
-            self.ensure(c)?;
-            if self.quot_initialized()
-                && let Some(r) = self.quot_reduce_rec(e)?
-            {
-                return Ok(Some(r));
-            }
-        }
-        self.inductive_reduce_rec(e, cheap_rec, cheap_proj)
-    }
-
-    /// The reduction used for major premises: `whnf_core` when cheap, else `whnf`.
-    fn whnf_major(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<ExprId> {
-        if cheap_rec {
-            self.whnf_core(e, cheap_rec, cheap_proj)
-        } else {
-            self.whnf(e)
-        }
-    }
-
-    fn quot_reduce_rec(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        let (f, args) = self.spine(e);
-        let ExprView::Const(c, _) = self.view(f) else {
-            return Ok(None);
-        };
-        let (mk_pos, arg_pos) = if c == self.names.quot_lift {
-            (5, 3)
-        } else if c == self.names.quot_ind {
-            (4, 3)
-        } else {
-            return Ok(None);
-        };
-        // The rule is the quotient package's: the eliminator and the constructor must be its
-        // constants, not others of their names (spec 014 FR20).
-        if !self.is_quot_const(
-            c,
-            if c == self.names.quot_lift {
-                QuotKind::Lift
-            } else {
-                QuotKind::Ind
-            },
-        ) {
-            return Ok(None);
-        }
-        if args.len() <= mk_pos {
-            return Ok(None);
-        }
-        let mk = self.whnf(args[mk_pos])?;
-        let (mk_fn, mk_args) = self.spine(mk);
-        if !self.is_const_named(mk_fn, self.names.quot_mk)
-            || mk_args.len() != 3
-            || !self.is_quot_const(self.names.quot_mk, QuotKind::Ctor)
-        {
-            return Ok(None);
-        }
-        let mut r = self.st.mk_app(args[arg_pos], mk_args[2]);
-        let elim_arity = mk_pos + 1;
-        if args.len() > elim_arity {
-            r = self.st.mk_apps(r, &args[elim_arity..]);
-        }
-        Ok(Some(r))
-    }
-
-    /// The inductive type of a recursor's major premise, read from its type.
-    fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
-        let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
-        let mut t = r.cval.ty;
-        for _ in 0..n {
-            match self.view(t) {
-                ExprView::Pi(_, _, b, _) => t = b,
-                _ => return None,
-            }
-        }
-        let ExprView::Pi(_, d, _, _) = self.view(t) else {
-            return None;
-        };
-        match self.view(self.st.app_head(d)) {
-            ExprView::Const(c, _) => Some(c),
-            _ => None,
-        }
-    }
-
-    /// `mk_nullary_cnstr`
-    fn mk_nullary_cnstr(&mut self, ty: ExprId, num_params: usize) -> Option<ExprId> {
-        let (d, mut args) = self.spine(ty);
-        let ExprView::Const(d_name, ls) = self.view(d) else {
-            return None;
-        };
-        self.ensure(d_name).ok()?;
-        let ctor = match self.find_const(d_name).as_deref() {
-            Some(ConstantInfo::Induct(v)) => *v.ctors.first()?,
-            _ => return None,
-        };
-        args.truncate(num_params);
-        let c = self.st.mk_const(ctor, ls);
-        Some(self.st.mk_apps(c, &args))
-    }
-
-    fn to_cnstr_when_k(
-        &mut self,
-        r: &RecursorVal,
-        e: ExprId,
-        cheap_rec: bool,
-        cheap_proj: bool,
-    ) -> R<ExprId> {
-        let t = self.infer(e)?;
-        let app_type = self.whnf_major(t, cheap_rec, cheap_proj)?;
-        let i = self.st.app_head(app_type);
-        match (self.view(i), self.major_induct(r)) {
-            (ExprView::Const(c, _), Some(m)) if c == m => {}
-            _ => return Ok(e),
-        }
-        let Some(new_cnstr_app) = self.mk_nullary_cnstr(app_type, r.num_params as usize) else {
-            return Ok(e);
-        };
-        let new_type = self.infer(new_cnstr_app)?;
-        if !self.is_def_eq(app_type, new_type)? {
-            return Ok(e);
-        }
-        Ok(new_cnstr_app)
-    }
-
-    /// `expand_eta_struct`
-    fn expand_eta_struct(&mut self, e_type: ExprId, e: ExprId) -> ExprId {
-        let (i, mut args) = self.spine(e_type);
-        let ExprView::Const(i_name, ls) = self.view(i) else {
-            return e;
-        };
-        if self.ensure(i_name).is_err() {
-            return e;
-        }
-        let ctor = match self.find_const(i_name).as_deref() {
-            Some(ConstantInfo::Induct(v)) => match v.ctors.first() {
-                Some(&c) => c,
-                None => return e,
-            },
-            _ => return e,
-        };
-        let (np, nf) = match self.find_const(ctor).as_deref() {
-            Some(ConstantInfo::Ctor(c)) => (c.num_params as usize, c.num_fields),
-            _ => return e,
-        };
-        args.truncate(np);
-        let c = self.st.mk_const(ctor, ls);
-        let mut result = self.st.mk_apps(c, &args);
-        for k in 0..nf {
-            let p = self.st.mk_proj(i_name, k, e);
-            result = self.st.mk_app(result, p);
-        }
-        result
-    }
-
-    /// A proposition is expanded too when the recursor eliminates into every universe (its
-    /// fields are then proofs; spec 014 DEC-13): the proof need not have a weak head normal
-    /// form, and by proof irrelevance it is its expansion.
-    fn to_cnstr_when_structure(
-        &mut self,
-        rec_val: &RecursorVal,
-        induct: NameId,
-        e: ExprId,
-        cheap_rec: bool,
-        cheap_proj: bool,
-    ) -> R<ExprId> {
-        self.ensure(induct)?;
-        if !self.is_non_rec_structure(induct) {
-            return Ok(e);
-        }
-        let large = match self.find_const(induct).as_deref() {
-            Some(ConstantInfo::Induct(v)) => {
-                rec_val.cval.level_params.len() > v.cval.level_params.len()
-            }
-            _ => false,
-        };
-        self.ensure_head(e)?;
-        let h = self.st.app_head(e);
-        if let ExprView::Const(c, _) = self.view(h)
-            && self.is_constructor(c)
-        {
-            return Ok(e);
-        }
-        let t = self.infer(e)?;
-        let e_type = self.whnf_major(t, cheap_rec, cheap_proj)?;
-        if !self.is_const_named(self.st.app_head(e_type), induct) {
-            return Ok(e);
-        }
-        if !large && self.is_prop(e_type)? {
-            return Ok(e);
-        }
-        Ok(self.expand_eta_struct(e_type, e))
-    }
-
     /// `nat_lit_to_constructor`
     pub fn nat_lit_to_constructor(&mut self, e: ExprId) -> ExprId {
         let v = self.nat_value(e).expect("a natural number literal");
@@ -2714,119 +1577,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.st.mk_app(self.e.string_of_list, r)
     }
 
-    fn inductive_reduce_rec(
-        &mut self,
-        e: ExprId,
-        cheap_rec: bool,
-        cheap_proj: bool,
-    ) -> R<Option<ExprId>> {
-        let (rec_fn, rec_args) = self.spine(e);
-        let ExprView::Const(rec_name, rec_ls) = self.view(rec_fn) else {
-            return Ok(None);
-        };
-        self.ensure(rec_name)?;
-        let Some(info) = self.find_const(rec_name) else {
-            return Ok(None);
-        };
-        let ConstantInfo::Rec(rec_val) = &*info else {
-            return Ok(None);
-        };
-        let major_idx =
-            (rec_val.num_params + rec_val.num_motives + rec_val.num_minors + rec_val.num_indices)
-                as usize;
-        if major_idx >= rec_args.len() {
-            return Ok(None);
-        }
-        let mut major = rec_args[major_idx];
-        if self.v4_36_rec_order {
-            // Lean v4.36.0 (`inductive_reduce_rec`, src/kernel/inductive.h): the major premise reduced
-            // first, then structure eta for one that is not a constructor application or a literal.
-            if rec_val.k {
-                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
-            }
-            major = self.whnf_major(major, cheap_rec, cheap_proj)?;
-            if !matches!(self.kind(major), ExprKind::NatLit | ExprKind::StrLit)
-                && let Some(induct) = self.major_induct(rec_val)
-            {
-                major =
-                    self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
-            }
-        } else {
-            if rec_val.k {
-                major = self.to_cnstr_when_k(rec_val, major, cheap_rec, cheap_proj)?;
-            }
-            // Structure eta comes before reducing the major premise, as in Lean's master
-            // (lean4 PR #15351, after v4.36.0): the recursor then fires on a major with no
-            // weak head normal form (arena corner-cases/eta-struct-major-*); v4.36.0 tries
-            // the reduction first and does not terminate there. The result is the same.
-            if self.kind(major) != ExprKind::StrLit
-                && let Some(induct) = self.major_induct(rec_val)
-            {
-                major =
-                    self.to_cnstr_when_structure(rec_val, induct, major, cheap_rec, cheap_proj)?;
-            }
-            major = self.whnf_major(major, cheap_rec, cheap_proj)?;
-        }
-        match self.kind(major) {
-            // A literal stands for a constructor application only of the built-ins (spec 014
-            // FR20).
-            ExprKind::NatLit => {
-                if !self.builtins().nat {
-                    return Ok(None);
-                }
-                major = self.nat_lit_to_constructor(major)
-            }
-            ExprKind::StrLit => {
-                if !self.builtins().string_expand {
-                    return decline(STRING_EXPANSION);
-                }
-                let c = self.string_lit_to_constructor(major);
-                major = self.whnf_major(c, cheap_rec, cheap_proj)?;
-            }
-            _ => {}
-        }
-        let (major_fn, major_args) = self.spine(major);
-        let ExprView::Const(ctor, _) = self.view(major_fn) else {
-            return Ok(None);
-        };
-        let Some(rule) = rec_val.rules.iter().find(|r| r.ctor == ctor) else {
-            return Ok(None);
-        };
-        let nfields = rule.nfields as usize;
-        if nfields > major_args.len() {
-            return Ok(None);
-        }
-        let ls: Vec<LevelId> = self.st.levels(rec_ls).to_vec();
-        if ls.len() != rec_val.cval.level_params.len() {
-            return Ok(None);
-        }
-        let ps = rec_val.cval.level_params.clone();
-        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls, C::META_LEVELS);
-        let nprefix = (rec_val.num_params + rec_val.num_motives + rec_val.num_minors) as usize;
-        rhs = self.st.mk_apps(rhs, &rec_args[..nprefix]);
-        let nparams = major_args.len() - nfields;
-        rhs = self.st.mk_apps(rhs, &major_args[nparams..]);
-        if rec_args.len() > major_idx + 1 {
-            rhs = self.st.mk_apps(rhs, &rec_args[major_idx + 1..]);
-        }
-        Ok(Some(rhs))
-    }
-
-    fn reduce_proj(&mut self, e: ExprId, cheap_rec: bool, cheap_proj: bool) -> R<Option<ExprId>> {
+    fn reduce_proj(&mut self, e: ExprId) -> R<Option<ExprId>> {
         let ExprView::Proj(sname, idx, x) = self.view(e) else {
             unreachable!()
         };
-        let c = if cheap_proj {
-            self.whnf_core(x, cheap_rec, cheap_proj)?
-        } else if let Some(c) = C::proj_struct(self, x)? {
-            c
-        } else {
-            self.whnf(x)?
+        let c = match C::proj_struct(self, x)? {
+            Some(c) => c,
+            None => self.whnf(x)?,
         };
-        self.reduce_proj_core(c, sname, idx)
-    }
-
-    fn reduce_proj_core(&mut self, c: ExprId, sname: NameId, idx: u32) -> R<Option<ExprId>> {
         self.field_of(c, Some(sname), idx)
     }
 
@@ -2860,67 +1618,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let i = mk_val.num_params as usize + idx as usize;
         Ok(args.get(i).copied())
-    }
-
-    /// `is_delta`: the definition or theorem at the head of `e`, if it can be unfolded.
-    fn is_delta(&self, e: ExprId) -> Option<CRef<'a>> {
-        let f = self.st.app_head(e);
-        let ExprView::Const(c, ls) = self.view(f) else {
-            return None;
-        };
-        let info = self.find_const(c)?;
-        match &*info {
-            ConstantInfo::Defn(_) | ConstantInfo::Thm(_)
-                if self.st.levels(ls).len() == info.cval().level_params.len()
-                    && self.ctx.unfold_ok(&self.st, &info) =>
-            {
-                Some(info)
-            }
-            _ => None,
-        }
-    }
-
-    fn unfold_definition_core(&mut self, e: ExprId) -> Option<ExprId> {
-        let ExprView::Const(_, us) = self.view(e) else {
-            return None;
-        };
-        self.ensure_head(e).ok()?;
-        let d = self.is_delta(e)?;
-        self.count(Counted::Unfold, d.name());
-        // A body the context unfolds the constant to instead (spec 027 FR22).
-        if let Some(b) = C::unfold(self, e) {
-            return Some(b);
-        }
-        let value = match &*d {
-            // A theorem value left out of the store that cannot be loaded is not unfolded, and a
-            // rejection that follows is no verdict ([`Checker::settle`]).
-            ConstantInfo::Thm(t) => match self.theorem_value(t.cval.name, t.value) {
-                Ok(v) => v,
-                Err(_) => {
-                    self.value_missing = true;
-                    return None;
-                }
-            },
-            // So is a value its loader left out that cannot be loaded.
-            _ => match self.def_value(d.name(), d.value().expect("delta constants have values")) {
-                Ok(v) => v,
-                Err(_) => {
-                    self.value_missing = true;
-                    return None;
-                }
-            },
-        };
-        let ls: Vec<LevelId> = self.st.levels(us).to_vec();
-        if ls.is_empty() {
-            return Some(value);
-        }
-        if let Some(&r) = self.unfold_cache.get(&e.raw()) {
-            return Some(r);
-        }
-        let ps = d.cval().level_params.clone();
-        let r = instantiate_lparams(&mut self.st, value, &ps, &ls, C::META_LEVELS);
-        self.unfold_cache.insert(e.raw(), r);
-        Some(r)
     }
 
     /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its
@@ -2964,10 +1661,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.find_const(n)
     }
 
-    /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
-    /// `instantiateLevelParams` in a context with [`ReduceCtx::META_LEVELS`]).
+    /// `e.instantiateLevelParams ps ls`: the universe parameters `ps` replaced by the levels `ls`
+    /// (with Meta's simplifications in a context with [`ReduceCtx::META_LEVELS`]).
     pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
-        if ps.is_empty() {
+        if ps.is_empty() || ls.is_empty() {
             return e;
         }
         instantiate_lparams(&mut self.st, e, ps, ls, C::META_LEVELS)
@@ -2978,28 +1675,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         instantiate1(&mut self.st, body, x)
     }
 
-    /// Unfolds the constant at the head of `e`.
-    fn unfold_definition(&mut self, e: ExprId) -> Option<ExprId> {
-        let (f, args) = self.unfold_definition_parts(e)?;
-        Some(self.st.mk_apps(f, &args))
-    }
-
-    /// [`Checker::unfold_definition`] apart: the head's value and `e`'s arguments, the arguments
-    /// collected only once the head unfolds (most heads asked about do not).
-    pub(crate) fn unfold_definition_parts(
-        &mut self,
-        e: ExprId,
-    ) -> Option<(ExprId, crate::SpineArgs)> {
-        let f0 = self.st.app_head(e);
-        let f = self.unfold_definition_core(f0)?;
-        let args = if f0 == e {
-            crate::SpineArgs::new()
-        } else {
-            self.spine(e).1
-        };
-        Some((f, args))
-    }
-
     // -----------------------------------------------------------------------------
     // Natural number literals
     // -----------------------------------------------------------------------------
@@ -3007,705 +1682,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// The value of a natural number literal.
     pub fn nat_value(&self, e: ExprId) -> Option<BigUint> {
         match self.view(e) {
-            ExprView::NatSmall(v) => Some(BigUint::from(v)),
-            ExprView::NatBig(n) => Some(self.st.nat(n).clone()),
+            ExprView::Nat(slean_term::NatValue::Small(v)) => Some(BigUint::from(v)),
+            ExprView::Nat(slean_term::NatValue::Big(n)) => Some(self.st.nat(n).clone()),
             _ => None,
         }
-    }
-
-    fn is_nat_lit_ext(&self, e: ExprId) -> bool {
-        self.is_const0(e, self.names.nat_zero) || self.kind(e) == ExprKind::NatLit
-    }
-
-    fn nat_lit_ext_value(&self, e: ExprId) -> BigUint {
-        if self.is_const0(e, self.names.nat_zero) {
-            BigUint::zero()
-        } else {
-            self.nat_value(e).expect("literal")
-        }
-    }
-
-    fn mk_nat(&mut self, v: &BigUint) -> ExprId {
-        self.st.mk_nat_lit(v)
-    }
-
-    /// Meta does not enforce the kernel's `LEAN_NAT_MAX_SIZE` limit (only `slean-kernel` does,
-    /// during `addDecl`; spec 014 FR31, `tests/elab/nat_size_limit.lean`).
-    fn check_nat_size(&self, _bytes: usize) -> R<()> {
-        Ok(())
-    }
-
-    fn count_arg(&self, v: &BigUint, op: &str) -> R<u32> {
-        match v.to_u32() {
-            Some(k) => Ok(k),
-            None => reject_other(format!(
-                "the kernel refused to evaluate `{op}` because its second argument does not fit in a 32-bit unsigned integer"
-            )),
-        }
-    }
-
-    /// `reduce_nat`
-    fn reduce_nat(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        let ExprView::App(f, arg) = self.view(e) else {
-            return Ok(None);
-        };
-        if self.is_const0(f, self.names.nat_succ) {
-            // Only the built-in `Nat.succ` (spec 014 FR20).
-            if !self.builtins().nat {
-                return Ok(None);
-            }
-            let a = self.whnf(arg)?;
-            if !self.is_nat_lit_ext(a) {
-                return Ok(None);
-            }
-            let v = self.nat_lit_ext_value(a) + 1u32;
-            self.check_nat_size(nat_bytes(&v))?;
-            return Ok(Some(self.mk_nat(&v)));
-        }
-        let ExprView::App(op, arg1) = self.view(f) else {
-            return Ok(None);
-        };
-        if self.kind(op) != ExprKind::Const {
-            return Ok(None);
-        }
-        // By name and levels: a bulk-loaded store can hold one term under several ids.
-        let ExprView::Const(op_c, op_ls) = self.view(op) else {
-            return Ok(None);
-        };
-        if !self.st.levels(op_ls).is_empty() {
-            return Ok(None);
-        }
-        let Some(which) = slean_kernel::builtins::nat_ops(&self.names)
-            .iter()
-            .position(|&x| x == op_c)
-        else {
-            return Ok(None);
-        };
-        // Only the built-in operation (spec 014 FR20).
-        if !self.builtin_nat_op(op_c) {
-            return Ok(None);
-        }
-        let a1 = self.whnf(arg1)?;
-        if !self.is_nat_lit_ext(a1) {
-            return Ok(None);
-        }
-        let a2 = self.whnf(arg)?;
-        if !self.is_nat_lit_ext(a2) {
-            return Ok(None);
-        }
-        let v1 = self.nat_lit_ext_value(a1);
-        let v2 = self.nat_lit_ext_value(a2);
-        let r = match which {
-            0 => {
-                let r = v1 + v2;
-                self.check_nat_size(nat_bytes(&r))?;
-                r
-            }
-            1 => {
-                let r = if v1 >= v2 { v1 - v2 } else { BigUint::zero() };
-                self.check_nat_size(nat_bytes(&r))?;
-                r
-            }
-            2 => {
-                let r = slean_term::nat_mul(&v1, &v2);
-                self.check_nat_size(nat_bytes(&r))?;
-                r
-            }
-            3 => {
-                let k = self.count_arg(&v2, "Nat.pow")?;
-                slean_term::nat_pow(&v1, k)
-            }
-            4 => slean_term::nat_gcd(&v1, &v2),
-            5 => {
-                if v2.is_zero() {
-                    v1
-                } else {
-                    v1 % v2
-                }
-            }
-            6 => {
-                if v2.is_zero() {
-                    BigUint::zero()
-                } else {
-                    v1 / v2
-                }
-            }
-            7 => {
-                return Ok(Some(if v1 == v2 {
-                    self.e.bool_true
-                } else {
-                    self.e.bool_false
-                }));
-            }
-            8 => {
-                return Ok(Some(if v1 <= v2 {
-                    self.e.bool_true
-                } else {
-                    self.e.bool_false
-                }));
-            }
-            9 => v1 & v2,
-            10 => v1 | v2,
-            11 => v1 ^ v2,
-            12 => {
-                if !v1.is_zero() {
-                    let k = self.count_arg(&v2, "Nat.shiftLeft")?;
-                    self.check_nat_size(nat_bytes(&v1) + k as usize / 8 + 1)?;
-                    v1 << k as usize
-                } else {
-                    BigUint::zero()
-                }
-            }
-            13 => match v2.to_u64() {
-                Some(k) if k < v1.bits() => v1 >> k as usize,
-                _ => BigUint::zero(),
-            },
-            _ => unreachable!(),
-        };
-        Ok(Some(self.mk_nat(&r)))
     }
 
     // -----------------------------------------------------------------------------
     // Definitional equality
     // -----------------------------------------------------------------------------
-
-    /// Lean's `==` on expressions: structural equality up to binder names and binder
-    /// infos. Ids differ for alpha-equivalent terms whose binder names differ, so the terms
-    /// are compared ([`expr_eqv`] stops at the first node whose kind or range differs).
-    fn alpha_eqv(&self, t: ExprId, s: ExprId) -> bool {
-        let (nt, ns) = (self.st.expr(t), self.st.expr(s));
-        nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
-    }
-
-    fn levels_def_eq(&mut self, a: LevelsId, b: LevelsId) -> bool {
-        if a == b {
-            return true;
-        }
-        let la: Vec<LevelId> = self.st.levels(a).to_vec();
-        let lb: Vec<LevelId> = self.st.levels(b).to_vec();
-        la.len() == lb.len() && la.iter().zip(&lb).all(|(&x, &y)| self.st.level_equiv(x, y))
-    }
-
-    /// Whether a universe metavariable occurs in `a` (never without [`ReduceCtx::MVARS`]).
-    #[inline(always)]
-    fn levels_have_mvar(&self, a: LevelsId) -> bool {
-        C::MVARS
-            && self
-                .st
-                .levels(a)
-                .iter()
-                .any(|&l| self.st.level(l).has_mvar())
-    }
-
-    /// Whether the head of `e` is an expression metavariable (never without
-    /// [`ReduceCtx::MVARS`]); after `whnf_core`, an unassigned one.
-    #[inline(always)]
-    fn mvar_head(&self, e: ExprId) -> bool {
-        C::MVARS && self.kind(self.st.app_head(e)) == ExprKind::MVar
-    }
-
-    /// The answer to a definitional-equality question that turned on an unassigned
-    /// metavariable: the context's to give (spec 027 FR22).
-    #[cold]
-    fn mvar_decides<T>() -> R<T> {
-        decline("an unassigned metavariable decides this definitional equality")
-    }
-
-    fn quick_is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        if t == s || self.caches.success.contains(&pair_key(t, s)) || self.alpha_eqv(t, s) {
-            return Ok(Some(true));
-        }
-        let (kt, ks) = (self.kind(t), self.kind(s));
-        let lit = |k| matches!(k, ExprKind::NatLit | ExprKind::StrLit);
-        if lit(kt) && lit(ks) {
-            return Ok(Some(false));
-        }
-        if kt == ks {
-            match kt {
-                ExprKind::Lam | ExprKind::Pi => return Ok(Some(self.is_def_eq_binding(t, s)?)),
-                ExprKind::Sort => {
-                    let (ExprView::Sort(a), ExprView::Sort(b)) = (self.view(t), self.view(s))
-                    else {
-                        unreachable!()
-                    };
-                    let eq = self.st.level_equiv(a, b);
-                    if C::MVARS
-                        && !eq
-                        && (self.st.level(a).has_mvar() || self.st.level(b).has_mvar())
-                    {
-                        return Self::mvar_decides();
-                    }
-                    return Ok(Some(eq));
-                }
-                ExprKind::MData => {
-                    let (ExprView::MData(_, a), ExprView::MData(_, b)) =
-                        (self.view(t), self.view(s))
-                    else {
-                        unreachable!()
-                    };
-                    return Ok(Some(self.is_def_eq(a, b)?));
-                }
-                _ => {}
-            }
-        }
-        Ok(None)
-    }
-
-    fn is_def_eq_binding(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        let mut subst: Vec<ExprId> = Vec::new();
-        let r = self.is_def_eq_binding_in(t, s, &mut subst);
-        self.close_fvars(&subst);
-        r
-    }
-
-    fn is_def_eq_binding_in(
-        &mut self,
-        mut t: ExprId,
-        mut s: ExprId,
-        subst: &mut Vec<ExprId>,
-    ) -> R<bool> {
-        let k = self.kind(t);
-        loop {
-            let (nt, ns) = (*self.st.expr(t), *self.st.expr(s));
-            let (dt, ds) = (nt.binder_type(), ns.binder_type());
-            let (bt, bs) = (nt.binder_body(), ns.binder_body());
-            let mut var_s_type = None;
-            if dt != ds && !self.alpha_eqv(dt, ds) {
-                let vs = instantiate_rev(&mut self.st, ds, subst);
-                let vt = instantiate_rev(&mut self.st, dt, subst);
-                if !self.is_def_eq(vt, vs)? {
-                    return Ok(false);
-                }
-                var_s_type = Some(vs);
-            }
-            if self.st.expr(bt).loose_bvar_range() > 0 || self.st.expr(bs).loose_bvar_range() > 0 {
-                let vs = match var_s_type {
-                    Some(v) => v,
-                    None => instantiate_rev(&mut self.st, ds, subst),
-                };
-                let fv =
-                    self.open_binder(s, self.st.binder_name(s), vs, self.st.binder_info(s), None);
-                subst.push(fv);
-            } else {
-                subst.push(self.e.dont_care);
-            }
-            t = bt;
-            s = bs;
-            if !(self.kind(t) == k && self.kind(s) == k) {
-                break;
-            }
-        }
-        let t2 = instantiate_rev(&mut self.st, t, subst);
-        let s2 = instantiate_rev(&mut self.st, s, subst);
-        self.is_def_eq(t2, s2)
-    }
-
-    fn is_def_eq_args(&mut self, mut t: ExprId, mut s: ExprId) -> R<bool> {
-        loop {
-            match (self.view(t), self.view(s)) {
-                (ExprView::App(ft, at), ExprView::App(fs, as_)) => {
-                    if !self.is_def_eq(at, as_)? {
-                        return Ok(false);
-                    }
-                    t = ft;
-                    s = fs;
-                }
-                (ExprView::App(..), _) | (_, ExprView::App(..)) => return Ok(false),
-                _ => return Ok(true),
-            }
-        }
-    }
-
-    fn try_eta_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        if self.kind(t) == ExprKind::Lam && self.kind(s) != ExprKind::Lam {
-            let st = self.infer(s)?;
-            let s_type = self.whnf(st)?;
-            let ExprView::Pi(n, d, _, bi) = self.view(s_type) else {
-                return Ok(false);
-            };
-            let v0 = self.st.mk_bvar(0);
-            let app = self.st.mk_app(s, v0);
-            let new_s = self.st.mk_lam(n, d, app, bi);
-            return self.is_def_eq(t, new_s);
-        }
-        Ok(false)
-    }
-
-    fn try_eta_struct_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        let (f, s_args) = self.spine(s);
-        let ExprView::Const(c, _) = self.view(f) else {
-            return Ok(false);
-        };
-        self.ensure(c)?;
-        let Some(info) = self.find_const(c) else {
-            return Ok(false);
-        };
-        let ConstantInfo::Ctor(fv) = &*info else {
-            return Ok(false);
-        };
-        if s_args.len() != (fv.num_params + fv.num_fields) as usize {
-            return Ok(false);
-        }
-        if !self.is_non_rec_structure(fv.induct) {
-            return Ok(false);
-        }
-        let tt = self.infer(t)?;
-        let ts = self.infer(s)?;
-        if !self.is_def_eq(tt, ts)? {
-            return Ok(false);
-        }
-        let np = fv.num_params as usize;
-        let induct = fv.induct;
-        for (i, &arg) in s_args.iter().enumerate().skip(np) {
-            let proj = self.st.mk_proj(induct, (i - np) as u32, t);
-            if !self.is_def_eq(proj, arg)? {
-                return Ok(false);
-            }
-        }
-        Ok(true)
-    }
-
-    fn is_def_eq_app(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        if self.kind(t) != ExprKind::App || self.kind(s) != ExprKind::App {
-            return Ok(false);
-        }
-        let (tf, ta) = self.spine(t);
-        let (sf, sa) = self.spine(s);
-        if self.is_def_eq(tf, sf)? && ta.len() == sa.len() {
-            for (&x, &y) in ta.iter().zip(&sa) {
-                if !self.is_def_eq(x, y)? {
-                    return Ok(false);
-                }
-            }
-            return Ok(true);
-        }
-        Ok(false)
-    }
-
-    fn is_def_eq_proof_irrel(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        let t_type = self.infer(t)?;
-        if !self.is_prop(t_type)? {
-            return Ok(None);
-        }
-        let s_type = self.infer(s)?;
-        Ok(Some(self.is_def_eq(t_type, s_type)?))
-    }
-
-    fn try_unfold_proj_app(&mut self, e: ExprId) -> R<Option<ExprId>> {
-        let f = self.st.app_head(e);
-        if self.kind(f) == ExprKind::Proj {
-            let n = self.whnf_core(e, false, false)?;
-            return Ok(if n != e { Some(n) } else { None });
-        }
-        Ok(None)
-    }
-
-    fn lazy_delta_reduction_step(&mut self, t_n: &mut ExprId, s_n: &mut ExprId) -> R<Status> {
-        if slean_kernel::trace_delta() {
-            let h = |c: &Self, e: ExprId| match c.view(c.st.app_head(e)) {
-                ExprView::Const(n, _) => c.st.name_to_string(n),
-                v => format!("{:?}", std::mem::discriminant(&v)),
-            };
-            let hint = |c: &Self, e: ExprId| c.is_delta(e).map(|d| format!("{:?}", hints_of(&d)));
-            slean_base::eprintln!(
-                "delta {} {} =?= {} {} [{:?} {:?}]",
-                h(self, *t_n),
-                self.st.app_num_args(*t_n),
-                h(self, *s_n),
-                self.st.app_num_args(*s_n),
-                hint(self, *t_n),
-                hint(self, *s_n)
-            );
-        }
-        self.ensure_head(*t_n)?;
-        self.ensure_head(*s_n)?;
-        let d_t = self.is_delta(*t_n);
-        let d_s = self.is_delta(*s_n);
-        match (d_t, d_s) {
-            (None, None) => return Ok(Status::Unknown),
-            (Some(_), None) => {
-                if let Some(s2) = self.try_unfold_proj_app(*s_n)? {
-                    *s_n = s2;
-                } else {
-                    let u = self.unfold_definition(*t_n).expect("delta");
-                    *t_n = self.whnf_core(u, false, true)?;
-                }
-            }
-            (None, Some(_)) => {
-                if let Some(t2) = self.try_unfold_proj_app(*t_n)? {
-                    *t_n = t2;
-                } else {
-                    let u = self.unfold_definition(*s_n).expect("delta");
-                    *s_n = self.whnf_core(u, false, true)?;
-                }
-            }
-            (Some(dt), Some(ds)) => {
-                let c = compare_hints(hints_of(&dt), hints_of(&ds));
-                if c < 0 {
-                    let u = self.unfold_definition(*t_n).expect("delta");
-                    *t_n = self.whnf_core(u, false, true)?;
-                } else if c > 0 {
-                    let u = self.unfold_definition(*s_n).expect("delta");
-                    *s_n = self.whnf_core(u, false, true)?;
-                } else {
-                    if self.kind(*t_n) == ExprKind::App
-                        && self.kind(*s_n) == ExprKind::App
-                        && dt.name() == ds.name()
-                        && matches!(hints_of(&dt), ReducibilityHints::Regular(_))
-                        && !self.caches.failure.contains(&pair_key(*t_n, *s_n))
-                    {
-                        let ft = self.st.app_head(*t_n);
-                        let fs = self.st.app_head(*s_n);
-                        let (ExprView::Const(_, lt), ExprView::Const(_, ls)) =
-                            (self.view(ft), self.view(fs))
-                        else {
-                            unreachable!()
-                        };
-                        let reads = self.reads();
-                        if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
-                            return Ok(Status::Equal);
-                        }
-                        if self.cacheable_pair(*t_n, *s_n) && self.reads() == reads {
-                            let nt = self.st.expr(*t_n);
-                            let ns = self.st.expr(*s_n);
-                            if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
-                                self.caches.dirty_open_mask |= 1 << 5;
-                            }
-                            self.caches.failure.insert(pair_key(*t_n, *s_n));
-                        }
-                    }
-                    let ut = self.unfold_definition(*t_n).expect("delta");
-                    *t_n = self.whnf_core(ut, false, true)?;
-                    let us = self.unfold_definition(*s_n).expect("delta");
-                    *s_n = self.whnf_core(us, false, true)?;
-                }
-            }
-        }
-        Ok(match self.quick_is_def_eq(*t_n, *s_n)? {
-            Some(true) => Status::Equal,
-            Some(false) => Status::Diff,
-            None => Status::Continue,
-        })
-    }
-
-    fn is_nat_zero(&self, t: ExprId) -> bool {
-        self.is_const0(t, self.names.nat_zero) || matches!(self.view(t), ExprView::NatSmall(0))
-    }
-
-    fn is_nat_succ(&mut self, t: ExprId) -> Option<ExprId> {
-        match self.view(t) {
-            ExprView::NatSmall(v) if v > 0 => return Some(self.st.mk_nat_small(v - 1)),
-            ExprView::NatBig(n) => {
-                let v = self.st.nat(n).clone() - 1u32;
-                return Some(self.st.mk_nat_lit(&v));
-            }
-            ExprView::App(f, a) if self.is_const0(f, self.names.nat_succ) => return Some(a),
-            _ => {}
-        }
-        None
-    }
-
-    fn is_def_eq_offset(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        // `Nat.zero` and `Nat.succ` are literals' constructors only for the built-in `Nat` (spec
-        // 014 FR20).
-        if self.is_nat_zero(t) && self.is_nat_zero(s) {
-            return Ok(self.builtins().nat.then_some(true));
-        }
-        let pt = self.is_nat_succ(t);
-        let ps = self.is_nat_succ(s);
-        if let (Some(a), Some(b)) = (pt, ps)
-            && self.builtins().nat
-        {
-            return Ok(Some(self.is_def_eq_core(a, b)?));
-        }
-        Ok(None)
-    }
-
-    fn lazy_delta_reduction(&mut self, t_n: &mut ExprId, s_n: &mut ExprId) -> R<Option<bool>> {
-        loop {
-            if let Some(r) = self.is_def_eq_offset(*t_n, *s_n)? {
-                return Ok(Some(r));
-            }
-            if (!self.st.expr(*t_n).has_fvar() && !self.st.expr(*s_n).has_fvar())
-                || self.eager_reduce
-            {
-                if let Some(tv) = self.reduce_nat(*t_n)? {
-                    return Ok(Some(self.is_def_eq_core(tv, *s_n)?));
-                } else if let Some(sv) = self.reduce_nat(*s_n)? {
-                    return Ok(Some(self.is_def_eq_core(*t_n, sv)?));
-                }
-            }
-            match self.lazy_delta_reduction_step(t_n, s_n)? {
-                Status::Continue => {}
-                Status::Unknown => return Ok(None),
-                Status::Equal => return Ok(Some(true)),
-                Status::Diff => return Ok(Some(false)),
-            }
-        }
-    }
-
-    fn lazy_delta_proj_reduction(
-        &mut self,
-        mut t_n: ExprId,
-        mut s_n: ExprId,
-        sname: NameId,
-        idx: u32,
-    ) -> R<bool> {
-        loop {
-            match self.lazy_delta_reduction_step(&mut t_n, &mut s_n)? {
-                Status::Continue => {}
-                Status::Equal => return Ok(true),
-                Status::Unknown | Status::Diff => {
-                    if let Some(t) = self.reduce_proj_core(t_n, sname, idx)?
-                        && let Some(s) = self.reduce_proj_core(s_n, sname, idx)?
-                    {
-                        return self.is_def_eq_core(t, s);
-                    }
-                    return self.is_def_eq_core(t_n, s_n);
-                }
-            }
-        }
-    }
-
-    fn try_string_lit_expansion_core(&mut self, t: ExprId, s: ExprId) -> R<Option<bool>> {
-        if self.kind(t) == ExprKind::StrLit
-            && let ExprView::App(f, _) = self.view(s)
-            && self.is_const0(f, self.names.string_of_list)
-            && self.builtins().string_expand
-        {
-            let c = self.string_lit_to_constructor(t);
-            let w = self.whnf(c)?;
-            return Ok(Some(self.is_def_eq_core(w, s)?));
-        }
-        Ok(None)
-    }
-
-    fn is_def_eq_unit_like(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        let tt = self.infer(t)?;
-        let t_type = self.whnf(tt)?;
-        let i = self.st.app_head(t_type);
-        let ExprView::Const(i_name, _) = self.view(i) else {
-            return Ok(false);
-        };
-        self.ensure(i_name)?;
-        if !self.is_non_rec_structure(i_name) {
-            return Ok(false);
-        }
-        let ctor = match self.find_const(i_name).as_deref() {
-            Some(ConstantInfo::Induct(v)) => v.ctors[0],
-            _ => return Ok(false),
-        };
-        let nfields = match self.get_const(ctor)?.deref() {
-            ConstantInfo::Ctor(c) => c.num_fields,
-            _ => return reject("constructor expected"),
-        };
-        if nfields != 0 {
-            return Ok(false);
-        }
-        let ts = self.infer(s)?;
-        self.is_def_eq_core(t_type, ts)
-    }
-
-    /// Definitional equality (`is_def_eq`).
-    pub fn is_def_eq(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        let reads = self.reads();
-        self.check_stack()?;
-        let r = self.is_def_eq_core(t, s)?;
-        if r && self.cacheable_pair(t, s) && self.reads() == reads {
-            let nt = self.st.expr(t);
-            let ns = self.st.expr(s);
-            if nt.has_fvar() || nt.has_mvar() || ns.has_fvar() || ns.has_mvar() {
-                self.caches.dirty_open_mask |= 1 << 4;
-            }
-            self.caches.success.insert(pair_key(t, s));
-        }
-        Ok(r)
-    }
-
-    fn is_def_eq_core(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        self.tick()?;
-        self.is_def_eq_core_entered(t, s)
-    }
-
-    fn is_def_eq_core_entered(&mut self, t: ExprId, s: ExprId) -> R<bool> {
-        if let Some(r) = self.quick_is_def_eq(t, s)? {
-            return Ok(r);
-        }
-        // `Bool.true` without universe levels: a constant of that name with levels is another
-        // term (spec 014 FR20).
-        if (!self.st.expr(t).has_fvar() || self.eager_reduce)
-            && self.is_const0(s, self.names.bool_true)
-        {
-            let w = self.whnf(t)?;
-            if self.is_const0(w, self.names.bool_true) {
-                return Ok(true);
-            }
-        }
-        let mut t_n = self.whnf_core(t, false, true)?;
-        let mut s_n = self.whnf_core(s, false, true)?;
-        if (t_n != t || s_n != s)
-            && let Some(r) = self.quick_is_def_eq(t_n, s_n)?
-        {
-            return Ok(r);
-        }
-        // An unassigned metavariable at a head: Meta may assign it (spec 027 FR22).
-        if self.mvar_head(t_n) || self.mvar_head(s_n) {
-            return Self::mvar_decides();
-        }
-        if let Some(r) = self.is_def_eq_proof_irrel(t_n, s_n)? {
-            return Ok(r);
-        }
-        if let Some(r) = self.lazy_delta_reduction(&mut t_n, &mut s_n)? {
-            return Ok(r);
-        }
-        if let (ExprView::Const(c1, l1), ExprView::Const(c2, l2)) = (self.view(t_n), self.view(s_n))
-            && c1 == c2
-        {
-            if self.levels_def_eq(l1, l2) {
-                return Ok(true);
-            }
-            if self.levels_have_mvar(l1) || self.levels_have_mvar(l2) {
-                return Self::mvar_decides();
-            }
-        }
-        if let (ExprView::FVar(a), ExprView::FVar(b)) = (self.view(t_n), self.view(s_n))
-            && a == b
-        {
-            return Ok(true);
-        }
-        if let (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) =
-            (self.view(t_n), self.view(s_n))
-            && s1 == s2
-            && i1 == i2
-            && self.lazy_delta_proj_reduction(x1, x2, s1, i1)?
-        {
-            return Ok(true);
-        }
-        let t_nn = self.whnf_core(t_n, false, false)?;
-        let s_nn = self.whnf_core(s_n, false, false)?;
-        if t_nn != t_n || s_nn != s_n {
-            return self.is_def_eq_core(t_nn, s_nn);
-        }
-        if self.is_def_eq_app(t_n, s_n)? {
-            return Ok(true);
-        }
-        if self.try_eta_expansion_core(t_n, s_n)? || self.try_eta_expansion_core(s_n, t_n)? {
-            return Ok(true);
-        }
-        if self.try_eta_struct_core(t_n, s_n)? || self.try_eta_struct_core(s_n, t_n)? {
-            return Ok(true);
-        }
-        if let Some(r) = self.try_string_lit_expansion_core(t_n, s_n)? {
-            return Ok(r);
-        }
-        if let Some(r) = self.try_string_lit_expansion_core(s_n, t_n)? {
-            return Ok(r);
-        }
-        if self.is_def_eq_unit_like(t_n, s_n)? {
-            return Ok(true);
-        }
-        Ok(false)
-    }
 }
 
 /// Cuts `s` to at most `max` bytes, at a character boundary, marking the cut with an ellipsis.

@@ -145,7 +145,7 @@ impl Eqv<'_> {
     fn sorted(&self, s: Span) -> Vec<AltN> {
         let mut v: Vec<AltN> = self.a.alts_of(s).to_vec();
         v.sort_by(|x, y| match (x, y) {
-            (AltN::Alt(a, ..), AltN::Alt(b, ..)) => slean_rt::containers::name::cmp(a, b),
+            (AltN::Alt(a, ..), AltN::Alt(b, ..)) => slean_leanobj::form::name_cmp(a, b),
             (AltN::Alt(..), AltN::Default(_)) => std::cmp::Ordering::Less,
             (AltN::Default(_), AltN::Alt(..)) => std::cmp::Ordering::Greater,
             _ => std::cmp::Ordering::Equal,

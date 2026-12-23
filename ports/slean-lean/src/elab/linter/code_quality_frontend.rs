@@ -76,7 +76,7 @@ pub fn run_package_checks(
     let mut tasks: Vec<(Name, lean_types::Task<Out>)> = Vec::new();
     for check in checks.iter() {
         // `check.run ctx |>.run' Elab.Command.mkMetaContext`.
-        let act = Closure::from_obj(check.run().clone()).apply1(ctx.clone().into_obj());
+        let act = Closure::from_obj(check.run().clone()).into_apply1(ctx.clone().into_obj());
         let act = lean_obj::Shared::new(act);
         let thunk = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(1, move |c, _| {
             let mctx = crate::lean_globals::lean::elab::command::MK_META_CONTEXT
@@ -91,7 +91,7 @@ pub fn run_package_checks(
         });
         let f =
             crate::env::core_m_ops::wrap_async(m, thunk.into_obj(), lean_types::Option::none())?;
-        let eio = Closure::from_obj(f).apply1(lean_obj::Obj::boxed(0));
+        let eio = Closure::from_obj(f).into_apply1(lean_obj::Obj::boxed(0));
         let task = ::lean_obj::retype(slean_init::system::init::system::io::eio_as_task(
             eio.into_obj(),
             Nat::small(0),

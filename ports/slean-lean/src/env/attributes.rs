@@ -350,7 +350,7 @@ pub fn attribute_add(
         return throw_unknown_attribute(m, attr_name);
     };
     lean_obj::closure::Closure::from_obj(add)
-        .call(
+        .into_call(
             m,
             vec![
                 decl_name.into_obj(),
@@ -381,7 +381,7 @@ pub fn attribute_erase(
         return throw_unknown_attribute(m, attr_name);
     };
     lean_obj::closure::Closure::from_obj(erase)
-        .call(m, vec![decl_name.into_obj()])
+        .into_call(m, vec![decl_name.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -649,8 +649,8 @@ pub fn mk_attribute_impl_of_entry(
             name_str(e.builder_id())
         ));
     };
-    let res = lean_obj::closure::Closure::cast_ref(&builder)
-        .apply2(e.r#ref().clone().into_obj(), e.args().clone().into_obj());
+    let res = lean_obj::closure::Closure::from_obj(builder)
+        .into_apply2(e.r#ref().clone().into_obj(), e.args().clone().into_obj());
     let res = LExcept::<lean_obj::LString, AttributeImpl>::from_obj(res);
     // `IO.ofExcept`: the builder's error becomes an `IO.userError`
     match res.view() {
@@ -884,7 +884,7 @@ pub(crate) fn core_throw_error<T>(m: &mut lean_types::monad::CoreM<'_>, msg: Md)
     )
     .apply1(msg.into_obj());
     let msg = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Err(Exception::error(r, Md::from_obj(msg)))
 }
@@ -1137,8 +1137,8 @@ pub fn rta_add_lam(
         let p = crate::env::environment::async_prefix_q(env);
         return throw_attr_not_in_async_ctx(m, &name, &decl, &p);
     }
-    lean_obj::closure::Closure::cast_ref(&validate)
-        .call(m, vec![decl.clone().into_obj()])
+    lean_obj::closure::Closure::from_obj(validate)
+        .into_call(m, vec![decl.clone().into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let entry = decl.clone().into_obj();
     m.state().update(|s| {
@@ -1420,8 +1420,8 @@ pub fn rpafe_add_lam(
     if get_module_idx_for_q(&env, &decl).get().is_some() {
         return throw_attr_decl_in_imported_module(m, &name, &decl);
     }
-    let val = lean_obj::closure::Closure::cast_ref(&get_param)
-        .call(m, vec![decl.clone().into_obj(), stx])
+    let val = lean_obj::closure::Closure::from_obj(get_param)
+        .into_call(m, vec![decl.clone().into_obj(), stx])
         .map_err(Exception::from_obj)?;
     let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
@@ -1442,7 +1442,7 @@ pub fn rpafe_add_lam(
         );
         s.with_env(e).with_cache(empty_cache())
     });
-    match lean_obj::closure::Closure::cast_ref(&after_set).call(m, vec![decl.into_obj(), val]) {
+    match lean_obj::closure::Closure::from_obj(after_set).into_call(m, vec![decl.into_obj(), val]) {
         Ok(r) => Ok(r),
         Err(e) => {
             let ex = Exception::from_obj(e);
@@ -1669,8 +1669,8 @@ pub fn rea_add_lam(
     if get_module_idx_for_q(&env, &decl).get().is_some() {
         return throw_attr_decl_in_imported_module(m, &name, &decl);
     }
-    lean_obj::closure::Closure::cast_ref(&validate)
-        .call(m, vec![decl.clone().into_obj(), val.clone()])
+    lean_obj::closure::Closure::from_obj(validate)
+        .into_call(m, vec![decl.clone().into_obj(), val.clone()])
         .map_err(Exception::from_obj)?;
     let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
     let mode = ext.to_env_extension().async_mode().clone();
@@ -2051,7 +2051,7 @@ pub mod instance_lams {
         let opts = m.ctx().to_cold().options().clone();
         let ctx = lean_types::lean::environment::Context::mk(env, opts);
         // an `ImportM` action: `ReaderT ImportM.Context IO`, applied to its context and the world
-        let r = lean_obj::closure::Closure::from_obj(x).apply2(ctx.into_obj(), Obj::boxed(0));
+        let r = lean_obj::closure::Closure::from_obj(x).into_apply2(ctx.into_obj(), Obj::boxed(0));
         // not a Lean exception: the `IO` error, lifted below.
         match lean_obj::closure::decode_est_out(r) {
             Ok(v) => Ok(v),

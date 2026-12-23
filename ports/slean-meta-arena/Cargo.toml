@@ -14,13 +14,8 @@ smallvec = { workspace = true }
 slean-base = { path = "../../engines/slean-base" }
 slean-kernel = { path = "../../engines/slean-kernel" }
 slean-term = { path = "../../engines/slean-term" }
-# The Step 3 call corpus (`corpus.rs`, spec 014 FR25): the recorder's JSON lines, the export.
-serde_json = { workspace = true }
-slean-olean = { path = "../../engines/slean-olean" }
 
 [dev-dependencies]
 slean-test-env = { path = "../../engines/slean-test-env" }
-
-[[bin]]
-name = "slean-corpus"
-path = "src/bin/slean_corpus.rs"
+# The exports that tests read.
+slean-olean = { path = "../../engines/slean-olean" }

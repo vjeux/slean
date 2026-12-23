@@ -29,37 +29,6 @@ fn name(o: &Obj) -> &Name {
     Name::cast_ref(o)
 }
 
-/// `Name.quickCmp` (`quickCmpImpl`): the same object, else the hashes, else `quickCmpAux`.
-pub(crate) fn name_quick_cmp(a: &Name, b: &Name) -> Ordering {
-    if a.ptr_eq(b) {
-        return Ordering::Equal;
-    }
-    match a.hash().cmp(&b.hash()) {
-        Ordering::Equal => name_quick_cmp_aux(a, b),
-        o => o,
-    }
-}
-
-/// `Name.quickCmpAux`: the last components (numbers before strings, numbers by value, strings by
-/// their bytes), then the prefixes.
-fn name_quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
-    let (o, pa, pb) = match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => return Ordering::Equal,
-        (NameView::Anonymous, _) => return Ordering::Less,
-        (_, NameView::Anonymous) => return Ordering::Greater,
-        (NameView::Num { pre: pa, i: x }, NameView::Num { pre: pb, i: y }) => (x.cmp(y), pa, pb),
-        (NameView::Num { .. }, NameView::Str { .. }) => return Ordering::Less,
-        (NameView::Str { .. }, NameView::Num { .. }) => return Ordering::Greater,
-        (NameView::Str { pre: pa, str: x }, NameView::Str { pre: pb, str: y }) => {
-            (x.as_bytes().cmp(y.as_bytes()), pa, pb)
-        }
-    };
-    match o {
-        Ordering::Equal => name_quick_cmp_aux(pa, pb),
-        o => o,
-    }
-}
-
 /// The second field of a two-field constructor, as a name.
 fn second(x: Option<&Obj>) -> &Name {
     name(x.expect("a two-field constructor"))
@@ -74,14 +43,13 @@ pub(crate) fn quick_cmp_ord(k: &Obj, k2: &Obj) -> Ordering {
 fn quick_cmp(k: &Obj, k2: &Obj) -> Ordering {
     let ((t, a, b), (t2, a2, b2)) = (parts(k), parts(k2));
     match (t, t2) {
-        (0, 0) | (1, 1) => name_quick_cmp(name(a), name(a2)),
-        (2, 2) => {
-            name_quick_cmp(second(b), second(b2)).then_with(|| name_quick_cmp(name(a), name(a2)))
-        }
-        (3, 3) => {
-            name_quick_cmp(name(a), name(a2)).then_with(|| name_quick_cmp(second(b), second(b2)))
-        }
-        (4, 4) => quick_cmp(a, a2).then_with(|| name_quick_cmp(second(b), second(b2))),
+        (0, 0) | (1, 1) => slean_rt::containers::name::quick_cmp(name(a), name(a2)),
+        (2, 2) => slean_rt::containers::name::quick_cmp(second(b), second(b2))
+            .then_with(|| slean_rt::containers::name::quick_cmp(name(a), name(a2))),
+        (3, 3) => slean_rt::containers::name::quick_cmp(name(a), name(a2))
+            .then_with(|| slean_rt::containers::name::quick_cmp(second(b), second(b2))),
+        (4, 4) => quick_cmp(a, a2)
+            .then_with(|| slean_rt::containers::name::quick_cmp(second(b), second(b2))),
         _ => t.cmp(&t2),
     }
 }

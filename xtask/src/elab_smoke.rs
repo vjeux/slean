@@ -41,20 +41,22 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
-const QUESTIONS: [(&str, u64); 14] = [
-    ("inferType", 188_497),
-    ("isDefEq(mvars)", 82_582),
-    ("whnf", 75_029),
-    ("getLevel", 66_265),
-    ("isDefEq", 28_047),
-    ("typeFormerTypeLevel", 10_000),
-    ("isProp", 6_507),
-    ("unfoldDefinition?", 5_135),
-    ("isProof", 4_440),
-    ("isType", 1_527),
-    ("reduceRecMatcher?", 1_504),
-    ("checkedAssign", 754),
-    ("whnfCore", 348),
+const QUESTIONS: [(&str, u64); 16] = [
+    ("inferType", 195_116),
+    ("isDefEq(mvars)", 94_222),
+    ("whnf", 75_248),
+    ("getLevel", 48_649),
+    ("isDefEq", 27_332),
+    ("synthInstance?", 17_526),
+    ("typeFormerTypeLevel", 9_677),
+    ("isProp", 6_341),
+    ("unfoldDefinition?", 5_206),
+    ("getFunInfo", 1_738),
+    ("isType", 1_534),
+    ("reduceRecMatcher?", 1_228),
+    ("isProof", 998),
+    ("checkedAssign", 815),
+    ("whnfCore", 340),
     ("reduceMatcher?", 20),
 ];
 
@@ -414,12 +416,14 @@ mod tests {
             ("isType", 47_399),
             ("a new kind", 5_000),
         ]);
+        let says = |kind| QUESTIONS.iter().find(|q| q.0 == kind).unwrap().1;
+        let (is_type, unfold) = (says("isType"), says("unfoldDefinition?"));
         assert_eq!(
             asked_too_often(&lost),
             [
-                "`a new kind` 5000 times, where the table says 0",
-                "`isType` 47399 times, where the table says 1527",
-                "`unfoldDefinition?` 87491 times, where the table says 5135",
+                "`a new kind` 5000 times, where the table says 0".to_string(),
+                format!("`isType` 47399 times, where the table says {is_type}"),
+                format!("`unfoldDefinition?` 87491 times, where the table says {unfold}"),
             ]
         );
     }

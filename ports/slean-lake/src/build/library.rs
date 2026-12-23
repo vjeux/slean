@@ -6,22 +6,13 @@
 use crate::build::fetch::build_info_fetch;
 use crate::build::infos;
 use crate::build::job_m::Store;
+use crate::util::elog::parts;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 
 fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
     Obj::new_ctor(tag, [a, s], 0).finish()
-}
-
-/// An `EResult`'s value and log, or the failure itself.
-fn parts(r: Obj) -> Result<(Obj, Obj), Obj> {
-    let c = r.ctor().expect("an EResult");
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
-    }
 }
 
 /// `do let mods ← (← self.modules.fetch).await; mods.foldlM (init := Job.nil) fun job mod =>
@@ -556,7 +547,7 @@ pub fn lean_lib_rec_build_static(
                                 m.log.take(),
                             )
                         };
-                        crate::build::common::adopt_log(m, r)
+                        m.log.adopt(r)
                     });
                     m.add_trace(crate::build::common::maker_trace());
                     let art = crate::build::common::build_artifact_in_pub(

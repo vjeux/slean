@@ -266,8 +266,8 @@ pub fn register_cbv_simproc(c: &mut CoreM<'_>, decl_name: &Name, keys: Keys) -> 
             let s = CbvSimprocDeclExtState::from_obj(args.pop().expect("one argument"));
             let entries = PersistentHashMap::<Name, Keys>::from_obj(s.new_entries().clone());
             let entries = entries.insert(
-                Name::from_obj(caps[0].clone()),
-                Keys::from_obj(caps[1].clone()),
+                Name::from_obj(caps[0].take()),
+                Keys::from_obj(caps[1].take()),
             );
             s.with_new_entries(entries.into_obj()).into_obj()
         });

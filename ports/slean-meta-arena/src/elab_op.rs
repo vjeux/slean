@@ -8,8 +8,8 @@ use slean_kernel::R;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
 
 use crate::elab::{
-    ElabInfoRecord, ElabState, ElabTerm, OpKind, app_head, cleanup_annotations,
-    elab_const_head_elab, elab_term_go, ensure_has_type, synthesize_pending_insts,
+    ElabInfoRecord, ElabState, ElabTerm, OpKind, app_head, elab_const_head_elab, elab_term_go,
+    ensure_has_type, synthesize_pending_insts,
 };
 use crate::elab_app::{App, Arg, elab_app_args};
 use crate::{ArenaCtx, Checker, InstSynth, MVarKind, decline, defeq, infer, inst};
@@ -243,9 +243,9 @@ fn is_unknown<C: ArenaCtx>(chk: &Checker<'_, C>, mut t: ExprId) -> bool {
 }
 
 /// `(← instantiateMVars t).cleanupAnnotations`.
-fn clean_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, es: &ElabState, t: ExprId) -> ExprId {
+fn clean_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId) -> ExprId {
     let t = inst(chk, t);
-    cleanup_annotations(chk, &es.names(), t)
+    chk.cleanup_annotations(t)
 }
 
 /// `isDefEqGuarded a b`: an exception (a question stuck on a metavariable) is a `false`.
@@ -270,7 +270,7 @@ fn analyze<C: ArenaCtx>(
 ) -> R<AnalyzeResult> {
     let mut r = AnalyzeResult::default();
     if let Some(et) = expected_ty {
-        let et = clean_type(chk, es, et);
+        let et = clean_type(chk, et);
         r.max = (!is_unknown(chk, et)).then_some(et);
     }
     analyze_go(chk, es, t, &mut r)?;
@@ -296,7 +296,7 @@ fn analyze_go<C: ArenaCtx>(
         Tree::UnOp { arg, .. } => analyze_go(chk, es, arg, r),
         Tree::Term { val, .. } => {
             let ty = infer::infer_type(chk, *val)?;
-            let ty = clean_type(chk, es, ty);
+            let ty = clean_type(chk, ty);
             if is_unknown(chk, ty) {
                 r.has_unknown = true;
                 return Ok(());
@@ -481,7 +481,7 @@ fn apply_coe<C: ArenaCtx>(
         },
         Tree::Term { val, .. } => {
             let ty = infer::infer_type(chk, val)?;
-            let ty = clean_type(chk, es, ty);
+            let ty = clean_type(chk, ty);
             let heterogeneous = match f {
                 Some((f, lhs)) if is_unknown(chk, ty) => {
                     has_heterogeneous_default_instances(chk, f, max, lhs)?

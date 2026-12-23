@@ -14,6 +14,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::{CoreM, DocM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use slean_base::chars::trim_ascii;
 
 type R<T> = Result<T, Exception>;
 
@@ -193,9 +194,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: &Obj) ->
     let code = get_string(&s);
     let x = slean_init::core_data::init::meta::defs::string_to_name(code.clone());
     if is_anonymous(&x) {
-        let trimmed = code
-            .as_str()
-            .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'));
+        let trimmed = trim_ascii(code.as_str());
         let h = if code.as_str() != trimmed && !trimmed.is_empty() {
             let text = ds::get_file_map(m);
             let ref_q = (|| {
@@ -570,8 +569,8 @@ pub fn andthen(p: Obj, q: Obj) -> Obj {
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
         let (p, q) = (
-            lean_obj::retype(caps[0].clone()),
-            lean_obj::retype(caps[1].clone()),
+            lean_obj::retype(caps[0].take()),
+            lean_obj::retype(caps[1].take()),
         );
         crate::parser::safe::basic::andthen_fn(p, q, c, s).into_obj()
     })
@@ -584,7 +583,7 @@ pub fn category_parser_fn(cat: Name) -> Obj {
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        crate::parser::safe::entries::category_parser_fn(Name::from_obj(caps[0].clone()), c, s)
+        crate::parser::safe::entries::category_parser_fn(Name::from_obj(caps[0].take()), c, s)
             .into_obj()
     })
     .into_obj()
@@ -874,7 +873,7 @@ pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
         acc.push(ds::name_to_string(k));
         acc
     });
-    ds::qsort(&mut all, &mut |a, b| a.as_str() < b.as_str());
+    slean_base::sort::qsort(&mut all, |a, b| a.as_str() < b.as_str());
     let suggs = all.into_iter().map(ds::hint_suggestion).collect();
     let r = x.raw().clone();
     let h = ds::lift(m, |t| {
@@ -1789,7 +1788,7 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
                 .map(|d| (x, d.clone()))
         })
         .collect();
-    ds::qsort(&mut attrs, &mut |a, b| a.1 < b.1);
+    slean_base::sort::qsort(&mut attrs, |a, b| a.1 < b.1);
     let attrs: Vec<LString> = attrs.into_iter().map(|(x, _)| x).collect();
     let hint = if attrs.is_empty() {
         msg::of_str("")
@@ -2379,7 +2378,7 @@ pub fn suggest_lean_block(
         let mut it = args.into_iter();
         let c = Value::from_obj(it.next().unwrap());
         let s = Value::from_obj(it.next().unwrap());
-        crate::parser::safe::entries::many1_fn(caps[0].clone(), c, s).into_obj()
+        crate::parser::safe::entries::many1_fn(caps[0].take(), c, s).into_obj()
     })
     .into_obj();
     let p = andthen(parser_fn(crate::parser::safe::entries::whitespace), many1);
@@ -2645,8 +2644,8 @@ pub fn option(m: &mut DocM<'_>, xs: &Obj) -> R<Inl> {
                                 let c = Value::from_obj(it.next().unwrap());
                                 let st = Value::from_obj(it.next().unwrap());
                                 crate::parser::safe::basic::node_fn(
-                                    Name::from_obj(caps[0].clone()),
-                                    lean_obj::retype(caps[1].clone()),
+                                    Name::from_obj(caps[0].take()),
+                                    lean_obj::retype(caps[1].take()),
                                     c,
                                     st,
                                 )
@@ -2806,11 +2805,6 @@ names! {
     SEV_INFORMATION = "Lean.MessageSeverity.information";
 }
 
-/// `String.trimAscii`: the string without leading and trailing `Char.isWhitespace` characters.
-fn trim_ascii(s: &str) -> &str {
-    s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n')
-}
-
 /// `output.sortByDistance target strings`: the pairs by the Levenshtein distance of their strings
 /// to `target` (capped at its length), nearest first.
 pub fn output_sort_by_distance(
@@ -2827,7 +2821,7 @@ pub fn output_sort_by_distance(
             (p.clone(), d)
         })
         .collect();
-    ds::qsort(&mut with_distance, &mut |a, b| a.1 < b.1);
+    slean_base::sort::qsort(&mut with_distance, |a, b| a.1 < b.1);
     LArray::from_vec(with_distance.into_iter().map(|(p, _)| p).collect())
 }
 
@@ -3347,7 +3341,7 @@ pub fn lean_run_command(
             lean_obj::monad::Layer::run(&cctx, cmd_state.clone(), io, |cm| {
                 use lean_obj::monad::MonadHandle as _;
                 let mut cm = cm.reborrow();
-                lean_obj::closure::Closure::cast_ref(&act).call(&mut cm, vec![])
+                lean_obj::closure::Closure::from_obj(act).into_call(&mut cm, vec![])
             })
         })
     };
@@ -3590,15 +3584,15 @@ pub fn lean(
             let f = lean_obj::closure::Closure::from_fn_with(
                 vec![key.into_obj(), out.into_obj()],
                 1,
-                |caps, args| {
+                |caps, mut args| {
                     let cmp = |a: &Obj, b: &Obj| {
                         slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
                     };
                     slean_rt::containers::tree_map::raw::insert(
                         &cmp,
-                        args[0].clone(),
-                        caps[0].clone(),
-                        caps[1].clone(),
+                        args[0].take(),
+                        caps[0].take(),
+                        caps[1].take(),
                     )
                 },
             );
@@ -3728,7 +3722,7 @@ fn cmd_log_info(
         None => crate::env::log::log_info(monad, log, ctx, opts, msg),
     };
     lean_obj::closure::Closure::from_obj(action)
-        .call(cm, vec![])
+        .into_call(cm, vec![])
         .map_err(Exception::from_obj)
 }
 

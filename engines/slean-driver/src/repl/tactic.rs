@@ -139,10 +139,9 @@ impl ProofSnapshot {
             .into_iter()
             .skip(skip)
             .map(|t| {
-                slean_lean::data::vocab::message_format::message_to_string(t.msg().clone())
-                    .as_str()
-                    .trim_matches(super::is_ascii_ws)
-                    .to_string()
+                let text =
+                    slean_lean::data::vocab::message_format::message_to_string(t.msg().clone());
+                slean_base::chars::trim_ascii(text.as_str()).to_string()
             })
             .collect()
     }
@@ -178,54 +177,10 @@ impl ProofSnapshot {
     }
 }
 
-/// `collectFVarsAux e`: the names of the free variables `e` mentions through applications,
-/// binders, `let`s, metadata and projections.
-fn collect_fvars_aux(e: &Expr, out: &mut std::collections::HashSet<String>) {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => {
-            use lean_types::lean::expr::FVarIdApi as _;
-            out.insert(name_key(fvar_id.name()));
-        }
-        ExprView::App { r#fn, arg } => {
-            collect_fvars_aux(r#fn, out);
-            collect_fvars_aux(arg, out);
-        }
-        ExprView::Lam {
-            binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            collect_fvars_aux(binder_type, out);
-            collect_fvars_aux(body, out);
-        }
-        ExprView::LetE {
-            r#type,
-            value,
-            body,
-            ..
-        } => {
-            collect_fvars_aux(r#type, out);
-            collect_fvars_aux(value, out);
-            collect_fvars_aux(body, out);
-        }
-        ExprView::Mdata { expr, .. } => collect_fvars_aux(expr, out),
-        ExprView::Proj { r#struct, .. } => collect_fvars_aux(r#struct, out),
-        _ => {}
-    }
-}
-
-fn name_key(n: &Name) -> String {
-    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
-        .as_str()
-        .to_string()
-}
-
 /// `collectFVars e`: the local context's free variables (implementation details aside) that `e`
 /// mentions, in the context's order.
 fn collect_fvars(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Vec<Expr> {
-    let mut names = std::collections::HashSet::new();
-    collect_fvars_aux(e, &mut names);
+    let met = slean_lean::data::util::collect_fvars::fvar_ids(e);
     let lctx = m.lctx().clone();
     let mut out = vec![];
     for d in slean_lean::data::data::persistent_array::to_list(lctx.decls()).iter() {
@@ -234,8 +189,7 @@ fn collect_fvars(m: &mut lean_types::monad::MetaM<'_>, e: &Expr) -> Vec<Expr> {
             continue;
         }
         let id = slean_lean::data::vocab::local_context::fvar_id(d);
-        use lean_types::lean::expr::FVarIdApi as _;
-        if names.contains(&name_key(id.name())) {
+        if met.contains(&id) {
             out.push(Expr::fvar(id));
         }
     }

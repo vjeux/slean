@@ -111,7 +111,7 @@ pub fn declare_builtin_doc_string_and_ranges(
                 .get()
                 .clone();
         let to_expr = inst.obj().ctor().expect("ToExpr instance").field(0).clone();
-        let ranges = Expr::from_obj(Closure::cast_ref(&to_expr).apply1(ranges));
+        let ranges = Expr::from_obj(Closure::from_obj(to_expr).into_apply1(ranges));
         let value = app2(
             name(&["Lean", "addBuiltinDeclarationRanges"]),
             name_to_expr(decl_name.clone()),

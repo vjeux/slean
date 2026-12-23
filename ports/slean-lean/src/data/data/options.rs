@@ -520,7 +520,7 @@ pub mod for_in {
             init,
             opts.map().clone(),
         );
-        Closure::cast_ref(&b).apply4(Obj::boxed(0), Obj::boxed(0), r, lam_1_pap(p).into_obj())
+        Closure::from_obj(b).into_apply4(Obj::boxed(0), Obj::boxed(0), r, lam_1_pap(p).into_obj())
     }
 
     /// `Options.instForInProdNameDataValueOfMonad`.
@@ -549,7 +549,7 @@ pub mod for_in {
         pub fn opts_for_in_lam_0(f: Obj, k: Obj, v: Obj, b: Obj) -> Obj {
             use lean_types::ProdApi;
             let p = lean_types::Prod::<Obj, Obj>::new(k, v);
-            Closure::cast_ref(&f).apply2(p.into_obj(), b)
+            Closure::from_obj(f).into_apply2(p.into_obj(), b)
         }
         /// `fun s => pure s.value`.
         #[lean_obj::lean_export(
@@ -557,7 +557,7 @@ pub mod for_in {
         )]
         pub fn opts_for_in_lam_1(p: Obj, step: Obj) -> Obj {
             let v = step.ctor().expect("ForInStep").field(0).clone();
-            Closure::cast_ref(&p).apply2(Obj::boxed(0), v)
+            Closure::from_obj(p).into_apply2(Obj::boxed(0), v)
         }
     }
 }
@@ -742,7 +742,7 @@ pub mod generic {
             )
             .into_obj()
         });
-        Closure::cast_ref(&with_options).apply3(Obj::boxed(0), SET_IN_PATTERN.get().clone(), x)
+        Closure::from_obj(with_options).into_apply3(Obj::boxed(0), SET_IN_PATTERN.get().clone(), x)
     }
 
     /// `instMonadWithOptionsOfMonadFunctor`: `withOptions f x := monadMap (withOptions f) x`.
@@ -770,7 +770,7 @@ pub mod generic {
         #[lean_obj::lean_export("Lean.getBoolOption._redArg._lam_0", boxed)]
         pub fn get_bool_lam_0(k: &Obj, pure: Obj, def_value: u8, opts: &Obj) -> Obj {
             let v = get_bool(Options::cast_ref(opts), Name::cast_ref(k), def_value != 0);
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), Obj::boxed(v as usize))
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), Obj::boxed(v as usize))
         }
 
         /// `getNatOption`'s `_lam_0`.
@@ -783,7 +783,7 @@ pub mod generic {
                 Some(DataValueView::OfNat { v }) => v.clone().into_obj(),
                 _ => def_value,
             };
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), v)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), v)
         }
 
         /// `Option.getM`'s `_lam_0`.
@@ -794,7 +794,7 @@ pub mod generic {
                 Options::cast_ref(opts),
                 LeanOption::cast_ref(opt),
             );
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), v)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), v)
         }
 
         /// `withInPattern`'s `_lam_0`: `o.set `_inPattern true`.
@@ -813,13 +813,13 @@ pub mod generic {
         #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_1", erased = [2])]
         pub fn with_options_lam_1(with_options: Obj, monad_map: Obj, f: Obj, x: Obj) -> Obj {
             let g = with_options_lam_0_pap(with_options, f);
-            Closure::cast_ref(&monad_map).apply3(Obj::boxed(0), g.into_obj(), x)
+            Closure::from_obj(monad_map).into_apply3(Obj::boxed(0), g.into_obj(), x)
         }
 
         /// Its `_lam_0`: `withOptions f y`.
         #[lean_obj::lean_export("Lean.instMonadWithOptionsOfMonadFunctor._redArg._lam_0", erased = [2])]
         pub fn with_options_lam_0(with_options: Obj, f: Obj, y: Obj) -> Obj {
-            Closure::cast_ref(&with_options).apply3(Obj::boxed(0), f, y)
+            Closure::from_obj(with_options).into_apply3(Obj::boxed(0), f, y)
         }
     }
 }

@@ -565,7 +565,7 @@ fn simpa_discharged(
                     },
                     |t| {
                         let r = lean_obj::closure::Closure::from_obj(mk_info)
-                            .call(t, vec![])
+                            .into_call(t, vec![])
                             .map_err(lean_types::lean::exception::Exception::from_obj)?;
                         Ok(lean_types::lean::elab::info_tree::types::Info::from_obj(r))
                     },

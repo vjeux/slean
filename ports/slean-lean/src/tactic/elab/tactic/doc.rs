@@ -224,7 +224,7 @@ fn entries_by_module<A: Value, B: Value, S: Value>(
         crate::tactic::names::anonymous(),
     );
     let r = lean_obj::closure::Closure::from_obj(ext.export_entries_fn().clone())
-        .apply(vec![env.clone().into_obj(), s.into_obj()]);
+        .into_apply(vec![env.clone().into_obj(), s.into_obj()]);
     all.push(
         lean_types::lean::environment::OLeanEntries::<LArray<A>>::from_obj(r)
             .exported()
@@ -296,7 +296,7 @@ pub fn add_first_tokens(tactics: &ParserCategory, table: &Obj, firsts: Obj) -> O
             let collect =
                 lean_obj::closure::Closure::from_obj(p.fst().info().collect_kinds().clone());
             let kinds = PersistentHashMap::<Name, Obj>::from_obj(
-                collect.apply(vec![PersistentHashMap::<Name, Obj>::empty().into_obj()]),
+                collect.into_apply(vec![PersistentHashMap::<Name, Obj>::empty().into_obj()]),
             );
             kinds.foldl(firsts, |firsts, k, _| {
                 if !tactics.kinds().contains(k) {

@@ -64,7 +64,7 @@ fn reduce_eval_inst(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<Obj> {
 
 fn call_inst(m: &mut MetaM<'_>, inst: &Obj, e: &Expr) -> R<Obj> {
     Closure::from_obj(inst.clone())
-        .call(m, vec![e.clone().into_obj()])
+        .into_call(m, vec![e.clone().into_obj()])
         .map_err(Exception::from_obj)
 }
 

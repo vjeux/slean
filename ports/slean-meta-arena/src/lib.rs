@@ -17,11 +17,11 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod ac_lt;
 pub mod assign;
 pub use assign::checked_assign;
 pub mod check;
 pub mod checker;
-pub mod corpus;
 pub mod ctor;
 pub mod ctx;
 pub mod defeq;
@@ -31,6 +31,7 @@ mod elab_app;
 pub mod elab_binders;
 pub mod elab_lval;
 mod elab_op;
+pub mod form;
 pub mod funinfo;
 pub mod grind;
 pub mod infer;
@@ -42,10 +43,11 @@ pub mod rules;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;
+mod terms;
 pub mod trace;
 
 pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
-pub use ctx::{Kernel, ReduceCtx};
+pub use ctx::ReduceCtx;
 use num_bigint::BigUint;
 pub use rustc_hash::{FxHashMap, FxHashSet};
 use slean_kernel::{Failure, KernelError, R};
@@ -539,51 +541,16 @@ pub fn caught<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: &KernelError) -> bool {
     failure.take_if(|(_, why)| *why == e.msg).is_some() || is_stuck(e)
 }
 
-/// A traversal's record of the terms it visited, made only after its first visits: most
-/// traversals are small, and a node visited twice before the record exists is visited again,
-/// which a check that only reads the term may afford.
-pub(crate) struct LazySeen<K: Pooled> {
-    visits: u32,
-    seen: Option<FxHashSet<K>>,
-}
-
-/// A key of [`LazySeen`]: its records come from a pool of the thread's emptied ones, whose room
-/// a large traversal grew (no allocation and rehashing again at each traversal).
-pub(crate) trait Pooled: std::hash::Hash + Eq + Sized + 'static {
-    fn with_pool<R>(f: impl FnOnce(&mut Vec<FxHashSet<Self>>) -> R) -> R;
-}
-
-thread_local! {
-    static SEEN_POOL: std::cell::RefCell<Vec<FxHashSet<ExprId>>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-    static SEEN_PAIR_POOL: std::cell::RefCell<Vec<FxHashSet<(ExprId, ExprId)>>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
-
-impl Pooled for ExprId {
-    fn with_pool<R>(f: impl FnOnce(&mut Vec<FxHashSet<Self>>) -> R) -> R {
-        SEEN_POOL.with(|p| f(&mut p.borrow_mut()))
-    }
-}
-
-impl Pooled for (ExprId, ExprId) {
-    fn with_pool<R>(f: impl FnOnce(&mut Vec<FxHashSet<Self>>) -> R) -> R {
-        SEEN_PAIR_POOL.with(|p| f(&mut p.borrow_mut()))
-    }
-}
-
 /// Stack-allocated application argument buffer (zero heap allocation for applications of <= 12
 /// arguments, covering >99% of Lean terms in `defeq`, `checker`, `infer`, `synth`, and `discr`).
 pub type SpineArgs = smallvec::SmallVec<[ExprId; 12]>;
 
 /// A set of names, one bit each by id (the base store's ids and an overlay's apart): membership is
-/// one load, where a hash set probes. Emptied by clearing only the words it set.
+/// one load, where a hash set probes.
 #[derive(Default)]
 pub(crate) struct IdBits {
     base: Vec<u64>,
     local: Vec<u64>,
-    /// The words set since the last [`IdBits::clear`] (local ones with the top bit).
-    touched: Vec<u32>,
 }
 
 impl IdBits {
@@ -612,10 +579,6 @@ impl IdBits {
         if v.len() <= w {
             v.resize(w + 1, 0);
         }
-        if v[w] == 0 {
-            self.touched
-                .push(w as u32 | if local { 1 << 31 } else { 0 });
-        }
         v[w] |= bit;
     }
 
@@ -629,21 +592,6 @@ impl IdBits {
         };
         if let Some(x) = v.get_mut(w) {
             *x &= !bit;
-        }
-    }
-
-    /// Empties the set, its room kept.
-    pub(crate) fn clear(&mut self) {
-        for t in self.touched.drain(..) {
-            let w = (t & !(1 << 31)) as usize;
-            let v = if t >> 31 != 0 {
-                &mut self.local
-            } else {
-                &mut self.base
-            };
-            if let Some(x) = v.get_mut(w) {
-                *x = 0;
-            }
         }
     }
 }
@@ -673,110 +621,6 @@ pub(crate) fn app_head_arity<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (Ex
         n += 1;
     }
     (e, n)
-}
-
-impl<K: Pooled> LazySeen<K> {
-    /// Visits made before the record exists.
-    const UNRECORDED: u32 = 64;
-    /// The most records a pool keeps, and the largest room a kept one may have.
-    const POOLED: usize = 4;
-    const POOLED_ROOM: usize = 1 << 16;
-
-    pub(crate) fn new() -> Self {
-        LazySeen {
-            visits: 0,
-            seen: None,
-        }
-    }
-
-    /// Whether `k` is to be visited: always during the first visits, then once.
-    pub(crate) fn first(&mut self, k: K) -> bool {
-        self.visits += 1;
-        if self.visits <= Self::UNRECORDED {
-            return true;
-        }
-        self.seen
-            .get_or_insert_with(|| K::with_pool(|p| p.pop()).unwrap_or_default())
-            .insert(k)
-    }
-}
-
-impl<K: Pooled> Drop for LazySeen<K> {
-    fn drop(&mut self) {
-        if let Some(mut s) = self.seen.take()
-            && s.capacity() <= Self::POOLED_ROOM
-        {
-            s.clear();
-            K::with_pool(|p| {
-                if p.len() < Self::POOLED {
-                    p.push(s);
-                }
-            });
-        }
-    }
-}
-
-thread_local! {
-    static MEMO_POOL: std::cell::RefCell<Vec<FxHashMap<ExprId, ExprId>>> =
-        const { std::cell::RefCell::new(Vec::new()) };
-}
-
-/// A rebuilding traversal's memo (a term visited, its result), made only after its first
-/// visits as [`LazySeen`]'s record is, from a pool of the thread's emptied memos: a memo made for
-/// each traversal hashed every node of a small one and grew and rehashed again in a large one
-/// (`inst` and `instantiate_level_params`: 2.3% of Mathlib's Data/Matrix/Basic). A term visited
-/// twice before the memo exists is rebuilt twice, to the same term.
-pub(crate) struct LazyMemo {
-    visits: u32,
-    memo: Option<FxHashMap<ExprId, ExprId>>,
-}
-
-impl LazyMemo {
-    pub(crate) fn new() -> Self {
-        LazyMemo {
-            visits: 0,
-            memo: None,
-        }
-    }
-
-    /// The result recorded for `e`.
-    #[inline]
-    pub(crate) fn get(&self, e: ExprId) -> Option<ExprId> {
-        self.memo.as_ref().and_then(|m| m.get(&e).copied())
-    }
-
-    /// Records `r` as `e`'s result, once the first visits are past.
-    #[inline]
-    pub(crate) fn insert(&mut self, e: ExprId, r: ExprId) {
-        self.visits += 1;
-        if self.visits <= LazySeen::<ExprId>::UNRECORDED {
-            return;
-        }
-        self.record(e, r);
-    }
-
-    /// Records `r` as `e`'s result, among the first visits too.
-    pub(crate) fn record(&mut self, e: ExprId, r: ExprId) {
-        self.memo
-            .get_or_insert_with(|| MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default())
-            .insert(e, r);
-    }
-}
-
-impl Drop for LazyMemo {
-    fn drop(&mut self) {
-        if let Some(mut m) = self.memo.take()
-            && m.capacity() <= LazySeen::<ExprId>::POOLED_ROOM
-        {
-            m.clear();
-            MEMO_POOL.with(|p| {
-                let mut p = p.borrow_mut();
-                if p.len() < LazySeen::<ExprId>::POOLED {
-                    p.push(m);
-                }
-            });
-        }
-    }
 }
 
 /// Which of Lean's local contexts, with its local instances, declares a local context's foreign
@@ -1193,6 +1037,8 @@ pub enum InferFailure {
     UnknownFVar(ExprId),
     /// `throwUnknownMVar`: the metavariable.
     UnknownMVar(ExprId),
+    /// `MVarId.getDecl`'s "unknown metavariable": the metavariable.
+    UndeclaredMVar(ExprId),
     /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
     /// apply and the motive.
     InvalidMotive(&'static str, ExprId),
@@ -1424,13 +1270,6 @@ pub struct Created {
     levels: usize,
 }
 
-impl Snap {
-    /// How many metavariables the engine had made when the snapshot was taken.
-    pub fn created(&self) -> Created {
-        self.0.created
-    }
-}
-
 /// A point [`MCtx::rollback`] goes back to.
 #[derive(Clone, Copy, Debug)]
 pub struct Checkpoint {
@@ -1655,6 +1494,11 @@ impl MCtx {
     /// Every delayed assignment.
     pub fn delayed_assigns(&self) -> impl Iterator<Item = &DelayedAssign> {
         self.delayed.values()
+    }
+
+    /// Whether the engine works for an answer that Lean has in its caches, or for one of its own ([`silently`]).
+    pub fn is_silent(&self) -> bool {
+        self.silent > 0
     }
 
     /// Whether `m` has a delayed assignment (`MVarId.isDelayedAssigned`).
@@ -2454,6 +2298,12 @@ impl MCtx {
         self.by_level.contains_key(&l)
     }
 
+    /// Whether the engine made the universe metavariable `l`, and nothing took it back.
+    pub fn made_level(&self, l: LevelId) -> bool {
+        let at = self.by_level.get(&l);
+        at.is_some_and(|&i| self.created_levels.binary_search(&(i as u32)).is_ok())
+    }
+
     /// The depth of universe metavariable `l` (0 when unknown).
     pub fn level_depth(&self, l: LevelId) -> u32 {
         self.by_level.get(&l).map_or(0, |&i| self.lmvars[i].depth)
@@ -2575,10 +2425,10 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// `f` under configuration `cfg` (the checker's caches answer for the configuration they
     /// were filled under: they are cleared when it changes).
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T;
 
     /// The option flags.
@@ -2733,6 +2583,23 @@ pub trait ArenaCtx: ReduceCtx {
     /// the elaboration's `maxHeartbeats` (Meta then answers, and meets the limit with Lean's own
     /// message), so that a runaway comparison stops as Lean's does.
     fn check_heartbeats(chk: &mut Checker<'_, Self>) -> R<()>;
+
+    /// `checkSystem place`, after charging `heartbeats` for what Lean's code does before it asks: past the
+    /// elaboration's limit, Lean's exception, which names `place`.
+    fn check_system_at(
+        chk: &mut Checker<'_, Self>,
+        heartbeats: u64,
+        _place: &'static str,
+    ) -> R<()> {
+        chk.ctx.charge_heartbeats(heartbeats);
+        Self::check_heartbeats(chk)
+    }
+
+    /// The index (`LocalDecl.index`) of the declaration of the question's variable `x`; Lean's panic, and 0,
+    /// for one without a declaration.
+    fn decl_index(_chk: &mut Checker<'_, Self>, _x: slean_term::FVarId) -> u64 {
+        0
+    }
 
     /// A `try … catch _` of Lean's caught the Lean exception ([`lean_exception`]) the host keeps:
     /// forget it.
@@ -3063,10 +2930,10 @@ pub(crate) fn eqv_key<C: ArenaCtx>(
     r
 }
 
-/// [`eqv_key`] with the overlay's own memo of classes ([`slean_term::Local::eqv_memo`]), which
-/// holds for its terms' lifetime: the `isDefEq` caches and type class resolution key the same
-/// terms question after question.
-pub(crate) fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+/// `e`'s key in Lean's `Expr`-keyed maps: [`eqv_key`] with the overlay's own memo of classes
+/// ([`slean_term::Local::eqv_memo`]), which holds for its terms' lifetime: the `isDefEq` caches,
+/// type class resolution and `simp` key the same terms question after question.
+pub fn eqv_key_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     let mut memo = std::mem::take(chk.st.eqv_memo());
     let k = eqv_key(chk, &mut memo, e);
     *chk.st.eqv_memo() = memo;
@@ -3557,7 +3424,7 @@ mod tests {
     }
 
     /// spec 027 FR22: the names `Checker::ensure` is done with are a set of bits by id, the base
-    /// store's and an overlay's apart, emptied by clearing only the words it set.
+    /// store's and an overlay's apart.
     #[test]
     fn ensured_names_are_bits_by_id() {
         let mut s = IdBits::default();
@@ -3571,11 +3438,6 @@ mod tests {
         assert!(s.contains(l));
         s.remove(a);
         assert!(!s.contains(a) && s.contains(b) && s.contains(l));
-        s.clear();
-        assert!(!s.contains(b) && !s.contains(l));
-        assert!(s.base.iter().chain(&s.local).all(|&w| w == 0));
-        s.insert(a);
-        assert!(s.contains(a));
     }
 
     /// spec 027 FR20: a term's key for the `isDefEq` caches is its `Expr.eqv` class (every binder

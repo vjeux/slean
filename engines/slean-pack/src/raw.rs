@@ -164,12 +164,12 @@ pub fn is_ours(head: &[u8]) -> bool {
 
 /// Whether the pack that begins with `head` is a package's, by its profile.
 pub fn is_package(head: &[u8]) -> bool {
-    is_pack(head) && head.get(12) == Some(&(Profile::Package as u8))
+    is_pack(head) && head.get(PROFILE_AT) == Some(&(Profile::Package as u8))
 }
 
 /// Whether the pack that begins with `head` holds a module's code alone, by its profile ([`Profile::Code`]).
 pub fn is_code(head: &[u8]) -> bool {
-    is_pack(head) && head.get(12) == Some(&(Profile::Code as u8))
+    is_pack(head) && head.get(PROFILE_AT) == Some(&(Profile::Code as u8))
 }
 
 /// The fixed part of a row of the `PARTS` section, before its two strings: its first byte the part's level, its
@@ -190,13 +190,13 @@ pub struct Key {
 /// See [`Key`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Of {
-    File(slean_olean::archive::Place),
+    File(slean_base::file::Place),
     Memory(u64),
 }
 
 impl Key {
     /// The pack of content id `id` in the file `file`.
-    pub fn of_file(id: [u8; 32], file: slean_olean::archive::Place) -> Key {
+    pub fn of_file(id: [u8; 32], file: slean_base::file::Place) -> Key {
         let of = Of::File(file);
         Key { id, of }
     }
@@ -245,10 +245,17 @@ impl Pack {
     /// Checks the header and the directory: the magic, the revision, the number of the slean that made
     /// it, every section inside the file, aligned, raw, and in increasing order without overlap; and that it
     /// holds one thing for each module ([`Pack::modules_are_one_each`]). Reads nothing else.
-    pub fn open(bytes: Backing) -> Result<Pack, Error> {
+    ///
+    /// A pack that is in a file is opened by [`crate::install::open`] alone, which knows it again.
+    pub(crate) fn open(bytes: Backing) -> Result<Pack, Error> {
         let pack = Pack::open_unfinished(bytes)?;
         pack.modules_are_one_each()?;
         Ok(pack)
+    }
+
+    /// [`Pack::open`] of a pack that was just made, and is in no file yet.
+    pub fn of_bytes(bytes: Vec<u8>) -> Result<Pack, Error> {
+        Pack::open(Arc::new(bytes))
     }
 
     /// [`Pack::open`] of a pack that is being decoded, some of its tables not there yet.
@@ -256,9 +263,13 @@ impl Pack {
         Pack::open_with(bytes, Codec::Raw)
     }
 
-    /// [`Pack::open`] of a mapped file.
-    pub fn of_file(map: Arc<slean_olean::archive::ReadOnlyMap>) -> Result<Pack, Error> {
-        let of = Of::File(map.place());
+    /// [`Pack::open`] of `map`, which is the file `file` mapped, or the raw copy of the compact pack there
+    /// ([`crate::install::Raw`]).
+    pub(crate) fn of_file(
+        map: Arc<slean_olean::archive::ReadOnlyMap>,
+        file: slean_base::file::Place,
+    ) -> Result<Pack, Error> {
+        let of = Of::File(file);
         let pack = Pack::open(map)?;
         Ok(Pack { of, ..pack })
     }
@@ -289,7 +300,7 @@ impl Pack {
     /// [`Pack::open`] for a pack in the compact encoding ([`crate::compact`]): its sections are
     /// compact (their stored bytes are streams, `logical` their raw length). No table view reads
     /// such a pack; [`crate::compact::decode`] gives back its raw bytes.
-    pub fn open_compact(bytes: Backing) -> Result<Pack, Error> {
+    pub(crate) fn open_compact(bytes: Backing) -> Result<Pack, Error> {
         Pack::open_with(bytes, Codec::Compact)
     }
 
@@ -321,9 +332,10 @@ impl Pack {
         toolchain.copy_from_slice(&b[16..48]);
         let mut content_id = [0u8; 32];
         content_id.copy_from_slice(&b[48..80]);
-        let bases = u32_at(b, 80) as usize;
-        if bases != 0 {
-            return Err(Error::Header("layered packs are not read yet".into()));
+        if u32_at(b, 80) != 0 {
+            return Err(Error::Header(
+                "a pack over others, which nothing makes".into(),
+            ));
         }
         let n = u32_at(b, 84) as usize;
         let dir_end = n
@@ -865,7 +877,7 @@ mod tests {
     }
 
     fn open(b: Vec<u8>) -> Result<Pack, Error> {
-        Pack::open(Arc::new(b))
+        Pack::of_bytes(b)
     }
 
     /// spec 017 FR74: a pack is the file it was read from, whatever paths lead to it and whatever Lake writes into
@@ -880,8 +892,7 @@ mod tests {
         std::fs::write(&a, small()).unwrap();
         std::fs::write(&copy, small()).unwrap();
         std::fs::hard_link(&a, &link).unwrap();
-        let of = |path| Pack::of_file(Arc::new(slean_olean::archive::map_readonly(path).unwrap()));
-        let key = |path| of(path).unwrap().key();
+        let key = |path: &std::path::Path| crate::install::open(path).unwrap().key();
         let was = key(&a);
         assert_eq!(was, key(&link));
         assert_ne!(was, key(&copy));

@@ -256,12 +256,12 @@ pub fn inst_rpc_encodable_of_from_json_of_to_json(
     let encode = crate::server::support::closure_fn(2, move |a| {
         let mut a = a.into_iter();
         let (x, st) = (a.next().unwrap(), a.next().unwrap());
-        let j = Closure::from_obj(to_json.get().clone()).apply1(x);
+        let j = Closure::from_obj(to_json.get().clone()).into_apply1(x);
         Prod::<Obj, Obj>::new(j, st).into_obj()
     });
     let decode = crate::server::support::closure_fn(2, move |a| {
         let j = a.into_iter().next().unwrap();
-        Closure::from_obj(from_json.get().clone()).apply1(j)
+        Closure::from_obj(from_json.get().clone()).into_apply1(j)
     });
     RpcEncodable::mk(encode.into_obj(), decode.into_obj())
 }
@@ -269,7 +269,7 @@ pub fn inst_rpc_encodable_of_from_json_of_to_json(
 /// `rpcEncode inst a` in `StateM RpcObjectStore`: `(json, store)`.
 fn encode_with(inst: &Obj, a: Obj, st: Obj) -> (Obj, Obj) {
     let enc = RpcEncodable::<Obj>::cast_ref(inst).rpc_encode().clone();
-    let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(enc).apply2(a, st));
+    let r = Prod::<Obj, Obj>::from_obj(Closure::from_obj(enc).into_apply2(a, st));
     let (j, st) = r.view();
     (j.clone(), st.clone())
 }
@@ -277,7 +277,7 @@ fn encode_with(inst: &Obj, a: Obj, st: Obj) -> (Obj, Obj) {
 /// `rpcDecode inst j store`: `Except String α`.
 fn decode_with(inst: &Obj, j: Obj, st: Obj) -> Except<LString, Obj> {
     let dec = RpcEncodable::<Obj>::cast_ref(inst).rpc_decode().clone();
-    Except::from_obj(Closure::from_obj(dec).apply2(j, st))
+    Except::from_obj(Closure::from_obj(dec).into_apply2(j, st))
 }
 
 /// `Lean.Server.instRpcEncodableOption`: `rpcEncode v := toJson <$> v.mapM rpcEncode`,
@@ -424,21 +424,22 @@ pub fn inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
 
 /// `rpcEncode` of `WithRpcRef` under the type's name, a function of the reference and the store.
 fn with_rpc_ref_rpc_encode_closure(inst: Obj) -> lean_obj::closure::Closure {
-    lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |c, a| {
+    lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |c, mut a| {
+        let store = RpcObjectStore::from_obj(a[1].take());
         inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_encode(
-            TypeName::from_obj(c[0].clone()),
+            TypeName::from_obj(c[0].take()),
             WithRpcRef::cast_ref(&a[0]),
-            RpcObjectStore::from_obj(a[1].clone()),
+            store,
         )
     })
 }
 
 /// `rpcDecode` of `WithRpcRef` under the type's name, a function of the JSON and the store.
 fn with_rpc_ref_rpc_decode_closure(inst: Obj) -> lean_obj::closure::Closure {
-    lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |c, a| {
+    lean_obj::closure::Closure::from_fn_with(vec![inst], 2, |c, mut a| {
         inst_rpc_encodable_with_rpc_ref_of_type_name_rpc_decode(
-            TypeName::from_obj(c[0].clone()),
-            Json::from_obj(a[0].clone()),
+            TypeName::from_obj(c[0].take()),
+            Json::from_obj(a[0].take()),
             RpcObjectStore::cast_ref(&a[1]),
         )
     })

@@ -1,17 +1,14 @@
-//! Native type class resolution (spec 023 FR83): each outermost `SynthInstance.main` (the new
-//! metavariable context depth already entered) is answered by slean-meta-arena's `synth` engine.
-//! The question is decoded into the thread's persistent overlay (the context before the search,
-//! its unassigned metavariables, the local instances, the name generator), the engine runs, and
-//! its answer (`AbstractMVarsResult`) is encoded back, the name generator advanced past the names
-//! it took. Where it declines, Lean's search answers. With `SLEAN_DEBUG=synth-shadow`, Lean's
-//! search answers every question and the native answer is compared with it (counts at exit);
-//! `SLEAN_DEBUG=synth-shadow-steps` adds the engine's steps to the differing samples.
+//! What slean-meta-arena's `synth` asks of Lean's side when it answers a type class query (spec 023
+//! FR83): the instance index, the class facts, the limits, Meta's cache of resolutions as the question
+//! found it and what it gets with the answer; and the trace a question leaves, as Lean's.
 
 use super::*;
 use lean_types::compat::{CompatTrieView as ObjTrieView, discr_trie_force, discr_trie_view};
+use lean_types::lean::meta::basic::{AbstractMVarsResult, SynthInstanceCacheKey};
 use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key as ObjKey, KeyView, Trie};
 use slean_meta_arena::discr::{Key, LitKey, TrieSource, TrieView};
-use slean_meta_arena::synth::{AbstractResult, InstanceEntry, SynthHost};
+use slean_meta_arena::synth::{AbstractResult, CachedAnswer, InstanceEntry, Query, SynthHost};
+use slean_rt::containers::PersistentHashMapExt as _;
 
 /// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
 /// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
@@ -61,9 +58,9 @@ crate::static_name! {
     N_SLEAN_TR = "_slean_tr";
 }
 
-/// Answers the engine keeps itself ([`SynthHost::engine_answers`]), each with the reads it rests on.
+/// Answers the engine keeps itself ([`SynthHost::engine_answers`]).
 type EngineAnswers =
-    slean_meta_arena::FxHashMap<slean_meta_arena::synth::EngineQuery, (Option<AbstractResult>, u8)>;
+    slean_meta_arena::FxHashMap<slean_meta_arena::synth::EngineQuery, CachedAnswer>;
 
 /// The question's type class resolution state the engine reads through [`SynthHost`].
 pub(crate) struct SynthState {
@@ -85,49 +82,22 @@ pub(crate) struct SynthState {
     /// The question's answers to its queries that name the engine's own variables, from
     /// [`SynthSeed::answers`] and back.
     answers: EngineAnswers,
-    /// Meta's resolution cache as the question found it, for its nested queries
-    /// ([`SynthHost::lean_cache_find`]), and what it gets with the question's answer; `None` for a
-    /// resolution inside another question ([`resolution`]).
-    pub(super) lean: Option<Box<LeanTiers>>,
+    /// Meta's resolution cache as the question found it ([`SynthHost::lean_cache_find`]), and what it
+    /// gets with the question's answer.
+    pub(super) lean: Box<LeanTiers>,
 }
 
-/// Meta's resolution cache as a question's nested queries see it, and what they leave there
-/// (spec 023 FR89): `Meta.Cache.synthInstance`, keyed by the local instances, the key type and
-/// `synthPendingDepth`, each query's answer as `Option AbstractMVarsResult` (v4.34.1 has no entry
-/// dependencies and no persistent tier).
+/// v4.34.1's `Meta.Cache.synthInstance`: what a query was answered, none if there's no instance.
+type Entry = lean_types::Option<AbstractMVarsResult>;
+type Cache =
+    lean_types::lean::data::persistent_hash_map::PersistentHashMap<SynthInstanceCacheKey, Entry>;
+
+/// Meta's resolution cache for a question's queries: as the question found
+/// it, with the entries they add.
 pub(crate) struct LeanTiers {
-    /// Meta's cache as the question found it, with the entries the question added (its
-    /// `synthInstance` map is the transient tier).
-    transient: lean_types::lean::meta::basic::Cache,
-    /// The queries the cache did not hold whose searches run, innermost last (a query's search makes
-    /// queries of its own): each one's raw cache key (where Meta could name its variables) and its
-    /// kind, for its answer ([`SynthHost::lean_cache_add`]).
-    missed: Missed<(
-        Option<lean_types::lean::meta::basic::SynthInstanceCacheKey>,
-        slean_meta_arena::synth::PreprocessKind,
-    )>,
-    /// What Meta's cache gets with the question's answer, in order (`cacheResult`).
-    pending: Vec<(
-        lean_types::lean::meta::basic::SynthInstanceCacheKey,
-        lean_types::Option<lean_types::lean::meta::basic::AbstractMVarsResult>,
-    )>,
-}
-
-/// The queries a search made that the cache did not hold, innermost last
-/// ([`LeanTiers::missed`]).
-struct Missed<T>(Vec<(ExprId, T)>);
-
-impl<T> Missed<T> {
-    fn push(&mut self, key: ExprId, miss: T) {
-        self.0.push((key, miss));
-    }
-
-    /// The miss of the query `key`, answered now: the innermost with its key. The misses after it
-    /// (queries of a search that failed, never answered) go with it.
-    fn take(&mut self, key: ExprId) -> Option<T> {
-        let at = self.0.iter().rposition(|m| m.0 == key)?;
-        self.0.drain(at..).next().map(|m| m.1)
-    }
+    transient: Cache,
+    /// What Meta's cache gets with the question's answer, in order.
+    pending: Vec<(SynthInstanceCacheKey, Entry)>,
 }
 
 /// The instance index's tree, its root decoded once per question, its nodes on request.
@@ -554,10 +524,31 @@ impl SynthHost for MetaCtx<'_> {
         insts
     }
 
-    fn mvar_user_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> NameId {
+    fn mvar_to_abstract(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        m: ExprId,
+    ) -> Option<(ExprId, NameId)> {
         chk.ctx.decode_mvar_self(&mut chk.st, m);
-        let d = chk.ctx.arena.decl(m);
-        d.map_or(NameId::ANONYMOUS, |d| d.user_name)
+        let depth = chk.ctx.arena.depth;
+        if let Some(d) = chk.ctx.arena.decl(m) {
+            return (d.depth == depth).then_some((d.ty, d.user_name));
+        }
+        let TExprView::MVar(n) = chk.st.expr_view(m) else {
+            return None;
+        };
+        // `MetavarContext.getDecl`, with its panic.
+        let id = lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n));
+        let mctx = chk.ctx.dec.mctx.clone()?;
+        let d = crate::data::vocab::metavar_context::mctx_get_decl(&mctx, id);
+        chk.ctx.undeclared_met += 1;
+        (d.depth().to_u64() == Some(depth.into())).then(|| {
+            let ty = chk.ctx.dec.expr(&mut chk.st, d.r#type().as_obj());
+            (ty, chk.ctx.dec.name(&mut chk.st, d.user_name().as_obj()))
+        })
+    }
+
+    fn undeclared_met(chk: &slean_meta_arena::Checker<'_, Self>) -> u32 {
+        chk.ctx.undeclared_met
     }
 
     fn mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
@@ -595,26 +586,58 @@ impl SynthHost for MetaCtx<'_> {
         }
     }
 
+    /// `debug.synthInstance.checkCacheHits` is v4.36's.
+    fn checks_hits(_chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
+        false
+    }
+
+    fn uncharged<T>(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        k: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+    ) -> T {
+        k(chk)
+    }
+
+    fn hit_differs(
+        _chk: &mut slean_meta_arena::Checker<'_, Self>,
+        _ty: ExprId,
+        _served: &Option<AbstractResult>,
+        _again: slean_kernel::R<Option<AbstractResult>>,
+    ) -> slean_kernel::R<()> {
+        Ok(())
+    }
+
+    type Slot = Option<SynthInstanceCacheKey>;
+
     fn lean_cache_find(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: ExprId,
-        kind: slean_meta_arena::synth::PreprocessKind,
-    ) -> slean_kernel::R<Option<(Option<AbstractResult>, u8)>> {
-        // This Lean's cache has no normalized tier, whose normalization can throw in a later one.
-        Ok(lean_cache_find(chk, key, kind))
+        q: &Query,
+    ) -> slean_kernel::R<Result<CachedAnswer, Self::Slot>> {
+        Ok(lean_cache_find(chk, q))
     }
 
     fn lean_cache_add(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
-        key: ExprId,
-        r: &Option<AbstractResult>,
-        reads: u8,
+        slot: Self::Slot,
+        a: &CachedAnswer,
     ) {
-        lean_cache_add(chk, key, r, reads);
+        lean_cache_add(chk, slot, a);
     }
 
     fn level_mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
-        chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+        use lean_types::lean::metavar_context::MetavarContextApi as _;
+        if !chk.ctx.arena.made_level(l) {
+            chk.ctx.decode_level_mvar_self(&mut chk.st, l);
+            let dec = &*chk.ctx.dec;
+            if let TLevelView::MVar(n) = chk.st.level_view(l)
+                && let (Some(mctx), Some(id)) = (&dec.mctx, dec.lmvar_ids.get(&n))
+                && mctx.l_decls().find(id).is_none()
+            {
+                // `MetavarContext.getLevelDepth`, with its panic: the depth is 0.
+                crate::data::vocab::metavar_context::get_level_depth(mctx, id.clone());
+                chk.ctx.undeclared_met += 1;
+            }
+        }
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
 
@@ -666,303 +689,6 @@ impl SynthHost for MetaCtx<'_> {
             f(ev);
         }
     }
-}
-
-// ---------------------------------------------------------------------------------------------
-// Counts (`SLEAN_DEBUG=synth-native-stats`).
-
-/// Whether the questions are counted (printed at exit).
-fn stats_enabled() -> bool {
-    static ON: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("synth-native-stats"))
-}
-
-#[derive(Default)]
-struct Counts {
-    answered: u64,
-    declined: u64,
-    skipped: u64,
-    decline_reasons: FxHashMap<String, u64>,
-    /// The most steps a native search took.
-    max_steps: u64,
-}
-
-static COUNTS: crate::sync::Mutex<Option<Counts>> = crate::sync::Mutex::new(None);
-
-fn with_counts(f: impl FnOnce(&mut Counts)) {
-    if !stats_enabled() {
-        return;
-    }
-    static HOOKED: crate::sync::Once = crate::sync::Once::new();
-    HOOKED.call_once(|| {
-        slean_rt::io::at_exit(|| {
-            let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
-            let Some(c) = g.as_ref() else {
-                return;
-            };
-            slean_base::eprintln!(
-                "synth-native: answered {}, declined {}, skipped {} (at most {} steps)",
-                c.answered,
-                c.declined,
-                c.skipped,
-                c.max_steps
-            );
-            let mut rs: Vec<_> = c.decline_reasons.iter().collect();
-            rs.sort_by(|a, b| b.1.cmp(a.1));
-            for (r, n) in rs.iter().take(15) {
-                slean_base::eprintln!("synth-native declined {n}: {r}");
-            }
-        })
-    });
-    let mut g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
-    f(g.get_or_insert_with(Counts::default))
-}
-
-/// Answers `SynthInstance.main ty maxResultSize` natively on `slean-meta-arena::synth`
-/// (spec 023 FR36, FR39, FR83; spec 006 FR11 — the old Obj search engine is deleted).
-pub(crate) fn native_main(
-    m: &mut MetaM<'_>,
-    ty: &Expr,
-    max_result_size: usize,
-    before: lean_types::lean::metavar_context::MetavarContext,
-    ngen_before: lean_types::init::meta_types::NameGenerator,
-) -> crate::meta::imports::MetaResult<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> {
-    use lean_types::init::meta_types::NameGeneratorApi as _;
-    use lean_types::lean::metavar_context::MetavarContextApi as _;
-    let opts = synth_options(&m.inner().options());
-    let ngen_after = m.inner().with_state(|s| s.ngen().idx().clone());
-    let globals = crate::meta::imports::get_global_instances_index(m.inner_mut())?;
-    let erased = crate::meta::imports::get_erased_instances(m.inner_mut())?;
-    let env = m.env();
-    let exporting = env.is_exporting();
-    let kenv = m.with_env_ref(super::kernel_env);
-    let lctx = m.lctx().clone();
-    // Warm `Persist` slot (up to 2 kept per thread, so re-entrant calls from native `simp`
-    // closures reuse a warm arena + decoded `DiscrTree` instead of rebuilding from scratch).
-    let mut persist = super::take_persist(&lctx);
-    let Persist {
-        arena,
-        dec: pdec,
-        session,
-        imported,
-        kept: kept_caches,
-        synth_memo,
-        meta_locals,
-        spare_mctx,
-        ..
-    } = &mut *persist;
-    let mut ctx = new_meta_ctx(m, pdec, spare_mctx);
-    let lean_tiers = LeanTiers::of(m, ());
-    // spec 001 DEC-9: a search follows Meta's inference cache only for the types whose inference
-    // takes names; under `diagnostics`, the caches whose misses count unfoldings (spec 027 FR43).
-    ctx.meta_tiers = Some(meta_tiers::MetaTiers::of(m, false, ctx.diag_on));
-    ctx.trace_events(arena_trace_flags(m));
-    ctx.synth = Some(Box::new(SynthState {
-        canon: opts.canon,
-        env: env.clone(),
-        erased,
-        exporting,
-        globals: globals.clone(),
-        tree: None,
-        steps: 0,
-        max_heartbeats: opts.max_heartbeats,
-        terms: 0,
-        max_size: opts.max_size,
-        open_answers: Default::default(),
-        answers: Default::default(),
-        lean: Some(lean_tiers),
-    }));
-    let fallback = ctx.constants();
-    enum Out {
-        /// The search's answer, encoded.
-        Answered(Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
-        /// It ended stuck (`isDefEqStuck`).
-        Stuck,
-        /// An inference of it failed.
-        InferFailed(super::InferFailed),
-        /// It ended with an exception the question's effects hold; else the engine declined, for
-        /// this reason.
-        Threw(String),
-        Skipped,
-    }
-    let mut left = None;
-    let _locals_guard = super::guard_persist_locals(meta_locals);
-    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
-    // The generator's index after the search.
-    let mut native_ngen: Option<u64> = None;
-    let mut reads = 0u8;
-    // What the search leaves in Meta's resolution cache, and the options its entries read.
-    let mut lean_out: Option<Box<LeanTiers>> = None;
-    let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
-    let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
-        &kenv,
-        &fallback,
-        arena,
-        ctx,
-        |chk, kept| {
-            if !kept {
-                chk.ctx.dec.reset(lctx.clone());
-                // The isDefEq shadow's session and imported memos, and the instance tree's memo,
-                // were on the emptied overlay (their ids mean nothing now).
-                *session = None;
-                *imported = Default::default();
-                *kept_caches = None;
-                *synth_memo = None;
-            }
-            let mut ran = false;
-            // The imported constants' memos, kept between questions with the arena (the isDefEq
-            // glue's [`ImportedMemo`]).
-            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
-            let out = (|| {
-                chk.ctx.dec.begin(lctx.clone(), Some(before.clone()));
-                let tid = chk.ctx.dec.expr(&mut chk.st, ty.as_obj());
-                let lazy = state(chk).lean.is_some();
-                if !lazy {
-                    chk.ctx.dec.collect(&mut chk.st, &[tid]);
-                }
-                // The unification hints' tree (cached by `env.base()` pointer).
-                chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
-                // The question's local context, ordered as Lean's (the decoded free variables numbered
-                // as decoded, the others after them): new metavariables get it.
-                let base_lctx = chk.ctx.question_lctx(&mut chk.st);
-                let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
-                let ldecls = chk.ctx.take_lmvar_decls();
-                let (depth, level_assign_depth) = (
-                    before.depth().to_u64().unwrap_or(0) as u32,
-                    before.level_assign_depth().to_u64().unwrap_or(0) as u32,
-                );
-                chk.ctx.dec.sync_fvar_decls_len();
-                ran = true;
-                // The previous question's session (the loader's constants, the names, closed
-                // FunInfos) continues while Meta's environment is the same.
-                continue_session(chk, session);
-                *chk.ctx.arena = slean_meta_arena::MCtx::new(
-                    depth,
-                    level_assign_depth,
-                    mdecls,
-                    ldecls,
-                    std::mem::take(&mut chk.ctx.dec.eassigned),
-                    std::mem::take(&mut chk.ctx.dec.lassigned),
-                );
-                if lazy {
-                    chk.ctx.arena.has_lazy_expr_assigns =
-                        !chk.ctx.dec.e_assign_empty.1 || !chk.ctx.dec.d_assign_empty.1;
-                    chk.ctx.arena.has_lazy_level_assigns = !chk.ctx.dec.l_assign_empty.1;
-                }
-                for (m, da) in std::mem::take(&mut chk.ctx.dec.delayed_assigns) {
-                    chk.ctx.arena.add_delayed(m, da);
-                }
-                chk.ctx.mvar_ids = ids;
-                chk.ctx.arena.base_lctx = base_lctx;
-                let prefix = chk.ctx.name_id(&mut chk.st, ngen_before.name_prefix());
-                chk.ctx.arena.ngen = slean_meta_arena::NameGen {
-                    prefix,
-                    idx: ngen_before.idx().to_u64().unwrap_or(0),
-                };
-                chk.ctx.arena.mvar_counter = before.mvar_counter().to_u64().unwrap_or(0);
-                // What earlier questions on this exact arena overlay decoded of the instance tree.
-                let mut memo = synth_memo.take().filter(|_| kept).unwrap_or_default();
-                let erased = state(chk).erased.clone();
-                memo.refresh(&erased);
-                let tree = InstTree::new(&globals, memo);
-                state(chk).tree = Some(tree);
-                state(chk).terms = chk.st.num_local_exprs();
-                let prev = if chk.ctx.diag_on {
-                    chk.counts.replace(Default::default())
-                } else {
-                    None
-                };
-                let r = slean_meta_arena::synth::main(chk, tid, max_result_size);
-                let counts = if chk.ctx.diag_on {
-                    std::mem::replace(&mut chk.counts, prev)
-                } else {
-                    None
-                };
-                native_ngen = Some(chk.ctx.arena.ngen.idx);
-                if let Err(e) = &r {
-                    super::note_unknown_constant(chk, e);
-                }
-                super::stash_native_effects(chk, counts);
-                match r {
-                    Ok(r) => match encode_result(chk, &r) {
-                        Some(r) => Out::Answered(r),
-                        None => Out::Threw("encode: the answer".to_string()),
-                    },
-                    Err(e) if slean_meta_arena::is_stuck(&e) => Out::Stuck,
-                    Err(e) => match super::infer_throw(chk, &e) {
-                        Some(t) => Out::InferFailed(t),
-                        None => Out::Threw(e.msg.clone()),
-                    },
-                }
-            })();
-            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
-            reads = chk.ctx.recorded_reads.get();
-            if ran {
-                *session = Some(GlueSession::take(chk));
-            }
-            if let Some(mut s) = chk.ctx.synth.take() {
-                with_counts(|c| c.max_steps = c.max_steps.max(s.steps));
-                lean_out = s.lean.take();
-                *synth_memo = s.tree.map(|t| t.memo);
-            }
-            meta_out = meta_tiers::MetaTiers::leave(chk);
-            left = arena_left(chk);
-            out
-        },
-    );
-    drop(_locals_guard);
-    super::put_persist(persist, left);
-    let eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
-    // Meta's state as Lean's search leaves it, whatever ended it (spec 023 FR105): the dependencies
-    // it read, the cache entries of its nested queries and of its reductions, the names it took,
-    // then its traces and diagnostics, and the exception it met.
-    record_search_deps(m.inner_mut(), reads)?;
-    if let Some(l) = lean_out {
-        l.flush(m)?;
-    }
-    if let Some(mut t) = meta_out {
-        t.file(m);
-    }
-    if let Some(idx) = native_ngen
-        && idx > ngen_after.to_u64().unwrap_or(0)
-    {
-        m.inner_mut().state().update(|s| {
-            let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
-            s.with_ngen(g)
-        });
-    }
-    super::flush_native_effects(m, eff)?;
-    let declined = match out {
-        Out::Answered(r) => {
-            with_counts(|c| c.answered += 1);
-            return Ok(r);
-        }
-        Out::Stuck => {
-            with_counts(|c| c.answered += 1);
-            return crate::meta::basic_misc::throw_is_def_eq_stuck();
-        }
-        Out::InferFailed(t) => {
-            with_counts(|c| c.answered += 1);
-            return super::throw_infer_failed(m, t);
-        }
-        Out::Threw(why) => {
-            with_counts(|c| {
-                c.declined += 1;
-                *c.decline_reasons.entry(why.clone()).or_insert(0) += 1;
-            });
-            why
-        }
-        Out::Skipped => {
-            with_counts(|c| c.skipped += 1);
-            "its question is not one the arena decodes".to_string()
-        }
-    };
-    // spec 023 FR83: the Obj search engine is deleted, so a resolution the engine declines has no
-    // other answer: an internal error, not `none` (a failure to synthesize, without a word).
-    let msg = crate::core::rt::message::of_text_string(lean_obj::LString::new(&format!(
-        "internal error: the native type class resolution declined: {declined} (spec 023 FR83)"
-    )));
-    crate::meta::imports::throw_error_meta(m, msg)
 }
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
@@ -1084,8 +810,10 @@ fn encode_expr_from(
             encode_expr_from(chk, b, memo)?,
             nondep,
         ),
-        TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
-        TExprView::NatBig(n) => {
+        TExprView::Nat(slean_term::NatValue::Small(v)) => {
+            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
+        }
+        TExprView::Nat(slean_term::NatValue::Big(n)) => {
             let limbs = chk.st.nat(n).to_u64_digits();
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }
@@ -1281,34 +1009,31 @@ impl EngineTerm {
     }
 }
 
-/// Lightweight capture of the fields needed to materialize [`LeanTiers`] lazily inside
-/// [`resolution`] (only ~0.9% of `isDefEq`/`whnf` questions ever run typeclass resolution, so
-/// the other 99.1% skip allocating `Box<LeanTiers>`, `SynthInstanceCacheKey`, `Expr::bvar(0)`,
-/// `LArray::new()`, and cloning `env`/`opts`).
+/// What [`LeanTiers`] is made of when a question first resolves an instance ([`resolution`]): most never do.
 pub(crate) struct LazyLeanTiers {
-    transient: lean_types::lean::meta::basic::Cache,
+    transient: Cache,
 }
 
 impl LazyLeanTiers {
     #[inline]
     pub(crate) fn of(m: &MetaM<'_>) -> Self {
-        use lean_types::lean::meta::basic::StateApi as _;
         Self {
-            transient: m.with_state(|s| s.cache().clone()),
+            transient: m.with_state(resolutions),
         }
     }
 
-    pub(crate) fn materialize(
-        self,
-        _env: &lean_types::lean::environment::LeanEnvironment,
-        _opts: &Obj,
-    ) -> Box<LeanTiers> {
+    pub(crate) fn materialize(self) -> Box<LeanTiers> {
         Box::new(LeanTiers {
             transient: self.transient,
-            missed: Missed(Vec::new()),
             pending: Vec::new(),
         })
     }
+}
+
+/// Meta's resolution cache in its state `s`.
+fn resolutions(s: &lean_types::lean::meta::basic::State) -> Cache {
+    use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
+    s.cache().synth_instance().clone()
 }
 
 /// What a question outside a resolution (`isDefEq`, `whnf`) needs if it resolves a pending
@@ -1326,38 +1051,29 @@ pub(crate) struct SynthSeed {
 }
 
 impl SynthSeed {
-    /// The question goes on in the environment code of Lean's it called left. This Lean's cache
-    /// entries carry no dependencies to check against it, so Meta's cache is taken up again as
-    /// that code left it ([`SynthSeed::take_up`]); in an `other` one the engine keeps no answer
-    /// from before (`enter_env` tells the environments apart by their base and declaration maps).
-    pub(super) fn set_env(
-        &mut self,
-        _env: lean_types::lean::environment::LeanEnvironment,
-        other: bool,
-    ) {
-        if other {
-            self.answers.clear();
-        }
+    /// The question goes on in another environment, which code of Lean's it called left: the engine
+    /// keeps no answer from before.
+    pub(super) fn leave_env(&mut self) {
+        self.answers.clear();
     }
 
-    /// Meta's cache as code of Lean's that the question ran left it, whether or not a resolution
-    /// has materialized it yet: an entry of this Lean's is not checked against the environment,
-    /// so a cache from before that code would answer where `setEnv` emptied Meta's.
+    /// Meta's cache as code of Lean's that the question ran left it, whether or not a resolution has
+    /// made [`LeanTiers`] of it yet: v4.34.1's entries say nothing of the environment, so a cache from
+    /// before that code would answer where `setEnv` emptied Meta's.
     pub(super) fn take_up(&mut self, st: &lean_types::lean::meta::basic::State) {
-        use lean_types::lean::meta::basic::StateApi as _;
         if let Some(l) = self.lean.as_mut() {
             l.take_up(st);
         }
         if let Some(l) = self.lazy_lean.as_mut() {
-            l.transient = st.cache().clone();
+            l.transient = resolutions(st);
         }
     }
 }
 
 impl LeanTiers {
     /// Meta's resolution cache as a question in `m` finds it.
-    pub(crate) fn of(m: &MetaM<'_>, _base_key: ()) -> Box<Self> {
-        LazyLeanTiers::of(m).materialize(&m.env(), m.options().as_obj())
+    pub(crate) fn of(m: &MetaM<'_>) -> Box<LeanTiers> {
+        LazyLeanTiers::of(m).materialize()
     }
 
     pub(crate) fn is_empty_output(&self) -> bool {
@@ -1372,10 +1088,10 @@ impl LeanTiers {
 
     /// [`LeanTiers::flush`] of what [`LeanTiers::keep`] kept, if anything.
     pub(crate) fn flush_kept(m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        match KEPT_TIERS.with(|k| k.fresh().borrow_mut().take()) {
-            Some(l) => l.flush(m),
-            None => Ok(()),
+        if let Some(l) = KEPT_TIERS.with(|k| k.fresh().borrow_mut().take()) {
+            l.flush(m)?;
         }
+        Ok(())
     }
 
     /// Applies to Meta's state, in `m`, what the native searches left for it: their entries.
@@ -1385,27 +1101,19 @@ impl LeanTiers {
 
     /// [`LeanTiers::flush`] in the middle of a question, before code of Lean's runs.
     pub(super) fn file(&mut self, m: &mut MetaM<'_>) -> crate::meta::imports::MetaResult<()> {
-        use lean_types::lean::meta::basic::{CacheApi as _, StateApi as _};
-        use slean_rt::containers::PersistentHashMapExt as _;
+        use crate::meta::imports::{CACHE_SYNTH_INSTANCE, modify_meta_cache_field};
         let pending = std::mem::take(&mut self.pending);
-        if pending.is_empty() {
-            return Ok(());
+        if !pending.is_empty() {
+            modify_meta_cache_field(m, CACHE_SYNTH_INSTANCE, |c: Cache| {
+                pending.into_iter().fold(c, |c, (k, e)| c.insert(k, e))
+            });
         }
-        m.state().update(|s| {
-            let mut c = s.cache().clone();
-            for (k, e) in pending {
-                let map = c.synth_instance().clone().insert(k, e);
-                c = c.with_synth_instance(map);
-            }
-            s.with_cache(c)
-        });
         Ok(())
     }
 
     /// Meta's cache as code of Lean's that the question ran left it.
     pub(super) fn take_up(&mut self, st: &lean_types::lean::meta::basic::State) {
-        use lean_types::lean::meta::basic::StateApi as _;
-        self.transient = st.cache().clone();
+        self.transient = resolutions(st);
     }
 }
 
@@ -1482,6 +1190,34 @@ pub(super) fn synth_instance_outside(
     })
 }
 
+/// `synthInstanceCore? ty maxResultSize?`, asked by Meta itself.
+pub(super) fn synth_instance_question(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ty: ExprId,
+    max_result_size: Option<usize>,
+) -> slean_kernel::R<Option<ExprId>> {
+    resolution(chk, |chk| {
+        use slean_meta_arena::ArenaCtx as _;
+        let cfg = slean_meta_arena::rules::synth_instance_config(chk.ctx.config());
+        MetaCtx::with_config(chk, cfg, |chk| {
+            slean_meta_arena::synth::synth_instance_core(chk, ty, max_result_size)
+        })
+    })
+}
+
+/// `getInstances ty`, asked by Meta itself: each instance's term, its universe metavariables made, and
+/// the order of its subgoals.
+pub(super) fn get_instances_question(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    ty: ExprId,
+) -> slean_kernel::R<Vec<(ExprId, std::rc::Rc<[u32]>)>> {
+    resolution(chk, |chk| {
+        let found = slean_meta_arena::synth::get_instances(chk, ty)?;
+        let found = found.into_iter();
+        Ok(found.map(|i| (i.make(chk), i.synth_order)).collect())
+    })
+}
+
 /// Runs `k` in the state of a type class resolution, Meta's cache and the instance tree's memo
 /// lent to it. Its local context and local instances are those of where the engine stands, or of a
 /// metavariable whose instance is searched for (`with_context`).
@@ -1490,11 +1226,11 @@ pub(super) fn resolution<R>(
     k: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> R,
 ) -> R {
     let mut seed = chk.ctx.synth_seed.take().expect("a resolution's seed");
-    if seed.lean.is_none()
-        && let Some(ll) = seed.lazy_lean.take()
-    {
-        seed.lean = Some(ll.materialize(&chk.ctx.env, &chk.ctx.options));
-    }
+    let lean = match (seed.lean.take(), seed.lazy_lean.take()) {
+        (Some(lean), _) => lean,
+        (None, Some(lazy)) => lazy.materialize(),
+        (None, None) => unreachable!("Meta's cache, in the seed"),
+    };
     let env = chk.ctx.env.clone();
     let (globals, erased) = {
         use lean_types::lean::meta::instances::InstancesApi as _;
@@ -1518,11 +1254,11 @@ pub(super) fn resolution<R>(
         open_answers: Default::default(),
         answers: std::mem::take(&mut seed.answers),
         // Meta's cache, its entries kept across the question's resolutions.
-        lean: seed.lean.take(),
+        lean,
     }));
     let r = k(chk);
-    if let Some(mut s) = chk.ctx.synth.take() {
-        seed.lean = s.lean.take();
+    if let Some(s) = chk.ctx.synth.take() {
+        seed.lean = Some(s.lean);
         seed.answers = s.answers;
         chk.ctx.synth_memo = s.tree.map(|t| t.memo);
     }
@@ -1530,12 +1266,7 @@ pub(super) fn resolution<R>(
     r
 }
 
-/// The dependencies Lean's search records as it reads them (src/Lean/Meta/Basic.lean's
-/// `SynthInstanceCacheEntry`), recorded for a native search from the reads it noted where Lean's
-/// makes them (`reads`, [`slean_meta_arena::RecordedRead`] bits): the options looked up through
-/// `getRecordedOption` (`backward.synthInstance.canonInstances`, `synthInstance.maxSize`,
-/// `maxSynthPendingDepth`, `exponentiation.threshold`) and the unification hints' generation, so
-/// its cache entry depends on what Lean's would (spec 023 FR38, FR10).
+/// v4.34.1's `Core.State` records no reads.
 pub(crate) fn record_search_deps(
     _c: &mut crate::core::rt::core_m::CoreM<'_>,
     _reads: u8,
@@ -1543,154 +1274,100 @@ pub(crate) fn record_search_deps(
     Ok(())
 }
 
+/// Meta's resolution cache is no part of v4.34.1's environment, which is all that `checkpointDefEq`'s `s.restore` sets
+/// back of what the searches have filed: they stay.
 pub(crate) fn env_mark(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> usize {
     0
 }
 
+/// See [`env_mark`].
 pub(crate) fn env_rollback(_chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, _mark: usize) {}
 
-/// [`SynthHost::lean_cache_find`]: Meta's `findCachedResult?` for a nested query's raw key (the
-/// question's local instances, the key type, `synthPendingDepth`: where Meta can name its
-/// variables), the entry's value decoded. `None` where Meta's cache has no entry, or one the engine
-/// cannot take (over a variable the question did not decode); a miss is remembered for
-/// [`lean_cache_add`].
+/// [`SynthHost::lean_cache_find`]: `(← get).cache.synthInstance.find?`, where Meta can name the query's
+/// variables. A query that isn't there comes with its key, for [`lean_cache_add`].
 fn lean_cache_find(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    key: ExprId,
-    kind: slean_meta_arena::synth::PreprocessKind,
-) -> Option<(Option<slean_meta_arena::synth::AbstractResult>, u8)> {
-    use lean_types::lean::meta::basic::{AbstractMVarsResultApi as _, CacheApi as _};
-    use slean_rt::containers::PersistentHashMapExt as _;
-    let depth = slean_meta_arena::ArenaCtx::config(&chk.ctx).synth_pending_depth;
-    let insts = slean_meta_arena::synth::local_instances(chk);
-    let mut memo = FxHashMap::default();
-    // The raw key: Meta's key where the query and its local instances are the question's terms,
-    // with the query's own local instances (a pending metavariable's are its declaration's).
-    let raw_key = if insts.iter().all(|&(_, f)| {
-        matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i)) if i & slean_meta_arena::ctx::FOREIGN_FVAR != 0)
-    }) {
-        let ty = encode_expr(chk, key, &mut memo);
-        let local_insts: Option<Vec<lean_types::lean::metavar_context::LocalInstance>> = insts
-            .iter()
-            .map(|&(c, f)| {
-                Some(lean_types::lean::metavar_context::LocalInstance::mk(
-                    chk.ctx.name_obj(&chk.st, c),
-                    encode_expr(chk, f, &mut memo)?,
-                ))
-            })
-            .collect();
-        ty.zip(local_insts).map(|(t, li)| {
-            lean_types::lean::meta::basic::SynthInstanceCacheKey::mk(
-                lean_obj::LArray::from_vec(li),
-                t,
-                lean_obj::Nat::from_u64(depth as u64),
-            )
-        })
-    } else {
-        None
-    };
-    let l = state(chk).lean.as_mut()?;
-    let found = raw_key
-        .as_ref()
-        .and_then(|k| l.transient.synth_instance().find(k).cloned());
-    let Some(entry) = found else {
-        l.missed.push(key, (raw_key, kind));
-        return None;
-    };
-    let Some(r) = entry.get().cloned() else {
-        return Some((None, 0));
-    };
-    // Decoded with the question's decoder (its variables all decoded; a metavariable by its name,
-    // an abstracted one as an opening takes it: by its count).
-    let ids = crate::data::util::collect_fvars::collect_fvars(
-        crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-            .get()
-            .clone(),
-        r.expr().clone(),
-    );
-    let known = ids.fvar_ids().iter().all(|id| {
-        use lean_types::lean::expr::FVarIdApi as _;
-        let n = chk.ctx.name_id(&mut chk.st, id.name());
-        chk.ctx.dec.fvar_names.contains_key(&n)
+    q: &Query,
+) -> Result<CachedAnswer, Option<SynthInstanceCacheKey>> {
+    use lean_types::lean::meta::basic::SynthInstanceCacheKeyApi as _;
+    use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
+    // The local instances are those of where the engine stands: a pending metavariable's are its
+    // declaration's, not the question's (`synthPending` resolves under `withLCtx mvarDecl.lctx
+    // mvarDecl.localInstances`).
+    let metas = q.local_insts().iter().all(|&(_, f)| {
+        matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i))
+            if i & slean_meta_arena::ctx::FOREIGN_FVAR != 0)
     });
-    let e = known.then(|| chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj()))?;
-    let mvars = r.mvars();
-    let mvars = mvars.iter();
-    let mvars = mvars.map(|m| chk.ctx.dec.expr(&mut chk.st, m.as_obj()));
-    let mvars: Vec<ExprId> = mvars.collect();
-    let param_names = r
-        .param_names()
-        .iter()
-        .map(|n| chk.ctx.name_id(&mut chk.st, n))
-        .collect();
-    Some((
-        Some(slean_meta_arena::synth::AbstractResult {
-            param_names,
-            num_mvars: mvars.len(),
-            mvars,
-            expr: e,
-        }),
-        0,
-    ))
+    let key = || {
+        let mut memo = FxHashMap::default();
+        let ty = encode_expr(chk, q.key(), &mut memo)?;
+        let insts = q.local_insts().iter().map(|&(c, f)| {
+            let f = encode_expr(chk, f, &mut memo)?;
+            Some(LocalInstance::mk(chk.ctx.name_obj(&chk.st, c), f))
+        });
+        let insts = lean_obj::LArray::from_vec(insts.collect::<Option<Vec<_>>>()?);
+        let depth = lean_obj::Nat::from_u64(q.synth_pending_depth().into());
+        Some(SynthInstanceCacheKey::mk(insts, ty, depth))
+    };
+    let key = metas.then(key).flatten();
+    let entry = key.as_ref();
+    let entry = entry.and_then(|k| state(chk).lean.transient.find(k).cloned());
+    match entry {
+        Some(e) => Ok(decode_entry_answer(chk, &e)),
+        None => Err(key),
+    }
 }
 
-/// [`SynthHost::lean_cache_add`]: `cacheResult` for the answer `r` of the query `key`, which
-/// [`lean_cache_find`] missed, into the question's view of Meta's cache and its pending entries:
-/// a closed answer to a query without output metavariables as the result itself, another as its
-/// abstraction.
+/// What an entry of Meta's cache answers, decoded with the question's decoder.
+fn decode_entry_answer(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    entry: &Entry,
+) -> CachedAnswer {
+    use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
+    let value = entry.get().map(|r| {
+        let expr = chk.ctx.dec.expr(&mut chk.st, r.expr().as_obj());
+        let mvars = r.mvars();
+        let mvars = mvars.iter();
+        let mvars: Vec<ExprId> = mvars
+            .map(|m| chk.ctx.dec.expr(&mut chk.st, m.as_obj()))
+            .collect();
+        chk.ctx.dec.sync_fvar_decls_len();
+        let names = r.param_names();
+        let names = names.iter().map(|n| chk.ctx.name_id(&mut chk.st, n));
+        AbstractResult {
+            param_names: names.collect(),
+            num_mvars: mvars.len(),
+            mvars,
+            expr,
+        }
+    });
+    CachedAnswer { value, reads: 0 }
+}
+
+/// [`SynthHost::lean_cache_add`]: `cacheResult`, into the question's view of Meta's cache and what it
+/// gets with the question's answer.
 fn lean_cache_add(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    key: ExprId,
-    r: &Option<slean_meta_arena::synth::AbstractResult>,
-    _reads: u8,
+    key: Option<SynthInstanceCacheKey>,
+    a: &CachedAnswer,
 ) {
-    use lean_types::lean::meta::basic::{AbstractMVarsResultApi as _, CacheApi as _};
-    use slean_meta_arena::synth::PreprocessKind as K;
-    use slean_rt::containers::PersistentHashMapExt as _;
-    // The query's own miss: the innermost with its key (a search that failed left the misses of the
-    // queries it was making, which go with it).
-    let Some(l) = state(chk).lean.as_mut() else {
-        return;
-    };
-    let Some((Some(raw_key), kind)) = l.missed.take(key) else {
+    let Some(key) = key else {
         return;
     };
     // The question's single decoder writes back the terms it decoded as their objects.
-    let Some(abst) = encode_result(chk, r) else {
+    let Some(value) = encode_result(chk, &a.value) else {
         return;
     };
-    let entry = match abst {
-        None => lean_types::Option::none(),
-        Some(a)
-            if a.mvars().len() == 0
-                && a.param_names().len() == 0
-                && matches!(kind, K::NoMVars | K::MVarsNoOutputParams) =>
-        {
-            lean_types::Option::some(lean_types::lean::meta::basic::AbstractMVarsResult::mk(
-                lean_obj::LArray::new(),
-                lean_obj::LArray::new(),
-                a.expr().clone(),
-            ))
-        }
-        Some(a) => lean_types::Option::some(a),
-    };
-    let Some(l) = state(chk).lean.as_mut() else {
-        return;
-    };
-    let map = l
-        .transient
-        .synth_instance()
-        .clone()
-        .insert(raw_key.clone(), entry.clone());
-    l.transient = l.transient.clone().with_synth_instance(map);
-    l.pending.push((raw_key, entry));
+    let entry = lean_types::Option::from_option(value);
+    let l = &mut state(chk).lean;
+    l.transient = l.transient.clone().insert(key.clone(), entry.clone());
+    l.pending.push((key, entry));
 }
 
 // ---------------------------------------------------------------------------------------------
 // Unified `trace.Meta.{synthInstance,isDefEq,isLevelDefEq}*` encoding and replay into `MetaM`
 // (spec 023 FR36, FR79).
 
-/// Whether a native question in `m` records its searches' trace, and its unifications' and checks'.
 pub(super) fn arena_trace_flags(m: &MetaM<'_>) -> (bool, bool) {
     if !m.inner().options().has_trace() {
         return (false, false);
@@ -2010,8 +1687,10 @@ pub(super) fn encode_trace_expr(
             encode_trace_expr(chk, b, memo),
             nondep,
         ),
-        TExprView::NatSmall(v) => Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v))),
-        TExprView::NatBig(n) => {
+        TExprView::Nat(slean_term::NatValue::Small(v)) => {
+            Expr::lit(Literal::nat_val(lean_obj::Nat::from_u64(v)))
+        }
+        TExprView::Nat(slean_term::NatValue::Big(n)) => {
             let limbs = chk.st.nat(n).to_u64_digits();
             Expr::lit(Literal::nat_val(lean_obj::Nat::from_limbs(&limbs)))
         }

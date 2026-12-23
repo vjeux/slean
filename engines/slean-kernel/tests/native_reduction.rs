@@ -204,7 +204,7 @@ fn query<L: EnvLoader>(
     })?;
     let shown = match a {
         QueryAnswer::Term(t) => match w.terms().expr_view(t) {
-            slean_term::ExprView::NatSmall(k) => k.to_string(),
+            slean_term::ExprView::Nat(slean_term::NatValue::Small(k)) => k.to_string(),
             v => format!("{v:?}"),
         },
         QueryAnswer::Bool(b) => b.to_string(),

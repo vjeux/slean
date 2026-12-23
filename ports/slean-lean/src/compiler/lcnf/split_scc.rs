@@ -1,6 +1,5 @@
 //! Port of `Lean.Compiler.LCNF.SplitSCC` (`src/Lean/Compiler/LCNF/SplitSCC.lean`, Copyright Lean
-//! FRO, Apache 2.0) on lean-obj's safe API, with `Lean.SCC.scc` (`src/Lean/Util/SCC.lean`): an
-//! SCC of declarations split by the calls between them.
+//! FRO, Apache 2.0) on lean-obj's safe API: an SCC of declarations split by the calls between them.
 
 use crate::compiler::lcnf::compiler_m::CompilerTrace;
 use crate::compiler::lcnf::toposort::{code_for_each, let_called_const};
@@ -14,6 +13,7 @@ use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use slean_rt::containers::hash_set::HashSetExt;
+use slean_rt::containers::key::Static;
 use std::collections::HashMap;
 
 fn decl_name(d: &Decl) -> Name {
@@ -45,93 +45,6 @@ fn hash_set_to_list(s: &LeanHashSet<Name>) -> Vec<Name> {
     })
 }
 
-/// `Lean.SCC.scc vertices successorsOf` (Tarjan's algorithm, in Lean's order).
-pub fn scc(vertices: &[Name], successors_of: &dyn Fn(&Name) -> Vec<Name>) -> Vec<Vec<Name>> {
-    #[derive(Clone, Copy, Default)]
-    struct Data {
-        index: Option<usize>,
-        lowlink: Option<usize>,
-        on_stack: bool,
-    }
-    struct State {
-        stack: Vec<Name>,
-        next_index: usize,
-        data: HashMap<Name, Data>,
-        sccs: Vec<Vec<Name>>,
-    }
-    fn get(s: &State, a: &Name) -> Data {
-        s.data.get(a).copied().unwrap_or_default()
-    }
-    fn update_low_link(s: &mut State, a: &Name, v: Option<usize>) {
-        if let Some(d) = s.data.get_mut(a) {
-            d.lowlink = match (d.lowlink, v) {
-                (i, None) => i,
-                (None, i) => i,
-                (Some(i), Some(j)) => Some(if i < j { i } else { j }),
-            };
-        }
-    }
-    fn add_scc(s: &mut State, a: &Name) {
-        // The stack's head is its last element.
-        let mut new_scc: Vec<Name> = Vec::new();
-        loop {
-            let Some(b) = s.stack.pop() else {
-                s.stack.clear();
-                break;
-            };
-            if let Some(d) = s.data.get_mut(&b) {
-                d.on_stack = false;
-            }
-            let done = b == *a;
-            new_scc.insert(0, b);
-            if done {
-                break;
-            }
-        }
-        s.sccs.push(new_scc);
-    }
-    fn aux(s: &mut State, succ: &dyn Fn(&Name) -> Vec<Name>, a: &Name) {
-        s.stack.push(a.clone());
-        let i = s.next_index;
-        s.next_index += 1;
-        s.data.insert(
-            a.clone(),
-            Data {
-                index: Some(i),
-                lowlink: Some(i),
-                on_stack: true,
-            },
-        );
-        for b in succ(a) {
-            let bd = get(s, &b);
-            if bd.index.is_none() {
-                aux(s, succ, &b);
-                let bd = get(s, &b);
-                update_low_link(s, a, bd.lowlink);
-            } else if bd.on_stack {
-                update_low_link(s, a, bd.index);
-            }
-        }
-        let ad = get(s, a);
-        if ad.lowlink == ad.index {
-            add_scc(s, a);
-        }
-    }
-    let mut s = State {
-        stack: Vec::new(),
-        next_index: 0,
-        data: HashMap::new(),
-        sccs: Vec::new(),
-    };
-    for a in vertices {
-        if get(&s, a).index.is_none() {
-            aux(&mut s, successors_of, a);
-        }
-    }
-    // `s.sccs.reverse`, where `sccs` was consed: the first found comes first.
-    s.sccs
-}
-
 /// `splitScc scc`.
 pub fn split_scc(m: &mut CompilerM<'_>, scc_decls: &[Decl]) -> Result<Vec<Vec<Decl>>, Exception> {
     if scc_decls.len() == 1 {
@@ -147,7 +60,9 @@ pub fn split_scc(m: &mut CompilerM<'_>, scc_decls: &[Decl]) -> Result<Vec<Vec<De
         callers.insert(decl_name(d), hash_set_to_list(&calls));
     }
     let names: Vec<Name> = scc_decls.iter().map(decl_name).collect();
-    let new_sccs = scc(&names, &|n| callers.get(n).cloned().unwrap_or_default());
+    let new_sccs = crate::data::util::scc::components(&Static::<Name>::OPS, &names, |n| {
+        callers.get(n).cloned().unwrap_or_default()
+    });
     let cls = ["Compiler", "splitSCC"]
         .iter()
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));

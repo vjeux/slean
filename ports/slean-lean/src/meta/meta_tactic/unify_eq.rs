@@ -7,14 +7,14 @@ use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::meta::meta_tactic::calls;
 use crate::meta::meta_tactic::injection::injection_core;
-use crate::meta::meta_tactic::names;
 use crate::meta::meta_tactic::subst::subst_core_q;
 use crate::meta::meta_tactic::{assert, clear};
 use crate::meta::tactic_util::{
     get_tag, get_type, mk_fresh_expr_synthetic_opaque_mvar, throw_error,
 };
+use crate::tactic::calls;
+use crate::tactic::names;
 use lean_obj::{LeanStatic, Nat};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -235,7 +235,7 @@ fn injection_offset_q(
     let tag = get_tag(m, mvar_id)?;
     let new_mvar = mk_fresh_expr_synthetic_opaque_mvar(m, new_target, tag)?;
     let c = Expr::r#const(ELIM_OFFSET.get().clone(), List::cons(u, List::nil()));
-    let val = crate::meta::meta_tactic::expr_util::mk_app_n(
+    let val = crate::tactic::expr_util::mk_app_n(
         c,
         vec![
             target,

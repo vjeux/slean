@@ -227,7 +227,7 @@ pub fn pp_table(t: &Obj) -> LString {
     // Root keys before subtables (lean4#4099).
     ts.push('\n');
     ts.push_str(&fs);
-    let mut out = ts.trim_end_matches([' ', '\t', '\r', '\n']).to_string();
+    let mut out = slean_base::chars::trim_ascii_end(&ts).to_string();
     out.push('\n');
     LString::new(&out)
 }

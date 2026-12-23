@@ -1608,7 +1608,7 @@ fn check_tree(dir: &Path, platform: Platform, bundled_cc: bool) -> Result<(), St
 /// What [`core_pack`] did.
 pub(crate) struct CorePack {
     pub(crate) modules: usize,
-    /// The module files' bytes the pack replaces.
+    /// The bytes of the modules' files that the pack replaces.
     pub(crate) files: u64,
     /// The raw package pack's bytes, and the compact encoding's the archive ships.
     pub(crate) raw: u64,
@@ -1618,16 +1618,14 @@ pub(crate) struct CorePack {
     pub(crate) identical: Option<(usize, Vec<String>)>,
 }
 
-/// spec 035 FR8, spec 017 FR52, FR53 (DEC-9's decision 2): replaces `stage`'s Lean core, the
-/// module files of `lib/lean` (stock Lean's parts, or the per-module `.slean` of a library built
-/// from source), with one package pack in its compact encoding, `lib/lean/core.slean`, made raw
-/// where it is first read (`slean_pack::install`); the modules' `.ilean` files go into the pack's
-/// `Ilean` section ([`core_ileans`], spec 017 FR62), and other files stay. Each module becomes its module pack and is merged at once (one module pack held at a
-/// time: the merge of the core peaks under 5 GB, as a 7 GB runner needs), and the compact
-/// encoding is checked to decode to the raw pack (`compact::encode` refuses one that does not);
-/// that the pack serves every module is `release verify`'s import of it, the merge's own test
-/// (FR53) that every module's files come back. With `reference` (a stock release's `lib/lean`),
-/// a core built from source reports which of its modules are the release's byte for byte.
+/// spec 035 FR8, spec 017 FR52, FR53 (DEC-9's decision 2): replaces `stage`'s Lean core, the modules' own `.slean` files
+/// of a library that slean built from source, with one package pack in its compact encoding, `lib/lean/core.slean`, made
+/// raw where it is first read (`slean_pack::install`). The modules' `.ilean` files go into the pack's `Ilean` section
+/// ([`core_ileans`], spec 017 FR62), and other files stay. The modules' packs are merged as they are, one open at a time
+/// (the merge of the core peaks under 5 GB, as a 7 GB runner needs), and the compact encoding is checked to decode to the
+/// raw pack (`compact::encode` refuses one that does not). That the pack serves every module is `release verify`'s import
+/// of it, the merge's own test (FR53) that every module's files come back. With `reference` (a stock release's
+/// `lib/lean`), it reports which of the modules are the release's byte for byte.
 pub(crate) fn core_pack(stage: &Path, reference: Option<&Path>) -> Result<CorePack, String> {
     core_pack_as(stage, reference, true)
 }
@@ -1640,140 +1638,83 @@ pub(crate) fn core_pack_raw(stage: &Path) -> Result<CorePack, String> {
 
 /// [`core_pack`], its pack compact (a release's) or raw.
 fn core_pack_as(stage: &Path, reference: Option<&Path>, compact: bool) -> Result<CorePack, String> {
-    use slean_pack::raw::Pack;
-    use std::sync::Arc;
-    let lib_dir = stage.join("lib/lean");
-    // A library built from source holds its modules in `.slean` files: their parts, written out
-    // as Lean's module files, are what the packs are made of (one path for every source).
-    let natives = native_modules(&lib_dir)?;
-    let ileans = core_ileans(&lib_dir, &natives)?;
-    let materialized = stage.with_extension("core.parts");
-    let lib = if natives.is_empty() {
-        lib_dir.clone()
-    } else {
-        materialize_parts(&lib_dir, &natives, &materialized)?;
-        materialized.clone()
-    };
-    let identical = match reference {
-        Some(r) if !natives.is_empty() => {
-            Some(identical_modules(&lib_dir, &natives, &materialized, r)?)
-        }
-        _ => None,
-    };
-    let mut files = Vec::new();
-    util::walk(&lib, &mut files);
-    let mut oleans: Vec<PathBuf> = files
-        .iter()
-        .filter(|f| f.extension().is_some_and(|x| x == "olean"))
-        .cloned()
-        .collect();
-    oleans.sort();
-    let bytes = std::cell::Cell::new(0u64);
-    let failed: std::cell::RefCell<Option<String>> = std::cell::RefCell::new(None);
-    let packs = oleans.iter().map_while(|o| {
-        let r = crate::pack::convert_one(&lib, o, false).and_then(|(p, size)| {
-            bytes.set(bytes.get() + size);
-            Pack::open(Arc::new(p)).map_err(|e| format!("{}: {e}", o.display()))
-        });
-        match r {
-            Ok(p) => Some(p),
-            Err(e) => {
-                *failed.borrow_mut() = Some(e);
-                None
-            }
-        }
-    });
-    let raw = slean_pack::merge::package_of(packs).map_err(|e| format!("Lean core pack: {e}"));
-    if let Some(e) = failed.into_inner() {
-        return Err(format!("Lean core pack: {e}"));
+    let at = |e: &dyn std::fmt::Display| format!("Lean core pack: {e}");
+    let lib = stage.join("lib/lean");
+    let modules = native_modules(&lib)?;
+    if modules.is_empty() {
+        return Err(at(&format!("no module's `.slean` in {}", lib.display())));
     }
+    let ileans = core_ileans(&lib, &modules)?;
+    let identical = reference.map(|r| identical_modules(&lib, &modules, r));
+    let identical = identical.transpose()?;
+    let mut files = 0;
+    let mut failed = None;
+    let packs = modules.iter().map_while(|m| {
+        files += m.metadata().map_or(0, |f| f.len());
+        slean_pack::install::open(m)
+            .map_err(|e| failed = Some(e))
+            .ok()
+    });
+    let raw = slean_pack::merge::package_of(packs);
+    // (a pack that can't be opened ends the list: that's the reason then, whatever the merge says of the rest)
+    if let Some(e) = failed {
+        return Err(at(&e));
+    }
+    let raw = raw.map_err(|e| at(&e))?;
     // spec 017 FR62, spec 035 FR8: the modules' `.ilean` files in its `Ilean` section.
-    let raw = slean_pack::ilean::with_ileans(&raw?, &ileans)
-        .map_err(|e| format!("Lean core pack: {e}"))?;
-    let raw = Pack::open(Arc::new(raw)).map_err(|e| format!("Lean core pack: {e}"))?;
-    let core = lib_dir.join(slean_pack::install::CORE);
+    let raw = slean_pack::ilean::with_ileans(&raw, &ileans).map_err(|e| at(&e))?;
+    let raw = slean_pack::raw::Pack::of_bytes(raw).map_err(|e| at(&e))?;
+    let core = lib.join(slean_pack::install::CORE);
     let written = if compact {
         let compact = slean_pack::compact::encode(&raw, slean_pack::compact::RELEASE_LEVEL)
-            .map_err(|e| format!("Lean core pack: {e}"))?;
+            .map_err(|e| at(&e))?;
         std::fs::write(&core, &compact).map_err(|e| format!("{}: {e}", core.display()))?;
         compact.len()
     } else {
         std::fs::write(&core, raw.bytes()).map_err(|e| format!("{}: {e}", core.display()))?;
         raw.bytes().len()
     };
-    // The module files it replaces: the parts of a stock core, or a built core's `.slean`.
-    if natives.is_empty() {
-        for f in &files {
-            let n = f
-                .file_name()
-                .map(|n| n.to_string_lossy())
-                .unwrap_or_default();
-            if [
-                ".olean",
-                ".olean.server",
-                ".olean.private",
-                ".ir",
-                ".ir.sig",
-            ]
-            .iter()
-            .any(|s| n.ends_with(s))
-            {
-                std::fs::remove_file(f).map_err(|e| format!("{}: {e}", f.display()))?;
-            }
-        }
-    } else {
-        for m in &natives {
-            std::fs::remove_file(m).map_err(|e| format!("{}: {e}", m.display()))?;
-        }
-        let _ = std::fs::remove_dir_all(&materialized);
-    }
-    // Its `.ilean` files are the pack's now (the language server reads them there).
-    for key in ileans.keys() {
-        let f = lib_dir.join(key);
-        if f.is_file() {
-            std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
-        }
+    // The files that it replaces: the modules' own, and their `.ilean`s (the language server reads them in the pack).
+    let its_ileans = ileans
+        .keys()
+        .map(|key| lib.join(key))
+        .filter(|f| f.is_file());
+    for f in modules.iter().cloned().chain(its_ileans) {
+        std::fs::remove_file(&f).map_err(|e| format!("{}: {e}", f.display()))?;
     }
     Ok(CorePack {
-        modules: oleans.len(),
-        files: bytes.get(),
+        modules: modules.len(),
+        files,
         raw: raw.bytes().len() as u64,
         compact: written as u64,
         identical,
     })
 }
 
-/// Of a core's `natives` (in `lib`), materialized in `parts`: how many have every part (each of
-/// Lean's, present or absent) byte for byte `reference`'s, and those that do not.
+/// Of the `modules` in `lib`, each in its own `.slean`: how many have every part (each of Lean's, present or absent) byte
+/// for byte `reference`'s, and those that do not.
 fn identical_modules(
     lib: &Path,
-    natives: &[PathBuf],
-    parts: &Path,
+    modules: &[PathBuf],
     reference: &Path,
 ) -> Result<(usize, Vec<String>), String> {
     let mut same = 0;
     let mut differ = Vec::new();
-    for m in natives {
+    for m in modules {
         let stem = m
             .strip_prefix(lib)
             .map_err(|e| e.to_string())?
             .with_extension("");
-        let part = |root: &Path, ext: &str| {
-            std::fs::read(root.join(format!("{}{ext}", stem.display()))).ok()
-        };
-        let ok = [
-            ".olean",
-            ".olean.server",
-            ".olean.private",
-            ".ir",
-            ".ir.sig",
-        ]
-        .iter()
-        .all(|ext| part(parts, ext) == part(reference, ext));
+        let name = stem.to_string_lossy().replace(['/', '\\'], ".");
+        let ours = slean_pack::held::module_files(&slean_pack::held::Held::Own(m.clone()), &name)?;
+        let ok = slean_base::part::Part::LEVELS.iter().all(|part| {
+            let theirs = std::fs::read(part.at(reference.join(&stem)));
+            ours.iter().find(|p| p.0 == *part).map(|p| &p.1) == theirs.ok().as_ref()
+        });
         if ok {
             same += 1;
         } else {
-            differ.push(stem.to_string_lossy().replace(['/', '\\'], "."));
+            differ.push(name);
         }
     }
     Ok((same, differ))
@@ -1856,30 +1797,6 @@ fn core_ileans(
         }
     }
     Ok(out)
-}
-
-/// spec 035 FR4, DEC-9: the module files (`.olean`, `.olean.server`, `.olean.private`, `.ir`, ...)
-/// each `.slean` of `lib` holds, written into `out` where Lean's would be beside its sources.
-fn materialize_parts(lib: &Path, natives: &[PathBuf], out: &Path) -> Result<usize, String> {
-    let _ = std::fs::remove_dir_all(out);
-    let mut written = 0;
-    for m in natives {
-        let rel = m.strip_prefix(lib).map_err(|e| e.to_string())?;
-        let stem = rel.with_extension("");
-        let name = stem.to_string_lossy().replace(['/', '\\'], ".");
-        let held = slean_pack::held::Held::Own(m.clone());
-        let parts = slean_pack::held::module_files(&held, &name)?;
-        for (ext, bytes) in parts.iter() {
-            let to = out.join(format!("{}{ext}", stem.display()));
-            if let Some(parent) = to.parent() {
-                std::fs::create_dir_all(parent)
-                    .map_err(|e| format!("{}: {e}", parent.display()))?;
-            }
-            std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
-            written += 1;
-        }
-    }
-    Ok(written)
 }
 
 /// spec 035 FR4, DEC-9: the module files of stock Lean's core in `stage_lib` (a stock copy's)
@@ -2211,6 +2128,10 @@ fn check_unpacked_with(
     // spec 035 FR28: a Linux archive runs on Ubuntu 22.04's glibc.
     if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
         glibc_is_portable(dir)?;
+    }
+    // spec 015 FR94: and the programs built with it on every CPU of x86-64.
+    if platform == Platform::Linux {
+        crate::any_cpu::check_library(dir)?;
     }
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
@@ -2942,9 +2863,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         for step in steps {
             run_step(step, &mut out)?;
         }
-        // spec 017 FR61 + spec 035 FR5: a package of many modules (more than an earlier slean merged
-        // into one pack after a build) keeps one file a module, and an edit's rebuild is read, by a
-        // program that holds the module's file before the edit mapped (Windows renames over none).
+        // spec 035 FR5: a package of many modules, and an edit's rebuild read by a program that holds the
+        // module's file before the edit mapped (Windows renames over none).
         let projc = work.join("projc");
         write_many_modules(&projc)?;
         let projc_lib = projc.join(".lake").join("build").join("lib").join("lean");
@@ -2972,20 +2892,10 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             )
         };
         run_step(build("lake build (66 modules)"), &mut out)?;
-        let merged = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
         let val = projc_lib
             .join("SmokeMany")
             .join(format!("M{MANY_LEAVES}.slean"));
-        if merged.exists() || !val.is_file() {
-            return Err(format!(
-                "smoke: `lake build` of 66 modules left {} ({}) or no {}",
-                merged.display(),
-                merged.exists(),
-                val.display()
-            ));
-        }
-        let mapped = slean_pack::adapter::open_mapped(&val)
-            .ok_or_else(|| format!("smoke: could not map {}", val.display()))?;
+        let mapped = slean_pack::install::open(&val).map_err(|e| format!("smoke: {e}"))?;
         run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;
         let source = projc.join("SmokeMany").join(format!("M{MANY_LEAVES}.lean"));
         std::fs::write(&source, "def SmokeMany.val : Nat := 650\n")

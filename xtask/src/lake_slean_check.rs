@@ -12,13 +12,16 @@ mod another_lean;
 mod another_slean;
 mod archives;
 mod c_by_symbol;
+mod c_library_names;
 mod cache_of_stock;
 mod directories;
 mod git_answers;
 mod gone_directory;
+mod imports_again;
 mod left_tasks;
 #[cfg(unix)]
 mod long_names;
+mod names_like_files;
 mod names_of_lake;
 mod native_reads;
 mod one_ends;
@@ -27,6 +30,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod traces;
 mod which_lean;
 
 /// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
@@ -3338,7 +3342,8 @@ fn step_42(check: &Check) -> Result<(), String> {
     // Lake's own in a copy of Lake's own test workspace (tests/lake/tests/shake: a module with
     // unneeded and missing imports), each built first: the report for a module, `--only`,
     // `--explain`, `--gh-style`, the default targets, `--add-downstream` twice (Lake's error), an
-    // out-of-date source (the check's error), `--force`, and `--fix` (the same rewritten source).
+    // out-of-date source (the check's error), `--force`, and `--fix` (the same rewritten source; and in a workspace of
+    // its own, the order of two imports that it adds for one module).
     let shk_src = repo_root().join("target/lean4/tests/lake/tests/shake");
     let shk = scratch.join("shake");
     let _ = std::fs::remove_dir_all(&shk);
@@ -3427,6 +3432,41 @@ fn step_42(check: &Check) -> Result<(), String> {
         }
     } else {
         shk_wrong.push(format!("{}: missing", shk_src.display()));
+    }
+    // (spec 002 FR39: `import X` and `meta import X` are equal to the order that `--fix` sorts what it adds by, and
+    // Lean's `qsort` swaps them.)
+    let sorted = |dir: &Path, env: &[(&str, &str)]| -> Result<String, String> {
+        for (file, text) in [
+            (
+                "lakefile.toml",
+                "name = \"both\"\ndefaultTargets = [\"Main\"]\n[[lean_lib]]\nname = \"Lib\"\n[[lean_lib]]\nname = \"Main\"\n",
+            ),
+            ("Lib/X.lean", "module\npublic def x : Nat := 1\n"),
+            (
+                "Lib/All.lean",
+                "module\npublic import Lib.X\npublic meta import Lib.X\n",
+            ),
+            (
+                "Main.lean",
+                "module\nimport Lib.All\nmeta import Lib.All\ndef run : Nat := x\nmeta def expand : Nat := x\n",
+            ),
+        ] {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().expect("in `dir`")).map_err(|e| e.to_string())?;
+            std::fs::write(path, text).map_err(|e| e.to_string())?;
+        }
+        run_in(dir, lake, &["build"], env)?;
+        run_in(dir, lake, &["shake", "--fix", "Main"], env)?;
+        std::fs::read_to_string(dir.join("Main.lean")).map_err(|e| e.to_string())
+    };
+    let (natively, own) = (
+        sorted(&shk.join("both/n"), &[native_env[0]])?,
+        sorted(&shk.join("both/o"), &[native_env[0], REFERENCE])?,
+    );
+    if natively != own || !own.contains("meta import Lib.X\nimport Lib.X\n") {
+        shk_wrong.push(format!(
+            "--fix, two equal imports: natively\n{natively}\nLake's own\n{own}"
+        ));
     }
     step(
         42,
@@ -6946,7 +6986,7 @@ fn step_102(check: &Check) -> Result<(), String> {
     let native_env = check.native_env();
     let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 102. A module with no outputs is not imported, whatever pack holds an older version of it, and
-    // one stock Lean built is read (spec 017 DEC-12, FR61). Red first, each: a module whose rebuild
+    // one stock Lean built is read (spec 017 DEC-12). Red first, each: a module whose rebuild
     // failed was read from its package's pack, and one stock Lake's failed on from its own; `boom`
     // followed from its old version and the new one of what it imports, with no axiom. An edit
     // built by stock Lean was never read, nor by slean's next build.
@@ -6957,18 +6997,13 @@ fn step_102(check: &Check) -> Result<(), String> {
         "name = \"fr\"\ndefaultTargets = [\"Fr\"]\n[[lean_lib]]\nname = \"Fr\"\nglobs = [\"Fr.+\"]\n",
     )?;
     self::write(&removed.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
-    // (more modules than an earlier slean kept as files of their own)
-    for i in 1..=66 {
-        self::write(&removed.join(format!("Fr/M{i}.lean")), "prelude\n")?;
-    }
-    let removed_lib = removed.join(".lake/build/lib/lean");
-    let merged = slean_pack::local_pack::package_pack_path(&removed_lib, "failed-rebuild");
+    self::write(&removed.join("Fr/M1.lean"), "prelude\n")?;
     let mut removed_wrong = Vec::new();
     // (open through every build, spec 044 FR22: an import it keeps is asked for again after each)
     let mut open_repl: Option<OpenRepl> = None;
     let asked = "import Fr.User\n#eval Fr.limit\n";
     // Each build: the values `Step` and `User` state (it fails when they differ), whether stock Lake
-    // runs it, and whether the package's modules are then merged into one pack.
+    // runs it, and whether the package's modules are then in one pack, as the CDN has them.
     for (step_value, user_value, stock, merge) in [
         (3, 3, false, true),
         (4, 3, false, false),
@@ -7010,7 +7045,6 @@ fn step_102(check: &Check) -> Result<(), String> {
         let consistent = step_value == user_value;
         let env = if stock { REFERENCE } else { native_env[0] };
         let built = run_in(&removed, &lake, &["build"], &[env])?;
-        let one_pack = merged.exists();
         let read = run_in(&removed, &lake, &["env", "lean", "Boom.lean"], &native_env)?;
         // (stock Lean reads what stock Lake built, whatever slean had built before)
         let theirs = if stock && consistent {
@@ -7032,11 +7066,10 @@ fn step_102(check: &Check) -> Result<(), String> {
             said.contains("Unknown identifier `Fr.limit`")
                 && read.out.contains("of module Fr.User does not exist")
         };
-        let mut merged_wrong = merge && one_pack;
+        let mut merged_wrong = false;
         if merge {
-            let none = slean_pack::lake_traces::Records::new();
-            slean_pack::local_pack::compact_package(&removed_lib, "failed-rebuild", &[], &none)?;
-            merged_wrong |= !says(&repl.ask(asked)?);
+            crate::pack_package::gather(&removed.join(".lake/build"), "failed-rebuild")?;
+            merged_wrong = !says(&repl.ask(asked)?);
         }
         if (built.code == 0) != consistent
             || !right
@@ -7044,8 +7077,8 @@ fn step_102(check: &Check) -> Result<(), String> {
             || read.out.contains("any axioms")
         {
             removed_wrong.push(format!(
-                "{} built `Step` at {step_value} with `User` at {user_value}: exit {}, one pack: \
-                 {one_pack}; the REPL said {said}; slean's `lean`:\n{}{}",
+                "{} built `Step` at {step_value} with `User` at {user_value}: exit {}; the REPL said \
+                 {said}; slean's `lean`:\n{}{}",
                 if stock { "stock Lake" } else { "slean" },
                 built.code,
                 read.out,
@@ -7181,6 +7214,13 @@ fn step_107_too(check: &Check) -> Result<(), String> {
         "a module named `«V1.2»` is never read from the files of `V1` (spec 017 FR45)",
         dot_wrong.is_empty(),
         dot_wrong.join("\n"),
+    );
+    let named_wrong = names_like_files::wrong(&scratch.join("like-files"), lake, native_env[0])?;
+    step(
+        107,
+        "modules named like the files of another are built and kept as stock Lake's (spec 017 FR45)",
+        named_wrong.is_empty(),
+        named_wrong.join("\n"),
     );
     Ok(())
 }
@@ -7391,6 +7431,34 @@ fn step_124(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 125 of [`run`].
+fn step_125(check: &Check) -> Result<(), String> {
+    // 125. What a module's trace says of its inputs (spec 031 FR46): see [`traces`].
+    let dir = check.scratch.join("traces");
+    let wrong = traces::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        125,
+        "a module's trace says of its inputs what stock Lake's says (spec 031 FR46)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 126 of [`run`].
+fn step_126(check: &Check) -> Result<(), String> {
+    // 126. What an import that extends a kept one gives an extension (spec 044 FR19): see [`imports_again`].
+    let dir = check.scratch.join("imports-again");
+    let wrong = imports_again::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        126,
+        "an extension gets at a module's import what `lean` gives it (spec 044 FR19)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7494,6 +7562,20 @@ fn step_111_too(check: &Check) -> Result<(), String> {
         "a user's function runs its own code, whatever else has its name or the one it is exported under (spec 003 FR25)",
         names_wrong.is_empty(),
         names_wrong.join("\n"),
+    );
+    Ok(())
+}
+
+/// Step 127 of [`run`].
+fn step_127(check: &Check) -> Result<(), String> {
+    // 127. A package exports a function under a name of the C library (spec 015 FR80): see [`c_library_names`].
+    let dir = check.scratch.join("c-library-names");
+    let wrong = c_library_names::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        127,
+        "Lean's functions compute what stock's do beside a package's own of a C name (spec 015 FR80)",
+        wrong.is_empty(),
+        wrong.join("\n"),
     );
     Ok(())
 }
@@ -7865,6 +7947,8 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (122, step_122),
     (123, step_123),
     (124, step_124),
+    (125, step_125),
+    (126, step_126),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),
@@ -7872,6 +7956,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (110, step_110_too),
     (111, step_111_too),
     (113, step_113_too),
+    (127, step_127),
     (94, step_94),
     (95, step_95),
     (96, step_96),
@@ -9952,19 +10037,31 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             ),
         ),
     ];
-    let right = format!("{} [] 2\n", slean_ir::abi::LIBM_NATIVES.len());
+    // (In C a call of the program's `fabs` is a call of Lean's too, and stock Lean's clang computes these four in
+    // place. Its program prints the same.)
+    let right = format!(
+        "{} [fabs, fabsf, sqrt, sqrtf] 2\n",
+        slean_ir::abi::LIBM_NATIVES.len()
+    );
     // Built from nothing; and with the modules' files in Lake's artifact cache alone, from stock Lake's build
-    // of the same (whose program is no matter here).
+    // of the same.
     let cache = scratch.join("cache").to_string_lossy().into_owned();
     let cached = |lakes| {
         let cache = ("LAKE_CACHE_DIR", cache.as_str());
         vec![lakes, ("LAKE_ARTIFACT_CACHE", "true"), cache]
     };
-    for (what, env) in [
+    let mut builds = vec![
         ("computed", vec![sysroot]),
         ("computed-by-stock", cached(REFERENCE)),
         ("computed-cached", cached(sysroot)),
-    ] {
+    ];
+    // (every ARM CPU has an instruction for `floor`, and there stock Lean's clang calls no function for it either)
+    let clang = scratch.join("newer-clang").to_string_lossy().into_owned();
+    if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
+        newer_clang(Path::new(&clang))?;
+        builds.push(("computed-by-clang", vec![sysroot, ("CC", &clang)]));
+    }
+    for (what, env) in builds {
         let d = scratch.join(what);
         let _ = std::fs::remove_dir_all(&d);
         for (file, text) in &files {
@@ -9976,7 +10073,7 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
             0 => run_in(&d, &program, &[], &[])?.out,
             _ => String::new(),
         };
-        if env[0] == sysroot && ran != right {
+        if ran != right {
             wrong.push(format!(
                 "a program with the math library's names, {what}: exit {}, it prints {ran:?}\n{}{}",
                 built.code, built.out, built.err
@@ -9984,6 +10081,21 @@ def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
         }
     }
     Ok(wrong)
+}
+
+/// Writes a clang to `at` as some systems have it (CentOS Stream 10): it compiles for CPUs that have an instruction for
+/// `floor`, `ceil`, `round` and `fma`, unless it's told otherwise. It's stock Lean's, and links with the host's.
+fn newer_clang(at: &Path) -> Result<(), String> {
+    let root = crate::util::lean_sysroot()?;
+    let (clang, headers) = (root.join("bin/clang"), root.join("include/clang"));
+    let compiles = format!("exec {clang:?} -march=x86-64-v3 -isystem {headers:?} \"$@\"");
+    slean_test_env::script(
+        at,
+        &format!(
+            "#!/bin/sh\ncase \" $* \" in\n*' -c '* | *' --version '*) {compiles} ;;\nesac\nexec cc \"$@\"\n"
+        ),
+    );
+    Ok(())
 }
 
 /// Step 95 (spec 017 FR48): a proof is the one its elaboration finds now, as stock Lean's. A proof

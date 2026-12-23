@@ -5,15 +5,15 @@
 /// `cadical`: CaDiCaL's command-line application (slean-cadical's port of its `App`), the solver
 /// binary `bv_decide`'s external path runs.
 pub mod cadical {
-    pub fn main() -> ! {
+    pub fn main() -> i32 {
         let args: Vec<String> = std::env::args().skip(1).collect();
-        std::process::exit(slean_cadical::app::main(&args));
+        slean_cadical::app::main(&args)
     }
 }
 /// `leantar`: Lake's module archive tool (slean-leantar's port of leangz 0.1.20), which stock Lean
 /// ships as a binary of its own.
 pub mod leantar {
-    pub fn main() -> ! {
+    pub fn main() -> i32 {
         slean_olean::leantar::cli::main(std::env::args().skip(1))
     }
 }

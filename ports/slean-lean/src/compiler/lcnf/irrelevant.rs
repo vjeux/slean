@@ -125,7 +125,7 @@ fn relevant_ctor_fields_go(
                 let t = crate::meta::infer_type::exports::infer_type_imp(mm, x.clone())?;
                 let c = lean_obj::closure::Closure::from_obj(trivial.clone());
                 let b = c
-                    .call(mm, vec![t.into_obj()])
+                    .into_call(mm, vec![t.into_obj()])
                     .map_err(Exception::from_obj)?;
                 let b = lean_types::Boxed::<bool>::from_obj(b).get();
                 out.push(lean_types::Boxed::new(!b));
@@ -160,7 +160,7 @@ pub fn get_relevant_ctor_fields_q(
             msg,
         );
         let r = lean_obj::closure::Closure::from_obj(act)
-            .call(m, vec![])
+            .into_call(m, vec![])
             .map_err(Exception::from_obj)?;
         return Ok(
             lean_types::Option::<lean_obj::LArray<lean_types::Boxed<bool>>>::from_obj(r)

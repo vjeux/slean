@@ -31,4 +31,3 @@ pub mod pp_hand;
 pub mod pp_startup;
 pub mod pretty_printer;
 pub mod sub_expr_generic;
-pub mod unresolve;

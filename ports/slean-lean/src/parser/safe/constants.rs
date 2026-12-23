@@ -310,26 +310,26 @@ pub mod lam_entries {
     /// `instAndThenParser`'s `fun a b => andthen a (b ())`.
     #[lean_obj::lean_export("Lean.Parser.instAndThenParser._lam_0")]
     pub fn inst_and_then_parser_lam_0(a: Obj, b: Obj) -> Obj {
-        let b = Parser::from_obj(Closure::from_obj(b).apply1(Obj::boxed(0)));
+        let b = Parser::from_obj(Closure::from_obj(b).into_apply1(Obj::boxed(0)));
         andthen(&Parser::from_obj(a), &b).into_obj()
     }
     /// `instOrElseParser`'s `fun a b => orelse a (b ())`.
     #[lean_obj::lean_export("Lean.Parser.instOrElseParser._lam_0")]
     pub fn inst_or_else_parser_lam_0(a: Obj, b: Obj) -> Obj {
-        let b = Parser::from_obj(Closure::from_obj(b).apply1(Obj::boxed(0)));
+        let b = Parser::from_obj(Closure::from_obj(b).into_apply1(Obj::boxed(0)));
         orelse(&Parser::from_obj(a), &b).into_obj()
     }
     /// `instAndThenParserFn`'s `fun p1 p2 => andthenFn p1 (p2 ())`, applied to `c s`.
     #[lean_obj::lean_export("Lean.Parser.instAndThenParserFn._lam_0")]
     pub fn inst_and_then_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
-        let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
+        let q = Closure::from_obj(Closure::from_obj(q).into_apply1(Obj::boxed(0)));
         let c = ParserContext::from_obj(c);
         andthen_fn(Closure::from_obj(p), q, c, ParserState::from_obj(s)).into_obj()
     }
     /// `instOrElseParserFn`'s `fun p1 p2 => orelseFn p1 (p2 ())`, applied to `c s`.
     #[lean_obj::lean_export("Lean.Parser.instOrElseParserFn._lam_0")]
     pub fn inst_or_else_parser_fn_lam_0(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
-        let q = Closure::from_obj(Closure::from_obj(q).apply1(Obj::boxed(0)));
+        let q = Closure::from_obj(Closure::from_obj(q).into_apply1(Obj::boxed(0)));
         let c = ParserContext::from_obj(c);
         orelse_fn(Closure::from_obj(p), q, c, ParserState::from_obj(s)).into_obj()
     }

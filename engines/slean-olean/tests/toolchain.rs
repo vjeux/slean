@@ -41,8 +41,106 @@ fn headers_are_the_toolchains() {
     for p in img.parts() {
         assert_eq!(p.header().lean_version, version);
         assert_eq!(p.header().version, format);
-        assert!(p.header().gmp());
     }
+}
+
+/// The least that a module's file can hold: an object whose fields are one empty array.
+struct Least;
+
+impl slean_olean::writer::ObjGraph for Least {
+    type Id = usize;
+    fn node(&self, id: usize) -> slean_olean::Result<slean_olean::writer::Node<'_, usize>> {
+        use slean_olean::writer::{Child, Node};
+        Ok(match id {
+            0 => Node::Ctor {
+                tag: 0,
+                fields: vec![Child::Obj(1); 5],
+                scalars: &[0; 8],
+            },
+            _ => Node::Array(vec![]),
+        })
+    }
+}
+
+/// spec 017 FR2: a file that another Lean wrote is refused where stock Lean refuses it, in its words. Stock Lean is asked,
+/// about each of the 256 formats, all flags but the one that is slean's own, each byte of the commit, and the text of
+/// the version, by which neither goes. (Of a format that slean reads, the file is a whole one: stock Lean reads on.)
+#[test]
+fn a_file_of_another_lean_is_refused() {
+    use slean_base::lean_release::{GITHASH, VERSION};
+    use slean_olean::header::{FLAG_GMP, FLAG_PACK_REFS, FORMATS, Header};
+    use slean_olean::writer::{Child, Compactor};
+    let whole = |format: u8| {
+        // (3 is laid out as 4 is)
+        let mut to = Compactor::new(0x1000_0000);
+        let layout = if format == 2 { 2 } else { 4 };
+        let made = to.write_part(&Least, Child::Obj(0), VERSION, GITHASH, FLAG_GMP, layout);
+        let mut bytes = made.unwrap();
+        bytes[5] = format;
+        bytes
+    };
+    let ours = whole(FORMATS[0]);
+    let with = |at: usize, text: &[u8]| {
+        let mut b = ours.clone();
+        b[at..at + text.len()].copy_from_slice(text);
+        b
+    };
+    let formats = (0..=255).map(|v| match FORMATS.contains(&v) {
+        true => (format!("format {v}"), whole(v)),
+        false => (format!("format {v}"), with(5, &[v])),
+    });
+    let both = FLAG_GMP | FLAG_PACK_REFS;
+    let flags = (0..=255)
+        .filter(|&f| f != both)
+        .map(|f| (format!("flags {f}"), with(6, &[f])));
+    let commits = (40..80).map(|at| (format!("byte {at}"), with(at, &[ours[at] ^ 1])));
+    let version = ("another version's text".to_string(), with(7, b"4.0.0"));
+    let files: Vec<(String, Vec<u8>)> = formats
+        .chain(flags)
+        .chain(commits)
+        .chain([version])
+        .collect();
+
+    let dir = std::env::temp_dir().join(format!("slean-headers-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = |k: usize| dir.join(format!("{k}.olean"));
+    for (k, (_, bytes)) in files.iter().enumerate() {
+        std::fs::write(path(k), bytes).unwrap();
+    }
+    let ask = dir.join("Ask.lean");
+    let text = "import Lean
+def main (args : List String) : IO Unit := do
+  for file in args do
+    try
+      discard <| Lean.readModuleData file
+      IO.println \"read\"
+    catch e => IO.println e
+";
+    std::fs::write(&ask, text).unwrap();
+    let stock = lib_lean().join("../../bin/lean");
+    let said = std::process::Command::new(stock)
+        .arg("--run")
+        .arg(&ask)
+        .args((0..files.len()).map(path))
+        .output()
+        .expect("stock Lean");
+    let said = String::from_utf8(said.stdout).unwrap();
+    let said: Vec<&str> = said.lines().collect();
+    assert_eq!(
+        said.len(),
+        files.len(),
+        "it ended after {:?}",
+        files.get(said.len())
+    );
+    for (k, (what, bytes)) in files.iter().enumerate() {
+        let ours = match Header::parse(bytes) {
+            Ok(_) => "read".to_string(),
+            Err(wrong) => wrong.at(path(k).display()),
+        };
+        assert_eq!(ours, said[k], "{what}");
+    }
+    assert!(Header::parse(&with(6, &[both])).is_ok_and(|h| h.pack_refs()));
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// Walk every object of a module chain in address order: sizes add up to each part's end and
@@ -391,7 +489,7 @@ fn a_bignum_past_64_kib_reads_back() {
     assert_eq!(back, limbs);
 }
 
-/// spec 003 FR18 (perf-sat's fuzzing): a version 4 part whose closure table claims more entries
+/// spec 003 FR18 (perf-sat's fuzzing): a version 3 part whose closure table claims more entries
 /// than its file holds is refused before any room is made for them (up to 34 GB asked for).
 #[test]
 fn a_closure_table_longer_than_its_file_is_refused() {
@@ -407,12 +505,14 @@ fn a_closure_table_longer_than_its_file_is_refused() {
         .write_part(
             &One,
             Child::Obj(0),
-            "4.37.0",
+            slean_base::lean_release::VERSION,
             slean_base::lean_release::GITHASH,
-            1,
+            slean_olean::header::FLAG_GMP,
             4,
         )
         .unwrap();
+    // (laid out as version 4 is)
+    bytes[5] = 3;
     assert!(slean_olean::image::Part::from_vec(PathBuf::from("A.olean"), bytes.clone()).is_ok());
     // `num_closure_offsets`, right after the data: every entry it claims missing.
     let n = bytes.len() - 8;

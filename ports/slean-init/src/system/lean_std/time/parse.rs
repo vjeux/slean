@@ -775,7 +775,7 @@ pub fn builder_parser_go(
             match parse_with_r(&cfg, pc.field(0), s, i) {
                 Ok((j, v)) => {
                     i = j;
-                    func = Closure::cast_ref(&func).apply1(v);
+                    func = Closure::from_obj(func).into_apply1(v);
                 }
                 Err(e) => return result(&it, Err(e)),
             }

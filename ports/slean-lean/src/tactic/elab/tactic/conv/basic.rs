@@ -646,7 +646,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let conv = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(conv);
         let (rhs, proof) = super::convert(t, &lhs, move |t| {
-            conv.call(t, vec![])
+            conv.into_call(t, vec![])
                 .map(drop)
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })?;

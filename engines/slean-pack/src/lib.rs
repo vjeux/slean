@@ -20,8 +20,6 @@ pub mod ilean;
 pub mod index;
 pub mod install;
 pub mod lake_traces;
-pub mod local_pack;
-pub mod mem_store;
 pub mod merge;
 pub mod raw;
 pub mod records;

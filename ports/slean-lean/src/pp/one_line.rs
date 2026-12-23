@@ -46,7 +46,12 @@ pub mod lam_entries {
             Some('\n') => lean_types::Option::<Nat>::some(pos).into_obj(),
             c => {
                 let next = Nat::from_u64((i + c.map_or(1, |c| c.len_utf8())) as u64);
-                Closure::cast_ref(&rec).apply4(next.into_obj(), x3, Obj::boxed(0), Obj::boxed(0))
+                Closure::from_obj(rec).into_apply4(
+                    next.into_obj(),
+                    x3,
+                    Obj::boxed(0),
+                    Obj::boxed(0),
+                )
             }
         }
     }
@@ -61,7 +66,7 @@ pub mod lam_entries {
         let text = s.as_str();
         match text.find('\n') {
             Some(i) => {
-                let head = text[..i].trim_end_matches([' ', '\t', '\r', '\n']);
+                let head = slean_base::chars::trim_ascii_end(&text[..i]);
                 let piece = Format::text(LString::new(&format!(
                     "{head}{}",
                     crate::pp::formatter::entries_or_else::one_line_continuation().as_str()

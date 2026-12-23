@@ -114,7 +114,7 @@ fn start(how: &str) -> PathBuf {
 fn end(dir: &Path) -> ! {
     std::fs::remove_dir_all(dir).unwrap();
     println!("all well");
-    slean_rt_core::io::process_exit(0)
+    slean_rt_core::ending::process_exit(0)
 }
 
 /// Starts `sh -c script`, its input a pipe: the `IO.Process.Child`, which nobody frees.

@@ -167,14 +167,14 @@ fn zst_fits<F>(_: &F, ncaps: usize, arity: usize) -> bool {
 
 /// The entry of a zero-sized closure's Lean closure: the closure applied to its captures and its
 /// arguments.
-type ZstEntry = unsafe fn(&[Obj], Vec<Obj>) -> Obj;
+type ZstEntry = unsafe fn(&mut [Obj], Vec<Obj>) -> Obj;
 
 /// The [`ZstEntry`] of the closure type `F`.
 ///
 /// # Safety
 /// `F` is zero-sized and without drop glue, and its value was moved into the closure being
 /// applied and forgotten there ([`Closure::zst`]).
-unsafe fn zst_entry<F: Fn(&[Obj], Vec<Obj>) -> Obj>(caps: &[Obj], args: Vec<Obj>) -> Obj {
+unsafe fn zst_entry<F: Fn(&mut [Obj], Vec<Obj>) -> Obj>(caps: &mut [Obj], args: Vec<Obj>) -> Obj {
     // SAFETY: the caller's contract: a dangling, aligned pointer is a valid place of the
     // zero-sized `F`, whose one value (forgotten, so never dropped) this refers to.
     let f = unsafe { &*std::ptr::NonNull::<F>::dangling().as_ptr() };
@@ -192,18 +192,19 @@ macro_rules! zst_trampolines {
             ncaps: *mut lean_object,
             $($a: *mut lean_object),*
         ) -> *mut lean_object {
-            let rest = [$($a),*];
+            let mut rest = [$($a),*];
             // SAFETY: `entry` and `ncaps` are the boxed scalars `Closure::zst` stored: the
             // address of a `ZstEntry` whose contract it met (which `lean_box` keeps, checked
             // there) and the number of captures, at most `rest.len()`; each of `rest` is an owned
             // reference, and `Obj` is `#[repr(transparent)]` over the pointer, so the captures
-            // are `Obj`s in place, lent to the entry and released after it returns, and the
+            // are `Obj`s in place, lent to the entry, which may take one and leave `box(0)`, and
+            // released after it returns (nothing else reads `rest` while they are lent), and the
             // arguments are handed over.
             unsafe {
                 let entry = std::mem::transmute::<usize, ZstEntry>(lean_unbox(entry));
                 let n = lean_unbox(ncaps);
-                let caps = std::slice::from_raw_parts(rest.as_ptr() as *const Obj, n);
                 let args = rest[n..].iter().map(|&a| Obj::from_raw(a)).collect();
+                let caps = std::slice::from_raw_parts_mut(rest.as_mut_ptr() as *mut Obj, n);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| entry(caps, args)));
                 for &c in &rest[..n] {
                     drop(Obj::from_raw(c));
@@ -282,7 +283,7 @@ impl Closure {
     /// multi-threaded or persistent marks the captures, as for a pap's (spec 003 FR13). Like every
     /// Rust closure it never enters an import image (whose closures run exported Lean functions),
     /// so the entry's address never leaves the process.
-    fn zst<F: Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static>(
+    fn zst<F: Fn(&mut [Obj], Vec<Obj>) -> Obj + Send + Sync + 'static>(
         captures: impl ExactSizeIterator<Item = Obj>,
         arity: usize,
         f: F,
@@ -390,9 +391,12 @@ impl Closure {
 
     /// A function of `arity` arguments over captured Lean values (spec 003 FR13): `captures` are
     /// the Lean closure's own fixed arguments, so marking the closure multi-threaded (a task, a
-    /// promise, `Shared`) or persistent marks them too, as for a pap's; `f` gets them borrowed and
-    /// the arguments owned. `f` is `Send + Sync`, so it cannot hold a Lean value of its own (an
-    /// `Obj` is not `Send`): every Lean value it uses comes through `captures`.
+    /// promise, `Shared`) or persistent marks them too, as for a pap's; `f` gets the arguments, and
+    /// this application's references to the captures, which it may take ([`Obj::take`]): the last
+    /// application of a closure hands them on, so a value held by nothing else is updated in place,
+    /// as in compiled Lean, where a clone of the capture would be copied. `f` is `Send + Sync`, so
+    /// it cannot hold a Lean value of its own (an `Obj` is not `Send`): every Lean value it uses
+    /// comes through `captures`.
     ///
     /// ```compile_fail
     /// use lean_obj::closure::Closure;
@@ -409,7 +413,7 @@ impl Closure {
     pub fn from_fn_with(
         captures: impl IntoIterator<Item = Obj, IntoIter: ExactSizeIterator>,
         arity: usize,
-        f: impl Fn(&[Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
+        f: impl Fn(&mut [Obj], Vec<Obj>) -> Obj + Send + Sync + 'static,
     ) -> Closure {
         let captures = captures.into_iter();
         if zst_fits(&f, captures.len(), arity) {
@@ -421,17 +425,18 @@ impl Closure {
             arity,
             Box::new(move |mut args: Vec<Obj>| {
                 let own = args.split_off(fixed);
-                f(&args, own)
+                f(&mut args, own)
             }),
         )
     }
 
     /// [`Closure::from_monadic_fn`] over captured Lean values, as [`Closure::from_fn_with`]: the
-    /// captures are the Lean closure's own fixed arguments and `f` gets them borrowed.
+    /// captures are the Lean closure's own fixed arguments, and `f` gets this application's
+    /// references to them, which it may take.
     pub fn from_monadic_fn_with<M: MonadFamily>(
         captures: impl IntoIterator<Item = Obj, IntoIter: ExactSizeIterator>,
         arity: usize,
-        f: impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
+        f: impl Fn(&mut M::Handle<'_>, &mut [Obj], Vec<Obj>) -> Result<Obj, Obj> + Send + Sync + 'static,
     ) -> Closure {
         let captures = captures.into_iter();
         let n = <M::Handle<'static> as MonadHandle>::ARGS;
@@ -440,20 +445,20 @@ impl Closure {
             return Closure::zst(
                 captures,
                 arity + n + 1,
-                move |caps: &[Obj], rest: Vec<Obj>| monadic_call::<M>(&f, caps, rest),
+                move |caps: &mut [Obj], rest: Vec<Obj>| monadic_call::<M>(&f, caps, rest),
             );
         }
         Closure::monadic_with::<M>(class(), captures.collect(), arity, f)
     }
 
     /// The monadic closure over `captures` (the Lean closure's own fixed arguments after the
-    /// boxed function's external object): `f` gets the handle Lean's context arguments build, the
-    /// captures borrowed and the own arguments owned.
+    /// boxed function's external object): `f` gets the handle Lean's context arguments build, this
+    /// application's references to the captures and the own arguments owned.
     fn monadic_with<M: MonadFamily>(
         cls: *mut lean_external_class,
         captures: Vec<Obj>,
         arity: usize,
-        f: impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj> + 'static,
+        f: impl Fn(&mut M::Handle<'_>, &mut [Obj], Vec<Obj>) -> Result<Obj, Obj> + 'static,
     ) -> Closure {
         let n = <M::Handle<'static> as MonadHandle>::ARGS;
         let fixed = captures.len();
@@ -463,7 +468,7 @@ impl Closure {
             arity + n + 1,
             Box::new(move |mut args: Vec<Obj>| {
                 let rest = args.split_off(fixed);
-                monadic_call::<M>(&f, &args, rest)
+                monadic_call::<M>(&f, &mut args, rest)
             }),
         )
     }
@@ -499,9 +504,11 @@ impl Closure {
     pub fn from_fn(arity: usize, f: impl Fn(Vec<Obj>) -> Obj + Send + Sync + 'static) -> Closure {
         if zst_fits(&f, 0, arity) {
             // zero-sized as `f` is (it captures only `f`)
-            return Closure::zst([].into_iter(), arity, move |_: &[Obj], args: Vec<Obj>| {
-                f(args)
-            });
+            return Closure::zst(
+                [].into_iter(),
+                arity,
+                move |_: &mut [Obj], args: Vec<Obj>| f(args),
+            );
         }
         Closure::from_boxed(arity, Box::new(f))
     }
@@ -582,7 +589,12 @@ impl Closure {
 
     /// `f args` in a monad: the closure applied to the owned `args`, the handle's context
     /// arguments and the world; the `EST.Out` decoded (`Err` is the monad's exception).
-    pub fn call<M: MonadHandle>(&self, m: &mut M, mut args: Vec<Obj>) -> Result<Obj, Obj> {
+    pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
+        self.clone().into_call(m, args)
+    }
+
+    /// [`Closure::call`], this reference to the closure consumed ([`Closure::into_apply`]).
+    pub fn into_call<M: MonadHandle>(self, m: &mut M, mut args: Vec<Obj>) -> Result<Obj, Obj> {
         // spec 003 FR27: what Lean's code gets has its fields filled.
         let _leans = crate::states::calling(&self.0, m, &mut args);
         let mut a = AbiArgs::new();
@@ -616,11 +628,12 @@ impl Closure {
             k += 1;
         }
         buf[k] = lean_box(0);
-        // SAFETY: `lean_apply_m` consumes the closure reference and the arguments; the closure
-        // is a monadic action of exactly these arguments, so the result is an `EST.Out`.
+        // SAFETY: `lean_apply_m` consumes the closure reference (this handle's, given up) and the
+        // arguments; the closure is a monadic action of exactly these arguments, so the result is
+        // an `EST.Out`.
         let r = unsafe {
             Obj::from_raw(lean_apply_m(
-                self.0.clone().into_raw(),
+                self.0.into_raw(),
                 // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
@@ -631,6 +644,38 @@ impl Closure {
 
     /// `f args`, a pure application (the arguments owned).
     pub fn apply(&self, args: Vec<Obj>) -> Obj {
+        self.clone().into_apply(args)
+    }
+
+    /// `f a`, allocating no argument vector.
+    #[inline]
+    pub fn apply1(&self, a: Obj) -> Obj {
+        self.clone().into_apply1(a)
+    }
+
+    /// `f a b`.
+    #[inline]
+    pub fn apply2(&self, a: Obj, b: Obj) -> Obj {
+        self.clone().into_apply2(a, b)
+    }
+
+    /// `f a b c`.
+    #[inline]
+    pub fn apply3(&self, a: Obj, b: Obj, c: Obj) -> Obj {
+        self.clone().into_apply3(a, b, c)
+    }
+
+    /// `f a b c d`.
+    #[inline]
+    pub fn apply4(&self, a: Obj, b: Obj, c: Obj, d: Obj) -> Obj {
+        self.clone().into_apply4(a, b, c, d)
+    }
+
+    /// `f args`, this reference to the closure consumed: a caller done with it saves the increment
+    /// and the decrement of its reference count around the application, as compiled Lean passes an
+    /// owned closure on, and the values that a closure held by nothing else captures are the
+    /// application's alone (updated in place, and freed when it is done with them).
+    pub fn into_apply(self, args: Vec<Obj>) -> Obj {
         let total = args.len();
         let mut stack = [std::ptr::null_mut::<lean_object>(); 16];
         let mut heap: Vec<*mut lean_object>;
@@ -643,10 +688,11 @@ impl Closure {
         for (dst, arg) in buf.iter_mut().zip(args) {
             *dst = arg.into_raw();
         }
-        // SAFETY: `lean_apply_m` consumes the closure reference and the arguments.
+        // SAFETY: `lean_apply_m` consumes the closure reference (this handle's, given up) and the
+        // arguments.
         unsafe {
             Obj::from_raw(lean_apply_m(
-                self.0.clone().into_raw(),
+                self.0.into_raw(),
                 // fits: the arguments of one application
                 total as u32,
                 buf.as_mut_ptr(),
@@ -654,29 +700,15 @@ impl Closure {
         }
     }
 
-    /// `f a`, allocating no argument vector (`lean_apply_1`).
+    /// `f a` (`lean_apply_1`), this reference to the closure consumed ([`Closure::into_apply`]).
     #[inline]
-    pub fn apply1(&self, a: Obj) -> Obj {
-        // SAFETY: `lean_apply_1` consumes the closure reference and the argument.
-        unsafe { Obj::from_raw(lean_apply_1(self.0.clone().into_raw(), a.into_raw())) }
+    pub fn into_apply1(self, a: Obj) -> Obj {
+        // SAFETY: `lean_apply_1` consumes the closure reference (this handle's, given up) and the
+        // argument.
+        unsafe { Obj::from_raw(lean_apply_1(self.0.into_raw(), a.into_raw())) }
     }
 
-    /// `f a b` (`lean_apply_2`).
-    #[inline]
-    pub fn apply2(&self, a: Obj, b: Obj) -> Obj {
-        // SAFETY: `lean_apply_2` consumes the closure reference and the arguments.
-        unsafe {
-            Obj::from_raw(lean_apply_2(
-                self.0.clone().into_raw(),
-                a.into_raw(),
-                b.into_raw(),
-            ))
-        }
-    }
-
-    /// `f a b` (`lean_apply_2`), this reference to the closure consumed: a caller done with it
-    /// saves the increment and the decrement of its reference count around the application, as
-    /// compiled Lean passes an owned closure on.
+    /// `f a b` (`lean_apply_2`), this reference to the closure consumed ([`Closure::into_apply`]).
     #[inline]
     pub fn into_apply2(self, a: Obj, b: Obj) -> Obj {
         // SAFETY: `lean_apply_2` consumes the closure reference (this handle's, given up) and the
@@ -684,21 +716,7 @@ impl Closure {
         unsafe { Obj::from_raw(lean_apply_2(self.0.into_raw(), a.into_raw(), b.into_raw())) }
     }
 
-    /// `f a b c` (`lean_apply_3`).
-    #[inline]
-    pub fn apply3(&self, a: Obj, b: Obj, c: Obj) -> Obj {
-        // SAFETY: `lean_apply_3` consumes the closure reference and the arguments.
-        unsafe {
-            Obj::from_raw(lean_apply_3(
-                self.0.clone().into_raw(),
-                a.into_raw(),
-                b.into_raw(),
-                c.into_raw(),
-            ))
-        }
-    }
-
-    /// `f a b c` (`lean_apply_3`), this reference to the closure consumed ([`Closure::into_apply2`]).
+    /// `f a b c` (`lean_apply_3`), this reference to the closure consumed ([`Closure::into_apply`]).
     #[inline]
     pub fn into_apply3(self, a: Obj, b: Obj, c: Obj) -> Obj {
         // SAFETY: `lean_apply_3` consumes the closure reference (this handle's, given up) and the
@@ -713,13 +731,15 @@ impl Closure {
         }
     }
 
-    /// `f a b c d` (`lean_apply_4`).
+    /// `f a b c d` (`lean_apply_4`), this reference to the closure consumed
+    /// ([`Closure::into_apply`]).
     #[inline]
-    pub fn apply4(&self, a: Obj, b: Obj, c: Obj, d: Obj) -> Obj {
-        // SAFETY: `lean_apply_4` consumes the closure reference and the arguments.
+    pub fn into_apply4(self, a: Obj, b: Obj, c: Obj, d: Obj) -> Obj {
+        // SAFETY: `lean_apply_4` consumes the closure reference (this handle's, given up) and the
+        // arguments.
         unsafe {
             Obj::from_raw(lean_apply_4(
-                self.0.clone().into_raw(),
+                self.0.into_raw(),
                 a.into_raw(),
                 b.into_raw(),
                 c.into_raw(),
@@ -820,8 +840,8 @@ struct MonadicArgs {
 /// the captures `caps` and the own arguments `rest` starts with (all of `rest` but `M`'s context
 /// arguments and the world token, which end it); its result encoded as the action's.
 fn monadic_call<M: MonadFamily>(
-    f: &impl Fn(&mut M::Handle<'_>, &[Obj], Vec<Obj>) -> Result<Obj, Obj>,
-    caps: &[Obj],
+    f: &impl Fn(&mut M::Handle<'_>, &mut [Obj], Vec<Obj>) -> Result<Obj, Obj>,
+    caps: &mut [Obj],
     rest: Vec<Obj>,
 ) -> Obj {
     let n = <M::Handle<'static> as MonadHandle>::ARGS;

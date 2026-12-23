@@ -1,6 +1,7 @@
 //! Object code in a shared library `slean-ir aot` made, loaded and called from here: its literals, its
 //! heartbeats and its tail calls.
 
+use slean_base::toolchain::Toolchain;
 use std::path::PathBuf;
 use std::process::Command;
 
@@ -24,7 +25,7 @@ fn run(cmd: &mut Command) -> String {
 /// initializer having run.
 #[test]
 fn literals_are_built_at_first_use_without_the_initializer() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-lits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -53,7 +54,7 @@ fn literals_are_built_at_first_use_without_the_initializer() {
         .arg(dir.join("lit.so"))
         .args(["--file", &olean])
         .env("LEAN_SYSROOT", &sysroot));
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     slean_ir::abi::load_library(&dir.join("lit.so")).expect("load the library");
     // Only the runtime's functions run (no initializer of Lean's libraries ran either).
     let greet = slean_ir::abi::lookup_symbol("slean_test_aot_greet");
@@ -84,7 +85,7 @@ fn literals_are_built_at_first_use_without_the_initializer() {
 /// test loads): ten calls charge exactly 40 heartbeats.
 #[test]
 fn a_straight_line_run_charges_its_heartbeats_at_once() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-hb-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -133,7 +134,7 @@ fn a_straight_line_run_charges_its_heartbeats_at_once() {
             "{imports:?}"
         );
     }
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     slean_ir::abi::load_library(&lib).expect("load the library");
     let twice = slean_ir::abi::lookup_symbol("slean_test_aot_twice");
     // The runtime's `lean::get_num_heartbeats()` (C++: Lean's and slean's runtimes both export it).
@@ -165,7 +166,7 @@ fn a_straight_line_run_charges_its_heartbeats_at_once() {
 /// overflow.
 #[test]
 fn mutual_tail_calls_run_in_constant_stack() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-tail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -200,7 +201,7 @@ fn mutual_tail_calls_run_in_constant_stack() {
         .arg(&lib)
         .args(["--file", &olean])
         .env("LEAN_SYSROOT", &sysroot));
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     slean_ir::abi::load_library(&lib).expect("load the library");
     let run = slean_ir::abi::lookup_symbol("slean_test_tail_run") as usize;
     assert_ne!(run, 0, "the exported function");
@@ -230,7 +231,7 @@ fn mutual_tail_calls_run_in_constant_stack() {
 /// frame per call would overflow.
 #[test]
 fn closure_tail_calls_run_in_constant_stack() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-cps-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -263,7 +264,7 @@ fn closure_tail_calls_run_in_constant_stack() {
         .arg(&lib)
         .args(["--file", &olean])
         .env("LEAN_SYSROOT", &sysroot));
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     slean_ir::abi::load_library(&lib).expect("load the library");
     let run_fn = slean_ir::abi::lookup_symbol("slean_test_cps_run") as usize;
     assert_ne!(run_fn, 0, "the exported function");

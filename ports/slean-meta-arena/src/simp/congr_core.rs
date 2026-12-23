@@ -3,10 +3,11 @@
 //! its type and proof made in the arena.
 
 use super::{
-    CongrKind, R, SimpHost, contextual, decline, eq_q, get_level, infer_whnf_d, is_app_of,
-    mk_const, mk_eq, mk_eq_refl, open_binder,
+    CongrKind, R, SimpHost, decline, eq_q, get_level, infer_whnf_d, is_app_of, mk_const, mk_eq,
+    mk_eq_refl, open_binder,
 };
 use crate::Checker;
+use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, NameView, Terms as _, TermsMut as _};
 
 /// A congruence theorem (`CongrTheorem`): its type, its proof, and its arguments' kinds.
@@ -152,7 +153,7 @@ fn bounded_telescope<C: SimpHost>(
     while xs.len() < n {
         match chk.st.expr_view(t) {
             ExprView::Pi(nm, d, b, bi) => {
-                let d = crate::simp_arith::cleanup_annotations(chk, d);
+                let d = chk.cleanup_annotations(d);
                 let x = open_binder(chk, nm, d, bi)?;
                 t = chk.instantiate_rev(b, &[x]);
                 xs.push(x);
@@ -356,7 +357,7 @@ fn subst_step<C: SimpHost>(
     let Some(pos) = ctx.iter().position(|&v| v == rhs) else {
         return decline("simp: an automatically generated congruence theorem's equation");
     };
-    if contextual::contains_fvar(chk, lhs, rhs) {
+    if walk::has_fvar(&chk.st, lhs, rhs) {
         return decline("simp: an automatically generated congruence theorem's equation");
     }
     // `collectForwardDeps #[rhs, e]`, in the context's order.
@@ -367,10 +368,8 @@ fn subst_step<C: SimpHost>(
             continue;
         }
         let vty = chk.local_decl(v).expect("a variable").ty;
-        if reverted
-            .iter()
-            .any(|&r| contextual::contains_fvar(chk, vty, r))
-            || contextual::contains_fvar(chk, vty, e)
+        if reverted.iter().any(|&r| walk::has_fvar(&chk.st, vty, r))
+            || walk::has_fvar(&chk.st, vty, e)
         {
             reverted.push(v);
         }
@@ -380,7 +379,7 @@ fn subst_step<C: SimpHost>(
     }
     let ys: Vec<ExprId> = reverted[2..].to_vec();
     let goal_ys = super::mk_forall_fvars(chk, &ys, goal)?;
-    let dep = contextual::contains_fvar(chk, goal_ys, e);
+    let dep = walk::has_fvar(&chk.st, goal_ys, e);
     // `type.replaceFVar a b`, then (`depElim`) `.replaceFVar h (← mkEqRefl b)`
     let mut inner_ty = replace_fvars(chk, goal_ys, &[rhs], &[lhs]);
     if dep {

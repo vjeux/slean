@@ -47,7 +47,7 @@ pub fn with_remote(remote: LString, rev: &LString) -> LString {
 // ----- Repository operations (`GitRepo` is its directory, a one-field structure). `LogIO` ones
 // take the log and return the `EResult` (crate::util::elog).
 
-use crate::util::elog::{Failed, Log, trim_ascii};
+use crate::util::elog::{Failed, Log};
 use crate::util::git_prefetch;
 use crate::util::proc::{capture_proc_opt, capture_proc_prime_in, proc_in, spawn_args};
 use lean_obj::{LArray, Obj, Value};
@@ -55,6 +55,7 @@ use lean_types::List;
 use lean_types::containers::ListApi;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::OutputApi;
+use slean_base::chars::trim_ascii;
 
 fn s(p: &FilePath) -> String {
     p.to_string().as_str().to_string()

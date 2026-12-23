@@ -44,7 +44,7 @@ pub fn inst_inhabited_command_elab_m() -> Inhabited<Obj> {
     let act = Closure::from_monadic_fn_with::<CommandFamily>(
         vec![DEFAULT_EXCEPTION.get().clone().into_obj()],
         0,
-        |_, caps, _| Err(caps[0].clone()),
+        |_, caps, _| Err(caps[0].take()),
     );
     Inhabited::from_obj(act.into_obj())
 }
@@ -143,8 +143,8 @@ pub fn inst_monad_command_elab_m() -> lean_types::init::prelude::Monad<Obj> {
             args.next().expect("the action"),
             args.next().expect("the continuation"),
         );
-        let a = Closure::cast_ref(&x).call(m, Vec::new())?;
-        Closure::cast_ref(&f).call(m, vec![a])
+        let a = Closure::from_obj(x).into_call(m, Vec::new())?;
+        Closure::from_obj(f).into_call(m, vec![a])
     });
     let app = Applicative::<Obj>::mk(
         functor,
@@ -202,7 +202,7 @@ pub fn inst_add_error_message_context_command_elab_m() -> Obj {
             msg.into_obj(),
             macro_stack.into_obj(),
         );
-        let msg = Closure::cast_ref(&act).call(m, Vec::new())?;
+        let msg = Closure::from_obj(act).into_call(m, Vec::new())?;
         Ok(lean_types::Prod::<Obj, Obj>::new(r.into_obj(), msg).into_obj())
     })
     .into_obj()
@@ -287,10 +287,8 @@ pub fn inst_monad_command_elab_m_lam_1(
     x: Obj,
     f: Obj,
 ) -> Result<Obj, Exception> {
-    let a = Closure::cast_ref(&x)
-        .call(m, Vec::new())
-        .map_err(Exception::from_obj)?;
-    Closure::cast_ref(&f)
-        .call(m, vec![a])
-        .map_err(Exception::from_obj)
+    let a = Closure::from_obj(x).into_call(m, Vec::new());
+    let a = a.map_err(Exception::from_obj)?;
+    let r = Closure::from_obj(f).into_call(m, vec![a]);
+    r.map_err(Exception::from_obj)
 }

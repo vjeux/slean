@@ -242,7 +242,7 @@ pub fn of_task(kind: Obj, task: Obj, caption: LString) -> Obj {
 /// `Lake.JobState.modifyLog f s`.
 #[lean_obj::lean_export("Lake.JobState.modifyLog")]
 pub fn modify_log(f: Obj, s: Obj) -> Obj {
-    let log = lean_obj::closure::Closure::cast_ref(&f).apply1(field(&s, 0).clone());
+    let log = lean_obj::closure::Closure::from_obj(f).into_apply1(field(&s, 0).clone());
     with_log(&s, log)
 }
 

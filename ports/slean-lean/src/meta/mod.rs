@@ -53,6 +53,7 @@ pub mod eval;
 pub mod expr_match;
 pub mod fixed_params;
 pub mod for_each_expr;
+pub mod form;
 pub mod fun_info;
 pub mod generalize_telescope;
 pub mod generalize_vars;

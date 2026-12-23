@@ -41,7 +41,7 @@ pub fn init() {
 
 fn call_meta(m: &mut MetaM<'_>, f: &Obj, args: Vec<Obj>) -> MetaResult<Obj> {
     Closure::from_obj(f.clone())
-        .call(m, args)
+        .into_call(m, args)
         .map_err(Exception::from_obj)
 }
 
@@ -100,7 +100,7 @@ pub fn accept(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
         if passes.unbox() == Some(1) {
             Ok(lean_types::Option::<List<MVarId>>::none().into_obj())
         } else {
-            Closure::from_obj(old.clone()).call(m, vec![g])
+            Closure::from_obj(old.clone()).into_call(m, vec![g])
         }
     });
     with_discharge_obj(cfg, d.into_obj())
@@ -117,7 +117,7 @@ pub fn main_goal_proc(cfg: SolveByElimConfig, proc_: Obj) -> SolveByElimConfig {
             let gv: Vec<MVarId> = goals.iter().cloned().collect();
             let Some((g, gs)) = gv.split_first() else {
                 return Closure::from_obj(old.clone())
-                    .call(m, vec![orig, List::<MVarId>::nil().into_obj()]);
+                    .into_call(m, vec![orig, List::<MVarId>::nil().into_obj()]);
             };
             let gs = list(gs.to_vec());
             let r = lean_obj::except::try_catch(
@@ -131,7 +131,7 @@ pub fn main_goal_proc(cfg: SolveByElimConfig, proc_: Obj) -> SolveByElimConfig {
             .map_err(|e: Exception| e.into_obj())?;
             match r {
                 Some(l) => Ok(some_list(l)),
-                None => Closure::from_obj(old.clone()).call(m, vec![orig, goals.into_obj()]),
+                None => Closure::from_obj(old.clone()).into_call(m, vec![orig, goals.into_obj()]),
             }
         });
     with_proc_obj(cfg, p.into_obj())
@@ -184,7 +184,7 @@ pub fn with_discharge(cfg: SolveByElimConfig, discharge: Obj) -> SolveByElimConf
             .map_err(|e: Exception| e.into_obj())?;
             match r {
                 Some(o) => Ok(o),
-                None => Closure::from_obj(old.clone()).call(m, vec![g]),
+                None => Closure::from_obj(old.clone()).into_call(m, vec![g]),
             }
         },
     );
@@ -243,7 +243,7 @@ pub fn test_partial_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimC
             Ok(())
         })();
         r.map_err(|e| e.into_obj())?;
-        Closure::from_obj(old.clone()).call(m, vec![orig, goals])
+        Closure::from_obj(old.clone()).into_call(m, vec![orig, goals])
     });
     with_proc_obj(cfg, p.into_obj())
 }
@@ -257,7 +257,7 @@ pub fn test_solutions(cfg: SolveByElimConfig, test: Obj) -> SolveByElimConfig {
         if sols.iter().any(crate::data::vocab::expr::has_mvar) {
             Ok(Obj::boxed(1))
         } else {
-            Closure::from_obj(test.clone()).call(m, vec![sols_obj])
+            Closure::from_obj(test.clone()).into_call(m, vec![sols_obj])
         }
     });
     test_partial_solutions(cfg, f.into_obj())
@@ -625,7 +625,7 @@ fn elab_thunk(t: lean_types::init::prelude::Syntax) -> Obj {
     Closure::from_monadic_fn_with::<TermFamily>(vec![t.into_obj()], 0, |m, caps, _args| {
         crate::elab::term::term_elab_m::elab_term(
             m,
-            lean_types::init::prelude::Syntax::from_obj(caps[0].clone()),
+            lean_types::init::prelude::Syntax::from_obj(caps[0].take()),
             lean_types::Option::none(),
             true,
             true,
@@ -641,7 +641,7 @@ fn const_thunk(n: Name) -> Obj {
     Closure::from_monadic_fn_with::<TermFamily>(vec![n.into_obj()], 0, |m, caps, _args| {
         crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(
             m.inner_mut(),
-            Name::from_obj(caps[0].clone()),
+            Name::from_obj(caps[0].take()),
         )
         .map(|e| e.into_obj())
         .map_err(|ex| ex.into_obj())

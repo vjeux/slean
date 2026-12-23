@@ -396,22 +396,11 @@ struct PackInput {
     duplicates: usize,
 }
 
-/// A mapped pack file, as the pack's bytes.
-struct Mapped(slean_olean::archive::ReadOnlyMap);
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        &self.0
-    }
-}
-
 fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, String> {
     use slean_pack::format::{Ref, SectionKind};
     use slean_term::Terms as _;
     let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
-    let map = slean_olean::archive::map_readonly(path).ok_or_else(|| e(&"cannot be mapped"))?;
-    let bytes: slean_pack::raw::Backing = std::sync::Arc::new(Mapped(map));
-    let pack = slean_pack::raw::Pack::open(bytes.clone()).map_err(|x| e(&x))?;
+    let pack = slean_pack::install::open(path).map_err(|e| e.to_string())?;
     let tt = slean_pack::terms::TermTables::of(&pack).map_err(|x| e(&x))?;
     let side = slean_term::Store::new();
     tt.thaw_side(&mut side.builder()).map_err(|x| e(&x))?;
@@ -419,7 +408,7 @@ fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, Strin
     let at = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
     let n = u32::try_from(n).map_err(|_| e(&"too many expressions"))?;
     let store = side
-        .freeze_over_expr_rows(bytes.clone(), at..at + rows.len(), n, threads)
+        .freeze_over_expr_rows(pack.backing(), at..at + rows.len(), n, threads)
         .map_err(|x| e(&x))?;
 
     let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;

@@ -109,7 +109,7 @@ pub fn functor_map_lam_1(f: Obj, this: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.Job.instFunctor._lam_0", erased = [1, 2])]
 pub fn functor_map_const_lam_0(map: Obj, a: Obj, x: Obj) -> Obj {
     let k = function_const_pap(Obj::boxed(0), Obj::boxed(0), a).into_obj();
-    Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), k, x])
+    Closure::from_obj(map).into_apply(vec![Obj::boxed(0), Obj::boxed(0), k, x])
 }
 
 /// `Lake.Job.instPure._lam_0`: `Job.pure a` (empty log, empty caption).

@@ -6,119 +6,10 @@
 //! as Lean's runtime handles it.
 
 use lean_obj::{LByteArray, LString, Nat};
+use slean_base::utf8;
 
 /// `lean_char_default_value`: `'A'`, the character an invalid position reads as.
 pub const CHAR_DEFAULT: u32 = 'A' as u32;
-
-/// The byte width `String.next` steps over at a byte (`1` for a byte no character starts with).
-#[inline(always)]
-pub fn utf8_width(c: u8) -> usize {
-    if c & 0x80 == 0 {
-        1
-    } else if c & 0xe0 == 0xc0 {
-        2
-    } else if c & 0xf0 == 0xe0 {
-        3
-    } else if c & 0xf8 == 0xf0 {
-        4
-    } else {
-        1
-    }
-}
-
-/// Whether a character can start at a byte.
-#[inline(always)]
-pub fn is_utf8_first_byte(c: u8) -> bool {
-    c & 0x80 == 0 || c & 0xe0 == 0xc0 || c & 0xf0 == 0xe0 || c & 0xf8 == 0xf0
-}
-
-/// The valid scalar at `i < s.len()` and its byte width; `None` for an invalid sequence
-/// (`utf8_get_core`).
-#[inline(always)]
-pub fn decode_at(s: &[u8], i: usize) -> Option<(u32, usize)> {
-    let size = s.len();
-    let c = s[i] as u32;
-    if c & 0x80 == 0 {
-        return Some((c, 1));
-    }
-    if c & 0xe0 == 0xc0 && i + 1 < size {
-        let r = ((c & 0x1f) << 6) | (s[i + 1] as u32 & 0x3f);
-        if r >= 0x80 {
-            return Some((r, 2));
-        }
-    }
-    if c & 0xf0 == 0xe0 && i + 2 < size {
-        let r = ((c & 0x0f) << 12) | ((s[i + 1] as u32 & 0x3f) << 6) | (s[i + 2] as u32 & 0x3f);
-        if r >= 0x800 && !(0xD800..=0xDFFF).contains(&r) {
-            return Some((r, 3));
-        }
-    }
-    if c & 0xf8 == 0xf0 && i + 3 < size {
-        let r = ((c & 0x07) << 18)
-            | ((s[i + 1] as u32 & 0x3f) << 12)
-            | ((s[i + 2] as u32 & 0x3f) << 6)
-            | (s[i + 3] as u32 & 0x3f);
-        if (0x10000..=0x10FFFF).contains(&r) {
-            return Some((r, 4));
-        }
-    }
-    None
-}
-
-/// One sequence of `validate_utf8`, advancing `pos`.
-fn validate_one(s: &[u8], pos: &mut usize) -> bool {
-    let size = s.len();
-    let c = s[*pos] as u32;
-    let cont = |b: u8| b & 0xc0 == 0x80;
-    if c & 0x80 == 0 {
-        *pos += 1;
-    } else if c & 0xe0 == 0xc0 {
-        if *pos + 1 >= size || !cont(s[*pos + 1]) {
-            return false;
-        }
-        if ((c & 0x1f) << 6) | (s[*pos + 1] as u32 & 0x3f) < 0x80 {
-            return false;
-        }
-        *pos += 2;
-    } else if c & 0xf0 == 0xe0 {
-        if *pos + 2 >= size || !cont(s[*pos + 1]) || !cont(s[*pos + 2]) {
-            return false;
-        }
-        let r =
-            ((c & 0x0f) << 12) | ((s[*pos + 1] as u32 & 0x3f) << 6) | (s[*pos + 2] as u32 & 0x3f);
-        if r < 0x800 || (0xD800..=0xDFFF).contains(&r) {
-            return false;
-        }
-        *pos += 3;
-    } else if c & 0xf8 == 0xf0 {
-        if *pos + 3 >= size || !cont(s[*pos + 1]) || !cont(s[*pos + 2]) || !cont(s[*pos + 3]) {
-            return false;
-        }
-        let r = ((c & 0x07) << 18)
-            | ((s[*pos + 1] as u32 & 0x3f) << 12)
-            | ((s[*pos + 2] as u32 & 0x3f) << 6)
-            | (s[*pos + 3] as u32 & 0x3f);
-        if !(0x10000..=0x10FFFF).contains(&r) {
-            return false;
-        }
-        *pos += 4;
-    } else {
-        return false;
-    }
-    true
-}
-
-/// `validate_utf8`: `Ok(characters)` for valid UTF-8, else `Err(offending position)`.
-pub fn validate_utf8(s: &[u8]) -> Result<usize, usize> {
-    let (mut pos, mut n) = (0, 0);
-    while pos < s.len() {
-        if !validate_one(s, &mut pos) {
-            return Err(pos);
-        }
-        n += 1;
-    }
-    Ok(n)
-}
 
 /// The string of bytes Lean has proved valid (`String.fromUTF8`, extraction at valid positions).
 fn from_valid(bytes: &[u8]) -> LString {
@@ -127,7 +18,7 @@ fn from_valid(bytes: &[u8]) -> LString {
 
 /// `String.validateUTF8 a` (`lean_string_validate_utf8`).
 pub fn validate_utf8_array(a: &LByteArray) -> bool {
-    validate_utf8(a.as_slice()).is_ok()
+    std::str::from_utf8(a.as_slice()).is_ok()
 }
 
 /// `String.fromUTF8 a h` (`lean_string_from_utf8_unchecked`).
@@ -139,27 +30,7 @@ pub fn from_utf8_unchecked(a: LByteArray) -> LString {
 /// matches `lean_mk_string_lossy_recover` — where decoding fails at a byte, that byte and every
 /// continuation byte (`0x80..=0xBF`) immediately after it become one `�` (U+FFFD).
 pub fn decode_lossy_utf8(a: &LByteArray) -> LString {
-    let b = a.as_slice();
-    let mut out = String::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        match std::str::from_utf8(&b[i..]) {
-            Ok(s) => {
-                out.push_str(s);
-                break;
-            }
-            Err(e) => {
-                let valid = e.valid_up_to();
-                out.push_str(std::str::from_utf8(&b[i..i + valid]).unwrap_or_default());
-                out.push('\u{FFFD}');
-                i += valid + 1;
-                while i < b.len() && b[i] & 0xC0 == 0x80 {
-                    i += 1;
-                }
-            }
-        }
-    }
-    LString::new(&out)
+    LString::new(&utf8::lossy(a.as_slice()))
 }
 
 /// `lean_get_max_ctor_scalars_size` (`lean.h`'s `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`; spec 036
@@ -323,14 +194,14 @@ pub fn utf8_get_opt(s: &LString, i: &Nat) -> Option<u32> {
     if i >= b.len() {
         return None;
     }
-    decode_at(b, i).map(|(c, _)| c)
+    utf8::decode(b, i).map(|(c, _)| c)
 }
 
 /// `String.Pos.Raw.get'`'s slow path (`lean_string_utf8_get_fast_cold`): `i` is a valid
 /// position before the end and the byte there is not ASCII.
 #[inline(never)]
 pub fn utf8_get_fast_cold(s: &[u8], i: usize) -> u32 {
-    decode_at(s, i).map_or(CHAR_DEFAULT, |(c, _)| c)
+    utf8::decode(s, i).map_or(CHAR_DEFAULT, |(c, _)| c)
 }
 
 /// `String.Pos.Raw.next s i` (`lean_string_utf8_next`): past the end, `i + 1`.
@@ -338,7 +209,7 @@ pub fn utf8_get_fast_cold(s: &[u8], i: usize) -> u32 {
 pub fn utf8_next(s: &LString, i: &Nat) -> Nat {
     let b = s.as_bytes();
     match small(i) {
-        Some(i) if i < b.len() => Nat::small(i + utf8_width(b[i])),
+        Some(i) if i < b.len() => Nat::small(i + utf8::width(b[i])),
         _ => next_past_end(i.clone()),
     }
 }
@@ -352,15 +223,7 @@ fn next_past_end(i: Nat) -> Nat {
 /// `String.Pos.Raw.next'`'s slow path (`lean_string_utf8_next_fast_cold`): the byte `c` at `i`
 /// is not ASCII.
 pub fn utf8_next_fast_cold(i: usize, c: u8) -> usize {
-    i + if c & 0xe0 == 0xc0 {
-        2
-    } else if c & 0xf0 == 0xe0 {
-        3
-    } else if c & 0xf8 == 0xf0 {
-        4
-    } else {
-        1
-    }
+    i + utf8::width(c)
 }
 
 /// [`utf8_next_fast_cold`] as the Nat `lean_string_utf8_next_fast_cold` returns.
@@ -391,7 +254,7 @@ fn prev_wide(b: &[u8], i: Nat) -> Nat {
         return Nat::small(i - 1);
     }
     i -= 1;
-    while !is_utf8_first_byte(b[i]) {
+    while !utf8::starts(b[i]) {
         i -= 1;
     }
     Nat::small(i)
@@ -402,7 +265,7 @@ fn prev_wide(b: &[u8], i: Nat) -> Nat {
 pub fn is_valid_pos(s: &LString, i: &Nat) -> bool {
     let b = s.as_bytes();
     match small(i) {
-        Some(i) if i < b.len() => is_utf8_first_byte(b[i]),
+        Some(i) if i < b.len() => utf8::starts(b[i]),
         Some(i) => i == b.len(),
         None => false,
     }
@@ -453,7 +316,7 @@ pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
             // in place when exclusive (fits: under 128)
             s.set_ascii_byte(i, c as u8)
         }
-        Some(i) if i < b.len() && is_utf8_first_byte(b[i]) => set_wide(s, i, c),
+        Some(i) if i < b.len() && utf8::starts(b[i]) => set_wide(s, i, c),
         _ => s,
     }
 }

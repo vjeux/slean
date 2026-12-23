@@ -538,7 +538,14 @@ pub unsafe fn lean_string_push(s: lean_obj_arg, c: u32) -> lean_obj_res {
             let sz = (*o).m_size;
             if sz + 4 <= (*o).m_capacity {
                 let d = lean_string_wcstr(s).add(sz - 1);
-                let n = crate::string::encode_utf8(c, d);
+                let n = if c < 0x80 {
+                    *d = c as u8;
+                    1
+                } else {
+                    let (bytes, n) = slean_base::utf8::encode(c);
+                    core::ptr::copy_nonoverlapping(bytes.as_ptr(), d, 4);
+                    n
+                };
                 *d.add(n) = 0;
                 (*o).m_size = sz + n;
                 (*o).m_length += 1;

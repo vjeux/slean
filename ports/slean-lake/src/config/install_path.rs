@@ -14,25 +14,13 @@ use lean_types::containers::{BoxedApi, ListApi, OptionApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::OutputApi;
 use lean_types::{Boxed, Option as LOption};
+use slean_base::chars::trim_ascii;
+use slean_base::part::Part;
+use slean_base::toolchain::Toolchain;
+use std::env::consts::{DLL_EXTENSION, EXE_EXTENSION};
 
 fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
-}
-
-/// `FilePath.exeExtension`.
-fn exe_extension() -> &'static str {
-    if cfg!(windows) { "exe" } else { "" }
-}
-
-/// `System.SharedLibraryExt`.
-fn shared_lib_ext() -> &'static str {
-    if cfg!(windows) {
-        "dll"
-    } else if cfg!(target_os = "macos") {
-        "dylib"
-    } else {
-        "so"
-    }
 }
 
 /// `Lake.envToBool?`: `y`/`yes`/`t`/`true`/`on`/`1` or their negations, ASCII case-insensitively.
@@ -80,7 +68,7 @@ pub fn toolchain_dir(toolchain: &LString, elan: Obj) -> FilePath {
 
 /// `sysroot / "bin" / name |>.addExtension FilePath.exeExtension`.
 fn tool(sysroot: &FilePath, name: &str) -> FilePath {
-    let ext = exe_extension();
+    let ext = EXE_EXTENSION;
     let file = if ext.is_empty() {
         name.to_string()
     } else {
@@ -154,7 +142,7 @@ fn shared_dynlibs(sysroot: &FilePath) -> Vec<Obj> {
         if cfg!(windows) {
             dynlib(path(&format!("{root}/bin/lib{name}.dll")), name, deps)
         } else {
-            let ext = shared_lib_ext();
+            let ext = DLL_EXTENSION;
             dynlib(
                 path(&format!("{root}/lib/lean/lib{name}.{ext}")),
                 name,
@@ -200,15 +188,15 @@ fn join_fp(p: &FilePath, sub: &str) -> FilePath {
 
 /// `Lake.lakeExe`: `lake` with the executable extension.
 fn lake_exe() -> String {
-    crate::config::module::add_extension("lake", exe_extension())
+    crate::config::module::add_extension("lake", EXE_EXTENSION)
 }
 
-/// `s.trimAscii.isEmpty` (`Char.isWhitespace`: space, tab, CR, LF).
+/// `s.trimAscii.isEmpty`.
 fn is_blank(s: &str) -> bool {
-    s.trim_matches([' ', '\t', '\r', '\n']).is_empty()
+    trim_ascii(s).is_empty()
 }
 
-fn get_env(var: &str) -> Option<String> {
+pub(crate) fn get_env(var: &str) -> Option<String> {
     lean_types::externs::init::system::io::get_env(&LString::new(var))
         .get()
         .map(|s| s.as_str().to_string())
@@ -269,7 +257,7 @@ pub fn lake_install_of_lean(lean: Obj) -> Obj {
     let lib_path = if cfg!(windows) {
         join_fp(bin, "libLake_shared.dll")
     } else {
-        join_fp(lib, &format!("libLake_shared.{}", shared_lib_ext()))
+        join_fp(lib, &format!("libLake_shared.{}", DLL_EXTENSION))
     };
     let dynlib = Obj::new_ctor(
         0,
@@ -326,7 +314,7 @@ pub fn lake_build_home_q(lake: FilePath) -> LOption<FilePath> {
 fn lake_install_of_exe(lake: &FilePath) -> Option<Obj> {
     let home = path(&build_home(lake.to_string().as_str())?);
     let (install, lib) = lake_install_at(&home, Some(lake.clone()));
-    slean_init::system::init::system::io::path_exists(&join_fp(&lib, "Lake.olean"))
+    slean_init::system::init::system::io::path_exists(&join_fp(&lib, &Part::Olean.name("Lake")))
         .then_some(install)
 }
 
@@ -367,7 +355,7 @@ pub fn find_lake_lean_joint_home_q() -> LOption<FilePath> {
     let Some(dir) = parent(app.to_string().as_str()) else {
         return LOption::none();
     };
-    let lean = path(&add_extension(&join(&dir, "lean"), exe_extension()));
+    let lean = path(&add_extension(&join(&dir, "lean"), EXE_EXTENSION));
     if slean_init::system::init::system::io::path_exists(&lean) {
         LOption::from_option(parent(&dir).map(|h| path(&h)))
     } else {
@@ -451,7 +439,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     } else {
         let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"], None);
         match slean_init::system::init::system::io::output(args, &LOption::none()) {
-            Ok(out) => LString::new(trim(out.stdout().as_str())),
+            Ok(out) => LString::new(trim_ascii(out.stdout().as_str())),
             Err(_) => LString::new(""),
         }
     };
@@ -496,10 +484,6 @@ pub fn lean_install_get_port(sysroot: FilePath, collocated: bool) -> Obj {
     lean_install_get(&sysroot, collocated)
 }
 
-fn trim(s: &str) -> &str {
-    s.trim_matches([' ', '\t', '\r', '\n'])
-}
-
 fn s(p: &FilePath) -> String {
     p.to_string().as_str().to_string()
 }
@@ -531,7 +515,7 @@ fn lean_sysroot(lean: &str, dir: Option<&FilePath>) -> Option<FilePath> {
         spawn_args(lean, &["--print-prefix"], dir),
         &LOption::none(),
     ) {
-        Ok(out) if out.exit_code() == 0 => Some(path(trim(out.stdout().as_str()))),
+        Ok(out) if out.exit_code() == 0 => Some(path(trim_ascii(out.stdout().as_str()))),
         _ => None,
     }
 }
@@ -572,13 +556,13 @@ fn overridden() -> bool {
 /// spec 031 FR130: where the Lean that Lake builds with is installed, as [`find_install_q`] finds it: beside
 /// this program, whatever `LEAN_SYSROOT` says (another Lake's `lake env` leaves it set), unless
 /// `LAKE_OVERRIDE_LEAN` is; else as [`lean_root_of_env`] does in the directory `dir`.
-pub fn lean_root(dir: Option<&std::path::Path>) -> Option<std::path::PathBuf> {
+pub fn lean_root(dir: Option<&std::path::Path>) -> Option<Toolchain> {
     let joint = find_lake_lean_joint_home_q().get().cloned();
     let dir = dir.map(|d| path(&d.to_string_lossy()));
     let root = joint
         .filter(|_| !overridden())
         .or_else(|| lean_root_of_env(dir.as_ref()));
-    root.map(|r| std::path::PathBuf::from(r.to_string().as_str()))
+    root.map(|r| Toolchain::at(r.to_string().as_str()))
 }
 
 /// `Lake.findLeanInstall?`: `LEAN_SYSROOT`, else the sysroot of `LEAN` (blank disables Lean) or
@@ -644,7 +628,7 @@ mod tests {
 pub fn lean_shared_lib() -> FilePath {
     path(&crate::config::module::add_extension(
         "libleanshared",
-        shared_lib_ext(),
+        DLL_EXTENSION,
     ))
 }
 
@@ -653,7 +637,7 @@ pub fn lean_shared_lib() -> FilePath {
 pub fn lake_init_shared_lib() -> FilePath {
     path(&crate::config::module::add_extension(
         "libInit_shared",
-        shared_lib_ext(),
+        DLL_EXTENSION,
     ))
 }
 
@@ -694,7 +678,7 @@ pub fn toolchain2_dir_go(
 pub fn shared_unix_lib(sysroot: FilePath, name: LString, _deps: &LArray<Obj>) -> Obj {
     let root = sysroot.to_string();
     let name = name.as_str();
-    let ext = shared_lib_ext();
+    let ext = DLL_EXTENSION;
     dynlib(
         path(&format!("{}/lib/lean/lib{name}.{ext}", root.as_str())),
         name,
@@ -744,7 +728,7 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
 pub fn get_githash(sysroot: FilePath) -> LString {
     let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"], None);
     match slean_init::system::init::system::io::output(args, &LOption::none()) {
-        Ok(out) => LString::new(trim(out.stdout().as_str())),
+        Ok(out) => LString::new(trim_ascii(out.stdout().as_str())),
         Err(_) => LString::new(""),
     }
 }

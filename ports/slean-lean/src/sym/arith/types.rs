@@ -87,7 +87,7 @@ pub fn with_exp_threshold<T>(
 pub fn entry_modify_arith_state(s: &mut SymM<'_>, f: Obj) -> Res<()> {
     use lean_obj::Value as _;
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_arith_state(s, |st| State::from_obj(f.apply1(st.into_obj())));
+    modify_arith_state(s, |st| State::from_obj(f.into_apply1(st.into_obj())));
     Ok(())
 }
 
@@ -97,7 +97,7 @@ pub fn entry_with_exp_threshold(s: &mut SymM<'_>, exp: Nat, k: Obj) -> Res<Obj> 
     use lean_obj::Value as _;
     let k = lean_obj::closure::Closure::from_obj(k);
     with_exp_threshold(s, exp, |s| {
-        k.call(s, Vec::new())
+        k.into_call(s, Vec::new())
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

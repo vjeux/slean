@@ -1,6 +1,7 @@
 //! spec 015 FR21: the externs of built modules' IR that a precompiled library needs C code for, and
 //! those whose types its C compiler would refuse (spec 003 FR26).
 
+use slean_base::toolchain::Toolchain;
 use slean_ir::name::Name;
 use std::process::Command;
 
@@ -12,7 +13,7 @@ use std::process::Command;
 /// declared with.
 #[test]
 fn built_modules_need_c_for_the_externs_slean_cannot_call() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     let dir = std::env::temp_dir().join(format!("slean-ir-fr21-ir-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -41,7 +42,7 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
          @[extern \"lean_string_isempty\"] opaque Pure.none : @& String → UInt32\n\
          @[extern \"sin\"] opaque Pure.sine : Float32 → Float32\n\
          initialize Pure.ref : IO.Ref Nat ← IO.mkRef 0\n\
-         def Pure.f (x : Nat) : Nat := x + 1\n",
+         @[export pure_f] def Pure.f (x : Nat) : Nat := x + 1\n",
     );
     let ffi = compile(
         "Ffi",
@@ -55,28 +56,32 @@ fn built_modules_need_c_for_the_externs_slean_cannot_call() {
         "@[extern \"lean_uint16_to_nat\"] opaque Wrong.low : UInt32 → Nat\n\
          @[extern \"lean_nat_dec_le\"] opaque Wrong.le : @& Nat → @& Nat → UInt32\n",
     );
-    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
     slean_ir::abi::register_symbol("slean_fr21_ir_defined", 0x1000);
-    let modules = [pure.clone(), wrong.clone()];
-    assert_eq!(slean_ir::custom_externs(&modules), Ok(vec![]));
-    assert_eq!(
-        slean_ir::custom_externs(&[pure.clone(), ffi.clone()]),
-        Ok(vec![
-            "Ffi.adhoc (C code by its mangled name)".to_string(),
-            "Ffi.inl (inline C)".to_string(),
-            "getpid".to_string(),
-            "slean_fr21_ir_defined".to_string(),
-        ])
-    );
-    // spec 003 FR26: what the C compiler refuses, in stock Lean.
-    let refused = |(dir, m): &(std::path::PathBuf, Name)| {
+    let in_c = |(dir, m): &(std::path::PathBuf, Name)| {
         let files = (vec![dir.join(format!("{m}.olean"))], Vec::new());
-        let m = slean_ir::library::ModuleAt::new(m.clone(), None, files, None).unwrap();
-        m.refused().unwrap()
+        let m = slean_ir::library::ModuleAt::by_files(m.clone(), files).unwrap();
+        let mut in_c = m.in_c().unwrap();
+        in_c.needs.sort();
+        in_c.refused.sort();
+        in_c
     };
-    assert!(refused(&pure).is_empty() && refused(&ffi).is_empty());
-    let mut errors = refused(&wrong);
-    errors.sort();
+    let (pure, ffi, wrong) = (in_c(&pure), in_c(&ffi), in_c(&wrong));
+    assert!(pure.needs.is_empty() && wrong.needs.is_empty());
+    assert_eq!(
+        ffi.needs,
+        [
+            "Ffi.adhoc (C code by its mangled name)",
+            "Ffi.inl (inline C)",
+            "getpid",
+            "slean_fr21_ir_defined",
+        ]
+    );
+    assert_eq!(pure.exports, ["pure_f"]);
+    assert!(ffi.exports.is_empty() && wrong.exports.is_empty());
+    // spec 003 FR26: what the C compiler refuses, in stock Lean.
+    assert!(pure.refused.is_empty() && ffi.refused.is_empty());
+    let errors = wrong.refused;
     assert_eq!(
         errors,
         [

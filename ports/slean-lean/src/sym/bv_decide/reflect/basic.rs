@@ -467,7 +467,7 @@ pub fn entry_m_run(
 ) -> Res<lean_obj::Obj> {
     m_run(s, &hypotheses, |m| {
         lean_obj::closure::Closure::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -486,7 +486,7 @@ pub fn entry_lemma_m_run(
 > {
     let (r, lemmas) = lemma_m_run(m, state, |l| {
         lean_obj::closure::Closure::from_obj(x)
-            .call(l, Vec::new())
+            .into_call(l, Vec::new())
             .map_err(Exception::from_obj)
     })?;
     Ok(lean_types::Prod::new(r, lemmas))
@@ -644,8 +644,8 @@ pub fn bool_expr_go(
     let ty = inst.to_type_expr().clone();
     match x.view() {
         BoolExprView::Literal { a0 } => {
-            let lit =
-                lean_obj::closure::Closure::from_obj(inst.to_expr().clone()).apply1(a0.clone());
+            let lit = lean_obj::closure::Closure::from_obj(inst.to_expr().clone())
+                .into_apply1(a0.clone());
             app(c(B_LITERAL.get()), &[&ty, &Expr::from_obj(lit)])
         }
         BoolExprView::Const { a0 } => {
@@ -874,7 +874,7 @@ pub fn entry_simplify_binary_proof_prime(
 ) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
     use lean_types::{Option as LOption, Prod};
     let refl = |f: lean_obj::Obj, e: Expr| {
-        Expr::from_obj(lean_obj::closure::Closure::from_obj(f).apply1(e.into_obj()))
+        Expr::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(e.into_obj()))
     };
     match (fproof.get().cloned(), sproof.get().cloned()) {
         (Some(f), Some(s)) => LOption::some(Prod::new(f, s)),
