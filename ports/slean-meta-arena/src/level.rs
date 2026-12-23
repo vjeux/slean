@@ -495,7 +495,7 @@ fn solve<C: ArenaCtx>(
             }
         }
         _ => {
-            if chk.ctx.config().univ_approx() {
+            if chk.ctx.config().univ_approx.read(&*chk.ctx) {
                 if try_approx_self_max(chk, u, v, trace.as_deref_mut())
                     || try_approx_max_max(chk, u, v, trace)
                 {
@@ -603,6 +603,10 @@ pub struct LevelOnlyCtx {
 
 impl ReduceCtx for LevelOnlyCtx {
     const META_LEVELS: bool = true;
+
+    fn rules(&self) -> crate::Rules {
+        crate::Rules::of(&self.cfg)
+    }
 }
 
 impl ArenaCtx for LevelOnlyCtx {
@@ -713,10 +717,10 @@ pub fn new_level_checker<'a>(
                 offset_cnstrs: true,
                 config_univ_approx: univ_approx,
                 can_unfold_at_matcher: false,
-                in_type_class_resolution: false,
-                univ_approx,
-                synth_pending_depth: 0,
-                max_synth_pending_depth: 2,
+                in_type_class_resolution: false.into(),
+                univ_approx: univ_approx.into(),
+                synth_pending_depth: 0.into(),
+                max_synth_pending_depth: 2.into(),
             },
         }),
         seed,
@@ -762,9 +766,9 @@ pub(crate) fn process_postponed<C: ArenaCtx>(
         if n2 < n {
             continue;
         }
-        if !may_postpone && chk.ctx.config().config_univ_approx && !chk.ctx.config().univ_approx {
-            let mut cfg = chk.ctx.config();
-            cfg.univ_approx = true;
+        let mut cfg = chk.ctx.config();
+        if !may_postpone && cfg.config_univ_approx && !cfg.univ_approx.read(&*chk.ctx) {
+            cfg.univ_approx = true.into();
             return C::with_config(chk, cfg, |chk| process_postponed(chk, may_postpone));
         }
         return Ok(may_postpone);
@@ -919,6 +923,10 @@ mod tests {
 
     impl ReduceCtx for StubCtx {
         const META_LEVELS: bool = true;
+
+        fn rules(&self) -> crate::Rules {
+            crate::Rules::default()
+        }
     }
 
     impl ArenaCtx for StubCtx {
@@ -950,10 +958,10 @@ mod tests {
                 offset_cnstrs: true,
                 config_univ_approx: true,
                 can_unfold_at_matcher: false,
-                in_type_class_resolution: false,
-                univ_approx: false,
-                synth_pending_depth: 0,
-                max_synth_pending_depth: 2,
+                in_type_class_resolution: false.into(),
+                univ_approx: false.into(),
+                synth_pending_depth: 0.into(),
+                max_synth_pending_depth: 2.into(),
             }
         }
         fn with_config<'c, T>(

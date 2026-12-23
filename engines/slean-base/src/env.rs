@@ -559,7 +559,7 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     ),
     e(
         "recheck",
-        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81).",
+        "Each declaration the kernel decides on `addDecl` (its caches and its stores in play) is checked again on a store, buffers and session of its own, closed values off, and a different verdict panics (spec 014 FR81). So is each reduction and type that Meta's engine knows from an earlier question, when it is used (spec 027 FR43).",
     ),
     e(
         "unfold",

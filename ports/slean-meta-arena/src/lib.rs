@@ -27,6 +27,7 @@ pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod error;
+pub mod facts;
 pub mod form;
 pub mod funinfo;
 pub mod grind;
@@ -44,9 +45,10 @@ mod terms;
 pub(crate) mod test_ctx;
 pub mod trace;
 
-pub use checker::{CRef, Caches, Checker, CheckerSeed, Counted, Counts, Session};
-pub use ctx::ReduceCtx;
+pub use checker::{CRef, Checker, CheckerSeed, Counted, Counts, Session};
+pub use ctx::{ReduceCtx, Setting};
 pub use error::{R, Stop, Throw};
+pub use facts::{Facts, Rules};
 pub use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::names::NameLit;
 use slean_base::number::Natural;
@@ -140,22 +142,50 @@ pub struct Config {
     /// reduces a `match`'s scrutinee), not `canUnfoldDefault`.
     pub can_unfold_at_matcher: bool,
     /// The context's `inTypeClassResolution`.
-    pub in_type_class_resolution: bool,
+    pub in_type_class_resolution: Setting<bool>,
     /// The context's `univApprox`.
-    pub univ_approx: bool,
+    pub univ_approx: Setting<bool>,
     /// `Meta.Context.synthPendingDepth`: `synthPending` answers `false` without synthesizing
     /// above [`Config::max_synth_pending_depth`].
-    pub synth_pending_depth: u32,
+    pub synth_pending_depth: Setting<u32>,
     /// The `maxSynthPendingDepth` option.
-    pub max_synth_pending_depth: u32,
+    pub max_synth_pending_depth: Setting<u32>,
 }
 
 impl Config {
     /// `Config.toKey` (`src/Lean/Meta/Basic.lean`): the key Meta's caches file results under
-    /// (`configKey`).
+    /// (`configKey`), 24 bits. Each field is named here, so a new one doesn't compile until somebody has said
+    /// whether an answer depends on it.
     pub fn lean_key(&self) -> u64 {
+        let &Config {
+            transparency,
+            beta,
+            iota,
+            zeta,
+            zeta_have,
+            zeta_delta,
+            zeta_unused,
+            proj,
+            eta_struct,
+            proof_irrelevance,
+            assign_synthetic_opaque,
+            fo_approx,
+            ctx_approx,
+            const_approx,
+            quasi_pattern_approx,
+            is_def_eq_stuck_ex,
+            unification_hints,
+            offset_cnstrs,
+            config_univ_approx,
+            can_unfold_at_matcher,
+            // (Who reads one notes it; and see `settings_key`.)
+            in_type_class_resolution: Setting { .. },
+            univ_approx: Setting { .. },
+            synth_pending_depth: Setting { .. },
+            max_synth_pending_depth: Setting { .. },
+        } = self;
         // `TransparencyMode`'s constructors: all, default, reducible, instances, none, implicit.
-        let transparency: u64 = match self.transparency {
+        let transparency = match transparency {
             Transparency::All => 0,
             Transparency::Default => 1,
             Transparency::Reducible => 2,
@@ -163,28 +193,39 @@ impl Config {
             Transparency::None => 4,
             Transparency::Implicit => 5,
         };
-        let b = |x: bool| x as u64;
-        transparency
-            | b(self.fo_approx) << 3
-            | b(self.ctx_approx) << 4
-            | b(self.quasi_pattern_approx) << 5
-            | b(self.const_approx) << 6
-            | b(self.is_def_eq_stuck_ex) << 7
-            | b(self.unification_hints) << 8
-            | b(self.proof_irrelevance) << 9
-            | b(self.assign_synthetic_opaque) << 10
-            | b(self.offset_cnstrs) << 11
-            | b(self.iota) << 12
-            | b(self.beta) << 13
-            | b(self.zeta) << 14
-            | b(self.zeta_delta) << 15
-            | b(self.config_univ_approx) << 16
-            | (self.eta_struct as u64) << 17
-            | (self.proj as u64) << 19
-            | b(self.zeta_have) << 21
-            | b(self.zeta_unused) << 22
-            | b(self.can_unfold_at_matcher) << 23
+        let b = |x: bool| u32::from(x);
+        let key = transparency
+            | b(fo_approx) << 3
+            | b(ctx_approx) << 4
+            | b(quasi_pattern_approx) << 5
+            | b(const_approx) << 6
+            | b(is_def_eq_stuck_ex) << 7
+            | b(unification_hints) << 8
+            | b(proof_irrelevance) << 9
+            | b(assign_synthetic_opaque) << 10
+            | b(offset_cnstrs) << 11
+            | b(iota) << 12
+            | b(beta) << 13
+            | b(zeta) << 14
+            | b(zeta_delta) << 15
+            | b(config_univ_approx) << 16
+            | u32::from(eta_struct) << 17
+            | (proj as u32) << 19
+            | b(zeta_have) << 21
+            | b(zeta_unused) << 22
+            | b(can_unfold_at_matcher) << 23;
+        key.into()
     }
+
+    /// The [`Setting`]s that change inside a question, 5 bits, all 0 where a question usually starts:
+    /// `inTypeClassResolution`, `univApprox`, and `synthPendingDepth`, [`Config::DEEP`] for that and more.
+    pub(crate) fn settings_key(&self) -> u32 {
+        u32::from(self.in_type_class_resolution.in_key())
+            | u32::from(self.univ_approx.in_key()) << 1
+            | self.synth_pending_depth.in_key().min(Self::DEEP) << 2
+    }
+
+    pub(crate) const DEEP: u32 = 7;
 
     /// What `withConfigWithKey c` sees: it replaces the whole `Meta.Config`, so every field of it
     /// is at Lean's default (`src/Lean/Meta/Basic.lean`, `structure Config`); the context's
@@ -213,18 +254,6 @@ impl Config {
             can_unfold_at_matcher: false,
             ..self
         }
-    }
-
-    /// What the checker's reduction and definitional equality caches depend on, packed: all of
-    /// Meta's `Config` ([`Config::lean_key`], 24 bits: a reduction asks `isDefEq`, which assigns a
-    /// unification hint's metavariables by the approximations) and `inTypeClassResolution`.
-    pub fn reduction_key(&self) -> u32 {
-        self.lean_key() as u32 | (self.in_type_class_resolution as u32) << 24
-    }
-
-    /// The context's `univApprox`.
-    pub fn univ_approx(&self) -> bool {
-        self.univ_approx
     }
 }
 
@@ -1068,6 +1097,17 @@ pub(crate) fn silently<C: ArenaCtx, T>(
     let counts = chk.counts.take();
     let r = f(chk);
     chk.counts = counts;
+    chk.ctx.mctx_mut().silent -= 1;
+    r
+}
+
+/// Runs `f` for nobody ([`ReduceCtx::aside`]): it takes no names, whoever would count them.
+pub fn unnamed<'a, C: ArenaCtx, T>(
+    chk: &mut Checker<'a, C>,
+    f: impl FnOnce(&mut Checker<'a, C>) -> T,
+) -> T {
+    chk.ctx.mctx_mut().silent += 1;
+    let r = f(chk);
     chk.ctx.mctx_mut().silent -= 1;
     r
 }
@@ -2406,14 +2446,16 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// The type Meta's `inferType` cache holds for `e` under the current configuration
-    /// (`checkInferTypeCache`'s lookup), as the question found it and with what it filed since.
+    /// (`checkInferTypeCache`'s lookup), as the question found it.
     fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> Option<ExprId> {
         None
     }
 
-    /// Records that Meta's `inferType` cache gets `e ↦ ty` under the current configuration
-    /// (`modifyInferTypeCache`), with the question's answer.
-    fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) {}
+    /// Has Meta's `inferType` cache get `e ↦ ty` under the current configuration
+    /// (`modifyInferTypeCache`), with the question's answer: whether it does.
+    fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) -> bool {
+        false
+    }
 
     /// Whether `realizeValue` computes values for `c` in a context of its own
     /// (`areRealizationsEnabledForConst`): its names are not the question's.
@@ -2422,8 +2464,7 @@ pub trait ArenaCtx: ReduceCtx {
     }
 
     /// What Meta's `getFunInfoNArgs` cache holds for `f` with `n` arguments under the current
-    /// configuration (`checkFunInfoCache`'s lookup), as the question found it and with what it
-    /// filed since.
+    /// configuration (`checkFunInfoCache`'s lookup), as the question found it.
     fn lean_fun_info_cached(
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
@@ -2432,14 +2473,15 @@ pub trait ArenaCtx: ReduceCtx {
         None
     }
 
-    /// Records that Meta's `getFunInfoNArgs` cache gets `info` for `f` with `n` arguments under
-    /// the current configuration, with the question's answer.
+    /// Has Meta's `getFunInfoNArgs` cache get `info` for `f` with `n` arguments under
+    /// the current configuration, with the question's answer: whether it does.
     fn lean_fun_info_insert(
         _chk: &mut Checker<'_, Self>,
         _f: ExprId,
         _n: usize,
-        _info: &std::rc::Rc<funinfo::FunInfo>,
-    ) {
+        _info: &funinfo::FunInfo,
+    ) -> bool {
+        false
     }
 
     /// The constants the `Nat` offset and literal reductions look at ([`offset`]), interned by an

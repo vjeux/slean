@@ -1151,8 +1151,7 @@ pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: E
         return Ok(false);
     }
     let cfg = chk.ctx.config();
-    chk.ctx.note_unkeyed(crate::ctx::UnkeyedReads::OPTION);
-    if cfg.synth_pending_depth > cfg.max_synth_pending_depth {
+    if cfg.synth_pending_depth.read(&*chk.ctx) > cfg.max_synth_pending_depth.read(&*chk.ctx) {
         return Ok(false);
     }
     let ty = d.ty;
@@ -1546,7 +1545,8 @@ fn is_def_eq_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
                         f(chk)
                     }
                 };
-            if chk.ctx.config().in_type_class_resolution || !chk.ctx.flags().lazy_proj_delta {
+            let resolving = chk.ctx.config().in_type_class_resolution;
+            if resolving.read(&*chk.ctx) || !chk.ctx.flags().lazy_proj_delta {
                 if !(i == j && m == n) {
                     return Ok(false);
                 }

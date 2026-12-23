@@ -4,13 +4,14 @@
 use crate::Checker;
 use crate::R;
 use crate::ctx::UnkeyedReads;
+use crate::facts::{Answer, FactKey, Meter, Unkeyed};
 use crate::synth::{enter_binders, scoped};
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ParamInfo {
     /// `binderInfo`
     pub bi: BinderInfo,
@@ -41,7 +42,7 @@ pub(crate) fn default_whnf<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> 
 
 /// Meta's `FunInfo` (`getFunInfoAux`): what its cache files when `full`, else what definitional
 /// equality reads of each parameter alone.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct FunInfo {
     /// One per parameter.
     pub params: Vec<FullParamInfo>,
@@ -49,12 +50,10 @@ pub struct FunInfo {
     pub result_deps: Vec<u32>,
     /// Whether every field was worked out.
     pub full: bool,
-    /// What that read that is not in a key ([`UnkeyedReads::since`]).
-    pub reads: u32,
 }
 
 /// Meta's whole `ParamInfo`.
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct FullParamInfo {
     /// What definitional equality reads.
     pub info: ParamInfo,
@@ -90,7 +89,7 @@ pub fn analyze<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
     crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))
 }
 
-/// `checkFunInfoCache f n`: the answer kept for the configuration ([`crate::Caches::fun_info`]);
+/// `checkFunInfoCache f n`: what is known for the configuration ([`crate::Facts`]);
 /// else `realizeValue`'s, for a constant whose information it works out ([`realized`]); else
 /// worked out here. Where the engine follows Meta's caches ([`ArenaCtx::follows_lean_fun_info`])
 /// and Meta's lacks it, the telescopes take the generator's names as Meta's do, and the answer is
@@ -102,26 +101,33 @@ fn check_cache<C: ArenaCtx>(
     n: usize,
     full: bool,
 ) -> R<std::rc::Rc<FunInfo>> {
-    let unkeyed = chk.ctx.unkeyed_reads();
     let own = f;
     if chk.ctx.follows_lean_fun_info() && chk.ctx.mctx().silent == 0 && realized(chk, f).is_none() {
-        if let Some(info) = C::lean_fun_info_cached(chk, f, n) {
-            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+        let key = FactKey::typing(chk, f);
+        if let Some(k) = chk.facts.metas_fun_info(key, n as u32) {
+            chk.take_again(k.took, false, false)?;
+            return Ok(k.value);
+        }
+        if let Some(info) = metas_info(chk, f, n) {
             return Ok(info);
         }
-        let mut info = crate::lean_miss(chk, |chk| fun_info_at(chk, f, n, true))?;
-        info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
-        let info = std::rc::Rc::new(info);
-        C::lean_fun_info_insert(chk, f, n, &info);
-        chk.keep_fun_info(f, n, info.clone());
+        let m = chk.meter();
+        let info = std::rc::Rc::new(analyze(chk, f, n)?);
+        let metas = C::lean_fun_info_insert(chk, f, n, &info);
+        keep(chk, &m, f, n, &info, metas);
         return Ok(info);
     }
     let f = level_generic(chk, f);
-    if let Some(info) = chk.kept_fun_info(f, n)
-        && (info.full || !full)
+    let key = FactKey::typing(chk, f);
+    if let Some(k) = chk.facts.find_fun_info(key, n as u32)
+        && (k.value.full || !full)
     {
-        return Ok(info);
+        chk.take_again(k.took, false, false)?;
+        let full = k.value.full;
+        chk.recheck_fun_info(key, n as u32, |chk| check_cache(chk, f, n, full));
+        return Ok(k.value);
     }
+    let m = chk.meter();
     crate::trace(|| format!("  funInfo {} {n}", chk.pp(f)));
     if let Some(c) = realized(chk, f) {
         let info = crate::silently(chk, |chk| {
@@ -129,25 +135,53 @@ fn check_cache<C: ArenaCtx>(
                 fun_info_at(chk, f, n, full)
             })
         })?;
-        chk.keep_fun_info(f, n, info.clone());
+        keep(chk, &m, f, n, &info, false);
         return Ok(info);
     }
-    let info = match C::lean_fun_info_cached(chk, own, n) {
-        Some(info) => {
-            chk.ctx.note_unkeyed(UnkeyedReads::ANY);
-            info
+    if let Some(info) = metas_info(chk, own, n) {
+        if f != own {
+            let answer = Answer::of_metas_cache(info.clone());
+            chk.facts.keep_fun_info(key, n as u32, answer, false);
         }
-        None => {
-            let mut info =
-                chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, own, n, true)))?;
-            info.reads = chk.ctx.unkeyed_reads().since(unkeyed);
-            let info = std::rc::Rc::new(info);
-            C::lean_fun_info_insert(chk, own, n, &info);
-            info
-        }
-    };
-    chk.keep_fun_info(f, n, info.clone());
+        return Ok(info);
+    }
+    let info =
+        chk.noting_depth(|chk| crate::silently(chk, |chk| fun_info_at(chk, own, n, true)))?;
+    let info = std::rc::Rc::new(info);
+    let metas = C::lean_fun_info_insert(chk, own, n, &info);
+    keep(chk, &m, own, n, &info, metas);
+    if f != own {
+        keep(chk, &m, f, n, &info, false);
+    }
     Ok(info)
+}
+
+/// Meta's cache's information about `f` with `n` arguments, known from here on.
+fn metas_info<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+) -> Option<std::rc::Rc<FunInfo>> {
+    let info = C::lean_fun_info_cached(chk, f, n)?;
+    chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+    let key = FactKey::typing(chk, f);
+    let answer = Answer::of_metas_cache(info.clone());
+    chk.facts.keep_fun_info(key, n as u32, answer, true);
+    Some(info)
+}
+
+/// Keeps `info` as `getFunInfoNArgs f n`, found since `m`; `metas`: Meta's cache has it too.
+fn keep<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    m: &Meter,
+    f: ExprId,
+    n: usize,
+    info: &std::rc::Rc<FunInfo>,
+    metas: bool,
+) {
+    let answer = chk.answer(m, info.clone(), 0, 0, Unkeyed::All);
+    let key = FactKey::typing(chk, f);
+    chk.facts.keep_fun_info(key, n as u32, answer, metas);
 }
 
 /// The constant `f` when `checkFunInfoCache` has `realizeValue` compute its information: one
@@ -345,7 +379,6 @@ fn fun_info_under<C: ArenaCtx>(
         params: infos,
         result_deps,
         full,
-        reads: 0,
     })
 }
 

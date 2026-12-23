@@ -1753,7 +1753,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
         dec: pdec,
         session,
         shared,
-        kept: kept_caches,
+        kept: known,
         synth_memo,
         meta_locals,
         spare_mctx,
@@ -1843,7 +1843,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 chk.ctx.dec.reset(lctx.clone());
                 *session = None;
                 shared.forget();
-                *kept_caches = None;
+                *known = Default::default();
                 *synth_memo = None;
             }
             chk.ctx.synth_memo = synth_memo.take();

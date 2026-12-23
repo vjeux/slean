@@ -79,6 +79,11 @@ impl ReduceCtx for Meta {
     const MVARS: bool = true;
     const FOREIGN_FVARS: bool = true;
 
+    // (The tests forget what is known where they change the rules: `clear_facts`.)
+    fn rules(&self) -> slean_meta_arena::Rules {
+        slean_meta_arena::Rules::default()
+    }
+
     fn mvar_value(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
         self.values_read.set(self.values_read.get() + 1);
         self.mvars.get(&m).and_then(|&(_, v)| v)
@@ -234,7 +239,7 @@ fn transparency_decides_what_unfolds() {
         m.ctx.opaque.insert(fname);
         assert_eq!(m.whnf(ft).unwrap(), ft);
         m.ctx.opaque.clear();
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf(ft).unwrap(), t);
     });
 }
@@ -391,6 +396,34 @@ fn metas_whnf_cache_is_asked_before_a_closed_term_is_reduced() {
     });
 }
 
+/// spec 027 FR43: what the engine knows rests on its key. Under `SLEAN_DEBUG=recheck` a fact that is used is worked
+/// out again, from nothing: here the context doesn't say that a rule changed, so what's known of `f t` is no
+/// longer so, and that shows. A fact that still holds is used in silence.
+#[test]
+fn a_fact_that_holds_no_more_is_caught_where_facts_are_found_again() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        m.swap_facts(&mut Box::new(slean_meta_arena::Facts::rechecked()));
+        let (_, t, f, fname) = terms(&mut m.st);
+        let ft = m.st.mk_app(f, t);
+        m.ctx.charge.insert(ft, 100);
+        assert_eq!(m.whnf(ft).unwrap(), t);
+        assert_eq!(m.whnf(ft).unwrap(), t);
+        m.clear_facts();
+        assert_eq!(m.whnf(ft).unwrap(), t);
+        m.ctx.opaque.insert(fname);
+        let again = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| m.whnf(ft)));
+        let said = again.expect_err("`f` unfolds no more");
+        let said = said.downcast::<String>().expect("a message");
+        assert!(
+            said.starts_with("slean recheck: Whnf of (f t) by "),
+            "{said}"
+        );
+        assert!(said.ends_with("is known as t, and is (f t)"), "{said}");
+    });
+}
+
 /// spec 027 FR22: a foreign `let` variable reduces to its value with `zetaDelta` and stays
 /// without it; a `let` term reduces with `zeta` and stays without it.
 #[test]
@@ -453,17 +486,17 @@ fn beta_and_iota_follow_the_context() {
         let redex = m.st.mk_app(id, t);
         assert_eq!(m.whnf_core(redex).unwrap(), t);
         m.ctx.beta = false;
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf_core(redex).unwrap(), redex);
 
         m.ctx.beta = true;
         m.ctx.opaque.insert(fname);
         let ft = m.st.mk_app(f, t);
         m.ctx.reduce.insert(ft, t);
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf_core(ft).unwrap(), t);
         m.ctx.iota = false;
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf_core(ft).unwrap(), ft);
     });
 }
@@ -502,7 +535,7 @@ fn a_context_decides_whnfs_delta() {
         let ft = m.st.mk_app(f, t);
         assert_eq!(m.whnf(ft).unwrap(), t);
         m.ctx.delta.insert(ft, None);
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf(ft).unwrap(), ft);
         let xn = m.st.mk_name_from_dotted("x");
         let b = m.st.mk_bvar(0);
@@ -510,7 +543,7 @@ fn a_context_decides_whnfs_delta() {
         let fft = m.st.mk_app(f, ft);
         let redex = m.st.mk_app(id, ft);
         m.ctx.delta.insert(fft, Some(redex));
-        m.clear_caches();
+        m.clear_facts();
         // `fft` goes to `(fun x => x) ft`, whose head reduces to `ft`, which stops.
         assert_eq!(m.whnf(fft).unwrap(), ft);
     });
@@ -550,18 +583,18 @@ fn zeta_have_zeta_unused_and_beta_follow_the_context() {
 
         // `zeta = true, zeta_have = false`: used `have` stays, unused `have` consumes when `zeta_unused = true`.
         m.ctx.zeta_have = false;
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf_core(used_have).unwrap(), used_have);
         assert_eq!(m.whnf_core(unused_have).unwrap(), t);
 
         // `zeta = false, zeta_unused = true`: unused `let` still consumes.
         m.ctx.zeta = false;
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf_core(unused_let).unwrap(), t);
 
         // `zeta = false, zeta_unused = false`: unused `let` stays.
         m.ctx.zeta_unused = false;
-        m.clear_caches();
+        m.clear_facts();
         assert_eq!(m.whnf_core(unused_let).unwrap(), unused_let);
 
         // `beta = false`: direct `(fun x => x) t` stays, while `(let g := fun x => x; g) t`
@@ -570,7 +603,7 @@ fn zeta_have_zeta_unused_and_beta_follow_the_context() {
         m.ctx.zeta_have = true;
         m.ctx.zeta_unused = true;
         m.ctx.beta = false;
-        m.clear_caches();
+        m.clear_facts();
         let id = m.st.mk_lam(xn, ty, b0, BinderInfo::Default);
         let direct = m.st.mk_app(id, t);
         let fn_ty = m.st.mk_pi(xn, ty, ty, BinderInfo::Default);

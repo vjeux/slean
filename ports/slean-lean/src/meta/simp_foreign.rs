@@ -292,9 +292,7 @@ fn after_lean(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, re: &Reentry
     }
     take_env(chk, re);
     let st = re.meta_st.get();
-    if let Some(t) = &mut chk.ctx.meta_tiers {
-        t.take_up(&st);
-    }
+    meta_tiers::MetaTiers::take_up(chk, &st);
     if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
         l.take_up(&st);
     }

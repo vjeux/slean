@@ -10,6 +10,7 @@
 use crate::Checker;
 use crate::R;
 use crate::ctx::UnkeyedReads;
+use crate::facts::{Answer, Asked, FactKey, Meter, Unkeyed};
 use crate::mk_binding::{Binding, Var, mk_binding};
 use slean_base::hash::table::FxHashMap;
 use slean_kernel::level::LevelOps as _;
@@ -460,7 +461,7 @@ fn infer_proj_type<C: ArenaCtx>(
 }
 
 /// `checkInferTypeCache e k`: the type of a term without metavariables, kept for the configuration
-/// ([`crate::Caches`]).
+/// ([`crate::Facts`]).
 fn check_cache<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -496,7 +497,7 @@ fn check_cache_of<C: ArenaCtx>(
         // Another question follows that cache for such a type: a later question, which finds the
         // type there, takes no names for it.
         if takes_names && chk.ctx.cache_infer_type() {
-            if let Some(ty) = chk.kept_meta_infer(e) {
+            if let Some(ty) = known_type(chk, e)? {
                 return Ok(ty);
             }
             if !crate::synth::mentions_checker_fvar(chk, e, &[]) && chk.ctx.follow_lean_caches(true)
@@ -522,17 +523,48 @@ fn meta_cache<C: ArenaCtx>(
     e: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
-    if let Some(ty) = C::lean_infer_cached(chk, e) {
-        chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+    if let Some(k) = chk.facts.find_metas(Asked::Type, FactKey::typing(chk, e)) {
+        chk.take_again(k.took, false, false)?;
+        return Ok(k.value);
+    }
+    if let Some(ty) = metas_type(chk, e) {
         return Ok(ty);
     }
-    let unkeyed = chk.ctx.unkeyed_reads();
+    let m = chk.meter();
     let r = chk.noting_depth(|chk| crate::lean_miss(chk, k))?;
     if !chk.st.expr(r).has_mvar() {
-        C::lean_infer_insert(chk, e, r);
-        chk.keep_meta_infer(e, r, chk.ctx.unkeyed_reads().since(unkeyed));
+        let metas = C::lean_infer_insert(chk, e, r);
+        keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
+}
+
+/// The type of `e` that Meta's cache has, known from here on.
+fn metas_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
+    let ty = C::lean_infer_cached(chk, e)?;
+    chk.ctx.note_unkeyed(UnkeyedReads::ANY);
+    let key = FactKey::typing(chk, e);
+    let answer = Answer::of_metas_cache(ty);
+    chk.facts.keep(Asked::Type, key, answer, true);
+    Some(ty)
+}
+
+/// The type of `e`, if the engine knows it. (Meta keeps it too, so nothing is taken again.)
+fn known_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    let key = FactKey::typing(chk, e);
+    let Some(k) = chk.facts.find(Asked::Type, key) else {
+        return Ok(None);
+    };
+    chk.take_again(k.took, false, false)?;
+    chk.recheck(Asked::Type, key, |chk| infer_type(chk, e));
+    Ok(Some(k.value))
+}
+
+/// Keeps the type `ty` of `e`, found since `m`; `metas`: Meta's cache has it too.
+fn keep_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: &Meter, e: ExprId, ty: ExprId, metas: bool) {
+    let answer = chk.answer(m, ty, 0, 0, Unkeyed::All);
+    let key = FactKey::typing(chk, e);
+    chk.facts.keep(Asked::Type, key, answer, metas);
 }
 
 /// Whether Meta's inference of `e` opens a telescope (`inferForallType`, `inferLambdaType`, or an
@@ -579,26 +611,20 @@ fn engine_cache<C: ArenaCtx>(
     e: ExprId,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
 ) -> R<ExprId> {
-    if let Some(ty) = chk.kept_meta_infer(e) {
+    if let Some(ty) = known_type(chk, e)? {
         return Ok(ty);
     }
     let open = chk.st.expr(e).has_fvar();
     let filed = chk.ctx.cache_infer_type()
         && (!open || chk.lctx.is_empty() || !crate::synth::mentions_checker_fvar(chk, e, &[]));
-    if filed && let Some(ty) = C::lean_infer_cached(chk, e) {
-        // (A term with variables is worked out anew by the next question whatever it read.)
-        let reads = if open { 0 } else { UnkeyedReads::ANY };
-        chk.ctx.note_unkeyed(reads);
-        chk.keep_meta_infer(e, ty, reads);
+    if filed && let Some(ty) = metas_type(chk, e) {
         return Ok(ty);
     }
-    let unkeyed = chk.ctx.unkeyed_reads();
+    let m = chk.meter();
     let r = chk.noting_depth(k)?;
     if !chk.st.expr(r).has_mvar() {
-        if filed && !takes_names(chk, e) {
-            C::lean_infer_insert(chk, e, r);
-        }
-        chk.keep_meta_infer(e, r, chk.ctx.unkeyed_reads().since(unkeyed));
+        let metas = filed && !takes_names(chk, e) && C::lean_infer_insert(chk, e, r);
+        keep_type(chk, &m, e, r, metas);
     }
     Ok(r)
 }

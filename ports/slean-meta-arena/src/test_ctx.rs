@@ -19,6 +19,10 @@ impl ReduceCtx for TestCtx {
     const FOREIGN_FVARS: bool = false;
     const META_LEVELS: bool = true;
 
+    fn rules(&self) -> crate::Rules {
+        crate::Rules::default()
+    }
+
     fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
         true
     }
@@ -243,10 +247,10 @@ pub(crate) fn with_test_checker<R>(f: impl FnOnce(&mut Checker<'_, TestCtx>) -> 
             offset_cnstrs: true,
             config_univ_approx: true,
             can_unfold_at_matcher: false,
-            in_type_class_resolution: false,
-            univ_approx: true,
-            synth_pending_depth: 0,
-            max_synth_pending_depth: 1,
+            in_type_class_resolution: false.into(),
+            univ_approx: true.into(),
+            synth_pending_depth: 0.into(),
+            max_synth_pending_depth: 1.into(),
         },
         mock_inst: None,
     };

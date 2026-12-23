@@ -845,6 +845,8 @@ struct MetaCtx<'a> {
     homes_at: FxHashMap<usize, Vec<u32>>,
     /// Meta's configuration as the native engine reads it.
     acfg: slean_meta_arena::Config,
+    /// [`ArenaCtx::config`], packed ([`MetaCtx::set_config`]).
+    rules: slean_meta_arena::Rules,
     /// The options the engine reads.
     opts: CountedOptions,
     /// How often it was asked whether a constant unfolds
@@ -885,13 +887,6 @@ struct MetaCtx<'a> {
     options: Obj,
     /// The reads a resolution's cache entry records, noted as the engine makes them (spec 023 FR38).
     recorded_reads: std::cell::Cell<u8>,
-    /// The caches of the other reduction settings the engine switched away from, by
-    /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
-    /// `unfold`), swapped back in when it returns to one.
-    cache_sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
-    /// Emptied cache sets of earlier questions, for the settings this one meets
-    /// ([`recycle_caches`]).
-    spare_caches: Vec<Box<slean_meta_arena::Caches>>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
     /// What a question other than a resolution keeps to run `synthPending` natively
@@ -1009,18 +1004,10 @@ impl<'a> MetaCtx<'a> {
         self.tables.expect("a question that is in its session")
     }
 
-    /// Keeps the cache set `c`, emptied, for a setting the question or a later one meets, where there
-    /// is room for it.
-    fn spare(&mut self, mut c: Box<slean_meta_arena::Caches>) {
-        if self.spare_caches.len() < SPARE_CACHES && c.room() <= SPARE_ROOM {
-            c.clear();
-            self.spare_caches.push(c);
-        }
-    }
-
     /// Goes on under the engine's configuration `c`.
     fn set_config(&mut self, c: slean_meta_arena::Config) {
         self.acfg = c;
+        self.rules = slean_meta_arena::Rules::of(&c);
         self.transparency = of_arena_transparency(c.transparency);
         self.zeta = c.zeta;
         self.zeta_delta = c.zeta_delta;
@@ -1153,13 +1140,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         if old == cfg {
             return f(chk);
         }
-        let ko = cache_key(&chk.ctx);
         chk.ctx.set_config(cfg);
-        let kc = cache_key(&chk.ctx);
-        switch_caches(chk, ko, kc);
         let r = f(chk);
         chk.ctx.set_config(old);
-        switch_caches(chk, kc, ko);
         r
     }
 
@@ -1346,7 +1329,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         meta_tiers::lean_infer_cached(chk, e)
     }
 
-    fn lean_infer_insert(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, ty: ExprId) {
+    fn lean_infer_insert(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+        ty: ExprId,
+    ) -> bool {
         meta_tiers::lean_infer_insert(chk, e, ty)
     }
 
@@ -1367,8 +1354,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx<'_> {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: ExprId,
         n: usize,
-        info: &std::rc::Rc<slean_meta_arena::funinfo::FunInfo>,
-    ) {
+        info: &slean_meta_arena::funinfo::FunInfo,
+    ) -> bool {
         meta_tiers::lean_fun_info_insert(chk, f, n, info)
     }
 
@@ -2246,28 +2233,20 @@ impl MetaCtx<'_> {
         }
     }
 
-    /// Runs `f` at transparency `t` (and `canUnfold` predicate `at_matcher`), the caches the
-    /// answers of [`ReduceCtx::unfold_ok`] fed cleared before and after.
+    /// Runs `f` at transparency `t` (and `canUnfold` predicate `at_matcher`).
     fn with_transparency<T>(
         chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
         t: TransparencyMode,
         at_matcher: bool,
         f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> T,
     ) -> T {
-        let saved = (chk.ctx.transparency, chk.ctx.acfg.can_unfold_at_matcher);
-        if saved == (t, at_matcher) {
-            return f(chk);
-        }
-        let ko = cache_key(&chk.ctx);
-        chk.ctx.transparency = t;
-        chk.ctx.acfg.can_unfold_at_matcher = at_matcher;
-        let kc = cache_key(&chk.ctx);
-        switch_caches(chk, ko, kc);
-        let r = f(chk);
-        chk.ctx.transparency = saved.0;
-        chk.ctx.acfg.can_unfold_at_matcher = saved.1;
-        switch_caches(chk, kc, ko);
-        r
+        use slean_meta_arena::ArenaCtx as _;
+        let config = slean_meta_arena::Config {
+            transparency: to_arena_transparency(t),
+            can_unfold_at_matcher: at_matcher,
+            ..chk.ctx.config()
+        };
+        MetaCtx::with_config(chk, config, f)
     }
 
     /// The checker's name for Lean's `n`.
@@ -2389,8 +2368,38 @@ impl ReduceCtx for MetaCtx<'_> {
         self.arena.replay_names(n);
     }
 
+    fn rules(&self) -> slean_meta_arena::Rules {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        use slean_meta_arena::ArenaCtx as _;
+        debug_assert_eq!(self.rules, slean_meta_arena::Rules::of(&self.config()));
+        // (A matcher's discriminant is reduced without the predicate, `whnfMatcher`.)
+        let rules = self.rules.exporting(self.env.is_exporting());
+        rules.under_a_predicate(self.custom_can_unfold())
+    }
+
     fn custom_can_unfold(&self) -> bool {
         self.custom_can_unfold.is_some() && !self.acfg.can_unfold_at_matcher
+    }
+
+    fn aside<'a, T>(
+        chk: &mut slean_meta_arena::Checker<'a, Self>,
+        k: impl FnOnce(&mut slean_meta_arena::Checker<'a, Self>) -> T,
+    ) -> T {
+        let beats = slean_leanobj::abi::heartbeats();
+        let reads = (chk.ctx.opts.reads.get(), chk.ctx.unfolds_asked.get());
+        let stop = chk.ctx.defeq_stop.get();
+        let tiers = chk.ctx.meta_tiers.take();
+        let limit = std::mem::take(&mut chk.ctx.max_heartbeats);
+        let realized = std::mem::take(&mut chk.ctx.imported.borrow_mut().fun_infos);
+        let r = slean_meta_arena::unnamed(chk, k);
+        chk.ctx.imported.borrow_mut().fun_infos = realized;
+        chk.ctx.max_heartbeats = limit;
+        chk.ctx.meta_tiers = tiers;
+        chk.ctx.defeq_stop.set(stop);
+        chk.ctx.opts.reads.set(reads.0);
+        chk.ctx.unfolds_asked.set(reads.1);
+        slean_leanobj::abi::set_heartbeats(beats);
+        r
     }
 
     fn replays_every_hit(&self) -> bool {
@@ -2441,7 +2450,11 @@ impl ReduceCtx for MetaCtx<'_> {
         meta_tiers::lean_whnf_cached(chk, e)
     }
 
-    fn lean_whnf_insert(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, r: ExprId) {
+    fn lean_whnf_insert(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+        r: ExprId,
+    ) -> bool {
         meta_tiers::lean_whnf_insert(chk, e, r)
     }
 
@@ -3416,7 +3429,7 @@ pub(crate) struct ImportedMemo {
     fun_infos: FxHashMap<(ExprId, u32), (Obj, std::rc::Rc<slean_meta_arena::funinfo::FunInfo>)>,
     /// What those answers were worked out with ([`in_realization`]), in the imports' environment
     /// and in this file's constants'.
-    realizations: [Option<(GlueSession, KeptCaches)>; 2],
+    realizations: [Option<(GlueSession, KeptFacts)>; 2],
 }
 
 /// Runs `op` on `c`'s [`ConstFacts`] borrowed in place (zero `Rc::clone`/`Rc::drop`), probing the
@@ -5943,10 +5956,10 @@ fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_met
         offset_cnstrs: cfg.offset_cnstrs(),
         config_univ_approx: cfg.univ_approx(),
         // The context's own fields ([`new_meta_ctx`]).
-        in_type_class_resolution: false,
-        univ_approx: false,
-        synth_pending_depth: 0,
-        max_synth_pending_depth: 0,
+        in_type_class_resolution: Default::default(),
+        univ_approx: Default::default(),
+        synth_pending_depth: Default::default(),
+        max_synth_pending_depth: Default::default(),
     }
 }
 
@@ -5975,10 +5988,10 @@ fn new_meta_ctx<'a>(
     let opts = option_values_of(&m.inner().options());
     let cv = config_values(m);
     let mut acfg = cv.acfg;
-    acfg.in_type_class_resolution = m.context().in_type_class_resolution();
-    acfg.univ_approx = m.context().univ_approx();
-    acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth());
-    acfg.max_synth_pending_depth = opts.max_synth_pending_depth;
+    acfg.in_type_class_resolution = m.context().in_type_class_resolution().into();
+    acfg.univ_approx = m.context().univ_approx().into();
+    acfg.synth_pending_depth = limit_u32(m.context().synth_pending_depth()).into();
+    acfg.max_synth_pending_depth = opts.max_synth_pending_depth.into();
     let (init_heartbeats, max_heartbeats) = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         let cold = m.inner().ctx().to_cold();
@@ -6011,6 +6024,7 @@ fn new_meta_ctx<'a>(
             0,
         )],
         homes_at: FxHashMap::default(),
+        rules: slean_meta_arena::Rules::of(&acfg),
         acfg,
         opts: CountedOptions::new(opts),
         unfolds_asked: Cell::new(0),
@@ -6030,8 +6044,6 @@ fn new_meta_ctx<'a>(
         tables: None,
         zeta_delta_set: m.context().zeta_delta_set().clone(),
         zeta_fvars: RefCell::new(FxHashMap::default()),
-        cache_sets: Vec::new(),
-        spare_caches: Vec::new(),
         synth: None,
         synth_seed: None,
         simp: None,
@@ -6129,8 +6141,7 @@ fn shadow_at(
             dec,
             session,
             shared,
-            spare,
-            kept: kept_caches,
+            kept: known,
             synth_memo,
             meta_locals,
             spare_mctx,
@@ -6197,14 +6208,13 @@ fn shadow_at(
                     chk.ctx.dec.reset(lctx.clone());
                     *session = None;
                     shared.forget();
-                    *kept_caches = None;
+                    *known = Default::default();
                     *synth_memo = None;
                 }
                 chk.ctx.synth_memo = synth_memo.take();
-                chk.ctx.spare_caches = std::mem::take(spare);
                 let out = shadow_question(
                     chk,
-                    (shared, session, kept_caches),
+                    (shared, session, known),
                     class,
                     input,
                     want,
@@ -6216,13 +6226,12 @@ fn shadow_at(
                 // A question that needed no session leaves the last one's as it was.
                 if chk.ctx.tables.is_some() {
                     *session = Some((chk.take_session(), session_env(&mut chk.ctx)));
-                    *kept_caches = Some(keep_caches(chk));
+                    keep_facts(chk, known);
                 }
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
                 meta_out = meta_tiers::MetaTiers::leave(chk);
                 *synth_memo = chk.ctx.synth_memo.take();
                 session_kept = chk.ctx.session_kept;
-                *spare = std::mem::take(&mut chk.ctx.spare_caches);
                 left = arena_left(chk);
                 t_exit = timed.then(std::time::Instant::now);
                 out
@@ -6284,111 +6293,29 @@ fn shadow_at(
     outcome.promotion
 }
 
-/// The key of the checker's caches in the context's reduction settings: what its reductions
-/// depend on ([`slean_meta_arena::Config::reduction_key`]).
-fn cache_key(ctx: &MetaCtx) -> u32 {
-    use slean_meta_arena::ArenaCtx as _;
-    let custom = (ctx.custom_can_unfold() as u32) * CUSTOM_CAN_UNFOLD;
-    ctx.config().reduction_key() | (ctx.env.is_exporting() as u32) << 25 | custom
-}
-
-/// The bit of [`cache_key`] for a custom `canUnfold?` predicate, which no key names: that set is
-/// its question's alone. The others are Meta's, a matcher's discriminant's among them
-/// (`whnfMatcher` reduces it without the predicate, and Meta's cache keeps the result).
-const CUSTOM_CAN_UNFOLD: u32 = 1 << 26;
-
-/// The checker's caches for the settings keyed `from` parked, those for `to` taken out (empty
-/// the first time): settings that reduce alike share theirs.
-fn switch_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, from: u32, to: u32) {
-    if from == to {
-        return;
-    }
-    // A few sets at most: a list, the sets exchanged in place.
-    let mut sets = std::mem::take(&mut chk.ctx.cache_sets);
-    match sets.iter().position(|(k, _)| *k == to) {
-        Some(i) => {
-            chk.swap_caches(&mut sets[i].1);
-            sets[i].0 = from;
-        }
-        None => {
-            let mut caches = chk.ctx.spare_caches.pop().unwrap_or_default();
-            chk.swap_caches(&mut caches);
-            sets.push((from, caches));
-        }
-    }
-    chk.ctx.cache_sets = sets;
-}
-
-/// The most emptied cache sets kept for the next questions, and the largest room a kept one may
-/// have (emptying it costs its room).
-const SPARE_CACHES: usize = 4;
-const SPARE_ROOM: usize = 1 << 16;
-
-/// The question's starting caches: the last question's [`KeptCaches`] when the overlay, Meta's
-/// environment are the same (the set for this question's settings in the checker, the others
-/// parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier questions grew).
-/// Inside [`rerun_with_diagnostics`], an environment whose kernel environments read the same
-/// ([`same_kernel_reads`]) is the same; elsewhere under `diagnostics` only Meta's caches outlive a
+/// What the question knows from the start: what lasts of the last one's facts ([`KeptFacts`]), where the terms and
+/// Meta's environment are the same. Inside [`rerun_with_diagnostics`], an environment whose kernel environments
+/// read the same ([`same_kernel_reads`]) is the same; elsewhere under `diagnostics` only Meta's caches outlive a
 /// question (spec 027 FR43).
-fn take_kept_caches(
-    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    kept: Option<KeptCaches>,
-) {
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
+fn take_facts(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, kept: &mut KeptFacts) {
     let rerun = DIAGNOSTICS_RERUN.with(Cell::get);
-    let env = &chk.ctx.env;
-    let holds = |k: &KeptCaches| {
-        (rerun || !chk.ctx.diag_on)
-            && k.at.reader == slean_record::reader()
-            && (k.at.env.ptr_eq(env.as_obj())
-                || (k.at.base.ptr_eq(env.base().as_obj())
-                    || rerun && same_kernel_reads(&k.at.base, env))
-                    && k.at.same_realizations(env))
-    };
-    let own = if kept.as_ref().is_some_and(holds) {
-        let mut sets = kept.map(|k| k.sets).unwrap_or_default();
+    let holds = |at: &SessionEnv| at.holds_in(&chk.ctx.env, rerun);
+    if (rerun || !chk.ctx.diag_on) && kept.at.as_deref().is_some_and(holds) {
         chk.repeats_run = rerun;
         if chk.ctx.diag_on {
-            for (_, c) in &mut sets {
-                c.retain_closed_whnf(&chk.st);
-            }
+            kept.facts.forget_whnf_core();
         }
-        let key = cache_key(&chk.ctx);
-        let own = sets.iter().position(|(k, _)| *k == key);
-        let own = own.map(|i| sets.swap_remove(i).1);
-        chk.ctx.cache_sets = sets;
-        own
     } else {
-        for (_, c) in kept.into_iter().flat_map(|k| k.sets) {
-            chk.ctx.spare(c);
-        }
-        chk.ctx.spare_caches.pop()
-    };
-    if let Some(mut own) = own {
-        chk.swap_caches(&mut own);
-        // The checker's, empty yet.
-        chk.ctx.spare(own);
+        kept.facts.clear();
     }
+    chk.swap_facts(&mut kept.facts);
 }
 
-/// The question's cache sets, their facts about closed terms kept for the next questions
-/// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped, and a custom predicate's.
-fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> KeptCaches {
-    let mut current = chk.ctx.spare_caches.pop().unwrap_or_default();
-    chk.swap_caches(&mut current);
-    let mut sets = std::mem::take(&mut chk.ctx.cache_sets);
-    sets.push((cache_key(&chk.ctx), current));
-    sets.retain_mut(|(k, c)| {
-        if c.room() > KEPT_ROOM || *k & CUSTOM_CAN_UNFOLD != 0 {
-            return false;
-        }
-        c.retain_closed(&chk.st);
-        true
-    });
-    KeptCaches {
-        at: session_env(&mut chk.ctx),
-        sets,
-    }
+/// What the question knows at its end, for the next one.
+fn keep_facts(chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>, kept: &mut KeptFacts) {
+    chk.swap_facts(&mut kept.facts);
+    kept.facts.end_question();
+    kept.at = Some(session_env(&mut chk.ctx));
 }
 
 /// What a thread's questions on one overlay share ([`Persist`]). A question borrows it and fills it in
@@ -6428,7 +6355,7 @@ impl Shared {
 
 /// What the checker and the context loaded in one question that the next one may keep while the
 /// arena and Meta's environment stay the same: the constants the loader decoded, the names of
-/// the checker's constants. Reduction caches are not kept ([`slean_meta_arena::Session`]).
+/// the checker's constants. What it knows of reductions is kept apart ([`KeptFacts`]).
 #[derive(Default)]
 struct SessionTables {
     /// The checker's constant names as Lean's.
@@ -6489,7 +6416,7 @@ impl SessionTables {
     }
 }
 
-/// The environment a session or kept caches hold in, and whose reads they were found with
+/// The environment a session or kept facts hold in, and whose reads they were found with
 /// ([`slean_record::reader`]).
 struct SessionEnv {
     env: Obj,
@@ -6502,6 +6429,16 @@ struct SessionEnv {
 }
 
 impl SessionEnv {
+    /// Whether what was found here by reading constants holds in `env`: they're the same objects there, and the reads
+    /// are the same command's where they are recorded. `rerun`: only the kernel's diagnostics may differ.
+    fn holds_in(&self, env: &lean_types::lean::environment::LeanEnvironment, rerun: bool) -> bool {
+        use lean_types::lean::environment::LeanEnvironmentApi as _;
+        let same_constants =
+            || self.base.ptr_eq(env.base().as_obj()) || rerun && same_kernel_reads(&self.base, env);
+        self.reader == slean_record::reader()
+            && (self.env.ptr_eq(env.as_obj()) || same_constants() && self.same_realizations(env))
+    }
+
     /// Whether `env` has the realizations and asynchronous constants of this one, its own objects.
     fn same_realizations(&self, env: &lean_types::lean::environment::LeanEnvironment) -> bool {
         use lean_types::lean::environment::LeanEnvironmentApi as _;
@@ -6652,8 +6589,8 @@ fn in_realization<'c, T>(
     let env = crate::env::environment::realization_env(&chk.ctx.env, rc);
     let lookup = chk.ctx.lookup.replace(Some(env.clone()));
     let session = GlueSession::take(chk);
-    let mut caches = Box::<slean_meta_arena::Caches>::default();
-    chk.swap_caches(&mut caches);
+    let mut facts = Box::<slean_meta_arena::Facts>::default();
+    chk.swap_facts(&mut facts);
     let config = chk.ctx.config();
     let zeta_track = chk.zeta_track.take();
     let beats = slean_leanobj::abi::heartbeats();
@@ -6662,26 +6599,28 @@ fn in_realization<'c, T>(
         ($($field:ident = $value:expr,)*) => {{
             $(let $field = std::mem::replace(&mut chk.ctx.$field, $value);)*
             chk.ctx.set_config(slean_meta_arena::Config {
-                in_type_class_resolution: false,
-                univ_approx: false,
-                synth_pending_depth: 0,
-                max_synth_pending_depth: opts.max_synth_pending_depth,
+                in_type_class_resolution: false.into(),
+                univ_approx: false.into(),
+                synth_pending_depth: 0.into(),
+                max_synth_pending_depth: opts.max_synth_pending_depth.into(),
                 ..config.with_meta_defaults()
             });
             let locals = slean_kernel_lean::nbe_bridge::swap_meta_locals(Vec::new());
             let kept = chk.ctx.imported.borrow_mut().realizations[local as usize].take();
-            let (prev, caches_kept) = kept.unzip();
+            let (prev, known) = kept.unzip();
             let prev = prev.map(|p| {
                 chk.ctx.tables().put(p.tables);
                 (p.kernel, p.at)
             });
             let kept = continue_session(chk, prev);
-            take_kept_caches(chk, caches_kept.filter(|_| kept));
+            let mut known = known.filter(|_| kept).unwrap_or_default();
+            take_facts(chk, &mut known);
             let r = k(chk);
             let own = GlueSession::take(chk);
             let loaded = slean_kernel_lean::nbe_bridge::swap_meta_locals(locals);
             own.tables.session_locals.borrow_mut().extend(loaded);
-            let kept = (own, keep_caches(chk));
+            keep_facts(chk, &mut known);
+            let kept = (own, known);
             chk.ctx.imported.borrow_mut().realizations[local as usize] = Some(kept);
             $(chk.ctx.$field = $field;)*
             r
@@ -6702,15 +6641,13 @@ fn in_realization<'c, T>(
         cache_infer_type = true,
         max_heartbeats = 0,
         recorded_reads = Cell::new(0),
-        cache_sets = Vec::new(),
         env = env,
     };
     chk.ctx.set_config(config);
     chk.ctx.unfold_axioms.borrow_mut().truncate(hidden);
     slean_leanobj::abi::set_heartbeats(beats);
     chk.zeta_track = zeta_track;
-    chk.swap_caches(&mut caches);
-    chk.ctx.spare_caches.push(caches);
+    chk.swap_facts(&mut facts);
     session.put(chk);
     chk.ctx.lookup.replace(lookup);
     r
@@ -6789,8 +6726,7 @@ fn enter_env(
     }
     let other = !matches!(entered, Entered::Same);
     if other {
-        chk.clear_caches();
-        chk.ctx.cache_sets.clear();
+        chk.clear_facts();
         if chk.ctx.hints.is_some() {
             chk.ctx.hints = Some(chk.ctx.dec.hints_tree(&chk.ctx.env));
         }
@@ -6827,10 +6763,8 @@ pub struct Persist {
     dec: Dec,
     session: Option<LeftSession>,
     shared: Shared,
-    /// Emptied cache sets ([`recycle_caches`]).
-    spare: Vec<Box<slean_meta_arena::Caches>>,
-    /// The last question's facts about closed terms ([`KeptCaches`]).
-    kept: Option<KeptCaches>,
+    /// What the last question knew.
+    kept: KeptFacts,
     /// Decoded instance-tree memo tied strictly to this `Persist`'s `arena` overlay.
     synth_memo: Option<synth_shadow::SynthMemo>,
     /// Overlay-local constants loaded into this `Persist`'s `arena` (`nbe_bridge::META_LOCALS`),
@@ -6861,15 +6795,14 @@ pub(super) fn guard_persist_locals(slot: &mut Vec<(NameId, Obj)>) -> PersistLoca
     PersistLocalsGuard { slot, outer }
 }
 
-/// The facts a question's caches hold about closed terms (no free variable, no metavariable:
-/// [`slean_meta_arena::Caches::retain_closed`]), by settings key, for the next questions on the same
-/// overlay while Meta's environment is the same object: a closed term reduces the same way then, as
-/// Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls, and none of them read
-/// an option. For the same command's only, when its reads are recorded: they were found by reading
-/// constants.
-struct KeptCaches {
-    at: std::rc::Rc<SessionEnv>,
-    sets: Vec<(u32, Box<slean_meta_arena::Caches>)>,
+/// What a question knew that lasts ([`slean_meta_arena::Facts`]), for the next questions on the same terms while
+/// Meta's environment is the same object: a closed term reduces the same way then, as Meta's own caches (`whnf`,
+/// `inferType`, `defEqPerm`) assume across its calls, and none of these facts read an option.
+#[derive(Default)]
+struct KeptFacts {
+    /// Where they were found.
+    at: Option<std::rc::Rc<SessionEnv>>,
+    facts: Box<slean_meta_arena::Facts>,
 }
 
 thread_local! {
@@ -6922,9 +6855,6 @@ fn same_kernel_reads(base: &Obj, env: &lean_types::lean::environment::LeanEnviro
     same(a.private(), b.private()) && same(a.public(), b.public())
 }
 
-/// The largest room a kept cache set may have (keeping it costs its room at every question).
-const KEPT_ROOM: usize = 1 << 16;
-
 slean_base::session_cache! {
     // Boxed: a question takes and gives back a pointer, not the slot's kilobytes (spec 027 FR39).
     // spec 003 FR22: the bound session's, gone when the thread's binding changes (a task's end,
@@ -6947,8 +6877,7 @@ pub fn take_persist(lctx: &lean_types::lean::local_context::LocalContext) -> Box
                 dec: dec_seal::persist_new_dec(lctx.clone()),
                 session: None,
                 shared: Shared::default(),
-                spare: Vec::new(),
-                kept: None,
+                kept: KeptFacts::default(),
                 synth_memo: None,
                 meta_locals: Vec::new(),
                 spare_mctx: slean_meta_arena::MCtx::default(),
@@ -6994,11 +6923,7 @@ pub fn warm_persists() -> usize {
 #[allow(clippy::too_many_arguments)]
 fn shadow_question<'t>(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'t>>,
-    (shared, session, kept_caches): (
-        &'t Shared,
-        &mut Option<LeftSession>,
-        &mut Option<KeptCaches>,
-    ),
+    (shared, session, known): (&'t Shared, &mut Option<LeftSession>, &mut KeptFacts),
     class: Class,
     input: &Expr,
     want: Want<'_>,
@@ -7051,11 +6976,11 @@ fn shadow_question<'t>(
             promotion: Promotion::Answer(true, None),
         };
     }
-    // The previous question's session continues ([`continue_session`]), and its caches.
+    // The previous question's session continues ([`continue_session`]), and what it knew.
     chk.ctx.tables = Some(&shared.tables);
     let last = same_side(chk, shared, session.take());
     chk.ctx.session_kept = continue_session(chk, last);
-    take_kept_caches(chk, kept_caches.take());
+    take_facts(chk, known);
     let mvar_free_whnf = matches!(want, Want::NativeTerm(..))
         && chk.ctx.custom_can_unfold.is_none()
         && !chk.st.expr(id).has_mvar()
