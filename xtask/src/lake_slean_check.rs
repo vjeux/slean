@@ -37,6 +37,7 @@ mod own_process;
 mod reads_of_the_world;
 mod rehash;
 mod said_once;
+mod stock_goes_on;
 mod taken_back;
 mod taken_over;
 mod traces;
@@ -7578,6 +7579,20 @@ fn step_136(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 137 of [`run`].
+fn step_137(check: &Check) -> Result<(), String> {
+    // 137. Stock Lake after slean, with Lake's artifact cache (spec 031 FR128): see [`stock_goes_on`].
+    let dir = check.scratch.join("stock-goes-on");
+    let wrong = stock_goes_on::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        137,
+        "stock Lake goes on after slean where an edit was taken back, with Lake's artifact cache (FR128)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 140 of [`run`].
 fn step_140(check: &Check) -> Result<(), String> {
     // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
@@ -8089,6 +8104,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (134, step_134),
     (135, step_135),
     (136, step_136),
+    (137, step_137),
     (140, step_140),
     (131, step_131),
     (139, step_139),

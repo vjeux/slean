@@ -2334,7 +2334,9 @@ fn cache_output_artifacts_in(
     let ir_sig = opt(jm, is_module && !postpones, Part::IrSig)?;
     let ir = opt(jm, is_module && !postpones, Part::Ir)?;
     let ilean = save(jm, Part::Ilean)?;
-    let c = opt(jm, eager_c(is_module, postpones), Part::C)?;
+    // (slean's default mode makes no C, but stock Lake's build of the module left one)
+    let has_c = !(is_module && postpones) && has_file(m, Part::C);
+    let c = opt(jm, eager_c(is_module, postpones) || has_c, Part::C)?;
     let bc = opt(jm, has_llvm(), Part::Bitcode)?;
     let ltar = opt(jm, has_file(m, Part::Ltar), Part::Ltar)?;
     Ok(Obj::new_ctor(
@@ -3205,9 +3207,9 @@ fn fetch_from_cache(
         }
     } else {
         let arts = oc.field(0).clone();
-        // (what slean's default mode cached names no C file: where this build makes one at once, that's not all of the
-        // module, which looks as if its code were still to be generated)
-        if eager_c(pc.u8(0) != 0, postpone) && some_art(field(&arts, 6)).is_none() {
+        // (a module in Lean's files whose entry names no C isn't all there: it looks as if its code were still to be
+        // generated, to stock Lake too, which reads the trace that is written below)
+        if !(pc.u8(0) != 0 && postpone) && some_art(field(&arts, 6)).is_none() {
             return Ok(FetchState::Incomplete((saved, made), None));
         }
         if !crate::build::common::replay_cached_in(jm, input_hash, &saved) {

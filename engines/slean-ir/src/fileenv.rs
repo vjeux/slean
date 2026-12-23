@@ -1029,6 +1029,13 @@ impl FileEnv {
             .mods
             .last()
             .ok_or_else(|| format!("module {root} not found"))?;
+        // (of a module of the module system whose `.ir` isn't there the `.olean` was read, which has none of its code)
+        if let (true, Olean::Path(olean)) = (m.is_module_ir, &m.olean) {
+            let ir = Part::Ir.beside(olean);
+            if !ir.is_file() {
+                return Err(format!("{}: not there", ir.display()));
+            }
+        }
         let returns = match &m.olean {
             Olean::Pack(src, row) => src.main_returns_uint32(*row)?,
             Olean::Path(p) => {
