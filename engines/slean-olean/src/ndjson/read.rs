@@ -2,7 +2,7 @@
 //! ship the exporter as `leanexport`. Lines are decoded by this crate's codec ([`crate::ndjson::fast`],
 //! [`crate::ndjson::parse`]), which slean's `leanexport` writes with ([`crate::ndjson::write`]; spec 014 FR11).
 //!
-//! [`read_file`] parses the file on several threads and interns everything into a
+//! [`ExportFile::read`] parses the file on several threads and interns everything into a
 //! [`slean_term::Store`], returning it frozen together with the declarations in file
 //! order. Export ids need not be dense or ascending; every reference must point to an
 //! object defined on an earlier line. An `mdata` node holds an empty map, whatever the file
@@ -19,6 +19,7 @@ use slean_term::{ExprKind, RawExpr};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 use std::fs::File;
+use std::io::Read as _;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use std::sync::mpsc;
@@ -95,29 +96,42 @@ pub struct ReadOptions {
     pub skip_binder_names: bool,
 }
 
-/// Reads an export file with `threads` parsing threads.
-pub fn read_file(path: &Path, threads: usize) -> Result<Export, ExportError> {
-    read_file_with(path, threads, ReadOptions::default())
+/// An export to read, as often as anyone asks. A file is read where it lies; what gives its bytes only once (a pipe,
+/// `/dev/stdin`, a named pipe) is held.
+pub struct ExportFile {
+    bytes: Box<dyn Source>,
+    size: u64,
 }
 
-/// [`read_file`] with options.
-pub fn read_file_with(
-    path: &Path,
-    threads: usize,
-    opts: ReadOptions,
-) -> Result<Export, ExportError> {
-    let file = File::open(path).map_err(|e| ExportError {
-        line: None,
-        msg: format!("{}: {e}", path.display()),
-    })?;
-    let size = file
-        .metadata()
-        .map_err(|e| ExportError {
-            line: None,
-            msg: format!("{}: {e}", path.display()),
-        })?
-        .len();
-    read_source(&FileSource(file), size, threads, opts)
+impl fmt::Debug for ExportFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "ExportFile({} bytes)", self.size)
+    }
+}
+
+impl ExportFile {
+    /// The one at `path`.
+    pub fn open(path: &Path) -> std::io::Result<ExportFile> {
+        let mut file = File::open(path)?;
+        let at = file.metadata()?;
+        // (a file system that doesn't know a file's size says 0)
+        if at.is_file() && at.len() > 0 {
+            let (bytes, size) = (Box::new(FileSource(file)), at.len());
+            return Ok(ExportFile { bytes, size });
+        }
+        let mut held = Vec::new();
+        file.read_to_end(&mut held)?;
+        let size = held.len() as u64;
+        let bytes = Box::new(held);
+        Ok(ExportFile { bytes, size })
+    }
+
+    /// Reads it, on one thread for each MiB, up to `threads` (spec 014 FR48).
+    pub fn read(&self, threads: usize, opts: ReadOptions) -> Result<Export, ExportError> {
+        let mib = usize::try_from(self.size >> 20).unwrap_or(usize::MAX);
+        let threads = threads.min(mib.saturating_add(1));
+        read_source(&*self.bytes, self.size, threads, opts)
+    }
 }
 
 /// Reads an export held in memory.
@@ -130,7 +144,7 @@ pub fn read_bytes(data: &[u8], threads: usize) -> Result<Export, ExportError> {
     )
 }
 
-trait Source: Sync {
+trait Source: Send + Sync {
     /// Reads up to `buf.len()` bytes at `offset`; returns the number read (0 at EOF).
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize>;
 }
@@ -152,6 +166,12 @@ impl Source for FileSource {
 }
 
 struct SliceSource<'a>(&'a [u8]);
+
+impl Source for Vec<u8> {
+    fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {
+        SliceSource(self).read_at(buf, offset)
+    }
+}
 
 impl Source for SliceSource<'_> {
     fn read_at(&self, buf: &mut [u8], offset: u64) -> std::io::Result<usize> {

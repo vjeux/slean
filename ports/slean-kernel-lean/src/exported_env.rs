@@ -19,18 +19,15 @@ use slean_term::decl::{ConstantInfo, ExportDecl};
 /// inductive block's types, then its constructors, then its recursors), or why it is no export:
 /// a line the reader refuses, a constant declared twice (`Duplicate declaration: <name>`, as
 /// `parseStream` says), or a term Lean's objects do not hold.
-pub fn read(file: &std::path::Path) -> Result<ExportedEnv, String> {
-    let threads = slean_base::concurrency::budget();
-    // spec 014 FR48: one reading thread for each MiB of the file.
-    let mib = std::fs::metadata(file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
+pub fn read(file: &slean_olean::ndjson::ExportFile) -> Result<ExportedEnv, String> {
     let opts = slean_olean::ndjson::ReadOptions {
         defer_index: false,
         // Lean's objects carry the binders' names.
         skip_binder_names: false,
     };
-    let export =
-        slean_olean::ndjson::read_file_with(file, threads.min(mib.saturating_add(1)), opts)
-            .map_err(|e| e.to_string())?;
+    let export = file
+        .read(slean_base::concurrency::budget(), opts)
+        .map_err(|e| e.to_string())?;
     let terms = slean_term::Local::new(&export.store);
     let mut enc = Enc::new(&terms);
     let mut map: HashMap<Name, LInfo> = HashMap::empty();
@@ -75,6 +72,7 @@ mod tests {
     use lean_types::lean::declaration::ConstantInfoView;
     use lean_types::lean::expr::ExprView;
     use lean_types::lean::level::LevelView;
+    use slean_olean::ndjson::ExportFile;
 
     /// Axioms `T : Prop` and `t : T` and a theorem `th : T := t`, with `extra` lines after them.
     fn export(name: &str, extra: &str) -> std::path::PathBuf {
@@ -110,7 +108,7 @@ mod tests {
     #[test]
     fn an_exports_constants_are_lean_objects_in_the_files_order() {
         let path = export("ok", "");
-        let env = read(&path);
+        let env = read(&ExportFile::open(&path).expect("the file"));
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().cloned().collect();
@@ -131,7 +129,7 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":4,"type":3}}
 "#,
         );
-        let env = read(&noted);
+        let env = read(&ExportFile::open(&noted).expect("the file"));
         let _ = std::fs::remove_file(&noted);
         let env = env.expect("an export");
         let u = env.const_map().get(&name("u")).expect("u is declared");
@@ -149,7 +147,7 @@ mod tests {
             "dup",
             "{\"axiom\":{\"isUnsafe\":false,\"levelParams\":[],\"name\":2,\"type\":1}}\n",
         );
-        let r = read(&dup);
+        let r = read(&ExportFile::open(&dup).expect("the file"));
         let _ = std::fs::remove_file(&dup);
         assert_eq!(r.err().as_deref(), Some("Duplicate declaration: t"));
     }
@@ -171,7 +169,7 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[],"name":7,"type":1}}
 "#,
         );
-        let env = read(&path);
+        let env = read(&ExportFile::open(&path).expect("the file"));
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().skip(3).cloned().collect();
@@ -197,7 +195,7 @@ mod tests {
 {"axiom":{"isUnsafe":false,"levelParams":[5],"name":7,"type":4}}
 "#,
         );
-        let env = read(&path);
+        let env = read(&ExportFile::open(&path).expect("the file"));
         let _ = std::fs::remove_file(&path);
         let env = env.expect("an export");
         let order: Vec<Name> = env.const_order().iter().skip(2).cloned().collect();

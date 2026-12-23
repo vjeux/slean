@@ -20,6 +20,7 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_kernel::{Failure, error::Detail};
+use slean_olean::ndjson::ExportFile;
 use slean_rt::containers::hash_map::HashMapExt;
 
 /// `IO.Error`.
@@ -279,14 +280,16 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
             list_str(args)
         )));
     };
-    // Opened as stock opens it, for its error on a file it cannot read.
-    drop(handle_mk(&path(export_file), MODE_READ)?);
+    let file = ExportFile::open(std::path::Path::new(export_file)).map_err(|e| {
+        // Opened as stock opens it, for its words about a file it cannot read.
+        let stocks = handle_mk(&path(export_file), MODE_READ).err();
+        stocks.unwrap_or_else(|| user_error(e.to_string()))
+    })?;
     let run = slean_kernel::kcheck::Run {
         threads: slean_base::concurrency::budget(),
         ..Default::default()
     };
-    let export = slean_kernel::kcheck::read_export(std::path::Path::new(export_file), &run)
-        .map_err(user_error)?;
+    let export = slean_kernel::kcheck::read_export(&file, &run).map_err(user_error)?;
     match slean_kernel::kcheck::check_export(export, &run, None) {
         Ok(_) => {
             println("Lean default kernel accepts the solution", silent)?;

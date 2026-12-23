@@ -65,22 +65,20 @@ pub struct Run {
     pub progress: Option<u64>,
 }
 
-/// The export file `file` read with slean-olean's parallel reader (spec 014 FR48: one reading
-/// thread for each MiB of the file, up to the kernel's threads), or why it is no export.
+/// The export `file` read with slean-olean's parallel reader, or why it is no export.
 pub fn read_export(
-    file: &std::path::Path,
+    file: &slean_olean::ndjson::ExportFile,
     run: &Run,
 ) -> Result<slean_olean::ndjson::Export, String> {
     let t0 = std::time::Instant::now();
-    let mib = std::fs::metadata(file).map_or(usize::MAX, |m| (m.len() >> 20) as usize);
     let read_opts = slean_olean::ndjson::ReadOptions {
         // The expression index is built while the kernel starts ([`check_export`]).
         defer_index: !run.read_only,
         // A checker reads no binder name (spec 014 DEC-20).
         skip_binder_names: true,
     };
-    let read_threads = run.threads.max(1).min(mib.saturating_add(1));
-    let export = slean_olean::ndjson::read_file_with(file, read_threads, read_opts)
+    let export = file
+        .read(run.threads.max(1), read_opts)
         .map_err(|e| e.to_string())?;
     if run.stats {
         eprintln!(
@@ -228,7 +226,9 @@ fn run() -> Result<i32, String> {
         slowest,
         progress,
     };
-    let export = match read_export(std::path::Path::new(&file), &run) {
+    let export = slean_olean::ndjson::ExportFile::open(std::path::Path::new(&file));
+    let export = export.map_err(|e| format!("{file}: {e}"));
+    let export = match export.and_then(|file| read_export(&file, &run)) {
         Ok(e) => e,
         Err(e) => {
             println!("rejected: malformed export: {e}");

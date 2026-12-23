@@ -399,6 +399,49 @@ fn leanchecker_checks_an_export_on_the_fast_kernel() {
     assert_eq!(silent, (Some(1), String::new()));
 }
 
+/// spec 014 FR96: an export comes from a pipe as from a file: stock Lean reads both, and says the same of both.
+#[cfg(target_os = "linux")]
+#[test]
+fn an_export_is_read_from_a_pipe() {
+    use std::io::Write as _;
+    use std::process::Stdio;
+    let Some(lean) = lean() else { return };
+    let checker = lean.with_file_name("leanchecker");
+    // `T : Prop`, then `t : T`, or `t : t`.
+    let export = |ty: u32| {
+        format!(
+            r#"{{"meta":{{}}}}
+{{"in":1,"str":{{"pre":0,"str":"T"}}}}
+{{"in":2,"str":{{"pre":0,"str":"t"}}}}
+{{"ie":0,"sort":0}}
+{{"const":{{"name":1,"us":[]}},"ie":1}}
+{{"const":{{"name":2,"us":[]}},"ie":2}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":1,"type":0}}}}
+{{"axiom":{{"isUnsafe":false,"levelParams":[],"name":2,"type":{ty}}}}}
+"#
+        )
+    };
+    let says = |text: String| {
+        let mut child = Command::new(&checker)
+            .args(["--from-export", "/dev/stdin"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .expect("run leanchecker");
+        let mut to = child.stdin.take().expect("a pipe");
+        to.write_all(text.as_bytes()).expect("the export");
+        drop(to);
+        let out = child.wait_with_output().expect("leanchecker's answer");
+        let said = String::from_utf8_lossy(&out.stdout).into_owned();
+        (out.status.code(), said)
+    };
+    let accepts = "Lean default kernel accepts the solution\n".to_string();
+    assert_eq!(says(export(1)), (Some(0), accepts));
+    let (code, said) = says(export(2));
+    let refuses = "Lean default kernel rejects the solution: while replaying declaration 't':\n(kernel) unknown constant 't'\n";
+    assert_eq!((code, said.as_str()), (Some(1), refuses));
+}
+
 /// spec 014 FR20: a declaration of the anonymous name (one the parser recovered without its
 /// name, which Lean's kernel declares) and one that names it are the fast kernel's, with Lean's
 /// output, and so is a constant whose name begins with a NUL.

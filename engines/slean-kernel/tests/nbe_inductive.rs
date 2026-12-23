@@ -71,7 +71,9 @@ fn a_nested_block_is_accepted_over_the_deferred_index() {
             defer_index: true,
             ..Default::default()
         };
-        let ex = slean_olean::ndjson::read_file_with(std::path::Path::new(NESTED), threads, opts)
+        let ex = slean_olean::ndjson::ExportFile::open(std::path::Path::new(NESTED))
+            .expect("the export's file")
+            .read(threads, opts)
             .expect("read the export");
         let check = CheckOptions {
             threads,
