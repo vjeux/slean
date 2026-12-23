@@ -83,6 +83,7 @@ mod module_init;
 mod nightly;
 mod op_bench;
 mod oracle;
+mod own_files;
 mod owners;
 mod pack;
 mod pack_package;
@@ -202,6 +203,7 @@ fn usage() -> String {
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         stale_code_check::USAGE,
+        own_files::USAGE,
         stale_native::USAGE,
         mathlib_edits::USAGE,
         lake_tests::USAGE,
@@ -437,6 +439,7 @@ fn main() {
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("stale-code-check") => stale_code_check::run_cmd(args),
+        Some("own-files-check") => own_files::run_cmd(args),
         Some("stale-native-check") => stale_native::run_cmd(args),
         Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
         Some("lake-tests-check") => lake_tests::run_cmd(args),

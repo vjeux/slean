@@ -30,6 +30,7 @@ const STEPS: &[(&str, &[&str])] = &[
     // the release and benchmark toolchain (spec 004 FR21): profile-guided
     ("slean", &["slean", "--pgo"]),
     ("stale-code", &["stale-code-check", "--slean", "{lean}"]),
+    ("own-files", &["own-files-check", "--slean", "{lean}"]),
     (
         "mathlib",
         &["oracle", "mathlib", "--slean", "{lean}", "--strict"],

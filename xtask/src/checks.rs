@@ -133,6 +133,7 @@ pub(crate) const TABLE: Table = &[
     ("slean-format-check", Every(1, 1)),
     ("snapshot test", Every(1, 1)),
     ("stale-code-check", Every(1, 3)),
+    ("own-files-check", Every(1, 1)),
     ("stale-native-check --toolchain {toolchain}", Every(1, 4)),
     ("stock-names --check --stock {stock}", Every(1, 1)),
     ("c-functions --check --stock {stock}", Every(1, 1)),
