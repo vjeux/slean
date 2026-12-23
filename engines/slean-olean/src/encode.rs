@@ -521,12 +521,12 @@ impl<'t, T: Terms> Encoder<'t, T> {
                 let of = ExprOf::Let { nd, dt, dv, db };
                 (8, vec![cn, ct, cv, cb], of, Some(nd as u8))
             }
-            ExprView::NatSmall(x) => {
+            ExprView::Nat(NatValue::Small(x)) => {
                 let cn = self.nat_small(x);
                 let of = ExprOf::Lit(nat_hash(&[x], v4_37));
                 (9, vec![self.ctor(0, vec![cn], vec![])], of, None)
             }
-            ExprView::NatBig(id) => {
+            ExprView::Nat(NatValue::Big(id)) => {
                 let digits: Vec<u64> = self.t.nat(id).iter_u64_digits().collect();
                 let cn = self.nat_value(NatValue::Big(id));
                 let of = ExprOf::Lit(nat_hash(&digits, v4_37));

@@ -12,6 +12,7 @@ use crate::util::file_path::join_relative_port;
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
+use slean_base::part::Part;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -54,22 +55,17 @@ fn build_subdir(pkg: &Obj, cfg: &Obj, sub: usize) -> String {
     crate::config::package::joined(field(pkg, 4), &[field(cfg, 5), field(cfg, sub)])
 }
 
-fn lib_path(m: &Obj, ext: &str) -> FilePath {
+/// The file `part` of the module `m`: what `lean` writes, and Lake's records of it, in the package's directory for its
+/// library, and what goes to a compiler or to `lean` in the one for IR.
+pub fn file(m: &Obj, part: Part) -> FilePath {
+    use Part::*;
     let (pkg, cfg, _, name) = parts(m);
-    FilePath::mk(LString::new(&mod_to_file_path(
-        &build_subdir(pkg, cfg, 6),
-        name,
-        ext,
-    )))
-}
-
-fn ir_path(m: &Obj, ext: &str) -> FilePath {
-    let (pkg, cfg, _, name) = parts(m);
-    FilePath::mk(LString::new(&mod_to_file_path(
-        &build_subdir(pkg, cfg, 9),
-        name,
-        ext,
-    )))
+    let sub = match part {
+        Olean | Server | Private | IrSig | Ir | Ilean | Slean | Trace | IrTrace => 6,
+        Setup | IrSetup | C | Object | HidingObject | Bitcode | BitcodeObject | Ltar => 9,
+    };
+    let dir = build_subdir(pkg, cfg, sub);
+    FilePath::mk(LString::new(&mod_to_file_path(&dir, name, part.ext())))
 }
 
 /// `Lake.Module.leanFile`: `pkg.dir / pkg.srcDir / lib.srcDir`, the module's path, `.lean`.
@@ -88,61 +84,61 @@ pub fn lean_file(m: Obj) -> FilePath {
 /// `Lake.Module.oleanFile`.
 #[lean_obj::lean_export("Lake.Module.oleanFile")]
 pub fn olean_file(m: Obj) -> FilePath {
-    lib_path(&m, "olean")
+    file(&m, Part::Olean)
 }
 
 /// `Lake.Module.oleanServerFile`.
 #[lean_obj::lean_export("Lake.Module.oleanServerFile")]
 pub fn olean_server_file(m: Obj) -> FilePath {
-    lib_path(&m, "olean.server")
+    file(&m, Part::Server)
 }
 
 /// `Lake.Module.oleanPrivateFile`.
 #[lean_obj::lean_export("Lake.Module.oleanPrivateFile")]
 pub fn olean_private_file(m: Obj) -> FilePath {
-    lib_path(&m, "olean.private")
+    file(&m, Part::Private)
 }
 
 /// `Lake.Module.ileanFile`.
 #[lean_obj::lean_export("Lake.Module.ileanFile")]
 pub fn ilean_file(m: Obj) -> FilePath {
-    lib_path(&m, "ilean")
+    file(&m, Part::Ilean)
 }
 
 /// `Lake.Module.irSigFile`.
 #[lean_obj::lean_export("Lake.Module.irSigFile")]
 pub fn ir_sig_file(m: Obj) -> FilePath {
-    lib_path(&m, "ir.sig")
+    file(&m, Part::IrSig)
 }
 
 /// `Lake.Module.irFile`.
 #[lean_obj::lean_export("Lake.Module.irFile")]
 pub fn ir_file(m: Obj) -> FilePath {
-    lib_path(&m, "ir")
+    file(&m, Part::Ir)
 }
 
 /// `Lake.Module.traceFile`.
 #[lean_obj::lean_export("Lake.Module.traceFile")]
 pub fn trace_file(m: Obj) -> FilePath {
-    lib_path(&m, "trace")
+    file(&m, Part::Trace)
 }
 
 /// `Lake.Module.irTraceFile`.
 #[lean_obj::lean_export("Lake.Module.irTraceFile")]
 pub fn ir_trace_file(m: Obj) -> FilePath {
-    lib_path(&m, "ir.trace")
+    file(&m, Part::IrTrace)
 }
 
 /// `Lake.Module.setupFile`.
 #[lean_obj::lean_export("Lake.Module.setupFile")]
 pub fn setup_file(m: Obj) -> FilePath {
-    ir_path(&m, "setup.json")
+    file(&m, Part::Setup)
 }
 
 /// `Lake.Module.cFile`.
 #[lean_obj::lean_export("Lake.Module.cFile")]
 pub fn c_file(m: Obj) -> FilePath {
-    ir_path(&m, "c")
+    file(&m, Part::C)
 }
 
 #[cfg(test)]

@@ -65,7 +65,7 @@ pub fn make_string_matcher(
     on_fail: &Syntax,
 ) -> R<Syntax> {
     let mut cases = cases;
-    cases.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
+    slean_base::sort::qsort(&mut cases, |a, b| a.0.as_str() < b.0.as_str());
     let n = cases.len();
     build(m, discr, on_fail, 0, n, &cases)
 }

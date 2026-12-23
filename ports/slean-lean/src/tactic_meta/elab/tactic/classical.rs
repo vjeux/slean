@@ -18,10 +18,10 @@ type Res<T> = Result<T, Exception>;
 pub fn eval_classical(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
     classical_tactic(t, |t| {
         crate::tactic::elab::tactic::basic::with_save_info_context(t, |t| {
-            let eval = Closure::from_monadic_fn::<TacticFamily>(1, |t, args| {
+            let eval = Closure::from_monadic_fn::<TacticFamily>(1, |t, mut args| {
                 crate::tactic::elab::tactic::basic::exports::eval_tactic_obj(
                     t,
-                    Syntax::from_obj(args[0].clone()),
+                    Syntax::from_obj(args[0].take()),
                 )
                 .map_err(Value::into_obj)
             });
@@ -86,7 +86,7 @@ fn modify_instance_scope(menv: &lean_types::lean::environment::MonadEnv<Obj>, pu
         };
         env.into_obj()
     });
-    Closure::from_obj(menv.modify_env().clone()).apply(vec![f.into_obj()])
+    Closure::from_obj(menv.modify_env().clone()).into_apply(vec![f.into_obj()])
 }
 
 /// `classical t` at any monad (`[Monad m] [MonadEnv m] [MonadFinally m] [MonadLiftT MetaM m]`):
@@ -117,16 +117,17 @@ pub fn classical(
             .map(|()| Obj::boxed(0))
             .map_err(|e| e.into_obj())
         });
-        let lifted = Closure::from_obj(c[3].clone()).apply(vec![Obj::boxed(0), add.into_obj()]);
+        let lifted =
+            Closure::from_obj(c[3].clone()).into_apply(vec![Obj::boxed(0), add.into_obj()]);
         m.bind_with(lifted, c.to_vec(), |c, _| {
-            let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].clone()));
-            let menv = lean_types::lean::environment::MonadEnv::from_obj(c[1].clone());
+            let m = Monad(lean_types::init::prelude::Monad::from_obj(c[0].take()));
+            let menv = lean_types::lean::environment::MonadEnv::from_obj(c[1].take());
             let pop = modify_instance_scope(&menv, false);
-            let fin = Closure::from_fn_with(vec![pop], 1, |c, _| c[0].clone());
-            let y = Closure::from_obj(c[2].clone()).apply(vec![
+            let fin = Closure::from_fn_with(vec![pop], 1, |c, _| c[0].take());
+            let y = Closure::from_obj(c[2].take()).into_apply(vec![
                 Obj::boxed(0),
                 Obj::boxed(0),
-                c[4].clone(),
+                c[4].take(),
                 fin.into_obj(),
             ]);
             m.map_with(y, Vec::new(), |_, p| {

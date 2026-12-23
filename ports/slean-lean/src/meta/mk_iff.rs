@@ -940,7 +940,7 @@ fn run_tactic(
             crate::tactic::elab::tactic::basic::exports::tactic_run(
                 t,
                 MVarId::cast_ref(&caps[0]).clone(),
-                caps[1].clone(),
+                caps[1].take(),
             )
             .map(Value::into_obj)
             .map_err(Value::into_obj)

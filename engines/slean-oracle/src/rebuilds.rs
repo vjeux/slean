@@ -63,6 +63,7 @@ use crate::hash::KeyBuilder;
 use crate::process::{self, Exit, Spec, Usage};
 use crate::toolchain;
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -71,7 +72,7 @@ use std::time::Duration;
 const STEP_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// Bump when a run records something else, so that no cached result of the old way is reused.
-const VERSION: u64 = 28;
+const VERSION: u64 = 29;
 
 /// `text` with each of the directories `paths` as its word: under the path given, and under its real
 /// one, which a program that asks where it is gets when a link leads there.
@@ -89,8 +90,7 @@ fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
 /// path written into a module file can be rewritten to the other side's.
 const STOCK: &str = "stock";
 
-/// How many modules [`Form::Many`] adds to the workspace: more than slean keeps in files of their own
-/// (`slean_pack::local_pack::COMPACT_THRESHOLD`, 64; spec 017 DEC-13).
+/// How many modules [`Form::Many`] adds to the workspace.
 const MORE_MODULES: usize = 70;
 
 /// The most files a workspace may have for the editor to show them all.
@@ -747,12 +747,9 @@ impl Side<'_> {
             .map(|p| (format!("{p}/"), format!(".lake/packages/{p}/")));
         for (prefix, package) in std::iter::once(Default::default()).chain(packages) {
             let lib = at.join(format!("{package}.lake/build/lib/lean"));
-            // A package of many modules, or one that came prebuilt, is held in one file, an edited
-            // module's own over it: each is taken out of either.
-            let gathered = std::fs::read_dir(&lib).is_ok_and(|d| {
-                d.flatten()
-                    .any(|e| slean_pack::local_pack::is_package_pack_name(&e.file_name()))
-            });
+            // A package that came prebuilt is held in one file, an edited module's own over it:
+            // each is taken out of either.
+            let gathered = lib.join(slean_pack::cdn::install::PACK_FILE).is_file();
             let from = if gathered {
                 let parts = self.dir.join(format!("../parts-{n}/{prefix}"));
                 for module in &modules {
@@ -1013,17 +1010,17 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
     if let Some(parent) = base.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    let write = |suffix: &str, bytes: &[u8]| {
-        let file = to.join(format!("{module}{suffix}"));
+    let write = |part: Part, bytes: &[u8]| {
+        let file = part.at(to.join(module));
         std::fs::write(&file, bytes).map_err(|e| format!("{}: {e}", file.display()))
     };
     if let Some(held) = slean_pack::held::find(lib, &name) {
-        for (suffix, bytes) in slean_pack::held::module_files(&held, &name)? {
-            write(suffix, &bytes)?;
+        for (part, bytes) in slean_pack::held::module_files(&held, &name)? {
+            write(part, &bytes)?;
         }
     }
-    if let Some(bytes) = slean_pack::ilean::get(&lib.join(format!("{module}.ilean"))) {
-        write(".ilean", &bytes)?;
+    if let Some(bytes) = slean_pack::ilean::get(&Part::Ilean.at(lib.join(module))) {
+        write(Part::Ilean, &bytes)?;
     }
     Ok(())
 }
@@ -1031,8 +1028,10 @@ fn hold_out(lib: &Path, module: &str, to: &Path) -> Result<(), String> {
 /// A build's messages: Lake's output without the lines of its jobs (which modules a build runs,
 /// and in which order, is slean's choice: DIFFERENCES.md, "`lake build` keeps an importer that read
 /// nothing an edit changed") and the commands of those that failed (`trace: .> … lean …`: each
-/// side's own files and variables), its lines sorted, as jobs end in any order.
+/// side's own files and variables), its lines sorted, as jobs end in any order, and before that the stacks of
+/// panics left out (spec 040 FR102), which can't be told once their lines are sorted among the others.
 fn build_messages(out: &str) -> String {
+    let out = crate::normalize::without_backtraces(out);
     let mut lines: Vec<&str> = out
         .lines()
         .filter(|l| {
@@ -1805,6 +1804,23 @@ mod tests {
             ),
             build_messages(stock)
         );
+    }
+
+    /// spec 040 FR102: nor the stacks of what panics while it runs, whose lines would be sorted among the others.
+    #[test]
+    fn a_builds_messages_have_no_panics_stacks() {
+        let of = |library: &str, at: &str| {
+            let stack =
+                format!("backtrace:\n{library}(f+0x6e) [{at}]\n/lib/libc.so.6(+0x9a) [{at}]\n");
+            let panic = "PANIC at f M:1:2: no\n";
+            format!(
+                "ℹ [1/2] Built Adv.A (1.2s)\n{panic}{stack}{panic}{stack}info: Adv/A.lean:1:0: x\n"
+            )
+        };
+        let stock = build_messages(&of("/lib/libleanshared.so", "0x7f3e"));
+        assert_eq!(stock, build_messages(&of("/bin/lean", "0x56")));
+        let panics = "PANIC at f M:1:2: no\nPANIC at f M:1:2: no\n";
+        assert_eq!(stock, format!("{panics}info: Adv/A.lean:1:0: x"));
     }
 
     /// spec 040 FR93: an editor's messages do not depend on which jobs a build had, nor on their times.

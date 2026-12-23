@@ -167,7 +167,7 @@ pub fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
                 let pinfos = if f.loose_bvar_range() > 0 {
                     Vec::new()
                 } else {
-                    crate::meta::fun_info::exports::get_fun_info_ported(
+                    crate::meta::fun_info::exports::get_fun_info(
                         meta_of(g),
                         f.clone(),
                         LOption::none(),

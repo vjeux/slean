@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use slean_oracle::process::{Spec, run};
 use slean_snapshot::holes::{Hole, find_sorries, hole_text, splice};
 use slean_snapshot::lsp::LspError;
-use slean_snapshot::session::{BranchArgs, SnapshotSession, anon_kib, rss_kib};
+use slean_snapshot::session::{BranchArgs, SnapshotSession};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,16 @@ pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
       plus the winners spliced together and checked. LEAN_PATH is P, or the library
       directories of DIR, a Mathlib checkout after `lake exe cache get`.
 ";
+
+/// The most memory that the process `pid` had resident and what it has now, in KiB.
+fn rss_kib(pid: u32) -> Option<(u64, u64)> {
+    slean_base::mem::held_by(pid).map(|h| (h.most >> 10, h.resident >> 10))
+}
+
+/// What the process `pid` holds of its own, in KiB, without the files that it maps.
+fn own_kib(pid: u32) -> Option<u64> {
+    slean_base::mem::held_by(pid).map(|h| h.own >> 10)
+}
 
 pub(crate) fn default_slean() -> PathBuf {
     crate::util::repo_root().join("target/slean-toolchain/bin/lean")
@@ -1326,7 +1336,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         },
         ..Default::default()
     };
-    let soak_start = worker.and_then(anon_kib).unwrap_or(0);
+    let soak_start = worker.and_then(own_kib).unwrap_or(0);
     let mut soak_rss: Vec<u64> = vec![];
     let t_soak = Instant::now();
     for r in 0..soak {
@@ -1342,7 +1352,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
         if verdicts != round3_verdicts {
             return Err(format!("soak round {r}: verdicts changed"));
         }
-        soak_rss.push(worker.and_then(anon_kib).unwrap_or(0));
+        soak_rss.push(worker.and_then(own_kib).unwrap_or(0));
     }
     let soak_s = t_soak.elapsed().as_secs_f64();
     if soak > 0 {

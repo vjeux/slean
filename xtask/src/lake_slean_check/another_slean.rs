@@ -6,7 +6,8 @@
 //! which shows that nothing else would.
 
 use super::{Outcome, write};
-use slean_pack::{format::MADE_AT, lake_traces};
+use slean_pack::format::{MADE_AT, PROFILE_AT, Profile};
+use slean_pack::lake_traces;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -281,6 +282,48 @@ fn modules(
     Ok(wrong)
 }
 
+/// The modules of a package in one file, as `lake build` left those of a large one until 1.9.0: it stays while nothing is
+/// built and when a build fails, and goes with the first that builds a module and ends well.
+fn whole_package(
+    scratch: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let ws = scratch.join("whole-package");
+    Side::made(ws.clone(), lake, true)?;
+    let side = Side {
+        ws,
+        lake,
+        sysroot: Some(sysroot),
+        pack: true,
+    };
+    side.source(3)?;
+    side.built(&[])?;
+    // (of a module's pack, a header that says it's a package's: nobody reads further)
+    let old = side.ws.join(".lake/build/lib/lean/W.package.slean");
+    let mut b = std::fs::read(side.module("A")).map_err(failed(&old))?;
+    b[PROFILE_AT] = Profile::Package as u8;
+    std::fs::write(&old, b).map_err(failed(&old))?;
+    as_another_s(&old)?;
+    let mut wrong = Vec::new();
+    for (source, ends, stays) in [
+        ("def u : Nat := 3\n", 0, true),
+        ("def u : Nat := \"\"\n", 1, true),
+        ("def u : Nat := 4\n", 0, false),
+    ] {
+        write(&side.ws.join("W/A.lean"), source)?;
+        let o = side.run(&["build"])?;
+        if o.code != ends || old.is_file() != stays {
+            let there = old.is_file();
+            wrong.push(format!(
+                "a package in one file, after {source:?}: exit {}, not {ends}; there: {there}, not {stays}",
+                o.code
+            ));
+        }
+    }
+    Ok(wrong)
+}
+
 /// The configuration of a workspace, elaborated by the other slean from a file that says 2 where the one there
 /// says 3. And by stock Lake.
 fn configurations(
@@ -540,6 +583,7 @@ pub(super) fn wrong(
 ) -> Result<Vec<String>, String> {
     let _ = std::fs::remove_dir_all(scratch);
     let mut wrong = modules(scratch, lake, sysroot, true)?;
+    wrong.extend(whole_package(scratch, lake, sysroot)?);
     wrong.extend(modules(scratch, lake, sysroot, false)?);
     wrong.extend(code_apart(scratch, lake, sysroot)?);
     wrong.extend(cache_entries(scratch, lake, sysroot)?);

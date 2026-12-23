@@ -26,14 +26,10 @@ thread_local! {
     /// The cancellation token of the last checking entry on this thread (one reference held),
     /// without lean-patches/0060.
     static LAST_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
-    static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
 }
 
 /// `g_kernel_rec_depth_factor`.
 const KERNEL_REC_DEPTH_FACTOR: usize = 16;
-
-/// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
-const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
 /// Whether the runtime resets the counter with its own ([`reset_heartbeat`], registered with
 /// `slean_rt::init::set_kernel_reset_hook` at start-up: lean-patches/0060's contract, whose
@@ -51,41 +47,6 @@ pub(crate) fn reset_heartbeat() {
 /// A token's identity: its address (0 for none).
 fn token_addr(tk: Option<&Obj>) -> usize {
     tk.map_or(0, Obj::addr)
-}
-
-fn cancel_tk_is_set(tk: &Obj) -> bool {
-    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: the flag read through the borrowed
-    // reference (no reference count taken on the token's shared ref), as `IO.CancelToken.isSet`'s
-    // port reads it (spec 043 FR19).
-    let flag = tk.ctor().expect("a cancellation token").field(1);
-    slean_rt::task_reads::by_ports(|| lean_st_ref_get(flag)).unbox() != Some(0)
-}
-
-lean_obj::import! {
-    fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
-}
-
-fn stack_pointer() -> usize {
-    let marker = 0u8;
-    std::hint::black_box(&marker) as *const u8 as usize
-}
-
-fn stack_threshold() -> usize {
-    STACK_THRESHOLD.with(|t| {
-        if t.get() == 0 {
-            // `save_stack_info`: the thread's stack bounds.
-            let low = slean_rt::init::current_thread_stack_low()
-                .map_or(0, |l| l.saturating_add(STACK_BUFFER_SPACE));
-            t.set(low.max(1));
-        }
-        t.get()
-    })
-}
-
-/// The stack left above this thread's stack-check threshold: how deep a check starting here may
-/// go before `check_stack` raises `deepRecursion`.
-pub(crate) fn stack_available() -> usize {
-    stack_pointer().saturating_sub(stack_threshold())
 }
 
 /// The ticks counted on this thread since the last reset.
@@ -117,11 +78,6 @@ pub(crate) fn heartbeat_budget() -> Option<usize> {
     (max > 0).then_some(max)
 }
 
-/// Whether the cancellation token of the current entry point's scope is set.
-pub(crate) fn cancel_requested() -> bool {
-    CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
-}
-
 /// The counted steps between two polls of a check in a process with a memory limit: Lean asks for the
 /// memory at one call of `check_system` in 200 (`check_memory`).
 const MEMORY_EVERY: u32 = 200;
@@ -129,13 +85,15 @@ const MEMORY_EVERY: u32 = 200;
 /// What a small declaration makes of those calls, about: its check never polls.
 const SMALL: u32 = 16;
 
-/// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls:
-/// the process past its memory limit, or the check's cancellation token set.
+/// Why the check running now stops, if it does (`check_system`), after `calls` more of Lean's calls.
 fn stop_after(calls: u32) -> Option<&'static str> {
     use slean_kernel::nbe::{CANCELLED, OUT_OF_MEMORY};
-    let stop = |why, now: bool| now.then_some(why);
-    stop(OUT_OF_MEMORY, slean_rt::init::check_memory(calls))
-        .or_else(|| stop(CANCELLED, cancel_requested()))
+    use slean_rt::wanted::{Stop, should_stop};
+    let stop = CANCEL_TK.with(|token| should_stop(token.borrow().as_ref(), calls))?;
+    Some(match stop {
+        Stop::OutOfMemory => OUT_OF_MEMORY,
+        Stop::Cancelled => CANCELLED,
+    })
 }
 
 /// [`stop_after`] as a check starts.
@@ -241,6 +199,21 @@ impl Drop for Scopes {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 044 FR9: the kernel stops for a session whose client is gone, as it does for a token.
+    #[test]
+    fn a_check_stops_with_its_session() {
+        let (gone, stays) = (
+            slean_rt::session::Session::new(),
+            slean_rt::session::Session::new(),
+        );
+        gone.interrupt();
+        assert_eq!(
+            gone.run(stop_at_start).ok(),
+            Some(Some(slean_kernel::nbe::CANCELLED))
+        );
+        assert_eq!(stays.run(stop_at_start).ok(), Some(None));
+    }
 
     /// spec 014 FR40: the tick counter restarts at zero whenever Lean's runtime resets its own
     /// (the lean-patches/0060 hook, called where the task manager starts a task), so a check that

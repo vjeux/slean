@@ -13,7 +13,7 @@ fn beq_with(beq: &Obj, a: Obj, b: Obj) -> bool {
 /// `flip f b a`: `f a b`.
 #[lean_obj::lean_export("flip", erased = [0, 1, 2], red_arg(x3, x4, x5))]
 pub fn flip(f: Obj, b: Obj, a: Obj) -> Obj {
-    Closure::cast_ref(&f).apply2(a, b)
+    Closure::from_obj(f).into_apply2(a, b)
 }
 
 /// `instBEqProd`'s `(a₁, b₁) == (a₂, b₂)` (`_redArg._lam_0`): the first components, then the

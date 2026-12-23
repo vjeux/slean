@@ -84,7 +84,7 @@ pub fn fetch_m_of_fn(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    Closure::cast_ref(&f).apply(vec![
+    Closure::from_obj(f).into_apply(vec![
         fetch,
         pkg.as_obj().clone(),
         stack.clone(),
@@ -107,7 +107,7 @@ pub fn fetch_m_to_fn(
     ctx: Obj,
     log: Obj,
 ) -> Obj {
-    Closure::cast_ref(&x).apply(vec![
+    Closure::from_obj(x).into_apply(vec![
         fetch,
         pkg.into_obj(),
         stack,
@@ -131,7 +131,7 @@ pub fn build_info_fetch(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    Closure::cast_ref(&fetch).apply(vec![
+    Closure::from_obj(fetch).into_apply(vec![
         info,
         pkg.as_obj().clone(),
         stack.clone(),
@@ -286,7 +286,7 @@ pub fn rec_build_with_index(
             fetch_or_create(
                 key,
                 |log| {
-                    let act = Closure::cast_ref(&fetch_fn).apply1(p.clone());
+                    let act = Closure::from_obj(fetch_fn).into_apply1(p.clone());
                     run(&act, log)
                 },
                 store,
@@ -327,7 +327,7 @@ pub fn rec_build_with_index(
             return error(log, &msg);
         }
         let fetch_fn = field(&config, 1).clone();
-        let act = Closure::cast_ref(&fetch_fn).apply1(data);
+        let act = Closure::from_obj(fetch_fn).into_apply1(data);
         let memoize = config.ctor().expect("a FacetConfig").u8(1) != 0;
         if memoize {
             let key = Obj::new_ctor(4, [target, facet.into_obj()], 0).finish();
@@ -502,7 +502,7 @@ pub fn fetch_t_run(
     store: &impl Value,
     ctx: &impl Value,
 ) -> Obj {
-    Closure::cast_ref(&x).apply(vec![
+    Closure::from_obj(x).into_apply(vec![
         rec_fetch_closure(),
         pkg.as_obj().clone(),
         stack.as_obj().clone(),
@@ -563,7 +563,7 @@ pub fn rec_build_t_run_p(monad: impl Value, lift: impl Value, build: Obj, ctx: &
     let r = rec_build_t_run(monad, lift, Obj::boxed(0), Obj::boxed(1), build, ctx);
     let fst =
         Closure::from_fn(1, |args| args[0].ctor().expect("a pair").field(0).clone()).into_obj();
-    Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), fst, r])
+    Closure::from_obj(map).into_apply(vec![Obj::boxed(0), Obj::boxed(0), fst, r])
 }
 
 // ----- `MonadCycleOf BuildKey (RecBuildT m)`, built from the transformers' instances.

@@ -411,9 +411,8 @@ fn nat_semiring_value() -> Expr {
 }
 
 /// `synthInstanceMeta? type`'s body: the builtin instance, a builtin algebraic instance (or none)
-/// whose constants the environment has, a builtin instance with an output parameter, else the
-/// thread-local fast cache (spec 027 FR26), else `synthInstanceCore? type none` with
-/// `isDefEqStuck` read as no instance.
+/// whose constants the environment has, a builtin instance with an output parameter, else
+/// `synthInstanceCore? type none` with `isDefEqStuck` read as no instance.
 fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
     if let Some(inst) = get_builtin_instance_q(&ty).get() {
         return Ok(Some(inst.clone()));
@@ -432,15 +431,13 @@ fn synth_instance_meta_body(m: &mut MetaM<'_>, ty: Expr) -> Res<Option<Expr>> {
     if let Some(inst) = builtin_out_param_inst_q(m, &ty)? {
         return Ok(inst);
     }
-    crate::grind::arena_bridge::synth_instance_cached(m, ty, |m, ty| {
-        let id = crate::meta::imports::is_def_eq_stuck_exception_id();
-        catch_internal_id(
-            m,
-            id,
-            |m| crate::meta::synth_instance::synth_instance_core(m, ty, None),
-            |_, _| Ok(None),
-        )
-    })
+    let id = crate::meta::imports::is_def_eq_stuck_exception_id();
+    catch_internal_id(
+        m,
+        id,
+        |m| crate::meta::synth_instance::synth_instance_core(m, ty, None),
+        |_, _| Ok(None),
+    )
 }
 
 /// `synthInstanceMeta? type`, under `profileitM Exception "sym typeclass inference"` (decl

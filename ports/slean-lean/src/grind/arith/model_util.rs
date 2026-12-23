@@ -149,7 +149,7 @@ pub fn finalize_model(
             }
             acc
         });
-    crate::grind::main_result::lean_qsort(&mut r, &|a: &(Expr, Rat), b: &(Expr, Rat)| {
+    slean_base::sort::qsort(&mut r, |a: &(Expr, Rat), b: &(Expr, Rat)| {
         let (g1, g2) = (
             crate::grind::goal_types::goal_get_generation(goal, &a.0),
             crate::grind::goal_types::goal_get_generation(goal, &b.0),

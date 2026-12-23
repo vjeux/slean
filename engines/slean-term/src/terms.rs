@@ -1,5 +1,6 @@
 //! The read ([`Terms`]) and write ([`TermsMut`]) interfaces shared by every store.
 
+use crate::form::{self, Form};
 use crate::ids::*;
 use crate::mdata::{KVMap, SyntaxNode};
 use crate::node::*;
@@ -266,22 +267,12 @@ pub trait TermsMut: Terms {
         self.intern_name(NameView::Num(prefix, n))
     }
 
-    /// Parses a dotted name such as `Nat.add` (no escaping; all-digit components become
-    /// numeric components).
-    fn mk_name_from_dotted(&mut self, dotted: &str) -> NameId {
-        let mut n = NameId::ANONYMOUS;
-        if dotted.is_empty() {
-            return n;
-        }
-        for part in dotted.split('.') {
-            n = match part.parse::<u64>() {
-                Ok(v) if !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) => {
-                    self.mk_name_num(n, v)
-                }
-                _ => self.mk_name_str(n, part),
-            };
-        }
-        n
+    /// [`name_from_dotted`]
+    fn mk_name_from_dotted(&mut self, dotted: &str) -> NameId
+    where
+        Self: Sized,
+    {
+        name_from_dotted(self, dotted)
     }
 
     /// `l + 1`
@@ -364,7 +355,7 @@ pub trait TermsMut: Terms {
 
     /// A natural number literal below 2^64.
     fn mk_nat_small(&mut self, v: u64) -> ExprId {
-        self.intern_expr(ExprView::NatSmall(v))
+        self.intern_expr(ExprView::Nat(crate::NatValue::Small(v)))
     }
 
     /// A natural number literal.
@@ -375,7 +366,7 @@ pub trait TermsMut: Terms {
             return self.mk_nat_small(small);
         }
         let id = self.intern_big_nat(v.clone());
-        self.intern_expr(ExprView::NatBig(id))
+        self.intern_expr(ExprView::Nat(crate::NatValue::Big(id)))
     }
 
     /// A natural number literal from little-endian 64-bit limbs.
@@ -387,7 +378,7 @@ pub trait TermsMut: Terms {
             _ => {
                 let v = nat_from_limbs(&limbs[..top]);
                 let id = self.intern_big_nat(v);
-                self.intern_expr(ExprView::NatBig(id))
+                self.intern_expr(ExprView::Nat(crate::NatValue::Big(id)))
             }
         }
     }
@@ -509,4 +500,21 @@ pub fn levels_hash_flags_with(ls: impl IntoIterator<Item = (u64, u8)>) -> (u64, 
 /// The hash of a big natural number.
 pub fn big_nat_hash(n: &BigUint) -> u64 {
     nat_limbs_hash(n.iter_u64_digits())
+}
+
+/// Parses a dotted name such as `Nat.add` (no escaping; all-digit components become numeric components).
+pub fn name_from_dotted<F: Form>(f: &mut F, dotted: &str) -> F::Name {
+    let anonymous = f.mk_name(form::NameView::Anonymous);
+    if dotted.is_empty() {
+        return anonymous;
+    }
+    dotted.split('.').fold(anonymous, |prefix, part| {
+        let part = match part.parse::<u64>() {
+            Ok(v) if part.bytes().all(|b| b.is_ascii_digit()) => {
+                form::NameView::Num(prefix, f.mk_name_number(v))
+            }
+            _ => form::NameView::Str(prefix, f.mk_str(part)),
+        };
+        f.mk_name(part)
+    })
 }

@@ -30,6 +30,7 @@ use lean_types::{Option as LOption, Prod};
 use slean_init::arith::init::data::rat::basic as rat;
 use slean_init::tactics::init::grind::ordered::linarith::{combine, mul};
 use slean_rt::containers::PersistentArrayExt;
+use slean_rt::containers::name::fvar_cmp;
 
 name! {
     CLS_ASSIGN = "grind.debug.linarith.search.assign",
@@ -355,11 +356,6 @@ name! {
     CLS_SEARCH = "grind.debug.linarith.search",
     CLS_SPLIT = "grind.debug.linarith.search.split",
     CLS_BACKTRACK = "grind.debug.linarith.search.backtrack",
-}
-
-/// `FVarIdSet`'s order (`Name.quickCmp` on the names).
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
 }
 
 fn fvar_set_to_vec(s: &TreeSet<FVarId>) -> Vec<FVarId> {

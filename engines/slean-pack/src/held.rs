@@ -3,8 +3,10 @@
 //! search-path directory), and what Lake's native builds read of it: its part files, its content id
 //! and Lake's hashes of its parts.
 
-use crate::adapter;
 use crate::raw::Pack;
+use crate::{adapter, install};
+use slean_base::file::written;
+use slean_base::part::Part;
 use std::path::{Path, PathBuf};
 
 /// spec 017 FR80: which modules of a package's pack are those of the directory that the pack lies in.
@@ -113,7 +115,7 @@ impl Is {
 /// every edit. All readers had it before the `.olean` files: what stock Lean had built since was
 /// never read.)
 pub fn own_by(olean: &Path, exists: impl Fn(&Path) -> bool, is: impl Fn(&Path) -> Is) -> Own {
-    let own = olean.with_extension("slean");
+    let own = Part::Slean.beside(olean);
     if exists(olean) {
         return Own::Apart;
     }
@@ -131,33 +133,37 @@ pub(crate) fn own_of(olean: &Path) -> Own {
 }
 
 /// [`own_by`] as the file system is, what it asks observed (spec 031 FR106: what a recorded `lake
-/// build` looked for, absent files included), and with the modules held in RAM (spec 017 DEC-13's
-/// in-memory build mode).
+/// build` looked for, absent files included).
 pub(crate) fn own_observed(olean: &Path) -> Own {
-    let is = |p: &Path| {
-        if crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(p) {
-            Is::Pack
-        } else if slean_base::observe::is_file(p) {
-            is(p)
-        } else {
-            Is::None
-        }
+    let is = |p: &Path| match slean_base::observe::is_file(p) {
+        true => is(p),
+        false => Is::None,
     };
     own_by(olean, |p| slean_base::observe::exists(p), is)
 }
 
-/// What the file at `path` is.
+/// What the file at `path` is, by its header.
 pub fn is(path: &Path) -> Is {
-    let mut head = [0u8; crate::format::MADE_AT + 16];
-    let read =
-        std::fs::File::open(path).and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head));
-    read.map_or(Is::None, |()| Is::of(&head))
+    head(path).map_or(Is::None, |head| Is::of(&head))
+}
+
+/// Whether the file at `path` is a package's pack that a slean with another number made.
+pub fn is_another_s_package(path: &Path) -> bool {
+    head(path).is_some_and(|head| is_others_package(&head))
+}
+
+/// The first bytes of the file at `path`, which say what kind of pack it is and whose; `None` of one that has fewer.
+fn head(path: &Path) -> Option<[u8; crate::format::MADE_AT + 16]> {
+    let mut head = [0; _];
+    let mut file = std::fs::File::open(path).ok()?;
+    std::io::Read::read_exact(&mut file, &mut head).ok()?;
+    Some(head)
 }
 
 /// The module with key `name` ([`slean_base::modname`]) of the search-path directory `dir`, as `lean`
 /// reads it ([`own_by`]), when a pack holds it ([`own_observed`]).
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    match own_observed(&slean_base::modname::path(dir, name, "olean")) {
+    match own_observed(&slean_base::modname::path(dir, name, Part::Olean)) {
         Own::Pack(own) => Some(Held::Own(own)),
         Own::Apart | Own::Other(_) => None,
         Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
@@ -168,7 +174,7 @@ pub fn find(dir: &Path, name: &str) -> Option<Held> {
 /// compiler of a module's IR, `leanchecker`): it asks the file system unobserved. It is given a pack of
 /// another number too, whose reading says what it is.
 pub fn find_unobserved(dir: &Path, name: &str) -> Option<Held> {
-    match own_of(&slean_base::modname::path(dir, name, "olean")) {
+    match own_of(&slean_base::modname::path(dir, name, Part::Olean)) {
         Own::Pack(own) | Own::Other(own) => Some(Held::Own(own)),
         Own::Apart => None,
         Own::Unsaid => adapter::package_pack_holding(dir, name).map(Held::Package),
@@ -184,7 +190,7 @@ pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
     if adapter::package_pack_holding(dir, name).is_none() {
         return Ok(());
     }
-    let own = slean_base::modname::path(dir, name, "slean");
+    let own = slean_base::modname::path(dir, name, Part::Slean);
     if let Some(parent) = own.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -196,6 +202,26 @@ pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
     }
 }
 
+/// spec 017 FR73: takes the packs of whole packages in `dir` away that have another number, once a build has built
+/// modules there and ended well: nobody reads them. (Until 1.9.0, `lake build` put the modules of a large package into such
+/// a pack, and only `lake clean` took it away: 2.4 GB of a Mathlib built from source.) What an install left stays until
+/// the next install puts its own there ([`crate::cdn::install::PACK_FILE`]).
+pub fn remove_others(dir: &Path) {
+    let installed = Path::new(crate::cdn::install::PACK_FILE);
+    let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    for path in files.map(|f| f.path()) {
+        let is_pack = path.extension() == installed.extension() && !path.ends_with(installed);
+        if is_pack && head(&path).is_some_and(|h| is_others_package(&h)) {
+            slean_base::observe::mutate("remove", &path);
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+fn is_others_package(head: &[u8]) -> bool {
+    crate::raw::is_package(head) && !crate::raw::is_ours(head)
+}
+
 /// Whether stock Lake has tried to build the module whose `.olean` path is `olean` since `pack`,
 /// which holds it, was written: before it runs `lean`, it writes the module's `.setup.json`. With no
 /// `.olean` files there, that build failed, and stock Lean then has no such module: it removes
@@ -203,7 +229,7 @@ pub fn hide(dir: &Path, name: &str) -> std::io::Result<()> {
 /// as the publisher's build.) A copy that keeps no times may say so of any module: only an import
 /// that also reads `.olean` files asks, and [`settle`] takes it back.
 pub fn tried_since(olean: &Path, pack: &Path) -> bool {
-    let at = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let at = |p: &Path| std::fs::metadata(p).and_then(|md| written(&md)).ok();
     match (setup_file(olean).and_then(|s| at(&s)), at(pack)) {
         (Some(tried), Some(written)) => tried > written,
         _ => false,
@@ -216,7 +242,7 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
     if tried_since(olean, pack)
         && let Some(setup) = setup_file(olean)
     {
-        let written = std::fs::metadata(pack)?.modified()?;
+        let written = written(&std::fs::metadata(pack)?)?;
         std::fs::File::options()
             .append(true)
             .open(setup)?
@@ -230,34 +256,14 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
 fn setup_file(olean: &Path) -> Option<PathBuf> {
     let lib = olean.ancestors().find(|d| d.ends_with("lib/lean"))?;
     let build = lib.parent()?.parent()?;
-    Some(
-        build
-            .join("ir")
-            .join(olean.strip_prefix(lib).ok()?)
-            .with_extension("setup.json"),
-    )
+    let file = build.join("ir").join(olean.strip_prefix(lib).ok()?);
+    Some(Part::Setup.beside(&file))
 }
 
-/// The part files of the module `name` where it is held, made from the pack's rows: `(suffix,
-/// bytes)` per part, in chain order.
-pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+/// The part files of the module `name` where it is held, made from the pack's rows, in chain order.
+pub fn module_files(held: &Held, name: &str) -> Result<Vec<(Part, Vec<u8>)>, String> {
     let fail = |m: String| format!("{}: {m}", held.path().display());
-    let mem_pack = if crate::mem_store::is_enabled() {
-        crate::mem_store::global()
-            .get_by_path(held.path())
-            .map(|(_, p)| p)
-    } else {
-        None
-    };
-    let disk_pack;
-    let pack: &crate::raw::Pack = match &mem_pack {
-        Some(p) => p,
-        None => {
-            disk_pack = adapter::open_mapped(held.path())
-                .ok_or_else(|| fail("not a readable pack".into()))?;
-            &disk_pack
-        }
-    };
+    let pack = &install::open(held.path()).map_err(|e| e.to_string())?;
     let files = match held {
         Held::Own(_) => adapter::module_files(pack),
         Held::Package(_) => {
@@ -270,9 +276,9 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8
     files
         .into_iter()
         .map(|(info, b)| {
-            let suffix = adapter::part_suffix(info.level)
+            let part = Part::of_level(info.level)
                 .ok_or_else(|| fail(format!("a part of level {}", info.level)))?;
-            Ok((suffix, b))
+            Ok((part, b))
         })
         .collect()
 }
@@ -282,12 +288,7 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8
 pub fn module_id(held: &Held) -> Option<[u8; 16]> {
     match held {
         Held::Own(p) => {
-            if crate::mem_store::is_enabled()
-                && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
-            {
-                return adapter::module_identity(&pack).ok().map(|(_, id)| id);
-            }
-            let pack = adapter::open_mapped(p)?;
+            let pack = install::open(p).ok()?;
             adapter::module_identity(&pack).ok().map(|(_, id)| id)
         }
         Held::Package(_) => None,
@@ -297,93 +298,61 @@ pub fn module_id(held: &Held) -> Option<[u8; 16]> {
 /// spec 017 FR50: Lake's hashes of the module's part files as its module pack records them, read
 /// each time (every rebuild of the module rewrites it); `None` for a package pack's module (a CDN
 /// install's traces record them) or a module pack written before the record.
-pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
+pub fn part_hashes(held: &Held) -> Option<Vec<(Part, u64)>> {
     let Held::Own(p) = held else {
         return None;
     };
-    if crate::mem_store::is_enabled()
-        && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
-    {
-        return crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok();
-    }
-    let mut head = [0u8; 16];
-    std::fs::File::open(p)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .ok()?;
-    if !crate::raw::is_pack(&head) || head[12] != crate::format::Profile::Module as u8 {
-        return None;
-    }
-    let pack = adapter::open_mapped(p)?;
-    crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok()
+    let pack = install::open(p).ok()?;
+    let own = pack.profile == crate::format::Profile::Module as u8;
+    own.then(|| adapter::part_hashes(&pack))?
 }
 
-/// spec 017 FR48: what a pack records of the content of the modules it holds, by their keys
-/// ([`slean_base::modname`]): Lake's hashes of each one's part files ([`part_hashes_bytes`]), as
-/// `lean -o` recorded them. A pack's merge, compaction or move keeps them, so that a proof-term
-/// cache entry naming its imports by them outlives those of the pack's file.
+/// spec 017 FR48: what a module's own pack records of its content, for its key ([`slean_base::modname`]):
+/// Lake's hashes of its part files ([`part_hashes_bytes`]), as `lean -o` recorded them. A proof-term
+/// cache entry that names an import by them is still good when the same module is written again.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Contents {
-    /// A module pack's module.
-    Module {
-        /// Its key.
-        name: String,
-        /// Its part hashes.
-        hashes: Vec<u8>,
-    },
-    /// A package pack's modules (each one's hashes by its key), all of them recorded.
-    Package(std::sync::Arc<rustc_hash::FxHashMap<String, Vec<u8>>>),
+pub struct Content {
+    /// The module's key.
+    pub name: String,
+    /// Its part hashes.
+    pub hashes: Vec<u8>,
 }
 
-/// The part hashes `hashes` as bytes: each part's suffix, a 0, and its hash (little-endian).
-pub fn part_hashes_bytes(hashes: &[(&str, u64)]) -> Vec<u8> {
+/// The part hashes `hashes` as bytes: each part's ending, a 0, and its hash (little-endian).
+pub fn part_hashes_bytes(hashes: &[(Part, u64)]) -> Vec<u8> {
     let mut b = Vec::with_capacity(hashes.len() * 24);
-    for (s, h) in hashes {
-        b.extend_from_slice(s.as_bytes());
+    for (p, h) in hashes {
+        b.push(b'.');
+        b.extend_from_slice(p.ext().as_bytes());
         b.push(0);
         b.extend_from_slice(&h.to_le_bytes());
     }
     b
 }
 
-/// [`Contents`] of the pack `id`, which its reader read at `path`, asked of the file once;
-/// `None` when the file there is another pack or none by now, or its modules' records are
-/// not all there (a package pack merged from module packs some of which had none).
-pub fn contents(path: &Path, id: crate::raw::Key) -> Option<Contents> {
-    type Memo = rustc_hash::FxHashMap<crate::raw::Key, Option<Contents>>;
+/// The [`Content`] of the module whose own pack is `id`, which its reader read at `path`, asked of the
+/// file once; `None` when the file there is another pack or none by now, a package's pack, or one
+/// without the record.
+pub fn content(path: &Path, id: crate::raw::Key) -> Option<Content> {
+    type Memo = rustc_hash::FxHashMap<crate::raw::Key, Option<Content>>;
     static MEMO: slean_base::sync::OnceLock<slean_base::sync::Mutex<Memo>> =
         slean_base::sync::OnceLock::new();
-    // An in-memory module pack (spec 017 DEC-13) is read where it is: it has no file to name.
-    if crate::mem_store::is_enabled()
-        && let Some((_, pack)) = crate::mem_store::global().get_by_path(path)
-    {
-        return (pack.key() == id).then(|| contents_in(&pack))?;
-    }
     let memo = MEMO.get_or_init(Default::default);
     if let Some(c) = memo.lock().unwrap_or_else(|e| e.into_inner()).get(&id) {
         return c.clone();
     }
-    let pack = adapter::open_mapped(path).filter(|pack| pack.key() == id)?;
-    let c = contents_in(&pack);
+    let pack = install::open(path).ok().filter(|pack| pack.key() == id)?;
+    let c = content_in(&pack);
     memo.lock()
         .unwrap_or_else(|e| e.into_inner())
         .insert(id, c.clone());
     c
 }
 
-fn contents_in(pack: &crate::raw::Pack) -> Option<Contents> {
-    adapter::part_hashes(pack)?;
-    if pack.profile == crate::format::Profile::Module as u8 {
-        let (name, _) = adapter::module_identity(pack).ok()?;
-        let hashes = part_hashes_bytes(&adapter::part_hashes_of(pack, 0)?);
-        return Some(Contents::Module { name, hashes });
-    }
-    let names = adapter::module_names(pack).ok()?;
-    let mut map = rustc_hash::FxHashMap::default();
-    for (row, name) in names.into_iter().enumerate() {
-        let hashes = adapter::part_hashes_of(pack, row as u32)?;
-        map.insert(name, part_hashes_bytes(&hashes));
-    }
-    Some(Contents::Package(std::sync::Arc::new(map)))
+fn content_in(pack: &crate::raw::Pack) -> Option<Content> {
+    let hashes = part_hashes_bytes(&adapter::part_hashes(pack)?);
+    let (name, _) = adapter::module_identity(pack).ok()?;
+    Some(Content { name, hashes })
 }
 
 #[cfg(test)]

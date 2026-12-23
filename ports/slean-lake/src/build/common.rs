@@ -27,6 +27,7 @@ use lean_types::lean::data::json::basic::Json;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 use lean_types::{Boxed, Option as LOption, Prod};
 use slean_lean::data::data::json_parse::Reader;
+use std::env::consts::{DLL_EXTENSION, EXE_EXTENSION};
 
 lean_obj::import! {
     /// `Lake.JsonObject.insertJson`
@@ -630,6 +631,56 @@ pub(crate) fn read_trace(p: FilePath, log: Obj, module: bool) -> (Obj, slean_bas
         }
     };
     (log.finish(r), made)
+}
+
+/// The text of Lake's record at `p`, a trace or a hash: from its module's pack, if that holds it (spec 017 FR60), or from
+/// the file.
+pub(crate) fn record_text(p: &std::path::Path) -> std::io::Result<String> {
+    let held = slean_pack::lake_traces::get(p).map(|r| r.data);
+    let bytes = held.map_or_else(|| crate::plan::obs::read(p), Ok)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// The outputs that the trace of a module in the file `p` records, as [`read_trace`] reads it; `None` where there's
+/// no trace, or one that records none.
+pub(crate) fn recorded_outputs(p: &std::path::Path) -> Option<serde_json::Value> {
+    let file = FilePath::mk(LString::new(&p.to_string_lossy()));
+    let (read, _) = read_trace(file, empty_array(), true);
+    let read = read.ctor().filter(|c| c.tag() == 0)?;
+    let saved = read.field(0).ctor().filter(|c| c.tag() == 2)?;
+    let data = saved.field(0).ctor().expect("a BuildMetadata");
+    json_value(LOption::<Json>::cast_ref(data.field(1)).get()?)
+}
+
+/// The trace `text` with the outputs that `change` makes of those it records; `text` as it is, if it's no trace or
+/// records none.
+pub(crate) fn with_outputs(
+    text: &str,
+    change: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>),
+) -> String {
+    let changed = || {
+        let data = parse_metadata(LString::new(text)).ok()?;
+        let c = data.ctor().expect("a BuildMetadata");
+        let mut outputs = json_value(LOption::<Json>::cast_ref(c.field(1)).get()?)?;
+        change(outputs.as_object_mut()?);
+        let outputs = LString::new(&outputs.to_string());
+        let outputs = match slean_lean::data::data::json_parse::parse(outputs).view() {
+            ExceptView::Ok { a0 } => LOption::some(a0.clone()),
+            ExceptView::Error { .. } => return None,
+        };
+        let (inputs, log) = (c.field(0).clone(), c.field(2).clone());
+        let data = metadata(inputs, outputs, log, c.u64(0), c.u8(8) != 0);
+        Some(pretty(&metadata_to_json(data)))
+    };
+    changed().map_or_else(|| text.to_string(), |t| t.as_str().to_string())
+}
+
+/// `j`, an object, as serde's.
+pub(crate) fn json_value(j: &Json) -> Option<serde_json::Value> {
+    let text = slean_lean::data::data::json::compress(j.clone());
+    serde_json::from_str::<serde_json::Value>(text.as_str())
+        .ok()
+        .filter(serde_json::Value::is_object)
 }
 
 /// `Lake.BuildMetadata.writeFile path data`: the metadata's JSON, pretty-printed.
@@ -1373,16 +1424,8 @@ pub(crate) fn build_unless_in(
     old: &lean_types::init::system::io::SystemTime,
     made: bool,
 ) -> Result<bool, Failed> {
-    let (saved, by) = {
-        let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
-        let c = r.ctor().expect("an EResult");
-        m.log = Log::of(c.field(1).clone());
-        if c.tag() != 0 {
-            let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-            return Err(Failed(pos));
-        }
-        (c.field(0).clone(), by)
-    };
+    let (r, by) = read_trace(trace_file.clone(), m.log.take(), made);
+    let saved = m.log.adopt(r)?;
     // (what a slean with another number wrote is out of date: spec 017 FR73)
     if by != slean_base::made::By::Another
         && is_up_to_date(replay_if_in(m, ce, gm, info, dep_trace, &saved, old))
@@ -1646,12 +1689,7 @@ fn resolve_file_in(
                     p.clone(),
                     m.log.take(),
                 );
-                let c = r.ctor().expect("an EResult");
-                m.log = Log::of(c.field(1).clone());
-                if c.tag() != 0 {
-                    let pos = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-                    return Err(Failed(pos));
-                }
+                m.log.adopt(r)?;
                 if let Err(e) = set_read_only(&p, exe) {
                     let e = slean_init::system::init::system::io_error::to_string(e);
                     m.log.push(
@@ -1874,14 +1912,14 @@ pub(crate) fn get_artifacts_using_cache_in(
     let cache = m.lake_cache();
     let scope = crate::config::package::cache_scope(pkg.clone());
     let r = crate::config::cache::read_outputs_q(cache, scope, input_hash, m.log.take());
-    let c = r.ctor().expect("an EResult");
-    m.log = Log::of(c.field(1).clone());
-    if c.tag() != 0 {
-        let e = Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize;
-        ini_failure(m, e);
-        return Ok(None);
-    }
-    let Some(out) = LOption::<Obj>::cast_ref(c.field(0)).get().cloned() else {
+    let read = match m.log.adopt(r) {
+        Ok(read) => read,
+        Err(Failed(e)) => {
+            ini_failure(m, e);
+            return Ok(None);
+        }
+    };
+    let Some(out) = LOption::<Obj>::cast_ref(&read).get().cloned() else {
         return Ok(None);
     };
     match resolve_outputs_in(m, inst, out) {
@@ -1995,19 +2033,6 @@ pub(crate) fn build_file_artifact_in(
     compute_artifact_in(m, file, &LString::new(ext), false)
 }
 
-/// A `LogIO` result (`EResult`) adopted into the port's log.
-pub(crate) fn adopt_log(m: &mut JobM<'_>, r: Obj) -> Result<Obj, Failed> {
-    let c = r.ctor().expect("an EResult");
-    m.log = Log::of(c.field(1).clone());
-    if c.tag() == 0 {
-        Ok(c.field(0).clone())
-    } else {
-        Err(Failed(
-            Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize
-        ))
-    }
-}
-
 /// `savedTrace.replayCachedIfUpToDate inputHash` within a running port.
 pub(crate) fn replay_cached_in(m: &mut JobM<'_>, input_hash: u64, saved: &Obj) -> bool {
     if let Some(c) = saved.ctor().filter(|c| c.tag() == 2) {
@@ -2106,7 +2131,7 @@ fn build_artifact_in(
     let trace_file = path(&format!("{}.trace", path_string(file)));
     let saved = {
         let r = read_trace_file(trace_file.clone(), m.log.take());
-        adopt_log(m, r)?
+        m.log.adopt(r)?
     };
     let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
     let (ce, gm) = file_instances(exe);
@@ -2197,7 +2222,7 @@ fn build_artifact_in(
         }
         if restore {
             let r = restore_artifact(file.clone(), art, exe, m.log.take());
-            Ok(Some(adopt_log(m, r)?))
+            Ok(Some(m.log.adopt(r)?))
         } else {
             Ok(Some(art))
         }
@@ -2370,7 +2395,7 @@ pub fn add_pure_trace(
     state: Obj,
 ) -> Obj {
     let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    let h = Closure::cast_ref(&compute_hash).apply1(a.clone());
+    let h = Closure::from_obj(compute_hash).into_apply1(a.clone());
     let hash = Boxed::<u64>::cast_ref(&h).get();
     let s = Closure::cast_ref(to_string.as_obj()).apply1(a);
     let s = LString::cast_ref(&s);
@@ -2408,7 +2433,7 @@ pub(crate) fn compile_o_in(
         compiler.clone(),
         m.log.take(),
     );
-    adopt_log(m, r)
+    m.log.adopt(r)
 }
 
 /// The Lean installation of the build (`getLeanInstall`: the workspace's `lakeEnv.lean`).
@@ -2516,6 +2541,41 @@ pub(crate) fn map_job_kind_sync(
     )
 }
 
+/// `job.bindM f` with a Rust body for `f`: the job that it makes of the job's value, once that is there.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn bind_job(
+    job: Obj,
+    body: impl Fn(&mut JobM<'_>, Obj) -> Result<Obj, Failed> + Send + Sync + 'static,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    trace: &Obj,
+) -> Obj {
+    let f = Closure::from_fn(8, move |args| {
+        let pkg_q = LOption::<Obj>::cast_ref(&args[2]).clone();
+        let store = Store::cast_ref(&args[4]);
+        let mut m = JobM::of(&args[1], &pkg_q, &args[3], store, &args[5], args[6].clone());
+        let r = body(&mut m, args[0].clone());
+        m.finish(r)
+    })
+    .into_obj();
+    crate::build::job_monad::bind_m(
+        Obj::boxed(0),
+        job,
+        f,
+        Nat::from_u64(0),
+        false,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        trace,
+    )
+}
+
 /// `Lake.buildO oFile srcJob weakArgs traceArgs compiler extraDepTrace`: after the source job,
 /// the platform, `traceArgs` and extra traces added, the object file built by `compiler -c -o
 /// oFile srcFile weakArgs traceArgs` (an `o` artifact), giving its path.
@@ -2591,7 +2651,7 @@ pub fn internal_build_lean_o(
         weak_args,
         trace_args,
         lean_include_dir_q,
-        &[],
+        false,
         fetch,
         pkg,
         stack,
@@ -2601,13 +2661,69 @@ pub fn internal_build_lean_o(
     )
 }
 
-/// spec 015 FR80: what a C compiler is told that compiles a module's C. It puts calls of the C library's functions
-/// into a file that names none of them (gcc makes one `sincos` of a `sin` and a `cos`), and any module of the program
-/// may export a function under such a name.
-pub(crate) const NO_BUILTIN: &str = "-fno-builtin";
+/// spec 015 FR80: what the C compiler `cc` is told besides its other arguments when it compiles `c`, a module's C: to
+/// make of the C library's functions what clang makes of them, stock Lean's compiler. gcc puts calls of others into a
+/// file that names none (one `sincos` of a `sin` and a `cos`) and computes `floor` itself, while any module of the
+/// program may export a function under such a name: it's to know none of them. But clang does compute four in place,
+/// whatever a module exports: `fabs`, and `sqrt` of what isn't below 0, except where the file defines a `sqrt`. (More
+/// where a newer CPU's instructions do: so the host's compiler is told of none, `slean_ir::leanc::told`.)
+///
+/// It isn't part of the trace: it's this slean's, whose number is (spec 017 FR73).
+fn as_clang(cc: &FilePath, c: &FilePath) -> Vec<String> {
+    static CLANG: slean_base::sync::Mutex<Vec<(String, bool)>> =
+        slean_base::sync::Mutex::new(Vec::new());
+    let cc = path_string(cc);
+    let mut known = CLANG.lock().unwrap_or_else(|e| e.into_inner());
+    let is_clang = match known.iter().find(|(k, _)| *k == cc) {
+        Some((_, is)) => *is,
+        None => {
+            let said = std::process::Command::new(&cc).arg("--version").output();
+            let is = said.is_ok_and(|o| String::from_utf8_lossy(&o.stdout).contains("clang"));
+            known.push((cc, is));
+            is
+        }
+    };
+    drop(known);
+    if is_clang {
+        return Vec::new();
+    }
+    let text = std::fs::read_to_string(path_string(c)).unwrap_or_default();
+    let defines = |f: &str| {
+        let of = format!(" {f}(");
+        text.lines()
+            .any(|l| l.starts_with("LEAN_EXPORT ") && l.contains(&of))
+    };
+    let mut args = vec!["-fno-builtin".to_string()];
+    for f in ["fabs", "fabsf", "sqrt", "sqrtf"] {
+        if !f.starts_with("sqrt") || !defines(f) {
+            args.push(format!("-D{f}=__builtin_{f}"));
+        }
+    }
+    args
+}
 
-/// [`internal_build_lean_o`] with the arguments `ours` of the C compiler, which are not part of the trace: they are
-/// this slean's, whose number is (spec 017 FR73).
+/// The C compiler of the Lean installation `lean` and its arguments for a C file that includes `lean.h`, from `include_dir`:
+/// Lean's own (`ccFlags`), what the host's is told (`slean_ir::leanc::told`), then `own`, the caller's; and what
+/// [`as_clang`] says where the file is `module_c`, a module's C.
+pub(crate) fn lean_cc(
+    lean: &Obj,
+    include_dir: &FilePath,
+    own: Vec<String>,
+    module_c: Option<&FilePath>,
+) -> (FilePath, Vec<String>) {
+    let l = lean.ctor().expect("a LeanInstall");
+    let cc = FilePath::cast_ref(l.field(14)).clone();
+    let mut args = vec!["-I".to_string(), path_string(include_dir)];
+    args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
+    let get_env = &crate::config::install_path::get_env;
+    let told = slean_ir::leanc::told(&path_string(&cc), &own, get_env);
+    args.extend(told.iter().map(|t| t.to_string()));
+    args.extend(own);
+    args.extend(module_c.map(|c| as_clang(&cc, c)).unwrap_or_default());
+    (cc, args)
+}
+
+/// [`internal_build_lean_o`], of a module's C if so ([`as_clang`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_lean_o_with(
     o_file: FilePath,
@@ -2615,7 +2731,7 @@ pub(crate) fn build_lean_o_with(
     weak_args: LArray<LString>,
     trace_args: LArray<LString>,
     lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
-    ours: &'static [&'static str],
+    of_a_module: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2646,12 +2762,8 @@ pub(crate) fn build_lean_o_with(
                 Some(c) => FilePath::cast_ref(field(c.field(0), 0)).clone(),
                 None => FilePath::cast_ref(l.field(4)).clone(),
             };
-            let mut args = vec!["-I".to_string(), path_string(&include_dir)];
-            args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
-            args.extend(weak.iter().cloned());
-            args.extend(tr.iter().cloned());
-            args.extend(ours.iter().map(|a| a.to_string()));
-            let cc = FilePath::cast_ref(l.field(14)).clone();
+            let own = [&weak[..], &tr].concat();
+            let (cc, args) = lean_cc(&lean, &include_dir, own, of_a_module.then_some(src.get()));
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });
         let art = build_artifact_in(
@@ -2732,7 +2844,7 @@ pub fn build_static_lib(
                 thin,
                 m.log.take(),
             );
-            adopt_log(m, r)
+            m.log.adopt(r)
         });
         let art = build_artifact_in(
             m,
@@ -2751,22 +2863,6 @@ pub fn build_static_lib(
 }
 
 // ----- Shared libraries and executables.
-
-/// `sharedLibExt`: `dll`, `dylib` or `so`.
-pub(crate) fn shared_lib_ext() -> &'static str {
-    if cfg!(windows) {
-        "dll"
-    } else if cfg!(target_os = "macos") {
-        "dylib"
-    } else {
-        "so"
-    }
-}
-
-/// `FilePath.exeExtension`: `exe` on Windows, else empty.
-fn exe_extension() -> &'static str {
-    if cfg!(windows) { "exe" } else { "" }
-}
 
 /// `getMacOSXDeploymentTarget?`: the build configuration's (`BuildConfig` field 4).
 fn macosx_deployment_target(m: &JobM<'_>) -> Option<String> {
@@ -2847,7 +2943,7 @@ fn build_shared_lib_sync_in(
             v.get().clone(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     let pkg_q = m.pkg_q();
     let art = build_artifact_in(
@@ -2855,7 +2951,7 @@ fn build_shared_lib_sync_in(
         lib_file,
         &build,
         false,
-        &LString::new(shared_lib_ext()),
+        &LString::new(DLL_EXTENSION),
         true,
         false,
         false,
@@ -2940,7 +3036,7 @@ fn build_lean_shared_lib_sync_in(
             v.get().clone(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     let pkg_q = m.pkg_q();
     let art = build_artifact_in(
@@ -2948,7 +3044,7 @@ fn build_lean_shared_lib_sync_in(
         lib_file,
         &build,
         false,
-        &LString::new(shared_lib_ext()),
+        &LString::new(DLL_EXTENSION),
         true,
         false,
         false,
@@ -3051,7 +3147,7 @@ pub(crate) fn build_lean_exe_sync_in(
             v.get().clone(),
             m.log.take(),
         );
-        adopt_log(m, r)
+        m.log.adopt(r)
     });
     let pkg_q = m.pkg_q();
     let art = build_artifact_in(
@@ -3059,7 +3155,7 @@ pub(crate) fn build_lean_exe_sync_in(
         exe_file,
         &build,
         false,
-        &LString::new(exe_extension()),
+        &LString::new(EXE_EXTENSION),
         true,
         true,
         false,
@@ -3441,7 +3537,12 @@ pub fn get_outputs_ref_q(functor: impl Value, inst: Obj, pkg: Obj) -> Obj {
     })
     .into_obj();
     let map = functor.as_obj().ctor().expect("a Functor").field(0).clone();
-    lean_obj::closure::Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), f, inst])
+    lean_obj::closure::Closure::from_obj(map).into_apply(vec![
+        Obj::boxed(0),
+        Obj::boxed(0),
+        f,
+        inst,
+    ])
 }
 
 /// `Lake.SavedTrace.replayOrFetchIfUpToDate inputHash self` (deprecated): `replayCachedIfUpToDate`.
@@ -3499,7 +3600,7 @@ pub fn cache_artifact_m(
         args[0].ctor().expect("a Workspace").field(2).clone()
     })
     .into_obj();
-    let cache = Closure::cast_ref(&map).apply(vec![
+    let cache = Closure::from_obj(map).into_apply(vec![
         Obj::boxed(0),
         Obj::boxed(0),
         lake_cache,
@@ -3521,7 +3622,7 @@ pub fn cache_artifact_m(
         Closure::cast_ref(ls.get()).apply2(Obj::boxed(0), save)
     })
     .into_obj();
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), cache, k])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), cache, k])
 }
 
 /// `SavedTrace.replayIfUpToDate'.replay log` (`log.replay` in `JobM`): each entry of the saved log

@@ -321,7 +321,7 @@ pub fn throw_unsupported_expr_inst(
         crate::lean_globals::lean::data::kv_map::EMPTY.get().clone(),
     );
     lean_obj::closure::Closure::from_obj(inst.throw().clone())
-        .apply2(lean_obj::Obj::boxed(0), ex.into_obj())
+        .into_apply2(lean_obj::Obj::boxed(0), ex.into_obj())
 }
 
 /// Port entries of the configuration items and evaluation helpers.
@@ -450,7 +450,7 @@ pub mod entries {
     ) -> R<Obj> {
         super::with_whnf(m, &e, err_msg, |m, e| {
             lean_obj::closure::Closure::from_obj(f.clone())
-                .call(m, vec![e.into_obj()])
+                .into_call(m, vec![e.into_obj()])
                 .map_err(Exception::from_obj)
         })
     }
@@ -485,7 +485,7 @@ pub(crate) mod drive_imports {
 
 fn call_term(m: &mut TermM<'_>, f: &lean_obj::Obj, args: Vec<lean_obj::Obj>) -> R<lean_obj::Obj> {
     lean_obj::closure::Closure::from_obj(f.clone())
-        .call(m, args)
+        .into_call(m, args)
         .map_err(|e| Exception::from_obj(e))
 }
 
@@ -1041,7 +1041,7 @@ pub fn eval_expr_with_elab(
             id,
             |m| {
                 lean_obj::closure::Closure::from_obj(eval_expr.clone())
-                    .call(m.inner_mut(), vec![e.clone().into_obj()])
+                    .into_call(m.inner_mut(), vec![e.clone().into_obj()])
                     .map_err(Exception::from_obj)
             },
             |m, _| {
@@ -1134,8 +1134,8 @@ fn unsupported_syntax_id() -> usize {
 /// a `TermElabM` action.
 fn with_save_info_context_at(m: &mut TermM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
     crate::elab::info_tree::main::with_save_info_context_term(m, |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![])
+        lean_obj::closure::Closure::from_obj(x)
+            .into_call(m, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }
@@ -1160,7 +1160,7 @@ pub fn run_config_elab(
         let inner = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
             vec![mx],
             0,
-            |tm, caps, _| with_save_info_context_at(tm, caps[0].clone()).map_err(|e| e.into_obj()),
+            |tm, caps, _| with_save_info_context_at(tm, caps[0].take()).map_err(|e| e.into_obj()),
         );
         let tst = crate::lean_globals::lean::elab::term::term_elab_m::INST_INHABITED_STATE_DEFAULT
             .get()

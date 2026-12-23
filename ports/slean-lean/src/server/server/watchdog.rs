@@ -19,6 +19,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::sync::mutex::Mutex;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
+use slean_base::part::Part;
 use slean_rt::containers::tree_map::TreeMapExt;
 use std::cmp::Ordering;
 
@@ -45,7 +46,7 @@ fn cmp_nat(a: &Nat, b: &Nat) -> Ordering {
 /// `Lean.Server.Watchdog.parseParams paramType params` (IO).
 pub fn parse_params(inst: FromJson<Obj>, params: Json) -> Result<Obj, IoError> {
     let r = Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst.into_obj()).apply1(params.clone().into_obj()),
+        Closure::from_obj(inst.into_obj()).into_apply1(params.clone().into_obj()),
     );
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
@@ -669,7 +670,9 @@ pub fn handle_ilean_info_final(
                     crate::lean_globals::lean::data::lsp::extra::INST_TO_JSON_WAIT_FOR_I_LEANS
                         .get()
                         .clone();
-                let j = Json::from_obj(Closure::from_obj(to_json.into_obj()).apply1(Obj::boxed(0)));
+                let j = Json::from_obj(
+                    Closure::from_obj(to_json.into_obj()).into_apply1(Obj::boxed(0)),
+                );
                 write_message(Message::response(w.id().clone(), j), ctx)?;
             }
         }
@@ -895,7 +898,7 @@ pub fn find_definitions(
 
 /// `fromJson? j` at the instance `inst`.
 fn from_json_with(inst: &FromJson<Obj>, j: Json) -> Except<LString, Obj> {
-    Except::from_obj(Closure::from_obj(inst.clone().into_obj()).apply1(j.into_obj()))
+    Except::from_obj(Closure::from_obj(inst.clone().into_obj()).into_apply1(j.into_obj()))
 }
 
 /// The message a serialized JSON-RPC message parses to.
@@ -1087,7 +1090,7 @@ pub fn handle_response_special_cases(
                             .into_obj(),
                     );
                     Ok(crate::data::data::json::compress(Json::from_obj(
-                        to_json.apply1(msg.into_obj()),
+                        to_json.into_apply1(msg.into_obj()),
                     )))
                 }
                 None => Ok(resp),
@@ -1398,10 +1401,9 @@ pub fn handle_query_module(
                     filter_map_ident.into_obj(),
                     LOption::some(tk.get().clone()),
                 );
-                let v: Vec<MatchedDefinition<Obj>> = symbols.iter().cloned().collect();
-                let sorted = crate::server::support::merge_sort(
-                    &v,
-                    &mut |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
+                let sorted = slean_base::sort::merge_sort(
+                    symbols.iter().cloned().collect(),
+                    |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
                         module_query_match_fast_compare(
                             ModuleQueryMatch::cast_ref(a.ident()),
                             ModuleQueryMatch::cast_ref(b.ident()),
@@ -1473,8 +1475,10 @@ fn to_structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Stru
         crate::lean_globals::lean::data::json::from_to_json::basic::INST_FROM_JSON_STRUCTURED
             .get()
             .clone();
-    match Except::<LString, Obj>::from_obj(Closure::from_obj(inst.into_obj()).apply1(j.into_obj()))
-        .view()
+    match Except::<LString, Obj>::from_obj(
+        Closure::from_obj(inst.into_obj()).into_apply1(j.into_obj()),
+    )
+    .view()
     {
         ExceptView::Ok { a0 } => {
             LOption::some(lean_types::lean::data::json::basic::Structured::cast_ref(a0).clone())
@@ -1485,7 +1489,7 @@ fn to_structured_q(j: Json) -> LOption<lean_types::lean::data::json::basic::Stru
 
 /// `toJson x` at the instance global `inst`.
 fn to_json_at(inst: Obj, x: Obj) -> Json {
-    Json::from_obj(Closure::from_obj(inst).apply1(x))
+    Json::from_obj(Closure::from_obj(inst).into_apply1(x))
 }
 
 /// A `Notification α` as a message (`CoeOut`), its parameters encoded by `to_json`.
@@ -1762,7 +1766,7 @@ pub fn call_hierarchy_item_data_from_item_q(
         .get()
         .clone();
     match Except::<LString, Obj>::from_obj(
-        Closure::from_obj(inst.into_obj()).apply1(data.clone().into_obj()),
+        Closure::from_obj(inst.into_obj()).into_apply1(data.clone().into_obj()),
     )
     .view()
     {
@@ -1875,11 +1879,9 @@ pub fn handle_prepare_call_hierarchy(
                 .cloned()
         })
         .collect();
-    crate::server::support::qsort(
+    slean_base::sort::qsort(
         &mut items,
-        &mut |a: &CallHierarchyItem, b: &CallHierarchyItem| {
-            a.name().as_bytes() < b.name().as_bytes()
-        },
+        |a: &CallHierarchyItem, b: &CallHierarchyItem| a.name().as_bytes() < b.name().as_bytes(),
     );
     Ok(lean_obj::LArray::from_vec(items))
 }
@@ -1908,11 +1910,10 @@ pub fn sort_module_imports(
     imports: lean_obj::LArray<ModuleImport>,
 ) -> lean_obj::LArray<ModuleImport> {
     let v: Vec<ModuleImport> = imports.iter().cloned().collect();
-    let sorted =
-        crate::server::support::merge_sort(&v, &mut |a: &ModuleImport, b: &ModuleImport| {
-            crate::server::support::name_to_string(a.module()).as_bytes()
-                < crate::server::support::name_to_string(b.module()).as_bytes()
-        });
+    let sorted = slean_base::sort::merge_sort(v, |a, b| {
+        crate::server::support::name_to_string(a.module()).as_bytes()
+            < crate::server::support::name_to_string(b.module()).as_bytes()
+    });
     lean_obj::LArray::from_vec(sorted)
 }
 
@@ -2105,7 +2106,8 @@ pub fn forward_notification(
     params: Obj,
     ctx: &ServerContext,
 ) -> Result<Obj, IoError> {
-    let uri = LString::from_obj(Closure::from_obj(file_source.into_obj()).apply1(params.clone()));
+    let uri =
+        LString::from_obj(Closure::from_obj(file_source.into_obj()).into_apply1(params.clone()));
     let j = to_json_at(to_json.into_obj(), params);
     try_write_message(uri, notification_message(method, j), ctx)
 }
@@ -2137,7 +2139,7 @@ pub fn forward_request_to_worker(
             crate::lean_globals::lean::server::file_source::INST_FILE_SOURCE_RPC_CONNECT_PARAMS
                 .get()
                 .clone();
-        LString::from_obj(Closure::from_obj(fs.into_obj()).apply1(ps))
+        LString::from_obj(Closure::from_obj(fs.into_obj()).into_apply1(ps))
     } else if crate::server::snapshot_rpc::is_snapshot_method(method.as_str()) {
         // slean's proof-state snapshot RPC (spec 032 FR6): routed by its `textDocument.uri`.
         match crate::server::snapshot_rpc::route(method.as_str(), &params) {
@@ -2655,10 +2657,9 @@ pub fn handle_workspace_symbol(
         let (i, s) = pr.view();
         (i.clone(), s.get())
     };
-    let v: Vec<MatchedDefinition<Obj>> = symbols.iter().cloned().collect();
-    let sorted = crate::server::support::merge_sort(
-        &v,
-        &mut |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
+    let sorted = slean_base::sort::merge_sort(
+        symbols.iter().cloned().collect(),
+        |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
             let (i1, s1) = key(a);
             let (i2, s2) = key(b);
             if s1 == s2 {
@@ -2728,14 +2729,12 @@ pub fn handle_did_change_watched_files(
     let ilean_changes: Vec<_> = changes
         .iter()
         .filter_map(|(c, path)| {
-            if ext_is(path, "ilean") {
-                return Some((c.clone(), path.clone()));
-            }
-            if !ext_is(path, "slean") {
-                return None;
-            }
             use lean_types::init::system::file_path::FilePathApi as _;
-            let ilean = std::path::Path::new(path.to_string().as_str()).with_extension("ilean");
+            let ilean = match Part::split(path.to_string().as_str())? {
+                (_, Part::Ilean) => return Some((c.clone(), path.clone())),
+                (stem, Part::Slean) => Part::Ilean.at(stem),
+                _ => return None,
+            };
             let deleted = c.r#type() == FileChangeType::Deleted;
             (deleted || slean_pack::ilean::held(&ilean)).then(|| {
                 (
@@ -2861,7 +2860,7 @@ pub fn start_loading_references(
             let mut paths: Vec<lean_types::init::system::file_path::FilePath> =
                 crate::data::util::path::find_all_with_ext(
                     &olean_search_path,
-                    LString::new("ilean"),
+                    LString::new(Part::Ilean.ext()),
                 )?
                 .iter()
                 .cloned()
@@ -3430,9 +3429,9 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
         let watchers =
             DidChangeWatchedFilesRegistrationOptions::mk(lean_obj::LArray::from_vec(vec![
                 FileSystemWatcher::mk(LString::new("**/*.lean"), LOption::none()),
-                FileSystemWatcher::mk(LString::new("**/*.ilean"), LOption::none()),
+                FileSystemWatcher::mk(LString::new(&Part::Ilean.name("**/*")), LOption::none()),
                 // spec 031 FR118: a native build's modules keep their `.ilean` in their `.slean`.
-                FileSystemWatcher::mk(LString::new("**/*.slean"), LOption::none()),
+                FileSystemWatcher::mk(LString::new(&Part::Slean.name("**/*")), LOption::none()),
             ]));
         let options = to_json_at(
             crate::lean_globals::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),
@@ -3825,15 +3824,15 @@ pub mod hashed {
                 LArray::from_vec(vec![location.range().clone()]),
             ));
         }
-        let collapsed: Vec<CallHierarchyIncomingCall> =
+        let mut collapsed: Vec<CallHierarchyIncomingCall> =
             collapse_same_incoming_calls(&LArray::from_vec(incoming))
                 .iter()
                 .cloned()
                 .collect();
-        let sorted = lean_qsort(collapsed, |a, b| {
+        slean_base::sort::qsort(&mut collapsed, |a, b| {
             a.from().name().as_str() < b.from().name().as_str()
         });
-        Ok(LArray::from_vec(sorted))
+        Ok(LArray::from_vec(collapsed))
     }
 
     /// `handleCallHierarchyOutgoingCalls p`: the constants the item's declaration uses, one call per
@@ -3901,15 +3900,15 @@ pub mod hashed {
                 LArray::from_vec(outgoing),
             ));
         }
-        let collapsed: Vec<CallHierarchyOutgoingCall> =
+        let mut collapsed: Vec<CallHierarchyOutgoingCall> =
             collapse_same_outgoing_calls(&LArray::from_vec(items))
                 .iter()
                 .cloned()
                 .collect();
-        let sorted = lean_qsort(collapsed, |a, b| {
+        slean_base::sort::qsort(&mut collapsed, |a, b| {
             a.to().name().as_str() < b.to().name().as_str()
         });
-        Ok(LArray::from_vec(sorted))
+        Ok(LArray::from_vec(collapsed))
     }
 
     /// `handleCallHierarchyIncomingCalls.collapseSameIncomingCalls`: the calls from one item merged

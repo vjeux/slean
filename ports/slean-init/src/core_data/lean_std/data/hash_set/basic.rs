@@ -1,31 +1,17 @@
 //! Std/Data/HashSet/Basic.lean (Lean 4, Apache 2.0): `Std.HashSet`, a `HashMap α Unit` (one
-//! object with it: a trivial structure), on hash_map's bucket operations (spec 002 FR29).
+//! object with it: a trivial structure), as compiled code calls it (spec 002 FR29), over slean-rt's
+//! operations on maps (FR40).
 
-use crate::core_data::lean_std::data::hash_map::basic::{
-    Inst, contains, empty_with_capacity, filter, find, fold_entries, insert_if_new,
-};
+use crate::core_data::lean_std::data::hash_map::basic::{empty_with_capacity, entries, ops};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{BEq, Hashable};
-use lean_types::lean_std::data::d_hash_map::raw_def::Raw;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi};
+use slean_rt::containers::hash_map::{DEFAULT_CAPACITY, raw};
 
 type LOption<T> = lean_types::Option<T>;
-type R = Raw<Obj, Obj>;
-
-fn raw(m: HashSet<Obj>) -> R {
-    R::from_obj(m.into_obj())
-}
-
-fn raw_ref(m: &HashSet<Obj>) -> &R {
-    R::cast_ref(m.as_obj())
-}
-
-fn set(r: R) -> HashSet<Obj> {
-    HashSet::from_obj(r.into_obj())
-}
 
 fn unit() -> Obj {
     Obj::boxed(0)
@@ -38,7 +24,7 @@ pub fn hash_set_empty_with_capacity(
     _hash: &Hashable<Obj>,
     capacity: &Nat,
 ) -> HashSet<Obj> {
-    set(empty_with_capacity(capacity))
+    HashSet::from_obj(empty_with_capacity(capacity))
 }
 
 /// `Std.HashSet.insert m a`: `insertIfNew a ()` (an equal element already there stays).
@@ -49,21 +35,19 @@ pub fn hash_set_insert(
     m: HashSet<Obj>,
     a: Obj,
 ) -> HashSet<Obj> {
-    let inst = Inst {
-        beq: &beq,
-        hash: &hash,
-    };
-    set(insert_if_new(&inst, raw(m), a, unit()))
+    HashSet::from_obj(raw::insert(
+        &ops(&beq, &hash),
+        m.into_obj(),
+        a,
+        unit(),
+        false,
+    ))
 }
 
 /// `Std.HashSet.contains m a`.
 #[lean_obj::lean_export("Std.HashSet.contains", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4), red_arg_boxed)]
 pub fn hash_set_contains(beq: BEq<Obj>, hash: Hashable<Obj>, m: &HashSet<Obj>, a: Obj) -> bool {
-    let inst = Inst {
-        beq: &beq,
-        hash: &hash,
-    };
-    contains(&inst, raw_ref(m), &a)
+    raw::find_entry(&ops(&beq, &hash), m.as_obj(), &a).is_some()
 }
 
 /// `Std.HashSet.get? m a`: the element equal to `a` the set holds (`getKey?`).
@@ -74,33 +58,20 @@ pub fn hash_set_get_q(
     m: &HashSet<Obj>,
     a: Obj,
 ) -> LOption<Obj> {
-    let inst = Inst {
-        beq: &beq,
-        hash: &hash,
-    };
-    LOption::from_option(find(&inst, raw_ref(m), &a).map(|(k, _)| k))
+    let found = raw::find_entry(&ops(&beq, &hash), m.as_obj(), &a);
+    LOption::from_option(found.map(|(k, _)| k.clone()))
 }
 
 /// `Std.HashSet.toList m`: the elements in `fold`'s order (`keys`).
 #[lean_obj::lean_export("Std.HashSet.toList", erased = [0], boxed, red_arg(x3))]
 pub fn hash_set_to_list(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: HashSet<Obj>) -> List<Obj> {
-    List::from_vec(
-        fold_entries(raw_ref(&m))
-            .into_iter()
-            .map(|(k, _)| k)
-            .collect(),
-    )
+    List::from_vec(entries(m.as_obj(), |k, _| k.clone()))
 }
 
 /// `Std.HashSet.toArray m` (`keysArray`).
 #[lean_obj::lean_export("Std.HashSet.toArray", erased = [0], boxed, red_arg(x3))]
 pub fn hash_set_to_array(_beq: &BEq<Obj>, _hash: &Hashable<Obj>, m: HashSet<Obj>) -> LArray<Obj> {
-    LArray::from_vec(
-        fold_entries(raw_ref(&m))
-            .into_iter()
-            .map(|(k, _)| k)
-            .collect(),
-    )
+    LArray::from_vec(entries(m.as_obj(), |k, _| k.clone()))
 }
 
 /// `Std.HashSet.fold f init m`.
@@ -112,10 +83,8 @@ pub fn hash_set_fold(
     init: Obj,
     m: HashSet<Obj>,
 ) -> Obj {
-    let f = Closure::cast_ref(&f);
-    fold_entries(raw_ref(&m))
-        .into_iter()
-        .fold(init, |acc, (k, _)| f.apply2(acc, k))
+    let f = Closure::from_obj(f);
+    raw::fold(m.as_obj(), init, |acc, k, _| f.apply2(acc, k.clone()))
 }
 
 /// `Std.HashSet.filter f m`.
@@ -126,8 +95,8 @@ pub fn hash_set_filter(
     f: Obj,
     m: HashSet<Obj>,
 ) -> HashSet<Obj> {
-    let f = Closure::cast_ref(&f);
-    set(filter(raw_ref(&m), |k, _| {
+    let f = Closure::from_obj(f);
+    HashSet::from_obj(raw::filter(m.into_obj(), |k, _| {
         f.apply1(k.clone()).unbox() == Some(1)
     }))
 }
@@ -135,15 +104,10 @@ pub fn hash_set_filter(
 /// `Std.HashSet.ofArray l`: the elements inserted in order with `insertIfNew` (`unitOfArray`).
 #[lean_obj::lean_export("Std.HashSet.ofArray", erased = [0], red_arg(x1, x2, x3))]
 pub fn hash_set_of_array(beq: BEq<Obj>, hash: Hashable<Obj>, l: LArray<Obj>) -> HashSet<Obj> {
-    let inst = Inst {
-        beq: &beq,
-        hash: &hash,
-    };
-    let mut m = empty_with_capacity(&Nat::small(8));
-    for a in l.iter() {
-        m = insert_if_new(&inst, m, a.clone(), unit());
-    }
-    set(m)
+    let ops = ops(&beq, &hash);
+    HashSet::from_obj(l.iter().fold(raw::empty(DEFAULT_CAPACITY), |m, a| {
+        raw::insert(&ops, m, a.clone(), unit(), false)
+    }))
 }
 
 /// `Std.HashSet.toArray`'s step (`_redArg._lam_0 acc k _`, untyped): `acc.push k`.

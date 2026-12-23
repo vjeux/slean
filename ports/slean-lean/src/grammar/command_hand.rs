@@ -156,7 +156,7 @@ pub fn doc_comment_open(sym: LString) -> lean_types::lean::parser::types::Parser
 /// `docCommentOpen`'s lambdas: its `fn` and the whitespace test.
 pub mod doc_comment_open_entries {
     use super::*;
-    use crate::parser::safe::basic::{CharPred, is_whitespace, symbol_fn, take_while_fn};
+    use crate::parser::safe::basic::{CharPred, symbol_fn, take_while_fn};
     use crate::parser::safe::types::{
         has_error, input_substring, mk_empty_substring_at, pop_syntax, pos_usize, push_syntax,
         set_pos, stack_back, state_pos,
@@ -164,6 +164,7 @@ pub mod doc_comment_open_entries {
     use lean_obj::{Obj, Value};
     use lean_types::init::prelude::{SourceInfoView, SyntaxView};
     use lean_types::lean::parser::types::{ParserContext, ParserState};
+    use slean_base::chars::is_whitespace;
 
     /// `(·.isWhitespace)`.
     #[lean_obj::lean_export("Lean.Parser.Command.docCommentOpen._lam_0", boxed)]
@@ -196,7 +197,7 @@ pub mod doc_comment_open_entries {
                         .get(b..e)
                         .unwrap_or("")
                         .chars()
-                        .all(|ch| is_whitespace(ch as u32))
+                        .all(is_whitespace)
                 }
                 _ => return s.into_obj(),
             },

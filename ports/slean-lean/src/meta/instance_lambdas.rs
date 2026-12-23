@@ -24,7 +24,7 @@ fn modify_mctx(f: Obj, s: Obj, idx: usize) -> Obj {
     {
         let mut c = s.make_mut().expect("a state structure");
         let m = c.take(idx);
-        c.set(idx, Closure::from_obj(f).apply1(m));
+        c.set(idx, Closure::from_obj(f).into_apply1(m));
     }
     lean_types::Prod::<Obj, Obj>::new(Obj::boxed(0), s).into_obj()
 }

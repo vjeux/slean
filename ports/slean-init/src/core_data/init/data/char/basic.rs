@@ -3,7 +3,7 @@
 /// `Char.isWhitespace c`: `c = ' ' || c = '\t' || c = '\r' || c = '\n'`.
 #[lean_obj::lean_export("Char.isWhitespace", boxed)]
 pub fn char_is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
+    slean_base::chars::is_whitespace(c)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

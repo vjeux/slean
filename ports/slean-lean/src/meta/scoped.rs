@@ -17,11 +17,11 @@ use lean_types::lean::expr::{BinderInfo, Expr, MVarId};
 use lean_types::lean::local_context::LocalDeclKind;
 use lean_types::prelude::*;
 
-fn call(m: &mut MetaM<'_>, c: &Closure, args: Vec<Obj>) -> MetaResult<Obj> {
-    c.call(m, args).map_err(Exception::from_obj)
+fn call(m: &mut MetaM<'_>, c: Closure, args: Vec<Obj>) -> MetaResult<Obj> {
+    c.into_call(m, args).map_err(Exception::from_obj)
 }
 
-fn telescope_k(c: &Closure) -> impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<Obj> + '_ {
+fn telescope_k(c: Closure) -> impl FnOnce(&mut MetaM<'_>, &[Expr], Expr) -> MetaResult<Obj> {
     move |m, xs, body| {
         call(
             m,
@@ -108,11 +108,11 @@ pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
     let fc = Closure::from_obj(f);
     lean_obj::except::try_catch(
         m,
-        |m| call(m, &c, vec![]),
+        |m| call(m, c, vec![]),
         |m, ex: Exception| match ex.view() {
             ExceptionView::Error { r#ref, msg } => {
                 let msg2 = lean_types::lean::message::MessageData::from_obj(
-                    fc.apply(vec![msg.clone().into_obj()]),
+                    fc.into_apply(vec![msg.clone().into_obj()]),
                 );
                 let msg2 = crate::core::rt::trace::TraceM::add_message_context(m, msg2)?;
                 Err(Exception::error(r#ref.clone(), msg2))
@@ -135,7 +135,7 @@ pub mod exports {
         whnf_type: bool,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
-        m.forall_telescope_aux_aux(false, None, ty, cleanup, whnf_type, telescope_k(&c))
+        m.forall_telescope_aux_aux(false, None, ty, cleanup, whnf_type, telescope_k(c))
     }
     /// `forallBoundedTelescopeImp type maxFVars? k cleanupAnnotations whnfType` (private,
     /// Basic.lean:1807): `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
@@ -153,7 +153,7 @@ pub mod exports {
             max_of(max_fvars.get()),
             cleanup,
             whnf_type,
-            telescope_k(&c),
+            telescope_k(c),
         )
     }
     /// `fullApproxDefEqImp x` (private, Basic.lean:2306): `x` with `foApprox`, `ctxApprox`,
@@ -169,7 +169,7 @@ pub mod exports {
                     .with_quasi_pattern_approx(true)
                     .with_const_approx(true)
             },
-            |m| call(m, &c, vec![]),
+            |m| call(m, c, vec![]),
         )
     }
 
@@ -182,7 +182,7 @@ pub mod exports {
         x: Obj,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(x);
-        m.with_local_context(lctx, local_insts, |m| call(m, &c, vec![]))
+        m.with_local_context(lctx, local_insts, |m| call(m, c, vec![]))
     }
     /// `withAuxDeclImp shortDeclName type declName k`: an auxiliary declaration for `declName`
     /// in a fresh local context entry, then `withNewFVar` (a local instance when `type` is a
@@ -206,9 +206,9 @@ pub mod exports {
         let fvar = Expr::fvar(fvar_id);
         m.with_lctx(lctx, |m| match m.is_class(ty)? {
             Some(class_name) => m.with_new_local_instance(class_name, &fvar, |m| {
-                call(m, &c, vec![fvar.clone().into_obj()])
+                call(m, c, vec![fvar.clone().into_obj()])
             }),
-            None => call(m, &c, vec![fvar.clone().into_obj()]),
+            None => call(m, c, vec![fvar.clone().into_obj()]),
         })
     }
 
@@ -225,7 +225,7 @@ pub mod exports {
             .iter()
             .map(|p| (p.fst().clone(), p.snd().get()))
             .collect();
-        super::with_new_binder_infos_imp(m, &bs, |m| call(m, &c, vec![]))
+        super::with_new_binder_infos_imp(m, &bs, |m| call(m, c, vec![]))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withMCtxImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_mctx_imp(
@@ -234,7 +234,7 @@ pub mod exports {
         x: Obj,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(x);
-        super::with_mctx_imp(m, mctx, |m| call(m, &c, vec![]))
+        super::with_mctx_imp(m, mctx, |m| call(m, c, vec![]))
     }
     #[lean_obj::lean_export("Lean.Meta.withLocalInstancesImp", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_local_instances_imp(
@@ -244,7 +244,7 @@ pub mod exports {
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
         let decls: Vec<_> = decls.iter().cloned().collect();
-        m.with_local_instances(&decls, |m| call(m, &c, vec![]))
+        m.with_local_instances(&decls, |m| call(m, c, vec![]))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withExistingLocalDeclsImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_existing_local_decls_imp(
@@ -254,7 +254,7 @@ pub mod exports {
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
         let decls: Vec<_> = decls.iter().cloned().collect();
-        m.with_existing_local_decls(&decls, |m| call(m, &c, vec![]))
+        m.with_existing_local_decls(&decls, |m| call(m, c, vec![]))
     }
     #[lean_obj::lean_export("Lean.Meta.mapErrorImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn map_error_imp(m: &mut MetaM<'_>, x: Obj, f: Obj) -> MetaResult<Obj> {
@@ -265,7 +265,7 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withMVarContextImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_mvar_context_imp(m: &mut MetaM<'_>, id: MVarId, x: Obj) -> MetaResult<Obj> {
         let c = Closure::from_obj(x);
-        m.with_mvar_context(&id, |m| call(m, &c, vec![]))
+        m.with_mvar_context(&id, |m| call(m, c, vec![]))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withNewMCtxDepthImp", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_new_mctx_depth_imp(
@@ -274,7 +274,7 @@ pub mod exports {
         x: Obj,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(x);
-        m.with_new_mctx_depth(allow_level_assignments, |m| call(m, &c, vec![]))
+        m.with_new_mctx_depth(allow_level_assignments, |m| call(m, c, vec![]))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn forall_telescope_reducing_imp(
@@ -285,7 +285,7 @@ pub mod exports {
         whnf_type: bool,
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
-        m.forall_telescope_reducing(ty, cleanup, whnf_type, telescope_k(&c))
+        m.forall_telescope_reducing(ty, cleanup, whnf_type, telescope_k(c))
     }
     /// `forallTelescopeReducingAux type maxFVars? k cleanupAnnotations whnfType`.
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAux", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
@@ -301,7 +301,7 @@ pub mod exports {
         let max = max_fvars
             .get()
             .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
-        m.forall_telescope_reducing_aux(ty, max, cleanup, whnf_type, telescope_k(&c))
+        m.forall_telescope_reducing_aux(ty, max, cleanup, whnf_type, telescope_k(c))
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.forallTelescopeReducingAuxAux", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     pub fn forall_telescope_reducing_aux_aux(
@@ -320,7 +320,7 @@ pub mod exports {
             ty,
             cleanup,
             whnf_type_if_reducing,
-            telescope_k(&c),
+            telescope_k(c),
         )
     }
     #[allow(clippy::too_many_arguments)]
@@ -346,7 +346,7 @@ pub mod exports {
             nondep_let_only,
             max_of(max_fvars.get()),
             cleanup,
-            telescope_k(&c),
+            telescope_k(c),
         )
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withLocalDeclImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed, repr(x2 = u8, x5 = u8))]
@@ -360,7 +360,7 @@ pub mod exports {
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
         super::with_local_decl_imp(m, n, bi, ty, kind as u8, |m, x| {
-            call(m, &c, vec![x.into_obj()])
+            call(m, c, vec![x.into_obj()])
         })
     }
     #[lean_obj::lean_export("_private.Lean.Meta.Basic.0.Lean.Meta.withLetDeclImp", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed, repr(x6 = u8))]
@@ -375,7 +375,7 @@ pub mod exports {
     ) -> MetaResult<Obj> {
         let c = Closure::from_obj(k);
         m.with_let_decl(n, ty, val, nondep, kind as u8, |m, x| {
-            call(m, &c, vec![x.into_obj()])
+            call(m, c, vec![x.into_obj()])
         })
     }
     #[lean_obj::lean_export("Lean.Meta.instantiateMVarsIfMVarApp", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]

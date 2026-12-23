@@ -31,7 +31,7 @@ fn keep_entry_points() {
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
-    // spec 044 DEC-8 / spec 017 DEC-13: run eligible module builds directly as in-process sessions
+    // spec 044 DEC-8: run eligible module builds directly as in-process sessions
     // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     {
@@ -55,7 +55,7 @@ fn run(_args: Vec<CString>) -> i32 {
 }
 
 /// `lake`'s `main`: the multi-call `lean` runs it when started as `lake` (spec 004 FR26).
-pub fn main() -> ! {
+pub fn main() -> i32 {
     slean_base::panic::install_hook();
     let os_to_cstring = |a: &std::ffi::OsStr| -> Result<CString, std::ffi::NulError> {
         #[cfg(unix)]
@@ -79,7 +79,7 @@ pub fn main() -> ! {
     // stock Lean interop, in this run and the `lean` runs it starts (run again with the variable).
     if let Some(utf8) = &utf8
         && utf8.iter().any(|a| a == "--olean")
-        && !slean_base::packs_off(std::env::var_os("SLEAN_PACK").as_deref())
+        && !slean_base::olean_only()
     {
         let rest: Vec<&String> = utf8.iter().filter(|a| *a != "--olean").collect();
         let arg0 = std::env::args_os().next().unwrap_or_default();
@@ -96,7 +96,7 @@ pub fn main() -> ! {
             cmd.arg0(&arg0);
         }
         let status = cmd.args(rest).env("SLEAN_PACK", "0").status();
-        std::process::exit(status.ok().and_then(|s| s.code()).unwrap_or(1));
+        return status.map_or(1, |s| slean_base::exit_code::of(&s));
     }
     if let Some(mut utf8) = utf8 {
         // `--olean` with `SLEAN_PACK=0` already set: nothing more to do.
@@ -118,5 +118,5 @@ pub fn main() -> ! {
             .map(|a| os_to_cstring(&a).expect("command-line argument contains a NUL byte"))
             .collect(),
     };
-    slean_rt::io::process_exit(run(args));
+    run(args)
 }

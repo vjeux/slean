@@ -649,10 +649,7 @@ fn id_from_path(p: &FilePath) -> String {
     let last = res[res.len() - 1];
     // `res[res.size - 2]?`: natural-number subtraction
     let last1 = res[res.len().saturating_sub(2)];
-    let trim = |s: &str| {
-        s.trim_matches(|c: char| c.is_ascii_whitespace())
-            .to_string()
-    };
+    let trim = |s: &str| slean_base::chars::trim_ascii(s).to_string();
     if last1 == "zoneinfo" {
         trim(last)
     } else {

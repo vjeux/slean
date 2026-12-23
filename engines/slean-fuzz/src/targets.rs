@@ -29,21 +29,18 @@ impl Outcome {
 /// data section validated at the header's base by slean-olean-abi before anything reads it; and,
 /// validated, read through slean-olean's views ([`olean_decode`]).
 pub fn olean_region(bytes: &[u8]) -> Outcome {
-    use slean_olean::header::HEADER_SIZE;
-    use slean_olean_abi::reader::data_section;
     use slean_olean_abi::validate::{Policy, object_starts, validate};
-    // (format 4 is the only one of Lean v4.37.0)
-    if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" || bytes[5] != 4 {
-        return Outcome::Refused;
-    }
-    let addr = u64::from_le_bytes(bytes[80..88].try_into().unwrap());
-    let Ok(at) = data_section(bytes, 4) else {
+    let Ok(header) = slean_olean::header::Header::parse(bytes) else {
         return Outcome::Refused;
     };
-    let Some(base) = addr.checked_add(at.start as u64) else {
+    let Ok(sections) = header.sections(bytes, None) else {
         return Outcome::Refused;
     };
-    let data = &bytes[at];
+    let base = header.base_addr.checked_add(sections.data.start as u64);
+    let Some(base) = base.filter(|_| !sections.code && !header.pack_refs()) else {
+        return Outcome::Refused;
+    };
+    let data = &bytes[sections.data];
     let _ = object_starts(data, base, Policy::DATA);
     let ok = validate(data, base, &[], Policy::DATA).is_ok();
     if ok {
@@ -122,13 +119,11 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     }
     pack_read::release_open();
     let _ = slean_pack::ilean::of_module_pack(&path);
-    let backing: slean_pack::raw::Backing = std::sync::Arc::new(b.clone());
-    for pack in [
-        slean_pack::raw::Pack::open(backing.clone()),
-        slean_pack::raw::Pack::open_compact(backing),
-    ]
-    .into_iter()
-    .flatten()
+    let raw = slean_pack::compact::decode(&b).ok();
+    for pack in [Some(b.clone()), raw]
+        .into_iter()
+        .flatten()
+        .filter_map(|b| slean_pack::raw::Pack::of_bytes(b).ok())
     {
         if let Ok(ms) = pack.modules() {
             for i in 0..ms.len().min(64) {

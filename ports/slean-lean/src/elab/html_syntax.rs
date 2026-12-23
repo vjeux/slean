@@ -206,7 +206,7 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: Syntax, msg: MessageData) -> CoreResu
     )
     .apply1(msg.into_obj());
     let msg = Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Err(Exception::error(r, MessageData::from_obj(msg)))
 }
@@ -1444,8 +1444,8 @@ pub fn content_view(
                 ];
                 return m.d.bind_with(item, caps, move |c, item| {
                     let m = ViewM::new(
-                        lean_obj::Value::from_obj(c[0].clone()),
-                        lean_obj::Value::from_obj(c[1].clone()),
+                        lean_obj::Value::from_obj(c[0].take()),
+                        lean_obj::Value::from_obj(c[1].take()),
                     );
                     let mut items: Vec<hs::ContentItemView> =
                         LArray::<hs::ContentItemView>::cast_ref(&c[3])
@@ -1453,7 +1453,7 @@ pub fn content_view(
                             .cloned()
                             .collect();
                     items.push(hs::ContentItemView::from_obj(item));
-                    go(&m, LArray::from_obj(c[2].clone()), i + 1, items, Vec::new())
+                    go(&m, LArray::from_obj(c[2].take()), i + 1, items, Vec::new())
                 });
             }
             i += 1;

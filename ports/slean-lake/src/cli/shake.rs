@@ -1799,9 +1799,10 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
             continue;
         };
         let mut add = add;
-        // `qsortOrd` by `(!isExported, module.toString)`
-        add.sort_by(|a, b| {
-            (!a.is_exported, name_string(&a.module)).cmp(&(!b.is_exported, name_string(&b.module)))
+        // `add.qsortOrd`, by `(!isExported, module.toString)`: `import M` and `meta import M` are equal
+        slean_base::sort::qsort(&mut add, |a, b| {
+            let key = |i: &Import| (!i.is_exported, name_string(&i.module));
+            key(a) < key(b)
         });
         let Ok(Some(h)) = header else { continue }; // not a Lean exception: an `IO` error
         let (_, _, imports) = decode_header(&h.header);
@@ -1903,7 +1904,7 @@ fn init_indirect_mod_uses(env: LeanEnvironment) -> Result<(LeanEnvironment, Obj)
         0,
     )
     .finish();
-    let r = lean_obj::closure::Closure::cast_ref(&add_imported).apply(vec![
+    let r = lean_obj::closure::Closure::from_obj(add_imported).into_apply(vec![
         imported.clone(),
         ctx,
         Obj::boxed(0),
@@ -2099,7 +2100,7 @@ pub fn needs_empty() -> Obj {
 #[lean_obj::lean_export("_private.Lake.CLI.Shake.0.Lake.Shake.Needs.modify", boxed)]
 pub fn needs_modify(needs: Obj, k: &Obj, f: Obj) -> Obj {
     let old = needs_get_port(&needs, k);
-    let new = lean_obj::closure::Closure::cast_ref(&f).apply1(old);
+    let new = lean_obj::closure::Closure::from_obj(f).into_apply1(old);
     needs_set_port(needs, k, new)
 }
 

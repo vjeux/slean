@@ -208,7 +208,7 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
     }
     // `.toArray.qsort (·.1.lt ·.1)`: the keys are distinct names, which `Name.lt` orders totally.
     let mut pairs: Vec<(Name, Name)> = used.into_iter().map(|(ax, r)| (ax.0, r)).collect();
-    pairs.sort_by(|a, b| slean_rt::containers::name::cmp(&a.0, &b.0));
+    pairs.sort_by(|a, b| slean_leanobj::form::name_cmp(&a.0, &b.0));
     LArray::from_vec(
         pairs
             .into_iter()
@@ -219,7 +219,7 @@ pub fn used_axioms(env: &Obj) -> LArray<Obj> {
 
 /// `Lean.Name.lt x y`: `Name.cmp x y == .lt`.
 fn name_lt(x: &Name, y: &Name) -> bool {
-    slean_rt::containers::name::cmp(x, y) == std::cmp::Ordering::Less
+    slean_leanobj::form::name_cmp(x, y).is_lt()
 }
 
 /// `Lake.Check.checkAxioms solution theoremTargets definitionTargets legalAxioms`: the targets

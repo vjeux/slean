@@ -91,7 +91,7 @@ pub fn modify_trace(
     state: Obj,
 ) -> Obj {
     let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    let t = Closure::cast_ref(&f).apply1(m.trace().clone());
+    let t = Closure::from_obj(f).into_apply1(m.trace().clone());
     m.set_trace(t);
     m.finish(Ok(Obj::boxed(0)))
 }
@@ -232,7 +232,7 @@ pub fn run_fetch_m(
         log,
         Obj::boxed(0),
     ];
-    let r = Closure::cast_ref(&x).apply(args);
+    let r = Closure::from_obj(x).into_apply(args);
     let c = r.ctor().expect("an EResult");
     eresult(
         c.tag(),
@@ -270,7 +270,7 @@ pub fn run_job_m(
         s,
         Obj::boxed(0),
     ];
-    let r = Closure::cast_ref(&x).apply(args);
+    let r = Closure::from_obj(x).into_apply(args);
     let c = r.ctor().expect("an EResult");
     let log = c.field(1).ctor().expect("a JobState").field(0).clone();
     eresult(c.tag(), c.field(0).clone(), log)
@@ -297,7 +297,7 @@ pub fn run_spawn_m(
         trace,
         Obj::boxed(0),
     ];
-    let a = Closure::cast_ref(&x).apply(args);
+    let a = Closure::from_obj(x).into_apply(args);
     eresult(0, a, state)
 }
 
@@ -321,7 +321,7 @@ pub fn job_m_of_fn(
         state,
         Obj::boxed(0),
     ];
-    Closure::cast_ref(&f).apply(args)
+    Closure::from_obj(f).into_apply(args)
 }
 
 /// `Lake.JobM.toFn self`: the action applied to the context and state.
@@ -344,7 +344,7 @@ pub fn job_m_to_fn(
         state,
         Obj::boxed(0),
     ];
-    Closure::cast_ref(&x).apply(args)
+    Closure::from_obj(x).into_apply(args)
 }
 
 // ----- The job combinators of pure tasks: `zipResultWith`, `zipWith`, `add`, `mix` and the
@@ -819,7 +819,7 @@ fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
         0,
         [LString::new(&format!(
             "stdout/stderr:\n{}",
-            crate::util::elog::trim_ascii(&out)
+            slean_base::chars::trim_ascii(&out)
         ))
         .into_obj()],
         1,
@@ -1612,7 +1612,7 @@ pub fn spawn_m_of_fn(
     ctx: &impl Value,
     trace: &impl Value,
 ) -> Obj {
-    Closure::cast_ref(&f).apply(vec![
+    Closure::from_obj(f).into_apply(vec![
         fetch,
         pkg.as_obj().clone(),
         stack.as_obj().clone(),
@@ -1647,7 +1647,7 @@ pub fn spawn_m_to_fn(
     ctx: impl Value,
     trace: impl Value,
 ) -> Obj {
-    Closure::cast_ref(&x).apply(vec![
+    Closure::from_obj(x).into_apply(vec![
         fetch,
         pkg.into_obj(),
         stack.into_obj(),
@@ -1670,7 +1670,7 @@ pub fn job_bind_task(monad: impl Value, kind: impl Value, f: Obj, this: Obj) -> 
     let bind = m.field(1).clone();
     let pure = m.field(0).ctor().expect("an Applicative").field(1).clone();
     let task = this.ctor().expect("a Job").field(0).clone();
-    let x = Closure::cast_ref(&f).apply1(task);
+    let x = Closure::from_obj(f).into_apply1(task);
     let (ts, ks, ps) = (
         lean_obj::Shared::new(this),
         lean_obj::Shared::new(kind.into_obj()),
@@ -1681,7 +1681,7 @@ pub fn job_bind_task(monad: impl Value, kind: impl Value, f: Obj, this: Obj) -> 
         Closure::cast_ref(ps.get()).apply2(Obj::boxed(0), j)
     })
     .into_obj();
-    Closure::cast_ref(&bind).apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
+    Closure::from_obj(bind).into_apply(vec![Obj::boxed(0), Obj::boxed(0), x, k])
 }
 
 /// `Lake.Job.collectVector jobs traceCaption`: a job of the jobs' values, folded from a root

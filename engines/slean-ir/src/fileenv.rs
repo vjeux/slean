@@ -9,6 +9,7 @@ mod linked;
 
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
+use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::path::{Path, PathBuf};
 
@@ -541,7 +542,12 @@ impl Module {
             .map_err(|e| format!("{m}: {e}"))?;
         if leanirs {
             let of_data = olean.with(&m, true, |md| md.name_pairs("Lean.regularInitAttr", dec))?;
-            inits = of_data.unwrap_or(inits);
+            inits = of_data.ok_or_else(|| {
+                format!(
+                    "{m}: its code was made after the module and doesn't say what the module initializes, and its .olean \
+                     isn't there to say it"
+                )
+            })?;
         }
         let m = Module {
             name: m,
@@ -774,35 +780,22 @@ fn err<E: std::fmt::Display>(path: &Path) -> impl Fn(E) -> String + '_ {
     move |e| format!("{}: {e}", path.display())
 }
 
-/// What identifies a file's contents between two opens: its device, inode, size and modification
-/// time; `None` for a path that is not a file.
-pub(crate) fn file_id(path: &Path) -> Option<FileId> {
-    #[cfg(unix)]
-    use std::os::unix::fs::MetadataExt;
-    let m = std::fs::metadata(path).ok()?;
-    #[cfg(unix)]
-    let (dev, ino) = (m.dev(), m.ino());
-    #[cfg(not(unix))]
-    let (dev, ino) = (0, 0);
-    Some((dev, ino, m.len(), m.modified().ok()?))
-}
-
-/// [`file_id`]'s answer.
-type FileId = (u64, u64, u64, std::time::SystemTime);
-
 /// The image of the files `paths` (a chain [`Image::open_chain`] opens), opened once for every
 /// environment of the process that holds it at the same time (spec 035 FR10: Lake links a
 /// package's executables at once, each shim opening `Lean`'s 2,600 IR files, 350 MB mapped and
 /// read once per executable), outside the lock of the images (spec 015 FR55). An image is kept
 /// while an environment holds it, and opened again once a file of it changed (a rebuilt module).
+/// (A loose file's version is no word for its bytes where the kernel doesn't vouch for them, spec 011 FR33. Here nothing is
+/// kept beyond the mapping, which shows what the file holds.)
 fn shared_image(
     paths: &[PathBuf],
     open: impl FnOnce() -> Result<Image, String>,
 ) -> Result<Arc<Image>, String> {
-    type Id = Vec<Option<FileId>>;
-    static IMAGES: crate::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
-        crate::open_cache::OpenCache::new(0);
-    let id: Id = paths.iter().map(|p| file_id(p)).collect();
+    type Id = Vec<Option<slean_olean::file::Version>>;
+    static IMAGES: slean_base::open_cache::OpenCache<Vec<PathBuf>, Id, Image> =
+        slean_base::open_cache::OpenCache::new(0);
+    let version = |p: &PathBuf| slean_olean::file::open(p).ok().map(|f| f.number());
+    let id: Id = paths.iter().map(version).collect();
     // A part that is no file (read out of an archive) has no identity to check: not shared.
     if id.iter().any(Option::is_none) {
         return open().map(Arc::new);
@@ -816,7 +809,7 @@ fn open_ir(ir: &Path) -> Result<Src, String> {
     if slean_pack::adapter::holds_code(ir) {
         return Ok(Src::Pack(PackSrc::open(ir)?, 0));
     }
-    open_lean_ir([ir.with_extension("ir.sig"), ir.to_path_buf()])
+    open_lean_ir([Part::IrSig.beside(ir), ir.to_path_buf()])
 }
 
 /// The code in Lean's files `paths`, a module's `.ir.sig` and `.ir`.
@@ -829,7 +822,7 @@ fn open_lean_ir(paths: [PathBuf; 2]) -> Result<Src, String> {
 /// ([`open_ir`]), or in Lake's artifact cache, where each has the hash of its contents for a name. One there
 /// that has other contents by now is refused.
 fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
-    if ir.with_extension("ir.sig") == sig || slean_pack::adapter::holds_code(ir) {
+    if Part::IrSig.beside(ir) == sig || slean_pack::adapter::holds_code(ir) {
         return open_ir(ir);
     }
     for file in [sig, ir] {
@@ -959,59 +952,10 @@ impl FileEnv {
     /// Whether `search_path` has the module `m`, as [`FileEnv::open_modules`] finds it: its `.ir`
     /// or `.olean`, or a pack holding it (spec 017 FR54: a release's Lean core).
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
-        find_module_file(search_path, m, "ir").is_some()
-            || find_module_file(search_path, m, "olean").is_some()
+        [Part::Ir, Part::Olean]
+            .iter()
+            .any(|p| find_module_file(search_path, m, *p).is_some())
             || held_by_pack(search_path, m, &mut |p| PackSrc::open(p).ok()).is_some()
-    }
-
-    /// The `extern` declarations of the module `m` of the library directory `dir`, as
-    /// [`FileEnv::open_modules`] finds it there, and those it exports, each with its name in C; none when
-    /// it is not built.
-    pub fn externs_and_exports_of(
-        dir: &Path,
-        m: &Name,
-    ) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
-        let dirs = [dir.to_path_buf()];
-        let file = |ext| find_module_file(&dirs, m, ext);
-        let (ir, olean) = (file("ir"), file("olean"));
-        let mut open = |p: &Path| PackSrc::open(p).ok();
-        let (img, olean) = if let Some(ir) = ir {
-            let olean = data_beside_ir(olean, &dirs, m, &mut open);
-            (open_ir(&ir)?, olean)
-        } else if let Some(olean) = olean {
-            let img = Image::open_chain(&[&olean]).map_err(err(&olean))?;
-            (Src::Image(Arc::new(img)), Olean::Path(olean))
-        } else if let Some((src, row, _)) = held_by_pack(&dirs, m, &mut open) {
-            (Src::Pack(src.clone(), row), Olean::Pack(src, row))
-        } else {
-            return Ok(Default::default());
-        };
-        let attrs = olean.with(m, false, Module::attrs_in)?;
-        let exported = attrs.unwrap_or_default().exports;
-        let read = img.with_md(|md| {
-            let mut dec = Decoder::new();
-            let (mut externs, mut exports) = (Vec::new(), Vec::new());
-            for at in md.entries("Lean.IR.declMapExt")? {
-                let d = md.obj(at, |o| {
-                    let name = match exported.is_empty() {
-                        true => None,
-                        false => exported.get(&o.field(0).and_then(|n| dec.name(n))?),
-                    };
-                    // (the tag of a `Decl.extern`)
-                    let is_extern = o.tag()? == 1;
-                    let d = (is_extern || name.is_some()).then(|| dec.decl(o, None));
-                    Ok((is_extern, name, d.transpose()?))
-                })?;
-                let (is_extern, name, d) =
-                    d.map_err(|e: crate::decode::DecodeError| e.to_string())?;
-                if let (Some(name), Some(d)) = (name, &d) {
-                    exports.push((name.clone(), d.clone()));
-                }
-                externs.extend(d.filter(|_| is_extern));
-            }
-            Ok((externs, exports))
-        });
-        read.map_err(|e| format!("{m}: {e}"))
     }
 
     fn empty() -> FileEnv {
@@ -1036,8 +980,8 @@ impl FileEnv {
     pub fn open(main: &Path, search_path: &[PathBuf]) -> Result<FileEnv, String> {
         let mut env = FileEnv::empty();
         let mut dec = Decoder::new();
-        let (ir_img, olean_img) = if main.extension().is_some_and(|e| e == "ir") {
-            let olean = main.with_extension("olean");
+        let (ir_img, olean_img) = if Part::Ir.is(main) {
+            let olean = Part::Olean.beside(main);
             let o = if olean.is_file() {
                 Some(Image::open_chain(&[&olean]).map_err(err(&olean))?)
             } else {
@@ -1049,7 +993,7 @@ impl FileEnv {
             let md = ModuleData::read(&olean, olean.root()).map_err(err(main))?;
             if md.is_module {
                 // A module-system file keeps its full IR in the `.ir` next to its `.olean`.
-                (open_ir(&main.with_extension("ir"))?, Some(olean))
+                (open_ir(&Part::Ir.beside(main))?, Some(olean))
             } else {
                 let img = Image::open_chain(&[main]).map_err(err(main))?;
                 (Src::Image(Arc::new(img)), Some(olean))
@@ -1092,8 +1036,8 @@ impl FileEnv {
             return Ok(());
         }
         let own = dirs.of(m);
-        let olean = find_module_file(own, m, "olean");
-        let ir = find_module_file(own, m, "ir");
+        let olean = find_module_file(own, m, Part::Olean);
+        let ir = find_module_file(own, m, Part::Ir);
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
         // too for a file outside the module system (no `.ir`). A module no file holds may be
         // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
@@ -1567,7 +1511,7 @@ mod tests {
                 }
             }
         }
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Ok(sysroot) = slean_test_env::stock_toolchain() else {
             return;
         };
         let lib = sysroot.join("lib").join("lean");
@@ -1619,9 +1563,9 @@ mod tests {
             let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
             slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
         };
-        let first = slean_pack::raw::Pack::open(Arc::new(version("Coe.olean"))).unwrap();
-        let none = slean_pack::lake_traces::Records::new();
-        slean_pack::local_pack::compact_package(&d, "P", &[&first], &none).unwrap();
+        let first = slean_pack::raw::Pack::of_bytes(version("Coe.olean")).unwrap();
+        let package = slean_pack::merge::package(&[&first]).unwrap();
+        std::fs::write(d.join(slean_pack::cdn::install::PACK_FILE), package).unwrap();
         let m = Name::from_dotted("P.M");
         let holds_the_second = || {
             let search = [d.clone(), lib.clone()];
@@ -1650,6 +1594,8 @@ mod tests {
         for f in ["Prelude.ir", "Prelude.ir.sig", "Prelude.olean"] {
             std::fs::copy(lib.join("Init").join(f), d.join("Init").join(f)).unwrap();
         }
+        // (what was just written may be being written)
+        std::thread::sleep(slean_base::file::SETTLED + std::time::Duration::from_millis(100));
         let prelude = Name::from_dotted("Init.Prelude");
         let search = vec![d.clone()];
         let a = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
@@ -1663,6 +1609,10 @@ mod tests {
         let c = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
         assert!(!Arc::ptr_eq(a.mods[0].image(), c.mods[0].image()));
         assert_eq!(a.num_decls(), c.num_decls());
+        // Stored over with as many bytes, its time put back (spec 011 FR33. Red first: the image before was used.)
+        slean_test_env::store_over(&ir, &std::fs::read(&ir).unwrap());
+        let e = FileEnv::open_modules(std::slice::from_ref(&prelude), &search).unwrap();
+        assert!(!Arc::ptr_eq(c.mods[0].image(), e.mods[0].image()));
         // Kept only while an environment holds it.
         let weak = Arc::downgrade(c.mods[0].image());
         drop((a, b, c));
@@ -1702,13 +1652,22 @@ mod tests {
         assert_eq!((packs(&lean), packs(&leanir)), (0, modules.len()));
         let infos = |env: &FileEnv| format!("{:?}", env.module_infos().unwrap());
         assert!(infos(&lean) == infos(&leanir));
+        // Without the data nobody knows its `[init]` declarations: they'd be left out.
+        std::fs::remove_file(d.join("Init/Prelude.olean")).unwrap();
+        let prelude = Name::from_dotted("Init.Prelude");
+        let alone = FileEnv::open_modules(&[prelude], std::slice::from_ref(&d));
+        let said = alone.err().unwrap_or_default();
+        assert!(
+            said.contains("Init.Prelude: its code was made after the module"),
+            "{said}"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
     /// spec 017 DEC-10: the info of some modules alone is what [`FileEnv::module_infos`] gives for them.
     #[test]
     fn infos_of_some_modules_are_those_of_all() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Ok(sysroot) = slean_test_env::stock_toolchain() else {
             return;
         };
         let dirs = [sysroot.join("lib").join("lean")];

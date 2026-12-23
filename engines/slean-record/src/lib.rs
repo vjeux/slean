@@ -75,8 +75,7 @@ pub mod cells;
 
 /// BLAKE3-128 of `bytes`: the first 16 bytes of the BLAKE3 hash, little-endian.
 pub fn fp_bytes(bytes: &[u8]) -> Fp {
-    let h = blake3::hash(bytes);
-    u128::from_le_bytes(h.as_bytes()[..16].try_into().unwrap())
+    u128::from_le_bytes(slean_base::hash::digest(bytes)[..16].try_into().unwrap())
 }
 
 /// XXH3-128 of `bytes`: the digest of what recording compares inside one process (entries,

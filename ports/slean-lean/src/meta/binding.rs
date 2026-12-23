@@ -69,7 +69,7 @@ fn finish<T: Value + Clone>(
 pub fn lift_mk_binding_m(m: &mut MetaM<'_>, x: Obj) -> MetaResult<Obj> {
     let (ctx, st) = (binding_ctx(m), binding_state(m));
     let r: EResult<BindingException, MkBindingState, Obj> = Value::from_obj(
-        lean_obj::closure::Closure::from_obj(x).apply(vec![ctx.into_obj(), st.into_obj()]),
+        lean_obj::closure::Closure::from_obj(x).into_apply(vec![ctx.into_obj(), st.into_obj()]),
     );
     finish(m, r)
 }

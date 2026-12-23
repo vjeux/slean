@@ -285,7 +285,7 @@ pub mod entries {
     ) -> R<Prod<Obj, Expr>> {
         let mut f = |m: &mut TermM<'_>, c: LString, xs: Vec<Syntax>| -> R<(Obj, Expr)> {
             let r = lean_obj::closure::Closure::from_obj(eval_stx_impl.clone())
-                .call(
+                .into_call(
                     m,
                     vec![c.into_obj(), lean_obj::LArray::from_vec(xs).into_obj()],
                 )
@@ -861,7 +861,7 @@ pub fn ensure_eval_term(
         1,
         |m, caps, args| {
             let t = Expr::from_obj(args.into_iter().next().expect("the type"));
-            let tr = Syntax::from_obj(caps[0].clone());
+            let tr = Syntax::from_obj(caps[0].take());
             super::derive_helpers::extra_deps(m, &tr, &t)
                 .map(|v| lean_obj::LArray::from_vec(v).into_obj())
                 .map_err(|e| e.into_obj())
@@ -877,11 +877,11 @@ pub fn ensure_eval_term(
     let mk = Closure::from_monadic_fn_with::<TermFamily>(caps, 1, |m, caps, args| {
         let t = Expr::from_obj(args.into_iter().next().expect("the type"));
         let vis_q =
-            lean_types::Option::<lean_types::init::prelude::TSyntax>::from_obj(caps[0].clone());
-        let kind = lean_types::init::prelude::TSyntax::from_obj(caps[1].clone());
-        let cmd_ref = Syntax::from_obj(caps[2].clone());
-        let type_ref = Syntax::from_obj(caps[3].clone());
-        let ty2 = Expr::from_obj(caps[4].clone());
+            lean_types::Option::<lean_types::init::prelude::TSyntax>::from_obj(caps[0].take());
+        let kind = lean_types::init::prelude::TSyntax::from_obj(caps[1].take());
+        let cmd_ref = Syntax::from_obj(caps[2].take());
+        let type_ref = Syntax::from_obj(caps[3].take());
+        let ty2 = Expr::from_obj(caps[4].take());
         ensure_eval_term_cmd(m, &vis_q, &kind, &cmd_ref, &type_ref, &ty2, &t)
             .map(|s| s.into_obj())
             .map_err(|e| e.into_obj())

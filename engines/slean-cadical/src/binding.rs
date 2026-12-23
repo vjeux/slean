@@ -498,7 +498,8 @@ mod tests {
         let sig = lean_cadical_signature(lean_box(0));
         // SAFETY: the signature, a fresh Lean string, read before it is released.
         let text = unsafe { CStr::from_ptr(lean_string_cstr(sig) as *const c_char) };
-        assert_eq!(text.to_str(), Ok("cadical-3.0.1"));
+        let name = format!("cadical-{}", slean_base::lean_release::CADICAL);
+        assert_eq!(text.to_str(), Ok(&*name));
         // SAFETY: the string's only reference.
         unsafe { lean_dec_ref(sig) };
 

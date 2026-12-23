@@ -1582,16 +1582,20 @@ pub mod quote_entries {
         let stx = super::float_out_antiquot_terms(m, stx, &mut last)?;
         let state = match last {
             None => bind_lets,
-            Some((a, e)) => lean_obj::closure::Closure::from_monadic_fn_with::<
-                lean_types::monad::TermFamily,
-            >(vec![a.into_obj(), e.into_obj()], 1, |m, caps, args| {
-                let last = Some((
-                    Syntax::from_obj(caps[0].clone()),
-                    Syntax::from_obj(caps[1].clone()),
-                ));
-                Ok(super::bind_lets(m, &last, Syntax::from_obj(args[0].clone())).into_obj())
-            })
-            .into_obj(),
+            Some((a, e)) => {
+                lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+                    vec![a.into_obj(), e.into_obj()],
+                    1,
+                    |m, caps, mut args| {
+                        let last = Some((
+                            Syntax::from_obj(caps[0].take()),
+                            Syntax::from_obj(caps[1].take()),
+                        ));
+                        Ok(super::bind_lets(m, &last, Syntax::from_obj(args[0].take())).into_obj())
+                    },
+                )
+                .into_obj()
+            }
         };
         Ok(Prod::new(stx, state))
     }
@@ -1726,7 +1730,7 @@ pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> R<Syntax> {
     let inst = crate::elab::term::term_elab_m::inst_inhabited_term_elab_m();
     let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Ok(Syntax::from_obj(r))
 }

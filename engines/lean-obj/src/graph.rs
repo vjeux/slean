@@ -187,7 +187,7 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
 
 /// BLAKE3 of `bytes`, truncated to 128 bits.
 fn digest(bytes: &[u8]) -> u128 {
-    u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
+    u128::from_le_bytes(slean_base::hash::digest(bytes)[..16].try_into().unwrap())
 }
 
 /// XXH3-128 of `bytes`: [`Walk::in_memory`]'s digest, for comparisons inside one process. Not
@@ -853,7 +853,7 @@ mod tests {
     #[test]
     fn digests_keep_their_layout() {
         let b3 = |bytes: &[u8]| {
-            u128::from_le_bytes(blake3::hash(bytes).as_bytes()[..16].try_into().unwrap())
+            u128::from_le_bytes(slean_base::hash::digest(bytes)[..16].try_into().unwrap())
         };
         let scalar = |raw: usize| {
             let mut v = Vec::new();

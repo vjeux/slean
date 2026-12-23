@@ -1724,7 +1724,7 @@ pub fn get_equations_for_impl_go(
                         let res = crate::meta_match::match_::match_::mk_matcher(m, &input)?;
                         use lean_types::lean::meta::r#match::basic::MatcherResultApi;
                         Closure::from_obj(res.add_matcher().clone())
-                            .call(m, Vec::new())
+                            .into_call(m, Vec::new())
                             .map(drop)
                             .map_err(Exception::from_obj)
                     },
@@ -2292,9 +2292,9 @@ pub mod private_entries {
         xs.iter().cloned().collect()
     }
     /// The continuation `k : Array Expr → MetaM α`, applied in the current context.
-    fn call_k(m: &mut MetaM<'_>, k: &Obj, xs: Vec<Expr>) -> R<Obj> {
-        Closure::cast_ref(k)
-            .call(m, vec![LArray::from_vec(xs).into_obj()])
+    fn call_k(m: &mut MetaM<'_>, k: Obj, xs: Vec<Expr>) -> R<Obj> {
+        Closure::from_obj(k)
+            .into_call(m, vec![LArray::from_vec(xs).into_obj()])
             .map_err(Value::from_obj)
     }
     /// `mkAppDiscrEqs.go alt heqs numDiscrEqs e ty i`.
@@ -2337,7 +2337,7 @@ pub mod private_entries {
             &vec_e(&discrs),
             &vec_e(&patterns),
             &vec_e(&alts),
-            &mut |m, xs| call_k(m, &k, xs),
+            &mut |m, xs| call_k(m, k.clone(), xs),
         )
     }
     /// `withNewAlts.go discrs patterns alts k i altsNew`.
@@ -2358,7 +2358,7 @@ pub mod private_entries {
             &vec_e(&alts),
             nat_usize(&i),
             vec_e(&alts_new),
-            &mut |m, xs| call_k(m, &k, xs),
+            &mut |m, xs| call_k(m, k.clone(), xs),
         )
     }
 

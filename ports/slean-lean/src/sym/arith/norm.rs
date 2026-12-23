@@ -1788,7 +1788,7 @@ fn rename_mon(
         cur = next;
     }
     if commutative {
-        qsort(&mut pws, |a, b| a.x() < b.x());
+        slean_base::sort::qsort(&mut pws, |a, b| a.x() < b.x());
     }
     pws.into_iter()
         .rev()
@@ -1814,50 +1814,13 @@ pub fn rename_poly(
         };
         cur = next;
     };
-    qsort(&mut terms, |a, b| {
+    slean_base::sort::qsort(&mut terms, |a, b| {
         slean_init::tactics::init::grind::ring::comm_solver::grevlex(&a.1, &b.1) == 2
     });
     terms
         .into_iter()
         .rev()
         .fold(Poly::num(c), |p, (k, m)| Poly::add(k, m, p))
-}
-
-/// `Array.qsort` (Lean's in-place quicksort, `lt` a strict order).
-pub(crate) fn qsort<T: Clone>(v: &mut [T], lt: impl Fn(&T, &T) -> bool + Copy) {
-    fn sort<T: Clone>(v: &mut [T], lo: usize, hi: usize, lt: impl Fn(&T, &T) -> bool + Copy) {
-        // `Array.qsort.sort`: median-of-three pivot, Lomuto partition (`qpartition`).
-        if lo >= hi {
-            return;
-        }
-        let mid = lo + (hi - lo) / 2;
-        if lt(&v[mid], &v[lo]) {
-            v.swap(mid, lo);
-        }
-        if lt(&v[hi], &v[lo]) {
-            v.swap(hi, lo);
-        }
-        if lt(&v[mid], &v[hi]) {
-            v.swap(mid, hi);
-        }
-        let pivot = v[hi].clone();
-        let mut i = lo;
-        for j in lo..hi {
-            if lt(&v[j], &pivot) {
-                v.swap(i, j);
-                i += 1;
-            }
-        }
-        v.swap(i, hi);
-        if i > lo {
-            sort(v, lo, i - 1, lt);
-        }
-        sort(v, i + 1, hi, lt);
-    }
-    if v.len() > 1 {
-        let n = v.len();
-        sort(v, 0, n - 1, lt);
-    }
 }
 
 /// `compactVars re` (private): the variables of `re`, sorted by `Expr.lt`, renamed `0, 1, …`.
@@ -1876,7 +1839,7 @@ pub fn compact_vars(
             .cloned()
             .unwrap_or_else(crate::data::vocab::expr_consts::inst_inhabited_expr)
     };
-    qsort(&mut used, |i, j| {
+    slean_base::sort::qsort(&mut used, |i, j| {
         slean_leanobj::expr_lt::lt(&get(i), &get(j))
     });
     let f = crate::grind::var_rename::mk_var_rename(&LArray::from_vec(used.clone()));
@@ -5513,7 +5476,7 @@ impl Visit<'_> {
             return Ok(None);
         };
         let r = <lean_obj::closure::Closure as Value>::from_obj(disch.clone())
-            .call(d, vec![p.into_obj()])
+            .into_call(d, vec![p.into_obj()])
             .map_err(Exception::from_obj)?;
         Ok(match DischargeResult::from_obj(r).view() {
             DischargeResultView::Solved { proof, .. } => Some(proof.clone()),
@@ -6919,7 +6882,7 @@ pub fn norm_comm_ring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_comm_ring(d, |r| CommRing::from_obj(f.apply1(r.into_obj())))?;
+    modify_comm_ring(d, |r| CommRing::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -6952,7 +6915,7 @@ pub fn norm_comm_semiring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_comm_semiring(d, |r| CommSemiring::from_obj(f.apply1(r.into_obj())))?;
+    modify_comm_semiring(d, |r| CommSemiring::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -6986,7 +6949,7 @@ pub fn norm_ring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_ring(d, |r| Ring::from_obj(f.apply1(r.into_obj())))?;
+    modify_ring(d, |r| Ring::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 
@@ -7020,7 +6983,7 @@ pub fn norm_semiring_modify(
     f: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_semiring(d, |r| Semiring::from_obj(f.apply1(r.into_obj())))?;
+    modify_semiring(d, |r| Semiring::from_obj(f.into_apply1(r.into_obj())))?;
     Ok(lean_obj::Obj::boxed(0))
 }
 

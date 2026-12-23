@@ -100,12 +100,22 @@ pub struct Instances<'a> {
 
 impl KeyOps for Instances<'_> {
     fn hash(&self, k: &Obj) -> u64 {
-        let r = lean_obj::closure::Closure::cast_ref(self.hash).apply1(k.clone());
-        use lean_types::containers::BoxedApi;
-        lean_types::containers::Boxed::<u64>::cast_ref(&r).get()
+        hash_by(self.hash, k)
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        let r = lean_obj::closure::Closure::cast_ref(self.beq).apply2(a.clone(), b.clone());
-        r.unbox() == Some(1)
+        eq_by(self.beq, a, b)
     }
+}
+
+/// `hash k` by a `Hashable α` instance.
+pub fn hash_by(hash: &Obj, k: &Obj) -> u64 {
+    let r = lean_obj::closure::Closure::cast_ref(hash).apply1(k.clone());
+    use lean_types::containers::BoxedApi;
+    lean_types::containers::Boxed::<u64>::cast_ref(&r).get()
+}
+
+/// `a == b` by a `BEq α` instance.
+pub fn eq_by(beq: &Obj, a: &Obj, b: &Obj) -> bool {
+    let r = lean_obj::closure::Closure::cast_ref(beq).apply2(a.clone(), b.clone());
+    r.unbox() == Some(1)
 }

@@ -56,8 +56,8 @@ pub fn to_result(l: &Level, mvars: bool, l_index: &Obj) -> PResult {
             if !mvars {
                 return PResult::leaf(name(&["_"]));
             }
-            let r =
-                lean_obj::closure::Closure::from_obj(l_index.clone()).apply1(a0.clone().into_obj());
+            let r = lean_obj::closure::Closure::from_obj(l_index.clone())
+                .into_apply1(a0.clone().into_obj());
             match LOption::<Nat>::from_obj(r).get() {
                 // `Name.num (Name.mkSimple "?u") (i + 1)`
                 Some(i) => PResult::leaf(Name::num(name(&["?u"]), i.add(&Nat::from_u64(1)))),

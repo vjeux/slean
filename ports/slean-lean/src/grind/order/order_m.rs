@@ -164,7 +164,7 @@ pub fn modify_struct_with(m: &mut OrderM<'_>, f: impl FnOnce(Struct) -> Struct) 
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.modifyStruct", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn modify_struct(m: &mut OrderM<'_>, f: Obj) -> Res<()> {
     let f = Closure::from_obj(f);
-    modify_struct_with(m, |s| Struct::from_obj(f.apply1(s.into_obj())));
+    modify_struct_with(m, |s| Struct::from_obj(f.into_apply1(s.into_obj())));
     Ok(())
 }
 
@@ -498,8 +498,8 @@ pub fn cnstr_pp(m: &mut OrderM<'_>, c: &Cnstr<Nat>) -> Res<lean_types::lean::mes
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.OrderM.run", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_run(g: &mut GoalM<'_>, struct_id: Nat, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     run(g, struct_id, |m| {
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(m, vec![])
+        lean_obj::closure::Closure::from_obj(x)
+            .into_call(m, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     })
 }

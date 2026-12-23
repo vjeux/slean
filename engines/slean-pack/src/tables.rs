@@ -5,11 +5,8 @@
 use crate::format::{ConstRow, ModuleRow, NONE, Ref, SectionKind, ValueRow, ref32};
 use crate::raw::Error;
 use rustc_hash::FxHashMap;
+use slean_base::hash::{FNV1A_OFFSET, fold};
 use std::collections::hash_map::Entry;
-
-/// The bits of a row's index in one of the parts a merge interns values into on threads
-/// ([`crate::merge`]); the part's number has the others.
-pub(crate) const PART_BITS: u32 = 24;
 
 /// spec 017 FR71: what the numbers a pack stores stay below. Each is an index, an offset or a
 /// length kept in 32 bits or fewer, and cut to its low bits it would be another row's: a writer
@@ -22,8 +19,6 @@ pub struct Most {
     pub places: u32,
     /// A row's index in a value's reference ([`ref32`]).
     pub refs: u32,
-    /// A row's index in one of the parts a merge interns values into ([`PART_BITS`]).
-    pub part: u32,
 }
 
 impl Most {
@@ -31,24 +26,12 @@ impl Most {
         rows: NONE,
         places: u32::MAX,
         refs: ref32::MAX_INDEX + 1,
-        part: 1 << PART_BITS,
     };
 }
 
 /// spec 017 FR71: `at` as a number of `table`, checked to be below `most`.
 pub(crate) fn number(table: SectionKind, at: usize, most: u32) -> Result<u32, Error> {
     slean_term::number(at, most).ok_or(Error::Full { table, most })
-}
-
-/// spec 017 FR71: that rows `0..n` of `table` have indexes below `most`.
-pub(crate) fn rows_fit(table: SectionKind, n: usize, most: u32) -> Result<(), Error> {
-    number(table, n.saturating_sub(1), most).map(|_| ())
-}
-
-/// FNV-style mixing of a row's content (a hash only picks candidates: equality is checked).
-#[inline]
-fn mix(h: u64, w: u64) -> u64 {
-    (h ^ w).wrapping_mul(0x0100_0000_01b3).rotate_left(29)
 }
 
 /// The value table: rows, their references and their scalar bytes.
@@ -119,37 +102,6 @@ impl ValueTable {
         scalars: &[u8],
     ) -> Result<u32, Error> {
         let h = Self::content_hash(kind, tag, words, scalars);
-        self.intern_hashed(h, kind, tag, words, scalars)
-    }
-
-    /// The hash [`ValueTable::intern_encoded`] finds a row's candidates by.
-    pub fn content_hash(kind: u8, tag: u8, words: &[u64], scalars: &[u8]) -> u64 {
-        let mut h = mix(0xcbf2_9ce4_8422_2325, ((kind as u64) << 8) | tag as u64);
-        for &w in words {
-            h = mix(h, w);
-        }
-        let mut chunks = scalars.chunks_exact(8);
-        for c in &mut chunks {
-            h = mix(h, u64::from_le_bytes(c.try_into().unwrap()));
-        }
-        let rem = chunks.remainder();
-        if !rem.is_empty() {
-            let mut b = [0u8; 8];
-            b[..rem.len()].copy_from_slice(rem);
-            h = mix(h, u64::from_le_bytes(b));
-        }
-        mix(h, scalars.len() as u64)
-    }
-
-    /// [`ValueTable::intern_encoded`] of a row whose [`ValueTable::content_hash`] is `h`.
-    pub fn intern_hashed(
-        &mut self,
-        h: u64,
-        kind: u8,
-        tag: u8,
-        words: &[u64],
-        scalars: &[u8],
-    ) -> Result<u32, Error> {
         let Self {
             rows,
             refs,
@@ -198,6 +150,25 @@ impl ValueTable {
         entry.insert_entry(id);
         Ok(id)
     }
+
+    /// The hash [`ValueTable::intern_encoded`] finds a row's candidates by.
+    fn content_hash(kind: u8, tag: u8, words: &[u64], scalars: &[u8]) -> u64 {
+        let mut h = fold(FNV1A_OFFSET, ((kind as u64) << 8) | tag as u64);
+        for &w in words {
+            h = fold(h, w);
+        }
+        let mut chunks = scalars.chunks_exact(8);
+        for c in &mut chunks {
+            h = fold(h, u64::from_le_bytes(c.try_into().unwrap()));
+        }
+        let rem = chunks.remainder();
+        if !rem.is_empty() {
+            let mut b = [0u8; 8];
+            b[..rem.len()].copy_from_slice(rem);
+            h = fold(h, u64::from_le_bytes(b));
+        }
+        fold(h, scalars.len() as u64)
+    }
 }
 
 /// The row of `words` and `scalars` after a table's `rows`, `refs` and `bytes`, and its index:
@@ -221,66 +192,6 @@ fn new_row(
         scalars_at: number(ValueScalars, bytes.len(), most.places)?,
     };
     Ok((number(Value, rows.len(), most.rows)?, row))
-}
-
-impl ValueTable {
-    /// Row `i`'s references.
-    pub fn row_refs(&self, i: usize) -> &[u64] {
-        let r = self.rows[i];
-        &self.refs[r.refs_at as usize..r.refs_at as usize + r.count as usize]
-    }
-
-    /// Row `i`'s scalar bytes.
-    pub fn row_scalars(&self, i: usize) -> &[u8] {
-        let end = self
-            .rows
-            .get(i + 1)
-            .map_or(self.scalars.len(), |n| n.scalars_at as usize);
-        &self.scalars[self.rows[i].scalars_at as usize..end]
-    }
-
-    /// Appends a row no other row of the table has the content of (rows interned elsewhere,
-    /// written in another order): the table it makes holds them as interning them would, but
-    /// interns no more.
-    pub fn push_unique(
-        &mut self,
-        kind: u8,
-        tag: u8,
-        words: &[u64],
-        scalars: &[u8],
-    ) -> Result<(), Error> {
-        let table = (&self.rows[..], &self.refs[..], &self.scalars[..]);
-        let (_, row) = new_row(table, &self.most, (kind, tag), words, scalars)?;
-        self.rows.push(row);
-        self.refs.extend_from_slice(words);
-        self.scalars.extend_from_slice(scalars);
-        Ok(())
-    }
-
-    /// [`ValueTable::push_unique`] of each row of `other`, in order (a value it refers to is one
-    /// of this table's rows already, under the id it has in this table).
-    pub fn append_unique(&mut self, other: &ValueTable) -> Result<(), Error> {
-        use SectionKind::{Value, ValueRefs, ValueScalars};
-        let places = self.most.places;
-        let refs = number(ValueRefs, self.refs.len(), places)?;
-        let scalars = number(ValueScalars, self.scalars.len(), places)?;
-        // Where `other`'s rows end here; each starts no later, so no sum below wraps.
-        number(ValueRefs, self.refs.len() + other.refs.len(), places)?;
-        number(
-            ValueScalars,
-            self.scalars.len() + other.scalars.len(),
-            places,
-        )?;
-        rows_fit(Value, self.rows.len() + other.rows.len(), self.most.rows)?;
-        self.rows.extend(other.rows.iter().map(|r| ValueRow {
-            refs_at: r.refs_at + refs,
-            scalars_at: r.scalars_at + scalars,
-            ..*r
-        }));
-        self.refs.extend_from_slice(&other.refs);
-        self.scalars.extend_from_slice(&other.scalars);
-        Ok(())
-    }
 }
 
 /// Lists of 32-bit ids (names of `all`, `ctors`, level parameters, extra constant names).
@@ -325,9 +236,9 @@ impl ListTable {
     }
 
     pub fn intern(&mut self, ids: &[u32]) -> Result<u32, Error> {
-        let mut h = mix(0xcbf2_9ce4_8422_2325, ids.len() as u64);
+        let mut h = fold(FNV1A_OFFSET, ids.len() as u64);
         for &x in ids {
-            h = mix(h, x as u64);
+            h = fold(h, x as u64);
         }
         let Self {
             offsets,
@@ -401,7 +312,7 @@ mod tests {
 
     /// spec 017 FR71: a value whose row, or the end of whose references or scalar bytes, is past
     /// the table's numbers is an error, and the table keeps the rows it had; with one number more
-    /// it is a row. So for a row interned, one pushed and rows appended.
+    /// it is a row.
     #[test]
     fn a_value_table_out_of_numbers_is_an_error_never_another_row() {
         // The third row's index is 2, and its references and bytes end at three times its own.
@@ -421,44 +332,21 @@ mod tests {
                         ..Most::PACK
                     },
                 };
-                let full = Error::Full { table, most };
                 let fits = most > last;
-                let mut t = ValueTable::below(limits);
-                let mut pushed = ValueTable::below(limits);
-                let mut third = (Ok(0), Ok(()));
+                let (mut t, mut all) = (ValueTable::below(limits), ValueTable::default());
+                let mut third = Ok(0);
                 for i in 0..3 {
                     let (w, b) = row(i, refs, bytes);
-                    third = (
-                        t.intern_encoded(CTOR, 0, &w, &b),
-                        pushed.push_unique(CTOR, 0, &w, &b),
-                    );
-                }
-                let want = if fits { Ok(2) } else { Err(full.clone()) };
-                assert_eq!(third, (want, if fits { Ok(()) } else { Err(full.clone()) }));
-                let n = if fits { 3 } else { 2 };
-                for t in [&t, &pushed] {
-                    assert_eq!(t.len(), n, "{table:?}");
-                    for i in 0..n {
-                        let (w, b) = row(i as u8, refs, bytes);
-                        assert_eq!((t.row_refs(i), t.row_scalars(i)), (&w[..], &b[..]));
+                    third = t.intern_encoded(CTOR, 0, &w, &b);
+                    if fits || i < 2 {
+                        all.intern_encoded(CTOR, 0, &w, &b).unwrap();
                     }
                 }
-                // Three rows appended to none, and two to one.
-                for before in [0, 1] {
-                    let (mut a, mut b) = (ValueTable::below(limits), ValueTable::default());
-                    for i in 0..3 {
-                        let (w, s) = row(i, refs, bytes);
-                        let t = if i < before { &mut a } else { &mut b };
-                        t.push_unique(CTOR, 0, &w, &s).unwrap();
-                    }
-                    let got = a.append_unique(&b);
-                    assert_eq!(got, if fits { Ok(()) } else { Err(full.clone()) });
-                    assert_eq!(a.len(), if fits { 3 } else { before as usize });
-                    if fits {
-                        assert_eq!((&a.rows, &a.refs), (&pushed.rows, &pushed.refs));
-                        assert_eq!(a.scalars, pushed.scalars);
-                    }
-                }
+                let full = Err(Error::Full { table, most });
+                assert_eq!(third, if fits { Ok(2) } else { full });
+                assert_eq!(t.len(), if fits { 3 } else { 2 }, "{table:?}");
+                assert_eq!((&t.rows, &t.refs), (&all.rows, &all.refs));
+                assert_eq!(t.scalars, all.scalars);
             }
         }
     }

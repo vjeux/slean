@@ -11,7 +11,7 @@ use lean_types::lean::elab::auto_bound::AutoBoundImplicitContext;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
-use slean_init::core_data::init::meta::defs::is_sub_script_alnum;
+use slean_base::chars::is_sub_script_alnum;
 
 /// `isValidAutoBoundSuffix s`: every character after the first is a digit, a subscript letter or
 /// digit, `_` or `'`.

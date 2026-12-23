@@ -13,7 +13,6 @@ use lean_types::init::data::string::defs::{Slice, SlicePos, StringPos};
 use lean_types::init::data::string::subslice::Subslice;
 use lean_types::init::prelude::PosRaw;
 use lean_types::prelude::*;
-use slean_rt::string::is_utf8_first_byte;
 
 type LOption<T> = lean_types::Option<T>;
 
@@ -46,7 +45,7 @@ fn character_reference(s: &Slice, body: &Subslice) -> Option<LString> {
     // longer body is rejected before it is copied for the lookup (`(text.drop 31).front?`).
     if text
         .iter()
-        .filter(|&&b| is_utf8_first_byte(b))
+        .filter(|&&b| slean_base::utf8::starts(b))
         .nth(31)
         .is_some()
     {

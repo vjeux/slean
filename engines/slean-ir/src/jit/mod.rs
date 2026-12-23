@@ -40,7 +40,6 @@ mod inline;
 mod ir_dump;
 mod ops;
 mod perf_map;
-pub mod seal;
 pub mod shim;
 mod stack_alloc;
 
@@ -1051,8 +1050,8 @@ mod boxes_tests {
     }
 
     fn check_the_library() -> usize {
-        let library = abi::toolchain_dir().expect("stock Lean's toolchain");
-        let (mut dirs, mut checked) = (vec![library.join("lib/lean/Init")], 0);
+        let stock = slean_base::toolchain::Toolchain::loaded().expect("stock Lean's toolchain");
+        let (mut dirs, mut checked) = (vec![stock.lib_dir().join("Init")], 0);
         while let Some(dir) = dirs.pop() {
             for entry in std::fs::read_dir(&dir).unwrap() {
                 let path = entry.unwrap().path();
@@ -1253,36 +1252,31 @@ fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str);
     ]
 }
 
-/// The Cranelift ISA for the host ([`cranelift_settings`]): position-independent code for shared
-/// libraries (`pic`), else code for this process.
+/// The Cranelift ISA for the host ([`cranelift_settings`]): position-independent code for objects (`pic`), else code
+/// for this process.
 pub(crate) fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
-    let mut flags = settings::builder();
-    for (k, v) in cranelift_settings(pic, verify_ir()) {
-        flags
-            .set(k, v)
-            .map_err(|e| format!("cranelift flag {k}: {e}"))?;
-    }
-    cranelift_native::builder()
-        .map_err(|e| format!("host not supported by cranelift: {e}"))?
-        .finish(settings::Flags::new(flags))
-        .map_err(|e| e.to_string())
+    isa_of(pic, false)
 }
 
 /// The ISA of code compiled just in time: [`host_isa`]'s, with Cranelift's single-pass register
 /// allocator when `quick` (spec 015 FR12's first tier: compiled cheaply, run until it is hot).
 fn jit_isa(quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
+    isa_of(false, quick)
+}
+
+fn isa_of(pic: bool, quick: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
     let mut flags = settings::builder();
-    for (k, v) in cranelift_settings(false, verify_ir()) {
+    let algorithm = quick.then_some(("regalloc_algorithm", "single_pass"));
+    for (k, v) in cranelift_settings(pic, verify_ir())
+        .into_iter()
+        .chain(algorithm)
+    {
         flags
             .set(k, v)
             .map_err(|e| format!("cranelift flag {k}: {e}"))?;
     }
-    if quick {
-        flags
-            .set("regalloc_algorithm", "single_pass")
-            .map_err(|e| format!("cranelift flag regalloc_algorithm: {e}"))?;
-    }
-    cranelift_native::builder()
+    // spec 015 FR94: this CPU's own instructions are for code that runs here and nowhere else.
+    cranelift_native::builder_with_options(!pic)
         .map_err(|e| format!("host not supported by cranelift: {e}"))?
         .finish(settings::Flags::new(flags))
         .map_err(|e| e.to_string())
@@ -5549,6 +5543,33 @@ mod settings_tests {
             assert!(verify_ir());
         }
     }
+
+    /// spec 015 FR94: an object asks for no instruction that a CPU of its architecture may lack, whichever this one has;
+    /// code for this process may.
+    #[test]
+    fn object_code_has_the_instructions_of_every_cpu() {
+        let values = |isa: &dyn cranelift_codegen::isa::TargetIsa| {
+            let flags = isa.isa_flags().into_iter();
+            flags
+                .map(|f| (f.name, f.value_string()))
+                .collect::<Vec<_>>()
+        };
+        let host = cranelift_native::builder_with_options(false).unwrap();
+        let any = host.finish(settings::Flags::new(settings::builder()));
+        assert_eq!(values(&*host_isa(true).unwrap()), values(&*any.unwrap()));
+        #[cfg(target_arch = "x86_64")]
+        if std::is_x86_feature_detected!("avx") {
+            let avx = |pic| {
+                let flags = host_isa(pic).unwrap().isa_flags();
+                flags
+                    .iter()
+                    .find(|f| f.name == "has_avx")
+                    .unwrap()
+                    .as_bool()
+            };
+            assert_eq!((avx(true), avx(false)), (Some(false), Some(true)));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -6150,8 +6171,10 @@ mod extern_boxed_tests {
         // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
         // loads it: the toolchain's `libleanshared.so`, which `dlopen` loads into this process
         // (spec 035 FR12: no static thread-local storage).
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("load libleanshared");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         // The C functions' names are no runtime import (`every_runtime_import_is_listed` reads
         // `lean_` and `slean_` names in this file).
         abi::register_symbol("extern_test_add_small", add_small as *const () as usize);
@@ -6274,8 +6297,10 @@ mod scoped_root_tests {
     /// the other function in its place.
     #[test]
     fn a_hot_function_is_not_compiled_from_another_of_its_name() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("load libleanshared");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         let name = Name::from_dotted("ScopedRoot.help");
         let params = vec![Param {
             x: 1,
@@ -6412,8 +6437,10 @@ mod release_order_tests {
     /// freeing (alloc-proof's bug IR-2).
     #[test]
     fn a_slot_is_overwritten_before_its_old_value_is_released() {
-        abi::load_toolchain(&abi::toolchain_dir().expect("stock Lean's toolchain"))
-            .expect("load libleanshared");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(
+            slean_test_env::stock_toolchain().expect("stock Lean's toolchain"),
+        ))
+        .expect("load libleanshared");
         // The runtime's module initialization makes its registry of external classes; Lean's
         // own is not idempotent.
         static INIT: slean_base::sync::Once = slean_base::sync::Once::new();

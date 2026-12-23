@@ -323,10 +323,10 @@ pub fn find_module_of_q(
         let menv = MonadEnv::<Obj>::cast_ref(&c[1]);
         d.bind_with(
             menv.get_env().clone(),
-            vec![d.inst(), c[2].clone()],
+            vec![d.inst(), c[2].take()],
             |c, env| {
                 let env = LeanEnvironment::from_obj(env);
-                let n = Name::from_obj(c[1].clone());
+                let n = Name::from_obj(c[1].take());
                 let r = match crate::env::environment::get_module_idx_for_q(&env, &n).get() {
                     None => LOption::<Name>::none(),
                     Some(idx) => {

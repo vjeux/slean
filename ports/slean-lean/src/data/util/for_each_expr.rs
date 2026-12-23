@@ -95,9 +95,10 @@ fn visit_m(lift: &Obj, monad: &Monad<Obj>, g: &Obj, e: Expr, cache: &Obj) -> Obj
                 ],
                 1,
                 |caps, _| {
+                    let (cache, e) = (caps[3].take(), caps[2].take());
                     let act = lift_st(
                         &caps[0],
-                        st_action(vec![caps[3].clone(), caps[2].clone()], |c| {
+                        st_action(vec![cache, e], |c| {
                             let r = CacheRef::cast_ref(&c[0]);
                             let m: Cache = lean_types::externs::init::system::st::r_ref_take(r);
                             let m = m.insert(Expr::cast_ref(&c[1]).clone(), Obj::boxed(0));

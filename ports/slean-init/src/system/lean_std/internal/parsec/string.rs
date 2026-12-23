@@ -48,7 +48,7 @@ pub fn skip_ws(s: &LString, it: StringPos) -> StringPos {
 #[lean_obj::lean_export("Std.Internal.Parsec.String.Parser.run", erased = [0], red_arg(x1, x2))]
 pub fn parser_run(p: Obj, s: LString) -> Except<LString, Obj> {
     let it = Sigma::<LString, StringPos>::mk(s, position(0));
-    let r = ParseResult::<Obj, Obj>::from_obj(Closure::cast_ref(&p).apply1(it.into_obj()));
+    let r = ParseResult::<Obj, Obj>::from_obj(Closure::from_obj(p).into_apply1(it.into_obj()));
     match r.view() {
         ParseResultView::Success { res, .. } => Except::ok(res.clone()),
         ParseResultView::Error { pos, err } => {

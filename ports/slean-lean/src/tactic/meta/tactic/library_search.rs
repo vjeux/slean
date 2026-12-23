@@ -209,7 +209,7 @@ fn candidate_parts(c: &Candidate) -> (MVarId, MetavarContext, Name, DeclMod) {
 
 fn call_meta(m: &mut MetaM<'_>, f: &Obj, args: Vec<Obj>) -> MetaResult<Obj> {
     Closure::from_obj(f.clone())
-        .call(m, args)
+        .into_call(m, args)
         .map_err(Exception::from_obj)
 }
 

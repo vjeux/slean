@@ -718,8 +718,7 @@ fn canon_app_default(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
         f = f2;
         modified = true;
     }
-    let info =
-        crate::meta::fun_info::exports::get_fun_info_ported(meta(s), f.clone(), LOption::none())?;
+    let info = crate::meta::fun_info::exports::get_fun_info(meta(s), f.clone(), LOption::none())?;
     let pinfos = info.param_info().clone();
     for i in 0..args.len() {
         let arg = args[i].clone();

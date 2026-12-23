@@ -33,8 +33,8 @@ pub fn forall_telescope_reducing(
         cleanup != 0,
         whnf_type != 0,
         |m, xs, body| {
-            Closure::cast_ref(&k)
-                .call(
+            Closure::from_obj(k)
+                .into_call(
                     m,
                     vec![LArray::from_vec(xs.to_vec()).into_obj(), body.into_obj()],
                 )
@@ -51,8 +51,8 @@ pub fn with_new_mctx_depth(
     allow_level_assignments: u8,
 ) -> MetaResult<Obj> {
     m.with_new_mctx_depth(allow_level_assignments != 0, |m| {
-        Closure::cast_ref(&k)
-            .call(m, Vec::new())
+        Closure::from_obj(k)
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }

@@ -698,25 +698,6 @@ pub type ClosureM<'a> = Layer<
     CompilerM<'a>,
 >;
 
-/// `Simp.DiscrM := ReaderT DiscrM.Context CompilerM` (`Lean/Compiler/LCNF/Simp/DiscrM.lean`).
-pub type LcnfDiscrM<'a> =
-    ReaderLayer<'a, crate::lean::compiler::lcnf::simp::discr_m::Context, CompilerM<'a>>;
-
-/// `Simp.SimpM := ReaderT Simp.Context (StateRefT Simp.State DiscrM)` (LCNF's simplifier,
-/// `Lean/Compiler/LCNF/Simp/SimpM.lean`; build's and tactic-do's request).
-pub type LcnfSimpM<'a> = Layer<
-    'a,
-    crate::lean::compiler::lcnf::simp::simp_m::Context,
-    crate::lean::compiler::lcnf::simp::simp_m::State,
-    LcnfDiscrM<'a>,
->;
-
-/// [`LcnfSimpM`]'s family (continuations of `withDiscrCtor`, `withInlining` & co.).
-pub struct LcnfSimpFamily;
-impl lean_obj::closure::MonadFamily for LcnfSimpFamily {
-    type Handle<'a> = LcnfSimpM<'a>;
-}
-
 /// `Internalize.InternalizeM pu := ReaderT Context (StateRefT (FVarSubst pu) CompilerM)`
 /// (`Lean/Compiler/LCNF/Internalize.lean`, kernel): the context is one `Bool` (`uniqueIdents`),
 /// passed unboxed (`u8`); the state is the substitution.
@@ -951,11 +932,6 @@ pub type FloatDecisionsM<'a> = StateLayer<
     >,
     BaseFloatM<'a>,
 >;
-
-/// `StateRefT (Array (CodeDecl .pure)) SimpM` of `Simp.inlineProjInst?`'s `visit` and `visitCode`
-/// (`Lean/Compiler/LCNF/Simp/InlineProj.lean`).
-pub type InlineProjM<'a> =
-    StateLayer<'a, lean_obj::LArray<crate::lean::compiler::lcnf::basic::CodeDecl>, LcnfSimpM<'a>>;
 
 /// `StateRefT UsedLocalDecls CompilerM`, ElimDead's private `M`
 /// (`Lean/Compiler/LCNF/ElimDead.lean`; `UsedLocalDecls := FVarIdSet`).

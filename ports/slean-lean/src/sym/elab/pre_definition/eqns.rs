@@ -19,6 +19,7 @@ use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultAp
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::Key;
+use slean_rt::containers::name::fvar_cmp;
 
 /// `e.eq?`.
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
@@ -388,11 +389,6 @@ pub fn entry_simp_eqn_type(m: &mut MetaM<'_>, eqn_type: Expr) -> Res<Expr> {
 }
 
 type FVarIdSet = lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId>;
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    use lean_obj::Value;
-    slean_rt::containers::name::quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
-}
 
 /// `saveEqn.isIrrelevant fvarIdSet type`: `type` mentions no variable of the set, or is an
 /// equation with a side that is a free variable outside it.
@@ -1594,12 +1590,9 @@ fn get_eqn_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> Res<HaveTelescopeInfo>
                 indices.insert(crate::data::vocab::expr::fvar_id_bang(x), i);
             }
             let get_deps = |e: &Expr| -> FxHashSet<usize> {
-                let mut fvars = FxHashSet::default();
-                crate::meta::have_telescope::collect_fvars(e, &mut fvars);
-                fvars
-                    .iter()
-                    .filter_map(|id| indices.get(id).copied())
-                    .collect()
+                let fvars = crate::data::util::collect_fvars::fvar_ids(e);
+                let known = fvars.iter().filter_map(|id| indices.get(id));
+                known.copied().collect()
             };
             let body_type = m.infer_type(body.clone())?;
             let level = crate::meta::infer_type::exports::get_level(m, body_type.clone())?;

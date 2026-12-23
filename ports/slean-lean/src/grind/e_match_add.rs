@@ -390,17 +390,11 @@ pub fn assign_unassigned_level_mvars(
             candidates.push((c.clone(), consts));
         }
     }
-    candidates.sort_by(|(c1, cs1), (c2, cs2)| {
+    slean_base::sort::qsort(&mut candidates, |(c1, cs1), (c2, cs2)| {
         if cs1.len() == cs2.len() {
-            if slean_leanobj::expr_lt::quick_lt(c1, c2) {
-                std::cmp::Ordering::Less
-            } else if slean_leanobj::expr_lt::quick_lt(c2, c1) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
+            slean_leanobj::expr_lt::quick_lt(c1, c2)
         } else {
-            cs1.len().cmp(&cs2.len())
+            cs1.len() < cs2.len()
         }
     });
     let mut out: Vec<lean_types::Prod<Expr, Expr>> = Vec::new();

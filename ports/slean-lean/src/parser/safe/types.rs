@@ -14,6 +14,7 @@ use lean_types::init::prelude::{
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
+use slean_base::lean_text::Text;
 
 // ---------------------------------------------------------------------------------------------
 // Positions
@@ -44,36 +45,27 @@ pub const MIN_PREC: usize = 10;
 // ---------------------------------------------------------------------------------------------
 // InputContext
 
-/// `c.atEnd p`.
-pub fn input_at_end(c: &InputContext, p: usize) -> bool {
-    p >= pos_usize(c.end_pos())
+/// The input's text, whose tokens [`slean_base::lean_text`] finds.
+#[inline]
+pub fn input_text(c: &InputContext) -> Text<'_> {
+    Text::up_to(c.input_string().as_str(), pos_usize(c.end_pos()))
 }
 
-/// `c.get p`: the character at `p`, `'A'` at an invalid position.
+/// `c.atEnd p`.
+pub fn input_at_end(c: &InputContext, p: usize) -> bool {
+    input_text(c).at_end(p)
+}
+
+/// `c.get p`.
 #[inline]
 pub fn input_get(c: &InputContext, p: usize) -> u32 {
-    let bytes = c.input_string().as_bytes();
-    if p < bytes.len() {
-        let b = bytes[p];
-        if b < 0x80 {
-            return b as u32;
-        }
-    }
-    slean_rt::string::utf8_get(c.input_string(), &Nat::small(p))
+    input_text(c).get(p).into()
 }
 
 /// `c.next p`.
 #[inline]
 pub fn input_next(c: &InputContext, p: usize) -> usize {
-    let s = c.input_string().as_bytes();
-    if p >= s.len() {
-        return p + 1;
-    }
-    let b = s[p];
-    if b < 0x80 {
-        return p + 1;
-    }
-    p + slean_rt::string::utf8_width(b).max(1)
+    input_text(c).next(p)
 }
 
 /// `c.prev p`.
@@ -631,7 +623,9 @@ pub fn adapt_cacheable_context_fn(
     c: ParserContext,
     s: ParserState,
 ) -> ParserState {
-    let cc = CacheableParserContext::from_obj(f.apply1(cacheable_of(&c).clone().into_obj()));
+    let cc = CacheableParserContext::from_obj(
+        f.clone().into_apply1(cacheable_of(&c).clone().into_obj()),
+    );
     drop(f);
     run_owned(p, with_cacheable(&c, cc), s)
 }
@@ -692,9 +686,10 @@ pub fn adapt_uncacheable_context_fn(
             // entries for `open … in` inside a term): its changes are no command's writes, so they
             // are not recorded (spec 031 FR95).
             let core = slean_record::unrecorded(|| {
-                ParserContextCore::from_obj(f.apply1(c.to_parser_context_core().clone().into_obj()))
+                ParserContextCore::from_obj(
+                    f.into_apply1(c.to_parser_context_core().clone().into_obj()),
+                )
             });
-            drop(f);
             run(p, &ParserContext::mk(core), s)
         },
         c,

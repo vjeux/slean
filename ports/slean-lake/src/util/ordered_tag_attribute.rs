@@ -243,7 +243,7 @@ pub fn rota_lam_6(empty: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.registerOrderedTagAttribute._lam_7")]
 pub fn rota_lam_7(ext: Obj, decl: Obj, s: Obj) -> Obj {
     let add_entry = field(&ext, 3);
-    let st = lean_obj::closure::Closure::cast_ref(&add_entry).apply(vec![field(&s, 1), decl]);
+    let st = lean_obj::closure::Closure::from_obj(add_entry).into_apply(vec![field(&s, 1), decl]);
     Obj::new_ctor(0, [field(&s, 0), st], 0).finish()
 }
 

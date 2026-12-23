@@ -620,7 +620,7 @@ pub fn entry_reify_m_run(
 ) -> Res<lean_obj::Obj> {
     reify_m_run(g, &hypotheses, cfg, epr, |m| {
         lean_obj::closure::Closure::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }
@@ -639,7 +639,7 @@ pub fn entry_lemma_m_run(
 > {
     let (r, lemmas) = lemma_m_run(m, state, |l| {
         lean_obj::closure::Closure::from_obj(x)
-            .call(l, Vec::new())
+            .into_call(l, Vec::new())
             .map_err(Exception::from_obj)
     })?;
     Ok(lean_types::Prod::new(r, lemmas))
@@ -999,7 +999,7 @@ pub fn entry_simplify_binary_proof_prime(
 ) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
     use lean_types::{Option as LOption, Prod};
     let refl = |f: lean_obj::Obj, e: Expr| {
-        Expr::from_obj(lean_obj::closure::Closure::from_obj(f).apply1(e.into_obj()))
+        Expr::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(e.into_obj()))
     };
     match (fproof.get().cloned(), sproof.get().cloned()) {
         (Some(f), Some(s)) => LOption::some(Prod::new(f, s)),

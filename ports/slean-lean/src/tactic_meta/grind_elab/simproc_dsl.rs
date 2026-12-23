@@ -36,7 +36,7 @@ fn elab_with_attribute(
         let r = try_catch_restore(
             t,
             move |t| {
-                f.call(t, vec![stx2.into_obj()])
+                f.into_call(t, vec![stx2.into_obj()])
                     .map(Some)
                     .map_err(Exception::from_obj)
             },

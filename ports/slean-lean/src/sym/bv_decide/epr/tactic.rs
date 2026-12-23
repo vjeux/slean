@@ -47,7 +47,7 @@ fn add_nonempty(s: &mut SymM<'_>, g: &MVarId) -> Res<()> {
         use lean_types::lean::meta::basic::ContextApi;
         let lctx = s.inner().ctx().lctx().clone();
         let mut todo: Vec<FVarId> = Vec::new();
-        for decl in crate::meta::meta_tactic::calls::lctx_decls(&lctx) {
+        for decl in crate::tactic::calls::lctx_decls(&lctx) {
             if lc::is_implementation_detail(&decl) || lc::is_let(&decl, false) {
                 continue;
             }

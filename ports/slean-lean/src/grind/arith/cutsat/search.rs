@@ -10,7 +10,7 @@
 
 use super::dvd_cnstr;
 use super::le_cnstr;
-use super::search_m::{Cases, FVarIdSet, fvar_cmp, goal, is_approx, mk_case, set_imprecise};
+use super::search_m::{Cases, FVarIdSet, goal, is_approx, mk_case, set_imprecise};
 use super::types::{diseq_cnstr, dvd_cnstr, le_cnstr};
 use super::util::{
     at, cooper_pp, diseq_pp, diseq_throw_unexpected, dvd_pp, dvd_throw_unexpected, elim_eqs,
@@ -50,6 +50,7 @@ use lean_types::prelude::*;
 use lean_types::{Boxed, List, Option as LOption, Prod};
 use slean_init::arith::init::data::int::linear as poly_ops;
 use slean_init::arith::init::data::rat::basic as rat;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{PersistentArrayExt, TreeSetExt};
 
 name! {

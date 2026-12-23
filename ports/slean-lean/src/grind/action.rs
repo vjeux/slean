@@ -34,16 +34,16 @@ fn tracing(m: &mut GrindM<'_>) -> Res<bool> {
     Ok(crate::grind::grind_m::get_config(m)?.trace())
 }
 
-fn call_k(m: &mut GrindM<'_>, k: &Obj, goal: Goal) -> Res<ActionResult> {
-    let r = Closure::cast_ref(k)
-        .call(m, vec![goal.into_obj()])
+fn call_k(m: &mut GrindM<'_>, k: Obj, goal: Goal) -> Res<ActionResult> {
+    let r = Closure::from_obj(k)
+        .into_call(m, vec![goal.into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(ActionResult::from_obj(r))
 }
 
-fn call_mk(m: &mut GrindM<'_>, mk: &Obj) -> Res<TSyntax> {
-    let r = Closure::cast_ref(mk)
-        .call(m, Vec::new())
+fn call_mk(m: &mut GrindM<'_>, mk: Obj) -> Res<TSyntax> {
+    let r = Closure::from_obj(mk)
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)?;
     Ok(TSyntax::from_obj(r))
 }
@@ -88,7 +88,7 @@ pub fn save_state_if_tracing(m: &mut GrindM<'_>) -> Res<Option<SavedState>> {
 /// `closeWith mk`: `.closed [← mk]` when tracing, else `.closed []`.
 pub fn close_with(m: &mut GrindM<'_>, mk: &Obj) -> Res<ActionResult> {
     if tracing(m)? {
-        let tac = call_mk(m, mk)?;
+        let tac = call_mk(m, mk.clone())?;
         Ok(ActionResult::closed(List::from_vec(vec![tac])))
     } else {
         Ok(ActionResult::closed(List::nil()))
@@ -123,7 +123,7 @@ fn record_if_needed(
 /// (`recordIfNeeded`).
 pub fn terminal_action(
     m: &mut GrindM<'_>,
-    check: &Obj,
+    check: Obj,
     mk_tac: &Obj,
     goal: Goal,
     kna: &Obj,
@@ -132,8 +132,8 @@ pub fn terminal_action(
     let saved = save_state_if_tracing(m)?;
     let saved_goal = saved.is_some().then(|| goal.clone());
     let (progress, goal2) = goal_m_run(m, goal, |g| {
-        let r = Closure::cast_ref(check)
-            .call(g, Vec::new())
+        let r = Closure::from_obj(check)
+            .into_call(g, Vec::new())
             .map_err(Exception::from_obj)?;
         Ok(lean_types::Boxed::<bool>::cast_ref(&r).get())
     })?;
@@ -141,13 +141,13 @@ pub fn terminal_action(
         if inconsistent(&goal2) {
             close_with(m, mk_tac)
         } else if let Some(orig_goal) = saved_goal {
-            let r = call_k(m, kp, goal2)?;
-            record_if_needed(m, &saved, orig_goal, r, |m| call_mk(m, mk_tac))
+            let r = call_k(m, kp.clone(), goal2)?;
+            record_if_needed(m, &saved, orig_goal, r, |m| call_mk(m, mk_tac.clone()))
         } else {
-            call_k(m, kp, goal2)
+            call_k(m, kp.clone(), goal2)
         }
     } else {
-        call_k(m, kna, goal2)
+        call_k(m, kna.clone(), goal2)
     }
 }
 
@@ -214,7 +214,7 @@ pub fn entry_check_seq_at(
 /// not close the goal without it.
 pub fn solver_action(
     m: &mut GrindM<'_>,
-    check: &Obj,
+    check: Obj,
     mk_tac: &Obj,
     goal: Goal,
     kna: &Obj,
@@ -223,15 +223,15 @@ pub fn solver_action(
     let saved = save_state_if_tracing(m)?;
     let saved_goal = saved.is_some().then(|| goal.clone());
     let (result, goal2) = goal_m_run(m, goal, |g| {
-        let r = Closure::cast_ref(check)
-            .call(g, Vec::new())
+        let r = Closure::from_obj(check)
+            .into_call(g, Vec::new())
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
     match result {
         CheckResult::None => {
             drop(saved_goal);
-            call_k(m, kna, goal2)
+            call_k(m, kna.clone(), goal2)
         }
         CheckResult::Progress | CheckResult::Propagated => {
             let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_to_do)?;
@@ -240,10 +240,10 @@ pub fn solver_action(
                 close_with(m, mk_tac)
             } else if let Some(orig_goal) = saved_goal {
                 // The progress may be used by later steps even if no fact was propagated.
-                let r = call_k(m, kp, goal3)?;
-                record_if_needed(m, &saved, orig_goal, r, |m| call_mk(m, mk_tac))
+                let r = call_k(m, kp.clone(), goal3)?;
+                record_if_needed(m, &saved, orig_goal, r, |m| call_mk(m, mk_tac.clone()))
             } else {
-                call_k(m, kp, goal3)
+                call_k(m, kp.clone(), goal3)
             }
         }
         CheckResult::Closed => {
@@ -277,12 +277,12 @@ pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionRe
     let (progress, goal2) = goal_m_run(m, goal, crate::grind::types_solvers::solvers_mbtc)?;
     if !progress {
         drop(saved_goal);
-        return call_k(m, kna, goal2);
+        return call_k(m, kna.clone(), goal2);
     }
     let Some(orig_goal) = saved_goal else {
-        return call_k(m, kp, goal2);
+        return call_k(m, kp.clone(), goal2);
     };
-    let r = call_k(m, kp, goal2)?;
+    let r = call_k(m, kp.clone(), goal2)?;
     record_if_needed(m, &saved, orig_goal, r, |m| Ok(mbtc_syntax(m)))
 }
 
@@ -297,7 +297,7 @@ pub fn entry_solver_action(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    solver_action(m, &check, &mk_tac, goal, &kna, &kp)
+    solver_action(m, check, &mk_tac, goal, &kna, &kp)
 }
 
 /// `Action.mbtc`'s C entry signature.
@@ -416,7 +416,7 @@ pub fn mk_grind_paren(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) ->
 /// `Action.group goal kna kp`: when tracing, a closed script becomes the single `· …` step; an
 /// empty script stays empty (the goal was closed without any tactic: the user never sees it).
 pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
-    let r = call_k(m, kp, goal)?;
+    let r = call_k(m, kp.clone(), goal)?;
     if !tracing(m)? {
         return Ok(r);
     }
@@ -493,7 +493,7 @@ fn grouped_steps(seq_stx: &Syntax) -> Option<Vec<TSyntax>> {
 /// `Action.ungroup goal kna kp`: when tracing, a closed script that is a single `next => …` or
 /// `· …` step is replaced by its steps.
 pub fn ungroup(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
-    let r = call_k(m, kp, goal)?;
+    let r = call_k(m, kp.clone(), goal)?;
     if !tracing(m)? {
         return Ok(r);
     }
@@ -529,7 +529,7 @@ pub fn entry_not_applicable(
     kna: Obj,
     _kp: &Obj,
 ) -> Res<ActionResult> {
-    call_k(m, &kna, goal)
+    call_k(m, kna, goal)
 }
 
 /// A Lean continuation `fun goal => body caps goal` in `GrindM` over the captured Lean values
@@ -539,8 +539,8 @@ pub(crate) fn cont(
     body: impl Fn(&mut GrindM<'_>, &[Obj], Goal) -> Res<ActionResult> + Send + Sync + 'static,
 ) -> Obj {
     use lean_types::monad::GrindFamily;
-    Closure::from_monadic_fn_with::<GrindFamily>(caps, 1, move |m, caps, args| {
-        let g = Goal::from_obj(args[0].clone());
+    Closure::from_monadic_fn_with::<GrindFamily>(caps, 1, move |m, caps, mut args| {
+        let g = Goal::from_obj(args[0].take());
         body(m, caps, g)
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())
@@ -548,9 +548,9 @@ pub(crate) fn cont(
     .into_obj()
 }
 
-fn run_action(m: &mut GrindM<'_>, x: &Obj, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
-    let r = Closure::cast_ref(x)
-        .call(m, vec![goal.into_obj(), kna, kp])
+fn run_action(m: &mut GrindM<'_>, x: Obj, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
+    let r = Closure::from_obj(x)
+        .into_call(m, vec![goal.into_obj(), kna, kp])
         .map_err(Exception::from_obj)?;
     Ok(ActionResult::from_obj(r))
 }
@@ -565,9 +565,9 @@ pub fn entry_and_then(
     kp: Obj,
 ) -> Res<ActionResult> {
     let k = cont(vec![y, kp], |m, c, g| {
-        run_action(m, &c[0], g, c[1].clone(), c[1].clone())
+        run_action(m, c[0].clone(), g, c[1].clone(), c[1].clone())
     });
-    run_action(m, &x, goal, kna, k)
+    run_action(m, x, goal, kna, k)
 }
 
 /// `Action.orElse x y goal kna kp`: `x goal (fun goal => y goal kna kp) kp`.
@@ -580,9 +580,9 @@ pub fn entry_or_else(
     kp: Obj,
 ) -> Res<ActionResult> {
     let k = cont(vec![y, kna, kp.clone()], |m, c, g| {
-        run_action(m, &c[0], g, c[1].clone(), c[2].clone())
+        run_action(m, c[0].clone(), g, c[1].clone(), c[2].clone())
     });
-    run_action(m, &x, goal, k, kp)
+    run_action(m, x, goal, k, kp)
 }
 
 /// `Action.andAlso x y goal kna kp` (`Types.lean`): `x goal (fun goal => y goal kna kp)
@@ -597,12 +597,12 @@ pub fn entry_and_also(
     kp: Obj,
 ) -> Res<ActionResult> {
     let k_na = cont(vec![y.clone(), kna, kp.clone()], |m, c, g| {
-        run_action(m, &c[0], g, c[1].clone(), c[2].clone())
+        run_action(m, c[0].clone(), g, c[1].clone(), c[2].clone())
     });
     let k_p = cont(vec![y, kp], |m, c, g| {
-        run_action(m, &c[0], g, c[1].clone(), c[1].clone())
+        run_action(m, c[0].clone(), g, c[1].clone(), c[1].clone())
     });
-    run_action(m, &x, goal, k_na, k_p)
+    run_action(m, x, goal, k_na, k_p)
 }
 
 /// `Action.loop n x goal kna kp`: `x` repeated up to `n` times while it applies. A heartbeat or
@@ -611,14 +611,14 @@ pub fn entry_and_also(
 pub fn action_loop(m: &mut GrindM<'_>, n: Nat, x: Obj, goal: Goal, kp: Obj) -> Res<ActionResult> {
     let began = goal.clone();
     let r = if n == Nat::small(0) {
-        call_k(m, &kp, goal)
+        call_k(m, kp, goal)
     } else {
         let rest = n.sub(&Nat::small(1)).into_obj();
         let k = cont(vec![rest, x.clone(), kp.clone()], |m, c, g| {
             let n = Nat::cast_ref(&c[0]).clone();
             action_loop(m, n, c[1].clone(), g, c[2].clone())
         });
-        run_action(m, &x, goal, kp, k)
+        run_action(m, x, goal, kp, k)
     };
     match r {
         Err(ex)
@@ -656,7 +656,7 @@ pub fn action_run(m: &mut GrindM<'_>, goal: Goal, a: &Obj) -> Res<ActionResult> 
         }
         Ok(ActionResult::stuck(List::from_vec(vec![goal])))
     });
-    run_action(m, a, goal, k.clone(), k)
+    run_action(m, a.clone(), goal, k.clone(), k)
 }
 
 /// `Action.run`'s C entry signature.
@@ -674,8 +674,8 @@ fn action_of(
     f: impl Fn(&mut GrindM<'_>, &[Obj], Goal, &Obj, &Obj) -> Res<ActionResult> + Send + Sync + 'static,
 ) -> Obj {
     use lean_types::monad::GrindFamily;
-    Closure::from_monadic_fn_with::<GrindFamily>(caps, 3, move |m, caps, args| {
-        let g = Goal::from_obj(args[0].clone());
+    Closure::from_monadic_fn_with::<GrindFamily>(caps, 3, move |m, caps, mut args| {
+        let g = Goal::from_obj(args[0].take());
         f(m, caps, g, &args[1], &args[2])
             .map(|r| r.into_obj())
             .map_err(|e| e.into_obj())
@@ -785,8 +785,8 @@ pub fn entry_action_result_to_message_data(
 pub fn eval_tactic(m: &mut GrindM<'_>, goal: Goal, stx: TSyntax) -> Res<List<Goal>> {
     use lean_types::lean::meta::tactic::grind::types::MethodsApi;
     let f = m.ctx().eval_tactic().clone();
-    let r = Closure::cast_ref(&f)
-        .call(m, vec![goal.into_obj(), stx.into_obj()])
+    let r = Closure::from_obj(f)
+        .into_call(m, vec![goal.into_obj(), stx.into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(List::from_obj(r))
 }
@@ -823,7 +823,7 @@ pub fn entry_inst_and_then_lam(
     kna: Obj,
     kp: Obj,
 ) -> Res<Obj> {
-    let y2 = Closure::cast_ref(&y).apply1(Obj::boxed(0));
+    let y2 = Closure::from_obj(y).into_apply1(Obj::boxed(0));
     Ok(entry_and_then(m, x, y2, Goal::from_obj(goal), kna, kp)?.into_obj())
 }
 
@@ -841,7 +841,7 @@ pub fn entry_inst_or_else_lam(
     kna: Obj,
     kp: Obj,
 ) -> Res<Obj> {
-    let y2 = Closure::cast_ref(&y).apply1(Obj::boxed(0));
+    let y2 = Closure::from_obj(y).into_apply1(Obj::boxed(0));
     Ok(entry_or_else(m, x, y2, Goal::from_obj(goal), kna, kp)?.into_obj())
 }
 
@@ -935,7 +935,7 @@ pub fn check_tactic(
     kp: Obj,
 ) -> Res<ActionResult> {
     let saved = save_state_if_tracing(m)?;
-    let r = call_k(m, &kp, goal.clone())?;
+    let r = call_k(m, kp, goal.clone())?;
     if let ActionResultView::Closed { seq } = r.view() {
         let seq = seq.clone();
         if !check_seq_at(m, &saved, goal.clone(), seq.clone())? {

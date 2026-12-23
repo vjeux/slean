@@ -2,13 +2,14 @@
 //! the `.ltar` archive format.
 
 use crate::leantar::byteorder::{LE, ReadBytesExt, WriteBytesExt};
-use crate::leantar::{StagedFile, TempFile};
 use serde::{Deserialize, Serialize};
+use slean_base::part::Part;
 use std::borrow::Cow;
 use std::io::{self, BufRead, ErrorKind, Seek, Write};
 use std::path::{Path, PathBuf};
 
 use crate::leantar::lgz;
+use slean_base::replace::{New, Written};
 
 #[cfg(feature = "zstd")]
 const COMPRESSION_LEVEL: i32 = 19;
@@ -133,21 +134,17 @@ impl<'de> Deserialize<'de> for Descr {
 }
 
 impl Descr {
-    fn new(hash: u64, ext: &'static str) -> Self {
+    fn new(hash: u64, part: Part) -> Self {
         Self {
             hash: Hash(hash),
-            ext: Cow::Borrowed(ext),
+            ext: Cow::Borrowed(part.ext()),
         }
     }
-}
 
-const OLEAN_EXTS: [&str; 3] = ["olean", "olean.server", "olean.private"];
-const ILEAN_EXT: &str = "ilean";
-const IR_SIG_EXT: &str = "ir.sig";
-const IR_EXT: &str = "ir";
-const C_EXT: &str = "c";
-const BC_EXT: &str = "bc";
-const LTAR_EXT: &str = "ltar";
+    fn is(&self, part: Part) -> bool {
+        self.ext == part.ext()
+    }
+}
 
 #[derive(Debug, Serialize)]
 struct ModuleOutputDescrs {
@@ -206,7 +203,7 @@ impl TryFrom<&serde_json::Value> for ModuleOutputDescrs {
             }
         }
         let olean: Vec<Descr> = o.ok_or(())?;
-        if olean.is_empty() || olean.len() > OLEAN_EXTS.len() {
+        if olean.is_empty() || olean.len() > Part::DATA.len() {
             return Err(());
         }
         Ok(Self {
@@ -342,18 +339,15 @@ impl BuildTraceV3 {
         match self.outputs.as_ref() {
             None => true,
             Some(Outputs::LeanModule(m)) => {
-                m.ilean.ext == ILEAN_EXT
-                    && m.c.ext == C_EXT
-                    && m.ir_sig.as_ref().is_none_or(|d| d.ext == IR_SIG_EXT)
-                    && m.ir.as_ref().is_none_or(|d| d.ext == IR_EXT)
-                    && m.bc.as_ref().is_none_or(|d| d.ext == BC_EXT)
-                    && m.ltar.as_ref().is_none_or(|d| d.ext == LTAR_EXT)
+                m.ilean.is(Part::Ilean)
+                    && m.c.is(Part::C)
+                    && m.ir_sig.as_ref().is_none_or(|d| d.is(Part::IrSig))
+                    && m.ir.as_ref().is_none_or(|d| d.is(Part::Ir))
+                    && m.bc.as_ref().is_none_or(|d| d.is(Part::Bitcode))
+                    && m.ltar.as_ref().is_none_or(|d| d.is(Part::Ltar))
                     && !m.olean.is_empty()
-                    && m.olean.len() <= OLEAN_EXTS.len()
-                    && m.olean
-                        .iter()
-                        .enumerate()
-                        .all(|(i, d)| OLEAN_EXTS.get(i).is_some_and(|&s| d.ext == s))
+                    && m.olean.len() <= Part::DATA.len()
+                    && m.olean.iter().zip(Part::DATA).all(|(d, p)| d.is(p))
             }
             Some(_) => false,
         }
@@ -528,9 +522,9 @@ pub fn unpack<R: BufRead + Seek>(
     } else {
         cached_create_dir_all(trace_path.parent().ok_or(UnpackError::BadLtar)?)?;
         if version < LtarVersion::V2 {
-            let mut file = TempFile::new(trace_path)?;
+            let mut file = New::private(&trace_path)?;
             write!(&mut file, "{trace}")?;
-            uncommitted.push(file.stage());
+            uncommitted.push(file.written());
         } else {
             let extra = read_extra(compression, &mut buf, &mut tarfile)?;
             unpack_one(
@@ -584,10 +578,10 @@ pub fn unpack<R: BufRead + Seek>(
         }
     }
     let mut rollback = vec![];
-    if let Err(e) = uncommitted
-        .into_iter()
-        .try_for_each(|file| file.save().map(|path| rollback.push(path)))
-    {
+    if let Err(e) = uncommitted.into_iter().try_for_each(|file| {
+        let path = file.path().to_owned();
+        file.put().map(|()| rollback.push(path))
+    }) {
         rollback
             .into_iter()
             .for_each(|file| drop(std::fs::remove_file(file)));
@@ -607,7 +601,7 @@ fn unpack_one<R: BufRead>(
     compression: u8,
     extra: Vec<PathBuf>,
     buf: &mut Vec<u8>,
-    uncommitted: &mut Vec<StagedFile>,
+    uncommitted: &mut Vec<Written>,
     #[cfg(all(feature = "zstd", feature = "zstd-dict"))] dict: &zstd::dict::DecoderDictionary<'_>,
 ) -> Result<(), UnpackError> {
     if verbose {
@@ -624,7 +618,7 @@ fn unpack_one<R: BufRead>(
             let reader = std::io::Cursor::new(&**buf);
             #[cfg(feature = "zstd")]
             let reader = zstd::stream::Decoder::new(reader)?;
-            let mut file = TempFile::new(path)?;
+            let mut file = New::private(&path)?;
             if let Some(hash) = trace_override {
                 // The depHash was stripped from this opaque trace at pack time; parse the
                 // JSON straight out of the decompression stream and splice it back in,
@@ -643,7 +637,7 @@ fn unpack_one<R: BufRead>(
             } else {
                 std::io::copy(&mut { reader }, &mut *file)?;
             }
-            uncommitted.push(file.stage());
+            uncommitted.push(file.written());
         }
         COMPRESSION_LGZ | COMPRESSION_LGZ_MODULE => {
             buf.clear();
@@ -656,25 +650,25 @@ fn unpack_one<R: BufRead>(
             let reader = zstd::stream::Decoder::new(reader)?;
             let (buf, ranges) = lgz::decompress(reader, extra.len() + 1);
             for (r, path) in ranges.into_iter().zip([path].into_iter().chain(extra)) {
-                let mut file = TempFile::new(path)?;
+                let mut file = New::private(&path)?;
                 file.write_all(&buf[r])?;
-                uncommitted.push(file.stage());
+                uncommitted.push(file.written());
             }
         }
         COMPRESSION_HASH_PLAIN => {
-            let mut file = TempFile::new(path)?;
+            let mut file = New::private(&path)?;
             let trace = trace_override.unwrap_or(tarfile.read_u64::<LE>()?);
             write!(&mut file, "{trace}")?;
-            uncommitted.push(file.stage());
+            uncommitted.push(file.written());
         }
         COMPRESSION_HASH_JSON => {
             let trace = trace_override.unwrap_or(tarfile.read_u64::<LE>()?);
             let b = BuildTraceV2 {
                 dep_hash: HashDec(trace),
             };
-            let mut file = TempFile::new(path)?;
+            let mut file = New::private(&path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
-            uncommitted.push(file.stage());
+            uncommitted.push(file.written());
         }
         COMPRESSION_HASH_OUTPUT | COMPRESSION_HASH0_OUTPUT => {
             let hash = if compression == COMPRESSION_HASH_OUTPUT {
@@ -685,38 +679,38 @@ fn unpack_one<R: BufRead>(
             let hash = trace_override.or(hash);
             let mut m = ModuleOutputDescrs {
                 is_module: None,
-                olean: vec![Descr::new(tarfile.read_u64::<LE>()?, OLEAN_EXTS[0])],
-                ilean: Descr::new(tarfile.read_u64::<LE>()?, ILEAN_EXT),
+                olean: vec![Descr::new(tarfile.read_u64::<LE>()?, Part::Olean)],
+                ilean: Descr::new(tarfile.read_u64::<LE>()?, Part::Ilean),
                 ir_sig: None,
                 ir: None,
-                c: Descr::new(tarfile.read_u64::<LE>()?, C_EXT),
+                c: Descr::new(tarfile.read_u64::<LE>()?, Part::C),
                 bc: None,
                 ltar: None,
             };
-            let mut iter = OLEAN_EXTS[1..].iter();
+            let mut iter = Part::DATA[1..].iter();
             loop {
                 match tarfile.read_u8()? {
                     OUTPUT_HASH_END => break,
                     OUTPUT_HASH_OLEAN => m.olean.push(Descr::new(
                         tarfile.read_u64::<LE>()?,
-                        iter.next().ok_or(UnpackError::BadLtar)?,
+                        *iter.next().ok_or(UnpackError::BadLtar)?,
                     )),
                     OUTPUT_HASH_IR_SIG => assert_none(
                         m.ir_sig
-                            .replace(Descr::new(tarfile.read_u64::<LE>()?, IR_SIG_EXT)),
+                            .replace(Descr::new(tarfile.read_u64::<LE>()?, Part::IrSig)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_IR => assert_none(
-                        m.ir.replace(Descr::new(tarfile.read_u64::<LE>()?, IR_EXT)),
+                        m.ir.replace(Descr::new(tarfile.read_u64::<LE>()?, Part::Ir)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_BC => assert_none(
-                        m.bc.replace(Descr::new(tarfile.read_u64::<LE>()?, BC_EXT)),
+                        m.bc.replace(Descr::new(tarfile.read_u64::<LE>()?, Part::Bitcode)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_LTAR => assert_none(
                         m.ltar
-                            .replace(Descr::new(tarfile.read_u64::<LE>()?, LTAR_EXT)),
+                            .replace(Descr::new(tarfile.read_u64::<LE>()?, Part::Ltar)),
                         UnpackError::BadLtar,
                     )?,
                     OUTPUT_HASH_MODULE_YES => {
@@ -729,9 +723,9 @@ fn unpack_one<R: BufRead>(
                 }
             }
             let b = BuildTraceV3::from_hash(hash, Some(Outputs::LeanModule(m)));
-            let mut file = TempFile::new(path)?;
+            let mut file = New::private(&path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
-            uncommitted.push(file.stage());
+            uncommitted.push(file.written());
         }
         compression => return Err(UnpackError::UnsupportedCompression(compression)),
     }
@@ -896,7 +890,8 @@ pub fn pack(
                 .expect("expected number");
             file = it.next().expect("expected file");
         }
-        let module = file.ends_with(".olean.private")
+        let is = |file: &str, part: Part| part.is(file.as_ref());
+        let module = is(&file, Part::Private)
             && (|| {
                 let mut it = new_args.iter();
                 let Some(Arg::File((_, server), None)) = it.next_back() else {
@@ -905,7 +900,7 @@ pub fn pack(
                 let Some(Arg::File((_, olean), None)) = it.next_back() else {
                     return false;
                 };
-                olean.ends_with(".olean") && server.ends_with(".olean.server")
+                is(olean, Part::Olean) && is(server, Part::Server)
             })();
         if module {
             let Some(Arg::File(server, None)) = new_args.pop() else {
@@ -949,7 +944,7 @@ pub fn pack(
             Some([f2, f3]) => Some([(open(&f2)?, f2), (open(&f3)?, f3)]),
             None => None,
         };
-        let is_olean = path.extension().is_some_and(|x| x == "olean");
+        let is_olean = Part::Olean.is(&path);
         // Files that `lgz` cannot handle (such as `.olean`s with closures) are packed one by one.
         let use_lgz = is_olean
             && mmap.get(..5) == Some(b"olean")

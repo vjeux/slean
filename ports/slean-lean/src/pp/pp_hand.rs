@@ -80,7 +80,8 @@ pub fn needs_token_separator(
         return Ok(true);
     }
     // `tk.trimAsciiStart`
-    let tk = tk.trim_start_matches(|ch: char| ch.is_ascii_whitespace());
+    let tk = slean_base::chars::trim_ascii_start(tk);
+
     let st = parse_token_core(c, LString::new(&format!("{tk}{lead_word}")), table)?;
     Ok(st.pos().byte_idx().to_small().unwrap_or(usize::MAX) > tk.len())
 }

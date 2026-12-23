@@ -224,11 +224,8 @@ fn traverse_children(f: &Obj, acc: Obj, children: &List<SnapshotTask<SnapshotTre
                     let subtree_task = bind_sync(
                         child.task().clone().into_obj(),
                         Closure::from_fn_with(vec![f.clone(), acc], 1, |caps, args| {
-                            traverse_tree(
-                                &caps[0],
-                                caps[1].clone(),
-                                SnapshotTree::cast_ref(&args[0]),
-                            )
+                            let acc = caps[1].take();
+                            traverse_tree(&caps[0], acc, SnapshotTree::cast_ref(&args[0]))
                         }),
                     );
                     bind_sync(
@@ -356,10 +353,10 @@ pub fn snapshot_tree_fold_infos_in_range(
     let g = Closure::from_fn_with(
         vec![requested_range.clone().into_obj(), f],
         2,
-        |caps, args| {
+        |caps, mut args| {
+            let acc = args[1].take();
             let (requested_range, f) = (Range::cast_ref(&caps[0]), &caps[1]);
             let snap = SnapshotTask::<SnapshotTree>::cast_ref(&args[0]);
-            let acc = args[1].clone();
             let range = match snap_range(snap, false) {
                 Ok(r) => r,
                 Err(fold_children) => return proceed(acc, fold_children),
@@ -371,17 +368,17 @@ pub fn snapshot_tree_fold_infos_in_range(
                 snap.task().clone().into_obj(),
                 Closure::from_fn_with(vec![caps[0].clone(), f.clone(), acc], 1, |caps, args| {
                     let tree = SnapshotTree::cast_ref(&args[0]);
-                    let acc = caps[2].clone();
+                    let acc = caps[2].take();
                     let Some(info_tree) = tree.element().info_tree_q().get() else {
                         return pair(acc, Control::proceed(true).into_obj());
                     };
                     let step = Closure::from_fn_with(
-                        vec![caps[0].clone(), caps[1].clone()],
+                        vec![caps[0].take(), caps[1].take()],
                         3,
-                        |caps, args| {
+                        |caps, mut args| {
+                            let acc = args[2].take();
                             let requested_range = Range::cast_ref(&caps[0]);
                             let i = Info::cast_ref(&args[1]);
-                            let acc = args[2].clone();
                             let Some(r) = crate::elab::info_tree::util::range_q(i).get().cloned()
                             else {
                                 return acc;
@@ -394,8 +391,8 @@ pub fn snapshot_tree_fold_infos_in_range(
                             ) {
                                 return acc;
                             }
-                            Closure::cast_ref(&caps[1]).apply3(
-                                args[0].clone(),
+                            Closure::from_obj(caps[1].take()).into_apply3(
+                                args[0].take(),
                                 args[1].clone(),
                                 acc,
                             )
@@ -422,29 +419,33 @@ pub fn snapshot_tree_collect_messages_in_range(
     requested_range: Range,
 ) -> lean_types::Task<MessageLog> {
     let tree = &tree;
-    let f = Closure::from_fn_with(vec![requested_range.clone().into_obj()], 2, |caps, args| {
-        let requested_range = Range::cast_ref(&caps[0]);
-        let snap = SnapshotTask::<SnapshotTree>::cast_ref(&args[0]);
-        let log = args[1].clone();
-        let range = match snap_range(snap, true) {
-            Ok(r) => r,
-            Err(fold_children) => return proceed(log, fold_children),
-        };
-        if !crate::data::vocab::syntax::range_overlaps(&range, requested_range, true, true) {
-            return proceed(log, false);
-        }
-        map_sync(
-            snap.task().clone().into_obj(),
-            Closure::from_fn_with(vec![log], 1, |caps, args| {
-                let tree = SnapshotTree::cast_ref(&args[0]);
-                let log = crate::data::vocab::message::message_log_append(
-                    MessageLog::cast_ref(&caps[0]).clone(),
-                    tree.element().diagnostics().msg_log().clone(),
-                );
-                pair(log.into_obj(), Control::proceed(true).into_obj())
-            }),
-        )
-    });
+    let f = Closure::from_fn_with(
+        vec![requested_range.clone().into_obj()],
+        2,
+        |caps, mut args| {
+            let log = args[1].take();
+            let requested_range = Range::cast_ref(&caps[0]);
+            let snap = SnapshotTask::<SnapshotTree>::cast_ref(&args[0]);
+            let range = match snap_range(snap, true) {
+                Ok(r) => r,
+                Err(fold_children) => return proceed(log, fold_children),
+            };
+            if !crate::data::vocab::syntax::range_overlaps(&range, requested_range, true, true) {
+                return proceed(log, false);
+            }
+            map_sync(
+                snap.task().clone().into_obj(),
+                Closure::from_fn_with(vec![log], 1, |caps, args| {
+                    let tree = SnapshotTree::cast_ref(&args[0]);
+                    let log = crate::data::vocab::message::message_log_append(
+                        MessageLog::cast_ref(&caps[0]).clone(),
+                        tree.element().diagnostics().msg_log().clone(),
+                    );
+                    pair(log.into_obj(), Control::proceed(true).into_obj())
+                }),
+            )
+        },
+    );
     let empty = crate::lean_globals::lean::message::EMPTY
         .get()
         .clone()

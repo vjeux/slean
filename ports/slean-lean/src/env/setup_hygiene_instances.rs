@@ -76,7 +76,7 @@ pub fn unhygienic_get_ref(ctx: Obj, _x_2: &Obj, s: Obj) -> Obj {
 pub fn unhygienic_with_ref(r: Obj, x: Obj, ctx: &Obj, s: Obj) -> Obj {
     let ctx = Context::cast_ref(ctx);
     let ctx = Context::mk(Syntax::from_obj(r), ctx.scope().clone());
-    Closure::from_obj(x).apply2(ctx.into_obj(), s)
+    Closure::from_obj(x).into_apply2(ctx.into_obj(), s)
 }
 
 /// `getCurrMacroScope := return (← read).scope` (`_lam_2`): over the context read.
@@ -92,7 +92,7 @@ pub fn unhygienic_with_fresh_macro_scope(x: Obj, ctx: &Obj, s: Obj) -> Obj {
     let fresh = Nat::from_obj(s);
     let next = fresh.add(&Nat::small(1));
     let ctx = Context::mk(Context::cast_ref(ctx).r#ref().clone(), fresh);
-    Closure::from_obj(x).apply2(ctx.into_obj(), next.into_obj())
+    Closure::from_obj(x).into_apply2(ctx.into_obj(), next.into_obj())
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

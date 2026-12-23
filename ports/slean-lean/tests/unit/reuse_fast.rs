@@ -41,9 +41,8 @@ mod tests {
             })
         );
         let e = edit("a\nb\nc", "a\nB\nc").unwrap();
-        assert!(keeps_lines("a\nb\nc", "a\nB\nc", &e));
+        assert_eq!(line_shift("a\nb\nc", "a\nB\nc", &e), 0);
         let e = edit("a\nb\nc", "a\nb\n\nc").unwrap();
-        assert!(!keeps_lines("a\nb\nc", "a\nb\n\nc", &e));
         assert_eq!(line_shift("a\nb\nc", "a\nb\n\nc", &e), 1);
         let e = edit("a\nb\nc\nd", "a\nd").unwrap();
         assert_eq!(line_shift("a\nb\nc\nd", "a\nd", &e), -2);

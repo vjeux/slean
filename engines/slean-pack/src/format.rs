@@ -1,12 +1,11 @@
 //! The on-disk layout of a slean pack (spec 017 DEC-9): the header, the directory, the section
 //! kinds and the row schemas every table follows.
 //!
-//! A pack is little-endian. Its first [`HEADER_LEN`] bytes are the header, then `bases` entries
-//! of [`BASE_LEN`] bytes each, then `sections` directory entries of [`DIR_ENTRY_LEN`] bytes each,
-//! then the sections, each starting on a [`SECTION_ALIGN`] boundary. A reference is a row index
-//! of a table, checked against that table's row count where it is read; within a table a row
-//! references only earlier rows (children first); a layered pack numbers its rows after its
-//! bases' rows. Nothing on disk is an address.
+//! A pack is little-endian. Its first [`HEADER_LEN`] bytes are the header, then its directory's
+//! entries of [`DIR_ENTRY_LEN`] bytes each, then the sections, each starting on a [`SECTION_ALIGN`]
+//! boundary. A reference is a row index of a table, checked against that table's row count where it is
+//! read; within a table a row references only earlier rows (children first). Nothing on disk is an
+//! address.
 
 /// The first 8 bytes of every pack.
 pub const MAGIC: [u8; 8] = *b"SLEANPK\x01";
@@ -16,8 +15,9 @@ pub const REVISION: u32 = 2;
 pub const HEADER_LEN: usize = 128;
 /// Where in the header the number of the slean that made the pack is (spec 017 FR73, 16 bytes).
 pub const MADE_AT: usize = 88;
-/// One base entry's length: content id (32) and the base's row counts of the shared tables.
-pub const BASE_LEN: usize = 64;
+
+/// Where a pack's header says what kind it is ([`Profile`]).
+pub const PROFILE_AT: usize = 12;
 /// One directory entry's length.
 pub const DIR_ENTRY_LEN: usize = 64;
 /// Every section starts on this boundary (a cache line: the whole file is mapped once, and rows
@@ -87,8 +87,7 @@ pub enum SectionKind {
     /// Universe levels: slean-term's 24-byte `LevelNode` rows.
     Level = 12,
     /// Expressions: slean-term's 16-byte `ExprNode` rows, then their cold fields' table (spec 017
-    /// DEC-11, `slean_term::rows`); the 24-byte rows of packs written before it, told apart by
-    /// the section's length, are still read.
+    /// DEC-11, `slean_term::rows`).
     Expr = 13,
     /// Strings: offsets, then UTF-8 bytes.
     Str = 14,

@@ -193,7 +193,7 @@ impl Index {
     /// tests on the same variable end where Lean's puts them). Every variable of `tests` is in
     /// `varPos`: `collectTests` makes tests only on those, and `retrieve` filters the others out.
     fn sort(&self, tests: &mut [Test]) {
-        crate::data::util::misc::lean_qsort(tests, &mut |(x1, _): &Test, (x2, _): &Test| {
+        slean_base::sort::qsort(tests, |(x1, _): &Test, (x2, _): &Test| {
             self.var_pos[x1] < self.var_pos[x2]
         });
     }

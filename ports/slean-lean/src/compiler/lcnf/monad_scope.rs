@@ -14,13 +14,8 @@ use lean_types::lean::compiler::lcnf::monad_scope::{MonadScope, MonadScopeApi as
 use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::tree_set::TreeSetExt;
-use std::cmp::Ordering;
-
-/// `FVarIdSet`'s order: `Name.quickCmp` of the names.
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    slean_rt::containers::name::quick_cmp(a.name(), b.name())
-}
 
 /// `withScope f x` with the `MonadScope m` dictionary (its field `withScope`,
 /// `{α} → (Scope → Scope) → m α → m α`).
@@ -49,9 +44,9 @@ pub fn with_params(
     ps: LArray<Param>,
     x: Obj,
 ) -> Obj {
-    let f = Closure::from_fn_with(vec![ps.into_obj()], 1, |caps, args| {
+    let f = Closure::from_fn_with(vec![ps.into_obj()], 1, |caps, mut args| {
         let ps = LArray::<Param>::cast_ref(&caps[0]);
-        let mut s = TreeSet::<FVarId>::from_obj(args[0].clone());
+        let mut s = TreeSet::<FVarId>::from_obj(args[0].take());
         for p in ps.iter() {
             s = s.insert(fvar_cmp, p.fvar_id().clone());
         }
@@ -63,8 +58,8 @@ pub fn with_params(
 /// `withFVar fvarId x`: `x` with `fvarId` added to the scope.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.withFVar", erased = [0, 1], boxed, red_arg(x2, x4, x5))]
 pub fn with_fvar(ms: MonadScope<Obj>, _monad: &Monad<Obj>, fvar_id: FVarId, x: Obj) -> Obj {
-    let f = Closure::from_fn_with(vec![fvar_id.into_obj()], 1, |caps, args| {
-        let s = TreeSet::<FVarId>::from_obj(args[0].clone());
+    let f = Closure::from_fn_with(vec![fvar_id.into_obj()], 1, |caps, mut args| {
+        let s = TreeSet::<FVarId>::from_obj(args[0].take());
         s.insert(fvar_cmp, FVarId::cast_ref(&caps[0]).clone())
             .into_obj()
     });
@@ -82,13 +77,13 @@ pub fn with_new_scope(ms: MonadScope<Obj>, _monad: &Monad<Obj>, x: Obj) -> Obj {
 /// `withScope := withReader` (`fun f x s => x (f s)`).
 #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadScopeScopeTOfMonad", erased = [0], red_arg(x1))]
 pub fn inst_monad_scope_scope_t_of_monad(monad: Monad<Obj>) -> MonadScope<Obj> {
-    let read = Closure::from_fn_with(vec![monad.into_obj()], 1, |caps, args| {
-        pure(&caps[0], args[0].clone())
+    let read = Closure::from_fn_with(vec![monad.into_obj()], 1, |caps, mut args| {
+        pure(&caps[0], args[0].take())
     });
     // `withReader {α} f x s`: the erased `α` first.
-    let with_reader = Closure::from_fn(4, |args| {
-        let s = Closure::cast_ref(&args[1]).apply1(args[3].clone());
-        Closure::cast_ref(&args[2]).apply1(s)
+    let with_reader = Closure::from_fn(4, |mut args| {
+        let s = Closure::from_obj(args[1].take()).into_apply1(args[3].take());
+        Closure::from_obj(args[2].take()).into_apply1(s)
     });
     MonadScope::mk(read.into_obj(), with_reader.into_obj())
 }
@@ -103,13 +98,22 @@ pub fn inst_monad_scope_of_monad_lift_of_monad_functor(
 ) -> MonadScope<Obj> {
     let get_scope = Closure::cast_ref(&lift.into_obj()).apply2(erased(), ms.get_scope().clone());
     // `withScope {α} f x`: `monadMap {α} (fun {β} y => withScope_m {β} f y) x`.
-    let with_scope_n =
-        Closure::from_fn_with(vec![functor.into_obj(), ms.into_obj()], 3, |caps, args| {
-            let inner = Closure::from_fn_with(vec![caps[1].clone(), args[1].clone()], 2, |c, a| {
-                let ms = MonadScope::<Obj>::cast_ref(&c[0]);
-                Closure::cast_ref(ms.with_scope()).apply3(a[0].clone(), c[1].clone(), a[1].clone())
-            });
-            Closure::cast_ref(&caps[0]).apply3(args[0].clone(), inner.into_obj(), args[2].clone())
-        });
+    let with_scope_n = Closure::from_fn_with(
+        vec![functor.into_obj(), ms.into_obj()],
+        3,
+        |caps, mut args| {
+            let inner =
+                Closure::from_fn_with(vec![caps[1].take(), args[1].take()], 2, |c, mut a| {
+                    let f = c[1].take();
+                    let ms = MonadScope::<Obj>::cast_ref(&c[0]);
+                    Closure::cast_ref(ms.with_scope()).apply3(a[0].take(), f, a[1].take())
+                });
+            Closure::from_obj(caps[0].take()).into_apply3(
+                args[0].take(),
+                inner.into_obj(),
+                args[2].take(),
+            )
+        },
+    );
     MonadScope::mk(get_scope, with_scope_n.into_obj())
 }

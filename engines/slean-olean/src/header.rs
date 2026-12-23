@@ -1,14 +1,13 @@
 //! The fixed header at the start of every compacted-region file (.olean, .olean.server,
 //! .olean.private, .ir.sig, .ir).
 //!
-//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.37.0, `OLEAN_VERSION` 4; the
-//! reader also takes the versions 2 and 3 of earlier releases):
+//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.37.0, `OLEAN_VERSION` 4):
 //!
 //! ```text
 //! offset  size  field
 //!      0     5  "olean"
-//!      5     1  version: 2 (plain data) or 3 (`allowClosures`, with trailing sections), up to
-//!               v4.36; 4 from v4.37 (always with the trailing sections, and its `Expr` hashes)
+//!      5     1  version: 4 from v4.37 (always with the trailing sections, and its `Expr` hashes): [`FORMATS`];
+//!               up to v4.36 2 (plain data) or 3 (`allowClosures`, with trailing sections)
 //!      6     1  flags: bit 0 = bignums use GMP's encoding
 //!      7    33  Lean version string, NUL-padded (e.g. "4.37.0")
 //!     40    40  build githash, NUL-padded
@@ -18,19 +17,41 @@
 //!                   u32 num_closure_offsets, that many u64 offsets, then the library table
 //! ```
 
-use crate::error::{Error, Result};
-use std::path::Path;
+use std::ops::Range;
 
 /// Size of the fixed header in bytes.
 pub const HEADER_SIZE: usize = 88;
 
-/// Bit 0 of `flags`: persisted bignums use GMP's `__mpz_struct` layout (64-bit limbs).
+/// The formats that this Lean writes and reads: its `OLEAN_VERSION`.
+pub const FORMATS: [u8; 1] = [4];
+
+/// Bit 0 of `flags`: persisted bignums use GMP's `__mpz_struct` layout (64-bit limbs), as in every release of Lean.
 pub const FLAG_GMP: u8 = 1;
 
 /// Bit 1 of `flags` (slean's, spec 017 FR54): the region holds references to objects a pack's rows
 /// build (a snapshot of an environment imported from module packs), which only a reader given the
 /// packs resolves; never in a Lean file.
 pub const FLAG_PACK_REFS: u8 = 2;
+
+/// What is wrong with a file that should be a region file of this Lean.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrong {
+    /// It doesn't begin as one does.
+    NotOne,
+    /// Another Lean wrote it: its format, its flags or its commit isn't ours.
+    AnotherLean,
+}
+
+impl Wrong {
+    /// What stock Lean says of such a file at `path`.
+    pub fn at(self, path: impl std::fmt::Display) -> String {
+        let what = match self {
+            Wrong::NotOne => "invalid",
+            Wrong::AnotherLean => "incompatible",
+        };
+        format!("failed to read file '{path}', {what} header")
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
@@ -45,38 +66,74 @@ pub struct Header {
     pub base_addr: u64,
 }
 
-impl Header {
-    pub fn gmp(&self) -> bool {
-        self.flags & FLAG_GMP != 0
-    }
+/// Where the sections of a region file are.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sections {
+    /// The root's slot, then the objects.
+    pub data: Range<usize>,
+    /// Where in the data the closures have their functions: 8 bytes each. The library table follows, if there are any.
+    pub closures: Range<usize>,
+    /// Whether the region may hold code: slean reads such a one only if it's a snapshot that this user's slean sealed
+    /// (spec 017 FR22).
+    pub code: bool,
+}
 
-    pub fn parse(bytes: &[u8], path: &Path) -> Result<Header> {
-        if bytes.len() < HEADER_SIZE || &bytes[..5] != b"olean" {
-            return Err(Error::NotOlean(path.to_path_buf()));
-        }
-        if !of_this_lean(bytes) {
-            return Err(Error::AnotherLean(path.to_path_buf()));
-        }
-        let version = bytes[5];
-        if !(2..=4).contains(&version) {
-            return Err(Error::Unsupported(
-                path.to_path_buf(),
-                format!("olean format version {version}"),
-            ));
-        }
-        let flags = bytes[6];
-        if flags & !(FLAG_GMP | FLAG_PACK_REFS) != 0 {
-            return Err(Error::Unsupported(
-                path.to_path_buf(),
-                format!("olean flags {flags:#x}"),
-            ));
+impl Header {
+    /// The header of the region file that begins with `bytes`: the one place that says whether a file is one of this
+    /// Lean's (spec 017 FR2), by what `lean_compacted_region_read` compares (lean4 `src/library/module.cpp`). Its
+    /// format, its flags (a snapshot may refer to a pack's objects besides, [`Header::pack_refs`]) and its commit.
+    pub fn parse(bytes: &[u8]) -> Result<Header, Wrong> {
+        let b = bytes.first_chunk::<HEADER_SIZE>();
+        let b = b.filter(|b| b.starts_with(b"olean")).ok_or(Wrong::NotOne)?;
+        let (version, flags) = (b[5], b[6]);
+        if !FORMATS.contains(&version) || flags & !FLAG_PACK_REFS != FLAG_GMP || !of_this_lean(b) {
+            return Err(Wrong::AnotherLean);
         }
         Ok(Header {
             version,
             flags,
-            lean_version: c_string(&bytes[7..40]),
-            githash: c_string(&bytes[40..80]),
-            base_addr: u64::from_le_bytes(bytes[80..88].try_into().unwrap()),
+            lean_version: c_string(&b[7..40]),
+            githash: c_string(&b[40..80]),
+            base_addr: u64::from_le_bytes(b[80..88].try_into().expect("8 bytes")),
+        })
+    }
+
+    /// Whether the region holds references to a pack's objects ([`FLAG_PACK_REFS`]).
+    pub fn pack_refs(&self) -> bool {
+        self.flags & FLAG_PACK_REFS != 0
+    }
+
+    /// Where the sections of the region file `bytes` are, which begins with this header, or why it has none: each lies
+    /// inside the file. `head`: the 16 bytes after the header, where they were read already; `bytes` isn't touched
+    /// for them then.
+    pub fn sections(&self, bytes: &[u8], head: Option<[u8; 16]>) -> Result<Sections, &'static str> {
+        let all = bytes.len();
+        let start = HEADER_SIZE + if self.version == 2 { 0 } else { 8 };
+        if all < start {
+            return Err("a file cut short");
+        }
+        if self.version == 2 {
+            return Ok(Sections {
+                data: start..all,
+                closures: all..all,
+                code: false,
+            });
+        }
+        let size = head.as_ref().map_or(&bytes[HEADER_SIZE..], |h| &h[..]);
+        let size = u64::from_le_bytes(size[..8].try_into().expect("8 bytes"));
+        let inside = |from: usize, len: u64| {
+            let end = usize::try_from(len).ok().and_then(|n| from.checked_add(n));
+            end.filter(|&end| end <= all)
+        };
+        let end = inside(start, size).ok_or("data section out of bounds")?;
+        let count = bytes[end..].first_chunk().map(|n| u32::from_le_bytes(*n));
+        let count = count.ok_or("truncated closure table")?;
+        let closures =
+            inside(end + 4, 8 * u64::from(count)).ok_or("a closure table longer than its file")?;
+        Ok(Sections {
+            data: start..end,
+            closures: end + 4..closures,
+            code: self.version == 3 || count > 0,
         })
     }
 
@@ -121,48 +178,80 @@ mod tests {
             base_addr: 0x31fc_9d50_0000,
         };
         let b = h.to_bytes();
-        assert_eq!(Header::parse(&b, Path::new("x")).unwrap(), h);
-    }
-
-    /// spec 017 FR2: a file that another Lean wrote is refused, whatever byte of the commit differs, in
-    /// stock Lean's words; its version's text alone says nothing, as in stock Lean.
-    #[test]
-    fn a_file_of_another_lean_is_refused() {
-        let ours = Header {
-            version: 2,
-            flags: FLAG_GMP,
-            lean_version: slean_base::lean_release::VERSION.into(),
-            githash: slean_base::lean_release::GITHASH.into(),
-            base_addr: 0x1000_0000,
-        }
-        .to_bytes();
-        let parse = |b: &[u8]| Header::parse(b, Path::new("A.olean"));
-        assert!(parse(&ours).is_ok());
-        for at in 40..80 {
-            let mut b = ours;
-            b[at] ^= 1;
-            let e = parse(&b).unwrap_err().to_string();
-            assert_eq!(e, "failed to read file 'A.olean', incompatible header");
-        }
-        let mut b = ours;
-        b[7..12].copy_from_slice(b"4.0.0");
-        assert!(parse(&b).is_ok());
+        assert_eq!(Header::parse(&b), Ok(h));
     }
 
     /// spec 017 FR2: files that are not module data are rejected.
     #[test]
     fn rejects_garbage() {
-        assert!(matches!(
-            Header::parse(b"hello", Path::new("x")),
-            Err(Error::NotOlean(_))
-        ));
-        let mut b = [0u8; HEADER_SIZE];
-        b[..5].copy_from_slice(b"olean");
-        b[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
-        b[5] = 9;
-        assert!(matches!(
-            Header::parse(&b, Path::new("x")),
-            Err(Error::Unsupported(..))
-        ));
+        let mut short = [0u8; HEADER_SIZE - 1];
+        short[..5].copy_from_slice(b"olean");
+        for b in [&b"hello"[..], &[7; 200], &short] {
+            assert_eq!(Header::parse(b), Err(Wrong::NotOne));
+        }
+        let said = Wrong::NotOne.at("A.olean");
+        assert_eq!(said, "failed to read file 'A.olean', invalid header");
+    }
+
+    /// spec 017 FR22: each section of a region file lies inside it, or the file has none, whatever its sizes say.
+    #[test]
+    fn a_region_files_sections_lie_inside_it() {
+        let cut = Err("a file cut short");
+        let header = |version| Header {
+            version,
+            flags: FLAG_GMP,
+            lean_version: String::new(),
+            githash: String::new(),
+            base_addr: 0x1000_0000,
+        };
+        let plain = [0u8; HEADER_SIZE + 24];
+        let of_2 = header(2).sections(&plain, None).unwrap();
+        assert_eq!(
+            (of_2.data, of_2.closures.len(), of_2.code),
+            (88..112, 0, false)
+        );
+        assert_eq!(header(2).sections(&plain[..HEADER_SIZE - 1], None), cut);
+        // The data's size, 16 bytes of it, two closures, and 4 bytes more.
+        let file = |size: u64, count: u32| {
+            let mut b = vec![0u8; HEADER_SIZE];
+            b.extend(size.to_le_bytes());
+            b.extend([1; 16]);
+            b.extend(count.to_le_bytes());
+            b.extend([2; 16]);
+            b.extend([3; 4]);
+            b
+        };
+        for version in [3, 4] {
+            let of = |b: &[u8]| header(version).sections(b, None);
+            let good = file(16, 2);
+            let all = Sections {
+                data: 96..112,
+                closures: 116..132,
+                code: true,
+            };
+            assert_eq!(of(&good), Ok(all.clone()));
+            let head = good[HEADER_SIZE..HEADER_SIZE + 16].try_into().unwrap();
+            let mut unread = good.clone();
+            unread[HEADER_SIZE..HEADER_SIZE + 8].fill(0xff);
+            assert_eq!(header(version).sections(&unread, Some(head)), Ok(all));
+            assert_eq!(of(&file(16, 0)).map(|s| s.code), Ok(version == 3));
+            for size in [41, 1000, u64::MAX, u64::MAX - 95, u64::MAX - 100] {
+                assert_eq!(
+                    of(&file(size, 0)),
+                    Err("data section out of bounds"),
+                    "{size}"
+                );
+            }
+            for size in [37, 40] {
+                assert_eq!(of(&file(size, 0)), Err("truncated closure table"));
+            }
+            for count in [3, u32::MAX] {
+                assert_eq!(
+                    of(&file(16, count)),
+                    Err("a closure table longer than its file")
+                );
+            }
+            assert_eq!(of(&good[..HEADER_SIZE + 7]), cut);
+        }
     }
 }

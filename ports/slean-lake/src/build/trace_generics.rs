@@ -425,7 +425,7 @@ pub fn build_trace_compute(
         lean_obj::LString::from_obj(Closure::cast_ref(to_string.as_obj()).apply1(info.clone()));
     let act = compute_hash(ch, lift, info.clone());
     let hash = unbox_u64(
-        &lean_obj::closure::decode_est_out(Closure::cast_ref(&act).apply1(Obj::boxed(0)))
+        &lean_obj::closure::decode_est_out(Closure::from_obj(act).into_apply1(Obj::boxed(0)))
             .map_err(Error::from_obj)?,
     );
     let mtime = lean_obj::closure::decode_est_out(

@@ -835,7 +835,7 @@ fn call_with<T>(
         }
         let lean_depths = set_mctx_depths(sm, depths);
         declare(sm, &level_exports, &exports);
-        let r = with_new_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
+        let r = crate::simp::main::with_lemmas(sm, &new_lemmas, |sm| run(sm, eo));
         set_mctx_depths(sm, lean_depths);
         r
     });
@@ -882,37 +882,6 @@ fn call_with<T>(
     out.map(Some).or_else(unwind)
 }
 
-/// `withNewLemmas xs f`: each proof of `xs` added to the context's theorems (`addTheorem (.fvar x) x`
-/// at its index configuration, `withSimpTheorems`) for `f`.
-fn with_new_lemmas<T>(
-    sm: &mut crate::simp::runtime::SimpM<'_>,
-    xs: &[Expr],
-    f: impl FnOnce(
-        &mut crate::simp::runtime::SimpM<'_>,
-    ) -> Result<T, lean_types::lean::exception::Exception>,
-) -> Result<T, lean_types::lean::exception::Exception> {
-    use crate::simp::runtime::SimpOps as _;
-    use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
-    if xs.is_empty() {
-        return f(sm);
-    }
-    let ctx = crate::core::rt::core_m::copy_of(sm.simp_ctx());
-    let mut s = ctx.simp_theorems().clone();
-    for x in xs {
-        let origin =
-            lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(x.fvar_id().clone());
-        s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
-            sm.meta_m(),
-            s,
-            origin,
-            x.clone(),
-            ctx.index_config().clone(),
-        )?;
-    }
-    let ctx = ctx.with_simp_theorems(s);
-    sm.with_simp_ctx(&ctx, f)
-}
-
 /// What the closure wrote into the `Simp.State` the engine shares with it, as the engine reads
 /// it after the closure: the cache entries the calls answered there added (each decoded, those
 /// that cannot be left out: a later visit simplifies the term again), and `numSteps` where the
@@ -931,18 +900,21 @@ fn import_state(
     if nested.is_empty() && num_steps.is_none() {
         return None;
     }
-    // Only the entries the state still has: Lean's code may have put its cache back since
-    // (`seval`'s fresh cache, `withPreservedCache`).
+    // Only the entries the state still has: Lean's code may have put its cache back since (`withFreshCache`,
+    // `withPreservedCache`), to one that can have another result for the same term.
     let lean_cache = {
         use slean_rt::containers::smap::SMapExt as _;
         let c =
             <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(st.cache())
                 .clone();
-        move |k: &Expr| c.contains(k)
+        move |k: &Expr, r: &SimpResult| {
+            c.find(k)
+                .is_some_and(|now| now.as_obj().addr() == r.as_obj().addr())
+        }
     };
     let mut cache = Vec::with_capacity(nested.len());
     for (k, r) in nested {
-        if !lean_cache(&k) {
+        if !lean_cache(&k, &r) {
             continue;
         }
         let Some(k) = decode_term(chk, mctx, names, &k) else {
@@ -1716,27 +1688,14 @@ fn mvars_all(
     mut ok: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, ExprId) -> bool,
     mut ok_level: impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx<'_>>, NameId) -> bool,
 ) -> bool {
-    if !chk.st.expr(e).has_mvar() {
-        return true;
-    }
-    let mut seen: rustc_hash::FxHashSet<ExprId> = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_mvar() || !seen.insert(x) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
             slean_term::ExprView::MVar(_) => {
                 if !ok(chk, x) {
                     return false;
                 }
             }
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
-                todo.extend([t, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
             slean_term::ExprView::Sort(l) => {
                 if !levels_all(chk, l, &mut ok_level) {
                     return false;
@@ -1748,7 +1707,7 @@ fn mvars_all(
                     return false;
                 }
             }
-            _ => return false,
+            _ => {}
         }
     }
     true

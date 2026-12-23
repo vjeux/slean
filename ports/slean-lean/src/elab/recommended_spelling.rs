@@ -162,7 +162,7 @@ pub fn all_recommended_spellings(
     );
     let exported = lean_types::lean::environment::OLeanEntries::<Arr>::from_obj(
         Closure::from_obj(ext.export_entries_fn().clone())
-            .apply(vec![env.into_obj(), s.into_obj()]),
+            .into_apply(vec![env.into_obj(), s.into_obj()]),
     )
     .exported()
     .clone();

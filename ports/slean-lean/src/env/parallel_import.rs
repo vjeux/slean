@@ -243,10 +243,14 @@ pub fn start(
         // cells and its `[init]` values)
         let import =
             lean_obj::session::carry(move || run(f.get(), es.into_inner(), ctx.into_inner()));
+        const STACK: usize = 256 << 20;
         let h = std::thread::Builder::new()
             .name("slean-import-ext".into())
-            .stack_size(256 << 20)
-            .spawn(import)
+            .stack_size(STACK)
+            .spawn(move || {
+                slean_base::stack::started_with(STACK);
+                import()
+            })
             .expect("a worker thread");
         jobs.insert(i, h);
     }

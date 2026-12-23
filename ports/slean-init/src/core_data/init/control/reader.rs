@@ -25,9 +25,9 @@ pub fn reader_t_inst_alternative_of_monad(
         let r = a.pop().expect("r");
         let x2 = a.pop().expect("x₂");
         let x1 = a.pop().expect("x₁");
-        let x1r = Closure::cast_ref(&x1).apply1(r.clone());
+        let x1r = Closure::from_obj(x1).into_apply1(r.clone());
         let k = Closure::from_fn_with(vec![x2, r], 1, |c2, mut u| {
-            Closure::cast_ref(&c2[0]).apply2(u.pop().expect("u"), c2[1].clone())
+            Closure::from_obj(c2[0].take()).into_apply2(u.pop().expect("u"), c2[1].take())
         });
         Closure::cast_ref(Alternative::<Obj>::cast_ref(&c[0]).or_else()).apply3(
             Obj::boxed(0),

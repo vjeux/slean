@@ -303,14 +303,13 @@ pub mod entries {
             == std::cmp::Ordering::Less
     }
 
-    /// `sortEntries entries`: `entries.qsort declLt` (the extension's entries have distinct
-    /// names, so every sort agrees with Lean's).
+    /// `sortEntries entries`: `entries.qsort declLt`, by its own steps: a function compiled again has two entries.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.SpecInfo.0.Lean.Compiler.LCNF.sortEntries"
     )]
     pub fn sort_entries(entries: LArray<SpecEntry>) -> LArray<SpecEntry> {
         let mut v: Vec<SpecEntry> = entries.iter().cloned().collect();
-        v.sort_by(|a, b| slean_rt::containers::name::quick_cmp(a.decl_name(), b.decl_name()));
+        slean_base::sort::qsort(&mut v, decl_lt);
         LArray::from_vec(v)
     }
 
@@ -323,36 +322,9 @@ pub mod entries {
         entries: &LArray<SpecEntry>,
         decl_name: Name,
     ) -> lean_types::Option<SpecEntry> {
-        use std::cmp::Ordering::Less;
-        let n = entries.len();
-        if n == 0 {
-            return lean_types::Option::none();
-        }
-        let lt_k = |a: &SpecEntry| {
-            slean_rt::containers::name::quick_cmp(a.decl_name(), &decl_name) == Less
-        };
-        let k_lt = |a: &SpecEntry| {
-            slean_rt::containers::name::quick_cmp(&decl_name, a.decl_name()) == Less
-        };
-        let (mut lo, mut hi) = (0usize, n - 1);
-        loop {
-            let m = (lo + hi) / 2;
-            let a = entries.get(m).expect("in range");
-            if lt_k(a) {
-                if m < hi {
-                    lo = m + 1;
-                } else {
-                    return lean_types::Option::none();
-                }
-            } else if k_lt(a) {
-                if m == 0 || m - 1 < lo {
-                    return lean_types::Option::none();
-                }
-                hi = m - 1;
-            } else {
-                return lean_types::Option::some(a.clone());
-            }
-        }
+        let lt = crate::data::data::name::quick_lt;
+        let found = crate::compiler_ir::bin_search_by(entries, &decl_name, |e| e.decl_name(), lt);
+        lean_types::Option::from_option(found.cloned())
     }
 
     /// `isNoSpecType env type`.
@@ -541,7 +513,7 @@ pub mod entries {
         let pure = mon.to_applicative().to_pure().pure().clone();
         let bind = mon.to_bind().bind().clone();
         let get_env = menv.get_env().clone();
-        lean_obj::closure::Closure::from_obj(bind).apply(vec![
+        lean_obj::closure::Closure::from_obj(bind).into_apply(vec![
             Obj::boxed(0),
             Obj::boxed(0),
             get_env,
@@ -553,7 +525,7 @@ pub mod entries {
     #[lean_obj::lean_export("Lean.Compiler.LCNF.getSpecEntry?._redArg._lam_0")]
     pub fn get_spec_entry_lam_0(decl_name: Obj, pure: Obj, env: Obj) -> Obj {
         let r = get_spec_entry_core_q(LeanEnvironment::from_obj(env), Name::from_obj(decl_name));
-        lean_obj::closure::Closure::from_obj(pure).apply(vec![Obj::boxed(0), r.into_obj()])
+        lean_obj::closure::Closure::from_obj(pure).into_apply(vec![Obj::boxed(0), r.into_obj()])
     }
 
     /// `isSpecCandidate._lam_0 declName pure env`: `pure (getSpecEntryCore? env declName).isSome`.
@@ -561,7 +533,7 @@ pub mod entries {
     pub fn is_spec_candidate_lam_0(decl_name: Obj, pure: Obj, env: Obj) -> Obj {
         let r = get_spec_entry_core_q(LeanEnvironment::from_obj(env), Name::from_obj(decl_name));
         let b = Obj::boxed(r.get().is_some() as usize);
-        lean_obj::closure::Closure::from_obj(pure).apply(vec![Obj::boxed(0), b])
+        lean_obj::closure::Closure::from_obj(pure).into_apply(vec![Obj::boxed(0), b])
     }
 
     /// `instToMessageDataSpecParamInfo` (a closed term: its function).
@@ -623,7 +595,7 @@ pub mod entries {
         let msgs: Vec<MessageData> = e
             .params_info()
             .iter()
-            .map(|i| MessageData::from_obj(f.apply(vec![i.clone().into_obj()])))
+            .map(|i| MessageData::from_obj(f.clone().into_apply(vec![i.clone().into_obj()])))
             .collect();
         let list = msgs
             .into_iter()

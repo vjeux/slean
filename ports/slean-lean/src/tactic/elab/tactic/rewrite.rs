@@ -659,7 +659,8 @@ pub mod exports {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
         super::fold_rw_rules_seq(t, &token, rw_rules_seq_stx, init, &|t, acc, symm, term| {
-            x.call(t, vec![acc, Obj::boxed(symm as usize), term.into_obj()])
+            x.clone()
+                .into_call(t, vec![acc, Obj::boxed(symm as usize), term.into_obj()])
                 .map_err(Exception::from_obj)
         })
     }
@@ -674,7 +675,8 @@ pub mod exports {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
         super::with_rw_rules_seq(t, &token, rw_rules_seq_stx, &|t, symm, term| {
-            x.call(t, vec![Obj::boxed(symm as usize), term.into_obj()])
+            x.clone()
+                .into_call(t, vec![Obj::boxed(symm as usize), term.into_obj()])
                 .map(drop)
                 .map_err(Exception::from_obj)
         })

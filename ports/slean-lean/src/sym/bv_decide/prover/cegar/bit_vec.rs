@@ -88,16 +88,6 @@ fn trace_str<'a>(
     })
 }
 
-/// `throwInterruptException`.
-fn interrupt_exception() -> Exception {
-    Exception::internal(
-        crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-            .get()
-            .clone(),
-        lean_types::lean::data::kv_map::KVMap::from_obj(lean_types::List::<Obj>::nil().into_obj()),
-    )
-}
-
 // ----- `BvSolverM`
 
 /// `BvSolverM.run ctx state x`: `x` over the tactic context, from `state`; its result and the
@@ -179,45 +169,31 @@ pub fn get_assignment(b: &mut BvSolverM<'_>) -> Res<Assignment> {
 pub fn run_sat_solver(b: &mut BvSolverM<'_>) -> Res<lean_types::lean::cadical::basic::Status> {
     use crate::core::rt::trace::MetaStack;
     use lean_types::lean::cadical::basic::Status;
-    use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let solver = sat_solver(b);
     let budget_ms = get_solver_time(b);
-    let cancel_tk = b
-        .meta_m_mut()
-        .inner_mut()
-        .ctx()
-        .to_cold()
-        .cancel_tk_q()
-        .get()
-        .cloned();
+    let cold = b.meta_m_mut().inner_mut().ctx().to_cold().clone();
     let start_ms = lean_types::externs::init::system::io::mono_ms_now();
-    let terminator = mk_terminator(cancel_tk.clone(), start_ms.clone(), budget_ms);
+    let terminator = mk_terminator(cold.clone(), start_ms.clone(), budget_ms);
     let status =
         crate::sym::cadical::basic::solver_solve_with_terminator(&solver, terminator.as_obj());
     let now = lean_types::externs::init::system::io::mono_ms_now();
     consume_solver_time(b, &now.sub(&start_ms));
-    if status == Status::Unknown
-        && let Some(tk) = cancel_tk
-        && slean_init::system::init::system::cancel_token::is_set_export(tk)
-    {
-        return Err(interrupt_exception());
+    if status == Status::Unknown && crate::core::rt::imports::cancelled(&cold) {
+        return Err(crate::core::rt::imports::interrupt_exception());
     }
     Ok(status)
 }
 
 /// `runSatSolver.mkTerminator cancelTk? startMs budgetMs` as the `BaseIO Bool` closure the solver
-/// polls: `true` once cancelled, or once `budgetMs` passed since `startMs`.
-fn mk_terminator(
-    cancel_tk: Option<lean_types::init::system::cancel_token::CancelToken>,
-    start_ms: Nat,
-    budget_ms: Nat,
-) -> Closure {
+/// polls: `true` once the work of the context's `cold` is to stop, or once `budgetMs` passed since
+/// `startMs`.
+fn mk_terminator(cold: lean_types::lean::core_m::Cold, start_ms: Nat, budget_ms: Nat) -> Closure {
     Closure::from_fn_local(1, move |_world| {
-        if let Some(tk) = &cancel_tk
-            && slean_init::system::init::system::cancel_token::is_set_export(tk.clone())
-        {
+        if crate::core::rt::imports::cancelled(&cold) {
             return Obj::boxed(1);
         }
+
         let now = lean_types::externs::init::system::io::mono_ms_now();
         Obj::boxed((now.sub(&start_ms) >= budget_ms) as usize)
     })

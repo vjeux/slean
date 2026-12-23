@@ -147,7 +147,7 @@ fn fail_k<T>(m: &mut MetaM<'_>, k: &FailK, f: &Expr, mono_thms: &[Name]) -> Meta
         FailK::Lean(c) => {
             // `failK {α} f monoThms`: the erased type argument comes first.
             let r = Closure::from_obj(c.clone())
-                .call(
+                .into_call(
                     m,
                     vec![
                         Obj::boxed(0),

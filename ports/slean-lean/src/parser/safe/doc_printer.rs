@@ -11,6 +11,7 @@ use lean_types::init::prelude::{Syntax, SyntaxView, TSyntax, TSyntaxApi};
 use lean_types::lean::doc_string::types::MathMode;
 use lean_types::lean::doc_string::view::*;
 use lean_types::prelude::*;
+use slean_base::chars::is_whitespace;
 
 fn arr(o: &Obj) -> Vec<Syntax> {
     LArray::<Syntax>::cast_ref(o).iter().cloned().collect()
@@ -18,10 +19,6 @@ fn arr(o: &Obj) -> Vec<Syntax> {
 
 fn s(l: LString) -> String {
     l.as_str().to_owned()
-}
-
-fn is_ws(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 fn verso_text(t: &TSyntax) -> String {
@@ -127,7 +124,7 @@ pub fn prints_blank(inl: &Syntax) -> bool {
     } else if let Some(t) = text_view_of(inl) {
         text_string(true, &verso_text(t.content()))
             .chars()
-            .all(is_ws)
+            .all(is_whitespace)
     } else {
         false
     }
@@ -153,7 +150,7 @@ pub fn blank_inline(inl: &Syntax) -> bool {
     } else if let Some(t) = text_view_of(inl) {
         s(crate::parser::safe::doc_syntax::entries::get_verso_text_source(t.content()))
             .chars()
-            .all(is_ws)
+            .all(is_whitespace)
     } else {
         false
     }

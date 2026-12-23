@@ -11,6 +11,7 @@ use crate::core::rt::views::*;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::util::diff::Action;
 use lean_types::{Boxed, Prod};
+use slean_base::chars::is_whitespace;
 
 type Edit = Prod<Boxed<Action>, LString>;
 
@@ -52,11 +53,6 @@ fn mk_whitespace_diff(old_ws: &str, new_ws: &str) -> Vec<(Action, String)> {
     } else {
         vec![(Action::Skip, new_ws.to_string())]
     }
-}
-
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
 /// `splitWords s`: the words and the whitespace runs between them (one more word than runs).
@@ -390,7 +386,7 @@ pub fn mk_suggestions_message(
         let code_action_title = match tts.to_code_action_title_q().get() {
             Some(f) => LString::from_obj(
                 lean_obj::closure::Closure::from_obj(f.clone())
-                    .apply1(suggestion_text.clone().into_obj()),
+                    .into_apply1(suggestion_text.clone().into_obj()),
             ),
             None => {
                 let prefix = code_action_prefix_q
@@ -622,7 +618,7 @@ fn _unused(_: Obj) -> Option<LArray<Obj>> {
 fn widget_props(json: lean_types::lean::data::json::basic::Json) -> lean_obj::closure::Closure {
     lean_obj::closure::Closure::from_fn_with(vec![json.into_obj()], 1, |caps, mut args| {
         let s = args.pop().expect("the object store");
-        lean_types::Prod::new(caps[0].clone(), s).into_obj()
+        lean_types::Prod::new(caps[0].take(), s).into_obj()
     })
 }
 

@@ -6,6 +6,7 @@
 //! prints before running), then `slean-ir run` interprets its `main`. Output (stdout and stderr
 //! together) and exit code are checked like `tests/util.sh` does.
 
+use slean_base::part::Part;
 use slean_base::sync::Mutex;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -150,7 +151,7 @@ fn run_capture(mut cmd: Command, out: &Path, timeout: Duration) -> Result<i32, S
             let _ = tx.send(child.wait());
         });
         match rx.recv_timeout(timeout) {
-            Ok(Ok(st)) => Ok(st.code().unwrap_or(128 + 9)),
+            Ok(Ok(st)) => Ok(slean_base::exit_code::of(&st)),
             Ok(Err(e)) => Err(e.to_string()),
             Err(_) => {
                 // SAFETY: signalling our own child.
@@ -164,7 +165,7 @@ fn run_capture(mut cmd: Command, out: &Path, timeout: Duration) -> Result<i32, S
         let deadline = std::time::Instant::now() + timeout;
         loop {
             match child.try_wait() {
-                Ok(Some(st)) => return Ok(st.code().unwrap_or(1)),
+                Ok(Some(st)) => return Ok(slean_base::exit_code::of(&st)),
                 Ok(None) => {
                     if std::time::Instant::now() >= deadline {
                         let _ = child.kill();
@@ -255,7 +256,7 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     };
     let work = tools.tmp.join(file);
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
-    let olean = work.join("test.olean");
+    let olean = Part::Olean.at(work.join("test"));
     let out = work.join("out");
     let _ = std::fs::remove_file(&out);
     let _ = std::fs::remove_file(&olean);
@@ -264,13 +265,14 @@ fn run_test_inner(dir: &Path, file: &str, tools: &Tools) -> Result<Outcome, Stri
     let path = format!(
         "{}:{}",
         tools.sysroot.join("bin").display(),
-        std::env::var("PATH").unwrap_or_default()
+        slean_base::env::PATH.text().unwrap_or_default()
     );
     let tests_dir = dir.parent().unwrap_or(dir).to_path_buf();
     let env = |cmd: &mut Command| {
-        cmd.current_dir(dir)
+        slean_base::toolchain::Toolchain::at(&tools.sysroot)
+            .name_to(cmd)
+            .current_dir(dir)
             .env_remove("LEAN_ABORT_ON_NONLINEAR")
-            .env("LEAN_SYSROOT", &tools.sysroot)
             .env("PATH", &path)
             .env("TEST_DIR", &tests_dir)
             .env("SRC_DIR", tests_dir.join("..").join("src"))

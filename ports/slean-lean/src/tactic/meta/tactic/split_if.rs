@@ -243,11 +243,8 @@ fn visit_app<V: Visited>(
     let param_info: Vec<(bool, bool)> = if f.loose_bvar_range() > 0 {
         Vec::new()
     } else {
-        let info = crate::meta::fun_info::exports::get_fun_info_ported(
-            m,
-            f.clone(),
-            lean_types::Option::none(),
-        )?;
+        let info =
+            crate::meta::fun_info::exports::get_fun_info(m, f.clone(), lean_types::Option::none())?;
         info.param_info()
             .iter()
             .map(|p| {

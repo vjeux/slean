@@ -23,6 +23,7 @@ use lean_types::lean::pretty_printer::formatter::{
 use lean_types::lean::syntax::{Traverser, TraverserApi};
 use lean_types::monad::FormatterM;
 use lean_types::prelude::*;
+use slean_base::chars::{is_whitespace, trim_ascii_end, trim_ascii_start};
 
 /// A formatter's result: Lean's `()`, or the exception it throws.
 pub type FResult<T> = Result<T, Exception>;
@@ -659,14 +660,9 @@ fn trim(ss: &SubstringRaw) -> (LString, usize, usize) {
     );
     let text = s.as_str();
     let sub = text.get(b..e).unwrap_or("");
-    let start = b + (sub.len() - sub.trim_start_matches(is_whitespace).len());
-    let stop = b + sub.trim_end_matches(is_whitespace).len();
+    let start = b + (sub.len() - trim_ascii_start(sub).len());
+    let stop = b + trim_ascii_end(sub).len();
     (s, start, stop.max(start))
-}
-
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 /// Whether `s[b..e]` contains a newline (`Substring.Raw.contains _ '\n'`).
@@ -715,8 +711,8 @@ pub fn push_token(
     let (lead_word, lead_word_ident) =
         m.with_state(|st| (st.lead_word().as_str().to_owned(), st.lead_word_ident()));
     let t = tk.as_str().to_owned();
-    let no_trailing_ws = t.trim_end_matches(is_ascii_ws).len() == t.len();
-    let no_leading_ws = t.trim_start_matches(is_ascii_ws).len() == t.len();
+    let no_trailing_ws = trim_ascii_end(&t).len() == t.len();
+    let no_leading_ws = trim_ascii_start(&t).len() == t.len();
     if !lead_word.is_empty() && no_trailing_ws {
         let table = m.ctx().table().clone();
         let insert_space = crate::pp::pp_hand::needs_token_separator(
@@ -753,10 +749,10 @@ pub fn push_token(
         }
     } else {
         if lead_word.is_empty() {
-            push_text(m, LString::new(t.trim_end_matches(is_ascii_ws)));
+            push_text(m, LString::new(trim_ascii_end(&t)));
         } else if t.ends_with(' ') {
             push_line(m)?;
-            push_text(m, LString::new(t.trim_end_matches(is_ascii_ws)));
+            push_text(m, LString::new(trim_ascii_end(&t)));
         } else {
             // preserve special whitespace for tokens like ":=\n"
             push_text(m, tk.clone());
@@ -816,11 +812,6 @@ pub fn push_token(
         }
     }
     unit()
-}
-
-/// The whitespace `String.trimAscii*` removes.
-fn is_ascii_ws(c: char) -> bool {
-    c.is_ascii_whitespace()
 }
 
 /// `throwError m!"not an {what}: {stx}"`.
@@ -1354,7 +1345,9 @@ pub fn fold(m: &mut FormatterM<'_>, f: Obj, x: Obj) -> FResult<Obj> {
     fold_with(
         m,
         |fs| {
-            Format::from_obj(Closure::from_obj(f).apply1(LArray::from_vec(fs.to_vec()).into_obj()))
+            Format::from_obj(
+                Closure::from_obj(f).into_apply1(LArray::from_vec(fs.to_vec()).into_obj()),
+            )
         },
         |m| run(m, &closure(&x)),
     )
@@ -1633,14 +1626,13 @@ fn one_line_close_tags(line: Format, tags: &[Obj]) -> Format {
 /// first line break, then `throw ()`.
 fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::MonadPrettyFormat<Obj> {
     use lean_types::init::data::format::basic::{MonadPrettyFormat, MonadPrettyFormatApi as _};
-    let push_output = Closure::from_fn_with(vec![], 2, move |_, a| {
-        let s = LString::from_obj(a[0].clone());
+    let push_output = Closure::from_fn_with(vec![], 2, move |_, mut a| {
+        let s = LString::from_obj(a[0].take());
         let (line, column, tags) = one_line_state(&a[1]);
         let text = |s: &str| Format::text(LString::new(s));
         match s.as_str().find('\n') {
             Some(i) => {
-                // `trimAsciiEnd`: `Char.isWhitespace` (space, tab, CR, LF)
-                let head = s.as_str()[..i].trim_end_matches([' ', '\t', '\r', '\n']);
+                let head = trim_ascii_end(&s.as_str()[..i]);
                 let line = Format::append(line, text(&format!("{head}{ONE_LINE_CONTINUATION}")));
                 estate_result(false, Obj::boxed(0), one_line_mk_state(line, column, tags))
             }
@@ -1661,14 +1653,14 @@ fn one_line_monad_pretty_format() -> lean_types::init::data::format::basic::Mona
         let (_, column, _) = one_line_state(&a[0]);
         estate_result(true, column.into_obj(), a[0].clone())
     });
-    let start_tag = Closure::from_fn_with(vec![], 2, |_, a| {
+    let start_tag = Closure::from_fn_with(vec![], 2, |_, mut a| {
         let (line, column, tags) = one_line_state(&a[1]);
-        let pair = Obj::new_ctor(0, [a[0].clone(), line.into_obj()], 0).finish();
+        let pair = Obj::new_ctor(0, [a[0].take(), line.into_obj()], 0).finish();
         let st = one_line_mk_state(Format::nil(), column, lean_types::List::cons(pair, tags));
         estate_result(true, Obj::boxed(0), st)
     });
-    let end_tags = Closure::from_fn_with(vec![], 2, |_, a| {
-        let num = Nat::from_obj(a[0].clone())
+    let end_tags = Closure::from_fn_with(vec![], 2, |_, mut a| {
+        let num = Nat::from_obj(a[0].take())
             .to_u64()
             .map_or(usize::MAX, |n| n as usize);
         let (line, column, tags) = one_line_state(&a[1]);
@@ -1699,7 +1691,7 @@ pub fn one_line_pretty(f: Format, width: &Nat) -> Format {
         one_line_monad_pretty_format(),
     );
     let init = one_line_mk_state(Format::nil(), Nat::small(0), lean_types::List::nil());
-    let r = Closure::from_obj(m).apply1(init);
+    let r = Closure::from_obj(m).into_apply1(init);
     let s = r.ctor().expect("EStateM.Result").field(1).clone();
     let (line, _, tags) = one_line_state(&s);
     let all: Vec<Obj> = tags.iter().cloned().collect();
@@ -1718,7 +1710,7 @@ pub mod entries_or_else {
             m,
             |m| run(m, &closure(&p1)),
             |m| {
-                let p = Closure::cast_ref(&p2).apply1(Obj::boxed(0));
+                let p = Closure::from_obj(p2).into_apply1(Obj::boxed(0));
                 run(m, &closure(&p))
             },
         )

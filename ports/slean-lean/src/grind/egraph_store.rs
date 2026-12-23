@@ -665,9 +665,8 @@ fn arg_of(core: &EGraphCore, e: &Expr) -> CongrArg {
     }
 }
 
-/// Classifies `e` into `(CongrKind, congr_args, is_eq3)` matching Lean's `congrHash`/`isCongruent`
-/// (`ports/slean-lean/src/grind/congr.rs`) bit-for-bit, with zero heap allocations on the 99.9%
-/// clean-spine path.
+/// What Lean's `congrHash` and `isCongruent` look at of `e` (`src/Lean/Meta/Tactic/Grind/Types.lean`): what kind of term
+/// it is, its parts, and whether it's an equation as `isEq` sees one.
 pub(crate) fn classify_congr(
     core: &EGraphCore,
     e: &Expr,
@@ -755,7 +754,7 @@ pub(crate) fn classify_congr(
             (CongrKind::App, args, is_eq3)
         }
         ExprView::Mdata { .. } => {
-            // `congr.rs`'s `match_app` unwraps top-level `MData` for the three special heads.
+            // (`match_expr` looks past metadata for the three heads that count)
             if let Some(a) = app_args(e, NESTED_PROOF.get(), 2) {
                 args.push(arg_of(core, &a[0]));
                 return (CongrKind::NestedProof, args, false);
@@ -784,7 +783,7 @@ pub(crate) fn congr_find(g: &mut GoalM<'_>, e: &Expr) -> Option<Expr> {
             eg.core.congr_find_node(id)
         } else {
             let (kind, args, _) = classify_congr(&eg.core, e, false);
-            eg.core.congr_find_query(kind, &args, addr)
+            eg.core.congr_find_query((kind, &args), addr)
         };
         found.map(|id| eg.exprs[id.0 as usize].clone())
     })
@@ -799,59 +798,17 @@ impl EGraphSlot {
 
     /// `isCongruent`.
     pub(crate) fn is_congruent(&self, a: &Expr, b: &Expr) -> bool {
-        let aa = a.as_obj().addr();
-        let ba = b.as_obj().addr();
-        match (self.core.find(aa), self.core.find(ba)) {
-            (Some(na), Some(nb)) => self.core.is_congruent_nodes(na, nb),
-            (None, Some(nb)) => {
-                let (kind, args, _) = classify_congr(&self.core, a, false);
-                self.core.is_congruent_query(kind, &args, nb)
-            }
-            (Some(na), None) => {
-                let (kind, args, _) = classify_congr(&self.core, b, false);
-                self.core.is_congruent_query(kind, &args, na)
-            }
-            (None, None) => {
-                // Rare: both uninternalized — compare classified spines directly.
-                let (ka, aa_args, _) = classify_congr(&self.core, a, false);
-                let (kb, bb_args, _) = classify_congr(&self.core, b, false);
-                if ka != kb {
-                    return false;
-                }
-                match ka {
-                    CongrKind::Other => false,
-                    CongrKind::Arrow => {
-                        self.core.root_addr_of_arg(aa_args[0])
-                            == self.core.root_addr_of_arg(bb_args[0])
-                            && self.core.root_addr_of_arg(aa_args[1])
-                                == self.core.root_addr_of_arg(bb_args[1])
-                    }
-                    CongrKind::NestedProof | CongrKind::NestedDecidable => {
-                        self.core.root_addr_of_arg(aa_args[0])
-                            == self.core.root_addr_of_arg(bb_args[0])
-                    }
-                    CongrKind::Eq => {
-                        let l1 = self.core.root_addr_of_arg(aa_args[0]);
-                        let r1 = self.core.root_addr_of_arg(aa_args[1]);
-                        let l2 = self.core.root_addr_of_arg(bb_args[0]);
-                        let r2 = self.core.root_addr_of_arg(bb_args[1]);
-                        (l1 == l2 && r1 == r2) || (l1 == r2 && r1 == l2)
-                    }
-                    CongrKind::FunCC => {
-                        self.core.root_addr_of_arg(aa_args[1])
-                            == self.core.root_addr_of_arg(bb_args[1])
-                            && self.core.root_addr_of_arg(aa_args[0])
-                                == self.core.root_addr_of_arg(bb_args[0])
-                    }
-                    CongrKind::App => {
-                        aa_args.len() == bb_args.len()
-                            && aa_args.iter().zip(bb_args.iter()).all(|(&x, &y)| {
-                                self.core.root_addr_of_arg(x) == self.core.root_addr_of_arg(y)
-                            })
-                    }
-                }
-            }
-        }
+        // (a term without a node: its parts are worked out here)
+        let made = [a, b].map(|e| match self.core.find(e.as_obj().addr()) {
+            Some(id) => Err(id),
+            None => Ok(classify_congr(&self.core, e, false)),
+        });
+        let [a, b] = [0, 1].map(|i| match &made[i] {
+            // not a Lean exception: a term with a node
+            Err(id) => self.core.congr_parts(*id),
+            Ok((kind, args, _)) => (*kind, &args[..]),
+        });
+        self.core.is_congruent(a, b)
     }
 }
 

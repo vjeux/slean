@@ -505,6 +505,8 @@ mod tests {
             // `Lean.findSysroot`
             "ports/slean-lean/src/data/util/path.rs",
             "xtask/src/tcb.rs",
+            // which refuses it in slean's own code outside one file
+            "xtask/src/one_answer.rs",
             // `stock_option`, which asks on its next lines
             "xtask/src/util.rs",
         ];

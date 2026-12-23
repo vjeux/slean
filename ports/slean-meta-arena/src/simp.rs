@@ -14,13 +14,17 @@
 //! `arith` and `ground`.
 
 use crate::Checker;
-use crate::infer::{app_type_mismatch, fail};
+use crate::ac_lt::{ReduceMode, ac_lt};
+use crate::infer::{app_type_mismatch, fail, get_level, is_proof};
 use crate::mk_binding::{Binding, Var, mk_binding, mk_forall_fvars, mk_lambda_fvars};
+use crate::rewrite::{has_binder_name_hint, mk_eq};
 use crate::synth::SynthHost;
+use crate::terms::{app_args, is_app_of, is_app_of_arity, is_raw_nat_lit, mk_const, name};
 use crate::{ArenaCtx, Config, InferFailure, Transparency, decline, inst, inst_shown};
 use rustc_hash::FxHashMap;
 use slean_kernel::R;
-use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
+use slean_kernel::walk::{self, Walk};
+use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// `Simp.Config`'s fields (`src/Init/MetaTypes.lean`).
 #[derive(Clone, Copy, Debug)]
@@ -366,7 +370,6 @@ pub struct SimpThm {
     pub proof: Option<ExprId>,
 }
 
-mod aclt;
 mod congr_core;
 mod contextual;
 mod have_telescope;
@@ -383,15 +386,6 @@ const STEP_HEARTBEATS: u64 = 90;
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
-    /// `checkSystem place` (`simp`, `Lean.Meta.acLt`), once the step's `heartbeats` are charged
-    /// (the engine's steps allocate no Lean objects): past the elaboration's heartbeat budget,
-    /// Lean's exception ([`SimpThrow::MaxHeartbeats`]).
-    fn simp_check_system(
-        chk: &mut Checker<'_, Self>,
-        heartbeats: u64,
-        place: &'static str,
-    ) -> R<()>;
-
     /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`). Where it has none, the
     /// host still gives an empty one at 0, for the hypotheses a call adds ([`theorem_sets`]).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -518,9 +512,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `rfl`/`backwardRfl` by `isRflTheorem`/`isBackwardRflTheorem`.
     fn simp_match_eqns(chk: &mut Checker<'_, Self>, n: NameId) -> R<Vec<SimpThm>>;
 
-    /// The question's declaration index (`LocalDecl.index`) of the foreign free variable `x`.
-    fn simp_fvar_index(chk: &mut Checker<'_, Self>, x: slean_term::FVarId) -> Option<u64>;
-
     /// What Lean's code the closures ran wrote into the call's `Simp.State` since the last call
     /// ([`Imported`]), if anything.
     fn simp_imported(chk: &mut Checker<'_, Self>) -> Option<Imported>;
@@ -531,6 +522,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// The cache of the `Simp.State` Lean's code the closures run in shares with the engine, to
     /// be put back with [`SimpHost::simp_cache_restore`].
     fn simp_cache_mark(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
+
+    /// [`SimpHost::simp_cache_mark`], with an empty cache in its place from here on (`withFreshCache`).
+    fn simp_cache_fresh(chk: &mut Checker<'_, Self>) -> Self::CacheMark;
 
     /// `withPreservedCache`'s restore: that cache as it was at `mark`, and what the closures
     /// added there since dropped for the engine too.
@@ -776,7 +770,7 @@ impl Simp {
     fn import<C: SimpHost>(&mut self, chk: &mut Checker<'_, C>, imp: Imported) {
         if self.cfg.memoize {
             for (e, r) in imp.cache {
-                let k = eqv_key(chk, e);
+                let k = crate::eqv_key_of(chk, e);
                 if self.cache.insert(k, r).is_none() {
                     self.cache_order.push(e);
                 }
@@ -845,10 +839,6 @@ impl Simp {
     }
 }
 
-fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
-    C::static_name(chk, dotted)
-}
-
 /// Runs `f` with Meta's configuration `cfg`.
 fn with_cfg<C: SimpHost, T>(
     chk: &mut Checker<'_, C>,
@@ -870,45 +860,12 @@ fn with_meta_cfg<C: SimpHost, T>(
 // -------------------------------------------------------------------------------------------------
 // AppBuilder (`src/Lean/Meta/AppBuilder.lean`)
 
-fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, crate::SpineArgs) {
-    crate::app_spine_small(&chk.st, e)
-}
-
-/// `e.isAppOfArity c n`
-fn is_app_of_arity<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    c: &'static str,
-    n: usize,
-) -> bool {
-    let (f, nargs) = crate::app_head_arity(&chk.st, e);
-    if nargs != n {
-        return false;
-    }
-    let ExprView::Const(k, _) = chk.st.expr_view(f) else {
-        return false;
-    };
-    k == name(chk, c)
-}
-
-/// `e.isAppOf c`
-fn is_app_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, c: &'static str) -> bool {
-    let f = chk.st.app_head(e);
-    let ExprView::Const(k, _) = chk.st.expr_view(f) else {
-        return false;
-    };
-    k == name(chk, c)
-}
-
 /// `e.eq?`: `@Eq α a b`'s `(α, a, b)`.
 pub(crate) fn eq_q<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
 ) -> Option<(ExprId, ExprId, ExprId)> {
-    if !is_app_of_arity(chk, e, "Eq", 3) {
-        return None;
-    }
-    let (_, a) = spine(chk, e);
+    let a = app_args(chk, e, "Eq", 3)?;
     Some((a[0], a[1], a[2]))
 }
 
@@ -916,7 +873,7 @@ pub(crate) fn eq_q<C: ArenaCtx>(
 fn arrow_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, ExprId)> {
     match chk.st.expr_view(e) {
         ExprView::Pi(_, d, b, _) => {
-            if crate::assign::has_loose_bvar(chk, b, 0) {
+            if chk.has_loose_bvar(b, 0) {
                 None
             } else {
                 Some((d, chk.lower_loose_bvars(b, 1, 1)))
@@ -924,12 +881,6 @@ fn arrow_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, 
         }
         _ => None,
     }
-}
-
-fn mk_const<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: &'static str, ls: &[LevelId]) -> ExprId {
-    let n = name(chk, c);
-    let ls = chk.st.intern_levels(ls);
-    chk.st.mk_const(n, ls)
 }
 
 /// `inferType` then `whnfD` (AppBuilder's `infer`).
@@ -1201,7 +1152,7 @@ fn simp_arrow_contextual<C: SimpHost>(
             let hp = get_proof(chk, rp)?;
             let mut cfg = chk.ctx.config();
             cfg.transparency = Transparency::Default;
-            if contextual::contains_fvar(chk, rq.expr, h) {
+            if walk::has_fvar(&chk.st, rq.expr, h) {
                 let expr = mk_forall_fvars(chk, &[h], rq.expr)?;
                 let p = with_cfg(chk, cfg, |chk| {
                     mk_app_m(chk, "implies_dep_congr_ctx", &[hp, hq])
@@ -1268,11 +1219,12 @@ fn with_new_lemmas<C: SimpHost, T>(
     if s.cfg.contextual {
         // `withFreshCache`, each proof among `xs` added as a theorem (`addTheorem (.fvar x) x`),
         // `withSimpTheorems`.
-        let cache = std::mem::take(&mut s.cache);
-        let order = std::mem::take(&mut s.cache_order);
         let saved = s.local_thms.len();
         let saved_hyps = s.local_hyps.len();
-        let r = add_local_theorems(chk, s, xs).and_then(|()| f(chk, s));
+        let r = with_fresh_cache(chk, s, |chk, s| {
+            add_local_theorems(chk, s, xs)?;
+            f(chk, s)
+        });
         s.local_hyps.truncate(saved_hyps);
         if s.local_thms.len() != saved {
             s.local_thms.truncate(saved);
@@ -1281,18 +1233,32 @@ fn with_new_lemmas<C: SimpHost, T>(
                 s.overlay.insert(keys, k as u32);
             }
         }
-        s.cache = cache;
-        s.cache_order = order;
         return r;
     }
     if s.well_behaved_discharge {
         return f(chk, s);
     }
+    with_fresh_cache(chk, s, f)
+}
+
+/// `withFreshCache f`: `f` with an empty cache, and the old one back after. Lean has one cache; here the engine has
+/// one, and Lean's code that it runs another, whose new entries the engine takes over ([`Simp::import`]): those from
+/// before go into the engine's old one first, those from `f` go with `f`.
+fn with_fresh_cache<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
+) -> R<T> {
+    if let Some(imp) = C::simp_imported(chk) {
+        s.import(chk, imp);
+    }
+    let lean = C::simp_cache_fresh(chk);
     let cache = std::mem::take(&mut s.cache);
     let order = std::mem::take(&mut s.cache_order);
     let r = f(chk, s);
     s.cache = cache;
     s.cache_order = order;
+    C::simp_cache_restore(chk, lean);
     r
 }
 
@@ -1347,19 +1313,6 @@ fn add_lambdas<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, xs: &[ExprId]) -> 
     })
 }
 
-/// `getLevel ty`
-fn get_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
-    crate::infer::get_level(chk, ty)
-}
-
-/// `mkEq a b`: at the level of `a`'s type.
-fn mk_eq<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
-    let ty = crate::infer::infer_type(chk, a)?;
-    let u = get_level(chk, ty)?;
-    let c = mk_const(chk, "Eq", &[u]);
-    Ok(chk.st.mk_apps(c, &[ty, a, b]))
-}
-
 /// `mkEqRefl a`
 fn mk_eq_refl<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId) -> R<ExprId> {
     let ty = crate::infer::infer_type(chk, a)?;
@@ -1389,7 +1342,7 @@ fn mk_eq_trans<C: SimpHost>(chk: &mut Checker<'_, C>, h1: ExprId, h2: ExprId) ->
 /// `isRefl? e`: `@Eq.refl α a`'s `a`.
 fn is_refl<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
     if is_app_of_arity(chk, e, "Eq.refl", 2) {
-        let (_, a) = spine(chk, e);
+        let (_, a) = chk.spine(e);
         Some(a[1])
     } else {
         None
@@ -1407,11 +1360,11 @@ fn congr_arg_q<C: SimpHost>(
     e: ExprId,
 ) -> Option<(ExprId, ExprId, ExprId)> {
     if is_app_of_arity(chk, e, "congrArg", 6) {
-        let (_, a) = spine(chk, e);
+        let (_, a) = chk.spine(e);
         return Some((a[0], a[4], a[5]));
     }
     if is_app_of_arity(chk, e, "congrFun", 6) {
-        let (_, a) = spine(chk, e);
+        let (_, a) = chk.spine(e);
         let (alpha, b, h, x) = (a[0], a[1], a[4], a[5]);
         // `.forallE `x α (β.beta #[.bvar 0]) .default`
         let bv = chk.st.mk_bvar(0);
@@ -1648,18 +1601,6 @@ pub fn simp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     })
 }
 
-/// `isProof e`
-fn is_proof<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    match crate::infer::is_proof_quick(chk, e)? {
-        crate::defeq::LB::True => Ok(true),
-        crate::defeq::LB::False => Ok(false),
-        crate::defeq::LB::Undef => {
-            let ty = crate::infer::infer_type(chk, e)?;
-            crate::infer::is_prop(chk, ty)
-        }
-    }
-}
-
 /// A `DSimproc`'s answer (`DStep`): done, visit the new term, or go on (with a new term).
 #[derive(Clone, Copy)]
 pub enum DStep {
@@ -1790,7 +1731,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = chk.with_inc_rec_depth(|chk| {
-        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
+        C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1800,7 +1741,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
                     ExprView::Pi(..) | ExprView::Lam(..) => dsimp_visit_binders(chk, s, e),
                     ExprView::Let(..) => dsimp_visit_let(chk, s, e),
                     ExprView::App(..) => {
-                        let (f, args) = spine(chk, e);
+                        let (f, args) = chk.spine(e);
                         let f2 = dsimp_visit(chk, s, f)?;
                         let infos = if s.cfg.instances {
                             None
@@ -2044,19 +1985,12 @@ fn dsimp_do_not_visit<C: SimpHost>(
 /// `cacheResult e cfg r`
 fn cache_result<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, r: Res) -> Res {
     if s.cfg.memoize && r.cache {
-        let k = eqv_key(chk, e);
+        let k = crate::eqv_key_of(chk, e);
         if s.cache.insert(k, r).is_none() {
             s.cache_order.push(e);
         }
     }
     r
-}
-
-/// `e`'s key in Lean's `Expr`-keyed maps ([`crate::eqv_key`], with the call's memo): a term
-/// found under other binder names finds the entry (and its result, with the names it was made
-/// with), as in Lean.
-pub fn eqv_key<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    crate::eqv_key_of(chk, e)
 }
 
 /// `simpLoop e`
@@ -2066,7 +2000,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             s.import(chk, imp);
         }
         if s.cfg.memoize {
-            let k = eqv_key(chk, e);
+            let k = crate::eqv_key_of(chk, e);
             if let Some(&r) = s.cache.get(&k) {
                 return Ok(r);
             }
@@ -2074,7 +2008,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.num_steps > s.cfg.max_steps {
             return Err(C::simp_throw(chk, SimpThrow::MaxSteps));
         }
-        C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
+        C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -2147,9 +2081,7 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
             let e2 = reduce(chk, s, e)?;
             Ok(Res::of(e2))
         }
-        ExprView::Sort(_) | ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => {
-            Ok(Res::of(e))
-        }
+        ExprView::Sort(_) | ExprView::Nat(_) | ExprView::Str(_) => Ok(Res::of(e)),
         ExprView::MVar(_) => Ok(Res::of(inst(chk, e))),
         ExprView::FVar(_) => {
             let e2 = reduce_fvar(chk, s, e)?;
@@ -2197,15 +2129,10 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
 /// the local context of an unassigned metavariable of `e` (a "may dependency").
 fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bool {
     let Some(code) = crate::assign::lctx_code(chk, x) else {
-        return contextual::contains_fvar(chk, e, x);
+        return walk::has_fvar(&chk.st, e, x);
     };
-    let mut seen = rustc_hash::FxHashSet::default();
-    let mut todo = vec![e];
-    while let Some(y) = todo.pop() {
-        let d = chk.st.expr(y);
-        if (!d.has_fvar() && !d.has_mvar()) || !seen.insert(y) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(y) = walk.next(&chk.st, |_, n| n.has_fvar() || n.has_mvar()) {
         match chk.st.expr_view(y) {
             ExprView::FVar(_) if y == x => return true,
             ExprView::MVar(_) => {
@@ -2218,10 +2145,6 @@ fn depends_on<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, x: ExprId) -> bo
                     return true;
                 }
             }
-            ExprView::App(f, a) => todo.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => todo.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            ExprView::MData(_, b) | ExprView::Proj(_, _, b) => todo.push(b),
             _ => {}
         }
     }
@@ -2333,18 +2256,11 @@ fn simp_app<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
 
 /// `isOfNatNatLit e`
 fn is_of_nat_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let (f, a) = spine(chk, e);
+    let (f, a) = chk.spine(e);
     let ExprView::Const(k, _) = chk.st.expr_view(f) else {
         return false;
     };
     k == name(chk, "OfNat.ofNat") && a.len() >= 3 && is_raw_nat_lit(chk, a[1])
-}
-
-fn is_raw_nat_lit<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
-    matches!(
-        chk.st.expr_view(e),
-        ExprView::NatSmall(_) | ExprView::NatBig(_)
-    )
 }
 
 /// `isOfScientificLit e`
@@ -2352,7 +2268,7 @@ fn is_of_scientific_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
     if !is_app_of_arity(chk, e, "OfScientific.ofScientific", 5) {
         return false;
     }
-    let (_, a) = spine(chk, e);
+    let (_, a) = chk.spine(e);
     is_raw_nat_lit(chk, a[4]) && is_raw_nat_lit(chk, a[2])
 }
 
@@ -2361,7 +2277,7 @@ fn is_char_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     if !is_app_of_arity(chk, e, "Char.ofNat", 1) {
         return false;
     }
-    let (_, a) = spine(chk, e);
+    let (_, a) = chk.spine(e);
     is_raw_nat_lit(chk, a[0])
 }
 
@@ -2417,8 +2333,8 @@ fn try_simp_congr_theorem<C: SimpHost>(
         let ExprView::App(_, lhs) = chk.st.expr_view(tf) else {
             return decline("simp: a @[congr] theorem that is not a relation");
         };
-        let num_args = spine(chk, lhs).1.len();
-        let (ef, eargs) = spine(chk, e);
+        let num_args = chk.spine(lhs).1.len();
+        let (ef, eargs) = chk.spine(e);
         let (e1, extra) = if eargs.len() > num_args {
             (
                 chk.st.mk_apps(ef, &eargs[..num_args]),
@@ -2526,7 +2442,7 @@ fn process_congr_hypothesis<C: SimpHost>(
             };
             let lhs = inst(chk, lhs);
             let r = simp(chk, s, lhs)?;
-            let (m, zs) = spine(chk, rhs);
+            let (m, zs) = chk.spine(rhs);
             let val = mk_lambda_fvars(chk, &zs, r.expr, false)?;
             if !with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, m, val))? {
                 return Ok(None);
@@ -2637,7 +2553,7 @@ fn congr_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId)
 /// `visitFn e` (Lean/Meta/Tactic/Simp/Main.lean): the head simplified, `congrFun` over the
 /// arguments.
 fn visit_fn<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let f_new = simp(chk, s, f)?;
     if crate::defeq::eqv(chk, f_new.expr, f) {
         return Ok(Res::of(e));
@@ -2775,7 +2691,7 @@ fn try_auto_congr_theorem<C: SimpHost>(
     s: &mut Simp,
     e: ExprId,
 ) -> R<Option<Res>> {
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let Some(kinds) = congr_simp_kinds(chk, f)? else {
         return Ok(None);
     };
@@ -2959,12 +2875,12 @@ fn get_proof_prime<C: SimpHost>(chk: &mut Checker<'_, C>, source: ExprId, r: Res
 /// `removeUnnecessaryCasts e` (Types.lean): each argument that is `Eq.rec`/`Eq.ndrec` (six
 /// arguments) of an `Eq.refl` proof replaced by its cast term, repeatedly.
 fn remove_unnecessary_casts<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    let (f, mut args) = spine(chk, e);
+    let (f, mut args) = chk.spine(e);
     let mut modified = false;
     for i in 0..args.len() {
         let mut a = args[i];
         while is_dummy_eq_rec(chk, a) {
-            let (_, ra) = spine(chk, a);
+            let (_, ra) = chk.spine(a);
             a = ra[3];
             modified = true;
         }
@@ -2990,7 +2906,7 @@ fn is_dummy_eq_rec<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
 
 /// `simpAppUsingCongr e`
 fn simp_app_using_congr<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let infos = crate::funinfo::full_fun_info(chk, f, args.len())?;
     visit_app(chk, s, e, f, &infos, args.len())
 }
@@ -3007,7 +2923,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::simp_check_system(chk, STEP_HEARTBEATS, "simp")?;
+    C::check_system_at(chk, STEP_HEARTBEATS, "simp")?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -3039,7 +2955,7 @@ fn visit_app<C: SimpHost>(
 fn fn_type_is_arrow<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<bool> {
     let ty = infer_whnf_d(chk, f)?;
     Ok(match chk.st.expr_view(ty) {
-        ExprView::Pi(_, _, b, _) => !crate::assign::has_loose_bvar(chk, b, 0),
+        ExprView::Pi(_, _, b, _) => !chk.has_loose_bvar(b, 0),
         _ => false,
     })
 }
@@ -3050,7 +2966,7 @@ fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option
     let w = chk.whnf(c)?;
     let w = match chk.st.expr_view(w) {
         // `Nat.zero`, which has no field, or `Nat.succ (n - 1)`.
-        ExprView::NatSmall(_) | ExprView::NatBig(_) => {
+        ExprView::Nat(_) => {
             let Some(n) = crate::simp_arith::raw_nat(chk, w) else {
                 return Ok(None);
             };
@@ -3078,7 +2994,7 @@ fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option
         }
         _ => w,
     };
-    let (h, args) = spine(chk, w);
+    let (h, args) = chk.spine(w);
     let ExprView::Const(k, _) = chk.st.expr_view(h) else {
         return Ok(None);
     };
@@ -3116,7 +3032,7 @@ fn reduce_proj_fn<C: SimpHost>(
         let Some(e2) = e2 else {
             return Ok(None);
         };
-        let (h, args) = spine(chk, e2);
+        let (h, args) = chk.spine(e2);
         match with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, h))? {
             Some(f) => Ok(Some(chk.st.mk_apps(f, &args))),
             None => Ok(None),
@@ -3134,7 +3050,7 @@ fn reduce_proj_fn<C: SimpHost>(
             }
             return Ok(e2);
         }
-        let (_, args) = spine(chk, e);
+        let (_, args) = chk.spine(e);
         if args.len() <= pi.num_params as usize {
             return Ok(None);
         }
@@ -3166,7 +3082,7 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     with_cfg(chk, meta_cfg, |chk| {
         if cfg.beta && crate::assign::is_head_beta_target_fn(chk, f) {
             // `f.betaRev e.getAppRevArgs`.
-            let (f, args) = spine(chk, e);
+            let (f, args) = chk.spine(e);
             return Ok(crate::beta_rev(chk, f, &args, false));
         }
         if cfg.proj {
@@ -3216,7 +3132,7 @@ pub fn reduce_rec_matcher<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     if !matches!(chk.st.expr_view(e), ExprView::App(..)) {
         return Ok(None);
     }
-    C::reduce_app(chk, e)
+    C::reduce_app(chk, e, false)
 }
 
 /// `expandLet e vs zetaHave` (Lean/Meta/WHNF.lean): the `let`s (and `have`s under `zetaHave`) at
@@ -3277,7 +3193,7 @@ fn fold_raw_nat_lit<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprI
 
 /// `unfold? e`
 fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) -> R<Option<ExprId>> {
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let ExprView::Const(fname, _) = chk.st.expr_view(f) else {
         return Ok(None);
     };
@@ -3494,7 +3410,7 @@ pub fn simp_match_discrs<C: SimpHost>(
     ndiscrs: usize,
     arity: usize,
 ) -> R<Option<Res>> {
-    let (head, all) = spine(chk, e);
+    let (head, all) = chk.spine(e);
     if all.len() < arity {
         return Ok(None);
     }
@@ -3645,7 +3561,7 @@ fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) 
     if chk.st.expr(e).has_expr_mvar() || chk.st.expr(e).has_fvar() {
         return Ok(Step::Continue(None));
     }
-    let (f, args) = spine(chk, e);
+    let (f, args) = chk.spine(e);
     let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
         return Ok(Step::Continue(None));
     };
@@ -3686,7 +3602,7 @@ fn seval_ground<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) 
     if lps.len() != us.len() {
         return Ok(Step::Continue(None));
     }
-    let body = crate::level::instantiate_level_params(chk, value, &lps, &us);
+    let body = chk.instantiate_level_params(value, &lps, &us);
     let e2 = crate::beta_rev(chk, body, &args, true);
     if s.traces.ground {
         let (ei, e2i) = (inst_shown(chk, e), inst_shown(chk, e2));
@@ -3703,7 +3619,7 @@ fn discharge_ground<C: SimpHost>(
 ) -> R<Option<ExprId>> {
     let r = simp(chk, s, e)?;
     // `r.expr.isTrue`
-    let t = crate::simp_arith::cleanup_annotations(chk, r.expr);
+    let t = chk.cleanup_annotations(r.expr);
     let tru = name(chk, "True");
     if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
         return Ok(None);
@@ -3786,7 +3702,7 @@ fn rewrite<C: SimpHost>(
         }
     }
     for (thm, extra) in cands {
-        C::simp_check_system(chk, 0, "simp")?;
+        C::check_system_at(chk, 0, "simp")?;
         // A local hypothesis's origin is a new variable, in no erased set.
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
@@ -3845,7 +3761,7 @@ fn rewrite_no_index<C: SimpHost>(
     }
     let use_backward = C::simp_use_backward_defeq(chk);
     for (thm, cand) in cands {
-        C::simp_check_system(chk, 0, "simp")?;
+        C::check_system_at(chk, 0, "simp")?;
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;
         }
@@ -3862,10 +3778,10 @@ fn rewrite_no_index<C: SimpHost>(
             let Some((_, lhs, _)) = eq_q(chk, ty) else {
                 return decline("simp: a simp theorem that is not an equation");
             };
-            let lhs_args = spine(chk, lhs).1.len() as u32;
+            let lhs_args = chk.spine(lhs).1.len() as u32;
             let extra = num_args.saturating_sub(lhs_args) as usize;
             // `e.appArg!` past `e`'s arguments (its `reduceDT` form had more): Lean's panic.
-            if extra > spine(chk, e).1.len() {
+            if extra > chk.spine(e).1.len() {
                 return decline("simp: index := false: extra arguments past the term's");
             }
             try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, &thm, extra)
@@ -3932,12 +3848,7 @@ fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> 
         .iter()
         .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
         .collect();
-    Ok(crate::level::instantiate_level_params(
-        chk,
-        proof,
-        &thm.level_params,
-        &us,
-    ))
+    Ok(chk.instantiate_level_params(proof, &thm.level_params, &us))
 }
 
 /// `forallMetaTelescopeReducing type`: a fresh metavariable per binder (synthetic for an
@@ -4016,8 +3927,8 @@ pub fn try_theorem<C: SimpHost>(
         if let Some(r) = try_theorem_core(chk, s, t.lhs, &t.xs, &t.bis, t.val, t.ty, e, thm, 0)? {
             return Ok(Some(r));
         }
-        let lhs_args = spine(chk, t.lhs).1.len();
-        let e_args = spine(chk, e).1.len();
+        let lhs_args = chk.spine(t.lhs).1.len();
+        let e_args = chk.spine(e).1.len();
         if e_args <= lhs_args {
             return Ok(None);
         }
@@ -4136,7 +4047,7 @@ fn try_theorem_core<C: SimpHost>(
         return Ok(None);
     }
     // `acLt rhs e .reduceSimpleOnly`: a permutation theorem rewrites only to a smaller term.
-    if thm.perm && !aclt::ac_lt(chk, rhs, e)? {
+    if thm.perm && !ac_lt(chk, rhs, e, ReduceMode::ReduceSimpleOnly)? {
         if s.traces.rewrite {
             let thm = TracedThm::of(thm);
             C::simp_trace(
@@ -4280,7 +4191,7 @@ fn discharge_prime_core<C: SimpHost>(
     // `withPreservedCache`: the entries the discharger added go (an entry is inserted once: the
     // cache is read before a term is simplified).
     for e in s.cache_order.split_off(mark) {
-        let k = eqv_key(chk, e);
+        let k = crate::eqv_key_of(chk, e);
         s.cache.remove(&k);
     }
     C::simp_cache_restore(chk, cache_mark);
@@ -4308,14 +4219,14 @@ fn is_eqn_thm_hypothesis<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bo
     while let ExprView::Pi(_, d, b, _) = chk.st.expr_view(t) {
         let ok = is_app_of_arity(chk, d, "Eq", 3)
             || is_app_of_arity(chk, d, "HEq", 4)
-            || crate::assign::has_loose_bvar(chk, b, 0);
+            || chk.has_loose_bvar(b, 0);
         if !ok {
             return false;
         }
         t = b;
     }
     // `e.isFalse`
-    let t = crate::simp_arith::cleanup_annotations(chk, t);
+    let t = chk.cleanup_annotations(t);
     let f = name(chk, "False");
     matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == f)
 }
@@ -4329,7 +4240,7 @@ fn discharge_default<C: SimpHost>(
     s: &mut Simp,
     e: ExprId,
 ) -> R<Option<ExprId>> {
-    let e = crate::simp_arith::cleanup_annotations(chk, e);
+    let e = chk.cleanup_annotations(e);
     if is_eqn_thm_hypothesis(chk, e) {
         let ctx = s.call_ctx(false);
         match C::simp_discharge_eqn_thm_hypothesis(chk, e, ctx)? {
@@ -4345,7 +4256,7 @@ fn discharge_default<C: SimpHost>(
         return Ok(Some(chk.st.mk_apps(mpr, &[e, r.expr, h, p])));
     }
     // `r.expr.isTrue`
-    let t = crate::simp_arith::cleanup_annotations(chk, r.expr);
+    let t = chk.cleanup_annotations(r.expr);
     let tru = name(chk, "True");
     if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
         return Ok(None);
@@ -4442,12 +4353,8 @@ fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
     if !chk.st.expr(e).has_mvar() {
         return false;
     }
-    let mut stack = vec![e];
-    let mut seen = rustc_hash::FxHashSet::default();
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_mvar() || !seen.insert(x) {
-            continue;
-        }
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_mvar()) {
         match chk.st.expr_view(x) {
             ExprView::MVar(_) => {
                 crate::ensure_mvar(chk, x);
@@ -4456,28 +4363,14 @@ fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
                     return true;
                 }
             }
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
             ExprView::Const(_, ls) => {
                 let ls = chk.st.levels(ls).to_vec();
-                if ls.iter().any(|&l| level_assignable(chk, l)) {
+                if ls.iter().any(|&l| crate::level::has_assignable(chk, l)) {
                     return true;
                 }
             }
             ExprView::Sort(l) => {
-                if level_assignable(chk, l) {
+                if crate::level::has_assignable(chk, l) {
                     return true;
                 }
             }
@@ -4485,55 +4378,4 @@ fn has_assignable_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
         }
     }
     false
-}
-
-/// Whether the level mentions an assignable universe metavariable.
-fn level_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
-    match chk.st.level_view(l) {
-        LevelView::MVar(_) => {
-            crate::ensure_level_mvar(chk, l);
-            chk.ctx.mctx().level_assignable(l)
-        }
-        LevelView::Succ(a) => level_assignable(chk, a),
-        LevelView::Max(a, b) | LevelView::IMax(a, b) => {
-            level_assignable(chk, a) || level_assignable(chk, b)
-        }
-        _ => false,
-    }
-}
-
-/// `Expr.hasBinderNameHint`
-fn has_binder_name_hint<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let hint = name(chk, "binderNameHint");
-    let mut stack = vec![e];
-    let mut seen = rustc_hash::FxHashSet::default();
-    while let Some(x) = stack.pop() {
-        if !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::Const(c, _) if c == hint => return true,
-            ExprView::App(f, a) => {
-                stack.push(f);
-                stack.push(a);
-            }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.push(t);
-                stack.push(b);
-            }
-            ExprView::Let(_, t, v, b, _) => {
-                stack.push(t);
-                stack.push(v);
-                stack.push(b);
-            }
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
-        }
-    }
-    false
-}
-
-/// `Transparency` the engine's unfolding reads (re-exported for the host).
-pub fn simp_transparency() -> Transparency {
-    Transparency::Reducible
 }

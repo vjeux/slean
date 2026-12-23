@@ -46,7 +46,7 @@ pub fn inst_to_string_l_option(
             LOptionView::None => lean_obj::LString::new("none"),
             LOptionView::Undef => lean_obj::LString::new("undef"),
             LOptionView::Some { a0 } => {
-                let t = lean_obj::closure::Closure::cast_ref(&c[0]).apply1(a0.clone());
+                let t = lean_obj::closure::Closure::from_obj(c[0].take()).into_apply1(a0.clone());
                 let t = lean_obj::LString::from_obj(t);
                 lean_obj::LString::new(&format!("(some {})", t.as_str()))
             }

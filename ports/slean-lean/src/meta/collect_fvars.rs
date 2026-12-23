@@ -14,7 +14,7 @@ use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::metavar_context::LocalInstance;
 use lean_types::lean::util::collect_f_vars::State;
 use slean_rt::containers::TreeSetExt as _;
-use slean_rt::containers::name::quick_cmp;
+use slean_rt::containers::name::fvar_cmp;
 
 type R<T> = MetaResult<T>;
 
@@ -50,10 +50,6 @@ pub fn add_dependencies(m: &mut MetaM<'_>, s: State) -> R<State> {
         };
         s = local_decl_collect_fvars(m, &decl, s);
     }
-}
-
-fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
-    quick_cmp(Name::cast_ref(a.as_obj()), Name::cast_ref(b.as_obj()))
 }
 
 /// `removeUnused vars used`.

@@ -6,7 +6,7 @@ use crate::abi::safe_views::fty;
 use crate::abi::types::{Field, Inductive, RustTy, TypeDb};
 use crate::abi::views::CtorView;
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_term::{ExprId, ExprView, Terms};
+use slean_term::{ExprId, ExprView, NatValue, Terms};
 use std::path::PathBuf;
 
 /// The classes lean-derive implements, with the method of the handler's instance function.
@@ -1138,7 +1138,7 @@ impl TypeDb {
                         _ => return None,
                     };
                     match t.expr_view(*n) {
-                        ExprView::NatSmall(v) => format!("{kind}:{v}"),
+                        ExprView::Nat(NatValue::Small(v)) => format!("{kind}:{v}"),
                         _ => return None,
                     }
                 }
@@ -2268,7 +2268,7 @@ impl TypeDb {
                     ("Bool.true", 0) => Some("true".into()),
                     ("Bool.false", 0) => Some("false".into()),
                     ("OfNat.ofNat", 3) => match (t.expr_view(args[0]), t.expr_view(args[1])) {
-                        (ExprView::Const(nat, _), ExprView::NatSmall(v))
+                        (ExprView::Const(nat, _), ExprView::Nat(NatValue::Small(v)))
                             if self.name(nat) == "Nat" =>
                         {
                             Some(format!("lean_obj::Nat::from_u64({v})"))
@@ -2291,7 +2291,7 @@ impl TypeDb {
                     _ => None,
                 }
             }
-            ExprView::NatSmall(v) if args.is_empty() => {
+            ExprView::Nat(NatValue::Small(v)) if args.is_empty() => {
                 Some(format!("lean_obj::Nat::from_u64({v})"))
             }
             ExprView::Str(s) if args.is_empty() => {

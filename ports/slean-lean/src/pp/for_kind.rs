@@ -42,7 +42,7 @@ pub fn formatter_for_kind_unsafe(m: &mut FormatterM<'_>, k: Name) -> Result<(), 
     )?;
     f::with_maybe_tag_with(m, f::get_expr_pos(&stx), |m| {
         Closure::from_obj(p)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })?;
     Ok(())
@@ -63,7 +63,7 @@ pub fn parenthesizer_for_kind_unsafe(m: &mut ParenthesizerM<'_>, k: Name) -> Res
         parenthesizer_interp_pap().into_obj(),
     )?;
     Closure::from_obj(p)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)?;
     Ok(())
 }

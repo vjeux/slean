@@ -266,36 +266,6 @@ pub fn pp_context_run_meta_m<T: Value>(
     ::lean_obj::retype_result(crate::meta::basic_misc::pp_context_run_meta_m(&ctx, x))
 }
 
-/// Whether a root `Name.str` segment denotes an implementation detail (`Lean/Data/Name.lean`:
-/// `Name.isImplementationDetail`, checking `"__"` prefix, not hygienic `inst._@._hyg.N`;
-/// spec 036 FR4).
-#[inline]
-pub fn v435_root_segment_is_impl_detail(root: &str) -> bool {
-    root.starts_with("__")
-}
-
-/// `<= v4.35` implementation of `LocalDeclKind.ofBinderName` (`Name.isImplementationDetail`:
-/// root string segment starts with `"__"`, NOT `isInternalDetail` which also matches hygienic
-/// `inst✝` names; spec 036 FR4).
-#[inline]
-#[allow(dead_code)]
-pub(crate) fn v435_local_decl_kind_of_binder_name(binder_name: &Name) -> u8 {
-    use lean_types::init::prelude::NameView;
-    let mut cur = binder_name;
-    loop {
-        match cur.view() {
-            NameView::Anonymous => break 0,
-            NameView::Str { pre, str } => {
-                if matches!(pre.view(), NameView::Anonymous) {
-                    break u8::from(v435_root_segment_is_impl_detail(str.as_str()));
-                }
-                cur = pre;
-            }
-            NameView::Num { pre, .. } => cur = pre,
-        }
-    }
-}
-
 /// `Lean.LocalDeclKind.ofBinderName` (>= v4.36); in <= v4.35 mirrors
 /// `Lean/Elab/BindersUtil.lean` (`if binderName.isImplementationDetail then .implDetail else .default`,
 /// where `Name.isImplementationDetail` checks if the root string segment starts with `"__"`)

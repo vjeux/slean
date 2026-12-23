@@ -552,7 +552,7 @@ impl LString {
     /// Ends the process when a string marked linear is about to be copied and
     /// `LEAN_ABORT_ON_NONLINEAR` asks for that.
     fn check_nonlinear_copy(&self) {
-        if self.is_marked_linear() && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some() {
+        if self.is_marked_linear() && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set() {
             // Lean's `lean_internal_panic` after a backtrace: "INTERNAL PANIC: ..." and exit code 1.
             slean_rt::object::nonlinear_panic(
                 b"string marked by `String.markLinear` was used non-linearly",

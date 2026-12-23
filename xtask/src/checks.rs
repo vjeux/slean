@@ -60,8 +60,10 @@ pub(crate) const TABLE: Table = &[
     ("const-check", PRE_PUSH),
     ("elab-smoke", PRE_PUSH),
     ("env-check", PRE_PUSH),
+    ("global-state", PRE_PUSH),
     ("lake-smoke", PRE_PUSH),
     ("lossy-check", PRE_PUSH),
+    ("one-answer", PRE_PUSH),
     ("panic-positions", PRE_PUSH),
     ("spec-check", PRE_PUSH),
     ("stage5-ratchet", PRE_PUSH),
@@ -73,7 +75,7 @@ pub(crate) const TABLE: Table = &[
     ("alloc-stress --sanitizer address", Every(1, 2)),
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
     ("export-diff", Every(1, 3)),
-    ("global-state", Every(1, 1)),
+    ("grammar-gen --check", Every(1, 1)),
     ("ir-heartbeats --slean {lean}", Every(1, 1)),
     ("ir-tests --lean-src {lean4}", Every(1, 1)),
     ("ir-tests --lean-src {lean4} --jit", Every(1, 1)),
@@ -89,6 +91,10 @@ pub(crate) const TABLE: Table = &[
     ("lake-precompile-check", Every(1, 2)),
     ("lake-ram-check", Every(1, 1)),
     ("lake-repeats --lean-src {lean4}", Every(1, 3)),
+    (
+        "lake-upgrade",
+        No("it needs the release before: whoever cuts the next one runs it (RELEASE.md)"),
+    ),
     // (Stock Lean's kernel does not end on the two left out, and either answer would do.)
     (
         "oracle arena --strict --no-latest --exclude eta-struct-major --slean {lean}",
@@ -211,6 +217,7 @@ pub(crate) const TABLE: Table = &[
     ("kbench-build", Tool),
     ("lander", Tool),
     ("lean-src", Tool),
+    ("lowering-diff", Tool),
     ("lsp-open", Tool),
     ("merge-lines", Tool),
     ("module-ab", Tool),

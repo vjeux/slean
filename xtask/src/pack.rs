@@ -3,7 +3,6 @@
 
 use rayon::prelude::*;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 pub const USAGE: &str = "  pack-convert FROM TO [--check]
@@ -76,7 +75,7 @@ pub(crate) fn convert_one(
         if let Some(ir) = &ir {
             want.extend(slean_olean::writer::recompact_with(ir, true).map_err(|e| at(&e))?);
         }
-        let p = slean_pack::raw::Pack::open(Arc::new(pack.clone())).map_err(|e| at(&e))?;
+        let p = slean_pack::raw::Pack::of_bytes(pack.clone()).map_err(|e| at(&e))?;
         let back = slean_pack::adapter::module_files(&p).map_err(|e| at(&e))?;
         if back.len() != want.len() || back.iter().zip(&want).any(|((_, b), w)| b != w) {
             return Err(at(&"its files do not come back from its pack"));

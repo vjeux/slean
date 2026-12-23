@@ -416,6 +416,13 @@ pub fn log_lint_if_generic(
         ],
         1,
         |caps, args| {
+            let (mlog, amc, mopts, stx, msg) = (
+                caps[1].take(),
+                caps[2].take(),
+                caps[3].take(),
+                caps[5].take(),
+                caps[6].take(),
+            );
             let lo = args.into_iter().next().expect("the linter options");
             let opt = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(
                 &caps[4],
@@ -424,12 +431,12 @@ pub fn log_lint_if_generic(
             if crate::elab::linter::entries::get_linter_value(opt, LinterOptions::cast_ref(&lo)) {
                 log_lint_generic(
                     monad.clone(),
-                    lean_obj::Value::from_obj(caps[1].clone()),
-                    lean_obj::Value::from_obj(caps[2].clone()),
-                    lean_obj::Value::from_obj(caps[3].clone()),
+                    lean_obj::Value::from_obj(mlog),
+                    lean_obj::Value::from_obj(amc),
+                    lean_obj::Value::from_obj(mopts),
                     opt,
-                    lean_obj::Value::from_obj(caps[5].clone()),
-                    lean_obj::Value::from_obj(caps[6].clone()),
+                    lean_obj::Value::from_obj(stx),
+                    lean_obj::Value::from_obj(msg),
                 )
             } else {
                 crate::meta::generic::monad_pure(monad, lean_obj::Obj::boxed(0))

@@ -785,19 +785,10 @@ pub fn run_interruptible(
             return Ok(TimedOut::timeout());
         }
         // `withInterruptCheck cleanup`
-        let tk = {
-            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-            m.ctx().to_cold().cancel_tk_q().get().cloned()
-        };
-        if let Some(tk) = tk
-            && slean_init::system::init::system::cancel_token::is_set_export(tk)
-        {
+        use lean_types::lean::core_m::ContextApi as _;
+        if crate::core::rt::imports::cancelled(m.ctx().to_cold()) {
             lift_io(m, kill_and_wait(&cfg, &child))?;
-            use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
-            let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone();
-            return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));
+            return Err(crate::core::rt::imports::interrupt_exception());
         }
         match lift_io(
             m,

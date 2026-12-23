@@ -419,7 +419,7 @@ fn outcome(s: &Said) -> &'static str {
 
 /// What a `lake build` said of each module of [`LIB`], by its file's name: its messages up to the next
 /// job's line, normalized as the test corpus's are (`run_test.sh`), without the failed command (each
-/// side's own).
+/// side's own) and without exit code 1, which is its outcome (Lakes before Lean 4.34 give it after the errors).
 fn per_module(log: &str) -> BTreeMap<String, Said> {
     let mut out: BTreeMap<String, Said> = BTreeMap::new();
     let mut now: Option<String> = None;
@@ -438,6 +438,7 @@ fn per_module(log: &str) -> BTreeMap<String, Said> {
             now = None;
         } else if let Some(m) = &now
             && !line.starts_with("trace: .> ")
+            && line.trim_end() != "error: Lean exited with code 1"
         {
             out.entry(m.clone()).or_default().text.push_str(line);
         }
@@ -501,6 +502,7 @@ mod tests {
         assert!(said["refused"].failed && !said["sorried"].failed);
         assert_eq!(said["1020"], Said::default());
         assert!(!said["refused"].text.contains("trace"), "{said:?}");
+        assert!(!said["refused"].text.contains("exited"), "{said:?}");
         assert!(!said["refused"].text.contains("?m.12"), "{said:?}");
         let other_order = "ℹ [1/9] Built T.evals (1.2s)\ninfo: T/evals.lean:1:0: 5\ninfo: T/evals.lean:2:0: 6\n✖ [5/9] Building T.refused (3ms)\ntrace: .> LEAN_PATH=b slean refused.lean\nerror: T/refused.lean:1:0: type mismatch ?m.7\nerror: Lean exited with code 1\n✔ [6/9] Built T.«1020»\n⚠ [9/9] Built T.sorried (2ms)\nwarning: T/sorried.lean:1:0: declaration uses `sorry`\nerror: build failed\n";
         let own = other_order.replace(

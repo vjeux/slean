@@ -31,18 +31,6 @@ pub fn literal_hash(l: &Literal) -> u64 {
     }
 }
 
-/// `Literal.lt`: numbers before strings, each in their own order.
-pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
-    match (a.view(), b.view()) {
-        (LiteralView::NatVal { .. }, LiteralView::StrVal { .. }) => true,
-        (LiteralView::NatVal { val: x }, LiteralView::NatVal { val: y }) => x < y,
-        (LiteralView::StrVal { val: x }, LiteralView::StrVal { val: y }) => {
-            x.as_str().as_bytes() < y.as_str().as_bytes()
-        }
-        _ => false,
-    }
-}
-
 /// `e`'s head, and `as` with the arguments of its spine written from index `i` down (`as.set! i a`,
 /// `i - 1` truncated at 0).
 fn spine_into(e: Expr, as_: LArray<Expr>, i: Nat) -> (Expr, LArray<Expr>) {
@@ -147,7 +135,7 @@ pub mod entries {
     /// `Lean.Literal.lt`.
     #[lean_obj::lean_export("Lean.Literal.lt", boxed)]
     pub fn literal_lt(a: &Literal, b: &Literal) -> bool {
-        super::literal_lt(a, b)
+        slean_leanobj::form::literal_lt(a, b)
     }
     /// `Lean.Expr.getAppArgsAux` (private).
     #[lean_obj::lean_export("_private.Lean.Expr.0.Lean.Expr.getAppArgsAux")]
@@ -473,7 +461,7 @@ pub mod app_spine_entries {
         i: lean_obj::Nat,
     ) -> lean_obj::Obj {
         let (f, as_) = super::spine_into(e, as_, i);
-        lean_obj::closure::Closure::from_obj(k).apply2(f.into_obj(), as_.into_obj())
+        lean_obj::closure::Closure::from_obj(k).into_apply2(f.into_obj(), as_.into_obj())
     }
 
     /// `updateApp!Impl e newFn newArg` (private): `e` itself when both parts are pointer-equal,

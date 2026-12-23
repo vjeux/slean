@@ -405,7 +405,7 @@ pub fn elab_m_cases(
         let st = it.next().expect("a macro state");
         // spec 002 FR29: slean-init's port of `MCasesPat.parse`, called directly.
         slean_init::tactics::lean_std::tactic::r#do::syntax::m_cases_pat_parse(
-            Value::from_obj(caps[0].clone()),
+            Value::from_obj(caps[0].take()),
             &Value::from_obj(ctx),
             Value::from_obj(st),
         )

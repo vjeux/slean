@@ -74,10 +74,9 @@ pub fn try_suggestion_extension_lam_3(entries: Obj, entry: Obj) -> Obj {
         .cloned()
         .collect();
     v.push(TrySuggestionEntry::from_obj(entry));
-    crate::data::util::misc::lean_qsort(
-        &mut v,
-        &mut |a: &TrySuggestionEntry, b: &TrySuggestionEntry| a.prio() > b.prio(),
-    );
+    slean_base::sort::qsort(&mut v, |a: &TrySuggestionEntry, b: &TrySuggestionEntry| {
+        a.prio() > b.prio()
+    });
     lean_obj::LArray::from_vec(v).into_obj()
 }
 

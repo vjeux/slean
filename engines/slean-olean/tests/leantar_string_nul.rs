@@ -10,7 +10,8 @@
 //! [`STRING_NUL_TRACE`]), and `StringNul.unpacked.trace` the trace stock leantar unpacks from it
 //! with the hash [`STRING_NUL_HASH`].
 
-use slean_olean::leantar::lgz::{NAME_ANON_HASH, mix_hash, str_hash};
+use slean_base::hash::{mix_hash, string_hash};
+use slean_olean::leantar::lgz::NAME_ANON_HASH;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
 
@@ -153,7 +154,7 @@ fn name_str(b: &mut OleanBuilder, s: &str) -> u64 {
     let sp = b.string(s);
     // leangz's test reads `s` through an 8-byte-aligned copy, as its `str_hash` reads `u64` words
     // in place; slean's reads them from any slice.
-    let hash = mix_hash(NAME_ANON_HASH, str_hash(s.as_bytes()));
+    let hash = mix_hash(NAME_ANON_HASH, string_hash(s.as_bytes()));
     b.ctor(1, &[1, sp], &[hash])
 }
 
@@ -162,7 +163,7 @@ fn string_lit(b: &mut OleanBuilder, s: &str) -> u64 {
     let sp = b.string(s);
     let lit = b.ctor(1, &[sp], &[]); // Literal.strVal
     // Expr.lit's cached data: the low 32 bits of mix_hash(3, hash of the literal)
-    let data = mix_hash(3, str_hash(s.as_bytes())) & 0xffff_ffff;
+    let data = mix_hash(3, string_hash(s.as_bytes())) & 0xffff_ffff;
     b.ctor(9, &[lit], &[data])
 }
 

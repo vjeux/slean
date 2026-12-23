@@ -1340,8 +1340,8 @@ pub mod exports {
         let (lhs, rhs): (Vec<Expr>, Vec<Expr>) =
             (lhs.iter().cloned().collect(), rhs.iter().cloned().collect());
         super::with_eqs(m, &lhs, &rhs, |m, hs, rfls| {
-            lean_obj::closure::Closure::cast_ref(&k)
-                .call(
+            lean_obj::closure::Closure::from_obj(k)
+                .into_call(
                     m,
                     vec![
                         LArray::from_vec(hs.to_vec()).into_obj(),

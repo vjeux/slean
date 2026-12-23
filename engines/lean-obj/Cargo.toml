@@ -11,7 +11,6 @@ repository.workspace = true
 slean-base = { path = "../slean-base" }
 slean-rt = { package = "slean-rt-core", path = "../slean-rt-core" }
 # graph: structural digests (slean-record's content versions).
-blake3 = { workspace = true }
 # graph: in-memory digests (`Walk::in_memory`, slean-record's versions): XXH3, several times
 # faster than SIMD BLAKE3 on short node inputs (graph.rs, `fast_digest`).
 xxhash-rust = { workspace = true, features = ["xxh3"] }

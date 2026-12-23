@@ -8,8 +8,9 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::level::{Level, LevelApi, LevelMVarId, LevelMVarIdApi, LevelView};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
+use slean_leanobj::form::{level_ctor, level_norm_lt_aux};
 use slean_rt::containers::TreeSetExt;
-use slean_rt::containers::name::{cmp as name_cmp, quick_cmp};
+use slean_rt::containers::name::quick_cmp;
 use std::cmp::Ordering;
 
 type LOption<T> = lean_types::Option<T>;
@@ -282,71 +283,20 @@ pub fn occurs(u: &Level, v: &Level) -> bool {
             _ => false,
         }
 }
-fn ctor_to_nat_u(u: &Level) -> u64 {
-    match u.view() {
-        LevelView::Zero => 0,
-        LevelView::Param { .. } => 1,
-        LevelView::Mvar { .. } => 2,
-        LevelView::Succ { .. } => 3,
-        LevelView::Max { .. } => 4,
-        LevelView::Imax { .. } => 5,
-        _ => unreachable!(),
-    }
-}
 /// `Level.ctorToNat u`.
 #[lean_obj::lean_export("Lean.Level.ctorToNat", boxed)]
 pub fn ctor_to_nat(u: &Level) -> Nat {
-    nat(ctor_to_nat_u(u))
-}
-/// `normLtAux l₁ k₁ l₂ k₂`, where `offset_lt n₁ n₂` is `k₁ + n₁ < k₂ + n₂`: the offsets decide
-/// between two levels that are the same below their `succ`s, `n₁` and `n₂` of them.
-fn norm_lt_aux_u(l1: &Level, l2: &Level, offset_lt: impl Fn(u64, u64) -> bool) -> bool {
-    let (n_succ1, n_succ2) = (offset(l1), offset(l2));
-    let (l1, l2) = (level_offset(l1), level_offset(l2));
-    let by_offset = || offset_lt(n_succ1, n_succ2);
-    match (l1.view(), l2.view()) {
-        (LevelView::Max { a0: a1, a1: b1 }, LevelView::Max { a0: a2, a1: b2 })
-        | (LevelView::Imax { a0: a1, a1: b1 }, LevelView::Imax { a0: a2, a1: b2 }) => {
-            if l1 == l2 {
-                by_offset()
-            } else if a1 != a2 {
-                norm_lt(a1, a2)
-            } else {
-                norm_lt(b1, b2)
-            }
-        }
-        (LevelView::Param { a0: n1 }, LevelView::Param { a0: n2 }) => {
-            if n1 == n2 {
-                by_offset()
-            } else {
-                name_cmp(n1, n2) == Ordering::Less
-            }
-        }
-        (LevelView::Mvar { a0: m1 }, LevelView::Mvar { a0: m2 }) => {
-            if m1.name() == m2.name() {
-                by_offset()
-            } else {
-                name_cmp(m1.name(), m2.name()) == Ordering::Less
-            }
-        }
-        _ => {
-            if l1 == l2 {
-                by_offset()
-            } else {
-                ctor_to_nat_u(l1) < ctor_to_nat_u(l2)
-            }
-        }
-    }
+    nat(level_ctor(u).into())
 }
 /// `Level.normLtAux l₁ k₁ l₂ k₂`.
 #[lean_obj::lean_export("Lean.Level.normLtAux", boxed)]
 pub fn norm_lt_aux(l1: &Level, k1: Nat, l2: &Level, k2: Nat) -> bool {
-    norm_lt_aux_u(l1, l2, |n1, n2| k1.add(&nat(n1)) < k2.add(&nat(n2)))
+    level_norm_lt_aux(l1, l2, |n1, n2| k1.add(&nat(n1)) < k2.add(&nat(n2)))
 }
 /// `Level.normLt l₁ l₂`: the total order of normalization.
 #[lean_obj::lean_export("Lean.Level.normLt", boxed)]
 pub fn norm_lt(l1: &Level, l2: &Level) -> bool {
-    norm_lt_aux_u(l1, l2, |n1, n2| n1 < n2)
+    level_norm_lt_aux(l1, l2, |n1, n2| n1 < n2)
 }
 /// `Level.isAlreadyNormalizedCheap u`.
 #[lean_obj::lean_export("Lean.Level.isAlreadyNormalizedCheap", boxed)]
@@ -580,7 +530,7 @@ fn subst(u: &Level, s: &dyn Fn(&Name) -> Option<Level>) -> Level {
 pub fn subst_params(u: Level, s: Obj) -> Level {
     let s = Closure::from_obj(s);
     subst(&u, &|n: &Name| {
-        LOption::<Level>::from_obj(s.apply1(n.clone().into_obj()))
+        LOption::<Level>::from_obj(s.clone().into_apply1(n.clone().into_obj()))
             .get()
             .cloned()
     })

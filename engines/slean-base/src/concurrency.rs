@@ -2,7 +2,7 @@
 //! import's maps and its packs' parts, a pack's sections, a store's chunks, a shim's
 //! compilation, Lake's module workers): `budget()` threads, the calling thread included, and, for
 //! work whose helpers each hold memory, what the process's memory has room for now
-//! (`memory_headroom`). Work says how much it has (its items, and for memory-heavy work the bytes a
+//! (`mem::available`). Work says how much it has (its items, and for memory-heavy work the bytes a
 //! worker holds); the budget decides how many threads take it: no caller names a thread count of
 //! its own. A request never blocks: it lends what is left, possibly no helper,
 //! and the work then runs on the asking thread. A burst's helpers are threads started for it, only
@@ -17,12 +17,13 @@
 //! The counts here only bound how many threads work at once: no other memory is published through
 //! them, so their atomics are relaxed (the threads' joins order the work's own data).
 
+use crate::fsgate::lent;
 use crate::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 
 /// A budget of threads: `cap` threads, the one asking included, `taken` lent out.
 pub struct Budget {
-    cap: usize,
+    cap: AtomicUsize,
     /// Helpers lent ([`Budget::acquire`]) less the threads blocked in [`Budget::yielding`]:
     /// negative while more threads wait than helpers work.
     taken: AtomicIsize,
@@ -34,23 +35,26 @@ impl Budget {
     /// A budget of `cap` threads (at least 1, at most half of `isize::MAX`: its counts never
     /// wrap), none lent.
     pub const fn new(cap: usize) -> Budget {
-        let max = isize::MAX as usize / 2;
         Budget {
-            cap: if cap == 0 {
-                1
-            } else if cap > max {
-                max
-            } else {
-                cap
-            },
+            cap: AtomicUsize::new(Budget::within(cap)),
             taken: AtomicIsize::new(0),
             sessions: AtomicUsize::new(0),
         }
     }
 
+    /// `cap` as a budget has it.
+    const fn within(cap: usize) -> usize {
+        let max = isize::MAX as usize / 2;
+        match cap {
+            0 => 1,
+            n if n > max => max,
+            n => n,
+        }
+    }
+
     /// Its threads, the one asking included.
     pub fn cap(&self) -> usize {
-        self.cap
+        self.cap.load(Ordering::Relaxed)
     }
 
     /// The threads one of its sessions' work may take at once, its own included: the budget
@@ -60,7 +64,7 @@ impl Budget {
     /// process running many sessions, helpers on every free place cost 5% more CPU and 10% more
     /// memory for no time).
     pub fn share(&self) -> usize {
-        (self.cap / self.sessions.load(Ordering::Relaxed).max(1)).max(1)
+        (self.cap() / self.sessions.load(Ordering::Relaxed).max(1)).max(1)
     }
 
     /// Helpers for `items` items of work beside the thread asking (at most `items - 1`: the asking
@@ -82,7 +86,7 @@ impl Budget {
                 (usize::try_from(room / bytes_per_worker).unwrap_or(usize::MAX)).saturating_sub(1),
             );
         }
-        let room = self.cap as isize - 1;
+        let room = self.cap() as isize - 1;
         let want = want.min(isize::MAX as usize) as isize;
         let mut taken = self.taken.load(Ordering::Relaxed);
         loop {
@@ -176,35 +180,66 @@ impl Drop for Permits<'_> {
     }
 }
 
-/// The budget a `-j` / `--threads` option asked for ([`set_budget`]), 0 for none.
-static ASKED: AtomicUsize = AtomicUsize::new(0);
-
-/// The process's budget ([`budget`]), fixed when first read.
-static PROCESS: OnceLock<Budget> = OnceLock::new();
-
-/// Asks for a budget of `n` threads (a `-j` / `--threads` option): it holds when asked before the
-/// budget was first read, which it returns.
-pub fn set_budget(n: usize) -> bool {
-    ASKED.store(n.max(1), Ordering::Relaxed);
-    PROCESS.get().is_none()
+/// The process's budget: the threads that Lean's runtime would have for its tasks ([`lean_num_threads`]), until
+/// somebody asks for another number ([`set_budget`]).
+pub fn process() -> &'static Budget {
+    static PROCESS: OnceLock<Budget> = OnceLock::new();
+    PROCESS.get_or_init(|| Budget::new(to_spread(lean_num_threads() as usize)))
 }
 
-/// The process's budget: what [`set_budget`] asked for before it was first read, else
-/// `LEAN_NUM_THREADS` (Lean's task pool's own setting, spec 031 FR37), else the processors.
-pub fn process() -> &'static Budget {
-    PROCESS.get_or_init(|| {
-        let asked = ASKED.load(Ordering::Relaxed);
-        let n = if asked > 0 {
-            asked
-        } else {
-            std::env::var("LEAN_NUM_THREADS")
-                .ok()
-                .and_then(|v| v.trim().parse::<usize>().ok())
-                .filter(|&n| n > 0)
-                .unwrap_or_else(processors)
-        };
-        Budget::new(n)
-    })
+/// The budget for a runtime that has `n` threads for tasks: `n`, or the processors where `n` is no number of threads
+/// but none at all (`LEAN_NUM_THREADS=-1`, which is 2^32 - 1 there).
+fn to_spread(n: usize) -> usize {
+    match i32::try_from(n) {
+        Ok(_) => n,
+        Err(_) => processors(),
+    }
+}
+
+/// The process's budget is `n` threads from now on (a `-j` / `--threads` option; what a program starts Lean's task
+/// manager with).
+pub fn set_budget(n: usize) {
+    let n = Budget::within(to_spread(n));
+    process().cap.store(n, Ordering::Relaxed);
+}
+
+/// spec 031 FR37: how many threads a program of Lean's has for its tasks, and Lake for its jobs, unless told
+/// otherwise: `LEAN_NUM_THREADS` ([`threads_by`]), else the processors.
+pub fn lean_num_threads() -> u32 {
+    threads_by(crate::env::LEAN_NUM_THREADS.get().as_deref())
+}
+
+/// `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`: 0 without a number, and -1 is 2^32 - 1), else the processors.
+fn threads_by(var: Option<&std::ffi::OsStr>) -> u32 {
+    match var {
+        Some(n) => crate::c_number::atoi(n).cast_unsigned(),
+        None => u32::try_from(processors()).unwrap_or(u32::MAX),
+    }
+}
+
+thread_local! {
+    /// The most threads that the calling thread's work takes at once, 0 for as many as the budget has ([`keep_to`]).
+    static AT_MOST: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// The calling thread works for a run that was given `-j n` of its own, in a process that others share (a module of a
+/// `lake build`): what it spreads takes at most `n` threads, itself included. 0: as many as the process's budget.
+pub fn keep_to(n: usize) {
+    AT_MOST.set(n);
+}
+
+/// The calling thread's own bound ([`keep_to`]).
+fn at_most() -> usize {
+    match AT_MOST.get() {
+        0 => usize::MAX,
+        n => n,
+    }
+}
+
+/// The machine's processors, whichever of them this process may use: what C++'s `std::thread::hardware_concurrency`
+/// says, and as many workers as a `lean` of stock Lean's has.
+pub fn machine_processors() -> usize {
+    slean_os::processors_online().unwrap_or(1)
 }
 
 /// The processors this process may run on (1 where unknown): for what is the machine's rather
@@ -214,15 +249,10 @@ pub fn processors() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
-/// The process's threads for spread work, the asking one included ([`process`]).
+/// The threads for what the calling thread spreads, itself included: the process's ([`process`]), or the run's own, if
+/// that is less ([`keep_to`]).
 pub fn budget() -> usize {
-    process().cap()
-}
-
-/// The bytes the process has room for now (slean-base's `mem::available`: the machine's available
-/// memory, or less under its cgroup's limits); `None` where unknown.
-pub fn memory_headroom() -> Option<u64> {
-    crate::mem::available()
+    process().cap().min(at_most())
 }
 
 /// How many workers `items` items of work get at most, each holding `bytes_per_worker` bytes (0:
@@ -233,10 +263,8 @@ pub fn memory_headroom() -> Option<u64> {
 /// spec 031 FR104) rather than borrows helpers ([`acquire_for_work`]).
 pub fn capacity(items: usize, bytes_per_worker: u64) -> usize {
     let mut n = budget().min(items);
-    if bytes_per_worker > 0
-        && let Some(total) = crate::mem::total()
-    {
-        n = n.min(usize::try_from(total / bytes_per_worker).unwrap_or(usize::MAX));
+    if bytes_per_worker > 0 {
+        n = n.min(usize::try_from(crate::mem::total() / bytes_per_worker).unwrap_or(usize::MAX));
     }
     n.max(1)
 }
@@ -246,10 +274,8 @@ pub fn capacity(items: usize, bytes_per_worker: u64) -> usize {
 /// (slean-base's `mem::total`: the machine's, or less under the cgroup's limit), at least 1.
 pub fn machine_capacity(bytes_per_worker: u64) -> usize {
     let mut n = processors();
-    if bytes_per_worker > 0
-        && let Some(total) = crate::mem::total()
-    {
-        n = n.min(usize::try_from(total / bytes_per_worker).unwrap_or(usize::MAX));
+    if bytes_per_worker > 0 {
+        n = n.min(usize::try_from(crate::mem::total() / bytes_per_worker).unwrap_or(usize::MAX));
     }
     n.max(1)
 }
@@ -277,36 +303,28 @@ impl WorkersMemory {
 /// [`capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
 pub fn capacity_sharing(items: usize, memory: WorkersMemory) -> usize {
     let mut n = budget().min(items);
-    if let Some(total) = crate::mem::total() {
-        n = n.min(memory.room(total));
-    }
+    n = n.min(memory.room(crate::mem::total()));
     n.max(1)
 }
 
 /// [`machine_capacity`] for workers whose memory is part shared ([`WorkersMemory`]).
 pub fn machine_capacity_sharing(memory: WorkersMemory) -> usize {
     let mut n = processors();
-    if let Some(total) = crate::mem::total() {
-        n = n.min(memory.room(total));
-    }
+    n = n.min(memory.room(crate::mem::total()));
     n.max(1)
 }
 
 /// [`Budget::acquire`] on the process's budget: helpers for `items` items, each worker holding
 /// `bytes_per_worker` bytes, within the memory's room now.
 pub fn acquire_for_work(items: usize, bytes_per_worker: u64) -> Permits<'static> {
-    let headroom = if bytes_per_worker > 0 {
-        memory_headroom()
-    } else {
-        None
-    };
-    process().acquire(items, bytes_per_worker, headroom)
+    let headroom = (bytes_per_worker > 0).then(crate::mem::available);
+    process().acquire(items.min(at_most()), bytes_per_worker, headroom)
 }
 
 /// A place in the process's budget for a thread that outlives a burst (a pool's worker of its
 /// own): one helper, held as long as the [`Permits`] live; `None` when the budget has none left.
 pub fn acquire_worker() -> Option<Permits<'static>> {
-    let permits = process().acquire(2, 0, None);
+    let permits = process().acquire(at_most().min(2), 0, None);
     (permits.helpers() == 1).then_some(permits)
 }
 
@@ -320,9 +338,9 @@ pub fn occupying<R>(f: impl FnOnce() -> R) -> R {
     process().occupying(f)
 }
 
-/// [`Budget::share`] of the process's budget.
+/// [`Budget::share`] of the process's budget, or the run's own number, if that is less ([`keep_to`]).
 pub fn share() -> usize {
-    process().share()
+    process().share().min(at_most())
 }
 
 /// Sizes rayon's global pool to the budget if it is not built yet: before a crate's own parallel
@@ -501,7 +519,7 @@ impl<'s> Burst<'s> {
             for _ in 0..add {
                 let started = std::thread::Builder::new()
                     .name("slean-helper".into())
-                    .spawn_scoped(scope, move || self.run(Some(scope), true, id));
+                    .spawn_scoped(scope, lent(move || self.run(Some(scope), true, id)));
                 if started.is_err() {
                     // (the lent place goes back with the permits; the work runs on the others)
                     break;
@@ -604,7 +622,7 @@ fn run_spread(
             for _ in 0..first {
                 let started = std::thread::Builder::new()
                     .name("slean-helper".into())
-                    .spawn_scoped(s, move || burst.run(Some(s), true, 0));
+                    .spawn_scoped(s, lent(move || burst.run(Some(s), true, 0)));
                 if started.is_err() {
                     break;
                 }
@@ -717,7 +735,7 @@ pub fn join_on<RA: Send, RB>(
     crate::sync::scope(|s| {
         let ra = std::thread::Builder::new()
             .name("slean-helper".into())
-            .spawn_scoped(s, a);
+            .spawn_scoped(s, lent(a));
         let rb = b();
         let ra = ra
             .expect("a helper thread")
@@ -732,6 +750,62 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use std::sync::atomic::AtomicUsize;
+
+    /// spec 031 FR37, spec 010 FR71: `LEAN_NUM_THREADS` as Lean's runtime reads it (`atoi`, of glibc), else the
+    /// processors.
+    #[test]
+    fn lean_num_threads_reads_as_leans_atoi() {
+        for (text, threads) in [
+            ("8", 8),
+            ("  3x", 3),
+            ("\t\u{b}\r\n3", 3),
+            ("x", 0),
+            ("", 0),
+            ("-", 0),
+            ("+4", 4),
+            ("-1", u32::MAX),
+            ("+-1", 0),
+            ("4294967296", 0),
+            ("4294967297", 1),
+            ("99999999999999999999", u32::MAX),
+            ("-99999999999999999999", 0),
+            ("9223372036854775807", u32::MAX),
+            ("-9223372036854775808", 0),
+        ] {
+            assert_eq!(threads_by(Some(text.as_ref())), threads, "{text:?}");
+        }
+        assert_eq!(threads_by(None) as usize, processors());
+    }
+
+    /// spec 010 FR58: a number of threads given late (`lean -j`, read after the process used its budget) holds from then
+    /// on; one that a run was given in a process that others share holds for that run's threads and nobody else's, and is
+    /// never more than the process has.
+    #[test]
+    fn a_number_of_threads_given_late_holds() {
+        if !crate::goes_on_alone("concurrency::tests::a_number_of_threads_given_late_holds") {
+            return;
+        }
+        let threads = || (budget(), share(), acquire_for_work(100, 0).helpers());
+        assert_eq!(budget(), lean_num_threads().max(1) as usize);
+        set_budget(6);
+        assert_eq!(threads(), (6, 6, 5));
+        keep_to(2);
+        assert_eq!(threads(), (2, 2, 1));
+        assert_eq!(capacity(100, 0), 2);
+        assert!(acquire_worker().is_some());
+        let others = std::thread::spawn(threads).join().unwrap();
+        assert_eq!(others, (6, 6, 5));
+        keep_to(1);
+        assert_eq!(threads(), (1, 1, 0));
+        assert!(acquire_worker().is_none());
+        keep_to(9);
+        assert_eq!(threads(), (6, 6, 5));
+        keep_to(0);
+        set_budget(0);
+        assert_eq!(threads(), (1, 1, 0));
+        set_budget(u32::MAX as usize);
+        assert_eq!(budget(), processors());
+    }
 
     /// spec 010 FR58: a budget lends at most its threads less the asking one, and no more helpers
     /// than the items less the asking thread's, never waiting (what it lacks comes back as fewer

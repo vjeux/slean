@@ -18,7 +18,7 @@ use crate::sym::simp::simp_m::{
     Res, meta, mk_app_n, mk_const, mk_rfl_result_cd, result_is_context_dependent,
     result_with_context_dependent, simp, sym,
 };
-use crate::sym::sym_m::{is_def_eq_i, lean_panic, share, throw_error};
+use crate::sym::sym_m::{lean_panic, share, throw_error};
 use lean_obj::{LArray, Nat};
 use lean_types::Boxed;
 use lean_types::BoxedApi;
@@ -657,8 +657,7 @@ fn simp_using_congr_thm(d: &mut SimpM<'_>, e: &Expr, thm: &CongrTheorem) -> Res<
 }
 
 /// `simpUsingCongrThm.simpEqArgs e i numEqs argResults anyCD hasInst` (`e0` the term
-/// `simpUsingCongrThm` started from; `hasInst`, v4.37's, whether a `.subsingletonInst` argument
-/// was passed).
+/// `simpUsingCongrThm` started from; `hasInst`: whether a `.subsingletonInst` argument was passed).
 #[allow(clippy::too_many_arguments)]
 fn simp_eq_args(
     d: &mut SimpM<'_>,
@@ -752,11 +751,9 @@ fn mk_non_rfl_result(
     let mut ty = thm.r#type().clone();
     let mut j = 0usize;
     let mut subst: Vec<Expr> = Vec::new();
-    // v4.37: `subst` with the original arguments in place of the simplified ones, kept only when
-    // there is a `.subsingletonInst` argument (its class changed exactly when it differs between
-    // the two instantiations), spec 036 FR4.
-    let v437 = true;
-    let keep_old = v437 && has_inst;
+    // `subst` with the original arguments in place of the simplified ones, kept only when there is a
+    // `.subsingletonInst` argument (its class changed exactly when it differs between the two
+    // instantiations).
     let mut subst_old: Vec<Expr> = Vec::new();
     let args = e.get_app_args();
     for (arg, kind) in args.iter().zip(arg_kinds.iter()) {
@@ -765,34 +762,25 @@ fn mk_non_rfl_result(
         ty = binding_body_bang(&ty);
         match kind.get() {
             CongrArgKind::Fixed | CongrArgKind::Cast => {
-                if keep_old {
+                if has_inst {
                     subst_old.push(arg.clone());
                 }
                 subst.push(arg)
             }
             CongrArgKind::SubsingletonInst => {
                 subst.push(arg.clone());
-                if v437 {
-                    subst_old.push(arg.clone());
-                }
+                subst_old.push(arg.clone());
                 let cls_new = slean_leanobj::instantiate::instantiate_rev(
                     &binding_domain_bang(&ty),
                     &LArray::from_vec(subst.clone()),
                 );
-                // v4.37 reuses the old instance only when its class is unchanged (structural
-                // equality of the two instantiations); v4.36 compares `isDefEqI` with the old
-                // instance's type.
-                let reuse = if v437 {
-                    let cls_old = slean_leanobj::instantiate::instantiate_rev(
-                        &binding_domain_bang(&ty),
-                        &LArray::from_vec(subst_old.clone()),
-                    );
-                    cls_new == cls_old
-                } else {
-                    let arg_ty = infer_type(sym(d), arg.clone())?;
-                    is_def_eq_i(sym(d), arg_ty, cls_new.clone())?
-                };
-                let inst_new = if reuse {
+                // The old instance stays only when its class is unchanged (structural equality of the two
+                // instantiations).
+                let cls_old = slean_leanobj::instantiate::instantiate_rev(
+                    &binding_domain_bang(&ty),
+                    &LArray::from_vec(subst_old.clone()),
+                );
+                let inst_new = if cls_new == cls_old {
                     arg
                 } else {
                     match crate::meta::synth_instance::exports::try_synth_instance(
@@ -807,15 +795,13 @@ fn mk_non_rfl_result(
                     }
                 };
                 proof = Expr::app(proof, inst_new.clone());
-                if v437 {
-                    subst_old.push(inst_new.clone());
-                }
+                subst_old.push(inst_new.clone());
                 subst.push(inst_new);
                 ty = binding_body_bang(&ty);
             }
             CongrArgKind::Eq => {
                 subst.push(arg.clone());
-                if keep_old {
+                if has_inst {
                     subst_old.push(arg.clone());
                 }
                 let r = match arg_results.get(j) {
@@ -829,7 +815,7 @@ fn mk_non_rfl_result(
                     ResultView::Rfl { .. } => {
                         let h = mk_eq_refl(sym(d), arg.clone())?;
                         proof = Expr::app(Expr::app(proof, arg.clone()), h.clone());
-                        if keep_old {
+                        if has_inst {
                             subst_old.push(arg.clone());
                             subst_old.push(h.clone());
                         }
@@ -842,7 +828,7 @@ fn mk_non_rfl_result(
                         ..
                     } => {
                         proof = Expr::app(Expr::app(proof, arg2.clone()), h.clone());
-                        if keep_old {
+                        if has_inst {
                             subst_old.push(arg.clone());
                             subst_old.push(h.clone());
                         }

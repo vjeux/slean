@@ -279,7 +279,7 @@ pub fn opt_decode_d(
 ) -> EResult<Obj, Errors, Obj> {
     match a_q.get() {
         Some(a) => {
-            let x = lean_obj::closure::Closure::cast_ref(&f).apply1(a.clone());
+            let x = lean_obj::closure::Closure::from_obj(f).into_apply1(a.clone());
             try_decode_d(default, x, es)
         }
         None => ok(default, es),
@@ -302,7 +302,7 @@ pub fn opt_decode(
 pub fn opt_decode_q(a_q: LOption<Obj>, f: Obj, es: Errors) -> EResult<Obj, Errors, LOption<Obj>> {
     match a_q.get() {
         Some(a) => {
-            let x = lean_obj::closure::Closure::cast_ref(&f).apply1(a.clone());
+            let x = lean_obj::closure::Closure::from_obj(f).into_apply1(a.clone());
             try_decode_q(x, es)
         }
         None => ok(LOption::none(), es),
@@ -318,7 +318,10 @@ pub fn merge_errors(x1: Obj, x2: Obj, f: Obj, es: Errors) -> EResult<Unit, Error
     if t1 != 0 || t2 != 0 {
         return fail(es);
     }
-    ok(lean_obj::closure::Closure::cast_ref(&f).apply2(a, b), es)
+    ok(
+        lean_obj::closure::Closure::from_obj(f).into_apply2(a, b),
+        es,
+    )
 }
 
 /// `Lake.Toml.throwDecodeErrorAt ref msg`.

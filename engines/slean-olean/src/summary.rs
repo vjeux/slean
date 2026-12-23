@@ -14,8 +14,9 @@
 //! change and keep it is not recorded. Tests keep
 //! their own logs through `XDG_CACHE_HOME`; without a cache directory none is kept.
 
-use crate::archive::FileId;
 use rustc_hash::FxHashMap;
+use slean_base::file::FileId;
+use slean_base::part::Part;
 use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 use std::path::PathBuf;
@@ -170,7 +171,7 @@ fn record_at(b: &[u8], at: usize) -> Option<(usize, &[u8])> {
 /// library's log keeps only each path's last summary when it is compacted ([`shard`]). Version 5:
 /// an IR file's declarations are kept in a log of their own ([`ir_library`]). Version 6: a library is a
 /// package's modules under a `lib/lean` directory ([`library_of`]). Version 7: only a file whose
-/// identity tells all of its later changes ([`crate::archive::told`]) is recorded.
+/// identity tells all of its later changes ([`crate::file::told`]) is recorded.
 const VERSION: u32 = 7;
 /// The log's first bytes.
 const MAGIC: &[u8; 8] = b"SLMSUM01";
@@ -182,22 +183,13 @@ const KEY_PURPOSE: &str = "slean 2026-12-15 module summaries";
 /// A file path's hash, the first word of an entry's payload: the entries of one path in a log are
 /// versions of one file, of which a compacted log keeps the last.
 fn path_hash(path: &[u8]) -> u64 {
-    path.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
+    slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, path)
 }
 
-/// The identity words an entry is found by.
+/// The identity's words an entry is found by: all but the file's kind, a regular one.
 fn words(id: &FileId) -> [u64; 7] {
-    [
-        id.size,
-        id.mtime as u64,
-        id.mtime_ns,
-        id.ctime as u64,
-        id.ctime_ns,
-        id.dev,
-        id.ino,
-    ]
+    let [w @ .., _] = id.words();
+    w
 }
 
 /// An entry's payload: `[is_module: u8][imports: u32]`, then the imports' records.
@@ -525,21 +517,19 @@ fn sealed_prefix(seal_file: &std::path::Path, bytes: &[u8], key: &[u8; 32]) -> u
     }
 }
 
-/// Seals the log's bytes `bytes` (all of its entries checked), through a file renamed into place.
+/// Seals the log's bytes `bytes` (all of its entries checked).
 fn write_seal(seal_file: &std::path::Path, bytes: &[u8], key: &[u8; 32]) {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
     let mut s = (bytes.len() as u64).to_le_bytes().to_vec();
     s.extend_from_slice(&prefix_seal(key, bytes));
-    let tmp = seal_file.with_extension(format!("seal.{}", std::process::id()));
-    let mut opts = std::fs::OpenOptions::new();
-    opts.create(true).write(true).truncate(true);
-    #[cfg(unix)]
-    opts.mode(0o600);
-    let written = opts.open(&tmp).and_then(|mut f| f.write_all(&s));
-    if written.is_err() || std::fs::rename(&tmp, seal_file).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
+    let _ = replaced(seal_file, &[&s]);
+}
+
+/// `parts`, one after the other, as the file at `path`, for its user alone to read, in place of the one there: what has
+/// that open or mapped keeps its bytes ([`Log`]).
+fn replaced(path: &std::path::Path, parts: &[&[u8]]) -> std::io::Result<()> {
+    let mut new = slean_base::replace::New::private(path)?;
+    parts.iter().try_for_each(|part| new.write_all(part))?;
+    new.put()
 }
 
 /// The shard of `library`, its log read and checked the first time.
@@ -550,13 +540,9 @@ fn shard<'r>(r: &'r mut Record, library: &[u8]) -> &'r mut Shard {
     let (dir, key) = (r.dir.clone(), r.key);
     r.shards.entry(library.to_vec()).or_insert_with(|| {
         let file = dir.filter(|_| key.is_some()).map(|d| {
-            let h = blake3::hash(library);
-            let name: String = h.as_bytes()[..8]
-                .iter()
-                .map(|b| format!("{b:02x}"))
-                .collect();
+            let name = slean_base::hash::hex(&slean_base::hash::digest(library));
             // (spec 017 FR73: what a slean with another number read is read again)
-            let number = &slean_base::made::hex()[..8];
+            let number = slean_base::made::hex();
             d.join(format!("{name}.v{VERSION}.{number}.log"))
         });
         let opened = file.as_ref().and_then(|f| Log::open(f));
@@ -651,12 +637,7 @@ fn compacted(
         let len = u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?) as usize;
         out.extend_from_slice(bytes.get(at..at + 4 + len)?);
     }
-    let tmp = log.with_extension(format!("log.{}", std::process::id()));
-    std::fs::write(&tmp, &out).ok()?;
-    if std::fs::rename(&tmp, log).is_err() {
-        let _ = std::fs::remove_file(&tmp);
-        return None;
-    }
+    replaced(log, &[&out]).ok()?;
     write_seal(seal_file, &out, key);
     Some(out)
 }
@@ -715,8 +696,8 @@ pub fn lookup(path: &[u8], id: &FileId) -> Option<std::sync::Arc<Summary>> {
 /// `.olean` parts' are, where they are kept ([`enabled`]). An IR file's imports, which few imports ask for, are
 /// read of its data.
 pub fn records(path: &[u8]) -> bool {
-    let parts = [&b".olean"[..], b".olean.server", b".olean.private"];
-    enabled() && parts.iter().any(|x| path.ends_with(x))
+    let of = std::str::from_utf8(path).ok().and_then(Part::split);
+    enabled() && of.is_some_and(|(_, p)| Part::DATA.contains(&p))
 }
 
 /// Whether what is to be recorded of the file `path`, of identity `id`, is ([`lookup`]).
@@ -827,38 +808,20 @@ pub fn footprint() -> (usize, usize) {
     (logs, maps)
 }
 
-/// Appends `entry` to the log in one write. A new or oversized log is started afresh, with the
-/// magic, as another file renamed into place: a process mapping the old one keeps its bytes
-/// ([`Log`]; truncated in place, its pages past the new end would fault).
+/// Appends `entry` to the log in one write. A new log, or one past its bound, is started afresh, with the magic, as
+/// another file: cut short in place, the pages past its new end would fault in a process that has it mapped.
 fn append(path: &std::path::Path, entry: &[u8]) -> std::io::Result<()> {
-    #[cfg(unix)]
-    use std::os::unix::fs::OpenOptionsExt;
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let len = std::fs::metadata(path).map(|m| m.len()).unwrap_or(0);
-    let fresh = len == 0 || len > LOG_MAX;
-    let target = if fresh {
-        path.with_extension(format!("log.{}", std::process::id()))
-    } else {
-        path.to_path_buf()
-    };
-    let mut opts = std::fs::OpenOptions::new();
-    opts.create(true).write(true).append(!fresh).truncate(fresh);
-    #[cfg(unix)]
-    opts.mode(0o600);
-    let mut f = opts.open(&target)?;
-    let mut buf = Vec::with_capacity(MAGIC.len() + entry.len());
-    if fresh {
-        buf.extend_from_slice(MAGIC);
+    if len == 0 || len > LOG_MAX {
+        return replaced(path, &[MAGIC, entry]);
     }
-    buf.extend_from_slice(entry);
-    f.write_all(&buf)?;
-    if fresh && let Err(e) = std::fs::rename(&target, path) {
-        let _ = std::fs::remove_file(&target);
-        return Err(e);
-    }
-    Ok(())
+    std::fs::File::options()
+        .append(true)
+        .open(path)?
+        .write_all(entry)
 }
 
 #[cfg(test)]

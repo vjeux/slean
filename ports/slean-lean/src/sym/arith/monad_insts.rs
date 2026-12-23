@@ -44,10 +44,14 @@ fn lift_with(monad_lift: &Obj, x: Obj) -> Obj {
 
 /// `fun a => liftM (f a)`: a lifted operation of one argument.
 fn lift1(inst_lift: &MonadLift<Obj>, f: Obj) -> Obj {
-    Closure::from_fn_with(vec![f, inst_lift.monad_lift().clone()], 1, |caps, args| {
-        let x = Closure::cast_ref(&caps[0]).apply1(args[0].clone());
-        lift_with(&caps[1], x)
-    })
+    Closure::from_fn_with(
+        vec![f, inst_lift.monad_lift().clone()],
+        1,
+        |caps, mut args| {
+            let x = Closure::from_obj(caps[0].take()).into_apply1(args[0].take());
+            lift_with(&caps[1], x)
+        },
+    )
     .into_obj()
 }
 
@@ -126,8 +130,8 @@ pub fn inst_monad_mk_var_of_monad_lift(
 /// `x >>= fun a => pure (g a)` through the `Monad m` dictionary.
 fn map_pure(monad: &Monad<Obj>, x: Obj, g: fn(Obj) -> Obj) -> Obj {
     let pure = monad.to_applicative().to_pure().pure().clone();
-    let k = Closure::from_fn_with(vec![pure], 1, move |caps, args| {
-        Closure::cast_ref(&caps[0]).apply2(Obj::boxed(0), g(args[0].clone()))
+    let k = Closure::from_fn_with(vec![pure], 1, move |caps, mut args| {
+        Closure::from_obj(caps[0].take()).into_apply2(Obj::boxed(0), g(args[0].take()))
     });
     Closure::cast_ref(monad.to_bind().bind()).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
 }
@@ -142,14 +146,19 @@ pub fn inst_monad_ring_of_monad_of_monad_comm_ring(
     let get = map_pure(&monad, inst.get_comm_ring().clone(), |c| {
         CommRing::from_obj(c).to_ring().clone().into_obj()
     });
-    let modify = Closure::from_fn_with(vec![inst.modify_comm_ring().clone()], 1, |caps, args| {
-        let upd = Closure::from_fn_with(vec![args[0].clone()], 1, |caps, args| {
-            let s = CommRing::from_obj(args[0].clone());
-            let r = Closure::cast_ref(&caps[0]).apply1(s.to_ring().clone().into_obj());
-            s.with_to_ring(Ring::from_obj(r)).into_obj()
-        });
-        Closure::cast_ref(&caps[0]).apply1(upd.into_obj())
-    });
+    let modify = Closure::from_fn_with(
+        vec![inst.modify_comm_ring().clone()],
+        1,
+        |caps, mut args| {
+            let upd = Closure::from_fn_with(vec![args[0].take()], 1, |caps, mut args| {
+                let s = CommRing::from_obj(args[0].take());
+                let r =
+                    Closure::from_obj(caps[0].take()).into_apply1(s.to_ring().clone().into_obj());
+                s.with_to_ring(Ring::from_obj(r)).into_obj()
+            });
+            Closure::from_obj(caps[0].take()).into_apply1(upd.into_obj())
+        },
+    );
     MonadRing::mk(get, modify.into_obj())
 }
 
@@ -167,13 +176,14 @@ pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
     let modify = Closure::from_fn_with(
         vec![inst.modify_comm_semiring().clone()],
         1,
-        |caps, args| {
-            let upd = Closure::from_fn_with(vec![args[0].clone()], 1, |caps, args| {
-                let s = CommSemiring::from_obj(args[0].clone());
-                let r = Closure::cast_ref(&caps[0]).apply1(s.to_semiring().clone().into_obj());
+        |caps, mut args| {
+            let upd = Closure::from_fn_with(vec![args[0].take()], 1, |caps, mut args| {
+                let s = CommSemiring::from_obj(args[0].take());
+                let r = Closure::from_obj(caps[0].take())
+                    .into_apply1(s.to_semiring().clone().into_obj());
                 s.with_to_semiring(Semiring::from_obj(r)).into_obj()
             });
-            Closure::cast_ref(&caps[0]).apply1(upd.into_obj())
+            Closure::from_obj(caps[0].take()).into_apply1(upd.into_obj())
         },
     );
     MonadSemiring::mk(get, modify.into_obj())
@@ -208,7 +218,7 @@ pub fn monad_canon_synth_instance(
                 );
                 crate::env::exception::throw_error(
                     monad,
-                    lean_types::lean::exception::MonadError::from_obj(caps[1].clone()),
+                    lean_types::lean::exception::MonadError::from_obj(caps[1].take()),
                     msg,
                 )
             }

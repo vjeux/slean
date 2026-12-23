@@ -44,6 +44,7 @@ use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{HashMapExt, TreeSetExt};
 use std::collections::HashSet;
 
@@ -2079,14 +2080,14 @@ pub fn with_clean_lctx_for<T>(
     let lctx0 = m.lctx().clone();
     let mut lctx = lctx0.clone();
     for d in lctx_decls(&lctx0).iter().rev() {
-        if !s.contains(fvar_id_cmp, d.fvar_id()) {
+        if !s.contains(fvar_cmp, d.fvar_id()) {
             lctx = crate::data::vocab::local_context::erase(lctx, d.fvar_id());
         }
     }
     // `(← getLocalInstances).eraseAll (!s.contains ·)`.
     let local_insts =
         crate::data::vocab::metavar_context::local_instances_erase_all(m.local_instances(), |f| {
-            !s.contains(fvar_id_cmp, f)
+            !s.contains(fvar_cmp, f)
         });
     m.with_local_context(lctx, local_insts, k)
 }
@@ -2226,7 +2227,7 @@ pub fn mk_matcher_aux_definition(
                                 crate::lean_globals::lean::meta::r#match::r#match::INST_B_EQ_MATCHER_KEY.get().clone(),
                                 crate::lean_globals::lean::meta::r#match::r#match::INST_HASHABLE_MATCHER_KEY.get().clone(),
                                 s,
-                                lean_obj::Value::from_obj(caps[0].clone()),
+                                lean_obj::Value::from_obj(caps[0].take()),
                                 Name::cast_ref(&caps[1]).clone(),
                             )
                             .into_obj()
@@ -2326,7 +2327,7 @@ fn mk_matcher_result(
                 input.discr_infos().clone(),
                 overlaps,
             );
-            lean_obj::closure::Closure::from_obj(f).apply1(info.into_obj())
+            lean_obj::closure::Closure::from_obj(f).into_apply1(info.into_obj())
         }
         None => pure_unit_meta(),
     };
@@ -2757,7 +2758,7 @@ pub mod exports {
     ) -> R<lean_obj::Obj> {
         let k = lean_obj::closure::Closure::from_obj(k);
         super::with_clean_lctx_for(m, &input, |m| {
-            k.call(m, Vec::new())
+            k.into_call(m, Vec::new())
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
@@ -2771,7 +2772,7 @@ pub mod exports {
     ) -> R<lean_obj::Obj> {
         let k = lean_obj::closure::Closure::from_obj(k);
         super::with_mk_matcher_input(m, &matcher_name, unfold_named, |m, input| {
-            k.call(m, vec![input.into_obj()])
+            k.into_call(m, vec![input.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
@@ -3618,37 +3619,6 @@ pub mod private_entries {
             to_vec(&alt_infos),
             to_vec(&not_alts),
             &mut alts_cont(&k),
-        )
-    }
-    /// `<= v4.34` trampoline for `withAlts.loop` (before `overlappingAlts` was added in v4.35; spec 036 FR4).
-    #[allow(dead_code, clippy::too_many_arguments)]
-    pub fn with_alts_loop_e_v434(
-        m: &mut MetaM<'_>,
-        motive: Expr,
-        discrs: LArray<Expr>,
-        discr_infos: LArray<DiscrInfo>,
-        is_splitter: LOption<Overlaps>,
-        k: Obj,
-        lhss: List<AltLHS>,
-        alts: List<Alt>,
-        minors: LArray<Expr>,
-        alt_infos: LArray<AltParamInfo>,
-        not_alts: LArray<Expr>,
-    ) -> R<Obj> {
-        use slean_rt::containers::HashSetExt as _;
-        with_alts_loop_e(
-            m,
-            motive,
-            discrs,
-            discr_infos,
-            is_splitter,
-            k,
-            lhss,
-            alts,
-            minors,
-            alt_infos,
-            not_alts,
-            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
         )
     }
     /// `withAlts.mkSplitterHyps isSplitter idx lhs notAlts`.

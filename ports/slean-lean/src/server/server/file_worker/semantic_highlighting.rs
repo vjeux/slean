@@ -295,7 +295,7 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
 #[lean_obj::lean_export("Lean.Server.FileWorker.computeDeltaLspSemanticTokens")]
 pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
     let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
-    support::qsort(&mut toks, &mut |a: &Tok, b: &Tok| {
+    slean_base::sort::qsort(&mut toks, |a: &Tok, b: &Tok| {
         lt_pos(a.pos(), b.pos())
             || (cmp_pos(a.pos(), b.pos()) == Ordering::Equal && le_pos(a.tail_pos(), b.tail_pos()))
     });
@@ -698,8 +698,7 @@ fn collect_syntax_based(text: &FileMap, stx: &Syntax, toks: &mut Vec<LeanSemanti
     let SyntaxView::Atom { val, .. } = stx.view() else {
         return;
     };
-    let id_first =
-        |c: Option<char>| c.is_some_and(slean_init::core_data::init::meta::defs::is_id_first);
+    let id_first = |c: Option<char>| c.is_some_and(slean_base::chars::is_id_first);
     let is_regular_keyword = id_first(val.as_str().chars().next());
     let is_hash_keyword = id_first(
         val.as_str()
@@ -1704,10 +1703,10 @@ pub fn dbg_show_tokens(text: FileMap, toks: &LArray<LeanSemanticToken>) -> lean_
             None => by_line.push((l, vec![e])),
         }
     }
-    let by_line = support::merge_sort(&by_line, &mut |x, y| x.0 <= y.0);
+    let by_line = slean_base::sort::merge_sort(by_line, |x, y| x.0 <= y.0);
     let mut out = String::new();
     for (l, vals) in by_line {
-        let vals = support::merge_sort(&vals, &mut |x, y| x.0 <= y.0);
+        let vals = slean_base::sort::merge_sort(vals, |x, y| x.0 <= y.0);
         let items: Vec<String> = vals
             .iter()
             .map(|(c1, c2, tok)| {

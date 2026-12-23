@@ -495,7 +495,8 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 );
                 let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
                 let some = dm::with_local_decl_d(m, r_name, orc.result_type().clone(), |m, r| {
-                    let b = Expr::from_obj(dm::run(m, orc.k(), vec![r.clone().into_obj()])?);
+                    let b =
+                        Expr::from_obj(dm::run(m, orc.k().clone(), vec![r.clone().into_obj()])?);
                     mk_lambda_fvars(m, &LArray::new().push(r), b)
                 })?;
                 Ok(crate::data::vocab::expr::mk_app2(app, some, none))

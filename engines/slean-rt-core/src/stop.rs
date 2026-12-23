@@ -21,7 +21,7 @@
 //! - Others may wait for it for ever: [`watch`] ends the process then, as a fatal signal does. It
 //!   can't see who waits for a lock of the C library's: a thread stopped in that library's code
 //!   ends the process at once ([`in_system_code`]), and the process's exit takes none
-//!   ([`crate::io::process_exit`]).
+//!   ([`crate::ending::process_exit`]).
 
 use crate::session::{Ended, Session};
 use core::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicUsize, Ordering};
@@ -45,7 +45,7 @@ impl Stop {
     pub fn code(self) -> i32 {
         match self {
             Stop::Exit(code) => i32::from(code),
-            Stop::Signal(signal) => 128 + i32::from(signal),
+            Stop::Signal(signal) => slean_base::exit_code::of_signal(i32::from(signal)),
         }
     }
 }
@@ -424,6 +424,5 @@ pub(crate) fn exit(code: i32) -> ! {
             std::thread::sleep(Duration::from_millis(1));
         }
     }
-    // SAFETY: ends the process at once.
-    unsafe { libc::_exit(code) }
+    crate::ending::force_exit(code)
 }

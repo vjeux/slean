@@ -297,11 +297,11 @@ pub mod hover {
         d.bind_with(inst_env.get_env().clone(), caps, |c, env| {
             let env: lean_types::lean::environment::LeanEnvironment =
                 crate::env::environment::set_recording_deps(Value::from_obj(env), false);
-            let caps = vec![c[0].clone(), env.into_obj(), c[2].clone()];
-            Dict::of(&c[0]).bind_with(c[1].clone(), caps, |c, opts| {
+            let caps = vec![c[0].clone(), env.into_obj(), c[2].take()];
+            Dict::of(&c[0]).bind_with(c[1].take(), caps, |c, opts| {
                 Dict::of(&c[0]).pure(
                     with_context(
-                        Value::from_obj(c[1].clone()),
+                        Value::from_obj(c[1].take()),
                         mctx_empty(),
                         crate::lean_globals::lean::local_context::EMPTY
                             .get()
@@ -351,9 +351,9 @@ pub mod hover {
                     Dict::of(&c[0]).bind_with(c[3].clone(), caps, |c, opts| {
                         Dict::of(&c[0]).pure(
                             with_context(
-                                Value::from_obj(c[5].clone()),
-                                Value::from_obj(c[6].clone()),
-                                Value::from_obj(c[7].clone()),
+                                Value::from_obj(c[5].take()),
+                                Value::from_obj(c[6].take()),
+                                Value::from_obj(c[7].take()),
                                 Value::from_obj(opts),
                                 MessageData::cast_ref(&c[4]).clone(),
                             )
@@ -845,7 +845,7 @@ pub mod user_name {
         let lctx = LocalContext::cast_ref(lctx);
         let simp = Name::from_obj(simp);
         match super::super::local_context::find_from_user_name_q(lctx, Name::cast_ref(user)).get() {
-            None => Closure::cast_ref(&pure).apply2(
+            None => Closure::from_obj(pure).into_apply2(
                 Obj::boxed(0),
                 crate::data::vocab::message::message_of_name(simp).into_obj(),
             ),
@@ -891,8 +891,8 @@ pub mod misc2 {
     /// `fun msg => monadLift (addMessageContext msg)`.
     #[lean_obj::lean_export("Lean.instAddMessageContextOfMonadLift._redArg._lam_0")]
     pub fn lift_lam_0(ctx: Obj, lift: Obj, msg: Obj) -> Obj {
-        let m = Closure::cast_ref(&ctx).apply1(msg);
-        Closure::cast_ref(&lift).apply2(Obj::boxed(0), m)
+        let m = Closure::from_obj(ctx).into_apply1(msg);
+        Closure::from_obj(lift).into_apply2(Obj::boxed(0), m)
     }
 
     /// `MessageLog.forM log f`: `f` on the unreported messages, in order.
@@ -1073,7 +1073,7 @@ pub mod subarray_inst {
                     let mut c = sub.make_mut().expect("Subarray");
                     c.set(1, start.add(&Nat::small(1)).into_obj());
                 }
-                Closure::cast_ref(&rec).apply3(sub, acc.into_obj(), Obj::boxed(0))
+                Closure::from_obj(rec).into_apply3(sub, acc.into_obj(), Obj::boxed(0))
             } else {
                 acc
             }

@@ -345,7 +345,7 @@ pub fn comm_ring_get(_m: &mut MetaM<'_>, s: Obj, sigma: Obj) -> Res<Obj> {
 )]
 pub fn comm_ring_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
     use lean_obj::Value as _;
-    let ring = lean_obj::closure::Closure::from_obj(f).apply(vec![field(&s, 0)]);
+    let ring = lean_obj::closure::Closure::from_obj(f).into_apply(vec![field(&s, 0)]);
     Ok(pair(unit(), pair(ring, field(&s, 1))))
 }
 
@@ -368,7 +368,7 @@ pub fn comm_ring_state_get(_m: &mut MetaM<'_>, s: Obj, sigma: Obj) -> Res<Obj> {
 )]
 pub fn comm_ring_state_modify(_m: &mut MetaM<'_>, f: Obj, s: Obj) -> Res<Obj> {
     use lean_obj::Value as _;
-    let state = lean_obj::closure::Closure::from_obj(f).apply(vec![field(&s, 1)]);
+    let state = lean_obj::closure::Closure::from_obj(f).into_apply(vec![field(&s, 1)]);
     Ok(pair(unit(), pair(field(&s, 0), state)))
 }
 

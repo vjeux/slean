@@ -3,6 +3,7 @@
 
 use crate::leantar::byteorder::{ByteOrder, LE, ReadBytesExt, WriteBytesExt};
 use hashbrown::HashMap;
+use slean_base::hash::{mix_hash, mix_hash32, string_hash};
 use std::io::Read;
 use std::io::Write;
 use std::mem::size_of;
@@ -969,60 +970,6 @@ const _: () = {
     }
 };
 
-pub const fn mix_hash(mut h: u64, mut k: u64) -> u64 {
-    let m: u64 = 0xc6a4a7935bd1e995;
-    let r: u64 = 47;
-    k = k.wrapping_mul(m);
-    k ^= k >> r;
-    k ^= m;
-    h ^= k;
-    h = h.wrapping_mul(m);
-    h
-}
-
-/// `lean_uint32_mix_hash`: the block step of `MurmurHash3_x86_32`, except that the rotation of `k`
-/// is replaced with `k ^= k >> 15`.
-pub const fn mix_hash32(mut h: u32, mut k: u32) -> u32 {
-    k = k.wrapping_mul(0xcc9e2d51);
-    k ^= k >> 15;
-    k = k.wrapping_mul(0x1b873593);
-    h ^= k;
-    h = h.rotate_left(13);
-    h.wrapping_mul(5).wrapping_add(0xe6546b64)
-}
-
-pub fn str_hash(bytes: &[u8]) -> u64 {
-    const M: u64 = 0xc6a4a7935bd1e995;
-    const R: u64 = 47;
-    const SEED: u64 = 11;
-    let mut h: u64 = SEED ^ (bytes.len() as u64).wrapping_mul(M);
-
-    let (data, rest) = bytes.split_at(bytes.len() / 8 * 8);
-    for mut k in data
-        .chunks_exact(8)
-        .map(|c| u64::from_le_bytes(c.try_into().unwrap()))
-    {
-        k = k.wrapping_mul(M);
-        k ^= k >> R;
-        k = k.wrapping_mul(M);
-
-        h ^= k;
-        h = h.wrapping_mul(M);
-    }
-
-    if !rest.is_empty() {
-        let mut buf = [0; 8];
-        buf[..rest.len()].copy_from_slice(rest);
-        h ^= u64::from_le_bytes(buf);
-        h = h.wrapping_mul(M);
-    }
-
-    h ^= h >> R;
-    h = h.wrapping_mul(M);
-    h ^= h >> R;
-    h
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum LgzMode {
     Normal,
@@ -1111,7 +1058,7 @@ fn get_str_hash(buf: &[u8], offset: u64, ptr: u64) -> Option<u64> {
         let (header, pos) = parse_header(buf, (ptr - offset) as usize);
         if header.tag == tag::STRING {
             let (size, pos) = parse_u64(buf, pos);
-            return Some(str_hash(&buf[pos + 16..][..(size - 1) as usize]));
+            return Some(string_hash(&buf[pos + 16..][..(size - 1) as usize]));
         }
     }
     None

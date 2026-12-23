@@ -84,11 +84,11 @@ pub fn rewrite_with(d: &mut DSimpM<'_>, thm: &Theorem, e: &Expr) -> Res<DResult>
             return Ok(DResult::rfl(false));
         }
         if thm.perm()
-            && !crate::meta::ac_lt::exports::ac_lt(
+            && !crate::meta::ac_lt::ac_lt(
                 meta(d),
                 e2.clone(),
                 e.clone(),
-                lean_types::lean::meta::ac_lt::ReduceMode::from_repr(2),
+                lean_types::lean::meta::ac_lt::ReduceMode::None,
             )?
         {
             return Ok(DResult::rfl(false));

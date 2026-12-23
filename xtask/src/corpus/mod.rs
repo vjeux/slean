@@ -1011,7 +1011,7 @@ fn run_package(
         }
     }
     if res.verdict == Verdict::Differs && a.explain_oleans {
-        res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
+        res.olean_diffs = olean_diffs(&r0, &s0);
     }
     // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
     // round's trees of a package that differs, kept to look into.
@@ -1053,15 +1053,9 @@ fn run_package(
     res
 }
 
-/// Declaration-level explanations of the `.olean` files that differ (the oracle's
-/// `diff-builds`, per build directory holding one; at most three directories).
-fn olean_diffs(
-    cache: &Path,
-    reference: &Reference,
-    prepared: &Prepared,
-    r: &SideRun,
-    s: &SideRun,
-) -> Vec<String> {
+/// What differs in the modules whose `.olean` files do ([`slean_oracle::builds`]), of at most three
+/// build directories.
+fn olean_diffs(r: &SideRun, s: &SideRun) -> Vec<String> {
     let (Some(rt), Some(st)) = (&r.tree, &s.tree) else {
         return vec![];
     };
@@ -1080,31 +1074,10 @@ fn olean_diffs(
             }
         }
     }
-    let ctx = match slean_oracle::corpus::Ctx::new(
-        cache.join("oracle"),
-        4,
-        reference.clone(),
-        None,
-        false,
-        false,
-    ) {
-        Ok(c) => c,
-        Err(e) => return vec![format!("olean explanations unavailable: {e}")],
-    };
-    let project = rt.join(&prepared.workspace_rel);
     let mut out = vec![];
     for root in roots.iter().take(3) {
-        match slean_oracle::edits::compare_build_dirs(
-            &ctx,
-            &project,
-            &rt.join(root),
-            &st.join(root),
-        ) {
-            Ok(lines) => out.extend(
-                lines
-                    .into_iter()
-                    .filter(|l| l.contains("declaration") || l.contains(".olean (")),
-            ),
+        match slean_oracle::builds::hold(&[rt.join(root)], &[st.join(root)]) {
+            Ok(held) => out.extend(held.differ.into_iter().filter(|l| l.contains(".olean: "))),
             Err(e) => out.push(format!("{root}: {e}")),
         }
     }

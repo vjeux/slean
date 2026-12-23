@@ -45,14 +45,14 @@ fn description(s: &ControlStack) -> MessageData {
 
 /// `s.m`.
 fn stack_m(m: &mut DoElabM<'_>, s: &ControlStack) -> R<Expr> {
-    Ok(Expr::from_obj(dm::run(m, s.m(), vec![])?))
+    Ok(Expr::from_obj(dm::run(m, s.m().clone(), vec![])?))
 }
 
 /// `s.stM α`.
 fn stack_st_m(m: &mut DoElabM<'_>, s: &ControlStack, alpha: Expr) -> R<Expr> {
     Ok(Expr::from_obj(dm::run(
         m,
-        s.st_m(),
+        s.st_m().clone(),
         vec![alpha.into_obj()],
     )?))
 }
@@ -61,7 +61,7 @@ fn stack_st_m(m: &mut DoElabM<'_>, s: &ControlStack, alpha: Expr) -> R<Expr> {
 fn stack_run_in_base(m: &mut DoElabM<'_>, s: &ControlStack, e: Expr) -> R<Expr> {
     Ok(Expr::from_obj(dm::run(
         m,
-        s.run_in_base(),
+        s.run_in_base().clone(),
         vec![e.into_obj()],
     )?))
 }
@@ -70,7 +70,7 @@ fn stack_run_in_base(m: &mut DoElabM<'_>, s: &ControlStack, e: Expr) -> R<Expr> 
 fn stack_restore_cont(m: &mut DoElabM<'_>, s: &ControlStack, dec: DoElemCont) -> R<DoElemCont> {
     Ok(DoElemCont::from_obj(dm::run(
         m,
-        s.restore_cont(),
+        s.restore_cont().clone(),
         vec![dec.into_obj()],
     )?))
 }
@@ -196,7 +196,7 @@ pub fn control_stack_state_t(
             );
             let dk = d.k().clone();
             let k: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-                Ok(Expr::from_obj(dm::run(m, &dk, vec![])?))
+                Ok(Expr::from_obj(dm::run(m, dk.clone(), vec![])?))
             });
             Ok(bind_mut_vars_from_tuple_r(
                 m,
@@ -322,10 +322,10 @@ pub fn control_stack_option_t(
         );
         let k = do_fn(0, move |m, _| {
             let e = get_fvar_from_user_name(m, rn.clone())?;
-            let outer_cont = dm::run(m, &gc, vec![])?;
+            let outer_cont = dm::run(m, gc.clone(), vec![])?;
             let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
             let kexit = dm::with_local_decl_d(m, r_name, UNIT.get().clone(), |m, r| {
-                let body = Expr::from_obj(dm::run(m, &outer_cont, vec![])?);
+                let body = Expr::from_obj(dm::run(m, outer_cont, vec![])?);
                 mk_lambda_fvars(m, &LArray::new().push(r), body)
             })?;
             let ksuccess = dm::with_local_decl_d(
@@ -333,7 +333,7 @@ pub fn control_stack_option_t(
                 d.result_name().clone(),
                 d.result_type().clone(),
                 |m, r| {
-                    let body = Expr::from_obj(dm::run(m, d.k(), vec![])?);
+                    let body = Expr::from_obj(dm::run(m, d.k().clone(), vec![])?);
                     mk_lambda_fvars(m, &LArray::new().push(r), body)
                 },
             )?;
@@ -441,12 +441,15 @@ pub fn control_stack_except_t(
         );
         let k = do_fn(0, move |m, _| {
             let e = get_fvar_from_user_name(m, rn.clone())?;
-            let outer_cont = ReturnCont::from_obj(dm::run(m, &gc, vec![])?);
+            let outer_cont = ReturnCont::from_obj(dm::run(m, gc.clone(), vec![])?);
             let r_name = mk_fresh_user_name(m, name_of(&["r"]))?;
             let kexit =
                 dm::with_local_decl_d(m, r_name, outer_cont.result_type().clone(), |m, r| {
-                    let body =
-                        Expr::from_obj(dm::run(m, outer_cont.k(), vec![r.clone().into_obj()])?);
+                    let body = Expr::from_obj(dm::run(
+                        m,
+                        outer_cont.k().clone(),
+                        vec![r.clone().into_obj()],
+                    )?);
                     mk_lambda_fvars(m, &LArray::new().push(r), body)
                 })?;
             let (ksuccess, beta) = dm::with_local_decl_d(
@@ -454,7 +457,7 @@ pub fn control_stack_except_t(
                 d.result_name().clone(),
                 d.result_type().clone(),
                 |m, r| {
-                    let body = Expr::from_obj(dm::run(m, d.k(), vec![])?);
+                    let body = Expr::from_obj(dm::run(m, d.k().clone(), vec![])?);
                     let ksuccess = mk_lambda_fvars(m, &LArray::new().push(r), body.clone())?;
                     let beta = infer_type(m, body)?;
                     Ok((ksuccess, beta))
@@ -503,7 +506,7 @@ pub fn control_stack_except_t_st_m(
     alpha: Expr,
 ) -> R<Expr> {
     let u = base_monad_info.u().clone();
-    let rc = ReturnCont::from_obj(dm::run(m, &get_cont, vec![])?);
+    let rc = ReturnCont::from_obj(dm::run(m, get_cont, vec![])?);
     Ok(crate::data::vocab::expr::mk_app2(
         c(&["Except"], vec![u.clone(), u]),
         rc.result_type().clone(),
@@ -796,7 +799,7 @@ pub fn effect_forwarder_lift(m: &mut DoElabM<'_>, l: EffectForwarder, elab_elem:
     effect_forwarder_lift_r(m, l, |m, cont| {
         Ok(Expr::from_obj(dm::run(
             m,
-            &elab_elem,
+            elab_elem,
             vec![cont.into_obj()],
         )?))
     })

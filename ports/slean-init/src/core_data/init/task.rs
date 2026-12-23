@@ -50,7 +50,7 @@ fn go(f: Obj, prio: Obj, sync: bool, tasks: List<Obj>, acc: List<Obj>) -> Obj {
     match tasks.view() {
         ListView::Nil => {
             if sync {
-                task_pure(Closure::cast_ref(&f).apply1(reversed(acc.into_obj())))
+                task_pure(Closure::from_obj(f).into_apply1(reversed(acc.into_obj())))
             } else {
                 task_spawn_core(p_go_lam_0(acc.into_obj(), f).into_obj(), p, false)
             }
@@ -80,14 +80,14 @@ fn go(f: Obj, prio: Obj, sync: bool, tasks: List<Obj>, acc: List<Obj>) -> Obj {
 /// `go`'s last step for no tasks (`_lam_0 acc f ()`): `f acc.reverse`.
 #[lean_obj::lean_export("_private.Init.Task.0.Task.mapList.go._redArg._lam_0")]
 pub fn task_map_list_go_lam_0(acc: Obj, f: Obj, _unit: Obj) -> Obj {
-    Closure::cast_ref(&f).apply1(reversed(acc))
+    Closure::from_obj(f).into_apply1(reversed(acc))
 }
 
 /// `go`'s last step (`_lam_1 acc f a`): `f (a :: acc).reverse`.
 #[lean_obj::lean_export("_private.Init.Task.0.Task.mapList.go._redArg._lam_1")]
 pub fn task_map_list_go_lam_1(acc: Obj, f: Obj, a: Obj) -> Obj {
     let acc = List::cons(a, List::<Obj>::from_obj(acc)).into_obj();
-    Closure::cast_ref(&f).apply1(reversed(acc))
+    Closure::from_obj(f).into_apply1(reversed(acc))
 }
 
 /// `go`'s step (`_lam_2 acc f prio sync ts a`): `go f prio sync ts (a :: acc)`.

@@ -4,10 +4,7 @@
 //! `ceil(n / 64)` words (u64) whose bit `i % 64` of word `i / 64` is set when expression `i` has
 //! cold fields (every `Lam`, `Pi`, `Let` and `Proj`, and nothing else); their ranks (u32: the
 //! entries before each word's first), padded with zeros to 8 bytes; the `m` entries (`x`, `y`:
-//! u32 each) in id order; and [`TAG`]. A section of `24 * n` bytes is the rows of packs written
-//! before (`crate::rows_v2`): the tag makes this section's length 4 more than a multiple of 8, so
-//! never that (without it, `n` expressions of which `m = n - 3` have cold fields, `n` up to 64,
-//! took exactly `24 * n` bytes: a module of three constants' types read as 24-byte rows).
+//! u32 each) in id order; and [`TAG`].
 
 use crate::ids::*;
 use crate::node::*;
@@ -266,22 +263,9 @@ mod tests {
     use super::*;
     use crate::{BinderInfo, Store, TermsMut};
 
-    /// spec 017 DEC-11: a section is never as long as the 24-byte rows of as many expressions
-    /// (which a reader takes it for when it is), whatever their count and how many have cold
-    /// fields; three leaves' section reads back as its own rows.
+    /// spec 017 DEC-11: a section of leaves alone, none with cold fields, reads back as its rows.
     #[test]
-    fn a_section_is_never_as_long_as_24_byte_rows() {
-        for n in 0..=200u32 {
-            for m in 0..=n {
-                let len = section_len(n, m);
-                assert_ne!(
-                    len,
-                    24 * n as usize,
-                    "{n} expressions, {m} with cold fields"
-                );
-                assert_eq!(len % 8, 4);
-            }
-        }
+    fn a_section_of_leaves_reads_back() {
         let store = Store::new();
         let mut b = store.builder();
         let s = b.mk_sort(LevelId::ZERO);

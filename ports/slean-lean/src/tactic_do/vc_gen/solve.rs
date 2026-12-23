@@ -1542,7 +1542,7 @@ pub fn match_frame_q(
     let mk_resource_ty =
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(fp.mk_resource_ty().clone());
     let resource_ty = mk_resource_ty
-        .call(meta_v(v), vec![lean_obj::Value::into_obj(info.clone())])
+        .into_call(meta_v(v), vec![lean_obj::Value::into_obj(info.clone())])
         .map(<Expr as lean_obj::Value>::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let frame = elab_frame(v, &resource_ty, &entry, &res)?;
@@ -1704,7 +1704,7 @@ pub fn apply_spec(
         let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<
             lean_types::monad::SymFamily,
         >(0, move |s, _| {
-            let e = mk_op_app_m.call(
+            let e = mk_op_app_m.clone().into_call(
                 super::handles::meta_s(s),
                 vec![Value::into_obj(info2.clone())],
             )?;
@@ -1723,7 +1723,7 @@ pub fn apply_spec(
         let proc_ = <lean_obj::closure::Closure as Value>::from_obj(fp.proc().clone());
         let decision = <FrameDecision as Value>::from_obj(
             proc_
-                .call(super::handles::grind_v(v), vec![infer_info.into_obj()])
+                .into_call(super::handles::grind_v(v), vec![infer_info.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?,
         );
         if let FrameDecisionView::Commit { excess_states, k } = decision.view() {
@@ -1761,7 +1761,7 @@ pub fn apply_spec(
             };
             let k = <lean_obj::closure::Closure as Value>::from_obj(k);
             let split = <FrameSplit as Value>::from_obj(
-                k.call(super::handles::grind_v(v), vec![fgoal.clone().into_obj()])
+                k.into_call(super::handles::grind_v(v), vec![fgoal.clone().into_obj()])
                     .map_err(lean_types::lean::exception::Exception::from_obj)?,
             );
             trace(v, TRACE_VCGEN_SOLVE.get(), || {
@@ -1956,12 +1956,13 @@ pub mod exports {
             .collect();
         let k = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k);
         super::with_let_decls_dnd(v, &decls, &mut |v, fvs| {
-            k.call(
-                v,
-                vec![lean_obj::Value::into_obj(LArray::from_vec(fvs.to_vec()))],
-            )
-            .map(<Expr as lean_obj::Value>::from_obj)
-            .map_err(lean_types::lean::exception::Exception::from_obj)
+            k.clone()
+                .into_call(
+                    v,
+                    vec![lean_obj::Value::into_obj(LArray::from_vec(fvs.to_vec()))],
+                )
+                .map(<Expr as lean_obj::Value>::from_obj)
+                .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }
 

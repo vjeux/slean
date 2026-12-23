@@ -438,7 +438,7 @@ pub mod exports {
 
     fn pred(p: lean_obj::Obj) -> impl Fn(&Name) -> bool {
         let p = lean_obj::closure::Closure::from_obj(p);
-        move |n: &Name| p.apply1(n.clone().into_obj()).unbox() == Some(1)
+        move |n: &Name| p.clone().into_apply1(n.clone().into_obj()).unbox() == Some(1)
     }
 
     /// `Lean.Meta.getStructureName`.

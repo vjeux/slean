@@ -1178,7 +1178,7 @@ pub fn parenthesize(
         |m| {
             use lean_obj::monad::MonadHandle;
             let (r, st) = lean_obj::monad::Layer::run(&ctx, init, m.reborrow(), |pm| {
-                Closure::from_obj(parenthesizer.clone()).call(pm, Vec::new())
+                Closure::from_obj(parenthesizer.clone()).into_call(pm, Vec::new())
             });
             r.map_err(Exception::from_obj)?;
             Ok(st.stx_trav().cur().clone())
@@ -1301,7 +1301,7 @@ pub mod entries_or_else {
             m,
             |m| run(m, &closure(&p1)),
             |m| {
-                let p = Closure::cast_ref(&p2).apply1(Obj::boxed(0));
+                let p = Closure::from_obj(p2).into_apply1(Obj::boxed(0));
                 run(m, &closure(&p))
             },
         )
@@ -1326,8 +1326,8 @@ pub mod entries_or_else {
     /// `liftCoreM x`: the `CoreM` action run on the parenthesizer's core context and state.
     #[lean_obj::lean_export("Lean.PrettyPrinter.Parenthesizer.liftCoreM", erased = [0], boxed, red_arg(x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
     pub fn lift_core_m(m: &mut ParenthesizerM<'_>, x: Obj) -> PResult<Obj> {
-        Closure::cast_ref(&x)
-            .call(m.inner_mut().inner_mut(), Vec::new())
+        Closure::from_obj(x)
+            .into_call(m.inner_mut().inner_mut(), Vec::new())
             .map_err(Exception::from_obj)
     }
 }
@@ -1350,7 +1350,7 @@ pub mod entries_quotation {
         core_ctx: &Obj,
         core_st: &Obj,
     ) -> Obj {
-        Closure::cast_ref(&x).apply(vec![
+        Closure::from_obj(x).into_apply(vec![
             ctx.clone(),
             st.clone(),
             core_ctx.clone(),

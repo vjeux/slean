@@ -143,7 +143,7 @@ impl Builder {
             .map_or_else(Vec::new, |cs| {
                 cs.iter().map(|c| self.to_trie(c, fuel - 1)).collect()
             });
-        crate::compiler_ir::qsort(&mut cs, &|a: &Obj, b: &Obj| {
+        slean_base::sort::qsort(&mut cs, |a: &Obj, b: &Obj| {
             rt::name_hash(rt::trie_key(a)) < rt::name_hash(rt::trie_key(b))
         });
         trie_mk(key.clone(), val, cs)
@@ -203,7 +203,7 @@ fn child_groups(cands: &[Cand]) -> Vec<Group> {
             all.push((rt::name_hash(rt::trie_key(c)), i, c));
         }
     }
-    crate::compiler_ir::qsort(&mut all, &|a: &(u64, &Obj, &Obj), b: &(u64, &Obj, &Obj)| {
+    slean_base::sort::qsort(&mut all, |a: &(u64, &Obj, &Obj), b: &(u64, &Obj, &Obj)| {
         a.0 < b.0 || (a.0 == b.0 && Nat::cast_ref(a.1) < Nat::cast_ref(b.1))
     });
     let mut out = Vec::new();

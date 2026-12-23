@@ -184,7 +184,7 @@ use lean_types::lean::parser::types::Parser;
 pub fn if_verso_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserState {
     d::if_verso_fn(&cl(&a), &cl(&b), &c, s)
 }
-/// `ifVerso`.
+/// `Lean.Doc.Parser.ifVerso`.
 pub fn if_verso(a: Parser, b: Parser) -> Parser {
     d::if_verso(&a, &b)
 }
@@ -193,7 +193,7 @@ pub fn if_verso(a: Parser, b: Parser) -> Parser {
 pub fn if_verso_module_docs_fn(a: Obj, b: Obj, c: ParserContext, s: ParserState) -> ParserState {
     d::if_verso_module_docs_fn(&cl(&a), &cl(&b), &c, s)
 }
-/// `ifVersoModuleDocs`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs`.
 pub fn if_verso_module_docs(a: Parser, b: Parser) -> Parser {
     d::if_verso_module_docs(&a, &b)
 }

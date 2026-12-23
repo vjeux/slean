@@ -21,6 +21,14 @@ pub(crate) struct ToolchainBins {
     lib_dir: Option<PathBuf>,
 }
 
+impl ToolchainBins {
+    /// Whether it's a build for a push's checks, which unwinds from what ends a release's process: such an
+    /// error it may report, as stock Lean does.
+    pub(crate) fn unwinds(&self) -> bool {
+        crate::startup::gate_build(&self.lean)
+    }
+}
+
 /// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
 /// (`xtask slean --library-from-source`), not the core pack that releases have.
 fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
@@ -166,6 +174,102 @@ const OUT_OF_HEARTBEATS: &str = "maximum number of heartbeats";
 /// corpus waited for it.)
 pub(crate) const RUN_TIMEOUT: Duration = Duration::from_secs(600);
 
+/// spec 040 FR111: how slean runs a case: as it is, and once more with each function compiled at its first call. The
+/// functions of a case run a few times and the just-in-time compiler takes one that has run some 1,500 times, so that a
+/// mistake in what it compiles shows in no case that runs once. (Dec 23: compiled code ran a file's own `g._boxed` in the
+/// place of `g`, `native_decide` proved `False`, and the corpus passed.)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Way {
+    AsItIs,
+    CompiledAtOnce,
+}
+
+impl Way {
+    pub(crate) const ALL: [Way; 2] = [Way::AsItIs, Way::CompiledAtOnce];
+
+    /// The variables that a run of slean has for it.
+    pub(crate) fn env(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Way::AsItIs => &[],
+            Way::CompiledAtOnce => &[("SLEAN_TUNE", "jit-threshold=1")],
+        }
+    }
+
+    /// What is said of a failure in it.
+    pub(crate) fn said(self) -> &'static str {
+        match self {
+            Way::AsItIs => "",
+            Way::CompiledAtOnce => "with each function compiled at its first call: ",
+        }
+    }
+}
+
+/// In what a run of slean's isn't stock Lean's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Kind {
+    /// In what it accepts, or in anything that isn't one of the others.
+    Verdict,
+    /// In its output alone: the exit code and the axioms are stock Lean's.
+    Output,
+    /// In checks that ended before they accepted anything; the others are stock Lean's.
+    Ended,
+}
+
+/// How a run of slean's isn't stock Lean's: in what, and what is said of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Apart {
+    pub(crate) kind: Kind,
+    pub(crate) said: String,
+}
+
+impl From<String> for Apart {
+    fn from(said: String) -> Apart {
+        Apart {
+            kind: Kind::Verdict,
+            said,
+        }
+    }
+}
+
+/// What slean does otherwise than stock Lean once each function is compiled at its first call: which case, in what, and
+/// why that is no wrong answer. Another verdict is none of it: no case may accept what stock Lean refuses.
+/// One that is as stock Lean's fails.
+const COMPILED_APART: &[(&str, Kind, &str)] = &[
+    (
+        "tests/lean/adversarial/ir/stack_objects.lean",
+        Kind::Output,
+        "it asks whether an object is held once: stock Lean's interpreter holds it once more than compiled code does",
+    ),
+    (
+        "packages/extern_types",
+        Kind::Ended,
+        "an error that compiled code's callee meets ends the process, as in 1.9.0 and 1.10.0, where stock Lean \
+         reports it",
+    ),
+];
+
+/// What the run `way` of the case `name` found, by what [`COMPILED_APART`] says of it, with a slean that
+/// `unwinds` ([`ToolchainBins::unwinds`]) or not.
+pub(crate) fn judged(
+    way: Way,
+    name: &str,
+    found: Result<(), Apart>,
+    unwinds: bool,
+) -> Result<(), String> {
+    let listed = COMPILED_APART.iter().find(|(n, ..)| *n == name);
+    let known = listed.filter(|_| way == Way::CompiledAtOnce);
+    match (found, known) {
+        (Err(apart), Some((_, kind, _))) if apart.kind == *kind => Ok(()),
+        (Err(apart), _) => Err(format!("{}{}", way.said(), apart.said)),
+        (Ok(()), Some((_, Kind::Ended, _))) if unwinds => Ok(()),
+        (Ok(()), Some(_)) => Err(format!(
+            "{}as stock Lean: take it out of COMPILED_APART",
+            way.said()
+        )),
+        (Ok(()), None) => Ok(()),
+    }
+}
+
 /// Runs a tool of a toolchain, its two outputs in files beside `log`: its exit code (128 and the signal's
 /// number for one that a signal ended), and what it wrote to its standard output and then to its standard
 /// error. One that does not end, or takes too much memory, says nothing: how it was stopped.
@@ -276,7 +380,6 @@ fn verify_lean_case(
     stock_ver: (u32, u32, u32),
     file: &Path,
     tmp_root: &Path,
-    extra_slean_env: &[(&str, &str)],
     force_repeat: Option<usize>,
 ) -> Result<bool, CaseFailure> {
     // The file's path in the repository (unique across the suite's directories: spec 040 FR92),
@@ -328,61 +431,55 @@ fn verify_lean_case(
     let stock_axioms = extract_axiom_lines(&stock_out);
 
     let repeats = force_repeat.unwrap_or(dir.repeat);
-    for run_idx in 0..repeats {
-        let (slean_code, slean_out) = run_lean(
-            &slean.lean,
-            file,
-            &case_tmp.join(format!("xdg_slean_{run_idx}")),
-            extra_slean_env,
-        )
-        .map_err(|e| CaseFailure {
-            name: name.clone(),
-            reason: e,
-        })?;
-        if slean_code != stock_code {
-            let _ = std::fs::remove_dir_all(&case_tmp);
-            return Err(CaseFailure {
-                name,
-                reason: format!(
-                    "run {}/{repeats}: exit code mismatch (stock={stock_code}, slean={slean_code})\n--- stock ---\n{}\n--- slean ---\n{}",
-                    run_idx + 1,
-                    &stock_out[..stock_out.len().min(600)],
-                    &slean_out[..slean_out.len().min(600)],
-                ),
-            });
+    let compared = |way: Way, run: usize| -> Result<(), Apart> {
+        let xdg = case_tmp.join(format!("xdg_slean_{way:?}_{run}"));
+        let (code, out) = run_lean(&slean.lean, file, &xdg, way.env())?;
+        let short = |s: &str, n: usize| s.chars().take(n).collect::<String>();
+        if code != stock_code {
+            return Err(format!(
+                "exit code mismatch (stock={stock_code}, slean={code})\n--- stock ---\n{}\n--- slean ---\n{}",
+                short(&stock_out, 600),
+                short(&out, 600),
+            )
+            .into());
         }
-        if slean_out.contains("slean: unsupported:") {
-            let _ = std::fs::remove_dir_all(&case_tmp);
-            return Err(CaseFailure {
-                name,
-                reason: format!(
-                    "slean emitted `slean: unsupported:` instead of matching stock:\n{}",
-                    &slean_out[..slean_out.len().min(600)]
-                ),
-            });
+        if out.contains("slean: unsupported:") {
+            return Err(format!(
+                "slean emitted `slean: unsupported:` instead of matching stock:\n{}",
+                short(&out, 600)
+            )
+            .into());
         }
-        let slean_axioms = extract_axiom_lines(&slean_out);
-        if slean_axioms != stock_axioms {
-            let _ = std::fs::remove_dir_all(&case_tmp);
-            return Err(CaseFailure {
-                name,
-                reason: format!(
-                    "run {}/{repeats}: `#print axioms` mismatch\n  stock: {stock_axioms:?}\n  slean: {slean_axioms:?}",
-                    run_idx + 1
-                ),
-            });
+        let axioms = extract_axiom_lines(&out);
+        if axioms != stock_axioms {
+            return Err(format!(
+                "`#print axioms` mismatch\n  stock: {stock_axioms:?}\n  slean: {axioms:?}"
+            )
+            .into());
         }
         // (a refusal for another reason than stock Lean's says nothing of what the case is for)
-        if !slean_oracle::normalize::same_output(&stock_out, &slean_out) {
-            let _ = std::fs::remove_dir_all(&case_tmp);
-            return Err(CaseFailure {
-                name,
-                reason: format!(
-                    "another output than stock Lean's\n--- stock ---\n{}\n--- slean ---\n{}",
-                    &stock_out[..stock_out.len().min(800)],
-                    &slean_out[..slean_out.len().min(800)],
-                ),
+        if !slean_oracle::normalize::same_output(&stock_out, &out) {
+            let said = format!(
+                "another output than stock Lean's\n--- stock ---\n{}\n--- slean ---\n{}",
+                short(&stock_out, 800),
+                short(&out, 800),
+            );
+            return Err(Apart {
+                kind: Kind::Output,
+                said,
             });
+        }
+        Ok(())
+    };
+    let runs = (1..=repeats).map(|run| (Way::AsItIs, run));
+    for (way, run) in runs.chain([(Way::CompiledAtOnce, 1)]) {
+        if let Err(reason) = judged(way, &name, compared(way, run), slean.unwinds()) {
+            let _ = std::fs::remove_dir_all(&case_tmp);
+            let reason = match way {
+                Way::AsItIs => format!("run {run}/{repeats}: {reason}"),
+                Way::CompiledAtOnce => reason,
+            };
+            return Err(CaseFailure { name, reason });
         }
     }
 
@@ -659,7 +756,7 @@ pub fn run_corpus(
     let lean_results: Vec<Result<bool, CaseFailure>> = pool.install(|| {
         lean_files
             .par_iter()
-            .map(|f| verify_lean_case(&slean, &stock, stock_ver, f, &tmp_root, &[], None))
+            .map(|f| verify_lean_case(&slean, &stock, stock_ver, f, &tmp_root, None))
             .collect()
     });
 
@@ -988,11 +1085,12 @@ pub fn run_fuzz(
             .map(|(idx, (label, path, rep))| {
                 let sub_tmp = tmp_root.join(format!("run_{idx}_{label}"));
                 let _ = std::fs::create_dir_all(&sub_tmp);
-                verify_lean_case(&slean, &stock, stock_ver, path, &sub_tmp, &[], Some(*rep))
-                    .map_err(|mut f| {
+                verify_lean_case(&slean, &stock, stock_ver, path, &sub_tmp, Some(*rep)).map_err(
+                    |mut f| {
                         f.name = label.clone();
                         f
-                    })
+                    },
+                )
             })
             .collect()
     });
@@ -1170,6 +1268,47 @@ mod tests {
                 "'u' does not depend on any axioms".to_string()
             ]
         );
+    }
+
+    /// spec 040 FR111: once each function is compiled at its first call, a listed case must differ from stock Lean in what
+    /// the list says, and in nothing else: none may accept what stock Lean refuses. Any other case, and any run as it is,
+    /// must not differ. Each one listed is a case of the corpus. A build that unwinds may also report what ends a release's
+    /// process.
+    #[test]
+    fn what_differs_once_compiled_is_listed_and_must() {
+        let by = |kind: Kind| {
+            let said = "it differs".to_string();
+            Err::<(), _>(Apart { kind, said })
+        };
+        let other = "tests/lean/adversarial/ir/another.lean";
+        for unwinds in [false, true] {
+            let plain = |name, found| judged(Way::AsItIs, name, found, unwinds);
+            let compiled = |name, found| judged(Way::CompiledAtOnce, name, found, unwinds);
+            for kind in [Kind::Verdict, Kind::Output, Kind::Ended] {
+                let e = compiled(other, by(kind)).unwrap_err();
+                assert!(e.contains("compiled at its first call: it differs"), "{e}");
+                for (listed, allowed, _) in COMPILED_APART {
+                    assert!(plain(listed, by(kind)).is_err());
+                    let found = compiled(listed, by(kind));
+                    assert_eq!(found.is_ok(), kind == *allowed, "{listed}: {kind:?}");
+                }
+            }
+            assert_eq!(compiled(other, Ok(())), Ok(()));
+            for (listed, allowed, _) in COMPILED_APART {
+                assert_ne!(*allowed, Kind::Verdict, "{listed}");
+                assert_eq!(plain(listed, Ok(())), Ok(()));
+                let same = compiled(listed, Ok(()));
+                if unwinds && *allowed == Kind::Ended {
+                    assert_eq!(same, Ok(()), "{listed}");
+                } else {
+                    let same = same.unwrap_err();
+                    assert!(same.contains("take it out"), "{same}");
+                }
+                let root = crate::util::repo_root();
+                let case = [root.join(listed), root.join("tests/soundness").join(listed)];
+                assert!(case.iter().any(|c| c.exists()), "{listed}");
+            }
+        }
     }
 
     /// spec 040 FR92: the soundness corpus takes every `.lean` file under

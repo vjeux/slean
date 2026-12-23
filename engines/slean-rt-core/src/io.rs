@@ -7,7 +7,8 @@ use crate::abi;
 use crate::frame::{Borrowed, Owned, OwnedString, errno_of};
 use crate::lean::*;
 use core::ffi::{c_int, c_void};
-use slean_base::observe::{Event, Stamp};
+use slean_base::file::FileId;
+use slean_base::observe::Event;
 use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -856,7 +857,7 @@ fn saw_open(
             if let Ok(md) = f.metadata() {
                 seen.is(|| Event::Read {
                     path: name,
-                    stamp: Some(Stamp::of(&md)),
+                    stamp: Some(FileId::of(&md)),
                 });
             }
         }
@@ -1503,14 +1504,7 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         seen.known();
         return Owned::none();
     }
-    // spec 044 FR8: check the bound session's environment overrides first so sessions never share
-    // or mutate process-wide environment variables.
-    let key = path_str(name);
-    let found: Option<std::ffi::OsString> = match crate::session::env_var(key.as_ref()) {
-        Some(Some(v)) => Some(std::ffi::OsString::from(v)),
-        Some(None) => None,
-        None => std::env::var_os(key.as_ref()),
-    };
+    let found = slean_base::env::any(path_str(name).as_ref().as_ref());
     seen.is(|| Event::Env {
         name,
         value: found.as_ref().map(|v| v.as_encoded_bytes()),
@@ -1521,97 +1515,13 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     }
 }
 
-/// Functions run before the process exits through `IO.Process.exit` ([`at_exit`]), the newest
-/// first: background work that must finish before the process ends (the modules that Lake still has in
-/// memory, spec 017 DEC-13). Lean's shell ends with `IO.Process.exit`, so a dedicated task is
-/// otherwise cut off with the process.
-static EXIT_HOOKS: slean_base::sync::Mutex<Vec<fn()>> = slean_base::sync::Mutex::new(Vec::new());
-
-/// Runs `f` before the process exits through `IO.Process.exit` (not `IO.Process.forceExit`).
-pub fn at_exit(f: fn()) {
-    EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).push(f);
-}
-
-/// Ends the process with `code` after running [`at_exit`] hooks and flushing Rust and C stdio
-/// streams (spec 010 FR41, spec 035 FR11).
-///
-/// On Windows, `std::process::exit` and UCRT `_exit` invoke `ExitProcess`, which suspends live
-/// worker threads before running `DLL_PROCESS_DETACH` and FLS/TLS destructors (such as
-/// `abandon_at_exit_win`), deadlocking whenever a suspended worker holds an allocator or CRT lock.
-/// Once buffers are flushed, `TerminateProcess(GetCurrentProcess(), code as u32)` terminates the
-/// process immediately without running detach/TLS callbacks on frozen threads.
-pub fn process_exit(code: i32) -> ! {
-    exit_impl(code, true, true)
-}
-
-/// Ends the process with `code` at once: no [`at_exit`] hook, no stream flushed, no exit handler
-/// of the C library (Lean's `IO.Process.forceExit`), for a process whose other threads may hold
-/// any lock.
-pub fn force_exit(code: i32) -> ! {
-    exit_impl(code, false, false)
-}
-
-/// Ends the process with `code` after writing what its streams buffer, without the [`at_exit`]
-/// hooks: the runtime's own end, after its message.
-pub(crate) fn exit_after_message(code: i32) -> ! {
-    if crate::stop::any() {
-        crate::stop::exit(code)
-    }
-    flush_std_streams();
-    std::process::exit(code)
-}
-
-fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
-    if run_hooks {
-        let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
-        for f in hooks.into_iter().rev() {
-            f();
-        }
-    }
-    if flush {
-        if crate::stop::any() {
-            // spec 044 FR10: `exit` could wait for a thread that never runs again
-            crate::stop::exit(code)
-        }
-        use std::io::Write as _;
-        let _ = std::io::stdout().flush();
-        let _ = std::io::stderr().flush();
-    }
-    // SAFETY: on Windows, flushes every open C stream (when `flush` is set) and ends the current
-    // process immediately via `TerminateProcess(GetCurrentProcess(), code as u32)` instead of UCRT
-    // `exit`/`_exit` (`ExitProcess`, avoiding `DLL_PROCESS_DETACH`/FLS deadlocks with live
-    // TaskManager workers); on Unix, calls `std::process::exit` when `run_hooks` or `_exit`
-    // otherwise.
-    unsafe {
-        #[cfg(windows)]
-        {
-            if flush {
-                libc::fflush(core::ptr::null_mut());
-            }
-            windows_sys::Win32::System::Threading::TerminateProcess(
-                windows_sys::Win32::System::Threading::GetCurrentProcess(),
-                code as u32,
-            );
-            std::process::abort()
-        }
-        #[cfg(not(windows))]
-        {
-            if run_hooks {
-                std::process::exit(code as c_int)
-            } else {
-                libc::_exit(code as c_int)
-            }
-        }
-    }
-}
-
 #[abi]
 pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
     // spec 044 FR10: Lean code's exit in a session ends the session, not the process
     if crate::session::end_by_exit(i32::from(code)) {
         return io_result_mk_error_str("the session exited");
     }
-    exit_impl(i32::from(code), true, true)
+    crate::ending::process_exit(i32::from(code))
 }
 
 #[abi]
@@ -1619,7 +1529,7 @@ pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
     if crate::session::end_by_exit(i32::from(code)) {
         return io_result_mk_error_str("the session exited");
     }
-    force_exit(i32::from(code))
+    crate::ending::force_exit(i32::from(code))
 }
 
 /// `timeit {α : Type} (msg : @& String) (fn : IO α) : IO α`
@@ -1892,7 +1802,7 @@ fn stat_on_disk(path: &[u8]) -> std::io::Result<()> {
     seen.is(|| Event::Stat {
         path,
         follow: true,
-        stamp: md.as_ref().ok().map(Stamp::of),
+        stamp: md.as_ref().ok().map(FileId::of),
     });
     md.map(|_| ())
 }
@@ -1975,7 +1885,7 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         // Lean code gets the entries in the directory's order, which an entry removed and made again
         // changes, and the names alone do not tell: the directory's stamp does.
         let stamp = std::fs::metadata(path.as_ref()).ok();
-        let stamp = stamp.as_ref().map(Stamp::of);
+        let stamp = stamp.as_ref().map(FileId::of);
         slean_base::observe::emit(&Event::Stat {
             path: dirname.str_bytes().unwrap_or_default(),
             follow: true,
@@ -2047,7 +1957,7 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
     };
     let (accessed, modified, size, nlink, ty) = match md {
         Ok(md) => {
-            seen.is(|| stat(Some(Stamp::of(&md))));
+            seen.is(|| stat(Some(FileId::of(&md))));
             let ft = md.file_type();
             let ty: u8 = if ft.is_symlink() {
                 2
@@ -2059,23 +1969,17 @@ fn stat_common(filename: Borrowed<'_>, follow: bool, seen: crate::observe::Outsi
                 3
             };
             #[cfg(unix)]
-            let (a, m, nlink) = {
+            let (a, nlink) = {
                 use std::os::unix::fs::MetadataExt;
-                (
-                    (md.atime(), md.atime_nsec()),
-                    (md.mtime(), md.mtime_nsec()),
-                    md.nlink(),
-                )
+                ((md.atime(), md.atime_nsec()), md.nlink())
             };
             #[cfg(windows)]
-            let (a, m, nlink) = {
+            let (a, nlink) = {
                 use std::os::windows::fs::MetadataExt;
-                (
-                    filetime_to_unix(md.last_access_time()),
-                    filetime_to_unix(md.last_write_time()),
-                    1u64,
-                )
+                (filetime_to_unix(md.last_access_time()), 1u64)
             };
+            let (s, ns) = FileId::of(&md).written_at();
+            let m = (s, i64::from(ns));
             crate::observe::accessed(name, follow, a);
             (a, m, md.len(), nlink, ty)
         }
@@ -2183,7 +2087,7 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
     // `rename` on Unix, `MoveFileExW` replacing an existing file on Windows (std's `rename`)
     crate::runs::effect_on(f.as_ref());
     crate::runs::effect_on(t.as_ref());
-    let r = std::fs::rename(f.as_ref(), t.as_ref());
+    let r = slean_base::replace::place((*f).as_ref(), (*t).as_ref());
     saw_change(crate::observe::outside(), "rename", from, Some(&*f), &r);
     saw_change(seen, "rename", to, Some(&*f), &r);
     match r {
@@ -2329,7 +2233,7 @@ fn win_temp_candidate() -> std::path::PathBuf {
         .wrapping_mul(6364136223846793005)
         .wrapping_add(n.wrapping_mul(1442695040888963407))
         ^ (std::process::id() as u64);
-    std::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
+    slean_base::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
 }
 
 #[cfg(target_os = "linux")]

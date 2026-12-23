@@ -43,7 +43,7 @@ pub fn elab_do_id_decl(
             with_lctx_keeping_mut_var_defs_r(m, lctx, &ctx, n.clone(), |m| {
                 let f = get_fvar_from_user_name(m, n)?;
                 add_local_var_info(m, x, f)?;
-                dm::run(m, &k, vec![])
+                dm::run(m, k, vec![])
             })
         })
     });

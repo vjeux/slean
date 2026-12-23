@@ -29,6 +29,7 @@ pub mod alloc;
 pub mod apply;
 #[cfg(feature = "runtime")]
 pub(crate) mod ended;
+pub mod ending;
 #[cfg(feature = "runtime")]
 pub mod float;
 #[cfg(feature = "runtime")]

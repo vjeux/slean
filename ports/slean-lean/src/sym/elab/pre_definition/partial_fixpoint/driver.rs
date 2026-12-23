@@ -659,8 +659,8 @@ fn partial_fixpoint_body(
                     vec![term.into_obj(), goal.clone().into_obj()],
                     0,
                     |m, caps, _| {
-                        let stx = Syntax::from_obj(caps[0].clone());
-                        let g = Expr::from_obj(caps[1].clone());
+                        let stx = Syntax::from_obj(caps[0].take());
+                        let g = Expr::from_obj(caps[1].take());
                         crate::elab::term::term_elab_m::elab_term_ensuring_type(
                             m,
                             stx,

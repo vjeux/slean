@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
+use crate::data::util::collect_fvars::fvar_ids;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
@@ -89,48 +90,6 @@ fn collect_loose_bvars(e: &Expr, out: &mut FxHashSet<usize>) {
     go(e, 0, out, &mut seen);
 }
 
-/// `collectFVars`: the free variables of `e`, added to `out`.
-pub fn collect_fvars(e: &Expr, out: &mut FxHashSet<FVarId>) {
-    fn go(e: &Expr, out: &mut FxHashSet<FVarId>, seen: &mut FxHashSet<usize>) {
-        if !e.has_fvar() || !seen.insert(e.as_obj().addr()) {
-            return;
-        }
-        match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                out.insert(fvar_id.clone());
-            }
-            ExprView::App { r#fn, arg } => {
-                go(r#fn, out, seen);
-                go(arg, out, seen);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                go(binder_type, out, seen);
-                go(body, out, seen);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                go(r#type, out, seen);
-                go(value, out, seen);
-                go(body, out, seen);
-            }
-            ExprView::Mdata { expr, .. } => go(expr, out, seen),
-            ExprView::Proj { r#struct, .. } => go(r#struct, out, seen),
-            _ => {}
-        }
-    }
-    let mut seen = FxHashSet::default();
-    go(e, out, &mut seen);
-}
-
 /// `getBackDeps a`: `numHaves - vidx - 1` for each loose bound variable (saturating, as `Nat`).
 fn back_deps(a: &Expr, num_haves: usize) -> FxHashSet<usize> {
     let mut vs = FxHashSet::default();
@@ -191,8 +150,7 @@ pub fn get_have_telescope_info(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<HaveTe
             let body = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
             let body_type = m.infer_type(body.clone())?;
             let level = crate::meta::infer_type::get_level(m, &body_type)?;
-            let mut fvar_set = FxHashSet::default();
-            collect_fvars(&body_type, &mut fvar_set);
+            let fvar_set: FxHashSet<FVarId> = fvar_ids(&body_type).into_iter().collect();
             let mut body_type_deps = FxHashSet::default();
             for (idx, f) in fvars.iter().enumerate() {
                 if fvar_set.contains(f.fvar_id()) {
@@ -280,8 +238,7 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
     let e = e.clone();
     m.with_lctx(lctx, |m| {
         m.with_new_local_instances(&fvars, 0, |m| {
-            let mut s = FxHashSet::default();
-            collect_fvars(&body, &mut s);
+            let mut s: FxHashSet<FVarId> = fvar_ids(&body).into_iter().collect();
             let mut ys: Vec<Expr> = Vec::new();
             let mut i = fvars.len();
             while i > 0 {
@@ -291,9 +248,9 @@ pub fn zeta_unused(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
                 if s.contains(&id) {
                     let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &id)?;
                     use crate::meta::basic::LocalDeclExt as _;
-                    collect_fvars(decl.type_(), &mut s);
+                    s.extend(fvar_ids(decl.type_()));
                     let val = crate::data::vocab::local_context::value(&decl, true);
-                    collect_fvars(&val, &mut s);
+                    s.extend(fvar_ids(&val));
                     ys.push(x);
                 }
             }

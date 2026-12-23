@@ -8,7 +8,6 @@ use slean_pack::raw::Pack;
 use slean_pack::terms::TermTables;
 use slean_pack::{adapter, merge};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 fn lib_lean() -> PathBuf {
     let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
@@ -30,61 +29,7 @@ fn module_pack(lib: &Path, name: &str) -> Pack {
         Image::open_chain(&chain).unwrap()
     });
     let bytes = adapter::module_pack(name, &img, ir.as_ref(), Vec::new()).unwrap();
-    Pack::open(Arc::new(bytes)).unwrap()
-}
-
-/// spec 017 FR68: a merge interns its packs on threads and writes the bytes one thread interning
-/// them in order writes (`package`, which interns them one after another): a term several modules
-/// share gets the ids of the first module holding it, whatever thread interned it first.
-#[test]
-fn a_merge_on_threads_writes_what_a_merge_in_order_writes() {
-    let lib = lib_lean();
-    let names = [
-        "Prelude",
-        "Coe",
-        "Notation",
-        "Core",
-        "SizeOf",
-        "Tactics",
-        "SimpLemmas",
-        "PropLemmas",
-        "Classical",
-        "ByCases",
-        "Control",
-        "Conv",
-        "Ext",
-        "GetElem",
-        "Guard",
-        "Hints",
-        "LetFun",
-        "Meta",
-        "NotationExtra",
-        "RCases",
-        "ShareCommon",
-        "SizeOfLemmas",
-        "Syntax",
-        "System",
-        "TacticsExtra",
-        "Dynamic",
-        "BinderPredicates",
-        "MacroTrace",
-        "MetaTypes",
-        "Omega",
-    ];
-    let packs: Vec<Pack> = names
-        .iter()
-        .map(|n| module_pack(&lib, &format!("Init.{n}")))
-        .collect();
-    let refs: Vec<&Pack> = packs.iter().collect();
-    let in_order = merge::package(&refs).unwrap();
-    for _ in 0..3 {
-        let on_threads =
-            merge::package_with_overrides(&packs, &merge::MergeOptions::default()).unwrap();
-        assert!(
-            on_threads == in_order,
-            "the merge on threads wrote other bytes"
-        );
-    }
+    Pack::of_bytes(bytes).unwrap()
 }
 
 /// spec 035 FR13: a pack's files are given one at a time, each once written: the files, in the
@@ -97,7 +42,7 @@ fn a_pack_s_files_are_given_one_at_a_time() {
         .map(|n| module_pack(&lib, n))
         .collect();
     let refs: Vec<&Pack> = packs.iter().collect();
-    let pkg = Pack::open(Arc::new(merge::package(&refs).unwrap())).unwrap();
+    let pkg = Pack::of_bytes(merge::package(&refs).unwrap()).unwrap();
     let want = adapter::module_files(&pkg).unwrap();
     let mut got = Vec::new();
     adapter::for_each_module_file(&pkg, |p, b| {
@@ -143,7 +88,7 @@ fn a_package_pack_gives_back_its_modules_files() {
             want.extend(adapter::module_files(p).unwrap());
         }
         let refs: Vec<&Pack> = packs.iter().collect();
-        let pkg = Pack::open(Arc::new(merge::package(&refs).unwrap())).unwrap();
+        let pkg = Pack::of_bytes(merge::package(&refs).unwrap()).unwrap();
         assert_eq!(pkg.profile, slean_pack::format::Profile::Package as u8);
         let back = adapter::module_files(&pkg).unwrap();
         assert_eq!(back.len(), want.len());
@@ -222,65 +167,6 @@ fn a_package_pack_gives_back_its_modules_files() {
         let c = slean_pack::compact::encode(&pkg, 3).unwrap();
         assert_eq!(slean_pack::compact::decode(&c).unwrap(), pkg.bytes());
     }
-}
-
-/// spec 017 DEC-13: merging an existing `Profile::Package` pack with overlay `Profile::Module`
-/// packs replaces shadowed modules, garbage-collects shadowed constants, and gives back every
-/// surviving module's `.olean`/`.olean.server`/`.olean.private`/`.ir.sig`/`.ir` files byte for
-/// byte with valid `Index`, `IrIndex`, and `LakeTraces`.
-#[test]
-fn package_with_overrides_replaces_real_stdlib_modules_byte_for_byte() {
-    let lib = lib_lean();
-    let names = ["Init.Prelude", "Init.Coe", "Init.Notation", "Init.Core"];
-    let packs: Vec<Pack> = names.iter().map(|n| module_pack(&lib, n)).collect();
-    let refs: Vec<&Pack> = packs.iter().collect();
-
-    // Clean baseline package pack of all 4 modules.
-    let clean = Pack::open(Arc::new(merge::package(&refs).unwrap())).unwrap();
-
-    // Base pack of [Prelude, Coe, Notation], then overlay [Coe (shadowing), Core (new)].
-    let base = Pack::open(Arc::new(merge::package(&refs[..3]).unwrap())).unwrap();
-    let opts = merge::MergeOptions {
-        pkg_name: Some("Init"),
-        extra_traces: &Default::default(),
-        preserve_records: true,
-    };
-    let merged_bytes =
-        merge::package_with_overrides(&[&base, &packs[1], &packs[3]], &opts).unwrap();
-    let merged = Pack::open(Arc::new(merged_bytes)).unwrap();
-
-    assert_eq!(
-        adapter::module_names(&merged).unwrap(),
-        vec!["Init.Prelude", "Init.Notation", "Init.Coe", "Init.Core"]
-    );
-    assert_eq!(
-        merged.consts().unwrap().len(),
-        clean.consts().unwrap().len(),
-        "shadowed Init.Coe constants must be garbage-collected"
-    );
-    for (idx, p) in packs.iter().enumerate() {
-        let row = adapter::module_row_in(&merged, names[idx]).unwrap();
-        let want = adapter::module_files(p).unwrap();
-        let got = adapter::module_files_of(&merged, row).unwrap();
-        assert_eq!(got.len(), want.len(), "module {} part count", names[idx]);
-        for ((pa, a), (pb, b)) in got.iter().zip(&want) {
-            assert_eq!(
-                (pa.level, pa.base_addr, &pa.githash, pa.is_module),
-                (pb.level, pb.base_addr, &pb.githash, pb.is_module)
-            );
-            assert!(a == b, "module {} part {} differs", names[idx], pa.level);
-        }
-    }
-    // Verify Index and IrIndex work on the overridden pack too.
-    let tt = TermTables::of(&merged).unwrap();
-    let index = Index::of(&merged).unwrap();
-    let modules = merged.modules().unwrap();
-    for m in 0..modules.len() {
-        let row = modules.get(m).unwrap();
-        let h = tt.name(row.name).unwrap().hash();
-        assert!(index.modules(h).any(|r| r == m));
-    }
-    let _ = IrIndex::of(&merged).unwrap();
 }
 
 /// Name `n`'s components, joined by dots.

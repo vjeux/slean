@@ -339,7 +339,7 @@ fn map_expr_ptr_values(
 
 /// `a.map fun _ => v` of a persistent array (structure kept).
 fn map_const<T: Value, U: Value>(a: PersistentArray<T>, v: U) -> PersistentArray<U> {
-    let f = Closure::from_fn_with(vec![v.into_obj()], 1, |caps, _args| caps[0].clone());
+    let f = Closure::from_fn_with(vec![v.into_obj()], 1, |caps, _args| caps[0].take());
     ::lean_obj::retype(crate::data::data::persistent_array::map(
         f.into_obj(),
         ::lean_obj::retype(a),

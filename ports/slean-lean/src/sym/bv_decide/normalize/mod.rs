@@ -382,7 +382,7 @@ pub fn entry_run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
 pub fn entry_with_caches(m: &mut PreProcessM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
     with_caches(m, |m| {
         <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-            .call(m, Vec::new())
+            .into_call(m, Vec::new())
             .map_err(Exception::from_obj)
     })
 }

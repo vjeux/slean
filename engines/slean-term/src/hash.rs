@@ -8,24 +8,14 @@
 
 /// The multiplier of MurmurHash64A; MurmurHash64A (`hash_str` in Lean's `src/runtime/hash.cpp`)
 /// and Lean's `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy, in slean-hash.
-pub use slean_base::hash::{MURMUR_M, mix_hash as lean_mix_hash, murmur64a};
+pub use slean_base::hash::{
+    MURMUR_M, mix_hash as lean_mix_hash, mix_hash32 as lean_uint32_mix_hash, murmur64a,
+};
 
 /// Lean's `String.hash` (`lean_string_hash`: MurmurHash64A with seed 11).
 #[inline]
 pub fn lean_string_hash(s: &str) -> u64 {
     slean_base::hash::string_hash(s.as_bytes())
-}
-
-/// v4.37's `mixHash32` (`lean_uint32_mix_hash`, lean.h: a MurmurHash3 round), which v4.37's
-/// `Expr.data` uses for applications, binders, `let`, `mdata` and projections.
-#[inline(always)]
-pub const fn lean_uint32_mix_hash(mut h: u32, mut k: u32) -> u32 {
-    k = k.wrapping_mul(0xcc9e_2d51);
-    k ^= k >> 15;
-    k = k.wrapping_mul(0x1b87_3593);
-    h ^= k;
-    h = h.rotate_left(13);
-    h.wrapping_mul(5).wrapping_add(0xe654_6b64)
 }
 
 /// `Name.hash` of `Name.anonymous`.

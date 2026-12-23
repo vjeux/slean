@@ -1,6 +1,6 @@
 //! spec 031 FR66: the lake side of `lean --lake-worker`'s protocol, and the build's process slots.
 //! The module is included on its own (std, serde_json, slean-config and slean-rt's task manager,
-//! which is not started here; and `local_pack`, whose handler ends a build at a signal), so this
+//! which is not started here; and `signals`, whose handler ends a build), so this
 //! test needs no Lean runtime.
 
 #[allow(dead_code)]
@@ -8,8 +8,8 @@
 mod lake_workers;
 #[cfg(unix)]
 #[allow(dead_code)]
-#[path = "../src/build/local_pack.rs"]
-mod local_pack;
+#[path = "../src/build/signals.rs"]
+mod signals;
 
 use lake_workers::{Answer, Kind, answer, count, request, slots_asked, threads, with_slot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -33,7 +33,7 @@ fn a_worker_gets_what_the_builds_budget_leaves() {
         "never below 4 GiB"
     );
     assert_eq!(worker_budget_mib(64_000, 0, 0), 64_000);
-    let total = slean_base::mem::total().map_or(u64::MAX, |b| b >> 20);
+    let total = slean_base::mem::total() >> 20;
     assert!(build_budget_mib() <= (total / 2).max(4096));
 }
 
@@ -454,7 +454,7 @@ fn a_signal_ends_the_build_and_nothing_starts_after_it() {
     if std::env::var_os(LOG).is_some() {
         let process = Command::new("sleep").arg("120").spawn().unwrap();
         let _running = lake_workers::ModuleProcess::new(process.id());
-        local_pack::end_at_signals(|| {
+        signals::end_at_signals(|| {
             lake_workers::abandon();
             // A module that was starting then has noted it.
             std::thread::sleep(Duration::from_millis(100));

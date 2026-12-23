@@ -8,7 +8,7 @@ use slean_meta_arena::{
     ArenaCtx, Checker, Config, Flags, MCtx, NameGen, ProjInfo, ProjMode, Transparency,
 };
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, Local, NameId, TermsMut as _};
+use slean_term::{ExprId, Local, NameId, NatValue, TermsMut as _};
 
 /// `OfNat OfNat.ofNat : Type` (only their presence matters), `T.{u, v} : Type (max u v)`,
 /// `U.{u} : Type u`.
@@ -64,7 +64,6 @@ struct Host {
 impl ReduceCtx for Host {
     const MVARS: bool = true;
     const FOREIGN_FVARS: bool = false;
-    const KERNEL_RECURSORS: bool = true;
     const META_LEVELS: bool = true;
 
     fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
@@ -94,10 +93,10 @@ impl ArenaCtx for Host {
     fn config(&self) -> Config {
         self.cfg
     }
-    fn with_config<T>(
-        chk: &mut Checker<'_, Self>,
+    fn with_config<'c, T>(
+        chk: &mut Checker<'c, Self>,
         cfg: Config,
-        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut Checker<'c, Self>) -> T,
     ) -> T {
         let old = chk.ctx.cfg;
         chk.ctx.cfg = cfg;
@@ -253,7 +252,10 @@ fn reduce_nat_shifts_and_powers() {
         let most = shifted(one, 65536).expect("1 <<< 65536 reduces");
         assert_eq!(shifted(one, 65537), None);
         assert_eq!(shifted(zero, 1 << 40), Some(zero));
-        assert!(matches!(chk.st.expr_view(most), ExprView::NatBig(_)));
+        assert!(matches!(
+            chk.st.expr_view(most),
+            ExprView::Nat(NatValue::Big(_))
+        ));
 
         // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
         let past = chk.st.mk_nat_small(257);

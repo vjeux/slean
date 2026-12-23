@@ -506,7 +506,7 @@ pub fn entry_theory_state_new() -> TheoryState {
 pub fn entry_modify_theory_state(d: &mut CegarM<'_>, f: lean_obj::Obj) -> Res<()> {
     use lean_obj::Value;
     let f = lean_obj::closure::Closure::from_obj(f);
-    modify_theory_state(d, |s| TheoryState::from_obj(f.apply1(s.into_obj())));
+    modify_theory_state(d, |s| TheoryState::from_obj(f.into_apply1(s.into_obj())));
     Ok(())
 }
 
@@ -539,7 +539,7 @@ pub fn entry_cegar_m_run(
     cegar_m_run(
         l,
         ctx,
-        |c| x.call(c, Vec::new()).map_err(Exception::from_obj),
+        |c| x.into_call(c, Vec::new()).map_err(Exception::from_obj),
         goal,
         rr,
     )

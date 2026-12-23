@@ -465,7 +465,7 @@ pub fn compile_lean_module(
         crate::util::elog::with_log_error_pos(log, |log| {
             let mut env = vec![("LEAN_PATH", search_path(&lean_path))];
             if native {
-                env.push((slean_lean::env::native_slean::C_IN_SLEAN, "1".into()));
+                env.push((slean_base::env::SLEAN_INTERNAL_C_IN_SLEAN.name, "1".into()));
             }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
@@ -537,7 +537,7 @@ pub fn compile_lean_module(
             if !stderr.is_empty() {
                 log.push(
                     crate::util::elog::INFO,
-                    &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
+                    &format!("stderr:\n{}", slean_base::chars::trim_ascii(&stderr)),
                 );
             }
             let has_errors = log.has_error_from(out_log_pos);
@@ -617,15 +617,7 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
             vec![],
         );
         let r = crate::util::proc::proc(args, false, lean_types::Option::none(), log.take());
-        let c = r.ctor().expect("an EResult");
-        *log = Log::of(c.field(1).clone());
-        if c.tag() == 0 {
-            Ok(c.field(0).clone())
-        } else {
-            Err(Failed(
-                lean_obj::Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
-            ))
-        }
+        log.adopt(r)
     })
 }
 

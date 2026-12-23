@@ -52,9 +52,7 @@ pub mod node_flag {
     pub(super) const LOGGED: u16 = 1 << 12;
 }
 
-/// Pre-classified congruence shape of an expression, computed once at internalization so
-/// [`EGraphCore::congr_hash_node`] and [`EGraphCore::is_congruent_nodes`] never re-match heads or
-/// allocate argument vectors.
+/// What `congrHash` and `isCongruent` make of a term, by its head: worked out once, when the term gets its node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum CongrKind {
@@ -601,174 +599,99 @@ impl EGraphCore {
         (self.root_addr_of_arg(arg) >> 3) as u64
     }
 
-    /// Computes Lean's exact `congrHash` from `(kind, args, self_addr)`.
+    /// What `congrHash` and `isCongruent` look at of the node `id`: what kind of term it is, and its parts.
+    #[inline(always)]
+    pub fn congr_parts(&self, id: NodeId) -> (CongrKind, &[CongrArg]) {
+        (self.nodes[id.0 as usize].congr_kind, self.congr_slice(id))
+    }
+
+    /// `congrHash` (`src/Lean/Meta/Tactic/Grind/Types.lean`) of the term at `self_addr`, by its kind and parts.
     #[inline]
-    pub fn congr_hash_parts(&self, kind: CongrKind, args: &[CongrArg], self_addr: usize) -> u64 {
+    pub fn congr_hash(&self, (kind, args): (CongrKind, &[CongrArg]), self_addr: usize) -> u64 {
         match kind {
-            CongrKind::Arrow => mix_hash(self.hash_root_arg(args[0]), self.hash_root_arg(args[1])),
             CongrKind::NestedProof => self.hash_root_arg(args[0]),
             CongrKind::NestedDecidable => mix_hash(13, self.hash_root_arg(args[0])),
             CongrKind::Eq => {
-                let h1 = self.hash_root_arg(args[0]);
-                let h2 = self.hash_root_arg(args[1]);
-                if h1 > h2 {
-                    mix_hash(h2, h1)
-                } else {
-                    mix_hash(h1, h2)
-                }
+                let (h1, h2) = (self.hash_root_arg(args[0]), self.hash_root_arg(args[1]));
+                mix_hash(h1.min(h2), h1.max(h2))
             }
-            CongrKind::FunCC => mix_hash(self.hash_root_arg(args[0]), self.hash_root_arg(args[1])),
-            CongrKind::App => {
-                // `args` is stored right-to-left: `[arg_k, ..., arg_1, head]`, matching
-                // `congrHash.go`: fold `mix_hash(acc, hash_root(x))` starting from `hash_root(args[0])`.
-                let mut r = self.hash_root_arg(args[0]);
-                for &a in &args[1..] {
-                    r = mix_hash(r, self.hash_root_arg(a));
-                }
-                r
+            // (an application's: its arguments from the last to the first, then its function)
+            CongrKind::Arrow | CongrKind::FunCC | CongrKind::App => {
+                let hashes = args.iter().map(|&a| self.hash_root_arg(a));
+                hashes.reduce(mix_hash).expect("it has parts")
             }
-            CongrKind::Other => match self.by_addr.get(&self_addr) {
-                Some(&nid) => {
-                    let r = self.nodes[nid.0 as usize].root;
-                    (self.nodes[r.0 as usize].addr >> 3) as u64
-                }
-                None => (self_addr >> 3) as u64,
-            },
+            CongrKind::Other => self.hash_root_arg(CongrArg::Addr(self_addr)),
         }
     }
 
-    /// Computes Lean's exact `congrHash` for internalized node `id`.
+    /// `isCongruent` of two terms, by their kinds and parts.
     #[inline]
-    pub fn congr_hash_node(&self, id: NodeId) -> u64 {
-        let n = &self.nodes[id.0 as usize];
-        let args =
-            &self.congr_args[n.congr_off as usize..n.congr_off as usize + n.congr_len as usize];
-        self.congr_hash_parts(n.congr_kind, args, n.addr)
-    }
-
-    /// Tests Lean's exact `isCongruent` between `(kind, args)` and internalized node `b`.
-    #[inline]
-    pub fn is_congruent_query(&self, kind: CongrKind, args: &[CongrArg], b: NodeId) -> bool {
-        let nb = &self.nodes[b.0 as usize];
-        if kind != nb.congr_kind {
-            return false;
-        }
-        let b_args =
-            &self.congr_args[nb.congr_off as usize..nb.congr_off as usize + nb.congr_len as usize];
-        match kind {
-            CongrKind::Other => false,
-            CongrKind::Arrow => {
-                self.root_addr_of_arg(args[0]) == self.root_addr_of_arg(b_args[0])
-                    && self.root_addr_of_arg(args[1]) == self.root_addr_of_arg(b_args[1])
-            }
-            CongrKind::NestedProof | CongrKind::NestedDecidable => {
-                self.root_addr_of_arg(args[0]) == self.root_addr_of_arg(b_args[0])
-            }
-            CongrKind::Eq => {
-                let l1 = self.root_addr_of_arg(args[0]);
-                let r1 = self.root_addr_of_arg(args[1]);
-                let l2 = self.root_addr_of_arg(b_args[0]);
-                let r2 = self.root_addr_of_arg(b_args[1]);
-                (l1 == l2 && r1 == r2) || (l1 == r2 && r1 == l2)
-            }
-            CongrKind::FunCC => {
-                self.root_addr_of_arg(args[1]) == self.root_addr_of_arg(b_args[1])
-                    && self.root_addr_of_arg(args[0]) == self.root_addr_of_arg(b_args[0])
-            }
-            CongrKind::App => {
-                if args.len() != b_args.len() {
-                    return false;
+    pub fn is_congruent(&self, a: (CongrKind, &[CongrArg]), b: (CongrKind, &[CongrArg])) -> bool {
+        let same =
+            |x: &CongrArg, y: &CongrArg| self.root_addr_of_arg(*x) == self.root_addr_of_arg(*y);
+        a.0 == b.0
+            && match (a.0, a.1, b.1) {
+                (CongrKind::Other, ..) => false,
+                (CongrKind::Eq, [l1, r1], [l2, r2]) => {
+                    (same(l1, l2) && same(r1, r2)) || (same(l1, r2) && same(r1, l2))
                 }
-                for (&x, &y) in args.iter().zip(b_args.iter()) {
-                    if self.root_addr_of_arg(x) != self.root_addr_of_arg(y) {
-                        return false;
-                    }
-                }
-                true
+                (_, xs, ys) => xs.len() == ys.len() && xs.iter().zip(ys).all(|(x, y)| same(x, y)),
             }
-        }
     }
 
-    /// Tests Lean's exact `isCongruent` between two internalized nodes.
-    #[inline]
-    pub fn is_congruent_nodes(&self, a: NodeId, b: NodeId) -> bool {
-        let na = &self.nodes[a.0 as usize];
-        let a_args =
-            &self.congr_args[na.congr_off as usize..na.congr_off as usize + na.congr_len as usize];
-        self.is_congruent_query(na.congr_kind, a_args, b)
+    /// The hash of a term under which the congruence table has the terms congruent to it, and which of those
+    /// it has now.
+    fn congr_slot(
+        &self,
+        parts: (CongrKind, &[CongrArg]),
+        self_addr: usize,
+    ) -> (u64, Option<usize>) {
+        let h = self.congr_hash(parts, self_addr);
+        let congruent = |&e: &NodeId| self.is_congruent(parts, self.congr_parts(e));
+        let bucket = self.congr_table.get(&h);
+        (h, bucket.and_then(|b| b.iter().position(congruent)))
     }
 
-    /// Looks up a congruent entry in `congr_table` for an internalized node `id`.
-    #[inline]
+    /// [`Self::congr_slot`] of the node `id`.
+    fn congr_slot_of(&self, id: NodeId) -> (u64, Option<usize>) {
+        self.congr_slot(self.congr_parts(id), self.nodes[id.0 as usize].addr)
+    }
+
+    /// The entry of the congruence table that is congruent to the node `id`.
     pub fn congr_find_node(&self, id: NodeId) -> Option<NodeId> {
-        let h = self.congr_hash_node(id);
-        let bucket = self.congr_table.get(&h)?;
-        for &entry in bucket {
-            if self.is_congruent_nodes(id, entry) {
-                return Some(entry);
-            }
-        }
-        None
+        let (h, at) = self.congr_slot_of(id);
+        at.map(|i| self.congr_table[&h][i])
     }
 
-    /// Looks up a congruent entry in `congr_table` for a possibly non-internalized query
-    /// `(kind, args, self_addr)` (used by `Diseq.getDiseqFor?`).
-    #[inline]
+    /// The entry of the congruence table that is congruent to the term at `self_addr`, a node or not
+    /// (`Diseq.getDiseqFor?`), by its kind and parts.
     pub fn congr_find_query(
         &self,
-        kind: CongrKind,
-        args: &[CongrArg],
+        parts: (CongrKind, &[CongrArg]),
         self_addr: usize,
     ) -> Option<NodeId> {
-        let h = self.congr_hash_parts(kind, args, self_addr);
-        let bucket = self.congr_table.get(&h)?;
-        for &entry in bucket {
-            if self.is_congruent_query(kind, args, entry) {
-                return Some(entry);
-            }
-        }
-        None
+        let (h, at) = self.congr_slot(parts, self_addr);
+        at.map(|i| self.congr_table[&h][i])
     }
 
-    /// Inserts `id` into `congr_table`, replacing any existing congruent entry (matching
-    /// `PersistentHashMap.insert`).
+    /// `id` into the congruence table, in the place of an entry congruent to it (`PersistentHashMap.insert`).
     pub fn congr_insert(&mut self, id: NodeId) {
-        let h = self.congr_hash_node(id);
-        // Check for existing congruent slot without holding a mutable borrow during
-        // `is_congruent_nodes`.
-        let replace_idx = self.congr_table.get(&h).and_then(|bucket| {
-            bucket
-                .iter()
-                .position(|&entry| self.is_congruent_nodes(id, entry))
-        });
+        let (h, at) = self.congr_slot_of(id);
         let bucket = self.congr_table.entry(h).or_default();
-        let old = match replace_idx {
-            Some(i) => Some(std::mem::replace(&mut bucket[i], id)),
-            None => {
-                bucket.push(id);
-                None
+        match at {
+            Some(i) => {
+                let old = std::mem::replace(&mut bucket[i], id);
+                self.note_congr(old, None);
             }
-        };
-        if let Some(old) = old {
-            self.note_congr(old, None);
+            None => bucket.push(id),
         }
         self.note_congr(id, Some(h));
     }
 
-    /// Whether the table has an entry congruent to `id`, and `id` itself is that entry.
-    pub fn in_congr_table(&self, id: NodeId) -> bool {
-        self.congr_find_node(id) == Some(id)
-    }
-
     /// Erases any entry congruent to `id` from `congr_table` (matching `PersistentHashMap.erase`).
     pub fn congr_erase(&mut self, id: NodeId) {
-        let h = self.congr_hash_node(id);
-        let remove_idx = self.congr_table.get(&h).and_then(|bucket| {
-            bucket
-                .iter()
-                .position(|&entry| self.is_congruent_nodes(id, entry))
-        });
-        if let Some(i) = remove_idx
+        let (h, at) = self.congr_slot_of(id);
+        if let Some(i) = at
             && let Some(bucket) = self.congr_table.get_mut(&h)
         {
             let gone = bucket.swap_remove(i);
@@ -1148,8 +1071,7 @@ mod tests {
         eg.congr_insert(eq_ab);
         assert_eq!(
             eg.congr_find_query(
-                CongrKind::Eq,
-                &[CongrArg::Node(b), CongrArg::Node(a)],
+                (CongrKind::Eq, &[CongrArg::Node(b), CongrArg::Node(a)]),
                 0x9999
             ),
             Some(eq_ab)

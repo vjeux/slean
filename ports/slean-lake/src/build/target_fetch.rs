@@ -67,12 +67,7 @@ impl Cx<'_> {
             self.ctx,
             log,
         );
-        let c = r.ctor().expect("an EResult");
-        if c.tag() == 0 {
-            Ok((c.field(0).clone(), c.field(1).clone()))
-        } else {
-            Err(r)
-        }
+        crate::util::elog::parts(r)
     }
 
     /// `job.bindM (kind := kind) fun data => fetch (.facet target dataKind data facet)` (a

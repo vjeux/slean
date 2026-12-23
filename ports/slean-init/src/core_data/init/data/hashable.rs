@@ -8,9 +8,9 @@ use lean_types::{Boxed, BoxedApi, Prod, ProdApi};
 /// `instHashableProd`'s `hash (a, b)` (`_redArg._lam_0`): `mixHash (hash a) (hash b)`.
 #[lean_obj::lean_export("instHashableProd._redArg._lam_0", boxed)]
 pub fn inst_hashable_prod_lam(h1: Obj, h2: Obj, p: Obj) -> u64 {
-    let p = Prod::<Obj, Obj>::from_obj(p);
-    let a = Boxed::<u64>::from_obj(Closure::cast_ref(&h1).apply1(p.fst().clone())).get();
-    let b = Boxed::<u64>::from_obj(Closure::cast_ref(&h2).apply1(p.snd().clone())).get();
+    let (a, b) = Prod::<Obj, Obj>::from_obj(p).into_pair();
+    let a = Boxed::<u64>::from_obj(Closure::from_obj(h1).into_apply1(a)).get();
+    let b = Boxed::<u64>::from_obj(Closure::from_obj(h2).into_apply1(b)).get();
     slean_base::hash::mix_hash(a, b)
 }
 

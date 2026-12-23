@@ -23,7 +23,7 @@ pub fn packages_dir_set(val: &Obj, _cfg: &Obj) -> Obj {
 /// `modify f cfg := {cfg with packagesDir := f cfg.packagesDir}` (`packagesDir._proj._lam_2`).
 #[lean_obj::lean_export("Lake.WorkspaceConfig.packagesDir._proj._lam_2")]
 pub fn packages_dir_modify(f: Obj, cfg: Obj) -> Obj {
-    Closure::from_obj(f).apply1(cfg)
+    Closure::from_obj(f).into_apply1(cfg)
 }
 
 /// `mkDefault := fun {..} => defaultPackagesDir` (`packagesDir._proj._lam_3`).

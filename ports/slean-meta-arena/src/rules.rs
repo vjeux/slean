@@ -304,8 +304,13 @@ pub(crate) fn note_unmatched<C: ArenaCtx>(
     unmatched: &mut FxHashSet<ExprId>,
     e: ExprId,
 ) {
-    use ExprView::{App, Lam, Let, MData, Pi, Proj};
-    if let App(..) | MData(..) | Proj(..) | Let(..) | Lam(..) | Pi(..) = chk.st.expr_view(e) {
+    if let ExprView::App(..)
+    | ExprView::MData(..)
+    | ExprView::Proj(..)
+    | ExprView::Let(..)
+    | ExprView::Lam(..)
+    | ExprView::Pi(..) = chk.st.expr_view(e)
+    {
         unmatched.insert(crate::eqv_key_of(chk, e));
     }
 }

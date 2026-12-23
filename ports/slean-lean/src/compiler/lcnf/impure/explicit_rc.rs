@@ -590,12 +590,12 @@ impl Rc<'_, '_> {
                 incs.push((f.clone(), info.idx));
             }
         });
-        crate::compiler_ir::qsort(&mut decs, &|a, b| a.1 < b.1);
+        slean_base::sort::qsort(&mut decs, |a, b| a.1 < b.1);
         let mut k = k;
         for (v, _) in &decs {
             k = self.add_dec(v, k);
         }
-        crate::compiler_ir::qsort(&mut incs, &|a, b| a.1 < b.1);
+        slean_base::sort::qsort(&mut incs, |a, b| a.1 < b.1);
         for (v, _) in &incs {
             k = self.add_inc(v, k, 1);
         }

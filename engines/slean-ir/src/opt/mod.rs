@@ -16,9 +16,10 @@ use crate::code::{Code, FnId, name_of};
 use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::Name;
+use crate::rename::Numbers;
 use crate::types::{
-    Alt, Arg, Decl, Expr, FnBody, Instr, JoinPointId, LitObj, LitVal, Nat, Param, Signature,
-    Terminal, VarId,
+    Arg, Decl, Expr, FnBody, Instr, JoinPointId, LitObj, LitVal, Nat, Param, Signature, Terminal,
+    VarId,
 };
 
 /// A `JitEnv` with the declarations the passes over a module made or rewrote (such as the copies
@@ -114,50 +115,21 @@ impl JitEnv for OverlayEnv {
     }
 }
 
-/// Computes `max_var` and `max_jp` present in `params` and `b` so `DeclInfo` stays accurate after
-/// IR rewrites.
-pub(crate) fn recompute_max_ids(params: &[Param], b: &FnBody) -> (VarId, JoinPointId) {
-    let mut mv = params.iter().map(|p| p.x).max().unwrap_or(0);
-    let mut mj = 0u32;
-    fn walk(b: &FnBody, mv: &mut VarId, mj: &mut JoinPointId) {
-        for i in &b.instrs {
-            match i {
-                Instr::Vdecl(x, _, _) => *mv = (*mv).max(*x),
-                Instr::Jdecl(j, ps, jb) => {
-                    *mj = (*mj).max(*j);
-                    for p in ps {
-                        *mv = (*mv).max(p.x);
-                    }
-                    walk(jb, mv, mj);
-                }
-                _ => {}
-            }
-        }
-        if let Terminal::Case { alts, .. } = &b.term {
-            for a in alts {
-                walk(a.body(), mv, mj);
-            }
-        }
-    }
-    walk(b, &mut mv, &mut mj);
-    (mv, mj)
-}
-
 /// The variable each of `params` is when they are given `args`. An erased argument is `box(0)` in a
 /// variable of its own, added to `out`, as Lean's C passes it: the parameter may be used where an
 /// instruction takes a variable (`inc`, `dec`, a projection), which an [`Arg::Erased`] is not.
 pub(crate) fn bind_args(
     params: &[Param],
     args: &[Arg],
-    next_var: &mut VarId,
+    numbers: &mut Numbers,
     out: &mut Vec<Instr>,
-) -> FxMap<VarId, VarId> {
+) -> Vec<(VarId, VarId)> {
     let bound = params.iter().zip(args).map(|(p, a)| match a {
         Arg::Var(v) => (p.x, *v),
         Arg::Erased => {
-            *next_var += 1;
-            out.push(Instr::Vdecl(*next_var, p.ty.clone(), BOXED_ZERO));
-            (p.x, *next_var)
+            let zero = numbers.var();
+            out.push(Instr::Vdecl(zero, p.ty.clone(), BOXED_ZERO));
+            (p.x, zero)
         }
     });
     bound.collect()
@@ -165,269 +137,6 @@ pub(crate) fn bind_args(
 
 /// What an erased value is in compiled code: `box(0)`.
 pub(crate) const BOXED_ZERO: Expr = Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0));
-
-/// Substitutes variable occurrences in `b` according to `map` (binders unchanged).
-pub(crate) fn subst_vars(b: &FnBody, map: &FxMap<VarId, VarId>) -> FnBody {
-    if map.is_empty() {
-        return b.clone();
-    }
-    let mut cur_map = map.clone();
-    let mut instrs = Vec::with_capacity(b.instrs.len());
-    for i in &b.instrs {
-        let get_var = |m: &FxMap<VarId, VarId>, x: VarId| rename_v(x, m);
-        let get_arg = |m: &FxMap<VarId, VarId>, a: &Arg| rename_arg(a, m);
-        let get_args = |m: &FxMap<VarId, VarId>, args: &[Arg]| -> Vec<Arg> {
-            args.iter().map(|a| get_arg(m, a)).collect()
-        };
-        let ni = match i {
-            Instr::Vdecl(x, ty, e) => {
-                let e = match e {
-                    Expr::Ctor(c, a) => Expr::Ctor(c.clone(), get_args(&cur_map, a)),
-                    Expr::Reset(n, y) => Expr::Reset(*n, get_var(&cur_map, *y)),
-                    Expr::Reuse(y, c, u, a) => {
-                        Expr::Reuse(get_var(&cur_map, *y), c.clone(), *u, get_args(&cur_map, a))
-                    }
-                    Expr::Proj(n, y) => Expr::Proj(*n, get_var(&cur_map, *y)),
-                    Expr::UProj(n, y) => Expr::UProj(*n, get_var(&cur_map, *y)),
-                    Expr::SProj(n, o, y) => Expr::SProj(*n, *o, get_var(&cur_map, *y)),
-                    Expr::Fap(f, a) => Expr::Fap(f.clone(), get_args(&cur_map, a)),
-                    Expr::Pap(f, a) => Expr::Pap(f.clone(), get_args(&cur_map, a)),
-                    Expr::Ap(y, a) => Expr::Ap(get_var(&cur_map, *y), get_args(&cur_map, a)),
-                    Expr::Box(t, y) => Expr::Box(t.clone(), get_var(&cur_map, *y)),
-                    Expr::Unbox(y) => Expr::Unbox(get_var(&cur_map, *y)),
-                    Expr::Lit(v, o) => Expr::Lit(v.clone(), *o),
-                    Expr::IsShared(y) => Expr::IsShared(get_var(&cur_map, *y)),
-                };
-                // Shadowing hygiene: any subsequent reference to `x` refers to this new binding.
-                cur_map.remove(x);
-                Instr::Vdecl(*x, ty.clone(), e)
-            }
-            Instr::Jdecl(j, ps, jb) => {
-                let mut jmap = cur_map.clone();
-                for p in ps {
-                    jmap.remove(&p.x);
-                }
-                Instr::Jdecl(*j, ps.clone(), subst_vars(jb, &jmap))
-            }
-            Instr::Set(x, n, a) => Instr::Set(get_var(&cur_map, *x), *n, get_arg(&cur_map, a)),
-            Instr::SetTag(x, c) => Instr::SetTag(get_var(&cur_map, *x), *c),
-            Instr::USet(x, n, y) => Instr::USet(get_var(&cur_map, *x), *n, get_var(&cur_map, *y)),
-            Instr::SSet(x, n, o, y, t) => Instr::SSet(
-                get_var(&cur_map, *x),
-                *n,
-                *o,
-                get_var(&cur_map, *y),
-                t.clone(),
-            ),
-            Instr::Inc {
-                x,
-                n,
-                check,
-                persistent,
-            } => Instr::Inc {
-                x: get_var(&cur_map, *x),
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            },
-            Instr::Dec {
-                x,
-                n,
-                check,
-                persistent,
-            } => Instr::Dec {
-                x: get_var(&cur_map, *x),
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            },
-            Instr::Del(x) => Instr::Del(get_var(&cur_map, *x)),
-        };
-        instrs.push(ni);
-    }
-    let get_arg_t = |a: &Arg| rename_arg(a, &cur_map);
-    let get_var_t = |x: VarId| rename_v(x, &cur_map);
-    let get_args_t = |args: &[Arg]| -> Vec<Arg> { args.iter().map(get_arg_t).collect() };
-    let term = match &b.term {
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid: tid.clone(),
-            x: get_var_t(*x),
-            x_ty: x_ty.clone(),
-            alts: alts
-                .iter()
-                .map(|a| match a {
-                    Alt::Ctor(c, ab) => Alt::Ctor(c.clone(), subst_vars(ab, &cur_map)),
-                    Alt::Default(ab) => Alt::Default(subst_vars(ab, &cur_map)),
-                })
-                .collect(),
-        },
-        Terminal::Ret(a) => Terminal::Ret(get_arg_t(a)),
-        Terminal::Jmp(j, a) => Terminal::Jmp(*j, get_args_t(a)),
-        Terminal::Unreachable => Terminal::Unreachable,
-    };
-    FnBody { instrs, term }
-}
-
-/// A copy of `b` for another place: every variable and join point it binds under a fresh number (after
-/// `*next_var` and `*next_jp`), its free variables as `vars` says (its parameters, given their
-/// arguments), any other as it is. In one pass: a variable is looked up by the number it has in `b`,
-/// never by one it was just given, so that a fresh number that is also a parameter's is not taken for
-/// it (spec 046 FR8).
-pub(crate) fn alpha_rename_body(
-    b: &FnBody,
-    mut vars: FxMap<VarId, VarId>,
-    next_var: &mut u32,
-    next_jp: &mut u32,
-) -> FnBody {
-    alpha_rename_go(b, &mut vars, &mut FxMap::default(), next_var, next_jp)
-}
-
-fn rename_v(v: VarId, vmap: &FxMap<VarId, VarId>) -> VarId {
-    vmap.get(&v).copied().unwrap_or(v)
-}
-
-fn rename_arg(a: &Arg, vmap: &FxMap<VarId, VarId>) -> Arg {
-    match a {
-        Arg::Var(v) => Arg::Var(rename_v(*v, vmap)),
-        Arg::Erased => Arg::Erased,
-    }
-}
-
-fn rename_args(args: &[Arg], vmap: &FxMap<VarId, VarId>) -> Vec<Arg> {
-    args.iter().map(|a| rename_arg(a, vmap)).collect()
-}
-
-fn rename_expr(e: &Expr, vmap: &FxMap<VarId, VarId>) -> Expr {
-    match e {
-        Expr::Ctor(ci, args) => Expr::Ctor(ci.clone(), rename_args(args, vmap)),
-        Expr::Reset(n, x) => Expr::Reset(*n, rename_v(*x, vmap)),
-        Expr::Reuse(x, ci, upd, args) => Expr::Reuse(
-            rename_v(*x, vmap),
-            ci.clone(),
-            *upd,
-            rename_args(args, vmap),
-        ),
-        Expr::Proj(k, x) => Expr::Proj(*k, rename_v(*x, vmap)),
-        Expr::UProj(k, x) => Expr::UProj(*k, rename_v(*x, vmap)),
-        Expr::SProj(n, o, x) => Expr::SProj(*n, *o, rename_v(*x, vmap)),
-        Expr::Fap(f, args) => Expr::Fap(f.clone(), rename_args(args, vmap)),
-        Expr::Pap(f, args) => Expr::Pap(f.clone(), rename_args(args, vmap)),
-        Expr::Ap(x, args) => Expr::Ap(rename_v(*x, vmap), rename_args(args, vmap)),
-        Expr::Box(t, x) => Expr::Box(t.clone(), rename_v(*x, vmap)),
-        Expr::Unbox(x) => Expr::Unbox(rename_v(*x, vmap)),
-        Expr::Lit(v, o) => Expr::Lit(v.clone(), *o),
-        Expr::IsShared(x) => Expr::IsShared(rename_v(*x, vmap)),
-    }
-}
-
-fn alpha_rename_go(
-    b: &FnBody,
-    vmap: &mut FxMap<VarId, VarId>,
-    jmap: &mut FxMap<JoinPointId, JoinPointId>,
-    next_var: &mut u32,
-    next_jp: &mut u32,
-) -> FnBody {
-    let mut instrs = Vec::with_capacity(b.instrs.len());
-    for i in &b.instrs {
-        match i {
-            Instr::Vdecl(x, ty, e) => {
-                let e2 = rename_expr(e, vmap);
-                *next_var += 1;
-                let nx = *next_var;
-                vmap.insert(*x, nx);
-                instrs.push(Instr::Vdecl(nx, ty.clone(), e2));
-            }
-            Instr::Jdecl(j, ps, jb) => {
-                *next_jp += 1;
-                let nj = *next_jp;
-                jmap.insert(*j, nj);
-                let mut inner_vmap = vmap.clone();
-                let mut inner_jmap = jmap.clone();
-                let nps: Vec<Param> = ps
-                    .iter()
-                    .map(|p| {
-                        *next_var += 1;
-                        let nx = *next_var;
-                        inner_vmap.insert(p.x, nx);
-                        Param {
-                            x: nx,
-                            borrow: p.borrow,
-                            ty: p.ty.clone(),
-                        }
-                    })
-                    .collect();
-                let njb = alpha_rename_go(jb, &mut inner_vmap, &mut inner_jmap, next_var, next_jp);
-                instrs.push(Instr::Jdecl(nj, nps, njb));
-            }
-            Instr::Set(x, k, a) => {
-                instrs.push(Instr::Set(rename_v(*x, vmap), *k, rename_arg(a, vmap)));
-            }
-            Instr::SetTag(x, c) => instrs.push(Instr::SetTag(rename_v(*x, vmap), *c)),
-            Instr::USet(x, k, y) => {
-                instrs.push(Instr::USet(rename_v(*x, vmap), *k, rename_v(*y, vmap)));
-            }
-            Instr::SSet(x, n, o, y, ty) => instrs.push(Instr::SSet(
-                rename_v(*x, vmap),
-                *n,
-                *o,
-                rename_v(*y, vmap),
-                ty.clone(),
-            )),
-            Instr::Inc {
-                x,
-                n,
-                check,
-                persistent,
-            } => instrs.push(Instr::Inc {
-                x: rename_v(*x, vmap),
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            }),
-            Instr::Dec {
-                x,
-                n,
-                check,
-                persistent,
-            } => instrs.push(Instr::Dec {
-                x: rename_v(*x, vmap),
-                n: *n,
-                check: *check,
-                persistent: *persistent,
-            }),
-            Instr::Del(x) => instrs.push(Instr::Del(rename_v(*x, vmap))),
-        }
-    }
-    let term = match &b.term {
-        Terminal::Ret(a) => Terminal::Ret(rename_arg(a, vmap)),
-        Terminal::Jmp(j, args) => {
-            Terminal::Jmp(jmap.get(j).copied().unwrap_or(*j), rename_args(args, vmap))
-        }
-        Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
-            tid: tid.clone(),
-            x: rename_v(*x, vmap),
-            x_ty: x_ty.clone(),
-            alts: alts
-                .iter()
-                .map(|a| {
-                    let mut cv = vmap.clone();
-                    let mut cj = jmap.clone();
-                    match a {
-                        Alt::Ctor(c, ab) => Alt::Ctor(
-                            c.clone(),
-                            alpha_rename_go(ab, &mut cv, &mut cj, next_var, next_jp),
-                        ),
-                        Alt::Default(ab) => {
-                            Alt::Default(alpha_rename_go(ab, &mut cv, &mut cj, next_var, next_jp))
-                        }
-                    }
-                })
-                .collect(),
-        },
-        Terminal::Unreachable => Terminal::Unreachable,
-    };
-    FnBody { instrs, term }
-}
 
 /// Structural IR scope verifier: checks that every `VarId` referenced in `body` is defined either
 /// in `params` or in a dominating `Instr::Vdecl` / `Instr::Jdecl` param, and every `Terminal::Jmp`

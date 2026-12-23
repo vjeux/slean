@@ -11,6 +11,7 @@
 #![allow(non_camel_case_types, clippy::missing_safety_doc)]
 
 use slean_base::sync::OnceLock;
+use slean_base::toolchain::Toolchain;
 use std::ffi::{CString, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
 
@@ -1332,18 +1333,13 @@ fn elf_load_ranges(phdr: usize, header: &[u8], phdrs: &[u8]) -> Option<Vec<(usiz
 fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
     #[cfg(unix)]
     {
-        // SAFETY: dlopen with a valid C string; dlerror returns a C string, or null when nothing
-        // failed (a `RTLD_NOLOAD` miss sets no error).
+        // SAFETY: dlopen with a valid C string.
+        // (a `RTLD_NOLOAD` miss sets no error)
         let (h, err) = unsafe {
             let h = dlopen(name.as_ptr(), flags);
-            let err = h.is_null().then(|| {
-                let e = dlerror();
-                if e.is_null() {
-                    "not loaded".to_string()
-                } else {
-                    std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned()
-                }
-            });
+            let err = h
+                .is_null()
+                .then(|| last_dl_error().unwrap_or_else(|| "not loaded".to_string()));
             (h, err)
         };
         match err {
@@ -1354,7 +1350,6 @@ fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::Foundation::GetLastError;
         use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleW, LoadLibraryW};
         let s = name.to_string_lossy();
         let wide: Vec<u16> = std::ffi::OsStr::new(s.as_ref())
@@ -1370,101 +1365,40 @@ fn dl_open(name: &std::ffi::CStr, flags: c_int) -> Result<*mut c_void, String> {
             }
         };
         if h.is_null() {
-            // SAFETY: reads thread-local Win32 error code.
-            let code = unsafe { GetLastError() };
-            Err(format!("Win32 error {code}"))
+            Err(last_dl_error().unwrap_or_default())
         } else {
             Ok(h)
         }
     }
 }
 
-/// Set in the environment of the `lean --print-prefix` that [`toolchain_dir`] runs: that process
-/// does not run one in turn.
-const PRINT_PREFIX_PROBE: &str = "SLEAN_INTERNAL_PRINT_PREFIX_PROBE";
-
-/// The directory of the toolchain whose library this process runs: the one this executable is in
-/// ([`toolchain_of_exe`]), whatever `LEAN_SYSROOT` says (another Lake's `lake env` leaves it set, and
-/// stock Lean's `lean` has its library's code in itself); outside a toolchain (a test, `slean-ir`)
-/// `$LEAN_SYSROOT`, else `lean --print-prefix`. That last one is never run
-/// from a process it started ([`PRINT_PREFIX_PROBE`]): slean's initializers can need the
-/// toolchain (an `init!` constant computed from IR, spec 002 FR5), and when the `lean` on `PATH`
-/// is this binary, or elan's proxy for it, each `lean --print-prefix` started another one while
-/// initializing, without end (a release's `lean --version` started 13,900 processes).
-pub fn toolchain_dir() -> Result<PathBuf, String> {
-    toolchain_dir_from(
-        std::env::current_exe().ok(),
-        std::env::var_os("LEAN_SYSROOT"),
-        std::env::var_os(PRINT_PREFIX_PROBE).is_some(),
-    )
+/// Why the last `dlopen` or `dlsym` of this thread failed, if one did (`dlerror`; on Windows, the
+/// number of the thread's last error).
+pub fn last_dl_error() -> Option<String> {
+    #[cfg(unix)]
+    {
+        // SAFETY: `dlerror` returns null or a NUL-terminated message valid until the next dl call on
+        // this thread, copied before any.
+        unsafe {
+            let e = dlerror();
+            (!e.is_null()).then(|| std::ffi::CStr::from_ptr(e).to_string_lossy().into_owned())
+        }
+    }
+    #[cfg(windows)]
+    {
+        // SAFETY: reads the thread's own error number.
+        let code = unsafe { windows_sys::Win32::Foundation::GetLastError() };
+        Some(format!("Windows error {code}"))
+    }
 }
 
-/// [`toolchain_dir`] without its last resort; `None` where only `lean --print-prefix` could tell.
-pub fn toolchain_dir_known() -> Option<PathBuf> {
-    toolchain_dir_from(
-        std::env::current_exe().ok(),
-        std::env::var_os("LEAN_SYSROOT"),
-        true,
-    )
-    .ok()
-}
-
-/// [`toolchain_dir`] given the executable's path, `$LEAN_SYSROOT` and whether this process is a
-/// `lean --print-prefix` that [`toolchain_dir`] started.
-fn toolchain_dir_from(
-    exe: Option<PathBuf>,
-    sysroot: Option<std::ffi::OsString>,
-    in_probe: bool,
-) -> Result<PathBuf, String> {
-    if let Some(p) = exe.as_deref().and_then(toolchain_of_exe) {
-        return Ok(p);
-    }
-    if let Some(p) = sysroot {
-        return Ok(PathBuf::from(p));
-    }
-    if in_probe {
-        return Err(
-            "Lean toolchain not found: set LEAN_SYSROOT (a `lean --print-prefix` does not run another)"
-                .to_string(),
-        );
-    }
-    let out = std::process::Command::new("lean")
-        .arg("--print-prefix")
-        .env(PRINT_PREFIX_PROBE, "1")
-        .output()
-        .map_err(|e| {
-            format!("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH ({e})")
-        })?;
-    if !out.status.success() {
-        return Err("`lean --print-prefix` failed".to_string());
-    }
-    Ok(PathBuf::from(String::from_utf8_lossy(&out.stdout).trim()))
-}
-
-/// The toolchain an executable at `exe` belongs to: `<prefix>` of `<prefix>/bin/<exe>` when
-/// `<prefix>/lib/lean` is a directory (Lean's own `--print-prefix` is the executable's directory's
-/// parent).
-pub fn toolchain_of_exe(exe: &Path) -> Option<PathBuf> {
-    let prefix = exe.parent()?.parent()?;
-    prefix
-        .join("lib")
-        .join("lean")
-        .is_dir()
-        .then(|| prefix.to_path_buf())
-}
-
-/// Loads the Lean runtime (and all of Lean's compiled code) from `libleanshared` of the toolchain
-/// in `dir`, globally, so that native symbols can be found with [`lookup_symbol`]. Idempotent.
-pub fn load_toolchain(dir: &Path) -> Result<(), String> {
+/// Loads the Lean runtime (and all of Lean's compiled code) from `libleanshared` of `toolchain`, globally, so
+/// that native symbols can be found with [`lookup_symbol`]. Idempotent.
+pub fn load_toolchain(toolchain: &Toolchain) -> Result<(), String> {
     if FNS.get().is_some() {
         return Ok(());
     }
-    // `libleanshared.so`, `.dylib` on macOS.
-    let lib = dir
-        .join("lib")
-        .join("lean")
-        .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
-    load_library(&lib)?;
+    load_library(&toolchain.library("leanshared"))?;
     load_process()
 }
 
@@ -2359,43 +2293,6 @@ mod hidden_tests {
         assert!(names.iter().all(|n| all.hides(n)));
         let none = super::Hidden::new(Vec::new(), Vec::new());
         assert!(!names.iter().any(|n| none.hides(n)));
-    }
-}
-
-#[cfg(test)]
-mod toolchain_dir_tests {
-    use super::{toolchain_dir_from, toolchain_of_exe};
-    use std::path::PathBuf;
-
-    /// spec 015 FR22: the toolchain is found without starting a process: the executable's own
-    /// (`<prefix>/bin/lean` beside `<prefix>/lib/lean`), whatever `$LEAN_SYSROOT` says, which counts
-    /// outside a toolchain; and a `lean --print-prefix` that slean started never starts another (a
-    /// release's `lean` on `PATH` started itself from its initializers without end).
-    #[test]
-    fn the_toolchain_is_found_without_running_lean_again() {
-        let root = std::env::temp_dir().join(format!("slean-tc-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("bin")).unwrap();
-        std::fs::create_dir_all(root.join("lib").join("lean")).unwrap();
-        let exe = root.join("bin").join("lean");
-        assert_eq!(toolchain_of_exe(&exe), Some(root.clone()));
-        assert_eq!(
-            toolchain_dir_from(Some(exe.clone()), None, true),
-            Ok(root.clone())
-        );
-        assert_eq!(
-            toolchain_dir_from(Some(exe), Some("/sysroot".into()), true),
-            Ok(root.clone())
-        );
-        let stray = root.join("lib").join("lean").join("lean");
-        assert_eq!(toolchain_of_exe(&stray), None);
-        assert_eq!(
-            toolchain_dir_from(Some(stray.clone()), Some("/sysroot".into()), true),
-            Ok(PathBuf::from("/sysroot"))
-        );
-        // Outside a toolchain, inside a probe: an error, and no process started.
-        assert!(toolchain_dir_from(Some(stray), None, true).is_err());
-        let _ = std::fs::remove_dir_all(&root);
     }
 }
 

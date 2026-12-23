@@ -594,7 +594,7 @@ pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error
                 let ext = extension_of(exts, id);
                 action = and_also(action, ext.action().clone()).into_obj();
             }
-            Closure::cast_ref(&action).call(m, vec![goal, kna, kp])
+            Closure::from_obj(action).into_call(m, vec![goal, kna, kp])
         },
     );
     Ok(action.into_obj())

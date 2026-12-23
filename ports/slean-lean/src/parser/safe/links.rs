@@ -218,7 +218,7 @@ pub mod entries {
     boxed
 )]
 pub fn init_fn_manual_root() -> Result<LString, lean_types::init::system::io_error::Error> {
-    let r = match std::env::var_os("LEAN_MANUAL_ROOT") {
+    let r = match slean_base::env::LEAN_MANUAL_ROOT.get() {
         Some(root) => root.to_string_lossy().into_owned(),
         None => {
             let root = slean_rt::lean::LEAN_MANUAL_ROOT;

@@ -286,16 +286,9 @@ pub fn relevant_constants_of_each_unsafe(
     let mut kinds = Kinds::default();
     let mut out: Vec<LArray<Name>> = Vec::with_capacity(es.len());
     for e in es.iter() {
-        if out.len().is_multiple_of(64)
-            && let Some(tk) = cancel_tk_q.get()
-            && slean_init::system::init::system::cancel_token::is_set(tk)
-        {
-            // `throwInterruptException`.
-            use lean_types::lean::exception::ExceptionApi as _;
-            let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone();
-            return Err(Exception::internal(id, Value::from_obj(Obj::boxed(0))));
+        let token = || cancel_tk_q.get().map(Value::as_obj);
+        if out.len().is_multiple_of(64) && slean_rt::wanted::should_stop(token(), 0).is_some() {
+            return Err(crate::core::rt::imports::interrupt_exception());
         }
         let mut st = State {
             kinds: std::mem::take(&mut kinds),
@@ -403,7 +396,7 @@ fn run_selector(
     c: &Config,
 ) -> R<Vec<Suggestion>> {
     let r = Closure::from_obj(selector.clone())
-        .call(m, vec![g.clone().into_obj(), c.clone().into_obj()])
+        .into_call(m, vec![g.clone().into_obj(), c.clone().into_obj()])
         .map_err(Exception::from_obj)?;
     Ok(LArray::<Suggestion>::from_obj(r).iter().cloned().collect())
 }

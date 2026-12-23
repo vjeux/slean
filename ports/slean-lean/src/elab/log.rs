@@ -43,13 +43,13 @@ pub fn with_exporting(
     let env = m.with_state(|s| s.env().clone());
     let old = env.is_exporting();
     if !crate::env::environment::header(&env).is_module() || old == is_exporting {
-        return crate::elab::command::run(m, &x);
+        return crate::elab::command::run(m, x);
     }
     m.state().update(|s| {
         let env = crate::env::environment::set_exporting(s.env().clone(), is_exporting);
         s.with_env(env)
     });
-    let r = crate::elab::command::run(m, &x);
+    let r = crate::elab::command::run(m, x);
     m.state().update(|s| {
         let env = crate::env::environment::set_exporting(s.env().clone(), old);
         s.with_env(env)
@@ -340,10 +340,10 @@ pub fn term_with_save_info_context(
         InfoStateApi, InfoTree, InfoTreeApi, PartialContextInfo, PartialContextInfoApi,
     };
     if !m.get_info_state().enabled() {
-        return crate::elab::command::run(m, &x);
+        return crate::elab::command::run(m, x);
     }
     let trees_saved = crate::elab::info_tree::main::get_reset_info_trees(m);
-    let r = crate::elab::command::run(m, &x);
+    let r = crate::elab::command::run(m, x);
     let st = m.get_info_state();
     let mut all = trees_saved;
     for tree in crate::data::data::persistent_array::to_array(st.trees()).iter() {

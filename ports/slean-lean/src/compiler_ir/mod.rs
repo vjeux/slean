@@ -103,75 +103,37 @@ pub(crate) fn bin_search_by<'a, T: Value, K>(
     key: impl Fn(&T) -> &K,
     lt: impl Fn(&K, &K) -> bool,
 ) -> Option<&'a T> {
-    let n = as_.len();
-    if n == 0 {
-        return None;
-    }
-    let (mut lo, mut hi) = (0usize, n - 1);
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let at = bin_search_at(as_.len(), |m| {
+        let a = key(as_.get(m).expect("in bounds"));
+        let greater = || if lt(k, a) { Greater } else { Equal };
+        Ok::<_, std::convert::Infallible>(if lt(a, k) { Less } else { greater() })
+    });
+    let Ok(at) = at;
+    as_.get(at?)
+}
+
+/// The steps of `Array.binSearchAux` over `n` sorted elements, `order` saying how the element at a place compares with
+/// the one looked for: the place of the one that it finds. Every search of a module's sorted entries takes these steps:
+/// where a module has two entries of one name, as after a function was compiled again with other code, Lean finds the
+/// one that they come to first, which is neither always the first of the two nor always the last.
+pub(crate) fn bin_search_at<E>(
+    n: usize,
+    mut order: impl FnMut(usize) -> Result<std::cmp::Ordering, E>,
+) -> Result<Option<usize>, E> {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    let Some(mut hi) = n.checked_sub(1) else {
+        return Ok(None);
+    };
+    let mut lo = 0;
     loop {
         let m = (lo + hi) / 2;
-        let a = as_.get(m).expect("in bounds");
-        if lt(key(a), k) {
-            if m + 1 <= hi {
-                lo = m + 1;
-            } else {
-                return None;
-            }
-        } else if lt(k, key(a)) {
-            if m == 0 || m - 1 < lo {
-                return None;
-            }
-            hi = m - 1;
-        } else {
-            return Some(a);
+        match order(m)? {
+            Less if m < hi => lo = m + 1,
+            Greater if m > lo => hi = m - 1,
+            Equal => return Ok(Some(m)),
+            _ => return Ok(None),
         }
-    }
-}
-
-/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's in-place quicksort, with its
-/// median-of-three pivot and partition, so that elements `lt` does not order end up where Lean's
-/// put them.
-pub fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
-    if v.is_empty() {
-        return;
-    }
-    let hi = v.len() - 1;
-    qsort_sort(v, lt, 0, hi);
-}
-
-/// `Array.qpartition`: the pivot's final index.
-fn qpartition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
-    let mid = (lo + hi) / 2;
-    if lt(&v[mid], &v[lo]) {
-        v.swap(lo, mid);
-    }
-    if lt(&v[hi], &v[lo]) {
-        v.swap(lo, hi);
-    }
-    if lt(&v[mid], &v[hi]) {
-        v.swap(mid, hi);
-    }
-    // The pivot stays at `hi` during the loop: every swap is below it.
-    let mut i = lo;
-    for k in lo..hi {
-        if lt(&v[k], &v[hi]) {
-            v.swap(i, k);
-            i += 1;
-        }
-    }
-    v.swap(i, hi);
-    i
-}
-
-/// `Array.qsort.sort`.
-fn qsort_sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-    if lo < hi {
-        let mid = qpartition(v, lt, lo, hi);
-        if mid >= hi {
-            return;
-        }
-        qsort_sort(v, lt, lo, mid);
-        qsort_sort(v, lt, mid + 1, hi);
     }
 }
 

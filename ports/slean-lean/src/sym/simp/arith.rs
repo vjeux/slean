@@ -229,7 +229,7 @@ pub mod lams {
         p: lean_obj::Obj,
     ) -> Result<lean_obj::Obj, lean_obj::Obj> {
         use lean_types::lean::meta::sym::simp::discharger::{DischargeResult, DischargeResultView};
-        let r = lean_obj::closure::Closure::from_obj(disch).call(m, vec![p])?;
+        let r = lean_obj::closure::Closure::from_obj(disch).into_call(m, vec![p])?;
         Ok(match DischargeResult::from_obj(r).view() {
             DischargeResultView::Solved { proof, .. } => lean_types::Option::some(proof.clone()),
             _ => lean_types::Option::none(),

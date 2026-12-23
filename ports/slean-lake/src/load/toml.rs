@@ -14,12 +14,9 @@
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
+use slean_base::chars::{is_id_first, is_id_rest};
 
 lean_obj::import! {
-    /// `Lean.isIdFirst`
-    fn is_id_first(c: u32) -> u8 = "l_Lean_isIdFirst";
-    /// `Lean.isIdRest`
-    fn is_id_rest(c: u32) -> u8 = "l_Lean_isIdRest";
     /// `Lean.Syntax.decodeNatLitVal?`
     fn decode_nat_lit_val(s: &LString) -> Obj = "l_Lean_Syntax_decodeNatLitVal_x3f";
     /// `Lean.Name.mkStr` (`@[export lean_name_mk_string]`)
@@ -93,8 +90,8 @@ fn take_name_part(s: &str, i: usize, pre: Obj) -> (usize, Option<Obj>) {
             return (j, Some(name_mk_str(pre, LString::new(&s[start..j]))));
         }
         (j, None)
-    } else if is_id_first(curr as u32) != 0 {
-        let j = take_while(i + curr.len_utf8(), &|c| is_id_rest(c as u32) != 0);
+    } else if is_id_first(curr) {
+        let j = take_while(i + curr.len_utf8(), &|c| is_id_rest(c));
         (j, Some(name_mk_str(pre, LString::new(&s[i..j]))))
     } else if curr.is_ascii_digit() {
         let j = take_while(i + 1, &|c| c.is_ascii_digit());
@@ -492,7 +489,7 @@ fn lean_options_aux(v: &Obj, k: Obj, acc: &mut Vec<Obj>, es: &mut Obj, ok_so_far
 /// `Lake.decodeLeanOptionsAux v k vs`: `vs` (an `EDecodeM` action) run, then the options of `v`
 /// under `k` added.
 fn decode_lean_options_aux_o(v: Obj, k: Obj, vs: Obj, es: Obj) -> Obj {
-    let r = lean_obj::closure::Closure::from_obj(vs).apply1(es);
+    let r = lean_obj::closure::Closure::from_obj(vs).into_apply1(es);
     let (mut acc, mut es, mut good) = match bind(r) {
         Ok((a, e)) => (
             LArray::<Obj>::cast_ref(&a).iter().cloned().collect(),
@@ -1806,8 +1803,8 @@ lean_obj::import! {
 
 /// A `DecodeToml` instance (one field: its `decode`, a function of the value and the error array).
 fn decoder(f: fn(Obj, Obj) -> Obj) -> Obj {
-    lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, args| {
-        f(args[0].clone(), args[1].clone())
+    lean_obj::closure::Closure::from_fn_with(vec![], 2, move |_, mut args| {
+        f(args[0].take(), args[1].take())
     })
     .into_obj()
 }
@@ -2067,7 +2064,7 @@ pub fn pattern_descr_decode_toml_red_arg(is_pattern: Obj, decode: Obj, v: Obj, e
             }
         }
     }
-    match bind(lean_obj::closure::Closure::from_obj(decode).apply2(v, es)) {
+    match bind(lean_obj::closure::Closure::from_obj(decode).into_apply2(v, es)) {
         Ok((b, es)) => ok(Obj::new_ctor(3, [b], 0).finish(), es),
         Err(e) => e,
     }
@@ -2094,11 +2091,11 @@ pub fn decode_field_core(
     cfg: Obj,
     es: Es,
 ) -> Res<Obj> {
-    let r = lean_obj::closure::Closure::from_obj(decode).apply2(val, es.into_obj());
+    let r = lean_obj::closure::Closure::from_obj(decode).into_apply2(val, es.into_obj());
     res(match bind(r) {
         Ok((a, es)) => {
             let set = lean_obj::closure::Closure::from_obj(field_of(&field, 1));
-            ok(set.apply2(a, cfg), es)
+            ok(set.into_apply2(a, cfg), es)
         }
         Err(e) => ok(cfg, errors_of(&e)),
     })
@@ -2114,7 +2111,7 @@ fn field_of(o: &Obj, i: usize) -> Obj {
 pub fn decode_table_value(decode: Obj, v: Obj, es: Es) -> Res<Obj> {
     res(match bind(decode_table(v, es.into_obj())) {
         Ok((t, es)) => {
-            let r = lean_obj::closure::Closure::from_obj(decode).apply2(t, es);
+            let r = lean_obj::closure::Closure::from_obj(decode).into_apply2(t, es);
             let (a, es) = bind(r).expect("a `DecodeM` computation never fails");
             ensure(a, es)
         }
@@ -2211,7 +2208,7 @@ pub fn inst_decode_field_lean_lib_config_roots(n: Name) -> Obj {
 /// constructor 0: the value, then the errors).
 #[lean_obj::lean_export("Lake.instDecodeTomlOption._redArg._lam_0")]
 pub fn inst_decode_toml_option_lam_0(decode: Obj, v: Obj, es: Obj) -> Obj {
-    let r = lean_obj::closure::Closure::from_obj(decode).apply2(v, es);
+    let r = lean_obj::closure::Closure::from_obj(decode).into_apply2(v, es);
     let c = r.ctor().expect("an EStateM result");
     if c.tag() != 0 {
         return r;

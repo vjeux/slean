@@ -1,6 +1,7 @@
 //! Decoding live IR objects: Lean's own loader reads a `.ir` chain into the running process, and
 //! the live-object decoder must agree with the file decoder.
 
+use slean_base::toolchain::Toolchain;
 use std::path::Path;
 use std::sync::Once;
 
@@ -9,9 +10,9 @@ use slean_ir::decode::{Decoder, LiveObj, View};
 
 fn runtime() -> std::path::PathBuf {
     static INIT: Once = Once::new();
-    let dir = abi::toolchain_dir().expect("stock Lean's toolchain");
+    let dir = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
     INIT.call_once(|| {
-        abi::load_toolchain(&dir).expect("load libleanshared");
+        abi::load_toolchain(&Toolchain::at(&dir)).expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.
         unsafe { abi::lean_initialize_runtime_module() };
     });

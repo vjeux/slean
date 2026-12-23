@@ -105,43 +105,6 @@ struct Block {
     last: usize,
 }
 
-/// The block-comment depth after `line`, from `depth` before it: `/-` opens a comment and `-/`
-/// closes one; outside comments, `--` ends the line and string literals are skipped.
-fn comment_depth(line: &str, mut depth: usize) -> usize {
-    let b = line.as_bytes();
-    let mut i = 0;
-    let mut in_str = false;
-    while i < b.len() {
-        if depth == 0 && in_str {
-            match b[i] {
-                b'\\' => i += 2,
-                b'"' => {
-                    in_str = false;
-                    i += 1
-                }
-                _ => i += 1,
-            }
-            continue;
-        }
-        let next = b.get(i + 1).copied();
-        if depth == 0 && b[i] == b'"' {
-            in_str = true;
-            i += 1;
-        } else if depth == 0 && b[i] == b'-' && next == Some(b'-') {
-            break;
-        } else if b[i] == b'/' && next == Some(b'-') {
-            depth += 1;
-            i += 2;
-        } else if depth > 0 && b[i] == b'-' && next == Some(b'/') {
-            depth -= 1;
-            i += 2;
-        } else {
-            i += 1;
-        }
-    }
-    depth
-}
-
 fn indent(line: &str) -> &str {
     &line[..line.len() - line.trim_start().len()]
 }
@@ -199,17 +162,15 @@ fn decl_name(after: &str) -> Option<String> {
 
 fn blocks(lines: &[&str]) -> Vec<Block> {
     // The lines starting a command.
+    let text = lines.join("\n");
     let mut starts = Vec::new();
-    let mut depth = 0;
-    for (i, l) in lines.iter().enumerate() {
-        if depth == 0
-            && !l.is_empty()
-            && !l.starts_with(char::is_whitespace)
-            && !l.starts_with("--")
-        {
-            starts.push(i);
+    let (mut line, mut read) = (0, 0);
+    for t in slean_base::lean_text::tokens(&text) {
+        line += text[read..t.start].matches('\n').count();
+        read = t.start;
+        if t.start == 0 || text[..t.start].ends_with('\n') {
+            starts.push(line);
         }
-        depth = comment_depth(l, depth);
     }
     let mut out: Vec<Block> = Vec::new();
     let mut group_start: Option<usize> = None;
@@ -719,13 +680,12 @@ end Foo
         }
     }
 
-    /// spec 031 FR97: comments nest, `--` ends a line outside them, strings hide both.
+    /// spec 031 FR97: what starts in the first column is a command, but not in a comment or in a string.
     #[test]
-    fn comment_depth_follows_lean() {
-        assert_eq!(comment_depth("/- a /- b -/", 0), 1);
-        assert_eq!(comment_depth("-/", 1), 0);
-        assert_eq!(comment_depth("x -- /- not a comment", 0), 0);
-        assert_eq!(comment_depth("\"/-\" x", 0), 0);
-        assert_eq!(comment_depth("/-- doc -/ theorem x", 0), 0);
+    fn commands_start_outside_comments_and_strings() {
+        let text = "/- a\ndef no := 0\n/- b -/\n-/\n-- /-\n/-- doc\nof x -/\ntheorem x : '\"' = '\"' := rfl\ndef s := \"\n/-\"\ndef t := s";
+        let lines: Vec<&str> = text.split('\n').collect();
+        let heads: Vec<_> = blocks(&lines).iter().map(|b| (b.start, b.head)).collect();
+        assert_eq!(heads, [(5, 7), (8, 8), (10, 10)]);
     }
 }

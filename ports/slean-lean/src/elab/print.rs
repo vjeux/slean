@@ -739,7 +739,7 @@ fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<Messa
     let inst = crate::elab::term::term_elab_m::inst_inhabited_term_elab_m();
     let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
     let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Ok(MessageData::from_obj(r))
 }
@@ -975,11 +975,6 @@ pub mod entries {
     ) -> R<()> {
         super::print_induct(m, &id, &level_params, &num_params, &ty, ctors, is_unsafe)
     }
-    /// `<= v4.34` trampoline for `printRecursor` (before `sigOnly` was added in v4.35; spec 036 FR4).
-    #[allow(dead_code)]
-    pub fn print_recursor_v434(m: &mut CommandM<'_>, rec_info: RecursorVal) -> R<()> {
-        super::print_recursor(m, false, &rec_info)
-    }
     #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor", boxed)]
     pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: RecursorVal) -> R<()> {
         super::print_recursor(m, sig_only, &rec_info)
@@ -1209,7 +1204,7 @@ fn print_structure_signature(s: Expr) -> lean_obj::closure::Closure {
             let p = delab_core(
                 mm,
                 Obj::boxed(0),
-                Expr::from_obj(caps[0].clone()),
+                Expr::from_obj(caps[0].take()),
                 Obj::boxed(1),
                 delab.into_obj(),
             )
@@ -1558,7 +1553,7 @@ fn collect_axioms(m: &mut CommandM<'_>, const_name: Name) -> R<LArray<Name>> {
         const_name,
     );
     let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map_err(Exception::from_obj)?;
     Ok(LArray::from_obj(r))
 }

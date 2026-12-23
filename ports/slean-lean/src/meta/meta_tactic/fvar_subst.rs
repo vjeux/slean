@@ -2,7 +2,7 @@
 //! variables by expressions, which tactics such as `subst` and `cases` track (an association
 //! list from free variables to expressions).
 
-use crate::meta::meta_tactic::calls;
+use crate::tactic::calls;
 use lean_types::List;
 use lean_types::lean::data::assoc_list::{AssocList, AssocListApi, AssocListView};
 use lean_types::lean::expr::{Expr, ExprApi, FVarId};
@@ -92,7 +92,7 @@ pub fn apply(s: &FVarSubst, e: &Expr) -> Expr {
     if is_empty(s) || !e.has_fvar() {
         return e.clone();
     }
-    crate::meta::meta_tactic::expr_util::replace_fvars(e, &|id| find(s, id))
+    crate::tactic::expr_util::replace_fvars(e, &|id| find(s, id))
 }
 
 /// `s.domain`: the free variables with an entry, last first (`foldl` consing).
@@ -162,7 +162,8 @@ pub mod exports {
         let p = lean_obj::closure::Closure::from_obj(p);
         super::any(&s, |k, v| {
             lean_types::Boxed::<bool>::from_obj(
-                p.apply(vec![k.clone().into_obj(), v.clone().into_obj()]),
+                p.clone()
+                    .into_apply(vec![k.clone().into_obj(), v.clone().into_obj()]),
             )
             .get()
         })

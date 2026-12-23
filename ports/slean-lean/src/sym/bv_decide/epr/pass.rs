@@ -451,7 +451,7 @@ pub fn detect_epr_problem(s: &mut SymM<'_>, hyps: &[Hyp]) -> Res<(EprProblem, Ve
     use lean_types::lean::meta::basic::ContextApi;
     let mut det = DetectState::new();
     let lctx = s.inner().ctx().lctx().clone();
-    for decl in crate::meta::meta_tactic::calls::lctx_decls(&lctx) {
+    for decl in crate::tactic::calls::lctx_decls(&lctx) {
         det.process_local_decl(s, &decl)?;
     }
     // `ensureHasElement`
@@ -581,9 +581,7 @@ fn trace_problem(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<()> {
                     v.push((k.clone(), x.clone()));
                     v
                 });
-            crate::sym::bv_decide::normalize::rewrite::qsort(&mut sorts, &|a, b| {
-                a.0.idx() < b.0.idx()
-            });
+            slean_base::sort::qsort(&mut sorts, |a, b| a.0.idx() < b.0.idx());
             for (sort_id, info) in &sorts {
                 let elems: Vec<MessageData> = info
                     .elements()
@@ -605,9 +603,7 @@ fn trace_problem(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<()> {
                     v.push((k.clone(), x.clone()));
                     v
                 });
-            crate::sym::bv_decide::normalize::rewrite::qsort(&mut preds, &|a, b| {
-                slean_leanobj::expr_lt::lt(&a.0, &b.0)
-            });
+            slean_base::sort::qsort(&mut preds, |a, b| slean_leanobj::expr_lt::lt(&a.0, &b.0));
             for (pred, info) in &preds {
                 let args: Vec<MessageData> = info
                     .argument_sorts()

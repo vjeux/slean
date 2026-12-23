@@ -14,15 +14,15 @@ use lean_types::init::data::ac::{
 use lean_types::prelude::*;
 
 fn apply1(f: &Obj, a: Obj) -> Obj {
-    Closure::from_obj(f.clone()).apply1(a)
+    Closure::from_obj(f.clone()).into_apply1(a)
 }
 
 fn apply2(f: &Obj, a: Obj, b: Obj) -> Obj {
-    Closure::from_obj(f.clone()).apply2(a, b)
+    Closure::from_obj(f.clone()).into_apply2(a, b)
 }
 
 fn apply3(f: &Obj, a: Obj, b: Obj, c: Obj) -> Obj {
-    Closure::from_obj(f.clone()).apply3(a, b, c)
+    Closure::from_obj(f.clone()).into_apply3(a, b, c)
 }
 
 fn bool_of(o: Obj) -> bool {

@@ -25,6 +25,7 @@
 //! check takes one and gives it back after, so that there are as many as checks run at once, not
 //! one per thread that ever checked.
 
+use crate::cases_on::mk_name;
 use crate::environment::Environment;
 use crate::exception::R;
 use crate::stack::room_to_check;
@@ -49,7 +50,7 @@ use slean_base::sync::{Mutex, OnceLock};
 use slean_term::decl::{self as td, ConstantInfo, ExportDecl};
 use slean_term::{
     BinderInfo as TBinderInfo, ExprId, ExprView, FVarId, KVMap, LevelId, LevelView, NameId,
-    NameView, Store, TermsMut,
+    NameView, NatValue, Store, TermsMut,
 };
 use slean_term::{Frozen, Terms};
 use std::time::Instant;
@@ -510,13 +511,6 @@ fn rejection(
     lean: Option<Box<crate::exception::KernelError>>,
 ) -> Box<crate::exception::KernelError> {
     lean.unwrap_or_else(|| crate::exception::other(env, m))
-}
-
-/// The name `parts` (`name{"A", "B"}`).
-fn mk_name(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
 /// slean-kernel could not decide `d` (`why`): an error, which no declaration of Lean's tests or
@@ -1258,25 +1252,27 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             }
             LExprView::Lit { a0 } => match a0.view() {
                 LiteralView::NatVal { val } => match val.limbs() {
-                    None => ExprView::NatSmall(
+                    None => ExprView::Nat(NatValue::Small(
                         val.as_obj()
                             .unbox()
                             .expect("a natural number without limbs is a scalar")
                             as u64,
-                    ),
+                    )),
                     Some(_)
                         if lean_obj::Int::cast_ref(val.as_obj())
                             .parts()
                             .is_some_and(|(neg, _)| neg) =>
                     {
                         self.unsupported.get_or_insert(NEGATIVE_LITERAL);
-                        ExprView::NatSmall(0)
+                        ExprView::Nat(NatValue::Small(0))
                     }
                     // Below 2^64 (a big number object from 2^63 on): the store's literals
                     // below 2^64 are small ones, as the kernel's arithmetic makes them, so
                     // that equal literals are one term.
-                    Some(&[v]) => ExprView::NatSmall(v),
-                    Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
+                    Some(&[v]) => ExprView::Nat(NatValue::Small(v)),
+                    Some(limbs) => {
+                        ExprView::Nat(NatValue::Big(self.b.intern_big_nat(big_of_limbs(limbs))))
+                    }
                 },
                 LiteralView::StrVal { val } => {
                     let s = self.string(val.as_str(), u32::MAX);
@@ -3014,8 +3010,8 @@ impl<'t, T: Terms> Enc<'t, T> {
                         nondep,
                     )
                 }
-                ExprView::NatSmall(k) => nat_lit(lean_obj::Nat::from_u64(k)),
-                ExprView::NatBig(n) => {
+                ExprView::Nat(NatValue::Small(k)) => nat_lit(lean_obj::Nat::from_u64(k)),
+                ExprView::Nat(NatValue::Big(n)) => {
                     let digits = self.t.nat(n).to_u64_digits();
                     nat_lit(lean_obj::Nat::from_limbs(&digits))
                 }

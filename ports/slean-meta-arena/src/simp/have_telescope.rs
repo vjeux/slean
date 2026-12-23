@@ -8,6 +8,7 @@ use super::{Res, Simp, SimpHost, dsimp, get_proof, mk_const, simp, with_new_lemm
 use crate::Checker;
 use rustc_hash::FxHashSet;
 use slean_kernel::R;
+use slean_kernel::walk::{self, Walk};
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
 /// `HaveInfo`: one `have` of the telescope.
@@ -42,48 +43,12 @@ struct HaveTelescopeInfo {
 /// `getBackDeps a`: the `have`s (of the `n` entered) the loose bound variables of `a` stand for.
 fn back_deps<C: SimpHost>(chk: &Checker<'_, C>, a: ExprId, n: usize) -> FxHashSet<usize> {
     let mut out = FxHashSet::default();
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![(a, 0u32)];
-    while let Some((e, off)) = stack.pop() {
-        if chk.st.expr(e).loose_bvar_range() <= off || !seen.insert((e, off)) {
-            continue;
-        }
-        match chk.st.expr_view(e) {
-            ExprView::BVar(i) => {
-                if let Some(k) = n.checked_sub(i as usize - off as usize + 1) {
-                    out.insert(k);
-                }
-            }
-            ExprView::App(f, x) => stack.extend([(f, off), (x, off)]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                stack.extend([(t, off), (b, off + 1)])
-            }
-            ExprView::Let(_, t, v, b, _) => stack.extend([(t, off), (v, off), (b, off + 1)]),
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => stack.push((x, off)),
-            _ => {}
-        }
-    }
-    out
-}
-
-/// `(collectFVars {} e).fvarSet`
-fn fvar_set<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> FxHashSet<ExprId> {
-    let mut out = FxHashSet::default();
-    let mut seen = FxHashSet::default();
-    let mut stack = vec![e];
-    while let Some(x) = stack.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            ExprView::FVar(_) => {
-                out.insert(x);
-            }
-            ExprView::App(f, a) => stack.extend([f, a]),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => stack.extend([t, b]),
-            ExprView::Let(_, t, v, b, _) => stack.extend([t, v, b]),
-            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
-            _ => {}
+    let mut walk: Walk<(ExprId, u32)> = Walk::new(a);
+    while let Some((e, off)) = walk.next(&chk.st, |p, n| n.loose_bvar_range() > p.1) {
+        if let ExprView::BVar(i) = chk.st.expr_view(e)
+            && let Some(k) = n.checked_sub(i as usize - off as usize + 1)
+        {
+            out.insert(k);
         }
     }
     out
@@ -121,7 +86,9 @@ fn get_have_telescope_info<C: SimpHost>(
     let body = chk.instantiate_rev(t, &fvars);
     let body_type = crate::infer::infer_type(chk, body)?;
     let level = crate::infer::get_level(chk, body_type)?;
-    let in_type = fvar_set(chk, body_type);
+    let in_type = walk::fvars(&chk.st, body_type)
+        .into_iter()
+        .collect::<FxHashSet<_>>();
     let body_type_deps = (0..fvars.len())
         .filter(|&i| in_type.contains(&fvars[i]))
         .collect();
@@ -419,7 +386,7 @@ fn detect_simp_have_lemma<C: SimpHost>(
     proof: ExprId,
 ) -> Option<(ExprId, ExprId, ExprId)> {
     let id_args = |chk: &mut Checker<'_, C>, e: ExprId| -> Option<(ExprId, ExprId)> {
-        let e = crate::simp_arith::cleanup_annotations(chk, e);
+        let e = chk.cleanup_annotations(e);
         let ExprView::App(f, p) = chk.st.expr_view(e) else {
             return None;
         };
@@ -436,13 +403,13 @@ fn detect_simp_have_lemma<C: SimpHost>(
         return None;
     }
     let (eq1, proof2) = id_args(chk, proof1)?;
-    let eq1 = crate::simp_arith::cleanup_annotations(chk, eq1);
+    let eq1 = chk.cleanup_annotations(eq1);
     if !super::is_app_of_arity(chk, eq1, "Eq", 3) {
         return None;
     }
-    let (_, args) = super::spine(chk, eq1);
+    let (_, args) = chk.spine(eq1);
     let (lhs, rhs) = (args[1], args[2]);
-    let (head, _) = super::spine(chk, proof2);
+    let (head, _) = chk.spine(proof2);
     let ExprView::Const(c, _) = chk.st.expr_view(head) else {
         return None;
     };

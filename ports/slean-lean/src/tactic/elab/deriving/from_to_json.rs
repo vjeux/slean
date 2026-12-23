@@ -827,8 +827,8 @@ fn mk_from_json_alts(
         })?;
         alts.push(alt);
     }
-    let sorted = crate::tactic::calls::lean_qsort(alts, |a, b| a.1 < b.1);
-    Ok(sorted.into_iter().map(|(a, _)| a).collect())
+    slean_base::sort::qsort(&mut alts, |a, b| a.1 < b.1);
+    Ok(alts.into_iter().map(|(a, _)| a).collect())
 }
 
 /// `mkFromJsonBodyForInduct ctx indName`: a `match` on the JSON tag.

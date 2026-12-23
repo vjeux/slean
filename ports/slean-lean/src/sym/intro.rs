@@ -263,7 +263,7 @@ pub fn intro_core(
                     {
                         // The remaining binders come from the metavariable's value.
                         let goal = if fvars.is_empty() {
-                            crate::meta::meta_tactic::calls::set_type(s.inner_mut(), &mvar_id, t);
+                            crate::tactic::calls::set_type(s.inner_mut(), &mvar_id, t);
                             mvar_id.clone()
                         } else {
                             finalize(s, &mvar_id, &mvar_decl, max, lctx, local_insts, &fvars, &t)?

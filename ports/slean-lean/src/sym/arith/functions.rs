@@ -688,7 +688,7 @@ pub mod dict {
         /// `pure a`.
         pub(crate) fn pure(&self, a: Obj) -> Obj {
             let pure = self.monad().to_applicative().to_pure().pure().clone();
-            Closure::cast_ref(&pure).apply2(Obj::boxed(0), a)
+            Closure::from_obj(pure).into_apply2(Obj::boxed(0), a)
         }
         /// `x >>= k`, `k` the continuation over `caps`.
         pub(crate) fn bind(&self, x: Obj, caps: Vec<Obj>, k: K) -> Obj {
@@ -699,7 +699,7 @@ pub mod dict {
                 k(&d, &c[1..], args.pop().expect("one argument"))
             });
             let bind = self.monad().to_bind().bind().clone();
-            Closure::cast_ref(&bind).apply4(Obj::boxed(0), Obj::boxed(0), x, kc.into_obj())
+            Closure::from_obj(bind).into_apply4(Obj::boxed(0), Obj::boxed(0), x, kc.into_obj())
         }
         /// `liftM x` for a `MetaM` action.
         fn lift(&self, x: Obj) -> Obj {
@@ -711,12 +711,12 @@ pub mod dict {
         /// `canonExpr e`.
         fn canon_expr(&self, e: Expr) -> Obj {
             let f = self.canon().canon_expr().clone();
-            Closure::cast_ref(&f).apply1(e.into_obj())
+            Closure::from_obj(f).into_apply1(e.into_obj())
         }
         /// `MonadCanon.synthInstance? ty`.
         pub(crate) fn synth_instance_q(&self, ty: Expr) -> Obj {
             let f = self.canon().synth_instance_q().clone();
-            Closure::cast_ref(&f).apply1(ty.into_obj())
+            Closure::from_obj(f).into_apply1(ty.into_obj())
         }
         /// `throwError msg` through `MonadError m`.
         pub(crate) fn throw_error(&self, msg: MessageData) -> Obj {
@@ -747,7 +747,7 @@ pub mod dict {
                     .modify_semiring()
                     .clone(),
             };
-            Closure::cast_ref(&m).apply1(f)
+            Closure::from_obj(m).into_apply1(f)
         }
     }
 

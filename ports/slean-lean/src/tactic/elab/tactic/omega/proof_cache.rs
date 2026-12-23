@@ -607,7 +607,7 @@ pub fn proof_digest(site: std::any::TypeId, caps: &[Obj]) -> Option<u128> {
 
 fn content_digest(r: &mut Run, site: std::any::TypeId, caps: &[Obj], depth: usize) -> u128 {
     use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let mut h = rustc_hash::FxHasher::default();
     site.hash(&mut h);
     let mut words = vec![u128::from(h.finish())];
     for c in caps {

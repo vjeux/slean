@@ -1444,7 +1444,7 @@ pub fn entry_with_params(
 ) -> Res<Obj> {
     let k = lean_obj::closure::Closure::from_obj(k);
     with_params(t, params, ps, only, |t| {
-        k.call(t, vec![]).map_err(Exception::from_obj)
+        k.into_call(t, vec![]).map_err(Exception::from_obj)
     })
 }
 

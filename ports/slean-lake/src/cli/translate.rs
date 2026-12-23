@@ -104,7 +104,7 @@ fn lean_config_string(
         vec![stx.into_obj()],
         0,
         |m, caps, _| {
-            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].clone()))
+            slean_lean::pp::pretty_printer::pp_module(m, TSyntax::from_obj(caps[0].take()))
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
         },
@@ -127,7 +127,7 @@ fn lean_config_string(
                 Nat::small(0),
                 Nat::small(0),
             );
-            let mut out = crate::util::elog::trim_ascii(text.as_str()).to_owned();
+            let mut out = slean_base::chars::trim_ascii(text.as_str()).to_owned();
             out.push('\n');
             Ok(LString::new(&out))
         }

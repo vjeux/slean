@@ -20,7 +20,7 @@ pub fn register_pure_env_extension(
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     let initial = lean_obj::Shared::new(initial).into_inner();
     let mk_initial = lean_obj::closure::Closure::from_fn_with(vec![initial], 1, |caps, _world| {
-        lean_obj::closure::est_out(Ok(caps[0].clone()))
+        lean_obj::closure::est_out(Ok(caps[0].take()))
     });
     crate::env::typed::register_env_extension::<lean_obj::Obj>(
         lean_obj::Shared::new(lean_obj::Value::into_obj(mk_initial)).into_inner(),

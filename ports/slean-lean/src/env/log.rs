@@ -234,20 +234,21 @@ pub fn log_at(
             let caps = vec![
                 c[0].clone(),
                 c[1].clone(),
-                c[2].clone(),
-                c[4].clone(),
+                c[2].take(),
+                c[4].take(),
                 pos.into_obj(),
                 end_pos.into_obj(),
             ];
             d.bind_with(field(&mlog, 0), caps, move |c, fm| {
                 let d = Dict::of(&c[0]);
                 let msg = crate::env::log::append_description_widget_if_named(
-                    MessageData::from_obj(c[3].clone()),
+                    MessageData::from_obj(c[3].take()),
                 );
                 // `addMessageContext`: a one-field class is its method
-                let with_ctx = lean_obj::closure::Closure::cast_ref(&c[2]).apply1(msg.into_obj());
+                let with_ctx =
+                    lean_obj::closure::Closure::from_obj(c[2].take()).into_apply1(msg.into_obj());
                 // caps: monad, mlog, pos, endPos, fileMap
-                let caps = vec![c[0].clone(), c[1].clone(), c[4].clone(), c[5].clone(), fm];
+                let caps = vec![c[0].clone(), c[1].take(), c[4].take(), c[5].take(), fm];
                 d.bind_with(with_ctx, caps, move |c, msg| {
                     let d = Dict::of(&c[0]);
                     let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
@@ -255,7 +256,7 @@ pub fn log_at(
                     caps.push(msg);
                     d.bind_with(field(&mlog, 2), caps, move |c, file_name| {
                         use lean_types::lean::message::{BaseMessage, BaseMessageApi as _};
-                        let fm = lean_types::lean::data::position::FileMap::from_obj(c[4].clone());
+                        let fm = lean_types::lean::data::position::FileMap::from_obj(c[4].take());
                         let to_pos = |p: &Obj| {
                             crate::data::data::position::to_position(
                                 fm.clone(),
@@ -270,10 +271,11 @@ pub fn log_at(
                             severity,
                             is_silent,
                             LString::new(""),
-                            MessageData::from_obj(c[5].clone()),
+                            MessageData::from_obj(c[5].take()),
                         );
-                        let mlog = MonadLog::<Obj>::from_obj(c[1].clone());
-                        lean_obj::closure::Closure::from_obj(field(&mlog, 4)).apply1(m.into_obj())
+                        let mlog = MonadLog::<Obj>::from_obj(c[1].take());
+                        lean_obj::closure::Closure::from_obj(field(&mlog, 4))
+                            .into_apply1(m.into_obj())
                     })
                 })
             })
@@ -302,12 +304,12 @@ pub fn log(
     ];
     d.bind_with(field(&mlog, 1), caps, move |c, r| {
         log_at(
-            Monad::from_obj(c[0].clone()),
-            MonadLog::from_obj(c[1].clone()),
-            AddMessageContext::from_obj(c[2].clone()),
-            MonadOptions::from_obj(c[3].clone()),
+            Monad::from_obj(c[0].take()),
+            MonadLog::from_obj(c[1].take()),
+            AddMessageContext::from_obj(c[2].take()),
+            MonadOptions::from_obj(c[3].take()),
             Syntax::from_obj(r),
-            MessageData::from_obj(c[4].clone()),
+            MessageData::from_obj(c[4].take()),
             severity,
             is_silent,
         )
@@ -424,8 +426,8 @@ pub fn inst_monad_log_of_monad_lift(
 /// `instMonadLogOfMonadLift`'s `logMessage msg`: `liftM (logMessage msg)`.
 #[lean_obj::lean_export("Lean.instMonadLogOfMonadLift._redArg._lam_0")]
 pub fn inst_monad_log_of_monad_lift_lam_0(log_message: Obj, lift: Obj, msg: Obj) -> Obj {
-    let x = lean_obj::closure::Closure::cast_ref(&log_message).apply1(msg);
-    lean_obj::closure::Closure::cast_ref(&lift).apply2(Obj::boxed(0), x)
+    let x = lean_obj::closure::Closure::from_obj(log_message).into_apply1(msg);
+    lean_obj::closure::Closure::from_obj(lift).into_apply2(Obj::boxed(0), x)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

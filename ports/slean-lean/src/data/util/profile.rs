@@ -38,7 +38,7 @@ pub fn profileit_io_unsafe(
 ) -> Result<Obj, Obj> {
     let thunk = Closure::from_fn_with(vec![act], 1, |caps, _unit| {
         type E = lean_types::init::prelude::Except<Obj, Obj>;
-        let out = Closure::cast_ref(&caps[0]).apply1(Obj::boxed(0));
+        let out = Closure::from_obj(caps[0].take()).into_apply1(Obj::boxed(0));
         // `unsafeEIO prog`, its exception thrown again after the profile:
         // Lean catches every exception here.
         match lean_obj::closure::decode_est_out(out) {

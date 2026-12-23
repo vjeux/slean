@@ -3137,7 +3137,7 @@ fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeS
     out
 }
 
-/// The `"l_…"` symbol literals of `tokens`, in every group.
+/// The `"l_…"` symbol literals of `tokens`.
 fn symbol_literals(tokens: proc_macro2::TokenStream, out: &mut std::collections::BTreeSet<String>) {
     use proc_macro2::TokenTree;
     for t in tokens {

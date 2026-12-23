@@ -16,6 +16,7 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView, LiteralView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, ProdApi};
+use slean_base::chars::{is_whitespace, trim_ascii};
 
 type R<T> = Result<T, Exception>;
 
@@ -68,14 +69,9 @@ fn app_str_lit(e: &Expr) -> Option<&LString> {
     }
 }
 
-/// `Char.isWhitespace` (ASCII space, tab, carriage return and newline).
-fn is_ws(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
-}
-
 /// `tk.trimAscii == atom.toSlice`.
 fn trim_eq(tk: &str, atom: &str) -> bool {
-    tk.trim_matches(is_ws) == atom
+    trim_ascii(tk) == atom
 }
 
 fn is(f: &Name, n: &'static lean_obj::LeanLazy<Name>, args: &[Expr], arity: usize) -> bool {
@@ -354,7 +350,7 @@ fn is_atoms_go(st: &mut Vec<LString>, stxs: Vec<Syntax>) -> bool {
         match s.view() {
             SyntaxView::Ident { .. } => return false,
             SyntaxView::Atom { val, .. } => {
-                if a.as_str().trim_matches(is_ws) == val.as_str().trim_matches(is_ws) {
+                if trim_ascii(a.as_str()) == trim_ascii(val.as_str()) {
                     st.pop();
                 } else {
                     return false;
@@ -697,7 +693,7 @@ pub fn suggest_kw_r(m: &mut lean_types::monad::DocM<'_>, code: &TSyntax) -> R<LA
 /// `s.split Char.isWhitespace |>.toStringList`: the pieces between whitespace characters, empty
 /// ones included.
 pub fn split_whitespace_list(s: &LString) -> List<LString> {
-    List::from_vec(s.as_str().split(is_ws).map(LString::new).collect())
+    List::from_vec(s.as_str().split(is_whitespace).map(LString::new).collect())
 }
 
 /// `" ".intercalate atoms`.
@@ -871,7 +867,7 @@ pub fn kw_impl_category_suggestions_r(c: &Name, candidates: &[(Name, Name)]) -> 
         .into_iter()
         .map(|n| (ds::name_to_string(&n), n))
         .collect();
-    ds::qsort(&mut keyed, &mut |x, y| x.0.as_str() < y.0.as_str());
+    slean_base::sort::qsort(&mut keyed, |x, y| x.0.as_str() < y.0.as_str());
     keyed
         .into_iter()
         .map(|(s, _)| LString::new(&format!(" (cat := {})", s.as_str())))
@@ -892,7 +888,7 @@ pub fn kw_impl_of_suggestions_r(
         .iter()
         .map(|(_, k)| (ds::name_to_string(k), k.clone()))
         .collect();
-    ds::qsort(&mut keyed, &mut |x, y| x.0.as_str() < y.0.as_str());
+    slean_base::sort::qsort(&mut keyed, |x, y| x.0.as_str() < y.0.as_str());
     let mut out = Vec::new();
     for (_, k) in keyed {
         let k =

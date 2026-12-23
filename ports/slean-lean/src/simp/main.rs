@@ -116,9 +116,8 @@ pub(crate) fn with_meta_ctx<T>(
 
 /// `withFreshCache x`: `x` with an empty cache, the old one put back afterwards.
 pub fn with_fresh_cache<T>(m: &mut SimpM<'_>, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
-    use slean_rt::containers::SMapExt;
     let saved = m.with_simp_state(|s| s.cache().clone());
-    m.modify_simp_state(|s| set_state_cache(s, Cache::empty().into_obj()));
+    m.modify_simp_state(|s| set_state_cache(s, empty_cache()));
     let r = f(m);
     m.modify_simp_state(|s| set_state_cache(s, saved));
     r
@@ -141,37 +140,40 @@ pub fn with_new_lemmas<T>(
     f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
 ) -> R<T> {
     if m.simp_ctx().config().contextual() {
-        with_fresh_cache(m, |m| {
-            let mut s = m.simp_ctx().simp_theorems().clone();
-            let mut updated = false;
-            let ctx = m.simp_ctx().clone();
-            for x in xs {
-                if crate::meta::infer_type::is_proof(m.meta_m(), x)? {
-                    use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
-                    let origin = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::fvar(
-                        x.fvar_id().clone(),
-                    );
-                    s = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
-                        m.meta_m(),
-                        s,
-                        origin,
-                        x.clone(),
-                        ctx.index_config().clone(),
-                    )?;
-                    updated = true;
-                }
-            }
-            if updated {
-                let ctx2 = crate::core::rt::core_m::copy_of(m.simp_ctx()).with_simp_theorems(s);
-                m.with_simp_ctx(&ctx2, f)
-            } else {
-                f(m)
-            }
-        })
+        with_fresh_cache(m, |m| with_lemmas(m, xs, f))
     } else if m.methods().well_behaved_discharge() {
         f(m)
     } else {
         with_fresh_cache(m, f)
+    }
+}
+
+/// `f` with each proof among `xs` added to the context's theorems, `withNewLemmas`' inner part.
+pub fn with_lemmas<T>(
+    m: &mut SimpM<'_>,
+    xs: &[Expr],
+    f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi as _};
+    let ctx = m.simp_ctx().clone();
+    let mut s = None;
+    for x in xs {
+        if crate::meta::infer_type::is_proof(m.meta_m(), x)? {
+            s = Some(crate::simp::simp_theorems::simp_theorems_array_add_theorem(
+                m.meta_m(),
+                s.unwrap_or_else(|| ctx.simp_theorems().clone()),
+                Origin::fvar(x.fvar_id().clone()),
+                x.clone(),
+                ctx.index_config().clone(),
+            )?);
+        }
+    }
+    match s {
+        None => f(m),
+        Some(s) => m.with_simp_ctx(
+            &crate::core::rt::core_m::copy_of(&ctx).with_simp_theorems(s),
+            f,
+        ),
     }
 }
 
@@ -431,14 +433,19 @@ pub fn record_simp_uses(
     Ok(())
 }
 
+/// `{}`, an empty `Simp.Cache`.
+pub fn empty_cache() -> lean_obj::Obj {
+    use slean_rt::containers::smap::SMapExt as _;
+    Cache::empty().into_obj()
+}
+
 /// `{ stats with }` as a `Simp.State`: empty caches, no steps.
 pub fn state_of_stats(
     stats: &lean_types::lean::meta::tactic::simp::types::Stats,
 ) -> lean_types::lean::meta::tactic::simp::types::State {
     use lean_types::lean::meta::tactic::simp::types::{StateApi as _, StatsApi as _};
-    use slean_rt::containers::smap::SMapExt as _;
     lean_types::lean::meta::tactic::simp::types::State::mk(
-        Cache::empty().into_obj(),
+        empty_cache(),
         slean_rt::containers::hash_map::raw::empty(8),
         slean_rt::containers::hash_map::raw::empty(8),
         stats.used_theorems().clone(),
@@ -1294,7 +1301,7 @@ pub mod exports {
         let xs: Vec<Expr> = xs.iter().cloned().collect();
         let c = lean_obj::closure::Closure::from_obj(f);
         super::with_new_lemmas(m, &xs, |m| {
-            c.call(m, vec![])
+            c.into_call(m, vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         })
     }

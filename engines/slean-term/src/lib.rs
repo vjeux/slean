@@ -49,6 +49,7 @@ mod chunked;
 mod cold;
 pub mod decl;
 mod eqv_memo;
+pub mod form;
 pub mod hash;
 mod ids;
 mod idtable;
@@ -56,9 +57,7 @@ mod local;
 mod mapped;
 mod mdata;
 mod node;
-mod renumber;
 pub mod rows;
-pub mod rows_v2;
 mod store;
 mod subst_memo;
 mod terms;
@@ -80,12 +79,11 @@ pub use node::{
     RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
-pub use renumber::Renumbering;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{
-    Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs, nat_gcd, nat_mul,
-    nat_pow,
+    Terms, TermsMut, big_nat_hash, levels_hash_flags_with, name_from_dotted, nat_from_limbs,
+    nat_gcd, nat_mul, nat_pow,
 };
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
 

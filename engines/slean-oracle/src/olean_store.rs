@@ -7,15 +7,13 @@
 //! Collecting a run's outputs keeps a copy of each `.olean` part under its hash in the oracle's
 //! store, so a cached reference run's parts can still be opened when a later slean run differs.
 
+use slean_base::part::Part;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 /// The store's directory (`<oracle work>/olean-store`), set once per process by the oracle.
 static DIR: OnceLock<PathBuf> = OnceLock::new();
-
-/// The suffixes of a module's `.olean` parts.
-pub const PARTS: &[&str] = &[".olean", ".olean.server", ".olean.private"];
 
 /// Sets the store's directory (the first call wins).
 pub fn set_dir(dir: PathBuf) {
@@ -25,12 +23,13 @@ pub fn set_dir(dir: PathBuf) {
 /// spec 001 DEC-9: whether an output is a module's IR (`.ir`) or its signatures (`.ir.sig`), also kept
 /// so that an `.ir` whose bytes differ can be decoded on both sides (`crate::ir_equiv`).
 pub fn is_ir(path: &str) -> bool {
-    path.ends_with(".ir") || path.ends_with(".ir.sig")
+    Part::split(path).is_some_and(|(_, part)| Part::CODE.contains(&part))
 }
 
 /// The module (the output path without its part suffix) of an `.olean` part's path.
 pub fn module_of(path: &str) -> Option<&str> {
-    PARTS.iter().find_map(|ext| path.strip_suffix(ext))
+    let (module, part) = Part::split(path)?;
+    Part::DATA.contains(&part).then_some(module)
 }
 
 fn file_of(dir: &Path, hash: &str) -> PathBuf {
@@ -81,12 +80,12 @@ pub enum Verdict {
 
 /// The modules one of whose `.olean` parts differs between the two sides' outputs (both sides
 /// wrote every part the other did), each with its verdict (`open` opens a module from its
-/// parts, by suffix: a seam for tests).
+/// parts: a seam for tests).
 pub fn compare_modules(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> ModuleVerdict,
+    open: &dyn Fn(&[(Part, PathBuf)], &[(Part, PathBuf)]) -> ModuleVerdict,
 ) -> BTreeMap<String, Verdict> {
     let mut modules = BTreeSet::new();
     for (path, hash) in slean {
@@ -98,15 +97,15 @@ pub fn compare_modules(
     }
     let mut out = BTreeMap::new();
     for m in modules {
-        let parts = |side: &BTreeMap<String, String>| -> Option<Vec<(&'static str, PathBuf)>> {
-            PARTS
-                .iter()
-                .filter_map(|ext| side.get(&format!("{m}{ext}")).map(|h| (*ext, h)))
-                .map(|(ext, h)| get(store, h).map(|p| (ext, p)))
+        let parts = |side: &BTreeMap<String, String>| -> Option<Vec<(Part, PathBuf)>> {
+            Part::DATA
+                .into_iter()
+                .filter_map(|part| side.get(&part.name(&m)).map(|h| (part, h)))
+                .map(|(part, h)| get(store, h).map(|p| (part, p)))
                 .collect()
         };
-        let same_parts = PARTS.iter().all(|ext| {
-            let p = format!("{m}{ext}");
+        let same_parts = Part::DATA.iter().all(|part| {
+            let p = part.name(&m);
             reference.contains_key(&p) == slean.contains_key(&p)
         });
         if !same_parts {
@@ -143,17 +142,17 @@ pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> 
 pub type ModuleVerdict = Result<Option<String>, String>;
 
 /// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
-pub fn equivalent_parts(reference: &[(&str, PathBuf)], slean: &[(&str, PathBuf)]) -> ModuleVerdict {
+pub fn equivalent_parts(reference: &[(Part, PathBuf)], slean: &[(Part, PathBuf)]) -> ModuleVerdict {
     let tmp = std::env::temp_dir().join(format!(
         "slean-oracle-equiv-{}-{:?}",
         std::process::id(),
         std::thread::current().id()
     ));
-    let open = |side: &str, parts: &[(&str, PathBuf)]| {
+    let open = |side: &str, parts: &[(Part, PathBuf)]| {
         let d = tmp.join(side);
         std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-        for (ext, src) in parts {
-            let dst = d.join(format!("M{ext}"));
+        for (part, src) in parts {
+            let dst = part.at(d.join("M"));
             let _ = std::fs::remove_file(&dst);
             if std::fs::hard_link(src, &dst).is_err() {
                 std::fs::copy(src, &dst).map_err(|e| e.to_string())?;
@@ -209,14 +208,14 @@ mod tests {
             ("lib/A.olean.server", "aa04"),
             ("lib/A.ilean", "i2"),
         ]);
-        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(None);
-        let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x's type".to_string());
+        let same = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(None);
+        let other = |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Err("decl x's type".to_string());
         let d =
             crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &same).differ;
         assert_eq!(d, ["lib/A.ilean: bytes differ"]);
         // spec 028 DEC-9: an explained module is no difference, and its explanation is kept.
         let explained =
-            |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(Some("certificates".to_string()));
+            |_: &[(Part, PathBuf)], _: &[(Part, PathBuf)]| Ok(Some("certificates".to_string()));
         let e = crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &explained);
         assert_eq!(e.differ, ["lib/A.ilean: bytes differ"]);
         assert_eq!(e.explained, ["lib/A: certificates"]);
@@ -266,7 +265,7 @@ mod tests {
     fn certificate_literals_are_explained_other_changes_still_differ() {
         let data =
             PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../slean-olean/tests/data/equiv");
-        let part = |name: &str| vec![(".olean", data.join(name))];
+        let part = |name: &str| vec![(Part::Olean, data.join(name))];
         let v = equivalent_parts(&part("cert_a.olean"), &part("cert_b.olean"));
         assert!(
             matches!(&v, Ok(Some(why)) if why.contains("t._cert_def_1_2") && why.contains("DEC-9")),
@@ -290,9 +289,9 @@ mod tests {
             return;
         };
         let base = sysroot.join("lib/lean/Init/Prelude");
-        let parts: Vec<(&str, PathBuf)> = PARTS
+        let parts: Vec<(Part, PathBuf)> = Part::DATA
             .iter()
-            .map(|ext| (*ext, PathBuf::from(format!("{}{ext}", base.display()))))
+            .map(|part| (*part, part.at(&base)))
             .filter(|(_, p)| p.is_file())
             .collect();
         assert!(parts.len() > 1, "{parts:?}");

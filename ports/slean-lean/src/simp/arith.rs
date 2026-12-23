@@ -141,7 +141,7 @@ fn bool_to_expr(b: bool) -> Expr {
 fn int_to_expr(i: &Int) -> Expr {
     use lean_types::lean::to_expr::ToExprApi as _;
     let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
-    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).apply1(i.clone().into_obj()))
+    Expr::from_obj(Closure::from_obj(inst.to_expr().clone()).into_apply1(i.clone().into_obj()))
 }
 
 /// `sortExprs es lt`: the sorted atoms and, for each original position, its new one.

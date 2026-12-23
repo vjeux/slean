@@ -8,6 +8,7 @@
 //! release's, which runs on the release's Lean library.
 #![forbid(unsafe_code)]
 
+use slean_base::toolchain::Toolchain;
 /// `LEANC_CC` of the official release (`@LEANC_CC@` in `Leanc.lean`): the bundled compiler.
 #[cfg(not(target_os = "windows"))]
 pub const LEANC_CC: &str = "ROOT/bin/clang";
@@ -130,6 +131,35 @@ pub fn host_cc(getenv: &dyn Fn(&str) -> Option<String>) -> String {
     if clang_on_path { "clang" } else { "cc" }.to_string()
 }
 
+/// spec 015 FR94: what `leanc` and Lake tell the C compiler `cc` before `args`, somebody's own, where it's the host's
+/// ([`host_cc`]) and stands in for the one that Lean's releases bundle: to compile for every CPU of the architecture, as
+/// that one does. A system may have it set to newer ones (gcc and clang of CentOS Stream 10 compile for x86-64-v3): a
+/// program would end on an older CPU with an illegal instruction, and clang, which has an instruction for `floor` then,
+/// would call no function of that name, where stock Lean's program calls a package's own (FR80).
+///
+/// Nothing where `args` name a CPU or a machine themselves, nor to one that `LEAN_CC` names, as stock Lean: it may compile
+/// for another machine. (`lake env` names the host's so to what it runs.)
+pub fn told(
+    cc: &str,
+    args: &[String],
+    getenv: &dyn Fn(&str) -> Option<String>,
+) -> &'static [&'static str] {
+    let names_one = |a: &String| {
+        let options = ["-march=", "-mcpu=", "--target="];
+        a == "-target" || options.iter().any(|o| a.starts_with(o))
+    };
+    if cc != host_cc(getenv) || args.iter().any(names_one) {
+        return &[];
+    }
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        // (every Mac of an architecture has what Apple's compiler takes for granted)
+        ("macos", _) => &[],
+        (_, "x86_64") => &["-march=x86-64"],
+        (_, "aarch64") => &["-march=armv8-a"],
+        _ => &[],
+    }
+}
+
 /// Whether `p` is a file this process may run.
 fn executable(p: &std::path::Path) -> bool {
     let Ok(m) = std::fs::metadata(p) else {
@@ -148,8 +178,8 @@ fn executable(p: &std::path::Path) -> bool {
 
 /// [`plan`] for a toolchain with its own C compiler (`bundled`, `ROOT/bin/clang`), or without:
 /// spec 035 FR4, DEC-9, slean's Linux and macOS releases bundle none, as Lean's own builds do not;
-/// then `leanc` runs the host's ([`host_cc`]: `CC`, else `clang` on the path, else `cc`), without
-/// the bundled compiler's internal flags, as Lake's `LeanInstall.get` does (`setCc`).
+/// then `leanc` runs the host's ([`host_cc`]: `CC`, else `clang` on the path, else `cc`), with what it's [`told`] in
+/// place of the bundled compiler's internal flags, as Lake's `LeanInstall.get` does (`setCc`).
 fn plan_with(
     args: &[String],
     root: &str,
@@ -252,6 +282,7 @@ Interesting options:
         cflags_internal.clear();
         ldflags_internal.clear();
     }
+    cflags_internal.extend(told(&cc, &args, getenv).iter().map(|f| f.to_string()));
     let args: Vec<String> = cflags
         .into_iter()
         .chain(cflags_internal)
@@ -270,21 +301,10 @@ Interesting options:
     }
 }
 
-/// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory
-/// (`IO.appDir`, the resolved path of the running executable).
-fn root() -> String {
-    if let Some(r) = std::env::var_os("LEAN_SYSROOT") {
-        return r.to_string_lossy().into_owned();
-    }
-    let exe = std::env::current_exe().unwrap_or_else(|e| {
-        eprintln!("uncaught exception: {e}");
-        std::process::exit(1)
-    });
-    let dir = exe.parent().and_then(|d| d.parent()).unwrap_or_else(|| {
-        eprintln!("PANIC: Option.get!: value is none");
-        std::process::exit(1)
-    });
-    dir.to_string_lossy().into_owned()
+/// The toolchain directory: `LEAN_SYSROOT`, else the parent of the executable's directory.
+fn root() -> Result<String, String> {
+    let toolchain = Toolchain::of_tool().ok_or("PANIC: Option.get!: value is none")?;
+    Ok(toolchain.root().to_string_lossy().into_owned())
 }
 
 /// spec 035 FR10: what a link's arguments become before the C compiler (the first argument) runs
@@ -300,16 +320,20 @@ pub fn set_link_planner(planner: LinkPlanner) {
     let _ = PLANNER.set(planner);
 }
 
-/// `Leanc.main`: its result is the process's exit code. The multi-call `lean` started as `leanc`
-/// runs it (spec 004 FR26), and so does this package's executable.
-pub fn main() -> ! {
-    std::process::exit(i32::from(run()))
-}
-
-/// `Leanc.main`'s exit code.
-fn run() -> u8 {
+/// `Leanc.main`'s exit code. The multi-call `lean` started as `leanc` runs it (spec 004 FR26), and so does this
+/// package's executable.
+pub fn main() -> i32 {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let code = match plan(&args, &root(), &|v| std::env::var(v).ok()) {
+    let root = match root() {
+        Ok(root) => root,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let code = match plan(&args, &root, &|v| {
+        slean_base::env::any(v.as_ref())?.into_string().ok()
+    }) {
         Plan::Print { stdout, code } => {
             print!("{stdout}");
             code
@@ -339,24 +363,10 @@ fn run() -> u8 {
                 .envs(env)
                 .status()
             {
-                // `IO.Process.Child.wait`: the exit status, or 128 + the signal (bash's
-                // convention) for a child killed by one.
-                Ok(s) => s.code().map_or_else(
-                    || {
-                        #[cfg(unix)]
-                        {
-                            use std::os::unix::process::ExitStatusExt;
-                            128 + s.signal().unwrap_or(0) as u32
-                        }
-                        #[cfg(not(unix))]
-                        {
-                            1
-                        }
-                    },
-                    |c| c as u32,
-                ),
+                // (`IO.Process.Child.wait`)
+                Ok(s) => slean_base::exit_code::of(&s) as u32,
                 Err(e) => {
-                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root())).exists();
+                    let bundled = std::path::Path::new(&LEANC_CC.replace("ROOT", &root)).exists();
                     if !bundled && e.kind() == std::io::ErrorKind::NotFound {
                         // spec 035 DEC-9: slean's Linux and macOS releases bundle no C compiler.
                         eprintln!(
@@ -372,7 +382,7 @@ fn run() -> u8 {
             }
         }
     };
-    (code & 0xff) as u8
+    (code & 0xff) as i32
 }
 
 #[cfg(test)]
@@ -559,6 +569,46 @@ mod tests {
         assert_eq!(cc_of(&lean_cc), "tcc");
         assert_eq!(host_cc(&|_: &str| None), "cc");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 015 FR94: the host's compiler is told to compile for every CPU, also where `lake env` has named it by `LEAN_CC`,
+    /// unless an argument names a CPU or a machine. The bundled one needs no telling, and one that somebody named by
+    /// `LEAN_CC` gets none.
+    #[test]
+    fn the_hosts_compiler_compiles_for_every_cpu() {
+        let told = |lean_cc: Option<&str>, bundled, own: &[&str]| -> Vec<String> {
+            let env = |v: &str| match v {
+                "CC" => Some("gcc-14".to_string()),
+                "LEAN_CC" => lean_cc.map(str::to_string),
+                _ => None,
+            };
+            let arguments = s(&[&["-c", "a.c"], own].concat());
+            let Plan::Run { args, .. } = plan_with(&arguments, "/t", &env, bundled) else {
+                panic!("a run");
+            };
+            let at = args.iter().position(|a| a == "-c").unwrap();
+            let marches = args[..at].iter().filter(|a| a.starts_with("-m"));
+            marches.cloned().collect()
+        };
+        let every = match std::env::consts::ARCH {
+            _ if cfg!(target_os = "macos") => &[][..],
+            "x86_64" => &["-march=x86-64"],
+            "aarch64" => &["-march=armv8-a"],
+            _ => &[],
+        };
+        assert_eq!(told(None, false, &["-O3", "-mtune=native"]), every);
+        assert_eq!(told(Some("gcc-14"), false, &[]), every);
+        assert_eq!(told(Some("gcc-14"), true, &[]), every);
+        for own in [
+            &["-march=native"][..],
+            &["-mcpu=neoverse-n1"],
+            &["--target=aarch64-linux-gnu"],
+            &["-target", "wasm32"],
+        ] {
+            assert!(told(None, false, own).is_empty(), "{own:?}");
+        }
+        assert!(told(Some("emcc"), false, &[]).is_empty());
+        assert!(told(None, true, &[]).is_empty());
     }
 
     /// Without arguments it prints its usage and exits 1; the print options print and exit 0.

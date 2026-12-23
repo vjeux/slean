@@ -3128,26 +3128,6 @@ fn task_map_list_maps_the_results_in_order() {
     );
 }
 
-/// spec 002 FR29: `Name`'s computed-field overrides (`Lean.Name.str._override`, `num._override`,
-/// `hash._override`, which start-up needs) build the same names, with the same hash, as
-/// `Name.str`/`Name.num` and `Hashable Name`.
-#[test]
-fn name_overrides_build_names_with_their_hash() {
-    use slean_init::core_data::init::prelude as p;
-    let a = p::name_str_override(Name::anonymous(), s("a"));
-    let a1 = p::name_num_override(a.clone(), Nat::small(1));
-    let expected = Name::num(Name::str(Name::anonymous(), s("a")), Nat::small(1));
-    assert_eq!(
-        p::name_hash_override(&a1),
-        lean_types::derive::Hashable::hash(&expected)
-    );
-    assert_eq!(
-        p::name_hash_override(&a),
-        lean_types::derive::Hashable::hash(&Name::str(Name::anonymous(), s("a")))
-    );
-    assert_ne!(p::name_hash_override(&a), p::name_hash_override(&a1));
-}
-
 /// spec 002 FR17: `instBEqOption.beq` (Init/Core.lean's `deriving instance BEq for Option`),
 /// lean-types' hand-written derived instance for it (derive_hand.rs): two `none`s, or two `some`s
 /// whose values the elements' `BEq` instance (its `beq` closure) finds equal.
@@ -3172,14 +3152,6 @@ fn derived_option_beq_compares_through_its_elements_instance() {
 // ---- spec 002 FR28/FR29: the Init and Std functions slean's Rust calls, ported. The expected
 // values are stock Lean v4.36.0's (`lean --run`). ----
 
-/// A closure of two boxed numbers comparing them with `f` (a `Bool`).
-fn nat_rel(f: fn(usize, usize) -> bool) -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_fn(2, move |a| {
-        lean_obj::Obj::boxed(f(a[0].unbox().unwrap(), a[1].unbox().unwrap()) as usize)
-    })
-    .into_obj()
-}
-
 fn nats(xs: &[usize]) -> lean_obj::Obj {
     LArray::from_vec(xs.iter().map(|&x| lean_obj::Obj::boxed(x)).collect()).into_obj()
 }
@@ -3189,42 +3161,6 @@ fn unboxed(a: lean_obj::Obj) -> Vec<usize> {
         .iter()
         .map(|x| x.unbox().unwrap())
         .collect()
-}
-
-/// spec 002 FR29: `Array.qsort` sorts as Lean's quicksort does: the same median-of-three
-/// partitions (so the same order of equivalent elements), bounds clamped to the array.
-#[test]
-fn array_qsort_sorts_as_lean_does() {
-    use slean_init::core_data::init::data::array::q_sort::basic::array_qsort_red_arg as qsort;
-    let lt = || nat_rel(|a, b| a < b);
-    let n = |x: usize| lean_obj::Obj::boxed(x);
-    let xs = [5, 3, 9, 1, 5, 7, 2, 8, 6, 4, 0];
-    assert_eq!(
-        unboxed(qsort(nats(&xs), lt(), n(0), n(10))),
-        [0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9]
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&xs), lt(), n(2), n(6))),
-        [5, 3, 1, 2, 5, 7, 9, 8, 6, 4, 0]
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&[]), lt(), n(0), n(0))),
-        Vec::<usize>::new()
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&[4, 3, 2, 1]), lt(), n(10), n(20))),
-        [4, 3, 2, 1]
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&[4, 3, 2, 1]), lt(), n(1), n(100))),
-        [4, 1, 2, 3]
-    );
-    // Equivalent elements (keys 10 * k + tag, compared by k) end in Lean's order.
-    let by_key = nat_rel(|a, b| a / 10 < b / 10);
-    assert_eq!(
-        unboxed(qsort(nats(&[30, 11, 32, 13, 24]), by_key, n(0), n(4))),
-        [13, 11, 24, 30, 32]
-    );
 }
 
 /// spec 002 FR29: `Array.compareLex` orders arrays lexicographically, a prefix first.
@@ -4587,7 +4523,8 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
 /// Rust's `from_utf8_lossy` gives three).
 #[test]
 fn from_utf8_lossy_replaces_each_failure_and_its_continuations_once() {
-    use slean_init::core_data::init::data::string::lossy::from_utf8_lossy_str as lossy;
+    use slean_init::core_data::init::data::string::lossy::from_utf8_lossy;
+    let lossy = |b: &[u8]| from_utf8_lossy(b).as_str().to_string();
     assert_eq!(lossy(&[0x4C, 0xE2, 0x88, 0x83, 0x4E]), "L∃N");
     assert_eq!(lossy(&[0x61, 0xFF, 0x62]), "a\u{FFFD}b");
     assert_eq!(lossy(&[0x61, 0xE2, 0x88, 0x62]), "a\u{FFFD}b");

@@ -7,6 +7,7 @@
 //! components [`join`] was given (splitting a key at every `.` made `2607.27197` two components,
 //! and its `.olean` `2607.olean`). A component holding `»` has no key, as it has no Lean name.
 
+use crate::part::Part;
 use std::path::{Path, PathBuf};
 
 /// Whether a component is written between `«` and `»` in a key.
@@ -74,16 +75,11 @@ pub fn stem(key: &str) -> String {
     split(key).join("/")
 }
 
-/// The file of the module with key `key` under `dir` with extension `ext` (no `.`): its
-/// components as the path's, then `.ext` added (never put in place of a component's own last
-/// `.`-part, as `Path::with_extension` would).
-pub fn path(dir: &Path, key: &str, ext: &str) -> PathBuf {
-    let mut p = dir.to_path_buf();
-    p.extend(split(key));
-    let mut s = p.into_os_string();
-    s.push(".");
-    s.push(ext);
-    PathBuf::from(s)
+/// The file `part` of the module with key `key` under `dir`: its components as the path's, and the ending.
+pub fn path(dir: &Path, key: &str, part: Part) -> PathBuf {
+    let mut stem = dir.to_path_buf();
+    stem.extend(split(key));
+    part.at(stem)
 }
 
 #[cfg(test)]
@@ -117,7 +113,7 @@ mod tests {
     fn a_module_s_file_keeps_its_last_component_whole() {
         let key = join(&["Fc", "Arxiv", "2607.27197"]);
         assert_eq!(
-            path(Path::new("lib"), &key, "olean"),
+            path(Path::new("lib"), &key, Part::Olean),
             Path::new("lib/Fc/Arxiv/2607.27197.olean")
         );
         assert_eq!(
@@ -126,7 +122,7 @@ mod tests {
         );
         assert_eq!(stem(&key), "Fc/Arxiv/2607.27197");
         assert_eq!(
-            path(Path::new("lib"), "Mathlib.Order.Basic", "slean"),
+            path(Path::new("lib"), "Mathlib.Order.Basic", Part::Slean),
             Path::new("lib/Mathlib/Order/Basic.slean")
         );
     }

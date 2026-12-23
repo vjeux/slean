@@ -1681,8 +1681,8 @@ pub mod analyze_m_entries {
             .with_knows_type(knows_type)
             .with_knows_level(knows_level);
         let mut m2 = m.rebind(&ctx);
-        lean_obj::closure::Closure::cast_ref(&x)
-            .call(&mut m2, vec![])
+        lean_obj::closure::Closure::from_obj(x)
+            .into_call(&mut m2, vec![])
             .map_err(lean_types::lean::exception::Exception::from_obj)
     }
     /// `checkKnowsType`: throws `analyzeFailureId` unless the type is known.
@@ -1846,9 +1846,9 @@ pub fn inst_monad_with_reader_of_sub_expr_analyze_m_with_reader(
     };
     let ctx = TopDownAnalyzeContext::from_obj(ctx);
     let sub_expr =
-        lean_obj::closure::Closure::from_obj(f).apply1(ctx.sub_expr().clone().into_obj());
+        lean_obj::closure::Closure::from_obj(f).into_apply1(ctx.sub_expr().clone().into_obj());
     let ctx = ctx.with_sub_expr(lean_types::lean::sub_expr::SubExpr::from_obj(sub_expr));
-    lean_obj::closure::Closure::from_obj(x).apply(vec![
+    lean_obj::closure::Closure::from_obj(x).into_apply(vec![
         ctx.into_obj(),
         sref.clone(),
         mctx.clone(),

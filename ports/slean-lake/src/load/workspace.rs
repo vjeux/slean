@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 use super::resolve::{Logger, add_facet_decls, field, opt, with_field};
+use crate::util::elog::parts;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::FilePath;
@@ -45,16 +46,6 @@ lean_obj::global! {
     pub static INIT_FACET_CONFIGS: Obj = "l_Lake_initFacetConfigs";
 }
 
-/// A `LogIO` computation's next step: the value and the log, or the failure (an `EResult`).
-fn step(r: Obj) -> Result<(Obj, Obj), Obj> {
-    let c = r.ctor().expect("an EResult");
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r)
-    }
-}
-
 fn ok(v: Obj, log: Obj) -> Obj {
     Obj::new_ctor(0, [v, log], 0).finish()
 }
@@ -72,11 +63,11 @@ pub fn load_workspace_root(config: Obj, log: Obj) -> Obj {
     let r = (|| -> Result<Obj, Obj> {
         set_search_path(&config);
         let lake_env = field(&config, 0).clone();
-        let (lake_config, log) = step(load_lake_config(lake_env.clone(), log))?;
+        let (lake_config, log) = parts(load_lake_config(lake_env.clone(), log))?;
         // `{config with pkgIdx := 0}`.
         let config = with_field(&config, 3, Nat::from_u64(0).into_obj());
-        let (config, log) = step(resolve_config_file(LString::new("[root]"), config, log))?;
-        let (file_cfg, log) = step(load_config_file(config.clone(), Obj::boxed(0), log))?;
+        let (config, log) = parts(resolve_config_file(LString::new("[root]"), config, log))?;
+        let (file_cfg, log) = parts(load_config_file(config.clone(), Obj::boxed(0), log))?;
         let facet_decls = field(&file_cfg, 2).clone();
         let root = mk_package(&config, file_cfg, Nat::from_u64(0).into_obj());
         let lake_cache = compute_lake_cache(root.clone(), &lake_env);
@@ -167,7 +158,7 @@ fn catalog_check(native: super::native::Loaded, config: Obj, logger: &Obj) -> Re
             recorded.lock().unwrap().push((c.u8(0), msg));
         }
         let f = lean_obj::closure::Closure::from_obj(real.get().clone());
-        f.apply2(a[0].clone(), a[1].clone())
+        f.into_apply2(a[0].clone(), a[1].clone())
     })
     .into_obj();
     let r = lake_load_workspace(config, &recording);

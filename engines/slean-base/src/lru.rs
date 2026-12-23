@@ -25,7 +25,7 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     let Ok(m) = std::fs::symlink_metadata(p) else {
         return (0, SystemTime::UNIX_EPOCH);
     };
-    let mtime = m.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+    let mtime = crate::file::written(&m).unwrap_or(SystemTime::UNIX_EPOCH);
     if !m.is_dir() {
         return (m.len(), mtime);
     }

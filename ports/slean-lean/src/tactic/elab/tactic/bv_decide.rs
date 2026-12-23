@@ -153,8 +153,8 @@ pub fn bv_check(
             vec![goal.into_obj(), ctx.into_obj()],
             0,
             |r, caps, _| {
-                let prover = lrat_checker_pap(TacticContext::from_obj(caps[1].clone())).into_obj();
-                close_with_bv_reflection(r, MVarId::from_obj(caps[0].clone()), prover)
+                let prover = lrat_checker_pap(TacticContext::from_obj(caps[1].take())).into_obj();
+                close_with_bv_reflection(r, MVarId::from_obj(caps[0].take()), prover)
                     .map(|_| Obj::boxed(0))
                     .map_err(Value::into_obj)
             },
@@ -189,7 +189,7 @@ pub fn eval_bv_check(
             if closed {
                 // `warn : MetaM Unit`, lifted.
                 <Closure as Value>::from_obj(warn.clone())
-                    .call(
+                    .into_call(
                         p.inner_mut().inner_mut().inner_mut().inner_mut(),
                         Vec::new(),
                     )
@@ -299,8 +299,8 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 |gm, caps, _| {
                     crate::sym::bv_decide::main::entry_bv_decide(
                         gm,
-                        Target::mvar_id_target(MVarId::from_obj(caps[0].clone())),
-                        TacticContext::from_obj(caps[1].clone()),
+                        Target::mvar_id_target(MVarId::from_obj(caps[0].take())),
+                        TacticContext::from_obj(caps[1].take()),
                     )
                     .map(Value::into_obj)
                     .map_err(Value::into_obj)
@@ -394,9 +394,9 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         |gm, caps, _| {
             use lean_obj::monad::Layer;
             let pctx = lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext::from_obj(
-                caps[0].clone(),
+                caps[0].take(),
             );
-            let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
+            let target = Target::mvar_id_target(MVarId::from_obj(caps[1].take()));
             let (r, s) = Layer::run(
                 &pctx,
                 crate::sym::bv_decide::normalize::basic::initial_state(target),
@@ -714,13 +714,13 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         vec![tk.into_obj(), cfg_stx.into_obj(), types_obj.into_obj()],
         0,
         |m, caps, _| {
-            let types = lean_types::Option::<Syntax>::from_obj(caps[2].clone())
+            let types = lean_types::Option::<Syntax>::from_obj(caps[2].take())
                 .get()
                 .cloned();
             bv_check_warn(
                 m,
-                &Syntax::from_obj(caps[0].clone()),
-                &Syntax::from_obj(caps[1].clone()),
+                &Syntax::from_obj(caps[0].take()),
+                &Syntax::from_obj(caps[1].take()),
                 types,
             )
             .map(|_| Obj::boxed(0))
@@ -733,9 +733,9 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         |gm, caps, _| {
             eval_bv_check(
                 gm,
-                Target::mvar_id_target(MVarId::from_obj(caps[0].clone())),
-                TacticContext::from_obj(caps[1].clone()),
-                caps[2].clone(),
+                Target::mvar_id_target(MVarId::from_obj(caps[0].take())),
+                TacticContext::from_obj(caps[1].take()),
+                caps[2].take(),
             )
             .map(|_| Obj::boxed(0))
             .map_err(Value::into_obj)
@@ -1107,15 +1107,15 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
         ],
         0,
         |gm, caps, _| {
-            let types = lean_types::Option::<Syntax>::from_obj(caps[4].clone())
+            let types = lean_types::Option::<Syntax>::from_obj(caps[4].take())
                 .get()
                 .cloned();
             bv_trace_run(
                 gm,
-                MVarId::from_obj(caps[0].clone()),
-                TacticContext::from_obj(caps[1].clone()),
-                &Syntax::from_obj(caps[2].clone()),
-                &Syntax::from_obj(caps[3].clone()),
+                MVarId::from_obj(caps[0].take()),
+                TacticContext::from_obj(caps[1].take()),
+                &Syntax::from_obj(caps[2].take()),
+                &Syntax::from_obj(caps[3].take()),
                 types,
             )
             .map(|_| Obj::boxed(0))
@@ -1164,7 +1164,7 @@ fn bv_trace_run(
                     ),
                 )?;
                 let proof_stx = <Closure as Value>::from_obj(lemma.tactic_proof().clone())
-                    .call(m, Vec::new())
+                    .into_call(m, Vec::new())
                     .map_err(Exception::from_obj)?;
                 haves.push(have_stx(
                     m,

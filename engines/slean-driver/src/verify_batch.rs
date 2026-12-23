@@ -115,12 +115,11 @@ fn watch_deadline(timeout: std::time::Duration) {
 /// How often a worker's memory is read against `--memory-limit-mb`.
 const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
 
-/// A process's private memory, resident or swapped out (`RssAnon` plus `VmSwap` in
-/// /proc/PID/status: spec 044 FR35's `slean_base::mem::anon_kib`), in KiB: imported modules'
-/// mapped files are shared and not counted, and the pages the kernel swapped out still are (a
-/// worker whose cold pages were swapped would otherwise pass the limit holding more).
-pub(crate) fn anon_kb(pid: u32) -> Option<u64> {
-    slean_base::mem::anon_kib(&std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?)
+/// What the process `pid` holds of its own ([`slean_base::mem::held_by`]), in KiB: imported modules' mapped files are
+/// shared and not counted, and the pages that are swapped out still are (a worker whose cold pages were swapped would
+/// otherwise pass the limit holding more).
+pub(crate) fn own_kb(pid: u32) -> Option<u64> {
+    slean_base::mem::held_by(pid).map(|h| h.own >> 10)
 }
 
 /// `slean verify-batch <args>`; returns the exit code.
@@ -332,7 +331,7 @@ const FILE_KB: u64 = 512 * 1024;
 impl Gate {
     fn new() -> Gate {
         Gate {
-            room_kb: slean_base::mem::available().map_or(u64::MAX, |b| b / 1024),
+            room_kb: slean_base::mem::available() / 1024,
             state: Mutex::new(GateState::default()),
             changed: slean_base::sync::Condvar::new(),
         }
@@ -579,7 +578,7 @@ fn run_worker(
         let limit_kb = MEMORY_LIMIT_KB.load(Ordering::Relaxed);
         if limit_kb > 0 && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY {
             last_memory_check = Instant::now();
-            if anon_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
+            if own_kb(child.id()).is_some_and(|kb| kb.saturating_sub(imported_kb) > limit_kb) {
                 let _ = child.kill();
                 over_memory = true;
             }
@@ -759,9 +758,7 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     };
     // spec 033 FR11: what the header's import took, which the memory limit leaves out (a pack's modules
     // are built in the worker's own memory, not mapped).
-    if let Some(kb) = anon_kb(std::process::id()) {
-        emit(&json!({"imported": kb}));
-    }
+    emit(&json!({"imported": slean_base::mem::held().own >> 10}));
     let work = Work {
         env: Shared::new(env),
         opts: Shared::new(opts),
@@ -857,7 +854,7 @@ impl Work {
                 std::time::Duration::from_millis(WORKER_TIMEOUT_MS.load(Ordering::Relaxed));
             emit(&json!({"result": timeout_failure(&s.id, Some(timeout))}));
             // Its tasks, interrupted with it, may go on: the worker ends without them.
-            std::process::exit(0);
+            slean_rt::ending::process_exit(0);
         } else if let Some(code) = session.exit_code() {
             // spec 033 FR6: a file that ends its process (`IO.Process.exit` in `#eval`) fails as a crash.
             failure(

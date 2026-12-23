@@ -1547,7 +1547,7 @@ pub fn mk_flat_ctor_expr(
     use lean_types::lean::elab::structure::StructFieldDefaultView;
     let replace = |m: &mut TermM<'_>, e: Expr| -> R<Expr> {
         let r = Closure::from_obj(replace_ind_f_vars.clone())
-            .call(m.inner_mut(), vec![e.into_obj()])
+            .into_call(m.inner_mut(), vec![e.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         Ok(Expr::from_obj(r))
     };
@@ -1690,7 +1690,7 @@ pub fn mk_flat_ctor(
         let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), val.clone())?;
         let ty = term::instantiate_mvars(m.inner_mut(), ty);
         let r = Closure::from_obj(replace_ind_f_vars.clone())
-            .call(m.inner_mut(), vec![ty.into_obj()])
+            .into_call(m.inner_mut(), vec![ty.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         let val_type = crate::data::vocab::expr2::infer_implicit(
             Expr::from_obj(r),
@@ -1890,7 +1890,7 @@ fn add_default(
     let value = r.fst().clone();
     let value = Expr::from_obj(
         Closure::from_obj(replace_ind_f_vars.clone())
-            .call(m.inner_mut(), vec![value.into_obj()])
+            .into_call(m.inner_mut(), vec![value.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)?,
     );
     let empty = MetaContextApi::with_local_instances(
@@ -3265,7 +3265,7 @@ type StructK<X> = std::rc::Rc<dyn Fn(&mut TermM<'_>, X, StructState) -> StructR<
 fn struct_k_of_obj<X: Value + 'static>(k: Obj) -> StructK<X> {
     std::rc::Rc::new(move |m: &mut TermM<'_>, x: X, s: StructState| {
         let r = Closure::from_obj(k.clone())
-            .call(m, vec![x.into_obj(), s.into_obj()])
+            .into_call(m, vec![x.into_obj(), s.into_obj()])
             .map_err(lean_types::lean::exception::Exception::from_obj)?;
         Ok(Prod::<Obj, StructState>::from_obj(r))
     })
@@ -4130,7 +4130,7 @@ pub fn with_parents(
         let k = k.clone();
         std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
             let r = Closure::from_obj(k.clone())
-                .call(m, vec![s.into_obj()])
+                .into_call(m, vec![s.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             Ok(Prod::<Obj, StructState>::from_obj(r))
         })
@@ -4290,7 +4290,7 @@ pub fn with_fields(
     let kk: StructK<Obj> =
         std::rc::Rc::new(move |m: &mut TermM<'_>, _unit: Obj, s: StructState| {
             let r = Closure::from_obj(k.clone())
-                .call(m, vec![s.into_obj()])
+                .into_call(m, vec![s.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             Ok(Prod::<Obj, StructState>::from_obj(r))
         });
@@ -4942,7 +4942,7 @@ pub fn resolve_field_defaults(
 #[lean_obj::lean_export("_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.runStructElabM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn run_struct_elab_m(m: &mut TermM<'_>, k: Obj, init: StructState) -> R<Obj> {
     let r = Closure::from_obj(k)
-        .call(m, vec![init.into_obj()])
+        .into_call(m, vec![init.into_obj()])
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     Ok(Prod::<Obj, StructState>::from_obj(r).fst().clone())
 }

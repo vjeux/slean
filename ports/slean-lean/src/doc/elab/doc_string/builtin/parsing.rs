@@ -9,6 +9,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::lean::data::position::{FileMap, FileMapApi};
 use lean_types::lean::doc_string::view::InlineViewView;
+use slean_base::chars::is_whitespace;
 
 /// `parseQuotedStrLit.reposition text posOfStr str posInStr`: the position in the file of a
 /// position in the string literal's contents.
@@ -119,7 +120,7 @@ pub fn argument_range_is_blank(x: TSyntax) -> bool {
             crate::parser::safe::doc_syntax::entries::get_verso_text(view_.content())
                 .as_str()
                 .chars()
-                .all(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
+                .all(is_whitespace)
         }
         _ => false,
     }
@@ -204,10 +205,6 @@ impl ParseM for lean_types::monad::TermM<'_> {
     fn pm_log_error(&mut self, msg: MessageData) -> R<()> {
         crate::doc::log::log_error(self, msg)
     }
-}
-
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 /// `m!"…"` (a literal with no interpolation): `stringToMessageData`.

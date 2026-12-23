@@ -13,6 +13,7 @@ use lean_types::init::data::string::subslice::Subslice;
 use lean_types::init::prelude::{Inhabited, PosRaw};
 use lean_types::lean::data::markdown::lines::Lines;
 use lean_types::prelude::*;
+use slean_base::utf8;
 use slean_rt::string as rt_string;
 
 type LOption<T> = lean_types::Option<T>;
@@ -44,10 +45,10 @@ pub fn pos_at(i: usize) -> SlicePos {
 /// `p.get h` and `(p.next h).offset` at the offset `i` of a position before the end of a slice's
 /// bytes `b`: the character there and the offset after it.
 pub fn char_at(b: &[u8], i: usize) -> (char, usize) {
-    match rt_string::decode_at(b, i) {
+    match utf8::decode(b, i) {
         Some((c, w)) => (char::from_u32(c).unwrap_or('A'), i + w),
         // Not a valid position: the runtime's default character, as `String.Slice.Pos.get!`.
-        None => ('A', i + rt_string::utf8_width(b[i])),
+        None => ('A', i + utf8::width(b[i])),
     }
 }
 
@@ -60,7 +61,7 @@ pub fn prev_offset(b: &[u8], i: usize) -> Option<usize> {
         return None;
     }
     let mut j = i - 1;
-    while j > 0 && !rt_string::is_utf8_first_byte(b[j]) {
+    while j > 0 && !utf8::starts(b[j]) {
         j -= 1;
     }
     Some(j)

@@ -804,7 +804,7 @@ fn register(
         LString::new(descr),
         AttributeApplicationTime::AfterCompilation,
     );
-    let add = add.apply((0..captures).map(|_| Obj::boxed(0)).collect());
+    let add = add.into_apply((0..captures).map(|_| Obj::boxed(0)).collect());
     let erase = erase_pap().apply1(attr_name.into_obj());
     let attr = AttributeImpl::mk(core, add, erase);
     let attr = lean_obj::Shared::new(attr).into_inner();

@@ -37,7 +37,7 @@ fn in_a_child(test: &str, body: impl FnOnce()) {
         slean_rt_core::task::lean_init_task_manager_using(1);
         body();
         println!("all well");
-        slean_rt_core::io::process_exit(0);
+        slean_rt_core::ending::process_exit(0);
     }
     let out = child(test).output().unwrap();
     let (said, erred) = (

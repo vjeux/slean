@@ -1,10 +1,11 @@
 //! `MkBinding` on the arena's terms (Lean v4.36.0's `src/Lean/MetavarContext.lean`): free variables
 //! made the binders of a term, and of what its unassigned metavariables may come to stand for.
 
-use crate::assign::{has_loose_bvar, head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
-use crate::{ArenaCtx, Checker, DelayedAssign, LazyMemo, MVarKind, beta_rev, decline, ensure_mvar};
+use crate::assign::{head_beta, lctx_code, local_decl_depends_on, of_lctx_code};
+use crate::{ArenaCtx, Checker, DelayedAssign, MVarKind, beta_rev, decline, ensure_mvar};
 use slean_kernel::R;
 use slean_kernel::error::LocalDecl;
+use slean_kernel::walk::Memo;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// One of the variables bound, as its declaration has it.
@@ -80,6 +81,22 @@ pub fn mk_lambda_fvars<C: ArenaCtx>(
     mk_declared(chk, xs, e, how)
 }
 
+/// `LocalContext.mkLambda xs e`, the `xs` variables without a value: their types as they stand, where
+/// [`mk_lambda_fvars`] beta-reduces the head of each.
+pub(crate) fn lctx_mk_lambda<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    e: ExprId,
+) -> R<ExprId> {
+    let mut r = chk.abstract_fvars(e, xs);
+    for (i, &x) in xs.iter().enumerate().rev() {
+        let x = Var::of(chk, x)?;
+        let ty = chk.abstract_fvars(x.ty, &xs[..i]);
+        r = chk.st.mk_lam(x.name, ty, r, x.bi);
+    }
+    Ok(r)
+}
+
 /// [`mk_binding`] of `xs` as the local context declares them.
 fn mk_declared<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
@@ -113,7 +130,7 @@ pub(crate) fn mk_binding<C: ArenaCtx>(
         };
         r = match x.value {
             Some((value, nondep)) if !(nondep && how.generalize_nondep_let) => {
-                if how.used_let_only && !has_loose_bvar(chk, r, 0) {
+                if how.used_let_only && !chk.has_loose_bvar(r, 0) {
                     chk.lower_loose_bvars(r, 1, 1)
                 } else {
                     let ty = part(chk, x.ty)?;
@@ -152,7 +169,7 @@ fn mk_lambda<C: ArenaCtx>(
     if eta_reduce
         && let ExprView::App(f, a) = chk.st.expr_view(b)
         && matches!(chk.st.expr_view(a), ExprView::BVar(0))
-        && !has_loose_bvar(chk, f, 0)
+        && !chk.has_loose_bvar(f, 0)
     {
         return chk.lower_loose_bvars(f, 1, 1);
     }
@@ -168,7 +185,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     }
     let mut elim = Elim {
         xs: xs.iter().filter_map(|&x| lctx_code(chk, x)).collect(),
-        memo: LazyMemo::new(),
+        memo: Memo::default(),
         visited: 0,
     };
     let r = elim.elim(chk, e);
@@ -182,7 +199,7 @@ struct Elim {
     /// `xs`, by their codes in a local context ([`lctx_code`]).
     xs: smallvec::SmallVec<[u32; 8]>,
     /// The cache.
-    memo: LazyMemo,
+    memo: Memo<ExprId>,
     visited: u64,
 }
 
@@ -338,7 +355,7 @@ impl Elim {
         let lctx = d.lctx.without(&codes);
         let mut under = Elim {
             xs: codes,
-            memo: LazyMemo::new(),
+            memo: Memo::default(),
             visited: 0,
         };
         let ty = under.aux_mvar_type(chk, &xs, &vars, kind, d.ty)?;
@@ -395,7 +412,7 @@ impl Elim {
         for (i, x) in vars.iter().enumerate().rev() {
             r = match x.value {
                 Some((value, false)) => {
-                    let used = has_loose_bvar(chk, r, 0);
+                    let used = chk.has_loose_bvar(r, 0);
                     if !used && !opaque {
                         chk.lower_loose_bvars(r, 1, 1)
                     } else {

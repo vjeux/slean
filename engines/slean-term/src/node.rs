@@ -29,16 +29,8 @@ pub struct NameNode {
     pub(crate) hash: u64,
 }
 
-/// A decoded name node.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum NameView {
-    /// `Name.anonymous`
-    Anonymous,
-    /// `Name.str prefix s`
-    Str(NameId, StrId),
-    /// `Name.num prefix n`
-    Num(NameId, u64),
-}
+/// A name's node.
+pub type NameView = crate::form::NameView<NameId, StrId, u64>;
 
 impl NameNode {
     pub(crate) const ANONYMOUS: NameNode = NameNode {
@@ -150,22 +142,8 @@ impl Default for LevelNode {
     }
 }
 
-/// A decoded level node.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum LevelView {
-    /// `0`
-    Zero,
-    /// `l + 1`
-    Succ(LevelId),
-    /// `max a b`
-    Max(LevelId, LevelId),
-    /// `imax a b`
-    IMax(LevelId, LevelId),
-    /// A universe parameter.
-    Param(NameId),
-    /// A universe metavariable (`LMVarId` name).
-    MVar(NameId),
-}
+/// A level's node.
+pub type LevelView = crate::form::LevelView<LevelId, NameId>;
 
 const SEED_LZERO: u64 = 0x5a1e_0001;
 const SEED_LSUCC: u64 = 0x5a1e_0002;
@@ -523,38 +501,18 @@ impl ExprNode {
     }
 }
 
-/// A decoded expression node.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum ExprView {
-    /// `#i`
-    BVar(u32),
-    /// A free variable.
-    FVar(FVarId),
-    /// A metavariable (`MVarId` name).
-    MVar(NameId),
-    /// `Sort u`
-    Sort(LevelId),
-    /// `c.{us}`
-    Const(NameId, LevelsId),
-    /// `f a`
-    App(ExprId, ExprId),
-    /// `fun (name : ty) => body`
-    Lam(NameId, ExprId, ExprId, BinderInfo),
-    /// `(name : ty) → body`
-    Pi(NameId, ExprId, ExprId, BinderInfo),
-    /// `let name : ty := val; body` (the flag is `nonDep`)
-    Let(NameId, ExprId, ExprId, ExprId, bool),
-    /// A natural number literal below 2^64.
-    NatSmall(u64),
-    /// A natural number literal of at least 2^64.
-    NatBig(NatId),
-    /// A string literal.
-    Str(StrId),
-    /// `mdata m e`
-    MData(MDataId, ExprId),
-    /// `e.idx` for the structure `name` (`Expr.proj name idx e`).
-    Proj(NameId, u32, ExprId),
-}
+/// A term's node.
+pub type ExprView = crate::form::View<
+    ExprId,
+    LevelId,
+    LevelsId,
+    NameId,
+    FVarId,
+    u32,
+    crate::NatValue,
+    StrId,
+    MDataId,
+>;
 
 /// An expression node's hot fields (spec 014 DEC-20): what the kernel and the elaborator's
 /// engines read as they walk terms. A binder's name and info, a `let`'s name, body and
@@ -815,8 +773,8 @@ impl ExprNode {
             Shape::Let(t, v) => {
                 ExprView::Let(NameId(cold.x), t, v, ExprId(cold.y), self.let_nondep())
             }
-            Shape::NatSmall(v) => ExprView::NatSmall(v),
-            Shape::NatBig(n) => ExprView::NatBig(n),
+            Shape::NatSmall(v) => ExprView::Nat(crate::NatValue::Small(v)),
+            Shape::NatBig(n) => ExprView::Nat(crate::NatValue::Big(n)),
             Shape::Str(s) => ExprView::Str(s),
             Shape::MData(m, e) => ExprView::MData(m, e),
             Shape::Proj(i, e) => ExprView::Proj(NameId(cold.x), i, e),
@@ -924,11 +882,13 @@ impl ExprNode {
                 let n = Self::make(ExprKind::Let, nondep, t.0, val.0, flags, lbr, SUPPORT_NONE);
                 (n, Cold::let_(x, b))
             }
-            ExprView::NatSmall(v) => (
+            ExprView::Nat(crate::NatValue::Small(v)) => (
                 Self::make(ExprKind::NatLit, false, v as u32, (v >> 32) as u32, 0, 0, 0),
                 none,
             ),
-            ExprView::NatBig(id) => (Self::make(ExprKind::NatLit, true, id.0, 0, 0, 0, 0), none),
+            ExprView::Nat(crate::NatValue::Big(id)) => {
+                (Self::make(ExprKind::NatLit, true, id.0, 0, 0, 0, 0), none)
+            }
             ExprView::Str(s) => (Self::make(ExprKind::StrLit, false, s.0, 0, 0, 0, 0), none),
             ExprView::MData(m, e) => {
                 let ne = &env.e(e);
@@ -1050,7 +1010,10 @@ mod tests {
         assert_eq!(check(7, 0, 30, 40, Some([40, 0])), Err("name"));
         assert_eq!(check(9, 0, 3, 4, Some([1, 40])), Err("expr"));
         assert_eq!(check(10, BITS_EXTRA, 40, 0, None), Err("nat"));
-        assert_eq!(check(10, 0, 40, 0, None), Ok(ExprView::NatSmall(40)));
+        assert_eq!(
+            check(10, 0, 40, 0, None),
+            Ok(ExprView::Nat(crate::NatValue::Small(40)))
+        );
         assert_eq!(check(11, 0, 40, 0, None), Err("str"));
         assert_eq!(check(12, 0, 40, 1, None), Err("mdata"));
         assert_eq!(check(4, 0, 40, 0, None), Err("level"));
@@ -1284,9 +1247,11 @@ impl ExprNode {
             }
             (10, None) if extra => {
                 c.nat(x)?;
-                ExprView::NatBig(NatId(x))
+                ExprView::Nat(crate::NatValue::Big(NatId(x)))
             }
-            (10, None) => ExprView::NatSmall(u64::from(x) | (u64::from(y) << 32)),
+            (10, None) => {
+                ExprView::Nat(crate::NatValue::Small(u64::from(x) | (u64::from(y) << 32)))
+            }
             (11, None) => {
                 c.str(x)?;
                 ExprView::Str(StrId(x))

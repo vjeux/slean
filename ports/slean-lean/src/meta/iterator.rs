@@ -21,7 +21,7 @@ type R<T> = MetaResult<T>;
 /// `it.next`: the next element and its state, if any.
 fn next(m: &mut MetaM<'_>, it: &Obj) -> R<Option<(Obj, SavedState)>> {
     let r = Closure::from_obj(it.clone())
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)?;
     let o: lean_types::Option<Prod<Obj, SavedState>> = Value::from_obj(r);
     Ok(o.get().map(|p| (p.fst().clone(), p.snd().clone())))

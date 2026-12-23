@@ -1,6 +1,6 @@
-//! The calls of slean-tactic's ports into the rest of Lean: the ports
-//! called directly, adapted to the ports' Rust types, and a few
-//! native helpers where Lean's definition is a traversal over views.
+//! The calls of the tactics' ports, `Lean.Meta.Tactic`'s (`meta/meta_tactic`) as well as the elaborators', into
+//! the rest of Lean: the ports called directly, adapted to the ports' Rust types, and a few native helpers where
+//! Lean's definition is a traversal over views.
 
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -644,20 +644,6 @@ pub fn mvar_counter(m: &MetaM<'_>) -> Nat {
     m.with_mctx_ref(|mctx| mctx.mvar_counter().clone())
 }
 
-/// `xs.qsort lt` for a strict total order (no ties, so every correct sort agrees with Lean's).
-pub fn qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
-    xs.sort_by(|a, b| {
-        if lt(a, b) {
-            std::cmp::Ordering::Less
-        } else if lt(b, a) {
-            std::cmp::Ordering::Greater
-        } else {
-            std::cmp::Ordering::Equal
-        }
-    });
-    xs
-}
-
 /// `stx.toNat`: a numeral's value, 0 otherwise.
 pub use slean_init::core_data::init::meta::defs::syntax_to_nat;
 
@@ -1189,43 +1175,191 @@ pub fn simp_methods(
     Methods::mk(pre, post, dpre, dpost, discharge, true)
 }
 
-/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean), the same steps: median of three into
-/// `hi`, the Lomuto partition, then `sort lo mid` and `sort (mid+1) hi`. Not stable: equal
-/// elements end where Lean's puts them (unlike [`qsort`], which needs a strict total order).
-pub fn lean_qsort<T>(mut v: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
-    fn qpartition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
-        let mid = (lo + hi) / 2;
-        if lt(&v[mid], &v[lo]) {
-            v.swap(lo, mid);
-        }
-        if lt(&v[hi], &v[lo]) {
-            v.swap(lo, hi);
-        }
-        if lt(&v[mid], &v[hi]) {
-            v.swap(mid, hi);
-        }
-        let mut i = lo;
-        for k in lo..hi {
-            if lt(&v[k], &v[hi]) {
-                v.swap(i, k);
-                i += 1;
-            }
-        }
-        v.swap(i, hi);
-        i
-    }
-    fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = qpartition(v, lt, lo, hi);
-            if mid < hi {
-                sort(v, lt, lo, mid);
-                sort(v, lt, mid + 1, hi);
-            }
-        }
-    }
-    if v.len() > 1 {
-        let hi = v.len() - 1;
-        sort(&mut v, &lt, 0, hi);
-    }
-    v
+/// `e.replaceFVarId fvarId v`.
+pub fn replace_fvar_id(e: &Expr, fvar: &FVarId, v: &Expr) -> Expr {
+    crate::data::vocab::expr2::replace_fvar_id(e, fvar.clone(), v)
+}
+
+/// `mkEqMP eqProof pr`.
+pub fn mk_eq_mp(m: &mut MetaM<'_>, eq: Expr, pr: Expr) -> MetaResult<Expr> {
+    crate::meta::app_builder::exports::mk_eq_mp(m, eq, pr)
+}
+
+/// `matchEq? e`: the type and sides of an equality.
+pub fn match_eq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Expr, Expr)>> {
+    Ok(crate::meta::match_util::exports::match_eq_q(m, e)?
+        .get()
+        .map(|p| {
+            (
+                p.fst().clone(),
+                p.snd().fst().clone(),
+                p.snd().snd().clone(),
+            )
+        }))
+}
+
+/// `lctx.setType fvarId type`.
+pub fn lctx_set_type(lctx: LocalContext, fvar: &FVarId, ty: Expr) -> LocalContext {
+    crate::data::vocab::local_context::lctx_set_type(lctx, fvar.clone(), ty)
+}
+
+/// `lctx.setKind fvarId kind`.
+pub fn lctx_set_kind(lctx: LocalContext, fvar: &FVarId, kind: LocalDeclKind) -> LocalContext {
+    crate::data::vocab::local_context::lctx_set_kind(
+        lctx,
+        fvar.clone(),
+        lean_types::lean::local_context::LocalDeclKind::from_repr(kind as u8),
+    )
+}
+
+/// `lctx.get! fvarId`.
+pub fn lctx_get(lctx: &LocalContext, fvar: &FVarId) -> LocalDecl {
+    crate::data::vocab::local_context::get_bang(lctx.clone(), fvar.clone())
+}
+
+/// `lctx.sortFVarsByContextOrder fvarIds`.
+pub fn lctx_sort_fvars_by_context_order(lctx: &LocalContext, fvars: &[FVarId]) -> Vec<FVarId> {
+    crate::data::vocab::local_context::sort_fvars_by_context_order(lctx, larray(fvars))
+        .iter()
+        .cloned()
+        .collect()
+}
+
+/// `lctx.getUnusedName suggestion`.
+pub fn lctx_get_unused_name(lctx: &LocalContext, n: &Name) -> Name {
+    crate::data::vocab::local_context::odb_entries::get_unused_name(lctx, n)
+}
+
+/// `lctx.mkLetDecl fvarId userName type value` (`nondep := false`, `kind := .default`).
+pub fn lctx_mk_let_decl(
+    lctx: LocalContext,
+    fvar: FVarId,
+    user_name: Name,
+    ty: Expr,
+    val: Expr,
+) -> LocalContext {
+    crate::data::vocab::local_context::mk_let_decl(
+        lctx,
+        fvar,
+        user_name,
+        ty,
+        val,
+        false,
+        LocalDeclKind::Default,
+    )
+}
+
+/// `collectForwardDeps fvars preserveOrder` (`generalizeNondepLet := true`).
+pub fn collect_forward_deps(
+    m: &mut MetaM<'_>,
+    fvars: &[Expr],
+    preserve_order: bool,
+) -> MetaResult<Vec<Expr>> {
+    Ok(
+        crate::meta::binding::exports::collect_forward_deps(
+            m,
+            larray(fvars),
+            preserve_order,
+            true,
+        )?
+        .iter()
+        .cloned()
+        .collect(),
+    )
+}
+
+/// `liftMkBindingM <| MetavarContext.revert toRevert mvarId preserveOrder`: the new goal's
+/// application and the reverted free variables.
+pub fn metavar_context_revert(
+    m: &mut MetaM<'_>,
+    to_revert: &[Expr],
+    id: &MVarId,
+    preserve_order: bool,
+) -> MetaResult<(Expr, Vec<Expr>)> {
+    let caps = vec![larray(to_revert).into_obj(), id.clone().into_obj()];
+    // The `MkBindingM` action: applied by `liftMkBindingM` to its context and state.
+    let x = Closure::from_fn_with(caps, 2, move |c, mut args: Vec<Obj>| {
+        let st = args.pop().expect("two arguments");
+        let ctx = args.pop().expect("two arguments");
+        let ctx = lean_types::lean::metavar_context::MkBindingMContext::from_obj(ctx);
+        let st = lean_types::lean::metavar_context::MkBindingState::from_obj(st);
+        let (xs, id) = (LArray::<Expr>::cast_ref(&c[0]), MVarId::cast_ref(&c[1]));
+        crate::data::vocab::mk_binding::mctx_revert(xs, id.clone(), preserve_order, &ctx, st)
+            .into_obj()
+    });
+    let r: Prod<Expr, LArray<Expr>> = ::lean_obj::retype(
+        crate::meta::binding::exports::lift_mk_binding_m_obj(m, x.into_obj())?,
+    );
+    Ok((r.fst().clone(), r.snd().iter().cloned().collect()))
+}
+
+/// `mvarId.modifyLCtx f` (`modifyMCtx (·.modifyExprMVarLCtx mvarId f)`): `f` applied here to the
+/// declared local context, which is what `modifyExprMVarLCtx` hands it; nothing happens for an
+/// undeclared metavariable.
+pub fn modify_lctx(m: &mut MetaM<'_>, id: &MVarId, f: impl FnOnce(LocalContext) -> LocalContext) {
+    let Some(decl) = m.with_mctx_ref(|mctx| {
+        crate::data::vocab::metavar_context::find_decl_q(mctx, id)
+            .get()
+            .cloned()
+    }) else {
+        return;
+    };
+    let new = f(decl.lctx().clone());
+    let set = Closure::from_fn_with(vec![new.into_obj()], 1, |c, _| c[0].take());
+    m.modify_mctx(|mctx| {
+        crate::data::vocab::metavar_context::modify_expr_mvar_lctx(mctx, id.clone(), set.into_obj())
+    });
+}
+
+/// `mvarId.setFVarType fvarId type`.
+pub fn set_fvar_type(m: &mut MetaM<'_>, id: &MVarId, fvar: &FVarId, ty: Expr) {
+    m.modify_mctx(|mctx| {
+        crate::data::vocab::metavar_context::set_fvar_type(mctx, id.clone(), fvar.clone(), ty)
+    });
+}
+
+/// `mkEqNDRec motive h1 h2`.
+pub fn mk_eq_nd_rec(m: &mut MetaM<'_>, motive: Expr, h1: Expr, h2: Expr) -> MetaResult<Expr> {
+    crate::meta::app_builder::exports::mk_eq_nd_rec(m, motive, h1, h2)
+}
+
+/// `matchHEq? e`.
+pub fn match_heq(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Option<(Expr, Expr, Expr, Expr)>> {
+    Ok(crate::meta::match_util::exports::match_heq_q(m, e)?
+        .get()
+        .map(|p| {
+            (
+                p.fst().clone(),
+                p.snd().fst().clone(),
+                p.snd().snd().fst().clone(),
+                p.snd().snd().snd().clone(),
+            )
+        }))
+}
+
+/// `commitIfNoEx x`: the state before `x` restored when it throws (then rethrown).
+pub fn commit_if_no_ex<T>(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<T>,
+) -> MetaResult<T> {
+    let s = m.save_state()?;
+    lean_obj::except::try_catch(m, x, |m, ex| {
+        m.restore(&s)?;
+        Err(ex)
+    })
+}
+
+/// `isTracingEnabledFor cls`.
+pub fn is_tracing_enabled_for(m: &MetaM<'_>, cls: &Name) -> bool {
+    crate::core::rt::trace::is_tracing_enabled_for(m.inner(), cls)
+}
+
+/// `mkHEq a b`.
+pub fn mk_heq(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+    crate::meta::app_builder::exports::mk_heq(m, a, b)
+}
+
+/// `mkAdd a b`.
+pub fn mk_add(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<Expr> {
+    crate::meta::app_builder::exports::mk_add(m, a, b)
 }

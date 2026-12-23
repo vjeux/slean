@@ -1619,10 +1619,7 @@ fn deriving_cls_name() -> Name {
 
 /// `(s.replace pat rep).trimAscii`.
 fn replace_trim(s: &lean_obj::LString, pat: &str, rep: &str) -> String {
-    s.as_str()
-        .replace(pat, rep)
-        .trim_matches(|c: char| c.is_ascii_whitespace())
-        .to_string()
+    slean_base::chars::trim_ascii(&s.as_str().replace(pat, rep)).to_string()
 }
 
 /// `withDeclNameForAuxNaming name x` at `TermElabM`: `x` with the declaration-name generator's

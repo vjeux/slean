@@ -8,7 +8,6 @@
 use super::util::{get, modify};
 use crate::grind::handles::{Res, config, trace};
 use lean_obj::Nat;
-use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::FVarId;
@@ -17,8 +16,8 @@ use lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::{Case, CaseK
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, SearchM};
 use lean_types::prelude::*;
+use slean_rt::containers::name::fvar_cmp;
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt};
-use std::cmp::Ordering;
 
 crate::name! {
     CLS_SEARCH = "grind.debug.lia.search",
@@ -29,39 +28,6 @@ pub const KIND_RAT: u8 = 0;
 
 pub type FVarIdSet = TreeSet<FVarId>;
 pub type Cases = PersistentArray<Case>;
-
-/// `Name.quickCmpAux n₁ n₂`.
-fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
-    match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => Ordering::Equal,
-        (NameView::Anonymous, _) => Ordering::Less,
-        (_, NameView::Anonymous) => Ordering::Greater,
-        (NameView::Num { pre: p1, i: v1 }, NameView::Num { pre: p2, i: v2 }) => {
-            v1.cmp(v2).then_with(|| quick_cmp_aux(p1, p2))
-        }
-        (NameView::Num { .. }, NameView::Str { .. }) => Ordering::Less,
-        (NameView::Str { .. }, NameView::Num { .. }) => Ordering::Greater,
-        (NameView::Str { pre: p1, str: s1 }, NameView::Str { pre: p2, str: s2 }) => s1
-            .as_str()
-            .cmp(s2.as_str())
-            .then_with(|| quick_cmp_aux(p1, p2)),
-    }
-}
-
-/// `Name.quickCmp n₁ n₂` (`quickCmpImpl`: pointer equality first): hashes, then the structure.
-pub fn quick_cmp(a: &Name, b: &Name) -> Ordering {
-    if a.ptr_eq(b) {
-        return Ordering::Equal;
-    }
-    let ha = <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(a.obj());
-    let hb = <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(b.obj());
-    ha.cmp(&hb).then_with(|| quick_cmp_aux(a, b))
-}
-
-/// `FVarIdSet`'s order (`Name.quickCmp ·.name ·.name`).
-pub fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
-    quick_cmp(a.name(), b.name())
-}
 
 /// The goal under a `SearchM` handle.
 pub fn goal<'b, 'a>(m: &'b mut SearchM<'a>) -> &'b mut GoalM<'a> {

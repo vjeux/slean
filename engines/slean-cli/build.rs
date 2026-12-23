@@ -1,6 +1,6 @@
 //! Links the `slean` binary. When `SLEAN_INTERNAL_LINK_ARGS` names the link arguments file `cargo
 //! xtask slean` writes (the pure-Rust link flags, the no-op initializers, the gate profile's traps,
-//! Windows' symbol table), it links those; without it, the default version links the whole
+//! Windows' symbol table), it links those; without it, cargo links the whole
 //! pure-Rust binary by itself (spec 002 FR28/FR29: `cargo build --release -p slean-cli`), with no
 //! compiled Lean code at all.
 
@@ -55,9 +55,8 @@ fn main() {
     println!("cargo::rustc-cfg=slean_linked");
 }
 
-/// spec 002 FR28/FR29: with no link arguments from `xtask slean`, the default Lean version links
-/// the whole pure-Rust binary by itself (`cargo build --release -p slean-cli --features
-/// slean-runtime`): no compiled Lean
+/// spec 002 FR28/FR29: with no link arguments from `xtask slean`, cargo links the whole pure-Rust
+/// binary by itself (`cargo build --release -p slean-cli --features slean-runtime`): no compiled Lean
 /// code at all, the system libraries, the executable's symbols exported (found by `dlsym`, spec
 /// 002 FR22), and on Linux the initializers of the modules pure Rust needs none of kept
 /// (ports/slean-init/gen/noop-initializers.txt, `EXTERN`): slean-init defines each, running its

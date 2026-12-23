@@ -553,7 +553,7 @@ pub fn with_logging_red_arg(
         inst_options,
         inst_lift_io,
     );
-    lean_obj::closure::Closure::cast_ref(&try_catch).apply(vec![
+    lean_obj::closure::Closure::from_obj(try_catch).into_apply(vec![
         lean_obj::Obj::boxed(0),
         x,
         h.into_obj(),
@@ -616,7 +616,7 @@ pub fn throw_error_with_nested_errors_red_arg(
         lean_obj::Value::from_obj(exs),
     );
     let k = logging_paps::throw_with(msg, inst_monad, inst_error);
-    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+    lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         msgs,
@@ -640,7 +640,7 @@ pub fn adapt_macro_red_arg(
     x: lean_obj::Obj,
     stx: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let act = lean_obj::closure::Closure::cast_ref(&x).apply(vec![stx]);
+    let act = lean_obj::closure::Closure::from_obj(x).into_apply(vec![stx]);
     // `liftMacroM._redArg`: the entry without its erased monads and its unused `MonadLiftT IO m`.
     use lean_obj::Value as _;
     lift_macro_m_entry(
@@ -796,19 +796,19 @@ pub fn log_exception_red_arg(
             if crate::elab::exception::is_abort_exception_id(id)
                 || crate::env::exception::is_interrupt(&ex)
             {
-                return lean_obj::closure::Closure::cast_ref(&to_pure)
-                    .apply(vec![lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)]);
+                return lean_obj::closure::Closure::from_obj(to_pure)
+                    .into_apply(vec![lean_obj::Obj::boxed(0), lean_obj::Obj::boxed(0)]);
             }
             let get = log_exception_paps::get_name(id.clone().into_obj());
-            let name = lean_obj::closure::Closure::cast_ref(&inst_lift_io)
-                .apply(vec![lean_obj::Obj::boxed(0), get.into_obj()]);
+            let name = lean_obj::closure::Closure::from_obj(inst_lift_io)
+                .into_apply(vec![lean_obj::Obj::boxed(0), get.into_obj()]);
             let k = log_exception_paps::log_internal(
                 inst_monad,
                 inst_log,
                 inst_add_message_context,
                 inst_options,
             );
-            lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+            lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
                 lean_obj::Obj::boxed(0),
                 lean_obj::Obj::boxed(0),
                 name,
@@ -883,8 +883,8 @@ pub fn nested_exception_with_position(
         ),
         crate::env::exception::to_message_data(lean_obj::Value::from_obj(ex)),
     );
-    lean_obj::closure::Closure::cast_ref(&to_pure)
-        .apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
+    lean_obj::closure::Closure::from_obj(to_pure)
+        .into_apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
 }
 
 /// `nestedExceptionToMessageData` after `getRefPos` (its `_lam_1`): the exception's message, with
@@ -908,7 +908,7 @@ pub fn nested_exception_at_pos(
     match ex_pos.get().cloned() {
         Some(p) if p.byte_idx() != PosRaw::cast_ref(pos).byte_idx() => {
             let k = nested_exception_paps::with_position(p.into_obj(), ex, to_pure);
-            lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+            lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
                 lean_obj::Obj::boxed(0),
                 lean_obj::Obj::boxed(0),
                 get_file_map,
@@ -917,8 +917,8 @@ pub fn nested_exception_at_pos(
         }
         _ => {
             let msg = crate::env::exception::to_message_data(Exception::from_obj(ex));
-            lean_obj::closure::Closure::cast_ref(&to_pure)
-                .apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
+            lean_obj::closure::Closure::from_obj(to_pure)
+                .into_apply(vec![lean_obj::Obj::boxed(0), msg.into_obj()])
         }
     }
 }
@@ -946,7 +946,7 @@ pub fn nested_exception_to_message_data_red_arg(
         lean_obj::Value::from_obj(inst_log),
     );
     let k = nested_exception_paps::at_pos(ex, to_pure, to_bind.clone(), get_file_map);
-    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+    lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         pos,
@@ -1012,10 +1012,10 @@ pub fn check_syntax_node_kind_private(
         lean_obj::Value::from_obj(env),
         Name::from_obj(k.clone()),
     ) {
-        return lean_obj::closure::Closure::cast_ref(&to_pure)
-            .apply(vec![lean_obj::Obj::boxed(0), k]);
+        return lean_obj::closure::Closure::from_obj(to_pure)
+            .into_apply(vec![lean_obj::Obj::boxed(0), k]);
     }
-    lean_obj::closure::Closure::cast_ref(&fail).apply(vec![lean_obj::Obj::boxed(0)])
+    lean_obj::closure::Closure::from_obj(fail).into_apply(vec![lean_obj::Obj::boxed(0)])
 }
 
 /// `checkSyntaxNodeKind`'s `mkPrivateName (← getEnv) k` (its `_lam_2`).
@@ -1031,7 +1031,7 @@ pub fn check_syntax_node_kind_private_name(
     let k =
         crate::core::modifiers::mk_private_name(lean_obj::Value::cast_ref(env), Name::from_obj(k));
     let f = check_kind_paps::check_private(k.into_obj(), fail, to_pure);
-    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+    lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         get_env,
@@ -1053,14 +1053,14 @@ pub fn check_syntax_node_kind_try_private(
     if !LeanEnvironment::cast_ref(env).is_exporting()
         && !crate::core::private_name::is_private_name(Name::cast_ref(k))
     {
-        return lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+        return lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
             lean_obj::Obj::boxed(0),
             lean_obj::Obj::boxed(0),
             get_env,
             f,
         ]);
     }
-    lean_obj::closure::Closure::cast_ref(&fail).apply(vec![lean_obj::Obj::boxed(0)])
+    lean_obj::closure::Closure::from_obj(fail).into_apply(vec![lean_obj::Obj::boxed(0)])
 }
 
 /// `checkSyntaxNodeKind`'s first check (its `_lam_4`).
@@ -1079,11 +1079,11 @@ pub fn check_syntax_node_kind_check(
         lean_obj::Value::from_obj(env),
         Name::from_obj(k.clone()),
     ) {
-        return lean_obj::closure::Closure::cast_ref(&to_pure)
-            .apply(vec![lean_obj::Obj::boxed(0), k]);
+        return lean_obj::closure::Closure::from_obj(to_pure)
+            .into_apply(vec![lean_obj::Obj::boxed(0), k]);
     }
     let g = check_kind_paps::try_private(fail, k, to_bind.clone(), get_env.clone(), f);
-    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+    lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         get_env,
@@ -1126,7 +1126,7 @@ pub fn check_syntax_node_kind_red_arg(
         f2.into_obj(),
         to_pure,
     );
-    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+    lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         get_env,
@@ -1193,7 +1193,7 @@ pub fn check_syntax_node_kind_at_namespaces_red_arg(
                 slean_init::core_data::init::prelude::name_append(ns.clone(), Name::from_obj(k));
             let x =
                 check_syntax_node_kind_red_arg(inst_monad, inst_env, inst_error, full.into_obj());
-            lean_obj::closure::Closure::cast_ref(&try_catch).apply(vec![
+            lean_obj::closure::Closure::from_obj(try_catch).into_apply(vec![
                 lean_obj::Obj::boxed(0),
                 x,
                 h.into_obj(),
@@ -1279,8 +1279,8 @@ pub fn add_macro_stack_add(
         lean_types::lean::message::MessageData::from_obj(msg_data),
         &lean_types::List::<MacroStackElem>::from_obj(macro_stack),
     );
-    lean_obj::closure::Closure::cast_ref(&to_pure)
-        .apply(vec![lean_obj::Obj::boxed(0), m.into_obj()])
+    lean_obj::closure::Closure::from_obj(to_pure)
+        .into_apply(vec![lean_obj::Obj::boxed(0), m.into_obj()])
 }
 
 /// `addMacroStack msgData macroStack` given the options (the body after `getOptions`): the macro
@@ -1351,7 +1351,7 @@ pub fn add_macro_stack_red_arg(
         .clone()
         .into_obj();
     let k = macro_stack_paps::add(value_bool, to_pure, msg_data, macro_stack);
-    lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![
+    lean_obj::closure::Closure::from_obj(to_bind).into_apply(vec![
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         get_options,
@@ -1410,8 +1410,8 @@ pub fn inst_monad_macro_adapter_lift_set_next(
     lift: lean_obj::Obj,
     s: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x = lean_obj::closure::Closure::cast_ref(&set_next_macro_scope).apply(vec![s]);
-    lean_obj::closure::Closure::cast_ref(&lift).apply(vec![lean_obj::Obj::boxed(0), x])
+    let x = lean_obj::closure::Closure::from_obj(set_next_macro_scope).into_apply(vec![s]);
+    lean_obj::closure::Closure::from_obj(lift).into_apply(vec![lean_obj::Obj::boxed(0), x])
 }
 
 /// `instMonadMacroAdapterOfMonadLiftOfMonadQuotation` without its erased monads (its `_redArg`):
@@ -1590,11 +1590,12 @@ fn macro_methods(
     use lean_types::{OptionApi as _, ProdApi as _};
     // expandMacro? := fun stx => do match (← expandMacroImpl? env stx) with
     //   | some (_, stx?) => liftExcept stx? | none => return none
-    let expand = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, args| {
+    let expand = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, mut args| {
+        let stx = Syntax::from_obj(args[0].take());
+        let st = lean_types::init::prelude::State::from_obj(args[2].take());
         let env = lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone();
         let ctx = lean_types::init::prelude::Context::cast_ref(&args[1]);
-        let st = lean_types::init::prelude::State::from_obj(args[2].clone());
-        let r = expand_macro_impl_q(env, Syntax::from_obj(args[0].clone()), ctx, st);
+        let r = expand_macro_impl_q(env, stx, ctx, st);
         let out = match r.view() {
             ResultView::Ok { a0, a1 } => match a0.get() {
                 None => macro_ok(
@@ -1618,17 +1619,17 @@ fn macro_methods(
         out
     });
     // getCurrNamespace := return currNamespace
-    let get_ns = Closure::from_fn_with(vec![ns.clone().into_obj()], 2, |c, args| {
-        macro_ok(c[0].clone(), args[1].clone())
+    let get_ns = Closure::from_fn_with(vec![ns.clone().into_obj()], 2, |c, mut args| {
+        macro_ok(c[0].take(), args[1].take())
     });
     // hasDecl := fun declName => do let env := env.setExporting false
     //   return env.contains (mkPrivateName env declName) || env.contains (privateToUserName declName)
-    let has_decl = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, args| {
+    let has_decl = Closure::from_fn_with(vec![env.clone().into_obj()], 3, |c, mut args| {
         let env = crate::env::environment::set_exporting(
             lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
             false,
         );
-        let decl = Name::from_obj(args[0].clone());
+        let decl = Name::from_obj(args[0].take());
         let r = crate::env::environment::contains(
             env.clone(),
             crate::core::modifiers::mk_private_name(&env, decl.clone()),
@@ -1646,14 +1647,14 @@ fn macro_methods(
         ns.clone().into_obj(),
         open_decls.clone().into_obj(),
     ];
-    let resolve_ns = Closure::from_fn_with(caps, 3, |c, args| {
+    let resolve_ns = Closure::from_fn_with(caps, 3, |c, mut args| {
         let r = crate::env::resolve_name::resolve_namespace(
             lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
             Name::cast_ref(&c[1]).clone(),
             List::<lean_types::lean::data::open_decl::OpenDecl>::cast_ref(&c[2]).clone(),
-            Name::from_obj(args[0].clone()),
+            Name::from_obj(args[0].take()),
         );
-        macro_ok(r.into_obj(), args[2].clone())
+        macro_ok(r.into_obj(), args[2].take())
     });
     // resolveGlobalName := fun n => return ResolveName.resolveGlobalName env opts currNamespace openDecls n
     let caps = vec![
@@ -1662,15 +1663,15 @@ fn macro_methods(
         ns.into_obj(),
         open_decls.into_obj(),
     ];
-    let resolve_global = Closure::from_fn_with(caps, 3, |c, args| {
+    let resolve_global = Closure::from_fn_with(caps, 3, |c, mut args| {
         let r = crate::env::resolve_name::resolve_global_name(
             lean_types::lean::environment::LeanEnvironment::cast_ref(&c[0]).clone(),
             lean_types::lean::data::options::Options::cast_ref(&c[1]),
             Name::cast_ref(&c[2]).clone(),
             List::<lean_types::lean::data::open_decl::OpenDecl>::cast_ref(&c[3]).clone(),
-            Name::from_obj(args[0].clone()),
+            Name::from_obj(args[0].take()),
         );
-        macro_ok(r.into_obj(), args[2].clone())
+        macro_ok(r.into_obj(), args[2].take())
     });
     lean_types::init::prelude::Methods::mk(
         expand.into_obj(),
@@ -1931,7 +1932,7 @@ fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
                         lift_macro_m_trace,
                     );
                     d.bind_with(traced, vec![c[MONAD].clone(), c[n - 1].clone()], |c, _| {
-                        crate::data::monad::Dict::of(&c[0]).pure(c[1].clone())
+                        crate::data::monad::Dict::of(&c[0]).pure(c[1].take())
                     })
                 })
             })
@@ -1979,7 +1980,7 @@ fn lift_macro_m_trace(
     let m = lean_types::Prod::<Name, lean_types::lean::message::MessageData>::cast_ref(m);
     let msg =
         lean_obj::closure::Closure::from_fn_with(vec![m.snd().clone().into_obj()], 1, |c, _| {
-            c[0].clone()
+            c[0].take()
         });
     crate::data::util::trace::trace(
         Value::from_obj(c[MONAD].clone()),

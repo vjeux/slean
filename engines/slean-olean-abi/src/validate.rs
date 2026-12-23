@@ -249,7 +249,7 @@ fn other(
             "an object with tag {tag} (code or mutable state) in a data region"
         ));
     }
-    let l = layout(&data[off..], true)?;
+    let l = layout(&data[off..])?;
     invariants(data, off, tag, base, check)?;
     Ok(l)
 }

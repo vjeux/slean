@@ -822,7 +822,7 @@ fn run_meta_action(
     act: &lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
     lean_obj::closure::Closure::from_obj(act.clone())
-        .call(meta(m), vec![])
+        .into_call(meta(m), vec![])
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
 
@@ -1422,7 +1422,7 @@ pub fn option_completion(
                         .get()
                         .cloned()
                         .unwrap_or_else(|| decl.def_value().clone());
-                    let val = LString::from_obj(to_string.apply(vec![val.into_obj()]));
+                    let val = LString::from_obj(to_string.clone().into_apply(vec![val.into_obj()]));
                     let detail = format!("({}), {}", val.as_str(), decl.descr().as_str());
                     ResolvableCompletionItem::mk(
                         name_string(name),

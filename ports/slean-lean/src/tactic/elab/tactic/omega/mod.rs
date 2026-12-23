@@ -70,6 +70,5 @@ impl Default for ConstName {
 pub mod core;
 pub mod frontend;
 pub mod min_nat_abs;
-pub mod native;
 pub mod omega_m;
 pub mod proof_cache;

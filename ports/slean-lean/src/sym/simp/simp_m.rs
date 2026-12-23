@@ -98,7 +98,7 @@ pub fn get_config(d: &mut SimpM<'_>) -> Res<Config> {
 
 /// A `Simproc` (a Lean closure `Expr → SimpM Result`) applied to `e`.
 pub fn call_simproc(d: &mut SimpM<'_>, f: &lean_obj::Obj, e: Expr) -> Res<SResult> {
-    match Closure::from_obj(f.clone()).call(d, vec![e.into_obj()]) {
+    match Closure::from_obj(f.clone()).into_call(d, vec![e.into_obj()]) {
         Ok(r) => Ok(SResult::from_obj(r)),
         Err(ex) => Err(Exception::from_obj(ex)),
     }
@@ -536,7 +536,7 @@ pub fn entry_simp_m_run(
 ) -> Res<lean_types::Prod<lean_obj::Obj, lean_types::lean::meta::sym::simp::simp_m::State>> {
     let x = Closure::from_obj(x);
     let (r, st) = simp_m_run(s, &methods, config, st, |d| {
-        x.call(d, Vec::new()).map_err(Exception::from_obj)
+        x.into_call(d, Vec::new()).map_err(Exception::from_obj)
     })?;
     Ok(lean_types::Prod::new(r, st))
 }
@@ -551,7 +551,7 @@ pub fn entry_simp_m_run_prime(
 ) -> Res<lean_obj::Obj> {
     let x = Closure::from_obj(x);
     simp_m_run_prime(s, &methods, config, |d| {
-        x.call(d, Vec::new()).map_err(Exception::from_obj)
+        x.into_call(d, Vec::new()).map_err(Exception::from_obj)
     })
 }
 

@@ -177,11 +177,12 @@ pub fn add_int_to_bit_vec_lemmas(
         vec![thms.into_obj(), discharge.into_obj()],
         1,
         |d, caps, mut args| {
+            let discharge = caps[1].take();
             let e = Expr::from_obj(args.pop().expect("one argument"));
             crate::sym::simp::rewrite::entry_theorems_rewrite(
                 d,
                 lean_types::lean::meta::sym::simp::theorems::Theorems::cast_ref(&caps[0]),
-                caps[1].clone(),
+                discharge,
                 e,
             )
             .map(|r| r.into_obj())

@@ -158,14 +158,7 @@ pub fn enable_realizations_for_const(m: &mut MetaM<'_>, n: &Name) -> R<()> {
 pub fn throw_kernel_exception<T>(m: &mut MetaM<'_>, ex: KernelException) -> R<T> {
     use lean_types::lean::environment::ExceptionView;
     if matches!(ex.view(), ExceptionView::Interrupted) {
-        use lean_types::lean::exception::{Exception, ExceptionApi};
-        let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-            .get()
-            .clone();
-        return Err(Exception::internal(
-            id,
-            lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
-        ));
+        return Err(crate::core::rt::imports::interrupt_exception());
     }
     let opts = m.options().clone();
     let msg = crate::data::vocab::message_format::kernel_exception_to_message_data(ex, opts);

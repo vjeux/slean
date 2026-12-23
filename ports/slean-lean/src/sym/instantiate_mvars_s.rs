@@ -81,10 +81,8 @@ pub fn instantiate_assigned_mvar_head_s_q(s: &mut SymM<'_>, e: &Expr) -> Res<Opt
     if val.has_expr_mvar() {
         return Ok(None);
     }
-    let val = crate::sym::sym_m::share_common(
-        s,
-        crate::meta::meta_tactic::calls::abstract_(&val, fvars.as_slice()),
-    )?;
+    let val =
+        crate::sym::sym_m::share_common(s, slean_leanobj::abstract_::abstract_(&val, &fvars))?;
     let val = crate::sym::instantiate_s::instantiate_rev_range_s(s, &val, 0, fvars.len(), &args)?;
     let rest = LArray::from_vec(args.iter().skip(fvars.len()).cloned().collect());
     Ok(Some(crate::sym::instantiate_s::beta_s(s, &val, &rest)?))

@@ -660,7 +660,7 @@ fn profileit_tactic(
     let n = <TacticM<'static> as lean_obj::monad::MonadHandle>::ARGS;
     let bind = Closure::from_fn_with(vec![action.into_obj()], n + 1, |c, mut args| {
         args.pop();
-        lean_obj::closure::est_out(Ok(Closure::cast_ref(&c[0]).apply(args)))
+        lean_obj::closure::est_out(Ok(Closure::from_obj(c[0].take()).into_apply(args)))
     });
     let eio = bind
         .call(t, Vec::new())
@@ -1004,7 +1004,7 @@ pub fn eval(
                     with_tactic_info_context(t, stx, |t| {
                         with_deprecated_syntax_check(t, stx, |t| {
                             let f = lean_obj::closure::Closure::from_obj(eval_fn.value().clone());
-                            f.call(t, vec![stx.clone().into_obj()])
+                            f.into_call(t, vec![stx.clone().into_obj()])
                                 .map_err(Exception::from_obj)?;
                             if !eval_fn.is_builtin() {
                                 // TacticM's `modifyEnv` is MetaM's: the Meta cache is reset too.
@@ -1072,7 +1072,7 @@ fn promise_result_d(
         let o = lean_types::Option::<lean_types::lean::elab::term::term_elab_m::TacticParsedSnapshot>::from_obj(args.remove(0));
         match o.get() {
             Some(v) => v.clone().into_obj(),
-            None => c[0].clone(),
+            None => c[0].take(),
         }
     });
     let p = promise.clone().into_obj();
@@ -1104,7 +1104,7 @@ pub fn expand_eval_impl(
                 with_tactic_info_context(t, stx, |t| {
                     with_deprecated_syntax_check(t, stx, |t| {
                         let x = lean_obj::closure::Closure::from_obj(mac.value().clone())
-                            .apply(vec![stx.clone().into_obj()]);
+                            .into_apply(vec![stx.clone().into_obj()]);
                         let stx2 = Syntax::from_obj(crate::elab::util::lift_macro_m(t, &x)?);
                         record_extra_mod_use_from_decl(t, &decl_name, true)?;
                         if matches!(eval_fns.view(), ListView::Nil)
@@ -1480,7 +1480,7 @@ pub fn promise_result_d_with<T: lean_obj::Value + Clone + 'static>(
         let o = lean_types::Option::<T>::from_obj(args.remove(0));
         match o.get() {
             Some(v) => v.clone().into_obj(),
-            None => c[0].clone(),
+            None => c[0].take(),
         }
     });
     let p = promise.clone().into_obj();
@@ -1653,7 +1653,7 @@ fn dbg_trace_reuse_stopped(stx: &Syntax) {
             .clone()
             .into_obj(),
     );
-    let s = lean_obj::LString::from_obj(to_string.apply(vec![stx.clone().into_obj()]));
+    let s = lean_obj::LString::from_obj(to_string.into_apply(vec![stx.clone().into_obj()]));
     let msg = format!("reuse stopped: guard failed at {}", s.as_str());
     let k = lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0));
     let _: lean_obj::Obj =
@@ -1790,7 +1790,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let x = lean_obj::closure::Closure::from_obj(x);
         super::run(t, &mvar_id, move |tm| {
-            x.call(tm, Vec::new())
+            x.into_call(tm, Vec::new())
                 .map(drop)
                 .map_err(Exception::from_obj)
         })
@@ -1799,8 +1799,8 @@ pub mod exports {
     use lean_obj::{Obj, Value};
 
     /// Runs a `TacticM α` closure.
-    fn run(t: &mut TacticM<'_>, x: &Closure) -> TacticResult<Obj> {
-        x.call(t, vec![]).map_err(Exception::from_obj)
+    fn run(t: &mut TacticM<'_>, x: Closure) -> TacticResult<Obj> {
+        x.into_call(t, vec![]).map_err(Exception::from_obj)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalTactic", boxed)]
@@ -1819,7 +1819,7 @@ pub mod exports {
     pub fn with_tactic_info_context(t: &mut TacticM<'_>, stx: Syntax, x: Obj) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
-        super::with_tactic_info_context(t, &stx, |t| run(t, &x))
+        super::with_tactic_info_context(t, &stx, |t| run(t, x))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.getGoals", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
@@ -1849,7 +1849,7 @@ pub mod exports {
     pub fn close_using_or_admit(t: &mut TacticM<'_>, tac: Obj) -> TacticResult<()> {
         crate::tactic::init_ports();
         let tac = Closure::from_obj(tac);
-        super::close_using_or_admit(t, |t| run(t, &tac).map(drop))
+        super::close_using_or_admit(t, |t| run(t, tac).map(drop))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.tryCatchRestore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
@@ -1857,7 +1857,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let (x, h) = (Closure::from_obj(x), Closure::from_obj(h));
         t.try_catch_restore(
-            |t| run(t, &x),
+            |t| run(t, x),
             |t, ex| h.call(t, vec![ex.into_obj()]).map_err(Exception::from_obj),
         )
     }
@@ -1866,13 +1866,13 @@ pub mod exports {
     pub fn without_recover(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
-        t.without_recover(|t| run(t, &x))
+        t.without_recover(|t| run(t, x))
     }
 
     pub fn with_suppressed_messages(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
-        super::with_suppressed_messages(t, |t| run(t, &x))
+        super::with_suppressed_messages(t, |t| run(t, x))
     }
 
     pub fn throw_or_log_error_at(
@@ -1889,7 +1889,7 @@ pub mod exports {
         crate::tactic::init_ports();
         let (x, y) = (Closure::from_obj(x), Closure::from_obj(y));
         t.or_else(
-            |t| run(t, &x),
+            |t| run(t, x),
             |t| y.call(t, vec![Obj::boxed(0)]).map_err(Exception::from_obj),
         )
     }
@@ -1902,7 +1902,7 @@ pub mod exports {
     ) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
-        super::with_macro_expansion(t, &before, &after, |t| run(t, &x))
+        super::with_macro_expansion(t, &before, &after, |t| run(t, x))
     }
 
     #[lean_obj::lean_export("Lean.Elab.admitGoal", boxed)]
@@ -1937,7 +1937,7 @@ pub mod exports {
     pub fn focus(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
-        super::focus(t, |t| run(t, &x))
+        super::focus(t, |t| run(t, x))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.replaceMainGoal", boxed, red_arg(x0, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
@@ -1968,7 +1968,7 @@ pub mod exports {
     pub fn with_main_context(t: &mut TacticM<'_>, x: Obj) -> TacticResult<Obj> {
         crate::tactic::init_ports();
         let x = Closure::from_obj(x);
-        super::with_main_context(t, |t| run(t, &x))
+        super::with_main_context(t, |t| run(t, x))
     }
 
     pub fn eval_tactic_at(
@@ -1999,7 +1999,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.tryTactic", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     pub fn try_tactic(t: &mut TacticM<'_>, x: Obj) -> TacticResult<bool> {
         let x = Closure::from_obj(x);
-        super::try_tactic(t, |t| run(t, &x))
+        super::try_tactic(t, |t| run(t, x))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.getNameOfIdent'", boxed)]
@@ -2226,9 +2226,9 @@ pub mod monad_lambdas {
             ]);
             a
         };
-        let r = lean_obj::closure::Closure::from_obj(x).apply(args(None));
+        let r = lean_obj::closure::Closure::from_obj(x).into_apply(args(None));
         match lean_obj::closure::decode_est_out(r) {
-            Ok(a) => lean_obj::closure::Closure::from_obj(f).apply(args(Some(a))),
+            Ok(a) => lean_obj::closure::Closure::from_obj(f).into_apply(args(Some(a))),
             Err(e) => lean_obj::closure::est_out(Err(e)),
         }
     }

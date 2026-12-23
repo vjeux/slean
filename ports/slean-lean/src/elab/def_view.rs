@@ -608,7 +608,7 @@ fn map_children(
         0,
         xs,
     );
-    lean_obj::closure::Closure::from_obj(act).apply1(ctx.clone())
+    lean_obj::closure::Closure::from_obj(act).into_apply1(ctx.clone())
 }
 
 /// `SnapshotTree.mk element children`.

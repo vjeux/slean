@@ -1,24 +1,17 @@
-//! What the reference checker's reductions ask of their context (spec 027 FR22).
+//! What the engine's reductions ask of their context (spec 027 FR22).
 //!
-//! [`crate::Checker`]'s `whnf_core`, `whnf`, `infer` and `is_def_eq` are generic over a
-//! [`ReduceCtx`], so that one implementation serves both the kernel and a native Meta core
-//! (Step 3, Phase 3.0 P2). The kernel's context, [`Kernel`], answers every question with a
-//! constant, so the checker it instantiates compiles to the code it had before. A Meta context
-//! answers at run time: its metavariables' assignments and types, the free variables of its
-//! local context, the transparency that decides what unfolds, `zeta` and `zetaDelta`, and the
-//! reductions the kernel does not know (matchers, auxiliary definitions), through
+//! [`crate::Checker`]'s `whnf_core` and `whnf` are generic over a [`ReduceCtx`]: Meta's
+//! metavariables, their assignments and types, the free variables of its local context, the
+//! transparency that decides what unfolds, `zeta` and `zetaDelta`, and the reductions of an
+//! application that isn't a `fun`'s (recursors, matchers, auxiliary definitions), through
 //! [`ReduceCtx::reduce_app`].
 //!
-//! What the kernel never decides stays with the context: assigning metavariables, postponing,
-//! unification heuristics. A definitional-equality question whose answer depends on an
-//! unassigned metavariable (an expression metavariable at a head, a universe metavariable in a
-//! comparison that fails) declines ([`slean_kernel::Failure::Decline`]) for the context to answer;
-//! facts about terms with metavariables are not cached, since an assignment can change them.
-//! A context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) calls
+//! Facts about terms with metavariables are not cached, since an assignment can change them. A
+//! context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) calls
 //! [`crate::Checker::clear_caches`] first.
 
 use slean_term::decl::ConstantInfo;
-use slean_term::{ExprId, FVarId, Local};
+use slean_term::{ExprId, FVarId, Local, TermsMut as _};
 
 use crate::checker::{CRef, Checker};
 use slean_kernel::error::{LocalDecl, R};
@@ -27,8 +20,6 @@ use slean_kernel::error::{LocalDecl, R};
 /// ([`ReduceCtx::delta`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Delta {
-    /// The kernel's delta: the definition's value (or [`ReduceCtx::unfold`]'s body).
-    Kernel,
     /// The term unfolds to this one, which `whnf` goes on reducing.
     To(ExprId),
     /// The term does not unfold: it is the weak head normal form.
@@ -37,7 +28,7 @@ pub enum Delta {
 
 /// The free variables a context declares carry this bit ([`ReduceCtx::FOREIGN_FVARS`]); the
 /// checker's own, opened under binders, are `FVarId(i)` for its local context's entry `i`.
-pub const FOREIGN_FVAR: u32 = 1 << 31;
+pub use slean_term::FOREIGN_FVAR;
 
 /// How often the rules read what decides a reduction and Meta's caches are not keyed by, so that
 /// they may hold an answer found under another. A result worked out without a read is the same
@@ -68,7 +59,8 @@ impl UnkeyedReads {
     }
 }
 
-/// The context of a [`Checker`]'s reductions. Every answer has the kernel's as its default.
+/// The context of a [`Checker`]'s reductions. By default it has no metavariables and no variables of
+/// its own, every switch is on, and a definition unfolds to its value.
 pub trait ReduceCtx: Sized {
     /// Terms may contain metavariables (expression or universe ones). Off, none occurs: every
     /// fact is cached by its terms alone and no question declines on one.
@@ -80,11 +72,6 @@ pub trait ReduceCtx: Sized {
     fn stack_room() -> Option<usize> {
         None
     }
-
-    /// The kernel's recursor and quotient rules apply to an application whose head
-    /// `whnf_core` left unchanged. Off, the context reduces recursors and quotients itself
-    /// ([`ReduceCtx::reduce_app`], Meta's `reduceRec` and `reduceQuotRec`).
-    const KERNEL_RECURSORS: bool = true;
 
     /// Free variables with [`FOREIGN_FVAR`] are declared by the context
     /// ([`ReduceCtx::foreign_local_decl`]).
@@ -141,7 +128,7 @@ pub trait ReduceCtx: Sized {
     }
 
     /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency),
-    /// whose names `st` holds. The kernel unfolds every one.
+    /// whose names `st` holds.
     #[inline(always)]
     fn unfold_ok(&self, _st: &Local<'_>, _c: &ConstantInfo) -> bool {
         true
@@ -214,13 +201,11 @@ pub trait ReduceCtx: Sized {
     }
 
     /// Whether universe parameters are instantiated as Meta does (`instantiateTypeLevelParams`,
-    /// `instantiateValueLevelParams`: `mkLevelMax'`) rather than as the kernel does.
+    /// `instantiateValueLevelParams`: `mkLevelMax'`) rather than as Lean's kernel does.
     const META_LEVELS: bool = false;
 
-    /// The `Nat` literal reduction of `whnf` (`reduceNat?`), `None` for the kernel's: Meta's
-    /// leaves an operation alone whose argument has free variables and no metavariables
-    /// (`withNatValue`), where the kernel reduces the argument first.
-    fn reduce_nat(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<Option<ExprId>>>
+    /// The `Nat` literal reduction of `whnf` (`reduceNat?`).
+    fn reduce_nat(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>>
     where
         Self: Sized,
     {
@@ -347,44 +332,35 @@ pub trait ReduceCtx: Sized {
     fn lean_whnf_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _r: ExprId) {}
 
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
-    /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
-    /// definitions, delayed assignments), tried before the recursor and quotient rules.
-    /// `None`: no such reduction.
+    /// `fun`: a recursor's or a quotient's rule, a matcher, an auxiliary definition, a delayed
+    /// assignment. `None`: no such reduction. `in_whnf_core` is whether `whnfCore` asks, which counts an axiom at the
+    /// head under `diagnostics` (`recordUnfoldAxiom`), or `reduceRecMatcher?`, which doesn't.
     #[inline(always)]
-    fn reduce_app(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<ExprId>> {
+    fn reduce_app(
+        _chk: &mut Checker<'_, Self>,
+        _e: ExprId,
+        _in_whnf_core: bool,
+    ) -> R<Option<ExprId>> {
         Ok(None)
     }
 
     /// How `whnf` unfolds `e`, the weak head normal form of `whnf_core` that no natural number
     /// operation reduced: Meta's `unfoldDefinition?` (smart unfolding, which unfolds only when
-    /// the marked matches of the `_sunfold` body reduce; a matcher, which delta never unfolds).
-    #[inline(always)]
-    fn delta(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Delta> {
-        Ok(Delta::Kernel)
+    /// the marked matches of the `_sunfold` body reduce; a matcher, which delta never unfolds). By
+    /// default, the definition at the head by its value.
+    fn delta(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Delta> {
+        let mut args = Vec::new();
+        Ok(match chk.unfold_head_value(e, &mut args)? {
+            Some(v) => Delta::To(chk.st.mk_apps(v, &args)),
+            None => Delta::Stop,
+        })
     }
 
     /// The structure `x` of a projection reduced the context's way before the projection is
     /// taken (Meta's `proj` setting: `whnfCore`, or `whnf` at most at `instances`
-    /// transparency). `None`: the kernel's `whnf`.
+    /// transparency). `None`: [`Checker::whnf`].
     #[inline(always)]
     fn proj_struct(_chk: &mut Checker<'_, Self>, _x: ExprId) -> R<Option<ExprId>> {
         Ok(None)
     }
-
-    /// What delta unfolds the constant `c` (a `Const` term, with its universe levels) to, once
-    /// [`ReduceCtx::unfold_ok`] allowed it, in place of its definition's value: Meta's smart
-    /// unfolding (the `_sunfold` body), or another body the context chooses; the arguments of
-    /// an application of `c` are applied to it. `None`: the definition's value (the kernel's,
-    /// always).
-    #[inline(always)]
-    fn unfold(_chk: &mut Checker<'_, Self>, _c: ExprId) -> Option<ExprId> {
-        None
-    }
 }
-
-/// The kernel's context: no metavariables, no foreign free variables, every definition and
-/// theorem unfolds, `zeta` and `zetaDelta` on.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Kernel;
-
-impl ReduceCtx for Kernel {}

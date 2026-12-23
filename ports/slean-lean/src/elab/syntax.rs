@@ -12,6 +12,7 @@ use lean_types::init::prelude::{
     Syntax, SyntaxView,
 };
 use lean_types::prelude::*;
+use slean_base::chars::{is_whitespace, trim_ascii};
 
 /// `expandOptPrecedence stx`: the precedence of an optional `:prec`.
 pub fn expand_opt_precedence(m: &mut MacroM, stx: &Syntax) -> MResult<Option<Nat>> {
@@ -75,9 +76,7 @@ pub fn is_atom_like_syntax(stx: &Syntax) -> bool {
 /// each category as `_`.
 fn name_visit(stx: &Syntax, mut acc: String) -> String {
     if let Some(val) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx).get() {
-        let mapped: String = val
-            .as_str()
-            .trim_matches(is_whitespace)
+        let mapped: String = trim_ascii(val.as_str())
             .chars()
             .map(|c| if is_whitespace(c) { '_' } else { c })
             .collect();
@@ -98,11 +97,6 @@ fn name_visit(stx: &Syntax, mut acc: String) -> String {
         }
         _ => acc,
     }
-}
-
-/// `Char.isWhitespace`: space, tab, carriage return, newline.
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 /// `String.capitalize`: the first character upper-cased (`Char.toUpper`, ASCII only).
@@ -531,7 +525,7 @@ pub mod kind_entries {
                 LArray::from_vec(alts).into_obj(),
             ];
             lean_obj::closure::Closure::from_obj(mk_cmd.clone())
-                .call(m, a)
+                .into_call(m, a)
                 .map(Syntax::from_obj)
                 .map_err(Exception::from_obj)
         };
@@ -1230,7 +1224,7 @@ fn pd_process_sep_by(
 
 /// `toParserDescr.isValidAtom s`.
 pub fn is_valid_atom(s: &str) -> bool {
-    let s = s.trim_matches(is_whitespace);
+    let s = trim_ascii(s);
     let mut cs = s.chars();
     let Some(front) = cs.next() else { return false };
     let second = s
@@ -1243,9 +1237,7 @@ pub fn is_valid_atom(s: &str) -> bool {
         && front != '«'
         && !(front == '`'
             && (s.len() == 1
-                || second.is_some_and(|c| {
-                    slean_init::core_data::init::meta::defs::is_id_first(c) || c == '«'
-                })))
+                || second.is_some_and(|c| slean_base::chars::is_id_first(c) || c == '«')))
         && !front.is_ascii_digit()
         && !s.chars().any(is_whitespace)
 }
@@ -1321,8 +1313,8 @@ fn to_parser_descr_closure(stx: Syntax, cat_name: Name) -> lean_obj::Obj {
         vec![stx.into_obj(), cat_name.into_obj()],
         1,
         |m, caps, _vars| {
-            let stx = Syntax::from_obj(caps[0].clone());
-            let cat_name = Name::from_obj(caps[1].clone());
+            let stx = Syntax::from_obj(caps[0].take());
+            let cat_name = Name::from_obj(caps[1].take());
             let (val, prec) = to_parser_descr(m, &stx, &cat_name).map_err(Value::into_obj)?;
             let prec = match prec {
                 Some(p) => lean_types::Option::some(p),

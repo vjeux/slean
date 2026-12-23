@@ -300,7 +300,7 @@ pub fn compute(
             .as_ref()
             .map(|h| join(&join(h, ".lake"), "config.toml")),
     };
-    let trimmed = |var: &str| get_env(var).map(|v| crate::util::elog::trim_ascii(&v).to_string());
+    let trimmed = |var: &str| get_env(var).map(|v| slean_base::chars::trim_ascii(&v).to_string());
     let opt_str = |v: std::option::Option<String>| {
         LOption::from_option(v.map(|s| LString::new(&s))).into_obj()
     };

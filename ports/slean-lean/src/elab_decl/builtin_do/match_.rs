@@ -500,7 +500,7 @@ pub fn compile_match(
         &lhss,
         matcher_result.clone(),
     )?;
-    dm::run_meta(m, matcher_result.add_matcher(), vec![])?;
+    dm::run_meta(m, matcher_result.add_matcher().clone(), vec![])?;
     // `forallBoundedTelescope matchType numDiscrs fun xs matchType => mkLambdaFVars xs matchType`
     let motive = crate::elab::term::term_elab_m::forall_bounded_telescope_with(
         dm::term(m),
@@ -931,7 +931,7 @@ pub fn elab_do_match(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Ex
                         m,
                         s,
                         new_stx,
-                        |m| crate::elab_decl::dm::run(m, k.as_obj(), vec![]),
+                        |m| crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![]),
                     )?,
                 ));
             }
@@ -1000,7 +1000,7 @@ fn with_macro_expansion_elab(
     });
     Ok(Expr::from_obj(
         crate::elab::term::term_elab_m::with_macro_expansion_in_do(m, stx, stx_new, |m| {
-            crate::elab_decl::dm::run(m, k.as_obj(), vec![])
+            crate::elab_decl::dm::run(m, k.as_obj().clone(), vec![])
         })?,
     ))
 }

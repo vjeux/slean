@@ -9,16 +9,7 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::environment::WriteLogApi as _;
 use lean_types::lean::parser::term::doc::RecommendedSpelling;
 use lean_types::prelude::*;
-
-/// `Char.isWhitespace`: space, tab, carriage return or newline.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
-}
-
-/// `String.trimAsciiEnd`.
-fn trim_end(s: &str) -> &str {
-    s.trim_end_matches(is_whitespace)
-}
+use slean_base::chars::{is_whitespace, trim_ascii_end};
 
 /// `getRecommendedSpellingString.indentLine str` (private).
 pub fn indent_line(s: &str) -> String {
@@ -44,7 +35,7 @@ pub fn bullet(spelling: &RecommendedSpelling) -> String {
         .map(|s| s.as_str().split('\n').collect());
     match lines.as_deref() {
         None | Some([]) => format!("{first}.\n\n"),
-        Some([l]) => format!("{first} ({}).\n\n", trim_end(l)),
+        Some([l]) => format!("{first} ({}).\n\n", trim_ascii_end(l)),
         Some(ls) => {
             let body: String = ls.iter().map(|l| indent_line(l)).collect();
             format!("{first}.\n\n{body}\n\n")
@@ -67,7 +58,7 @@ pub fn get_recommended_spelling_string(env: LeanEnvironment, decl_name: Name) ->
     for sp in spellings.iter() {
         s.push_str(&bullet(sp));
     }
-    trim_end(&s).to_string()
+    trim_ascii_end(&s).to_string()
 }
 
 /// Port entries of `Lean.Parser.Term.Doc`.

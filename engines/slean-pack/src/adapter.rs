@@ -20,6 +20,7 @@ use crate::tables::{DeclTables, ListTable, Most, ValueTable};
 use crate::terms::TermTables;
 use crate::write::{self, Section};
 use rustc_hash::FxHashMap;
+use slean_base::part::Part;
 use slean_olean::decode::{
     ConstantInfo, ConstantVal, Decoder, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
 };
@@ -1198,7 +1199,7 @@ fn const_trie(
 }
 
 /// spec 035 FR16: [`module_files`], each file given to `f` once written, in the same order, so
-/// that a caller writing them out holds one at a time (a hydrated Mathlib object held all of them:
+/// that a caller writing them out holds one at a time (an install of Mathlib's object held all of them:
 /// 25 GB). An error of `f` stops it.
 pub fn for_each_module_file(
     pack: &Pack,
@@ -1372,19 +1373,6 @@ fn files_of(
     Ok(())
 }
 
-/// The suffix of a part file of `level` (spec 017 DEC-9's levels: the data parts, then the IR
-/// parts).
-pub fn part_suffix(level: u8) -> Option<&'static str> {
-    Some(match level {
-        0 => ".olean",
-        1 => ".olean.server",
-        2 => ".olean.private",
-        3 => ".ir.sig",
-        4 => ".ir",
-        _ => return None,
-    })
-}
-
 /// The keys of every module of `pack` ([`slean_base::modname::join`] of its components), in row
 /// order.
 pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
@@ -1466,54 +1454,11 @@ pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::ProofCache).ok().map(|(b, _)| b)
 }
 
-/// The part hashes section of a pack, if it has one (spec 017 FR50: Lake's hashes of its module's
-/// part files, [`crate::records::part_hashes_record`]'s layout).
-/// The `PartHashes` section bytes of `pack`, if present.
-pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
-    pack.section(SectionKind::PartHashes).ok().map(|(b, _)| b)
-}
-
-/// spec 017 FR50, DEC-13: Lake's hashes of module `module`'s part files from a pack's
-/// `PartHashes` section (works for both single-module `Profile::Module` packs with `module == 0`
-/// and multi-module `Profile::Package` packs carrying per-module records in row order).
-pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64)>> {
-    let raw = part_hashes(pack)?;
-    let starts = part_hash_record_starts(pack, raw)?;
-    let start = *starts.get(module as usize)? as usize;
-    let end = start + 1 + 9 * usize::from(*raw.get(start)?);
-    crate::records::parse_part_hashes_record(raw.get(start..end)?).ok()
-}
-
-/// Where each module's record starts in the `PartHashes` section `raw` of `pack` (row order), by
-/// the pack: [`part_hashes_of`] reads one module's record without splitting the whole
-/// section each time (each of a package pack's 7,000 modules imported once made the lookups of
-/// their hashes quadratic: seconds).
-fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
-    type Starts = FxHashMap<crate::raw::Key, std::sync::Arc<Vec<u32>>>;
-    static CACHE: slean_base::sync::OnceLock<slean_base::sync::Mutex<Starts>> =
-        slean_base::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(Default::default);
-    if let Some(s) = cache
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&pack.key())
-    {
-        return Some(s.clone());
-    }
-    let base = raw.as_ptr() as usize;
-    let starts: Vec<u32> = crate::records::split_part_hashes_records(raw)
-        .ok()?
-        .iter()
-        .map(|r| (r.as_ptr() as usize - base) as u32)
-        .collect();
-    let starts = std::sync::Arc::new(starts);
-    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
-    // (a long-lived process sees a package pack again after each rebuild: the old ones go)
-    if c.len() >= 64 {
-        c.clear();
-    }
-    c.insert(pack.key(), starts.clone());
-    Some(starts)
+/// spec 017 FR50: Lake's hashes of a module's part files, as its own pack records them (a package's
+/// pack has none).
+pub fn part_hashes(pack: &Pack) -> Option<Vec<(Part, u64)>> {
+    let (bytes, _) = pack.section(SectionKind::PartHashes).ok()?;
+    crate::records::parse_part_hashes(bytes).ok()
 }
 
 /// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
@@ -1534,13 +1479,6 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
         rows: bytes.len() as u64,
         bytes,
     }
-}
-
-/// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
-pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
-    let raw = crate::install::raw_path(path).ok()?;
-    let map = slean_olean::archive::map_readonly(&raw)?;
-    Pack::of_file(std::sync::Arc::new(map)).ok()
 }
 
 /// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).
@@ -1581,7 +1519,8 @@ fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> boo
 /// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
 pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
     if holds_code(path) {
-        return Some(module_files_of(&open_mapped(path)?, 0).ok()?.pop()?.1);
+        let code = crate::install::open(path).ok()?;
+        return Some(module_files_of(&code, 0).ok()?.pop()?.1);
     }
     let Some((pack, row, level)) = part_holder(path) else {
         slean_base::logln!("held-parts", "{}: no pack holds it", path.display());
@@ -1638,25 +1577,15 @@ fn identity(pack: &Pack, row: u32) -> String {
     }
 }
 
-/// The module part files' suffixes, by level (a module pack `X.slean` stands for level 0).
-const PART_FILE_SUFFIXES: [&str; 5] = [
-    ".olean",
-    ".olean.server",
-    ".olean.private",
-    ".ir.sig",
-    ".ir",
-];
-
-/// The module's path without its part's suffix, and the part's level, of the module part file `s`
-/// (a module pack `X.slean` stands for level 0).
+/// The path of a module without an ending, and the level in a pack of the part file that `s` names (a module pack
+/// `X.slean` stands for level 0).
 fn part_stem(s: &str) -> Option<(&str, u8)> {
-    if let Some(stem) = s.strip_suffix(".slean") {
-        return Some((stem, 0));
-    }
-    PART_FILE_SUFFIXES
-        .iter()
-        .zip(0u8..)
-        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))
+    let (stem, part) = Part::split(s)?;
+    let level = match part {
+        Part::Slean => 0,
+        part => part.level()?,
+    };
+    Some((stem, level))
 }
 
 /// spec 017 FR45: the pack's file, when a pack holds the module part file at `path` and the file
@@ -1698,17 +1627,15 @@ type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
 /// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
 /// stock Lean writes no `.hash`, nor does its release have one.
 pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
-    let (file, pack, row, level) = part_file_held_at(path)?;
-    let lakes = pack.profile != Profile::Module as u8
-        || crate::lake_traces::read_pack(&file)
-            .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
-        || file.with_extension("trace").exists();
+    let (file, pack, _, level) = part_file_held_at(path)?;
+    let mut hashes = part_hashes(&pack)?.into_iter();
+    let lakes = crate::lake_traces::read_pack(&file)
+        .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
+        || Part::Trace.beside(&file).exists();
     if !lakes {
         return None;
     }
-    let suffix = PART_FILE_SUFFIXES[usize::from(level)];
-    let mut hashes = part_hashes_of(&pack, row)?.into_iter();
-    hashes.find_map(|(s, h)| (s == suffix).then_some((file.clone(), h)))
+    hashes.find_map(|(p, h)| (p.level() == Some(level)).then_some((file.clone(), h)))
 }
 
 /// The pack holding the module part file at `path`, the module's row there and the part's level
@@ -1722,8 +1649,7 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
 fn part_file_held_at(
     path: &std::path::Path,
 ) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
-    let file = path.extension().is_some_and(|x| x != "slean");
-    file.then(|| part_held_at(path))?
+    (!Part::Slean.is(path)).then(|| part_held_at(path))?
 }
 
 /// [`part_holder`], the pack's file first.
@@ -1731,11 +1657,11 @@ fn part_held_at(
     path: &std::path::Path,
 ) -> Option<(std::path::PathBuf, std::sync::Arc<Pack>, u32, u8)> {
     let (stem, level) = part_stem(path.to_str()?)?;
-    let olean = std::path::PathBuf::from(format!("{stem}.olean"));
-    match crate::held::own_of(&olean) {
+    match crate::held::own_of(&Part::Olean.at(stem)) {
         crate::held::Own::Pack(own) => {
-            let pack = open_mapped(&own).filter(|p| p.profile == Profile::Module as u8)?;
-            return Some((own, std::sync::Arc::new(pack), 0, level));
+            let pack = crate::install::open(&own).ok();
+            let pack = pack.filter(|p| p.profile == Profile::Module as u8)?;
+            return Some((own, pack, 0, level));
         }
         crate::held::Own::Apart | crate::held::Own::Other(_) => return None,
         crate::held::Own::Unsaid => {}
@@ -1777,30 +1703,7 @@ pub fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
         .find(|&row| module_named(pack, &tt, row, dotted))
 }
 
-/// The files [`package_pack`] opened, by path: each one's identity then, and the package pack it is.
-type OpenPacks =
-    FxHashMap<std::path::PathBuf, (slean_olean::archive::FileId, Option<std::sync::Arc<Pack>>)>;
-
-static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
-
-/// Drops the opened package packs of `dir` (spec 017 DEC-13: called before and after compacting
-/// `<Pkg>.package.slean`, so that mapped handles are released before a Windows rename). Compares
-/// normalized path components so mixed `/` and `\` separators on Windows still match.
-pub fn invalidate_dir(dir: &std::path::Path) {
-    if let Some(open) = OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-    {
-        open.retain(|k, _| {
-            k.parent()
-                .is_none_or(|d| d.components().ne(dir.components()))
-        });
-    }
-}
-
-/// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
-/// package pack; a compact one through its raw copy), mapped, by path order. The directory is
+/// The package packs of the directory `dir`, among its top-level `*.slean` files, by path order. The directory is
 /// listed every time: a listing kept for some seconds, as it was, or for as long as the
 /// directory's time says nothing changed, answers for a build or an install made since.
 fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<Pack>)> {
@@ -1810,42 +1713,14 @@ fn dir_packs(dir: &std::path::Path) -> Vec<(std::path::PathBuf, std::sync::Arc<P
     let mut files: Vec<std::path::PathBuf> = rd
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+        .filter(|p| Part::Slean.is(p))
         .collect();
     files.sort();
-    files
-        .into_iter()
-        .filter_map(|p| package_pack(&p).map(|pack| (p, pack)))
-        .collect()
-}
-
-/// The package pack at `path`, mapped, the same one while the file is; `None` for any other file.
-fn package_pack(path: &std::path::Path) -> Option<std::sync::Arc<Pack>> {
-    let id = slean_olean::archive::FileId::of_path(path.as_os_str().as_encoded_bytes())?;
-    if let Some((then, pack)) = OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_ref()
-        .and_then(|open| open.get(path))
-        && *then == id
-    {
-        return pack.clone();
-    }
-    let mut head = [0u8; 16];
-    let package = std::fs::File::open(path)
-        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
-        .is_ok()
-        && crate::raw::is_package(&head);
-    let pack = package
-        .then(|| open_mapped(path))
-        .flatten()
-        .map(std::sync::Arc::new);
-    OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get_or_insert_with(FxHashMap::default)
-        .insert(path.to_path_buf(), (id, pack.clone()));
-    pack
+    let package = |p: std::path::PathBuf| {
+        let pack = crate::install::open(&p).ok()?;
+        (pack.profile == Profile::Package as u8).then_some((p, pack))
+    };
+    files.into_iter().filter_map(package).collect()
 }
 
 /// spec 035 FR22: the package pack of the directory `dir` (a top-level `*.slean` whose header says
@@ -1883,7 +1758,7 @@ mod tests {
             };
             let bytes =
                 crate::write::to_bytes(Profile::Module, "test", &[parts_section(&[part])]).0;
-            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+            Pack::of_bytes(bytes).unwrap()
         };
         assert_eq!(part_infos(&pack_of((0, 0))).unwrap().len(), 1);
         assert!(part_infos(&pack_of((1, 0))).is_err(), "backwards");
@@ -1925,7 +1800,7 @@ mod tests {
             let index = crate::index::index_section(&[0; 24], &[], &[]).unwrap();
             let sections = [modules, index, parts_section(&parts)];
             let bytes = crate::write::to_bytes(Profile::Package, "test", &sections).0;
-            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+            Pack::of_bytes(bytes).is_ok()
         };
         let whole = [(0, 0, true), (0, 1, true), (0, 2, true)];
         assert!(read(&[(0, 0, false)]) && read(&whole));
@@ -1981,7 +1856,7 @@ mod tests {
                 parts_section(&levels.iter().map(part).collect::<Vec<_>>()),
             ];
             let bytes = crate::write::to_bytes(profile, "test", &sections).0;
-            Pack::open(std::sync::Arc::new(bytes)).is_ok()
+            Pack::of_bytes(bytes).is_ok()
         };
         let code = Profile::Code;
         assert!(read(code, 1, 0, &[3]) && read(code, 1, 0, &[3, 4]));
@@ -2050,7 +1925,7 @@ mod tests {
             sections.push(parts_section(&[part]));
             let bytes = write::to_bytes(Profile::Module, "test", &sections).0;
             let _ = (n_ax, prop);
-            Pack::open(std::sync::Arc::new(bytes)).unwrap()
+            Pack::of_bytes(bytes).unwrap()
         };
 
         // Valid baseline roundtrips cleanly.

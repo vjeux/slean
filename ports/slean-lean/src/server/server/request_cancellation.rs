@@ -178,7 +178,7 @@ fn was_cancelled_by_cancel_request_action(tk: RequestCancellationToken) -> Closu
 /// `Lean.Server.CancellableT.run tk x`: `x tk`.
 #[lean_obj::lean_export("Lean.Server.CancellableT.run", erased = [0, 1])]
 pub fn cancellable_t_run(tk: RequestCancellationToken, x: Obj) -> Obj {
-    Closure::from_obj(x).apply1(tk.into_obj())
+    Closure::from_obj(x).into_apply1(tk.into_obj())
 }
 
 /// `Lean.Server.CancellableT.run._redArg`.
@@ -197,7 +197,7 @@ pub fn cancellable_t_check_cancelled(
     tk: &RequestCancellationToken,
 ) -> Obj {
     let d = crate::data::monad::Dict::new(&inst_monad);
-    let lifted = Closure::from_obj(inst_lift.into_obj()).apply2(
+    let lifted = Closure::from_obj(inst_lift.into_obj()).into_apply2(
         Obj::boxed(0),
         was_cancelled_by_cancel_request_action(tk.clone()).into_obj(),
     );
@@ -226,8 +226,8 @@ pub fn inst_monad_cancellable_cancellable_t_of_monad_of_monad_lift_t_base_io(
             1,
             |c, a| {
                 cancellable_t_check_cancelled(
-                    Value::from_obj(c[0].clone()),
-                    Value::from_obj(c[1].clone()),
+                    Value::from_obj(c[0].take()),
+                    Value::from_obj(c[1].take()),
                     RequestCancellationToken::cast_ref(&a[0]),
                 )
             },
@@ -257,7 +257,9 @@ pub fn inst_monad_cancellable_of_monad_lift(
     inst_lift: lean_types::init::prelude::MonadLift<Obj>,
     inst: lean_types::lean::server::request_cancellation::MonadCancellable<Obj>,
 ) -> lean_types::lean::server::request_cancellation::MonadCancellable<Obj> {
-    Value::from_obj(Closure::from_obj(inst_lift.into_obj()).apply2(Obj::boxed(0), inst.into_obj()))
+    Value::from_obj(
+        Closure::from_obj(inst_lift.into_obj()).into_apply2(Obj::boxed(0), inst.into_obj()),
+    )
 }
 
 /// `Lean.Server.instMonadCancellableOfMonadLift._redArg`.

@@ -359,13 +359,13 @@ pub mod exports {
             &r#ref,
             |t| {
                 rewrite
-                    .call(t, vec![])
+                    .into_call(t, vec![])
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },
             &replacement,
             |t, a| {
                 close
-                    .call(t, vec![a])
+                    .into_call(t, vec![a])
                     .map(drop)
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             },

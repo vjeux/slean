@@ -713,7 +713,6 @@ dependencies = [
 name = "lean-obj"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "lean-obj-macros",
  "slean-base",
  "slean-rt",
@@ -1063,6 +1062,7 @@ dependencies = [
  "blake3",
  "getrandom",
  "rayon",
+ "slean-os",
 ]
 
 [[package]]
@@ -1181,6 +1181,7 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "sha2",
+ "slean-base",
  "slean-pack",
  "tar",
  "zstd",
@@ -1316,7 +1317,6 @@ dependencies = [
  "slean-meta-arena",
  "slean-olean",
  "slean-olean-abi",
- "slean-omega",
  "slean-pack",
  "slean-record",
  "slean-rt",
@@ -1363,7 +1363,6 @@ dependencies = [
  "num-bigint",
  "num-traits",
  "rustc-hash",
- "serde_json",
  "slean-base",
  "slean-kernel",
  "slean-olean",
@@ -1417,13 +1416,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-omega"
-version = "0.0.0"
-dependencies = [
- "slean-base",
-]
-
-[[package]]
 name = "slean-oracle"
 version = "0.0.0"
 dependencies = [
@@ -1441,6 +1433,14 @@ dependencies = [
  "wait4",
  "xxhash-rust",
  "yaml_serde",
+]
+
+[[package]]
+name = "slean-os"
+version = "0.0.0"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1463,7 +1463,6 @@ dependencies = [
 name = "slean-record"
 version = "0.0.0"
 dependencies = [
- "blake3",
  "lean-obj",
  "lean-types",
  "rustc-hash",
@@ -1494,6 +1493,7 @@ dependencies = [
  "libc",
  "slean-base",
  "slean-init",
+ "slean-os",
  "slean-rt",
  "slean-test-env",
  "windows-sys 0.61.2",
@@ -1530,6 +1530,7 @@ name = "slean-snapshot"
 version = "0.0.0"
 dependencies = [
  "serde_json",
+ "slean-base",
 ]
 
 [[package]]
@@ -1547,6 +1548,7 @@ dependencies = [
  "libc",
  "num-bigint",
  "slean-base",
+ "smallvec",
 ]
 
 [[package]]
@@ -1858,6 +1860,7 @@ dependencies = [
  "slean-test-env",
  "syn",
  "tar",
+ "toml",
  "wait4",
  "zstd",
 ]

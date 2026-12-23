@@ -2,9 +2,10 @@
 //! attributes, `attribute [...] names` commands, and the declarations they apply to, tracking
 //! `namespace`/`section`/`mutual` blocks so names come out fully qualified.
 //!
-//! It is not a Lean parser: it tokenizes (comments, doc comments, strings, raw strings,
-//! characters, identifiers with `«»`, numbers, symbols) and pattern-matches commands, which
+//! It is not a Lean parser: it goes through the tokens and pattern-matches commands, which
 //! is enough for Lean's own sources, where commands start at the beginning of a line.
+
+use slean_base::lean_text::{self, Kind};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tok {
@@ -59,250 +60,41 @@ pub struct LeanItem {
     pub signature: String,
 }
 
-fn is_id_first(c: char) -> bool {
-    c.is_alphabetic() || c == '_' || c == '«' || is_letter_like(c)
-}
-
-fn is_id_rest(c: char) -> bool {
-    c.is_alphanumeric()
-        || c == '_'
-        || c == '\''
-        || c == '!'
-        || c == '?'
-        || is_letter_like(c)
-        || is_subscript(c)
-}
-
-// Mirrors `Lean.isLetterLike` in `src/Init/Meta/Defs.lean`.
-fn is_letter_like(c: char) -> bool {
-    let u = c as u32;
-    ((0x3b1..=0x3c9).contains(&u) && u != 0x3bb)
-        || ((0x391..=0x3A9).contains(&u) && u != 0x3A0 && u != 0x3A3)
-        || (0x3ca..=0x3fb).contains(&u)
-        || (0x1f00..=0x1ffe).contains(&u)
-        || (0x2100..=0x214f).contains(&u)
-        || (0x1d49c..=0x1d59f).contains(&u)
-}
-
-fn is_subscript(c: char) -> bool {
-    let u = c as u32;
-    (0x2080..=0x2089).contains(&u)
-        || (0x2090..=0x209c).contains(&u)
-        || (0x1d62..=0x1d6a).contains(&u)
-}
-
-/// Tokenizes Lean source. Never fails: unknown characters become one-character symbols.
-pub fn tokenize(src: &str) -> Vec<Token> {
-    let bytes = src.as_bytes();
-    let mut toks = Vec::new();
-    let mut i = 0;
-    let mut line = 1;
-    let mut last_tok_line = 0;
-    let n = bytes.len();
-    let char_at = |i: usize| src[i..].chars().next().unwrap();
-    while i < n {
-        let c = char_at(i);
-        if c == '\n' {
-            line += 1;
-            i += 1;
-            continue;
-        }
-        if c.is_whitespace() {
-            i += c.len_utf8();
-            continue;
-        }
-        let start = i;
-        let start_line = line;
-        let mut push = |toks: &mut Vec<Token>, tok: Tok, end: usize| {
-            toks.push(Token {
-                tok,
-                line: start_line,
-                start,
-                end,
-                line_start: last_tok_line != start_line,
-            });
-            last_tok_line = start_line;
+/// The tokens of `src` ([`lean_text::tokens`]) and their lines; `@[` and `:=` are one token.
+fn tokenize(src: &str) -> Vec<Token> {
+    let mut toks: Vec<Token> = Vec::new();
+    let (mut line, mut read) = (1, 0);
+    for t in lean_text::tokens(src) {
+        line += src[read..t.start].matches('\n').count();
+        read = t.start;
+        let tok = match t.kind {
+            Kind::Name => Tok::Ident(t.text.replace(['«', '»'], "")),
+            Kind::Str => Tok::Str(lean_text::string_value(t.text).unwrap_or_default()),
+            Kind::Num => Tok::Num,
+            Kind::Doc => match t.text.strip_prefix("/--") {
+                Some(doc) => Tok::Doc(doc.strip_suffix("-/").unwrap_or(doc).to_string()),
+                None => continue,
+            },
+            _ => {
+                if let Some(last) = toks.last_mut()
+                    && last.end == t.start
+                    && let Tok::Sym(s) = &mut last.tok
+                    && matches!((s.as_str(), t.text), ("@", "[") | (":", "="))
+                {
+                    s.push_str(t.text);
+                    last.end = t.end();
+                    continue;
+                }
+                Tok::Sym(t.text.to_string())
+            }
         };
-        // Line comment.
-        if src[i..].starts_with("--") {
-            while i < n && bytes[i] != b'\n' {
-                i += 1;
-            }
-            continue;
-        }
-        // Block comment, doc comment or module doc; nested.
-        if src[i..].starts_with("/-") {
-            let is_doc = src[i..].starts_with("/--") && !src[i..].starts_with("/--/");
-            let mut depth = 0usize;
-            let body_start = i + if is_doc { 3 } else { 2 };
-            let mut j = i;
-            let mut body_end = n;
-            while j < n {
-                if src[j..].starts_with("/-") {
-                    depth += 1;
-                    j += 2;
-                } else if src[j..].starts_with("-/") {
-                    depth -= 1;
-                    j += 2;
-                    if depth == 0 {
-                        body_end = j - 2;
-                        break;
-                    }
-                } else {
-                    if bytes[j] == b'\n' {
-                        line += 1;
-                    }
-                    j += char_at(j).len_utf8();
-                }
-            }
-            if is_doc {
-                let body = src[body_start.min(body_end)..body_end].to_string();
-                push(&mut toks, Tok::Doc(body), j);
-            }
-            i = j;
-            continue;
-        }
-        // Raw string r"..." / r#"..."#.
-        if c == 'r' && (src[i + 1..].starts_with('"') || src[i + 1..].starts_with("#")) {
-            let mut j = i + 1;
-            let mut hashes = 0;
-            while j < n && bytes[j] == b'#' {
-                hashes += 1;
-                j += 1;
-            }
-            if j < n && bytes[j] == b'"' {
-                let close: String = std::iter::once('"')
-                    .chain(std::iter::repeat_n('#', hashes))
-                    .collect();
-                let body_start = j + 1;
-                if let Some(off) = src[body_start..].find(&close) {
-                    let body = &src[body_start..body_start + off];
-                    line += body.matches('\n').count();
-                    let end = body_start + off + close.len();
-                    push(&mut toks, Tok::Str(body.to_string()), end);
-                    i = end;
-                    continue;
-                }
-            }
-        }
-        if c == '"' {
-            let mut j = i + 1;
-            let mut s = String::new();
-            while j < n {
-                let d = char_at(j);
-                if d == '\\' {
-                    let e = src[j + 1..].chars().next().unwrap_or(' ');
-                    match e {
-                        'n' => s.push('\n'),
-                        't' => s.push('\t'),
-                        '"' => s.push('"'),
-                        '\\' => s.push('\\'),
-                        '\n' => line += 1,
-                        other => {
-                            s.push('\\');
-                            s.push(other);
-                        }
-                    }
-                    j += 1 + e.len_utf8();
-                    continue;
-                }
-                if d == '"' {
-                    j += 1;
-                    break;
-                }
-                if d == '\n' {
-                    line += 1;
-                }
-                s.push(d);
-                j += d.len_utf8();
-            }
-            push(&mut toks, Tok::Str(s), j);
-            i = j;
-            continue;
-        }
-        // Character literal: 'x' or '\n' ('\x41', '\u{...}').
-        if c == '\'' {
-            let rest = &src[i + 1..];
-            let mut it = rest.char_indices();
-            if let Some((_, d)) = it.next() {
-                if d == '\\' {
-                    if let Some(close) = rest[1..].find('\'')
-                        && close <= 10
-                    {
-                        let end = i + 1 + 1 + close + 1;
-                        push(&mut toks, Tok::Sym("'c'".into()), end);
-                        i = end;
-                        continue;
-                    }
-                } else if d != '\n' {
-                    let dl = d.len_utf8();
-                    if rest[dl..].starts_with('\'') {
-                        let end = i + 1 + dl + 1;
-                        push(&mut toks, Tok::Sym("'c'".into()), end);
-                        i = end;
-                        continue;
-                    }
-                }
-            }
-            push(&mut toks, Tok::Sym("'".into()), i + 1);
-            i += 1;
-            continue;
-        }
-        if is_id_first(c) {
-            let mut j = i;
-            let mut name = String::new();
-            loop {
-                // One component.
-                if j < n && char_at(j) == '«' {
-                    let close = src[j..].find('»').map(|o| j + o).unwrap_or(n);
-                    name.push_str(&src[j + '«'.len_utf8()..close]);
-                    j = (close + '»'.len_utf8()).min(n);
-                } else {
-                    let comp_start = j;
-                    while j < n && is_id_rest(char_at(j)) {
-                        j += char_at(j).len_utf8();
-                    }
-                    name.push_str(&src[comp_start..j]);
-                }
-                // Continue through `.` followed by an identifier start.
-                if j + 1 < n && bytes[j] == b'.' {
-                    let d = char_at(j + 1);
-                    if is_id_first(d) {
-                        name.push('.');
-                        j += 1;
-                        continue;
-                    }
-                }
-                break;
-            }
-            if j == i {
-                j = i + c.len_utf8();
-            }
-            push(&mut toks, Tok::Ident(name), j);
-            i = j;
-            continue;
-        }
-        if c.is_ascii_digit() {
-            let mut j = i;
-            while j < n && (bytes[j].is_ascii_alphanumeric() || bytes[j] == b'_') {
-                j += 1;
-            }
-            push(&mut toks, Tok::Num, j);
-            i = j;
-            continue;
-        }
-        if src[i..].starts_with("@[") {
-            push(&mut toks, Tok::Sym("@[".into()), i + 2);
-            i += 2;
-            continue;
-        }
-        if src[i..].starts_with(":=") {
-            push(&mut toks, Tok::Sym(":=".into()), i + 2);
-            i += 2;
-            continue;
-        }
-        push(&mut toks, Tok::Sym(c.to_string()), i + c.len_utf8());
-        i += c.len_utf8();
+        toks.push(Token {
+            tok,
+            line,
+            start: t.start,
+            end: t.end(),
+            line_start: toks.last().is_none_or(|last| last.line != line),
+        });
     }
     toks
 }
@@ -501,6 +293,22 @@ fn signature(src: &str, toks: &[Token], k: usize) -> String {
 
 /// Scans one Lean file.
 pub fn scan(file: &str, src: &str) -> (Vec<LeanItem>, Vec<String>) {
+    scan_with(file, src, |_| {})
+}
+
+/// The names that one Lean file declares.
+pub fn declared(src: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    scan_with("", src, |name| names.push(name));
+    names
+}
+
+/// [`scan`], with each declaration's name told to `declares`.
+fn scan_with(
+    file: &str,
+    src: &str,
+    mut declares: impl FnMut(String),
+) -> (Vec<LeanItem>, Vec<String>) {
     let toks = tokenize(src);
     let mut items = Vec::new();
     let mut warnings = Vec::new();
@@ -534,6 +342,11 @@ pub fn scan(file: &str, src: &str) -> (Vec<LeanItem>, Vec<String>) {
             }
             col0(toks[j].start)
         };
+        if ident(t).is_some_and(|k| DECL_KINDS.contains(&k))
+            && let Some(name) = toks.get(i + 1).and_then(ident)
+        {
+            declares(qualify(&ns, name));
+        }
         match ident(t) {
             Some("inductive") | Some("structure") => {
                 if let Some(name) = toks.get(i + 1).and_then(ident) {
@@ -688,7 +501,10 @@ pub fn scan(file: &str, src: &str) -> (Vec<LeanItem>, Vec<String>) {
                 k += 1;
             }
             let name = match toks.get(k).and_then(ident) {
-                Some(name) => qualify(&ns, name),
+                Some(name) => {
+                    declares(qualify(&ns, name));
+                    qualify(&ns, name)
+                }
                 None if kind == "instance" => format!("{}(anonymous instance)", qualify(&ns, "")),
                 None => {
                     warnings.push(format!("{file}:{}: declaration without a name", t.line));
@@ -783,6 +599,13 @@ attribute [extern "lean_mk_thunk"] Thunk.mk
         );
         assert_eq!(items[3].signature, "def _root_.Nat.gcd' : Nat → Nat → Nat");
         assert_eq!(items[4].kind, "attribute");
+    }
+
+    #[test]
+    fn every_declaration_s_name() {
+        let src = "namespace A.B\n@[simp] protected theorem c.d (x : N) : x = x := rfl\nprivate def e := `(def $x := 1)\n\
+                   end A.B\ninductive T where | u\n-- def no := 1\n@[extern \"f\"] opaque _root_.g : N\n";
+        assert_eq!(declared(src), ["A.B.c.d", "A.B.e", "T", "g"]);
     }
 
     #[test]

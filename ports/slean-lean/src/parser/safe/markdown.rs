@@ -261,13 +261,10 @@ use lean_obj::{LArray, LString, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::doc_string::types::{Inline, InlineApi, InlineView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use slean_base::chars::is_whitespace;
 use slean_rt::containers::TreeMapExt as _;
 
 type Inl = Inline<Obj>;
-
-fn is_ws(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
-}
 
 fn concat_items(i: &Inl) -> Option<Vec<Inl>> {
     match i.view() {
@@ -311,11 +308,11 @@ pub fn trim_left_go(items: &[Inl]) -> (String, Inl) {
     match head.view() {
         InlineView::Text { string } => {
             let s = string.as_str();
-            if s.chars().all(is_ws) {
+            if s.chars().all(is_whitespace) {
                 let (pre, post) = trim_left_go(more);
                 (format!("{s}{pre}"), post)
             } else {
-                let cut = s.find(|c: char| !is_ws(c)).unwrap_or(s.len());
+                let cut = s.find(|c: char| !is_whitespace(c)).unwrap_or(s.len());
                 let rest = Inline::concat(LArray::from_vec(more.to_vec()));
                 (
                     s[..cut].to_owned(),
@@ -352,12 +349,12 @@ pub fn trim_right_go(mut xs: Vec<Inl>) -> (Inl, String) {
         InlineView::Text { string } => {
             let s = string.as_str();
             xs.pop();
-            if s.chars().all(is_ws) {
+            if s.chars().all(is_whitespace) {
                 let (pre, post) = trim_right_go(xs);
                 (pre, format!("{post}{s}"))
             } else {
                 let cut = s
-                    .rfind(|c: char| !is_ws(c))
+                    .rfind(|c: char| !is_whitespace(c))
                     .map(|i| i + s[i..].chars().next().map_or(1, char::len_utf8))
                     .unwrap_or(0);
                 xs.push(Inline::text(LString::new(&s[..cut])));
@@ -516,9 +513,9 @@ pub mod render {
     }
 
     /// Runs the `MarkdownM` action `act` (a closure) on `m`.
-    fn run_action(m: &mut MarkdownM<'_>, act: &Obj, args: Vec<Obj>) -> Res<Obj> {
-        Closure::cast_ref(act)
-            .call(m, args)
+    fn run_action(m: &mut MarkdownM<'_>, act: Obj, args: Vec<Obj>) -> Res<Obj> {
+        Closure::from_obj(act)
+            .into_call(m, args)
             .map_err(Exception::from_obj)
     }
 
@@ -530,7 +527,7 @@ pub mod render {
             m.reborrow(),
             |md| {
                 let mut md = md.reborrow();
-                run_action(&mut md, &act, Vec::new())
+                run_action(&mut md, act, Vec::new())
             },
         );
         let main = strings(&Lines::from_obj(r?)).join("\n");
@@ -769,7 +766,7 @@ pub mod render {
                 let go = inline_go(inst, &ctx);
                 let r = run_action(
                     m,
-                    inst.to_markdown(),
+                    inst.to_markdown().clone(),
                     vec![go, container.clone(), content.clone().into_obj()],
                 )?;
                 Lines::from_obj(r)
@@ -848,7 +845,7 @@ pub mod render {
                 let go_b = block_go(inst_i, inst_b);
                 let r = run_action(
                     m,
-                    inst_b.to_markdown(),
+                    inst_b.to_markdown().clone(),
                     vec![go_i, go_b, container.clone(), content.clone().into_obj()],
                 )?;
                 Lines::from_obj(r)
@@ -909,7 +906,7 @@ pub mod render {
             .with_init_heartbeats(now);
         let ctx = ctx.with_to_cold(cold);
         let mut md = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
-        run_action(&mut md, x, Vec::new())
+        run_action(&mut md, x.clone(), Vec::new())
     }
 
     /// `withRendererFallback fallback act`: `act` under the budget; when it fails (an error or a
@@ -923,7 +920,7 @@ pub mod render {
                     return Err(ex);
                 }
                 m.state().set(saved);
-                Ok(Lines::from_obj(run_action(m, &fallback, Vec::new())?))
+                Ok(Lines::from_obj(run_action(m, fallback, Vec::new())?))
             }
         }
     }
@@ -1059,7 +1056,7 @@ pub mod render {
                     vec![act],
                     0,
                     |m, caps, _| {
-                        run_prime(m, caps[0].clone())
+                        run_prime(m, caps[0].take())
                             .map(|s| s.into_obj())
                             .map_err(|e| e.into_obj())
                     },
@@ -1101,9 +1098,9 @@ pub mod renderer_entries {
             .cloned()
     }
 
-    fn call(m: &mut MarkdownM<'_>, f: &Obj, args: Vec<Obj>) -> R<LArray<LString>> {
-        Closure::cast_ref(f)
-            .call(m, args)
+    fn call(m: &mut MarkdownM<'_>, f: Obj, args: Vec<Obj>) -> R<LArray<LString>> {
+        Closure::from_obj(f)
+            .into_call(m, args)
             .map(LArray::<LString>::from_obj)
             .map_err(Exception::from_obj)
     }
@@ -1120,11 +1117,11 @@ pub mod renderer_entries {
         content: LArray<Inline<ElabInline>>,
     ) -> R<LArray<LString>> {
         if let Some(x) = dynamic_get(val, inst) {
-            return call(m, &f, vec![go, x, content.into_obj()]);
+            return call(m, f, vec![go, x, content.into_obj()]);
         }
         let mut parts = Vec::with_capacity(content.len());
         for c in content.iter() {
-            parts.push(call(m, &go, vec![c.clone().into_obj()])?);
+            parts.push(call(m, go.clone(), vec![c.clone().into_obj()])?);
         }
         Ok(super::entries::join_inlines(&LArray::from_vec(parts)))
     }
@@ -1142,11 +1139,11 @@ pub mod renderer_entries {
         content: LArray<Block<ElabInline, ElabBlock>>,
     ) -> R<LArray<LString>> {
         if let Some(x) = dynamic_get(val, inst) {
-            return call(m, &f, vec![go_i, go_b, x, content.into_obj()]);
+            return call(m, f, vec![go_i, go_b, x, content.into_obj()]);
         }
         let mut parts = Vec::with_capacity(content.len());
         for c in content.iter() {
-            parts.push(call(m, &go_b, vec![c.clone().into_obj()])?);
+            parts.push(call(m, go_b.clone(), vec![c.clone().into_obj()])?);
         }
         Ok(super::entries::join_blocks(&LArray::from_vec(parts)))
     }
@@ -1182,9 +1179,9 @@ pub mod instance_entries {
         }
     }
 
-    fn call(m: &mut MarkdownM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Lines> {
-        Closure::cast_ref(f)
-            .call(m, args)
+    fn call(m: &mut MarkdownM<'_>, f: Obj, args: Vec<Obj>) -> Res<Lines> {
+        Closure::from_obj(f)
+            .into_call(m, args)
             .map(Lines::from_obj)
             .map_err(Exception::from_obj)
     }
@@ -1193,7 +1190,7 @@ pub mod instance_entries {
     fn map_go(m: &mut MarkdownM<'_>, go: &Obj, content: &LArray<Obj>) -> Res<LArray<Lines>> {
         let mut parts = Vec::with_capacity(content.len());
         for c in content.iter() {
-            parts.push(call(m, go, vec![c.clone()])?);
+            parts.push(call(m, go.clone(), vec![c.clone()])?);
         }
         Ok(LArray::from_vec(parts))
     }
@@ -1272,7 +1269,7 @@ pub mod instance_entries {
                         .map(|ls| super::entries::join_inlines(&ls).into_obj())
                         .map_err(Exception::into_obj)
                 });
-                let act = Closure::cast_ref(&r).apply3(go, val, content.into_obj());
+                let act = Closure::from_obj(r).into_apply3(go, val, content.into_obj());
                 return with_renderer_fallback(m, fallback.into_obj(), act).map(Value::into_obj);
             }
         }
@@ -1314,7 +1311,7 @@ pub mod instance_entries {
                         .map(|ls| super::entries::join_blocks(&ls).into_obj())
                         .map_err(Exception::into_obj)
                 });
-                let act = Closure::cast_ref(&r).apply4(go_i, go_b, val, content.into_obj());
+                let act = Closure::from_obj(r).into_apply4(go_i, go_b, val, content.into_obj());
                 return with_renderer_fallback(m, fallback.into_obj(), act).map(Value::into_obj);
             }
         }
@@ -1392,7 +1389,7 @@ pub mod instance_entries {
             |m| {
                 let mut parts = Vec::with_capacity(subsections.len());
                 for p in subsections.iter() {
-                    parts.push(call(m, &f, vec![p.clone()])?);
+                    parts.push(call(m, f.clone(), vec![p.clone()])?);
                 }
                 Ok(parts)
             },
@@ -1454,7 +1451,7 @@ pub mod instance_entries {
             |m| {
                 let mut parts = Vec::with_capacity(sections.len());
                 for s in sections.iter() {
-                    parts.push(call(m, &f, vec![s.clone()])?);
+                    parts.push(call(m, f.clone(), vec![s.clone()])?);
                 }
                 Ok(parts)
             },

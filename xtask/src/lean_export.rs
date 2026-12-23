@@ -1128,7 +1128,7 @@ thread_local! {
 fn crate_macros(dir: &Path) -> std::rc::Rc<Macros> {
     let read = || {
         let mut out = HashMap::new();
-        for f in source_files(&dir.join("src")) {
+        for f in sources(&dir.join("src")) {
             if let Ok(text) = std::fs::read_to_string(&f)
                 && text.contains("macro_rules!")
                 && let Ok(parsed) = syn::parse_file(&text)
@@ -1183,7 +1183,7 @@ fn macro_named(path: &syn::Path, cx: &WalkCtx) -> Option<MacroDef> {
 }
 
 /// A crate's source files, sorted.
-fn source_files(src: &Path) -> Vec<PathBuf> {
+fn sources(src: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
     rs_files(src, &mut files);
     files
@@ -1192,7 +1192,7 @@ fn source_files(src: &Path) -> Vec<PathBuf> {
 /// Every function of crate `dir` (with its `#[lean_export]`, if any) and its port table.
 pub(crate) fn scan(dir: &Path) -> Result<CrateSource, String> {
     let src = dir.join("src");
-    let files = source_files(&src);
+    let files = sources(&src);
     let path_mods = path_attr_modules(&src, &files);
     let mut out = CrateSource::default();
     for f in files {
@@ -2283,8 +2283,8 @@ fn import_sites_of(
 /// Every `import!` item (`out`) and `global!` static (`globals`) of `items`, wherever it sits: at an
 /// item, a statement or an expression position, in a function body's nested blocks and closures, in
 /// an `impl`'s or a trait's functions, in inline modules, and in a macro of items (`lean_items! {
-/// … }`). An import nested in a block was missed once (v4.37's `simpArith` pap in a bare block left
-/// by a version macro, with v4.36's arity).
+/// … }`). An import nested in a block was missed once (v4.37's `simpArith` pap in a bare block, with
+/// v4.36's arity).
 fn walk_imports(
     items: &[syn::Item],
     file: &Path,
@@ -2341,7 +2341,7 @@ fn import_sites(root: &Path) -> Result<Imported, String> {
         .collect();
     crates.sort();
     for c in crates {
-        for f in source_files(&c.join("src")) {
+        for f in sources(&c.join("src")) {
             let Ok(text) = std::fs::read_to_string(&f) else {
                 continue;
             };

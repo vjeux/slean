@@ -12,7 +12,7 @@ use crate::infer::{fail, get_level, infer_type};
 use crate::trace::DefEqTraceEvent;
 use crate::{ArenaCtx, Checker, FxHashSet, InferFailure, Transparency};
 use slean_kernel::R;
-use slean_term::{ExprId, ExprView, Terms as _};
+use slean_term::{ExprId, ExprView, NatValue, Terms as _};
 
 /// `Meta.check e transparency`: what its `isDefEq`s assign stays, and a type error is Meta's
 /// exception ([`InferFailure`]).
@@ -105,8 +105,8 @@ impl CheckState {
             | ExprView::FVar(_)
             | ExprView::MVar(_)
             | ExprView::Sort(_)
-            | ExprView::NatSmall(_)
-            | ExprView::NatBig(_)
+            | ExprView::Nat(NatValue::Small(_))
+            | ExprView::Nat(NatValue::Big(_))
             | ExprView::Str(_) => Ok(()),
         }
     }

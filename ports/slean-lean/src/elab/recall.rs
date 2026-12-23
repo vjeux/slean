@@ -200,8 +200,8 @@ fn resolve_global_const_no_overload(m: &mut CommandM<'_>, id: Syntax) -> R<Name>
         error,
         id,
     );
-    Closure::cast_ref(&act)
-        .call(m, vec![])
+    Closure::from_obj(act)
+        .into_call(m, vec![])
         .map(Name::from_obj)
         .map_err(Exception::from_obj)
 }

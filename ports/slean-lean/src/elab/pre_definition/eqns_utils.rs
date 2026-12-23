@@ -138,10 +138,7 @@ fn let_expr_eq(
     }
     match cur.view() {
         ExprView::Const { decl_name, .. }
-            if crate::meta::meta_tactic::calls::name_beq(
-                decl_name,
-                &crate::elab::options::name_of(&["Eq"]),
-            ) => {}
+            if *decl_name == crate::elab::options::name_of(&["Eq"]) => {}
         _ => return None,
     }
     let (rhs, lhs, ty) = (args[0].clone(), args[1].clone(), args[2].clone());
@@ -169,19 +166,13 @@ fn try_u_refl_core(
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => return refl(m),
     };
-    let listed = decl_names
-        .iter()
-        .any(|n| crate::meta::meta_tactic::calls::name_beq(n, &decl_name));
+    let listed = decl_names.iter().any(|n| *n == decl_name);
     if !(listed && crate::data::vocab::expr::is_app_of(&rhs, &decl_name)) {
         return refl(m);
     }
     let only = decl_name.clone();
-    let lhs2 = crate::meta::meta_tactic::delta::delta_q(
-        m.inner_mut(),
-        &lhs,
-        &|n| crate::meta::meta_tactic::calls::name_beq(n, &only),
-        false,
-    )?;
+    let lhs2 =
+        crate::meta::meta_tactic::delta::delta_q(m.inner_mut(), &lhs, &|n| *n == only, false)?;
     let Some(lhs2) = lhs2 else {
         return refl(m);
     };

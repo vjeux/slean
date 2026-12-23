@@ -14,7 +14,6 @@ unsafe extern "C" {
     fn dlopen(filename: *const c_char, flag: c_int) -> *mut c_void;
     fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     fn dlclose(handle: *mut c_void) -> c_int;
-    fn dlerror() -> *mut c_char;
 }
 
 #[cfg(windows)]
@@ -23,7 +22,6 @@ unsafe extern "system" {
     fn GetModuleHandleA(lpModuleName: *const c_char) -> *mut c_void;
     fn GetProcAddress(hModule: *mut c_void, lpProcName: *const c_char) -> *mut c_void;
     fn FreeLibrary(hLibModule: *mut c_void) -> i32;
-    fn GetLastError() -> u32;
 }
 
 unsafe extern "C-unwind" {
@@ -72,26 +70,6 @@ fn io_error(msg: &str) -> *mut lean_object {
     unsafe {
         let s = lean_mk_string_from_bytes(msg.as_ptr() as *const c_char, msg.len());
         lean_io_result_mk_error(lean_mk_io_user_error(s))
-    }
-}
-
-fn last_dl_error() -> String {
-    // SAFETY: `dlerror` (Unix) returns null or a NUL-terminated message valid until the next dl
-    // call on this thread, copied before any; `GetLastError` (Windows) returns the thread's code.
-    unsafe {
-        #[cfg(unix)]
-        {
-            let e = dlerror();
-            if e.is_null() {
-                String::new()
-            } else {
-                CStr::from_ptr(e).to_string_lossy().into_owned()
-            }
-        }
-        #[cfg(windows)]
-        {
-            format!("Windows error {}", GetLastError())
-        }
     }
 }
 
@@ -180,7 +158,10 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
         }
     };
     if h.is_null() {
-        return io_error(&format!("error loading library, {}", last_dl_error()));
+        return {
+            let why = slean_ir::abi::last_dl_error().unwrap_or_default();
+            io_error(&format!("error loading library, {why}"))
+        };
     }
     // (its module initializers, if any, are the process's now)
     slean_ir::abi::note_initializers_changed();
@@ -202,9 +183,9 @@ pub unsafe extern "C" fn lean_dynlib_get(
         #[cfg(unix)]
         let sym = {
             // A valid symbol's address can be NULL: `dlerror` tells failures apart.
-            dlerror();
+            slean_ir::abi::last_dl_error();
             let sym = dlsym(handle, sym_name);
-            if !dlerror().is_null() {
+            if slean_ir::abi::last_dl_error().is_some() {
                 return lean_box(0);
             }
             sym

@@ -208,7 +208,7 @@ pub fn is_empty(p: &Problem) -> bool {
 }
 
 /// `{ assumptions, eliminations }` with the other fields at their defaults.
-pub(crate) fn fresh_problem(
+pub fn fresh_problem(
     assumptions: LArray<Obj>,
     eliminations: lean_types::List<Prod<Fact, Prod<Nat, Int>>>,
 ) -> Problem {
@@ -415,7 +415,7 @@ pub fn bmod_proof(
 /// Runs a delayed proof (`OmegaM Expr`).
 fn run_proof(m: &mut OmegaM<'_>, p: &Obj) -> MetaResult<Expr> {
     Closure::from_obj(p.clone())
-        .call(m, vec![])
+        .into_call(m, vec![])
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)
 }
@@ -664,26 +664,28 @@ pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
         }
     };
     let exact = cst::is_exact(f.constraint());
-    let constraints = ::lean_obj::retype(hm::hash_map_insert(
-        ::lean_obj::retype(coeffs_beq()),
-        ::lean_obj::retype(coeffs_hashable()),
-        ::lean_obj::retype(p.constraints().clone()),
-        x.clone().into_obj(),
-        f.into_obj(),
-    ));
-    let equalities = if exact {
+    let key = x.clone().into_obj();
+    // Both in place, as in Lean: the maps that an elimination fills have no other holder.
+    let p = p.with_num_vars(num_vars).update_constraints(|constraints| {
+        ::lean_obj::retype(hm::hash_map_insert(
+            ::lean_obj::retype(coeffs_beq()),
+            ::lean_obj::retype(coeffs_hashable()),
+            ::lean_obj::retype(constraints),
+            key,
+            f.into_obj(),
+        ))
+    });
+    if !exact {
+        return p;
+    }
+    p.update_equalities(|equalities| {
         ::lean_obj::retype(hs::hash_set_insert(
             ::lean_obj::retype(coeffs_beq()),
             ::lean_obj::retype(coeffs_hashable()),
-            ::lean_obj::retype(p.equalities().clone()),
+            ::lean_obj::retype(equalities),
             x.into_obj(),
         ))
-    } else {
-        p.equalities().clone()
-    };
-    p.with_num_vars(num_vars)
-        .with_constraints(constraints)
-        .with_equalities(equalities)
+    })
 }
 
 /// `Problem.addConstraint p f`: `f` combined with any existing constraint on its coefficients.
@@ -982,180 +984,10 @@ pub fn add_equality(p: Problem, r_const: Int, coeffs: Coeffs, prf: Option<Obj>) 
     add_assumption(p, r_const, coeffs, prf, true)
 }
 
-/// One variable's Fourier-Motzkin data, built in Rust and converted at the end.
-struct FmData {
-    var: usize,
-    irrelevant: Vec<Fact>,
-    lower: Vec<(Fact, Int)>,
-    upper: Vec<(Fact, Int)>,
-    lower_exact: bool,
-    upper_exact: bool,
-}
-
-/// `Problem.fourierMotzkinData p`: the Fourier-Motzkin data of each variable.
-pub fn fourier_motzkin_data(p: &Problem) -> Vec<FourierMotzkinData> {
-    let n = calls::nat_to_usize(p.num_vars());
-    let mut data: Vec<FmData> = (0..n)
-        .map(|var| FmData {
-            var,
-            irrelevant: Vec::new(),
-            lower: Vec::new(),
-            upper: Vec::new(),
-            lower_exact: true,
-            upper_exact: true,
-        })
-        .collect();
-    let zero = Int::from_i64(0);
-    let one = Nat::small(1);
-    for (_, f) in constraints_entries(p.constraints()) {
-        let s = f.constraint();
-        let (has_lower, has_upper) = (
-            s.lower_bound().get().is_some(),
-            s.upper_bound().get().is_some(),
-        );
-        // `IntList.get xs i` (`xs[i]?.getD 0`) for each variable, from one walk of the list.
-        let xs: Vec<Int> = f.coeffs().iter().take(n).cloned().collect();
-        for (i, d) in data.iter_mut().enumerate() {
-            let x = xs.get(i).cloned().unwrap_or_else(|| zero.clone());
-            if x == zero {
-                // `f :: d.irrelevant`.
-                d.irrelevant.push(f.clone());
-            } else {
-                // `(s.scale x).lowerBound.isSome` and `upperBound`: `scale` maps the bounds for a
-                // positive `x` and swaps them for a negative one (Init/Omega/Constraint.lean).
-                let positive = x > zero;
-                let (lower, upper) = if positive {
-                    (has_lower, has_upper)
-                } else {
-                    (has_upper, has_lower)
-                };
-                if lower {
-                    d.lower.push((f.clone(), x.clone()));
-                    d.lower_exact = d.lower_exact && x.nat_abs() == one;
-                }
-                if upper {
-                    d.upper.push((f.clone(), x.clone()));
-                    d.upper_exact = d.upper_exact && x.nat_abs() == one;
-                }
-            }
-        }
-    }
-    // The lists were built by consing: newest first.
-    data.into_iter()
-        .map(|d| {
-            let pairs = |v: Vec<(Fact, Int)>| {
-                List::from_vec(v.into_iter().rev().map(|(f, x)| Prod::new(f, x)).collect())
-            };
-            FourierMotzkinData::mk(
-                Nat::small(d.var),
-                List::from_vec(d.irrelevant.into_iter().rev().collect()),
-                pairs(d.lower),
-                pairs(d.upper),
-                d.lower_exact,
-                d.upper_exact,
-            )
-        })
-        .collect()
-}
-
-fn fm_is_empty(d: &FourierMotzkinData) -> bool {
-    d.lower_bounds().is_nil() && d.upper_bounds().is_nil()
-}
-
-fn fm_size(d: &FourierMotzkinData) -> Nat {
-    Nat::small(d.lower_bounds().iter().count()).mul(&Nat::small(d.upper_bounds().iter().count()))
-}
-
-fn fm_exact(d: &FourierMotzkinData) -> bool {
-    d.lower_exact() || d.upper_exact()
-}
-
-/// `Problem.fourierMotzkinSelect data`: the variable to eliminate, preferring eliminations
-/// adding no new inequalities, then exact ones, then the fewest new inequalities.
-pub fn fourier_motzkin_select(
-    m: &mut MetaM<'_>,
-    data: Vec<FourierMotzkinData>,
-) -> MetaResult<FourierMotzkinData> {
-    use lean_types::init::data::format::basic::{Format, FormatApi};
-    let data: Vec<FourierMotzkinData> = data.into_iter().filter(|d| !fm_is_empty(d)).collect();
-    // `ToMessageData (α × β)`: `.paren (a ++ "," ++ Format.line ++ b)`, nested for triples.
-    let pair = |a: lean_types::lean::message::MessageData,
-                b: lean_types::lean::message::MessageData| {
-        crate::data::vocab::message::message_paren(m!(
-            a,
-            ",",
-            crate::data::vocab::message::message_of_format(Format::line()),
-            b
-        ))
-    };
-    let fmt = |s: String| {
-        crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(&s)))
-    };
-    let triples: Vec<lean_types::lean::message::MessageData> = data
-        .iter()
-        .map(|d| {
-            pair(
-                fmt(d.var().to_string()),
-                pair(fmt(fm_size(d).to_string()), fmt(fm_exact(d).to_string())),
-            )
-        })
-        .collect();
-    crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
-        m!(
-            "Selecting variable to eliminate from (idx, size, exact) triples:\n",
-            crate::data::vocab::message::message_of_list(lean_types::List::from_vec(triples))
-        )
-    })?;
-    let get = |i: usize| -> FourierMotzkinData {
-        data.get(i).cloned().unwrap_or_else(|| {
-            calls::lean_panic("index out of bounds");
-            crate::lean_globals::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
-                .get()
-                .default()
-                .clone()
-        })
-    };
-    let first = get(0);
-    let mut best_idx = 0;
-    let mut best_size = fm_size(&first);
-    let mut best_exact = fm_exact(&first);
-    if best_size == Nat::small(0) {
-        let v = first.var().clone();
-        crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
-            m!("Selected variable ", fmt(v.to_string()), ".")
-        })?;
-        return Ok(first);
-    }
-    for (i, d) in data.iter().enumerate().skip(1) {
-        let exact = fm_exact(d);
-        let size = fm_size(d);
-        if size == Nat::small(0)
-            || (!best_exact && exact)
-            || (best_exact == exact && size < best_size)
-        {
-            if size == Nat::small(0) {
-                let v = d.var().clone();
-                crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
-                    m!("Selected variable ", fmt(v.to_string()))
-                })?;
-                return Ok(d.clone());
-            }
-            best_idx = i;
-            best_exact = exact;
-            best_size = size;
-        }
-    }
-    let best = get(best_idx);
-    let v = best.var().clone();
-    crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
-        m!("Selected variable ", fmt(v.to_string()), ".")
-    })?;
-    Ok(best)
-}
-
-/// What `fourierMotzkinSelect` reads of a variable's `FourierMotzkinData`: its bounds' counts and
-/// exactness, and how many facts do not mention it.
+/// What `fourierMotzkinSelect` reads of a variable's `FourierMotzkinData`: how many bounds it has, and
+/// whether their coefficients are all `±1`; and how many facts don't mention it.
 struct FmStats {
+    var: usize,
     lower: usize,
     upper: usize,
     irrelevant: usize,
@@ -1164,21 +996,52 @@ struct FmStats {
 }
 
 impl FmStats {
+    /// `FourierMotzkinData.isEmpty`.
     fn is_empty(&self) -> bool {
         self.lower == 0 && self.upper == 0
     }
+    /// `FourierMotzkinData.size`.
     fn size(&self) -> usize {
         self.lower * self.upper
     }
+    /// `FourierMotzkinData.exact`.
     fn exact(&self) -> bool {
         self.lower_exact || self.upper_exact
     }
+    /// How many objects its `FourierMotzkinData` takes.
+    fn objects(&self) -> usize {
+        1 + self.irrelevant + 2 * (self.lower + self.upper)
+    }
 }
 
-/// [`fourier_motzkin_data`]'s counts, from one walk of each fact's coefficients.
-fn fourier_motzkin_stats(p: &Problem, n: usize) -> Vec<FmStats> {
-    let mut stats: Vec<FmStats> = (0..n)
-        .map(|_| FmStats {
+/// Which bounds the fact `f` gives a variable with the coefficient `x` in it (`(s.scale x).lowerBound.isSome`
+/// and `upperBound`, Init/Omega/Constraint.lean): `scale` maps the bounds for a positive `x` and swaps them for a
+/// negative one. `None`: `x` is 0, so the fact doesn't mention it.
+fn bounds_given(f: &Fact, x: Option<&Int>) -> Option<(bool, bool)> {
+    let zero = Int::from_i64(0);
+    let x = x.filter(|x| **x != zero)?;
+    let s = f.constraint();
+    let (lower, upper) = (
+        s.lower_bound().get().is_some(),
+        s.upper_bound().get().is_some(),
+    );
+    Some(if *x > zero {
+        (lower, upper)
+    } else {
+        (upper, lower)
+    })
+}
+
+/// `x.natAbs = 1`.
+fn is_unit(x: &Int) -> bool {
+    x.nat_abs() == Nat::small(1)
+}
+
+/// The counts of every variable's data (`p.fourierMotzkinData`), from one walk of each fact's coefficients.
+fn fourier_motzkin_stats(p: &Problem) -> Vec<FmStats> {
+    let mut stats: Vec<FmStats> = (0..calls::nat_to_usize(p.num_vars()))
+        .map(|var| FmStats {
+            var,
             lower: 0,
             upper: 0,
             irrelevant: 0,
@@ -1186,31 +1049,19 @@ fn fourier_motzkin_stats(p: &Problem, n: usize) -> Vec<FmStats> {
             upper_exact: true,
         })
         .collect();
-    let zero = Int::from_i64(0);
-    let one = Nat::small(1);
     for (_, f) in constraints_entries(p.constraints()) {
-        let s = f.constraint();
-        let (has_lower, has_upper) = (
-            s.lower_bound().get().is_some(),
-            s.upper_bound().get().is_some(),
-        );
         let mut coeffs = f.coeffs().iter();
         for d in stats.iter_mut() {
-            match coeffs.next() {
-                Some(x) if *x != zero => {
-                    let (lower, upper) = if *x > zero {
-                        (has_lower, has_upper)
-                    } else {
-                        (has_upper, has_lower)
-                    };
-                    let unit = || x.nat_abs() == one;
+            let x = coeffs.next();
+            match (x, bounds_given(&f, x)) {
+                (Some(x), Some((lower, upper))) => {
                     if lower {
                         d.lower += 1;
-                        d.lower_exact = d.lower_exact && unit();
+                        d.lower_exact = d.lower_exact && is_unit(x);
                     }
                     if upper {
                         d.upper += 1;
-                        d.upper_exact = d.upper_exact && unit();
+                        d.upper_exact = d.upper_exact && is_unit(x);
                     }
                 }
                 _ => d.irrelevant += 1,
@@ -1220,145 +1071,110 @@ fn fourier_motzkin_stats(p: &Problem, n: usize) -> Vec<FmStats> {
     stats
 }
 
-/// [`fourier_motzkin_data`] of the variable `var` alone.
-fn fourier_motzkin_data_of(p: &Problem, var: usize) -> FourierMotzkinData {
-    let zero = Int::from_i64(0);
-    let one = Nat::small(1);
-    let mut d = FmData {
-        var,
-        irrelevant: Vec::new(),
-        lower: Vec::new(),
-        upper: Vec::new(),
-        lower_exact: true,
-        upper_exact: true,
-    };
+/// `p.fourierMotzkinData[var]`: the Fourier-Motzkin data of the variable `var`.
+fn fourier_motzkin_data(p: &Problem, var: usize) -> FourierMotzkinData {
+    let mut irrelevant: Vec<Fact> = Vec::new();
+    let (mut lower_bounds, mut upper_bounds) = (Vec::new(), Vec::new());
+    let (mut lower_exact, mut upper_exact) = (true, true);
     for (_, f) in constraints_entries(p.constraints()) {
-        let s = f.constraint();
-        let (has_lower, has_upper) = (
-            s.lower_bound().get().is_some(),
-            s.upper_bound().get().is_some(),
-        );
-        match f.coeffs().iter().nth(var) {
-            Some(x) if *x != zero => {
-                let (lower, upper) = if *x > zero {
-                    (has_lower, has_upper)
-                } else {
-                    (has_upper, has_lower)
-                };
+        let x = f.coeffs().iter().nth(var);
+        match (x, bounds_given(&f, x)) {
+            (Some(x), Some((lower, upper))) => {
                 if lower {
-                    d.lower.push((f.clone(), x.clone()));
-                    d.lower_exact = d.lower_exact && x.nat_abs() == one;
+                    lower_bounds.push(Prod::new(f.clone(), x.clone()));
+                    lower_exact = lower_exact && is_unit(x);
                 }
                 if upper {
-                    d.upper.push((f.clone(), x.clone()));
-                    d.upper_exact = d.upper_exact && x.nat_abs() == one;
+                    upper_bounds.push(Prod::new(f.clone(), x.clone()));
+                    upper_exact = upper_exact && is_unit(x);
                 }
             }
-            _ => d.irrelevant.push(f.clone()),
+            _ => irrelevant.push(f.clone()),
         }
     }
-    let pairs = |v: Vec<(Fact, Int)>| {
-        List::from_vec(v.into_iter().rev().map(|(f, x)| Prod::new(f, x)).collect())
-    };
+    // Lean's lists are built by consing: newest first.
+    irrelevant.reverse();
+    lower_bounds.reverse();
+    upper_bounds.reverse();
     FourierMotzkinData::mk(
-        Nat::small(d.var),
-        List::from_vec(d.irrelevant.into_iter().rev().collect()),
-        pairs(d.lower),
-        pairs(d.upper),
-        d.lower_exact,
-        d.upper_exact,
+        Nat::small(var),
+        List::from_vec(irrelevant),
+        List::from_vec(lower_bounds),
+        List::from_vec(upper_bounds),
+        lower_exact,
+        upper_exact,
     )
 }
 
-/// [`fourier_motzkin_select`] over [`fourier_motzkin_data`], with only the selected variable's
-/// data built: the others' lists, which `fourierMotzkinSelect` only counts, are counted
-/// (`fourierMotzkin` on many variables built every variable's lists to keep one). Their
-/// allocations are charged as heartbeats, as building them would have counted (spec 001 FR5),
-/// and the trace of the triples is formatted only when it is on.
-fn fourier_motzkin_select_data(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<FourierMotzkinData> {
+/// `fourierMotzkinSelect p.fourierMotzkinData`: the data of the variable to eliminate, eliminations that add no
+/// new inequalities first, then exact ones, then those that add the fewest. Only that variable's data is built: the
+/// others', which `fourierMotzkinSelect` only counts, are counted, and their allocations charged as heartbeats, as
+/// building them would have counted (spec 001 FR5).
+fn fourier_motzkin_select(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<FourierMotzkinData> {
     use lean_types::init::data::format::basic::{Format, FormatApi};
-    let n = calls::nat_to_usize(p.num_vars());
-    let stats = fourier_motzkin_stats(p, n);
-    let candidates: Vec<usize> = (0..n).filter(|&v| !stats[v].is_empty()).collect();
-    if candidates.is_empty() {
-        // `data[0]!` on no data: the full path's panic and default.
-        let data = fourier_motzkin_data(p);
-        return fourier_motzkin_select(m, data);
-    }
+    use lean_types::lean::message::MessageData;
+    let of_format = crate::data::vocab::message::message_of_format;
+    let text = |s: String| of_format(Format::text(lean_obj::LString::new(&s)));
+    // `ToMessageData (α × β)`: `.paren (a ++ "," ++ Format.line ++ b)`, nested for triples.
+    let pair = |a: MessageData, b: MessageData| {
+        crate::data::vocab::message::message_paren(m!(a, ",", of_format(Format::line()), b))
+    };
+    let mut data = fourier_motzkin_stats(p);
+    let objects: usize = data.iter().map(FmStats::objects).sum();
+    data.retain(|d| !d.is_empty());
     crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
-        let fmt = |s: String| {
-            crate::data::vocab::message::message_of_format(Format::text(lean_obj::LString::new(&s)))
+        let triple = |d: &FmStats| {
+            let rest = pair(text(d.size().to_string()), text(d.exact().to_string()));
+            pair(text(d.var.to_string()), rest)
         };
-        // `ToMessageData (α × β)`: `.paren (a ++ "," ++ Format.line ++ b)`, nested for triples.
-        let pair = |a: lean_types::lean::message::MessageData,
-                    b: lean_types::lean::message::MessageData| {
-            crate::data::vocab::message::message_paren(m!(
-                a,
-                ",",
-                crate::data::vocab::message::message_of_format(Format::line()),
-                b
-            ))
-        };
-        let triples: Vec<lean_types::lean::message::MessageData> = candidates
-            .iter()
-            .map(|&v| {
-                pair(
-                    fmt(v.to_string()),
-                    pair(
-                        fmt(stats[v].size().to_string()),
-                        fmt(stats[v].exact().to_string()),
-                    ),
-                )
-            })
-            .collect();
         m!(
             "Selecting variable to eliminate from (idx, size, exact) triples:\n",
-            crate::data::vocab::message::message_of_list(lean_types::List::from_vec(triples))
+            crate::data::vocab::message::message_of_list(List::from_vec(
+                data.iter().map(triple).collect()
+            ))
         )
     })?;
-    let first = candidates[0];
-    let mut best = first;
-    let mut best_size = stats[first].size();
-    let mut best_exact = stats[first].exact();
-    // `Selected variable v` ends with a period except after a zero-size variable found later.
+    let Some(mut best) = data.first() else {
+        // `data[0]!` of no data
+        calls::lean_panic("index out of bounds");
+        let none = crate::lean_globals::lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
+            .get()
+            .default()
+            .clone();
+        crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
+            m!("Selected variable ", text(none.var().to_string()), ".")
+        })?;
+        return Ok(none);
+    };
+    // `Selected variable v` ends with a period, but not for a variable of size 0 found later.
     let mut period = true;
-    if best_size != 0 {
-        for &v in &candidates[1..] {
-            let (exact, size) = (stats[v].exact(), stats[v].size());
-            if size == 0 || (!best_exact && exact) || (best_exact == exact && size < best_size) {
-                best = v;
-                if size == 0 {
-                    period = false;
-                    break;
-                }
-                best_exact = exact;
-                best_size = size;
+    if best.size() != 0 {
+        for d in &data[1..] {
+            if d.size() == 0 {
+                (best, period) = (d, false);
+                break;
+            }
+            if (!best.exact() && d.exact()) || (best.exact() == d.exact() && d.size() < best.size())
+            {
+                best = d;
             }
         }
     }
-    let skipped: usize = (0..n)
-        .filter(|&v| v != best)
-        .map(|v| 1 + stats[v].irrelevant + 2 * (stats[v].lower + stats[v].upper))
-        .sum();
-    slean_leanobj::abi::add_heartbeats(skipped as u64);
-    let v = Nat::small(best);
+    slean_leanobj::abi::add_heartbeats((objects - best.objects()) as u64);
     crate::core::rt::trace::trace(m, NAME_TRACE_OMEGA.get(), || {
-        let text = format!("{}", v);
-        let msg = crate::data::vocab::message::message_of_format(Format::text(
-            lean_obj::LString::new(&text),
-        ));
+        let var = text(best.var.to_string());
         if period {
-            m!("Selected variable ", msg, ".")
+            m!("Selected variable ", var, ".")
         } else {
-            m!("Selected variable ", msg)
+            m!("Selected variable ", var)
         }
     })?;
-    Ok(fourier_motzkin_data_of(p, best))
+    Ok(fourier_motzkin_data(p, best.var))
 }
 
 /// `Problem.fourierMotzkin p`: one variable eliminated.
 pub fn fourier_motzkin(m: &mut MetaM<'_>, p: &Problem) -> MetaResult<Problem> {
-    let d = fourier_motzkin_select_data(m, p)?;
+    let d = fourier_motzkin_select(m, p)?;
     let mut r = fresh_problem(p.assumptions().clone(), p.eliminations().clone());
     for f in d.irrelevant().iter() {
         r = insert_constraint(r, f.clone());
@@ -1469,7 +1285,7 @@ fn int_to_expr(i: &Int) -> lean_types::lean::expr::Expr {
         let inst = crate::lean_globals::lean::to_expr::INST_TO_EXPR_INT.get();
         lean_types::lean::expr::Expr::from_obj(
             Closure::from_obj(lean_types::lean::to_expr::ToExprApi::to_expr(inst).clone())
-                .apply1(i.clone().into_obj()),
+                .into_apply1(i.clone().into_obj()),
         )
     })
 }
@@ -1615,7 +1431,7 @@ fn constraint_to_string(c: &Constraint) -> String {
         )
         .clone(),
     );
-    lean_obj::LString::from_obj(f.apply1(c.clone().into_obj()))
+    lean_obj::LString::from_obj(f.into_apply1(c.clone().into_obj()))
         .as_str()
         .to_string()
 }
@@ -1767,19 +1583,6 @@ pub mod exports {
         super::prove_false(m, s, x, &j, assumptions)
     }
 
-    pub fn insert_constraint(p: Problem, f: Fact) -> Problem {
-        crate::tactic::init_ports();
-        super::insert_constraint(p, f)
-    }
-
-    pub fn fourier_motzkin_select(
-        m: &mut MetaM<'_>,
-        data: &LArray<FourierMotzkinData>,
-    ) -> MetaResult<FourierMotzkinData> {
-        crate::tactic::init_ports();
-        super::fourier_motzkin_select(m, data.iter().cloned().collect())
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Omega.Justification.toString")]
     pub fn justification_to_string(
         s: Constraint,
@@ -1802,71 +1605,6 @@ pub mod exports {
     pub fn to_expr_constraint_lam(s: &Obj) -> Obj {
         crate::tactic::init_ports();
         super::constraint_to_expr(&Constraint::from_obj(s.clone())).into_obj()
-    }
-
-    pub fn fact_tidy(f: Fact) -> Fact {
-        crate::tactic::init_ports();
-        super::fact_tidy(f)
-    }
-
-    pub fn fact_combo(a: Int, f: Fact, b: Int, g: Fact) -> Fact {
-        crate::tactic::init_ports();
-        super::fact_combo(&a, &f, &b, &g)
-    }
-
-    pub fn is_empty(p: &Problem) -> bool {
-        crate::tactic::init_ports();
-        super::is_empty(p)
-    }
-
-    pub fn add_constraint(p: Problem, f: Fact) -> Problem {
-        crate::tactic::init_ports();
-        super::add_constraint(p, f)
-    }
-
-    pub fn select_equality(p: &Problem) -> lean_types::Option<Prod<Coeffs, Nat>> {
-        crate::tactic::init_ports();
-        lean_types::Option::from_option(super::select_equality(p).map(|(c, n)| Prod::new(c, n)))
-    }
-
-    pub fn solve_easy_equality(p: Problem, c: &Coeffs) -> Problem {
-        crate::tactic::init_ports();
-        super::solve_easy_equality(p, c)
-    }
-
-    pub fn solve_equalities(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
-        crate::tactic::init_ports();
-        super::solve_equalities(m, p)
-    }
-
-    pub fn fm_is_empty(d: &FourierMotzkinData) -> bool {
-        crate::tactic::init_ports();
-        super::fm_is_empty(d)
-    }
-
-    pub fn fm_size(d: &FourierMotzkinData) -> Nat {
-        crate::tactic::init_ports();
-        super::fm_size(d)
-    }
-
-    pub fn fm_exact(d: &FourierMotzkinData) -> bool {
-        crate::tactic::init_ports();
-        super::fm_exact(d)
-    }
-
-    pub fn fourier_motzkin_data(p: Problem) -> LArray<FourierMotzkinData> {
-        crate::tactic::init_ports();
-        LArray::from_vec(super::fourier_motzkin_data(&p))
-    }
-
-    pub fn fourier_motzkin(m: &mut MetaM<'_>, p: Problem) -> MetaResult<Problem> {
-        crate::tactic::init_ports();
-        super::fourier_motzkin(m, &p)
-    }
-
-    pub fn elimination(m: &mut OmegaM<'_>, p: Problem) -> MetaResult<Problem> {
-        crate::tactic::init_ports();
-        super::elimination(m, p)
     }
 }
 

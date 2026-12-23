@@ -289,8 +289,8 @@ pub mod instances {
             );
             let p = lean_types::Prod::<Obj, Obj>::from_obj(p);
             let f = mk_const(N_PROD_MK.get().clone(), levels(&[&u, &v]));
-            let a = Expr::from_obj(Closure::cast_ref(&to_expr_a).apply1(p.fst().clone()));
-            let b = Expr::from_obj(Closure::cast_ref(&to_expr_b).apply1(p.snd().clone()));
+            let a = Expr::from_obj(Closure::from_obj(to_expr_a).into_apply1(p.fst().clone()));
+            let b = Expr::from_obj(Closure::from_obj(to_expr_b).into_apply1(p.snd().clone()));
             mk_app4(f, ty_a, ty_b, a, b).into_obj()
         }
 
@@ -872,7 +872,7 @@ pub mod list_option_insts {
         match lean_types::Option::<Obj>::cast_ref(&o).get() {
             None => mk_app(mk_const(N_OPTION_NONE.get().clone(), us(&u)), ty).into_obj(),
             Some(x) => {
-                let v = Expr::from_obj(Closure::cast_ref(&to_expr).apply1(x.clone()));
+                let v = Expr::from_obj(Closure::from_obj(to_expr).into_apply1(x.clone()));
                 mk_app_b(mk_const(N_OPTION_SOME.get().clone(), us(&u)), ty, v).into_obj()
             }
         }

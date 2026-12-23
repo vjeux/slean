@@ -250,7 +250,7 @@ pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
         TreeMap::<Name, Obj>::empty().into_obj(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
     );
-    let r = Closure::cast_ref(&x).apply2(env.into_obj(), init.into_obj());
+    let r = Closure::from_obj(x).into_apply2(env.into_obj(), init.into_obj());
     Prod::<Obj, Obj>::from_obj(r).fst().clone()
 }
 
@@ -295,7 +295,7 @@ pub mod generic {
         let find = find_in(inh, env);
         let act = collect_and_get_pap(find.into_obj(), c);
         let r = run_m(env2, act.into_obj());
-        Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
+        Closure::from_obj(pure).into_apply2(Obj::boxed(0), r)
     }
 
     /// `find?` on `env`'s state of `exportedAxiomsExt`.

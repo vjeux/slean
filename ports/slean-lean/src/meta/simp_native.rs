@@ -58,8 +58,7 @@ impl Before {
         let mctx = m.mctx();
         let ngen = m.inner().with_state(|s| s.ngen().clone());
         let tiers = meta_tiers::MetaTiers::of(m, true, true);
-        let lean =
-            synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
+        let lean = synth_shadow::LeanTiers::of(m);
         let (num_steps, cache) = sm.with_simp_state(|s| {
             use slean_rt::containers::smap::SMapExt as _;
             let cache = <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(
@@ -311,6 +310,14 @@ impl TrieSource<MetaCtx<'_>> for LeanTree<'_> {
         nodes.insert(n.addr(), (n.clone(), v.clone()));
         v
     }
+}
+
+/// `checkSystem place`'s exception, past the elaboration's heartbeat limit.
+pub(super) fn throw_max_heartbeats(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    place: &'static str,
+) -> Box<slean_kernel::KernelError> {
+    foreign::throw(chk, slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place))
 }
 
 fn seed<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx<'_>>) -> &'c mut SimpSeed {
@@ -570,23 +577,6 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx<'_> {
 }
 
 impl SimpHost for MetaCtx<'_> {
-    fn simp_check_system(
-        chk: &mut slean_meta_arena::Checker<'_, Self>,
-        heartbeats: u64,
-        place: &'static str,
-    ) -> slean_kernel::R<()> {
-        // `checkSystem place` (DIFFERENCES.md, Heartbeats): past the elaboration's limit, Lean's
-        // exception.
-        lean_obj::charge(heartbeats);
-        if chk.ctx.past_heartbeat_limit() {
-            return Err(foreign::throw(
-                chk,
-                slean_meta_arena::simp::SimpThrow::MaxHeartbeats(place),
-            ));
-        }
-        Ok(())
-    }
-
     fn simp_tree_count(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
         seed(chk).own_trees
     }
@@ -922,14 +912,6 @@ impl SimpHost for MetaCtx<'_> {
         s.record_used(OriginRef(i));
     }
 
-    fn simp_fvar_index(chk: &mut slean_meta_arena::Checker<'_, Self>, x: FVarId) -> Option<u64> {
-        let FVarId(i) = x;
-        if i & FOREIGN_FVAR == 0 {
-            return None;
-        }
-        chk.ctx.fvar_index((i & !FOREIGN_FVAR) as usize)
-    }
-
     fn simp_imported(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
     ) -> Option<slean_meta_arena::simp::Imported> {
@@ -940,6 +922,12 @@ impl SimpHost for MetaCtx<'_> {
 
     fn simp_cache_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
         foreign::lean_cache(chk)
+    }
+
+    fn simp_cache_fresh(chk: &mut slean_meta_arena::Checker<'_, Self>) -> Self::CacheMark {
+        let cache = foreign::lean_cache(chk)?;
+        foreign::set_lean_cache(chk, crate::simp::main::empty_cache());
+        Some(cache)
     }
 
     fn simp_cache_restore(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: Self::CacheMark) {
@@ -1368,7 +1356,7 @@ static COUNTS: crate::sync::Mutex<Option<FxHashMap<String, u64>>> = crate::sync:
 fn count(why: String) {
     static HOOKED: crate::sync::Once = crate::sync::Once::new();
     HOOKED.call_once(|| {
-        slean_rt::io::at_exit(|| {
+        slean_rt::ending::at_exit(|| {
             let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
             let Some(c) = g.as_ref() else {
                 return;
@@ -1544,6 +1532,8 @@ struct Diag {
     instances: Vec<Name>,
     /// The `recordSynthPendingFailure`s of their `synthPending`s (spec 023 FR105).
     synth_pending_failures: Vec<(Expr, synth_shadow::EngineTerm)>,
+    /// The axioms, and definitions that aren't exposed, that `Meta` tried to unfold (`recordUnfoldAxiom`).
+    unfold_axioms: Vec<Name>,
     /// The theorems the index would not have found (`index := false`).
     bad_keys: Vec<SimpTheorem>,
 }
@@ -1821,6 +1811,9 @@ fn apply_records(
                 crate::meta::basic_state::record_synth_pending_failure(m, ty, &shown)
             })?;
         }
+        for n in d.unfold_axioms {
+            crate::meta::basic_state::record_unfold_axiom(m, n);
+        }
     }
     for o in used {
         crate::simp::types::record_used_theorem(sm, o)?;
@@ -2037,7 +2030,8 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     match chk.ctx.dec.scope_verdicts.get(&e) {
                         Some(&(k, b)) if k == key => b,
                         _ => {
-                            let b = fvars_within(chk, e, &scope_fvars, &mut within);
+                            let outside = |x, _| !scope_fvars.contains(&x);
+                            let b = !has_fvar_that(chk, e, &mut within, outside);
                             chk.ctx.dec.scope_verdicts.insert(e, (key, b));
                             b
                         }
@@ -2081,11 +2075,12 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 let base_lctx = chk.ctx.question_lctx(&mut chk.st);
                 let (mdecls, ids) = chk.ctx.take_mvar_decls(&mut chk.st);
                 let ldecls = chk.ctx.take_lmvar_decls();
-                let (depth, level_assign_depth) = {
+                let (depth, level_assign_depth, mvar_counter) = {
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     (
                         before.mctx.depth().to_u64().unwrap_or(0) as u32,
                         before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                        before.mctx.mvar_counter().to_u64().unwrap_or(0),
                     )
                 };
                 chk.ctx.dec.sync_fvar_decls_len();
@@ -2106,6 +2101,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                     chk.ctx.arena.add_delayed(m, da);
                 }
                 chk.ctx.mvar_ids = ids;
+                chk.ctx.arena.mvar_counter = mvar_counter;
                 chk.ctx.arena.base_lctx = base_lctx;
                 {
                     use lean_types::init::meta_types::NameGeneratorApi as _;
@@ -2129,7 +2125,7 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                 }
                 let cache_start = cache.len();
                 for (k, v, p, c) in cache {
-                    let key = slean_meta_arena::simp::eqv_key(chk, k);
+                    let key = slean_meta_arena::eqv_key_of(chk, k);
                     s.cache.insert(
                         key,
                         slean_meta_arena::simp::Res {
@@ -2327,7 +2323,7 @@ fn promoted(
         if has_local_fvar(chk, k, &mut clean) {
             continue;
         }
-        let key = slean_meta_arena::simp::eqv_key(chk, k);
+        let key = slean_meta_arena::eqv_key_of(chk, k);
         if let Some(&r) = s.cache.get(&key) {
             reach.push(k);
             reach.push(r.expr);
@@ -2418,7 +2414,7 @@ fn promoted(
         if has_local_fvar(chk, k, &mut clean) {
             continue;
         }
-        let key = slean_meta_arena::simp::eqv_key(chk, k);
+        let key = slean_meta_arena::eqv_key_of(chk, k);
         let Some(&r) = s.cache.get(&key) else {
             return Err("promotion: a cache entry");
         };
@@ -2493,6 +2489,10 @@ fn records(
                 synth_pending_failures: std::mem::take(
                     &mut *chk.ctx.diag_synth_pending.borrow_mut(),
                 ),
+                unfold_axioms: std::mem::take(&mut *chk.ctx.unfold_axioms.borrow_mut())
+                    .into_iter()
+                    .map(|n| chk.ctx.name_obj(&chk.st, n))
+                    .collect(),
             }))
         }
     };
@@ -2912,32 +2912,18 @@ fn local_decls_of(
     roots: Vec<ExprId>,
 ) -> std::collections::BTreeMap<u32, slean_kernel::error::LocalDecl> {
     let mut locals = std::collections::BTreeMap::new();
-    let mut todo = roots;
-    let mut seen = rustc_hash::FxHashSet::default();
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
-            continue;
-        }
-        match chk.st.expr_view(x) {
-            slean_term::ExprView::FVar(FVarId(i))
-                if i & FOREIGN_FVAR == 0 && i & slean_meta_arena::synth::TC_FVAR == 0 =>
-            {
-                if let std::collections::btree_map::Entry::Vacant(v) = locals.entry(i)
-                    && let Some(d) = chk.local_decl(x)
-                {
-                    todo.push(d.ty);
-                    todo.extend(d.value);
-                    v.insert(d);
-                }
+    let mut walk: Walk = Walk::over(&roots);
+    while let Some(x) = walk.next(&chk.st, |_, n| n.has_fvar()) {
+        if let slean_term::ExprView::FVar(FVarId(i)) = chk.st.expr_view(x)
+            && i & (FOREIGN_FVAR | slean_meta_arena::synth::TC_FVAR) == 0
+            && let std::collections::btree_map::Entry::Vacant(v) = locals.entry(i)
+            && let Some(d) = chk.local_decl(x)
+        {
+            walk.also(d.ty);
+            if let Some(v) = d.value {
+                walk.also(v);
             }
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, d, b, _) | slean_term::ExprView::Pi(_, d, b, _) => {
-                todo.extend([d, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, b) => todo.push(b),
-            slean_term::ExprView::Proj(_, _, b) => todo.push(b),
-            _ => {}
+            v.insert(d);
         }
     }
     locals
@@ -3077,41 +3063,33 @@ fn replay_nodes(
     Ok(())
 }
 
+/// Whether `p` picks one of the free variables of `e`. `clean` holds the parts found to have no such one, for the
+/// next terms of the question, which share most of theirs.
+fn has_fvar_that(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
+    e: ExprId,
+    clean: &mut rustc_hash::FxHashSet<ExprId>,
+    p: impl Fn(ExprId, FVarId) -> bool,
+) -> bool {
+    let mut added = Vec::new();
+    let mut walk: Walk = Walk::new(e);
+    while let Some(x) = walk.next(&chk.st, |x, n| n.has_fvar() && !clean.contains(&x)) {
+        if matches!(chk.st.expr_view(x), slean_term::ExprView::FVar(i) if p(x, i)) {
+            return true;
+        }
+        added.push(x);
+    }
+    clean.extend(added);
+    false
+}
+
 /// Whether `e` has a free variable of the checker's own (a binder's the engine opened).
-/// `clean` holds the subterms found to have none, shared by one write-back's checks.
 fn has_local_fvar(
     chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
     e: ExprId,
     clean: &mut rustc_hash::FxHashSet<ExprId>,
 ) -> bool {
-    let mut added = Vec::new();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || clean.contains(&x) {
-            continue;
-        }
-        let view = chk.st.expr_view(x);
-        if let slean_term::ExprView::FVar(FVarId(i)) = view
-            && i & FOREIGN_FVAR == 0
-        {
-            for y in added {
-                clean.remove(&y);
-            }
-            return true;
-        }
-        clean.insert(x);
-        added.push(x);
-        match view {
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
-                todo.extend([t, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    false
+    has_fvar_that(chk, e, clean, |_, FVarId(i)| i & FOREIGN_FVAR == 0)
 }
 
 /// A key for the set `scope` of a call's local context's variables: the same for the same set (a
@@ -3130,46 +3108,6 @@ fn scope_key(scope: &rustc_hash::FxHashSet<slean_term::ExprId>) -> u128 {
         )
     });
     (u128::from(h.finish()) << 64) | u128::from(mixed)
-}
-
-/// Whether every free variable of `e` is in `scope`. `ok` holds the subterms already found to have
-/// none outside it, shared by the checks of one decoding (the cache's keys, results and proofs
-/// share most of their subterms, each walked once); a walk that finds one outside takes back what
-/// it added.
-fn fvars_within(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx<'_>>,
-    e: slean_term::ExprId,
-    scope: &rustc_hash::FxHashSet<slean_term::ExprId>,
-    ok: &mut rustc_hash::FxHashSet<slean_term::ExprId>,
-) -> bool {
-    let mut added = Vec::new();
-    let mut todo = vec![e];
-    while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || ok.contains(&x) {
-            continue;
-        }
-        let view = chk.st.expr_view(x);
-        if let slean_term::ExprView::FVar(_) = view
-            && !scope.contains(&x)
-        {
-            for y in added {
-                ok.remove(&y);
-            }
-            return false;
-        }
-        ok.insert(x);
-        added.push(x);
-        match view {
-            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
-            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
-                todo.extend([t, b])
-            }
-            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
-            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
-            _ => {}
-        }
-    }
-    true
 }
 
 /// Equation theorems as `simpMatchCore` and `sevalGround` make them simp theorems: `.decl eqn`, the

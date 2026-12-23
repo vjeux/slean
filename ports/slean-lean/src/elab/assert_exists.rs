@@ -186,7 +186,7 @@ pub fn get_sorted_assert_exists(env: &LeanEnvironment) -> Vec<AssertExists> {
     let to_s = |n: &Name| {
         slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     };
-    crate::data::util::misc::lean_qsort(&mut v, &mut |d: &AssertExists, e: &AssertExists| {
+    slean_base::sort::qsort(&mut v, |d: &AssertExists, e: &AssertExists| {
         (!e.is_decl() && d.is_decl())
             || (e.is_decl() == d.is_decl()
                 && to_s(d.given_name()).as_str() < to_s(e.given_name()).as_str())

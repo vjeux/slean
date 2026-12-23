@@ -30,8 +30,9 @@ use std::sync::atomic::AtomicBool;
 static EXIT_ON_PANIC: AtomicBool = AtomicBool::new(false);
 static PANIC_MESSAGES: AtomicBool = AtomicBool::new(true);
 
-fn should_abort_on_panic() -> bool {
-    std::env::var_os("LEAN_ABORT_ON_PANIC").is_some()
+/// Whether a panic ends the process (`LEAN_ABORT_ON_PANIC`). (Asked when memory has run out, too.)
+pub(crate) fn should_abort_on_panic() -> bool {
+    slean_base::env::LEAN_ABORT_ON_PANIC.is_set_without_memory()
 }
 
 fn abort_on_panic() {
@@ -68,17 +69,15 @@ pub fn internal_panic(msg: &[u8]) -> ! {
     crate::stop::stop(internal_panic_end(), &message);
     raw_stderr(&message);
     abort_on_panic();
-    crate::io::exit_after_message(1)
+    crate::ending::after_streams(1)
 }
 
-/// How Lean's process ends after an internal panic. (`getenv` reads the environment in place, and
-/// allocates nothing: this runs out of memory too.)
+/// How Lean's process ends after an internal panic.
 pub(crate) fn internal_panic_end() -> crate::stop::Stop {
-    // SAFETY: a NUL-terminated name.
-    if unsafe { libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()) }.is_null() {
-        crate::stop::Stop::Exit(1)
-    } else {
+    if should_abort_on_panic() {
         crate::stop::ABORTED
+    } else {
+        crate::stop::Stop::Exit(1)
     }
 }
 
@@ -113,7 +112,7 @@ pub fn llvm_unavailable(line: u32) -> ! {
         // `std::cerr << ex.what() << "\n"`, then `lean_main` returns 1.
         cerr(b"'unreachable' code was reached\n");
         crate::stop::stop(crate::stop::Stop::Exit(1), b"");
-        crate::io::exit_after_message(1)
+        crate::ending::after_streams(1)
     }
     raw_stderr(
         b"libc++abi: terminating due to uncaught exception of type lean::unreachable_reached: 'unreachable' code was reached\n",
@@ -244,7 +243,7 @@ fn print_backtrace(force_stderr: bool) {
         let n = libc::backtrace(buf.as_mut_ptr(), buf.len() as i32);
         let symbols = libc::backtrace_symbols(buf.as_ptr(), n);
         if !symbols.is_null() {
-            let raw = std::env::var_os("LEAN_BACKTRACE_RAW").is_some();
+            let raw = slean_base::env::LEAN_BACKTRACE_RAW.is_set();
             for i in 0..n as usize {
                 let line = core::ffi::CStr::from_ptr(*symbols.add(i)).to_bytes();
                 panic_eprintln(&backtrace_line(line, raw), force_stderr);
@@ -271,7 +270,7 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
         crate::observe::outside();
         panic_eprintln(msg, force_stderr);
-        let bt = std::env::var_os("LEAN_BACKTRACE");
+        let bt = slean_base::env::LEAN_BACKTRACE.get();
         if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
             panic_eprintln(b"backtrace:", force_stderr);
             print_backtrace(force_stderr);
@@ -280,7 +279,7 @@ fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     abort_on_panic();
     if EXIT_ON_PANIC.load(Ordering::Relaxed) {
         crate::stop::stop(crate::stop::Stop::Exit(1), b"");
-        crate::io::exit_after_message(1)
+        crate::ending::after_streams(1)
     }
 }
 
@@ -1144,10 +1143,6 @@ pub fn lean_array_set_panic(a: Owned, v: Owned) -> Owned {
     panic_with(a, "Error: index out of bounds")
 }
 
-fn should_abort_on_nonlinearity() -> bool {
-    std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
-}
-
 // ---------------------------------------------------------------------------------------------
 // Scalar arrays
 
@@ -1597,7 +1592,9 @@ impl Owned {
         // (the frame's contract); as `lean_copy_expand_array`, whose arguments these are.
         unsafe {
             Owned::from_raw({
-                if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
+                if lean_array_is_marked_linear(a)
+                    && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set()
+                {
                     nonlinear_panic(b"array marked by `Array.markLinear` was used non-linearly");
                 }
                 lean_copy_expand_array(a, expand)
@@ -1710,7 +1707,9 @@ impl Owned {
         // frame's contract); as `lean_copy_sarray`, whose arguments these are.
         unsafe {
             Owned::from_raw({
-                if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
+                if lean_sarray_is_marked_linear(a)
+                    && slean_base::env::LEAN_ABORT_ON_NONLINEAR.is_set()
+                {
                     nonlinear_panic(b"scalar array marked by `markLinear` was used non-linearly");
                 }
                 lean_copy_sarray(a, cap)

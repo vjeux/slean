@@ -17,6 +17,7 @@
 //! An info node whose payload this module cannot see into (a `CustomInfo`'s `Dynamic` value, a
 //! widget's properties) may hold positions of its own: [`Rebase::command`] then declines.
 
+use crate::reuse::shift::{LOST, Said, Shift};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::{
@@ -69,10 +70,10 @@ pub struct Rebase<'a> {
     /// Byte positions at or after this one (of the old text) move by `delta`.
     from: usize,
     delta: i64,
-    /// The lines the edit added (removed, when negative): the later messages move by as many.
-    dl: i64,
-    /// The line of `from` in the old text, where the later commands start.
-    from_line: u64,
+    /// Where their lines go.
+    shift: Shift,
+    /// The same for the messages of the command being moved.
+    pub said: Said,
     /// An info context's environment as the patched states have it: all of it, or the declaration
     /// ranges alone ([`Rebase::whole_envs`]).
     env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
@@ -106,13 +107,13 @@ pub fn text_of(stx: &Syntax) -> Option<LString> {
 }
 
 impl<'a> Rebase<'a> {
-    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes and `dl`
-    /// lines onto `new_text`, whose file map is `new_file_map`, each context's environment patched
+    /// The move of positions at or after `from` (a byte of `old_text`) by `delta` bytes, and of their
+    /// lines by `shift`, onto `new_text`, whose file map is `new_file_map`, each context's environment patched
     /// by `env_patch`.
     pub fn new(
         from: usize,
         delta: i64,
-        dl: i64,
+        shift: Shift,
         old_text: &LString,
         new_text: &LString,
         new_file_map: &FileMap,
@@ -121,11 +122,8 @@ impl<'a> Rebase<'a> {
         Rebase {
             from,
             delta,
-            dl,
-            from_line: old_text.as_str().as_bytes()[..from.min(old_text.as_str().len())]
-                .iter()
-                .filter(|&&b| b == b'\n')
-                .count() as u64,
+            shift,
+            said: shift.said_by(old_text.as_str(), (from, from)),
             env_patch,
             envs: HashMap::new(),
             whole_envs: false,
@@ -330,7 +328,7 @@ impl<'a> Rebase<'a> {
             }
             InfoView::OfDelabTermInfo { i } => {
                 use lean_types::lean::elab::info_tree::types::DelabTermInfoApi as _;
-                if self.dl != 0 && i.location_q().get().is_some() {
+                if !self.shift.is_none() && i.location_q().get().is_some() {
                     return Err("a later command's info tree holds a declaration location".into());
                 }
                 let t = self.term_info(i.to_term_info());
@@ -404,29 +402,17 @@ impl<'a> Rebase<'a> {
         ty_name: &lean_types::init::prelude::Name,
     ) -> Result<lean_obj::Obj, String> {
         use lean_types::lean::data::lsp::basic::TextEditApi as _;
-        use lean_types::lean::data::lsp::basic_aux::{PositionApi as _, RangeApi as _};
         use lean_types::lean::meta::try_this::{TryThisInfo, TryThisInfoApi as _};
         let Some(info) = crate::doc::elab::doc_string::dynamic_get(value, ty_name.as_obj()) else {
             return Err("a later command's \"try this\" info is not a TryThisInfo".into());
         };
         let info = TryThisInfo::cast_ref(info).clone();
-        // An edit above the later commands (in lines that did not move) would move wrongly.
-        if info.edit().range().start().line().to_u64().unwrap_or(0) < self.from_line {
-            return Err("a later command's \"try this\" edit is above the later commands".into());
-        }
-        if self.dl == 0 {
+        if self.shift.is_none() {
             return Ok(value.clone());
         }
-        let line = |p: &lean_types::lean::data::lsp::basic_aux::Position| {
-            let l = p.line().to_u64().unwrap_or(0) as i64 + self.dl;
-            p.clone().with_line(Nat::from_u64(l.max(0) as u64))
-        };
         let edit = info.edit().clone();
         let range = edit.range().clone();
-        let range = range
-            .clone()
-            .with_start(line(range.start()))
-            .with_end(line(range.end()));
+        let range = self.shift.lsp_range(&range).ok_or(LOST)?;
         let info = info.with_edit(edit.with_range(range));
         Ok(crate::doc::elab::doc_string::dynamic_mk(
             ty_name.as_obj(),
@@ -557,9 +543,9 @@ impl<'a> Rebase<'a> {
         // When lines moved, its messages move too, with a fresh cell for the interactive
         // diagnostics the reporter memorizes (the fast report of the next version reads them, spec
         // 031 FR99); the old cell holds the old lines.
-        let s = if self.dl != 0 {
+        let s = if !self.shift.is_none() {
             use lean_types::lean::language::basic::{DiagnosticsApi as _, SnapshotApi as _};
-            let log = crate::reuse::batch::shift_log(s.diagnostics().msg_log(), self.dl);
+            let log = self.said.log(s.diagnostics().msg_log()).ok_or(LOST)?;
             s.clone()
                 .with_diagnostics(crate::elab::language::basic::of_message_log(log))
         } else {
@@ -647,8 +633,8 @@ impl<'a> Rebase<'a> {
         for t in s.snapshot_tasks().iter() {
             tasks.push(self.task(t, |r, v| r.snapshot_tree(v))?);
         }
-        let s = if self.dl != 0 {
-            let messages = crate::reuse::batch::shift_log(s.messages(), self.dl);
+        let s = if !self.shift.is_none() {
+            let messages = self.said.log(s.messages()).ok_or(LOST)?;
             s.clone().with_messages(messages)
         } else {
             s.clone()

@@ -134,7 +134,7 @@ fn open_win_temp_stream() -> *mut CFile {
         std::process::id(),
         SEQ.fetch_add(1, Ordering::Relaxed)
     );
-    let wide: Vec<u16> = std::env::temp_dir()
+    let wide: Vec<u16> = slean_base::env::temp_dir()
         .join(name)
         .as_os_str()
         .encode_wide()

@@ -21,6 +21,7 @@ use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi, TaggedTex
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod, ProdApi};
+use slean_base::chars::trim_ascii;
 use slean_rt::containers::tree_map::TreeMapExt;
 
 // ---------------------------------------------------------------------------------------------
@@ -289,7 +290,7 @@ pub fn normalize_interactive_diagnostics(
     let mut keyed = keyed;
     keyed.sort_by(|a, b| {
         let o = Closure::from_obj(ord.clone())
-            .apply(vec![a.1.clone().into_obj(), b.1.clone().into_obj()]);
+            .into_apply(vec![a.1.clone().into_obj(), b.1.clone().into_obj()]);
         let o = match o.unbox() {
             Some(0) => std::cmp::Ordering::Less,
             Some(1) => std::cmp::Ordering::Equal,
@@ -321,7 +322,7 @@ pub fn get_widgets_response_debug_json(
             let wi = w.to_widget_instance();
             // `w.props.run' {}`
             let r =
-                Closure::from_obj(wi.props().clone()).apply1(empty_rpc_object_store().into_obj());
+                Closure::from_obj(wi.props().clone()).into_apply1(empty_rpc_object_store().into_obj());
             let props = Prod::<Json, Obj>::from_obj(r).fst().clone();
             mk_obj(vec![
                 (
@@ -438,7 +439,7 @@ pub fn print_output_ln(j: Json) -> Result<Obj, IoError> {
 
 /// `toJson a` with the instance `inst` (`ToJson α` is its `toJson` function).
 fn to_json_with(inst: Obj, a: Obj) -> Json {
-    Json::from_obj(Closure::from_obj(inst).apply1(a))
+    Json::from_obj(Closure::from_obj(inst).into_apply1(a))
 }
 
 /// `toJson r?` for an `Option Lsp.Range`.
@@ -1039,7 +1040,7 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
                 );
                 let r: lean_types::init::prelude::Except<LString, PublishDiagnosticsParams> = Value::from_obj(
                     Closure::from_obj(crate::lean_globals::lean::data::lsp::diagnostics::INST_FROM_JSON_PUBLISH_DIAGNOSTICS_PARAMS.get().clone().into_obj())
-                        .apply1(j.into_obj()),
+                        .into_apply1(j.into_obj()),
                 );
                 match r.view() {
                     lean_types::init::prelude::ExceptView::Ok { a0 } => {
@@ -1069,7 +1070,7 @@ pub fn wait_for_message(msg: LString, child: &Child) -> R<()> {
                 );
                 let r: lean_types::init::prelude::Except<LString, LeanFileProgressParams> = Value::from_obj(
                     Closure::from_obj(crate::lean_globals::lean::data::lsp::extra::INST_FROM_JSON_LEAN_FILE_PROGRESS_PARAMS.get().clone().into_obj())
-                        .apply1(j.into_obj()),
+                        .into_apply1(j.into_obj()),
                 );
                 if let lean_types::init::prelude::ExceptView::Ok { a0: p } = r.view() {
                     use lean_types::lean::data::lsp::extra::{
@@ -1783,11 +1784,6 @@ fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
     )
 }
 
-/// `String.Slice.trimAscii`: without leading and trailing ASCII whitespace.
-fn trim_ascii(s: &str) -> &str {
-    s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n')
-}
-
 /// `processDirective ws directive lineNo column`: records the directive's method, parameters
 /// and position, then runs it.
 fn process_directive_(
@@ -2176,7 +2172,7 @@ pub mod consts {
                     .get()
                     .clone()
                     .into_obj();
-            let j = Json::from_obj(Closure::from_obj(inst).apply1(p));
+            let j = Json::from_obj(Closure::from_obj(inst).into_apply1(p));
             let fields = lean_types::List::from_vec(vec![lean_types::Prod::new(
                 LString::new("__rpcref"),
                 j,

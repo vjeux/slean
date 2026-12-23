@@ -435,14 +435,12 @@ fn trace_class(m: &mut MetaM<'_>, root: &Nat, cls: &InstClass) -> Res<()> {
         v.push(e.clone());
         v
     });
-    crate::sym::bv_decide::normalize::rewrite::qsort(&mut exceptions, &|a, b| {
-        slean_leanobj::expr_lt::lt(a, b)
-    });
+    slean_base::sort::qsort(&mut exceptions, |a, b| slean_leanobj::expr_lt::lt(a, b));
     let mut avoid: Vec<Nat> = cls.avoid().fold(Vec::new(), |mut v, n| {
         v.push(n.clone());
         v
     });
-    crate::sym::bv_decide::normalize::rewrite::qsort(&mut avoid, &|a, b| a < b);
+    slean_base::sort::qsort(&mut avoid, |a, b| a < b);
     let terms = msg_list(cls.terms().iter().map(|t| t.to_message_data()).collect());
     let exceptions = msg_list(exceptions.iter().map(|t| t.to_message_data()).collect());
     let avoid = msg_list(avoid.iter().map(nat_msg).collect());
@@ -468,7 +466,7 @@ fn sorted_classes(sets: &InstSets) -> Vec<(Nat, InstClass)> {
         v.push((k.clone(), x.clone()));
         v
     });
-    crate::sym::bv_decide::normalize::rewrite::qsort(&mut classes, &|a, b| a.0 < b.0);
+    slean_base::sort::qsort(&mut classes, |a, b| a.0 < b.0);
     classes
 }
 
@@ -515,7 +513,7 @@ pub fn trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
                     v.push((k.clone(), x.clone()));
                     v
                 });
-            crate::sym::bv_decide::normalize::rewrite::qsort(&mut positions, &|a, b| {
+            slean_base::sort::qsort(&mut positions, |a, b| {
                 let (p1, i1) = (a.0.fst(), a.0.snd());
                 let (p2, i2) = (b.0.fst(), b.0.snd());
                 slean_leanobj::expr_lt::lt(p1, p2)

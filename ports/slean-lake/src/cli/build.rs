@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::util::elog::parts;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::{ListApi, OptionApi};
@@ -498,16 +499,6 @@ pub fn parse_target_specs(ws: &Obj, specs: &lean_types::List<LString>) -> Result
 // ----- `BuildSpec.fetch`/`build`/`query`, `buildSpecs`, `querySpecs` (in `FetchM`: the index
 // build function, the package, the call stack, the store, the context and the log)
 
-/// An `EResult`'s value and state, or the error result itself.
-fn eresult_ok(r: Obj) -> Result<(Obj, Obj), Obj> {
-    let c = r.ctor().expect("an EResult");
-    if c.tag() == 0 {
-        Ok((c.field(0).clone(), c.field(1).clone()))
-    } else {
-        Err(r.clone())
-    }
-}
-
 fn ok(v: Obj, log: Obj) -> Obj {
     Obj::new_ctor(0, [v, log], 0).finish()
 }
@@ -539,7 +530,7 @@ pub fn build_spec_fetch(
         ctx,
         log,
     );
-    match eresult_ok(r) {
+    match parts(r) {
         Ok((job, log)) => crate::build::register::maybe_register_job(
             spec_caption(&info),
             job,
@@ -579,9 +570,10 @@ pub fn build_spec_query(
         ctx,
         log,
     );
-    match eresult_ok(r) {
+    match parts(r) {
         Ok((job, log)) => {
-            let f = lean_obj::closure::Closure::cast_ref(&format).apply1(Obj::boxed(fmt as usize));
+            let f =
+                lean_obj::closure::Closure::from_obj(format).into_apply1(Obj::boxed(fmt as usize));
             let job = crate::build::job_monad::job_map(
                 <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
                 )
@@ -622,7 +614,7 @@ pub fn build_specs(
     let mut jobs = Vec::with_capacity(specs.len());
     for s in specs.iter() {
         let r = build_spec_fetch(s.clone(), fetch.clone(), pkg, stack, store, ctx, log);
-        match eresult_ok(r) {
+        match parts(r) {
             Ok((job, l)) => {
                 jobs.push(crate::build::job_basic::to_opaque(job));
                 log = l;
@@ -652,7 +644,7 @@ pub fn query_specs(
     let mut jobs = Vec::with_capacity(specs.len());
     for s in specs.iter() {
         let r = build_spec_query(s.clone(), fmt, fetch.clone(), pkg, stack, store, ctx, log);
-        match eresult_ok(r) {
+        match parts(r) {
             Ok((job, l)) => {
                 jobs.push(job);
                 log = l;
@@ -694,7 +686,7 @@ pub fn build_spec_build(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    match eresult_ok(build_spec_fetch(spec, fetch, pkg, stack, store, ctx, log)) {
+    match parts(build_spec_fetch(spec, fetch, pkg, stack, store, ctx, log)) {
         Ok((job, log)) => ok(crate::build::job_basic::to_opaque(job), log),
         Err(e) => e,
     }

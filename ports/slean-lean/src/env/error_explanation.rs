@@ -47,7 +47,7 @@ pub fn get_error_explanations_raw(env: LeanEnvironment) -> LArray<Prod<Name, Exp
         v.push((s, k.clone(), x.clone()));
         v
     });
-    crate::data::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
+    slean_base::sort::qsort(&mut v, |a, b| a.0 < b.0);
     LArray::from_vec(
         v.into_iter()
             .map(|(_, k, x)| Prod::new(k, Expl::from_obj(x)))

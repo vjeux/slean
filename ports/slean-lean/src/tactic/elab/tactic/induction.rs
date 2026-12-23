@@ -1351,7 +1351,7 @@ pub fn eval_alt(
                 let (mvar_id, rhs, add_info) = (mvar_id.clone(), rhs.clone(), add_info.clone());
                 with_tactic_info_context_rs(t, info_stx, move |t| {
                     Closure::from_obj(add_info)
-                        .call(t.inner_mut(), vec![])
+                        .into_call(t.inner_mut(), vec![])
                         .map_err(lean_types::lean::exception::Exception::from_obj)?;
                     let mv = mvar_id.clone();
                     t.with_mvar_context_tactic(&mv, |t| {
@@ -1388,7 +1388,7 @@ pub fn eval_alt(
                         let (rhs, add_info) = (rhs.clone(), add_info.clone());
                         with_tactic_info_context_rs(t, info_stx.clone(), move |t| {
                             Closure::from_obj(add_info)
-                                .call(t.inner_mut(), vec![])
+                                .into_call(t.inner_mut(), vec![])
                                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
                             crate::tactic::elab::tactic::basic::eval_tactic(t, rhs)
                         })
@@ -2080,8 +2080,8 @@ pub fn with_alts_of_opt_induction_alts(
             } else {
                 lean_types::Option::some(lean_obj::LArray::from_vec(Vec::new()))
             };
-            lean_obj::closure::Closure::cast_ref(&cont)
-                .call(t, vec![arg.into_obj()])
+            lean_obj::closure::Closure::from_obj(cont)
+                .into_call(t, vec![arg.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)
         },
         opt_induction_alts,
@@ -2151,7 +2151,7 @@ fn promise_result_d_obj(promise: lean_obj::Obj, dflt: lean_obj::Obj) -> lean_obj
         let o = lean_types::Option::<lean_obj::Obj>::from_obj(args.remove(0));
         match o.get() {
             Some(v) => v.clone(),
-            None => caps[0].clone(),
+            None => caps[0].take(),
         }
     });
     let t = ea_promise_result_opt(&promise);
@@ -2211,7 +2211,7 @@ pub fn eval_alts(
             },
             |t, trees| {
                 let info = lean_obj::closure::Closure::from_obj(mk_info)
-                    .call(t, vec![])
+                    .into_call(t, vec![])
                     .map_err(lean_types::lean::exception::Exception::from_obj)?;
                 Ok(InfoTree::node(Info::from_obj(info), trees))
             },
@@ -2622,7 +2622,7 @@ fn eval_alts_apply_alt_stx(
         };
         let unused_alt = |t: &mut TacticM<'_>| -> TacticResult<()> {
             Closure::from_obj(add_info.clone())
-                .call(t.inner_mut(), vec![])
+                .into_call(t.inner_mut(), vec![])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?;
             if !is_alt_wildcard(alt_stx) {
                 let msg = m!("Alternative `", alt_name.clone(), "` is not needed");

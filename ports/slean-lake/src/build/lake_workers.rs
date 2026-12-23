@@ -53,29 +53,6 @@ impl Drop for ModuleProcess {
     }
 }
 
-/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
-/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
-pub fn is_own_binary(lean: &str) -> bool {
-    let Ok(exe) = std::env::current_exe() else {
-        return false;
-    };
-    let lean_path = std::path::Path::new(lean);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::MetadataExt as _;
-        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
-            return a.dev() == b.dev() && a.ino() == b.ino();
-        }
-    }
-    match (
-        std::fs::canonicalize(&exe),
-        std::fs::canonicalize(lean_path),
-    ) {
-        (Ok(a), Ok(b)) => a == b,
-        _ => false,
-    }
-}
-
 /// The file a module's command line `args` builds.
 pub(crate) fn module_file(args: &[String]) -> &str {
     let file = args.iter().find(|a| a.ends_with(".lean"));
@@ -456,21 +433,21 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
 /// spec 031 FR104: the machine's lanes, which this build shares with the slean builds running
 /// beside it ([`machine_lanes`]): [`machine_count`] of them, the builds registered under
 /// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
-/// directory of their own, with the memory unknown (admitting every lane).
+/// directory of their own, with memory without end (admitting every lane).
 fn machine() -> Option<&'static machine_lanes::MachineLanes> {
     static MACHINE: slean_base::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
         slean_base::sync::OnceLock::new();
     MACHINE
         .get_or_init(|| {
             #[cfg(not(test))]
-            let (dir, available): (_, fn() -> Option<u64>) = (
+            let (dir, available): (_, fn() -> u64) = (
                 slean_base::cache_dir("lake-lanes")?,
                 slean_base::mem::available,
             );
             #[cfg(test)]
-            let (dir, available): (_, fn() -> Option<u64>) = (
+            let (dir, available): (_, fn() -> u64) = (
                 std::env::temp_dir().join(format!("slean-lake-lanes-{}", std::process::id())),
-                || None,
+                || u64::MAX,
             );
             machine_lanes::MachineLanes::open(&dir, machine_count(), available)
         })
@@ -528,19 +505,19 @@ pub fn machine_count() -> usize {
 /// a Lake process grown to its half started workers budgeted for the other half, and filled the
 /// machine (an OpenAI BSD build: 140 GiB resident and 98 GiB swapped out on a 313 GiB host).
 pub fn build_budget_mib() -> u64 {
-    mem_total_mib().map_or(u64::MAX, |m| m / 2).max(4096)
+    (mem_total_mib() / 2).max(4096)
 }
 
 /// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and the
 /// processes running its modules hold ([`MODULE_PROCESSES`]: its workers, each `lean` of its own).
 pub fn build_anon_mib() -> u64 {
-    let anon = slean_base::mem::process_anon_mib;
     let all: Vec<u32> = {
         let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
         all.iter().copied().collect()
     };
-    let held: u64 = all.into_iter().filter_map(|pid| anon(Some(pid))).sum();
-    anon(None).unwrap_or(0) + held
+    let of = |pid| slean_base::mem::held_by(pid).map(|h| h.own);
+    let held: u64 = all.into_iter().filter_map(of).sum();
+    (slean_base::mem::held().own + held) >> 20
 }
 
 /// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
@@ -553,9 +530,9 @@ pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
         .unwrap_or_else(|| (budget.saturating_sub(held) / slots.max(1) as u64).max(4096))
 }
 
-/// The machine's memory in MiB (`MemTotal`, or the process's cgroup limit when less).
-fn mem_total_mib() -> Option<u64> {
-    slean_base::mem::total().map(|b| b >> 20)
+/// The machine's memory in MiB (or the process's cgroup limit when less).
+fn mem_total_mib() -> u64 {
+    slean_base::mem::total() >> 20
 }
 
 /// spec 044 FR1: how many modules a worker runs at a time, as sessions of its process.

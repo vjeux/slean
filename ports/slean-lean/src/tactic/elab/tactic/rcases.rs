@@ -312,8 +312,7 @@ fn process_constructors(
         return Ok((alt_var_names, Vec::new()));
     };
     let f = mk_const_with_level_params(m, c)?;
-    let fun_info =
-        crate::meta::fun_info::exports::get_fun_info_ported(m, f, lean_types::Option::none())?;
+    let fun_info = crate::meta::fun_info::exports::get_fun_info(m, f, lean_types::Option::none())?;
     let info: Vec<bool> = fun_info
         .param_info()
         .iter()

@@ -185,7 +185,7 @@ pub fn split_core(
     compress: bool,
     candidates: Option<List<SplitInfo>>,
     goal: Goal,
-    kp: &Obj,
+    kp: Obj,
 ) -> Res<ActionResult> {
     let g = goal.clone();
     crate::grind::hoist::with_hoisted_decls(m, &g, move |m| {
@@ -198,7 +198,7 @@ pub fn split_core(
             compress,
             candidates,
             goal,
-            kp,
+            &kp,
         )
     })
 }
@@ -369,8 +369,8 @@ fn split_core_body(
     };
     for (i, subgoal) in subgoals.into_iter().enumerate() {
         let sub_id = subgoal.mvar_id().clone();
-        let r = Closure::cast_ref(kp)
-            .call(m, vec![subgoal.into_obj()])
+        let r = Closure::from_obj(kp.clone())
+            .into_call(m, vec![subgoal.into_obj()])
             .map_err(Exception::from_obj)?;
         let r = ActionResult::from_obj(r);
         match r.view() {
@@ -470,7 +470,7 @@ pub fn entry_split_core(
         compress,
         candidates.get().cloned(),
         goal,
-        &kp,
+        kp,
     )
 }
 
@@ -482,7 +482,7 @@ pub fn split_next(
     stop_at_first_failure: bool,
     compress: bool,
     goal: Goal,
-    kna: &Obj,
+    kna: Obj,
     kp: &Obj,
 ) -> Res<ActionResult> {
     use lean_types::lean::meta::tactic::grind::split::SplitCandidateView;
@@ -497,8 +497,8 @@ pub fn split_next(
         ..
     } = r.view()
     else {
-        let r = Closure::cast_ref(kna)
-            .call(m, vec![goal.into_obj()])
+        let r = Closure::from_obj(kna)
+            .into_call(m, vec![goal.into_obj()])
             .map_err(Exception::from_obj)?;
         return Ok(ActionResult::from_obj(r));
     };
@@ -513,8 +513,8 @@ pub fn split_next(
     // `(splitCore … >> intros genNew) >> assertAll`: `splitCore`'s continuation runs `intros genNew`
     // whose continuations both run `assertAll` with `kp`.
     let after_intros =
-        Closure::from_monadic_fn_with::<GrindFamily>(vec![kp.clone()], 1, |m, caps, args| {
-            let g = Goal::from_obj(args[0].clone());
+        Closure::from_monadic_fn_with::<GrindFamily>(vec![kp.clone()], 1, |m, caps, mut args| {
+            let g = Goal::from_obj(args[0].take());
             crate::grind::action::assert_all(m, g, &caps[0])
                 .map(|r| r.into_obj())
                 .map_err(|e| e.into_obj())
@@ -523,8 +523,8 @@ pub fn split_next(
     let after_split = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![gen_new.into_obj(), after_intros],
         1,
-        |m, caps, args| {
-            let g = Goal::from_obj(args[0].clone());
+        |m, caps, mut args| {
+            let g = Goal::from_obj(args[0].take());
             crate::grind::action::intros(m, Nat::cast_ref(&caps[0]), g, &caps[1], &caps[1])
                 .map(|r| r.into_obj())
                 .map_err(|e| e.into_obj())
@@ -540,7 +540,7 @@ pub fn split_next(
         compress,
         Some(candidates),
         goal,
-        &after_split,
+        after_split,
     )
 }
 
@@ -554,5 +554,5 @@ pub fn entry_split_next(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    split_next(m, stop_at_first_failure, compress, goal, &kna, &kp)
+    split_next(m, stop_at_first_failure, compress, goal, kna, &kp)
 }

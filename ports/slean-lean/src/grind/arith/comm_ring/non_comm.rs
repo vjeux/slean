@@ -171,7 +171,7 @@ pub fn nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: impl FnOnce(Semiring)
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRing", boxed, red_arg(x0, x1 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_ring(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
     nc_modify_ring(m, move |x| {
-        Ring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        Ring::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(x.into_obj()))
     });
     Ok(())
 }
@@ -180,7 +180,7 @@ pub fn entry_nc_modify_ring(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<(
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiring", boxed, red_arg(x0, x1 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
     nc_modify_semiring(m, move |x| {
-        Semiring::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(x.into_obj()))
+        Semiring::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(x.into_obj()))
     });
     Ok(())
 }
@@ -189,7 +189,7 @@ pub fn entry_nc_modify_semiring(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) 
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommRingM.modifyRingState", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_ring_state(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) -> Res<()> {
     crate::grind::arith::comm_ring::types::modify_nc_ring_state(m, move |s| {
-        RingState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
+        RingState::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(s.into_obj()))
     });
     Ok(())
 }
@@ -198,7 +198,7 @@ pub fn entry_nc_modify_ring_state(m: &mut NonCommRingM<'_>, f: lean_obj::Obj) ->
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.NonCommSemiringM.modifySemiringState", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_nc_modify_semiring_state(m: &mut NonCommSemiringM<'_>, f: lean_obj::Obj) -> Res<()> {
     crate::grind::arith::comm_ring::types::modify_nc_semiring_state(m, move |s| {
-        SemiringState::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(s.into_obj()))
+        SemiringState::from_obj(lean_obj::closure::Closure::from_obj(f).into_apply1(s.into_obj()))
     });
     Ok(())
 }

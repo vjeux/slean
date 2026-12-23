@@ -1,0 +1,157 @@
+//! spec 031 FR130: where a Lean toolchain is installed. Whoever needs a file of one asks a [`Toolchain`] for it, and only
+//! this file makes one: from where this program lies, from `LEAN_SYSROOT`, or from what Lake's own rules
+//! chose.
+
+use crate::env::LEAN_SYSROOT;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// A Lean toolchain: the directory with its programs in `bin` and its library in `lib/lean`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Toolchain(PathBuf);
+
+impl Toolchain {
+    /// The one this program is of: the directory above its own (`IO.appDir`), which `lean --print-prefix` prints.
+    /// Looked for once: a process stays the program it was started from, and Lake asks for each module.
+    pub fn own() -> Option<Toolchain> {
+        static OWN: crate::sync::OnceLock<Option<Toolchain>> = crate::sync::OnceLock::new();
+        OWN.get_or_init(|| Toolchain::of_program(&std::env::current_exe().ok()?))
+            .clone()
+    }
+
+    fn of_program(exe: &Path) -> Option<Toolchain> {
+        // (its real path; on Windows that has a form of its own, which not every program reads)
+        let real = exe.canonicalize().ok().filter(|_| !cfg!(windows));
+        let exe = real.as_deref().unwrap_or(exe);
+        Some(Toolchain(exe.parent()?.parent()?.to_path_buf()))
+    }
+
+    /// The one that `LEAN_SYSROOT` names to what runs here. (Beside this file, the ports of Lean's and Lake's own
+    /// functions read it, which answer as those do.)
+    pub fn named() -> Option<Toolchain> {
+        LEAN_SYSROOT.get().map(|dir| Toolchain(dir.into()))
+    }
+
+    /// `Lean.findSysroot`, asked by a program of Lean's own: the one that `LEAN_SYSROOT` names, else its own.
+    pub fn of_tool() -> Option<Toolchain> {
+        Toolchain::named().or_else(Toolchain::own)
+    }
+
+    /// The one whose library this process has in it: its own, whatever `LEAN_SYSROOT` says (another Lake's
+    /// `lake env` leaves that set). A program that is of none, as a test is, has the one that's named.
+    pub fn loaded() -> Result<Toolchain, String> {
+        let own = Toolchain::own().filter(Toolchain::is_there);
+        let named = || Some(Toolchain(LEAN_SYSROOT.in_the_process()?.into()));
+        own.or_else(named)
+            .ok_or_else(|| "no Lean toolchain around this program: set LEAN_SYSROOT".into())
+    }
+
+    /// The one at `root`, which Lake found by the rules of its own (`Lake.findInstall?`: slean-lake's
+    /// `install_path::lean_root`), or a test made.
+    pub fn at(root: impl Into<PathBuf>) -> Toolchain {
+        Toolchain(root.into())
+    }
+
+    /// Its directory.
+    pub fn root(&self) -> &Path {
+        &self.0
+    }
+
+    /// Its program `name`.
+    pub fn program(&self, name: &str) -> PathBuf {
+        let file = format!("{name}{}", std::env::consts::EXE_SUFFIX);
+        self.0.join("bin").join(file)
+    }
+
+    /// Names it to `program`, whose tools of Lean's then use it ([`Toolchain::of_tool`]).
+    pub fn name_to<'a>(&self, program: &'a mut Command) -> &'a mut Command {
+        program.env(LEAN_SYSROOT.name, &self.0)
+    }
+
+    /// The directory of its modules and libraries.
+    pub fn lib_dir(&self) -> PathBuf {
+        self.0.join("lib").join("lean")
+    }
+
+    /// Its shared library `lib<name>`, on Windows beside its programs (`Lake.leanSharedLibDir`).
+    pub fn library(&self, name: &str) -> PathBuf {
+        let file = format!("lib{name}{}", std::env::consts::DLL_SUFFIX);
+        match cfg!(windows) {
+            true => self.0.join("bin").join(file),
+            false => self.lib_dir().join(file),
+        }
+    }
+
+    /// Whether there is one: a package's `.lake/build` has a `bin` and a `lib/lean` too, and no `lean`.
+    fn is_there(&self) -> bool {
+        self.program("lean").is_file() && self.lib_dir().is_dir()
+    }
+
+    /// Whether its `lean` is the one beside this program: this slean's own, by whatever path.
+    pub fn is_own(&self) -> bool {
+        is_own_lean(&self.program("lean"))
+    }
+
+    /// Whether `lean` is its, by its real path: another file elsewhere has another library beside it, whatever it holds.
+    fn has_lean(&self, lean: &Path) -> bool {
+        let real = |p: &Path| crate::observe::canonicalize(p).ok();
+        real(lean).is_some_and(|lean| real(&self.program("lean")) == Some(lean))
+    }
+}
+
+/// Whether `lean` is the one beside this program ([`Toolchain::is_own`]).
+pub fn is_own_lean(lean: &Path) -> bool {
+    Toolchain::own().is_some_and(|own| own.has_lean(lean))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 031 FR130: a program's toolchain is the one its file lies in, by whatever link it was started; a `lean` is
+    /// a toolchain's by where it lies: a symbolic link to it is, a copy or a hard link elsewhere isn't; and
+    /// where there is no `lean`, there is no toolchain.
+    #[cfg(unix)]
+    #[test]
+    fn a_toolchain_is_where_its_programs_lie() {
+        let d = std::env::temp_dir().join(format!("slean-toolchain-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (one, two) = (d.join("one"), d.join("two"));
+        for t in [&one, &two] {
+            std::fs::create_dir_all(t.join("bin")).unwrap();
+            std::fs::write(t.join("bin/lean"), "lean").unwrap();
+        }
+        std::os::unix::fs::symlink("lean", one.join("bin/lake")).unwrap();
+        std::fs::create_dir_all(d.join("three/bin")).unwrap();
+        std::fs::hard_link(one.join("bin/lean"), d.join("three/bin/lean")).unwrap();
+        std::os::unix::fs::symlink(&one, d.join("linked")).unwrap();
+        let real = Toolchain::at(one.canonicalize().unwrap());
+        for exe in ["one/bin/lean", "one/bin/lake", "linked/bin/lake"] {
+            assert_eq!(
+                Toolchain::of_program(&d.join(exe)),
+                Some(real.clone()),
+                "{exe}"
+            );
+        }
+        // (replaced while it runs: its file is there no more)
+        let gone = real.root().join("bin/lean (deleted)");
+        assert_eq!(Toolchain::of_program(&gone), Some(real.clone()));
+        for (lean, its) in [
+            ("one/bin/lake", true),
+            ("linked/bin/lean", true),
+            ("two/bin/lean", false),
+            ("three/bin/lean", false),
+            ("none/bin/lean", false),
+        ] {
+            assert_eq!(real.has_lean(&d.join(lean)), its, "{lean}");
+        }
+        assert!(!real.is_there());
+        std::fs::create_dir_all(real.lib_dir()).unwrap();
+        assert!(real.is_there());
+        // A program that Lake made lies in a directory of the same form.
+        let built = Toolchain::of_program(&d.join("p/.lake/build/bin/program")).unwrap();
+        std::fs::create_dir_all(built.lib_dir()).unwrap();
+        assert!(!built.is_there());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

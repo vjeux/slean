@@ -18,6 +18,7 @@ use lean_types::lean::parser::types::{
     InputContextApi, ParserContext, ParserState, ParserStateApi,
 };
 use lean_types::prelude::*;
+use slean_base::chars::is_whitespace;
 
 fn ls(s: &str) -> LString {
     LString::new(s)
@@ -455,11 +456,7 @@ pub fn doc_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
     let end = pos_usize(input(c).end_pos());
     let text = input_str(c);
     let rest = text.as_str().get(p..end).unwrap_or("");
-    if p < end
-        && rest
-            .chars()
-            .all(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n'))
-    {
+    if p < end && rest.chars().all(is_whitespace) {
         set_pos(s, end)
     } else {
         s
@@ -1154,7 +1151,7 @@ pub fn val_fn(trailing: &Closure, c: &ParserContext, s: ParserState) -> ParserSt
             on_one_line(p, c, s)
         });
         mk_node(s, doc_name(&["ArgVal", "str"]), i)
-    } else if b::is_id_first(ch) || b::is_id_begin_escape(ch) {
+    } else if slean_base::chars::is_id_first(ch) || b::is_id_begin_escape(ch) {
         let s = finish(b::raw_ident_fn(false, c, s));
         mk_node(s, doc_name(&["ArgVal", "ident"]), i)
     } else if (0x30..=0x39).contains(&ch) {
@@ -1202,7 +1199,7 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
             return s;
         }
         let s = b::take_while_fn(
-            CharPred::Rust(|ch| ch != '\n' as u32 && b::is_whitespace(ch)),
+            CharPred::Rust(|ch| ch != '\n' as u32 && is_whitespace(ch)),
             c,
             s,
         );
@@ -1210,7 +1207,7 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
             return s;
         }
         let s = b::satisfy_fn(
-            CharPred::Rust(|ch| !b::is_whitespace(ch)),
+            CharPred::Rust(|ch| !is_whitespace(ch)),
             &ls("non-whitespace"),
             c,
             s,
@@ -2228,7 +2225,7 @@ fn no_space_before(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
         return s;
     }
     let prior = get(c, input_prev(input(c), p));
-    if b::is_whitespace(prior) {
+    if is_whitespace(prior) {
         let ch = char::from_u32(ch).unwrap_or('\u{fffd}');
         mk_unexpected_error(
             s,
@@ -3596,7 +3593,7 @@ fn blank_inline(stx: &Syntax) -> bool {
             sub.str()
                 .as_str()
                 .get(b0..e0)
-                .is_some_and(|t| t.chars().all(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n')))
+                .is_some_and(|t| t.chars().all(is_whitespace))
         }
         None => false,
     }
@@ -4916,13 +4913,13 @@ fn formatter_or_else(
     use lean_types::lean::exception::Exception;
     let s = m.get_state();
     match lean_obj::closure::Closure::from_obj(f1)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
     {
         Err(e) if is_pp_backtrack(&e) => {
             m.state().set(s);
             lean_obj::closure::Closure::from_obj(f2)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         }
         r => r,
@@ -4938,20 +4935,20 @@ fn parenthesizer_or_else(
     use lean_types::lean::exception::Exception;
     let s = m.get_state();
     match lean_obj::closure::Closure::from_obj(p1)
-        .call(m, Vec::new())
+        .into_call(m, Vec::new())
         .map_err(Exception::from_obj)
     {
         Err(e) if is_pp_backtrack(&e) => {
             m.state().set(s);
             lean_obj::closure::Closure::from_obj(p2)
-                .call(m, Vec::new())
+                .into_call(m, Vec::new())
                 .map_err(Exception::from_obj)
         }
         r => r,
     }
 }
 
-/// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
+/// `Lean.Doc.Parser.ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
 pub fn if_verso_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -4960,7 +4957,7 @@ pub fn if_verso_formatter(
     formatter_or_else(m, f1, f2)
 }
 
-/// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
+/// `Lean.Doc.Parser.ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
 pub fn if_verso_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -4969,7 +4966,7 @@ pub fn if_verso_parenthesizer(
     parenthesizer_or_else(m, p1, p2)
 }
 
-/// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
 pub fn if_verso_module_docs_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -4978,7 +4975,7 @@ pub fn if_verso_module_docs_formatter(
     formatter_or_else(m, f1, f2)
 }
 
-/// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
 pub fn if_verso_module_docs_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,

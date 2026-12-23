@@ -40,7 +40,7 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
         .collect();
     let aux_l = LArray::from_vec(aux_vars.clone());
     let body = slean_leanobj::instantiate::instantiate_rev(pattern.pattern(), &aux_l);
-    for id in collect_fvar_ids(&body) {
+    for id in crate::data::util::collect_fvars::fvar_ids(&body) {
         if let NameView::Num { pre, i } = id.name().view()
             && pre == AUX_PREFIX.get()
         {
@@ -90,51 +90,6 @@ pub fn mk_result_pos(pattern: &Pattern) -> Vec<usize> {
     }
     non_deps.extend(deps);
     non_deps
-}
-
-/// The free variables of `e` (`collectFVars {} e`'s `fvarIds`, as a set).
-fn collect_fvar_ids(e: &Expr) -> Vec<FVarId> {
-    fn visit(e: &Expr, seen: &mut std::collections::HashSet<usize>, out: &mut Vec<FVarId>) {
-        if !e.has_fvar() || !seen.insert(e.obj().addr()) {
-            return;
-        }
-        match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                if !out.contains(fvar_id) {
-                    out.push(fvar_id.clone());
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                visit(r#fn, seen, out);
-                visit(arg, seen, out);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                visit(binder_type, seen, out);
-                visit(body, seen, out);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                visit(r#type, seen, out);
-                visit(value, seen, out);
-                visit(body, seen, out);
-            }
-            ExprView::Mdata { expr, .. } => visit(expr, seen, out),
-            ExprView::Proj { r#struct, .. } => visit(r#struct, seen, out),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    visit(e, &mut std::collections::HashSet::new(), &mut out);
-    out
 }
 
 /// `mkValue expr pattern result` (private): the rule's proof term for the match.
