@@ -2132,6 +2132,10 @@ fn check_unpacked_with(
     if matches!(platform, Platform::Linux | Platform::LinuxAarch64) {
         glibc_is_portable(dir)?;
     }
+    // spec 015 FR94: and the programs built with it on every CPU of x86-64.
+    if platform == Platform::Linux {
+        crate::any_cpu::check_library(dir)?;
+    }
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
         || m["lean_version"] != tag.lean.as_str()

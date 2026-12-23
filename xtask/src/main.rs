@@ -3,6 +3,7 @@
 mod abi;
 mod abi_gen;
 mod alloc_stress;
+mod any_cpu;
 mod aot_bench;
 mod batch_check;
 mod border_check;
