@@ -22,6 +22,10 @@ use crate::types::{
 use super::bind_args;
 use crate::rename::{Given, Numbers, Rename};
 
+/// The C function that a callee is, if slean knows it ([`crate::types::Signature::c_fn`]): all that is
+/// known of what it does.
+pub type Symbols<'a> = dyn Fn(&Name) -> Option<CFn> + 'a;
+
 /// `decl` with fewer reference counts:
 /// 1. `isShared` folding to 1 after an `inc`, constant-`case` elimination and join-point threading
 ///    (in rounds),
@@ -30,7 +34,7 @@ use crate::rename::{Given, Numbers, Rename};
 ///    cancellation,
 /// 4. boxed 64-bit scalars written in place where they are not shared, asked at run time.
 /// `symbols` says which C function a callee is.
-pub fn optimize_rc(decl: &Decl, symbols: &crate::facts::Symbols) -> Decl {
+pub fn optimize_rc(decl: &Decl, symbols: &Symbols) -> Decl {
     let Decl::Fdecl {
         name,
         params,
@@ -1044,13 +1048,13 @@ struct Calls {
 }
 
 impl Calls {
-    fn of(b: &FnBody, symbols: &crate::facts::Symbols) -> Calls {
+    fn of(b: &FnBody, symbols: &Symbols) -> Calls {
         let mut calls = Calls::default();
         calls.add(b, symbols);
         calls
     }
 
-    fn add(&mut self, b: &FnBody, symbols: &crate::facts::Symbols) {
+    fn add(&mut self, b: &FnBody, symbols: &Symbols) {
         for i in &b.instrs {
             match i {
                 Instr::Vdecl(_, _, Expr::Fap(f, ys))
@@ -1460,7 +1464,7 @@ fn clean_rc_body(b: FnBody, ctx: &mut CleanCtx) -> FnBody {
             Instr::Vdecl(x, ty, e) => {
                 match &e {
                     Expr::Lit(LitVal::Num(Nat::Small(n)), _)
-                        if *n <= crate::facts::MAX_SMALL as u64 =>
+                        if *n <= crate::abi::LEAN_MAX_SMALL_NAT as u64 =>
                     {
                         ctx.scalars.insert(x);
                     }

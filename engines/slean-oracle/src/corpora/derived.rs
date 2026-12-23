@@ -366,7 +366,8 @@ mod tests {
         for f in files {
             let text = std::fs::read_to_string(&f).unwrap();
             assert!(
-                text.lines().any(|l| l.starts_with("def main")),
+                text.lines()
+                    .any(|l| l.trim_start_matches("unsafe ").starts_with("def main")),
                 "{}: no `def main`",
                 f.display()
             );

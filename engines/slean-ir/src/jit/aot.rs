@@ -132,8 +132,9 @@ fn ground_body(d: &Decl, known: &FxMap<FnId, Ground>) -> Option<(Vec<GroundNode>
     if !params.is_empty() || ty.is_scalar() {
         return None;
     }
-    let tagged =
-        |n: u64| (n <= crate::facts::MAX_SMALL as u64).then(|| GroundVal::Tagged((n << 1) | 1));
+    let tagged = |n: u64| {
+        (n <= crate::abi::LEAN_MAX_SMALL_NAT as u64).then(|| GroundVal::Tagged((n << 1) | 1))
+    };
     let mut vals: FxMap<VarId, GroundVal> = FxMap::default();
     let mut nodes = Vec::new();
     for i in &body.instrs {
@@ -1129,28 +1130,20 @@ fn compile_module(
     }
     // spec 046 FR15: in an executable, the small loops calling nothing that the unit's functions
     // call, inlined as loops (after the reference-count passes, none of which takes a join point
-    // jumping to itself). A loop with a second copy for its numbers in range (spec 047 FR7) stays a
-    // call: its join point would have none.
+    // jumping to itself).
     if executable {
         let at: FxMap<Name, Arc<Decl>> = prepared
             .iter()
             .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
             .collect();
         let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
-        let versioned = std::cell::RefCell::new(FxMap::<Name, bool>::default());
         let callee = |f: &Name| {
             let d = at.get(f)?;
-            let Decl::Fdecl { params, body, .. } = &**d else {
+            let Decl::Fdecl { body, .. } = &**d else {
                 return None;
             };
-            if !super::inline::is_loop(f, body) || !super::inline::calls_nothing(f, body, &inline) {
-                return None;
-            }
-            let two = *versioned
-                .borrow_mut()
-                .entry(f.clone())
-                .or_insert_with(|| super::ranges_of(&*jit.env, f, params, body).1.is_some());
-            (!two).then(|| d.clone())
+            (super::inline::is_loop(f, body) && super::inline::calls_nothing(f, body, &inline))
+                .then(|| d.clone())
         };
         for pf in &mut prepared {
             if let Some(d) = super::inline::inline_loops(&pf.decl, &callee) {
@@ -1588,8 +1581,6 @@ pub(super) fn define_with(
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -1847,8 +1838,6 @@ fn init_fn(
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -1987,8 +1976,6 @@ fn legacy_init_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,
@@ -2066,8 +2053,6 @@ fn define_literal_init(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             callees: FxMap::default(),
             defs: FxMap::default(),
             facts: Facts::default(),
-            ranges: Default::default(),
-            versions: None,
             hb: 0,
             in_cell: false,
             versioned: 0,

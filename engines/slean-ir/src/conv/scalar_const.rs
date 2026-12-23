@@ -99,7 +99,7 @@ fn scalar_of(d: &Decl, called: &dyn Fn(&Name) -> Option<Signature>) -> Option<u6
     for i in &body.instrs {
         match i {
             Instr::Vdecl(x, t, Expr::Lit(LitVal::Num(Nat::Small(n)), _))
-                if !t.is_scalar() && *n <= crate::facts::MAX_SMALL as u64 =>
+                if !t.is_scalar() && *n <= crate::abi::LEAN_MAX_SMALL_NAT as u64 =>
             {
                 vals.push((*x, *n));
             }

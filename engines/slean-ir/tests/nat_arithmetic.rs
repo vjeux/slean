@@ -1,5 +1,4 @@
-//! spec 047: natural numbers the code itself bounds, compiled just in time without the tests a
-//! number of unknown size needs.
+//! spec 047: arithmetic on natural numbers, compiled just in time: small ones, big ones, with literals and in loops.
 
 use slean_base::toolchain::Toolchain;
 use std::collections::HashMap;
@@ -223,10 +222,16 @@ fn compile(env: &Arc<Decls>, f: &str) -> (Jit, extern "C" fn(Obj, Obj) -> Obj) {
     (jit, f)
 }
 
+/// The natural number `n`.
+fn nat(n: u128) -> Obj {
+    let digits = std::ffi::CString::new(n.to_string()).unwrap();
+    // SAFETY: the runtime is loaded; a NUL-terminated decimal.
+    unsafe { abi::lean_cstr_to_nat(digits.as_ptr()) }
+}
+
 /// A big number: 2^70.
 fn big() -> Obj {
-    // SAFETY: the runtime is loaded; a NUL-terminated decimal.
-    unsafe { abi::lean_cstr_to_nat(c"1180591620717411303424".as_ptr()) }
+    nat(1 << 70)
 }
 
 /// The decimal digits of a natural number object.
@@ -237,11 +242,10 @@ fn decimal(n: Obj) -> String {
         .to_decimal()
 }
 
-/// spec 047 FR3: `x % 256 + y % 256` adds tagged values with neither the tag test nor the overflow
-/// test, so no big-number addition runs whatever `x` and `y` are; `x + y` alone tests its operands
-/// and takes the runtime's addition for a big one.
+/// spec 047 FR14: two small numbers add in the code itself, `x % 256 + y % 256` whatever `x` and `y` are; `x + y`
+/// takes the runtime's addition for a big one.
 #[test]
-fn numbers_the_code_bounds_add_without_tests() {
+fn small_numbers_add_without_the_runtime() {
     setup();
     let env = Arc::new(Decls(decls()));
     let (_jit, add) = compile(&env, "Test.addMod");
@@ -265,7 +269,7 @@ fn numbers_the_code_bounds_add_without_tests() {
     assert_eq!(big_adds(), before + 1, "the big addition ran");
 }
 
-/// spec 047 FR2: a number whose type says `tagged` may be a big one, as the result of a user's extern marked
+/// spec 047 FR1: a number whose type says `tagged` may be a big one, as the result of a user's extern marked
 /// `@[tagged_return]` is: it is added, compared and divided as one.
 #[test]
 fn a_number_typed_tagged_may_be_a_big_one() {
@@ -314,8 +318,7 @@ fn a_number_typed_tagged_may_be_a_big_one() {
     }
 }
 
-/// spec 047 FR5: a divisor the code bounds, no literal, keeps its zero test: `x / (y % 256)` is 0
-/// where `y % 256` is.
+/// spec 047 FR5: a divisor that is no literal keeps its zero test: `x / (y % 256)` is 0 where `y % 256` is.
 #[test]
 fn a_divisor_that_is_no_literal_keeps_its_zero_test() {
     setup();
@@ -526,29 +529,61 @@ fn numbers_known_small_compare_as_lean_does() {
     }
 }
 
-/// spec 047 FR3: `(x % 65536) % 256` is a mask, with neither the tag test nor the zero test, and gives
-/// Lean's remainders, a big number's too.
+/// spec 047 FR3: a literal divisor has no zero test (a power of two is a shift, or a mask), and gives Lean's quotients
+/// and remainders of any number: small ones at each edge, the largest small one, the first big one, bigger ones.
 #[test]
-fn literal_divisors_drop_the_zero_test() {
+fn a_literal_divides_any_number() {
     setup();
-    let env = Arc::new(Decls(decls()));
-    let (_jit, m) = compile(&env, "Test.mod");
-    for x in [0usize, 1, 255, 256, 1000, 65535, 65536, 65537] {
-        assert_eq!(
-            abi::lean_unbox(m(abi::lean_box(x), abi::lean_box(0))),
-            x % 256,
-            "{x} % 256"
-        );
+    let divisors = [
+        1u64,
+        2,
+        3,
+        7,
+        256,
+        1_000_003,
+        1 << 31,
+        (1 << 61) + 1,
+        1 << 61,
+    ];
+    let mut all = decls();
+    for (i, d) in divisors.into_iter().enumerate() {
+        for f in ["div", "mod"] {
+            let body = vec![lit(3, d), op(4, &format!("Nat.{f}"), 1, 3)];
+            all.extend([function(&format!("Test.{f}{i}"), body, 4)]);
+        }
     }
-    assert_eq!(abi::lean_unbox(m(big(), abi::lean_box(0))), 0);
+    let env = Arc::new(Decls(all));
+    for (i, d) in divisors.into_iter().enumerate() {
+        let d = u128::from(d);
+        let (_jit, div) = compile(&env, &format!("Test.div{i}"));
+        let (_jit2, rem) = compile(&env, &format!("Test.mod{i}"));
+        let small = (1u128 << 63) - 1;
+        let edges = [
+            small - 1,
+            small,
+            small + 1,
+            1 << 64,
+            1 << 70,
+            (1 << 70) + 12345,
+        ];
+        for x in [0, 1, d - 1, d, d + 1, 3 * d - 1, 3 * d]
+            .into_iter()
+            .chain(edges)
+        {
+            let of = |f: extern "C" fn(Obj, Obj) -> Obj| decimal(f(nat(x), abi::lean_box(0)));
+            assert_eq!(
+                (of(div), of(rem)),
+                ((x / d).to_string(), (x % d).to_string()),
+                "{x} by {d}"
+            );
+        }
+    }
 }
 
-/// spec 047 FR7: a loop whose accumulator its self tail calls keep below 1000003 runs in its copy
-/// compiled with that range once the accumulator is in it, and gives the same results whatever it
-/// starts from: in range at once, or out of range (a big number, then the plain copy until its
-/// first self tail call brings it in).
+/// spec 047 FR1: a loop whose accumulator stays below 1000003 gives the same results whatever it starts from, a small
+/// number or a big one.
 #[test]
-fn a_loop_runs_its_in_range_copy_with_the_same_results() {
+fn a_loop_over_small_numbers_takes_a_big_one() {
     setup();
     // loop (acc i n) := if i < n then loop ((acc * 7 + i % 1000) % 1000003) (i + 1) n else acc
     let f = Name::from_dotted("Test.loop");
@@ -662,16 +697,15 @@ fn a_loop_runs_its_in_range_copy_with_the_same_results() {
             "from {start}, {n} steps"
         );
     }
-    // A big accumulator: the plain copy's first step brings it in range.
+    // A big accumulator, small after the first step.
     let r = run(big(), abi::lean_box(0), abi::lean_box(100));
     let start = 1180591620717411303424u128;
     assert_eq!(abi::lean_unbox(r) as u128, reference(start, 100));
     drop(jit);
 }
 
-/// spec 047 FR3: an array read at an index known small (`UInt32.toNat x`) leaves out the index's
-/// tag test, its bounds test kept: in bounds it reads the element, out of bounds it gives the
-/// default as `Array.get!` does.
+/// spec 047 FR16: an array read at an index that the code boxed (`UInt32.toNat x`) keeps its bounds test: in bounds
+/// it reads the element, out of bounds it gives the default as `Array.get!` does.
 #[test]
 fn array_reads_at_known_small_indices_keep_their_bounds_test() {
     setup();
@@ -766,11 +800,10 @@ fn array_reads_at_known_small_indices_keep_their_bounds_test() {
     drop(jit);
 }
 
-/// spec 047 FR11: a `for i in [0:n]` loop, whose range (start, stop, step) every iteration passes
-/// on and reads first, runs its guarded copy when stop and step are small and gives the same
-/// sums as without: from a small range, and from a big stop (the plain copy throughout).
+/// spec 047 FR1: a `for i in [0:n]` loop, whose range (start, stop, step) every iteration passes on and reads first,
+/// gives Lean's sums over small numbers and over ones past a machine word.
 #[test]
-fn a_for_loop_over_a_range_gives_the_same_sums_inside_and_outside_its_guard() {
+fn a_for_loop_over_a_range_gives_leans_sums() {
     setup();
     // loop (r acc i) := let stop := r.1; let step := r.2;
     //   if i < stop then loop r (acc + i) (i + step) else acc
@@ -892,7 +925,7 @@ fn a_for_loop_over_a_range_gives_the_same_sums_inside_and_outside_its_guard() {
         abi::lean_unbox(s) as u128,
         (0..1000).step_by(3).map(|i| i as u128).sum::<u128>()
     );
-    // A big stop (2^70): the guard fails, the plain copy runs the last three steps.
+    // A big stop (2^70), three steps from it.
     let b = big();
     let start = decimal(b).parse::<u128>().unwrap() - 3;
     // SAFETY: the runtime is loaded; a NUL-terminated decimal.

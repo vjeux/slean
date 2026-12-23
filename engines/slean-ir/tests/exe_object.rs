@@ -1777,7 +1777,7 @@ fn an_array_reads_panic_path_is_cold() {
 fn a_masked_index_is_small_and_compared_with_a_size_as_numbers() {
     let src = "@[noinline] def Tpkg.slot (es : Array Nat) (h : USize) : Nat :=\n\
                \x20 let j := (h &&& 31).toNat\n\
-               \x20 if j < es.size then j + 1 else 0\n";
+               \x20 if j < es.size then j else 0\n";
     let (dir, exe) = module_object_of("natfacts", src);
     let f = "lp_tpkg_Tpkg_slot";
     for slow in ["lean_big_usize_to_nat", "lean_nat_big_lt"] {

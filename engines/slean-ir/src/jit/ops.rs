@@ -11,8 +11,8 @@ use cranelift_codegen::ir::{
 };
 
 use super::{NOTRAP, Translator};
+use crate::abi::LEAN_MAX_SMALL_NAT;
 use crate::c_fn::{ArrayOp, CFn, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, StringOp, Word, WordOp};
-use crate::facts::{MAX_SMALL, Range};
 
 /// The machine code that runs in place of a C function, as `lean.h` defines that.
 pub(super) enum Code {
@@ -37,12 +37,12 @@ impl std::ops::Index<usize> for Args<'_> {
 
 impl Args<'_> {
     fn known(&self, i: usize) -> Known {
-        self.known.get(i).copied().unwrap_or(Known::ANY)
+        self.known.get(i).copied().unwrap_or_default()
     }
 
     /// Whether both of a function's first two arguments are small numbers.
     fn both_small(&self) -> bool {
-        self.known(0).scalar() && self.known(1).scalar()
+        self.known(0).small && self.known(1).small
     }
 }
 
@@ -70,7 +70,7 @@ pub(super) fn code(f: CFn) -> Option<Code> {
         CFn::Math(_, MathOp::Abs) => |t, a| t.b.ins().fabs(a[0]),
         CFn::Math(_, MathOp::Sqrt) => |t, a| t.square_root(a[0]),
         CFn::Nat(op) => match op {
-            NatOp::Add => |t, a| t.nat_add(a[0], a[1], a.known(0), a.known(1)),
+            NatOp::Add => |t, a| t.nat_add(a[0], a[1]),
             NatOp::Sub => |t, a| t.nat_sub(a[0], a[1], a.known(0), a.known(1)),
             NatOp::Mul => |t, a| t.nat_mul(a[0], a[1], a.known(0), a.known(1)),
             NatOp::Div => |t, a| t.nat_div_mod(a[0], a[1], true, a.known(0), a.known(1)),
@@ -138,25 +138,25 @@ pub(super) fn code(f: CFn) -> Option<Code> {
             },
             ArrayOp::Get => |t, a| {
                 let default = ArrayDefault::Value(a[0]);
-                t.array_get(default, a[1], a[2], true, a.known(2).scalar())
+                t.array_get(default, a[1], a[2], true, a.known(2).small)
             },
             ArrayOp::GetBorrowed => |t, a| {
                 let default = ArrayDefault::Value(a[0]);
-                t.array_get(default, a[1], a[2], false, a.known(2).scalar())
+                t.array_get(default, a[1], a[2], false, a.known(2).small)
             },
             ArrayOp::USet => |t, a| t.array_uset(a[0], a[1], a[2]),
             ArrayOp::FSet => |t, a| {
                 let i = t.unbox_small(a[1]);
                 t.array_uset(a[0], i, a[2])
             },
-            ArrayOp::Set => |t, a| t.array_set(a[0], a[1], a[2], a.known(1).scalar()),
+            ArrayOp::Set => |t, a| t.array_set(a[0], a[1], a[2], a.known(1).small),
             ArrayOp::USwap => |t, a| t.array_uswap(a[0], a[1], a[2]),
             ArrayOp::FSwap => |t, a| {
                 let (i, j) = (t.unbox_small(a[1]), t.unbox_small(a[2]));
                 t.array_uswap(a[0], i, j)
             },
             ArrayOp::Swap => |t, a| {
-                let small = a.known(1).scalar() && a.known(2).scalar();
+                let small = a.known(1).small && a.known(2).small;
                 t.array_swap(a[0], a[1], a[2], small)
             },
             ArrayOp::Push | ArrayOp::Pop | ArrayOp::Empty => return None,
@@ -173,7 +173,7 @@ pub(super) fn code(f: CFn) -> Option<Code> {
                 let i = t.unbox_small(a[1]);
                 t.byte_elem(a[0], i)
             },
-            ScalarsOp::BytesGet => |t, a| match a.known(1).scalar() {
+            ScalarsOp::BytesGet => |t, a| match a.known(1).small {
                 true => t.byte_array_get_small(a[0], a[1]),
                 false => t.byte_array_get(a[0], a[1]),
             },
@@ -235,24 +235,13 @@ pub(super) enum ArrayDefault {
     Var(crate::types::VarId),
 }
 
-/// spec 047 FR3: what is known of a natural number argument of an inline primitive: its range,
-/// and its value when the IR defines it as a literal.
-#[derive(Clone, Copy, Debug)]
+/// spec 047 FR3: what is known of a natural number argument of an inline primitive.
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Known {
-    pub range: Range,
-    pub literal: Option<u128>,
-}
-
-impl Known {
-    const ANY: Known = Known {
-        range: Range::ANY,
-        literal: None,
-    };
-
-    /// A small number, so a scalar: its tag test can go.
-    fn scalar(&self) -> bool {
-        self.range.small()
-    }
+    /// Whether it is a small number, so a scalar: its tag test can go.
+    pub small: bool,
+    /// Its value when the IR defines it as a literal (which is small).
+    pub literal: Option<u64>,
 }
 
 impl Translator<'_, '_> {
@@ -557,7 +546,7 @@ impl Translator<'_, '_> {
         self.nat_binop_known(a, b, false, ty, slow_name, fast)
     }
 
-    /// [`Self::nat_binop`], only `fast` when both operands are known scalars: by the IR's facts
+    /// [`Self::nat_binop`], only `fast` when both operands are known scalars: by what is known of them
     /// (spec 047 FR3), or boxed by this code from their numbers (spec 047 FR16: `USize.toNat`'s
     /// result, an array's size).
     fn nat_binop_known(
@@ -597,21 +586,9 @@ impl Translator<'_, '_> {
     /// y)`, and it carries out of 64 bits exactly when `x + y` is past `LEAN_MAX_SMALL_NAT`, where
     /// `lean_usize_to_nat` makes a big number of it (`lean_big_usize_to_nat`).
     ///
-    /// The common case, both small and no carry, is one branch; the rest is cold. spec 047
-    /// FR3/FR4: two known scalars whose sum is known small add with neither test.
-    fn nat_add(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
-        if ka.scalar()
-            && kb.scalar()
-            && ka
-                .range
-                .hi
-                .zip(kb.range.hi)
-                .is_some_and(|(a, b)| a.saturating_add(b) <= MAX_SMALL)
-        {
-            let s = self.b.ins().iadd(a, b);
-            let s = self.b.ins().iadd_imm_s(s, -1);
-            return self.b.ins().bor_imm_u(s, 1);
-        }
+    /// The common case, both small and no carry, is one branch; the rest is cold. (Of a literal and a number
+    /// known small with room for it: [`Translator::small_nat_op`].)
+    fn nat_add(&mut self, a: ir::Value, b: ir::Value) -> ir::Value {
         // spec 047 FR14: the tag test, then the carry branched on as the `add` sets it (a carry
         // combined with the tag test into one condition is materialized: `setb`, `movzx`, `cmp`).
         let both = self.b.ins().band(a, b);
@@ -646,15 +623,9 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// spec 047 FR3/FR4: a known scalar at least a known scalar subtracts without the test of a
-    /// negative difference.
+    /// `lean_nat_sub`: `x - y`, and 0 where `y` is larger.
     fn nat_sub(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
-        let scalars = ka.scalar() && kb.scalar();
-        if scalars && kb.range.hi.is_some_and(|bh| ka.range.lo >= bh) {
-            let d = self.b.ins().isub(a, b);
-            let d = self.b.ins().iadd_imm_s(d, 1);
-            return self.b.ins().bor_imm_u(d, 1);
-        }
+        let scalars = ka.small && kb.small;
         self.nat_binop_known(a, b, scalars, types::I64, "lean_nat_big_sub", |t, a, b| {
             // Boxing preserves order; `box(x - y) == a - b + 1`.
             let ge = t.b.ins().icmp(IntCC::UnsignedGreaterThanOrEqual, a, b);
@@ -673,25 +644,12 @@ impl Translator<'_, '_> {
         })
     }
 
-    /// spec 047 FR3/FR4: two known scalars whose product is known small multiply without the
-    /// overflow test.
+    /// `lean_nat_mul`.
     fn nat_mul(&mut self, a: ir::Value, b: ir::Value, ka: Known, kb: Known) -> ir::Value {
-        let scalars = ka.scalar() && kb.scalar();
-        if scalars
-            && ka
-                .range
-                .hi
-                .zip(kb.range.hi)
-                .is_some_and(|(a, b)| a.saturating_mul(b) <= MAX_SMALL)
-        {
-            let x = self.unbox_small(a);
-            let y = self.unbox_small(b);
-            let r = self.b.ins().imul(x, y);
-            return self.box_usize_small(r);
-        }
+        let scalars = ka.small && kb.small;
         // spec 047 FR13: by a literal k of at least 2 the product is small exactly when the other
-        // factor is at most `MAX_SMALL / k`: one compare, no high half of the product.
-        let lit = |k: &Known| k.literal.filter(|&n| (2..=u32::MAX as u128).contains(&n));
+        // factor is at most `LEAN_MAX_SMALL_NAT / k`: one compare, no high half of the product.
+        let lit = |k: &Known| k.literal.filter(|&n| (2..=u32::MAX as u64).contains(&n));
         let by_literal = match (lit(&kb), lit(&ka)) {
             (Some(k), _) => Some((a, b, ka, k)),
             (None, Some(k)) => Some((b, a, kb, k)),
@@ -701,7 +659,7 @@ impl Translator<'_, '_> {
             return self.nat_binop_known(
                 x,
                 lit_box,
-                kx.scalar(),
+                kx.small,
                 types::I64,
                 "lean_nat_big_mul",
                 |t, x, _| {
@@ -709,7 +667,7 @@ impl Translator<'_, '_> {
                     let over = t.b.ins().icmp_imm_u(
                         IntCC::UnsignedGreaterThan,
                         xu,
-                        (MAX_SMALL / k) as i64,
+                        (LEAN_MAX_SMALL_NAT as u64 / k) as i64,
                     );
                     let ok_blk = t.b.create_block();
                     let over_blk = t.b.create_block();
@@ -765,8 +723,8 @@ impl Translator<'_, '_> {
         })
     }
 
-    /// spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of two: a shift or a
-    /// mask); any other divisor keeps the branch-free test.
+    /// `lean_nat_div`, `lean_nat_mod`. spec 047 FR3/FR5: by a nonzero literal divisor, no zero test (a power of
+    /// two: a shift or a mask); any other divisor keeps the branch-free test.
     fn nat_div_mod(
         &mut self,
         a: ir::Value,
@@ -780,29 +738,31 @@ impl Translator<'_, '_> {
         } else {
             "lean_nat_big_mod"
         };
-        let scalars = ka.scalar() && kb.scalar();
-        if scalars && let Some(d) = kb.literal.filter(|d| *d >= 1) {
-            if d.is_power_of_two() {
-                let k = d.trailing_zeros() as i64;
-                return if div {
-                    // `box(x >> k) == ((a >> (k + 1)) << 1) | 1`.
-                    let q = self.b.ins().ushr_imm_u(a, k + 1);
-                    self.box_usize_small(q)
+        let scalars = ka.small && kb.small;
+        if let Some(d) = kb.literal.filter(|d| *d >= 1) {
+            return self.nat_binop_known(a, b, scalars, types::I64, slow, |t, a, b| {
+                if d.is_power_of_two() {
+                    let k = d.trailing_zeros() as i64;
+                    return if div {
+                        // `box(x >> k) == ((a >> (k + 1)) << 1) | 1`.
+                        let q = t.b.ins().ushr_imm_u(a, k + 1);
+                        t.box_usize_small(q)
+                    } else {
+                        // `box(x & (d - 1)) == (a & (2 * (d - 1) + 1)) | 1`.
+                        let mask = ((d - 1) << 1) | 1;
+                        let r = t.b.ins().band_imm_u(a, mask as i64);
+                        t.b.ins().bor_imm_u(r, 1)
+                    };
+                }
+                let x = t.unbox_small(a);
+                let y = t.unbox_small(b);
+                let r = if div {
+                    t.b.ins().udiv(x, y)
                 } else {
-                    // `box(x & (d - 1)) == (a & (2 * (d - 1) + 1)) | 1`.
-                    let mask = ((d - 1) << 1) | 1;
-                    let r = self.b.ins().band_imm_u(a, mask as i64);
-                    self.b.ins().bor_imm_u(r, 1)
+                    t.b.ins().urem(x, y)
                 };
-            }
-            let x = self.unbox_small(a);
-            let y = self.unbox_small(b);
-            let r = if div {
-                self.b.ins().udiv(x, y)
-            } else {
-                self.b.ins().urem(x, y)
-            };
-            return self.box_usize_small(r);
+                t.box_usize_small(r)
+            });
         }
         self.nat_binop_known(a, b, scalars, types::I64, slow, |t, a, b| {
             let x = t.unbox_small(a);

@@ -98,7 +98,7 @@ const INT_CONSTS: &[&str] = &[
     "(-Int.ofNat (1 <<< 100))",
 ];
 
-/// Family 0: Big `Nat` + `facts.rs` range analysis + tail-loop guards + `Fin`/`BitVec`/subtypes +
+/// Family 0: Big `Nat`, loops over numbers near a word's end, `Fin`/`BitVec`/subtypes,
 /// custom `LT`/`LE`/`OfNat` instances + `native_decide`.
 fn gen_nat_facts_case(rng: &mut Random, idx: usize) -> String {
     let a0 = *rng.pick(NAT_CONSTS);

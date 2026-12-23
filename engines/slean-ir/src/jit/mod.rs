@@ -2344,7 +2344,6 @@ impl Jit {
             .counts_runs
             .then(|| &*Box::leak(Box::new(std::sync::atomic::AtomicU32::new(0))));
         {
-            let (ranges, versions) = ranges_of(&*self.env, name, params, body);
             let virt = if self.mv_returns.is_some() {
                 crate::conv::mv::returned_ctors(body)
             } else {
@@ -2361,8 +2360,6 @@ impl Jit {
                 callees: FxMap::default(),
                 defs: FxMap::default(),
                 facts: Facts::default(),
-                ranges,
-                versions,
                 hb: 0,
                 in_cell: false,
                 versioned: 0,
@@ -2669,15 +2666,11 @@ struct Translator<'a, 'b> {
     /// The block a self tail call jumps to.
     header: Option<ir::Block>,
     callees: FxMap<Name, Callee>,
-    /// The definitions of the function's variables that versioning reads (spec 015 FR46).
+    /// The definitions of the function's variables that versioning (spec 015 FR46) and arithmetic with a literal
+    /// (spec 047 FR3) read.
     defs: FxMap<VarId, NatDef>,
     /// What the code being emitted knows of its variables (the block's [`Facts`]).
     facts: Facts,
-    /// spec 047 FR3: the ranges of the function's natural numbers.
-    ranges: crate::facts::FnRanges,
-    /// spec 047 FR7: a self-recursive function's loop compiled twice: the guards that send each
-    /// iteration to the copy whose parameters are in their loop ranges, and that copy's ranges.
-    versions: Option<(crate::facts::LoopGuards, crate::facts::FnRanges)>,
     /// spec 015 FR2: the heartbeats counted in the current straight-line run and not charged yet
     /// ([`Translator::flush_heartbeats`]).
     hb: u64,
@@ -2704,37 +2697,6 @@ struct Translator<'a, 'b> {
     frefs: FxMap<FuncId, ir::FuncRef>,
 }
 
-/// spec 047 FR3, FR7: the ranges of the natural numbers of the function `name` (parameters
-/// `params`, body `body`); and, for a self-recursive function whose loop keeps parameters small,
-/// the guards of its second copy and that copy's ranges, when the copy leaves out more tag tests.
-fn ranges_of(
-    env: &dyn JitEnv,
-    name: &Name,
-    params: &[Param],
-    body: &FnBody,
-) -> (
-    crate::facts::FnRanges,
-    Option<(crate::facts::LoopGuards, crate::facts::FnRanges)>,
-) {
-    use crate::facts::{self, Range};
-    // (each callee once: the analysis visits a call once per round)
-    let known = std::cell::RefCell::new(FxMap::<Name, Option<CFn>>::default());
-    let symbols = |f: &Name| {
-        let mut known = known.borrow_mut();
-        *known.entry(f.clone()).or_insert_with(|| c_fn(env, f))
-    };
-    let slow = facts::analyze(params, body, &symbols);
-    let versions = facts::loop_guards(name, params, body, &symbols).and_then(|guards| {
-        let pr: Vec<Range> = (guards.params.iter())
-            .map(|g| g.unwrap_or(Range::ANY))
-            .collect();
-        let fast = facts::analyze_assuming(params, &pr, &guards.assumed(), body, &symbols);
-        let small = |r| facts::small_nat_ops(body, r, &symbols);
-        (small(&fast) > small(&slow)).then_some((guards, fast))
-    });
-    (slow, versions)
-}
-
 /// Join points in scope: their block and parameters.
 type JpScope = FxMap<JoinPointId, (ir::Block, Vec<VarId>)>;
 
@@ -2751,9 +2713,6 @@ struct Facts {
     /// spec 015 FR46: the variables known to be small natural numbers, each with its headroom
     /// `h`: the number plus `h` is still small (at most `LEAN_MAX_SMALL_NAT`).
     small: FxMap<VarId, u64>,
-    /// spec 047 FR11: the ranges a case alternative knows of its comparison's operands, over the
-    /// function's ([`Translator::ranges`]).
-    ranges: FxMap<VarId, crate::facts::Range>,
     /// spec 015 FR48: the variables bound to a constant this object computes once (its once cell
     /// and initializer), read where they are used rather than where they are bound.
     consts: FxMap<VarId, Name>,
@@ -2775,7 +2734,7 @@ struct Facts {
 /// code would otherwise double with each check's depth.
 const MAX_VERSIONED: usize = 400;
 
-/// spec 015 FR46: a variable's definition, as loop versioning reads it.
+/// spec 015 FR46, spec 047 FR3: a variable's definition, as loop versioning and arithmetic with a literal read it.
 #[derive(Clone, Copy)]
 enum NatDef {
     /// A natural number literal below 2^62.
@@ -3176,29 +3135,7 @@ impl Translator<'_, '_> {
         self.b.ins().jump(header, &[]);
         self.b.switch_to_block(header);
         self.header = Some(header);
-        let Some((guards, fast)) = self.versions.take() else {
-            return self.loop_body(body);
-        };
-        // spec 047 FR7: the parameters in their loop ranges run the copy compiled with them,
-        // whose self tail calls stay in it (they keep the parameters in range); any other run
-        // starts in the plain copy, whose self tail calls come back to the guards.
-        let fast_header = self.b.create_block();
-        let slow_header = self.b.create_block();
-        let ok = self.loop_guard(&guards);
-        self.b.ins().brif(ok, fast_header, &[], slow_header, &[]);
-        self.b.switch_to_block(fast_header);
-        self.header = Some(fast_header);
-        let slow = std::mem::replace(&mut self.ranges, fast);
-        self.loop_body(body)?;
-        self.ranges = slow;
-        self.b.switch_to_block(slow_header);
-        self.header = Some(header);
-        self.loop_body(body)
-    }
-
-    /// The function's body from the current block, the start of a loop run (spec 015 FR12: a run
-    /// counted).
-    fn loop_body(&mut self, body: &FnBody) -> Result<(), String> {
+        // spec 015 FR12: a run of the function, or a turn of its loop, counted
         if let Some(counter) = self.jit.counter {
             self.count_run(counter);
         }
@@ -3209,52 +3146,6 @@ impl Translator<'_, '_> {
             self.body(b, scope, facts, &mut work)?;
         }
         Ok(())
-    }
-
-    /// spec 047 FR7, FR11: whether each guarded parameter, and each guarded field of a parameter
-    /// (read from the object where the body reads it first), is a scalar in its range (`box(lo)
-    /// <= v <= box(hi)` on the tagged value, its tag bit set), as one boolean.
-    fn loop_guard(&mut self, guards: &crate::facts::LoopGuards) -> ir::Value {
-        let params = self.params.clone();
-        let mut ok = self.b.ins().iconst(types::I8, 1);
-        for (p, g) in params.iter().zip(&guards.params) {
-            let Some(g) = g else { continue };
-            let v = self.get(p.x);
-            ok = self.in_range(ok, v, *g);
-        }
-        for f in &guards.fields {
-            let o = self.get(f.obj);
-            let v = self
-                .b
-                .ins()
-                .load(types::I64, NOTRAP, o, (8 + 8 * f.field) as i32);
-            ok = self.in_range(ok, v, f.range);
-        }
-        ok
-    }
-
-    /// `ok` and whether the boxed number `v` is a scalar in `g`.
-    fn in_range(&mut self, ok: ir::Value, v: ir::Value, g: crate::facts::Range) -> ir::Value {
-        use ir::condcodes::IntCC;
-        let tag = self.b.ins().band_imm_u(v, 1);
-        let tag = self.b.ins().icmp_imm_u(IntCC::NotEqual, tag, 0);
-        let mut ok = self.b.ins().band(ok, tag);
-        if let Some(gh) = g.hi {
-            let hi =
-                self.b
-                    .ins()
-                    .icmp_imm_u(IntCC::UnsignedLessThanOrEqual, v, (2 * gh + 1) as i64);
-            ok = self.b.ins().band(ok, hi);
-        }
-        if g.lo > 0 {
-            let lo = self.b.ins().icmp_imm_u(
-                IntCC::UnsignedGreaterThanOrEqual,
-                v,
-                (2 * g.lo + 1) as i64,
-            );
-            ok = self.b.ins().band(ok, lo);
-        }
-        ok
     }
 
     /// spec 043 FR20, spec 017 FR72: tells of the read of field `i` of `o` ([`crate::field_reads`]) when `o`
@@ -3603,10 +3494,9 @@ impl Translator<'_, '_> {
                 // 4), and what stock Lean runs as C goes on with the last alternative (`CaseOf::last`).
                 // spec 046 FR12: alternatives that are the same code up to the names they bind,
                 // and know the same of the discriminant, share one block (clang's tail merging
-                // of C's identical cases), unless the alternatives learn something apart (a
-                // comparison's outcome, FR46's versions).
+                // of C's identical cases), unless the alternatives learn something apart (FR46's
+                // versions).
                 let version = self.versioned_sum(*x, x_ty);
-                let apart = version.is_some() || self.ranges.comparison(*x).is_some();
                 let knows = |a: &Alt| match a {
                     Alt::Ctor(i, _) if object && i.is_ref() => Some(i.size),
                     _ => None,
@@ -3615,7 +3505,7 @@ impl Translator<'_, '_> {
                     .map(|k| {
                         (0..k)
                             .find(|&j| {
-                                !apart
+                                version.is_none()
                                     && knows(&alts[j]) == knows(&alts[k])
                                     && crate::conv::alpha::alpha_eq(alts[j].body(), alts[k].body())
                             })
@@ -3689,21 +3579,6 @@ impl Translator<'_, '_> {
                             self.b.ins().brif(tag, yes, &[], no, &[]);
                         }
                         ref named => self.dispatch(tag, &apart_from(named, otherwise), otherwise),
-                    }
-                }
-                // spec 047 FR11: an alternative of a case on a comparison knows its outcome, in
-                // both of FR46's versions.
-                let mut facts_in = facts_in;
-                if let Some((c, Arg::Var(l), Arg::Var(r))) = self.ranges.comparison(*x) {
-                    let (rl, rr) = (
-                        self.known(&Arg::Var(l)).range,
-                        self.known(&Arg::Var(r)).range,
-                    );
-                    for (f, holds) in facts_in.iter_mut().zip(crate::facts::bool_alts(alts)) {
-                        let Some(holds) = holds else { continue };
-                        let (nl, nr) = crate::facts::refine(c, holds, rl, rr);
-                        f.ranges.insert(l, nl);
-                        f.ranges.insert(r, if l == r { nl } else { nr });
                     }
                 }
                 for (k, ((a, blk), f)) in alts.iter().zip(blocks).zip(facts_in).enumerate() {
@@ -3998,30 +3873,25 @@ impl Translator<'_, '_> {
         emit_dec(&mut self.b, o, check, cold);
     }
 
-    /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
-    /// bound (`k` a literal), the sum, `a` and `k`. None where compiled code charges the
-    /// interpreter's boxing (a library's object), whose calls of the operations count.
-    /// spec 047 FR3: what is known of a natural number argument where the code runs: the
-    /// function's range, the block's (FR11's refinements, FR46's small numbers) and literal.
+    /// spec 047 FR3: what is known of a natural number argument where the code runs: its value if the IR
+    /// defines it as a literal, and whether it is small, as a literal is and what spec 015 FR46 knows.
     fn known(&self, a: &Arg) -> ops::Known {
-        let mut range = self.ranges.arg(a);
-        if let Arg::Var(x) = a {
-            if let Some(r) = self.facts.ranges.get(x) {
-                range = range.meet(*r);
-            }
-            if let Some(&h) = self.facts.small.get(x) {
-                range = range.meet(crate::facts::Range::bounded(
-                    0,
-                    crate::facts::MAX_SMALL - h as u128,
-                ));
-            }
-        }
+        let Arg::Var(x) = a else {
+            return ops::Known::default();
+        };
+        let literal = match self.defs.get(x) {
+            Some(NatDef::Lit(k)) => Some(*k),
+            _ => None,
+        };
         ops::Known {
-            range,
-            literal: self.ranges.literal(a),
+            small: literal.is_some() || self.facts.small.contains_key(x),
+            literal,
         }
     }
 
+    /// spec 015 FR46: for a `case` on `c`, a `Bool` saying that `a + k` is at most (below) a
+    /// bound (`k` a literal), the sum, `a` and `k`. None where compiled code charges the
+    /// interpreter's boxing (a library's object), whose calls of the operations count.
     fn versioned_sum(&self, c: VarId, ty: &IrType) -> Option<(VarId, VarId, u64)> {
         if *ty != IrType::UInt8 {
             return None;
@@ -4481,7 +4351,7 @@ impl Translator<'_, '_> {
                         args[1],
                         args[2],
                         f == CFn::Array(ArrayOp::Get),
-                        known[2].range.small(),
+                        known[2].small,
                     ),
                     None => {
                         let code = ops::code(f)
