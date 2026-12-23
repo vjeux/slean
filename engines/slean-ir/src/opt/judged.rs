@@ -145,6 +145,7 @@ impl Judged {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::c_fn::Element;
     use crate::types::{
         Alt, Arg, CtorInfo, DeclInfo, Expr, FnBody, Instr, IrType, LitObj, LitVal, Nat, Param,
         Terminal,
@@ -247,7 +248,7 @@ mod tests {
                 untouched: vec![f == "M.read"],
                 c: false,
                 ret,
-                element: (f == "M.element").then_some(own::Element { array, default }),
+                element: (f == "M.element").then_some(Element { array, default }),
                 counted: false,
             })
         };

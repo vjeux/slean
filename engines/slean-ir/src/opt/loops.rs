@@ -15,6 +15,7 @@ use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use super::own::{self, Part, State};
+use crate::c_fn::{CFn, Counts};
 use crate::c_types;
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
@@ -1058,128 +1059,13 @@ impl Unpacked {
     }
 }
 
-/// The operations of `lean.h` on numbers of fixed width, for each of [`UNSIGNED`].
-const UNSIGNED_OPS: [&str; 18] = [
-    "add",
-    "sub",
-    "mul",
-    "div",
-    "mod",
-    "land",
-    "lor",
-    "xor",
-    "shift_left",
-    "shift_right",
-    "complement",
-    "neg",
-    "log2",
-    "dec_eq",
-    "dec_lt",
-    "dec_le",
-    "of_nat",
-    "to_nat",
-];
-const UNSIGNED: [&str; 5] = ["uint8", "uint16", "uint32", "uint64", "usize"];
-
-/// Its operations on natural numbers and integers, and on arrays and strings.
-const OTHERS: [&str; 73] = [
-    "nat_add",
-    "nat_sub",
-    "nat_mul",
-    "nat_div",
-    "nat_mod",
-    "nat_pow",
-    "nat_gcd",
-    "nat_land",
-    "nat_lor",
-    "nat_lxor",
-    "nat_shiftl",
-    "nat_shiftr",
-    "nat_log2",
-    "nat_pred",
-    "nat_dec_eq",
-    "nat_dec_lt",
-    "nat_dec_le",
-    "nat_to_int",
-    "nat_abs",
-    "int_add",
-    "int_sub",
-    "int_mul",
-    "int_div",
-    "int_mod",
-    "int_ediv",
-    "int_emod",
-    "int_neg",
-    "int_neg_succ_of_nat",
-    "int_dec_eq",
-    "int_dec_lt",
-    "int_dec_le",
-    "int_dec_nonneg",
-    "array_get_size",
-    "array_size",
-    "array_fget",
-    "array_uget",
-    "array_get",
-    "array_fset",
-    "array_uset",
-    "array_set",
-    "array_fswap",
-    "array_swap",
-    "array_uswap",
-    "array_push",
-    "array_pop",
-    "mk_empty_array_with_capacity",
-    "mk_empty_byte_array",
-    "byte_array_size",
-    "byte_array_fget",
-    "byte_array_uget",
-    "byte_array_get",
-    "byte_array_fset",
-    "byte_array_uset",
-    "byte_array_set",
-    "byte_array_push",
-    "sarray_size",
-    "string_push",
-    "string_append",
-    "string_length",
-    "string_dec_eq",
-    "string_dec_lt",
-    "string_hash",
-    "string_get_byte_fast",
-    "string_utf8_byte_size",
-    "string_utf8_at_end",
-    "string_utf8_get",
-    "string_utf8_get_fast",
-    "string_utf8_next",
-    "string_utf8_next_fast",
-    "string_utf8_prev",
-    "string_utf8_set",
-    "string_utf8_extract",
-    "string_utf8_extract_fast",
-];
-
-/// Whether the C function `symbol`, which the declaration `d` stands for, runs no code of Lean's, and sees and
-/// changes only what it gets to from its arguments: what the proof takes for granted of a call in a loop
-/// (`Own.Local`), and why such a loop is on the stack only once at a time, whatever its frame. Not for a `d` with
-/// other types than the function's, which a C compiler refuses.
-pub fn runs_alone(symbol: &str, d: &impl Callable) -> bool {
-    listed(symbol) && c_types::refused(symbol, d).is_none()
-}
-
-/// Whether `symbol` is on the list of those functions. Every other one, of the runtime's or a user's, is taken to do
-/// anything (tasks, references, promises and thunks among them).
-fn listed(symbol: &str) -> bool {
-    let Some(name) = symbol.strip_prefix("lean_") else {
-        return false;
-    };
-    let converts = |t: &str, op: &str| {
-        op.strip_prefix("to_")
-            .is_some_and(|to| to != t && UNSIGNED.contains(&to))
-    };
-    OTHERS.contains(&name)
-        || name.split_once('_').is_some_and(|(t, op)| {
-            UNSIGNED.contains(&t) && (UNSIGNED_OPS.contains(&op) || converts(t, op))
-        })
+/// Whether a loop may call the C function `f`, which the declaration `d` stands for: it runs no code of Lean's, and
+/// sees and changes only what it gets to from its arguments, as all of [`CFn`] do. That is what the proof takes for
+/// granted of a call in a loop (`Own.Local`), and why such a loop is on the stack only once at a time, whatever its
+/// frame. Not one whose result nobody counts, which the proof has no word for in a loop, and not for a `d` with other
+/// types than the function's, which a C compiler refuses.
+pub fn runs_alone(f: CFn, d: &impl Callable) -> bool {
+    !matches!(f.counts(), Counts::Lends(_)) && c_types::refused(&f.symbol(), d).is_none()
 }
 
 #[cfg(test)]
@@ -1306,6 +1192,43 @@ mod tests {
         assert!(!unpacks(&d));
     }
 
+    /// spec 048 FR7, DEC-5: a C function whose result nobody counts, an array's element that it lends, doesn't run alone in a
+    /// loop, whatever its types: the proof has no word for such a result there. (With the rule taken out, no other test
+    /// noticed.)
+    #[test]
+    fn a_c_function_that_lends_does_not_run_alone() {
+        use crate::c_fn::{ArrayOp, Counts};
+        let get = |params: Vec<IrType>| Decl::Extern {
+            name: Name::from_dotted("T.get"),
+            params: (1..)
+                .zip(params)
+                .map(|(x, ty)| Param {
+                    x,
+                    borrow: true,
+                    ty,
+                })
+                .collect(),
+            ty: IrType::TObject,
+            ext: Vec::new(),
+        };
+        use IrType::{TObject, USize};
+        let lenders = [
+            (ArrayOp::FGetBorrowed, vec![TObject, TObject]),
+            (ArrayOp::UGetBorrowed, vec![TObject, USize]),
+            (ArrayOp::GetBorrowed, vec![TObject, TObject, TObject]),
+        ];
+        for (op, params) in lenders {
+            let (f, d) = (CFn::Array(op), get(params));
+            assert!(matches!(f.counts(), Counts::Lends(_)), "{f:?}");
+            assert_eq!(
+                crate::c_types::refused(&f.symbol(), &d),
+                None,
+                "{f:?}: its own types"
+            );
+            assert!(!runs_alone(f, &d), "{f:?}");
+        }
+    }
+
     /// spec 048 FR7: a declaration of a user's that names one of the list's functions, with other types than
     /// that has, stands for no function anything is known of.
     #[test]
@@ -1324,74 +1247,9 @@ mod tests {
             }
         };
         use IrType::{TObject, UInt8, UInt64};
-        assert!(runs_alone(
-            "lean_nat_add",
-            &add([TObject, TObject], TObject)
-        ));
-        assert!(!runs_alone("lean_nat_add", &add([TObject, TObject], UInt8)));
-        assert!(!runs_alone(
-            "lean_nat_add",
-            &add([TObject, UInt64], TObject)
-        ));
-    }
-
-    /// spec 048 FR7: every name on the list of C functions a loop may call is one of `lean.h`'s that takes and
-    /// gives back objects and numbers only, or an extern of the library itself, and what runs Lean's code, keeps
-    /// something or tells of an object itself is not on it.
-    #[test]
-    fn every_c_function_a_loop_may_call_is_leans() {
-        // (no address of the program's own, and no `void`)
-        const TYPES: [&str; 11] = [
-            "lean_object*",
-            "bool",
-            "uint8_t",
-            "uint16_t",
-            "uint32_t",
-            "uint64_t",
-            "size_t",
-            "double",
-            "float",
-            "unsigned",
-            "",
-        ];
-        let plain = |f: c_types::CFunction| {
-            let mut types = f.ty.split(['(', ')', ',']).map(str::trim);
-            types.all(|t| TYPES.contains(&t))
-        };
-        // (an extern of `Init`'s, exported by the runtime and in no header)
-        let extern_only = "lean_string_utf8_extract_fast";
-        let known = |f: &str| c_types::in_header(f).is_some_and(plain) || f == extern_only;
-        let numbers = UNSIGNED.iter().flat_map(|t| {
-            let ops = UNSIGNED_OPS.iter().map(move |op| format!("lean_{t}_{op}"));
-            ops.chain(UNSIGNED.iter().map(move |to| format!("lean_{t}_to_{to}")))
-        });
-        for f in numbers {
-            assert_eq!(listed(&f), known(&f), "{f}");
-        }
-        for f in OTHERS {
-            assert!(known(&format!("lean_{f}")), "{f} is not Lean's");
-        }
-        for f in [
-            "lean_st_ref_get",
-            "lean_st_ref_set",
-            "lean_st_ref_ptr_eq",
-            "lean_task_spawn",
-            "lean_task_get",
-            "lean_io_promise_new",
-            "lean_thunk_get",
-            "lean_apply_1",
-            "lean_io_mono_ms_now",
-            "lean_io_initializing",
-            "lean_is_exclusive",
-            "lean_ptr_addr",
-            "lean_dbg_trace_if_shared",
-            "lean_runtime_mark_persistent",
-            "lean_panic_fn",
-            "nat_add",
-            "my_function",
-            "lean_nat_add_too",
-        ] {
-            assert!(!listed(f), "{f}");
-        }
+        let sum = CFn::Nat(crate::c_fn::NatOp::Add);
+        assert!(runs_alone(sum, &add([TObject, TObject], TObject)));
+        assert!(!runs_alone(sum, &add([TObject, TObject], UInt8)));
+        assert!(!runs_alone(sum, &add([TObject, UInt64], TObject)));
     }
 }

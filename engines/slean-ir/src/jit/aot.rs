@@ -20,7 +20,9 @@ use cranelift_object::{ObjectBuilder, ObjectModule};
 
 use super::convention::{Convention, Target};
 use super::escape::Promises;
-use super::{Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, cl_ty, ops};
+use super::{
+    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_fn, cl_ty, ops,
+};
 use crate::code::{Code, FnId, Scope, intern};
 use crate::fileenv::ModuleInfo;
 use crate::init_order::{self, Init, Step};
@@ -338,9 +340,8 @@ impl Jit {
                         };
                     }
                     match native::c_function(&decl, Scope::Env) {
-                        Some((sym, native::At::Inline)) => {
-                            let cname = sym.to_string();
-                            return Ok(Callee::Inline { cname, decl });
+                        Some((_, native::At::Inline(f))) => {
+                            return Ok(Callee::Inline { f, decl });
                         }
                         // Exported by the runtime.
                         Some((_, native::At::Here(_))) => {}
@@ -1100,9 +1101,7 @@ fn compile_module(
             .unwrap_or_default();
         let d_inlined: &Decl = inlined.as_ref().map_or(&**d, |(d, _)| d);
         let counted = if executable {
-            crate::opt::rc_opt::optimize_rc(d_inlined, &|f| {
-                jit.env.signature(f)?.c_function().map(Into::into)
-            })
+            crate::opt::rc_opt::optimize_rc(d_inlined, &|f| c_fn(&*jit.env, f))
         } else {
             d_inlined.clone()
         };
@@ -1137,12 +1136,7 @@ fn compile_module(
             .iter()
             .map(|pf| (pf.decl.name().clone(), pf.decl.clone()))
             .collect();
-        let inline = |g: &Name| {
-            jit.env.signature(g).is_some_and(|d| {
-                matches!(d.ext().and_then(c_extern_entry), Some(ExternEntry::Standard(_, sym))
-                    if ops::has_inline(sym))
-            })
-        };
+        let inline = |g: &Name| c_fn(&*jit.env, g).is_some_and(ops::has_machine_code);
         let versioned = std::cell::RefCell::new(FxMap::<Name, bool>::default());
         let callee = |f: &Name| {
             let d = at.get(f)?;

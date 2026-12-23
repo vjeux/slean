@@ -12,8 +12,8 @@ use slean_ir::interp::Env;
 use slean_ir::jit::{Jit, JitEnv};
 use slean_ir::name::Name;
 use slean_ir::types::{
-    Arg, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal, Nat, Param,
-    Terminal,
+    Alt, Arg, CtorInfo, Decl, DeclInfo, Expr, ExternEntry, FnBody, Instr, IrType, LitObj, LitVal,
+    Nat, Param, Terminal,
 };
 
 /// IR declarations.
@@ -350,6 +350,180 @@ fn multiplication_by_a_literal_and_addition_are_exact_at_the_bound() {
     assert_eq!(abi::lean_unbox(add(abi::lean_box(2), abi::lean_box(3))), 5);
     let r = add(abi::lean_box(max as usize), abi::lean_box(1));
     assert_eq!(decimal(r), (max + 1).to_string());
+}
+
+/// spec 015 FR100, spec 047 FR3: compiled code compares two numbers as `lean.h` does, small ones in registers and big ones by
+/// `lean_nat_big_*`, at the edges of the small numbers and past them: `Nat.decLe`, `Nat.decLt` and `Nat.decEq` of each
+/// ordered pair. (With `Nat.decLe` of two small numbers compiled as `<`, no other test noticed.)
+#[test]
+fn comparisons_of_numbers_are_lean_h_s() {
+    setup();
+    let max: u128 = (1 << 63) - 1;
+    let edges = [0, 1, 2, max - 1, max, max + 1, 1 << 64, 1 << 70];
+    let number = |n: u128| -> Obj {
+        if n <= max {
+            abi::lean_box(n as usize)
+        } else {
+            let digits = std::ffi::CString::new(n.to_string()).unwrap();
+            // SAFETY: the runtime is loaded; a NUL-terminated decimal.
+            unsafe { abi::lean_cstr_to_nat(digits.as_ptr()) }
+        }
+    };
+    let ops: [(&str, fn(u128, u128) -> bool); 3] = [
+        ("dec_le", |a, b| a <= b),
+        ("dec_lt", |a, b| a < b),
+        ("dec_eq", |a, b| a == b),
+    ];
+    for (op, holds) in ops {
+        let lean = op
+            .replace("dec_", "dec")
+            .replace("le", "Le")
+            .replace("lt", "Lt")
+            .replace("eq", "Eq");
+        let f = Name::from_dotted(&format!("Nat.{lean}"));
+        let c = Decl::Extern {
+            name: f.clone(),
+            params: vec![param(1), param(2)],
+            ty: IrType::UInt8,
+            ext: vec![ExternEntry::Standard(
+                Name::from_dotted("all"),
+                format!("lean_nat_{op}"),
+            )],
+        };
+        let test = format!("Test.{op}");
+        let body = FnBody {
+            instrs: vec![
+                Instr::Vdecl(
+                    3,
+                    IrType::UInt8,
+                    Expr::Fap(f.clone(), vec![Arg::Var(1), Arg::Var(2)]),
+                ),
+                Instr::Vdecl(4, IrType::Object, Expr::Box(IrType::UInt8, 3)),
+            ],
+            term: Terminal::Ret(Arg::Var(4)),
+        };
+        let d = Decl::Fdecl {
+            name: Name::from_dotted(&test),
+            params: vec![param(1), param(2)],
+            ty: IrType::Object,
+            body,
+            info: info(4),
+        };
+        let env = Arc::new(Decls(HashMap::from([
+            (f, Arc::new(c)),
+            (Name::from_dotted(&test), Arc::new(d)),
+        ])));
+        let (_jit, compare) = compile(&env, &test);
+        for &a in &edges {
+            for &b in &edges {
+                let r = compare(number(a), number(b));
+                assert_eq!(abi::lean_unbox(r) == 1, holds(a, b), "Nat.{lean} {a} {b}");
+            }
+        }
+    }
+}
+
+/// spec 015 FR46, FR100: where code knows two numbers to be small, it compares their boxed forms, and gets what Lean gets. In
+/// `f x y := if x + 1 < y then (compare x + 1 with x + 1) else 10`, the alternative runs in a version that knows `x + 1` small
+/// where it is, and in a general one where it's past the small numbers. 30 says that `x + 1` is at most, not below, and equal
+/// to itself. (With `Nat.decLe` of two numbers known small compiled as `<`, no other test noticed.)
+#[test]
+fn numbers_known_small_compare_as_lean_does() {
+    setup();
+    let ctor = |cidx: u32| CtorInfo {
+        name: Name::from_dotted(if cidx == 0 { "Bool.false" } else { "Bool.true" }),
+        cidx,
+        size: 0,
+        usize: 0,
+        ssize: 0,
+    };
+    let case = |c: u32, no: FnBody, yes: FnBody| Terminal::Case {
+        tid: Name::from_dotted("Bool").into(),
+        x: c,
+        x_ty: IrType::UInt8,
+        alts: vec![Alt::Ctor(ctor(0), no), Alt::Ctor(ctor(1), yes)],
+    };
+    let says = |x: u32, n: u64| FnBody {
+        instrs: vec![lit(x, n)],
+        term: Terminal::Ret(Arg::Var(x)),
+    };
+    let compares = |x: u32, op: &str, a: u32, b: u32| {
+        let f = Name::from_dotted(&format!("Nat.{op}"));
+        Instr::Vdecl(
+            x,
+            IrType::UInt8,
+            Expr::Fap(f, vec![Arg::Var(a), Arg::Var(b)]),
+        )
+    };
+    let equal = FnBody {
+        instrs: vec![compares(9, "decEq", 6, 4)],
+        term: case(9, says(20, 21), says(21, 30)),
+    };
+    let not_below = FnBody {
+        instrs: vec![compares(8, "decLt", 6, 4)],
+        term: case(8, equal, says(22, 22)),
+    };
+    let at_most = FnBody {
+        instrs: vec![op(6, "Nat.add", 1, 3), compares(7, "decLe", 6, 4)],
+        term: case(7, says(23, 20), not_below),
+    };
+    let f = Name::from_dotted("Test.compares");
+    let d = Decl::Fdecl {
+        name: f.clone(),
+        params: vec![param(1), param(2)],
+        ty: IrType::TObject,
+        body: FnBody {
+            instrs: vec![
+                lit(3, 1),
+                op(4, "Nat.add", 1, 3),
+                compares(5, "decLt", 4, 2),
+            ],
+            term: case(5, says(24, 10), at_most),
+        },
+        info: info(24),
+    };
+    let comparison = |op: &str, symbol: &str| {
+        let n = Name::from_dotted(&format!("Nat.{op}"));
+        let d = Decl::Extern {
+            name: n.clone(),
+            params: vec![param(1), param(2)],
+            ty: IrType::UInt8,
+            ext: vec![ExternEntry::Standard(
+                Name::from_dotted("all"),
+                symbol.to_string(),
+            )],
+        };
+        (n, Arc::new(d))
+    };
+    let env = Arc::new(Decls(HashMap::from([
+        nat_extern("add"),
+        comparison("decLe", "lean_nat_dec_le"),
+        comparison("decLt", "lean_nat_dec_lt"),
+        comparison("decEq", "lean_nat_dec_eq"),
+        (f, Arc::new(d)),
+    ])));
+    let (_jit, run) = compile(&env, "Test.compares");
+    let max = (1usize << 63) - 1;
+    let small = [
+        (5, 7),
+        (5, 6),
+        (5, 100),
+        (0, 2),
+        (max - 2, max),
+        (max - 1, max),
+    ];
+    for (x, y) in small {
+        let r = run(abi::lean_box(x), abi::lean_box(y));
+        assert_eq!(
+            abi::lean_unbox(r),
+            if x + 1 < y { 30 } else { 10 },
+            "{x} {y}"
+        );
+    }
+    // `x + 1` is the largest small number, and the smallest big one
+    for x in [max - 1, max] {
+        assert_eq!(abi::lean_unbox(run(abi::lean_box(x), big())), 30, "{x}");
+    }
 }
 
 /// spec 047 FR3: `(x % 65536) % 256` is a mask, with neither the tag test nor the zero test, and gives

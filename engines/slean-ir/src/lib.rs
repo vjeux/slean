@@ -4,6 +4,7 @@
 //! Targets Lean v4.36.0. Ported Lean code names its source file in each module.
 
 pub mod abi;
+pub mod c_fn;
 pub mod c_types;
 pub mod code;
 pub mod conv;

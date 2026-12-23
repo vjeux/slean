@@ -436,6 +436,26 @@ const QUESTIONS: &[Question] = &[
         ],
     },
     Question {
+        name: "c-function",
+        asks: "what does this function of `lean.h` do?",
+        // What it does to counts, whether machine code runs in its place, what is known of its result: each of the seven
+        // tables there were named some of these.
+        owner: &["engines/slean-ir/src/c_fn.rs"],
+        words: &[
+            Is("lean_nat_dec_eq"),
+            Is("lean_nat_dec_lt"),
+            Is("lean_int_dec_lt"),
+            Is("lean_array_fget"),
+            Is("lean_array_get_borrowed"),
+            Is("lean_string_dec_eq"),
+            Is("lean_byte_array_size"),
+            Is("lean_uint8_"),
+            Is("lean_uint8_add"),
+            Is("lean_float_"),
+            Is("lean_float_add"),
+        ],
+    },
+    Question {
         name: "processor",
         asks: "which processor is this code for?",
         owner: &["engines/slean-ir/src/jit/mod.rs"],

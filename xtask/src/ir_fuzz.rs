@@ -2416,9 +2416,20 @@ const FAMILIES: [fn(&mut Random, usize) -> String; 24] = [
     gen_state_in_cells_case,
 ];
 
+/// How many families there are: [`FAMILIES`], and the last one, the calls of every C function that slean knows
+/// ([`crate::c_calls`]), whose programs aren't random: a run goes through them one by one.
+const ALL_FAMILIES: usize = FAMILIES.len() + 1;
+
 /// Program `idx` of a run: of the family `only`, else of each by turns; its shape from `rng`.
 fn generate(rng: &mut Random, idx: usize, only: Option<usize>) -> String {
-    FAMILIES[only.unwrap_or(idx) % FAMILIES.len()](rng, idx)
+    let (family, nth) = match only {
+        Some(family) => (family % ALL_FAMILIES, idx),
+        None => (idx % ALL_FAMILIES, idx / ALL_FAMILIES),
+    };
+    match FAMILIES.get(family) {
+        Some(program) => program(rng, idx),
+        None => crate::c_calls::program(nth),
+    }
 }
 
 /// Entry point for `cargo xtask oracle ir-fuzz`.

@@ -11,183 +11,218 @@ use cranelift_codegen::ir::{
 };
 
 use super::{NOTRAP, Translator};
+use crate::c_fn::{ArrayOp, CFn, FloatOp, IntOp, MathOp, NatOp, ScalarsOp, StringOp, Word, WordOp};
 use crate::facts::{MAX_SMALL, Range};
 
-/// The fixed-width integer families (`lean_uint8_add`, ...): prefix and Cranelift type.
-const UINTS: &[(&str, ir::Type)] = &[
-    ("lean_uint8_", types::I8),
-    ("lean_uint16_", types::I16),
-    ("lean_uint32_", types::I32),
-    ("lean_uint64_", types::I64),
-    ("lean_usize_", types::I64),
-];
-
-/// Whether the C function `name` has an inline lowering.
-pub(crate) fn has_inline(name: &str) -> bool {
-    uint_op(name).is_some()
-        || float_op(name).is_some()
-        || NAT_AND_ARRAY.contains(&name)
-        || INTS.contains(&name)
-        || STRINGS.contains(&name)
+/// The machine code that runs in place of a C function, as `lean.h` defines that.
+pub(super) enum Code {
+    Word(ir::Type, WordOp),
+    Convert(ir::Type, ir::Type),
+    Float(FloatOp),
+    Other(fn(&mut Translator<'_, '_>, &Args) -> ir::Value),
 }
 
-/// spec 015 FR27: `lean.h`'s small-integer fast paths.
-const INTS: &[&str] = &[
-    "lean_int_add",
-    "lean_int_sub",
-    "lean_int_mul",
-    "lean_int_neg",
-    "lean_int_dec_eq",
-    "lean_int_dec_lt",
-    "lean_int_dec_le",
-];
-
-/// spec 015 FR51: the strings' accessors and ASCII fast paths `lean.h` defines inline
-/// (`lean_string_object`: the byte size with its terminator at 8, the length in characters at 24,
-/// the bytes from 32).
-const STRINGS: &[&str] = &[
-    "lean_string_length",
-    "lean_string_utf8_byte_size",
-    "lean_string_get_byte_fast",
-    "lean_string_uget_byte_fast",
-    "lean_string_utf8_get_fast",
-    "lean_string_utf8_next_fast",
-    "lean_string_utf8_at_end",
-    "lean_string_dec_eq",
-];
-
-/// The floating-point families' prefixes (`lean_float_add`, `lean_float32_add`, ...); an
-/// operation's type is its operands'.
-const FLOATS: &[&str] = &["lean_float32_", "lean_float_"];
-
-/// An operation of a floating-point family, as `lean.h` defines it: IEEE arithmetic, and C's
-/// comparisons, false when either operand is a NaN. And the two functions of the C library that stock Lean's C
-/// compiler computes in place too, whatever a module of the program exports under their names.
-#[derive(Clone, Copy)]
-enum FOp {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Negate,
-    Beq,
-    DecLe,
-    DecLt,
-    Abs,
-    Sqrt,
+/// A C function's arguments (no erased or `void` ones), with what is known of each.
+pub(super) struct Args<'a> {
+    pub values: &'a [ir::Value],
+    pub known: &'a [Known],
 }
 
-/// spec 015 FR50, FR80: the floating-point operation the C function `name` is.
-fn float_op(name: &str) -> Option<FOp> {
-    match name {
-        "fabs" | "fabsf" => return Some(FOp::Abs),
-        "sqrt" | "sqrtf" => return Some(FOp::Sqrt),
-        _ => {}
+impl std::ops::Index<usize> for Args<'_> {
+    type Output = ir::Value;
+    fn index(&self, i: usize) -> &ir::Value {
+        &self.values[i]
     }
-    let rest = FLOATS.iter().find_map(|p| name.strip_prefix(p))?;
-    Some(match rest {
-        "add" => FOp::Add,
-        "sub" => FOp::Sub,
-        "mul" => FOp::Mul,
-        "div" => FOp::Div,
-        "negate" => FOp::Negate,
-        "beq" => FOp::Beq,
-        "decLe" => FOp::DecLe,
-        "decLt" => FOp::DecLt,
-        _ => return None,
-    })
 }
 
-const NAT_AND_ARRAY: &[&str] = &[
-    "lean_nat_add",
-    "lean_nat_sub",
-    "lean_nat_mul",
-    "lean_nat_div",
-    "lean_nat_mod",
-    "lean_nat_dec_eq",
-    "lean_nat_dec_lt",
-    "lean_nat_dec_le",
-    "lean_array_get_size",
-    "lean_array_size",
-    "lean_array_uget",
-    "lean_array_fget",
-    "lean_array_get",
-    "lean_array_uget_borrowed",
-    "lean_array_fget_borrowed",
-    "lean_array_get_borrowed",
-    "lean_array_uset",
-    "lean_array_fset",
-    "lean_array_set",
-    "lean_array_uswap",
-    "lean_array_fswap",
-    "lean_array_swap",
-    "lean_byte_array_size",
-    "lean_byte_array_uget",
-    "lean_byte_array_fget",
-    "lean_byte_array_get",
-    "lean_byte_array_push",
-];
+impl Args<'_> {
+    fn known(&self, i: usize) -> Known {
+        self.known.get(i).copied().unwrap_or(Known::ANY)
+    }
 
-/// An operation of a fixed-width integer family.
-#[derive(Clone, Copy)]
-enum UOp {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Mod,
-    Land,
-    Lor,
-    Xor,
-    Shl,
-    Shr,
-    Complement,
-    Neg,
-    DecEq,
-    DecLt,
-    DecLe,
-    /// `lean_uint32_to_uint8`, ...: to the type of the family at this index of [`UINTS`].
-    To(usize),
-    ToNat,
-    OfNat,
+    /// Whether both of a function's first two arguments are small numbers.
+    fn both_small(&self) -> bool {
+        self.known(0).scalar() && self.known(1).scalar()
+    }
 }
 
-fn uint_op(name: &str) -> Option<(ir::Type, UOp)> {
-    let (ty, rest) = UINTS
-        .iter()
-        .find_map(|(p, t)| name.strip_prefix(p).map(|r| (*t, r)))?;
-    let op = match rest {
-        "add" => UOp::Add,
-        "sub" => UOp::Sub,
-        "mul" => UOp::Mul,
-        "div" => UOp::Div,
-        "mod" => UOp::Mod,
-        "land" => UOp::Land,
-        "lor" => UOp::Lor,
-        "xor" => UOp::Xor,
-        "shift_left" => UOp::Shl,
-        "shift_right" => UOp::Shr,
-        "complement" => UOp::Complement,
-        "neg" => UOp::Neg,
-        "dec_eq" => UOp::DecEq,
-        "dec_lt" => UOp::DecLt,
-        "dec_le" => UOp::DecLe,
-        "to_nat" => UOp::ToNat,
-        "of_nat" => UOp::OfNat,
-        _ => {
-            let target = rest.strip_prefix("to_")?;
-            let i = UINTS.iter().position(|(p, _)| {
-                p.strip_prefix("lean_").and_then(|p| p.strip_suffix('_')) == Some(target)
-            })?;
-            UOp::To(i)
-        }
-    };
-    Some((ty, op))
+fn word(w: Word) -> ir::Type {
+    match w {
+        Word::U8 => types::I8,
+        Word::U16 => types::I16,
+        Word::U32 => types::I32,
+        Word::U64 | Word::Usize => types::I64,
+    }
+}
+
+/// Whether slean has machine code for `f`, which then needs no C function to call.
+pub(crate) fn has_machine_code(f: CFn) -> bool {
+    code(f).is_some()
+}
+
+/// The machine code for `f`, if there is any.
+pub(super) fn code(f: CFn) -> Option<Code> {
+    Some(Code::Other(match f {
+        CFn::Word(_, WordOp::Log2) => return None,
+        CFn::Word(w, op) => return Some(Code::Word(word(w), op)),
+        CFn::Convert(from, to) => return Some(Code::Convert(word(from), word(to))),
+        CFn::Float(_, op) => return Some(Code::Float(op)),
+        CFn::Math(_, MathOp::Abs) => |t, a| t.b.ins().fabs(a[0]),
+        CFn::Math(_, MathOp::Sqrt) => |t, a| t.square_root(a[0]),
+        CFn::Nat(op) => match op {
+            NatOp::Add => |t, a| t.nat_add(a[0], a[1], a.known(0), a.known(1)),
+            NatOp::Sub => |t, a| t.nat_sub(a[0], a[1], a.known(0), a.known(1)),
+            NatOp::Mul => |t, a| t.nat_mul(a[0], a[1], a.known(0), a.known(1)),
+            NatOp::Div => |t, a| t.nat_div_mod(a[0], a[1], true, a.known(0), a.known(1)),
+            NatOp::Mod => |t, a| t.nat_div_mod(a[0], a[1], false, a.known(0), a.known(1)),
+            NatOp::DecEq => {
+                |t, a| t.nat_cmp(a[0], a[1], IntCC::Equal, "lean_nat_big_eq", a.both_small())
+            }
+            NatOp::DecLt => |t, a| {
+                let lt = IntCC::UnsignedLessThan;
+                t.nat_cmp(a[0], a[1], lt, "lean_nat_big_lt", a.both_small())
+            },
+            NatOp::DecLe => |t, a| {
+                let le = IntCC::UnsignedLessThanOrEqual;
+                t.nat_cmp(a[0], a[1], le, "lean_nat_big_le", a.both_small())
+            },
+            NatOp::Pow
+            | NatOp::Gcd
+            | NatOp::Land
+            | NatOp::Lor
+            | NatOp::Xor
+            | NatOp::Shl
+            | NatOp::Shr
+            | NatOp::Log2
+            | NatOp::Pred
+            | NatOp::ToInt
+            | NatOp::Abs => return None,
+        },
+        // spec 015 FR27: `lean.h`'s small-integer fast paths.
+        CFn::Int(op) => match op {
+            IntOp::Add => |t, a| t.int_arith(a[0], a[1], IntArith::Add),
+            IntOp::Sub => |t, a| t.int_arith(a[0], a[1], IntArith::Sub),
+            IntOp::Mul => |t, a| t.int_arith(a[0], a[1], IntArith::Mul),
+            IntOp::Neg => |t, a| t.int_neg(a[0]),
+            IntOp::DecEq => |t, a| t.int_cmp(a[0], a[1], IntCC::Equal, "lean_int_big_eq"),
+            IntOp::DecLt => |t, a| {
+                let lt = IntCC::SignedLessThan;
+                t.int_cmp(a[0], a[1], lt, "lean_int_big_lt")
+            },
+            IntOp::DecLe => |t, a| {
+                let le = IntCC::SignedLessThanOrEqual;
+                t.int_cmp(a[0], a[1], le, "lean_int_big_le")
+            },
+            IntOp::Div
+            | IntOp::Mod
+            | IntOp::EDiv
+            | IntOp::EMod
+            | IntOp::NegSuccOfNat
+            | IntOp::DecNonneg => return None,
+        },
+        CFn::Array(op) => match op {
+            ArrayOp::GetSize => |t, a| {
+                let n = t.b.ins().load(types::I64, NOTRAP, a[0], 8);
+                t.box_usize_small(n)
+            },
+            ArrayOp::Size => |t, a| t.b.ins().load(types::I64, NOTRAP, a[0], 8),
+            ArrayOp::UGet => |t, a| t.array_elem(a[0], a[1], true),
+            ArrayOp::UGetBorrowed => |t, a| t.array_elem(a[0], a[1], false),
+            ArrayOp::FGet => |t, a| {
+                let i = t.unbox_small(a[1]);
+                t.array_elem(a[0], i, true)
+            },
+            ArrayOp::FGetBorrowed => |t, a| {
+                let i = t.unbox_small(a[1]);
+                t.array_elem(a[0], i, false)
+            },
+            ArrayOp::Get => |t, a| {
+                let default = ArrayDefault::Value(a[0]);
+                t.array_get(default, a[1], a[2], true, a.known(2).scalar())
+            },
+            ArrayOp::GetBorrowed => |t, a| {
+                let default = ArrayDefault::Value(a[0]);
+                t.array_get(default, a[1], a[2], false, a.known(2).scalar())
+            },
+            ArrayOp::USet => |t, a| t.array_uset(a[0], a[1], a[2]),
+            ArrayOp::FSet => |t, a| {
+                let i = t.unbox_small(a[1]);
+                t.array_uset(a[0], i, a[2])
+            },
+            ArrayOp::Set => |t, a| t.array_set(a[0], a[1], a[2], a.known(1).scalar()),
+            ArrayOp::USwap => |t, a| t.array_uswap(a[0], a[1], a[2]),
+            ArrayOp::FSwap => |t, a| {
+                let (i, j) = (t.unbox_small(a[1]), t.unbox_small(a[2]));
+                t.array_uswap(a[0], i, j)
+            },
+            ArrayOp::Swap => |t, a| {
+                let small = a.known(1).scalar() && a.known(2).scalar();
+                t.array_swap(a[0], a[1], a[2], small)
+            },
+            ArrayOp::Push | ArrayOp::Pop | ArrayOp::Empty => return None,
+        },
+        // `lean.h`'s byte arrays (`lean_sarray_object`: the size at 8, the bytes from 24).
+        CFn::Scalars(op) => match op {
+            ScalarsOp::BytesSize => |t, a| {
+                let n = t.b.ins().load(types::I64, NOTRAP, a[0], 8);
+                let n = t.b.ins().ishl_imm_u(n, 1);
+                t.b.ins().bor_imm_u(n, 1)
+            },
+            ScalarsOp::BytesUGet => |t, a| t.byte_elem(a[0], a[1]),
+            ScalarsOp::BytesFGet => |t, a| {
+                let i = t.unbox_small(a[1]);
+                t.byte_elem(a[0], i)
+            },
+            ScalarsOp::BytesGet => |t, a| match a.known(1).scalar() {
+                true => t.byte_array_get_small(a[0], a[1]),
+                false => t.byte_array_get(a[0], a[1]),
+            },
+            ScalarsOp::BytesPush => |t, a| t.byte_array_push(a[0], a[1]),
+            ScalarsOp::Size
+            | ScalarsOp::BytesFSet
+            | ScalarsOp::BytesUSet
+            | ScalarsOp::BytesSet
+            | ScalarsOp::BytesEmpty
+            | ScalarsOp::FloatsSize => return None,
+        },
+        // spec 015 FR51: the strings' accessors and ASCII fast paths (`lean_string_object`: the byte size with its
+        // terminator at 8, the length in characters at 24, the bytes from 32).
+        CFn::String(op) => match op {
+            StringOp::Length => |t, a| {
+                let n = t.b.ins().load(types::I64, NOTRAP, a[0], 24);
+                t.box_usize_small(n)
+            },
+            StringOp::Utf8ByteSize => |t, a| {
+                let size = t.b.ins().load(types::I64, NOTRAP, a[0], 8);
+                let n = t.b.ins().iadd_imm_s(size, -1);
+                t.box_usize_small(n)
+            },
+            StringOp::GetByte => |t, a| {
+                let i = t.unbox_small(a[1]);
+                t.string_byte(a[0], i, types::I8)
+            },
+            StringOp::UGetByte => |t, a| t.string_byte(a[0], a[1], types::I8),
+            StringOp::GetFast => |t, a| t.string_utf8_get_fast(a[0], a[1]),
+            StringOp::NextFast => |t, a| t.string_utf8_next_fast(a[0], a[1]),
+            StringOp::AtEnd => |t, a| t.string_at_end(a[0], a[1]),
+            StringOp::DecEq => |t, a| t.string_dec_eq(a[0], a[1]),
+            StringOp::Push
+            | StringOp::Append
+            | StringOp::DecLt
+            | StringOp::Hash
+            | StringOp::Get
+            | StringOp::Next
+            | StringOp::Prev
+            | StringOp::Set
+            | StringOp::Extract
+            | StringOp::ExtractFast => return None,
+        },
+    }))
 }
 
 /// spec 015 FR27: a small-integer operation of two operands compiled inline.
 #[derive(Clone, Copy)]
-enum IntOp {
+enum IntArith {
     Add,
     Sub,
     Mul,
@@ -221,154 +256,36 @@ impl Known {
 }
 
 impl Translator<'_, '_> {
-    /// The value of the `extern` C function `name` applied to `args` (its C arguments: no erased
-    /// or `void` ones, what is known of each in `known`), or `None` when it has no inline
-    /// lowering.
-    pub(super) fn inline_extern(
-        &mut self,
-        name: &str,
-        args: &[ir::Value],
-        known: &[Known],
-    ) -> Option<ir::Value> {
-        if let Some((ty, op)) = uint_op(name) {
-            return Some(self.uint(ty, op, args));
+    /// The value of the C function that `code` stands for, applied to `args`.
+    pub(super) fn run(&mut self, code: Code, args: &Args) -> ir::Value {
+        match code {
+            Code::Word(ty, op) => self.uint(ty, op, args.values),
+            Code::Convert(from, to) => self.convert(from, to, args[0]),
+            Code::Float(op) => self.float(op, args.values),
+            Code::Other(code) => code(self, args),
         }
-        if let Some(op) = float_op(name) {
-            return Some(self.float(op, args));
-        }
-        let k = |i: usize| known.get(i).copied().unwrap_or(Known::ANY);
-        Some(match name {
-            "lean_nat_add" => self.nat_add(args[0], args[1], k(0), k(1)),
-            "lean_nat_sub" => self.nat_sub(args[0], args[1], k(0), k(1)),
-            "lean_nat_mul" => self.nat_mul(args[0], args[1], k(0), k(1)),
-            "lean_nat_div" => self.nat_div_mod(args[0], args[1], true, k(0), k(1)),
-            "lean_nat_mod" => self.nat_div_mod(args[0], args[1], false, k(0), k(1)),
-            "lean_nat_dec_eq" => self.nat_cmp(
-                args[0],
-                args[1],
-                IntCC::Equal,
-                "lean_nat_big_eq",
-                k(0).scalar() && k(1).scalar(),
-            ),
-            "lean_nat_dec_lt" => self.nat_cmp(
-                args[0],
-                args[1],
-                IntCC::UnsignedLessThan,
-                "lean_nat_big_lt",
-                k(0).scalar() && k(1).scalar(),
-            ),
-            "lean_nat_dec_le" => self.nat_cmp(
-                args[0],
-                args[1],
-                IntCC::UnsignedLessThanOrEqual,
-                "lean_nat_big_le",
-                k(0).scalar() && k(1).scalar(),
-            ),
-            "lean_int_add" => self.int_arith(args[0], args[1], IntOp::Add),
-            "lean_int_sub" => self.int_arith(args[0], args[1], IntOp::Sub),
-            "lean_int_mul" => self.int_arith(args[0], args[1], IntOp::Mul),
-            "lean_int_neg" => self.int_neg(args[0]),
-            "lean_int_dec_eq" => self.int_cmp(args[0], args[1], IntCC::Equal, "lean_int_big_eq"),
-            "lean_int_dec_lt" => {
-                self.int_cmp(args[0], args[1], IntCC::SignedLessThan, "lean_int_big_lt")
-            }
-            "lean_int_dec_le" => self.int_cmp(
-                args[0],
-                args[1],
-                IntCC::SignedLessThanOrEqual,
-                "lean_int_big_le",
-            ),
-            "lean_array_get_size" => {
-                let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
-                self.box_usize_small(n)
-            }
-            "lean_array_size" => self.b.ins().load(types::I64, NOTRAP, args[0], 8),
-            "lean_array_uget" => self.array_elem(args[0], args[1], true),
-            "lean_array_uget_borrowed" => self.array_elem(args[0], args[1], false),
-            "lean_array_fget" => {
-                let i = self.unbox_small(args[1]);
-                self.array_elem(args[0], i, true)
-            }
-            "lean_array_fget_borrowed" => {
-                let i = self.unbox_small(args[1]);
-                self.array_elem(args[0], i, false)
-            }
-            "lean_array_get" => self.array_get(
-                ArrayDefault::Value(args[0]),
-                args[1],
-                args[2],
-                true,
-                k(2).scalar(),
-            ),
-            // `lean.h`'s byte arrays (`lean_sarray_object`: the size at 8, the bytes from 24).
-            "lean_byte_array_size" => {
-                let n = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
-                let n = self.b.ins().ishl_imm_u(n, 1);
-                self.b.ins().bor_imm_u(n, 1)
-            }
-            "lean_byte_array_uget" => self.byte_elem(args[0], args[1]),
-            "lean_byte_array_fget" => {
-                let idx = self.unbox_small(args[1]);
-                self.byte_elem(args[0], idx)
-            }
-            "lean_byte_array_get" if k(1).scalar() => self.byte_array_get_small(args[0], args[1]),
-            "lean_byte_array_get" => self.byte_array_get(args[0], args[1]),
-            "lean_byte_array_push" => self.byte_array_push(args[0], args[1]),
-            "lean_string_length" => {
-                let n = self.b.ins().load(types::I64, NOTRAP, args[0], 24);
-                self.box_usize_small(n)
-            }
-            "lean_string_utf8_byte_size" => {
-                let size = self.b.ins().load(types::I64, NOTRAP, args[0], 8);
-                let n = self.b.ins().iadd_imm_s(size, -1);
-                self.box_usize_small(n)
-            }
-            "lean_string_get_byte_fast" => {
-                let i = self.unbox_small(args[1]);
-                self.string_byte(args[0], i, types::I8)
-            }
-            "lean_string_uget_byte_fast" => self.string_byte(args[0], args[1], types::I8),
-            "lean_string_utf8_get_fast" => self.string_utf8_get_fast(args[0], args[1]),
-            "lean_string_utf8_next_fast" => self.string_utf8_next_fast(args[0], args[1]),
-            "lean_string_utf8_at_end" => self.string_at_end(args[0], args[1]),
-            "lean_string_dec_eq" => self.string_dec_eq(args[0], args[1]),
-            "lean_array_get_borrowed" => self.array_get(
-                ArrayDefault::Value(args[0]),
-                args[1],
-                args[2],
-                false,
-                k(2).scalar(),
-            ),
-            "lean_array_uset" => self.array_uset(args[0], args[1], args[2]),
-            "lean_array_fset" => {
-                let i = self.unbox_small(args[1]);
-                self.array_uset(args[0], i, args[2])
-            }
-            "lean_array_set" => self.array_set(args[0], args[1], args[2], k(1).scalar()),
-            "lean_array_uswap" => self.array_uswap(args[0], args[1], args[2]),
-            "lean_array_fswap" => {
-                let i = self.unbox_small(args[1]);
-                let j = self.unbox_small(args[2]);
-                self.array_uswap(args[0], i, j)
-            }
-            "lean_array_swap" => {
-                self.array_swap(args[0], args[1], args[2], k(1).scalar() && k(2).scalar())
-            }
-            _ => return None,
-        })
     }
 
-    fn uint(&mut self, ty: ir::Type, op: UOp, a: &[ir::Value]) -> ir::Value {
+    /// `lean_uint32_to_uint8`, ...
+    fn convert(&mut self, from: ir::Type, to: ir::Type, a: ir::Value) -> ir::Value {
+        match to.bits().cmp(&from.bits()) {
+            std::cmp::Ordering::Less => self.b.ins().ireduce(to, a),
+            std::cmp::Ordering::Greater => self.b.ins().uextend(to, a),
+            std::cmp::Ordering::Equal => a,
+        }
+    }
+
+    fn uint(&mut self, ty: ir::Type, op: WordOp, a: &[ir::Value]) -> ir::Value {
         match op {
-            UOp::Add => self.b.ins().iadd(a[0], a[1]),
-            UOp::Sub => self.b.ins().isub(a[0], a[1]),
-            UOp::Mul => self.b.ins().imul(a[0], a[1]),
-            UOp::Div | UOp::Mod => {
+            WordOp::Add => self.b.ins().iadd(a[0], a[1]),
+            WordOp::Sub => self.b.ins().isub(a[0], a[1]),
+            WordOp::Mul => self.b.ins().imul(a[0], a[1]),
+            WordOp::Div | WordOp::Mod => {
                 // `a2 == 0 ? 0 : a1/a2` and `a2 == 0 ? a1 : a1%a2`, without trapping.
                 let zero = self.b.ins().icmp_imm_s(IntCC::Equal, a[1], 0);
                 let one = self.b.ins().iconst(ty, 1);
                 let d = self.b.ins().select(zero, one, a[1]);
-                if matches!(op, UOp::Div) {
+                if matches!(op, WordOp::Div) {
                     let q = self.b.ins().udiv(a[0], d);
                     let z = self.b.ins().iconst(ty, 0);
                     self.b.ins().select(zero, z, q)
@@ -377,29 +294,22 @@ impl Translator<'_, '_> {
                     self.b.ins().select(zero, a[0], r)
                 }
             }
-            UOp::Land => self.b.ins().band(a[0], a[1]),
-            UOp::Lor => self.b.ins().bor(a[0], a[1]),
-            UOp::Xor => self.b.ins().bxor(a[0], a[1]),
+            WordOp::Land => self.b.ins().band(a[0], a[1]),
+            WordOp::Lor => self.b.ins().bor(a[0], a[1]),
+            WordOp::Xor => self.b.ins().bxor(a[0], a[1]),
             // The shift amount modulo the width, as Cranelift's shifts do.
-            UOp::Shl => self.b.ins().ishl(a[0], a[1]),
-            UOp::Shr => self.b.ins().ushr(a[0], a[1]),
-            UOp::Complement => self.b.ins().bnot(a[0]),
-            UOp::Neg => self.b.ins().ineg(a[0]),
-            UOp::DecEq => self.b.ins().icmp(IntCC::Equal, a[0], a[1]),
-            UOp::DecLt => self.b.ins().icmp(IntCC::UnsignedLessThan, a[0], a[1]),
-            UOp::DecLe => self
+            WordOp::Shl => self.b.ins().ishl(a[0], a[1]),
+            WordOp::Shr => self.b.ins().ushr(a[0], a[1]),
+            WordOp::Complement => self.b.ins().bnot(a[0]),
+            WordOp::Neg => self.b.ins().ineg(a[0]),
+            WordOp::DecEq => self.b.ins().icmp(IntCC::Equal, a[0], a[1]),
+            WordOp::DecLt => self.b.ins().icmp(IntCC::UnsignedLessThan, a[0], a[1]),
+            WordOp::DecLe => self
                 .b
                 .ins()
                 .icmp(IntCC::UnsignedLessThanOrEqual, a[0], a[1]),
-            UOp::To(i) => {
-                let to = UINTS[i].1;
-                match to.bits().cmp(&ty.bits()) {
-                    std::cmp::Ordering::Less => self.b.ins().ireduce(to, a[0]),
-                    std::cmp::Ordering::Greater => self.b.ins().uextend(to, a[0]),
-                    std::cmp::Ordering::Equal => a[0],
-                }
-            }
-            UOp::ToNat => {
+            WordOp::Log2 => unreachable!("`code` has none for it"),
+            WordOp::ToNat => {
                 let w = if ty == types::I64 {
                     a[0]
                 } else {
@@ -411,7 +321,7 @@ impl Translator<'_, '_> {
                     self.box_usize_small(w)
                 }
             }
-            UOp::OfNat => {
+            WordOp::OfNat => {
                 // `lean_is_scalar(a) ? (uintN_t)lean_unbox(a) : lean_uintN_of_big_nat(a)`.
                 let slow_name = match ty.bits() {
                     8 => "lean_uint8_of_big_nat",
@@ -467,19 +377,17 @@ impl Translator<'_, '_> {
 
     /// spec 015 FR50: a floating-point operation (`lean_float_add`, ...) on `args`, inline as
     /// `lean.h` defines it.
-    fn float(&mut self, op: FOp, args: &[ir::Value]) -> ir::Value {
+    fn float(&mut self, op: FloatOp, args: &[ir::Value]) -> ir::Value {
         let ins = self.b.ins();
         match op {
-            FOp::Add => ins.fadd(args[0], args[1]),
-            FOp::Sub => ins.fsub(args[0], args[1]),
-            FOp::Mul => ins.fmul(args[0], args[1]),
-            FOp::Div => ins.fdiv(args[0], args[1]),
-            FOp::Negate => ins.fneg(args[0]),
-            FOp::Beq => ins.fcmp(FloatCC::Equal, args[0], args[1]),
-            FOp::DecLe => ins.fcmp(FloatCC::LessThanOrEqual, args[0], args[1]),
-            FOp::DecLt => ins.fcmp(FloatCC::LessThan, args[0], args[1]),
-            FOp::Abs => ins.fabs(args[0]),
-            FOp::Sqrt => self.square_root(args[0]),
+            FloatOp::Add => ins.fadd(args[0], args[1]),
+            FloatOp::Sub => ins.fsub(args[0], args[1]),
+            FloatOp::Mul => ins.fmul(args[0], args[1]),
+            FloatOp::Div => ins.fdiv(args[0], args[1]),
+            FloatOp::Negate => ins.fneg(args[0]),
+            FloatOp::Beq => ins.fcmp(FloatCC::Equal, args[0], args[1]),
+            FloatOp::DecLe => ins.fcmp(FloatCC::LessThanOrEqual, args[0], args[1]),
+            FloatOp::DecLt => ins.fcmp(FloatCC::LessThan, args[0], args[1]),
         }
     }
 
@@ -950,19 +858,19 @@ impl Translator<'_, '_> {
     /// two small integers give a small result when it fits `LEAN_MIN_SMALL_INT..=LEAN_MAX_SMALL_INT`
     /// (`lean_int64_to_int`), else a big one; any big operand takes `lean_int_big_*`. The values
     /// are 32-bit, so their product fits 64 bits as their sum does.
-    fn int_arith(&mut self, a: ir::Value, b: ir::Value, op: IntOp) -> ir::Value {
+    fn int_arith(&mut self, a: ir::Value, b: ir::Value, op: IntArith) -> ir::Value {
         let slow = match op {
-            IntOp::Add => "lean_int_big_add",
-            IntOp::Sub => "lean_int_big_sub",
-            IntOp::Mul => "lean_int_big_mul",
+            IntArith::Add => "lean_int_big_add",
+            IntArith::Sub => "lean_int_big_sub",
+            IntArith::Mul => "lean_int_big_mul",
         };
         self.nat_binop(a, b, types::I64, slow, |t, a, b| {
             let x = t.int_unbox(a);
             let y = t.int_unbox(b);
             let v = match op {
-                IntOp::Add => t.b.ins().iadd(x, y),
-                IntOp::Sub => t.b.ins().isub(x, y),
-                IntOp::Mul => t.b.ins().imul(x, y),
+                IntArith::Add => t.b.ins().iadd(x, y),
+                IntArith::Sub => t.b.ins().isub(x, y),
+                IntArith::Mul => t.b.ins().imul(x, y),
             };
             t.int64_to_int(v)
         })

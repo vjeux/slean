@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::c_fn::{CFn, Counts};
 use crate::code::{FxMap, FxSet};
 use slean_base::name;
 
@@ -1035,12 +1036,11 @@ fn only_unboxed_or_dec(b: &FnBody, target: VarId, bt: &IrType) -> bool {
 /// ([`crate::types::Signature::c_function`]).
 #[derive(Default)]
 struct Calls {
-    /// C functions that borrow all their arguments, never read any object's `m_rc`, never decrement any
-    /// object, and return an unboxed scalar or a fresh `Nat`.
+    /// C functions that change no reference count ([`Counts::Nothing`]).
     pure: FxSet<Name>,
-    /// Those of `pure` that return a fresh `Nat` (a scalar, or a big number, which holds no object), so
-    /// that a later `Dec` of it can never reach another object.
-    leaf_nat: FxSet<Name>,
+    /// Those of `pure` that return a number which may be an object: it holds no other, so that a later `Dec` of it can
+    /// never reach one.
+    leaf: FxSet<Name>,
 }
 
 impl Calls {
@@ -1056,13 +1056,14 @@ impl Calls {
                 Instr::Vdecl(_, _, Expr::Fap(f, ys))
                     if !ys.is_empty() && !self.pure.contains(f) =>
                 {
-                    let Some(symbol) = symbols(f) else { continue };
-                    let leaf = LEAF_NAT_PRIMS.contains(&&*symbol);
-                    if leaf {
-                        self.leaf_nat.insert(f.clone());
-                    }
-                    if leaf || SCALAR_PRIMS.contains(&&*symbol) {
+                    if let Some(Counts::Nothing {
+                        result_is_an_object,
+                    }) = symbols(f).map(CFn::counts)
+                    {
                         self.pure.insert(f.clone());
+                        if result_is_an_object {
+                            self.leaf.insert(f.clone());
+                        }
                     }
                 }
                 Instr::Jdecl(_, _, b) => self.add(b, symbols),
@@ -1076,89 +1077,6 @@ impl Calls {
         }
     }
 }
-
-/// [`Calls::leaf_nat`].
-const LEAF_NAT_PRIMS: [&str; 12] = [
-    "lean_nat_add",
-    "lean_nat_sub",
-    "lean_nat_mul",
-    "lean_nat_div",
-    "lean_nat_mod",
-    "lean_nat_pow",
-    "lean_nat_gcd",
-    "lean_nat_land",
-    "lean_nat_lor",
-    "lean_nat_lxor",
-    "lean_nat_shiftl",
-    "lean_nat_shiftr",
-];
-
-/// The others of [`Calls::pure`], which return an unboxed scalar.
-const SCALAR_PRIMS: [&str; 63] = [
-    "lean_nat_dec_eq",
-    "lean_nat_dec_le",
-    "lean_nat_dec_lt",
-    "lean_uint8_add",
-    "lean_uint8_sub",
-    "lean_uint8_mul",
-    "lean_uint8_div",
-    "lean_uint8_mod",
-    "lean_uint8_land",
-    "lean_uint8_lor",
-    "lean_uint8_xor",
-    "lean_uint8_dec_eq",
-    "lean_uint8_dec_lt",
-    "lean_uint8_dec_le",
-    "lean_uint16_add",
-    "lean_uint16_sub",
-    "lean_uint16_mul",
-    "lean_uint16_dec_eq",
-    "lean_uint16_dec_lt",
-    "lean_uint16_dec_le",
-    "lean_uint32_add",
-    "lean_uint32_sub",
-    "lean_uint32_mul",
-    "lean_uint32_land",
-    "lean_uint32_lor",
-    "lean_uint32_xor",
-    "lean_uint32_shift_left",
-    "lean_uint32_shift_right",
-    "lean_uint32_dec_eq",
-    "lean_uint32_dec_lt",
-    "lean_uint32_dec_le",
-    "lean_uint64_add",
-    "lean_uint64_sub",
-    "lean_uint64_mul",
-    "lean_uint64_div",
-    "lean_uint64_mod",
-    "lean_uint64_land",
-    "lean_uint64_lor",
-    "lean_uint64_xor",
-    "lean_uint64_shift_left",
-    "lean_uint64_shift_right",
-    "lean_uint64_dec_eq",
-    "lean_uint64_dec_lt",
-    "lean_uint64_dec_le",
-    "lean_usize_add",
-    "lean_usize_sub",
-    "lean_usize_mul",
-    "lean_usize_land",
-    "lean_usize_lor",
-    "lean_usize_xor",
-    "lean_usize_shift_left",
-    "lean_usize_shift_right",
-    "lean_usize_dec_eq",
-    "lean_usize_dec_lt",
-    "lean_usize_dec_le",
-    "lean_float_add",
-    "lean_float_sub",
-    "lean_float_mul",
-    "lean_float_div",
-    "lean_float_negate",
-    "lean_float_beq",
-    "lean_float_decLt",
-    "lean_float_decLe",
-];
 
 /// True iff `instr` neither observes `target->m_rc`, nor decrements/mutates any object reference
 /// count that could reach `target`, nor invokes any opaque function/closure, nor frees `target`.
@@ -1174,7 +1092,7 @@ fn is_rc_transparent_step(
     match instr {
         Instr::Vdecl(x, _, Expr::Fap(f, args)) => {
             if calls.pure.contains(f) && !args.iter().any(|a| *a == Arg::Var(target)) {
-                if calls.leaf_nat.contains(f) && *x != target {
+                if calls.leaf.contains(f) && *x != target {
                     fresh_nats.insert(*x);
                 }
                 true
@@ -1293,10 +1211,11 @@ fn body_can_cancel_inc(
 ///
 /// Soundness (whatever other threads do):
 /// Because `<RC-transparent>` contains zero `IsShared`, `Reset`, `Reuse`, `Ap`, or opaque `Fap`,
-/// and any allowed `Dec` is strictly on a freshly created leaf `Nat` (zero heap children, never
-/// aliasing `target`), nothing between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop
-/// any alias's refcount to 0; before `Inc(x, 1)` `x` is already live (`m_rc == 0` persistent or
-/// `>= 1`), so skipping the `+1` followed by `-1` preserves exact memory safety and semantics.
+/// and any allowed `Dec` is strictly on the result of such a step, a `Nat` without heap children
+/// (freshly created, or `x` itself, which the step then held once more before: `x % 0`), nothing
+/// between `Inc(x, 1)` and `Dec(x, 1)` can observe `x->m_rc` or drop any alias's refcount to 0;
+/// before `Inc(x, 1)` `x` is already live (`m_rc == 0` persistent or `>= 1`), so skipping the `+1`
+/// followed by `-1` preserves exact memory safety and semantics.
 fn sink_inc_and_cancel_pairs(mut b: FnBody, calls: &Calls) -> FnBody {
     // 1. Cancel local `Inc { x, n: 1 }; <RC-transparent>; Dec { x, n: 1 }` pairs to fixpoint
     //    (cancelling an earlier pair can remove a blocking `Dec` for an outer `Inc`!).
@@ -2226,12 +2145,12 @@ mod tests {
     use std::sync::Arc;
 
     /// The C functions of the names these tests call, all of Lean's.
-    fn c(f: &Name) -> Option<slean_base::sync::Arc<str>> {
+    fn c(f: &Name) -> Option<CFn> {
         let f = f
             .to_string()
             .replace("decLt", "dec_lt")
             .replace("decEq", "dec_eq");
-        Some(format!("lean_{}", f.to_lowercase().replace('.', "_")).into())
+        CFn::of(&format!("lean_{}", f.to_lowercase().replace('.', "_")))
     }
 
     fn mk_fdecl(name: &str, params: Vec<Param>, ty: IrType, body: FnBody) -> Arc<Decl> {

@@ -5,6 +5,7 @@
 //! ([`runs_nothing`]).
 
 use crate::abi;
+use crate::c_fn::CFn;
 use crate::code::{Code, FnId, Scope, name_of};
 use crate::interp::Env;
 use crate::jit::ops;
@@ -130,8 +131,8 @@ fn of_library(name: &str) -> *mut c_void {
 /// Where a C function is ([`c_function`]).
 #[derive(Clone, Copy, Debug)]
 pub enum At {
-    /// An inline one of `lean.h`, which slean's compiler writes itself ([`ops::has_inline`]).
-    Inline,
+    /// An inline one of `lean.h`, for which slean's compiler has machine code.
+    Inline(CFn),
     Here(*mut c_void),
 }
 
@@ -139,8 +140,8 @@ pub enum At {
 /// ([`Signature::c_function`]), and for one that this process has none of that name of.
 pub fn c_function(d: &Signature, scope: Scope) -> Option<(&str, At)> {
     let symbol = d.c_function()?;
-    if ops::has_inline(symbol) {
-        return Some((symbol, At::Inline));
+    if let Some(f) = d.c_fn().filter(|f| ops::has_machine_code(*f)) {
+        return Some((symbol, At::Inline(f)));
     }
     let p = match scope {
         Scope::Library => of_library(symbol),

@@ -17,6 +17,7 @@ pub(super) use same_loops::{Part, State, same_loops};
 
 use std::collections::{BTreeSet, VecDeque};
 
+use crate::c_fn::{CFn, Counts, Element};
 use crate::code::{FxMap, FxSet};
 use crate::name::Name;
 use crate::types::{
@@ -149,29 +150,13 @@ pub struct Sig {
     pub counted: bool,
 }
 
-/// The arguments that such a read is given: the array, and what it returns for an element that is not there, if
-/// it does (`lean.h` counts that once more, for nobody).
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct Element {
-    pub array: usize,
-    pub default: Option<usize>,
-}
-
 /// What a function, itself or one it calls, declares, if it is known.
 pub type Sigs<'a> = dyn Fn(&Name) -> Option<Sig> + 'a;
 
 /// What the signature `d` says. It promises nothing.
 pub fn sig(d: &Signature) -> Sig {
-    let c = d.c_function();
-    let element = match c {
-        Some("lean_array_fget_borrowed" | "lean_array_uget_borrowed") => Some(Element {
-            array: 1,
-            default: None,
-        }),
-        Some("lean_array_get_borrowed") => Some(Element {
-            array: 2,
-            default: Some(1),
-        }),
+    let element = match d.c_fn().map(CFn::counts) {
+        Some(Counts::Lends(element)) => Some(element),
         _ => None,
     };
     Sig {

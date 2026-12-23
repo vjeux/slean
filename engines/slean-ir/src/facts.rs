@@ -8,12 +8,12 @@
 //! value (`Fin 256`, a character's) is only as true as the program's proofs, and is never used
 //! (FR1).
 
+use crate::c_fn::{ArrayOp, CFn, NatOp, ScalarsOp, StringOp, Word, WordOp};
 use crate::code::FxMap;
 use crate::name::Name;
 use crate::types::{
     Arg, Expr, FnBody, Instr, IrType, JoinPointId, LitVal, Nat, Param, Terminal, VarId,
 };
-use slean_base::sync::Arc;
 
 /// The largest natural number a tagged scalar holds (`LEAN_MAX_SMALL_NAT` on a 64-bit platform).
 /// Lean keeps every natural number up to it a scalar and every larger one a big number object,
@@ -112,9 +112,9 @@ fn pow2_minus_1(w: u128) -> Option<u128> {
     }
 }
 
-/// The range of a natural number primitive's result (`name`, the IR's callee), its arguments'
-/// ranges in `a` (erased arguments included, as the IR passes them).
-fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
+/// The range of the natural number that a call of `f` returns, if it returns one whose range is known, its
+/// arguments' ranges in `a` (erased arguments included, as the IR passes them).
+fn primitive(f: CFn, a: &[Range]) -> Option<Range> {
     let bin = |f: &dyn Fn(Range, Range) -> Range| -> Option<Range> {
         (a.len() == 2).then(|| f(a[0], a[1]))
     };
@@ -131,16 +131,16 @@ fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
     // The largest size of an array, a byte array or a string (bytes, or characters, at most
     // the bytes): its storage fits in memory, below 2^63 bytes.
     const SIZE: Range = Range::bounded(0, MAX_SMALL);
-    Some(match symbol {
-        "lean_nat_add" => bin(&|x, y| Range {
+    Some(match f {
+        CFn::Nat(NatOp::Add) => bin(&|x, y| Range {
             lo: x.lo.saturating_add(y.lo),
             hi: x.hi.zip(y.hi).and_then(|(a, b)| a.checked_add(b)),
         })?,
-        "lean_nat_sub" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Sub) => bin(&|x, y| Range {
             lo: y.hi.map_or(0, |yh| x.lo.saturating_sub(yh)),
             hi: x.hi.map(|xh| xh.saturating_sub(y.lo)),
         })?,
-        "lean_nat_mul" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Mul) => bin(&|x, y| Range {
             lo: x.lo.saturating_mul(y.lo),
             hi: if x.hi == Some(0) || y.hi == Some(0) {
                 Some(0)
@@ -149,7 +149,7 @@ fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
             },
         })?,
         // `x / 0 = 0`.
-        "lean_nat_div" => bin(&|x, y| {
+        CFn::Nat(NatOp::Div) => bin(&|x, y| {
             if y.lo >= 1 {
                 Range {
                     lo: y.hi.map_or(0, |yh| x.lo / yh.max(1)),
@@ -160,7 +160,7 @@ fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
             }
         })?,
         // `x % 0 = x`; `x % y ≤ x`; `x % y < y` for `y > 0`; `x % y = x` for `x < y`.
-        "lean_nat_mod" => bin(&|x, y| {
+        CFn::Nat(NatOp::Mod) => bin(&|x, y| {
             if y.lo >= 1 && x.hi.is_some_and(|xh| xh < y.lo) {
                 x
             } else if y.lo >= 1 {
@@ -172,19 +172,19 @@ fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
                 Range { lo: 0, hi: x.hi }
             }
         })?,
-        "lean_nat_land" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Land) => bin(&|x, y| Range {
             lo: 0,
             hi: min_hi(x.hi, y.hi),
         })?,
-        "lean_nat_lor" | "lean_nat_lxor" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Lor | NatOp::Xor) => bin(&|x, y| Range {
             lo: 0,
             hi: bits(x.hi.zip(y.hi).map(|(a, b)| a.max(b))),
         })?,
-        "lean_nat_shiftr" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Shr) => bin(&|x, y| Range {
             lo: y.hi.map_or(0, |yh| if yh >= 128 { 0 } else { x.lo >> yh }),
             hi: x.hi.map(|xh| if y.lo >= 128 { 0 } else { xh >> y.lo }),
         })?,
-        "lean_nat_shiftl" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Shl) => bin(&|x, y| Range {
             lo: if y.lo >= 128 || x.lo == 0 {
                 0
             } else {
@@ -200,7 +200,7 @@ fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
         })?,
         // `Nat.log2` is unbounded on arbitrary `Nat` (`Nat.log2 (1 <<< 200) = 200`), bounded only
         // when its operand has a finite upper bound.
-        "lean_nat_log2" => {
+        CFn::Nat(NatOp::Log2) => {
             if a.len() != 1 {
                 return None;
             }
@@ -220,19 +220,20 @@ fn primitive(symbol: &str, a: &[Range]) -> Option<Range> {
                 }),
             }
         }
-        "lean_nat_gcd" => bin(&|x, y| Range {
+        CFn::Nat(NatOp::Gcd) => bin(&|x, y| Range {
             lo: 0,
             hi: x.hi.zip(y.hi).map(|(a, b)| a.max(b)),
         })?,
-        "lean_uint8_to_nat" => Range::below(1 << 8),
-        "lean_uint16_to_nat" => Range::below(1 << 16),
-        "lean_uint32_to_nat" => Range::below(1 << 32),
-        "lean_uint64_to_nat" | "lean_usize_to_nat" => Range::below(1 << 64),
-        "lean_array_get_size"
-        | "lean_byte_array_size"
-        | "lean_float_array_size"
-        | "lean_string_length"
-        | "lean_string_utf8_byte_size" => SIZE,
+        CFn::Word(w, WordOp::ToNat) => Range::below(match w {
+            Word::U8 => 1 << 8,
+            Word::U16 => 1 << 16,
+            Word::U32 => 1 << 32,
+            Word::U64 | Word::Usize => 1 << 64,
+        }),
+        CFn::Array(ArrayOp::GetSize)
+        | CFn::Scalars(ScalarsOp::BytesSize | ScalarsOp::FloatsSize)
+        | CFn::String(StringOp::Length | StringOp::Utf8ByteSize) => SIZE,
+        // (of any other nothing is known, which is always right)
         _ => return None,
     })
 }
@@ -334,14 +335,14 @@ impl FnRanges {
 
 /// The C function that a callee is, if it is one ([`crate::types::Signature::c_function`]): all that is
 /// known of what it does.
-pub type Symbols<'a> = dyn Fn(&Name) -> Option<Arc<str>> + 'a;
+pub type Symbols<'a> = dyn Fn(&Name) -> Option<CFn> + 'a;
 
-/// The comparison of natural numbers the C function `symbol` is.
-fn cmp_of(symbol: &str) -> Option<Cmp> {
-    match symbol {
-        "lean_nat_dec_lt" => Some(Cmp::Lt),
-        "lean_nat_dec_le" => Some(Cmp::Le),
-        "lean_nat_dec_eq" => Some(Cmp::Eq),
+/// The comparison of natural numbers that `f` is.
+fn cmp_of(f: CFn) -> Option<Cmp> {
+    match f {
+        CFn::Nat(NatOp::DecLt) => Some(Cmp::Lt),
+        CFn::Nat(NatOp::DecLe) => Some(Cmp::Le),
+        CFn::Nat(NatOp::DecEq) => Some(Cmp::Eq),
         _ => None,
     }
 }
@@ -396,7 +397,7 @@ impl Analysis<'_> {
             Expr::Fap(f, ys) => {
                 let args: Vec<Range> = ys.iter().map(|a| self.arg(a)).collect();
                 let symbol = (self.symbols)(f);
-                (symbol.and_then(|f| primitive(&f, &args))).unwrap_or(Range::ANY)
+                (symbol.and_then(|f| primitive(f, &args))).unwrap_or(Range::ANY)
             }
             _ => Range::ANY,
         }
@@ -421,7 +422,7 @@ impl Analysis<'_> {
                     }
                     if let Expr::Fap(f, ys) = e
                         && let [a, b] = ys.as_slice()
-                        && let Some(c) = (self.symbols)(f).and_then(|f| cmp_of(&f))
+                        && let Some(c) = (self.symbols)(f).and_then(cmp_of)
                     {
                         self.cmps.insert(*x, (c, *a, *b));
                     }
@@ -748,7 +749,7 @@ fn nat_operands(b: &FnBody, symbols: &Symbols, out: &mut crate::code::FxSet<VarI
     for i in &b.instrs {
         match i {
             Instr::Vdecl(_, _, Expr::Fap(f, ys)) => {
-                if symbols(f).is_some_and(|f| INLINE_NAT_OPS.contains(&&*f)) {
+                if symbols(f).is_some_and(inline_nat_op) {
                     out.extend(ys.iter().filter_map(|a| match a {
                         Arg::Var(x) => Some(*x),
                         Arg::Erased => None,
@@ -797,17 +798,10 @@ fn count_instrs(b: &FnBody) -> usize {
     n
 }
 
-/// The `Nat` primitives the native lowering compiles inline (`jit/ops.rs`).
-const INLINE_NAT_OPS: &[&str] = &[
-    "lean_nat_add",
-    "lean_nat_sub",
-    "lean_nat_mul",
-    "lean_nat_div",
-    "lean_nat_mod",
-    "lean_nat_dec_eq",
-    "lean_nat_dec_lt",
-    "lean_nat_dec_le",
-];
+/// Whether `f` is an operation on natural numbers that has machine code of its own (`jit/ops.rs`).
+fn inline_nat_op(f: CFn) -> bool {
+    matches!(f, CFn::Nat(_)) && crate::jit::ops::has_machine_code(f)
+}
 
 /// The `Nat` primitives of a body whose two operands `r` knows small: the tag tests the native
 /// lowering leaves out.
@@ -818,7 +812,7 @@ pub fn small_nat_ops(b: &FnBody, r: &FnRanges, symbols: &Symbols) -> usize {
             Instr::Vdecl(_, _, Expr::Fap(f, ys))
                 if ys.len() == 2
                     && ys.iter().all(|a| r.arg(a).small())
-                    && symbols(f).is_some_and(|f| INLINE_NAT_OPS.contains(&&*f)) =>
+                    && symbols(f).is_some_and(inline_nat_op) =>
             {
                 n += 1
             }
@@ -860,13 +854,12 @@ mod tests {
     }
 
     /// The C function of a name of Lean's: `Nat.decLt` is `lean_nat_dec_lt`.
-    fn c(f: &Name) -> Option<Arc<str>> {
+    fn c(f: &Name) -> Option<CFn> {
         let f = f
             .to_string()
             .replace("decLt", "dec_lt")
             .replace("toNat", "to_nat");
-        let known = f.starts_with("Nat.") || f.starts_with("UInt");
-        known.then(|| format!("lean_{}", f.to_lowercase().replace('.', "_")).into())
+        CFn::of(&format!("lean_{}", f.to_lowercase().replace('.', "_")))
     }
 
     /// spec 047 FR1: a callee is what its declaration says, whatever its name: a `Nat.mod` of the user's own
@@ -921,44 +914,249 @@ mod tests {
     fn unbounded_ranges_stay_unbounded_through_primitives_and_refine() {
         let big = Range::ANY;
         let big_lo = Range::at_least(u128::MAX);
-        assert_eq!(primitive("lean_nat_log2", &[big]), Some(Range::ANY));
+        assert_eq!(primitive(CFn::Nat(NatOp::Log2), &[big]), Some(Range::ANY));
         assert_eq!(
-            primitive("lean_nat_log2", &[Range::bounded(16, 255)]),
+            primitive(CFn::Nat(NatOp::Log2), &[Range::bounded(16, 255)]),
             Some(Range::bounded(4, 7))
         );
         assert_eq!(
-            primitive("lean_nat_shiftr", &[big, Range::exact(128)]),
+            primitive(CFn::Nat(NatOp::Shr), &[big, Range::exact(128)]),
             Some(Range::ANY)
         );
         assert_eq!(
-            primitive("lean_nat_shiftr", &[big, Range::exact(65)]),
+            primitive(CFn::Nat(NatOp::Shr), &[big, Range::exact(65)]),
             Some(Range::ANY)
         );
         assert_eq!(
-            primitive("lean_nat_div", &[big, Range::exact(1u128 << 65)]),
-            Some(Range::ANY)
-        );
-        assert_eq!(primitive("lean_nat_div", &[big_lo, big]), Some(Range::ANY));
-        assert_eq!(
-            primitive("lean_nat_sub", &[big, Range::exact(1u128 << 127)]),
+            primitive(CFn::Nat(NatOp::Div), &[big, Range::exact(1u128 << 65)]),
             Some(Range::ANY)
         );
         assert_eq!(
-            primitive("lean_nat_mod", &[big, Range::at_least(1)]),
+            primitive(CFn::Nat(NatOp::Div), &[big_lo, big]),
             Some(Range::ANY)
         );
         assert_eq!(
-            primitive("lean_nat_lor", &[big, Range::exact(1)]),
+            primitive(CFn::Nat(NatOp::Sub), &[big, Range::exact(1u128 << 127)]),
             Some(Range::ANY)
         );
         assert_eq!(
-            primitive("lean_nat_gcd", &[big, Range::exact(0)]),
+            primitive(CFn::Nat(NatOp::Mod), &[big, Range::at_least(1)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive(CFn::Nat(NatOp::Lor), &[big, Range::exact(1)]),
+            Some(Range::ANY)
+        );
+        assert_eq!(
+            primitive(CFn::Nat(NatOp::Gcd), &[big, Range::exact(0)]),
             Some(Range::ANY)
         );
         let (rx, _) = refine(Cmp::Lt, true, big, big);
         assert_eq!(rx.hi, None);
         let (_, ry) = refine(Cmp::Le, false, big, big);
         assert_eq!(ry.hi, None);
+    }
+
+    /// Stock Lean's compiled function `symbol`, which takes objects and gives one.
+    fn of_stock(symbol: &str) -> usize {
+        use crate::abi;
+        let stock = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+        abi::load_toolchain(&slean_base::toolchain::Toolchain::at(stock)).expect("libleanshared");
+        // SAFETY: the runtime is loaded.
+        unsafe { abi::lean_initialize_runtime_module() };
+        let p = abi::lookup_symbol(symbol);
+        assert!(!p.is_null(), "{symbol}");
+        p as usize
+    }
+
+    /// What the function `p` of `of_stock` gives for the numbers `of`, one or two.
+    fn gives(p: usize, of: &[u128]) -> crate::abi::Obj {
+        use crate::abi::{self, Obj};
+        let nat = |n: &u128| {
+            let digits = std::ffi::CString::new(n.to_string()).unwrap();
+            // SAFETY: a number's digits.
+            unsafe { abi::lean_cstr_to_nat(digits.as_ptr()) }
+        };
+        let of: Vec<Obj> = of.iter().map(nat).collect();
+        // SAFETY: the boxed version of a function of this many numbers.
+        unsafe {
+            match of[..] {
+                [x] => std::mem::transmute::<usize, extern "C" fn(Obj) -> Obj>(p)(x),
+                [x, y] => std::mem::transmute::<usize, extern "C" fn(Obj, Obj) -> Obj>(p)(x, y),
+                _ => panic!("{} numbers", of.len()),
+            }
+        }
+    }
+
+    /// The number `o`; none past what a range can say.
+    fn value(o: crate::abi::Obj) -> Option<u128> {
+        if crate::abi::lean_is_scalar(o) {
+            return Some(crate::abi::lean_unbox(o) as u128);
+        }
+        // SAFETY: a big number that a function just gave.
+        let limbs = unsafe { crate::abi::mpz_limbs(o) };
+        let past = limbs.iter().skip(2).any(|l| *l != 0);
+        let at = |i: usize| u128::from(limbs.get(i).copied().unwrap_or(0));
+        (!past).then(|| at(1) << 64 | at(0))
+    }
+
+    fn within(r: Range, n: Option<u128>) -> bool {
+        match n {
+            Some(n) => r.lo <= n && r.hi.is_none_or(|h| n <= h),
+            None => r.hi.is_none(),
+        }
+    }
+
+    /// Numbers around which a small number, a word or two words end.
+    fn edges() -> Vec<u128> {
+        let around = |k: u32| (1u128 << k) - 1..=(1u128 << k) + 1;
+        let ends = [6, 7, 8, 31, 32, 62, 63, 64, 65, 127];
+        let ends = ends.into_iter().flat_map(around);
+        [0, 1, 2, 3, 7, 300]
+            .into_iter()
+            .chain(ends)
+            .chain([u128::MAX])
+            .collect()
+    }
+
+    /// What may be known of the number `n`: itself, what it lies between, or nothing.
+    fn known(n: u128) -> [Range; 4] {
+        let (lo, hi) = (n - n / 3, n.saturating_add(n / 3 + 1));
+        [
+            Range::exact(n),
+            Range::bounded(lo, hi),
+            Range::at_least(lo),
+            Range::ANY,
+        ]
+    }
+
+    fn pairs(x: u128, y: u128) -> impl Iterator<Item = (Range, Range)> {
+        known(x)
+            .into_iter()
+            .flat_map(move |rx| known(y).map(|ry| (rx, ry)))
+    }
+
+    /// spec 015 FR100, spec 047 FR2: what stock Lean's function gives for two numbers is in the range that is said of its
+    /// result, whatever is known of the two. Whoever says a range of another function names it here.
+    #[test]
+    fn what_a_function_gives_is_in_the_range_said_of_it() {
+        let named = [
+            (NatOp::Add, "add"),
+            (NatOp::Sub, "sub"),
+            (NatOp::Mul, "mul"),
+            (NatOp::Div, "div"),
+            (NatOp::Mod, "mod"),
+            (NatOp::Gcd, "gcd"),
+            (NatOp::Land, "land"),
+            (NatOp::Lor, "lor"),
+            (NatOp::Xor, "xor"),
+            (NatOp::Shl, "shiftLeft"),
+            (NatOp::Shr, "shiftRight"),
+        ];
+        let mut asked = Vec::new();
+        for (op, name) in named {
+            let f = CFn::Nat(op);
+            asked.push(f);
+            let p = of_stock(&format!("l_Nat_{name}___boxed"));
+            for x in edges() {
+                // (a number with 2^63 digits has no room)
+                for y in edges()
+                    .into_iter()
+                    .filter(|y| op != NatOp::Shl || *y <= 300)
+                {
+                    let n = value(gives(p, &[x, y]));
+                    for (rx, ry) in pairs(x, y) {
+                        let said = primitive(f, &[rx, ry]).expect("a range");
+                        assert!(
+                            within(said, n),
+                            "{name} {x} {y}, {rx:?} {ry:?}: {n:?}, {said:?}"
+                        );
+                    }
+                }
+            }
+        }
+        let log2 = CFn::Nat(NatOp::Log2);
+        asked.push(log2);
+        let p = of_stock("l_Nat_log2___boxed");
+        for x in edges() {
+            let n = value(gives(p, &[x]));
+            for rx in known(x) {
+                let said = primitive(log2, &[rx]).expect("a range");
+                assert!(within(said, n), "log2 {x}, {rx:?}: {n:?}, {said:?}");
+            }
+        }
+        for (w, name, bits) in [
+            (Word::U8, "UInt8", 8),
+            (Word::U16, "UInt16", 16),
+            (Word::U32, "UInt32", 32),
+            (Word::U64, "UInt64", 64),
+            (Word::Usize, "USize", 64),
+        ] {
+            let f = CFn::Word(w, WordOp::ToNat);
+            asked.push(f);
+            let largest = u64::MAX >> (64 - bits);
+            let boxed = match bits {
+                64 => crate::abi::lean_box_uint64(largest),
+                _ => crate::abi::lean_box(largest as usize),
+            };
+            let p = of_stock(&format!("l_{name}_toNat___boxed"));
+            // SAFETY: the boxed version of a function of one number of this size.
+            let g: extern "C" fn(crate::abi::Obj) -> crate::abi::Obj =
+                unsafe { std::mem::transmute(p) };
+            let n = value(g(boxed));
+            assert_eq!(n, Some(u128::from(largest)));
+            assert!(
+                within(primitive(f, &[Range::ANY]).expect("a range"), n),
+                "{name}"
+            );
+        }
+        // How long something is: at most as many bytes as an address reaches.
+        let is_a_size = |f: &CFn| {
+            matches!(
+                f,
+                CFn::Array(ArrayOp::GetSize)
+                    | CFn::Scalars(ScalarsOp::BytesSize | ScalarsOp::FloatsSize)
+                    | CFn::String(StringOp::Length | StringOp::Utf8ByteSize)
+            )
+        };
+        for f in CFn::all().filter(|f| !asked.contains(f) && !is_a_size(f)) {
+            let any = [Range::ANY; 2];
+            assert!(
+                (1..=2).all(|n| primitive(f, &any[..n]).is_none()),
+                "{f:?} isn't asked"
+            );
+        }
+    }
+
+    /// spec 015 FR100, spec 047 FR11: two numbers that stock Lean compared are in the ranges that are taken for them where
+    /// its answer is known, whatever was known of them before; and nothing else is taken for a comparison.
+    #[test]
+    fn what_a_comparison_says_of_its_numbers_is_so() {
+        let named = [
+            (NatOp::DecLt, "decLt"),
+            (NatOp::DecLe, "decLe"),
+            (NatOp::DecEq, "decEq"),
+        ];
+        for (op, name) in named {
+            let c = cmp_of(CFn::Nat(op)).expect("a comparison");
+            let p = of_stock(&format!("l_Nat_{name}___boxed"));
+            for x in edges() {
+                for y in edges() {
+                    let holds = crate::abi::lean_unbox(gives(p, &[x, y])) == 1;
+                    for (rx, ry) in pairs(x, y) {
+                        let (sx, sy) = refine(c, holds, rx, ry);
+                        let right = within(sx, Some(x)) && within(sy, Some(y));
+                        assert!(
+                            right,
+                            "{name} {x} {y} is {holds}, {rx:?} {ry:?}: {sx:?} {sy:?}"
+                        );
+                    }
+                }
+            }
+        }
+        for f in CFn::all().filter(|f| named.iter().all(|(op, _)| CFn::Nat(*op) != *f)) {
+            assert_eq!(cmp_of(f), None, "{f:?}");
+        }
     }
 
     /// spec 047 FR2: a join point parameter takes the hull of its jumps' arguments, and one that

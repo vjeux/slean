@@ -182,6 +182,16 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "dlsym_addr",
         "lean-obj's dynsym test: symbols of its own test binary",
     ),
+    (
+        "engines/slean-ir/src/facts.rs",
+        "lookup_symbol",
+        "a test of the comparisons: the stock library's `Nat` comparison functions, named in the test",
+    ),
+    (
+        "engines/slean-ir/tests/c_functions.rs",
+        "lookup_symbol",
+        "spec 015 FR100's test: the stock library's functions that Lean declares for the C functions of the table",
+    ),
 ];
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {

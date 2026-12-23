@@ -30,6 +30,7 @@ use cranelift_module::{
 };
 
 use crate::abi::{self, Obj};
+use crate::c_fn::{ArrayOp, CFn, NatOp, ScalarsOp};
 use crate::code::{FnId, Scope, intern, intern_in, name_of};
 use crate::interp::{self, Env, Named, SharedEnv};
 use crate::name::Name;
@@ -553,10 +554,15 @@ fn keep(jit: Jit) {
     LIVE.lock().unwrap().push(jit.backend);
 }
 
+/// The C function that a call of `f` is, if slean knows it ([`Signature::c_fn`]).
+fn c_fn(env: &dyn JitEnv, f: &Name) -> Option<CFn> {
+    env.signature(f)?.c_fn()
+}
+
 /// Whether this process has the C function `sym`: `lean.h`'s inline one as compiled code writes it, or one
 /// slean's own program or a loaded library defines.
 pub fn has_c_function(sym: &str) -> bool {
-    ops::has_inline(sym) || !abi::lookup_native(sym).is_null()
+    CFn::of(sym).is_some_and(ops::has_machine_code) || !abi::lookup_native(sym).is_null()
 }
 
 /// The boxed version of `extern` declaration `code` (`X._boxed`, which Lean's `ExplicitBoxing`
@@ -1114,7 +1120,7 @@ enum Callee {
         how: Convention,
     },
     /// An `extern` whose C function `lean.h` defines inline, emitted inline ([`ops`]).
-    Inline { cname: String, decl: Signature },
+    Inline { f: CFn, decl: Signature },
     /// A function only the interpreter can run.
     Interp(Signature),
     /// A function compiled just in time earlier, at this address (its C signature), or, when it may
@@ -1744,8 +1750,9 @@ impl Jit {
         // directly.
         if let Some((sym, at)) = native::c_function(&decl, code.scope) {
             let sym = sym.to_string();
-            let native::At::Here(p) = at else {
-                return Ok(Callee::Inline { cname: sym, decl });
+            let p = match at {
+                native::At::Here(p) => p,
+                native::At::Inline(f) => return Ok(Callee::Inline { f, decl }),
             };
             // A C function with the declaration's own symbol takes every parameter, as the declarations Lean compiles
             // do and as the interpreter calls it (spec 015 FR1); any other C function takes Lean's C convention,
@@ -2260,7 +2267,7 @@ impl Jit {
         let sigs = |f: &Name| self.called(f);
         let c_alone = |f: &Name| {
             let s = self.env.signature(f);
-            s.is_some_and(|s| s.c_function().is_some_and(|c| loops::runs_alone(c, &s)))
+            s.is_some_and(|s| s.c_fn().is_some_and(|c| loops::runs_alone(c, &s)))
         };
         let name = d.decl().name();
         let judged = d.unpacked(&new, &sigs, &c_alone);
@@ -2711,15 +2718,10 @@ fn ranges_of(
 ) {
     use crate::facts::{self, Range};
     // (each callee once: the analysis visits a call once per round)
-    let known = std::cell::RefCell::new(FxMap::<Name, Option<Arc<str>>>::default());
+    let known = std::cell::RefCell::new(FxMap::<Name, Option<CFn>>::default());
     let symbols = |f: &Name| {
         let mut known = known.borrow_mut();
-        if let Some(x) = known.get(f) {
-            return x.clone();
-        }
-        let x: Option<Arc<str>> = env.signature(f).and_then(|d| d.c_function().map(Arc::from));
-        known.insert(f.clone(), x.clone());
-        x
+        *known.entry(f.clone()).or_insert_with(|| c_fn(env, f))
     };
     let slow = facts::analyze(params, body, &symbols);
     let versions = facts::loop_guards(name, params, body, &symbols).and_then(|guards| {
@@ -2784,28 +2786,6 @@ enum NatDef {
     Below(VarId),
 }
 
-/// spec 015 FR46: the operations on natural numbers that what is known of small ones simplifies.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum NatOp {
-    Add,
-    DecLe,
-    DecLt,
-    DecEq,
-    ByteGet,
-}
-
-/// The [`NatOp`] a call of `f` is, if any: by the C function it is ([`Signature::c_function`]).
-fn nat_op(jit: &Jit, f: &Name) -> Option<NatOp> {
-    match jit.env.signature(f)?.c_function()? {
-        "lean_nat_add" => Some(NatOp::Add),
-        "lean_nat_dec_le" => Some(NatOp::DecLe),
-        "lean_nat_dec_lt" => Some(NatOp::DecLt),
-        "lean_nat_dec_eq" => Some(NatOp::DecEq),
-        "lean_byte_array_get" => Some(NatOp::ByteGet),
-        _ => None,
-    }
-}
-
 /// The [`NatDef`] of a variable bound to `e`, if any.
 fn nat_def(jit: &Jit, e: &Expr) -> Option<NatDef> {
     match e {
@@ -2814,9 +2794,9 @@ fn nat_def(jit: &Jit, e: &Expr) -> Option<NatDef> {
             let [Arg::Var(x), y] = ys.as_slice() else {
                 return None;
             };
-            match (nat_op(jit, f)?, y) {
-                (NatOp::Add, Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
-                (NatOp::DecLe | NatOp::DecLt, _) => Some(NatDef::Below(*x)),
+            match (c_fn(&*jit.env, f)?, y) {
+                (CFn::Nat(NatOp::Add), Arg::Var(y)) => Some(NatDef::Add(*x, *y)),
+                (CFn::Nat(NatOp::DecLe | NatOp::DecLt), _) => Some(NatDef::Below(*x)),
                 _ => None,
             }
         }
@@ -4074,7 +4054,7 @@ impl Translator<'_, '_> {
         if self.facts.small.is_empty() {
             return None;
         }
-        let op = nat_op(self.jit, f)?;
+        let op = c_fn(&*self.jit.env, f)?;
         let small = |t: &Self, a: &Arg| match a {
             Arg::Var(v) => t.facts.small.get(v).copied(),
             Arg::Erased => None,
@@ -4087,7 +4067,7 @@ impl Translator<'_, '_> {
             Arg::Erased => None,
         };
         match (op, ys.as_slice()) {
-            (NatOp::Add, [a, b]) => {
+            (CFn::Nat(NatOp::Add), [a, b]) => {
                 let (base, k, h) = match (small(self, a), lit(self, b)) {
                     (Some(h), Some(k)) if k <= h => (a, k, h),
                     _ => match (lit(self, a), small(self, b)) {
@@ -4100,11 +4080,11 @@ impl Translator<'_, '_> {
                 self.facts.small.insert(x, h - k);
                 Some(r)
             }
-            (NatOp::ByteGet, [arr, i]) if small(self, i).is_some() => {
+            (CFn::Scalars(ScalarsOp::BytesGet), [arr, i]) if small(self, i).is_some() => {
                 let (a, i) = (self.arg(arr), self.arg(i));
                 Some(self.byte_array_get_small(a, i))
             }
-            (NatOp::DecLe | NatOp::DecLt | NatOp::DecEq, [a, b])
+            (CFn::Nat(op @ (NatOp::DecLe | NatOp::DecLt | NatOp::DecEq)), [a, b])
                 if small(self, a).is_some() && small(self, b).is_some() =>
             {
                 let cc = match op {
@@ -4471,11 +4451,10 @@ impl Translator<'_, '_> {
                 let r = self.b.inst_results(c)[0];
                 Ok(r)
             }
-            Callee::Inline { cname, decl } => {
+            Callee::Inline { f, decl } => {
                 let mut args = Vec::new();
                 let mut known = Vec::new();
-                let array_get =
-                    matches!(cname.as_str(), "lean_array_get" | "lean_array_get_borrowed");
+                let array_get = matches!(f, CFn::Array(ArrayOp::Get | ArrayOp::GetBorrowed));
                 let mut default = None;
                 for (p, a) in decl.params().iter().zip(ys) {
                     if matches!(p.ty, IrType::Void | IrType::Erased) {
@@ -4501,12 +4480,20 @@ impl Translator<'_, '_> {
                         ops::ArrayDefault::Var(v),
                         args[1],
                         args[2],
-                        cname == "lean_array_get",
+                        f == CFn::Array(ArrayOp::Get),
                         known[2].range.small(),
                     ),
-                    None => self
-                        .inline_extern(&cname, &args, &known)
-                        .ok_or_else(|| format!("no inline code for `{cname}`"))?,
+                    None => {
+                        let code = ops::code(f)
+                            .ok_or_else(|| format!("no machine code for `{}`", f.symbol()))?;
+                        self.run(
+                            code,
+                            &ops::Args {
+                                values: &args,
+                                known: &known,
+                            },
+                        )
+                    }
                 };
                 Ok(r)
             }
@@ -5075,53 +5062,15 @@ mod case_tests {
 mod runtime_import_tests {
     use super::*;
 
-    /// The C names the JIT and AOT sources spell out that are not imported: lean.h's static inline
-    /// functions lowered inline (matched against an extern's C name, [`ops::has_inline`]) and
-    /// the name fragments those matches use, the JIT's own runtime (registered with the module,
-    /// [`rt::symbols`]), its reference-counting helpers (defined in their module), and the
-    /// runtime functions a test looks up itself.
+    /// The C names the JIT and AOT sources spell out that are not imported: the JIT's own runtime (registered with the
+    /// module, [`rt::symbols`]), its reference-counting helpers (defined in their module), what a test looks up itself,
+    /// and the names' first words. (`lean.h`'s functions that run as machine code are [`CFn`]'s, and spelled out there.)
     const NOT_IMPORTED: &[&str] = &[
         "lean_",
         "slean_",
-        "lean_array_fget",
-        "lean_array_fget_borrowed",
-        "lean_array_fset",
-        "lean_array_fswap",
-        "lean_array_get",
-        "lean_array_get_borrowed",
-        "lean_array_get_size",
-        "lean_array_set",
-        "lean_array_size",
-        "lean_array_swap",
-        "lean_array_uget",
-        "lean_array_uget_borrowed",
         "lean_array_uset",
-        "lean_array_uswap",
-        "lean_byte_array_fget",
-        "lean_byte_array_get",
-        "lean_byte_array_size",
-        "lean_byte_array_uget",
-        "lean_int_add",
-        "lean_int_dec_eq",
-        "lean_int_dec_le",
-        "lean_int_dec_lt",
-        "lean_int_mul",
-        "lean_int_neg",
-        "lean_int_sub",
         "lean_nat_add",
-        "lean_nat_dec_eq",
-        "lean_nat_dec_le",
-        "lean_nat_dec_lt",
-        "lean_nat_div",
-        "lean_nat_mod",
-        "lean_nat_mul",
-        "lean_nat_sub",
         "lean_register_external_class",
-        "lean_uint16_",
-        "lean_uint32_",
-        "lean_uint64_",
-        "lean_uint8_",
-        "lean_usize_",
         "slean_ir_rt_call",
         "slean_ir_rt_field_read",
         "slean_ir_rt_incomplete_case",
@@ -5132,16 +5081,6 @@ mod runtime_import_tests {
         "slean_ir_rt_tier_up",
         "slean_ir_rt_unreachable",
         "slean_jit_rc_dec_slow",
-        "lean_float32_",
-        "lean_float_",
-        "lean_string_dec_eq",
-        "lean_string_get_byte_fast",
-        "lean_string_length",
-        "lean_string_uget_byte_fast",
-        "lean_string_utf8_at_end",
-        "lean_string_utf8_byte_size",
-        "lean_string_utf8_get_fast",
-        "lean_string_utf8_next_fast",
     ];
 
     /// The C names object code imports weakly (spec 015 FR2, FR54): slean's runtime or binaries
@@ -6307,7 +6246,7 @@ mod extern_boxed_tests {
                 let env = Arc::new(env);
                 let mut jit = Jit::new_tier(env.clone(), env, false).unwrap();
                 // (an addition is computed in place of its call, spec 015 FR46)
-                let adds = nat_op(&jit, &f).is_some();
+                let adds = c_fn(&*jit.env, &f).is_some();
                 match jit.callee(&f, intern(&f)).unwrap() {
                     Callee::Interp(_) if !adds => "the interpreter",
                     Callee::Inline { .. } | Callee::Direct { .. } => "the C function",

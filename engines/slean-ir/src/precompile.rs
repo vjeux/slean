@@ -46,10 +46,14 @@ impl std::iter::Sum for InC {
 }
 
 impl ModuleAt {
+    /// Its externs, and the definitions it exports, each with its name in C.
+    pub fn externs_and_exports(&self) -> Result<(Vec<Decl>, Vec<(String, Decl)>), String> {
+        Linked::open(0, std::slice::from_ref(self), &[Vec::new()], &[])?.in_c(0)
+    }
+
     /// What its declarations have to do with C, as its IR says, which is there once it is built.
     pub fn in_c(&self) -> Result<InC, String> {
-        let env = Linked::open(0, std::slice::from_ref(self), &[Vec::new()], &[])?;
-        let (externs, exports) = env.in_c(0)?;
+        let (externs, exports) = self.externs_and_exports()?;
         let named = externs.iter().filter_map(|d| Some((d.names_in_c()?, d)));
         let refused = named.chain(exports.iter().map(|(sym, d)| (sym.as_str(), d)));
         Ok(InC {
@@ -109,8 +113,7 @@ mod tests {
                 let name = Name::from_dotted(&format!("{prefix}{stem}"));
                 let m = ModuleAt::by_files(name, (data, there(&["ir.sig", "ir"]))).unwrap();
                 assert!(m.in_c().unwrap().refused.is_empty(), "{}", m.name);
-                let env = Linked::open(0, &[m], &[Vec::new()], &[]).unwrap();
-                let externs = env.in_c(0).unwrap().0;
+                let externs = m.externs_and_exports().unwrap().0;
                 let of_header = |d: &&Decl| {
                     d.names_in_c()
                         .is_some_and(|f| c_types::in_header(f).is_some())

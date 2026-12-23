@@ -4,6 +4,7 @@
 //! Function bodies are stored flattened (`FnBody::flatten` in Lean): a run of non-terminal
 //! instructions followed by one terminal, so long bodies need no deep recursion.
 
+use crate::c_fn::CFn;
 use crate::name::Name;
 use std::sync::Arc;
 
@@ -559,6 +560,11 @@ impl Signature {
     /// declare its own (spec 047 FR1).
     pub fn c_function(&self) -> Option<&str> {
         self.names_in_c().filter(|_| self.is_c)
+    }
+
+    /// spec 015 FR100: [`Signature::c_function`], where slean knows what the function does.
+    pub fn c_fn(&self) -> Option<CFn> {
+        CFn::of(self.c_function()?)
     }
 }
 

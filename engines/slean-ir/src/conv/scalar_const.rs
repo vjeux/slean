@@ -5,6 +5,7 @@
 //! where it is read, which in a function matching on `Int` literals (`| 0 => … | 1 => …`) is every
 //! call.
 
+use crate::c_fn::{CFn, NatOp};
 use crate::name::Name;
 use crate::types::*;
 use std::sync::Arc;
@@ -106,7 +107,7 @@ fn scalar_of(d: &Decl, called: &dyn Fn(&Name) -> Option<Signature>) -> Option<u6
                 if let [Arg::Var(y)] = args.as_slice()
                     && let Some(n) = val(&vals, y)
                     && n <= MAX_SMALL_INT
-                    && called(f).is_some_and(|f| f.c_function() == Some("lean_nat_to_int")) =>
+                    && called(f).and_then(|f| f.c_fn()) == Some(CFn::Nat(NatOp::ToInt)) =>
             {
                 vals.push((*x, n));
             }
@@ -123,4 +124,92 @@ fn scalar_of(d: &Decl, called: &dyn Fn(&Name) -> Option<Signature>) -> Option<u6
         .iter()
         .any(|i| matches!(i, Instr::Vdecl(x, t, _) if x == r && !t.is_scalar()))
         .then_some(n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 046 FR11: of a constant built from a literal by a C function, only `Int.ofNat`'s is that literal's box; another
+    /// function's, `Nat.pred`'s or `Nat.succ`'s, is read where it is, not taken for its literal. (With `Nat.pred` let
+    /// through, no other test noticed.)
+    #[test]
+    fn only_int_of_nat_of_a_literal_is_the_literal() {
+        let extern_of = |n: &str, symbol: &str| Decl::Extern {
+            name: Name::from_dotted(n),
+            params: vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::TObject,
+            }],
+            ty: IrType::TObject,
+            ext: vec![ExternEntry::Standard(
+                Name::from_dotted("all"),
+                symbol.to_string(),
+            )],
+        };
+        let functions = [
+            ("Int.ofNat", "lean_nat_to_int", Some(5)),
+            ("Nat.pred", "lean_nat_pred", None),
+            ("Nat.succ", "lean_nat_succ", None),
+        ];
+        for (f, symbol, folds) in functions {
+            let c = Decl::Fdecl {
+                name: Name::from_dotted("T.c"),
+                params: vec![],
+                ty: IrType::TObject,
+                body: FnBody {
+                    instrs: vec![
+                        Instr::Vdecl(
+                            1,
+                            IrType::TObject,
+                            Expr::Lit(LitVal::Num(Nat::Small(5)), LitObj(0)),
+                        ),
+                        Instr::Vdecl(
+                            2,
+                            IrType::TObject,
+                            Expr::Fap(Name::from_dotted(f), vec![Arg::Var(1)]),
+                        ),
+                    ],
+                    term: Terminal::Ret(Arg::Var(2)),
+                },
+                info: DeclInfo::default(),
+            };
+            let reader = Decl::Fdecl {
+                name: Name::from_dotted("T.read"),
+                params: vec![Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::TObject,
+                }],
+                ty: IrType::TObject,
+                body: FnBody {
+                    instrs: vec![Instr::Vdecl(
+                        2,
+                        IrType::TObject,
+                        Expr::Fap(Name::from_dotted("T.c"), vec![]),
+                    )],
+                    term: Terminal::Ret(Arg::Var(2)),
+                },
+                info: DeclInfo::default(),
+            };
+            let (c, called) = (Arc::new(c), Arc::new(extern_of(f, symbol)));
+            let constant = |n: &Name| (*n == Name::from_dotted("T.c")).then(|| c.clone());
+            let signature = |n: &Name| {
+                (*n == Name::from_dotted(f)).then(|| Signature::new(called.clone(), |_| true))
+            };
+            let folded = fold(&reader, &constant, &signature).map(|d| match d {
+                Decl::Fdecl { body, .. } => body.instrs[0].clone(),
+                Decl::Extern { .. } => unreachable!(),
+            });
+            let literal = |n| {
+                Instr::Vdecl(
+                    2,
+                    IrType::TObject,
+                    Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj(0)),
+                )
+            };
+            assert_eq!(folded, folds.map(literal), "{f}");
+        }
+    }
 }

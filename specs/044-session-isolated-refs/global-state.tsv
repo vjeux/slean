@@ -251,6 +251,7 @@ slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_OPT
 slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPERASE	static	immutable	global! reader of l_Lean_Parser_Tactic_simpErase: a builtin global its module initializer stores once, in the pristine phase
 slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPLEMMA	static	immutable	global! reader of l_Lean_Parser_Tactic_simpLemma: a builtin global its module initializer stores once, in the pristine phase
 slean-init	tactics::lean_std::wp::tactic::lean_consts	G_L_LEAN_PARSER_TACTIC_SIMPSTAR	static	immutable	global! reader of l_Lean_Parser_Tactic_simpStar: a builtin global its module initializer stores once, in the pristine phase
+slean-ir	c_fn::CFn::of	BY_SYMBOL	once	immutable	the table of the runtime's C functions by their names, constants of the program (spec 015 FR100)
 slean-ir	abi	FNS	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	HIDDEN	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	abi	MAPPINGS	lock	process	the process's file mappings as /proc/self/maps last gave them, read again when an address is not found

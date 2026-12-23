@@ -8,6 +8,7 @@ mod aot_bench;
 mod border_check;
 mod builtin_attrs;
 mod byname;
+mod c_calls;
 mod c_functions;
 mod c_math;
 mod c_scan;
