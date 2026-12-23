@@ -1,10 +1,11 @@
-//! A pack's term tables (spec 017 DEC-9): names, levels and expressions as slean-term's 24-byte
-//! node rows, strings, level lists, big naturals, metadata maps and syntax trees, written from a
+//! A pack's term tables (spec 017 DEC-9): names, levels and expressions as slean-term's node rows,
+//! strings, level lists, big naturals, metadata maps and syntax trees, written from a
 //! slean-term store whose ids are children first, read back with every index checked where it is
 //! followed, and thawed into a slean-term store with the same ids.
 //!
 //! Sections (row counts in the directory):
-//! - `NAME`, `LEVEL`, `EXPR`: 24-byte rows ([`slean_term::NameNode::to_le_bytes`], ...).
+//! - `NAME`, `LEVEL`: 24-byte rows ([`slean_term::NameNode::to_le_bytes`], ...); `EXPR`:
+//!   [`slean_term::rows`].
 //! - `STR`, `LEVELS`, `NAT`: `len + 1` u32 offsets, then the bytes (UTF-8, u32 level ids,
 //!   little-endian magnitudes).
 //! - `MDATA`, `SYNTAX`: offsets, then one record per metadata map or syntax node (varints: see
@@ -494,42 +495,13 @@ impl Rec<'_> {
     }
 }
 
-/// A pack's expression rows (spec 017 DEC-11): the 16-byte rows and their cold table, or the
-/// 24-byte rows of packs written before them, told apart by their length.
-#[derive(Clone, Copy)]
-enum ExprRows<'a> {
-    Split(slean_term::rows::ExprSection<'a>),
-    V2(&'a [u8]),
-}
-
-impl<'a> ExprRows<'a> {
-    fn of(pack: &'a Pack) -> Result<(ExprRows<'a>, u32), Error> {
-        let (b, n) = pack.section(SectionKind::Expr)?;
-        let n32 = u32::try_from(n).map_err(|_| Error::Truncated("expression rows"))?;
-        let rows = if (n as usize).checked_mul(24) == Some(b.len()) {
-            ExprRows::V2(b)
-        } else {
-            ExprRows::Split(
-                slean_term::rows::ExprSection::parse(b, n32)
-                    .map_err(|_| Error::Truncated("expression rows"))?,
-            )
-        };
-        Ok((rows, n32))
-    }
-
-    /// Expression `i`'s view as its row says, each id it holds checked by `c` as it is decoded
-    /// (a row of the old layout decoded, then its view's split row: [`slean_term::rows::split_view`]).
-    #[inline]
-    fn view_checked<C: slean_term::RowCheck>(&self, i: u32, c: &C) -> Result<ExprView, C::Error> {
-        match self {
-            ExprRows::Split(s) => s.view_checked(i, c),
-            ExprRows::V2(b) => {
-                let v = slean_term::rows_v2::row_view(row(b, i)).ok_or_else(|| c.malformed())?;
-                let (r, cold) = slean_term::rows::split_view(&v);
-                slean_term::ExprNode::view_row_checked(&r, cold, c)
-            }
-        }
-    }
+/// A pack's expression rows (spec 017 DEC-11), and how many they are.
+fn exprs_of(pack: &Pack) -> Result<(slean_term::rows::ExprSection<'_>, u32), Error> {
+    let short = || Error::Truncated("expression rows");
+    let (b, n) = pack.section(SectionKind::Expr)?;
+    let n = u32::try_from(n).map_err(|_| short())?;
+    let rows = slean_term::rows::ExprSection::parse(b, n).map_err(|_| short())?;
+    Ok((rows, n))
 }
 
 /// A pack's term tables, read with every index checked.
@@ -537,7 +509,7 @@ impl<'a> ExprRows<'a> {
 pub struct TermTables<'a> {
     names: &'a [u8],
     levels: &'a [u8],
-    exprs: ExprRows<'a>,
+    exprs: slean_term::rows::ExprSection<'a>,
     strs: Offsets<'a>,
     lists: Offsets<'a>,
     nats: Offsets<'a>,
@@ -567,7 +539,7 @@ impl<'a> TermTables<'a> {
     pub fn of(pack: &'a Pack) -> Result<TermTables<'a>, Error> {
         let (names, n_names) = rows_of(pack, SectionKind::Name)?;
         let (levels, n_levels) = rows_of(pack, SectionKind::Level)?;
-        let (exprs, n_exprs) = ExprRows::of(pack)?;
+        let (exprs, n_exprs) = exprs_of(pack)?;
         Ok(TermTables {
             names,
             levels,

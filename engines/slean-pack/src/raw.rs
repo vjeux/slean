@@ -304,9 +304,10 @@ impl Pack {
         toolchain.copy_from_slice(&b[16..48]);
         let mut content_id = [0u8; 32];
         content_id.copy_from_slice(&b[48..80]);
-        let bases = u32_at(b, 80) as usize;
-        if bases != 0 {
-            return Err(Error::Header("layered packs are not read yet".into()));
+        if u32_at(b, 80) != 0 {
+            return Err(Error::Header(
+                "a pack over others, which nothing makes".into(),
+            ));
         }
         let n = u32_at(b, 84) as usize;
         let dir_end = n

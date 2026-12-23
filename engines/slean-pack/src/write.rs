@@ -278,7 +278,7 @@ pub fn head(
     put_u16(&mut out, 0);
     out.extend_from_slice(toolchain);
     out.extend_from_slice(id);
-    put_u32(&mut out, 0); // bases
+    put_u32(&mut out, 0);
     put_u32(&mut out, sections.len() as u32);
     debug_assert_eq!(out.len(), MADE_AT);
     out.extend_from_slice(slean_base::made::number());
