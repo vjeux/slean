@@ -4387,7 +4387,7 @@ impl Translator<'_, '_> {
         let tail = k + 1 == b.instrs.len()
             && matches!(b.term, Terminal::Ret(Arg::Var(r)) if r == x)
             && same
-            && self.jit.stack_ctors.is_empty();
+            && !self.passes_stack_object(ys);
         if !tail && !crate::conv::mv::taken_apart(b, k, x, same) {
             return Ok(false);
         }
@@ -4405,9 +4405,9 @@ impl Translator<'_, '_> {
         Ok(true)
     }
 
-    /// spec 015 FR25: whether a call with the arguments `ys` takes an object of this frame's. The
-    /// next turn of a loop builds its own in the same place, so such a self tail call stays a call,
-    /// as in Lean's C, which releases the object after it.
+    /// spec 015 FR25: whether a call with the arguments `ys` takes an object of this frame's. A jump
+    /// gives the frame to the callee, and the next turn of a loop builds its own in the same place,
+    /// so such a tail call stays a call, as in Lean's C, which releases the object after it.
     fn passes_stack_object(&self, ys: &[Arg]) -> bool {
         ys.iter()
             .any(|a| matches!(a, Arg::Var(y) if self.jit.stack_ctors.contains(y)))
@@ -4417,14 +4417,15 @@ impl Translator<'_, '_> {
     /// (`return_call`), which reuses this function's frame, as C compilers do with Lean's C (a
     /// chain of such calls, mutual recursion through them included, runs in constant stack). Only
     /// from a function of the `tail` calling convention ([`Jit::tail_compatible`]) to another of
-    /// the same result type, called directly; not from a function holding stack constructors
-    /// (their objects live in this frame), nor where heartbeats are charged after the call.
-    /// Whether it emitted the jump.
+    /// the same result type, called directly; not with an argument that is an object of this frame
+    /// (spec 015 FR25), which the jump gives to the callee's, nor where heartbeats are charged after
+    /// the call. The other objects of the frame are gone by then: the check has them gone at every
+    /// return, and nothing comes between the call and its `ret`. Whether it emitted the jump.
     fn tail_call(&mut self, f: &Name, ys: &[Arg]) -> Result<bool, String> {
         // (a call without arguments reads a constant)
         if ys.is_empty()
             || self.b.func.signature.call_conv != CallConv::Tail
-            || !self.jit.stack_ctors.is_empty()
+            || self.passes_stack_object(ys)
         {
             return Ok(false);
         }
@@ -4443,13 +4444,13 @@ impl Translator<'_, '_> {
 
     /// spec 046 FR10: `let x := f ys; ret x` for a closure `f`, the function's last instruction, as a jump to
     /// `lean_apply_<n>`, which jumps to the closure's code when the call saturates it (spec 010 FR60): a chain of
-    /// continuations runs in constant stack. Only from a function of the `tail` convention returning an object, without
-    /// stack constructors, and with arguments that are all in registers. Whether it emitted the jump.
+    /// continuations runs in constant stack. Only from a function of the `tail` convention returning an object, with
+    /// arguments that are all in registers and none an object of this frame. Whether it emitted the jump.
     fn tail_apply(&mut self, x: VarId, ys: &[Arg]) -> Result<bool, String> {
         let how = self.jit.runtime_convention(1 + ys.len());
         if !how.jumps()
             || self.b.func.signature.call_conv != CallConv::Tail
-            || !self.jit.stack_ctors.is_empty()
+            || self.passes_stack_object(ys)
             || self.b.func.signature.returns != how.sig().returns
         {
             return Ok(false);
