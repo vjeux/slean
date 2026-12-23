@@ -311,23 +311,16 @@ fn fold_flag_cases_in_body(b: FnBody, flag_var: VarId, val: u8) -> FnBody {
         }
     }
     match b.term {
-        Terminal::Case { x, alts, .. } if x == flag_var => {
-            let chosen = alts
-                .iter()
-                .find(|a| matches!(a, Alt::Ctor(ci, _) if ci.cidx == u32::from(val)))
-                .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
-            if let Some(alt) = chosen {
-                let ab = fold_flag_cases_in_body(alt.body().clone(), flag_var, val);
-                instrs.extend(ab.instrs);
-                FnBody {
-                    instrs,
-                    term: ab.term,
-                }
-            } else {
-                FnBody {
-                    instrs,
-                    term: Terminal::Unreachable,
-                }
+        // (A case that doesn't name the value ends with an error where it runs: it stays as it is.)
+        Terminal::Case { x, ref alts, .. }
+            if x == flag_var
+                && let Some(alt) = Alt::of(alts, u32::from(val)) =>
+        {
+            let ab = fold_flag_cases_in_body(alt.body().clone(), flag_var, val);
+            instrs.extend(ab.instrs);
+            FnBody {
+                instrs,
+                term: ab.term,
             }
         }
         Terminal::Case { tid, x, x_ty, alts } => {
@@ -790,22 +783,18 @@ fn fold_is_shared_and_cases(b: &FnBody, env: &mut FoldEnv) -> (FnBody, bool) {
 
     let term = match &b.term {
         Terminal::Case { tid, x, x_ty, alts } => {
-            if let Some(&c) = env.const_u8.get(x) {
-                let chosen = alts
-                    .iter()
-                    .find(|a| matches!(a, Alt::Ctor(ci, _) if ci.cidx == u32::from(c)))
-                    .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
-                if let Some(alt) = chosen {
-                    let (ab, _) = fold_is_shared_and_cases(alt.body(), env);
-                    instrs.extend(ab.instrs);
-                    return (
-                        FnBody {
-                            instrs,
-                            term: ab.term,
-                        },
-                        true,
-                    );
-                }
+            if let Some(&c) = env.const_u8.get(x)
+                && let Some(alt) = Alt::of(alts, u32::from(c))
+            {
+                let (ab, _) = fold_is_shared_and_cases(alt.body(), env);
+                instrs.extend(ab.instrs);
+                return (
+                    FnBody {
+                        instrs,
+                        term: ab.term,
+                    },
+                    true,
+                );
             }
             let is_obj = x_ty.is_obj();
             let mut new_alts = Vec::with_capacity(alts.len());

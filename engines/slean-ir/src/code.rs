@@ -1052,6 +1052,8 @@ pub const UNSUPPORTED_TYPE: &str = "unsupported IRType";
 pub const INVALID: &str = "invalid instruction";
 /// Its message for `unreachable`.
 pub const UNREACHABLE: &str = "unreachable code";
+/// Its message for a `case` that doesn't name its value's constructor.
+pub const INCOMPLETE_CASE: &str = "incomplete case";
 
 /// Whether compiling an expression failed with an error `ir_interpreter.cpp` raises when the
 /// instruction runs (so the compiled block raises it there).

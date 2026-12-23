@@ -183,6 +183,61 @@ impl PackSrc {
         (part.consts.0..part.consts.1).map(name).collect()
     }
 
+    /// spec 015 FR40: the inductive types named `t` that a package pack holds, each by the row of its module and
+    /// how many constructors it has (found through its INDEX by the name's hash); none for a pack without an index.
+    pub fn types_named(&self, t: &Name) -> std::result::Result<Option<Vec<(u32, usize)>>, String> {
+        let Ok(index) = slean_pack::index::Index::of(&self.pack) else {
+            return Ok(None);
+        };
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let (tt, _) = self.views()?;
+        let mut types = Vec::new();
+        for row in index.consts(t.lean_hash()) {
+            let c = consts.get(row).map_err(|x| e(&x))?;
+            if name_is(tt, c.name, t)?
+                && let Some(n) = self.constructors(&c)?
+            {
+                types.push((c.module, n));
+            }
+        }
+        Ok(Some(types))
+    }
+
+    /// The inductive types of the data part `part`, each with how many constructors it has.
+    pub fn types(&self, part: &PartInfo) -> std::result::Result<Vec<(Name, usize)>, String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        let consts = self.pack.consts().map_err(|x| e(&x))?;
+        let (tt, _) = self.views()?;
+        let mut types = Vec::new();
+        for i in part.consts.0..part.consts.1 {
+            let c = consts.get(i).map_err(|x| e(&x))?;
+            if let Some(n) = self.constructors(&c)? {
+                types.push((name_at(tt, c.name).map_err(|x| e(&x))?, n));
+            }
+        }
+        Ok(types)
+    }
+
+    /// How many constructors the constant `c` has, if it's an inductive type.
+    fn constructors(
+        &self,
+        c: &slean_pack::format::ConstRow,
+    ) -> std::result::Result<Option<usize>, String> {
+        if c.kind != slean_pack::format::const_kind::INDUCT {
+            return Ok(None);
+        }
+        let (_, values) = self.views()?;
+        // (its `extra` row: the types declared with it, its constructors, …)
+        let ctors = match values.get(c.extra).and_then(|x| x.field(1)) {
+            Ok(Ref::Value(ctors)) => values.get(ctors),
+            Ok(r) => return Err(format!("{}: constructors {r:?}", self.path.display())),
+            Err(e) => Err(e),
+        };
+        let ctors = ctors.map_err(|e| format!("{}: {e}", self.path.display()))?;
+        Ok(Some(ctors.len()))
+    }
+
     /// Whether module `row`'s `main` (a constant of its first data part) returns `IO UInt32`, as
     /// `interp::type_returns_uint32` reads a `.olean`'s: its type, past one arrow, applied to
     /// `UInt32`; `None` when it has no `main`.
