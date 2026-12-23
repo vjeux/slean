@@ -1,3 +1,4 @@
+-- min-lean: 4.35.0 (`Std.Tactic.BVDecide.LRAT.Internal` is new there)
 module
 import all Std.Tactic.BVDecide.LRAT.Checker
 import all Std.Tactic.BVDecide.LRAT.Internal.Checker
