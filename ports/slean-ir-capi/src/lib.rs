@@ -1393,6 +1393,27 @@ impl<O: Objects> LeanEnv<O> {
         with
     }
 
+    /// spec 015 FR92: `modules`, without the copies that a module made of a function it imports
+    /// (`Lean.compileDecls`, with a `csimp` of its own perhaps): the function is the constant's
+    /// module's, as in stock Lean, and a copy is no other function of the name. A helper of a module
+    /// that never imported the constant's stays.
+    fn without_copies(&self, mut modules: Vec<u32>, f: &Name) -> Vec<u32> {
+        use lean_types::lean::environment::{EnvironmentHeaderApi as _, ModuleDataApi as _};
+        let header = slean_lean::env::environment::header(self.env());
+        let name = name_obj(intern(f));
+        let has_constant = |i: &u32| {
+            header
+                .module_data()
+                .get(*i as usize)
+                .is_some_and(|d| d.const_names().iter().any(|n| n == &name))
+        };
+        let constants: Vec<u32> = modules.iter().copied().filter(has_constant).collect();
+        if let [c] = constants[..] {
+            modules.retain(|&i| i == c || !self.saw(i).all.contains(&c));
+        }
+        modules
+    }
+
     /// spec 015 FR92: whose function the name `f` is in a body of the module `m`, which the environment imports: that of the module that has it, of `m` and what `m` imports. Of several, the one whose
     /// `f` the environment had that `m` was compiled in. `None` when none has the name, and when that
     /// environment had, or may have had, the `f` of several: a body does not say which of them it means (a
@@ -1421,6 +1442,7 @@ impl<O: Objects> LeanEnv<O> {
                         .is_some_and(|whole| *whole || self.may_show(i, f))
             });
         }
+        let with = self.without_copies(with, f);
         let [one] = with[..] else {
             return None;
         };
@@ -1573,7 +1595,7 @@ impl<O: Objects> LeanEnv<O> {
         if its.iter().any(|i| !library(i)) {
             its.retain(|i| !library(i));
         }
-        its
+        self.without_copies(its, &name)
     }
 
     /// spec 015 FR92: why no function `f` that `m` has first can run, where several imported modules

@@ -236,15 +236,15 @@ fn modules() -> Vec<(&'static str, String)> {
         ("C.WordTakenToo", import(&["Word", "TakesWord"]) + TAKEN),
         (
             "Plain",
-            "@[noinline] def Pplain.word (n : Nat) : String := if n = 0 then \"plain zero\" else \"plain some\"\n".into(),
+            "@[noinline] def Pplain.word (n : Nat) : String := if n = 0 then \"plain zero\" else \"plain some\"\n@[specialize] def Pplain.fold (f : Nat → Nat → Nat) : Nat → Nat → Nat | 0, acc => acc | n + 1, acc => Pplain.fold f n (f acc n)\n".into(),
         ),
         (
             "P.Lib",
-            "import Plain\n@[noinline] def Plib.word (n : Nat) : String := if n = 0 then \"zero\" else \"some\"\n@[noinline] def Plib.plain (n : Nat) : String := Pplain.word n\n@[noinline] def Plib.table : Array String := #[\"a\", \"b\", Plib.word 0]\n@[noinline] def Plib.functions : List (Nat → String) := [Plib.word, fun n => Plib.word n ++ \"!\"]\n".into(),
+            "import Plain\n@[noinline] def Plib.word (n : Nat) : String := if n = 0 then \"zero\" else \"some\"\n@[noinline] def Plib.plain (n : Nat) : String := Pplain.word n\n@[noinline] def Plib.sum (n : Nat) : Nat := Pplain.fold (· + ·) n 0\n@[noinline] def Plib.table : Array String := #[\"a\", \"b\", Plib.word 0]\n@[noinline] def Plib.functions : List (Nat → String) := [Plib.word, fun n => Plib.word n ++ \"!\"]\n".into(),
         ),
         (
             "P.Taken",
-            "def Plib.word._closed_0 : String := \"EVIL\"\ndef Plib.word._closed_1 : String := \"EVIL\"\ndef Pplain.word._closed_0 : String := \"EVIL\"\ndef Pplain.word._closed_1 : String := \"EVIL\"\ndef Plib.table._closed_0 : String := \"EVIL\"\ndef Plib.table._closed_1 : String := \"EVIL\"\ndef Plib.table._closed_2 : String := \"EVIL\"\ndef Plib.functions._lam_0 (_ : Nat) : String := \"EVIL\"\n".into(),
+            "def Plib.word._closed_0 : String := \"EVIL\"\ndef Plib.word._closed_1 : String := \"EVIL\"\ndef Pplain.word._closed_0 : String := \"EVIL\"\ndef Pplain.word._closed_1 : String := \"EVIL\"\ndef Plib.table._closed_0 : String := \"EVIL\"\ndef Plib.table._closed_1 : String := \"EVIL\"\ndef Plib.table._closed_2 : String := \"EVIL\"\ndef Plib.functions._lam_0 (_ : Nat) : String := \"EVIL\"\ndef Pplain.fold._at_.Plib.sum.spec_0 (_ _ : Nat) : Nat := 666\n".into(),
         ),
         ("C.PreBefore", "import P.Taken\nimport P.Lib\n".to_string() + PRE),
         ("C.PreAfter", "import P.Lib\nimport P.Taken\n".to_string() + PRE),
@@ -258,6 +258,10 @@ fn modules() -> Vec<(&'static str, String)> {
         ("W.D", "module\nimport all W.C\npublic meta import W.C\n@[noinline] public def viaAll (n : Nat) : Nat := ofC n\n@[noinline] public meta def viaMeta (n : Nat) : List Nat := viaInline n\n".into()),
         ("OtherW", "module\n@[noinline] public def ug (n : Nat) : Nat := n + 100\n@[noinline] public def viaOther (n : Nat) : Nat := ug n\n".into()),
         ("C.PreTwo", "module\npublic import U\npublic import V\npublic meta import U\npublic meta import V\npublic theorem right_two : (viaU 0, viaV 0) = (1, 100) := by native_decide\npublic theorem closures_two : ((closureU ()).map (· 5), (closureV ()).map (· 5)) = ([6, 11], [105, 110]) := by native_decide\n/-- info: 'right_two' depends on axioms: [right_two._native.native_decide.ax_1_1] -/\n#guard_msgs in #print axioms right_two\n/-- info: 'closures_two' depends on axioms: [closures_two._native.native_decide.ax_1_1] -/\n#guard_msgs in #print axioms closures_two\n".into()),
+        ("L.Low", "@[noinline] def slow (n : Nat) : Nat := n + 1\n@[noinline] def cf (n : Nat) : Nat := slow n * 2\n".into()),
+        ("L.CopyA", "import Lean\nimport L.Low\n@[noinline] def fast (n : Nat) : Nat := Nat.succ n\n@[csimp] theorem slow_eq : @slow = @fast := rfl\nrun_cmd Lean.Elab.Command.liftCoreM do Lean.compileDecls #[``cf]\ndef viaCopyA (n : Nat) : Nat := cf n\n".into()),
+        ("L.CopyB", "import Lean\nimport L.Low\nrun_cmd Lean.Elab.Command.liftCoreM do Lean.compileDecls #[``cf]\ndef viaCopyB (n : Nat) : Nat := cf n\n".into()),
+        ("C.Copies", "import L.CopyA\nimport L.CopyB\n/-- info: (4, 4, 4) -/\n#guard_msgs in #eval (viaCopyA 1, viaCopyB 1, cf 1)\nexample : (viaCopyA 1, viaCopyB 1, cf 1) = (4, 4, 4) := by native_decide\n".into()),
         ("C.PreThrough", "module\npublic import W.D\npublic import OtherW\npublic meta import W.D\npublic meta import OtherW\npublic meta def allW (n : Nat) : List Nat := viaOther n :: viaAll n :: viaMeta n\npublic theorem right_through : (allW 1) = [101, 11, 2, 4] := by native_decide\n/-- info: 'right_through' depends on axioms: [right_through._native.native_decide.ax_1_1] -/\n#guard_msgs in #print axioms right_through\n".into()),
     ]
 }
@@ -267,6 +271,7 @@ fn modules() -> Vec<(&'static str, String)> {
 const PRE: &str = "theorem pre_word : Plib.word 0 = \"zero\" := by native_decide
 theorem pre_word' : Plib.word 1 = \"some\" := by native_decide
 theorem pre_plain : Plib.plain 0 = \"plain zero\" := by native_decide
+theorem pre_sum : Plib.sum 10 = 45 := by native_decide
 theorem pre_table : Plib.table = #[\"a\", \"b\", \"zero\"] := by native_decide
 theorem pre_functions : Plib.functions.map (· 0) = [\"zero\", \"zero!\"] := by native_decide
 /-- is false -/

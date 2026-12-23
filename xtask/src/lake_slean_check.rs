@@ -9153,8 +9153,9 @@ def main : IO Unit := runSafe
 /// `A.g._boxed`, and `T` declares a function of that name. A file that imports both runs `A.g` through a
 /// closure of its own and one of `A`'s, often enough to be compiled, and calls `T`'s by its name; another
 /// declares the function `Own.g` itself, calls it and passes it on, where `T` has an `Own.g._boxed`. Where
-/// `T`'s has no boxed version of its own (it takes and returns objects), a closure over that name is an
-/// error, as it could be either function's; one over `Foo._boxed`, with no `Foo` anywhere, is not. What
+/// `T`'s has no boxed version of its own (it takes and returns objects), this file's closure over that
+/// name is an error, as it could be either function's, while `A`'s own closure is `A.g`'s; one over
+/// `Foo._boxed`, with no `Foo` anywhere, is not. What
 /// the file prints, where that is wrong.
 ///
 /// Red first: compiled code took `T`'s function for `A.g`: `(141, 37, 4, 82)`, and a crash where that one takes a
@@ -9216,7 +9217,7 @@ def own : Nat → Nat → Nat
             list("A.g", 77) + &list("Foo", 78),
             LISTS,
             "(2, [77, 5], [78, 5])",
-            2,
+            1,
         ),
     ];
     let mut wrong = Vec::new();
