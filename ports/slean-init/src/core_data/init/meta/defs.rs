@@ -1157,22 +1157,15 @@ pub fn syntax_get_sep_args(stx: &Syntax) -> LArray<Syntax> {
     r
 }
 
-/// `Lean.TSyntax.getDocString`: the text of a doc comment.
-/// On <= v4.35, `stx.raw[1]` is `Syntax.atom _ val` (with trailing `-/`, stripped by 2 bytes);
-/// from v4.36, it is `.node _ Lean.Parser.Command.commentBody #[.atom _ text, _]`.
+/// `Lean.TSyntax.getDocString`: the text of a doc comment. Until v4.35, `stx.raw[1]` is `Syntax.atom _ val`, whose last two
+/// bytes, a comment's `-/`, are cut off; from v4.36, it is `.node _ Lean.Parser.Command.commentBody #[.atom _ text, _]`.
 #[lean_obj::lean_export("Lean.TSyntax.getDocString", boxed)]
 pub fn tsyntax_get_doc_string(stx: &TSyntax) -> LString {
     let body = syntax_get_arg(stx.raw(), &Nat::small(1));
-    {
-        if let SyntaxView::Atom { val, .. } = body.view() {
-            let s = val.as_str();
-            let mut cut = s.len().saturating_sub(2);
-            while cut > 0 && !s.is_char_boundary(cut) {
-                cut -= 1;
-            }
-            return LString::new(&s[..cut]);
-        }
-        S_EMPTY.get().clone()
+    match body.view() {
+        // `String.Internal.extract val 0 (String.Pos.Raw.Internal.sub val.rawEndPos ⟨2⟩)`
+        SyntaxView::Atom { val, .. } => extract(val, 0, val.as_str().len().saturating_sub(2)),
+        _ => S_EMPTY.get().clone(),
     }
 }
 
@@ -1973,18 +1966,30 @@ mod tests {
             LArray::from_vec(vec![lead.clone(), body_436]),
         ));
 
-        // <= v4.35 shape: #[atom "/--", atom "hello -/"]
-        let body_435 = Syntax::atom(none_info.clone(), LString::new("hello -/"));
-        let stx_435 = TSyntax::mk(Syntax::node(
-            none_info,
-            doc_kind,
-            LArray::from_vec(vec![lead, body_435]),
-        ));
+        assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "");
 
-        {
-            assert_eq!(tsyntax_get_doc_string(&stx_435).as_str(), "hello ");
-            assert_eq!(tsyntax_get_doc_string(&stx_436).as_str(), "");
+        // <= v4.35 shape: #[atom "/--", atom "hello -/"]
+        let doc = |text: &str| {
+            let body = Syntax::atom(none_info.clone(), LString::new(text));
+            let args = LArray::from_vec(vec![lead.clone(), body]);
+            let stx = TSyntax::mk(Syntax::node(none_info.clone(), doc_kind.clone(), args));
+            tsyntax_get_doc_string(&stx)
         };
+        assert_eq!(doc("hello -/").as_str(), "hello ");
+        // (#46) A cut inside a character takes nothing off: `extract` goes to the end of the text then.
+        for (text, rest) in [
+            ("", ""),
+            ("a", ""),
+            ("é", ""),
+            ("aé", "a"),
+            ("€", "€"),
+            ("a€", "a€"),
+            ("€a", "€a"),
+            ("€-/", "€"),
+            ("𝔸", "𝔸"),
+        ] {
+            assert_eq!(doc(text).as_str(), rest, "{text}");
+        }
     }
 }
 
