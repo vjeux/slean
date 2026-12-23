@@ -3279,7 +3279,8 @@ fn byte_lists_capitalization_and_flat_maps_are_leans() {
 
 /// spec 002 FR29: `Float.ofScientific`/`Float32.ofScientific` and `Float.ofNat`/`Float32.ofNat`
 /// give stock Lean's bits: exact fast cases, the model's correctly rounded slow cases (ties to
-/// even), overflow to `+∞`, subnormals, underflow to `+0`, and the range checks.
+/// even), overflow to `+∞`, subnormals, underflow to `+0`, and the range checks. spec 002 FR35: with as many digits as
+/// the power of ten, whatever the exponent is.
 #[test]
 fn of_scientific_rounds_as_lean_does() {
     use slean_init::core_data::init::data::of_scientific as o;
@@ -3339,6 +3340,21 @@ fn of_scientific_rounds_as_lean_does() {
             (f64_bits, f32_bits),
             "{m} {s} {e}"
         );
+    }
+    for e in [22, 23, 65_535, 65_536, 65_537, 655_359, 655_360, 655_361] {
+        // 1, 3, a tenth and ten, each as the quotient of two numbers with about `e` digits.
+        let p = Nat::small(10).pow(&Nat::small(e));
+        let cases = [
+            (p.clone(), e, 1.0, 1.0),
+            (p.mul(&Nat::small(3)), e, 3.0, 3.0),
+            (p.clone(), e + 1, 0.1, 0.1),
+            (p, e - 1, 10.0, 10.0),
+        ];
+        for (m, e, d, f) in cases {
+            let e = Nat::small(e);
+            assert_eq!(o::float_of_scientific(m.clone(), true, e.clone()), d);
+            assert_eq!(o::float32_of_scientific(m, true, e), f);
+        }
     }
     let pow2 = |k: usize| Nat::small(2).pow(&Nat::small(k));
     let nats: [(Nat, u64, u32); 6] = [
