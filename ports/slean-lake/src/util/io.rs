@@ -43,6 +43,7 @@ pub fn read_bin_file(path: &FilePath) -> Result<lean_types::ByteArray, IoError> 
 /// `Lake.createParentDirs path`: `IO.FS.createDirAll` of the parent, if there is one.
 #[lean_obj::lean_export("Lake.createParentDirs", io, boxed)]
 pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
+    let _again = slean_rt::runs::repeatable();
     match crate::util::path_ops::parent(path.to_string().as_str()) {
         Some(dir) => {
             slean_init::system::init::system::io::create_dir_all(FilePath::mk(LString::new(&dir)))
@@ -55,6 +56,7 @@ pub fn create_parent_dirs(path: FilePath) -> Result<(), IoError> {
 /// `Lake.removeFileIfExists path`: `IO.FS.removeFile`, a missing file being no error.
 #[lean_obj::lean_export("Lake.removeFileIfExists", io, boxed)]
 pub fn remove_file_if_exists(path: &FilePath) -> Result<(), IoError> {
+    let _again = slean_rt::runs::repeatable();
     match prim::remove_file(path) {
         Ok(_) => Ok(()),
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(()),

@@ -210,6 +210,7 @@ pub(crate) fn stop(how: Stop, message: &[u8]) {
     };
     // Before the session ends, so that whoever ends it lets go of nothing.
     state.stuck.store(true, Ordering::Release);
+    crate::runs::stopped(s.effects_at());
     STOPPED.fetch_add(1, Ordering::Relaxed);
     // The first failure is how the session ended. A task that goes on after its run was over (FR39), and one that
     // fails after the first or beside it, ends nothing and says nothing: its process would be gone.

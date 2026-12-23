@@ -2524,6 +2524,8 @@ fn build_lean_in(
             crate::build::module_artifacts::descrs(a.clone()),
         ))
     };
+    // (its run notes for itself what it changes, spec 044 FR51)
+    let _again = slean_rt::runs::repeatable();
     crate::build::common::build_action_in(
         jm,
         &descr_json,
@@ -2591,6 +2593,7 @@ fn unpack_ltar_in(
     input_hash: u64,
 ) -> Result<(), crate::util::elog::Failed> {
     use crate::config::module as md;
+    let _whole = slean_rt::runs::to_its_end();
     let file = slean_lean::data::data::json::compress(
         lean_types::lean::data::json::basic::Json::from_obj(
             Obj::new_ctor(3, [LString::new(&path_s(ltar)).into_obj()], 0).finish(),
@@ -3529,6 +3532,8 @@ fn pack_ltar_in(
     arts: Obj,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
+    // (`leantar` puts the archive in place once all of it is written)
+    let _again = slean_rt::runs::repeatable();
     let ac = arts.ctor().expect("a ModuleOutputArtifacts");
     let arts = if crate::build::module_misc::check_artifacts_exist(m.clone(), ac.u8(0) != 0) {
         arts.clone()
