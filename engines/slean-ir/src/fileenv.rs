@@ -515,7 +515,12 @@ impl Module {
             .map_err(|e| format!("{m}: {e}"))?;
         if leanirs {
             let of_data = olean.with(&m, true, |md| md.name_pairs("Lean.regularInitAttr", dec))?;
-            inits = of_data.unwrap_or(inits);
+            inits = of_data.ok_or_else(|| {
+                format!(
+                    "{m}: its code was made after the module and doesn't say what the module initializes, and its .olean \
+                     isn't there to say it"
+                )
+            })?;
         }
         let m = Module {
             name: m,
@@ -1589,6 +1594,15 @@ mod tests {
         assert_eq!((packs(&lean), packs(&leanir)), (0, modules.len()));
         let infos = |env: &FileEnv| format!("{:?}", env.module_infos().unwrap());
         assert!(infos(&lean) == infos(&leanir));
+        // Without the data nobody knows its `[init]` declarations: they'd be left out.
+        std::fs::remove_file(d.join("Init/Prelude.olean")).unwrap();
+        let prelude = Name::from_dotted("Init.Prelude");
+        let alone = FileEnv::open_modules(&[prelude], std::slice::from_ref(&d));
+        let said = alone.err().unwrap_or_default();
+        assert!(
+            said.contains("Init.Prelude: its code was made after the module"),
+            "{said}"
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
