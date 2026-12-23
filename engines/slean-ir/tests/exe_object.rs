@@ -68,7 +68,6 @@ fn a_module_whose_imports_share_a_name_is_compiled_from_its_c() {
     let object = |m: &str| {
         let name = slean_ir::name::Name::from_dotted(m);
         slean_ir::exe_object::module_object(&name, &search, &dir.join(format!("{m}.o")), None)
-            .map_err(|e| e.to_string())
     };
     assert!(object("A").is_ok() && object("B").is_ok());
     let refused = object("Main")
@@ -101,9 +100,7 @@ fn an_object_in_which_a_symbol_is_two_functions_is_not_written() {
             .env("LEAN_PATH", &dir));
         let name = slean_ir::name::Name::from_dotted(m);
         let object = dir.join(format!("{m}.o"));
-        slean_ir::exe_object::module_object(&name, &search, &object, None)
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        slean_ir::exe_object::module_object(&name, &search, &object, None).map(|_| ())
     };
     let refused = |m, text| object(m, text).expect_err(m);
     assert_eq!(
@@ -1019,9 +1016,7 @@ fn a_users_extern_is_left_to_the_c_compiler() {
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     let object = |m: &str| {
         let name = slean_ir::name::Name::from_dotted(m);
-        slean_ir::exe_object::module_object(&name, &search, &dir.join("m.o"), None)
-            .map(|_| ())
-            .map_err(|e| e.to_string())
+        slean_ir::exe_object::module_object(&name, &search, &dir.join("m.o"), None).map(|_| ())
     };
     let refused = |f: &str| Err(format!("the extern {f} is C code"));
     assert_eq!(object("Own"), refused("wide"));
@@ -1992,8 +1987,8 @@ fn an_order_a_modules_files_leave_open_is_refused() {
     slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
     let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
     let late = slean_ir::name::Name::from_dotted("Late");
-    let e = slean_ir::exe_object::module_object(&late, &search, &dir.join("Late.o"), None);
-    let e = e.unwrap_err().to_string();
+    let e =
+        slean_ir::exe_object::module_object(&late, &search, &dir.join("Late.o"), None).unwrap_err();
     assert!(
         e.contains("`late._regBuiltin.late_1`") && e.contains("have different attributes"),
         "{e}"

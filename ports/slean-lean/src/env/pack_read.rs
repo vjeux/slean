@@ -523,20 +523,21 @@ pub fn deferred_source(entries: &LArray<Obj>) -> Option<(Arc<Path>, Key)> {
     Some((d.path.clone(), d.pack.key()))
 }
 
-/// The value rows of the entries named `name` among the deferred entries at row `row` of `pack` (a
-/// module's entries sorted by `Name.quickCmp`), the one that `findAtSorted?` finds first: a binary search on
-/// the names of the pack's table, by the hashes it keeps, building none of them. (More than one: spec 015
-/// FR92.)
+/// The value row of the entry named `name` among the deferred entries at row `row` of `pack` (a
+/// module's entries sorted by `Name.quickCmp`): a binary search on the names of the pack's table,
+/// by the hashes it keeps, building none of them.
 /// An entry's name is its first field (an IR declaration's, a signature's, a pair's), or that of the
 /// structure its first field is: an LCNF `Decl` extends its `Signature`, which holds the name.
-fn deferred_rows(pack: &Pack, row: u32, name: &Name) -> Result<Option<(u32, Vec<u32>)>, Error> {
+fn deferred_row(pack: &Pack, row: u32, name: &Name) -> Result<Option<u32>, Error> {
     use slean_rt::containers::name::{hash_of, quick_cmp};
     use std::cmp::Ordering::{Equal, Greater, Less};
     let key = hash_of(name.as_obj());
     let (tt, values) = (TermTables::of(pack)?, pack.values()?);
     let arr = values.get(row)?;
-    let entry = |i: usize| {
-        let Ref::Value(d) = arr.field(i)? else {
+    let (mut lo, mut hi) = (0usize, arr.len());
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2;
+        let Ref::Value(d) = arr.field(mid)? else {
             return Err(bad("a named entry that is not a value".to_string()));
         };
         let mut field = values.get(d)?.field(0)?;
@@ -551,83 +552,28 @@ fn deferred_rows(pack: &Pack, row: u32, name: &Name) -> Result<Option<(u32, Vec<
             Ref::Scalar(0) => quick_cmp(&c::name_anonymous(), name),
             _ => return Err(bad("an entry whose first field is no name".to_string())),
         };
-        Ok((d, ord))
-    };
-    let (mut lo, mut hi) = (0usize, arr.len());
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        let (d, ord) = entry(mid)?;
         match ord {
             Less => lo = mid + 1,
             Greater => hi = mid,
-            Equal => {
-                let mut first = mid;
-                while first > 0 && entry(first - 1)?.1 == Equal {
-                    first -= 1;
-                }
-                let mut rows = Vec::new();
-                for i in first..arr.len() {
-                    let (d, ord) = entry(i)?;
-                    if ord != Equal {
-                        break;
-                    }
-                    rows.push(d);
-                }
-                return Ok(Some((d, rows)));
-            }
+            Equal => return Ok(Some(d)),
         }
     }
     Ok(None)
 }
 
-/// Where an entry of a pack is that a deferred marker stands for ([`find_deferred`]).
-pub struct DeferredEntry {
-    /// The pack, by its path and which pack it is, as the import found them.
-    pub path: Arc<Path>,
-    pub key: Key,
-    /// The entry's value row.
-    pub row: u32,
-    /// Whether no other entry of the marker's has its name.
-    pub alone: bool,
-}
+/// A pack's value row, for a reader that maps the pack again: the pack's path, which pack it is, and the row.
+pub type RowIn = (Arc<Path>, Key, u32);
 
 /// spec 017 FR59: where the entry named `name` of the deferred marker `entries` is (a module's IR
-/// declarations), for a reader decoding it from the pack (spec 015 FR64: a reader mapping the path again
-/// checks that), found building no name ([`deferred_rows`]). `None` when `entries` is not a
+/// declarations), for a reader decoding it from the pack: the pack's path and which pack it is, as the
+/// import found them (spec 015 FR64: a reader mapping the path again checks that), and the
+/// entry's value row, found building no name ([`deferred_row`]). `None` when `entries` is not a
 /// deferred marker, its entries were built already (read them), or its pack cannot be read;
 /// `Some(None)` when no entry has the name.
-pub fn find_deferred(entries: &LArray<Obj>, name: &Name) -> Option<Option<DeferredEntry>> {
+pub fn find_deferred(entries: &LArray<Obj>, name: &Name) -> Option<Option<RowIn>> {
     let d = unbuilt(entries)?;
-    let found = deferred_rows(&d.pack, d.row, name).ok()?;
-    Some(found.map(|(row, rows)| DeferredEntry {
-        path: d.path.clone(),
-        key: d.pack.key(),
-        row,
-        alone: rows.len() == 1,
-    }))
-}
-
-/// spec 015 FR92: all the entries named `name` of a module's `entries` as imported (sorted by
-/// `Name.quickCmp`), whose names `name_of` reads. Deferred entries stay deferred, but for the ones
-/// found, as for a lookup of one name ([`deferred_entry`]).
-pub fn entries_named(entries: LArray<Obj>, name: &Name, name_of: fn(&Obj) -> &Name) -> Vec<Obj> {
-    use slean_rt::containers::name::quick_cmp;
-    if let Some(deferred) = unbuilt(&entries) {
-        let found = deferred_rows(&deferred.pack, deferred.row, name)
-            .ok()
-            .flatten();
-        let rows = found.map(|(_, rows)| rows).unwrap_or_default();
-        return rows
-            .into_iter()
-            .filter_map(|d| deferred_entry_at(&entries, &deferred, d))
-            .collect();
-    }
-    let all = entries.as_slice();
-    let first = all.partition_point(|d| quick_cmp(name_of(d), name).is_lt());
-    let its = all[first..].iter();
-    its.take_while(|d| quick_cmp(name_of(d), name).is_eq())
-        .cloned()
-        .collect()
+    let found = deferred_row(&d.pack, d.row, name).ok()?;
+    Some(found.map(|row| (d.path.clone(), d.pack.key(), row)))
 }
 
 /// spec 017 FR59: the entry named `name` of the entries the deferred marker `entries` stands for
@@ -635,26 +581,21 @@ pub fn entries_named(entries: LArray<Obj>, name: &Name, name_of: fn(&Obj) -> &Na
 /// declaration of its module. `None` and `Some(None)` as [`find_deferred`].
 pub fn deferred_entry(entries: &LArray<Obj>, name: &Name) -> Option<Option<Obj>> {
     let deferred = unbuilt(entries)?;
-    let Some((d, _)) = deferred_rows(&deferred.pack, deferred.row, name).ok()? else {
+    let Some(d) = deferred_row(&deferred.pack, deferred.row, name).ok()? else {
         return Some(None);
     };
-    Some(deferred_entry_at(entries, &deferred, d))
-}
-
-/// The deferred entry of `entries` at the value row `d`, built alone ([`deferred_entry`]).
-fn deferred_entry_at(entries: &LArray<Obj>, deferred: &Deferred, d: u32) -> Option<Obj> {
     let at = (entries.as_obj().addr(), d);
     let singles = || single_table().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(p) = singles().get(&at) {
-        return Some(p.to_owned());
+        return Some(Some(p.to_owned()));
     }
-    let held = deferred_pack(deferred)?;
+    let held = deferred_pack(&deferred)?;
     let decl = outside_heartbeats(|| held.with(|b| b.value(d))).ok()?;
     decl.mark_persistent();
     if let Some(p) = lean_obj::Persistent::of(&decl) {
         singles().insert(at, p);
     }
-    Some(decl)
+    Some(Some(decl))
 }
 
 /// spec 017 FR59: the entry named `name` of a module's `entries` as imported (sorted by

@@ -4708,10 +4708,7 @@ fn rec_build_ir_to_o(
                         );
                         return Ok(Obj::boxed(0));
                     }
-                    Err(slean_ir::exe_object::NoObject::ButOfC(why)) => why,
-                    Err(slean_ir::exe_object::NoObject::Error(why)) => {
-                        return Err(jm.log.error(&why));
-                    }
+                    Err(why) => why,
                 };
                 jm.log.push(
                     crate::util::elog::TRACE,

@@ -1,18 +1,22 @@
-# Nothing reserves the names the compiler gives a function's helpers. A module that declares those of
-# `word` makes running `word` an error in slean (spec 015 FR92), so those cases are in
-# `lake-slean-check` step 117, which asks slean alone. Here is what both toolchains agree on: `word`
-# with its own strings, compiled in one module of a process and run in the checks after it.
+# Nothing reserves the names the compiler gives a function's helpers. `Takes` declares those of `word`, and
+# stock Lean runs `word` with the constants of `Takes` where it is imported before `Word`. The same
+# function of the same module is then another one there than where `Takes` is imported later or not at
+# all: code compiled in one environment must not run in the other. The two `Runs` modules are built
+# side by side, and the checks run after one another in one process.
 name = "names_taken"
-defaultTargets = ["Counts", "Runs"]
+defaultTargets = ["Counts", "Takes", "Runs"]
 
 [[lean_lib]]
 name = "Counts"
-roots = ["Word", "Counts"]
+roots = ["Word", "Counts", "Adds"]
+
+[[lean_lib]]
+name = "Takes"
 
 [[lean_lib]]
 name = "Runs"
-roots = ["RunsAlone"]
+roots = ["RunsAlone", "RunsTaken"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["CheckAlone"]
+roots = ["CheckAlone", "CheckTaken", "CheckTakenLater", "CheckTypes"]

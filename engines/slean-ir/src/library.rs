@@ -51,15 +51,6 @@ pub struct ModuleAt {
 /// What tells one build of a module's files from another.
 pub type Version = [u8; 32];
 
-/// What tells a pack from another in this process: a digest of its whole key, the file it was
-/// read from with what it says of itself (spec 017 FR74). A content id alone is a number in a
-/// header, which opening a pack does not compare with its contents, so two files can claim one.
-/// A load list still carries the content id, as another process reads it: it names the exact
-/// file too, and a byte-identical reinstall is the same build.
-pub(crate) fn pack_version(key: slean_pack::raw::Key) -> Version {
-    *blake3::hash(format!("{key:?}").as_bytes()).as_bytes()
-}
-
 /// The steps of a module's initializers: its runtime phase's (or its only one's), its `meta` one's.
 pub type Steps = [Vec<Step>; 2];
 
@@ -144,28 +135,11 @@ impl ModuleAt {
     pub(crate) fn current(&self) -> Result<Version, String> {
         if let Some(pack) = self.pack() {
             let e = |e: String| format!("{}: {e}", pack.display());
-            return Ok(crate::packobj::PackSrc::open(pack)
-                .map_err(e)?
-                .pack_key()
-                .content_id());
+            return Ok(crate::packobj::PackSrc::open(pack).map_err(e)?.pack_key().content_id());
         }
         let files = self.files.iter().chain(&self.ir);
         let ids: Vec<_> = files.map(|f| crate::fileenv::file_id(f)).collect();
         Ok(*blake3::hash(format!("{ids:?}").as_bytes()).as_bytes())
-    }
-
-    /// What tells this module's files from another module's in this process ([`pack_version`]):
-    /// its pack's whole key, or its version, which for loose files already says what each file is.
-    pub(crate) fn identity(&self) -> Result<Version, String> {
-        match self.pack() {
-            Some(pack) => {
-                let e = |e: String| format!("{}: {e}", pack.display());
-                Ok(pack_version(
-                    crate::packobj::PackSrc::open(pack).map_err(e)?.pack_key(),
-                ))
-            }
-            None => Ok(self.version),
-        }
     }
 }
 
@@ -612,17 +586,13 @@ impl Library {
                         modules.push(m);
                         shared.push(its.collect());
                     }
-                    Entry::Occupied(place) => {
-                        let first = &modules[*place.get()];
-                        // (two files can claim one content id: their whole keys decide here)
-                        if first.version != m.version || first.identity()? != m.identity()? {
-                            return Err(format!(
-                                "two builds of the module `{}` are among the precompiled libraries to load",
-                                m.name
-                            ));
-                        }
-                        shared[*place.get()].extend(its);
+                    Entry::Occupied(place) if modules[*place.get()].version != m.version => {
+                        return Err(format!(
+                            "two builds of the module `{}` are among the precompiled libraries to load",
+                            m.name
+                        ));
                     }
+                    Entry::Occupied(place) => shared[*place.get()].extend(its),
                 }
             }
             roots.push(list.plugins);

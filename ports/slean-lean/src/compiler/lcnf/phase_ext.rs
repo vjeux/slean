@@ -287,19 +287,14 @@ pub fn get_mono_decl(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<D
 /// `getImpureSignature? declName`: `getSigCore? (← getEnv) impureSigExt declName`.
 pub fn get_impure_signature(m: &mut CoreM<'_>, decl_name: Name) -> CoreResult<LOption<Signature>> {
     use crate::core::rt::core_m::CoreOps as _;
-    Ok(impure_signature_in(m.env(), decl_name))
-}
-
-/// [`get_impure_signature`] in the environment `env`.
-pub fn impure_signature_in(env: LeanEnvironment, decl_name: Name) -> LOption<Signature> {
-    get_sig_core(
+    Ok(get_sig_core(
         Purity::Impure,
-        env,
+        m.env(),
         crate::lean_globals::lean::compiler::lcnf::phase_ext::IMPURE_SIG_EXT
             .get()
             .as_obj(),
         decl_name,
-    )
+    ))
 }
 
 /// The local state of a declaration extension: `PersistentEnvExtension.getState` of `baseExt` or

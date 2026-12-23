@@ -85,8 +85,8 @@ pub trait JitEnv: Env + Send + Sync {
     /// it was compiled with (spec 015 FR74, FR78); for any other imported one, one of the module being
     /// elaborated, or none (FR73).
     fn compiles(&self, d: &Decl) -> bool {
-        // (spec 015 FR92: the interpreter finds out how the function takes its arguments)
-        crate::boxed::called_as_boxed(d).is_empty()
+        let _ = d;
+        true
     }
 
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
@@ -580,7 +580,10 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
     if !ops::has_inline(sym) && native.is_null() {
         return None;
     }
-    let b = crate::boxed::boxed_version(&d)?;
+    let b = code.name.str("_boxed");
+    if env.signature(&b).is_none_or(|d| d.ext().is_some()) {
+        return None;
+    }
     let compiled = slean_base::panic::catching(|| {
         let interp_env: Arc<SharedEnv> = env.clone();
         let interp_env = interp::kept_env(&interp_env, code.id, code);
@@ -599,14 +602,11 @@ pub fn compile_extern_boxed(env: Arc<dyn JitEnv>, code: &crate::code::Code) -> O
             Some(addr)
         }
         Ok(Err(e)) => {
-            jit_log(&format!("slean-ir jit: {}: {e}", b.name()));
+            jit_log(&format!("slean-ir jit: {b}: {e}"));
             None
         }
         Err(_) => {
-            jit_log(&format!(
-                "slean-ir jit: {}: the compiler panicked",
-                b.name()
-            ));
+            jit_log(&format!("slean-ir jit: {b}: the compiler panicked"));
             None
         }
     }
@@ -1850,18 +1850,21 @@ impl Jit {
         self.compile_inner(names, false)
     }
 
-    /// Compiles the one function `d` (an extern's boxed version, which
+    /// Compiles the one function declaration `n` (an extern's boxed version, which
     /// [`Jit::compile`] skips: [`compile_extern_boxed`]), local to this module and unregistered:
     /// its address.
-    fn compile_one_unregistered(&mut self, d: &Decl) -> Result<usize, String> {
-        self.declare_defined(d, Linkage::Local)?;
-        self.define(d)?;
+    fn compile_one_unregistered(&mut self, n: &Name) -> Result<usize, String> {
+        let Some(d) = self.env.body(n) else {
+            return Err(format!("(interpreter) unknown declaration '{n}'"));
+        };
+        self.declare_defined(&d, Linkage::Local)?;
+        self.define(&d)?;
         self.define_tail_helpers()?;
         let Backend::Jit { module, .. } = &mut self.backend else {
             return Err("compile: not a just-in-time compiler".into());
         };
         module.finalize_definitions().map_err(|e| e.to_string())?;
-        let (id, _) = &self.defined[&intern(d.name())];
+        let (id, _) = &self.defined[&intern(n)];
         let p = module.get_finalized_function(*id);
         self.register_unwind_info()?;
         Ok(p as usize)
@@ -6175,7 +6178,7 @@ mod scoped_root_tests {
     use crate::code::{BodySource, Code, compile_body};
     use crate::types::{DeclInfo, FnBody, Param, Terminal};
 
-    /// spec 015 FR78: a function of Lean's library that ran often, whose name the environment
+    /// spec 015 FR78: a function of a precompiled module that ran often, whose name the environment
     /// gives another module's function, is left to the interpreter: nothing is compiled for it, nor
     /// the other function in its place.
     #[test]
@@ -6206,7 +6209,7 @@ mod scoped_root_tests {
         let env: Arc<dyn JitEnv> = Arc::new(Decls::new(decls));
         let hot = |scope| {
             let decl = decl.clone();
-            let source: BodySource = Arc::new(move || compile_body(&decl, scope));
+            let source: BodySource = Box::new(move || compile_body(&decl, scope));
             let code = Code::lazy(
                 name.clone(),
                 &params,
@@ -6223,7 +6226,8 @@ mod scoped_root_tests {
             code.jit.get().cloned().flatten().is_some()
         };
         let others = || env.code(intern(&name)).unwrap().jit.get().is_some();
-        assert!(!hot(Scope::Library) && !others());
+        let module = Scope::Module(intern(&Name::from_dotted("ScopedRoot")));
+        assert!(!hot(module) && !others());
         // (the environment's own function of that name is compiled)
         hot(Scope::Env);
         assert!(others());

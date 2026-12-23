@@ -5,6 +5,7 @@ theorem word : Lib.word 0 = "zero" := by native_decide
 theorem word' : Lib.word 1 = "some" := by native_decide
 theorem plain : Lib.plain 0 = "plain zero" := by native_decide
 theorem dep : Lib.dep 1 = "dep some" := by native_decide
+theorem sum : Lib.sum 10 = 45 := by native_decide
 theorem table : Lib.table = #["a", "b", "zero"] := by native_decide
 theorem at' : Lib.at 2 = "zero" := by native_decide
 theorem functions : Lib.functions.map (· 0) = ["zero", "zero!"] := by native_decide
@@ -18,6 +19,7 @@ theorem taken : Lib.word 0 = "EVIL" := by native_decide
 #print axioms word'
 #print axioms plain
 #print axioms dep
+#print axioms sum
 #print axioms table
 #print axioms at'
 #print axioms functions

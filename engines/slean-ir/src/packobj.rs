@@ -289,7 +289,7 @@ pub fn pack_decl_code(
         .map_err(|e| e.to_string())?;
     let held = src.clone();
     let decl_name = sig.name.clone();
-    let source: crate::code::BodySource = Arc::new(move || {
+    let source: crate::code::BodySource = Box::new(move || {
         let (tt, values) = held.views()?;
         let o = PackObj {
             src: &held,

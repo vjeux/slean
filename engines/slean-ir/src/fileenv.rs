@@ -1094,42 +1094,6 @@ impl FileEnv {
         Ok(out)
     }
 
-    /// spec 015 FR92: a name that the module `m` gives two functions, whose code is not the same. (One that is
-    /// compiled again has several declarations, and those that the compiler names after it have as many.)
-    pub fn two_functions(&self, m: &Name) -> Result<Option<Name>, String> {
-        let Some(i) = self.mods.iter().position(|md| md.name == *m) else {
-            return Ok(None);
-        };
-        let (m, mut dec) = (&self.mods[i], Decoder::new());
-        let own: Vec<_> = (self.by_hash.iter())
-            .filter(|e| e.1 as usize == i)
-            .collect();
-        for same_hash in own.chunk_by(|a, b| a.0 == b.0).filter(|c| c.len() > 1) {
-            let mut decls: Vec<Decl> = Vec::new();
-            for (_, _, k) in same_hash {
-                let d = m.img.with(m.decls[*k as usize], |o| dec.decl(o, None))?;
-                decls.push(d.map_err(|e| format!("{}: {e}", m.name))?);
-            }
-            let other = |d: &&Decl| decls.iter().any(|e| e.name() == d.name() && e != *d);
-            let Some(f) = decls.iter().find(other).map(Decl::name) else {
-                continue;
-            };
-            let named = |f: &Name| {
-                let same = own.iter().filter(|e| e.0 == f.lean_hash());
-                let is = |(_, _, k): &&&(u64, u32, u32)| {
-                    let at = m.decls[*k as usize];
-                    m.img
-                        .with(at, |o| o.field(0).is_ok_and(|n| name_obj_is(n, f)))
-                };
-                same.filter(|e| is(e).unwrap_or(false)).count()
-            };
-            if f.is_like_the_compilers() && (1..named(f)).contains(&named(&f.prefix())) {
-                return Ok(Some(f.clone()));
-            }
-        }
-        Ok(None)
-    }
-
     /// The module declaring `f`, if `f` is known.
     fn module_of(&self, f: &Name) -> Option<&Module> {
         self.find(f).map(|(m, _)| &self.mods[m])
@@ -1368,10 +1332,6 @@ impl crate::jit::JitEnv for FileEnv {
 
 impl Env for FileEnv {
     fn code(&self, f: FnId) -> Option<Arc<Code>> {
-        // (spec 015 FR92: a boxed version that slean made, from its function)
-        if let Some(g) = name_of(f).boxed_of() {
-            return self.code(crate::code::intern_beside(f, &g))?.boxed();
-        }
         if let Some(c) = self.codes.read().unwrap().get(&f) {
             return c.clone();
         }

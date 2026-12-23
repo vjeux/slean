@@ -1,7 +1,5 @@
 # Precompiled libraries that know nothing of each other, loaded by one file: each calls the functions that it
 # imports, whatever another one has under the same name in Lean (`f`, `g`) or in C (`lean_nat_gcd`, `sin`).
-# The `f` and `g` checks are in `lake-slean-check` step 117: slean runs each library's own by
-# `lake env lean` too (spec 015 FR92), where stock refuses the right theorems.
 name = "unrelated_libraries"
 defaultTargets = ["P", "Q", "Through", "Other", "Exports", "Externs", "Inits", "Uses"]
 
@@ -47,4 +45,4 @@ precompileModules = true
 
 [[lean_lib]]
 name = "Checks"
-roots = ["CheckExternsFirst", "CheckExternsLast", "CheckInits"]
+roots = ["CheckExternsFirst", "CheckExternsLast", "CheckInits", "CheckThrough", "CheckTwo"]

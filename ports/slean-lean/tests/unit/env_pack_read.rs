@@ -837,14 +837,13 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
     let find = |n: &str| {
         slean_lean::env::pack_read::find_deferred(&marker, &name(n)).expect("a deferred marker")
     };
-    let add = find("Nat.add").expect("Init.Prelude declares Nat.add");
-    assert_eq!(&*add.path, pack.as_path(), "the pack the import read");
-    assert!(add.alone, "one declaration of the name");
+    let (at, id, row) = find("Nat.add").expect("Init.Prelude declares Nat.add");
+    assert_eq!(&*at, pack.as_path(), "the pack the import read");
     let is = slean_pack::adapter::open_mapped(&pack).unwrap().key();
-    assert!(add.key == is, "that pack");
+    assert!(id == is, "that pack");
     assert_eq!(
-        find("Nat.add").map(|d| d.row),
-        Some(add.row),
+        find("Nat.add").map(|(_, _, r)| r),
+        Some(row),
         "the same row again"
     );
     assert!(find("Nat.noSuchDeclaration").is_none());
@@ -858,17 +857,6 @@ fn a_pack_held_module_s_ir_declaration_is_built_alone_when_looked_up() {
             .expect("a deferred marker")
             .is_none()
     );
-    // spec 015 FR92: all of a name, without building the module's entries.
-    let named = |n: &str| {
-        use lean_obj::Value as _;
-        fn name_of(d: &lean_obj::Obj) -> &Name {
-            Name::cast_ref(d.ctor().expect("a Decl").field(0))
-        }
-        slean_lean::env::pack_read::entries_named(marker.clone(), &name(n), name_of)
-    };
-    assert_eq!(named("Nat.add").len(), 1);
-    assert!(named("Nat.noSuchDeclaration").is_empty());
-    assert!(marker.is_empty(), "its entries are deferred still");
     // spec 017 FR72: whoever held the array before finds the entries in it once they are built, threads
     // that build them at once all of them.
     let before = marker.clone();

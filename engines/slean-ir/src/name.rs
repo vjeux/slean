@@ -22,11 +22,8 @@ pub enum Comp {
 /// spec 015 FR77: the function of that name which one module declares, where it says whose it is
 /// ([`Name::of`]). Two are one name only when both are of the same module, or of none. No name read
 /// from Lean's data says so, whatever its components are.
-///
-/// spec 015 FR92: with `true`, the name that slean gives the boxed version of a function ([`Name::boxed`]).
-/// It has the components of a name that a program may give a function of its own, and is another name.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
-pub struct Name(Arc<[Comp]>, Option<Owner>, bool);
+pub struct Name(Arc<[Comp]>, Option<Owner>);
 
 /// spec 015 FR77: a module of a precompiled library, as one build made it, for the names of what it
 /// declares ([`Name::of`]). Only what reads such a library makes one ([`Owner::of`]).
@@ -55,7 +52,7 @@ impl Default for Name {
 
 impl Name {
     pub fn anonymous() -> Name {
-        Name(Arc::from(Vec::new()), None, false)
+        Name(Arc::from(Vec::new()), None)
     }
 
     /// The bytes this name's own allocations hold: its components' array and their strings
@@ -76,13 +73,13 @@ impl Name {
     }
 
     pub fn from_comps(comps: Vec<Comp>) -> Name {
-        Name(Arc::from(comps), None, false)
+        Name(Arc::from(comps), None)
     }
 
     /// spec 015 FR77: the function of this name that the module `owner` declares. (Its components are its
     /// own: [`Name::addr`] is one name's.)
     pub fn of(&self, owner: Owner) -> Name {
-        Name(Arc::from(self.0.to_vec()), Some(owner), self.2)
+        Name(Arc::from(self.0.to_vec()), Some(owner))
     }
 
     /// Whose function it is, where it says so ([`Name::of`]).
@@ -93,7 +90,7 @@ impl Name {
     /// The name alone, whosever function it is.
     pub fn plain(&self) -> Name {
         match self.1 {
-            Some(_) => Name(Arc::from(self.0.to_vec()), None, self.2),
+            Some(_) => Name::from_comps(self.0.to_vec()),
             None => self.clone(),
         }
     }
@@ -101,7 +98,7 @@ impl Name {
     /// A name with these components, of the module this one is of: of its boxed version, or of the
     /// function it is the boxed version of.
     fn beside(&self, comps: Vec<Comp>) -> Name {
-        Name(Arc::from(comps), self.1, false)
+        Name(Arc::from(comps), self.1)
     }
 
     /// Splits on `.` into string components, like Lean's `String.toName` (no escapes).
@@ -171,27 +168,6 @@ impl Name {
         let mut v = self.0.to_vec();
         v.push(Comp::Num(i));
         self.beside(v)
-    }
-
-    /// spec 015 FR92: the name of the boxed version of the function of this name, where slean made it: no
-    /// name read from Lean's data is this one, whatever its components are.
-    pub fn boxed(&self) -> Name {
-        Name(self.str("_boxed").0, self.1, true)
-    }
-
-    /// spec 015 FR92: whether Lean's compiler names functions that it makes so, after the one they are for:
-    /// `f._redArg`, `f._lam_0`, `f._at_.g.spec_1`.
-    pub fn is_like_the_compilers(&self) -> bool {
-        self.last_str().is_some_and(|s| s.starts_with('_'))
-            || self
-                .0
-                .iter()
-                .any(|c| matches!(c, Comp::Str(s) if &**s == "_at_"))
-    }
-
-    /// The function whose boxed version has this name ([`Name::boxed`]).
-    pub fn boxed_of(&self) -> Option<Name> {
-        self.2.then(|| self.prefix())
     }
 
     /// The name without its last component.
