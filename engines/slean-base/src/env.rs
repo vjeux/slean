@@ -259,6 +259,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each function slean-ir compiles, on one line: its final IR, the annotations its lowering follows and its callees' signatures, for the ownership checker (spec 048 FR1); then a line with what slean's own checker says of it (FR4).",
     ),
     e(
+        "code",
+        "Each function slean-ir makes code of, on one line: its name and a hash of the code as the code generator gets it, the addresses of this process numbered as they come (spec 046 FR8, for `cargo xtask lowering-diff`).",
+    ),
+    e(
         "ir-damage",
         "Each function of an executable that writes new objects into cells it frees, before and after, and copies of it damaged on purpose, with what slean's checks say of each, for the proved ones to say the same (spec 048 FR4).",
     ),

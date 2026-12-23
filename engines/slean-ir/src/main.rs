@@ -399,14 +399,15 @@ fn aot(args: &[String]) -> Result<u32, String> {
     Ok(0)
 }
 
-/// `slean-ir lower exe|lib|jit ROOT [DIR]`: compiles every module of the toolchain's library whose name
-/// starts with ROOT, on one path. What `SLEAN_LOG=ir-dump` writes meanwhile is the IR that path lowers
-/// (spec 048 FR1). The objects stay in DIR, if it is given.
+/// `slean-ir lower exe|lib|jit|quick ROOT [DIR]`: compiles every module of the toolchain's library whose name
+/// starts with ROOT, on one path; `quick` is the first of the two tiers just in time (spec 015 FR12). What
+/// `SLEAN_LOG=ir-dump` writes meanwhile is the IR that path lowers (spec 048 FR1), and `code` what it makes of it. The
+/// objects stay in DIR, if it is given.
 fn lower(args: &[String]) -> Result<(), String> {
     let (path, root, keep) = match args {
         [path, root] => (path, root, None),
         [path, root, dir] => (path, root, Some(PathBuf::from(dir))),
-        _ => return Err("usage: slean-ir lower exe|lib|jit ROOT_MODULE [DIR]".into()),
+        _ => return Err("usage: slean-ir lower exe|lib|jit|quick ROOT_MODULE [DIR]".into()),
     };
     let lean = Toolchain::loaded()?;
     abi::load_toolchain(&lean)?;
@@ -418,11 +419,12 @@ fn lower(args: &[String]) -> Result<(), String> {
         .filter(|m| name.is_prefix_of(&m.name))
         .map(Arc::new)
         .collect();
-    if path == "jit" {
+    if path == "jit" || path == "quick" {
         let mut n = 0;
         for m in &mods {
             for batch in m.decls.chunks(40) {
-                let mut jit = slean_ir::jit::Jit::new(env.clone(), env.clone())?;
+                let quick = path == "quick";
+                let mut jit = slean_ir::jit::Jit::new_tier(env.clone(), env.clone(), quick)?;
                 n += jit.compile_addresses_unregistered(batch)?.len();
             }
         }
@@ -470,7 +472,7 @@ fn main() -> std::process::ExitCode {
         Some("shim") => shim(&args[1..]),
         Some("lower") => lower(&args[1..]).map(|()| 0),
         _ => Err(
-            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit ROOT_MODULE [DIR]"
+            "usage: slean-ir dump FILE... | exts FILE... | run [--no-native] [--jit] FILE [ARGS...] | aot ... | lower exe|lib|jit|quick ROOT_MODULE [DIR]"
                 .to_string(),
         ),
     };

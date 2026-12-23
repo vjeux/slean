@@ -260,7 +260,7 @@ fn constant_closure(d: &Decl) -> Option<Name> {
 /// The name of the copy of `g` specialized on its parameter `i` being a closure of `h`: `g`, a
 /// `_slean_spec_<i>` component, then `h`'s components ([`CopyNames`] keeps two from being one). The copy is
 /// called as `g` is, so its name ends in `_boxed` exactly when `g`'s does: that says how a function takes more
-/// than 16 parameters ([`crate::jit::takes_array`]).
+/// than 16 parameters (spec 046 FR17, jit/convention.rs).
 fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
     let boxed = |n: &Name| n.last_str() == Some("_boxed");
     let of = if boxed(g) { g.prefix() } else { g.clone() };

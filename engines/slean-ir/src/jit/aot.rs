@@ -18,9 +18,8 @@ use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
 use cranelift_module::{DataDescription, DataId, FuncId, Linkage, Module, default_libcall_names};
 use cranelift_object::{ObjectBuilder, ObjectModule};
 
-use super::{
-    Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, c_params, cl_ty, ops,
-};
+use super::convention::{Convention, Target};
+use super::{Backend, Callee, Facts, Jit, JitEnv, NOTRAP, Translator, c_extern_entry, cl_ty, ops};
 use crate::code::{Code, FnId, Scope, intern};
 use crate::fileenv::ModuleInfo;
 use crate::init_order::{self, Init, Step};
@@ -359,31 +358,20 @@ impl Jit {
                                 .given(f)
                                 .is_some_and(|code| !wrapper(code).is_null())
                             {
-                                let n = decl.params().len();
-                                let mut sig = self.m().make_signature();
-                                if n > crate::abi::LEAN_CLOSURE_MAX_ARGS {
-                                    sig.params.push(AbiParam::new(types::I64));
-                                } else {
-                                    sig.params.extend((0..n).map(|_| AbiParam::new(types::I64)));
-                                }
-                                sig.returns.push(AbiParam::new(types::I64));
+                                let how = self.boxed_convention(decl.params().len());
                                 self.means(&bsym, false);
-                                let func = self.declare_import(&bsym, &sig)?;
-                                return Ok(Callee::Boxed { func, decl });
+                                let func = self.declare_import(&bsym, how.sig())?;
+                                return Ok(Callee::Boxed { func, decl, how });
                             }
                             if !executable || sym.starts_with("lean_") {
                                 return Ok(Callee::Missing(missing));
                             }
                         }
                     }
-                    let sig = self.signature(&decl, true);
+                    let how = self.convention(&decl, true);
                     self.means(sym, false);
-                    let func = self.declare_import(sym, &sig)?;
-                    return Ok(Callee::Direct {
-                        func,
-                        decl,
-                        extern_c: true,
-                    });
+                    let func = self.declare_import(sym, how.sig())?;
+                    return Ok(Callee::Direct { func, decl, how });
                 }
                 _ => {
                     return Err(format!(
@@ -394,13 +382,9 @@ impl Jit {
         }
         let sym = self.c_name(&decl);
         self.means_exported(f, &sym);
-        let sig = self.signature(&decl, false);
-        let func = self.declare_import(&sym, &sig)?;
-        Ok(Callee::Direct {
-            func,
-            decl,
-            extern_c: false,
-        })
+        let how = self.convention(&decl, false);
+        let func = self.declare_import(&sym, how.sig())?;
+        Ok(Callee::Direct { func, decl, how })
     }
 
     /// Declares a data object of `size` bytes.
@@ -1180,7 +1164,7 @@ fn compile_module(
         stats.functions += 1;
     }
     for (d, init, sig) in &consts {
-        jit.define_as(d, *init, sig.clone())?;
+        jit.define_as(d, *init, Convention::of_constant(sig.clone()))?;
     }
     for (n, value, once, ty, sig) in colds {
         define_with(&mut jit, once.cold, sig, &n, |t, _| {
@@ -1527,7 +1511,7 @@ impl InitFn<'_, '_> {
             .env
             .signature(f)
             .ok_or_else(|| format!("unknown initializer '{f}'"))?;
-        if !c_params(decl.params(), false).is_empty() {
+        if !decl.params().iter().all(|p| matches!(p.ty, IrType::Void)) {
             return Err(format!("initializer {f} takes parameters"));
         }
         let res = self.t.full_app(f, &[], decl.result_type())?;
@@ -1601,6 +1585,9 @@ pub(super) fn define_with(
         b.seal_all_blocks();
         b.finalize(target);
     }
+    if let Some(log) = slean_base::log("code") {
+        log.write(&super::ir_dump::code(&name.to_string(), &ctx.func));
+    }
     jit.m()
         .define_function(func, &mut ctx)
         .map_err(|e| format!("{e:?}"))?;
@@ -1641,7 +1628,7 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
         run_sig,
         |t, ps| {
             let (argc, argv) = (ps[0], ps[1]);
-            let Callee::Direct { func, .. } = t.callee(&main)? else {
+            let Callee::Direct { func, how, .. } = t.callee(&main)? else {
                 return Err("main is not a function of this module".into());
             };
             let main_ref = t.func_ref(func);
@@ -1681,7 +1668,8 @@ fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
             } else {
                 Vec::new()
             };
-            let c = t.b.ins().call(main_ref, &args);
+            let args = t.pass(&how, args);
+            let c = t.call_as(&how, Target::Function(main_ref), &args);
             let res = t.b.inst_results(c)[0];
             t.b.ins().return_(&[res]);
             Ok(())

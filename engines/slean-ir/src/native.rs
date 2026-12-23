@@ -88,15 +88,14 @@ impl Native {
 /// Whether the function's own entry takes its arguments as the interpreter passes them, and `lean_apply_<n>` to a closure
 /// over it: an object for each parameter, and more than 16 as one array. Compiled code has no `void` parameters, so that
 /// the arguments behind one would each be taken for the one before; the argument of a last one is one too many, which
-/// does no harm. Of more than 16 parameters only a boxed version has the array ([`crate::jit::takes_array`]).
+/// does no harm. Of more than 16 parameters only a boxed version has the array ([`crate::jit::takes_as_passed`]).
 fn takes_as_passed(code: &Code) -> bool {
     let has = code.params.iter().rposition(|p| !p.void);
     let has = has.map_or(0, |last| last + 1);
-    let passes_array = code.params.len() > abi::LEAN_CLOSURE_MAX_ARGS;
     code.params[..has]
         .iter()
         .all(|p| !p.ty.is_scalar() && !p.void)
-        && crate::jit::takes_array(&code.name, has) == passes_array
+        && crate::jit::takes_as_passed(&code.name, has, code.params.len())
 }
 
 /// Native code as the interpreter enters it: its address, and whether it is the boxed version's where the IR uses the
