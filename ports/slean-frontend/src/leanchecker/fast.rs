@@ -1365,7 +1365,8 @@ fn record_terms(d: &ExportDecl, out: &mut Vec<ExprId>) {
 /// copies have one proof, its type otherwise (`Err((record, constant, module))`). A record
 /// that holds a literal needs `Init.Prelude` (module `prelude`), which declares what the
 /// kernel's literals are made of (`Nat`, `String`, `Char`, `List`; the constant
-/// `NameId::ANONYMOUS` in the error). The fast kernel itself sees every earlier record of the
+/// `NameId::ANONYMOUS` in the error). Of several constants that a module doesn't hold the error has the one
+/// that comes first by its name (spec 010 FR81). The fast kernel itself sees every earlier record of the
 /// closure, its module's imports or not.
 fn visibility(
     store: &Frozen,
@@ -1388,9 +1389,8 @@ fn visibility(
         if lit && !prelude.is_some_and(|p| reach.sees(from, p)) {
             return Some(NameId::ANONYMOUS);
         }
-        refs.iter()
-            .find(|&&n| !owners.visible(reach, from, n))
-            .copied()
+        let unseen = refs.iter().filter(|&&n| !owners.visible(reach, from, n));
+        unseen.copied().min_by_key(|&n| store.name_to_string(n))
     };
     slean_base::concurrency::par_map_init_with_mem(
         ks.len(),
@@ -1647,6 +1647,45 @@ mod tests {
             if let Err((rec, n, from)) = r {
                 assert_eq!((rec, n, from), (2, k.b.0, 2));
             }
+        }
+    }
+
+    /// spec 010 FR81: of several constants that a module doesn't hold the error has the first by its name, whatever the
+    /// order is in which a table has them.
+    #[test]
+    fn of_several_constants_the_first_by_its_name_is_said() {
+        const N: usize = 40;
+        for back in [false, true] {
+            let store = Store::new();
+            let mut st = store.builder();
+            let zero = st.intern_level(LevelView::Zero);
+            let prop = st.intern_expr(ExprView::Sort(zero));
+            let none = st.intern_levels(&[]);
+            let mut names: Vec<NameId> = (0..N)
+                .map(|i| st.mk_name_from_dotted(&format!("C{i:02}")))
+                .collect();
+            let first = names[0];
+            if back {
+                names.reverse();
+            }
+            let x = st.mk_name_from_dotted("x");
+            let proof = names.iter().fold(prop, |e, &n| {
+                let c = st.intern_expr(ExprView::Const(n, none));
+                st.intern_expr(ExprView::Lam(x, c, e, slean_term::BinderInfo::Default))
+            });
+            let t = st.mk_name_from_dotted("t");
+            drop(st);
+            let store = store.freeze();
+            // Module 0 declares them all, module 1, which imports nothing, a theorem that names them.
+            let infos = vec![
+                names.iter().map(|&n| axiom(n, prop)).collect(),
+                vec![thm(t, prop, proof)],
+            ];
+            let owners = Owners::of(&store, &infos, |_, _, _| String::new()).unwrap();
+            let decls = vec![ExportDecl::Constant(infos[1][0].clone())];
+            let reach = Reach::new(&[vec![], vec![]]).unwrap();
+            let r = visibility(&store, &decls, &[1], &owners, &reach, None, None);
+            assert_eq!(r, Err((0, first, 1)), "back: {back}");
         }
     }
 }

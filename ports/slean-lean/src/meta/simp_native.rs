@@ -1392,7 +1392,7 @@ fn count(why: String) {
                 return;
             };
             let mut rs: Vec<_> = c.iter().collect();
-            rs.sort_by(|a, b| b.1.cmp(a.1));
+            rs.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
             for (r, n) in rs.iter().take(25) {
                 slean_base::eprintln!("simp-shadow declined {n}: {r}");
             }
@@ -2090,7 +2090,9 @@ fn run(sm: &mut crate::simp::runtime::SimpM<'_>, e: &Expr, before: Before, entry
                         roots.extend(p);
                     }
                 }
+                let first = roots.len();
                 roots.extend(scope_fvars.iter().copied());
+                roots[first..].sort_unstable();
                 chk.ctx.dec.collect(&mut chk.st, &roots);
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
                     &chk.ctx.env,

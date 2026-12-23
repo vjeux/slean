@@ -468,8 +468,10 @@ pub fn order_decls(
                 .collect();
             let mut unit_of: Vec<usize> = vec![usize::MAX; cs.len()];
             let mut units: Vec<Unit> = Vec::new();
-            // Inductive blocks, keyed by their first type.
+            // Inductive blocks, keyed by their first type, and as the module's constants come to them: of several that
+            // aren't whole the first is named, whatever the table's order is (spec 010 FR81).
             let mut blocks: FxHashMap<NameId, usize> = FxHashMap::default();
+            let mut in_order: Vec<(NameId, usize)> = Vec::new();
             for (ci, k) in kernel.iter().enumerate() {
                 if local_index.get(&k.name()) != Some(&ci) {
                     continue; // a duplicate (of another module's constant, or of this one's)
@@ -512,6 +514,7 @@ pub fn order_decls(
                                     recs: Vec::new(),
                                 },
                             });
+                            in_order.push((key, units.len() - 1));
                             units.len() - 1
                         });
                         units[u].members.push(ci);
@@ -528,7 +531,7 @@ pub fn order_decls(
             }
             // Fill the blocks in the kernel's order: types as in `all`, constructors type by
             // type, recursors `T.rec` for each type then the nested `rec_i`.
-            for (&key, &u) in &blocks {
+            for &(key, u) in &in_order {
                 let member_ids = units[u].members.clone();
                 let ExportDecl::Inductive { types, ctors, recs } = &mut units[u].decl else {
                     unreachable!()
@@ -737,5 +740,57 @@ fn order_quot(decls: &mut [ExportDecl]) {
         && f < ty
     {
         decls[f..=ty].rotate_right(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slean_term::TermsMut as _;
+
+    /// spec 010 FR81: of a module's inductive blocks that aren't whole, the message names the one that its constants come
+    /// to first, whatever a table's order is.
+    #[test]
+    fn of_two_blocks_that_are_not_whole_the_first_is_named() {
+        let store = Store::new();
+        let (a, b) = {
+            let mut st = store.builder();
+            let ty = st.mk_sort(slean_term::LevelId::ZERO);
+            let mut rec = |of: &str| {
+                let of = st.mk_name_from_dotted(of);
+                let word = st.intern_str("rec");
+                decl::ConstantInfo::Rec(decl::RecursorVal {
+                    cval: decl::ConstantVal {
+                        name: st.intern_name(NameView::Str(of, word)),
+                        level_params: Vec::new(),
+                        ty,
+                    },
+                    all: vec![of],
+                    num_params: 0,
+                    num_indices: 0,
+                    num_motives: 1,
+                    num_minors: 0,
+                    rules: Vec::new(),
+                    k: false,
+                    is_unsafe: false,
+                })
+            };
+            (rec("A"), rec("B"))
+        };
+        let store = store.freeze();
+        let said = |cs: [&decl::ConstantInfo; 2]| {
+            let module = vec![cs.map(Clone::clone).to_vec()];
+            match order_decls(&store, &module, &|_, _, _| {}) {
+                Ok(_) => "right".to_string(),
+                Err(e) => e.to_string(),
+            }
+        };
+        for (cs, first) in [([&a, &b], "recursor of A"), ([&b, &a], "recursor of B")] {
+            let e = said(cs);
+            assert!(
+                e.contains(first) && e.contains("without its inductive block"),
+                "{e}"
+            );
+        }
     }
 }

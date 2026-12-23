@@ -11,6 +11,7 @@ use crate::code::FxSet;
 pub(crate) use linked::Linked;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use slean_olean::{Image, ModuleData, Ptr};
@@ -470,8 +471,8 @@ struct Attrs {
     /// `[builtin_init]` pairs, in attribute order.
     builtin_inits: Vec<(Name, Name)>,
     builtin_init: FxMap<Name, Name>,
-    /// `[export]` names.
-    exports: FxMap<Name, String>,
+    /// `[export]` names, in the order of the definitions' (errors name them: spec 010 FR81).
+    exports: BTreeMap<Name, String>,
     /// Declarations marked `meta` (`Lean.metaExt`).
     meta: FxSet<Name>,
     /// The functions that calls of others run (`implemented_by`).

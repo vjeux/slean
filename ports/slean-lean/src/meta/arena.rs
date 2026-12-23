@@ -738,7 +738,7 @@ fn report(s: &Stats) {
     );
     if s.promoted.iter().any(|&n| n > 0) {
         let mut why: Vec<(&String, &u64)> = s.fallbacks.iter().flat_map(|m| m.iter()).collect();
-        why.sort_by(|a, b| b.1.cmp(a.1));
+        why.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         why.truncate(12);
         slean_base::eprintln!(
             "{}-native: answered {}, stuck {}, Obj engine {} (native {:.1} ms, setup {:.1} ms); falling back: {:?}",

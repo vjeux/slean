@@ -2090,10 +2090,12 @@ impl MCtx {
         level
     }
 
-    /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`).
+    /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`), the first made first.
     pub fn engine_instance_typed(&self) -> impl Iterator<Item = ExprId> + '_ {
         debug_assert!(self.frozen.is_none(), "read at a frozen depth");
-        self.instance_typed.iter().copied()
+        let mut all: Vec<ExprId> = self.instance_typed.iter().copied().collect();
+        all.sort_unstable();
+        all.into_iter()
     }
 
     /// `MVarId.markAsInstanceTyped`
