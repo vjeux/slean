@@ -55,6 +55,8 @@ pub mod random;
 pub mod regions;
 pub mod replace;
 pub mod scoped;
+/// spec 003 FR28: a number that nothing else of the process has.
+pub mod serial;
 pub mod session_cache;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
