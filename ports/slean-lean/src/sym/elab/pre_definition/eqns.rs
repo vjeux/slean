@@ -315,7 +315,8 @@ use crate::core::rt::views::ExprExt;
 use crate::sym::elab::pre_definition::util::NatExt;
 use slean_rt::containers::Key;
 
-/// The children of `e`, in `Expr.forEach`/`findExt?` order.
+/// The children of `e`, in `Expr.forEach`'s order: an application's function part, partial applications included,
+/// then its argument.
 fn expr_children(e: &Expr) -> Vec<Expr> {
     match e.view() {
         ExprView::ForallE {
@@ -475,25 +476,25 @@ pub fn find_match_to_split_q(
             _ => 1,
         }
     };
-    let mut seen = std::collections::HashSet::new();
-    let mut keep = Vec::new();
-    let mut todo = vec![e.clone()];
-    while let Some(e) = todo.pop() {
-        if !seen.insert(e.obj().addr()) {
-            continue;
+    // `Expr.findExt?`, which asks about no partial application: of `match_1 motive r alt₁ alt₂ (m * 2)`
+    // under a binder it asks about the whole, which has a loose bound variable, then about the head
+    // and each argument, never about `match_1 motive r alt₁ alt₂` alone.
+    let mut found = None;
+    slean_leanobj::for_each::ForEach::<_, false>::new(|e: &Expr| {
+        if found.is_some() {
+            return false;
         }
-        keep.push(e.clone());
-        match step(&e) {
-            0 => return Some(e),
-            2 => continue,
-            _ => {
-                let mut cs = expr_children(&e);
-                cs.reverse();
-                todo.extend(cs);
+        match step(e) {
+            0 => {
+                found = Some(e.clone());
+                false
             }
+            1 => true,
+            _ => false,
         }
-    }
-    None
+    })
+    .apply(e);
+    found
 }
 
 names! {
