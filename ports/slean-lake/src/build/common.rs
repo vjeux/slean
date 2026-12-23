@@ -3237,6 +3237,8 @@ mod tests {
             "{\"depHash\":\"3143573bcda4e95d\",\"schemaVersion\":\"2025-09-10\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"outputs\": null, \"synthetic\": true, \"inputs\": [], \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\\\"b\", \"0000000000000001\"]], \"depHash\": \"0000000000000000\"}",
+            // (of a key that is there twice Lean v4.34.1 reads the last)
+            "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"0000000000000000\", \"depHash\": \"0000000000000001\"}",
         ] {
             let fast = parse_metadata_fast(t).expect("a trace as Lake writes it");
             let full = from_json(parse_json(t).expect("JSON").obj()).expect("a trace");
@@ -3245,7 +3247,6 @@ mod tests {
         for t in [
             "{\"schemaVersion\": \"2025-09-10\", \"inputs\": [[\"a\", 1]], \"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"extra\": 1, \"depHash\": \"0000000000000000\"}",
-            "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"0000000000000000\", \"depHash\": \"0000000000000001\"}",
             "{\"schemaVersion\": \"2025-01-01\", \"depHash\": \"0000000000000000\"}",
             "{\"depHash\": \"0000000000000000\"}",
             "{\"schemaVersion\": \"2025-09-10\", \"depHash\": \"123\"}",
