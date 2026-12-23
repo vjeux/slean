@@ -1993,6 +1993,16 @@ mod tests {
         let mut bytes = std::fs::read(&p).unwrap();
         // (every branch's tests read them, as files of its own release: spec 017 FR2)
         bytes[40..80].copy_from_slice(slean_base::lean_release::GITHASH.as_bytes());
+        // Those of Lean v4.36.0 in v4.37's format: the data's length before it, two empty tables after it. The data is
+        // where it was in memory, 8 bytes further into a file whose base is 8 less.
+        if bytes[5] == 2 {
+            bytes[5] = 4;
+            let base = u64::from_le_bytes(bytes[80..88].try_into().unwrap()) - 8;
+            bytes[80..88].copy_from_slice(&base.to_le_bytes());
+            let len = (bytes.len() - 88) as u64;
+            bytes.splice(88..88, len.to_le_bytes());
+            bytes.extend([0; 8]);
+        }
         Image::from_parts(vec![crate::image::Part::from_vec(p, bytes).unwrap()]).unwrap()
     }
 

@@ -501,7 +501,7 @@ fn a_bignum_past_64_kib_reads_back() {
     assert_eq!(back, limbs);
 }
 
-/// spec 003 FR18 (perf-sat's fuzzing): a version 3 part whose closure table claims more entries
+/// spec 003 FR18 (perf-sat's fuzzing): a part whose closure table claims more entries
 /// than its file holds is refused before any room is made for them (up to 34 GB asked for).
 #[test]
 fn a_closure_table_longer_than_its_file_is_refused() {
@@ -523,8 +523,6 @@ fn a_closure_table_longer_than_its_file_is_refused() {
             4,
         )
         .unwrap();
-    // (laid out as version 4 is)
-    bytes[5] = 3;
     assert!(slean_olean::image::Part::from_vec(PathBuf::from("A.olean"), bytes.clone()).is_ok());
     // `num_closure_offsets`, right after the data: every entry it claims missing.
     let n = bytes.len() - 8;

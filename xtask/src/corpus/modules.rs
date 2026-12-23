@@ -488,7 +488,7 @@ mod tests {
                 &version,
                 slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
-                2,
+                4,
             )
             .unwrap();
         let part = slean_olean::image::Part::from_vec(format!("{key}.olean").into(), bytes.clone());

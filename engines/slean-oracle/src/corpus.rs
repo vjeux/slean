@@ -3593,7 +3593,7 @@ mod tests {
                         slean_base::lean_release::VERSION,
                         slean_base::lean_release::GITHASH,
                         1,
-                        2,
+                        4,
                     )
                     .unwrap();
                 let h = crate::hash::bytes(&bytes).hex();

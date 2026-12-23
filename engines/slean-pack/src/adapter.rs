@@ -1893,7 +1893,7 @@ mod tests {
             let part = PartInfo {
                 level: 0,
                 version,
-                flags: 0,
+                flags: slean_olean::header::FLAG_GMP,
                 base_addr: 0x1000_0000,
                 lean_version: "4.37.0".into(),
                 githash: slean_base::lean_release::GITHASH.into(),
@@ -1952,12 +1952,7 @@ mod tests {
             }
             s
         }
-        let old = image(file(2));
-        assert_eq!(
-            old.obj(old.root()).unwrap().num_objs(),
-            5,
-            "format 2 has no trees"
-        );
+        // (a file of an earlier format is read here as one of this Lean's, but for its fields)
         let img = image(file(4));
         let root = img.obj(img.root()).unwrap();
         assert_eq!(root.num_objs(), 7);

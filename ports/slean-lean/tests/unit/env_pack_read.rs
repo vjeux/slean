@@ -1288,7 +1288,7 @@ fn concurrent_package_pack_readers_share_one_memo_and_drop_it_on_release() {
                 &version,
                 slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
-                2,
+                4,
             )
             .unwrap();
         let img = Image::from_parts(vec![

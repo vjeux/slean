@@ -27,12 +27,26 @@ impl ObjGraph for EmptyModule {
     type Id = usize;
     fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
         Ok(match id {
-            0 => Node::Ctor {
-                tag: 0,
-                fields: vec![Child::Obj(1); 5],
-                scalars: &[0; 8],
+            0 => {
+                let (empty, tree) = (Child::Obj(1), Child::Obj(2));
+                let fields = vec![empty, empty, empty, empty, empty, tree, tree];
+                Node::Ctor {
+                    tag: 0,
+                    fields,
+                    scalars: &[0; 8],
+                }
+            }
+            1 => Node::Array(vec![]),
+            2 => Node::Ctor {
+                tag: 1,
+                fields: vec![Child::Obj(3)],
+                scalars: &[],
             },
-            _ => Node::Array(vec![]),
+            _ => Node::Ctor {
+                tag: 1,
+                fields: vec![Child::Scalar(1), Child::Obj(1)],
+                scalars: &[],
+            },
         })
     }
 }
@@ -46,7 +60,7 @@ fn module_pack(dotted: &str, version: u8) -> Vec<u8> {
             &format!("4.0.{version}"),
             slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
-            2,
+            4,
         )
         .unwrap();
     let part = Part::from_vec(PathBuf::from(format!("{dotted}.olean")), bytes.clone());

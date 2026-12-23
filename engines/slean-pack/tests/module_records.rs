@@ -17,12 +17,27 @@ impl ObjGraph for Empty {
     type Id = usize;
     fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
         Ok(match id {
-            0 => Node::Ctor {
-                tag: 0,
-                fields: vec![Child::Obj(1); 5],
-                scalars: &[0; 8],
+            0 => {
+                let (empty, tree) = (Child::Obj(1), Child::Obj(2));
+                let fields = vec![empty, empty, empty, empty, empty, tree, tree];
+                Node::Ctor {
+                    tag: 0,
+                    fields,
+                    scalars: &[0; 8],
+                }
+            }
+            1 => Node::Array(vec![]),
+            // `some` of a node without a name and without children
+            2 => Node::Ctor {
+                tag: 1,
+                fields: vec![Child::Obj(3)],
+                scalars: &[],
             },
-            _ => Node::Array(vec![]),
+            _ => Node::Ctor {
+                tag: 1,
+                fields: vec![Child::Scalar(1), Child::Obj(1)],
+                scalars: &[],
+            },
         })
     }
 }
@@ -35,7 +50,7 @@ fn image() -> (Image, Vec<u8>) {
             slean_base::lean_release::VERSION,
             slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
-            2,
+            4,
         )
         .unwrap();
     let img = Image::from_parts(vec![
