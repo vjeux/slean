@@ -171,40 +171,6 @@ fn is_fn_instance(g: &mut GoalM<'_>, f: &Expr) -> bool {
     crate::env::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone())
 }
 
-/// `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`): the same comparisons and swaps.
-fn lean_qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
-    fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = (lo + hi) / 2;
-            if lt(&v[mid], &v[lo]) {
-                v.swap(lo, mid);
-            }
-            if lt(&v[hi], &v[lo]) {
-                v.swap(lo, hi);
-            }
-            if lt(&v[mid], &v[hi]) {
-                v.swap(mid, hi);
-            }
-            let mut i = lo;
-            for k in lo..hi {
-                if lt(&v[k], &v[hi]) {
-                    v.swap(i, k);
-                    i += 1;
-                }
-            }
-            v.swap(i, hi);
-            if i < hi {
-                sort(v, lt, lo, i);
-                sort(v, lt, i + 1, hi);
-            }
-        }
-    }
-    if v.len() > 1 {
-        let hi = v.len() - 1;
-        sort(v, lt, 0, hi);
-    }
-}
-
 /// `mbtc ctx`: the model-based theory combination split candidates added (whether any were).
 pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
     if !config(g).mbtc() {
@@ -319,7 +285,7 @@ pub fn mbtc_with(g: &mut GoalM<'_>, ctx: &dyn MbtcCtx) -> Res<bool> {
         )?;
         return Ok(false);
     }
-    lean_qsort(&mut result, &|a: &SplitInfo, b: &SplitInfo| {
+    slean_base::sort::qsort(&mut result, |a: &SplitInfo, b: &SplitInfo| {
         crate::grind::split_info::split_info_lt(a, b)
     });
     let mut filtered = Vec::with_capacity(result.len());

@@ -332,7 +332,6 @@ lean_obj::import! {
     pap fn string_hashable_raw_hash_pap() -> Closure = "l_String_instHashableRaw_hash___boxed" / 1;
     pap fn inst_hashable_prod_pap(a: Obj, b: Obj) -> Closure = "l_instHashableProd___redArg___lam__0___boxed" / 3;
     fn hash_map_insert(beq: Obj, hashable: Obj, m: Obj, k: Obj, v: Obj) -> Obj = "l_Std_DHashMap_Internal_Raw_u2080_insert___redArg";
-    fn array_qsort(as_: Obj, lt: Obj, lo: Obj, hi: Obj) -> Obj = "l_Array_qsort___redArg";
 }
 
 /// `m.getD k d` of a `Std.HashMap` keyed through the `BEq` and `Hashable` instances given
@@ -1572,34 +1571,21 @@ pub fn add_trace_as_messages(
                 );
                 d.bind_with(grouped, vec![c[0].clone(), c[2].take()], |c, m| {
                     let d = Dict::of(&c[0]);
-                    let pairs = hash_map_to_array(&m);
-                    let size = pairs.len();
-                    let lt = crate::data::data::lsp::closure_fn(2, |args| {
-                        let start = |p: &Obj| {
-                            let range = p
-                                .ctor()
-                                .expect("a Prod")
-                                .field(0)
-                                .ctor()
-                                .expect("a Prod")
-                                .field(0)
-                                .clone();
-                            lean_types::init::prelude::PosRaw::from_obj(range)
-                                .byte_idx()
-                                .clone()
-                        };
-                        lean_types::Boxed::new(start(&args[0]) < start(&args[1])).into_obj()
-                    });
-                    let hi = Nat::from_u64(size.saturating_sub(1) as u64);
-                    let sorted = array_qsort(
-                        LArray::from_vec(pairs).into_obj(),
-                        lt.into_obj(),
-                        Nat::from_u64(0).into_obj(),
-                        hi.into_obj(),
-                    );
-                    let sorted = LArray::<Obj>::from_obj(sorted);
-                    let logged =
-                        d.fold_with(sorted, 0, Obj::boxed(0), vec![c[1].take()], |d, c, _, p| {
+                    let mut pairs = hash_map_to_array(&m);
+                    let start = |p: &Obj| {
+                        let range = p.ctor().expect("a Prod").field(0);
+                        let range = range.ctor().expect("a Prod").field(0).clone();
+                        lean_types::init::prelude::PosRaw::from_obj(range)
+                            .byte_idx()
+                            .clone()
+                    };
+                    slean_base::sort::qsort(&mut pairs, |a, b| start(a) < start(b));
+                    let logged = d.fold_with(
+                        LArray::from_vec(pairs),
+                        0,
+                        Obj::boxed(0),
+                        vec![c[1].take()],
+                        |d, c, _, p| {
                             use lean_types::lean::log::{MonadLog, MonadLogApi as _};
                             let p = p.ctor().expect("a Prod");
                             let range = p.field(0).ctor().expect("a Prod");
@@ -1644,7 +1630,8 @@ pub fn add_trace_as_messages(
                                     Closure::cast_ref(log.log_message()).apply1(msg.into_obj())
                                 })
                             })
-                        });
+                        },
+                    );
                     d.bind_with(logged, vec![c[0].clone()], |c, _| {
                         Dict::of(&c[0]).pure(Obj::boxed(0))
                     })

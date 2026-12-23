@@ -162,7 +162,7 @@ pub fn decl_lt(a: &Decl, b: &Decl) -> bool {
 #[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls")]
 pub fn sort_decls(decls: LArray<Decl>) -> LArray<Decl> {
     let mut v: Vec<Decl> = decls.iter().cloned().collect();
-    crate::compiler_ir::qsort(&mut v, &decl_lt);
+    slean_base::sort::qsort(&mut v, decl_lt);
     LArray::from_vec(v)
 }
 
@@ -727,7 +727,7 @@ pub fn init_fn_lam_0(env: Obj, _s: &Obj, entries: Obj) -> Obj {
     let mut decls: Vec<Decl> = entries.iter().cloned().collect();
     // `sortDecls`: `qsort`'s own steps, as two may have one name (a function compiled again, or a file's own `g._boxed`
     // beside the one that Lean makes for `g`).
-    crate::compiler_ir::qsort(&mut decls, &decl_lt);
+    slean_base::sort::qsort(&mut decls, decl_lt);
     let is_module = crate::env::environment::header(&env).is_module();
     let kept: Vec<Decl> = if is_module {
         decls

@@ -291,7 +291,7 @@ pub fn eval_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 /// `sortMVarIdArrayByIndex mvarIds`: by creation index, then `Name.quickLt` on the ids.
 pub fn sort_mvar_ids_by_index(m: &mut MetaM<'_>, mvar_ids: Vec<MVarId>) -> Vec<MVarId> {
-    let keyed: Vec<(Nat, MVarId)> = mvar_ids
+    let mut keyed: Vec<(Nat, MVarId)> = mvar_ids
         .into_iter()
         .map(|g| (calls::mctx_get_decl(m, &g).index().clone(), g))
         .collect();
@@ -303,10 +303,8 @@ pub fn sort_mvar_ids_by_index(m: &mut MetaM<'_>, mvar_ids: Vec<MVarId>) -> Vec<M
             crate::data::data::name::quick_lt(a.1.name(), b.1.name())
         }
     };
-    calls::qsort(keyed, lt)
-        .into_iter()
-        .map(|(_, g)| g)
-        .collect()
+    slean_base::sort::qsort(&mut keyed, lt);
+    keyed.into_iter().map(|(_, g)| g).collect()
 }
 
 /// `collectFreshMVars k`: `k`'s result and the metavariables it created, by creation order.

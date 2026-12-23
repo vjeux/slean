@@ -218,7 +218,7 @@ pub fn handle_overlapping_semantic_tokens(tokens: LArray<Tok>) -> LArray<Tok> {
 /// line and start, length, type, no modifiers).
 pub fn compute_delta_lsp_semantic_tokens(tokens: LArray<Tok>) -> SemanticTokens {
     let mut toks: Vec<Tok> = tokens.iter().cloned().collect();
-    support::qsort(&mut toks, &mut |a: &Tok, b: &Tok| {
+    slean_base::sort::qsort(&mut toks, |a: &Tok, b: &Tok| {
         lt_pos(a.pos(), b.pos())
             || (cmp_pos(a.pos(), b.pos()) == Ordering::Equal && le_pos(a.tail_pos(), b.tail_pos()))
     });

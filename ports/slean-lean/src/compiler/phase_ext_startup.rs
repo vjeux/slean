@@ -209,7 +209,7 @@ fn entries(state: &Obj) -> Vec<Obj> {
 pub fn sorted_entries(_pu: Purity, state: &Obj, lt: Obj) -> LArray<Obj> {
     let lt = <Closure as lean_obj::Value>::cast_ref(&lt);
     let mut all = entries(state);
-    crate::data::util::misc::lean_qsort(&mut all, &mut |a, b| {
+    slean_base::sort::qsort(&mut all, |a, b| {
         lt.apply2(a.clone(), b.clone()).unbox() == Some(1)
     });
     LArray::from_vec(all)
@@ -218,7 +218,7 @@ pub fn sorted_entries(_pu: Purity, state: &Obj, lt: Obj) -> LArray<Obj> {
 /// `sortedEntries s declLt` (`sigLt`): by `Name.quickLt` of the entries' names.
 fn sorted_by_name(state: &Obj, decl: bool) -> Vec<Obj> {
     let mut all = entries(state);
-    crate::data::util::misc::lean_qsort(&mut all, &mut |a, b| {
+    slean_base::sort::qsort(&mut all, |a, b| {
         slean_rt::containers::name::quick_cmp(entry_name(a, decl), entry_name(b, decl))
             == std::cmp::Ordering::Less
     });

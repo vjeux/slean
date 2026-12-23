@@ -309,7 +309,7 @@ pub mod entries {
     )]
     pub fn sort_entries(entries: LArray<SpecEntry>) -> LArray<SpecEntry> {
         let mut v: Vec<SpecEntry> = entries.iter().cloned().collect();
-        crate::compiler_ir::qsort(&mut v, &decl_lt);
+        slean_base::sort::qsort(&mut v, decl_lt);
         LArray::from_vec(v)
     }
 

@@ -1037,31 +1037,6 @@ pub fn synthesize_synthetic_mvars(
     Ok(())
 }
 
-/// `List.mergeSort xs le`: Lean's definition (stable; its tail-recursive implementation is proved
-/// equal for every `le`), including the split `splitAt ((n+1)/2)`.
-fn merge_sort<T: Clone>(xs: Vec<T>, le: &impl Fn(&T, &T) -> bool) -> Vec<T> {
-    if xs.len() <= 1 {
-        return xs;
-    }
-    let k = xs.len().div_ceil(2);
-    let r = merge_sort(xs[k..].to_vec(), le);
-    let l = merge_sort(xs[..k].to_vec(), le);
-    let mut out = Vec::with_capacity(l.len() + r.len());
-    let (mut i, mut j) = (0, 0);
-    while i < l.len() && j < r.len() {
-        if le(&l[i], &r[j]) {
-            out.push(l[i].clone());
-            i += 1;
-        } else {
-            out.push(r[j].clone());
-            j += 1;
-        }
-    }
-    out.extend_from_slice(&l[i..]);
-    out.extend_from_slice(&r[j..]);
-    out
-}
-
 /// `reportStuckSyntheticMVars ignoreStuckTC`: the stuck errors of the pending synthetic
 /// metavariables (which are cleared), non-instance problems first, then instance problems by
 /// increasing syntactic range.
@@ -1103,7 +1078,7 @@ pub fn report_stuck_synthetic_mvars(m: &mut TermM<'_>, ignore_stuck_tc: bool) ->
             _ => true,
         }
     };
-    for (mvar_id, decl) in merge_sort(with_decls, &le) {
+    for (mvar_id, decl) in slean_base::sort::merge_sort(with_decls, le) {
         crate::elab::synthetic_m_vars::report_stuck_synthetic_mvar(
             m,
             mvar_id,

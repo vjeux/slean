@@ -867,7 +867,7 @@ pub fn kw_impl_category_suggestions_r(c: &Name, candidates: &[(Name, Name)]) -> 
         .into_iter()
         .map(|n| (ds::name_to_string(&n), n))
         .collect();
-    ds::qsort(&mut keyed, &mut |x, y| x.0.as_str() < y.0.as_str());
+    slean_base::sort::qsort(&mut keyed, |x, y| x.0.as_str() < y.0.as_str());
     keyed
         .into_iter()
         .map(|(s, _)| LString::new(&format!(" (cat := {})", s.as_str())))
@@ -888,7 +888,7 @@ pub fn kw_impl_of_suggestions_r(
         .iter()
         .map(|(_, k)| (ds::name_to_string(k), k.clone()))
         .collect();
-    ds::qsort(&mut keyed, &mut |x, y| x.0.as_str() < y.0.as_str());
+    slean_base::sort::qsort(&mut keyed, |x, y| x.0.as_str() < y.0.as_str());
     let mut out = Vec::new();
     for (_, k) in keyed {
         let k =

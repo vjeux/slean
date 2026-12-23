@@ -1793,9 +1793,10 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
             continue;
         };
         let mut add = add;
-        // `qsortOrd` by `(!isExported, module.toString)`
-        add.sort_by(|a, b| {
-            (!a.is_exported, name_string(&a.module)).cmp(&(!b.is_exported, name_string(&b.module)))
+        // `add.qsortOrd`, by `(!isExported, module.toString)`: `import M` and `meta import M` are equal
+        slean_base::sort::qsort(&mut add, |a, b| {
+            let key = |i: &Import| (!i.is_exported, name_string(&i.module));
+            key(a) < key(b)
         });
         let Ok(Some(h)) = header else { continue }; // not a Lean exception: an `IO` error
         let (_, _, imports) = decode_header(&h.header);

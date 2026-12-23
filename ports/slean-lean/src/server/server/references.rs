@@ -1111,64 +1111,6 @@ pub mod combine {
     pub(crate) use lean_types::lean::data::lsp::internal::{RefIdentApi, RefIdentView};
     pub(crate) use lean_types::lean::server::references::{Reference, ReferenceApi};
 
-    /// `Array.qsort xs lt` (`Init/Data/Array/QSort/Basic.lean`): Lean's median-of-three quicksort,
-    /// which is not stable, so equal elements end up in its order.
-    pub(crate) fn lean_qsort<T>(mut xs: Vec<T>, lt: impl Fn(&T, &T) -> bool) -> Vec<T> {
-        if xs.is_empty() {
-            return xs;
-        }
-        let hi = xs.len() - 1;
-        qsort_sort(&mut xs, &lt, 0, hi);
-        xs
-    }
-
-    /// `qsort.sort as lo hi`: the recursive call on `[lo, mid]`, then (a tail call) `[mid+1, hi]`.
-    pub(crate) fn qsort_sort<T>(
-        xs: &mut [T],
-        lt: &impl Fn(&T, &T) -> bool,
-        mut lo: usize,
-        hi: usize,
-    ) {
-        while lo < hi {
-            let mid = qpartition(xs, lt, lo, hi);
-            if mid >= hi {
-                return;
-            }
-            qsort_sort(xs, lt, lo, mid);
-            lo = mid + 1;
-        }
-    }
-
-    /// `qpartition as lt lo hi`: the pivot (median of `lo`, `mid`, `hi`) moved to `hi`, the smaller
-    /// elements before it; returns the pivot's final index.
-    pub(crate) fn qpartition<T>(
-        xs: &mut [T],
-        lt: &impl Fn(&T, &T) -> bool,
-        lo: usize,
-        hi: usize,
-    ) -> usize {
-        let mid = (lo + hi) / 2;
-        if lt(&xs[mid], &xs[lo]) {
-            xs.swap(lo, mid);
-        }
-        if lt(&xs[hi], &xs[lo]) {
-            xs.swap(lo, hi);
-        }
-        if lt(&xs[mid], &xs[hi]) {
-            xs.swap(mid, hi);
-        }
-        // The pivot stays at `hi` during the loop: `i ≤ k < hi`.
-        let mut i = lo;
-        for k in lo..hi {
-            if lt(&xs[k], &xs[hi]) {
-                xs.swap(i, k);
-                i += 1;
-            }
-        }
-        xs.swap(i, hi);
-        i
-    }
-
     /// The `BEq`/`Hashable` instances of `RefIdent`.
     pub(crate) fn ref_ident_ops() -> (Obj, Obj) {
         (
@@ -1507,7 +1449,7 @@ pub mod combine {
             };
             m = hm_insert(&ops, m, key, v.into_obj());
         }
-        let deduped: Vec<Reference> = hm_entries(&m)
+        let mut deduped: Vec<Reference> = hm_entries(&m)
             .into_iter()
             .map(|(_, v)| Reference::from_obj(v))
             .collect();
@@ -1520,7 +1462,8 @@ pub mod combine {
                 .apply2(a.range().clone().into_obj(), b.range().clone().into_obj());
             o.unbox() == Some(0)
         };
-        LArray::from_vec(lean_qsort(deduped, lt))
+        slean_base::sort::qsort(&mut deduped, lt);
+        LArray::from_vec(deduped)
     }
 }
 

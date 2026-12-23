@@ -378,7 +378,7 @@ pub fn compute_partial_import_completions(
             })
             .filter(|n| !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous))
             .collect();
-    support::qsort(&mut completions, &mut |a, b| {
+    slean_base::sort::qsort(&mut completions, |a, b| {
         crate::data::data::name::quick_lt(a, b)
     });
     LArray::from_vec(completions)

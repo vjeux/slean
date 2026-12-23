@@ -838,7 +838,7 @@ pub fn validate_cat_r(m: &mut DocM<'_>, x: &TSyntax) -> R<bool> {
         acc.push(ds::name_to_string(k));
         acc
     });
-    ds::qsort(&mut all, &mut |a, b| a.as_str() < b.as_str());
+    slean_base::sort::qsort(&mut all, |a, b| a.as_str() < b.as_str());
     let suggs = all.into_iter().map(ds::hint_suggestion).collect();
     let r = x.raw().clone();
     let h = ds::lift(m, |t| {
@@ -1775,7 +1775,7 @@ pub fn attr_validate_attr(m: &mut DocM<'_>, stx: Syntax) -> R<()> {
                 .map(|d| (x, d.clone()))
         })
         .collect();
-    ds::qsort(&mut attrs, &mut |a, b| a.1 < b.1);
+    slean_base::sort::qsort(&mut attrs, |a, b| a.1 < b.1);
     let attrs: Vec<LString> = attrs.into_iter().map(|(x, _)| x).collect();
     let hint = if attrs.is_empty() {
         msg::of_str("")
@@ -2832,7 +2832,7 @@ pub fn output_sort_by_distance(
             (p.clone(), d)
         })
         .collect();
-    ds::qsort(&mut with_distance, &mut |a, b| a.1 < b.1);
+    slean_base::sort::qsort(&mut with_distance, |a, b| a.1 < b.1);
     LArray::from_vec(with_distance.into_iter().map(|(p, _)| p).collect())
 }
 

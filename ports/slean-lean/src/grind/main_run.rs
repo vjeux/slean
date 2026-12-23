@@ -138,9 +138,9 @@ pub fn check_unused_activations(
     if unused.is_empty() {
         return Ok(());
     }
-    crate::grind::main_result::lean_qsort(
+    slean_base::sort::qsort(
         &mut unused,
-        &|(_, c1): &(Name, Nat), (_, c2): &(Name, Nat)| c1 > c2,
+        |(_, c1): &(Name, Nat), (_, c2): &(Name, Nat)| c1 > c2,
     );
     let data: Vec<_> = unused
         .into_iter()
@@ -285,7 +285,7 @@ pub fn trace_ematch_diags_compact(m: &mut GrindM<'_>, diag: &Obj) -> Res<()> {
                         _ => None,
                     })
                     .collect();
-                crate::grind::main_result::lean_qsort(&mut sources, &|a: &Name, b: &Name| {
+                slean_base::sort::qsort(&mut sources, |a: &Name, b: &Name| {
                     crate::data::data::name::lt(a, b)
                 });
                 let list = crate::core::rt::message::of_list(lean_types::List::from_vec(

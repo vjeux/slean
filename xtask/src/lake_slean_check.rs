@@ -3305,7 +3305,8 @@ fn step_42(check: &Check) -> Result<(), String> {
     // Lake's own in a copy of Lake's own test workspace (tests/lake/tests/shake: a module with
     // unneeded and missing imports), each built first: the report for a module, `--only`,
     // `--explain`, `--gh-style`, the default targets, `--add-downstream` twice (Lake's error), an
-    // out-of-date source (the check's error), `--force`, and `--fix` (the same rewritten source).
+    // out-of-date source (the check's error), `--force`, and `--fix` (the same rewritten source; and in a workspace of
+    // its own, the order of two imports that it adds for one module).
     let shk_src = repo_root().join("target/lean4/tests/lake/tests/shake");
     let shk = scratch.join("shake");
     let _ = std::fs::remove_dir_all(&shk);
@@ -3394,6 +3395,41 @@ fn step_42(check: &Check) -> Result<(), String> {
         }
     } else {
         shk_wrong.push(format!("{}: missing", shk_src.display()));
+    }
+    // (spec 002 FR39: `import X` and `meta import X` are equal to the order that `--fix` sorts what it adds by, and
+    // Lean's `qsort` swaps them.)
+    let sorted = |dir: &Path, env: &[(&str, &str)]| -> Result<String, String> {
+        for (file, text) in [
+            (
+                "lakefile.toml",
+                "name = \"both\"\ndefaultTargets = [\"Main\"]\n[[lean_lib]]\nname = \"Lib\"\n[[lean_lib]]\nname = \"Main\"\n",
+            ),
+            ("Lib/X.lean", "module\npublic def x : Nat := 1\n"),
+            (
+                "Lib/All.lean",
+                "module\npublic import Lib.X\npublic meta import Lib.X\n",
+            ),
+            (
+                "Main.lean",
+                "module\nimport Lib.All\nmeta import Lib.All\ndef run : Nat := x\nmeta def expand : Nat := x\n",
+            ),
+        ] {
+            let path = dir.join(file);
+            std::fs::create_dir_all(path.parent().expect("in `dir`")).map_err(|e| e.to_string())?;
+            std::fs::write(path, text).map_err(|e| e.to_string())?;
+        }
+        run_in(dir, lake, &["build"], env)?;
+        run_in(dir, lake, &["shake", "--fix", "Main"], env)?;
+        std::fs::read_to_string(dir.join("Main.lean")).map_err(|e| e.to_string())
+    };
+    let (natively, own) = (
+        sorted(&shk.join("both/n"), &[native_env[0]])?,
+        sorted(&shk.join("both/o"), &[native_env[0], REFERENCE])?,
+    );
+    if natively != own || !own.contains("meta import Lib.X\nimport Lib.X\n") {
+        shk_wrong.push(format!(
+            "--fix, two equal imports: natively\n{natively}\nLake's own\n{own}"
+        ));
     }
     step(
         42,

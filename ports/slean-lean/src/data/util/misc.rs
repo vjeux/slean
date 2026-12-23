@@ -13,55 +13,15 @@ use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
 use slean_rt::containers::HashMapExt;
 
-/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean), the same steps: median of three into
-/// `hi`, the Lomuto partition, then `sort lo mid` and `sort (mid+1) hi`. Not stable, so equal
-/// elements end where Lean's puts them.
-pub fn lean_qsort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool) {
-    if v.len() > 1 {
-        sort(v, lt, 0, v.len() - 1);
-    }
-}
-fn qpartition<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
-    let mid = (lo + hi) / 2;
-    if lt(&v[mid], &v[lo]) {
-        v.swap(lo, mid);
-    }
-    if lt(&v[hi], &v[lo]) {
-        v.swap(lo, hi);
-    }
-    if lt(&v[mid], &v[hi]) {
-        v.swap(mid, hi);
-    }
-    // The pivot is `v[hi]`, which the loop never moves before its final swap.
-    let mut i = lo;
-    for k in lo..hi {
-        if lt(&v[k], &v[hi]) {
-            v.swap(i, k);
-            i += 1;
-        }
-    }
-    v.swap(i, hi);
-    i
-}
-fn sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) {
-    if lo < hi {
-        let mid = qpartition(v, lt, lo, hi);
-        if mid < hi {
-            sort(v, lt, lo, mid);
-            sort(v, lt, mid + 1, hi);
-        }
-    }
-}
-
 /// `sortExprs es lt`: the expressions sorted by `Expr.lt` (decreasing when `lt` is `false`), and
 /// the map from each original index to its new position.
 #[lean_obj::lean_export("Lean.sortExprs", boxed)]
 pub fn sort_exprs(es: LArray<Expr>, lt: bool) -> Prod<LArray<Expr>, HashMap<Nat, Nat>> {
     let mut v: Vec<(Expr, usize)> = es.iter().cloned().zip(0..).collect();
     if lt {
-        lean_qsort(&mut v, &mut |a, b| slean_leanobj::expr_lt::lt(&a.0, &b.0));
+        slean_base::sort::qsort(&mut v, |a, b| slean_leanobj::expr_lt::lt(&a.0, &b.0));
     } else {
-        lean_qsort(&mut v, &mut |a, b| slean_leanobj::expr_lt::lt(&b.0, &a.0));
+        slean_base::sort::qsort(&mut v, |a, b| slean_leanobj::expr_lt::lt(&b.0, &a.0));
     }
     let perm = v
         .iter()

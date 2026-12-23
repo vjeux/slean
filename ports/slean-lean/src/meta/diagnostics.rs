@@ -366,8 +366,7 @@ pub mod exports {
     }
 
     /// `collectAboveThreshold counters threshold p lt`: the entries above the threshold that `p`
-    /// keeps, by decreasing count, ties ordered by `lt` (a total order, so the result does not
-    /// depend on the sort).
+    /// keeps, by decreasing count, ties ordered by `lt`.
     pub fn collect_above_threshold_e(
         _beq: &lean_types::init::prelude::BEq<lean_obj::Obj>,
         _hashable: &lean_types::init::prelude::Hashable<lean_obj::Obj>,
@@ -388,23 +387,11 @@ pub mod exports {
                 }
                 acc
             });
-        r.sort_by(|(d1, c1), (d2, c2)| {
-            let before = if c1 == c2 {
-                lt.clone().into_apply(vec![d1.clone(), d2.clone()]).unbox() == Some(1)
+        slean_base::sort::qsort(&mut r, |(d1, c1), (d2, c2)| {
+            if c1 == c2 {
+                lt.apply2(d1.clone(), d2.clone()).unbox() == Some(1)
             } else {
                 c1 > c2
-            };
-            let after = if c1 == c2 {
-                lt.clone().into_apply(vec![d2.clone(), d1.clone()]).unbox() == Some(1)
-            } else {
-                c2 > c1
-            };
-            if before {
-                std::cmp::Ordering::Less
-            } else if after {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
             }
         });
         r.into_iter()

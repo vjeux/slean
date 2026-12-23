@@ -137,53 +137,6 @@ pub(crate) fn bin_search_at<E>(
     }
 }
 
-/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's in-place quicksort, with its
-/// median-of-three pivot and partition, so that elements `lt` does not order end up where Lean's
-/// put them.
-pub fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
-    if v.is_empty() {
-        return;
-    }
-    let hi = v.len() - 1;
-    qsort_sort(v, lt, 0, hi);
-}
-
-/// `Array.qpartition`: the pivot's final index.
-fn qpartition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
-    let mid = (lo + hi) / 2;
-    if lt(&v[mid], &v[lo]) {
-        v.swap(lo, mid);
-    }
-    if lt(&v[hi], &v[lo]) {
-        v.swap(lo, hi);
-    }
-    if lt(&v[mid], &v[hi]) {
-        v.swap(mid, hi);
-    }
-    // The pivot stays at `hi` during the loop: every swap is below it.
-    let mut i = lo;
-    for k in lo..hi {
-        if lt(&v[k], &v[hi]) {
-            v.swap(i, k);
-            i += 1;
-        }
-    }
-    v.swap(i, hi);
-    i
-}
-
-/// `Array.qsort.sort`.
-fn qsort_sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-    if lo < hi {
-        let mid = qpartition(v, lt, lo, hi);
-        if mid >= hi {
-            return;
-        }
-        qsort_sort(v, lt, lo, mid);
-        qsort_sort(v, lt, mid + 1, hi);
-    }
-}
-
 /// The panic of `HashMap.get!` on a missing key (`AssocList.get!`), returning `default`.
 pub fn hash_map_get_bang_missing<T>(default: T) -> T {
     panic_at(

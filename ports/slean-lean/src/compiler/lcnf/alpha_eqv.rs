@@ -455,7 +455,7 @@ impl Eqv {
 fn sort_alts(alts: &LArray<Alt>) -> Vec<Alt> {
     let name_lt = |x: &Name, y: &Name| slean_leanobj::form::name_cmp(x, y).is_lt();
     let mut v: Vec<Alt> = alts.iter().cloned().collect();
-    crate::compiler_ir::qsort(&mut v, &|a, b| match (a.view(), b.view()) {
+    slean_base::sort::qsort(&mut v, |a, b| match (a.view(), b.view()) {
         (AltView::Alt { .. } | AltView::CtorAlt { .. }, AltView::Default { .. }) => true,
         (AltView::Alt { ctor_name: x, .. }, AltView::Alt { ctor_name: y, .. }) => name_lt(x, y),
         (AltView::CtorAlt { info: x, .. }, AltView::CtorAlt { info: y, .. }) => {

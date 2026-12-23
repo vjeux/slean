@@ -219,42 +219,6 @@ fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> R<Option<Name>> {
         }))
 }
 
-/// `Array.qsort as lt` (Init/Data/Array/QSort/Basic.lean): Lean's quicksort, so that elements
-/// `lt` does not order end up where compiled Lean puts them.
-fn qsort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool) {
-    fn sort<T>(v: &mut [T], lt: &mut impl FnMut(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = (lo + hi) / 2;
-            if lt(&v[mid], &v[lo]) {
-                v.swap(lo, mid);
-            }
-            if lt(&v[hi], &v[lo]) {
-                v.swap(lo, hi);
-            }
-            if lt(&v[mid], &v[hi]) {
-                v.swap(mid, hi);
-            }
-            let mut i = lo;
-            for k in lo..hi {
-                if lt(&v[k], &v[hi]) {
-                    v.swap(i, k);
-                    i += 1;
-                }
-            }
-            v.swap(i, hi);
-            if i >= hi {
-                return;
-            }
-            sort(v, lt, lo, i);
-            sort(v, lt, i + 1, hi);
-        }
-    }
-    if !v.is_empty() {
-        let hi = v.len() - 1;
-        sort(v, lt, 0, hi);
-    }
-}
-
 /// `results.toArray`: the entries in the map's fold order.
 fn to_vec<V: lean_obj::Value>(results: &HashMapOf<V>) -> Vec<(Name, V)> {
     results.fold(Vec::new(), |mut v, k, x| {
@@ -286,7 +250,7 @@ pub fn sort_results<V: lean_obj::Value>(
         }
     }
     let get = |n: &Name| key.get(&name_key(n)).copied().unwrap_or(0);
-    qsort(&mut arr, &mut |a: &(Name, V), b: &(Name, V)| {
+    slean_base::sort::qsort(&mut arr, |a: &(Name, V), b: &(Name, V)| {
         get(&a.0) < get(&b.0)
     });
     arr
@@ -410,16 +374,13 @@ pub fn grouped_by_filename(
     let s = |n: &Name| {
         slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
     };
-    qsort(&mut arr, &mut |a: &(
-        Name,
-        Prod<FilePath, HashMapOf<MessageData>>,
-    ),
-                          b: &(
-        Name,
-        Prod<FilePath, HashMapOf<MessageData>>,
-    )| {
-        s(&a.0).as_str() < s(&b.0).as_str()
-    });
+    slean_base::sort::qsort(
+        &mut arr,
+        |a: &(Name, Prod<FilePath, HashMapOf<MessageData>>),
+         b: &(Name, Prod<FilePath, HashMapOf<MessageData>>)| {
+            s(&a.0).as_str() < s(&b.0).as_str()
+        },
+    );
     let mut out = Vec::new();
     for (module, p) in arr {
         let warnings = print_warnings(m, p.snd(), p.fst(), use_error_format)?;

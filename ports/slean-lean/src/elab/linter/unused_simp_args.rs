@@ -109,8 +109,8 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
             None => masks.push((key, info_stx, acc)),
         }
     }
-    // `qsort (·.1.start < ·.1.start)`: one `simp` per start position
-    masks.sort_by_key(|e| e.0.0);
+    // `qsort (·.1.start < ·.1.start)`
+    slean_base::sort::qsort(&mut masks, |a, b| a.0.0 < b.0.0);
     for (_, tactic_stx, mask) in masks {
         for (i, used) in mask.iter().enumerate() {
             if !used {

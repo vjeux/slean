@@ -137,7 +137,7 @@ pub fn num_apps(
             }
             acc
         });
-    crate::data::util::misc::lean_qsort(&mut result, &mut |a, b| {
+    slean_base::sort::qsort(&mut result, |a, b| {
         use lean_types::ProdApi as _;
         a.snd() > b.snd()
     });

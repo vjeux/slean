@@ -1401,10 +1401,9 @@ pub fn handle_query_module(
                     filter_map_ident.into_obj(),
                     LOption::some(tk.get().clone()),
                 );
-                let v: Vec<MatchedDefinition<Obj>> = symbols.iter().cloned().collect();
-                let sorted = crate::server::support::merge_sort(
-                    &v,
-                    &mut |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
+                let sorted = slean_base::sort::merge_sort(
+                    symbols.iter().cloned().collect(),
+                    |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
                         module_query_match_fast_compare(
                             ModuleQueryMatch::cast_ref(a.ident()),
                             ModuleQueryMatch::cast_ref(b.ident()),
@@ -1880,11 +1879,9 @@ pub fn handle_prepare_call_hierarchy(
                 .cloned()
         })
         .collect();
-    crate::server::support::qsort(
+    slean_base::sort::qsort(
         &mut items,
-        &mut |a: &CallHierarchyItem, b: &CallHierarchyItem| {
-            a.name().as_bytes() < b.name().as_bytes()
-        },
+        |a: &CallHierarchyItem, b: &CallHierarchyItem| a.name().as_bytes() < b.name().as_bytes(),
     );
     Ok(lean_obj::LArray::from_vec(items))
 }
@@ -1913,11 +1910,10 @@ pub fn sort_module_imports(
     imports: lean_obj::LArray<ModuleImport>,
 ) -> lean_obj::LArray<ModuleImport> {
     let v: Vec<ModuleImport> = imports.iter().cloned().collect();
-    let sorted =
-        crate::server::support::merge_sort(&v, &mut |a: &ModuleImport, b: &ModuleImport| {
-            crate::server::support::name_to_string(a.module()).as_bytes()
-                < crate::server::support::name_to_string(b.module()).as_bytes()
-        });
+    let sorted = slean_base::sort::merge_sort(v, |a, b| {
+        crate::server::support::name_to_string(a.module()).as_bytes()
+            < crate::server::support::name_to_string(b.module()).as_bytes()
+    });
     lean_obj::LArray::from_vec(sorted)
 }
 
@@ -2661,10 +2657,9 @@ pub fn handle_workspace_symbol(
         let (i, s) = pr.view();
         (i.clone(), s.get())
     };
-    let v: Vec<MatchedDefinition<Obj>> = symbols.iter().cloned().collect();
-    let sorted = crate::server::support::merge_sort(
-        &v,
-        &mut |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
+    let sorted = slean_base::sort::merge_sort(
+        symbols.iter().cloned().collect(),
+        |a: &MatchedDefinition<Obj>, b: &MatchedDefinition<Obj>| {
             let (i1, s1) = key(a);
             let (i2, s2) = key(b);
             if s1 == s2 {
@@ -3834,15 +3829,15 @@ pub mod hashed {
                 LArray::from_vec(vec![location.range().clone()]),
             ));
         }
-        let collapsed: Vec<CallHierarchyIncomingCall> =
+        let mut collapsed: Vec<CallHierarchyIncomingCall> =
             collapse_same_incoming_calls(&LArray::from_vec(incoming))
                 .iter()
                 .cloned()
                 .collect();
-        let sorted = lean_qsort(collapsed, |a, b| {
+        slean_base::sort::qsort(&mut collapsed, |a, b| {
             a.from().name().as_str() < b.from().name().as_str()
         });
-        Ok(LArray::from_vec(sorted))
+        Ok(LArray::from_vec(collapsed))
     }
 
     /// `handleCallHierarchyOutgoingCalls p`: the constants the item's declaration uses, one call per
@@ -3910,15 +3905,15 @@ pub mod hashed {
                 LArray::from_vec(outgoing),
             ));
         }
-        let collapsed: Vec<CallHierarchyOutgoingCall> =
+        let mut collapsed: Vec<CallHierarchyOutgoingCall> =
             collapse_same_outgoing_calls(&LArray::from_vec(items))
                 .iter()
                 .cloned()
                 .collect();
-        let sorted = lean_qsort(collapsed, |a, b| {
+        slean_base::sort::qsort(&mut collapsed, |a, b| {
             a.to().name().as_str() < b.to().name().as_str()
         });
-        Ok(LArray::from_vec(sorted))
+        Ok(LArray::from_vec(collapsed))
     }
 
     /// `handleCallHierarchyIncomingCalls.collapseSameIncomingCalls`: the calls from one item merged

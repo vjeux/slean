@@ -1088,34 +1088,12 @@ fn sort_exprs<C: ArithHost>(
         .enumerate()
         .map(|(i, e)| (e, i))
         .collect();
-    if !v.is_empty() {
-        let hi = v.len() - 1;
-        qsort(chk, &mut v, 0, hi, lt)?;
-    }
+    slean_base::sort::try_qsort(&mut v, |a, b| sort_lt(chk, a.0, b.0, lt))?;
     let mut perm = FxHashMap::default();
     for (i, &(_, j)) in v.iter().enumerate() {
         perm.insert(j, i);
     }
     Ok((v.into_iter().map(|(e, _)| e).collect(), perm))
-}
-
-/// `Array.qsort`'s `sort as lo hi`.
-fn qsort<C: ArithHost>(
-    chk: &mut Checker<'_, C>,
-    v: &mut [(ExprId, usize)],
-    lo: usize,
-    hi: usize,
-    lt: bool,
-) -> R<()> {
-    if lo < hi {
-        let mid = qpartition(chk, v, lo, hi, lt)?;
-        if mid >= hi {
-            return Ok(());
-        }
-        qsort(chk, v, lo, mid, lt)?;
-        qsort(chk, v, mid + 1, hi, lt)?;
-    }
-    Ok(())
 }
 
 /// The order `sortExprs` sorts by: `e₁.lt e₂`, or `e₂.lt e₁` with `lt := false`.
@@ -1125,37 +1103,6 @@ fn sort_lt<C: ArithHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId, lt: boo
     } else {
         expr_lt(chk, b, a)
     }
-}
-
-/// `Array.qpartition as lt lo hi`: the pivot (the median of `lo`, `(lo + hi) / 2` and `hi`) at
-/// `hi`, the smaller elements moved before it; answers its final position.
-fn qpartition<C: ArithHost>(
-    chk: &mut Checker<'_, C>,
-    v: &mut [(ExprId, usize)],
-    lo: usize,
-    hi: usize,
-    lt: bool,
-) -> R<usize> {
-    let mid = (lo + hi) / 2;
-    if sort_lt(chk, v[mid].0, v[lo].0, lt)? {
-        v.swap(lo, mid);
-    }
-    if sort_lt(chk, v[hi].0, v[lo].0, lt)? {
-        v.swap(lo, hi);
-    }
-    if sort_lt(chk, v[mid].0, v[hi].0, lt)? {
-        v.swap(mid, hi);
-    }
-    let pivot = v[hi].0;
-    let mut i = lo;
-    for k in lo..hi {
-        if sort_lt(chk, v[k].0, pivot, lt)? {
-            v.swap(i, k);
-            i += 1;
-        }
-    }
-    v.swap(i, hi);
-    Ok(i)
 }
 
 // ---------------------------------------------------------------------------------------------

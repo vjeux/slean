@@ -1236,9 +1236,9 @@ fn report_send_file_progress(
             _ => None,
         })
         .collect();
-    crate::server::support::qsort(
+    slean_base::sort::qsort(
         &mut ranges,
-        &mut |a: &lean_types::lean::syntax::Range, b: &lean_types::lean::syntax::Range| {
+        |a: &lean_types::lean::syntax::Range, b: &lean_types::lean::syntax::Range| {
             a.start().byte_idx() < b.start().byte_idx()
         },
     );

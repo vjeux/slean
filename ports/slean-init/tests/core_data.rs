@@ -3152,14 +3152,6 @@ fn derived_option_beq_compares_through_its_elements_instance() {
 // ---- spec 002 FR28/FR29: the Init and Std functions slean's Rust calls, ported. The expected
 // values are stock Lean v4.36.0's (`lean --run`). ----
 
-/// A closure of two boxed numbers comparing them with `f` (a `Bool`).
-fn nat_rel(f: fn(usize, usize) -> bool) -> lean_obj::Obj {
-    lean_obj::closure::Closure::from_fn(2, move |a| {
-        lean_obj::Obj::boxed(f(a[0].unbox().unwrap(), a[1].unbox().unwrap()) as usize)
-    })
-    .into_obj()
-}
-
 fn nats(xs: &[usize]) -> lean_obj::Obj {
     LArray::from_vec(xs.iter().map(|&x| lean_obj::Obj::boxed(x)).collect()).into_obj()
 }
@@ -3169,42 +3161,6 @@ fn unboxed(a: lean_obj::Obj) -> Vec<usize> {
         .iter()
         .map(|x| x.unbox().unwrap())
         .collect()
-}
-
-/// spec 002 FR29: `Array.qsort` sorts as Lean's quicksort does: the same median-of-three
-/// partitions (so the same order of equivalent elements), bounds clamped to the array.
-#[test]
-fn array_qsort_sorts_as_lean_does() {
-    use slean_init::core_data::init::data::array::q_sort::basic::array_qsort_red_arg as qsort;
-    let lt = || nat_rel(|a, b| a < b);
-    let n = |x: usize| lean_obj::Obj::boxed(x);
-    let xs = [5, 3, 9, 1, 5, 7, 2, 8, 6, 4, 0];
-    assert_eq!(
-        unboxed(qsort(nats(&xs), lt(), n(0), n(10))),
-        [0, 1, 2, 3, 4, 5, 5, 6, 7, 8, 9]
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&xs), lt(), n(2), n(6))),
-        [5, 3, 1, 2, 5, 7, 9, 8, 6, 4, 0]
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&[]), lt(), n(0), n(0))),
-        Vec::<usize>::new()
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&[4, 3, 2, 1]), lt(), n(10), n(20))),
-        [4, 3, 2, 1]
-    );
-    assert_eq!(
-        unboxed(qsort(nats(&[4, 3, 2, 1]), lt(), n(1), n(100))),
-        [4, 1, 2, 3]
-    );
-    // Equivalent elements (keys 10 * k + tag, compared by k) end in Lean's order.
-    let by_key = nat_rel(|a, b| a / 10 < b / 10);
-    assert_eq!(
-        unboxed(qsort(nats(&[30, 11, 32, 13, 24]), by_key, n(0), n(4))),
-        [13, 11, 24, 30, 32]
-    );
 }
 
 /// spec 002 FR29: `Array.compareLex` orders arrays lexicographically, a prefix first.

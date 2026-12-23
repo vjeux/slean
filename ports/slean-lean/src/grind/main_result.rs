@@ -42,46 +42,12 @@ pub(crate) fn trace_node(cls: &Name, msg: MessageData, children: Vec<MessageData
     MessageData::trace(data, msg, LArray::from_vec(children))
 }
 
-/// `Array.qsort` (`Init/Data/Array/QSort/Basic.lean`): the same comparisons and swaps.
-pub(crate) fn lean_qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
-    fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = (lo + hi) / 2;
-            if lt(&v[mid], &v[lo]) {
-                v.swap(lo, mid);
-            }
-            if lt(&v[hi], &v[lo]) {
-                v.swap(lo, hi);
-            }
-            if lt(&v[mid], &v[hi]) {
-                v.swap(mid, hi);
-            }
-            let mut i = lo;
-            for k in lo..hi {
-                if lt(&v[k], &v[hi]) {
-                    v.swap(i, k);
-                    i += 1;
-                }
-            }
-            v.swap(i, hi);
-            if i < hi {
-                sort(v, lt, lo, i);
-                sort(v, lt, i + 1, hi);
-            }
-        }
-    }
-    if v.len() > 1 {
-        let hi = v.len() - 1;
-        sort(v, lt, 0, hi);
-    }
-}
-
 /// `countersToMessageData header cls data` (private): the counters by decreasing count, then by
 /// name.
 fn counters_to_message_data(header: &str, cls: &Name, mut data: Vec<(Name, Nat)>) -> MessageData {
-    lean_qsort(
+    slean_base::sort::qsort(
         &mut data,
-        &|(d1, c1): &(Name, Nat), (d2, c2): &(Name, Nat)| {
+        |(d1, c1): &(Name, Nat), (d2, c2): &(Name, Nat)| {
             if c1 == c2 {
                 crate::data::data::name::lt(d1, d2)
             } else {

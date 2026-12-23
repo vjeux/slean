@@ -1003,7 +1003,7 @@ pub fn run(
         }
         unused.push((decl_stx, user_name));
     }
-    // `unused.qsort (·.1.getPos?.get! < ·.1.getPos?.get!)`: distinct declarations' positions
+    // `unused.qsort (·.1.getPos?.get! < ·.1.getPos?.get!)`
     let pos = |stx: &Syntax| {
         use lean_types::init::prelude::PosRawApi as _;
         slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false)
@@ -1011,7 +1011,7 @@ pub fn run(
             .and_then(|p| p.byte_idx().to_small())
             .unwrap_or(0)
     };
-    unused.sort_by_key(|(stx, _)| pos(stx));
+    slean_base::sort::qsort(&mut unused, |(a, _), (b, _)| pos(a) < pos(b));
     for (decl_stx, user_name) in unused {
         use lean_types::lean::message::{MessageData, MessageDataApi as _};
         use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};

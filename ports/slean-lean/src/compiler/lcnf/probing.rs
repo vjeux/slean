@@ -19,8 +19,6 @@ use lean_types::prelude::*;
 type Res<T> = Result<T, Exception>;
 
 lean_obj::import! {
-    /// `Array.qsort as lt lo hi`.
-    fn array_qsort(as_: Obj, lt: Obj, lo: Obj, hi: Obj) -> Obj = "l_Array_qsort___redArg";
     /// `Std.HashMap.emptyWithCapacity capacity`.
     fn hash_map_empty_with_capacity(capacity: &Obj) -> Obj = "l_Std_HashMap_emptyWithCapacity___redArg";
     /// `Std.DHashMap.Internal.Raw₀.Const.get? m a` over `BEq` and `Hashable` instances.

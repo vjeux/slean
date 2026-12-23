@@ -1128,7 +1128,7 @@ pub fn sort_fvars_by_context_order(
             Some(d) => (index(d), f.clone()),
         })
         .collect();
-    crate::data::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
+    slean_base::sort::qsort(&mut v, |a, b| a.0 < b.0);
     lean_obj::LArray::from_vec(v.into_iter().map(|p| p.1).collect())
 }
 

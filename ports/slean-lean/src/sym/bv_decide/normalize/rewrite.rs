@@ -163,46 +163,6 @@ const DSIMP_PRE: [DSimproc; 5] = [
     rewrite_dsimproc,
 ];
 
-/// `Array.qsort as lt` (`Init/Data/Array/QSort/Basic.lean`): Lean's quicksort, its pivot and
-/// partition, so that the elements `lt` does not order end up where Lean puts them.
-fn qsort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool) {
-    fn partition<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) -> usize {
-        let mid = (lo + hi) / 2;
-        if lt(&v[mid], &v[lo]) {
-            v.swap(lo, mid);
-        }
-        if lt(&v[hi], &v[lo]) {
-            v.swap(lo, hi);
-        }
-        if lt(&v[mid], &v[hi]) {
-            v.swap(mid, hi);
-        }
-        let mut i = lo;
-        for k in lo..hi {
-            if lt(&v[k], &v[hi]) {
-                v.swap(i, k);
-                i += 1;
-            }
-        }
-        v.swap(i, hi);
-        i
-    }
-    fn sort<T>(v: &mut [T], lt: &impl Fn(&T, &T) -> bool, lo: usize, hi: usize) {
-        if lo < hi {
-            let mid = partition(v, lt, lo, hi);
-            if mid >= hi {
-                return;
-            }
-            sort(v, lt, lo, mid);
-            sort(v, lt, mid + 1, hi);
-        }
-    }
-    if !v.is_empty() {
-        let hi = v.len() - 1;
-        sort(v, lt, 0, hi);
-    }
-}
-
 /// `rewriteRulesPass.run'`: every hypothesis put through the `dsimp` pre-processing and the
 /// `bv_normalize` simp set (with ground evaluation and the rewriting simprocs); with tracing on,
 /// how often each simproc rule fired.
@@ -258,7 +218,7 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
             v.push((k.clone(), n.clone()));
             v
         });
-        qsort(&mut statistics, &|a: &(Name, Nat), b: &(Name, Nat)| {
+        slean_base::sort::qsort(&mut statistics, |a: &(Name, Nat), b: &(Name, Nat)| {
             a.1 > b.1
         });
         crate::core::rt::trace::with_trace_node(

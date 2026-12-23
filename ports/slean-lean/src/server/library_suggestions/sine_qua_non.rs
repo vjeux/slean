@@ -149,11 +149,9 @@ pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> 
     });
     for (trigger, idx) in buckets_in_order {
         let mut sorted = std::mem::take(&mut entries[idx]);
-        crate::server::support::qsort(
+        slean_base::sort::qsort(
             &mut sorted,
-            &mut |a: &(usize, Name, f64), b: &(usize, Name, f64)| {
-                a.2 < b.2 || (a.2 == b.2 && a.0 > b.0)
-            },
+            |a: &(usize, Name, f64), b: &(usize, Name, f64)| a.2 < b.2 || (a.2 == b.2 && a.0 > b.0),
         );
         let list = lean_types::List::from_vec(
             sorted
