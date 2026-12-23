@@ -21,6 +21,7 @@ use lean_types::lean::environment::{
 };
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_base::code_exts::CodeExt;
 use slean_base::part::Part;
 use slean_pack::held::{Found, Held, module_on};
 
@@ -68,6 +69,48 @@ fn entries_at(oe: &OLeanEntries<Obj>, level: OLeanLevel) -> &Obj {
     }
 }
 
+/// The extension `ext` as Lean made it.
+fn lean_s_own(ext: CodeExt) -> Obj {
+    use crate::lean_globals::lean as g;
+    use g::compiler as c;
+    use lean_types::lean::attributes::ParametricAttributeApi;
+    match ext {
+        CodeExt::Functions => c::ir::compiler_m::DECL_MAP_EXT.get().clone(),
+        CodeExt::Init => c::init_attr::REGULAR_INIT_ATTR.get().ext().as_obj().clone(),
+        CodeExt::BuiltinInit => c::init_attr::BUILTIN_INIT_ATTR.get().ext().as_obj().clone(),
+        CodeExt::Export => c::export_attr::EXPORT_ATTR.get().ext().as_obj().clone(),
+        CodeExt::ImplementedBy => {
+            let attr = c::implemented_by_attr::IMPLEMENTED_BY_ATTR.get();
+            attr.ext().as_obj().clone()
+        }
+        CodeExt::Package => c::mod_pkg_ext::MOD_PKG_EXT.get().clone(),
+        CodeExt::Meta => c::meta_attr::META_EXT.get().clone(),
+        CodeExt::Base => c::lcnf::phase_ext::BASE_EXT.get().clone(),
+        CodeExt::Mono => c::lcnf::phase_ext::MONO_EXT.get().clone(),
+        CodeExt::Later => c::lcnf::main::POSTPONED_COMPILE_DECLS_EXT.get().clone(),
+        CodeExt::Ranges => g::declaration_range::DECL_RANGE_EXT.get().as_obj().clone(),
+    }
+}
+
+/// spec 015 FR98: that of the extensions `all`, whose entries make a module's file, those that say what the module's code is
+/// are Lean's own, each once. A module may write into Lean's list (`persistentEnvExtensionsRef`), and what it puts there under
+/// one of these names isn't what Lean makes the module's C of.
+fn code_exts_are_lean_s(all: &LArray<Ext>) -> Result<(), IoError> {
+    for &ext in CodeExt::ALL {
+        let (name, own) = (lean_types::names::of(ext.name()), lean_s_own(ext));
+        let named = |e: &&Ext| lean_types::externs::init::prelude::name_beq(e.name(), &name);
+        let mut named = all.iter().filter(named);
+        let first = named.next().is_some_and(|e| e.as_obj().ptr_eq(&own));
+        if !first || named.next().is_some() {
+            return Err(user_error(&format!(
+                "can't write the module: its environment extension `{}` isn't Lean's own",
+                ext.name().text()
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// `computeExtEntries env`: each persistent extension's `exportEntriesFn` once, then the
 /// non-empty entry arrays per level. spec 011 FR32: the extensions in the order a fresh process
 /// importing `env`'s modules registers them, which the `.olean` files list their entries in: a
@@ -78,6 +121,7 @@ fn entries_at(oe: &OLeanEntries<Obj>, level: OLeanLevel) -> &Obj {
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.computeExtEntries", io, boxed)]
 pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
+    code_exts_are_lean_s(&p_exts)?;
     let order = crate::env::environment::persistent_extensions_visible(&env, p_exts.len())
         .unwrap_or_else(|| (0..p_exts.len()).collect());
     let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(order.len());

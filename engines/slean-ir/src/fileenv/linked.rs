@@ -542,7 +542,7 @@ impl Linked {
                 (Src::Pack(src, WHOLE), At::Row(Ref::Value(row))) => {
                     let has = |m: u32| {
                         let decls = Src::Pack(src.clone(), m)
-                            .with_md(|md| md.entries(name!("Lean.IR.declMapExt")))?;
+                            .with_md(|md| md.entries(CodeExt::Functions))?;
                         let is = |at: &At| matches!(at, At::Row(Ref::Value(r)) if *r == row);
                         Ok::<_, String>(decls.iter().any(is))
                     };

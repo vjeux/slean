@@ -15,6 +15,8 @@ pub mod c_number;
 pub mod cache;
 /// spec 002 FR29: which characters are letters of a name.
 pub mod chars;
+/// spec 015 FR98: the extensions that say what a module's code is.
+pub mod code_exts;
 pub mod concurrency;
 pub mod crash;
 pub mod env;

@@ -9,6 +9,7 @@
 //! whole.
 
 use rayon::prelude::*;
+use slean_base::code_exts::CodeExt;
 use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::part::Part;
 use slean_ir::decode::{Decoder, View};
@@ -181,7 +182,7 @@ fn init_pairs<V: View>(entries: Vec<V>, builtin: bool) -> Result<Vec<InitEntry>,
 fn olean_entries<'a>(
     img: &'a Image,
     md: &ModuleData,
-    ext: slean_base::names::NameLit,
+    ext: CodeExt,
 ) -> Result<Vec<FileObj<'a>>, String> {
     match ext_entries(img, md, ext).map_err(|e| e.to_string())? {
         Some(arr) => FileObj { img, ptr: arr }.array().map_err(|e| e.to_string()),
@@ -199,7 +200,7 @@ fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize
     let err = |e: slean_ir::decode::DecodeError| e.to_string();
     let mut d = Decoder::new();
     let mut out = FxHashMap::default();
-    for e in olean_entries(img, md, slean_base::name!("Lean.declRangeExt"))? {
+    for e in olean_entries(img, md, CodeExt::Ranges)? {
         let pos = e
             .field(1)
             .map_err(err)?
@@ -246,10 +247,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
         resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
     let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
     let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
-    let builtin = init_pairs(
-        olean_entries(&img, &md, slean_base::name!("Lean.builtinInitAttr"))?,
-        true,
-    )?;
+    let builtin = init_pairs(olean_entries(&img, &md, CodeExt::BuiltinInit)?, true)?;
     let regular: Vec<InitEntry> = module_ir(search_path, module)?
         .init_decls
         .into_iter()
@@ -320,7 +318,7 @@ pub fn init_order(search_path: &[PathBuf], module: &str) -> Result<Vec<InitEntry
     };
     let mut d = Decoder::new();
     let mut metas = FxHashSet::default();
-    for e in olean_entries(&img, &md, slean_base::name!("Lean.metaExt"))? {
+    for e in olean_entries(&img, &md, CodeExt::Meta)? {
         metas.insert(d.name(e).map_err(|e| e.to_string())?);
     }
     for e in &mut out {
@@ -364,7 +362,7 @@ pub fn init_schedule(search_path: &[PathBuf], module: &str) -> Result<Vec<Step>,
     let pos = decl_positions(&img, &md)?;
     let mut d = Decoder::new();
     let mut metas = FxHashSet::default();
-    for e in olean_entries(&img, &md, slean_base::name!("Lean.metaExt"))? {
+    for e in olean_entries(&img, &md, CodeExt::Meta)? {
         metas.insert(d.name(e).map_err(|e| e.to_string())?);
     }
     let globals: FxHashSet<&Name> = entries.iter().map(|e| &e.decl).collect();

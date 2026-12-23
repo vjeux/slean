@@ -9,8 +9,8 @@ mod linked;
 
 use crate::code::FxSet;
 pub(crate) use linked::Linked;
+use slean_base::code_exts::CodeExt;
 use slean_base::name;
-use slean_base::names::{self, NameLit};
 use slean_base::part::Part;
 use slean_base::sync::{Arc, OnceLock, RwLock};
 use std::collections::BTreeMap;
@@ -236,11 +236,11 @@ impl Olean {
     fn starts(&self, m: &Name) -> Result<Places, String> {
         let mut dec = Decoder::new();
         let read = self.with(m, true, |md| {
-            let later = md.entries(name!("Lean.Compiler.LCNF.postponedCompileDeclsExt"))?;
+            let later = md.entries(CodeExt::Later)?;
             if !later.is_empty() {
                 return Err("its declarations were compiled in another order".to_string());
             }
-            let entries = md.entries(name!("Lean.declRangeExt"))?.into_iter();
+            let entries = md.entries(CodeExt::Ranges)?.into_iter();
             let mut place = |o: AnyObj<'_>| entry_place(o, &mut dec).map_err(|e| e.to_string());
             entries.map(|at| md.obj(at, &mut place)?).collect()
         })?;
@@ -453,25 +453,24 @@ impl Md<'_> {
         }
     }
 
-    /// The entries of extension `ext`: under its name, or under the name Lean gives a
-    /// `private` declaration (`ext_entries`).
-    fn entries(&self, ext: NameLit) -> Result<Vec<At>, String> {
+    /// The entries of the extension `ext` (`ext_entries`).
+    fn entries(&self, ext: CodeExt) -> Result<Vec<At>, String> {
         match self {
             Md::File(img, md) => Ok(entries(img, md, ext)?.into_iter().map(At::Ptr).collect()),
             Md::Pack(o, _) => {
-                for pair in o.array().map_err(|e| e.to_string())? {
-                    let name = pair.field(0).map_err(|e| e.to_string())?;
-                    if is_extension(name, ext).map_err(|e| e.to_string())? {
-                        let arr = pair.field(1).map_err(|e| e.to_string())?;
-                        return Ok(arr
-                            .array()
-                            .map_err(|e| e.to_string())?
-                            .into_iter()
-                            .map(|e| AnyObj::Pack(e).at())
-                            .collect());
+                let e = |e: crate::decode::DecodeError| e.to_string();
+                let (want, mut found) = (Name::from(ext.name()), Vec::new());
+                for pair in o.array().map_err(e)? {
+                    let Ref::Name(name) = pair.field(0).map_err(e)?.r else {
+                        return Err("entries of an extension without a name".to_string());
+                    };
+                    if crate::packobj::name_is(o.tt, name, &want)? {
+                        found.push(pair.field(1).map_err(e)?);
                     }
                 }
-                Ok(Vec::new())
+                let found = crate::load::only(found.into_iter(), ext).map_err(e)?;
+                let entries = found.map_or(Ok(Vec::new()), |o| o.array()).map_err(e)?;
+                Ok(entries.into_iter().map(|e| AnyObj::Pack(e).at()).collect())
             }
         }
     }
@@ -486,7 +485,7 @@ impl Md<'_> {
     }
 
     /// The `(Name × Name)` entries of a parametric attribute.
-    fn name_pairs(&self, ext: NameLit, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
+    fn name_pairs(&self, ext: CodeExt, dec: &mut Decoder) -> Result<Vec<(Name, Name)>, String> {
         let mut out = Vec::new();
         for at in self.entries(ext)? {
             out.push(self.obj(at, |o| -> Result<(Name, Name), String> {
@@ -610,7 +609,7 @@ impl Module {
     ) -> Result<(Module, Vec<u64>), String> {
         let (decls, hashes, mut inits, package, imports, is_module, leanirs) = img
             .with_md(|md| {
-                let decls = md.entries(name!("Lean.IR.declMapExt"))?;
+                let decls = md.entries(CodeExt::Functions)?;
                 let mut hashes = Vec::with_capacity(decls.len());
                 for &at in &decls {
                     let h = md.obj(at, |o| -> Result<u64, String> {
@@ -618,9 +617,9 @@ impl Module {
                     })??;
                     hashes.push(h);
                 }
-                let inits = md.name_pairs(name!("Lean.regularInitAttr"), dec)?;
+                let inits = md.name_pairs(CodeExt::Init, dec)?;
                 let mut package = None;
-                if let Some(&at) = md.entries(name!("Lean.modPkgExt"))?.first() {
+                if let Some(&at) = md.entries(CodeExt::Package)?.first() {
                     package = md.obj(at, |o| -> Result<Option<String>, String> {
                         if o.is_scalar() {
                             return Ok(None);
@@ -637,9 +636,7 @@ impl Module {
             })
             .map_err(|e| format!("{m}: {e}"))?;
         if leanirs {
-            let of_data = olean.with(&m, true, |md| {
-                md.name_pairs(name!("Lean.regularInitAttr"), dec)
-            })?;
+            let of_data = olean.with(&m, true, |md| md.name_pairs(CodeExt::Init, dec))?;
             inits = of_data.ok_or_else(|| {
                 format!(
                     "{m}: its code was made after the module and doesn't say what the module initializes, and its .olean \
@@ -738,17 +735,17 @@ impl Module {
             is_module: Some(md.is_module()),
             ..Attrs::default()
         };
-        for (d, i) in md.name_pairs(name!("Lean.builtinInitAttr"), &mut dec)? {
+        for (d, i) in md.name_pairs(CodeExt::BuiltinInit, &mut dec)? {
             a.builtin_init.insert(d.clone(), i.clone());
             a.builtin_inits.push((d, i));
         }
-        for (d, e) in md.name_pairs(name!("Lean.exportAttr"), &mut dec)? {
+        for (d, e) in md.name_pairs(CodeExt::Export, &mut dec)? {
             a.exports
                 .insert(d, e.last_str().unwrap_or_default().to_string());
         }
-        let by = md.name_pairs(name!("Lean.Compiler.implementedByAttr"), &mut dec)?;
+        let by = md.name_pairs(CodeExt::ImplementedBy, &mut dec)?;
         a.implement.extend(by.into_iter().map(|(_, by)| by));
-        for at in md.entries(name!("Lean.metaExt"))? {
+        for at in md.entries(CodeExt::Meta)? {
             a.meta
                 .insert(md.obj(at, |o| dec.name(o))?.map_err(|e| e.to_string())?);
         }
@@ -760,13 +757,10 @@ impl Module {
 /// other modules inline and specialize.
 fn inlined_in(md: &Md<'_>) -> Result<FxSet<Name>, String> {
     let (mut names, mut dec) = (FxSet::default(), Decoder::new());
-    for ext in [
-        name!("Lean.Compiler.LCNF.baseExt"),
-        name!("Lean.Compiler.LCNF.monoExt"),
-    ] {
+    for ext in [CodeExt::Base, CodeExt::Mono] {
         for at in md.entries(ext)? {
             md.obj(at, |d| named_in_body(d, &mut dec, &mut names))?
-                .map_err(|e| format!("{}: {e}", Name::from(ext)))?;
+                .map_err(|e| format!("{}: {e}", Name::from(ext.name())))?;
         }
     }
     Ok(names)
@@ -956,7 +950,7 @@ fn open_code(sig: &Path, ir: &Path) -> Result<Src, String> {
 }
 
 /// The entries of extension `ext` of the module data in `img`.
-pub(crate) fn entries(img: &Image, md: &ModuleData, ext: NameLit) -> Result<Vec<Ptr>, String> {
+pub(crate) fn entries(img: &Image, md: &ModuleData, ext: CodeExt) -> Result<Vec<Ptr>, String> {
     match crate::load::ext_entries(img, md, ext).map_err(|e| e.to_string())? {
         Some(arr) => Ok(img.array(arr).map_err(|e| e.to_string())?.collect()),
         None => Ok(Vec::new()),
@@ -977,29 +971,6 @@ fn name_obj_hash(name: AnyObj<'_>) -> Result<u64, String> {
             .map_err(|e| e.to_string()),
         AnyObj::Pack(name) => name.name_obj_hash().map_err(|e| e.to_string()),
     }
-}
-
-/// Whether the name object `o` is `want`, by its components, or the name Lean gives a `private` declaration of that
-/// name: after `_private`, a module's name and a number.
-fn is_extension<V: View>(mut o: V, want: NameLit) -> crate::decode::Result<bool> {
-    let want: Vec<names::Part<'_>> = want.parts().collect();
-    for part in want.into_iter().rev() {
-        let names::Part::Str(s) = part else {
-            return Ok(false);
-        };
-        if o.is_scalar() || o.tag()? != 1 || !o.field(1)?.str_eq(s) {
-            return Ok(false);
-        }
-        o = o.field(0)?;
-    }
-    if o.is_scalar() || o.tag()? != 2 {
-        return Ok(o.is_scalar());
-    }
-    let mut first = o.field(0)?;
-    while !first.is_scalar() {
-        (o, first) = (first, first.field(0)?);
-    }
-    Ok(o.tag()? == 1 && o.field(1)?.str_eq("_private"))
 }
 
 /// Whether the name object `o` is `n`, compared component by component from the last, without

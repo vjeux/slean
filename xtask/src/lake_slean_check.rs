@@ -14,6 +14,7 @@ mod archives;
 mod c_by_symbol;
 mod c_library_names;
 mod cache_of_stock;
+mod code_exts;
 mod directories;
 mod each_input;
 mod git_answers;
@@ -7517,6 +7518,20 @@ fn step_133(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 140 of [`run`].
+fn step_140(check: &Check) -> Result<(), String> {
+    // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
+    let dir = check.scratch.join("code-exts");
+    let wrong = code_exts::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        140,
+        "a module's code is what Lean's own extensions say, or it isn't written (spec 015 FR98)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8011,6 +8026,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (129, step_129),
     (132, step_132),
     (133, step_133),
+    (140, step_140),
     (131, step_131),
     (98, step_98),
     (101, step_101_too),
