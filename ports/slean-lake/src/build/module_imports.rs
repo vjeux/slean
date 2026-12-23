@@ -4140,8 +4140,9 @@ pub(crate) fn compile_c(
         }
         HeldC::Elsewhere => {}
     }
+    // (stock Lake's `:c` doesn't ask for it)
     let pj = jm.fetch_info(infos::presetup(m.clone()))?;
-    let presetup = jm.await_job(pj)?;
+    let presetup = jm.known(pj)?;
     let iat = import_all_trace(jm, m, &arts)?;
     let c_trace = slean_init::system::init::system::file_path::add_extension(
         c_file.clone(),
@@ -4379,10 +4380,11 @@ fn rec_build_ir_to_o(
         use crate::config::module as md;
         use lean_obj::Shared;
         let m = ms.get();
+        // (stock Lake's `:c.o` asks for none of these)
         let pj = jm.fetch_info(infos::presetup(m.clone()))?;
-        let presetup = jm.await_job(pj)?;
+        let presetup = jm.known(pj)?;
         let ij = jm.fetch_info(infos::module_import_info(m.clone()))?;
-        let import_info = jm.await_job(ij)?;
+        let import_info = jm.known(ij)?;
         let iat = import_all_trace(jm, m, &arts)?;
         let mut leanc = strings(&md::module_leanc_args(m));
         if export {
@@ -4398,7 +4400,7 @@ fn rec_build_ir_to_o(
             &LString::new("trace"),
         );
         let tj = jm.fetch_info(infos::trans_imports(m.clone()))?;
-        let imports = jm.await_job(tj)?;
+        let imports = jm.known(tj)?;
         // The files it is compiled from, whose newest one `--old` compares its age with, as `buildO` the C
         // file's.
         let of_imports = field(&import_info, 5).clone();

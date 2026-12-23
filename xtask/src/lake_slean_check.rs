@@ -36,6 +36,7 @@ mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod rehash;
+mod said_once;
 mod taken_back;
 mod taken_over;
 mod traces;
@@ -7563,6 +7564,20 @@ fn step_135(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 136 of [`run`].
+fn step_136(check: &Check) -> Result<(), String> {
+    // 136. What a module's jobs warn of (spec 031 FR133): see [`said_once`].
+    let dir = check.scratch.join("said-once");
+    let wrong = said_once::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        136,
+        "a job warns of what stock Lake's warns of, not of what another job did (spec 031 FR133)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 140 of [`run`].
 fn step_140(check: &Check) -> Result<(), String> {
     // 140. A module that changes Lean's list of environment extensions (spec 015 FR98): see [`code_exts`].
@@ -8073,6 +8088,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (133, step_133),
     (134, step_134),
     (135, step_135),
+    (136, step_136),
     (140, step_140),
     (131, step_131),
     (139, step_139),
