@@ -282,6 +282,25 @@ const QUESTIONS: &[Question] = &[
         words: &[Dot("encode_utf16"), Dot("len_utf16")],
     },
     Question {
+        name: "grind-goal",
+        asks: "which terms does `grind`'s goal have, and what is known of them?",
+        // The flat store. The fields of Lean's goal are made from it where Lean's code reads them.
+        owner: &[
+            "ports/slean-meta-arena/src/grind/egraph.rs",
+            "ports/slean-lean/src/grind/egraph_store.rs",
+            "ports/slean-lean/src/grind/goal_check.rs",
+            "ports/slean-lean/src/grind/goal_fields.rs",
+            "ports/slean-lean/src/grind/goal_types.rs",
+        ],
+        words: &[
+            Dot("enode_map"),
+            Dot("congr_table"),
+            Dot("app_map"),
+            Dot("indices_found"),
+            Dot("pre_instances"),
+        ],
+    },
+    Question {
         name: "processor",
         asks: "which processor is this code for?",
         owner: &["engines/slean-ir/src/jit/mod.rs"],
