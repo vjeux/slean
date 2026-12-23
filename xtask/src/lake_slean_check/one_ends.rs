@@ -1,7 +1,8 @@
 //! Step 105 (spec 044 FR10): modules whose `lean` ends in the middle (a stack that overflows, a call of a
 //! function nobody defined, a size no machine has), beside healthy ones, as in stock Lean's build: each
 //! fails alone, with its exit code, and the others get the file one of them had locked. And a module that
-//! breaks Lake's process (FR40): the build ends, names it, and the next one goes on from there.
+//! breaks Lake's process: the build goes on in a new one (FR51), or, where a target is half done, it ends, names the
+//! module, and the next one goes on from there (FR40).
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -165,9 +166,9 @@ fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<Str
     };
     let mut wrong = Vec::new();
     let (code, text) = run()?;
-    let named = text
-        .lines()
-        .any(|l| l.contains("Crash.lean: a module's run ended this build (signal 11)"));
+    let named = text.lines().any(|l| {
+        l.contains("Crash.lean: a module's run ended this build (signal 11). It isn't started over")
+    });
     if code != Some(1) || !named {
         wrong.push(format!("the first build: exit {code:?}: {text}"));
     }
@@ -222,6 +223,133 @@ fn crash_wrong(dir: &Path, lake: &Path, sysroot: (&str, &str)) -> Result<Vec<Str
     Ok(wrong)
 }
 
+/// How many modules are built beside the ones that break Lake's process.
+const WELL: usize = 12;
+
+/// The modules that break it, once the one that isn't to run again is at work, each by an axiom's word for an index: one
+/// before it changed anything, which is run again by itself, and one after it had written to a file, which isn't.
+const BREAKS: [(&str, &str); 2] = [
+    (
+        "Breaks",
+        "axiom no (p : Prop) : p\ndef boom (n : Nat) : IO Unit := do\n  for _ in [0:600] do\n    if ← System.FilePath.pathExists \"beside.log\" then break\n    IO.sleep 50\n  IO.println s!\"{#[1, 2][n]'(no _)}\"\n#eval boom 0x200000000000\n",
+    ),
+    (
+        "Changes",
+        "import X.Well0\naxiom no (p : Prop) : p\ndef boom (n : Nat) : IO Unit := do\n  for _ in [0:600] do\n    if ← System.FilePath.pathExists \"beside.log\" then break\n    IO.sleep 50\n  let h ← IO.FS.Handle.mk \"changes.log\" .append\n  h.putStrLn \"ran\"\n  h.flush\n  IO.println s!\"{#[1, 2][n]'(no _)}\"\n#eval boom 0x200000000000\n",
+    ),
+];
+
+/// What goes wrong where nothing but modules is at work when two of them break Lake's process: every
+/// other module is built, as by stock Lake, and the two end as there; but one that had changed a file and was going on
+/// isn't run again, and says so.
+fn starts_over_wrong(
+    root: &Path,
+    lake: &Path,
+    sysroot: (&str, &str),
+) -> Result<Vec<String>, String> {
+    let said = |side: &str, lake: &Path, env: &[(&str, &str)]| -> Result<Vec<String>, String> {
+        let dir = root.join(side);
+        super::write(&dir.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
+        super::write(
+            &dir.join("lakefile.toml"),
+            "name = \"x\"\ndefaultTargets = [\"X\"]\n\n[[require]]\nname = \"dep\"\npath = \"dep\"\n\n[[lean_lib]]\nname = \"X\"\nglobs = [\"X.+\"]\n",
+        )?;
+        // (a dependency whose release Lake fetches, fails to get and does without: nothing of a target is half done after it)
+        let dep = dir.join("dep");
+        super::write(
+            &dep.join("lakefile.toml"),
+            "name = \"dep\"\npreferReleaseBuild = true\nreleaseRepo = \"file:///no/such/place\"\n\n[[lean_lib]]\nname = \"Dep\"\n",
+        )?;
+        super::write(&dep.join("Dep.lean"), "theorem dep : 1 = 1 := rfl\n")?;
+        let me = ["-c", "user.name=t", "-c", "user.email=t@t"];
+        super::git(&dep, &["init", "-q"])?;
+        super::git(&dep, &["add", "-A"])?;
+        super::git(&dep, &[&me[..], &["commit", "-qm", "dep"]].concat())?;
+        super::git(&dep, &["tag", "v1"])?;
+        for (name, text) in BREAKS {
+            super::write(&dir.join(format!("X/{name}.lean")), text)?;
+        }
+        super::write(
+            &dir.join("X/Beside.lean"),
+            "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"beside.log\" .append\n  h.putStrLn \"ran\"\n  h.flush\n  IO.sleep 3000\n",
+        )?;
+        for k in 0..WELL {
+            let import = if k > 0 {
+                "import X.Well0\n"
+            } else {
+                "import Dep\n"
+            };
+            let text =
+                format!("{import}theorem t{k} : (List.range {k}).length = {k} := by decide\n");
+            super::write(&dir.join(format!("X/Well{k}.lean")), &text)?;
+        }
+        let out = Command::new(lake)
+            .arg("build")
+            .current_dir(&dir)
+            .env("SLEAN_CDN", "0")
+            .envs(env.iter().copied())
+            .output()
+            .map_err(|e| format!("{}: {e}", lake.display()))?;
+        // (by its file: that a module was built Lake may have had no time to say when its process broke)
+        let mut lines: BTreeSet<String> = [built(&dir), built(&dep)]
+            .iter()
+            .flatten()
+            .filter_map(|f| {
+                let module = f.strip_prefix("lib/lean/")?;
+                let module = module
+                    .strip_suffix(".olean")
+                    .or(module.strip_suffix(".slean"))?;
+                Some(format!("built {}", module.replace('/', ".")))
+            })
+            .collect();
+        let mut module = String::new();
+        for l in String::from_utf8_lossy(&out.stdout).lines() {
+            // (`✖ [3/20] Building X.Breaks (2s)`)
+            if let Some((_, what)) = l.split_once("] ") {
+                module = what.split(' ').nth(1).unwrap_or_default().to_string();
+            } else if l.contains("is not run again") {
+                lines.insert(format!("{module} isn't run again"));
+            } else if let Some(code) = l.strip_prefix("error: Lean exited with code ") {
+                lines.insert(format!("{module} with {code}"));
+            }
+        }
+        lines.insert(format!("exit {:?}", out.status.code()));
+        for file in ["beside.log", "changes.log"] {
+            let text = std::fs::read_to_string(dir.join(file)).unwrap_or_default();
+            lines.insert(format!("{file}: {text:?}"));
+        }
+        let error = String::from_utf8_lossy(&out.stderr).into_owned();
+        // (once or twice: the other of the two may be running then, and has a process of its own afterwards)
+        if error.contains("The build goes on in a new one") {
+            lines.insert("started over".into());
+        }
+        Ok(lines.into_iter().collect())
+    };
+    let mut right = said("stock", &super::reference_lake()?, &[])?;
+    // (each module, that of the dependency too, the exit code and the two files)
+    let beside = right.iter().position(|l| l == "built X.Beside");
+    let (Some(beside), true) = (beside, right.len() == WELL + 7) else {
+        return Err(format!("stock Lake says {right:?}"));
+    };
+    right.remove(beside);
+    let own: Vec<String> = [
+        "X.Beside isn't run again",
+        "X.Beside with 1",
+        "started over",
+    ]
+    .map(String::from)
+    .into();
+    right.extend(own);
+    right.sort();
+    let own = said("slean", lake, &[sysroot])?;
+    if own != right {
+        return Ok(vec![format!(
+            "two modules that break Lake's process: {own:?}, not {right:?}"
+        )]);
+    }
+    Ok(Vec::new())
+}
+
 /// What differs from stock Lean's Lake, whose modules have a process each.
 pub(super) fn wrong(
     scratch: &Path,
@@ -231,6 +359,11 @@ pub(super) fn wrong(
     let _ = std::fs::remove_dir_all(scratch);
     let right = build(&scratch.join("stock"), &super::reference_lake()?, &[])?;
     let mut wrong = crash_wrong(&scratch.join("crash"), lake, sysroot)?;
+    wrong.extend(starts_over_wrong(
+        &scratch.join("starts-over"),
+        lake,
+        sysroot,
+    )?);
     for (name, threads) in [("slean", None), ("one-thread", Some("1"))] {
         let mut env = vec![sysroot];
         env.extend(threads.map(|n| ("LEAN_NUM_THREADS", n)));

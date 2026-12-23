@@ -75,7 +75,7 @@ fn note_effects(args: &SpawnArgs) -> Option<(SpawnArgs, slean_rt::runs::Run)> {
     use crate::build::lake_workers::module_file;
     use slean_base::toolchain::is_own_lean;
     let argv = args.args().iter().map(|a| a.as_str().to_string());
-    let run = slean_rt::runs::run(module_file(&argv.collect::<Vec<_>>()))?;
+    let run = slean_rt::runs::run(module_file(&argv.collect::<Vec<_>>()), None)?;
     if !is_own_lean(std::path::Path::new(args.cmd().as_str())) {
         run.is_unknown();
         return Some((args.clone(), run));
@@ -112,10 +112,15 @@ fn io_output(
         let noted = (kind == Kind::Lean).then(|| note_effects(&args)).flatten();
         let args = noted.as_ref().map_or(args, |(args, _)| args.clone());
         let cmd = args.cmd().clone();
-        let started = spawn_for_output(args, input)?;
+        let started = spawn_for_output(args.clone(), input)?;
         // spec 031 FR125: a module's `lean` ends with the build a signal ends.
         let _running = (kind == Kind::Lean).then(|| ModuleProcess::new(started.pid()));
-        output_of(&cmd, started)
+        let out = output_of(&cmd, started)?;
+        if kind == Kind::Lean && out.exit_code() == 0 {
+            let argv = args.args().iter().map(|a| a.as_str().to_string());
+            slean_rt::runs::ended_well_alone(&argv.collect::<Vec<_>>());
+        }
+        Ok(out)
     })
 }
 

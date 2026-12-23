@@ -1086,6 +1086,8 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
     if hooks.is_empty() {
         return Ok(());
     }
+    // (what they change isn't changed twice, should a build that they start break)
+    slean_rt::runs::targets_run();
     lg.info(&format!(
         "{}: running post-update hooks",
         pkg_pretty_name(pkg)

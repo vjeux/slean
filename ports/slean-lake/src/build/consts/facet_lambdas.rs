@@ -834,6 +834,8 @@ fn opt_build_cache(
             &args[4],
         );
         let p = ps.get().clone();
+        // (what `git` and `curl` do here is Lake's, and a package without its cache is built all the same)
+        let _again = slean_rt::runs::repeatable();
         // The fetch's final state, `Ok` when it succeeded.
         let fetched = match kind {
             OptBuildCache::ArtifactCache => {

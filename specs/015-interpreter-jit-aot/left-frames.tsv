@@ -212,7 +212,9 @@ slean-rt-core	observe	Outside	drop	apart	what a function of the runtime's says i
 slean-rt-core	observe::own	Restore	drop	noted	the thread-local it puts back is
 slean-rt-core	own_pid	Idle	drop	apart	around slean's own work with files
 slean-rt-core	rc_census	Local	drop	thread	given back when the thread ends
+slean-rt-core	runs::imp	OfLakes	drop	apart	around slean's own work with files
 slean-rt-core	runs::imp	Run	drop	apart	around a whole run, or a wait
+slean-rt-core	runs::imp	Starting	drop	apart	around slean's own work with files
 slean-rt-core	second_stack::switching	Stack	drop	memory	the stacks that evaluations left are kept for their session
 slean-rt-core	session	Bound	drop	refused	the thread is bound to another session than where the evaluation began
 slean-rt-core	process	End	drop	apart	around slean's own work with files
@@ -239,6 +241,7 @@ slean-rt-core	mutex::thread_token	TOKEN	thread-local	thread	a count, a statistic
 slean-rt-core	object	TAKEN	thread-local	refused	what the thread holds or lends: compared with where the evaluation began
 slean-rt-core	observe	OWN	thread-local	noted	put back
 slean-rt-core	rc_census	LOCAL	thread-local	thread	a count, a statistic, or what holds for the whole thread
+slean-rt-core	runs::imp	DOES	thread-local	noted	put back
 slean-rt-core	runs::imp	ENDER	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	second_stack::switching	FREE	thread-local	thread	a count, a statistic, or what holds for the whole thread
 slean-rt-core	second_stack::switching	INNERMOST	thread-local	undone	a second stack's own, put back by `second_stack::evaluate`

@@ -1033,6 +1033,14 @@ impl<'a> Stream<'a> {
         }
     }
 
+    /// spec 044 FR51: it's about to be read. A build that has read from its standard input can't start over.
+    fn is_read(self) {
+        // SAFETY: the process's standard stream compared by address.
+        if self.0 == unsafe { stdio_in() } {
+            crate::runs::reads_input();
+        }
+    }
+
     /// Its file descriptor.
     fn fd(self) -> c_int {
         // SAFETY: IO2: the handle's open stream.
@@ -1362,6 +1370,7 @@ const READ_CHUNK: usize = 64 * 1024;
 pub fn lean_io_prim_handle_read(h: Borrowed<'_>, nbytes: usize) -> Owned {
     let s = Stream::of(h);
     s.covers(crate::observe::outside());
+    s.is_read();
     match s.waiting(|| s.read(nbytes)) {
         Ok(bytes) => Owned::io_ok(bytes),
         Err(e) => Owned::io_os_error(e, None),
@@ -1382,6 +1391,7 @@ pub fn lean_io_prim_handle_write(h: Borrowed<'_>, buf: Borrowed<'_>) -> Owned {
 pub fn lean_io_prim_handle_get_line(h: Borrowed<'_>) -> Owned {
     let s = Stream::of(h);
     s.covers(crate::observe::outside());
+    s.is_read();
     match s.waiting(|| s.get_line()) {
         Ok(line) => Owned::io_ok(Owned::string(&line)),
         Err(e) => Owned::io_os_error(e, None),

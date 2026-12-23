@@ -595,6 +595,8 @@ fn fetch_artifact_cache_in(
     p: &Obj,
 ) -> Result<(), crate::util::elog::Failed> {
     use crate::config::cache;
+    // (`curl` goes on where the build starts over, and a second one would write into the same files: spec 044 FR51)
+    let _whole = slean_rt::runs::to_its_end();
     let Some(service_name) = crate::config::package::download_cache_service_q(p.clone())
         .get()
         .cloned()
@@ -785,6 +787,8 @@ fn fetch_build_archive_in(
     headers: &LArray<LString>,
 ) -> Result<(), crate::util::elog::Failed> {
     use lean_types::init::system::file_path::FilePathApi;
+    // (an archive whose trace is there and whose directory too is taken for unpacked: spec 044 FR51)
+    let _whole = slean_rt::runs::to_its_end();
     let trace_file = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
         "{}.trace",
         archive.to_string().as_str()

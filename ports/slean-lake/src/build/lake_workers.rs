@@ -83,12 +83,18 @@ pub fn abandon() {
     }
 }
 
+/// Whether the calling thread is to start nothing more: the build ends, and doesn't wait for what this thread does (spec 044
+/// FR51).
+fn starts_nothing() -> bool {
+    ENDING.load(Ordering::Acquire) && !slean_rt::runs::goes_to_its_end()
+}
+
 /// spec 031 FR125: where a thread of the build about to start a module or a process stays once a
 /// signal ends the build, until the process does: a module waiting for a runner, one that a
 /// finishing module releases, one whose worker died of the same signal (the terminal's Ctrl-C),
 /// which would run in a `lean` of its own.
 fn wait_if_ending() {
-    while ENDING.load(Ordering::Acquire) {
+    while starts_nothing() {
         std::thread::park();
     }
 }
@@ -424,8 +430,15 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
             Kind::Lean => schedule::current(),
             Kind::Other => 0,
         };
-        let _slot = Slot::take(kind, priority, Asker::Job { holds_worker });
-        wait_if_ending();
+        let _slot = loop {
+            let slot = Slot::take(kind, priority, Asker::Job { holds_worker });
+            if !starts_nothing() {
+                break slot;
+            }
+            // (somebody whom the build's end waits for may need it)
+            drop(slot);
+            wait_if_ending();
+        };
         f()
     })
 }
@@ -619,7 +632,27 @@ fn has_unsafe_code(text: &str) -> bool {
 /// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41);
 /// and a module that needs a process of its own (FR48).
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+    use slean_rt::runs::Before;
     let file = module_file(args);
+    match slean_rt::runs::before(file) {
+        // as its `lean` ends
+        Some(Before::Crashed(signal)) => {
+            return Some(Ran {
+                exit: 128 + signal.unsigned_abs(),
+                stdout: Vec::new(),
+                stderr: Vec::new(),
+            });
+        }
+        Some(Before::Changed) => return Some(not_again()),
+        Some(Before::Suspect) => {
+            slean_base::logln!(
+                "own-process",
+                "{file}: it was running when its process broke"
+            );
+            return None;
+        }
+        None => {}
+    }
     if let Some(name) = names_what_needs_a_process(file) {
         slean_base::logln!("own-process", "{file}: it names {name}");
         return None;
@@ -633,7 +666,8 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
     with_slot(Kind::Lean, || {
-        let noted = slean_rt::runs::run(file);
+        let note = slean_rt::runs::own_process_note(args);
+        let noted = slean_rt::runs::run(file, note.as_deref());
         let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some((runner, _)) = IN_PROCESS.get()
