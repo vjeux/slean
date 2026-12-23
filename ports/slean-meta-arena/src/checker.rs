@@ -1323,6 +1323,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 } else {
                     let args = self.spine(e).1;
                     let r = self.st.mk_apps(f, &args);
+                    // (Meta doesn't start over with a metavariable at the head. It shows where `f0`'s value gives a
+                    // delayed assignment some of its variables: with the others here, it still stays as it is.)
+                    if C::MVARS && self.kind(self.st.app_head(f)) == ExprKind::MVar {
+                        return Ok((r, true));
+                    }
                     Ok((self.whnf_core(r)?, true))
                 }
             }
