@@ -189,6 +189,27 @@ impl Alt {
             Alt::Ctor(_, b) | Alt::Default(b) => b,
         }
     }
+
+    /// Whether a case's `alts` name every one of its type's `n` constructors.
+    pub fn name_all(alts: &[Alt], n: usize) -> bool {
+        let mut named = vec![false; n];
+        for a in alts {
+            if let Alt::Ctor(c, _) = a
+                && let Some(named) = named.get_mut(c.cidx as usize)
+            {
+                *named = true;
+            }
+        }
+        named.into_iter().all(|named| named)
+    }
+
+    /// The alternative among a case's `alts` that a value of constructor `cidx` takes. None where they
+    /// don't name it: the case then ends with an error ([`crate::interp`], "incomplete case").
+    pub fn of(alts: &[Alt], cidx: u32) -> Option<&Alt> {
+        alts.iter()
+            .find(|a| matches!(a, Alt::Ctor(c, _) if c.cidx == cidx))
+            .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))))
+    }
 }
 
 /// The non-terminal `FnBody` constructors, without their continuation.
