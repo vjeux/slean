@@ -70,61 +70,10 @@ pub struct ToBetaAppResult {
 /// `collectFVarIdsAt e fvarIdToPos` (private): the free variables of `e` that are telescope
 /// variables, by position.
 fn collect_fvar_ids_at(e: &Expr, fvar_id_to_pos: &HashMap<FVarId, usize>) -> Vec<FVarId> {
-    fn visit(
-        e: &Expr,
-        map: &HashMap<FVarId, usize>,
-        seen: &mut std::collections::HashSet<usize>,
-        out: &mut Vec<FVarId>,
-    ) {
-        if !e.has_fvar() {
-            return;
-        }
-        if !seen.insert(e.obj().addr()) {
-            return;
-        }
-        match e.view() {
-            ExprView::Fvar { fvar_id } => {
-                if map.contains_key(fvar_id) && !out.contains(fvar_id) {
-                    out.push(fvar_id.clone());
-                }
-            }
-            ExprView::App { r#fn, arg } => {
-                visit(r#fn, map, seen, out);
-                visit(arg, map, seen, out);
-            }
-            ExprView::Lam {
-                binder_type, body, ..
-            }
-            | ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                visit(binder_type, map, seen, out);
-                visit(body, map, seen, out);
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                visit(r#type, map, seen, out);
-                visit(value, map, seen, out);
-                visit(body, map, seen, out);
-            }
-            ExprView::Mdata { expr, .. } => visit(expr, map, seen, out),
-            ExprView::Proj { r#struct, .. } => visit(r#struct, map, seen, out),
-            _ => {}
-        }
-    }
-    let mut out = Vec::new();
-    visit(
-        e,
-        fvar_id_to_pos,
-        &mut std::collections::HashSet::new(),
-        &mut out,
-    );
-    out.sort_by_key(|id| fvar_id_to_pos[id]);
-    out
+    let mut ids = crate::data::util::collect_fvars::fvar_ids(e);
+    ids.retain(|id| fvar_id_to_pos.contains_key(id));
+    ids.sort_by_key(|id| fvar_id_to_pos[id]);
+    ids
 }
 
 /// `mkArrows αs β` (private): `α₁ → … → αₙ → β`, shared.

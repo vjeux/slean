@@ -20,6 +20,7 @@ mod data_data_json_pretty;
 mod data_monad_traversals;
 mod data_names;
 mod data_specializations;
+mod data_util_collect_fvars;
 mod data_util_path;
 mod data_util_profiler_server;
 mod elab_arena_ported;
