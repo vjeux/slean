@@ -118,11 +118,6 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "object code: C symbols of the declarations a module calls",
     ),
     (
-        "engines/slean-ir/src/exe_object.rs",
-        "lookup_symbol",
-        "spec 015 FR80: whether this process has the functions that a module's C names, which its C compiler may compute itself; none is called",
-    ),
-    (
         "engines/slean-ir/src/fileenv/linked.rs",
         "lookup_symbol",
         "spec 015 FR77: which function the process has under the name of a shared library's module's initializer, or under one that such a library calls (its ELF dynamic symbols), compared with the module's own; none is called",

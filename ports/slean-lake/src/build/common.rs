@@ -2550,7 +2550,7 @@ pub fn internal_build_lean_o(
         weak_args,
         trace_args,
         lean_include_dir_q,
-        |_, _| Ok(Vec::new()),
+        &[],
         fetch,
         pkg,
         stack,
@@ -2560,8 +2560,13 @@ pub fn internal_build_lean_o(
     )
 }
 
-/// [`internal_build_lean_o`] with the arguments `more` of the C compiler, given the C file once it is there
-/// and not part of the trace: what they say follows from what is.
+/// spec 015 FR80: what a C compiler is told that compiles a module's C. It puts calls of the C library's functions
+/// into a file that names none of them (gcc makes one `sincos` of a `sin` and a `cos`), and any module of the program
+/// may export a function under such a name.
+pub(crate) const NO_BUILTIN: &str = "-fno-builtin";
+
+/// [`internal_build_lean_o`] with the arguments `ours` of the C compiler, which are not part of the trace: they are
+/// this slean's, whose number is (spec 017 FR73).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_lean_o_with(
     o_file: FilePath,
@@ -2569,7 +2574,7 @@ pub(crate) fn build_lean_o_with(
     weak_args: LArray<LString>,
     trace_args: LArray<LString>,
     lean_include_dir_q: LOption<lean_types::Prod<FilePath, Obj>>,
-    more: impl Fn(&mut JobM<'_>, &FilePath) -> Result<Vec<String>, Failed> + Send + Sync + 'static,
+    ours: &'static [&'static str],
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2580,7 +2585,6 @@ pub(crate) fn build_lean_o_with(
     let o = lean_obj::Shared::new(o_file);
     let include = lean_obj::Shared::new(lean_include_dir_q.into_obj());
     let (weak, tr) = (strings(&weak_args), strings(&trace_args));
-    let more = std::sync::Arc::new(more);
     let body = move |m: &mut JobM<'_>, src: Obj, pkg_q: &LOption<Obj>| -> Result<Obj, Failed> {
         let lt = m.lean_trace();
         m.add_trace(lt);
@@ -2592,7 +2596,7 @@ pub(crate) fn build_lean_o_with(
         m.add_trace(maker_trace());
         m.add_trace(platform_trace());
         let src = lean_obj::Shared::new(FilePath::from_obj(src));
-        let (o2, include2, more) = (o.clone(), include.clone(), more.clone());
+        let (o2, include2) = (o.clone(), include.clone());
         let (weak, tr) = (weak.clone(), tr.clone());
         let build = job_action(move |m| {
             let lean = lean_install(m);
@@ -2605,7 +2609,7 @@ pub(crate) fn build_lean_o_with(
             args.extend(strings(LArray::<LString>::cast_ref(l.field(18))));
             args.extend(weak.iter().cloned());
             args.extend(tr.iter().cloned());
-            args.extend(more(m, src.get())?);
+            args.extend(ours.iter().map(|a| a.to_string()));
             let cc = FilePath::cast_ref(l.field(14)).clone();
             compile_o_in(m, o2.get(), src.get(), &args, &cc)
         });

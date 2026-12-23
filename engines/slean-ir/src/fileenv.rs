@@ -891,15 +891,6 @@ impl FileEnv {
         read.map_err(|e| format!("{m}: {e}"))
     }
 
-    /// The names in C under which modules export definitions, but for those of Lean's library.
-    pub fn users_exports(&self) -> Result<Vec<String>, String> {
-        let mut names = Vec::new();
-        for m in self.mods.iter().filter(|m| !m.library) {
-            names.extend(m.attrs()?.exports.values().cloned());
-        }
-        Ok(names)
-    }
-
     fn empty() -> FileEnv {
         FileEnv {
             mods: Vec::new(),

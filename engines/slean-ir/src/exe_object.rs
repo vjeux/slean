@@ -7,7 +7,6 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use crate::code::FxSet;
 use crate::fileenv::{FileEnv, ModuleDirs};
 use crate::jit::aot::{Order, Stats, compile_executable_module};
 use crate::name::Name;
@@ -52,37 +51,4 @@ pub fn module_object(
     }
     let order = c.map_or(Order::Files, Order::C);
     compile_executable_module(Arc::new(env), Arc::new(info), out, order)
-}
-
-/// spec 015 FR80: what a C compiler is told of the C of a module that names the C library's functions `named`
-/// ([`c_librarys_functions`]): which of them are ones that modules of `env`, its imports and itself, export
-/// (`-fno-builtin-floor`). It computes a call of `floor` itself otherwise, in the file that defines another
-/// one too. Any of them may be where there is no `env`.
-pub fn c_args(env: Option<&FileEnv>, named: &FxSet<&str>) -> Result<Vec<String>, String> {
-    let mut names: Vec<String> = match env {
-        Some(env) => env.users_exports()?,
-        None => named.iter().map(|f| f.to_string()).collect(),
-    };
-    names.retain(|e| named.contains(e.as_str()));
-    names.sort();
-    names.dedup();
-    Ok(names.iter().map(|e| format!("-fno-builtin-{e}")).collect())
-}
-
-/// The names that `c`, a module's C, has before a `(` and that this process has a function of, but for those
-/// Lean's compiler and runtime give.
-pub fn c_librarys_functions(c: &str) -> FxSet<&str> {
-    const LEANS: [&str; 5] = ["l_", "lp_", "lean_", "initialize_", "runtime_initialize_"];
-    let mut named = FxSet::default();
-    for (end, _) in c.match_indices('(') {
-        let part = |b: &u8| b.is_ascii_alphanumeric() || *b == b'_';
-        let start = c.as_bytes()[..end].iter().rposition(|b| !part(b));
-        let name = &c[start.map_or(0, |i| i + 1)..end];
-        if !name.is_empty() && !LEANS.iter().any(|p| name.starts_with(p)) {
-            named.insert(name);
-        }
-    }
-    // (a program's `main` is its own)
-    named.retain(|f| *f != "main" && !crate::abi::lookup_symbol(f).is_null());
-    named
 }

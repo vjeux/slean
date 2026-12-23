@@ -9611,6 +9611,11 @@ def B.show (n : Nat) : String := s!\"{Lean.JsonNumber.fromNat n}\""),
         ("floor", "@[noinline, export floor] def B.own (x : Float) : Float := x + 1
 @[noinline, export sqrt] def B.root (x : Float) : Float := x + 1
 def B.show (n : Nat) : String := s!\"{B.own (n.toFloat + 0.5)} {B.root n.toFloat}\""),
+        // (a C compiler makes one call of `sincos` of the two; a module with C code is made of its C)
+        ("sincos", "@[extern c inline \"#1 + 1\"] def B.next (n : UInt32) : UInt32 := n + 1
+@[noinline, export sincos] def B.own (x : Float) : Float := x + 1
+@[noinline] def B.both (x : Float) : Float × Float := (x.sin, x.cos)
+def B.show (n : Nat) : String := s!\"{B.own n.toFloat} {B.both n.toFloat} {B.next n.toUInt32}\""),
         ("lean_nat_lxor in another module", "@[noinline, export lean_nat_lxor] def B.own (a b : Nat) : Nat := a + b + 100
 def B.show (n : Nat) : String := s!\"{B.own n 3}\""),
     ];

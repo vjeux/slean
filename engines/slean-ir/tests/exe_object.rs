@@ -140,7 +140,7 @@ fn an_object_in_which_a_symbol_is_two_functions_is_not_written() {
         ),
         Ok(())
     );
-    // What the C compiler is told of such a module's C, and of an importing one's.
+    // A module that exports a function under a name any code calls, and an importing one's.
     let floor = "@[noinline, export floor] def own (x : Float) : Float := x + 1\n";
     assert_eq!(
         refused("Floor", floor),
@@ -153,22 +153,6 @@ fn an_object_in_which_a_symbol_is_two_functions_is_not_written() {
         ),
         Ok(())
     );
-    let c = "double floor(double);\ndouble sqrt(double);\nLEAN_EXPORT double l_calls(double x) {\nreturn lean_float_add(floor(x), sqrt(x));\n}\nl_other(1);";
-    let named = slean_ir::exe_object::c_librarys_functions(c);
-    assert!(named.contains("floor") && named.contains("sqrt") && named.len() == 2);
-    let told = |m: &str| {
-        let name = slean_ir::name::Name::from_dotted(m);
-        let env = slean_ir::fileenv::FileEnv::open_executable(&name, &search).unwrap();
-        slean_ir::exe_object::c_args(Some(&env), &named).unwrap()
-    };
-    assert_eq!(told("Floor"), ["-fno-builtin-floor"]);
-    assert_eq!(told("Calls"), ["-fno-builtin-floor"]);
-    assert!(told("Page").is_empty());
-    assert_eq!(
-        slean_ir::exe_object::c_args(None, &named).unwrap(),
-        ["-fno-builtin-floor", "-fno-builtin-sqrt"]
-    );
-    assert!(slean_ir::exe_object::c_librarys_functions("int main(int argc) {").is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
 
