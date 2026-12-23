@@ -18,6 +18,7 @@ slean-base	env	OF_THE_RUN	once	immutable	the function that says what a run was g
 slean-base	olean_only	O	once	immutable	a setting read once from the process environment or configuration, before any session
 slean-base	printed	NOTED	thread-local	thread	the proof-term cache keys this thread stored inside the isolated actions it is running (spec 017 FR48), each action's dropped when it ends: plain bytes, no Lean object
 slean-base	printed	PRINTED	lock	process	the keys of bodies stored inside an isolated action that printed (spec 017 FR48), each taken by the store that would write it: plain bytes, content keys (another session storing the same body only misses)
+slean-base	stack	LOW	thread-local	thread	the low end of this thread's stack (spec 010 FR65): a property of the operating-system thread, the same for as long as it runs
 slean-base	sync	NOW	atomic	process	the seconds the watch for waits that never end counted (spec 044 FR38), the process's machinery
 slean-base	sync	SCOPE_AT	thread-local	thread	where on this thread's stack its innermost scope is (spec 044 FR10): a number, no Lean object
 slean-base	sync	SLOT	thread-local	thread	the number of this thread's place among the waits (spec 044 FR38): a number, no Lean object
@@ -278,7 +279,6 @@ slean-ir	interp	CATCHES	thread-local	thread	how many interpreter catches enclose
 slean-ir	interp	CURRENT	thread-local	thread	the interpreter active on this thread, set and restored around each entry (Restore)
 slean-ir	interp	LEAN_ENV_FACTORY	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
-slean-ir	interp	STACK_THRESHOLD	thread-local	thread	this thread's stack limit for the interpreter's stack check, from the thread's own stack bounds
 slean-ir	interp::cxx::abi	ABI	once	immutable	a property of the binary or a hook it registers, set once at start-up: the same whatever ran before
 slean-ir	interp::env_registry	R	lock	process	environments loaded from files, registered for the process's life: stub closures name them by index
 slean-ir	interp::eval_constant_for_init	INTERPS	thread-local	immutable	spec 003 FR22: interpreters over the toolchain's own .ir files for init!'s constants, made while the initializers run (the pristine phase): the same values whatever ran before
@@ -348,7 +348,6 @@ slean-kernel-lean	interrupt	LAST_TK	thread-local	thread	the cancellation token o
 slean-kernel-lean	interrupt	MAX_HEARTBEAT	thread-local	thread	the kernel's heartbeat limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	MAX_REC_DEPTH	thread-local	thread	the kernel's recursion depth limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt	REC_DEPTH	thread-local	thread	the kernel's recursion depth for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
-slean-kernel-lean	interrupt	STACK_THRESHOLD	thread-local	thread	the kernel's stack limit for the check running on this thread, as Lean's C++ kernel keeps it thread_local: set by each checking entry point (and reset when a task starts, lean-patches/0060)
 slean-kernel-lean	interrupt::runtime_resets	ON	once	immutable	whether the runtime resets the kernel's heartbeat (a symbol of the binary), read once
 slean-kernel-lean	nbe_bridge	DECODE_PHASES	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
 slean-kernel-lean	nbe_bridge	HELD	thread-local	thread	a statistic of this thread's calls, read only for a log (SLEAN_LOG=fast-kernel-all, the last check's)
@@ -2589,14 +2588,13 @@ slean-rt-core	heap_sites	PAST	atomic	process	the live-heap census by allocation 
 slean-rt-core	init	INITIALIZED	atomic	immutable	set once when the runtime is initialized, before any session
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	this thread's heartbeat count, as Lean's C++ keeps it thread_local (the computation on the thread owns it, a task's included)
 slean-rt-core	init	KERNEL_RESET	once	immutable	registered once at start-up, before any session: the same whatever ran before
-slean-rt-core	init	LEAN_STACK	thread-local	thread	whether this thread was started on Lean's stack (spawn_lean_thread): a property of the operating-system thread, set once as it starts
+slean-rt-core	init	LEAN_STACK	thread-local	thread	the size of the stack that spawn_lean_thread started this thread with: a property of the operating-system thread, set once as it starts
 slean-rt-core	init	MAX_HEARTBEAT	atomic	process	written by a run's `--timeout` (Lean.Internal.setMaxHeartbeat), read by nothing slean runs (its kernel and elaborator read the run's own options)
 slean-rt-core	init	MAX_MEMORY	atomic	process	written by a run's `--memory` (Lean.Internal.setMaxMemory), read by nothing slean runs
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	this thread's finalizers (g_finalizers in thread.cpp): the runtime's machinery
 slean-rt-core	init	THREAD_STACK_SIZE	atomic	immutable	the threads' default stack size, read from the environment at initialization (`--tstack` is declined by a lake worker: FR12)
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	immutable	a constant marker symbol (lean-patches/0060's contract)
 slean-rt-core	init::check_memory	CALLS	thread-local	thread	this thread's calls of `check_memory` since it last asked for the process's memory, as Lean's C++ keeps them thread_local (g_counter in memory.cpp)
-slean-rt-core	init::current_thread_stack_low	LOW	thread-local	thread	the low end of this thread's stack (spec 010 FR65): a property of the operating-system thread, the same for as long as it runs
 slean-rt-core	init_watch	EXEMPT	lock	immutable	spec 011 FR32: the registries' cells no watch counts, registered by the pristine phase
 slean-rt-core	init_watch	WATCHING	atomic	process	how many threads watch their writes now, the machinery's count
 slean-rt-core	io	APP_NAME	once	immutable	the tool the multi-call binary runs as, set once at start-up
@@ -2687,7 +2685,7 @@ slean-rt-core	runs	OWN_FILES	static	process	the files a process that is one modu
 slean-rt-core	runs::imp*	*	*	process	what a build's runs changed outside, and how the build ends when one breaks its process (spec 044 FR40, FR41): the process's machinery
 slean-rt-core	runs::imp	ENDER	thread-local	thread	whether this thread is the one that ends the build (spec 044 FR40)
 slean-rt-core	stop	HERE	thread-local	thread	the session bound to this thread, as a signal handler reads it: the binding itself (spec 044 FR10)
-slean-rt-core	stack_overflow	STACK	thread-local	thread	where this thread's stack ends and begins, read by the signal handler (spec 044 FR10): two numbers
+slean-rt-core	stack_overflow	FIRST	thread-local	thread	where this thread's stack begins, read by the signal handler (spec 044 FR10): a number
 slean-rt-core	states	FORMS	once	immutable	how each kind of state passes between its two forms, registered at start-up: the same functions whatever ran before
 slean-rt-core	task_context	CONTEXTS	lock	process	the contexts tasks captured, by task: each task carries its own
 slean-rt-core	task_context	HOOKS	once	immutable	registered once at start-up, before any session: the same whatever ran before

@@ -48,6 +48,7 @@ pub enum Of {
 #[derive(Debug, Clone, Copy)]
 pub struct Var {
     pub name: &'static str,
+    c_name: &'static std::ffi::CStr,
     pub of: Of,
     pub doc: &'static str,
 }
@@ -73,6 +74,18 @@ impl Var {
     /// What the process has it set to, whatever the run was given ([`of_the_process`]).
     pub fn in_the_process(self) -> Option<OsString> {
         of_the_process(self.name.as_ref())
+    }
+
+    /// Whether the process has it set, asked by one that may have no memory left.
+    pub fn is_set_without_memory(self) -> bool {
+        slean_os::has_variable(self.c_name)
+    }
+}
+
+const fn c_name(name: &'static str) -> &'static std::ffi::CStr {
+    match std::ffi::CStr::from_bytes_with_nul(name.as_bytes()) {
+        Ok(name) => name,
+        Err(_) => panic!("a variable's name ends with its only NUL"),
     }
 }
 
@@ -139,7 +152,12 @@ macro_rules! vars {
     ($(#[$about:meta])* $list:ident: $($name:ident, $of:ident, $says:literal;)*) => {
         $(
             #[doc = $says]
-            pub const $name: Var = Var { name: stringify!($name), of: Of::$of, doc: $says };
+            pub const $name: Var = Var {
+                name: stringify!($name),
+                c_name: c_name(concat!(stringify!($name), "\0")),
+                of: Of::$of,
+                doc: $says,
+            };
         )*
         $(#[$about])*
         pub const $list: &[Var] = &[$($name),*];

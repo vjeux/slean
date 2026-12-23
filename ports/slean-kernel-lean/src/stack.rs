@@ -8,7 +8,7 @@
 
 use crate::exception::{KernelError, R};
 use crate::ffi::catch;
-use crate::interrupt::{Scope, set_ticks, stack_available, ticks};
+use crate::interrupt::{Scope, set_ticks, ticks};
 use lean_obj::{Obj, Shared};
 use slean_kernel::limits::STACK_MARGIN;
 use std::cell::Cell;
@@ -31,7 +31,7 @@ thread_local! {
 /// declaration cost more than most checks, by its start, its runtime heap and its scheduling on a loaded
 /// machine.)
 pub(crate) fn room_to_check() -> Option<usize> {
-    let left = stack_available();
+    let left = slean_base::stack::left();
     let room = left.saturating_sub(STACK_MARGIN);
     if room >= STACK_MARGIN {
         return Some(room);
@@ -126,7 +126,7 @@ mod tests {
     /// larger stack than it asked for, one that another has left.)
     #[inline(never)]
     fn below<T>(most: usize, f: impl FnOnce() -> T) -> T {
-        if stack_available() <= most {
+        if slean_base::stack::left() <= most {
             return f();
         }
         let taken = std::hint::black_box([0u8; 16 << 10]);
@@ -155,7 +155,7 @@ mod tests {
                 let room = room_to_check().ok_or(KernelError::OutOfStack)?;
                 let at = if std::thread::current().id() != here {
                     Made::Elsewhere
-                } else if stack_available() > room + STACK_MARGIN / 2 {
+                } else if slean_base::stack::left() > room + STACK_MARGIN / 2 {
                     Made::Here
                 } else {
                     Made::AsItIs

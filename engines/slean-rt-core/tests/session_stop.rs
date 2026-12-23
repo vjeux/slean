@@ -719,19 +719,11 @@ fn a_stopped_thread_s_stack_gives_its_memory_back() {
 
 /// The low end of the calling thread's stack, as the system says now.
 fn system_stack_low() -> usize {
-    // SAFETY: queries of the calling thread's own attributes, into locals.
-    unsafe {
-        let mut attr: libc::pthread_attr_t = std::mem::zeroed();
-        assert_eq!(libc::pthread_getattr_np(libc::pthread_self(), &mut attr), 0);
-        let (mut low, mut size) = (std::ptr::null_mut(), 0);
-        assert_eq!(libc::pthread_attr_getstack(&attr, &mut low, &mut size), 0);
-        libc::pthread_attr_destroy(&mut attr);
-        low.addr()
-    }
+    slean_os::stack().expect("the system says").0
 }
 
 /// spec 044 FR10: no thread is ever on the stack of one that was stopped: while and after 12 sessions
-/// overflow theirs, `current_thread_stack_low`, by which the kernel's checker and the Meta engine
+/// overflow theirs, `slean_base::stack::low`, by which the kernel's checker and the Meta engine
 /// stop a recursion, is the system's answer for the stack the calling thread is on. On the thread
 /// that overflows, on those that ran before and ask again, on new ones, and on the task threads.
 #[test]
@@ -742,8 +734,7 @@ fn each_thread_has_its_own_stack_s_bound_whatever_threads_stopped() {
     fn right() -> usize {
         let low = system_stack_low();
         for _ in 0..2 {
-            let kept = slean_rt_core::init::current_thread_stack_low();
-            assert_eq!(kept, Some(low));
+            assert_eq!(slean_base::stack::low(), low);
         }
         low
     }
@@ -868,8 +859,7 @@ fn a_wait_for_what_a_stopped_session_holds_ends_the_process() {
 /// The bytes left of the calling thread's stack.
 fn stack_left() -> usize {
     let here = 0u8;
-    let low = slean_rt_core::init::current_thread_stack_low().unwrap();
-    (&raw const here).addr() - low
+    (&raw const here).addr() - slean_base::stack::low()
 }
 
 /// Runs `f` about `left` bytes before the end of the stack.

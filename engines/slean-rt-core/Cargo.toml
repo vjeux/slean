@@ -64,6 +64,7 @@ asan = ["memcheck"]
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(slean_no_crosscheck)"] }
 
 [dev-dependencies]
+slean-os = { path = "../slean-os" }
 # The Init functions the runtime calls, ported to Rust (spec 010 FR20, spec 002 FR29).
 slean-init = { path = "../../ports/slean-init" }
 # slean-rt-std's C entries (big-number arithmetic, float printing), which slean-init's ports and

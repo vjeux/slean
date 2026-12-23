@@ -213,7 +213,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "stack",
         asks: "how much stack is left?",
-        owner: &[],
+        owner: &["engines/slean-os", "engines/slean-base/src/stack.rs"],
         words: &[
             In("libc::pthread_getattr_np"),
             In("libc::pthread_get_stackaddr_np"),
@@ -233,7 +233,7 @@ const QUESTIONS: &[Question] = &[
     Question {
         name: "environment",
         asks: "what does the environment say?",
-        owner: &["engines/slean-base/src/env.rs"],
+        owner: &["engines/slean-base/src/env.rs", "engines/slean-os"],
         words: &[
             In("std::env::var"),
             In("std::env::var_os"),

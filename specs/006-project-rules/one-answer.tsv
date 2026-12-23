@@ -20,8 +20,6 @@ memory	engines/slean-rt-core/src/os.rs	1
 memory	engines/slean-rt-core/src/uv/sys.rs	13
 memory	ports/slean-lean/src/elab/import.rs	1
 memory	ports/slean-lean/src/env/import_census.rs	3
-stack	engines/slean-rt-core/src/init.rs	3
-stack	engines/slean-rt-core/src/stack_overflow.rs	2
 process-end	engines/slean-driver/src/lib.rs	11
 process-end	engines/slean-driver/src/repl/mod.rs	2
 process-end	engines/slean-driver/src/tools/lake/mod.rs	1
@@ -39,7 +37,6 @@ process-end	engines/slean-rt-core/src/runs_linux.rs	1
 process-end	engines/slean-rt-core/src/stop.rs	1
 process-end	engines/slean-start/src/main.rs	2
 process-end	ports/slean-frontend/src/leanir/mod.rs	2
-environment	engines/slean-rt-core/src/object.rs	1
 machine-code	engines/lean-obj/src/dynsym.rs	2
 machine-code	engines/slean-rt-core/src/os.rs	1
 machine-code	ports/slean-ir-capi/src/dynlib.rs	5

@@ -30,11 +30,9 @@ use std::sync::atomic::AtomicBool;
 static EXIT_ON_PANIC: AtomicBool = AtomicBool::new(false);
 static PANIC_MESSAGES: AtomicBool = AtomicBool::new(true);
 
-/// Whether a panic ends the process (`LEAN_ABORT_ON_PANIC`). `getenv` reads the environment in place, and allocates
-/// nothing: this is asked when memory has run out, too.
+/// Whether a panic ends the process (`LEAN_ABORT_ON_PANIC`). (Asked when memory has run out, too.)
 pub(crate) fn should_abort_on_panic() -> bool {
-    // SAFETY: a NUL-terminated name.
-    !unsafe { libc::getenv(c"LEAN_ABORT_ON_PANIC".as_ptr()) }.is_null()
+    slean_base::env::LEAN_ABORT_ON_PANIC.is_set_without_memory()
 }
 
 fn abort_on_panic() {

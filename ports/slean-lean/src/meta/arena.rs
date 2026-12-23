@@ -2655,10 +2655,7 @@ impl ReduceCtx for MetaCtx<'_> {
     /// The room below the caller on Lean's thread (spec 027 FR20): 1 GiB stacks
     /// (`slean_rt::init::thread_stack_size`), less what the elaboration holds above.
     fn stack_room() -> Option<usize> {
-        let low = slean_rt::init::current_thread_stack_low()?;
-        let marker = 0u8;
-        let sp = std::hint::black_box(&marker) as *const u8 as usize;
-        Some(sp.saturating_sub(low))
+        Some(slean_base::stack::left())
     }
     const META_LEVELS: bool = true;
 

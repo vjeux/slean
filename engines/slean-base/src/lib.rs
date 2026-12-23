@@ -46,6 +46,7 @@ pub mod scoped;
 pub mod session_cache;
 /// spec 002 FR39: Lean's two sorts.
 pub mod sort;
+pub mod stack;
 pub mod sync;
 pub mod toolchain;
 pub mod utf16;

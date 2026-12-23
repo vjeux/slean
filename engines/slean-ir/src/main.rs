@@ -56,7 +56,7 @@ fn stack_size() -> usize {
         .text()
         .and_then(|s| s.parse::<usize>().ok())
         .map_or(1 << 30, |kb| kb * 1024);
-    base + 128 * 1024
+    base + slean_base::stack::MARGIN
 }
 
 fn run(args: &[String]) -> Result<u32, String> {

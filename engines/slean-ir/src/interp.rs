@@ -520,20 +520,6 @@ fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
 }
 
 #[cfg(test)]
-mod stack_tests {
-    /// spec 035 FR7: the interpreter's deep-recursion threshold comes from the thread's real stack
-    /// on Linux and on Darwin (no `pthread_getattr_np` there): its low end is below this frame,
-    /// and within the largest stack a slean thread gets.
-    #[test]
-    fn the_stack_low_end_is_below_this_frame() {
-        let lo = super::stack_low().expect("pthreads tell the stack");
-        let sp = super::approx_sp();
-        assert!(lo < sp, "{lo:#x} < {sp:#x}");
-        assert!(sp - lo < 1 << 30, "{lo:#x} within 1 GiB of {sp:#x}");
-    }
-}
-
-#[cfg(test)]
 mod jit_switch_tests {
     /// spec 015 FR3: the JIT is on by default: off only with `SLEAN_JIT=0`.
     #[test]
@@ -1963,7 +1949,6 @@ impl Drop for Waits<'_> {
 
 thread_local! {
     static CURRENT: Cell<*const Interp> = const { Cell::new(std::ptr::null()) };
-    static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
     /// Whether [`drop_cached`] is registered as this thread's finalizer.
     static CACHED_FINALIZER: Cell<bool> = const { Cell::new(false) };
 }
@@ -2137,84 +2122,6 @@ fn fresh<R>(env: Arc<dyn Env>, decl: Option<FnId>, run: impl FnOnce(Arc<dyn Env>
         out = Some(run(env));
     });
     out.expect("time_interpretation runs its function")
-}
-
-fn approx_sp() -> usize {
-    let x = 0u8;
-    std::hint::black_box(&x) as *const u8 as usize
-}
-
-#[cfg(not(target_vendor = "apple"))]
-#[cfg(unix)]
-#[repr(C)]
-struct PthreadAttr([u64; 8]);
-
-#[cfg(unix)]
-unsafe extern "C" {
-    fn pthread_self() -> usize;
-}
-
-#[cfg(all(unix, not(target_vendor = "apple")))]
-unsafe extern "C" {
-    fn pthread_getattr_np(thread: usize, attr: *mut PthreadAttr) -> i32;
-    fn pthread_attr_getstack(
-        attr: *const PthreadAttr,
-        addr: *mut *mut c_void,
-        size: *mut usize,
-    ) -> i32;
-    fn pthread_attr_destroy(attr: *mut PthreadAttr) -> i32;
-}
-
-// Darwin has no `pthread_getattr_np`: its pthreads give the stack's top and size (spec 035 FR7).
-#[cfg(target_vendor = "apple")]
-unsafe extern "C" {
-    fn pthread_get_stackaddr_np(thread: usize) -> *mut c_void;
-    fn pthread_get_stacksize_np(thread: usize) -> usize;
-}
-
-/// The current thread's lowest stack address: glibc's attributes on Linux, Darwin's pthreads on
-/// macOS, `GetCurrentThreadStackLimits` on Windows (spec 035 FR11).
-fn stack_low() -> Option<usize> {
-    // SAFETY: thread stack-bounds query on the current thread; out-parameters are initialized by
-    // the OS call before being read.
-    unsafe {
-        #[cfg(all(unix, not(target_vendor = "apple")))]
-        {
-            let mut attr = PthreadAttr([0; 8]);
-            let mut addr: *mut c_void = std::ptr::null_mut();
-            let mut size = 0usize;
-            if pthread_getattr_np(pthread_self(), &mut attr) != 0 {
-                return None;
-            }
-            pthread_attr_getstack(&attr, &mut addr, &mut size);
-            pthread_attr_destroy(&mut attr);
-            Some(addr as usize)
-        }
-        #[cfg(target_vendor = "apple")]
-        {
-            let t = pthread_self();
-            (pthread_get_stackaddr_np(t) as usize).checked_sub(pthread_get_stacksize_np(t))
-        }
-        #[cfg(windows)]
-        {
-            let mut low: usize = 0;
-            let mut high: usize = 0;
-            windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(&mut low, &mut high);
-            (low != 0).then_some(low)
-        }
-    }
-}
-
-/// The lowest stack address this thread may reach before reporting deep recursion: the stack's
-/// low end plus Lean's `LEAN_STACK_BUFFER_SPACE` (128 KiB).
-fn stack_threshold() -> usize {
-    STACK_THRESHOLD.with(|t| {
-        if t.get() == 0 {
-            let lo = stack_low().unwrap_or_else(|| approx_sp() - (8 << 20));
-            t.set(lo + 128 * 1024);
-        }
-        t.get()
-    })
 }
 
 /// `box_t`: boxes a slot value of type `t`.
@@ -2567,7 +2474,7 @@ impl Interp {
         if let Some(check) = Self::memory_check(code) {
             check();
         }
-        if approx_sp() < stack_threshold() {
+        if slean_base::stack::left() == 0 {
             let mut msg = format!(
                 "deep recursion was detected at 'interpreter' (potential solution: increase elaboration stack size using the `lean --tstack` flag). This flag can be set in the `weakLeanArgs` field of the Lake configuration. Further details are available in the Lean reference manual at {MANUAL_ROOT}find/?domain=Verso.Genre.Manual.section&name=lake-config-toml\n"
             );

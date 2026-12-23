@@ -101,84 +101,62 @@ pub unsafe extern "C-unwind" fn lean_setup_args(
 
 /// Default stack size of threads running Lean code (`LEAN_DEFAULT_THREAD_STACK_SIZE`, 64-bit).
 static THREAD_STACK_SIZE: AtomicUsize = AtomicUsize::new(1024 * 1024 * 1024);
-/// Extra space reserved on top of a requested stack size (`LEAN_STACK_BUFFER_SPACE`).
-const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
 pub fn thread_stack_size() -> usize {
     THREAD_STACK_SIZE.load(Ordering::Relaxed)
 }
 
-/// The lowest address of the calling thread's stack, `None` when the system does not say
-/// ([`stack_low_of_the_system`]). The kernel's stack check (slean-kernel-lean) stops a recursion
-/// this far above it.
-///
-/// spec 010 FR65: the system is asked once a thread. A thread's stack stays where it is until the
-/// thread ends, and the answer is the thread's own: work that moves to another thread asks there.
-pub fn current_thread_stack_low() -> Option<usize> {
-    thread_local! {
-        static LOW: core::cell::Cell<Option<Option<usize>>> = const { core::cell::Cell::new(None) };
-    }
-    LOW.with(|low| match low.get() {
-        Some(answer) => answer,
-        None => {
-            let answer = stack_low_of_the_system();
-            low.set(Some(answer));
-            answer
-        }
-    })
-}
-
-/// The lowest address of the calling thread's stack as the system gives it: glibc's thread
-/// attributes on Linux (which ask the kernel for the thread's processors too, a system call),
-/// Darwin's pthreads on macOS (spec 035 FR7, as Lean's stackinfo.cpp),
-/// `GetCurrentThreadStackLimits` on Windows (spec 035 FR11).
-fn stack_low_of_the_system() -> Option<usize> {
-    #[cfg_attr(any(target_vendor = "apple", windows), allow(unused_assignments))]
-    let mut low = None;
-    // SAFETY: queries of the calling thread's own attributes, into locals.
-    unsafe {
-        #[cfg(all(unix, not(target_vendor = "apple")))]
-        {
-            let mut attr: libc::pthread_attr_t = std::mem::zeroed();
-            if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
-                let mut addr: *mut libc::c_void = std::ptr::null_mut();
-                let mut size: libc::size_t = 0;
-                if libc::pthread_attr_getstack(&attr, &mut addr, &mut size) == 0 {
-                    low = Some(addr as usize);
-                }
-                libc::pthread_attr_destroy(&mut attr);
-            }
-        }
-        #[cfg(target_vendor = "apple")]
-        {
-            let top = libc::pthread_get_stackaddr_np(libc::pthread_self()) as usize;
-            let size = libc::pthread_get_stacksize_np(libc::pthread_self());
-            low = Some(top.saturating_sub(size));
-        }
-        #[cfg(windows)]
-        {
-            let (mut lo, mut hi) = (0usize, 0usize);
-            windows_sys::Win32::System::Threading::GetCurrentThreadStackLimits(&mut lo, &mut hi);
-            low = (lo != 0).then_some(lo);
-        }
-    }
-    low
-}
-
 thread_local! {
-    /// Whether this thread was started by [`spawn_lean_thread`], on Lean's stack.
-    static LEAN_STACK: core::cell::Cell<bool> = const { core::cell::Cell::new(false) };
+    /// The size of the stack that [`spawn_lean_thread`] started this thread with, 0 for a thread that something
+    /// else started.
+    static LEAN_STACK: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 /// Whether the current thread runs on Lean's stack ([`spawn_lean_thread`]'s): a shell it runs needs
 /// no thread of its own (`startup::shell_run`).
 #[cfg(any(feature = "lean-lib", test))]
 pub(crate) fn on_lean_stack() -> bool {
-    LEAN_STACK.with(|c| c.get())
+    LEAN_STACK.get() != 0
+}
+
+/// spec 010 FR21: whether the calling thread is one of Lean's with less stack than Lean's threads get, as there was no
+/// room for more when it started.
+pub(crate) fn on_a_small_stack() -> bool {
+    let size = LEAN_STACK.get();
+    size != 0 && size < thread_stack_size()
 }
 
 /// The smallest stack [`spawn_lean_thread`] falls back to.
 const MIN_FALLBACK_STACK_SIZE: usize = 8 * 1024 * 1024;
+
+/// spec 010 FR21: how long a thread that the system refuses is waited for, between one try and the next.
+const WAITS_MS: [u64; 7] = [1, 3, 10, 30, 100, 300, 1000];
+
+/// spec 010 FR21: `start` a thread with the stack of `full` bytes that its code expects, or with as much of it as
+/// there is room for. The system gives one error for a stack that it has no room for and for a thread that it can't
+/// start now (a container's limit, a machine short of memory). Where there is `room`, only a moment is missing: a
+/// thread that got a smaller stack for that would keep it for as long as it runs.
+fn with_stack<T>(
+    full: usize,
+    mut start: impl FnMut(usize) -> std::io::Result<T>,
+    room: impl Fn(usize) -> bool,
+    wait: impl Fn(std::time::Duration),
+) -> std::io::Result<T> {
+    let mut waits = WAITS_MS.into_iter();
+    let mut size = full;
+    loop {
+        match start(size) {
+            Err(_) if size > MIN_FALLBACK_STACK_SIZE && !room(size) => {
+                size = (size / 2).max(MIN_FALLBACK_STACK_SIZE);
+            }
+            Err(e) => {
+                wait(std::time::Duration::from_millis(waits.next().ok_or(e)?));
+                size = full;
+            }
+            started => return started,
+        }
+    }
+}
 
 /// spec 010 FR21: spawns a thread that runs Lean code, with [`thread_stack_size`] (stock's 1 GiB
 /// unless `LEAN_STACK_SIZE_KB` says otherwise). When the system refuses a stack that large, as it
@@ -226,18 +204,17 @@ where
     // a refused spawn drops the closure it was given: the function waits here for the one that
     // succeeds
     let slot = std::sync::Arc::new(slean_base::sync::Mutex::new(Some(f)));
-    let mut size = thread_stack_size();
-    loop {
+    let start = |size| {
         let s = slot.clone();
         let session = session.clone();
         let mut builder = std::thread::Builder::new().stack_size(size);
         if let Some(name) = name {
             builder = builder.name(name.to_owned());
         }
-        let spawned = builder.spawn(move || {
+        builder.spawn(move || {
             #[cfg(unix)]
             crate::stack_overflow::note_stack();
-            LEAN_STACK.with(|c| c.set(true));
+            LEAN_STACK.set(size);
             let _bound = session.map(crate::session::bind);
             // a refused spawn never runs its closure, so the one that runs finds the function
             let f = s.lock().unwrap_or_else(|e| e.into_inner()).take();
@@ -247,19 +224,17 @@ where
             // which a session's threads otherwise left behind (spec 044 OQ2).
             run_thread_finalizers();
             r
-        });
-        match spawned {
-            Ok(h) => return Ok(h),
-            Err(_) if size > MIN_FALLBACK_STACK_SIZE => {
-                size = (size / 2).max(MIN_FALLBACK_STACK_SIZE)
-            }
-            Err(e) => return Err(e),
-        }
-    }
+        })
+    };
+    let room = slean_base::stack::has_room_for;
+    with_stack(thread_stack_size(), start, room, std::thread::sleep)
 }
 
 fn set_thread_stack_size(sz: usize) {
-    THREAD_STACK_SIZE.store(sz.wrapping_add(STACK_BUFFER_SPACE), Ordering::Relaxed);
+    THREAD_STACK_SIZE.store(
+        sz.wrapping_add(slean_base::stack::MARGIN),
+        Ordering::Relaxed,
+    );
 }
 
 /// `setThreadStackSize (sz : USize) : BaseIO Unit`
@@ -606,13 +581,6 @@ pub fn reserve_fd_table() {}
 
 #[cfg(test)]
 mod stack_tests {
-    /// The low end of `current_thread_stack_low` on this thread, against one of its locals.
-    fn below_a_local() -> bool {
-        let local = 0u8;
-        let here = std::hint::black_box(&local) as *const u8 as usize;
-        super::current_thread_stack_low().is_some_and(|low| low < here)
-    }
-
     /// spec 010 FR71: C's own functions give the same for each text.
     #[test]
     fn numbers_of_the_environment_are_read_as_c_reads_them() {
@@ -650,47 +618,41 @@ mod stack_tests {
         }
     }
 
-    /// spec 014 FR31: the kernel's stack check stops a recursion a buffer above its thread's
-    /// stack low end, which is below the thread's own locals, on the main thread and on a spawned
-    /// one.
+    /// spec 010 FR21: the stacks asked for, and how long was waited in between: half of it each time where there is no
+    /// room, all of it again where there is, and once it was waited for; and that it ends.
     #[test]
-    fn a_threads_stack_low_end_is_below_its_locals() {
-        assert!(below_a_local());
-        let spawned = std::thread::Builder::new()
-            .stack_size(4 << 20)
-            .spawn(below_a_local)
-            .expect("spawn a thread")
-            .join()
-            .expect("the thread finishes");
-        assert!(spawned);
-    }
-
-    /// spec 010 FR65: the bound kept for a thread is that thread's: on each of a few threads alive
-    /// at once, asked again and again, it is what the system says there, and no two agree.
-    #[test]
-    fn each_thread_keeps_its_own_stack_low_end() {
-        let all_asked = std::sync::Arc::new(std::sync::Barrier::new(4));
-        let threads: Vec<_> = (0..4)
-            .map(|_| {
-                let all_asked = all_asked.clone();
-                std::thread::spawn(move || {
-                    let first = super::current_thread_stack_low();
-                    all_asked.wait();
-                    assert_eq!(super::current_thread_stack_low(), first);
-                    assert_eq!(super::stack_low_of_the_system(), first);
-                    first.expect("the system knows a thread's stack")
-                })
-            })
-            .collect();
-        let mut lows: Vec<usize> = threads
-            .into_iter()
-            .map(|t| t.join().expect("the thread finishes"))
-            .collect();
-        lows.extend(super::current_thread_stack_low());
-        let n = lows.len();
-        lows.sort_unstable();
-        lows.dedup();
-        assert_eq!(lows.len(), n, "two threads share a stack: {lows:x?}");
+    fn a_thread_waits_for_its_stack_and_takes_less_only_where_there_is_no_room() {
+        use std::cell::RefCell;
+        const GIB: usize = 1 << 30;
+        /// The sizes asked for, in MiB, with the waits between them, in ms and negative; the last size is the
+        /// thread's, or none.
+        fn asked(no_room_from: usize, refused: usize) -> (Vec<i64>, bool) {
+            let seen = RefCell::new(Vec::new());
+            let tries = std::cell::Cell::new(0);
+            let start = |size: usize| {
+                seen.borrow_mut().push((size >> 20) as i64);
+                tries.set(tries.get() + 1);
+                match size >= no_room_from || tries.get() <= refused {
+                    true => Err(std::io::ErrorKind::WouldBlock.into()),
+                    false => Ok(()),
+                }
+            };
+            let wait = |d: std::time::Duration| seen.borrow_mut().push(-(d.as_millis() as i64));
+            let got = super::with_stack(GIB, start, |size| size < no_room_from, wait).is_ok();
+            (seen.into_inner(), got)
+        }
+        let nowhere = usize::MAX;
+        assert_eq!(asked(nowhere, 0), (vec![1024], true));
+        assert_eq!(asked(nowhere, 2), (vec![1024, -1, 1024, -3, 1024], true));
+        assert_eq!(asked(GIB / 2, 0), (vec![1024, 512, 256], true));
+        assert_eq!(
+            asked(GIB / 2, 3),
+            (vec![1024, 512, 256, -1, 1024, 512, 256], true)
+        );
+        let (all, got) = asked(0, 0);
+        assert!(!got && all.iter().filter(|&&n| n == 8).count() == super::WAITS_MS.len() + 1);
+        let (all, got) = asked(nowhere, 100);
+        assert_eq!((all.len(), got), (2 * super::WAITS_MS.len() + 1, false));
     }
 
     /// spec 044 FR28: a thread `spawn_lean_thread` starts is on Lean's stack, so a shell it runs

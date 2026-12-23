@@ -61,7 +61,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | Crate | Its `unsafe` |
 |---|---|
 | `lean-obj` | the object core: object handles, checked access, closures, thunks, external values |
-| `slean-rt-core` | the runtime: object layouts, the allocator (and the plain builds' huge-page allocator), tasks, IO, the lean.h mirrors, the libuv port, each Lean version's C ABI, and the thread stack-bounds read of the kernels' stack checks |
+| `slean-rt-core` | the runtime: object layouts, the allocator (and the plain builds' huge-page allocator), tasks, IO, the lean.h mirrors, the libuv port, and each Lean version's C ABI |
 | `slean-olean-abi` | the .olean reader, writer, compactor and import maps (region mapping, object layouts) |
 | `slean-ir` | the IR interpreter's and the JIT's object handling and native calls (JIT/AOT execution) |
 | `slean-ir-capi` | the IR interpreter's C entry points (`lean_eval_const`, `lean_run_init`, ...): their arguments and results, closure contexts and stub declarations, and `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) (JIT/AOT execution) |
@@ -71,6 +71,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
 | `slean-kernel` | the NbE kernel's arenas (`nbe::arena`): the unchecked reads of its value, memo and environment arenas, whose ids only the arenas make |
 | `slean-olean` | files' leases and mappings, and on Windows the call that tells one file from another; the NDJSON reader's SSE4.1 number reads (`digits`) |
+| `slean-os` | what only the operating system can say, as plain numbers, for the crates that hold no `unsafe`: the bounds of the calling thread's stack, whether there is room for one more, and whether a variable is set |
 | `slean-start` | the tools of a Windows toolchain, which start its `lean.exe` (spec 035 FR38): Win32's process, console and job calls |
 <!-- tier1-crates:end -->
 

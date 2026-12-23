@@ -6,16 +6,10 @@
 #[cfg(unix)]
 use core::ffi::c_void;
 
-#[cfg(target_os = "linux")]
-unsafe extern "C" {
-    fn pthread_getattr_np(thread: libc::pthread_t, attr: *mut libc::pthread_attr_t) -> i32;
-}
-
 #[cfg(unix)]
 thread_local! {
-    /// The lowest address of this thread's stack, and one near its first frame ([`note_stack`]); 0
-    /// when not noted.
-    static STACK: core::cell::Cell<(usize, usize)> = const { core::cell::Cell::new((0, 0)) };
+    /// An address near this thread's first frame ([`note_stack`]); 0 when not noted.
+    static FIRST: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 /// Notes where the calling thread's stack ends, which the handler then reads instead of asking the
@@ -24,9 +18,8 @@ thread_local! {
 #[cfg(unix)]
 pub(crate) fn note_stack() {
     let here = 0u8;
-    // SAFETY: the calling thread's own stack.
-    let low = unsafe { stack_low() }.unwrap_or(core::ptr::null_mut());
-    STACK.with(|s| s.set((low as usize, (&raw const here).addr().max(s.get().1))));
+    slean_base::stack::low();
+    FIRST.with(|s| s.set((&raw const here).addr().max(s.get())));
 }
 
 /// How much of a stopped thread's stack stays beside what others may read: frames whose size is not
@@ -40,10 +33,10 @@ const KEPT: usize = 64 * 1024;
 /// in a signal handler.
 #[cfg(target_os = "linux")]
 pub(crate) fn give_back_stack() {
-    let (low, first) = STACK.try_with(core::cell::Cell::get).unwrap_or((0, 0));
-    if low == 0 {
+    let first = FIRST.try_with(core::cell::Cell::get).unwrap_or(0);
+    let Some(low) = slean_base::stack::noted_low().filter(|_| first != 0) else {
         return;
-    }
+    };
     let here = 0u8;
     let here = (&raw const here).addr();
     // (a stack overflow's handler runs on a stack of its own)
@@ -60,48 +53,10 @@ pub(crate) fn give_back_stack() {
     }
 }
 
-/// The lowest address of the calling thread's stack.
-#[cfg(unix)]
-unsafe fn stack_low() -> Option<*mut c_void> {
-    // SAFETY: the pthread queries read the calling thread's own stack; on Linux `attr` is a local
-    // that `pthread_attr_init` initializes before `pthread_getattr_np` fills it and
-    // `pthread_attr_destroy` releases it; `sysconf` has no preconditions.
-    unsafe {
-        // the stack's lowest address: `pthread_getattr_np`'s on Linux; on Darwin the top
-        // `pthread_get_stackaddr_np` gives minus the size (as Lean's `stack_overflow.cpp`)
-        #[cfg(target_os = "linux")]
-        let stackaddr = {
-            let mut attr: libc::pthread_attr_t = core::mem::zeroed();
-            if libc::pthread_attr_init(&mut attr) != 0 {
-                return None;
-            }
-            pthread_getattr_np(libc::pthread_self(), &mut attr);
-            let mut stackaddr: *mut c_void = core::ptr::null_mut();
-            let mut stacksize: libc::size_t = 0;
-            libc::pthread_attr_getstack(&attr, &mut stackaddr, &mut stacksize);
-            libc::pthread_attr_destroy(&mut attr);
-            stackaddr
-        };
-        #[cfg(target_os = "macos")]
-        let stackaddr = {
-            let me = libc::pthread_self();
-            (libc::pthread_get_stackaddr_np(me) as *mut u8)
-                .wrapping_sub(libc::pthread_get_stacksize_np(me)) as *mut c_void
-        };
-        Some(stackaddr)
-    }
-}
-
 #[cfg(unix)]
 fn is_within_stack_guard(addr: *mut c_void) -> bool {
-    let low = match STACK.try_with(core::cell::Cell::get) {
-        Ok((low, _)) if low != 0 => low,
-        // SAFETY: the calling thread's own stack.
-        _ => match unsafe { stack_low() } {
-            Some(low) => low as usize,
-            None => return false,
-        },
-    };
+    // (a thread that nobody noted: asking the system may allocate, and is all there is)
+    let low = slean_base::stack::noted_low().unwrap_or_else(slean_base::stack::low);
     // close enough; the actual guard might be bigger, but it's unlikely a Lean function will
     // have stack frames that big. The stack guard is *below* the stack.
     // SAFETY: `sysconf` has no preconditions.

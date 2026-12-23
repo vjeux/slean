@@ -26,14 +26,10 @@ thread_local! {
     /// The cancellation token of the last checking entry on this thread (one reference held),
     /// without lean-patches/0060.
     static LAST_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
-    static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
 }
 
 /// `g_kernel_rec_depth_factor`.
 const KERNEL_REC_DEPTH_FACTOR: usize = 16;
-
-/// Stack kept free below the stack-space check (C++ `LEAN_STACK_BUFFER_SPACE`).
-const STACK_BUFFER_SPACE: usize = 128 * 1024;
 
 /// Whether the runtime resets the counter with its own ([`reset_heartbeat`], registered with
 /// `slean_rt::init::set_kernel_reset_hook` at start-up: lean-patches/0060's contract, whose
@@ -63,29 +59,6 @@ fn cancel_tk_is_set(tk: &Obj) -> bool {
 
 lean_obj::import! {
     fn lean_st_ref_get(r: &Obj) -> Obj = "lean_st_ref_get";
-}
-
-fn stack_pointer() -> usize {
-    let marker = 0u8;
-    std::hint::black_box(&marker) as *const u8 as usize
-}
-
-fn stack_threshold() -> usize {
-    STACK_THRESHOLD.with(|t| {
-        if t.get() == 0 {
-            // `save_stack_info`: the thread's stack bounds.
-            let low = slean_rt::init::current_thread_stack_low()
-                .map_or(0, |l| l.saturating_add(STACK_BUFFER_SPACE));
-            t.set(low.max(1));
-        }
-        t.get()
-    })
-}
-
-/// The stack left above this thread's stack-check threshold: how deep a check starting here may
-/// go before `check_stack` raises `deepRecursion`.
-pub(crate) fn stack_available() -> usize {
-    stack_pointer().saturating_sub(stack_threshold())
 }
 
 /// The ticks counted on this thread since the last reset.

@@ -101,7 +101,7 @@ const GLOBALS_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
 const OS_TSV: &str = "specs/044-session-isolated-refs/os-surface.tsv";
 
 /// spec 044 FR14: the crates whose operating-system primitives are routed.
-const OS_CRATES: &[&str] = &["slean-rt-core", "slean-rt", "slean-init"];
+const OS_CRATES: &[&str] = &["slean-os", "slean-rt-core", "slean-rt", "slean-init"];
 
 /// spec 044 FR13's classes.
 const GLOBAL_CLASSES: &[&str] = &[

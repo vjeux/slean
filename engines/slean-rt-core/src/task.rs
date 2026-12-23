@@ -918,11 +918,21 @@ impl TaskManager {
                 self.keep_watch();
                 self.run_task(&mut lock, t);
                 self.st().ends(me);
+                if crate::init::on_a_small_stack()
+                    && !self.shutting_down.load(Ordering::Relaxed)
+                    && slean_base::stack::has_room_for(crate::init::thread_stack_size())
+                {
+                    // (spec 010 FR21: there is room now for the stack that a task expects: it ends, and the next task
+                    // gets a worker that has one)
+                    break;
+                }
                 collect_in = Some(COLLECT_AFTER);
                 ran_task = true;
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
+            // (what is queued when a worker ends for its small stack)
+            self.one_more_may_run();
             // The thread's end (`thread_main` in thread.cpp); shutdown joins it without the lock.
             lock.unlock();
             crate::init::lean_finalize_thread();

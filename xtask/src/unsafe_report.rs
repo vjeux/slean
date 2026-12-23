@@ -237,6 +237,8 @@ pub(crate) const TIER1: &[&str] = &[
     // The runtime core: object layouts, the allocator (and the huge-page allocator of the plain
     // builds, `HugePageAlloc`), tasks, IO, the lean.h mirrors, libuv, Win32 FFI (SAFETY.md tier 1).
     "slean-rt-core",
+    // What only the system can say, as plain numbers, below slean-base (spec 010 FR65, FR21).
+    "slean-os",
     // The .olean reader, writer, import maps and compactor (region mapping, object layouts).
     "slean-olean-abi",
     // The tools of a Windows toolchain, which start its `lean.exe` (spec 035 FR38): Win32's process,
