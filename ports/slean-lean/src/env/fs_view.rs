@@ -108,22 +108,6 @@ pub fn begin_import_in(roots: Vec<PathBuf>) {
     });
 }
 
-/// spec 017 DEC-13: the calling thread's import (its session's) asks the file system again from
-/// now on, as the next import would, its search-path directories kept: a file it saw is gone,
-/// another process having compacted a module pack into its directory's package pack (the package
-/// pack renamed into place, then the module pack deleted). Nothing to do outside an import.
-pub fn recheck() {
-    IMPORTS.with(|i| {
-        if i.since.load(Ordering::Acquire) == 0 {
-            return;
-        }
-        let mut r = i.roots.lock().unwrap_or_else(|e| e.into_inner());
-        let n = IMPORT_CLOCK.fetch_add(1, Ordering::AcqRel) + 1;
-        i.since.store(n, Ordering::Release);
-        r.0 = n;
-    });
-}
-
 /// [`begin_import_in`] the search path (`Lean.searchPathRef`).
 pub fn begin_import() {
     let roots = crate::data::util::path::search_path_dirs();
@@ -305,12 +289,9 @@ pub fn is_dir(path: &Path) -> bool {
     dir(&path, e).there
 }
 
-/// Whether the file system (or the process-local in-memory build store, spec 017 DEC-13) has
-/// `path` (following symbolic links): from its directory's names within an import.
+/// Whether the file system has `path` (following symbolic links): from its directory's names within
+/// an import.
 pub fn exists(path: &Path) -> bool {
-    if slean_pack::mem_store::is_enabled() && slean_pack::mem_store::global().contains_path(path) {
-        return true;
-    }
     let path = resolve_path(path);
     let Some(e) = epoch() else {
         return path.exists();
@@ -324,18 +305,6 @@ pub fn exists(path: &Path) -> bool {
 /// The identity of the file at `path` (following symbolic links), or `None` when there is none:
 /// asked of the file system once an import.
 pub fn stamp(path: &Path) -> Option<FileIdentity> {
-    // spec 017 DEC-13: an in-memory compiled module pack carries a synthetic generation identity
-    // (high bit set on `ino`, `dev = 0`) that bumps on every in-RAM recompile without touching disk.
-    if slean_pack::mem_store::is_enabled()
-        && let Some((generation, pack)) = slean_pack::mem_store::global().get_by_path(path)
-    {
-        return Some((
-            0,
-            generation | (1u64 << 63),
-            pack.bytes().len() as u64,
-            None,
-        ));
-    }
     known(&STAMP_FILES, path, |path| {
         std::fs::metadata(path).ok().map(|m| identity_of(&m))
     })
@@ -417,15 +386,6 @@ pub struct PackHeader {
 /// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
 /// while the file is unchanged ([`stamp`]).
 pub fn pack_header(path: &Path) -> Option<PackHeader> {
-    if slean_pack::mem_store::is_enabled()
-        && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
-    {
-        return Some(PackHeader {
-            package: pack.profile == slean_pack::format::Profile::Package as u8,
-            key: Some(pack.key()),
-            ours: true,
-        });
-    }
     let path = resolve_path(path);
     let path = path.as_ref();
     static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();

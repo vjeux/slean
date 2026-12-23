@@ -557,7 +557,7 @@ fn last_lines(out: &str) -> String {
 /// Each module's outputs after a build: the bytes of its parts (`.olean`, `.olean.server`,
 /// `.olean.private`, `.ir.sig`, `.ir`) wherever the build put them: made from the rows of the pack
 /// `lean` reads it from (`slean_pack::held::find`: its own `.slean`, or the package's
-/// `.package.slean`), else its part files. Empty when neither holds it. And its `.c`.
+/// pack), else its part files. Empty when neither holds it. And its `.c`.
 pub(crate) fn outputs(pkg: &Path, names: &[String]) -> Result<BTreeMap<String, Vec<u8>>, String> {
     let build = pkg.join(".lake/build");
     let lib = build.join("lib/lean");

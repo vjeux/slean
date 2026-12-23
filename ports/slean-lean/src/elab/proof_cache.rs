@@ -257,8 +257,7 @@ const MAGIC: &[u8] = b"slean-fr6-v7\n";
 
 /// spec 017 FR48: the imports, which a cached body may have read anything of, once a session:
 /// each imported module, in the header's order, by its content where the pack holding it records
-/// it (Lake's hashes of its part files, `slean_pack::held::contents`: a pack's merge or compaction
-/// rewrites its file and keeps them; a module's own pack first, as an import reads it); a pack that
+/// it (Lake's hashes of its part files, `slean_pack::held::content`: its own pack does); a pack that
 /// records none, or is no longer where it was read, by its path and content id; each other
 /// file by its path, size, modification time and inode as this process read it (the cache is the
 /// machine's, DEC-8: a build and the language server read the same files). Named by its file, every
@@ -276,7 +275,6 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     #[allow(unused_imports)]
     use lean_types::prelude::*;
-    use slean_pack::held::{self, Contents};
     let header = crate::env::environment::header(env);
     let regions = header.regions();
     let read = crate::elab::import::module_files(env);
@@ -284,7 +282,6 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
     // tells it from others.
     let mut seen = rustc_hash::FxHashSet::default();
     let mut content: rustc_hash::FxHashMap<String, Vec<u8>> = rustc_hash::FxHashMap::default();
-    let mut packages = Vec::new();
     let mut files = Vec::new();
     for (r, read) in regions.iter().zip(read) {
         let read = read?;
@@ -293,18 +290,19 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
             continue;
         }
         let told = match read {
-            ReadFrom::Pack(id) => match held::contents(std::path::Path::new(&path), id) {
-                Some(Contents::Module { name, hashes }) => {
-                    // (two versions of it, its data and its IR read from one each: both)
-                    content.entry(name).or_default().extend(hashes);
-                    continue;
+            ReadFrom::Pack(id) => {
+                match slean_pack::held::content(std::path::Path::new(&path), id) {
+                    Some(module) => {
+                        // (two versions of it, its data and its IR read from one each: both)
+                        content
+                            .entry(module.name)
+                            .or_default()
+                            .extend(module.hashes);
+                        continue;
+                    }
+                    None => id.content_id().to_vec(),
                 }
-                Some(Contents::Package(map)) => {
-                    packages.push(map);
-                    continue;
-                }
-                None => id.content_id().to_vec(),
-            },
+            }
             ReadFrom::File(id) => [id.size, id.mtime as u64, id.mtime_ns, id.dev, id.ino]
                 .iter()
                 .flat_map(|x| x.to_le_bytes())
@@ -318,10 +316,7 @@ fn imports_fp(env: &lean_types::lean::environment::LeanEnvironment) -> Option<u1
         let name = crate::env::native_slean::dotted(n)?;
         h.update(name.as_bytes());
         h.update(&[0]);
-        let hashes = content
-            .get(&name)
-            .or_else(|| packages.iter().find_map(|m| m.get(&name)));
-        match hashes {
+        match content.get(&name) {
             Some(b) => {
                 h.update(&[1]);
                 h.update(&(b.len() as u64).to_le_bytes());

@@ -892,12 +892,6 @@ fn mapping_fresh(path: &Path) -> Result<Pack, IoError> {
 }
 
 fn mapping_with(path: &Path, fresh: bool) -> Result<Pack, IoError> {
-    // spec 017 DEC-13: serve an in-memory compiled module directly from RAM with zero syscalls.
-    if slean_pack::mem_store::is_enabled()
-        && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
-    {
-        return Ok(Pack::clone(&pack));
-    }
     let pack = |m: Arc<Map>| match Pack::of_file(m) {
         // (its header says more than the file holds, or it has grown since it was mapped)
         Err(slean_pack::raw::Error::Truncated(_)) if !fresh => mapping_fresh(path),
@@ -1230,7 +1224,7 @@ fn cmp_name(tt: &TermTables<'_>, mut id: u32, m: &Name) -> Result<std::cmp::Orde
 }
 
 /// The package packs of a search-path directory: its `*.slean` files whose profile is a package
-/// pack's (`lib/lean/core.slean`, a package's `<name>.package.slean`), found once an import
+/// pack's (`lib/lean/core.slean`, the CDN's `cdn.package.slean`), found once an import
 /// (spec 044 FR22).
 pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
     static FOUND: crate::env::fs_view::Facts<(u64, Arc<Vec<PathBuf>>)> =
@@ -1336,8 +1330,7 @@ fn holder_row(olean: &Path) -> Option<(PathBuf, u32)> {
         if !packs.is_empty() {
             let stem = olean.with_extension("");
             let rel = stem.strip_prefix(d).ok()?;
-            // Fast negative filter: skip opening/scanning multi-GiB package packs (e.g. a
-            // workspace's `<pkg>.package.slean`) when none of `d`'s packs hold `rel`'s root.
+            // Fast negative filter: skip opening/scanning multi-GiB package packs when none of `d`'s packs hold `rel`'s root.
             if let Some(first) = rel.components().next().and_then(|c| c.as_os_str().to_str())
                 && !package_holds_root(d, first)
             {

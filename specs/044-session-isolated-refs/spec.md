@@ -193,7 +193,7 @@ vjeux, Dec 19, 2026: "We should kill the fork thingy and only have one process w
 
 **Target architecture.**
 1. **Delete all `fork()` infrastructure completely** (`fork_server.rs`, `worker_zygote.rs`, `replicas.rs`, `fork_runtime`) once sessions beat the pre-flip cold Mathlib bar (`503 s` / `3:26` Order cone).
-2. **Collapse multi-process `lean --lake-worker` pools (`6 x 8`) into ONE single multithreaded process** (running Lake scheduling and Lean elaboration sessions in shared address space — halving peak RAM `65 GB -> 33 GB`, enabling direct RAM handoff of compiled modules per spec 017 DEC-13, and eliminating cross-process Avenue 2 pre-import routing).
+2. **Collapse multi-process `lean --lake-worker` pools (`6 x 8`) into ONE single multithreaded process** (running Lake scheduling and Lean elaboration sessions in shared address space — halving peak RAM `65 GB -> 33 GB`, and eliminating cross-process Avenue 2 pre-import routing).
 3. **Prerequisites before collapsing from `ceil(slots / 8)` workers to `1` process:** eliminate the measured `1 x 48` single-process contention walls — (a) `SessionLocal KNOWNS` (landed, `61a1923cb`), (b) `fs_view` + `(dev, ino)` pack-open cache + DEC-12 sparse `readdir` eliminating the `2.04M` `statx` / `202k` `openat` fd-table storm (`perf-snapshot` + `perf-corpus-lake`), (c) `plan_extend` shared bases (`runtime`), and (d) sharding the remaining process-wide task-manager queue and allocator locks so `1 x N` scales cleanly in wall time AND keeps half the RAM. Dec 19, 2026.
 
 ### DEC-9 — The fork server and the zygote replaced by a session server (undone on Dec 21, 2026: FR23)

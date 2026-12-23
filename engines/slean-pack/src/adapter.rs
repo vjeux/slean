@@ -1366,54 +1366,11 @@ pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::ProofCache).ok().map(|(b, _)| b)
 }
 
-/// The part hashes section of a pack, if it has one (spec 017 FR50: Lake's hashes of its module's
-/// part files, [`crate::records::part_hashes_record`]'s layout).
-/// The `PartHashes` section bytes of `pack`, if present.
-pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
-    pack.section(SectionKind::PartHashes).ok().map(|(b, _)| b)
-}
-
-/// spec 017 FR50, DEC-13: Lake's hashes of module `module`'s part files from a pack's
-/// `PartHashes` section (works for both single-module `Profile::Module` packs with `module == 0`
-/// and multi-module `Profile::Package` packs carrying per-module records in row order).
-pub fn part_hashes_of(pack: &Pack, module: u32) -> Option<Vec<(&'static str, u64)>> {
-    let raw = part_hashes(pack)?;
-    let starts = part_hash_record_starts(pack, raw)?;
-    let start = *starts.get(module as usize)? as usize;
-    let end = start + 1 + 9 * usize::from(*raw.get(start)?);
-    crate::records::parse_part_hashes_record(raw.get(start..end)?).ok()
-}
-
-/// Where each module's record starts in the `PartHashes` section `raw` of `pack` (row order), by
-/// the pack: [`part_hashes_of`] reads one module's record without splitting the whole
-/// section each time (each of a package pack's 7,000 modules imported once made the lookups of
-/// their hashes quadratic: seconds).
-fn part_hash_record_starts(pack: &Pack, raw: &[u8]) -> Option<std::sync::Arc<Vec<u32>>> {
-    type Starts = FxHashMap<crate::raw::Key, std::sync::Arc<Vec<u32>>>;
-    static CACHE: slean_base::sync::OnceLock<slean_base::sync::Mutex<Starts>> =
-        slean_base::sync::OnceLock::new();
-    let cache = CACHE.get_or_init(Default::default);
-    if let Some(s) = cache
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .get(&pack.key())
-    {
-        return Some(s.clone());
-    }
-    let base = raw.as_ptr() as usize;
-    let starts: Vec<u32> = crate::records::split_part_hashes_records(raw)
-        .ok()?
-        .iter()
-        .map(|r| (r.as_ptr() as usize - base) as u32)
-        .collect();
-    let starts = std::sync::Arc::new(starts);
-    let mut c = cache.lock().unwrap_or_else(|e| e.into_inner());
-    // (a long-lived process sees a package pack again after each rebuild: the old ones go)
-    if c.len() >= 64 {
-        c.clear();
-    }
-    c.insert(pack.key(), starts.clone());
-    Some(starts)
+/// spec 017 FR50: Lake's hashes of a module's part files, as its own pack records them (a package's
+/// pack has none).
+pub fn part_hashes(pack: &Pack) -> Option<Vec<(&'static str, u64)>> {
+    let (bytes, _) = pack.section(SectionKind::PartHashes).ok()?;
+    crate::records::parse_part_hashes(bytes).ok()
 }
 
 /// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
@@ -1598,16 +1555,15 @@ type PackageParts = rustc_hash::FxHashSet<(u32, u8)>;
 /// has its trace. None for a module `lean -o M.slean` wrote by itself and for Lean's own library:
 /// stock Lean writes no `.hash`, nor does its release have one.
 pub fn held_hash_file(path: &std::path::Path) -> Option<(std::path::PathBuf, u64)> {
-    let (file, pack, row, level) = part_file_held_at(path)?;
-    let lakes = pack.profile != Profile::Module as u8
-        || crate::lake_traces::read_pack(&file)
-            .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
+    let (file, pack, _, level) = part_file_held_at(path)?;
+    let mut hashes = part_hashes(&pack)?.into_iter();
+    let lakes = crate::lake_traces::read_pack(&file)
+        .is_some_and(|records| records.keys().any(|k| k.ends_with(".trace")))
         || file.with_extension("trace").exists();
     if !lakes {
         return None;
     }
     let suffix = PART_FILE_SUFFIXES[usize::from(level)];
-    let mut hashes = part_hashes_of(&pack, row)?.into_iter();
     hashes.find_map(|(s, h)| (s == suffix).then_some((file.clone(), h)))
 }
 
@@ -1676,22 +1632,6 @@ type OpenPacks =
     FxHashMap<std::path::PathBuf, (slean_olean::archive::FileId, Option<std::sync::Arc<Pack>>)>;
 
 static OPEN_PACKS: slean_base::sync::Mutex<Option<OpenPacks>> = slean_base::sync::Mutex::new(None);
-
-/// Drops the opened package packs of `dir` (spec 017 DEC-13: called before and after compacting
-/// `<Pkg>.package.slean`, so that mapped handles are released before a Windows rename). Compares
-/// normalized path components so mixed `/` and `\` separators on Windows still match.
-pub fn invalidate_dir(dir: &std::path::Path) {
-    if let Some(open) = OPEN_PACKS
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .as_mut()
-    {
-        open.retain(|k, _| {
-            k.parent()
-                .is_none_or(|d| d.components().ne(dir.components()))
-        });
-    }
-}
 
 /// The package packs of the directory `dir` (its top-level `*.slean` files whose header says
 /// package pack; a compact one through its raw copy), mapped, by path order. The directory is

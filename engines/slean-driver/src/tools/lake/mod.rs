@@ -31,7 +31,7 @@ fn keep_entry_points() {
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
-    // spec 044 DEC-8 / spec 017 DEC-13: run eligible module builds directly as in-process sessions
+    // spec 044 DEC-8: run eligible module builds directly as in-process sessions
     // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
     {

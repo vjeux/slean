@@ -56,7 +56,6 @@ mod local;
 mod mapped;
 mod mdata;
 mod node;
-mod renumber;
 pub mod rows;
 pub mod rows_v2;
 mod store;
@@ -80,7 +79,6 @@ pub use node::{
     RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
-pub use renumber::Renumbering;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
 pub use terms::{

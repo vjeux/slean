@@ -1523,8 +1523,8 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
 }
 
 /// Functions run before the process exits through `IO.Process.exit` ([`at_exit`]), the newest
-/// first: background work that must finish before the process ends (the modules that Lake still has in
-/// memory, spec 017 DEC-13). Lean's shell ends with `IO.Process.exit`, so a dedicated task is
+/// first: background work that must finish before the process ends (Lake's workers, spec 031 FR66).
+/// Lean's shell ends with `IO.Process.exit`, so a dedicated task is
 /// otherwise cut off with the process.
 static EXIT_HOOKS: slean_base::sync::Mutex<Vec<fn()>> = slean_base::sync::Mutex::new(Vec::new());
 

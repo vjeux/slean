@@ -275,200 +275,8 @@ pub fn sections<T: Terms>(
     ])
 }
 
-/// The order a store's rows are written in, by kind: `store[k]` the store's id of each row written
-/// (new id → store id), `new[k]` the new id of each of the store's rows (`u32::MAX` for a row
-/// written nowhere: an unused slot).
-pub struct RowOrder {
-    pub store: [Vec<u32>; ORDER_KINDS],
-    pub new: [Vec<u32>; ORDER_KINDS],
-}
-
-/// [`RowOrder`]'s kinds, in [`TermMap`]'s order.
-pub const ORDER_KINDS: usize = 8;
-pub const O_STR: usize = 0;
-pub const O_NAME: usize = 1;
-pub const O_LEVEL: usize = 2;
-pub const O_LIST: usize = 3;
-pub const O_NAT: usize = 4;
-pub const O_SYNTAX: usize = 5;
-pub const O_MDATA: usize = 6;
-pub const O_EXPR: usize = 7;
-
-impl RowOrder {
-    /// The new ids of the store's rows.
-    pub fn renumbering(&self) -> slean_term::Renumbering<'_> {
-        slean_term::Renumbering {
-            strs: &self.new[O_STR],
-            names: &self.new[O_NAME],
-            levels: &self.new[O_LEVEL],
-            lists: &self.new[O_LIST],
-            nats: &self.new[O_NAT],
-            mdatas: &self.new[O_MDATA],
-            exprs: &self.new[O_EXPR],
-        }
-    }
-
-    /// The new id of the store's row `x` of kind `k`.
-    fn of(&self, k: usize, x: u32) -> u32 {
-        self.new[k][x as usize]
-    }
-}
-
-/// spec 017 DEC-13: [`sections`] of the store `t` with its rows in the order `o` (each written
-/// under its new id, the ids it holds renumbered): the sections of the store that holds the same
-/// rows under the new ids.
-pub fn sections_renumbered<T: Terms + Sync>(
-    t: &T,
-    o: &RowOrder,
-    most: &Most,
-) -> Result<Vec<Section>, Error> {
-    use slean_base::concurrency::par_map;
-    use slean_base::sync::Mutex;
-    use slean_term::{Cold, ExprKind};
-    use std::convert::Infallible as Never;
-    const CHUNK: usize = 1 << 16;
-    let r = o.renumbering();
-    // `f` of each row of `order`, in chunks on threads, joined in order.
-    fn chunked<R: Send>(order: &[u32], f: impl Fn(&[u32]) -> R + Sync) -> Vec<R> {
-        par_map(order.len().div_ceil(CHUNK), |c| {
-            f(&order[c * CHUNK..((c + 1) * CHUNK).min(order.len())])
-        })
-    }
-    // `f` writing the rows of each chunk of `order` (`len` bytes each) in place in one buffer
-    // (with room for `extra` bytes more), on threads; what each chunk's `f` gives.
-    fn fill<R: Send>(
-        order: &[u32],
-        len: usize,
-        extra: usize,
-        f: impl Fn(&[u32], &mut [u8]) -> R + Sync,
-    ) -> (Vec<u8>, Vec<R>) {
-        let mut b = Vec::with_capacity(order.len() * len + extra);
-        b.resize(order.len() * len, 0);
-        let slots: Vec<_> = b
-            .chunks_mut(CHUNK * len)
-            .map(|c| Mutex::new(Some(c)))
-            .collect();
-        let got = par_map(slots.len(), |c| {
-            let out = slots[c].lock().unwrap_or_else(|e| e.into_inner()).take();
-            f(
-                &order[c * CHUNK..((c + 1) * CHUNK).min(order.len())],
-                out.expect("a chunk"),
-            )
-        });
-        drop(slots);
-        (b, got)
-    }
-    let rows = |order: &[u32], f: &(dyn Fn(u32) -> [u8; 24] + Sync)| {
-        let fill_rows = |xs: &[u32], out: &mut [u8]| {
-            for (&x, row) in xs.iter().zip(out.chunks_exact_mut(24)) {
-                row.copy_from_slice(&f(x));
-            }
-        };
-        fill(order, 24, 0, fill_rows).0
-    };
-    let items = |order: &[u32], f: &(dyn Fn(u32) -> Vec<u8> + Sync)| {
-        let parts = chunked(order, |xs| xs.iter().map(|&x| f(x)).collect::<Vec<_>>());
-        parts.into_iter().flatten()
-    };
-    let ids = IdMaps::<Never> {
-        str: &|x| Ok(StrId(o.of(O_STR, x.0))),
-        name: &|x| Ok(NameId(o.of(O_NAME, x.0))),
-        nat: &|x| Ok(NatId(o.of(O_NAT, x.0))),
-        syntax: &|x| Ok(SyntaxId(o.of(O_SYNTAX, x.0))),
-    };
-    fn never<T>(e: std::convert::Infallible) -> T {
-        match e {}
-    }
-    let [strs, names, levels, lists, nats, syntaxes, mdatas, exprs] = &o.store;
-    // spec 017 DEC-11: the expression rows, then the cold table of those that have cold fields
-    // (room for every row to have them).
-    let n = exprs.len() as u32;
-    let room = slean_term::rows::section_len(n, n) - exprs.len() * slean_term::rows::ROW;
-    let (mut expr_bytes, colds) = fill(exprs, slean_term::rows::ROW, room, |xs, out| {
-        let mut cold = Vec::new();
-        let rows = out.chunks_exact_mut(slean_term::rows::ROW);
-        for (i, (&x, row)) in xs.iter().zip(rows).enumerate() {
-            let node = t.expr(ExprId(x));
-            row.copy_from_slice(&node.renumbered(&r).to_le_bytes());
-            if matches!(
-                node.kind(),
-                ExprKind::Lam | ExprKind::Pi | ExprKind::Let | ExprKind::Proj
-            ) {
-                cold.push((i as u32, t.cold(ExprId(x)).renumbered(node.kind(), &r)));
-            }
-        }
-        cold
-    });
-    let mut cold: Vec<(u32, Cold)> = Vec::new();
-    for (c, cs) in colds.into_iter().enumerate() {
-        let start = (c * CHUNK) as u32;
-        cold.extend(cs.into_iter().map(|(i, k)| (start + i, k)));
-    }
-    slean_term::rows::push_cold_table(&mut expr_bytes, n, &cold);
-    Ok(vec![
-        Section {
-            kind: SectionKind::Name,
-            level: 0,
-            rows: names.len() as u64,
-            bytes: rows(names, &|x| t.name(NameId(x)).renumbered(&r).to_le_bytes()),
-        },
-        Section {
-            kind: SectionKind::Level,
-            level: 0,
-            rows: levels.len() as u64,
-            bytes: rows(levels, &|x| {
-                t.level(LevelId(x)).renumbered(&r).to_le_bytes()
-            }),
-        },
-        Section {
-            kind: SectionKind::Expr,
-            level: 0,
-            rows: exprs.len() as u64,
-            bytes: expr_bytes,
-        },
-        offsets_section(
-            SectionKind::Str,
-            most,
-            items(strs, &|x| t.str(StrId(x)).as_bytes().to_vec()),
-        )?,
-        offsets_section(
-            SectionKind::Levels,
-            most,
-            items(lists, &|x| {
-                t.levels(LevelsId(x))
-                    .iter()
-                    .flat_map(|l| o.of(O_LEVEL, l.0).to_le_bytes())
-                    .collect()
-            }),
-        )?,
-        offsets_section(
-            SectionKind::Nat,
-            most,
-            items(nats, &|x| t.nat(NatId(x)).to_bytes_le()),
-        )?,
-        offsets_section(
-            SectionKind::MData,
-            most,
-            items(mdatas, &|x| {
-                encode_mdata(&ids.kvmap(t.mdata(MDataId(x)).clone()).unwrap_or_else(never))
-            }),
-        )?,
-        offsets_section(
-            SectionKind::Syntax,
-            most,
-            items(syntaxes, &|x| {
-                encode_syntax(
-                    &ids.syntax(t.syntax(SyntaxId(x)).clone())
-                        .unwrap_or_else(never),
-                )
-            }),
-        )?,
-    ])
-}
-
 /// The ids a metadata map or a syntax tree holds, mapped by kind: a pack's own ids to a store's
-/// ([`TermTables::thaw_into`]), or a store's to the order its pack writes them
-/// ([`sections_renumbered`]).
+/// ([`TermTables::thaw_into`]).
 struct IdMaps<'a, E> {
     str: &'a (dyn Fn(StrId) -> Result<StrId, E> + Sync),
     name: &'a (dyn Fn(NameId) -> Result<NameId, E> + Sync),
@@ -1360,22 +1168,6 @@ mod tests {
         for kind in TABLES {
             let f = longest(kind);
             let c = f.counts();
-            // The rows in the store's own order.
-            let ids = [
-                c.strs,
-                c.names,
-                c.levels,
-                c.level_lists,
-                c.nats,
-                c.syntaxes,
-                c.mdatas,
-                c.exprs,
-            ]
-            .map(|n| (0..n).collect::<Vec<u32>>());
-            let order = RowOrder {
-                store: ids.clone(),
-                new: ids,
-            };
             let all = sections(&f, c, &Most::PACK).unwrap();
             let len = |k| {
                 let s = all.iter().find(|s| s.kind == k).unwrap();
@@ -1388,23 +1180,19 @@ mod tests {
                     places,
                     ..Most::PACK
                 };
-                for got in [
-                    sections(&f, c, &most),
-                    sections_renumbered(&f, &order, &most),
-                ] {
-                    if places == end {
-                        let full = Error::Full {
-                            table: kind,
-                            most: end,
-                        };
-                        assert_eq!(got.err(), Some(full));
-                        continue;
-                    }
-                    let got = got.unwrap();
-                    assert_eq!(got.len(), all.len());
-                    for (a, b) in got.iter().zip(&all) {
-                        assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
-                    }
+                let got = sections(&f, c, &most);
+                if places == end {
+                    let full = Error::Full {
+                        table: kind,
+                        most: end,
+                    };
+                    assert_eq!(got.err(), Some(full));
+                    continue;
+                }
+                let got = got.unwrap();
+                assert_eq!(got.len(), all.len());
+                for (a, b) in got.iter().zip(&all) {
+                    assert!(a.kind == b.kind && a.bytes == b.bytes, "{:?}", a.kind);
                 }
             }
         }

@@ -375,7 +375,7 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
             ));
         }
         // spec 017 FR75: these are the files whose hashes the pack records.
-        let recorded = slean_pack::adapter::part_hashes_of(&pack, 0).unwrap_or_default();
+        let recorded = slean_pack::adapter::part_hashes(&pack).unwrap_or_default();
         let hash =
             |(e, b): &(String, Vec<u8>)| (format!(".{e}"), slean_pack::records::lake_hash(b));
         let mut hashes: Vec<(String, u64)> = got.iter().map(hash).collect();

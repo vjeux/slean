@@ -1220,14 +1220,6 @@ fn held_of(pack: &std::path::Path) -> HeldCell {
     cell
 }
 
-/// Drops cached `Ilean` sections under `lib_dir` after local compaction replaces loose overlays
-/// with `<Pkg>.package.slean`.
-pub(crate) fn invalidate_dir(lib_dir: &std::path::Path) {
-    if let Some(m) = HELD.write().unwrap_or_else(|e| e.into_inner()).as_mut() {
-        m.retain(|path, _| !path.starts_with(lib_dir));
-    }
-}
-
 fn is_ilean_path(rel: &str) -> bool {
     rel.ends_with(".ilean")
 }
@@ -1281,7 +1273,7 @@ fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)>
     }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
-    crate::lake_traces::packs_of(&build, &pkg, module)
+    crate::lake_traces::packs_of(&build, module)
         .into_iter()
         .find_map(|h| match h {
             Holder::Package(pack) if std::fs::metadata(&pack).is_ok() => {
@@ -1374,7 +1366,7 @@ pub fn under(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
         }
         let package = p
             .file_name()
-            .is_some_and(crate::local_pack::is_package_pack_name);
+            .is_some_and(|n| n == crate::cdn::install::PACK_FILE);
         if !package {
             if held_of(p).is_some_and(|s| s.keys().next().is_some()) {
                 out.insert(p.with_extension("ilean"));

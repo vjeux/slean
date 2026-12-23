@@ -46,58 +46,22 @@ pub fn part_hashes_record(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
     out
 }
 
-/// Each module's part hashes from consecutive [`part_hashes_record`]s, in order: `(suffix, hash)`
+/// spec 017 FR50: the part hashes that a module pack records ([`part_hashes_record`]): `(suffix, hash)`
 /// per part.
-pub fn parse_part_hashes(b: &[u8]) -> Result<Vec<Vec<(&'static str, u64)>>, String> {
-    let mut out = Vec::new();
-    let mut pos = 0;
-    while pos < b.len() {
-        let n = b[pos] as usize;
-        pos += 1;
-        let mut m = Vec::with_capacity(n);
-        for _ in 0..n {
-            let e = b.get(pos..pos + 9).ok_or("a part hash past its section")?;
-            let s = *PART_SUFFIXES
-                .get(e[0] as usize)
-                .ok_or("a part hash of no part")?;
-            let mut h = [0u8; 8];
-            h.copy_from_slice(&e[1..9]);
-            m.push((s, u64::from_le_bytes(h)));
-            pos += 9;
-        }
-        out.push(m);
+pub fn parse_part_hashes(b: &[u8]) -> Result<Vec<(&'static str, u64)>, String> {
+    let (&n, parts) = b.split_first().ok_or("no part hashes")?;
+    if parts.len() != 9 * usize::from(n) {
+        return Err("part hashes of another length than they say".into());
     }
-    Ok(out)
-}
-
-/// Slices each module's raw [`part_hashes_record`] out of a concatenated `PartHashes` section,
-/// in module order.
-pub fn split_part_hashes_records(b: &[u8]) -> Result<Vec<&[u8]>, String> {
-    let mut out = Vec::new();
-    let mut pos = 0;
-    while pos < b.len() {
-        let start = pos;
-        let n = b[pos] as usize;
-        pos += 1;
-        let next = pos
-            .checked_add(n.checked_mul(9).ok_or("part hashes overflow")?)
-            .ok_or("part hashes overflow")?;
-        if next > b.len() {
-            return Err("a part hash past its section".into());
-        }
-        out.push(&b[start..next]);
-        pos = next;
-    }
-    Ok(out)
-}
-
-/// spec 017 FR50: the part hashes a module pack records ([`part_hashes_record`]).
-pub fn parse_part_hashes_record(b: &[u8]) -> Result<Vec<(&'static str, u64)>, String> {
-    let mut all = parse_part_hashes(b)?;
-    if all.len() != 1 {
-        return Err("part hashes of more than one module".into());
-    }
-    Ok(all.remove(0))
+    let hash = |e: &[u8]| {
+        let s = *PART_SUFFIXES
+            .get(e[0] as usize)
+            .ok_or("a part hash of no part")?;
+        let mut h = [0u8; 8];
+        h.copy_from_slice(&e[1..9]);
+        Ok((s, u64::from_le_bytes(h)))
+    };
+    parts.chunks_exact(9).map(hash).collect()
 }
 
 /// spec 017 FR48 tier 2: the proof-term cache record of `entries` (a key, the hash of a theorem's

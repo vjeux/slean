@@ -281,16 +281,7 @@ fn write_module_slean(
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
     let bytes = pack_bytes(&main_name, &main, &stem, &parts, &at)?;
-    if slean_pack::mem_store::is_enabled()
-        && let Some((lib_dir, pkg_name)) = slean_pack::local_pack::package_of_slean(target)
-    {
-        let dotted = crate::env::native_slean::dotted(&main_name).unwrap_or_else(|| main.clone());
-        slean_pack::mem_store::global()
-            .put_module(&lib_dir, &pkg_name, &dotted, bytes)
-            .map_err(|e| at(&e))?;
-        return Ok(Obj::boxed(0));
-    }
-    slean_pack::local_pack::atomic_write(target, &bytes).map_err(|e| at(&e))?;
+    slean_base::replace::replace_file(target, &bytes).map_err(|e| at(&e))?;
     Ok(Obj::boxed(0))
 }
 
@@ -372,7 +363,7 @@ pub fn write_module_code(
         let at = |e: &dyn std::fmt::Display| user_error(&format!("{path}: {e}"));
         let code = image_of(files[..=i].iter().map(|(p, b)| (p.clone(), b)));
         let pack = slean_pack::adapter::code_pack(&name, &code.map_err(|e| at(&e))?);
-        slean_pack::local_pack::atomic_write(path.as_ref(), &pack.map_err(|e| at(&e))?)
+        slean_base::replace::replace_file(path.as_ref(), &pack.map_err(|e| at(&e))?)
             .map_err(|e| at(&e))?;
     }
     Ok(())
@@ -909,9 +900,7 @@ pub fn read_module_data_parts_of_mod(
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) =
-            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, usize::MAX)
-        {
+        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, usize::MAX) {
             return parts;
         }
         // a part slean serves only as a file (spec 017 FR45), or none
@@ -960,9 +949,7 @@ fn read_parts_of_mod_summarized(m: Name, limit: usize) -> Result<(Parts, PartSum
     }
     if !on_disk(&m_file) {
         // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
-        if let Some(parts) =
-            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, false, limit)
-        {
+        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false, limit) {
             return Ok((parts?, Vec::new()));
         }
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
@@ -1132,8 +1119,7 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     // the file system itself asked ([`on_disk`]).
     if !sig_on_disk
         && !on_disk(&m_file)
-        && let Some(parts) =
-            crate::env::native_slean::read_own_pack_or_held(&m, &m_file, true, usize::MAX)
+        && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true, usize::MAX)
     {
         return parts;
     }

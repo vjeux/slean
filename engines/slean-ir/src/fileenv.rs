@@ -1514,8 +1514,8 @@ mod tests {
             slean_pack::adapter::module_pack("P.M", &img, None, vec![]).unwrap()
         };
         let first = slean_pack::raw::Pack::open(Arc::new(version("Coe.olean"))).unwrap();
-        let none = slean_pack::lake_traces::Records::new();
-        slean_pack::local_pack::compact_package(&d, "P", &[&first], &none).unwrap();
+        let package = slean_pack::merge::package(&[&first]).unwrap();
+        std::fs::write(d.join(slean_pack::cdn::install::PACK_FILE), package).unwrap();
         let m = Name::from_dotted("P.M");
         let holds_the_second = || {
             let search = [d.clone(), lib.clone()];

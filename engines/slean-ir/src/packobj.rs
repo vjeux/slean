@@ -1,8 +1,8 @@
 //! spec 017 FR54: a pack's rows read as Lean objects by the IR's decoder ([`View`]), so that an
 //! interpreter environment ([`crate::fileenv::FileEnv`]) reads the IR and the attributes of the
 //! modules a pack holds from the pack itself, no `.olean` bytes made: a package pack of a
-//! search-path directory (a release's `lib/lean/core.slean`, a package's
-//! `<pkg>.package.slean`) or a module's own pack (`lean -o M.slean` under the pack writer).
+//! search-path directory (a release's `lib/lean/core.slean`, the CDN's `cdn.package.slean`) or a
+//! module's own pack (`lean -o M.slean` under the pack writer).
 
 use slean_base::sync::OnceLock;
 use std::path::{Path, PathBuf};

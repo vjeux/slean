@@ -2945,9 +2945,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
         for step in steps {
             run_step(step, &mut out)?;
         }
-        // spec 017 FR61 + spec 035 FR5: a package of many modules (more than an earlier slean merged
-        // into one pack after a build) keeps one file a module, and an edit's rebuild is read, by a
-        // program that holds the module's file before the edit mapped (Windows renames over none).
+        // spec 035 FR5: a package of many modules, and an edit's rebuild read by a program that holds the
+        // module's file before the edit mapped (Windows renames over none).
         let projc = work.join("projc");
         write_many_modules(&projc)?;
         let projc_lib = projc.join(".lake").join("build").join("lib").join("lean");
@@ -2975,18 +2974,9 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
             )
         };
         run_step(build("lake build (66 modules)"), &mut out)?;
-        let merged = slean_pack::local_pack::package_pack_path(&projc_lib, "projc");
         let val = projc_lib
             .join("SmokeMany")
             .join(format!("M{MANY_LEAVES}.slean"));
-        if merged.exists() || !val.is_file() {
-            return Err(format!(
-                "smoke: `lake build` of 66 modules left {} ({}) or no {}",
-                merged.display(),
-                merged.exists(),
-                val.display()
-            ));
-        }
         let mapped = slean_pack::adapter::open_mapped(&val)
             .ok_or_else(|| format!("smoke: could not map {}", val.display()))?;
         run_step(read("lean ReadMany.lean (66 modules)", "65"), &mut out)?;

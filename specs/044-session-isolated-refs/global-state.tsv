@@ -40,10 +40,6 @@ slean-lake	build::lake_workers::machine	MACHINE	once	immutable	the machine's lan
 slean-lake	build::lake_workers::muxed	POOL	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::muxed	ROOM	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	build::lake_workers::schedule	GRAPH	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	FLUSHED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	FLUSHING	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	SIGNALS_INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
-slean-lake	build::local_pack	TOUCHED_PACKAGES	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	DECIDED_CV	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lake	cdn	BEGUN	lock	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
@@ -2543,20 +2539,14 @@ slean-oracle	workers	POOL	lock	subprocess-only	the oracle's worker pool, in the 
 slean-oracle	workers::children_of	SCAN	lock	subprocess-only	the oracle's scan of its children, in the oracle's own process (a test tool; no session runs there)
 slean-pack	adapter	OPEN_PACKS	lock	immutable	package packs by path, each with the file's identity it was opened at and used only while the file still has it: the same pack whatever ran before
 slean-pack	adapter::package_parts	KNOWN	lock	immutable	a pack's modules' parts, by spec 017 FR74's key: the same parts whatever ran before
-slean-pack	adapter::part_hash_record_starts	CACHE	lock	immutable	where each module's record of hashes starts in a pack, by spec 017 FR74's key: the same places whatever ran before
 slean-pack	format::schema	CONST	static	immutable	constant data, no interior mutability
 slean-pack	format::schema	VALUE	static	immutable	constant data, no interior mutability
-slean-pack	held::contents	MEMO	lock	immutable	packs' module contents (Lake's hashes of their part files, spec 017 FR48) by path and file identity: the same contents whatever ran before
+slean-pack	held::content	MEMO	lock	immutable	a module's content (Lake's hashes of its part files, spec 017 FR48), by spec 017 FR74's key: the same whatever ran before
 slean-pack	ilean	HELD	lock	immutable	the .ilean sections read, by pack path, each with its file's stamp (read again when it changed): the same sections whatever ran before
 slean-pack	ilean::held_of	LOADING	lock	process	one .ilean reader at a time
 slean-pack	install::in_memory	KEPT	lock	immutable	raw packs in the process's memory by content id, kept for its life: the same bytes whatever ran before
 slean-pack	install::temp_beside	WRITES	atomic	process	a counter naming each write's temporary file, which only needs to be unique
 slean-pack	lake_traces	PACKS	lock	immutable	packs' records by path, a package pack's by its file's identity: the same records whatever ran before
-slean-pack	local_pack	TMP_SEQ	atomic	process	a counter naming temporary files, which only needs to be unique
-slean-pack	mem_store	IN_MEMORY_MODE	atomic	process	whether lake's single-process build buffers its modules' packs in memory (spec 017 DEC-13, spec 044 DEC-8), set by lake before its sessions
-slean-pack	mem_store	NEXT_MEM_GEN	atomic	process	a counter making in-memory packs' generations unique
-slean-pack	mem_store::global	GLOBAL	once	process	lake's in-memory pack store (spec 017 DEC-13), each module's pack its own
-slean-pack	merge::MergeOptions::default	EMPTY	once	immutable	an empty record set, made once
 slean-pack	raw::Pack::open_with	MADE	atomic	process	spec 017 FR74: a counter that gives each pack in memory a number of its own: only whether two numbers are one says anything
 slean-record	cells	CELLS	static	session-scoped	a PerSession: how often each session's references that no command being recorded made were written (spec 043 FR19)
 slean-record	crate	COLLECTED	static	session-scoped	a PerSession: each session's own (FR3)
@@ -2743,6 +2733,7 @@ slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	thread	emptied tables thi
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	thread	a flag of this thread, set and cleared around its own work: the thread is one of the runner pool's
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	thread	the state of the call running on this thread, set on entry and restored or cleared when it returns (the priority of the job's next process, with_priority)
+slean-lake	build::signals::end_at_signals	INSTALLED	atomic	process	lake's own orchestration of its one build, outside the module sessions it runs (spec 044 DEC-8)
 slean-lean	data::names	AT_THREAD_END	thread-local	thread	a flag of this thread, set and cleared around its own work: release_at_thread_end registered
 slean-lean	data::names	BY_ADDR	thread-local	immutable	spec 003 FR22: built names by the address and length of their Rust string literal (static, never reused): the same name whatever ran before
 slean-lean	data::names	CACHE	thread-local	immutable	spec 003 FR22: built names by their components' content (hash, then compared): the same name whatever ran before

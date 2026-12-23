@@ -442,7 +442,7 @@ fn idle_process() -> std::process::Command {
 /// (`session_base::offer_repeated_imports`).
 const LAKE_BASES: usize = 8;
 
-/// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
+/// spec 044 DEC-8: prepares the multi-call `lake` process to run `lean` module
 /// builds directly as in-process sessions (called before builtin initialization).
 pub fn prepare_in_process_sessions() {
     slean_rt::session::enable();
@@ -481,7 +481,7 @@ pub fn init_in_process_lean() {
     }
 }
 
-/// spec 044 DEC-8 / spec 017 DEC-13: ends the pristine phase of an in-process `lake` build before
+/// spec 044 DEC-8: ends the pristine phase of an in-process `lake` build before
 /// Lake's CLI session and module sessions begin.
 pub fn freeze_in_process_sessions() {
     slean_lean::env::keyed_decls_attribute::flush_all_pending();
@@ -492,7 +492,7 @@ pub fn freeze_in_process_sessions() {
     slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
 }
 
-/// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
+/// spec 044 DEC-8: runs one module's `lean` directly in-process as an isolated
 /// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
 /// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
 pub fn run_in_process(

@@ -6929,7 +6929,7 @@ fn step_102(check: &Check) -> Result<(), String> {
     let native_env = check.native_env();
     let step = |k, what: &str, ok, detail| check.step(k, what, ok, detail);
     // 102. A module with no outputs is not imported, whatever pack holds an older version of it, and
-    // one stock Lean built is read (spec 017 DEC-12, FR61). Red first, each: a module whose rebuild
+    // one stock Lean built is read (spec 017 DEC-12). Red first, each: a module whose rebuild
     // failed was read from its package's pack, and one stock Lake's failed on from its own; `boom`
     // followed from its old version and the new one of what it imports, with no axiom. An edit
     // built by stock Lean was never read, nor by slean's next build.
@@ -6940,18 +6940,13 @@ fn step_102(check: &Check) -> Result<(), String> {
         "name = \"fr\"\ndefaultTargets = [\"Fr\"]\n[[lean_lib]]\nname = \"Fr\"\nglobs = [\"Fr.+\"]\n",
     )?;
     self::write(&removed.join("lean-toolchain"), crate::util::TOOLCHAIN_FILE)?;
-    // (more modules than an earlier slean kept as files of their own)
-    for i in 1..=66 {
-        self::write(&removed.join(format!("Fr/M{i}.lean")), "prelude\n")?;
-    }
-    let removed_lib = removed.join(".lake/build/lib/lean");
-    let merged = slean_pack::local_pack::package_pack_path(&removed_lib, "failed-rebuild");
+    self::write(&removed.join("Fr/M1.lean"), "prelude\n")?;
     let mut removed_wrong = Vec::new();
     // (open through every build, spec 044 FR22: an import it keeps is asked for again after each)
     let mut open_repl: Option<OpenRepl> = None;
     let asked = "import Fr.User\n#eval Fr.limit\n";
     // Each build: the values `Step` and `User` state (it fails when they differ), whether stock Lake
-    // runs it, and whether the package's modules are then merged into one pack.
+    // runs it, and whether the package's modules are then in one pack, as the CDN has them.
     for (step_value, user_value, stock, merge) in [
         (3, 3, false, true),
         (4, 3, false, false),
@@ -6993,7 +6988,6 @@ fn step_102(check: &Check) -> Result<(), String> {
         let consistent = step_value == user_value;
         let env = if stock { REFERENCE } else { native_env[0] };
         let built = run_in(&removed, &lake, &["build"], &[env])?;
-        let one_pack = merged.exists();
         let read = run_in(&removed, &lake, &["env", "lean", "Boom.lean"], &native_env)?;
         // (stock Lean reads what stock Lake built, whatever slean had built before)
         let theirs = if stock && consistent {
@@ -7015,11 +7009,10 @@ fn step_102(check: &Check) -> Result<(), String> {
             said.contains("Unknown identifier `Fr.limit`")
                 && read.out.contains("of module Fr.User does not exist")
         };
-        let mut merged_wrong = merge && one_pack;
+        let mut merged_wrong = false;
         if merge {
-            let none = slean_pack::lake_traces::Records::new();
-            slean_pack::local_pack::compact_package(&removed_lib, "failed-rebuild", &[], &none)?;
-            merged_wrong |= !says(&repl.ask(asked)?);
+            crate::pack_package::gather(&removed.join(".lake/build"), "failed-rebuild")?;
+            merged_wrong = !says(&repl.ask(asked)?);
         }
         if (built.code == 0) != consistent
             || !right
@@ -7027,8 +7020,8 @@ fn step_102(check: &Check) -> Result<(), String> {
             || read.out.contains("any axioms")
         {
             removed_wrong.push(format!(
-                "{} built `Step` at {step_value} with `User` at {user_value}: exit {}, one pack: \
-                 {one_pack}; the REPL said {said}; slean's `lean`:\n{}{}",
+                "{} built `Step` at {step_value} with `User` at {user_value}: exit {}; the REPL said \
+                 {said}; slean's `lean`:\n{}{}",
                 if stock { "stock Lake" } else { "slean" },
                 built.code,
                 read.out,

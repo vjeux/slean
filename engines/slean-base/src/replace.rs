@@ -30,15 +30,6 @@ fn start(path: &Path) -> OsString {
     name[..name.floor_char_boundary(KEPT)].to_owned().into()
 }
 
-/// Whether [`beside`] gave the name `name` for `path`, in this process or another: a write that ended before
-/// its rename leaves such a file. Of a long name, whose start another file may have too, it isn't said.
-pub fn is_beside(name: &str, path: &Path) -> bool {
-    let own = path.file_name().and_then(|n| n.to_str());
-    let rest = own.filter(|n| n.len() <= KEPT);
-    rest.and_then(|n| name.strip_prefix(n))
-        .is_some_and(|rest| rest.starts_with('.') && rest.ends_with(".part"))
-}
-
 /// `bytes` written as the file at `path`: [`replace_with`].
 pub fn replace_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     replace_with(path, |part| std::fs::write(part, bytes))
@@ -64,10 +55,8 @@ pub fn replace_with(
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     /// spec 031 FR131: a file whose name is as long as a disk takes is replaced, one with letters of several
-    /// bytes too, and each write's name is its own; a write left behind is known by its name, a long one's not.
+    /// bytes too, and each write's name is its own.
     #[test]
     fn a_file_with_the_longest_name_is_replaced() {
         let d = std::env::temp_dir().join(format!("slean-long-name-{}", std::process::id()));
@@ -86,24 +75,9 @@ mod tests {
             for part in [a, b] {
                 let part = part.file_name().unwrap().to_str().unwrap();
                 assert!(part.len() <= 255, "{} bytes", part.len());
-                assert!(!super::is_beside(part, &file));
             }
             assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
             std::fs::remove_dir_all(&d).unwrap();
-        }
-        let file = Path::new("lib/K.package.slean");
-        let part = super::beside(file);
-        assert_eq!(part.parent(), file.parent());
-        assert!(super::is_beside(
-            part.file_name().unwrap().to_str().unwrap(),
-            file
-        ));
-        for other in [
-            "K.package.slean",
-            "K.package.slean.lock",
-            "KK.package.slean.1.0.part",
-        ] {
-            assert!(!super::is_beside(other, file), "{other}");
         }
     }
 

@@ -89,8 +89,7 @@ fn without_paths(text: &str, paths: &[(&Path, &str)]) -> String {
 /// path written into a module file can be rewritten to the other side's.
 const STOCK: &str = "stock";
 
-/// How many modules [`Form::Many`] adds to the workspace: more than slean keeps in files of their own
-/// (`slean_pack::local_pack::COMPACT_THRESHOLD`, 64; spec 017 DEC-13).
+/// How many modules [`Form::Many`] adds to the workspace.
 const MORE_MODULES: usize = 70;
 
 /// The most files a workspace may have for the editor to show them all.
@@ -747,12 +746,9 @@ impl Side<'_> {
             .map(|p| (format!("{p}/"), format!(".lake/packages/{p}/")));
         for (prefix, package) in std::iter::once(Default::default()).chain(packages) {
             let lib = at.join(format!("{package}.lake/build/lib/lean"));
-            // A package of many modules, or one that came prebuilt, is held in one file, an edited
-            // module's own over it: each is taken out of either.
-            let gathered = std::fs::read_dir(&lib).is_ok_and(|d| {
-                d.flatten()
-                    .any(|e| slean_pack::local_pack::is_package_pack_name(&e.file_name()))
-            });
+            // A package that came prebuilt is held in one file, an edited module's own over it:
+            // each is taken out of either.
+            let gathered = lib.join(slean_pack::cdn::install::PACK_FILE).is_file();
             let from = if gathered {
                 let parts = self.dir.join(format!("../parts-{n}/{prefix}"));
                 for module in &modules {

@@ -155,7 +155,7 @@ pub fn part_hashes(m: &Obj, held: &Held, name: &str) -> Result<HashMap<String, P
     if let Some(p) = recorded_part_hashes(&trace, id, matches!(held, Held::Own(_)))? {
         return Ok(p);
     }
-    if let Some(t) = slean_pack::local_pack::part_hashes_of_held(held, name) {
+    if let Some(t) = slean_pack::held::part_hashes(held) {
         return Ok(t
             .into_iter()
             .map(|(s, h)| (s.to_string(), PartHash::new(h)))
@@ -235,10 +235,8 @@ fn recorded_part_hashes(
                 return Ok(None);
             }
         }
-        // spec 017 FR61, DEC-13: a module compacted into `<Pkg>.package.slean` (`own == false`)
-        // may still carry its pre-compaction `"s"` content id in `LakeTraces`; let `part_hashes`
-        // read the authoritative `PartHashes` section from the package pack instead of failing on
-        // `module_id` (which is `None` for a package pack).
+        // (a module of the CDN's pack, whose trace is that of the module's own pack it was published
+        // from: its content id isn't this one's)
         Some(_) => return Ok(None),
         None if own => return Ok(None),
         None => {}
@@ -366,8 +364,7 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
-        // spec 017 FR61, DEC-13: a compacted package pack has no per-module content id; a
-        // pre-compaction trace carrying `"s"` must return `Ok(None)` without failing `id()`.
+        // A module of a package's pack has no content id of its own, and is not asked for one.
         assert!(
             recorded_part_hashes(&f, || Err("no module id in package pack".into()), false)
                 .unwrap()

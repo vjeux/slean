@@ -31,6 +31,39 @@ fn module_packs(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 035 FR22, FR23: the modules that the package `pkg` has built in `build`, as they come from the CDN:
+/// their own packs in one, `lib/lean/cdn.package.slean`, with what Lake wrote for them, and none of their own.
+pub fn gather(build: &Path, pkg: &str) -> Result<(), String> {
+    let lib = build.join("lib/lean");
+    let at = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
+    let mut paths = Vec::new();
+    module_packs(&lib, &mut paths)?;
+    let (mut packs, mut files) = (Vec::new(), Vec::new());
+    for p in &paths {
+        let bytes = std::fs::read(p).map_err(|e| at(p, &e))?;
+        packs.push(Pack::open(Arc::new(bytes)).map_err(|e| at(p, &e))?);
+        let records = slean_pack::lake_traces::read_pack(p).unwrap_or_default();
+        files.extend(
+            records
+                .into_iter()
+                .map(|(k, r)| (format!("{pkg}/{k}"), r.data)),
+        );
+        let ilean = p.with_extension("ilean");
+        if let (Some(json), Ok(rel)) = (slean_pack::ilean::get(&ilean), ilean.strip_prefix(build)) {
+            files.push((format!("{pkg}/{}", rel.display()), json));
+        }
+    }
+    let to = lib.join(slean_pack::cdn::install::PACK_FILE);
+    let raw = merge::package(&packs.iter().collect::<Vec<_>>()).map_err(|e| at(&to, &e))?;
+    let raw = slean_pack::cdn::install::with_lake_files(&raw, files).map_err(|e| at(&to, &e))?;
+    std::fs::write(&to, raw).map_err(|e| at(&to, &e))?;
+    drop(packs);
+    for p in &paths {
+        std::fs::remove_file(p).map_err(|e| at(p, &e))?;
+    }
+    Ok(())
+}
+
 pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let (mut from, mut to, mut compact_to) = (None, None, None);
     while let Some(a) = args.next() {

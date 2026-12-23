@@ -558,11 +558,10 @@ pub(crate) fn module_of(rel: &str) -> Option<&str> {
     None
 }
 
-/// spec 017 DEC-10 / DEC-13: the packs that may hold the files of module `module` (`A/B`) of the
-/// build directory `build` for package `pkg`, in lookup precedence order (the records' [`holder`],
-/// the `.ilean` files' [`crate::ilean`]): the module's own `.slean` overlay, then the local
-/// `<pkg>.package.slean`, then the package's CDN pack `cdn.package.slean`.
-pub(crate) fn packs_of(build: &Path, pkg: &str, module: &str) -> [Holder; 3] {
+/// spec 017 DEC-10: the packs that may hold the files of module `module` (`A/B`) of the build
+/// directory `build`, in the order they're asked (the records' [`holder`], the `.ilean` files'
+/// [`crate::ilean`]): the module's own `.slean`, then the package's CDN pack, `cdn.package.slean`.
+pub(crate) fn packs_of(build: &Path, module: &str) -> [Holder; 2] {
     let lib = build.join("lib").join("lean");
     let mut own = lib.clone();
     for comp in module.split('/') {
@@ -572,31 +571,18 @@ pub(crate) fn packs_of(build: &Path, pkg: &str, module: &str) -> [Holder; 3] {
     own_os.push(".slean");
     [
         Holder::Own(PathBuf::from(own_os)),
-        Holder::Package(crate::local_pack::package_pack_path(&lib, pkg)),
         Holder::Package(lib.join(crate::cdn::install::PACK_FILE)),
     ]
 }
 
-/// Drops cached trace cells and `own`-existence entries under `lib_dir` after local compaction
-/// replaces loose overlays with `<Pkg>.package.slean`.
-pub(crate) fn invalidate_dir(lib_dir: &Path) {
-    let mut packs = PACKS.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(p) = packs.as_mut() {
-        p.by_path.retain(|path, _| !path.starts_with(lib_dir));
-        p.own.retain(|path, _| !path.starts_with(lib_dir));
-        p.by_file.clear();
-    }
-}
-
 /// The pack holding the record at `path`, and its key there: the module's own `.slean` when the
-/// module is that (with a slot), else the local `<pkg>.package.slean` or CDN `cdn.package.slean`
-/// (with a slot). None when the module is its `.olean` files (`crate::held::own_by`): the records of
+/// module is that (with a slot), else the CDN's `cdn.package.slean` (with a slot). None when the module is its `.olean` files (`crate::held::own_by`): the records of
 /// the build that wrote those are files too. (Read from the `.slean` an earlier build of slean's had
 /// left, they said that stock Lake's later files were up to date with that build's source, Dec 21.)
 fn holder(path: &Path) -> Option<(Holder, String)> {
     let (build, pkg, rel) = split(path)?;
     let module = module_of(&rel)?;
-    for h in packs_of(&build, &pkg, module) {
+    for h in packs_of(&build, module) {
         match h {
             Holder::Own(own) => match own_files(&own) {
                 Own::Pack(own) => return records_of(&own, false).map(|_| (Holder::Own(own), rel)),
@@ -689,9 +675,9 @@ fn read_again(own: &Path) {
 /// The files of the module of the record at `path` were written by another process (`leantar`): what is known of
 /// them here is asked again.
 pub fn written_elsewhere(path: &Path) {
-    if let Some((build, pkg, rel)) = split(path)
+    if let Some((build, _, rel)) = split(path)
         && let Some(module) = module_of(&rel)
-        && let [Holder::Own(own), ..] = packs_of(&build, &pkg, module)
+        && let [Holder::Own(own), ..] = packs_of(&build, module)
     {
         read_again(&own);
     }
@@ -730,7 +716,7 @@ pub fn get(path: &Path) -> Option<Record> {
 /// Lake; a process that outlives a build (a REPL, a file's worker) asks here.
 pub fn get_now(path: &Path) -> Option<Record> {
     let (build, pkg, rel) = split(path)?;
-    for h in packs_of(&build, &pkg, module_of(&rel)?) {
+    for h in packs_of(&build, module_of(&rel)?) {
         match h {
             Holder::Own(own) => match crate::held::own_of(&own.with_extension("olean")) {
                 Own::Pack(own) => return read_pack(&own)?.remove(&rel),
@@ -845,7 +831,7 @@ pub fn records_under(dir: &Path) -> BTreeMap<PathBuf, Record> {
     // The package packs first: a module's own pack stands for all of its module's records.
     let (package, own): (Vec<_>, Vec<_>) = packs.into_iter().partition(|p| {
         p.file_name()
-            .is_some_and(crate::local_pack::is_package_pack_name)
+            .is_some_and(|n| n == crate::cdn::install::PACK_FILE)
     });
     for p in package {
         let Some((build, pkg, _)) = split(&p.with_file_name("x.trace")) else {
