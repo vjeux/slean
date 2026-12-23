@@ -27,16 +27,22 @@ impl Nat {
         Nat::from_obj(unsafe { Obj::from_raw(lean_uint64_to_nat(n)) })
     }
 
-    /// The value when it fits a `u64`.
+    /// The value when it fits a `u64`. A number below 0 has none: unsafe code can cast an `Int` to `Nat`, and the low
+    /// word of `-(2^64 - 1)` is 1's ([`Nat::low_u64`]).
     #[inline]
     pub fn to_u64(&self) -> Option<u64> {
         if let Some(n) = self.as_obj().unbox() {
             return Some(n as u64);
         }
-        (self.cmp(&Nat::from_u64(u64::MAX)) != Ordering::Greater).then(|| {
-            // SAFETY: a number not above u64::MAX; the runtime reads it borrowed.
-            unsafe { lean_uint64_of_nat(self.as_obj().as_raw()) }
-        })
+        match Int::cast_ref(self.as_obj()).parts() {
+            Some((false, limbs)) if limbs.len() < 2 => Some(limbs.first().copied().unwrap_or(0)),
+            _ => None,
+        }
+    }
+
+    /// Whether the number is below 0: an `Int` that unsafe code cast.
+    pub fn is_below_zero(&self) -> bool {
+        matches!(Int::cast_ref(self.as_obj()).parts(), Some((true, _)))
     }
 
     /// The number that `digits` say in decimal: `None` if there is none, or another byte than a digit.
