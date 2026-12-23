@@ -1,3 +1,4 @@
+-- min-lean: 4.36.0 (stock Lake before it cannot build this package: "initializer not found")
 A package whose modules' code is generated after they are elaborated (`compiler.postponeCompile`: `leanir` writes
 each module's IR and C): what `main` returns, initializers of both kinds and their order, a function exported to C
 that an `@[extern]` names, a `meta` definition, and a precompiled library with initializers that another module's

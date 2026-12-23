@@ -740,6 +740,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         ("without a home", "homeless", without_a_home),
     ];
     for &(what, dir, values) in packages {
+        // (its modules call `DateTime.toHTTPDateString`, which Lean 4.36 brought: stock Lean refuses them before)
+        if dir == "plugins" && slean_base::lean_release::MINOR < 36 {
+            println!(
+                " 0. {what:<22} not on Lean {}",
+                slean_base::lean_release::VERSION
+            );
+            continue;
+        }
         let mine = values(&scratch.join(format!("{dir}-slean")), &lake, &slean_env);
         let lean = values(&scratch.join(format!("{dir}-lean")), &reference, &[]);
         let same = mine.is_ok() && mine == lean;
