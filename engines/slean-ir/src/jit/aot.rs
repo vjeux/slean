@@ -34,8 +34,6 @@ pub struct Unit {
     /// module defining Lean's `main` also defines C's ([`main_fn`]), or a library's with C code. Any
     /// other is a shim's.
     executable: bool,
-    /// spec 048 FR5: `SLEAN_TUNE=reuse-cells=1`, for an executable.
-    reuses_cells: bool,
     /// Constants of this module that compiled code reads.
     consts: FxMap<FnId, LocalConst>,
     /// Data objects declared, by symbol.
@@ -313,11 +311,6 @@ impl Jit {
     /// Whether this compiles an executable's object (spec 017 DEC-10, [`Unit::executable`]).
     pub(super) fn executable(&self) -> bool {
         matches!(&self.backend, Backend::Aot(u) if u.executable)
-    }
-
-    /// spec 048 FR5: whether a function's new objects are written into the cells it frees.
-    pub(super) fn reuses_cells(&self) -> bool {
-        matches!(&self.backend, Backend::Aot(u) if u.reuses_cells)
     }
 
     /// How object code calls `f`, which this module does not define: by its C symbol, which
@@ -836,7 +829,6 @@ fn compile_module(
         backend: Backend::Aot(Box::new(Unit {
             module,
             executable,
-            reuses_cells: executable && slean_base::tune("reuse-cells") == Some(1u32),
             consts: FxMap::default(),
             data: FxMap::default(),
             cstrings: FxMap::default(),

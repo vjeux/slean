@@ -121,6 +121,10 @@ end
 /-- The most ways into a function's join points that are followed. -/
 def maxWays : Nat := 512
 
+/-- The most objects one of the states may have: a loop that makes a list longer in each round, and still knows every
+cell of it, has one more each time and never the same state twice. -/
+def maxObjects : Nat := 200
+
 /-- The states `fn`'s blocks are entered in. -/
 partial def explore (fn : Fn) : R (List (Nat × St)) := do
   let c : Ctx := ⟨fn.callees, fn.sig.ret, blocksB fn.body, []⟩
@@ -139,6 +143,7 @@ partial def explore (fn : Fn) : R (List (Nat × St)) := do
       if found.any fun (k, q) => k == j && entails p q (guess p q) then continue
       let some b := c.blocks.find? (·.j == j) | throw s!"no block {j}"
       let q := norm p (b.params.map (·.x) ++ (fv.lookup j).getD [])
+      if q.objs.length > maxObjects then throw "too many objects at a block"
       found := (j, q) :: found
       work := (← jumpsI c q b.body.is b.body.tm) ++ work
   return found

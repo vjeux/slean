@@ -246,6 +246,51 @@ pub enum Instr {
     Del(VarId),
 }
 
+impl Instr {
+    /// Calls `f` on each argument and variable that this reads, which `f` may change; one that must be a variable stays
+    /// as it is where `f` erases it. (What a join point's body reads isn't among them.)
+    pub(crate) fn each_use(&mut self, f: &mut dyn FnMut(&mut Arg)) {
+        let var = |x: &mut VarId, f: &mut dyn FnMut(&mut Arg)| {
+            let mut a = Arg::Var(*x);
+            f(&mut a);
+            if let Arg::Var(y) = a {
+                *x = y;
+            }
+        };
+        match self {
+            Instr::Vdecl(_, _, e) => match e {
+                Expr::Ctor(_, ys) | Expr::Fap(_, ys) | Expr::Pap(_, ys) => {
+                    ys.iter_mut().for_each(f)
+                }
+                Expr::Reuse(x, _, _, ys) | Expr::Ap(x, ys) => {
+                    var(x, f);
+                    ys.iter_mut().for_each(f);
+                }
+                Expr::Reset(_, x)
+                | Expr::Proj(_, x)
+                | Expr::UProj(_, x)
+                | Expr::SProj(_, _, x)
+                | Expr::Box(_, x)
+                | Expr::Unbox(x)
+                | Expr::IsShared(x) => var(x, f),
+                Expr::Lit(..) => {}
+            },
+            Instr::Jdecl(..) => {}
+            Instr::Set(x, _, y) => {
+                var(x, f);
+                f(y);
+            }
+            Instr::USet(x, _, y) | Instr::SSet(x, _, _, y, _) => {
+                var(x, f);
+                var(y, f);
+            }
+            Instr::SetTag(x, _) | Instr::Inc { x, .. } | Instr::Dec { x, .. } | Instr::Del(x) => {
+                var(x, f);
+            }
+        }
+    }
+}
+
 /// The terminal `FnBody` constructors.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 pub enum Terminal {

@@ -26,15 +26,29 @@ theorem take_ok (h : Sat P H F top W (v :: gv) α e p) :
 theorem drop_gv (h : Sat P H F top W (v :: gv) α e p) (hv : isPtr v = false) : Sat P H F top W gv α e p :=
   h.gv_congr fun a => by cases v <;> simp_all [cnt, isPtr]
 
+/-- The objects known in `p` are still the ones they were in `q`. -/
+def Grows (α : Nat → V) (p : St) (α' : Nat → V) (q : St) : Prop :=
+  p.objs.length ≤ q.objs.length ∧ ∀ s, s < p.objs.length → α' s = α s
+
+theorem Grows.refl (α p) : Grows α p α p := ⟨Nat.le_refl _, fun _ _ => rfl⟩
+theorem Grows.trans {α p α1 p1 α2 p2} (a : Grows α p α1 p1) (b : Grows α1 p1 α2 p2) : Grows α p α2 p2 :=
+  ⟨Nat.le_trans a.1 b.1, fun s hs => (b.2 s (Nat.lt_of_lt_of_le hs a.1)).trans (a.2 s hs)⟩
+theorem Grows.len {α p q} (h : q.objs.length = p.objs.length) : Grows α p α q := ⟨Nat.le_of_eq h.symm, fun _ _ => rfl⟩
+theorem Grows.push' {α} {p q : St} {v o n} (hn : n = p.objs.length) (h : q.objs.length = p.objs.length) :
+    Grows α p (upd α n v) (q.push o) := ⟨by simp [h], fun s hs => upd_ne _ _ (by omega)⟩
+theorem Grows.push {α} {p q : St} {v o} (h : q.objs.length = p.objs.length) : Grows α p (upd α q.objs.length v) (q.push o) :=
+  .push' h h
+
 /-- What a call leaves, bound. -/
 theorem result_ok {obj} (h : Sat P H F top W [v] α e p) (hv : isPtr v = true → obj = true) :
     ∃ α', Sat P H F top W [] α' e (result p obj { own := 1 }).1 ∧
-      VRel H α' (result p obj { own := 1 }).1.objs.length (result p obj { own := 1 }).2 v := by
+      VRel H α' (result p obj { own := 1 }).1.objs.length (result p obj { own := 1 }).2 v ∧
+      Grows α p α' (result p obj { own := 1 }).1 := by
   unfold result; split
-  · exact ⟨_, take_ok h, by simp [VRel]⟩
+  · exact ⟨_, take_ok h, by simp [VRel], .push rfl⟩
   · rename_i ho
     have : isPtr v = false := by cases h1 : isPtr v <;> simp_all
-    exact ⟨α, drop_gv h this, this⟩
+    exact ⟨α, drop_gv h this, this, .refl ..⟩
 
 /-- One more value is named, which the function does not hold. -/
 theorem push_zero (h : Sat P H F top W gv α e p) {v o} (ho : o.own = 0) (hv : ∀ a, W.priv a → v ≠ .ptr a)

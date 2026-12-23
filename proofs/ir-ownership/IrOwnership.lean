@@ -821,6 +821,26 @@ def restrict (p : Path) (keep : List (Nat × Val)) : Path × List Nat := Id.run 
     if o.own > 0 && !o.immediate && !o.persistent && !order.contains s then some s else none
   (⟨keep.map fun (x, v) => (x, ren v), objs, order.length⟩, lost)
 
+/-- Whether opened object `s` holds only what it held when it was whole, and none of `named`, down to the last. -/
+def restsIn (p : Path) (named : List Nat) : Nat → Nat → Bool
+  | 0, _ => false
+  | fuel + 1, s =>
+    let o := (lookup s p.objs).getD {}
+    !named.contains s && (!o.opened || o.slots.all fun (_, v) => match v with
+      | .ref t =>
+        let f := (lookup t p.objs).getD {}
+        f.immediate || f.persistent || (f.own > 0 && restsIn p named fuel t)
+      | .imm _ | .flag _ => true
+      | .token _ | .gone => false)
+
+/-- Puts away what no variable of `keep` names, in objects that hold only such: the cells of a list that each round of a
+loop makes longer are one old list, not another state each time. -/
+def putAway (keep : List (Nat × Val)) : M Unit := do
+  let p ← get
+  let named := keep.filterMap fun (_, v) => match v with | .ref s | .flag s => some s | _ => none
+  for (s, _) in p.objs do
+    if (← obj s).opened && restsIn (← get) named (p.objs.length + 1) s then close 0 s
+
 def isRefVal (p : Path) : Val → Bool
   | .ref s => match lookup s p.objs with
     | some o => !(o.immediate || o.persistent)
@@ -957,7 +977,8 @@ def term (fn : Fn) : Nat → List Join → Term → M Unit
       | some v => keep := (x, v) :: keep
       | none => unsupported s!"block_{j} uses x_{x}, not bound at a jump"
     let given := (join.params.zip vals).map fun (q, (_, v)) => (q.x, v)
-    let (q, lost) := restrict p (given ++ keep.reverse)
+    putAway (given ++ keep.reverse)
+    let (q, lost) := restrict (← get) (given ++ keep.reverse)
     unless lost.isEmpty do
       modifyThe Log fun l => { l with leaks := s!"a jump to block_{j}" :: l.leaks }
     let l ← getThe Log
