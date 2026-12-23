@@ -1,0 +1,33 @@
+lander status at 2026-12-23 01:51 UTC (unix 1797990707), main 42fa9d1cc567
+ready (1): n7
+held: perf-daemon-names: 17cedcbe2 is not listed as checked
+held: gruszka-verify-pickles: 3f3795986 is not listed as checked
+held: ir: def5ad6c7 is not listed as checked
+held: perf-snapshot: 01394f91d is not listed as checked
+held: olean-db-entries: 695d2fc1e2 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: perf-jit-closures: 695d2fc1e2 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: perf-corpus-lake-11: 7c7280746 is not listed as checked
+held: perf-jit-array-entry: 644ee93bc is not listed as checked
+held: gruszka-verify-no-aot: 62f7a20a1 is not listed as checked
+held: runtime-rest: 1465682f0 is not listed as checked
+held: soundness-redteam-hashes: 392d7a299 is not listed as checked
+held: perf-corpus-lake-12: 695d2fc1e2 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: perf-elab-kernel-7: 25e339b2a is not listed as checked
+held: kernel-perf: eaf202efb is not listed as checked
+held: perf-meta-2: 8db08a5c0 is not listed as checked
+held: tactics-red: b21e1705c is not listed as checked
+held: runtime-looptest: b365f7449 is not listed as checked
+held: perf-corpus-lake-13: 635fb341a is not listed as checked
+held: perf-kernel-k14: 1b523a884d adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: perf-corpus-lake-14: 2ea1ebd6f6 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: perf-elab-kernel-8: 2ea1ebd6f6 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: runtime-rounds: 3e20121831 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: olean-db-after6: 3e20121831 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: perf-corpus-lake-15: 2ea1ebd6f6 adds to DIFFERENCES.md without a `Difference-Approved: <who, when>` line in its message (spec 004 FR80)
+held: olean-db-other-lean: ab294689d is not listed as checked
+held: runtime-loop-alive: 906123aac is not listed as checked
+held: tactics-no-parse-ahead: 84712465b is not listed as checked
+held: tactics-shim-order: 497ed7834 is not listed as checked
+attempting (1): n7
+phase: push for 7 min 24 s (budget 90 min)
+pre-push phase: end for 0 min 30 s (budget 60 min)
