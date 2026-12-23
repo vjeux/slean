@@ -428,6 +428,11 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     ) -> T;
     /// `backward.whnf.reducibleClassField`
     fn reducible_class_field(chk: &mut Checker<'_, Self>) -> bool;
+    /// `withoutExporting f`: `f` sees what a `module` keeps to itself, also where others wouldn't.
+    fn simp_without_exporting<T>(
+        chk: &mut Checker<'_, Self>,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T;
     /// `recordSimpTheorem (.decl n)`
     fn simp_record_decl(chk: &mut Checker<'_, Self>, n: NameId);
     /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or
@@ -2109,7 +2114,7 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
         return have_telescope::simp_have_telescope(chk, s, e);
     }
     let e = if s.cfg.let_to_have {
-        let e2 = let_to_have::let_to_have(chk, e)?;
+        let e2 = C::simp_without_exporting(chk, |chk| let_to_have::let_to_have(chk, e))?;
         if let ExprView::Let(_, _, _, _, true) = chk.st.expr_view(e2) {
             return have_telescope::simp_have_telescope(chk, s, e2);
         }

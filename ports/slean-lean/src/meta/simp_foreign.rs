@@ -320,6 +320,34 @@ pub(super) fn realize_here(
     out.or_else(unwind)
 }
 
+/// `withoutExporting f` where the engine is: Lean's environment is switched, for the code of Lean's that `f` calls, and
+/// the engine goes on in it.
+pub(super) fn without_exporting<'m, T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'m>>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx<'m>>) -> T,
+) -> T {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    let re = seed(chk).reentry.clone();
+    let Some(re) = re.filter(|_| chk.ctx.env.is_exporting()) else {
+        return f(chk);
+    };
+    let switch = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx<'m>>, exporting| {
+        let (journal, _) = in_lean(chk, &re, &re.meta_ctx, &re.simp_ctx, |sm| {
+            use crate::simp::runtime::SimpOps as _;
+            crate::meta::imports::meta_modify_env(sm.meta_m(), |env| {
+                crate::env::environment::set_exporting(env, exporting)
+            });
+            Ok(())
+        });
+        journal.commit();
+        after_lean(chk, &re);
+    };
+    switch(chk, false);
+    let r = f(chk);
+    switch(chk, true);
+    r
+}
+
 /// The environment Lean's code the run called left: the engine's from here on, where its loader finds
 /// the constants that code added (a theorem it realized, an auxiliary definition a simproc made),
 /// and what the engine found in the one before is found again where it may differ ([`enter_env`]).

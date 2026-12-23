@@ -33,7 +33,7 @@ pub(super) fn add_theorems<C: SimpHost>(
     cfg.transparency = Transparency::Reducible;
     with_cfg(chk, cfg, |chk| {
         let ty = crate::infer::infer_type(chk, x)?;
-        for val in preprocess(chk, x, ty)? {
+        for val in C::simp_without_exporting(chk, |chk| preprocess(chk, x, ty))? {
             let (keys, perm) = keys_and_perm(chk, val)?;
             let k = s.local_thms.len() as u32;
             s.overlay.insert(&keys, k);
@@ -56,7 +56,7 @@ pub(super) fn add_theorems<C: SimpHost>(
     })
 }
 
-/// `preprocess e type (inv := false) (isGlobal := false)`'s proofs: under `∀`s
+/// `preprocess e type (inv := false) (isGlobal := false)`'s proofs, `withoutExporting`: under `∀`s
 /// (`forallTelescopeReducing`, abstracted again by `mkLambdaFVars`), an equation as it is, an
 /// `Iff` through `propext`, `a ≠ b` and `¬ p` to `False` (`Bool.of_not_eq_true`/`_false` for a
 /// boolean equation), a conjunction's two sides (`And`'s projections), anything else to `True`.

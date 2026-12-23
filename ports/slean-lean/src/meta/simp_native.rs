@@ -719,6 +719,13 @@ impl SimpHost for MetaCtx<'_> {
         chk.ctx.opts.read().flags.reducible_class_field
     }
 
+    fn simp_without_exporting<T>(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
+    ) -> T {
+        foreign::without_exporting(chk, f)
+    }
+
     fn simp_erased(chk: &mut slean_meta_arena::Checker<'_, Self>, i: usize, o: OriginRef) -> bool {
         let s = seed(chk);
         if let Some(&b) = s.erased.get(&(i, o.0)) {
