@@ -63,10 +63,11 @@ impl<'a> CopyNames<'a> {
 }
 
 /// The plan for the unit's functions `funcs`, reading callees with `decl` (the unit's and other
-/// modules' declarations), the copies' names `names`'.
+/// modules' declarations) and with `constant` the constants whose body is their value, the copies' names `names`'.
 pub fn plan(
     funcs: &[Arc<Decl>],
     decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    constant: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     names: &mut CopyNames,
 ) -> Plan {
     let local: crate::code::FxSet<Name> = funcs.iter().map(|d| d.name().clone()).collect();
@@ -84,7 +85,7 @@ pub fn plan(
             continue;
         };
         let mut changed = false;
-        let constant = |k: &Name| decl(k).and_then(|d| constant_closure(&d));
+        let closure = |c: &Name| constant_closure(&*constant(c)?);
         let mut numbers = Numbers::after(params, body);
         let mut apply = |h: &Name, ys: &[Arg], x: VarId, t: &IrType| -> Option<Vec<Instr>> {
             let hd = decl(h)?;
@@ -103,7 +104,7 @@ pub fn plan(
         let new_body = rewrite_calls(
             body,
             &FxMap::default(),
-            &constant,
+            &closure,
             &mut apply,
             &mut |g: &Name, i: usize, h: &Name| -> Option<(Name, bool)> {
                 let key = (g.clone(), i, h.clone());
@@ -730,7 +731,7 @@ mod tests {
         );
         let all: Vec<Arc<Decl>> = [eq, wrapper, g, caller].into_iter().map(Arc::new).collect();
         let decl = |n: &Name| all.iter().find(|d| d.name() == n).cloned();
-        let plan = plan(&all[3..], &decl, &mut CopyNames::new(&|_| false));
+        let plan = plan(&all[3..], &decl, &decl, &mut CopyNames::new(&|_| false));
         let [copy] = plan.copies.as_slice() else {
             panic!("one copy: {:?}", plan.copies);
         };
@@ -774,7 +775,12 @@ mod tests {
             4,
         );
         let none = |_: &Name| false;
-        let plan = super::plan(&[Arc::new(applies)], &decl, &mut CopyNames::new(&none));
+        let plan = super::plan(
+            &[Arc::new(applies)],
+            &decl,
+            &decl,
+            &mut CopyNames::new(&none),
+        );
         let Some(Decl::Fdecl { body, info, .. }) = plan.rewritten.values().next() else {
             panic!("the application rewritten");
         };

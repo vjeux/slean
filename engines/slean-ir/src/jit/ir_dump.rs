@@ -322,30 +322,24 @@ fn verdict(d: &Decl, notes: &Notes, sigs: &Sigs) -> String {
 /// What the ownership checker knows of the functions called.
 type Sigs<'a> = dyn Fn(&Name) -> Option<crate::opt::own::Sig> + 'a;
 
-/// The lines for `d`: the function, and what the ownership checker says of it, given `sigs`; `body_of`
-/// as in [`line`].
+/// The lines for `d`: the function, and what the ownership checker says of it, given `sigs`; `env` as in [`line`].
 pub(super) fn lines(
     d: &Decl,
     path: Path,
     notes: &Notes,
-    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
+    env: &dyn super::JitEnv,
     sigs: &Sigs,
 ) -> String {
     if !matches!(d, Decl::Fdecl { .. }) {
         return String::new();
     }
     let own = verdict(d, notes, sigs).replace('\n', " ");
-    format!("{}\nown {own}\n", line(d, path, notes, body_of))
+    format!("{}\nown {own}\n", line(d, path, notes, env))
 }
 
 /// `old`, and what both checks say of `new`, made of it, and of copies of that damaged on purpose
 /// ([`super::damage`]), for the checks in Lean to say the same of each (spec 048 FR4).
-pub(super) fn damaged(
-    old: &Decl,
-    new: &Reused,
-    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
-    sigs: &Sigs,
-) -> String {
+pub(super) fn damaged(old: &Decl, new: &Reused, env: &dyn super::JitEnv, sigs: &Sigs) -> String {
     let (
         Decl::Fdecl { body: was, .. },
         Decl::Fdecl {
@@ -367,7 +361,7 @@ pub(super) fn damaged(
         body,
         info: info.clone(),
     };
-    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, body_of));
+    let mut out = format!("was {}\n", line(old, Path::Executable, &notes, env));
     let mut say = |waiting: &Waiting, body: FnBody| {
         let mut w = Out("waits".into());
         let sorted = by_key(waiting);
@@ -384,7 +378,7 @@ pub(super) fn damaged(
         out += &w.0;
         out += &format!(
             "\n{}same {same}\n",
-            lines(&of(body), Path::Executable, &notes, body_of, sigs)
+            lines(&of(body), Path::Executable, &notes, env, sigs)
         );
     };
     say(waiting, body.clone());
@@ -411,14 +405,9 @@ pub(super) fn damaged(
     out
 }
 
-/// The line for `d`, compiled on `path` with `notes`; `body_of` reads its callees (a constant's body says
-/// what it holds).
-fn line(
-    d: &Decl,
-    path: Path,
-    notes: &Notes,
-    body_of: &dyn Fn(&Name) -> Option<std::sync::Arc<Decl>>,
-) -> String {
+/// The line for `d`, compiled on `path` with `notes`; `env` has its callees (a constant's body says what it holds,
+/// unless an initializer sets it).
+fn line(d: &Decl, path: Path, notes: &Notes, env: &dyn super::JitEnv) -> String {
     let Decl::Fdecl {
         name,
         params,
@@ -463,7 +452,7 @@ fn line(
     o.t(called.len());
     for (s, f) in &called {
         o.word(s);
-        match body_of(f) {
+        match env.body(f) {
             Some(g) => {
                 o.t(match &*g {
                     Decl::Fdecl { .. } => "code",
@@ -474,7 +463,9 @@ fn line(
                     Decl::Fdecl { ty, .. } => {
                         o.ty(ty);
                         // what a constant is known to be, as register returns take it
-                        let c = crate::conv::mv::constant_ctor(g.as_ref());
+                        let c = env
+                            .constant(f)
+                            .and_then(|c| crate::conv::mv::constant_ctor(&c));
                         o.t(u8::from(c.is_some()));
                         if let Some(c) = &c {
                             o.ctor(c);

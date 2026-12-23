@@ -123,11 +123,10 @@ pub fn plans(
         .into_iter()
         .filter_map(|(n, (mut ctors, _))| {
             ctors.sort_by_key(|c| c.cidx);
-            // One type's constructors: a function whose result's type depends on its arguments may
-            // return those of several, whose tags then say nothing apart.
-            let ty = ctors.first()?.name.prefix();
+            // A tag has to say which constructor it is: a function whose result's type depends on its arguments may
+            // return those of several types. (Their names don't say of which: `T.foo.a` may be `T`'s, `T.foo.b` `T.foo`'s.)
             let leaves = ctors.iter().map(|c| c.size as usize).max()?;
-            (ctors.iter().all(|c| c.name.prefix() == ty)
+            (ctors.windows(2).all(|two| two[0].cidx != two[1].cidx)
                 && ctors.iter().any(|c| c.is_ref())
                 && leaves <= MAX_LEAVES)
                 .then_some((n, Layout { ctors, leaves }))
@@ -456,6 +455,48 @@ mod tests {
             instrs: vec![Instr::Vdecl(x, IrType::Object, Expr::Ctor(c, ys))],
             term: Terminal::Ret(Arg::Var(x)),
         }
+    }
+
+    /// spec 046 FR3: a function that returns constructors of several types, by its arguments, returns them in
+    /// registers only where the tag says which: not two of number 0, though their names read as one type's
+    /// (`T.foo.a` is `T`'s, `T.foo.b` is `T.foo`'s).
+    #[test]
+    fn a_tag_says_which_constructor_is_returned() {
+        let of = |c: CtorInfo, x| ret_ctor(c, x, vec![Arg::Var(1)]);
+        let made = |a: CtorInfo, b: CtorInfo| {
+            let bool_ctor = |cidx| ctor(["Bool.false", "Bool.true"][cidx as usize], cidx, 0);
+            let alts = vec![
+                Alt::Ctor(bool_ctor(0), of(a, 2)),
+                Alt::Ctor(bool_ctor(1), of(b, 3)),
+            ];
+            let term = Terminal::Case {
+                tid: Name::from_dotted("Bool"),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts,
+            };
+            let made = fdecl(
+                "T.made",
+                FnBody {
+                    instrs: vec![],
+                    term,
+                },
+            );
+            let got = Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted("T.made"), vec![Arg::Var(1)]),
+            );
+            let field = Instr::Vdecl(3, IrType::Object, Expr::Proj(0, 2));
+            let user = FnBody {
+                instrs: vec![got, field],
+                term: Terminal::Ret(Arg::Var(3)),
+            };
+            plans(&[&made, &fdecl("T.use", user)], &|_| true, &|_| None).len()
+        };
+        assert_eq!(made(ctor("T.foo.a", 0, 1), ctor("T.foo.b", 0, 1)), 0);
+        assert_eq!(made(ctor("T.foo.a", 0, 1), ctor("T.foo.b", 1, 1)), 1);
+        assert_eq!(made(ctor("Prod.mk", 0, 1), ctor("Option.some", 1, 1)), 1);
     }
 
     /// spec 046 FR3: a function returning constructors built just before its `ret`s returns them

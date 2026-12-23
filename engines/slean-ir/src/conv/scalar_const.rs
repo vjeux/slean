@@ -13,10 +13,10 @@ use std::sync::Arc;
 const MAX_SMALL_INT: u64 = i32::MAX as u64;
 
 /// `d` with its reads of scalar constants ([`scalar_of`]) replaced by their literals, if it reads
-/// one; constants are read with `decl`, and what they call is what `called` says.
+/// one; `constant` gives those whose body is their value, and what they call is what `called` says.
 pub fn fold(
     d: &Decl,
-    decl: &dyn Fn(&Name) -> Option<Arc<Decl>>,
+    constant: &dyn Fn(&Name) -> Option<Arc<Decl>>,
     called: &dyn Fn(&Name) -> Option<Signature>,
 ) -> Option<Decl> {
     let Decl::Fdecl {
@@ -30,7 +30,7 @@ pub fn fold(
         return None;
     };
     let mut changed = false;
-    let scalar = |c: &Name| scalar_of(&*decl(c)?, called);
+    let scalar = |c: &Name| scalar_of(&*constant(c)?, called);
     let body = fold_body(body, &scalar, &mut changed);
     changed.then(|| Decl::Fdecl {
         name: name.clone(),
