@@ -5,11 +5,12 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::derived_ctx;
 use crate::meta::imports::MetaResult;
+use crate::meta::transform::ExprStructEq;
 use lean_types::lean::meta::basic::{Context, ContextApi as _};
 use slean_base::names::NameLit;
 use slean_leanobj::form::{Kept, Objects, Term};
-use slean_meta_arena::Transparency;
-use slean_meta_arena::form::MetaForm;
+use slean_meta_arena::form::{Bound, MetaForm, Telescope};
+use slean_meta_arena::{Throw, Transparency};
 
 /// Lean's terms, as a `MetaM` sees them.
 pub struct MetaObjects<'a, 'm, 'c> {
@@ -55,6 +56,7 @@ impl<'a, 'm, 'c> MetaObjects<'a, 'm, 'c> {
 
 impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
     type Error = Exception;
+    type Structural = ExprStructEq;
 
     fn eqv(&mut self, a: Term<'a>, b: Term<'a>) -> bool {
         slean_leanobj::expr_eq::expr_eqv(a.0, b.0)
@@ -149,6 +151,75 @@ impl<'a> MetaForm for MetaObjects<'a, '_, '_> {
             }
         };
         index(x) < index(y)
+    }
+
+    fn structural(&self, e: Term<'a>) -> ExprStructEq {
+        ExprStructEq(e.0.clone())
+    }
+
+    fn get_level(&mut self, e: Term<'a>) -> MetaResult<&'a Level> {
+        let l = self.ask(|m| crate::meta::infer_type::get_level(m, e.0))?;
+        Ok(self.terms.level(l))
+    }
+
+    fn is_prop(&mut self, e: Term<'a>) -> MetaResult<bool> {
+        self.ask(|m| crate::meta::infer_type::is_prop(m, e.0))
+    }
+
+    fn num_level_params(&mut self, c: &'a Name) -> MetaResult<usize> {
+        use lean_types::lean::declaration::ConstantValApi as _;
+        let info = self.ask(|m| crate::meta::imports::get_const_val_ref(m, &c))?;
+        Ok(info.level_params().len())
+    }
+
+    fn telescope<T>(
+        &mut self,
+        how: Telescope,
+        e: Term<'a>,
+        k: impl FnOnce(&mut Self, &[Bound<Term<'a>>], Term<'a>) -> MetaResult<T>,
+    ) -> MetaResult<T> {
+        // (Its context is all that a telescope changes, so what is under it can be asked once it is closed.)
+        let opened = |m: &mut MetaM<'_>, xs: &[Expr], body: Expr| {
+            let decls = xs.iter().map(|x| m.get_fvar_local_decl(x));
+            let decls = decls.collect::<MetaResult<Vec<LocalDecl>>>()?;
+            Ok((decls, body, m.ctx().clone()))
+        };
+        let (decls, body, ctx) = self.ask(|m| match how {
+            Telescope::Pi => m.forall_telescope(e.0.clone(), false, opened),
+            Telescope::LambdaLet => {
+                crate::meta::abstract_nested_proofs::lambda_let_telescope(m, e.0, opened)
+            }
+        })?;
+        let mut binders = Vec::with_capacity(decls.len());
+        for d in &decls {
+            let (ty, value) = match d.view() {
+                LocalDeclView::Cdecl { r#type, .. } => (r#type, None),
+                LocalDeclView::Ldecl {
+                    r#type,
+                    value,
+                    nondep,
+                    ..
+                } => (r#type, Some((value, nondep))),
+            };
+            binders.push(Bound {
+                ty: self.terms.term(ty.clone()),
+                value: value.map(|(v, nondep)| (self.terms.term(v.clone()), nondep)),
+            });
+        }
+        let body = self.terms.term(body);
+        let before = self.ctx.replace(ctx);
+        let r = k(self, &binders, body);
+        self.ctx = before;
+        r
+    }
+
+    fn throw(&mut self, what: Throw<Term<'a>, &'a Name>) -> Exception {
+        let term = |_: &mut (), e: Term<'a>| Some(e.0.clone());
+        let what = what.map(&mut (), term, |_, n| n.clone());
+        let what = what.expect("every term is one of Lean's");
+        match self.ask(|m| crate::meta::arena::throw_meta::<std::convert::Infallible>(m, what)) {
+            Err(e) => e,
+        }
     }
 
     fn discr_reduce(&mut self, e: Term<'a>, simple_only: bool) -> MetaResult<Term<'a>> {

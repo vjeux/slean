@@ -3,10 +3,13 @@
 //! objects (`slean_leanobj::form`), about which the ports ask Lean's `Meta`.
 
 use crate::defeq::eqv;
-use crate::{ArenaCtx, Checker, Stop, Transparency};
+use crate::{ArenaCtx, Checker, Stop, Throw, Transparency};
 use slean_base::names::NameLit;
 use slean_term::form::Form;
-use slean_term::{ExprId, FOREIGN_FVAR, FVarId, Local, NameId};
+use slean_term::{
+    BinderInfo, ExprId, ExprView, FOREIGN_FVAR, FVarId, LevelId, Local, NameId, Terms as _,
+};
+use std::hash::Hash;
 
 /// A form about whose terms `Meta` can be asked, in the context the algorithm was started in.
 ///
@@ -15,6 +18,8 @@ use slean_term::{ExprId, FOREIGN_FVAR, FVarId, Local, NameId};
 pub trait MetaForm: Form {
     /// What ends a question without an answer: Lean's exception, or the engine's sign for one.
     type Error;
+    /// A term in a table where Lean's has an `ExprStructEq`: equal where the terms are, binders' names included.
+    type Structural: Eq + Hash;
 
     /// `a == b` (`Expr.eqv`): the same but for binders' names and infos.
     fn eqv(&mut self, a: Self::Expr, b: Self::Expr) -> bool;
@@ -51,9 +56,45 @@ pub trait MetaForm: Form {
     /// Whether the declaration of `x` comes before that of `y` (`LocalDecl.index`); a variable without
     /// one is Lean's panic (`(← x.findDecl?).get!`).
     fn declared_before(&mut self, x: Self::FVar, y: Self::FVar) -> bool;
+    /// `e` as an `ExprStructEq`.
+    fn structural(&self, e: Self::Expr) -> Self::Structural;
+    /// `getLevel e`
+    fn get_level(&mut self, e: Self::Expr) -> Result<Self::Level, Self::Error>;
+    /// `isProp e`
+    fn is_prop(&mut self, e: Self::Expr) -> Result<bool, Self::Error>;
+    /// How many universe parameters the constant `c` has (`getConstVal c`).
+    fn num_level_params(&mut self, c: Self::Name) -> Result<usize, Self::Error>;
+    /// `forallTelescope e k`, `lambdaLetTelescope e k`: `k` at what all of `e`'s leading binders bind and at the body,
+    /// the variables declared.
+    fn telescope<T>(
+        &mut self,
+        how: Telescope,
+        e: Self::Expr,
+        k: impl FnOnce(&mut Self, &[Bound<Self::Expr>], Self::Expr) -> Result<T, Self::Error>,
+    ) -> Result<T, Self::Error>;
+    /// `Meta`'s exception `what`, thrown here.
+    fn throw(&mut self, what: Throw<Self::Expr, Self::Name>) -> Self::Error;
+
     /// `DiscrTree.reduce e`, with `simple_only` at `{ transparency := .reducible, iota := false, proj := .no }`.
     fn discr_reduce(&mut self, e: Self::Expr, simple_only: bool)
     -> Result<Self::Expr, Self::Error>;
+}
+
+/// Which binders a telescope opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Telescope {
+    /// `forallTelescope`: `∀`s.
+    Pi,
+    /// `lambdaLetTelescope`: `fun`s, `let`s and `have`s.
+    LambdaLet,
+}
+
+/// What a telescope says of a binder it opened: its type and, of a `let` or a `have`, the value and whether it is a
+/// `have`, both with the variables before it.
+#[derive(Clone, Copy, Debug)]
+pub struct Bound<E> {
+    pub ty: E,
+    pub value: Option<(E, bool)>,
 }
 
 slean_term::forward_form! {
@@ -66,6 +107,7 @@ slean_term::forward_form! {
 
 impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
     type Error = Box<Stop>;
+    type Structural = ExprId;
 
     fn eqv(&mut self, a: ExprId, b: ExprId) -> bool {
         eqv(self, a, b)
@@ -137,6 +179,66 @@ impl<C: ArenaCtx> MetaForm for Checker<'_, C> {
             _ => (false, C::decl_index(self, x)),
         };
         index(x) < index(y)
+    }
+
+    fn structural(&self, e: ExprId) -> ExprId {
+        e
+    }
+
+    fn get_level(&mut self, e: ExprId) -> Result<LevelId, Self::Error> {
+        crate::infer::get_level(self, e)
+    }
+
+    fn is_prop(&mut self, e: ExprId) -> Result<bool, Self::Error> {
+        crate::infer::is_prop(self, e)
+    }
+
+    fn num_level_params(&mut self, c: NameId) -> Result<usize, Self::Error> {
+        let Some(info) = self.find_or_load_const(c) else {
+            return crate::error::throw(self, Throw::UnknownConstant(c));
+        };
+        Ok(crate::infer::const_val(self, c, &info).0.len())
+    }
+
+    fn telescope<T>(
+        &mut self,
+        how: Telescope,
+        e: ExprId,
+        k: impl FnOnce(&mut Self, &[Bound<ExprId>], ExprId) -> Result<T, Self::Error>,
+    ) -> Result<T, Self::Error> {
+        let (mut xs, mut binders) = (Vec::new(), Vec::new());
+        let mut body = e;
+        loop {
+            let (n, ty, value, bi, b) = match (how, self.st.expr_view(body)) {
+                (Telescope::Pi, ExprView::Pi(n, d, b, bi))
+                | (Telescope::LambdaLet, ExprView::Lam(n, d, b, bi)) => (n, d, None, bi, b),
+                (Telescope::LambdaLet, ExprView::Let(n, t, v, b, nondep)) => {
+                    (n, t, Some((v, nondep)), BinderInfo::Default, b)
+                }
+                _ => break,
+            };
+            // Each takes a name of the generator's: `Meta` keeps no answer of what opens a telescope here. (A
+            // `have`'s variable has no value to it.)
+            let of_let = value.filter(|(_, nondep)| !nondep).map(|(v, _)| v);
+            let x = crate::fresh_local(self, n, ty, bi, of_let);
+            xs.push(x);
+            binders.push(Bound { ty, value });
+            body = self.instantiate_body(b, x);
+        }
+        let (open, insts) = (
+            self.ctx.mctx().open_locals.len(),
+            self.ctx.mctx().open_insts.len(),
+        );
+        let r = crate::synth::open_binders(self, &xs).and_then(|()| k(self, &binders, body));
+        self.ctx.mctx_mut().open_insts.truncate(insts);
+        self.ctx.mctx_mut().open_locals.truncate(open);
+        r
+    }
+
+    fn throw(&mut self, what: Throw<ExprId, NameId>) -> Self::Error {
+        match crate::error::throw::<C, std::convert::Infallible>(self, what) {
+            Err(e) => e,
+        }
     }
 
     fn discr_reduce(&mut self, e: ExprId, simple_only: bool) -> Result<ExprId, Self::Error> {
