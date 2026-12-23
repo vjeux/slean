@@ -226,9 +226,7 @@ pub fn is_empty_doc_string(m: &mut CommandM<'_>, doc_opt: &Syntax) -> R<bool> {
         }
     }
     let t = get_doc_string_text(m, doc)?;
-    Ok(t.as_str()
-        .chars()
-        .all(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n'))
+    Ok(t.as_str().chars().all(slean_base::chars::is_whitespace))
 }
 
 /// `isMissingDoc docOpt`.

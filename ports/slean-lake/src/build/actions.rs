@@ -539,7 +539,7 @@ pub fn compile_lean_module(
             if !stderr.is_empty() {
                 log.push(
                     crate::util::elog::INFO,
-                    &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
+                    &format!("stderr:\n{}", slean_base::chars::trim_ascii(&stderr)),
                 );
             }
             let has_errors = log.has_error_from(out_log_pos);

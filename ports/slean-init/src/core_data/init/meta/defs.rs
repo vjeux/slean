@@ -29,7 +29,7 @@ use lean_types::init::prelude::{
 };
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
-use slean_base::chars;
+use slean_base::chars::{self, is_whitespace};
 use slean_rt::string as rt_string;
 
 type LOption<T> = lean_types::Option<T>;
@@ -83,11 +83,6 @@ fn push(s: LString, c: char) -> LString {
 /// `Char.isDigit`: an ASCII digit.
 fn is_digit(c: char) -> bool {
     c.is_ascii_digit()
-}
-
-/// `Char.isWhitespace`: space, tab, carriage return or newline.
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 /// `c.toNat - '0'.toNat`.
@@ -1358,7 +1353,7 @@ pub fn syntax_mk_str_lit(val: LString, info: SourceInfo) -> TSyntax {
 /// `Lean.Syntax.isToken token stx`: an atom equal to `token` up to surrounding whitespace.
 #[lean_obj::lean_export("Lean.Syntax.isToken", boxed)]
 pub fn syntax_is_token(token: LString, stx: Syntax) -> bool {
-    let trim = |s: &str| -> String { s.trim_matches(is_whitespace).to_string() };
+    let trim = |s: &str| -> String { chars::trim_ascii(s).to_string() };
     match stx.view() {
         SyntaxView::Atom { val, .. } => trim(val.as_str()) == trim(token.as_str()),
         _ => false,

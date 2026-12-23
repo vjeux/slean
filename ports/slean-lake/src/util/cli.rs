@@ -214,7 +214,7 @@ fn short_with(
     let s = opt.as_str();
     let mut rest = &s[after_chars(s, n)..];
     if trim {
-        rest = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+        rest = slean_base::chars::trim_ascii_start(rest);
     }
     let rest = rest.to_string();
     let k = opt_handle_char_pap(opt.clone().into_obj(), handle);

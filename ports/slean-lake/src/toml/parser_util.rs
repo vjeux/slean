@@ -528,7 +528,7 @@ pub fn ch_atom_parenthesizer(
 /// `Lake.Toml.strAtom s expected trailingFn`: the trimmed `s` as an atom.
 #[lean_obj::lean_export("Lake.Toml.strAtom")]
 pub fn str_atom(s: LString, expected: List<LString>, trailing_fn: Obj) -> Parser {
-    let trimmed = LString::new(crate::util::elog::trim_ascii(s.as_str()));
+    let trimmed = LString::new(slean_base::chars::trim_ascii(s.as_str()));
     atom(
         str_fn_pap(trimmed.into_obj(), expected.into_obj()).into_obj(),
         trailing_fn,

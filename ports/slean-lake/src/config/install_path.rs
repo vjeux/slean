@@ -14,6 +14,7 @@ use lean_types::containers::{BoxedApi, ListApi, OptionApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::OutputApi;
 use lean_types::{Boxed, Option as LOption};
+use slean_base::chars::trim_ascii;
 
 fn path(s: &str) -> FilePath {
     FilePath::mk(LString::new(s))
@@ -203,9 +204,9 @@ fn lake_exe() -> String {
     crate::config::module::add_extension("lake", exe_extension())
 }
 
-/// `s.trimAscii.isEmpty` (`Char.isWhitespace`: space, tab, CR, LF).
+/// `s.trimAscii.isEmpty`.
 fn is_blank(s: &str) -> bool {
-    s.trim_matches([' ', '\t', '\r', '\n']).is_empty()
+    trim_ascii(s).is_empty()
 }
 
 fn get_env(var: &str) -> Option<String> {
@@ -451,7 +452,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
     } else {
         let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"], None);
         match slean_init::system::init::system::io::output(args, &LOption::none()) {
-            Ok(out) => LString::new(trim(out.stdout().as_str())),
+            Ok(out) => LString::new(trim_ascii(out.stdout().as_str())),
             Err(_) => LString::new(""),
         }
     };
@@ -496,10 +497,6 @@ pub fn lean_install_get_port(sysroot: FilePath, collocated: bool) -> Obj {
     lean_install_get(&sysroot, collocated)
 }
 
-fn trim(s: &str) -> &str {
-    s.trim_matches([' ', '\t', '\r', '\n'])
-}
-
 fn s(p: &FilePath) -> String {
     p.to_string().as_str().to_string()
 }
@@ -531,7 +528,7 @@ fn lean_sysroot(lean: &str, dir: Option<&FilePath>) -> Option<FilePath> {
         spawn_args(lean, &["--print-prefix"], dir),
         &LOption::none(),
     ) {
-        Ok(out) if out.exit_code() == 0 => Some(path(trim(out.stdout().as_str()))),
+        Ok(out) if out.exit_code() == 0 => Some(path(trim_ascii(out.stdout().as_str()))),
         _ => None,
     }
 }
@@ -744,7 +741,7 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
 pub fn get_githash(sysroot: FilePath) -> LString {
     let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"], None);
     match slean_init::system::init::system::io::output(args, &LOption::none()) {
-        Ok(out) => LString::new(trim(out.stdout().as_str())),
+        Ok(out) => LString::new(trim_ascii(out.stdout().as_str())),
         Err(_) => LString::new(""),
     }
 }

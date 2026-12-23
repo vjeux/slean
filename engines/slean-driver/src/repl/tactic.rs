@@ -139,10 +139,9 @@ impl ProofSnapshot {
             .into_iter()
             .skip(skip)
             .map(|t| {
-                slean_lean::data::vocab::message_format::message_to_string(t.msg().clone())
-                    .as_str()
-                    .trim_matches(super::is_ascii_ws)
-                    .to_string()
+                let text =
+                    slean_lean::data::vocab::message_format::message_to_string(t.msg().clone());
+                slean_base::chars::trim_ascii(text.as_str()).to_string()
             })
             .collect()
     }

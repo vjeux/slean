@@ -2667,7 +2667,7 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
         ss.stop_pos().byte_idx().to_u64().unwrap_or(0) as usize,
     );
     let text = s.get(start..stop).unwrap_or("");
-    let trimmed = text.trim_matches(|c| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+    let trimmed = slean_base::chars::trim_ascii(text);
     let h = slean_rt::string::hash(&lean_obj::LString::new(trimmed));
     lean_types::Option::some(lean_types::Boxed::new(h))
 }

@@ -27,6 +27,7 @@ mod own_libraries;
 mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
+mod traces;
 mod which_lean;
 
 /// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
@@ -7367,6 +7368,20 @@ fn step_124(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 125 of [`run`].
+fn step_125(check: &Check) -> Result<(), String> {
+    // 125. What a module's trace says of its inputs (spec 031 FR46): see [`traces`].
+    let dir = check.scratch.join("traces");
+    let wrong = traces::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        125,
+        "a module's trace says of its inputs what stock Lake's says (spec 031 FR46)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -7841,6 +7856,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (122, step_122),
     (123, step_123),
     (124, step_124),
+    (125, step_125),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

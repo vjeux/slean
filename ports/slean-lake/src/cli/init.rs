@@ -977,9 +977,9 @@ mod initialize {
         r.map(|()| Obj::boxed(0)).map_err(|()| Obj::boxed(0))
     }
 
-    /// `String.trimAscii` (`Char.isWhitespace`: space, tab, CR, LF) off both ends.
+    /// `s.trimAscii.copy`.
     fn trim_ascii(s: &str) -> String {
-        s.trim_matches([' ', '\t', '\r', '\n']).to_string()
+        slean_base::chars::trim_ascii(s).to_string()
     }
 }
 

@@ -12,6 +12,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{FormatterFamily, FormatterM, ParenthesizerFamily, ParenthesizerM};
 use lean_types::prelude::*;
+use slean_base::chars::{trim_ascii, trim_ascii_end};
 
 fn sep_by_kind() -> Name {
     Name::str(Name::anonymous(), LString::new("sepBy"))
@@ -20,9 +21,7 @@ fn sep_by_kind() -> Name {
 /// `sep.trimAscii.copy ++ "*"`: the separator without its ASCII whitespace (`Char.isWhitespace`:
 /// space, tab, CR, LF), then `*`.
 fn splice_suffix(sep: &LString) -> LString {
-    let t = sep
-        .as_str()
-        .trim_matches(|c: char| matches!(c, ' ' | '\t' | '\r' | '\n'));
+    let t = trim_ascii(sep.as_str());
     LString::new(&format!("{t}*"))
 }
 
@@ -181,8 +180,7 @@ pub fn verso_comment_body_formatter(m: &mut FormatterM<'_>) -> Result<Obj, Excep
                 crate::parser::safe::doc_printer::verso_document_to_string(&blocks)
             }
         };
-        // `trimAsciiEnd`: `Char.isWhitespace` (space, tab, CR, LF)
-        let text = text.trim_end_matches([' ', '\t', '\r', '\n']).to_string();
+        let text = trim_ascii_end(&text).to_string();
         if text.contains('\n') {
             push_whitespace(m, Format::text(LString::new("\n")))?;
             push(m, Format::text(LString::new(&text)))?;

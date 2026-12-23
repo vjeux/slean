@@ -127,7 +127,7 @@ fn lean_config_string(
                 Nat::small(0),
                 Nat::small(0),
             );
-            let mut out = crate::util::elog::trim_ascii(text.as_str()).to_owned();
+            let mut out = slean_base::chars::trim_ascii(text.as_str()).to_owned();
             out.push('\n');
             Ok(LString::new(&out))
         }

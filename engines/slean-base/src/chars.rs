@@ -72,6 +72,27 @@ pub fn is_id_rest_ascii(c: u8) -> bool {
     c.is_ascii_alphanumeric() || matches!(c, b'_' | b'\'' | b'!' | b'?')
 }
 
+/// `Char.isWhitespace`: a space, a tab, a carriage return or a newline, and no other.
+#[inline]
+pub fn is_whitespace(c: impl Character) -> bool {
+    matches!(c.number(), 0x20 | 0x09 | 0x0d | 0x0a)
+}
+
+/// `String.trimAscii`: `s` without the white space at its ends ([`is_whitespace`]).
+pub fn trim_ascii(s: &str) -> &str {
+    s.trim_matches(is_whitespace)
+}
+
+/// `String.trimAsciiStart`.
+pub fn trim_ascii_start(s: &str) -> &str {
+    s.trim_start_matches(is_whitespace)
+}
+
+/// `String.trimAsciiEnd`.
+pub fn trim_ascii_end(s: &str) -> &str {
+    s.trim_end_matches(is_whitespace)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -94,5 +115,15 @@ mod tests {
         for b in 0x80..=0xff {
             assert!(!is_id_first_ascii(b) && !is_id_rest_ascii(b), "{b:x}");
         }
+    }
+
+    /// spec 002 FR29: Lean's white space is four characters, and Rust's has more.
+    #[test]
+    fn white_space_is_four_characters() {
+        let all = ('\0'..=char::MAX).filter(|&c| is_whitespace(c));
+        assert!(all.eq(['\t', '\n', '\r', ' ']));
+        assert_eq!(trim_ascii(" \t\r\n\u{c}a \u{a0}\n"), "\u{c}a \u{a0}");
+        assert_eq!(trim_ascii_start(" a "), "a ");
+        assert_eq!(trim_ascii_end(" a "), " a");
     }
 }

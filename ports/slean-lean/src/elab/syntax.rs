@@ -12,6 +12,7 @@ use lean_types::init::prelude::{
     Syntax, SyntaxView,
 };
 use lean_types::prelude::*;
+use slean_base::chars::{is_whitespace, trim_ascii};
 
 /// `expandOptPrecedence stx`: the precedence of an optional `:prec`.
 pub fn expand_opt_precedence(m: &mut MacroM, stx: &Syntax) -> MResult<Option<Nat>> {
@@ -75,9 +76,7 @@ pub fn is_atom_like_syntax(stx: &Syntax) -> bool {
 /// each category as `_`.
 fn name_visit(stx: &Syntax, mut acc: String) -> String {
     if let Some(val) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(stx).get() {
-        let mapped: String = val
-            .as_str()
-            .trim_matches(is_whitespace)
+        let mapped: String = trim_ascii(val.as_str())
             .chars()
             .map(|c| if is_whitespace(c) { '_' } else { c })
             .collect();
@@ -98,11 +97,6 @@ fn name_visit(stx: &Syntax, mut acc: String) -> String {
         }
         _ => acc,
     }
-}
-
-/// `Char.isWhitespace`: space, tab, carriage return, newline.
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
 }
 
 /// `String.capitalize`: the first character upper-cased (`Char.toUpper`, ASCII only).
@@ -1071,7 +1065,7 @@ fn pd_process_sep_by(
 
 /// `toParserDescr.isValidAtom s`.
 pub fn is_valid_atom(s: &str) -> bool {
-    let s = s.trim_matches(is_whitespace);
+    let s = trim_ascii(s);
     let mut cs = s.chars();
     let Some(front) = cs.next() else { return false };
     let second = s

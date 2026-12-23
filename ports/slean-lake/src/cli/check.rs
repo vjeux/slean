@@ -12,7 +12,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::util::elog::trim_ascii;
 use crate::util::proc::spawn_args;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::{OptionApi, ProdApi};
@@ -20,6 +19,7 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{OutputApi, SpawnArgs, SpawnArgsApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 use lean_types::{Option as LOption, Prod};
+use slean_base::chars::trim_ascii;
 
 lean_obj::global! {
     pub static INST_TO_STRING_STRING: lean_types::init::data::to_string::basic::ToString<LString> = "l_instToStringString";

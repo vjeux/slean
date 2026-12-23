@@ -11,6 +11,7 @@ use crate::core::rt::views::*;
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::lean::util::diff::Action;
 use lean_types::{Boxed, Prod};
+use slean_base::chars::is_whitespace;
 
 type Edit = Prod<Boxed<Action>, LString>;
 
@@ -52,11 +53,6 @@ fn mk_whitespace_diff(old_ws: &str, new_ws: &str) -> Vec<(Action, String)> {
     } else {
         vec![(Action::Skip, new_ws.to_string())]
     }
-}
-
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
 /// `splitWords s`: the words and the whitespace runs between them (one more word than runs).

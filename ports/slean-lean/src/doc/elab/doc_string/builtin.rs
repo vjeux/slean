@@ -17,6 +17,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::{CoreM, DocM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi, Prod, ProdApi};
+use slean_base::chars::trim_ascii;
 
 type R<T> = Result<T, Exception>;
 
@@ -130,9 +131,7 @@ pub fn name_r(m: &mut DocM<'_>, full: LOption<TSyntax>, scope: Obj, xs: Obj) -> 
     let code = crate::parser::safe::doc_syntax::entries::get_verso_code(&s);
     let x = slean_init::core_data::init::meta::defs::string_to_name(code.clone());
     if is_anonymous(&x) {
-        let trimmed = code
-            .as_str()
-            .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'));
+        let trimmed = trim_ascii(code.as_str());
         let h = if code.as_str() != trimmed && !trimmed.is_empty() {
             let text = ds::get_file_map(m);
             let ref_q = (|| {
@@ -2815,11 +2814,6 @@ names! {
     SEV_ERROR = "Lean.MessageSeverity.error";
     SEV_WARNING = "Lean.MessageSeverity.warning";
     SEV_INFORMATION = "Lean.MessageSeverity.information";
-}
-
-/// `String.trimAscii`: the string without leading and trailing `Char.isWhitespace` characters.
-fn trim_ascii(s: &str) -> &str {
-    s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n')
 }
 
 /// `output.sortByDistance target strings`: the pairs by the Levenshtein distance of their strings

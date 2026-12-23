@@ -18,6 +18,7 @@ use lean_types::lean::parser::types::{
     InputContextApi, ParserContext, ParserState, ParserStateApi,
 };
 use lean_types::prelude::*;
+use slean_base::chars::is_whitespace;
 
 fn ls(s: &str) -> LString {
     LString::new(s)
@@ -455,11 +456,7 @@ pub fn doc_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
     let end = pos_usize(input(c).end_pos());
     let text = input_str(c);
     let rest = text.as_str().get(p..end).unwrap_or("");
-    if p < end
-        && rest
-            .chars()
-            .all(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n'))
-    {
+    if p < end && rest.chars().all(is_whitespace) {
         set_pos(s, end)
     } else {
         s
@@ -1202,7 +1199,7 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
             return s;
         }
         let s = b::take_while_fn(
-            CharPred::Rust(|ch| ch != '\n' as u32 && b::is_whitespace(ch)),
+            CharPred::Rust(|ch| ch != '\n' as u32 && is_whitespace(ch)),
             c,
             s,
         );
@@ -1210,7 +1207,7 @@ fn non_empty_line(c: &ParserContext, s: ParserState) -> ParserState {
             return s;
         }
         let s = b::satisfy_fn(
-            CharPred::Rust(|ch| !b::is_whitespace(ch)),
+            CharPred::Rust(|ch| !is_whitespace(ch)),
             &ls("non-whitespace"),
             c,
             s,
@@ -2228,7 +2225,7 @@ fn no_space_before(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
         return s;
     }
     let prior = get(c, input_prev(input(c), p));
-    if b::is_whitespace(prior) {
+    if is_whitespace(prior) {
         let ch = char::from_u32(ch).unwrap_or('\u{fffd}');
         mk_unexpected_error(
             s,
@@ -3586,7 +3583,7 @@ fn blank_inline(stx: &Syntax) -> bool {
             sub.str()
                 .as_str()
                 .get(b0..e0)
-                .is_some_and(|t| t.chars().all(|ch| matches!(ch, ' ' | '\t' | '\r' | '\n')))
+                .is_some_and(|t| t.chars().all(is_whitespace))
         }
         None => false,
     }

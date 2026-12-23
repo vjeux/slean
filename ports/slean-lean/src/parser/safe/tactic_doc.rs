@@ -9,6 +9,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::parser::basic::ParserCategoryApi as _;
 use lean_types::prelude::*;
+use slean_base::chars::{is_whitespace, trim_ascii_end};
 
 lean_obj::import! {
     /// `getTacticExtensions env tactic`.
@@ -22,11 +23,6 @@ pub fn is_tactic(env: &LeanEnvironment, kind: &Name) -> bool {
         Some(cat) => cat.kinds().contains(kind),
         None => false,
     }
-}
-
-/// `Char.isWhitespace`: space, tab, carriage return or newline.
-fn is_whitespace(c: char) -> bool {
-    c == ' ' || c == '\t' || c == '\r' || c == '\n'
 }
 
 /// `getTacticExtensionString.indentLine str` (private).
@@ -64,7 +60,7 @@ pub fn get_tactic_extension_string(env: LeanEnvironment, tactic: Name) -> String
     for e in exts.iter() {
         s.push_str(&bullet(e.as_str()));
     }
-    s.trim_end_matches(is_whitespace).to_string()
+    trim_ascii_end(&s).to_string()
 }
 
 /// Port entries of `Lean.Parser.Tactic.Doc`.

@@ -21,6 +21,7 @@ use lean_types::lean::widget::tagged_text::{TaggedText, TaggedTextApi, TaggedTex
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::prelude::*;
 use lean_types::{Boxed, Option as LOption, Prod, ProdApi};
+use slean_base::chars::trim_ascii;
 use slean_rt::containers::tree_map::TreeMapExt;
 
 // ---------------------------------------------------------------------------------------------
@@ -1780,11 +1781,6 @@ fn process_generic_request_(s: &mut St, child: &Child) -> R<()> {
         ),
         true,
     )
-}
-
-/// `String.Slice.trimAscii`: without leading and trailing ASCII whitespace.
-fn trim_ascii(s: &str) -> &str {
-    s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n')
 }
 
 /// `processDirective ws directive lineNo column`: records the directive's method, parameters

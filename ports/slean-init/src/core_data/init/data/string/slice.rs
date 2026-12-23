@@ -6,6 +6,7 @@ use crate::core_data::init::prelude::panic_message;
 use lean_obj::{LString, Nat, Value};
 use lean_types::init::data::string::defs::{Slice, SliceApi, SlicePos, StringPos};
 use lean_types::prelude::*;
+use slean_base::chars::{trim_ascii_end, trim_ascii_start};
 use slean_base::utf8;
 
 /// Where the slice starts and ends in its string's bytes.
@@ -69,9 +70,8 @@ pub fn slice_to_nat_bang(s: &Slice) -> Nat {
 #[lean_obj::lean_export("String.Slice.trimAscii")]
 pub fn slice_trim_ascii(s: Slice) -> Slice {
     let t = text(&s);
-    let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
-    let lead = t.len() - t.trim_start_matches(ws).len();
-    let trail = t.len() - t.trim_end_matches(ws).len();
+    let lead = t.len() - trim_ascii_start(t).len();
+    let trail = t.len() - trim_ascii_end(t).len();
     let b = s.start_inclusive().as_obj().unbox().unwrap_or(0);
     let (nb, ne) = if lead == t.len() {
         (b + lead, b + lead)

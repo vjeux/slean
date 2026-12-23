@@ -16,11 +16,6 @@ use lean_types::lean::server::utils::DocumentMeta;
 use lean_types::lean::setup::ModuleHeader;
 use lean_types::prelude::*;
 
-/// `Char.isWhitespace`.
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
-}
-
 /// `Lean.Server.FileWorker.runLakeSetupFile m lakePath filePath header handleStderr` (IO): runs
 /// `lake setup-file <file> -` with the header on its stdin, `handleStderr` on each stderr line.
 pub fn run_lake_setup_file(
@@ -88,7 +83,7 @@ pub fn run_lake_setup_file(
     });
     let stderr_task = io_as_task(act.into_obj());
     let out = slean_init::system::init::system::io::handle_read_to_end(lake_proc.stdout())?;
-    let stdout = LString::new(out.as_str().trim_matches(is_whitespace));
+    let stdout = LString::new(slean_base::chars::trim_ascii(out.as_str()));
     let stderr = match Except::<IoError, LString>::from_obj(wait(stderr_task)).view() {
         ExceptView::Ok { a0 } => a0.clone(),
         ExceptView::Error { a0 } => return Err(a0.clone()),

@@ -819,7 +819,7 @@ fn with_logged_io(c: &Ctx, act: &Obj, s: Obj) -> Obj {
         0,
         [LString::new(&format!(
             "stdout/stderr:\n{}",
-            crate::util::elog::trim_ascii(&out)
+            slean_base::chars::trim_ascii(&out)
         ))
         .into_obj()],
         1,

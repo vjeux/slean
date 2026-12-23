@@ -261,13 +261,10 @@ use lean_obj::{LArray, LString, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::doc_string::types::{Inline, InlineApi, InlineView};
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use slean_base::chars::is_whitespace;
 use slean_rt::containers::TreeMapExt as _;
 
 type Inl = Inline<Obj>;
-
-fn is_ws(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
-}
 
 fn concat_items(i: &Inl) -> Option<Vec<Inl>> {
     match i.view() {
@@ -311,11 +308,11 @@ pub fn trim_left_go(items: &[Inl]) -> (String, Inl) {
     match head.view() {
         InlineView::Text { string } => {
             let s = string.as_str();
-            if s.chars().all(is_ws) {
+            if s.chars().all(is_whitespace) {
                 let (pre, post) = trim_left_go(more);
                 (format!("{s}{pre}"), post)
             } else {
-                let cut = s.find(|c: char| !is_ws(c)).unwrap_or(s.len());
+                let cut = s.find(|c: char| !is_whitespace(c)).unwrap_or(s.len());
                 let rest = Inline::concat(LArray::from_vec(more.to_vec()));
                 (
                     s[..cut].to_owned(),
@@ -352,12 +349,12 @@ pub fn trim_right_go(mut xs: Vec<Inl>) -> (Inl, String) {
         InlineView::Text { string } => {
             let s = string.as_str();
             xs.pop();
-            if s.chars().all(is_ws) {
+            if s.chars().all(is_whitespace) {
                 let (pre, post) = trim_right_go(xs);
                 (pre, format!("{post}{s}"))
             } else {
                 let cut = s
-                    .rfind(|c: char| !is_ws(c))
+                    .rfind(|c: char| !is_whitespace(c))
                     .map(|i| i + s[i..].chars().next().map_or(1, char::len_utf8))
                     .unwrap_or(0);
                 xs.push(Inline::text(LString::new(&s[..cut])));

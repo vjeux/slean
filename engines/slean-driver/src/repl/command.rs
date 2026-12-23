@@ -14,6 +14,7 @@ use lean_types::lean::elab::command::{State as CommandState, StateApi as _};
 use lean_types::lean::elab::info_tree::types::{InfoStateApi as _, InfoTree};
 use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
 use lean_types::prelude::*;
+use slean_base::chars::trim_ascii;
 use slean_lean::env::claims::{Claim, Recording};
 use slean_lean::env::environment::own_realizations;
 
@@ -264,7 +265,7 @@ pub fn message_json(m: &LMessage) -> Json {
         ("pos", pos_json(m.pos())),
         ("endPos", end_pos),
         ("severity", jstr(severity)),
-        ("data", jstr(data.as_str().trim_matches(super::is_ascii_ws))),
+        ("data", jstr(trim_ascii(data.as_str()))),
     ])
 }
 
@@ -616,7 +617,7 @@ pub fn compute_root_goal_sorries(
             let goals = super::snapshots::context_pp_goals(&ctx, &goals).map_err(io_uncaught)?;
             rec.push(snapshot);
             out.push(PendingSorry {
-                goal: goals.trim_matches(super::is_ascii_ws).to_string(),
+                goal: trim_ascii(&goals).to_string(),
                 pos: pos.clone(),
                 end_pos: pos,
                 local: rec.len() - 1,
@@ -652,7 +653,7 @@ pub fn compute_tactics(
             out.push(PendingTactic {
                 pos: ft.pos,
                 end_pos: ft.end_pos,
-                goals: goals.trim_matches(super::is_ascii_ws).to_string(),
+                goals: trim_ascii(&goals).to_string(),
                 tactic,
                 used: ft
                     .used_constants

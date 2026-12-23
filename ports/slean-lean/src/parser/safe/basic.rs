@@ -16,15 +16,11 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_base::chars::{is_id_first, is_id_rest};
+use slean_base::chars::{self, is_id_first, is_id_rest, is_whitespace};
 
 // ---------------------------------------------------------------------------------------------
 // Character classes (Init/Data/Char/Basic.lean, Init/Meta/Defs.lean)
 
-#[inline]
-pub fn is_whitespace(c: u32) -> bool {
-    c == b' ' as u32 || c == b'\t' as u32 || c == b'\r' as u32 || c == b'\n' as u32
-}
 #[inline]
 pub fn is_digit(c: u32) -> bool {
     (b'0' as u32..=b'9' as u32).contains(&c)
@@ -2068,9 +2064,7 @@ fn expected_of(sym: &str, ascii: Option<&str>) -> (LString, List<LString>) {
 
 /// `sym.trimAscii.copy`.
 pub fn trim_ascii(sym: &LString) -> LString {
-    let t = sym
-        .as_str()
-        .trim_matches(|ch: char| ch.is_ascii_whitespace());
+    let t = chars::trim_ascii(sym.as_str());
     if t.len() == sym.as_str().len() {
         sym.clone()
     } else {

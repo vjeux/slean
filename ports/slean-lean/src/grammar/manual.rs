@@ -219,10 +219,7 @@ pub fn command_verso_comment_body() -> Parser {
 /// Port entries of the lambdas Lean.Parser.Command's and Lean.Parser.Term's parsers close over
 /// (src/Lean/Parser/Command.lean, src/Lean/Parser/Term.lean), so their closures are native.
 pub mod aux_lams {
-    /// `Char.isWhitespace`: space, tab, carriage return, line feed.
-    fn is_whitespace(c: u32) -> bool {
-        c == 32 || c == 9 || c == 13 || c == 10
-    }
+    use slean_base::chars::is_whitespace;
 
     /// `skipUntil._lam_2`: `Char.isWhitespace` (its `takeWhileFn`'s predicate).
     #[lean_obj::lean_export(

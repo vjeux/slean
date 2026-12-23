@@ -70,7 +70,7 @@ pub fn code_string(value: &str) -> String {
 
 /// `blank s`: only whitespace.
 pub fn blank(s: &str) -> bool {
-    s.chars().all(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
+    s.chars().all(slean_base::chars::is_whitespace)
 }
 
 /// `indentation s`: the leading spaces.

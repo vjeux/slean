@@ -872,9 +872,7 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
     );
     // v4.37's `IO.Process.run` takes its `input?` owned.
     let out = slean_init::system::init::system::io::run(args, &LOption::none())?;
-    Ok(fp(out
-        .as_str()
-        .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))))
+    Ok(fp(slean_base::chars::trim_ascii(out.as_str())))
 }
 
 /// `builtin_initialize searchPathRef : IO.Ref SearchPath ← IO.mkRef {}` (src/Lean/Util/Path.lean:88):

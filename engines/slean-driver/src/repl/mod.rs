@@ -376,16 +376,11 @@ pub fn get_lines_parts(r: &mut impl BufRead) -> std::io::Result<(String, String)
     loop {
         let mut line = String::new();
         r.read_line(&mut line)?;
-        if line.trim_matches(is_ascii_ws).is_empty() {
+        if slean_base::chars::trim_ascii(&line).is_empty() {
             return Ok((out, line));
         }
-        out.push_str(line.trim_end_matches(is_ascii_ws));
+        out.push_str(slean_base::chars::trim_ascii_end(&line));
     }
-}
-
-/// Lean's `Char.isWhitespace` for `trimAscii`: space, tab, line feed, carriage return.
-pub(crate) fn is_ascii_ws(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\n' | '\r')
 }
 
 /// The REPL's state: environments after commands, and proof states.

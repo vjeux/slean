@@ -444,7 +444,7 @@ pub(crate) fn archived_lib_job(
         Some(r) => String::from_utf8(r.data).ok()?,
         None => crate::plan::obs::read_to_string(hash_file).ok()?,
     };
-    let hash = u64::from_str_radix(text.trim(), 16).ok()?;
+    let hash = crate::build::trace::of_hex_opt(text.as_bytes())?;
     let trace_file =
         lean_types::init::system::file_path::FilePath::mk(LString::new(&format!("{path}.trace")));
     let mtime = crate::build::trace::get_file_m_time(&trace_file)
@@ -1710,20 +1710,10 @@ fn pre_setup_body(
     let (id_hash, id_str) = match id.get() {
         None => (11, "none".to_string()),
         Some(s) => {
-            let s = s.as_str();
-            let shown = if s.starts_with('(')
-                || s.starts_with('[')
-                || s.starts_with('{')
-                || s.starts_with("#[")
-                || !s.chars().any(char::is_whitespace)
-            {
-                s.to_string()
-            } else {
-                format!("({s})")
-            };
+            use slean_init::core_data::init::data::to_string::basic::add_paren_heuristic;
             (
-                crate::build::trace::mix(string_hash(s), 13),
-                format!("(some {shown})"),
+                crate::build::trace::mix(string_hash(s.as_str()), 13),
+                format!("(some {})", add_paren_heuristic(s.clone()).as_str()),
             )
         }
     };

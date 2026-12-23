@@ -61,7 +61,7 @@ pub mod lam_entries {
         let text = s.as_str();
         match text.find('\n') {
             Some(i) => {
-                let head = text[..i].trim_end_matches([' ', '\t', '\r', '\n']);
+                let head = slean_base::chars::trim_ascii_end(&text[..i]);
                 let piece = Format::text(LString::new(&format!(
                     "{head}{}",
                     crate::pp::formatter::entries_or_else::one_line_continuation().as_str()

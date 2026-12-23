@@ -3,9 +3,10 @@
 //! of `RegistrySrc`, `RegistryPkg` and `RegistryVer`, the instances over them, the URLs and the
 //! fetches.
 
-use crate::util::elog::{ERROR, Failed, Log, TRACE, error_with_log, trim_ascii};
+use crate::util::elog::{ERROR, Failed, Log, TRACE, error_with_log};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Value};
+use slean_base::chars::trim_ascii;
 
 lean_obj::import! {
     pap fn registry_src_to_json_pap() -> Closure = "l_Lake_RegistrySrc_toJson" / 1;

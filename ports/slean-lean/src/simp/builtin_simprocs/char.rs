@@ -204,7 +204,7 @@ pub mod exports {
     #[lean_obj::lean_export("Char.reduceIsWhitespace", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_is_whitespace(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_WHITESPACE.get(), 1, |c| {
-            to_expr_bool(c == 32 || c == 9 || c == 13 || c == 10)
+            to_expr_bool(slean_base::chars::is_whitespace(c))
         })
     }
     #[lean_obj::builtin_dsimproc(

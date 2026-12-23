@@ -13,6 +13,7 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::lean::message::MessageSeverity;
+use slean_base::chars::trim_ascii;
 use slean_init::system::init::system::io_error;
 
 /// `Lake.Ansi.chalk colorCode text`: `ESC[1;{colorCode}m{text}ESC[m`.
@@ -350,11 +351,6 @@ pub fn log_filter(f: Obj, log: Obj) -> Obj {
         .cloned()
         .collect();
     LArray::from_vec(kept).into_obj()
-}
-
-/// `String.trimAscii` (spaces, tabs, carriage returns and line feeds).
-fn trim_ascii(s: &str) -> &str {
-    s.trim_matches([' ', '\t', '\r', '\n'])
 }
 
 /// `Lake.LogEntry.ofSerialMessage msg`: the message at its position (`file:line:col: text`,

@@ -15,6 +15,7 @@ use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
 use lean_types::{Boxed, Option as LOption};
+use slean_base::chars::{is_whitespace, trim_ascii};
 use std::cmp::Ordering;
 
 /// `String.Slice.toNat?`: decimal digits with single `_` separators between digits, as the
@@ -123,7 +124,7 @@ fn special_descr_at(s: &str, p: usize) -> Result<(String, usize), String> {
     let start = p + 1;
     let end = s[start..]
         .char_indices()
-        .find(|(_, c)| matches!(c, ' ' | '\t' | '\r' | '\n'))
+        .find(|&(_, c)| is_whitespace(c))
         .map_or(s.len(), |(i, _)| start + i);
     if end == start {
         return Err("invalid version: '-' suffix cannot be empty".into());
@@ -500,8 +501,7 @@ pub fn of_dir_q(dir: FilePath) -> Result<LOption<Obj>, IoError> {
     )));
     match slean_init::system::init::system::io::read_file(&file) {
         Ok(text) => {
-            let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
-            let t = text.as_str().trim_matches(ws);
+            let t = trim_ascii(text.as_str());
             Ok(LOption::some(of_string(LString::new(t))))
         }
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),
@@ -579,7 +579,7 @@ fn ver_comparator_at(s: &str, p: usize) -> Result<(Obj, usize), String> {
         let start = q + 1;
         let end = s[start..]
             .char_indices()
-            .find(|(_, c)| matches!(c, ' ' | '\t' | '\r' | '\n'))
+            .find(|&(_, c)| is_whitespace(c))
             .map_or(s.len(), |(i, _)| start + i);
         let descr = &s[start..end];
         let v = if descr.is_empty() {
@@ -894,7 +894,7 @@ fn ver_range_clauses(s: &str) -> Result<Vec<Vec<Obj>>, String> {
             }
             p = parse_caret_tilde(s, &mut ands, q, c == '^')?;
             needs_range = false;
-        } else if matches!(c, ' ' | '\t' | '\r' | '\n') {
+        } else if is_whitespace(c) {
             p += 1;
         } else if c == ',' {
             if needs_range {
@@ -993,8 +993,7 @@ pub fn pr_origin() -> LString {
 pub fn of_file_q(file: &FilePath) -> Result<LOption<Obj>, IoError> {
     match slean_init::system::init::system::io::read_file(file) {
         Ok(text) => {
-            let ws = |c: char| matches!(c, ' ' | '\t' | '\r' | '\n');
-            let t = text.as_str().trim_matches(ws);
+            let t = trim_ascii(text.as_str());
             Ok(LOption::some(of_string(LString::new(t))))
         }
         Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => Ok(LOption::none()),

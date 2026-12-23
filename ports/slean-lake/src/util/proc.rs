@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::util::elog::{self, Failed, INFO, Log, TRACE, trim_ascii};
+use crate::util::elog::{self, Failed, INFO, Log, TRACE};
 use lean_obj::{LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::Prod;
@@ -14,6 +14,7 @@ use lean_types::init::system::file_path::FilePathApi;
 use lean_types::init::system::io::{
     Output, OutputApi, SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
 };
+use slean_base::chars::trim_ascii;
 
 pub(crate) fn cmd_log(args: &SpawnArgs) -> String {
     let mut env = String::new();

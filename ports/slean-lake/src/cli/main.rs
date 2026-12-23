@@ -29,6 +29,7 @@ use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::{List, Option as LOption};
+use slean_base::chars::trim_ascii;
 use slean_init::system::init::system::io_error;
 
 /// The object fields of a `LakeOptions`.
@@ -414,11 +415,6 @@ fn drop_chars(s: &str, n: usize) -> &str {
         Some((i, _)) => &s[i..],
         None => "",
     }
-}
-
-/// `String.trimAscii`.
-fn trim_ascii(s: &str) -> &str {
-    crate::util::elog::trim_ascii(s)
 }
 
 /// `Lake.getWantsHelp` (private).

@@ -1594,11 +1594,7 @@ pub fn eval_ground_core(d: &mut SimpM<'_>, cfg: &Cfg, e: Expr) -> Res<SResult> {
                 _ => step_expr(d, char_expr(char_upper(c)), c0(CHAR.get())),
             })
         }
-        (1, "Char.isWhitespace") => r!(eval_char_pred(
-            d,
-            |c| c == 32 || c == 9 || c == 13 || c == 10,
-            &x[0]
-        )),
+        (1, "Char.isWhitespace") => r!(eval_char_pred(d, slean_base::chars::is_whitespace, &x[0])),
         (1, "Char.isUpper") => r!(eval_char_pred(d, char_is_upper, &x[0])),
         (1, "Char.isLower") => r!(eval_char_pred(d, char_is_lower, &x[0])),
         (1, "Char.isAlpha") => r!(eval_char_pred(

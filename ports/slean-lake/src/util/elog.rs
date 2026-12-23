@@ -109,8 +109,3 @@ pub(crate) fn error_with_log<T>(log: &mut Log, x: impl FnOnce(&mut Log)) -> Resu
     x(log);
     Err(Failed(ini))
 }
-
-/// `s.trimAscii` (`Char.isWhitespace`: space, tab, CR, LF).
-pub(crate) fn trim_ascii(s: &str) -> &str {
-    s.trim_matches([' ', '\t', '\r', '\n'])
-}

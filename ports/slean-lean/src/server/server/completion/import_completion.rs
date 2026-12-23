@@ -75,10 +75,7 @@ pub fn collect_available_imports_from_lake() -> Result<LOption<LArray<Name>>, Io
     );
     let lake_proc = lean_types::externs::init::system::io::spawn(spawn_args)?;
     let out = slean_init::system::init::system::io::handle_read_to_end(lake_proc.stdout())?;
-    let stdout = LString::new(
-        out.as_str()
-            .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n')),
-    );
+    let stdout = LString::new(slean_base::chars::trim_ascii(out.as_str()));
     let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &lake_proc)?;
     match exit_code {
         0 => {

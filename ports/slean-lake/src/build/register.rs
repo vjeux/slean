@@ -149,7 +149,7 @@ fn with_logged_io(log: Obj, run: impl FnOnce(Obj) -> Obj) -> Obj {
     let mut log = crate::util::elog::Log::of(c.field(1).clone());
     log.push(
         crate::util::elog::INFO,
-        &format!("stdout/stderr:\n{}", crate::util::elog::trim_ascii(&out)),
+        &format!("stdout/stderr:\n{}", slean_base::chars::trim_ascii(&out)),
     );
     eresult(0, c.field(0).clone(), log.take())
 }

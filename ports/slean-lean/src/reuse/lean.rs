@@ -595,9 +595,7 @@ pub fn text_hint(text: &str, cmd: &CommandParsedSnapshot) -> Option<u64> {
     let start = byte_pos(slean_init::core_data::init::prelude::syntax_get_pos_q(stx, false).get()?);
     let end =
         byte_pos(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(stx, false).get()?);
-    let s = text
-        .get(start..end)?
-        .trim_matches(|c: char| c.is_ascii_whitespace());
+    let s = slean_base::chars::trim_ascii(text.get(start..end)?);
     Some(string_hash(&LString::new(s)) & 0xffff_ffff)
 }
 

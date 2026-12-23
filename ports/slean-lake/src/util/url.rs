@@ -163,7 +163,7 @@ pub(crate) fn get_url_q_in(
                     }
                 };
                 if code == lean_obj::Nat::from_u64(200) {
-                    Ok(Some(crate::util::elog::trim_ascii(stdout).to_string()))
+                    Ok(Some(slean_base::chars::trim_ascii(stdout).to_string()))
                 } else if code == lean_obj::Nat::from_u64(404) {
                     Ok(None)
                 } else {
