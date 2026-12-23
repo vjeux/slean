@@ -22,6 +22,8 @@ mod each_input;
 mod git_answers;
 mod gone_directory;
 mod imports_again;
+#[cfg(unix)]
+mod leanc_commands;
 mod left_tasks;
 mod loaded_later;
 #[cfg(unix)]
@@ -7638,6 +7640,21 @@ fn step_142(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 143 of [`run`].
+#[cfg(unix)]
+fn step_143(check: &Check) -> Result<(), String> {
+    // 143. What commands of `leanc` do (spec 035 FR41): see [`leanc_commands`].
+    let dir = check.scratch.join("leanc-commands");
+    let wrong = leanc_commands::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        143,
+        "commands of `leanc` do what stock Lean's do (spec 035 FR41)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 98 of [`run`].
 fn step_98(check: &Check) -> Result<(), String> {
     let scratch = &check.scratch;
@@ -8152,6 +8169,8 @@ const STEPS: &[Step] = &[
     (140, step_140),
     (141, step_141),
     (142, step_142),
+    #[cfg(unix)]
+    (143, step_143),
     (131, step_131),
     (139, step_139),
     (98, step_98),

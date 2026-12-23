@@ -249,8 +249,7 @@ pub fn shared_args(args: &[String], out: &Path) -> Option<Vec<String>> {
 }
 
 /// `args` with every `@file` argument replaced by the arguments the file holds, as the C compiler
-/// driver reads them (rustc writes one when a command line is too long for the system): separated
-/// by whitespace, a backslash escaping the next character, quotes grouping.
+/// driver reads them (rustc writes one when a command line is too long for the system).
 fn expand_response_files(args: &[OsString]) -> Result<Vec<String>, String> {
     let mut v = Vec::new();
     for a in args {
@@ -260,50 +259,12 @@ fn expand_response_files(args: &[OsString]) -> Result<Vec<String>, String> {
         match a.strip_prefix('@') {
             Some(file) => {
                 let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
-                v.extend(split_response(&text));
+                v.extend(slean_base::response::split(&text));
             }
             None => v.push(a.to_string()),
         }
     }
     Ok(v)
-}
-
-/// The arguments of a response file's text (see [`expand_response_files`]).
-pub(crate) fn split_response(text: &str) -> Vec<String> {
-    let mut v = Vec::new();
-    let mut cur = String::new();
-    let mut started = false;
-    let mut quote: Option<char> = None;
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        match (c, quote) {
-            ('\\', _) => {
-                if let Some(n) = chars.next() {
-                    cur.push(n);
-                }
-                started = true;
-            }
-            (q, Some(open)) if q == open => quote = None,
-            (q @ ('"' | '\''), None) => {
-                quote = Some(q);
-                started = true;
-            }
-            (w, None) if w.is_whitespace() => {
-                if started {
-                    v.push(std::mem::take(&mut cur));
-                    started = false;
-                }
-            }
-            (c, _) => {
-                cur.push(c);
-                started = true;
-            }
-        }
-    }
-    if started {
-        v.push(cur);
-    }
-    v
 }
 
 /// The toolchain's `lib/lean` given slean's library `lib` in place of stock Lean's: `libleanshared.so`
@@ -742,16 +703,6 @@ mod tests {
                 None
             );
         }
-    }
-
-    /// spec 035 FR10: a response file's arguments as the C compiler driver reads them.
-    #[test]
-    fn response_files_split_as_the_driver_reads_them() {
-        assert_eq!(
-            split_response("\"-o\"\n\"/a b/c\"\n-Wl,x\\ y 'q r'\n"),
-            strs(&["-o", "/a b/c", "-Wl,x y", "q r"])
-        );
-        assert_eq!(split_response("\"\"\n"), strs(&[""]));
     }
 
     /// spec 035 FR10 on Windows: a set's DLLs go to the toolchain's `bin`, its import libraries to

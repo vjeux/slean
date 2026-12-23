@@ -48,9 +48,5 @@ memcheck = ["slean-rt-core/memcheck"]
 # `lean_inline.rs`, which is slean-rt-core's text, asks for that crate's feature `abi`.
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("abi"))'] }
 
-[[bin]]
-name = "leanc"
-path = "src/leanc/main.rs"
-
 [dev-dependencies]
 slean-test-env = { path = "../slean-test-env" }
