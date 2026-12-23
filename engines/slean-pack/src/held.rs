@@ -193,7 +193,8 @@ fn is_others_package(head: &[u8]) -> bool {
 /// as the publisher's build.) A copy that keeps no times may say so of any module: only an import
 /// that also reads `.olean` files asks, and [`settle`] takes it back.
 pub fn tried_since(olean: &Path, pack: &Path) -> bool {
-    let at = |p: &Path| std::fs::metadata(p).and_then(|md| written(&md)).ok();
+    // (observed: a `lake build` that says what an earlier one said settles nothing, so it has to see a newer time)
+    let at = |p: &Path| written(&slean_base::observe::metadata(p).ok()?).ok();
     match (setup_file(olean).and_then(|s| at(&s)), at(pack)) {
         (Some(tried), Some(written)) => tried > written,
         _ => false,
@@ -207,6 +208,7 @@ pub fn settle(olean: &Path, pack: &Path) -> std::io::Result<()> {
         && let Some(setup) = setup_file(olean)
     {
         let written = written(&std::fs::metadata(pack)?)?;
+        slean_base::observe::mutate("touch", &setup);
         std::fs::File::options()
             .append(true)
             .open(setup)?

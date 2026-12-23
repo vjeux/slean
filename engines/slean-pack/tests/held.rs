@@ -337,3 +337,49 @@ fn a_build_stock_lake_failed_is_told_by_its_setup_file() {
     assert_eq!(std::fs::read(&setup).unwrap(), b"{}");
     let _ = std::fs::remove_dir_all(&build);
 }
+
+/// spec 031 FR106: a `lake build` that asks about a module's setup file says so, and that it changed its time. (The record of
+/// an earlier build held after stock Lake had failed on the module, so nothing was settled: `lake build` said it was done,
+/// and `lean` that the module had no object file.)
+#[test]
+fn what_a_setup_file_says_is_observed() {
+    use slean_base::observe::{self, Event};
+    use std::sync::Mutex;
+    static SEEN: Mutex<Vec<(&str, PathBuf)>> = Mutex::new(Vec::new());
+    fn see(e: &Event<'_>) {
+        let (what, path) = match e {
+            Event::Stat { path, .. } => ("asked", path),
+            Event::Mutate { what, path, .. } => (*what, path),
+            _ => return,
+        };
+        let path = PathBuf::from(String::from_utf8_lossy(path).into_owned());
+        SEEN.lock().unwrap().push((what, path));
+    }
+    let build = tmp_dir("observed");
+    let (olean, pack) = (
+        build.join("lib/lean/P/M.olean"),
+        build.join("lib/lean/P/M.slean"),
+    );
+    let setup = build.join("ir/P/M.setup.json");
+    for f in [&pack, &setup] {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, "{}").unwrap();
+    }
+    let day = std::time::Duration::from_secs(86400);
+    let later = std::time::SystemTime::now() + day;
+    let of_setup = || {
+        let mut seen = std::mem::take(&mut *SEEN.lock().unwrap());
+        seen.retain(|(_, p)| *p == setup);
+        seen.into_iter().map(|(what, _)| what).collect::<Vec<_>>()
+    };
+    observe::set_hook(see);
+    observe::set_on(true);
+    slean_pack::held::settle(&olean, &pack).unwrap();
+    assert_eq!(of_setup(), ["asked"]);
+    let f = std::fs::File::options().append(true).open(&setup).unwrap();
+    f.set_modified(later).unwrap();
+    slean_pack::held::settle(&olean, &pack).unwrap();
+    observe::set_on(false);
+    assert_eq!(of_setup(), ["asked", "touch"]);
+    let _ = std::fs::remove_dir_all(&build);
+}
