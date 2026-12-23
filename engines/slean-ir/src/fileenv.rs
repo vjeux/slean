@@ -513,6 +513,32 @@ impl Md<'_> {
         }
     }
 
+    /// spec 015 FR40: its inductive types, each with how many constructors it has.
+    fn types(&self) -> Result<Vec<(Name, usize)>, String> {
+        let (img, md) = match self {
+            Md::File(img, md) => (*img, *md),
+            Md::Pack(o, part) => return o.src.types(part),
+        };
+        let mut dec = Decoder::new();
+        let mut constructors = |name, ptr| -> crate::decode::Result<Option<(Name, usize)>> {
+            let info = FileObj { img, ptr };
+            if info.tag()? != slean_pack::format::const_kind::INDUCT {
+                return Ok(None);
+            }
+            // `InductiveVal`: the constant, its parameters and indices, `all`, `ctors`.
+            let (mut n, mut ctors) = (0, info.field(0)?.field(4)?);
+            while !ctors.is_scalar() {
+                (n, ctors) = (n + 1, ctors.field(1)?);
+            }
+            Ok(Some((dec.name(FileObj { img, ptr: name })?, n)))
+        };
+        let named = md.const_names.iter().zip(&md.constants);
+        named
+            .filter_map(|(&name, &c)| constructors(name, c).transpose())
+            .collect::<crate::decode::Result<_>>()
+            .map_err(|e| e.to_string())
+    }
+
     /// Imports, with their `meta` flag.
     fn imports_with_meta(&self, dec: &mut Decoder) -> Result<Vec<(Name, bool)>, String> {
         let imports = self.imports(dec)?.into_iter();
@@ -848,6 +874,10 @@ pub struct FileEnv {
     /// spec 015 FR74: the directory of Lean's own library, the one `Init.Prelude` is in: its modules are the
     /// library's, whatever a package calls its own.
     library: Option<PathBuf>,
+    /// spec 015 FR40: how many constructors the inductive types asked for have ([`FileEnv::type_of`]).
+    constructors: RwLock<FxMap<Name, Option<usize>>>,
+    /// Those of every type of the modules that no package pack holds, read when a type isn't in one.
+    types: OnceLock<Result<FxMap<Name, usize>, String>>,
 }
 
 /// Whether the `main` of the module whose `.olean` is `o` returns `IO UInt32`; `None` when it has
@@ -1063,6 +1093,8 @@ impl FileEnv {
             me: OnceLock::new(),
             packs: FxMap::default(),
             library: None,
+            constructors: RwLock::default(),
+            types: OnceLock::new(),
         }
     }
 
@@ -1226,6 +1258,36 @@ impl FileEnv {
             out.extend(names.into_iter().filter(|(_, by)| by.len() > 1));
         }
         Ok(out)
+    }
+
+    /// spec 015 FR40: how many constructors the inductive type `t` of these modules has: found through the index
+    /// of the package pack that holds its module, or else among those of all other modules.
+    fn type_of(&self, t: &Name) -> Result<Option<usize>, String> {
+        let held = |src: &Arc<PackSrc>, row: u32| {
+            let is = |m: &Module| matches!(&m.olean, Olean::Pack(s, r) if Arc::ptr_eq(s, src) && *r == row);
+            self.mods.iter().any(is)
+        };
+        let mut indexed = FxSet::default();
+        for (path, src) in &self.packs {
+            let Some(types) = src.types_named(t)? else {
+                continue;
+            };
+            indexed.insert(path);
+            if let Some(&(_, n)) = types.iter().find(|(row, _)| held(src, *row)) {
+                return Ok(Some(n));
+            }
+        }
+        let others = || {
+            let mut all = FxMap::default();
+            for m in &self.mods {
+                if !matches!(&m.olean, Olean::Pack(src, _) if indexed.contains(&src.path)) {
+                    all.extend(m.with_olean(true, |md| md.types())?.unwrap_or_default());
+                }
+            }
+            Ok(all)
+        };
+        let others = self.types.get_or_init(others).as_ref();
+        Ok(others.map_err(Clone::clone)?.get(t).copied())
     }
 
     /// The module declaring `f`, if `f` is known.
@@ -1455,6 +1517,16 @@ impl crate::jit::JitEnv for FileEnv {
         d
     }
 
+    fn constructors(&self, t: &Name) -> Option<usize> {
+        if let Some(n) = self.constructors.read().unwrap().get(t) {
+            return *n;
+        }
+        let n = self.type_of(t);
+        let n = n.unwrap_or_else(|e| crate::interp::throw(e));
+        self.constructors.write().unwrap().insert(t.clone(), n);
+        n
+    }
+
     fn places(&self, m: &Name) -> Result<Places, String> {
         let module = self.mods.iter().find(|x| x.name == *m);
         module.map_or_else(|| Ok(Places::default()), |x| x.olean.starts(m))
@@ -1618,6 +1690,57 @@ mod tests {
         std::fs::create_dir_all(d.join("P")).unwrap();
         std::fs::write(d.join("P/M.slean"), version("Data/Fin/Basic.olean")).unwrap();
         assert!(holds_the_second());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 015 FR40: how many constructors a type has is what the module that declares it says, read from Lean's files,
+    /// from a module's own pack and through the index of a package's; a type of a module that isn't imported has none
+    /// here, though the package's pack holds it.
+    #[test]
+    fn a_type_has_the_constructors_it_is_declared_with() {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let lib = sysroot.join("lib").join("lean");
+        let tmp = std::env::temp_dir().join(format!("slean-ir-types-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let packed = |m: &str, olean: &str| {
+            let img = Image::open_module(&lib.join("Init").join(olean)).unwrap();
+            slean_pack::adapter::module_pack(m, &img, None, vec![]).unwrap()
+        };
+        let of = |m: &str, dir: &Path| {
+            let search = [dir.to_path_buf(), lib.clone()];
+            let env = FileEnv::open_modules(&[Name::from_dotted(m)], &search).unwrap();
+            let types = [
+                "Bool",
+                "Option",
+                "Lean.Syntax",
+                "ForInStep",
+                "Option.some",
+                "id",
+            ];
+            types.map(|t| crate::jit::JitEnv::constructors(&env, &Name::from_dotted(t)))
+        };
+        let prelude = [Some(2), Some(2), Some(4), None, None, None];
+        let core = [Some(2), Some(2), Some(4), Some(2), None, None];
+        assert_eq!(of("Init.Prelude", &tmp), prelude);
+        assert_eq!(of("Init.Core", &tmp), core);
+        let (own, package) = (tmp.join("own"), tmp.join("p/.lake/build/lib/lean"));
+        std::fs::create_dir_all(own.join("P")).unwrap();
+        std::fs::create_dir_all(&package).unwrap();
+        let modules = [("P.M", "Prelude.olean"), ("P.N", "Core.olean")].map(|(m, o)| {
+            let pack = packed(m, o);
+            let file = own.join(format!("{}.slean", m.replace('.', "/")));
+            std::fs::write(file, &pack).unwrap();
+            slean_pack::raw::Pack::of_bytes(pack).unwrap()
+        });
+        let both = modules.each_ref().map(|m| ("p", m));
+        let both = slean_pack::merge::packages_of(both).unwrap();
+        std::fs::write(package.join(slean_pack::cdn::install::PACK_FILE), both).unwrap();
+        for dir in [&own, &package] {
+            assert_eq!(of("P.M", dir), prelude, "{dir:?}");
+            assert_eq!(of("P.N", dir), core, "{dir:?}");
+        }
         let _ = std::fs::remove_dir_all(&tmp);
     }
 

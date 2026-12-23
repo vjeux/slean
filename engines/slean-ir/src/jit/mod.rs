@@ -97,6 +97,13 @@ pub trait JitEnv: Env + Send + Sync {
         aot::named_as_closed_term(f)
     }
 
+    /// spec 015 FR40: how many constructors the inductive type `t` has, by its declaration; none for an
+    /// environment that reads no modules, or no type of that name.
+    fn constructors(&self, t: &Name) -> Option<usize> {
+        let _ = t;
+        None
+    }
+
     /// spec 015 FR82: where the declarations of module `m` start in its source; none for an
     /// environment that reads no modules.
     fn places(&self, m: &Name) -> Result<crate::init_order::Places, String> {
@@ -874,7 +881,7 @@ mod rt {
     }
 
     pub unsafe extern "C-unwind" fn incomplete_case() -> ! {
-        interp::throw("incomplete case")
+        interp::throw(crate::code::INCOMPLETE_CASE)
     }
 
     /// Raises the interpreter error `msg` (`len` bytes of UTF-8).
@@ -911,6 +918,13 @@ mod rt {
 /// spec 046 FR12: the most range checks a case's dispatch chains; more runs of tags make a
 /// `Switch` (a table, or a search tree).
 const MAX_RANGE_CHECKS: usize = 3;
+
+/// Those of a case's `entries` (each a tag and its block) that don't go to `otherwise` as every other tag does: what
+/// must be compared.
+fn apart_from(entries: &[(u128, ir::Block)], otherwise: ir::Block) -> Vec<(u128, ir::Block)> {
+    let apart = entries.iter().filter(|&&(_, blk)| blk != otherwise);
+    apart.copied().collect()
+}
 
 /// The runs of a case's tags going to one block, in tag order: each run's last tag and its block,
 /// the tags no alternative names going to `otherwise`, the last run taking every tag after it.
@@ -2266,12 +2280,13 @@ impl Jit {
                 virt,
                 multi: FxMap::default(),
                 jumps: Vec::new(),
+                incomplete: None,
                 gvs: FxMap::default(),
                 frefs: FxMap::default(),
             };
-            let r = t.function(body, &how);
+            t.function(body, &how)?;
+            t.define_incomplete_case()?;
             let Translator { mut b, jumps, .. } = t;
-            r?;
             if let Some(log) = slean_base::log("ir-dump") {
                 log.write(&self.ir_dump(d, jumps));
             }
@@ -2594,6 +2609,8 @@ struct Translator<'a, 'b> {
     /// value of its own, which the optimizer hoisted out of the function's loop one by one.
     /// spec 048 FR1: the calls that ended this function's frame, for the dump of its IR.
     jumps: Vec<VarId>,
+    /// The block of a case's value that no alternative names, once there is a case without a default.
+    incomplete: Option<ir::Block>,
     gvs: FxMap<cranelift_module::DataId, ir::GlobalValue>,
     frefs: FxMap<FuncId, ir::FuncRef>,
 }
@@ -2659,6 +2676,9 @@ struct Facts {
     /// spec 015 FR49: the small numbers this code boxed, each with the value it boxed, which their
     /// unboxing ([`Translator::unbox_small`]) gives back rather than shifting the box.
     unboxed: FxMap<ir::Value, ir::Value>,
+    /// The results of this code's comparisons that come from one of two paths, the instruction's or that of the
+    /// runtime's function for big numbers or long strings: 0 or 1 by either.
+    bools: crate::code::FxSet<ir::Value>,
     /// spec 015 FR49: the declared variables whose value is such a box, with the value it boxed:
     /// read in another block, a variable comes back as a new value (the block's parameter until
     /// the block is sealed), which [`Translator::get`] makes known as the same box.
@@ -3004,18 +3024,30 @@ impl Translator<'_, '_> {
         self.b.inst_results(c).first().copied()
     }
 
-    /// Code that must not run: the interpreter's error `msg`, raised by the helper `rt` just in
-    /// time and by `slean_ir_throw` in object files (object code stands in for the interpreter);
-    /// in an executable's, the runtime's panic, as Lean's C backend has `unreachable` (spec 017
-    /// DEC-10).
-    fn panic_unreachable(&mut self, rt: &str, msg: &str) -> Result<(), String> {
-        if self.jit.executable() {
+    /// Ends a path that the program should never take: with the interpreter's error `msg`, raised by
+    /// the helper `rt` just in time and by `slean_ir_throw` in a shim's object (its code stands in for
+    /// the interpreter). In a program's or a library's object it's a panic, `unreachable`'s the
+    /// runtime's, as Lean's C backend has it (spec 017 DEC-10); an incomplete case's says so, and is
+    /// the interpreter's error where `lean` runs the library (`interp::raise_incomplete_case`).
+    fn fail(&mut self, rt: &str, msg: &str) -> Result<(), String> {
+        if !self.jit.executable() {
+            match self.jit.is_aot() {
+                true => self.throw_in_object(msg)?,
+                false => drop(self.call_rt(rt, &[])),
+            }
+        } else if msg == crate::code::UNREACHABLE {
             self.c_call("lean_internal_panic_unreachable", &[], types::INVALID, &[]);
-        } else if self.jit.is_aot() {
-            self.throw_in_object(msg)?;
         } else {
-            self.call_rt(rt, &[]);
+            let said = self.jit.cstring(msg)?;
+            let said = self.data_addr(said);
+            self.c_call(
+                "lean_internal_panic",
+                &[types::I64],
+                types::INVALID,
+                &[said],
+            );
         }
+        self.b.ins().trap(ir::TrapCode::unwrap_user(1));
         Ok(())
     }
 
@@ -3496,7 +3528,7 @@ impl Translator<'_, '_> {
                 }
                 self.b.ins().jump(blk, &[]);
             }
-            Terminal::Case { x, x_ty, alts, .. } => {
+            Terminal::Case { tid, x, x_ty, alts } => {
                 let held = self.multi.get(x).map(|(t, _)| *t);
                 // What an alternative knows of the discriminant: its constructor (an object's).
                 let object = held.is_none() && cl_ty(x_ty) == types::I64 && !x_ty.is_scalar();
@@ -3514,13 +3546,12 @@ impl Translator<'_, '_> {
                         f
                     })
                     .collect();
-                // Just in time as Lean's interpreter runs a case: `lean_obj_tag` compared with each
-                // alternative's constructor, its error when none has it. In an object file as Lean's
-                // C backend emits one (`EmitC.emitCases`): two alternatives, the first a
-                // constructor's, are one branch on its tag; otherwise a switch whose last alternative
-                // is its default when it has none (`ensureHasDefault`). Its code trusts, as C's does,
-                // that the value is of a constructor the case names: no check of a tag beyond the
-                // alternatives, no table for two of them.
+                // As Lean's interpreter runs a case: `lean_obj_tag` compared with the constructor of
+                // each alternative, and its error where none has it. Lean's compiler leaves out an
+                // alternative that it believes never comes, by a proof or by what a constant was
+                // declared as, whatever an initializer sets that to; then a value nobody names comes.
+                // Where every constructor is named, only C code can give such a value (a `bool` that is
+                // 4), and a program's and a library's code goes on with the last alternative, as C's.
                 // spec 046 FR12: alternatives that are the same code up to the names they bind,
                 // and know the same of the discriminant, share one block (clang's tail merging
                 // of C's identical cases), unless the alternatives learn something apart (a
@@ -3552,46 +3583,47 @@ impl Translator<'_, '_> {
                     .iter()
                     .map(|&r| own[r].expect("a representative's block"))
                     .collect();
-                // spec 046 FR14: in an object file a case on an object tests whether it is a scalar
-                // first (a constructor that holds nothing at run time is `lean_box(cidx)`, any other
-                // an object whose tag is `cidx`), then the scalar's value or the object's tag among
-                // that kind's alternatives only, the others going to the default: a kind with one
-                // alternative and no default reads nothing more, a kind with none goes to the
-                // default, and when there is no default (every constructor named) a kind no
-                // alternative has is not tested for. The discriminant's type says nothing of its
-                // kind: with a field of type `Void` a constructor is a scalar, and the type an `obj`
-                // (#45).
-                let object_file = self.jit.is_aot();
-                if object && object_file && version.is_none() && !alts.is_empty() {
+                let default = alts.iter().position(|a| matches!(a, Alt::Default(_)));
+                let every = |t: &Self| {
+                    let n = t.jit.env.constructors(tid);
+                    t.jit.executable() && n.is_some_and(|n| Alt::name_all(alts, n))
+                };
+                let otherwise = match (default, blocks.last()) {
+                    (Some(d), _) => blocks[d],
+                    (None, Some(&last)) if every(self) => last,
+                    _ => self.incomplete_case(),
+                };
+                let named = |refs: Option<bool>| -> Vec<(u128, ir::Block)> {
+                    let alts = alts.iter().zip(&blocks);
+                    let of = |i: &CtorInfo| refs.is_none_or(|r| r == i.is_ref());
+                    alts.filter_map(|(a, &blk)| match a {
+                        Alt::Ctor(i, _) if of(i) => Some((i.cidx as u128, blk)),
+                        _ => None,
+                    })
+                    .collect()
+                };
+                // spec 046 FR14: a case on an object tests whether it is a scalar first, as a constructor
+                // that holds nothing at run time is, then compares its constructor, those of its own
+                // kind first. The discriminant's type says nothing of its kind: with a field of type
+                // `Void` a constructor is a scalar, and the type an `obj` (#45).
+                if object && version.is_none() {
                     let v = self.get(*x);
-                    let kind = |refs: bool| -> Vec<(u128, ir::Block)> {
-                        alts.iter()
-                            .zip(&blocks)
-                            .filter_map(|(a, &blk)| match a {
-                                Alt::Ctor(i, _) if i.is_ref() == refs => {
-                                    Some((i.cidx as u128, blk))
-                                }
-                                _ => None,
-                            })
-                            .collect()
-                    };
-                    let default = alts
-                        .iter()
-                        .zip(&blocks)
-                        .find_map(|(a, &blk)| matches!(a, Alt::Default(_)).then_some(blk));
-                    let (objects, scalars) = (kind(true), kind(false));
-                    match default {
-                        None if objects.is_empty() => self.dispatch_kind(v, true, &scalars, None),
-                        None if scalars.is_empty() => self.dispatch_kind(v, false, &objects, None),
-                        _ => {
-                            let (sb, ob) = (self.b.create_block(), self.b.create_block());
-                            let scalar = self.b.ins().band_imm_u(v, 1);
-                            self.b.ins().brif(scalar, sb, &[], ob, &[]);
-                            self.b.switch_to_block(sb);
-                            self.dispatch_kind(v, true, &scalars, default);
-                            self.b.switch_to_block(ob);
-                            self.dispatch_kind(v, false, &objects, default);
-                        }
+                    let (scalars, objects) = (named(Some(false)), named(Some(true)));
+                    if scalars.iter().chain(&objects).all(|e| e.1 == otherwise) {
+                        self.b.ins().jump(otherwise, &[]);
+                    } else {
+                        // (Cranelift puts the blocks behind a branch's second target first: the scalars'
+                        // code lies next, and an object's alternative next to its comparison.)
+                        let (sb, ob) = (self.b.create_block(), self.b.create_block());
+                        let scalar = self.b.ins().band_imm_u(v, 1);
+                        let is_object = self.b.ins().icmp_imm_u(IntCC::Equal, scalar, 0);
+                        self.b.ins().brif(is_object, ob, &[], sb, &[]);
+                        self.b.switch_to_block(sb);
+                        let tag = self.scalar_tag(v);
+                        self.dispatch_kinds(tag, &scalars, &objects, otherwise, default.is_none());
+                        self.b.switch_to_block(ob);
+                        let tag = self.b.ins().uload8(types::I32, NOTRAP, v, 7);
+                        self.dispatch_kinds(tag, &objects, &scalars, otherwise, default.is_none());
                     }
                 } else {
                     let tag = if let Some(t) = held {
@@ -3606,38 +3638,12 @@ impl Translator<'_, '_> {
                         let v = self.get(*x);
                         self.b.ins().uextend(types::I32, v)
                     };
-                    // The last alternative is the default when none is (`ensureHasDefault`).
-                    let last_is_default = object_file
-                        && alts.len() >= 2
-                        && !alts.iter().any(|a| matches!(a, Alt::Default(_)));
-                    let mut entries = Vec::new();
-                    let mut default = None;
-                    for (k, (a, &blk)) in alts.iter().zip(&blocks).enumerate() {
-                        match a {
-                            Alt::Ctor(..) if last_is_default && k + 1 == alts.len() => {
-                                default = Some(blk);
-                            }
-                            Alt::Ctor(i, _) => entries.push((i.cidx as u128, blk)),
-                            Alt::Default(_) => {
-                                if default.is_none() {
-                                    default = Some(blk);
-                                }
-                            }
+                    match named(None)[..] {
+                        // (what a comparison of this code's gave: 0 or 1, and nothing else)
+                        [(0, no), (1, yes)] | [(1, yes), (0, no)] if self.is_bool(tag) => {
+                            self.b.ins().brif(tag, yes, &[], no, &[]);
                         }
-                    }
-                    match default {
-                        Some(d) => self.dispatch(tag, &entries, d),
-                        None => {
-                            let blk = self.b.create_block();
-                            self.b.set_cold_block(blk);
-                            self.dispatch(tag, &entries, blk);
-                            self.b.switch_to_block(blk);
-                            self.panic_unreachable(
-                                "slean_ir_rt_incomplete_case",
-                                "incomplete case",
-                            )?;
-                            self.b.ins().trap(ir::TrapCode::unwrap_user(1));
-                        }
+                        ref named => self.dispatch(tag, &apart_from(named, otherwise), otherwise),
                     }
                 }
                 // spec 047 FR11: an alternative of a case on a comparison knows its outcome, in
@@ -3686,8 +3692,7 @@ impl Translator<'_, '_> {
                 }
             }
             Terminal::Unreachable => {
-                self.panic_unreachable("slean_ir_rt_unreachable", crate::code::UNREACHABLE)?;
-                self.b.ins().trap(ir::TrapCode::unwrap_user(1));
+                self.fail("slean_ir_rt_unreachable", crate::code::UNREACHABLE)?;
             }
         }
         Ok(())
@@ -3698,6 +3703,10 @@ impl Translator<'_, '_> {
     /// consecutive tags going to one block are a chain of range checks, as clang lowers such a
     /// switch, not a table.
     fn dispatch(&mut self, tag: ir::Value, entries: &[(u128, ir::Block)], otherwise: ir::Block) {
+        if entries.is_empty() {
+            self.b.ins().jump(otherwise, &[]);
+            return;
+        }
         if let [(k, blk)] = entries {
             let is = self.b.ins().icmp_imm_u(IntCC::Equal, tag, *k as i64);
             self.b.ins().brif(is, *blk, &[], otherwise, &[]);
@@ -3727,34 +3736,74 @@ impl Translator<'_, '_> {
         }
     }
 
-    /// spec 046 FR14: the branch of a case on the object `v` among the alternatives of one kind
-    /// (`entries`): scalars (`scalar`, told apart by their value) or objects (by their tag, read
-    /// only when it tells something), the others going to `default`; without one, `entries` are
-    /// every constructor of that kind, the last taking what the others do not.
-    fn dispatch_kind(
+    /// spec 046 FR14: [`Translator::dispatch`] of a scalar or of an object with constructor `tag`: among
+    /// the alternatives of its `own` kind, then among the `others`, whose constructors it never has where
+    /// Lean's code made it. (C code may give an object without fields for a constructor that has none,
+    /// where `lean.h` has a scalar, and Lean's code takes it.) `named`: the alternatives name each value
+    /// that Lean's code gives, so that `own` has it.
+    fn dispatch_kinds(
         &mut self,
-        v: ir::Value,
-        scalar: bool,
-        entries: &[(u128, ir::Block)],
-        default: Option<ir::Block>,
+        tag: ir::Value,
+        own: &[(u128, ir::Block)],
+        others: &[(u128, ir::Block)],
+        otherwise: ir::Block,
+        named: bool,
     ) {
-        let (rest, otherwise) = match default {
-            Some(d) => (entries, d),
-            None => {
-                let (&(_, last), rest) = entries.split_last().expect("a kind with an alternative");
-                (rest, last)
-            }
-        };
-        if rest.iter().all(|&(_, b)| b == otherwise) {
-            self.b.ins().jump(otherwise, &[]);
+        let others = apart_from(others, otherwise);
+        if own.is_empty() || others.is_empty() {
+            let own = apart_from(own, otherwise);
+            self.dispatch(tag, if own.is_empty() { &others } else { &own }, otherwise);
             return;
         }
-        let tag = if scalar {
-            self.scalar_tag(v)
+        let rest = self.b.create_block();
+        if named {
+            self.b.set_cold_block(rest);
+        }
+        if let &[(k, blk)] = own {
+            let another = self.b.ins().icmp_imm_u(IntCC::NotEqual, tag, k as i64);
+            self.b.ins().brif(another, rest, &[], blk, &[]);
         } else {
-            self.b.ins().uload8(types::I32, NOTRAP, v, 7)
-        };
-        self.dispatch(tag, rest, otherwise);
+            self.dispatch(tag, own, rest);
+        }
+        self.b.switch_to_block(rest);
+        self.dispatch(tag, &others, otherwise);
+    }
+
+    /// Whether `v` is 0 or 1 by the instruction that made it, a comparison ([`Facts::bools`]), widened
+    /// or not.
+    fn is_bool(&self, v: ir::Value) -> bool {
+        use ir::{InstructionData as I, Opcode as O};
+        let dfg = &self.b.func.dfg;
+        match dfg.value_def(v) {
+            ir::ValueDef::Result(inst, 0) => match dfg.insts[inst] {
+                I::IntCompare { .. } | I::FloatCompare { .. } => true,
+                I::Unary {
+                    opcode: O::Uextend,
+                    arg,
+                } => self.is_bool(arg),
+                _ => false,
+            },
+            _ => self.facts.bools.contains(&v),
+        }
+    }
+
+    /// Where a case goes with a value that none of its alternatives names: one block of the function,
+    /// made at the first ([`Translator::define_incomplete_case`]).
+    fn incomplete_case(&mut self) -> ir::Block {
+        *self.incomplete.get_or_insert_with(|| {
+            let blk = self.b.create_block();
+            self.b.set_cold_block(blk);
+            blk
+        })
+    }
+
+    /// The code of [`Translator::incomplete_case`]'s block, if there is one.
+    fn define_incomplete_case(&mut self) -> Result<(), String> {
+        if let Some(blk) = self.incomplete {
+            self.b.switch_to_block(blk);
+            self.fail("slean_ir_rt_incomplete_case", crate::code::INCOMPLETE_CASE)?;
+        }
+        Ok(())
     }
 
     /// The constructor that the scalar `v` stands for, 32 bits as `lean_obj_tag` gives it: a `Switch`
@@ -5036,11 +5085,12 @@ mod runtime_import_tests {
     const WEAK: &[&str] = &["lean_add_heartbeats", "slean_ir_throw"];
 
     /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
-    /// runtime's panic for `unreachable`, which its static link binds, as for Lean's C backend's
-    /// objects; no process running compiled code looks them up.
+    /// runtime's panics for `unreachable` and an incomplete case, which its static link binds, as for
+    /// Lean's C backend's objects; no process running compiled code looks them up.
     const EXECUTABLE_ONLY: &[&str] = &[
         "lean_finalize_task_manager",
         "lean_init_task_manager",
+        "lean_internal_panic",
         "lean_internal_panic_unreachable",
         "lean_io_mark_end_initialization",
         "lean_io_result_show_error",

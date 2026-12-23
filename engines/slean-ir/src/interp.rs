@@ -75,6 +75,14 @@ pub fn throw(msg: impl Into<String>) -> ! {
     raise(msg.into(), ErrorKind::Exception)
 }
 
+/// spec 015 FR40: raises the error of an incomplete case if a [`catch`] encloses the running code: what the runtime does
+/// before it panics over one, in a library's code that `lean` runs, which is compiled as a program's (spec 017 DEC-10).
+pub fn raise_incomplete_case() {
+    if CATCHES.get() > 0 {
+        throw(crate::code::INCOMPLETE_CASE)
+    }
+}
+
 /// Raises the error of a stack overflow (C++'s `throw throwable(msg)`).
 pub fn throw_throwable(msg: impl Into<String>) -> ! {
     raise(msg.into(), ErrorKind::Throwable)
@@ -2642,7 +2650,7 @@ impl Interp {
                     };
                     let Some((_, next)) = alts.iter().find(|(t, _)| t.is_none_or(|t| t == tag))
                     else {
-                        return Err(fail("incomplete case"));
+                        return Err(fail(crate::code::INCOMPLETE_CASE));
                     };
                     b = next;
                 }

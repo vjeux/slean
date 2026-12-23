@@ -593,6 +593,7 @@ impl Translator<'_, '_> {
         );
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
+        self.facts.bools.insert(r);
         r
     }
 
@@ -678,6 +679,9 @@ impl Translator<'_, '_> {
         let v = self.call_c(slow_name, &[a, b], &[types::I64, types::I64], ty);
         self.b.ins().jump(join, &[v.into()]);
         self.b.switch_to_block(join);
+        if ty == types::I8 {
+            self.facts.bools.insert(r);
+        }
         r
     }
 

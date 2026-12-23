@@ -496,8 +496,9 @@ fn variables(args: &[Arg]) -> Option<Vec<VarId>> {
     args.iter().map(var).collect()
 }
 
-/// A use of a constructor's variable `p` that does not make it escape.
-fn sr_use_ok(b: &FnBody, p: VarId, fields: &[Arg]) -> bool {
+/// Whether `b` uses the variable `p` of a constructor (`cidx`, `fields`) without making it escape. (A
+/// case that doesn't name it ends with an error where it runs: it stays as it is.)
+fn sr_use_ok(b: &FnBody, p: VarId, cidx: u32, fields: &[Arg]) -> bool {
     let arg_is_p = |a: &Arg| *a == Arg::Var(p);
     for i in &b.instrs {
         let ok = match i {
@@ -516,7 +517,7 @@ fn sr_use_ok(b: &FnBody, p: VarId, fields: &[Arg]) -> bool {
                 | Expr::IsShared(y) => *y != p,
                 Expr::Lit(..) => true,
             },
-            Instr::Jdecl(_, _, jb) => sr_use_ok(jb, p, fields),
+            Instr::Jdecl(_, _, jb) => sr_use_ok(jb, p, cidx, fields),
             Instr::Dec { x, n, .. } if *x == p => *n == 1,
             Instr::Set(x, _, a) => *x != p && !arg_is_p(a),
             Instr::SetTag(x, _) | Instr::Del(x) | Instr::Inc { x, .. } => *x != p,
@@ -528,7 +529,10 @@ fn sr_use_ok(b: &FnBody, p: VarId, fields: &[Arg]) -> bool {
         }
     }
     match &b.term {
-        Terminal::Case { alts, .. } => alts.iter().all(|a| sr_use_ok(a.body(), p, fields)),
+        Terminal::Case { x, alts, .. } => {
+            (*x != p || Alt::of(alts, cidx).is_some())
+                && alts.iter().all(|a| sr_use_ok(a.body(), p, cidx, fields))
+        }
         Terminal::Ret(a) => !arg_is_p(a),
         Terminal::Jmp(_, a) => !a.iter().any(arg_is_p),
         Terminal::Unreachable => true,
@@ -576,18 +580,10 @@ fn sr_rewrite(
     }
     let term = match b.term {
         Terminal::Case { x, alts, .. } if x == p => {
-            let alt = alts
-                .iter()
-                .find(|a| matches!(a, Alt::Ctor(c, _) if c.cidx == cidx))
-                .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
-            match alt {
-                Some(a) => {
-                    let ab = sr_rewrite(a.body().clone(), p, cidx, fields, projected);
-                    instrs.extend(ab.instrs);
-                    ab.term
-                }
-                None => Terminal::Unreachable,
-            }
+            let a = Alt::of(&alts, cidx).expect("sr_use_ok asked for it");
+            let ab = sr_rewrite(a.body().clone(), p, cidx, fields, projected);
+            instrs.extend(ab.instrs);
+            ab.term
         }
         Terminal::Case { tid, x, x_ty, alts } => Terminal::Case {
             tid,
@@ -620,7 +616,7 @@ fn scalar_replace(b: FnBody, removed: &mut Vec<VarId>) -> FnBody {
                 instrs: it.as_slice().to_vec(),
                 term: b.term.clone(),
             };
-            if sr_use_ok(&rest, *p, fields) {
+            if sr_use_ok(&rest, *p, c.cidx, fields) {
                 // The allocation Lean would make still counts its heartbeat (one per small
                 // object, `lean_alloc_small`): a placeholder the compiler charges it for.
                 removed.push(*p);

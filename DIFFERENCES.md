@@ -100,6 +100,10 @@ Elsewhere an evaluation has a stack of its own, which such an error leaves (spec
 
 Without any handler (an action of `#eval`'s, a macro, a tactic, a task), both end the process.
 
+## A `match` without the alternative for its value, in compiled code
+
+Lean's compiler leaves out an alternative of a `match` that it believes never comes: one that a proof rules out, also a false one, and one that a constant can't be as it's declared, although an `[init]` attribute gives the constant another value. Where such a value comes, slean's compiled code stops with `incomplete case`, as Lean's interpreter does: in `lean` with the interpreter's error, in a program with `INTERNAL PANIC: incomplete case` and exit code 1. Lean's compiled C code goes on with the last alternative's code. A `match` whose alternatives name every constructor of the type goes on with the last one for any other value in both, which only C code can give.
+
 ## Runtime
 
 - **Thread stacks that the system refuses.** A thread that runs Lean code gets Lean's stack size (1 GiB unless `LEAN_STACK_SIZE_KB` or `setThreadStackSize` says otherwise). When the system refuses a stack that large, as it does under an address-space limit (`RLIMIT_AS`, `ulimit -v`), slean retries with half the size, halving down to 8 MiB, instead of failing: stock Lean panics with "failed to create thread" there. A thread that gets less stack reports a stack overflow sooner, as with a smaller `LEAN_STACK_SIZE_KB` (spec 010 FR21; `spawn_lean_thread` in `slean-rt-core/src/init.rs`). slean's kernel needs more stack than stock Lean's: a check whose thread has too little is made on another with 1 GiB, or half, a quarter or an eighth of that where the system refuses it; where the system gives no such thread, the check has to do with what its own has left, and may report `deep recursion` where stock Lean's needs less (spec 014 FR94).
