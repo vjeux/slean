@@ -1182,6 +1182,24 @@ const REF_M: &str = "import RefDecl\n\n#eval (1 : Nat)\n";
 /// A file importing only [`REF_BASE`]: an error when the reference holds what [`REF_DECL`] pushed.
 const REF_USE: &str = "import RefBase\n\n#eval show IO Unit from do\n  let xs ← ref.get\n  unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n";
 
+/// A module with an extension whose entries are arrays of bytes (spec 031 FR90).
+const BYTES_MODULE: &str = "import Lean.EnvExtension
+open Lean
+initialize bytesExt : SimplePersistentEnvExtension ByteArray (Array ByteArray) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun es => es.foldl (· ++ ·) #[]
+  }
+";
+
+/// A file that adds an array marked by `markLinear` to [`BYTES_MODULE`]'s extension.
+const BYTES_MARKED: &str = "import SmokeBytes
+import Lean.Elab.Command
+open Lean Elab Command
+run_cmd modifyEnv (bytesExt.addEntry · (ByteArray.mk (Array.replicate 4000000 7)).markLinear)
+run_cmd logInfo m!\"{(bytesExt.getState (← getEnv)).map (·.size)}\"
+";
+
 /// A module whose `initialize` registers a simp set (`register_simp_attr`), for a REPL session's
 /// scope (spec 011 FR32).
 const SIMP_ATTR_MODULE: &str = "import Lean\n\nregister_simp_attr smoke_simp\n";
@@ -1246,6 +1264,42 @@ open Lean Meta in
 theorem t (a b : Nat) : a + b = b + a := by simp [Nat.add_comm]
 #print axioms t
 ";
+
+/// The diagnostics of the last of `files` (names and texts), opened one after the other in one
+/// language server in `dir`, with the modules in `out` on its search path.
+fn last_opened(
+    bin: &Path,
+    dir: &Path,
+    out: &Path,
+    log: &str,
+    files: &[(&str, &str)],
+    timeout: Duration,
+) -> Result<Value, String> {
+    let env = [("LEAN_PATH".to_string(), out.to_string_lossy().into_owned())];
+    let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&dir.join(log)))?;
+    let mut diags: Vec<(Option<u64>, Value)> = Vec::new();
+    let r = (|| -> Result<Value, String> {
+        let root = format!("file://{}", dir.display());
+        let id = lsp.request(
+            "initialize",
+            json!({"processId": null, "rootUri": root, "capabilities": {}}),
+        )?;
+        answer(&mut lsp, id, "", Instant::now() + timeout, &mut diags)?;
+        lsp.notify("initialized", json!({}))?;
+        let mut last = json!([]);
+        for (name, text) in files {
+            let uri = format!("file://{}", dir.join(name).display());
+            lsp.notify(
+                "textDocument/didOpen",
+                json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+            )?;
+            last = wait_version(&mut lsp, &uri, 1, timeout, &mut diags)?;
+        }
+        Ok(last)
+    })();
+    let _ = lsp.shutdown(Duration::from_secs(5));
+    r
+}
 
 /// spec 011 FR30: several import closures in one process. A module whose initializer registers
 /// an extension, compiled, then a program importing `Init.Prelude`, that module and
@@ -1412,36 +1466,32 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
             std::fs::write(dir.join("RefDecl.lean"), REF_DECL).map_err(|e| e.to_string())?;
             lean(&["-o", "out/RefBase.olean", "RefBase.lean"])?;
             lean(&["-o", "out/RefDecl.olean", "RefDecl.lean"])?;
-            let env = [("LEAN_PATH".to_string(), out.to_string_lossy().into_owned())];
-            let log = dir.join("server-closures.log");
-            let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&log))?;
-            let mut diags: Vec<(Option<u64>, Value)> = Vec::new();
-            let r = (|| -> Result<Value, String> {
-                let root = format!("file://{}", dir.display());
-                let id = lsp.request(
-                    "initialize",
-                    json!({"processId": null, "rootUri": root, "capabilities": {}}),
-                )?;
-                answer(&mut lsp, id, "", Instant::now() + timeout, &mut diags)?;
-                lsp.notify("initialized", json!({}))?;
-                let mut check = |name: &str, text: &str| -> Result<Value, String> {
-                    let uri = format!("file://{}", dir.join(name).display());
-                    lsp.notify(
-                        "textDocument/didOpen",
-                        json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
-                    )?;
-                    wait_version(&mut lsp, &uri, 1, timeout, &mut diags)
-                };
-                check("MRef.lean", REF_M)?;
-                check("UseRef.lean", REF_USE)
-            })();
-            let _ = lsp.shutdown(Duration::from_secs(5));
-            let d = r?;
+            let files = [("MRef.lean", REF_M), ("UseRef.lean", REF_USE)];
+            let d = last_opened(bin, dir, &out, "server-closures.log", &files, timeout)?;
             let (errors, _, _, _) = severities(&d);
             if errors != 0 {
                 return Err(format!("UseRef.lean after MRef.lean: {d}"));
             }
             Ok("a file importing fewer modules than another worker's saw none of their initializers".into())
+        },
+    );
+    // spec 031 FR90: what a command adds to an extension is told by its content, and an array's is
+    // its elements: the mark `ByteArray.markLinear` sets in its header is none of them. Red first: the
+    // worker read 129 bytes for each of them, and crashed.
+    step(
+        &mut steps,
+        "env: a marked array in an extension, in the language server",
+        || {
+            std::fs::write(dir.join("SmokeBytes.lean"), BYTES_MODULE).map_err(|e| e.to_string())?;
+            lean(&["-o", "out/SmokeBytes.olean", "SmokeBytes.lean"])?;
+            let files = [("Marked.lean", BYTES_MARKED)];
+            let d = last_opened(bin, dir, &out, "server-marked.log", &files, timeout)?;
+            let said = d.as_array().into_iter().flatten();
+            let said: Vec<&str> = said.filter_map(|x| x["message"].as_str()).collect();
+            if said != ["[4000000]"] {
+                return Err(format!("Marked.lean: expected `[4000000]`, got: {d}"));
+            }
+            Ok("the array is there, whole".into())
         },
     );
     // spec 011 FR32: a REPL session's scope is the session, as in the reference REPL's one process:

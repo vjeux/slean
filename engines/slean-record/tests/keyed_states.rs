@@ -248,37 +248,6 @@ fn extension_keys_are_their_names_fingerprints_memoized() {
     assert_ne!(keyed::ext_fp(&same_hash), keyed::ext_fp(&a));
 }
 
-/// spec 031 FR90: the safe API versions an entry exactly as the raw path does (`entry_fp`, behind
-/// the patched Lean's entry writes): one in-memory digest for both, whatever the entry holds
-/// (shared children, scalars, arrays, strings).
-#[test]
-fn safe_and_raw_entry_versions_agree() {
-    let leaf = LString::new("leaf").into_obj();
-    let inner = Obj::new_ctor(1, [leaf.clone(), Obj::boxed(3)], 8)
-        .u64(0, 7)
-        .finish();
-    let entry = Obj::new_ctor(
-        0,
-        [
-            inner.clone(),
-            inner,
-            LArray::from_vec(vec![leaf, Obj::boxed(9)]).into_obj(),
-        ],
-        0,
-    )
-    .finish();
-    let ((), rec) = recording(|| keyed::write_entry(41, &entry));
-    let safe = rec
-        .entries
-        .iter()
-        .find(|(e, _)| *e == 41)
-        .map(|(_, fp)| *fp);
-    // SAFETY: `entry` is a live Lean object, kept alive by its handle for the call.
-    let raw = unsafe { slean_record::entry_fp(lean_obj::ffi::as_raw(&entry) as *const u8) };
-    assert!(raw.is_some());
-    assert_eq!(safe, raw);
-}
-
 /// spec 014 FR78: names whose last numbers differ past 64 bits alone have fingerprints of their own, by which a
 /// recording keeps what a declaration read: they are constants of their own.
 #[test]

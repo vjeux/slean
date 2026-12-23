@@ -15,7 +15,8 @@ use slean_base::hash::table::FxHashMap;
 use slean_rt::lean::{
     LeanArray, LeanClosure, LeanMaxCtorTag, LeanRef, LeanScalarArray, LeanString, LeanThunk,
     lean_array_object, lean_closure_object, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_object,
-    lean_ref_object, lean_sarray_object, lean_string_object, lean_thunk_get, lean_thunk_object,
+    lean_ref_object, lean_sarray_elem_size, lean_sarray_object, lean_string_object, lean_thunk_get,
+    lean_thunk_object,
 };
 use std::collections::HashSet;
 use std::sync::atomic::Ordering;
@@ -129,13 +130,14 @@ fn node_in(o: &Obj, force: bool) -> Node<'_> {
             Node::Array(fields)
         }
         LeanScalarArray => {
-            // SAFETY: a scalar array holds `m_size` elements of `m_other` bytes each in
-            // `m_data`.
+            // SAFETY: a scalar array holds `m_size` elements of `lean_sarray_elem_size` bytes
+            // each in `m_data` (its header's byte without the bit `markLinear` sets).
             unsafe {
                 let a = p as *const lean_sarray_object;
-                let elem = (*p).m_other;
+                let elem = lean_sarray_elem_size(p);
                 Node::ScalarArray {
-                    elem,
+                    // fits: under 128, where the mark is
+                    elem: elem as u8,
                     data: std::slice::from_raw_parts(
                         (*a).m_data.as_ptr(),
                         (*a).m_size * elem as usize,
@@ -782,7 +784,7 @@ pub fn unboxed_entry_offset(fun: usize, fixed: &[Obj]) -> Option<usize> {
 mod tests {
     use super::*;
     use crate::obj::Value;
-    use crate::{LArray, LString};
+    use crate::{LArray, LScalarArray, LString};
 
     fn s(t: &str) -> Obj {
         LString::new(t).into_obj()
@@ -879,6 +881,36 @@ mod tests {
             Walk::new(10).in_memory().fingerprint(&Obj::boxed(3)),
             Some(xxhash_rust::xxh3::xxh3_128(&v))
         );
+    }
+
+    /// spec 031 FR90: the mark `ByteArray.markLinear` sets is no part of an array's elements: a
+    /// marked array is read to its own end and is the array it was (`markLinear_eq` is `rfl`).
+    #[test]
+    fn a_marked_array_is_the_array_it_was() {
+        fn check<E: crate::sarray::ScalarElem>(elems: &[E]) {
+            let marked = || {
+                let a = LScalarArray::from_slice(elems).into_obj();
+                // SAFETY: a scalar array that this call alone holds.
+                unsafe { slean_rt::lean::lean_sarray_mark_linear_core(a.as_raw()) };
+                a
+            };
+            let (plain, m) = (LScalarArray::from_slice(elems).into_obj(), marked());
+            let Node::ScalarArray { elem, data } = node(&m) else {
+                panic!("a scalar array")
+            };
+            assert_eq!(elem as usize, size_of::<E>());
+            assert_eq!(data.len(), std::mem::size_of_val(elems));
+            let digest = |o: &Obj| Walk::new(10).fingerprint(o).unwrap();
+            assert_eq!(digest(&m), digest(&plain));
+            assert!(eq(&m, &plain, &mut 10));
+            assert_eq!(
+                digest(&pair(marked(), m)),
+                digest(&pair(plain.clone(), plain))
+            );
+        }
+        check(&[1u8, 2, 3]);
+        check(&[1.5f64, 2.5]);
+        check(&[1.5f32]);
     }
 
     /// Shared subobjects are walked once: a DAG of 60 levels, each referencing the one below
