@@ -235,7 +235,7 @@ pub(crate) fn a_module(name: &str, n: u8) -> Vec<u8> {
             &format!("4.0.{n}"),
             slean_base::lean_release::GITHASH,
             slean_olean::header::FLAG_GMP,
-            2,
+            4,
         )
         .unwrap();
     let part = Part::from_vec(PathBuf::from(format!("{name}.olean")), olean).unwrap();

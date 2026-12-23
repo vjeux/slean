@@ -1866,6 +1866,12 @@ mod tests {
     /// Where a region's data begins in its file: after the header and the data's length.
     const DATA: usize = HEADER_SIZE + 8;
 
+    /// The data of the region file `file`, before its two tables, which are empty.
+    fn data(file: &mut [u8]) -> &mut [u8] {
+        let end = file.len() - 8;
+        &mut file[DATA..end]
+    }
+
     /// A region `read_bytes_with` reads: of this build's flags, in the only format Lean v4.37.0 reads.
     fn readable() -> Vec<u8> {
         Compactor::new(0x1000_0000)
@@ -2062,7 +2068,7 @@ mod tests {
             assert_eq!(text_at(read().root as usize), "x");
             shared().write().unwrap().remove(&key);
             assert_eq!(text_at(read().root as usize), "x");
-            map[DATA..].fill(0x12);
+            data(&mut map).fill(0x12);
             let refused = reading_for(an_import(), || {
                 // SAFETY: as `read`'s.
                 let l = unsafe { read_file_with(&path, vec![], Policy::DATA) }?;
@@ -2263,7 +2269,7 @@ mod tests {
 
         // no region now: walked again, though the identity's bytes were found valid, and refused
         let mut bad = y.clone();
-        bad[DATA..].fill(0xff);
+        data(&mut bad).fill(0xff);
         std::fs::write(&path, &bad).unwrap();
         unseen(Some(&y));
         let e = read().unwrap_err();
@@ -2297,11 +2303,11 @@ mod tests {
         let taken = slean_base::sync::scope(|s| {
             let stop = &stop;
             s.spawn(move || {
-                map[HEADER_SIZE..].fill(0x12);
+                data(&mut map).fill(0x12);
                 begun.send(()).unwrap();
                 while !stop.load(Relaxed) {
                     for damage in [0x13, 0x12] {
-                        std::hint::black_box(&mut map)[HEADER_SIZE..].fill(damage);
+                        data(std::hint::black_box(&mut map)).fill(damage);
                     }
                 }
             });

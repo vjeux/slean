@@ -49,9 +49,12 @@ impl Graph {
         let entries = self.add(GNode::Array(vec![entry]));
         let pair = self.add(GNode::Ctor(0, vec![ext, entries], vec![]));
         let all = self.add(GNode::Array(vec![pair]));
+        let anon = Child::Scalar(1);
+        let tree = self.add(GNode::Ctor(1, vec![anon, empty], vec![]));
+        let some = self.add(GNode::Ctor(1, vec![tree], vec![]));
         self.add(GNode::Ctor(
             0,
-            vec![empty, empty, empty, empty, all],
+            vec![empty, empty, empty, empty, all, some, some],
             vec![0; 8],
         ))
     }
@@ -64,7 +67,7 @@ impl Graph {
                 slean_base::lean_release::VERSION,
                 slean_base::lean_release::GITHASH,
                 slean_olean::header::FLAG_GMP,
-                2,
+                4,
             )
             .unwrap();
         Image::from_parts(vec![
