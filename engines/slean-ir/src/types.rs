@@ -5,6 +5,7 @@
 //! instructions followed by one terminal, so long bodies need no deep recursion.
 
 use crate::c_fn::CFn;
+use crate::code::FxSet;
 use crate::name::Name;
 use std::sync::Arc;
 
@@ -537,6 +538,52 @@ impl Decl {
         }
     }
 
+    /// spec 015 FR97: whether each variable's and each join point's number is bound once, as Lean's compiler makes them
+    /// and its checker asks (`markVar`, `markJP` in Checker.lean). The error says which isn't.
+    pub fn binds_once(&self) -> Result<(), String> {
+        #[derive(Default)]
+        struct Bound {
+            vars: FxSet<VarId>,
+            blocks: FxSet<JoinPointId>,
+        }
+        impl Bound {
+            fn var(&mut self, x: VarId) -> Result<(), String> {
+                match self.vars.insert(x) {
+                    true => Ok(()),
+                    false => Err(format!("x_{x} is bound twice")),
+                }
+            }
+
+            fn body(&mut self, b: &FnBody) -> Result<(), String> {
+                for i in &b.instrs {
+                    match i {
+                        Instr::Vdecl(x, ..) => self.var(*x)?,
+                        Instr::Jdecl(j, ps, b) => {
+                            if !self.blocks.insert(*j) {
+                                return Err(format!("block_{j} is bound twice"));
+                            }
+                            ps.iter().try_for_each(|p| self.var(p.x))?;
+                            self.body(b)?;
+                        }
+                        _ => {}
+                    }
+                }
+                match &b.term {
+                    Terminal::Case { alts, .. } => {
+                        alts.iter().try_for_each(|a| self.body(a.body()))
+                    }
+                    _ => Ok(()),
+                }
+            }
+        }
+        let Decl::Fdecl { params, body, .. } = self else {
+            return Ok(());
+        };
+        let mut bound = Bound::default();
+        params.iter().try_for_each(|p| bound.var(p.x))?;
+        bound.body(body)
+    }
+
     pub fn params(&self) -> &[Param] {
         match self {
             Decl::Fdecl { params, .. } | Decl::Extern { params, .. } => params,
@@ -638,6 +685,60 @@ impl Callable for Signature {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 015 FR97: a variable's or a join point's number bound twice, in one scope, in two, or by a parameter, is an
+    /// error; one number for a variable and a join point is none, as in Lean's checker.
+    #[test]
+    fn a_number_that_is_bound_twice_is_told() {
+        let erased = |x| {
+            Instr::Vdecl(
+                x,
+                IrType::Tagged,
+                Expr::Lit(LitVal::Num(Nat::Small(0)), LitObj(0)),
+            )
+        };
+        let param = |x| Param {
+            x,
+            borrow: false,
+            ty: IrType::Tagged,
+        };
+        let ends = |instrs: Vec<Instr>| FnBody {
+            instrs,
+            term: Terminal::Ret(Arg::Erased),
+        };
+        let told = |params: &[VarId], body: FnBody| {
+            let decl = Decl::Fdecl {
+                name: Name::from_dotted("f"),
+                params: params.iter().map(|x| param(*x)).collect(),
+                ty: IrType::Tagged,
+                body,
+                info: DeclInfo::default(),
+            };
+            decl.binds_once().err().unwrap_or_default()
+        };
+        let block = |j, x, b| Instr::Jdecl(j, vec![param(x)], b);
+        let two = |a, b| FnBody {
+            instrs: vec![],
+            term: Terminal::Case {
+                tid: Name::from_dotted("Bool").into(),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts: vec![Alt::Default(a), Alt::Default(b)],
+            },
+        };
+        let once = [erased(2), block(1, 3, ends(vec![erased(4)])), erased(5)];
+        assert_eq!(told(&[1], ends(once.to_vec())), "");
+        assert_eq!(told(&[1, 2], ends(vec![erased(2)])), "x_2 is bound twice");
+        assert_eq!(told(&[1, 1], ends(vec![])), "x_1 is bound twice");
+        let apart = two(ends(vec![erased(7)]), ends(vec![erased(8)]));
+        assert_eq!(told(&[1], apart), "");
+        let alike = two(ends(vec![erased(7)]), ends(vec![erased(7)]));
+        assert_eq!(told(&[1], alike), "x_7 is bound twice");
+        let blocks = vec![block(1, 3, ends(vec![])), block(1, 4, ends(vec![]))];
+        assert_eq!(told(&[1], ends(blocks)), "block_1 is bound twice");
+        let inside = vec![block(1, 3, ends(vec![erased(3)]))];
+        assert_eq!(told(&[1], ends(inside)), "x_3 is bound twice");
+    }
 
     #[test]
     fn nat_decimal() {

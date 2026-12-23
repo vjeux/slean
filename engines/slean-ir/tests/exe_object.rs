@@ -101,6 +101,46 @@ fn a_module_that_declares_a_name_twice_is_compiled_from_its_c() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// spec 015 FR97: nor from the IR of a module with a function in which one number stands for two variables, which only a
+/// metaprogram can add. Red first: an object was written, in which `scaled 20 300` was 5120, for 5800.
+#[test]
+fn a_function_with_one_number_for_two_variables_is_not_compiled() {
+    let sysroot = slean_test_env::stock_toolchain().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-numbers-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // `if x < 10 then x * 256 else x * (y - 10)`, where x_7 is the number 256 in the one alternative and `y - 10` in the other
+    let text = r#"import Lean
+open Lean IR
+noncomputable def scaled (x y : Nat) : Nat := if x < 10 then x * 256 else x * (y - 10)
+def call (f : Name) (xs : Array Nat) : IR.Expr := .fap f (xs.map fun i => .var ⟨i⟩)
+def code (large : Nat) : Decl :=
+  let n := IRType.tobject
+  let alt (c : Name) (i : Nat) := Alt.ctor { name := c, cidx := i, size := 0, usize := 0, ssize := 0 }
+  let gives (x a b : Nat) : FnBody := .vdecl ⟨x⟩ n (call ``Nat.mul #[a, b]) (.ret (.var ⟨x⟩))
+  .fdecl ``scaled #[{ x := ⟨1⟩, borrow := false, ty := n }, { x := ⟨2⟩, borrow := false, ty := n }] n
+    (.vdecl ⟨3⟩ .tagged (.lit (.num 10)) <| .vdecl ⟨4⟩ .uint8 (call ``Nat.decLt #[1, 3]) <| .case ``Bool ⟨4⟩ .uint8 #[
+      alt ``Bool.false 0 (.vdecl ⟨large⟩ n (call ``Nat.sub #[2, 3]) (gives 8 1 large)),
+      alt ``Bool.true 1 (.vdecl ⟨7⟩ .tagged (.lit (.num 256)) (gives 9 1 7))]) { maxJp := 0, maxVar := 9 }
+"#;
+    slean_ir::abi::load_toolchain(&Toolchain::at(&sysroot)).expect("load libleanshared");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let object = |m: &str, large: u32| {
+        let text = format!("{text}run_meta modifyEnv (declMapExt.addEntry · (code {large}))\n");
+        std::fs::write(dir.join(format!("{m}.lean")), text).unwrap();
+        run(Command::new(sysroot.join("bin").join("lean"))
+            .args(["-o", &format!("{m}.olean"), &format!("{m}.lean")])
+            .current_dir(&dir));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &dir.join(format!("{m}.o")), None)
+            .map(|_| ())
+    };
+    assert_eq!(object("Apart", 6), Ok(()));
+    let refused = object("Alike", 7);
+    assert_eq!(refused, Err("scaled: x_7 is bound twice".to_string()));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 015 FR82: a constant that the source declares under a closed term's name is the module's as any other: its
 /// object has the symbol, and another module's object reads it. Red first: `Reads` had no object, and the one from its C
 /// found no symbol to link with. A closed term, which the compiler took out of a function, stays its module's own.

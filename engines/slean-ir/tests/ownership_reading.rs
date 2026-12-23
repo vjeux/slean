@@ -537,15 +537,11 @@ fn is_shared_is_whether_there_is_another_reference() {
             alts,
         },
     };
-    let gives = |n: u64| {
-        ret(
-            vec![set(
-                4,
-                IrType::Tagged,
-                Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj::default()),
-            )],
-            v(4),
-        )
+    // (each number a variable of its own: spec 015 FR97)
+    let gives = |n: u32| {
+        let number = LitVal::Num(Nat::Small(u64::from(n)));
+        let number = Expr::Lit(number, LitObj::default());
+        ret(vec![set(n, IrType::Tagged, number)], v(n))
     };
     let both = || {
         vec![
@@ -576,15 +572,11 @@ fn is_shared_is_whether_there_is_another_reference() {
 /// `Run.caseCtor`: on an object or a tagged scalar, the alternative of its tag; nothing is counted.
 #[test]
 fn a_case_goes_by_the_tag() {
-    let gives = |n: u64| {
-        ret(
-            vec![set(
-                4,
-                IrType::Tagged,
-                Expr::Lit(LitVal::Num(Nat::Small(n)), LitObj::default()),
-            )],
-            v(4),
-        )
+    // (each number a variable of its own: spec 015 FR97)
+    let gives = |n: u32| {
+        let number = LitVal::Num(Nat::Small(u64::from(n)));
+        let number = Expr::Lit(number, LitObj::default());
+        ret(vec![set(n, IrType::Tagged, number)], v(n))
     };
     let body = || FnBody {
         instrs: vec![],

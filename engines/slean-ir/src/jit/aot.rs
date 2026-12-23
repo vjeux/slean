@@ -954,6 +954,8 @@ fn compile_module(
         if !matches!(&**d, Decl::Fdecl { .. }) {
             continue;
         }
+        // spec 015 FR97 (the module is compiled from its C then)
+        d.binds_once().map_err(|e| format!("{n}: {e}"))?;
         if d.params().is_empty() {
             let ty = d.result_type().clone();
             let sym = jit.c_name(&**d);

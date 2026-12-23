@@ -1885,6 +1885,7 @@ impl Jit {
         let Some(d) = Judged::given(&*self.env, n) else {
             return Err(format!("(interpreter) unknown declaration '{n}'"));
         };
+        d.decl().binds_once()?;
         self.declare_defined(d.decl(), Linkage::Local)?;
         self.define(&d)?;
         let Backend::Jit { module, .. } = &mut self.backend else {
@@ -1980,6 +1981,7 @@ impl Jit {
             if !matches!(&**d, Decl::Fdecl { .. }) || d.params().is_empty() {
                 continue;
             }
+            d.binds_once().map_err(|e| format!("{n}: {e}"))?;
             // The boxed wrapper of an `extern` only calls the extern: its native code is the C
             // wrapper compiled with the extern's implementation, if any. Compiling it here would
             // make it the extern's implementation (and call itself).
@@ -2328,6 +2330,9 @@ impl Jit {
 
     /// The code of `d`, which a [`Judged`] has, for `func`, which is called as `how`.
     fn define_judged(&mut self, d: &Decl, func: FuncId, how: Convention) -> Result<(), String> {
+        // spec 015 FR97: what is lowered binds each number once, as what came in did ([`Jit::compile_inner`]):
+        // a pass that copies a body gives what it binds new numbers.
+        d.binds_once().map_err(|e| format!("{}: {e}", d.name()))?;
         let Decl::Fdecl {
             name, params, body, ..
         } = d

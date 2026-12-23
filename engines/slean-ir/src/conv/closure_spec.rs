@@ -305,6 +305,9 @@ fn copy_for(
         }
         seen.push((f.clone(), k));
         let d = decl(&f)?;
+        // spec 015 FR97: one of another module nobody has asked yet, and the copy, which lacks the parameter, wouldn't
+        // tell that the closure's number is another variable's too.
+        d.binds_once().ok()?;
         let Decl::Fdecl { params, body, .. } = &*d else {
             return None;
         };
@@ -859,5 +862,65 @@ mod tests {
                 .any(|i| matches!(i, Instr::Dec { x: 3, .. }))
         );
         assert!((Numbers::after(&[], body).var - 1) <= info.max_var);
+    }
+
+    /// spec 046 FR7, spec 015 FR97: a function of another module, which nobody asked yet, that gives a variable of its own
+    /// its closure's number has no copy: the copy would lack the parameter, so that its numbers are each bound once, and
+    /// apply the closure in the place of that variable.
+    #[test]
+    fn a_function_that_uses_its_closures_number_again_has_no_copy() {
+        let n = Name::from_dotted;
+        let object = |x| param(x, IrType::Object);
+        let bind = |x, e| Instr::Vdecl(x, IrType::Object, e);
+        let vars = |xs: &[VarId]| xs.iter().map(|x| Arg::Var(*x)).collect::<Vec<_>>();
+        let ends = |instrs: Vec<Instr>, x| FnBody {
+            instrs,
+            term: Terminal::Ret(Arg::Var(x)),
+        };
+        let same = |name| fdecl(name, vec![object(1)], IrType::Object, ends(vec![], 1), 1);
+        // `g f x b := if b then f x else (let f := other; f x)`, the second `f` x_1 or x_6
+        let g = |name: &str, second: VarId| {
+            let else_ = vec![
+                release(1),
+                bind(second, Expr::Pap(n("other"), vec![])),
+                bind(4, Expr::Ap(second, vars(&[2]))),
+            ];
+            let then = vec![bind(5, Expr::Ap(1, vars(&[2])))];
+            let body = FnBody {
+                instrs: vec![],
+                term: Terminal::Case {
+                    tid: n("Bool").into(),
+                    x: 3,
+                    x_ty: IrType::UInt8,
+                    alts: vec![Alt::Default(ends(else_, 4)), Alt::Default(ends(then, 5))],
+                },
+            };
+            let params = vec![object(1), object(2), param(3, IrType::UInt8)];
+            fdecl(name, params, IrType::Object, body, 6)
+        };
+        let calls = |name: &str, g: &str| {
+            let call = Expr::Fap(n(g), vars(&[3, 1, 2]));
+            let body = ends(vec![bind(3, Expr::Pap(n("h"), vec![])), bind(4, call)], 4);
+            let params = vec![object(1), param(2, IrType::UInt8)];
+            fdecl(name, params, IrType::Object, body, 4)
+        };
+        let others = [same("h"), same("other"), g("apart", 6), g("alike", 1)];
+        let mine = [calls("calls_apart", "apart"), calls("calls_alike", "alike")].map(Arc::new);
+        let all: Vec<Arc<Decl>> = others
+            .map(Arc::new)
+            .into_iter()
+            .chain(mine.clone())
+            .collect();
+        let decl = |f: &Name| all.iter().find(|d| d.name() == f).cloned();
+        let plan = plan(&mine, &decl, &decl, &mut CopyNames::new(&|_| false));
+        for d in &plan.copies {
+            assert_eq!(d.binds_once(), Ok(()), "{d:?}");
+        }
+        assert!(plan.rewritten.contains_key(&n("calls_apart")));
+        assert!(
+            !plan.rewritten.contains_key(&n("calls_alike")),
+            "{:?}",
+            plan.copies
+        );
     }
 }
