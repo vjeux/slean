@@ -5022,7 +5022,16 @@ fn is_def_eq_at_hand(
         m.check_system("isDefEq")?;
         match (t.view(), s.view()) {
             (ExprView::Sort { u }, ExprView::Sort { u: v }) if !known => {
-                sorts_def_eq(m, question, t, s, u, v)
+                // `checkpointDefEq`: what a failure assigned or postponed is taken back. (Without a universe
+                // metavariable it leaves nothing.)
+                let leaves = u.has_mvar() || v.has_mvar();
+                if question == DefEq::Whole && leaves {
+                    crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
+                        sorts_def_eq(m, question, t, s, u, v)
+                    })
+                } else {
+                    sorts_def_eq(m, question, t, s, u, v)
+                }
             }
             _ => Ok(known),
         }
