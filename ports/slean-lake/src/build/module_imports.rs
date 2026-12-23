@@ -3838,8 +3838,8 @@ struct Lent(std::path::PathBuf);
 
 impl Lent {
     /// The parts, the `.ilean` and the trace of the module `name` that `held` holds, whose record of a build is at
-    /// `trace` and whose C is the artifact `c`, in a directory beside its archive `ltar`; `file` gives a file's name
-    /// for its extension.
+    /// `trace`, beside the code generated after it, and whose C is the artifact `c`, in a directory beside its archive
+    /// `ltar`; `file` gives a file's name for its extension.
     fn new(
         (held, name): (&crate::slean_files::Held, &str),
         trace: &std::path::Path,
@@ -3862,6 +3862,20 @@ impl Lent {
         })??;
         for (suffix, bytes) in &parts {
             write(&suffix[1..], bytes)?;
+        }
+        // (code that `leanir` generated after the module lies beside its pack, in Lean's files or in packs that stand
+        // for them: spec 017 FR46)
+        for of_code in slean_pack::records::IR_SUFFIXES {
+            let f = trace.with_extension(&of_code[1..]);
+            if parts.iter().any(|(suffix, _)| *suffix == of_code) || !f.is_file() {
+                continue;
+            }
+            let of_pack = slean_pack::adapter::holds_code(&f)
+                .then(|| slean_pack::adapter::held_part_file(&f))
+                .flatten();
+            let bytes = of_pack.map_or_else(|| std::fs::read(&f), Ok);
+            let bytes = bytes.map_err(|e| format!("{}: {e}", f.display()))?;
+            write(&of_code[1..], &bytes)?;
         }
         let ilean = trace.with_extension("ilean");
         let bytes = slean_pack::ilean::get(&ilean).map_or_else(|| std::fs::read(&ilean), Ok);
