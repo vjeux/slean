@@ -91,22 +91,40 @@ pub fn note(key: &Key, path: &Path, file: &Opened, of: &[u8; 32], also: &[String
     let _ = seal(key, path, &said.chain(lasting(file)).collect::<Vec<_>>());
 }
 
+/// What the seal of `path` says, `also` with the rest; an error when it doesn't.
+fn said_of(key: &Key, path: &Path, also: &[String]) -> Result<Vec<String>, String> {
+    let said = said(key, path)?;
+    match also.iter().all(|a| said.contains(a)) {
+        true => Ok(said),
+        false => Err(refused(path)),
+    }
+}
+
+/// An error unless `file`, open at `path`, holds what its seal says, `said`: it's read whole.
+fn compare(path: &Path, file: &Opened, said: &[String]) -> Result<(), String> {
+    let of = file.digest();
+    let of = of.map_err(|e| format!("{}: {e}", path.display()))?;
+    match said.first() == Some(&holds(&of)) {
+        true => Ok(()),
+        false => Err(refused(path)),
+    }
+}
+
+/// [`known`] of a file that is another version right after (it's about to be linked), so that no version is noted: it's
+/// read whole.
+pub fn read(key: &Key, path: &Path, file: &Opened, also: &[String]) -> Result<(), String> {
+    compare(path, file, &said_of(key, path, also)?)
+}
+
 /// An error unless `file`, open at `path`, holds what this user's slean sealed it with, and `also` was found of that
 /// ([`note`]). A version of which that's known isn't read again (340 MB take 0.3 s to hash); any other is read, and known
 /// after that. (A hard link made or removed makes it another version, with the same bytes.)
 pub fn known(key: &Key, path: &Path, file: &Opened, also: &[String]) -> Result<(), String> {
-    let mut said = said(key, path)?;
-    if !also.iter().all(|a| said.contains(a)) {
-        return Err(refused(path));
-    }
+    let mut said = said_of(key, path, also)?;
     if said.contains(&version(file)) {
         return Ok(());
     }
-    let (_, of) =
-        slean_base::hash::digest_of(file.file()).map_err(|e| format!("{}: {e}", path.display()))?;
-    if said.first() != Some(&holds(&of)) {
-        return Err(refused(path));
-    }
+    compare(path, file, &said)?;
     if let Some(version) = lasting(file) {
         said.retain(|line| !line.starts_with(VERSION));
         said.push(version);

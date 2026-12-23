@@ -26,8 +26,8 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
       (spec 017 FR45), the object must be installed as the dependency's package pack,
-      `cdn.package.slean` (FR22), its Lake files not fetched (FR23: the pack holds them), nothing
-      hydrated, only the other dependency and the workspace built (the raw pack it made kept in the
+      `cdn.package.slean` (FR22), its Lake files not fetched (FR23: the pack holds them), no
+      `.olean` file written, only the other dependency and the workspace built (the raw pack it made kept in the
       cache: FR24), and a second build must fetch and build nothing; its first build prefetches the
       object while the workspace is described (FR9), and after `lake clean` a build installs it
       again rather than building it (FR4), linking the raw pack the first install kept (FR24).
@@ -421,7 +421,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         ));
     }
     // spec 017 FR45, spec 035 FR22: a native build gets the object as the dependency's package pack,
-    // nothing hydrated.
+    // and no `.olean` file.
     let native_ws = copy("native")?;
     let native_log = scratch.join("native.log");
     let native_log_s = format!("cdn={}", native_log.display());
@@ -451,14 +451,14 @@ pub fn run(args: &Args) -> Result<(), String> {
     let in_pack = lake_assets().is_empty();
     let dep_lib = native_ws.join(".lake/packages/dep/.lake/build/lib/lean");
     let store = dep_lib.join(slean_pack::cdn::install::PACK_FILE);
-    let hydrated = dep_lib.join("Dep/Basic.olean").exists() || dep_lib.join("Dep.olean").exists();
+    let loose = dep_lib.join("Dep/Basic.olean").exists() || dep_lib.join("Dep.olean").exists();
     let nlog = std::fs::read_to_string(&native_log).unwrap_or_default();
     let stored = n1.code == 0
         && n1.out.contains("Built Consumer")
         && n1.out.contains("Built Extra")
         && !n1.out.contains("Built Dep")
         && store.is_file()
-        && !hydrated
+        && !loose
         && in_pack
         && nlog.contains("installed")
         // spec 035 FR21: its assets fetched while the workspace was described.
@@ -467,14 +467,14 @@ pub fn run(args: &Args) -> Result<(), String> {
         " 7. native, SLEAN_CDN           exit {}  {}",
         n1.code,
         if stored {
-            "the dependency's package pack prefetched and installed without its Lake files, nothing hydrated, only Extra and Consumer built"
+            "the dependency's package pack prefetched and installed without its Lake files, no `.olean` file written, only Extra and Consumer built"
         } else {
             "WRONG"
         }
     );
     if !stored {
         failures.push(format!(
-            "native build with SLEAN_CDN (store {}, hydrated {hydrated}, Lake files not fetched {in_pack}):\n{}{}\nSLEAN_LOG=cdn:\n{nlog}",
+            "native build with SLEAN_CDN (store {}, `.olean` files {loose}, Lake files not fetched {in_pack}):\n{}{}\nSLEAN_LOG=cdn:\n{nlog}",
             store.is_file(),
             n1.out,
             n1.err
@@ -599,10 +599,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             c1.err
         ));
     }
-    // spec 017 FR76: what the installs left holds no addresses, in the workspace and in the caches, but for the
-    // `.olean` files that the builds with `SLEAN_PACK=0` asked for.
-    let asked_for = cache.join("slean/cdn/hydrated");
-    let found = crate::own_files::look_at(&[&native_ws, &cache], |p| p.starts_with(&asked_for))?;
+    // spec 017 FR76: what the installs left holds no addresses, in the workspace and in the caches.
+    let found = crate::own_files::look_at(&[&native_ws, &cache], |_| false)?;
     println!(
         "    native: {} files looked at, {} with addresses",
         found.looked_at,

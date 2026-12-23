@@ -328,7 +328,7 @@ fn known<T: Clone>(
 }
 
 /// Asks the file system what `path` is and refreshes [`file_id`]'s answer for the current
-/// import. Used when an in-place slot write (such as `lake_traces::fill_pack`) grew a pack file.
+/// import: a compact pack unpacked where it is, is another file by then.
 pub fn refresh_file_id(path: &Path) -> Option<FileId> {
     let path = resolve_path(path);
     let path = path.as_ref();

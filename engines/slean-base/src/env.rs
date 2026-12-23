@@ -490,7 +490,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cdn-max-bytes",
-        "The CDN cache's budget, its hydrated objects under half of it (default: its share, 0.5 GiB; spec 007 FR9).",
+        "The CDN cache's budget (default: its share, 0.5 GiB; spec 007 FR9).",
     ),
     e(
         "plugin-shims-max-bytes",

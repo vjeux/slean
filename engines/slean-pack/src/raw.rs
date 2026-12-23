@@ -239,9 +239,13 @@ impl Pack {
         Pack::open_with(bytes, Codec::Raw)
     }
 
-    /// [`Pack::open`] of a mapped file.
-    pub fn of_file(map: Arc<slean_olean::archive::ReadOnlyMap>) -> Result<Pack, Error> {
-        let of = Of::File(map.place());
+    /// [`Pack::open`] of `map`, which is the file `file` mapped, or the raw copy of the compact pack there
+    /// ([`crate::install::Raw`]).
+    pub(crate) fn of_file(
+        map: Arc<slean_olean::archive::ReadOnlyMap>,
+        file: slean_base::file::Place,
+    ) -> Result<Pack, Error> {
+        let of = Of::File(file);
         let pack = Pack::open(map)?;
         Ok(Pack { of, ..pack })
     }
@@ -863,8 +867,8 @@ mod tests {
         std::fs::write(&a, small()).unwrap();
         std::fs::write(&copy, small()).unwrap();
         std::fs::hard_link(&a, &link).unwrap();
-        let of = |path| Pack::of_file(Arc::new(slean_olean::archive::map_readonly(path).unwrap()));
-        let key = |path| of(path).unwrap().key();
+        let key =
+            |path: &std::path::Path| crate::install::open(path).unwrap().pack().unwrap().key();
         let was = key(&a);
         assert_eq!(was, key(&link));
         assert_ne!(was, key(&copy));

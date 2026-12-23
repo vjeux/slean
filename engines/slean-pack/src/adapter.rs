@@ -1131,7 +1131,7 @@ pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8
 }
 
 /// spec 035 FR16: [`module_files`], each file given to `f` once written, in the same order, so
-/// that a caller writing them out holds one at a time (a hydrated Mathlib object held all of them:
+/// that a caller writing them out holds one at a time (an install of Mathlib's object held all of them:
 /// 25 GB). An error of `f` stops it.
 pub fn for_each_module_file(
     pack: &Pack,
@@ -1393,11 +1393,9 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
     }
 }
 
-/// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
+/// The pack at `path` (its raw copy when it is compact, [`crate::install::open`]), mapped.
 pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
-    let raw = crate::install::raw_path(path).ok()?;
-    let map = slean_olean::file::open(&raw).ok()?.mapped().ok()?;
-    Pack::of_file(map).ok()
+    crate::install::open(path).ok()?.pack().ok()
 }
 
 /// Whether the file at `path`, a module's `.ir` or `.ir.sig`, is a pack of its code ([`code_pack`]).

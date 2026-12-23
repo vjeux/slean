@@ -47,7 +47,7 @@ module-files	engines/slean-olean/src/leantar/ltar.rs	10
 module-files	engines/slean-olean/src/prevalidate.rs	3
 module-files	engines/slean-olean/src/summary.rs	3
 module-files	engines/slean-pack/src/adapter.rs	12
-module-files	engines/slean-pack/src/cdn/install.rs	10
+module-files	engines/slean-pack/src/cdn/install.rs	6
 module-files	engines/slean-pack/src/cdn/mod.rs	1
 module-files	engines/slean-pack/src/held.rs	5
 module-files	engines/slean-pack/src/ilean.rs	6

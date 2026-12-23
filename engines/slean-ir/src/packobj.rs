@@ -35,7 +35,7 @@ type Views<'a> = (TermTables<'a>, Values<'a>);
 
 impl PackSrc {
     /// The pack at `path` (its raw copy when it is compact: a release's `core.slean`,
-    /// `slean_pack::install::raw_path`), mapped and its parts read once a process while it is used,
+    /// `slean_pack::install::open`), mapped and its parts read once a process while it is used,
     /// the 8 packs used last kept (by its path and its file's version: a pack replaced since is
     /// mapped again), opened outside the lock of the packs (spec 015 FR55: a module loaded from a
     /// pack opens it, and fifty Lake threads waited fifteen minutes behind its parts read again
@@ -46,11 +46,9 @@ impl PackSrc {
             crate::open_cache::OpenCache::new(8);
         static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
-        let raw = slean_pack::install::raw_path(path).map_err(|x| e(&x))?;
-        let file = slean_olean::file::open(&raw).map_err(|x| e(&x))?;
+        let raw = slean_pack::install::open(path).map_err(|x| e(&x))?;
         let open = || -> std::result::Result<PackSrc, String> {
-            let map = file.mapped().map_err(|x| e(&x))?;
-            let pack = Pack::of_file(map).map_err(|x| e(&x))?;
+            let pack = raw.pack().map_err(|x| e(&x))?;
             let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
             Ok(PackSrc {
                 path: path.to_path_buf(),
@@ -60,7 +58,7 @@ impl PackSrc {
                 views: OnceLock::new(),
             })
         };
-        PACKS.get_or_open(path.to_path_buf(), file.number(), open)
+        PACKS.get_or_open(path.to_path_buf(), raw.number(), open)
     }
 
     /// What tells this pack's objects apart from every other source's (a pack opened again has

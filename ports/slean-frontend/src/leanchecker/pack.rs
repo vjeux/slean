@@ -22,7 +22,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub(super) struct Package {
     /// The pack's file, as the search path names it.
     pub(super) path: PathBuf,
-    pack: Pack,
+    pack: std::sync::Arc<Pack>,
     parts: Vec<PartInfo>,
     /// Each module row's parts, by index in `parts`.
     parts_of: Vec<Vec<usize>>,

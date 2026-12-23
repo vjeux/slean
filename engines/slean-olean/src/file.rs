@@ -165,6 +165,11 @@ impl Opened {
         *held = Arc::downgrade(&map);
         Ok(map)
     }
+
+    /// What stands for all that it holds ([`slean_base::hash::digest`]), of it mapped: on threads where it's big.
+    pub fn digest(&self) -> io::Result<slean_base::hash::Digest> {
+        Ok(slean_base::hash::digest(&self.mapped()?))
+    }
 }
 
 /// Whether `a` and `b` lead to one file.

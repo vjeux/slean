@@ -876,51 +876,36 @@ thread_local! {
     static DEFERRED_OPEN: std::cell::RefCell<HashMap<Key, Rc<PackMat>>> = Default::default();
 }
 
-/// The pack in the file at `path`, its mapping shared by the threads that open it while one holds it
-/// (each mapping's pages count in the process's resident memory: 8 threads building a closure ahead
+/// The pack at `path` (its raw copy when it's a compact one, `slean_pack::install::open`), shared by the threads that open
+/// it while one holds it (each mapping's pages count in the process's resident memory: 8 threads building a closure ahead
 /// mapping Mathlib's package pack each peaked at 32.8 GB resident, 9.0 GB once they ended); a file
-/// replaced since it was mapped (another inode, size or time) is mapped again. In a process running
-/// sessions a mapping outlives the packs holding it (spec 044 FR22): the next sessions map the same
+/// replaced since it was opened (another inode, size or time) is opened again. In a process running
+/// sessions it's kept for good (spec 044 FR22): the next sessions read the same
 /// files, and each unmapping interrupts every processor running another of the process's threads.
-fn mapping(path: &Path) -> Result<Pack, IoError> {
-    mapping_with(path, false)
-}
-
-/// Like [`mapping`], but re-stats `path` directly (what `fs_view`'s import saw of it aside)
-/// and remaps if the file grew on disk (for instance after `lake_traces::fill_pack` appended a
-/// trailing section in place).
-fn mapping_fresh(path: &Path) -> Result<Pack, IoError> {
-    mapping_with(path, true)
-}
-
-fn mapping_with(path: &Path, fresh: bool) -> Result<Pack, IoError> {
-    let pack = |m: Arc<Map>| match Pack::of_file(m) {
-        // (its header says more than the file holds, or it has grown since it was mapped)
-        Err(slean_pack::raw::Error::Truncated(_)) if !fresh => mapping_fresh(path),
-        r => r.map_err(|e| not_open(path, &e)),
-    };
-    use crate::env::fs_view::Facts;
-    use slean_olean::archive::ReadOnlyMap as Map;
-    // (the file's identity when mapped, the mapping, and in a process running sessions, a
+fn mapping(path: &Path) -> Result<Arc<Pack>, IoError> {
+    // (the file's identity when it was opened, the pack, and in a process running sessions, a
     // reference that keeps it)
-    static MAPS: Facts<(FileId, std::sync::Weak<Map>, Option<Arc<Map>>)> = Facts::new();
-    let identity = match fresh {
-        true => crate::env::fs_view::refresh_file_id(path).map_or_else(|| missing(path), Ok)?,
-        false => identity(path)?,
-    };
-    if !fresh
-        && let Some((held, m, _)) = MAPS.get(path)
+    type Held = (FileId, std::sync::Weak<Pack>, Option<Arc<Pack>>);
+    static PACKS: crate::env::fs_view::Facts<Held> = crate::env::fs_view::Facts::new();
+    let identity = identity(path)?;
+    if let Some((held, pack, _)) = PACKS.get(path)
         && held == identity
-        && let Some(m) = m.upgrade()
+        && let Some(pack) = pack.upgrade()
     {
-        return pack(m);
+        return Ok(pack);
     }
-    let map =
-        slean_olean::archive::map_readonly(path).ok_or_else(|| fail(path, &"cannot be mapped"))?;
-    let m = Arc::new(map);
-    let keep = lean_obj::session::enabled().then(|| m.clone());
-    MAPS.put(path, (identity, Arc::downgrade(&m), keep));
-    pack(m)
+    let mut again = false;
+    let pack = loop {
+        let raw = slean_pack::install::open(path).map_err(|e| not_raw(path, e))?;
+        match raw.pack() {
+            // (its header says more than the file holds: it has grown since it was mapped)
+            Err(Error::Truncated(_)) if !again => again = true,
+            pack => break Arc::new(pack.map_err(|e| not_open(path, &e))?),
+        }
+    };
+    let keep = lean_obj::session::enabled().then(|| pack.clone());
+    PACKS.put(path, (identity, Arc::downgrade(&pack), keep));
+    Ok(pack)
 }
 
 /// The identity of the file at `path`, asked of the file system once an import (spec 044 FR22), or
@@ -937,6 +922,16 @@ fn missing(path: &Path) -> Result<FileId, IoError> {
 
 fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
     crate::env::module_data::user_error(&format!("failed to read '{}': {e}", path.display()))
+}
+
+/// [`fail`] of a pack that can't be made raw, one of another number as [`not_open`] says it.
+fn not_raw(path: &Path, e: slean_pack::install::Error) -> IoError {
+    use slean_pack::{compact, install};
+    match e {
+        install::Error::Io(_, e) => fail(path, &e),
+        install::Error::Compact(_, compact::Error::Pack(e)) => not_open(path, &e),
+        install::Error::Compact(_, e) => fail(path, &e),
+    }
 }
 
 /// [`fail`] of a pack that does not open: one of another number (spec 017 FR73) in the words stock Lean has
@@ -1025,7 +1020,7 @@ impl PackMat {
     /// process-wide [`SharedMemo`] so concurrent sessions never duplicate
     /// multi-GiB memo tables; module packs use a short-lived local [`Lazy`] memo.
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
-        Self::of(path, Arc::new(mapping(path)?), true)
+        Self::of(path, mapping(path)?, true)
     }
 
     /// The pack `pack` of the file `path`. Without `allow_shared`, its memo is this thread's (cold
@@ -1241,9 +1236,13 @@ pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
             for f in files {
                 if is_package_pack(&f) {
                     // spec 017 FR52: a pack shipped compact (a release's core, a CDN's object) is
-                    // made raw once, where it is or in the cache, and read from there.
-                    match slean_pack::install::raw_path(&f) {
-                        Ok(raw) => out.push(raw),
+                    // made raw once, where it is or in a copy, which whoever opens it reads.
+                    match slean_pack::install::open(&f) {
+                        Ok(_) => {
+                            // (made raw where it is, it's another file than the import saw)
+                            crate::env::fs_view::refresh_file_id(&f);
+                            out.push(f);
+                        }
                         Err(e) => {
                             failed = true;
                             slean_base::eprintln!("slean: {e}");
@@ -1257,7 +1256,7 @@ pub fn package_packs(dir: &Path) -> Arc<Vec<PathBuf>> {
 }
 
 /// The pack at `path` as an import opens it: the same bytes.
-pub fn open_pack(path: &Path) -> Result<Pack, IoError> {
+pub fn open_pack(path: &Path) -> Result<Arc<Pack>, IoError> {
     mapping(path)
 }
 

@@ -91,8 +91,7 @@ pub struct Entry {
     pub digest: String,
     /// The object file's size in bytes.
     pub size: u64,
-    /// The pack's content id, its first 16 bytes (lowercase hex), which names its hydrated
-    /// modules (FR1).
+    /// The pack's content id, its first 16 bytes (lowercase hex).
     pub content_id: String,
     /// The closure's roots: display and audit only.
     #[serde(default)]
@@ -249,8 +248,8 @@ fn is_hex(s: &str, len: usize) -> bool {
 
 /// A file's size and BLAKE3-256 digest (lowercase hex).
 pub fn digest_file(path: &Path) -> Result<(u64, String), String> {
-    let digest = std::fs::File::open(path).and_then(|f| slean_base::hash::digest_of(&f));
-    let (size, digest) = digest.map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = slean_olean::file::open(path).and_then(|f| Ok((f.id().size(), f.digest()?)));
+    let (size, digest) = file.map_err(|e| format!("{}: {e}", path.display()))?;
     Ok((size, slean_base::hash::hex(&digest)))
 }
 
@@ -698,13 +697,13 @@ pub fn unreachable(err: &str) -> bool {
     exit_code(err).is_some_and(|c| [5, 6, 7, 28, 35, 52, 55, 56].contains(&c))
 }
 
-/// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), its
-/// hydrated objects under half of it, least recently used first; `keep` (an object just fetched)
-/// stays. What goes is fetched or hydrated again when asked for: installs hold copies or links.
+/// spec 007 FR9: the CDN cache kept under `SLEAN_TUNE=cdn-max-bytes` (default 20 GiB), least recently used first; `keep`
+/// (an object just fetched) stays. What goes is fetched again when asked for: installs hold copies or links.
 pub fn gc_cache(cache: &Path, keep: &Path) {
     let max: u64 =
         slean_base::tune("cdn-max-bytes").unwrap_or_else(|| slean_base::lru::budget("cdn"));
-    slean_base::evict_lru(&cache.join("hydrated"), max / 2, &[]);
+    // (modules as `.olean` files, which slean up to 1.10 kept there and nothing reads any more)
+    let _ = std::fs::remove_dir_all(cache.join("hydrated"));
     slean_base::evict_lru(cache, max, &[keep]);
 }
 

@@ -361,7 +361,7 @@ pub fn install(opts: &Install) -> Result<Installed, String> {
 }
 
 /// spec 035 FR8, spec 017 FR52 (DEC-9's decision 2): the installed toolchain's Lean core pack made
-/// raw where it is (`slean_pack::install::raw_path`), unless `--no-fill` leaves that to its first
+/// raw where it is (`slean_pack::install::open`), unless `--no-fill` leaves that to its first
 /// `lean`; whether a compact core was unpacked. One that another release's slean made (spec 017 FR73) is
 /// left to its first `lean` too.
 fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
@@ -370,7 +370,7 @@ fn unpack_core(opts: &Install, dir: &Path) -> Result<bool, String> {
     if !opts.fill || !install::is_compact_file(&core).unwrap_or(false) {
         return Ok(false);
     }
-    match install::raw_path(&core) {
+    match install::open(&core) {
         Ok(_) => Ok(true),
         Err(install::Error::Compact(_, compact::Error::Pack(raw::Error::Made))) => Ok(false),
         Err(e) => Err(e.to_string()),

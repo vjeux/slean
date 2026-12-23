@@ -129,8 +129,10 @@ pub const SLOTS: [SectionKind; 2] = [SectionKind::Ilean, SectionKind::LakeTraces
 
 /// The raw pack `raw` written to `dst` with an empty section of each [`SLOTS`] kind it lacks
 /// (its slots), last: its directory longer by as many entries, which moves every section by the
-/// same multiple of [`SECTION_ALIGN`], their bytes and the content id unchanged (DEC-10 item 4).
-pub fn write_with_slots(raw: &[u8], dst: &Path) -> Result<(), String> {
+/// same multiple of [`SECTION_ALIGN`], their bytes and the content id unchanged (DEC-10 item 4): what
+/// a decode with slots gives.
+#[cfg(test)]
+pub(crate) fn write_with_slots(raw: &[u8], dst: &Path) -> Result<(), String> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", dst.display());
     let align = |n: usize| n.div_ceil(SECTION_ALIGN) * SECTION_ALIGN;
     if raw.len() < HEADER_LEN || raw[..8] != PACK_MAGIC || u32_at(raw, 80) != 0 {

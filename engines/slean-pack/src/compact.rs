@@ -2054,6 +2054,11 @@ where
             "the decoded sections are not the pack's content id",
         ));
     }
+    // (that leaves out Lake's records and the like, which are what their own entries say)
+    let named = pack.sections.iter().zip(&hashes);
+    if named.into_iter().any(|(s, h)| s.id[..] != h[..16]) {
+        return Err(corrupt("a decoded section is not the one its entry names"));
+    }
     let h = write::head(
         pack.profile,
         Codec::Raw,
