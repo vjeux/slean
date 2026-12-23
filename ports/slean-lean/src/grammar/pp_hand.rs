@@ -215,23 +215,23 @@ fn run_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception
         .map_err(Exception::from_obj)
 }
 
-/// `decQuotDepth.formatter p := p`: the formatter of the parser it wraps (the quotation depth
+/// `Lean.Parser.decQuotDepth.formatter p := p`: the formatter of the parser it wraps (the quotation depth
 /// only matters to the parser).
 pub fn dec_quot_depth_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     run_formatter(m, p)
 }
 
-/// `incQuotDepth.formatter p := p`.
+/// `Lean.Parser.incQuotDepth.formatter p := p`.
 pub fn inc_quot_depth_formatter(m: &mut FormatterM<'_>, p: Obj) -> Result<(), Exception> {
     run_formatter(m, p)
 }
 
-/// `decQuotDepth.parenthesizer p := p`.
+/// `Lean.Parser.decQuotDepth.parenthesizer p := p`.
 pub fn dec_quot_depth_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     run_parenthesizer(m, p)
 }
 
-/// `incQuotDepth.parenthesizer p := p`.
+/// `Lean.Parser.incQuotDepth.parenthesizer p := p`.
 pub fn inc_quot_depth_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> Result<(), Exception> {
     run_parenthesizer(m, p)
 }

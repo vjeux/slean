@@ -1387,7 +1387,7 @@ pub fn register_parser_attribute_hook(hook: Obj) -> IoResult<()> {
 pub mod alias_entries {
     use super::*;
 
-    /// `registerBuiltinNodeKind`.
+    /// `Lean.Parser.registerBuiltinNodeKind`.
     pub fn register_builtin_node_kind(k: Name) -> IoResult<()> {
         super::register_builtin_node_kind(k)
     }
@@ -1753,23 +1753,23 @@ pub mod wrap_entries {
     pub fn is_valid_syntax_node_kind(env: LeanEnvironment, k: Name) -> bool {
         super::is_valid_syntax_node_kind(&env, &k)
     }
-    /// `commandParser`.
+    /// `Lean.Parser.commandParser`.
     pub fn command_parser(rbp: Nat) -> Parser {
         super::command_parser(rbp)
     }
-    /// `withOpen`.
+    /// `Lean.Parser.withOpen`.
     pub fn with_open(p: Parser) -> Parser {
         super::with_open(p)
     }
-    /// `withOpenDecl`.
+    /// `Lean.Parser.withOpenDecl`.
     pub fn with_open_decl(p: Parser) -> Parser {
         super::with_open_decl(p)
     }
-    /// `withSetOption`.
+    /// `Lean.Parser.withSetOption`.
     pub fn with_set_option(p: Parser) -> Parser {
         super::with_set_option(p)
     }
-    /// `withSetOptionValue`.
+    /// `Lean.Parser.withSetOptionValue`.
     pub fn with_set_option_value(p: Parser) -> Parser {
         super::with_set_option_value(p)
     }

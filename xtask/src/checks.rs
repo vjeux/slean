@@ -71,6 +71,7 @@ pub(crate) const TABLE: Table = &[
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
     ("export-diff", Every(1, 3)),
     ("global-state", Every(1, 1)),
+    ("grammar-gen --check", Every(1, 1)),
     ("ir-heartbeats --slean {lean}", Every(1, 1)),
     ("ir-tests --lean-src {lean4}", Every(1, 1)),
     ("ir-tests --lean-src {lean4} --jit", Every(1, 1)),

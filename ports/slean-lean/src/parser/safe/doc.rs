@@ -4941,7 +4941,7 @@ fn parenthesizer_or_else(
     }
 }
 
-/// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
+/// `Lean.Doc.Parser.ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
 pub fn if_verso_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -4950,7 +4950,7 @@ pub fn if_verso_formatter(
     formatter_or_else(m, f1, f2)
 }
 
-/// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
+/// `Lean.Doc.Parser.ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
 pub fn if_verso_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -4959,7 +4959,7 @@ pub fn if_verso_parenthesizer(
     parenthesizer_or_else(m, p1, p2)
 }
 
-/// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
 pub fn if_verso_module_docs_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -4968,7 +4968,7 @@ pub fn if_verso_module_docs_formatter(
     formatter_or_else(m, f1, f2)
 }
 
-/// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
+/// `Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
 pub fn if_verso_module_docs_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,

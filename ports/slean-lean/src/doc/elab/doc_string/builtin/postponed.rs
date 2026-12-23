@@ -22,7 +22,7 @@ use lean_types::{Prod, ProdApi};
 
 type R<T> = Result<T, Exception>;
 
-/// `DeferredCheck.addBuiltinHandler key impl`: the handler registered for checks whose data has
+/// `Lean.Doc.DeferredCheck.addBuiltinHandler key impl`: the handler registered for checks whose data has
 /// the type named `key`.
 pub fn add_builtin_handler(
     key: Name,
