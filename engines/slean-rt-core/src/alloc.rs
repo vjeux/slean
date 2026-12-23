@@ -1439,11 +1439,10 @@ pub fn trim_system_heap() {
 /// them to flush its TLB. On rattle's X86User/Proofs/Load.lean (12 threads; the kernel's buffers
 /// are freed and grown again for each declaration), a threshold of 256 KiB spent 17.5% of the
 /// process's cycles in those interrupts (2,956 munmaps and 431 mremaps in 3.7 s, 340k TLB
-/// flushes); at 32 MiB, 2% (13.4 s -> 12.2 s of CPU). The trim threshold of 4 MiB gives an arena's
-/// top back once that much of it is free (128 KiB trimmed it at nearly every large free: another
-/// unmapping each time). The arenas' fragmentation glibc's growing threshold caused on
-/// Order/Filter/Basic (Dec 15: max RSS 797 MB) does not come back with a fixed one (644 MB ->
-/// 632 MB there). Two arenas bound the per-thread arenas' spread. Each setting is `SLEAN_TUNE`'s
+/// flushes); at 32 MiB, 2% (13.4 s -> 12.2 s of CPU). An arena's top goes back once more of it is
+/// free than the largest block that an arena serves (`trim_threshold_kib`). The arenas'
+/// fragmentation glibc's growing threshold caused on Order/Filter/Basic (Dec 15: max RSS 797 MB)
+/// does not come back with a fixed one (644 MB -> 632 MB there). Two arenas bound the per-thread arenas' spread. Each setting is `SLEAN_TUNE`'s
 /// (`glibc-arena-max`, `glibc-mmap-threshold-kib`, `glibc-trim-threshold-kib`; 0 keeps glibc's
 /// default), and glibc's own environment settings (`MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`,
 /// `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set. Compiled Lean programs
@@ -1491,7 +1490,7 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 libc::M_TRIM_THRESHOLD,
                 knob(
                     "glibc-trim-threshold-kib",
-                    if mmap_threshold_kib == 0 { 0 } else { 4 << 10 },
+                    trim_threshold_kib(mmap_threshold_kib),
                     "MALLOC_TRIM_THRESHOLD_",
                 ),
                 1024,
@@ -1504,6 +1503,22 @@ pub fn tune_system_heap(mmap_threshold_kib: u32) {
                 unsafe { libc::mallopt(param, (v as i64 * unit).min(i32::MAX as i64) as i32) };
             }
         }
+    }
+}
+
+/// spec 010 FR38: the trim threshold for an mmap threshold, both in KiB: twice as much, glibc's own
+/// ratio, and 4 MiB at least (128 KiB trimmed an arena's top at nearly every large free, an unmapping
+/// each time); 0, glibc's default, for 0. Never below the mmap threshold: where the heap cannot grow
+/// in place (an `.olean` is mapped right above it), glibc fetches a block's space elsewhere, then
+/// frees what is left of the old top, and that free trims the new top, the space it has just
+/// fetched, if more than the trim threshold of it is free. The block then has no room and `malloc`
+/// says that memory is out.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+const fn trim_threshold_kib(mmap_threshold_kib: u32) -> u32 {
+    match mmap_threshold_kib {
+        0 => 0,
+        1..=2048 => 4 << 10,
+        _ => 2 * mmap_threshold_kib,
     }
 }
 

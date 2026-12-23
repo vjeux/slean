@@ -334,7 +334,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "glibc-trim-threshold-kib",
-        "slean's processes: glibc's trim threshold in KiB (default 4096; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
+        "slean's processes: glibc's trim threshold in KiB (default 65536, twice the mmap threshold; 0: glibc's default), unless MALLOC_TRIM_THRESHOLD_ is set (spec 010 FR38).",
     ),
     e(
         "nbe-session-log2",
