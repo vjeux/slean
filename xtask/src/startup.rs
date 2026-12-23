@@ -6,20 +6,14 @@
 use std::path::{Path, PathBuf};
 
 pub const USAGE: &str = "  startup [--slean BIN] [--write | --write-import]
-      `lean` on an empty file, by itself (not through the session server): the fewest retired
-      user-space instructions of 3 runs after 2 warm-up runs, against main's count in
+      `lean` on an empty file: the fewest retired user-space instructions of 3 runs after 2
+      warm-up runs, against main's count in
       perf/startup-gate.txt; fails over +5% (the landing gate runs the same check). --write
-      records the count there. Then `import Lean`, by itself too, against perf/import-gate.txt,
+      records the count there. Then `import Lean` against perf/import-gate.txt,
       failing over +10%; --write-import records that count alone. The baselines are the gate
       build's (the no-LTO `gate` profile the gates and the lander build): another build's counts
       are reported, not judged, and not written. BIN defaults to target/slean-toolchain/bin/lean.
 ";
-
-/// spec 004 FR2: the environment of the measured runs: each `lean` runs by itself (spec 004
-/// FR48): a `lean` asks the session server by default (spec 044 FR23), and the asking process
-/// retires a few million instructions however much work it asks for (post-merge cycle 317:
-/// 0.008 G for both).
-pub const STARTUP_ENV: &[(&str, &str)] = &[crate::perf::NO_SESSION_SERVER];
 
 /// The allowed growth over main's count, in percent.
 pub const ALLOWED_PERCENT: f64 = 5.0;
@@ -65,8 +59,7 @@ pub fn measure(slean: &Path) -> Result<u64, String> {
             .arg(&out)
             .arg(slean)
             .arg(&file)
-            .current_dir(&dir)
-            .envs(STARTUP_ENV.iter().copied());
+            .current_dir(&dir);
         let o = cmd
             .output()
             .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
@@ -177,8 +170,7 @@ pub const ALLOWED_IMPORT_PERCENT: f64 = 10.0;
 pub const IMPORT_GATE_BASELINE: &str = "perf/import-gate.txt";
 
 /// spec 004 FR2: the fewest retired user-space instructions of `lean` on a file holding `import
-/// Lean`, by itself ([`STARTUP_ENV`]), over 2 runs after a warm-up: the import path an empty file
-/// barely runs (the coordinator, Dec 12: a dladdr in perf-jit's 6113588a took it from 2.5 G to
+/// Lean` over 2 runs after a warm-up: the import path an empty file barely runs (the coordinator, Dec 12: a dladdr in perf-jit's 6113588a took it from 2.5 G to
 /// 25 G while the startup gate stayed green).
 pub fn measure_import(slean: &Path) -> Result<u64, String> {
     let slean = &runnable(slean)?;
@@ -194,7 +186,6 @@ pub fn measure_import(slean: &Path) -> Result<u64, String> {
             .arg(&out)
             .arg(slean)
             .arg(&file)
-            .envs(STARTUP_ENV.iter().copied())
             .current_dir(&dir)
             .output()
             .map_err(|e| format!("perf stat (the startup check needs perf): {e}"))?;
@@ -233,7 +224,7 @@ pub fn import_verdict(measured: u64, baseline: Option<u64>, name: &str) -> Resul
     );
     if pct > ALLOWED_IMPORT_PERCENT {
         Err(format!(
-            "{line}: over the allowed +{ALLOWED_IMPORT_PERCENT}%. The import path got slower: profile `SLEAN_INTERNAL_NO_SESSION_SERVER=1 lean import.lean` against main's"
+            "{line}: over the allowed +{ALLOWED_IMPORT_PERCENT}%. The import path got slower: profile `lean import.lean` against main's"
         ))
     } else {
         Ok(line)
@@ -351,13 +342,6 @@ mod tests {
                 .unwrap()
                 .contains("measured again")
         );
-    }
-
-    /// spec 004 FR2: both checks measure a `lean` that runs by itself, never the client of the
-    /// session server (which retires a few million instructions whatever it asks for).
-    #[test]
-    fn startup_checks_measure_lean_by_itself() {
-        assert!(STARTUP_ENV.contains(&("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")));
     }
 
     /// spec 004 FR2: the landing gate fails when `lean` on an empty file retires more than 5%

@@ -33,7 +33,7 @@ pub fn frame_procs_insert(
 ) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
     use lean_types::lean::elab::tactic::vc_gen::frame_proc::{FrameProcApi, FrameProcsApi};
     use slean_rt::containers::hash_map::HashMapExt;
-    let by_prog = s.by_prog().clone().insert(fp.prog().clone(), fp);
+    let by_prog = s.into_by_prog().insert(fp.prog().clone(), fp);
     lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs::mk(by_prog)
 }
 
@@ -222,24 +222,6 @@ pub mod exports {
         info: &lean_obj::Obj,
     ) -> MetaResult<lean_obj::Obj> {
         Ok(pred(&WPApp::from_obj(info.clone())).into_obj())
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameProcs.insert")]
-    pub fn frame_procs_insert(
-        s: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
-        fp: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc,
-    ) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs {
-        crate::tactic_do::util::init();
-        super::frame_procs_insert(s, fp)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.FrameDecision.ofFrame")]
-    pub fn frame_decision_of_frame(
-        i: lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameInferenceInfo,
-        frame: Expr,
-    ) -> lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameDecision {
-        crate::tactic_do::util::init();
-        super::frame_decision_of_frame(&i, &frame)
     }
 
     #[lean_obj::lean_export(

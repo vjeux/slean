@@ -16,7 +16,7 @@ use slean_term::{
 
 /// `T : Type`, `t : T` and `f : T → T := fun x => x`.
 const EXPORT: &str = concat!(
-    r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"8ace68f13a4e75a6379035dc8cb6366221ca8c1d","version":"4.37.0"}}}"#,
+    r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9","version":"4.36.0"}}}"#,
     "\n",
     r#"{"in":1,"str":{"pre":0,"str":"T"}}"#,
     "\n",
@@ -75,6 +75,8 @@ struct Meta {
     beats: std::cell::Cell<u64>,
     charge: HashMap<ExprId, u64>,
     reduce_by_whnf: HashMap<ExprId, (ExprId, u64)>,
+    /// `Meta.Cache.whnf` as the question finds it.
+    lean_whnf: HashMap<ExprId, ExprId>,
 }
 
 impl ReduceCtx for Meta {
@@ -153,6 +155,10 @@ impl ReduceCtx for Meta {
         })
     }
 
+    fn lean_whnf_cached(chk: &mut Checker<'_, Self>, e: ExprId) -> Option<ExprId> {
+        chk.ctx.lean_whnf.get(&e).copied()
+    }
+
     fn unfold(chk: &mut Checker<'_, Self>, c: ExprId) -> Option<ExprId> {
         match chk.st.expr_view(c) {
             ExprView::Const(n, _) => chk.ctx.bodies.get(&n).copied(),
@@ -180,6 +186,7 @@ fn meta() -> Meta {
         beats: std::cell::Cell::new(0),
         charge: HashMap::new(),
         reduce_by_whnf: HashMap::new(),
+        lean_whnf: HashMap::new(),
     }
 }
 
@@ -364,6 +371,45 @@ fn a_whnf_hit_charges_what_a_run_counts() {
     });
 }
 
+/// spec 027 FR43: Meta's `whnf` cache is asked before a closed term is reduced (`whnfImp`'s `cached?`), so a
+/// checker without the caches of the one that filed the answer reduces nothing again: on a new overlay a
+/// long evaluation was worked out a second time and only then looked up. A term with a free variable is not
+/// Meta's cache's.
+#[test]
+fn metas_whnf_cache_is_asked_before_a_closed_term_is_reduced() {
+    with_env(|store, env| {
+        let mut m = Checker::with_ctx(store, env, meta());
+        m.set_stack_room(64 << 20);
+        let (ty, t, f, _) = terms(&mut m.st);
+        let name = m.st.mk_name_from_dotted("x");
+        m.ctx.fvars.insert(
+            FOREIGN_FVAR | 1,
+            LocalDecl {
+                name,
+                ty,
+                value: None,
+                bi: BinderInfo::Default,
+            },
+        );
+        let x = m.st.mk_fvar(FVarId(FOREIGN_FVAR | 1));
+        let (ft, fx) = (m.st.mk_app(f, t), m.st.mk_app(f, x));
+        let fft = m.st.mk_app(f, ft);
+        // Each reduction charges. Meta's cache has `f t`, with an answer of its own to tell it by.
+        for e in [ft, fx, fft] {
+            m.ctx.charge.insert(e, 100);
+        }
+        m.ctx.lean_whnf.insert(ft, ty);
+        m.ctx.lean_whnf.insert(fx, ty);
+        assert_eq!(m.whnf(ft).unwrap(), ty);
+        assert_eq!(m.ctx.beats.get(), 0, "nothing was reduced");
+        assert_eq!(m.whnf(fx).unwrap(), x);
+        assert_eq!(m.ctx.beats.get(), 100, "`f x` has a free variable");
+        // `f (f t)`, which it lacks, is reduced: to `f t`, and that by itself, as `whnfCore` asks no cache.
+        assert_eq!(m.whnf(fft).unwrap(), t);
+        assert_eq!(m.ctx.beats.get(), 300);
+    });
+}
+
 /// spec 027 FR22: a comparison of universes that fails with a universe metavariable in it
 /// declines; one that succeeds is answered.
 #[test]
@@ -511,9 +557,9 @@ fn beta_and_iota_follow_the_context() {
     });
 }
 
-/// spec 027 FR22: `unfold_head_definition` unfolds the definition at an application's head
-/// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
-/// arguments applied (or given apart, `unfold_head_value`), and leaves anything else.
+/// spec 027 FR22: `unfold_head_value` gives the value of the definition at an application's head
+/// and the arguments apart, whatever the context's transparency (Meta's auxiliary recursors and
+/// matchers), and nothing for another head.
 #[test]
 fn a_head_definition_unfolds_whatever_the_transparency() {
     with_env(|store, env| {
@@ -526,13 +572,10 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
         let xn = m.st.mk_name_from_dotted("x");
         let b = m.st.mk_bvar(0);
         let id = m.st.mk_lam(xn, ty, b, BinderInfo::Default);
-        let unfolded = m.st.mk_app(id, t);
-        assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
-        assert_eq!(m.unfold_head_definition(t), None);
-        // the value and the arguments apart, for a caller that beta-reduces them
         let mut args = Vec::new();
-        assert_eq!(m.unfold_head_value(ft, &mut args), Some(id));
+        assert_eq!(m.unfold_head_value(ft, &mut args).unwrap(), Some(id));
         assert_eq!(args, [t]);
+        assert_eq!(m.unfold_head_value(t, &mut Vec::new()).unwrap(), None);
         assert_eq!(m.instantiate_body(b, t), t);
     });
 }

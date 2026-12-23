@@ -11,7 +11,9 @@
 
 #![forbid(unsafe_code)]
 
-use std::sync::{Condvar, Mutex};
+use slean_base::sync::{Condvar, Mutex};
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[path = "machine_lanes.rs"]
 mod machine_lanes;
@@ -26,6 +28,94 @@ pub struct Ran {
     pub stderr: Vec<u8>,
 }
 
+/// spec 031 FR125: whether a signal ends the build ([`abandon`]).
+static ENDING: AtomicBool = AtomicBool::new(false);
+
+/// spec 031 FR125: the processes running the build's modules, by id: its workers, and each `lean`
+/// it runs itself.
+static MODULE_PROCESSES: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
+
+/// One of [`MODULE_PROCESSES`], until it was waited for.
+pub(crate) struct ModuleProcess(u32);
+
+impl ModuleProcess {
+    pub(crate) fn new(pid: u32) -> ModuleProcess {
+        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.insert(pid);
+        ModuleProcess(pid)
+    }
+}
+
+impl Drop for ModuleProcess {
+    fn drop(&mut self) {
+        let mut all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.remove(&self.0);
+    }
+}
+
+/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
+/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
+pub fn is_own_binary(lean: &str) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let lean_path = std::path::Path::new(lean);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
+            return a.dev() == b.dev() && a.ino() == b.ino();
+        }
+    }
+    match (
+        std::fs::canonicalize(&exe),
+        std::fs::canonicalize(lean_path),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// The file a module's command line `args` builds.
+pub(crate) fn module_file(args: &[String]) -> &str {
+    let file = args.iter().find(|a| a.ends_with(".lean"));
+    file.map_or("", String::as_str)
+}
+
+/// spec 044 FR41: what a module's run gave whose worker died: it is not run again, since it had changed
+/// something outside.
+fn not_again() -> Ran {
+    let why = "slean: the process this module's run was in ended, after the run had changed files, started programs or used the network: it is not run again in this build";
+    Ran {
+        exit: 1,
+        stdout: Vec::new(),
+        stderr: why.as_bytes().to_vec(),
+    }
+}
+
+/// spec 031 FR125: a signal ends the build: from now on it starts nothing ([`wait_if_ending`]), and
+/// the processes running its modules are killed. Called once more right before the process ends,
+/// for one that was starting.
+#[cfg(unix)]
+pub fn abandon() {
+    use nix::sys::signal::{Signal, kill};
+    ENDING.store(true, Ordering::Release);
+    let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+    for &pid in all.iter() {
+        let _ = kill(nix::unistd::Pid::from_raw(pid as i32), Signal::SIGKILL);
+    }
+}
+
+/// spec 031 FR125: where a thread of the build about to start a module or a process stays once a
+/// signal ends the build, until the process does: a module waiting for a runner, one that a
+/// finishing module releases, one whose worker died of the same signal (the terminal's Ctrl-C),
+/// which would run in a `lean` of its own.
+fn wait_if_ending() {
+    while ENDING.load(Ordering::Acquire) {
+        std::thread::park();
+    }
+}
+
 /// spec 031 FR66: ends every worker once it answered what it runs, waits for it, and starts no
 /// more: the build's end (`lake`'s main returning, or `IO.Process.exit`), so that no worker outlives
 /// the build and the build's resource usage includes its workers'.
@@ -36,12 +126,13 @@ pub fn shutdown() {
 
 /// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so
 /// Lake jobs waiting for a slot or running an in-process `lean` session never hold a `TaskManager`
-/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`).
+/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`). A runner's module
+/// takes one of the build's slots ([`Slot`]) as a `lean` a job runs itself does.
 mod lean_runner {
-    use super::{count, machine};
+    use super::{Asker, Kind, Slot, count};
+    use slean_base::sync::{Condvar, Mutex};
     use std::cmp::Ordering;
     use std::collections::BinaryHeap;
-    use std::sync::{Condvar, Mutex};
 
     type Job = Box<dyn FnOnce() + Send + 'static>;
 
@@ -130,24 +221,31 @@ mod lean_runner {
     }
 
     fn worker_loop() {
+        let state = || STATE.lock().unwrap_or_else(|e| e.into_inner());
         loop {
-            let entry = {
-                let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+            let first = {
+                let mut st = state();
                 loop {
-                    if let Some(e) = st.queue.pop() {
-                        st.busy += 1;
-                        break Some(e);
+                    if let Some(e) = st.queue.peek() {
+                        break e.priority;
                     }
                     if st.shutdown {
-                        break None;
+                        return;
                     }
                     st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
                 }
             };
-            let Some(entry) = entry else {
-                return;
+            // The slot first: the module that then runs is the first one when it may start.
+            let _slot = Slot::take(Kind::Lean, first, Asker::Runner);
+            let entry = {
+                let mut st = state();
+                let e = st.queue.pop();
+                st.busy += usize::from(e.is_some());
+                e
             };
-            let _lane = machine().map(|m| m.acquire());
+            let Some(entry) = entry else {
+                continue; // another runner took it
+            };
             struct RunnerGuard;
             impl Drop for RunnerGuard {
                 fn drop(&mut self) {
@@ -158,7 +256,12 @@ mod lean_runner {
             }
             ON_RUNNER.with(|c| c.set(true));
             let _guard = RunnerGuard;
+            super::wait_if_ending();
             (entry.job)();
+            // (not at the build's end: the process's end frees everything)
+            if let Some((_, after)) = super::IN_PROCESS.get() {
+                while !state().shutdown && after() {}
+            }
         }
     }
 
@@ -187,14 +290,17 @@ pub fn enqueue_lean_job(priority: u32, job: impl FnOnce() + Send + 'static) {
     lean_runner::enqueue(priority, Box::new(job));
 }
 
-/// The build's external processes of one kind running at once ([`with_slot`]): at most `n`, the
-/// waiting asker with the highest priority taking the next free slot, the first to ask among
-/// equals.
+/// The build's processes of one kind running at once ([`Slot`]): at most `n`, the waiting asker with
+/// the highest priority taking the next free slot, the first to ask among equals. For
+/// [`Kind::Lean`], every module the build runs, whatever runs it: a session of this process or of a
+/// worker, a `lean` of its own.
 struct Slots {
     /// The slots asked for so far (granted or waiting), each asker's turn among equals.
     next: u64,
     /// The slots granted and not yet freed.
     running: u64,
+    /// Those of them granted to jobs ([`Asker::Job`]), whose `lean` is a process.
+    jobs: u64,
     /// The askers waiting: their priority ([`schedule::current`], 0 for other processes than
     /// modules' `lean`) and turn, the highest priority first, the earliest turn among equals.
     waiting: std::collections::BinaryHeap<(u32, std::cmp::Reverse<u64>)>,
@@ -203,7 +309,7 @@ struct Slots {
 /// spec 031 FR66: the kinds of the build's external processes, each with slots of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
-    /// A module's `lean`, in a worker or spawned: [`count`] slots.
+    /// A module's `lean`, whatever runs it: [`count`] slots.
     Lean = 0,
     /// The others (the C compiler, the linker, `git`, `curl`…): [`threads`] slots.
     Other = 1,
@@ -232,70 +338,117 @@ static SLOTS: [Mutex<Slots>; 2] = [
     Mutex::new(Slots {
         next: 0,
         running: 0,
+        jobs: 0,
         waiting: std::collections::BinaryHeap::new(),
     }),
     Mutex::new(Slots {
         next: 0,
         running: 0,
+        jobs: 0,
         waiting: std::collections::BinaryHeap::new(),
     }),
 ];
 static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
 
-/// spec 031 FR66: runs `f`, which runs one of the build's external processes of the kind `kind`
-/// (a module's `lean`, in a worker or spawned; or the C compiler, `git`, `curl`…) and waits for it,
-/// in one of that kind's process slots, granted in the order they are asked for (a module's `lean`
-/// by its priority first, FR115: [`schedule::with_priority`]), while the task
-/// manager lends the queued tasks another worker (spec 010 FR47, at most `LEAN_NUM_THREADS` at
-/// once). Lake runs its jobs, their processes included, in the task manager's `LEAN_NUM_THREADS`
-/// workers, which bounded the processes running at once; but a job waiting for its process held
-/// its worker, so with every worker waiting for a module, the jobs that replay the dependencies'
-/// traces and find the remaining modules waited for whole modules to end (cslib: the replays of
-/// the Mathlib modules its critical path imports ran 25 s after its first modules; built first,
-/// they left its modules 47 s instead of 77 s). A module's `lean` waits for no other kind of
-/// process: modules waited behind C compilations of minutes that held every slot (LeanCert:
-/// 1-second modules waited 324 s behind `Mathlib.Tactic.Widget.StringDiagram:c.o`).
+/// Who asks for a slot.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Asker {
+    /// A thread of [`lean_runner`]'s: waiting, it holds nothing another needs.
+    Runner,
+    /// A job on a thread of the task manager's, or another thread.
+    Job {
+        /// Whether it holds, while it waits, a worker the queued tasks need (spec 010 FR47: as many
+        /// were lent as may be).
+        holds_worker: bool,
+    },
+}
+
+/// spec 031 FR66: one of the build's slots of a kind, until dropped, and for a module's `lean` a
+/// lane of the machine's, which the builds running on it share (spec 031 FR104).
+struct Slot {
+    kind: Kind,
+    asker: Asker,
+    lane: Option<machine_lanes::Lane<'static>>,
+}
+
+impl Slot {
+    /// A slot of `kind`, once one is free and no asker of a higher `priority`, nor an earlier one
+    /// among equals, waits. A job that holds a worker the queued tasks need waits for the other
+    /// jobs' processes only: the modules running as sessions of this process may need that worker to
+    /// end.
+    fn take(kind: Kind, priority: u32, asker: Asker) -> Slot {
+        let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
+        let n = kind.slots() as u64;
+        let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
+        let me = (priority, std::cmp::Reverse(s.next));
+        s.next += 1;
+        let holds_worker = kind == Kind::Lean && asker == (Asker::Job { holds_worker: true });
+        if holds_worker {
+            while s.jobs >= n {
+                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
+            }
+        } else {
+            s.waiting.push(me);
+            while s.running >= n || s.waiting.peek() != Some(&me) {
+                s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
+            }
+            s.waiting.pop();
+        }
+        s.running += 1;
+        s.jobs += u64::from(asker != Asker::Runner);
+        // The next asker may take a slot still free.
+        freed.notify_all();
+        drop(s);
+        let lane = match kind {
+            // (the sessions of this process hold lanes too)
+            Kind::Lean if holds_worker => machine().and_then(|m| m.try_acquire()),
+            Kind::Lean => machine().map(|m| m.acquire()),
+            Kind::Other => None,
+        };
+        Slot { kind, asker, lane }
+    }
+}
+
+impl Drop for Slot {
+    fn drop(&mut self) {
+        // The lane first: the slot's next holder asks for one.
+        drop(self.lane.take());
+        let mut s = SLOTS[self.kind as usize]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        s.running -= 1;
+        s.jobs -= u64::from(self.asker != Asker::Runner);
+        SLOT_FREED[self.kind as usize].notify_all();
+    }
+}
+
+/// spec 031 FR66: runs `f`, which runs one of the build's processes of the kind `kind` (a module's
+/// `lean`, or the C compiler, `git`, `curl`…) and waits for it, in one of that kind's slots
+/// ([`Slot`]), granted in the order they are asked for (a module's `lean` by its priority first,
+/// FR115: [`schedule::with_priority`]), while the task manager lends the queued tasks another
+/// worker (spec 010 FR47, at most `LEAN_NUM_THREADS` at once). Lake runs its jobs, their processes
+/// included, in the task manager's `LEAN_NUM_THREADS` workers, which bounded the processes running
+/// at once; but a job waiting for its process held its worker, so with every worker waiting for a
+/// module, the jobs that replay the dependencies' traces and find the remaining modules waited for
+/// whole modules to end (cslib: the replays of the Mathlib modules its critical path imports ran
+/// 25 s after its first modules; built first, they left its modules 47 s instead of 77 s). A
+/// module's `lean` waits for no other kind of process: modules waited behind C compilations of
+/// minutes that held every slot (LeanCert: 1-second modules waited 324 s behind
+/// `Mathlib.Tactic.Widget.StringDiagram:c.o`).
 pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
     // A `Kind::Lean` job running on `lean_runner` already owns its slot and machine lane without
     // occupying a `TaskManager` worker (spec 044 DEC-8).
     if kind == Kind::Lean && lean_runner::on_runner() {
+        wait_if_ending();
         return f();
     }
-    let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
-    slean_rt::task::blocking(|| {
-        let n = kind.slots() as u64;
+    slean_rt::task::blocking_told(|holds_worker| {
         let priority = match kind {
             Kind::Lean => schedule::current(),
             Kind::Other => 0,
         };
-        let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
-        let me = (priority, std::cmp::Reverse(s.next));
-        s.next += 1;
-        s.waiting.push(me);
-        while s.running >= n || s.waiting.peek() != Some(&me) {
-            s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
-        }
-        s.waiting.pop();
-        s.running += 1;
-        // The next asker may take a slot still free.
-        freed.notify_all();
-        drop(s);
-        /// Frees the slot when `f` returns or unwinds.
-        struct Freed(&'static Mutex<Slots>, &'static Condvar);
-        impl Drop for Freed {
-            fn drop(&mut self) {
-                let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
-                s.running -= 1;
-                self.1.notify_all();
-            }
-        }
-        let _freed = Freed(slots, freed);
-        // spec 031 FR104: a module's `lean` runs in a lane of the machine's, which the builds
-        // running on it share.
-        let _lane = match kind {
-            Kind::Lean => machine().map(|m| m.acquire()),
-            Kind::Other => None,
-        };
+        let _slot = Slot::take(kind, priority, Asker::Job { holds_worker });
+        wait_if_ending();
         f()
     })
 }
@@ -305,8 +458,8 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
 /// `$XDG_CACHE_HOME/slean/lake-lanes`; `None` without a cache directory. Tests register in a
 /// directory of their own, with the memory unknown (admitting every lane).
 fn machine() -> Option<&'static machine_lanes::MachineLanes> {
-    static MACHINE: std::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
-        std::sync::OnceLock::new();
+    static MACHINE: slean_base::sync::OnceLock<Option<machine_lanes::MachineLanes>> =
+        slean_base::sync::OnceLock::new();
     MACHINE
         .get_or_init(|| {
             #[cfg(not(test))]
@@ -333,32 +486,39 @@ pub fn slots_asked(kind: Kind) -> u64 {
         .next
 }
 
-/// As many as `lean` would use threads: `LEAN_NUM_THREADS`, else the processors.
+/// As many as `lean` would use threads: the process's thread budget (spec 010 FR58: a `-j`
+/// option, else `LEAN_NUM_THREADS`, else the processors).
 pub fn threads() -> usize {
-    std::env::var("LEAN_NUM_THREADS")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
+    slean_base::concurrency::budget()
 }
 
-/// How many modules a build runs at once in its workers: [`threads`], and at most one per 4 GiB
-/// of the machine's memory ([`by_memory`]); its workers are `ceil(count / AT_ONCE)`.
+/// spec 010 FR58: what a build's modules hold, measured on cold builds of Mathlib. The imports
+/// every session shares are there however many modules run, and so are the imports a worker
+/// process holds again once a build passes its budget (spec 044 FR35); together they are most
+/// of a small machine's peak, which the files running at once only add to. The count leaves
+/// 7.5 GiB for that shared part and 1.7 GiB for each module past it, and a machine never gets
+/// fewer than one module for each 4 GiB, which is what it got before. Sixteen GB then runs four
+/// files at once and 32 GB thirteen. Counting 4 GiB a module alone ran seven files at once on
+/// a 32 GB machine with sixteen cores; counting five files into 16 GB put its peak a little
+/// past what such a machine can give a build.
+const MODULE_MEMORY: slean_base::concurrency::WorkersMemory =
+    slean_base::concurrency::WorkersMemory {
+        shared: 15 << 29,
+        each: 1740 << 20,
+        never_fewer_than_one_per: 4 << 30,
+    };
+
+/// How many modules a build runs at once in its workers: as many as the process's thread budget
+/// and its memory's room for [`MODULE_MEMORY`] allow (spec 010 FR58); its workers are
+/// `ceil(count / AT_ONCE)`.
 pub fn count() -> usize {
-    threads().min(by_memory()).max(1)
+    slean_base::concurrency::capacity_sharing(usize::MAX, MODULE_MEMORY)
 }
 
 /// spec 031 FR104: the machine's lanes, the same for every build on it: one per processor, and at
-/// most one per 4 GiB of memory ([`by_memory`]); as many as [`count`] when `LEAN_NUM_THREADS` is
-/// unset.
+/// most what its memory holds by [`MODULE_MEMORY`] (spec 010 FR58).
 pub fn machine_count() -> usize {
-    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
-    cpus.min(by_memory()).max(1)
-}
-
-/// One worker per 4 GiB of the machine's memory (the cgroup's limit when less), at least one.
-fn by_memory() -> usize {
-    mem_total_mib().map_or(usize::MAX, |m| (m / 4096).max(1) as usize)
+    slean_base::concurrency::machine_capacity_sharing(MODULE_MEMORY)
 }
 
 /// spec 044 FR35: the build's memory budget (MiB): half the machine's memory (its cgroup's limit
@@ -371,15 +531,21 @@ pub fn build_budget_mib() -> u64 {
     mem_total_mib().map_or(u64::MAX, |m| m / 2).max(4096)
 }
 
-/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and its
-/// live workers hold.
+/// spec 044 FR35: the anonymous memory, resident or swapped out (MiB), the Lake process and the
+/// processes running its modules hold ([`MODULE_PROCESSES`]: its workers, each `lean` of its own).
 pub fn build_anon_mib() -> u64 {
-    slean_base::mem::process_anon_mib(None).unwrap_or(0) + muxed::workers_anon_mib()
+    let anon = slean_base::mem::process_anon_mib;
+    let all: Vec<u32> = {
+        let all = MODULE_PROCESSES.lock().unwrap_or_else(|e| e.into_inner());
+        all.iter().copied().collect()
+    };
+    let held: u64 = all.into_iter().filter_map(|pid| anon(Some(pid))).sum();
+    anon(None).unwrap_or(0) + held
 }
 
 /// spec 044 FR35: the anonymous memory (MiB) past which a worker starting now retires after an
-/// answer: what the build's `budget` leaves past what is `held` (the Lake process and the live
-/// workers), shared among the `slots` workers left to start, at least 4 GiB (a worker holds up to
+/// answer: what the build's `budget` leaves past what is `held` ([`build_anon_mib`]), shared
+/// among the `slots` workers left to start, at least 4 GiB (a worker holds up to
 /// [`AT_ONCE`] modules' sessions and what ended sessions left, spec 044 OQ2);
 /// `SLEAN_TUNE=lake-worker-rss-mib` sets it.
 pub fn worker_budget_mib(budget: u64, held: u64, slots: usize) -> u64 {
@@ -395,15 +561,27 @@ fn mem_total_mib() -> Option<u64> {
 /// spec 044 FR1: how many modules a worker runs at a time, as sessions of its process.
 pub const AT_ONCE: usize = 8;
 
+/// What became of a module's run as a session of this process.
+pub enum Here {
+    Ran(Ran),
+    /// spec 044 FR48: it needs a process of its own, and starts over there: here it changed nothing.
+    Left,
+}
+
 /// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
-/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes).
-pub type InProcessRunner = fn(&str, &[String], &[(String, String)]) -> Option<Ran>;
+/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes); the
+/// last argument is where the run's effects are noted (spec 044 FR41).
+pub type InProcessRunner =
+    fn(&str, &[String], &[(String, String)], Option<&slean_rt::runs::Run>) -> Option<Here>;
 
-static IN_PROCESS: std::sync::OnceLock<InProcessRunner> = std::sync::OnceLock::new();
+static IN_PROCESS: slean_base::sync::OnceLock<(InProcessRunner, fn() -> bool)> =
+    slean_base::sync::OnceLock::new();
 
-/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8).
-pub fn set_in_process_runner(f: InProcessRunner) {
-    let _ = IN_PROCESS.set(f);
+/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8), and what its thread does
+/// `after` each module, for as long as that says there is more: when the modules that wait for this one can
+/// run, and before its slot is free (spec 044 FR47).
+pub fn set_in_process_runner(f: InProcessRunner, after: fn() -> bool) {
+    let _ = IN_PROCESS.set((f, after));
 }
 
 thread_local! {
@@ -419,30 +597,78 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
+/// spec 044 FR48: what the text of the module `file` names that needs a process of its own: a function
+/// that loads a native library (FR43), tells the process's id or waits for a signal, or its files in
+/// `/proc` (FR49). The module then has one from the start. One that uses such a thing without naming it
+/// (a function of its imports does) leaves when it does ([`slean_rt::session::leave`]).
+fn names_what_needs_a_process(file: &str) -> Option<&'static str> {
+    const NAMES: &[&str] = &[
+        "Dynlib",
+        "dynlib",
+        "loadPlugin",
+        "load_plugin",
+        "getPID",
+        "osGetPid",
+        "/proc/self",
+        "Signal.Waiter",
+        "UV.Signal",
+    ];
+    let text = std::fs::read_to_string(file).ok()?;
+    NAMES.iter().find(|name| text.contains(*name)).copied()
+}
+
 /// `lean args` (the module's command line) with the variables `env` set, run as a session of this
 /// process (spec 044 DEC-8) or of a worker; `None` when the caller must spawn `lean` itself:
 /// another `lean` or environment than the workers', no worker could start, or the worker declined,
-/// died or answered wrongly.
+/// died or answered wrongly before the module's run had changed anything outside (spec 044 FR41);
+/// and a module that needs a process of its own (FR48).
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+    let file = module_file(args);
+    if let Some(name) = names_what_needs_a_process(file) {
+        slean_base::logln!("own-process", "{file}: it names {name}");
+        return None;
+    }
+    if slean_rt::runs::needs_own_process(args) {
+        slean_base::logln!("own-process", "{file}: its last run needed one");
+        return None;
+    }
     let env: Vec<(String, String)> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
     with_slot(Kind::Lean, || {
+        let noted = slean_rt::runs::run(file);
+        let noted = noted.as_ref();
         if !OUT_OF_PROCESS.with(|c| c.get())
-            && let Some(runner) = IN_PROCESS.get()
-            && let Some(ran) = runner(lean, args, &env)
+            && let Some((runner, _)) = IN_PROCESS.get()
+            // spec 010 FR58: the session's thread holds a place in the process's thread budget,
+            // which the helpers of the sessions running beside it leave room for.
+            && let Some(here) =
+                slean_base::concurrency::occupying(|| runner(lean, args, &env, noted))
         {
-            return Some(ran);
+            return match here {
+                Here::Ran(ran) => Some(ran),
+                Here::Left => None,
+            };
         }
-        muxed::run(lean, args, &env, count(), AT_ONCE)
+        muxed::run(lean, args, &env, noted, count(), AT_ONCE).or_else(|| {
+            let broken = noted.is_some_and(|run| run.had_effects());
+            broken.then(not_again)
+        })
     })
 }
 
-/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...]}`.
-pub fn request(id: u64, args: &[String], cwd: &str, env: &[(String, String)]) -> String {
+/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...], "run"}`, the last where
+/// the run's effects are noted (spec 044 FR41), or null.
+pub fn request(
+    id: u64,
+    args: &[String],
+    cwd: &str,
+    env: &[(String, String)],
+    run: Option<usize>,
+) -> String {
     let env: Vec<[&str; 2]> = env.iter().map(|(k, v)| [k.as_str(), v.as_str()]).collect();
-    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env}).to_string()
+    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env, "run": run}).to_string()
 }
 
 enum Exchange {
@@ -492,19 +718,20 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
 /// last.
 mod muxed {
     use super::{Exchange, Ran, answer, request};
+    use slean_base::sync::{Arc, Condvar, Mutex, mpsc};
     use std::collections::HashMap;
     use std::io::{BufRead, BufReader, Read, Write};
     use std::process::{Child, ChildStdin, Command, Stdio};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-    use std::sync::{Arc, Condvar, Mutex, mpsc};
 
     struct Muxed {
         child: Mutex<Child>,
-        /// The worker's process id (its memory read from its /proc status, spec 044 FR35).
-        pid: u32,
+        /// spec 031 FR125: until the worker was waited for.
+        running: Mutex<Option<super::ModuleProcess>>,
         stdin: Mutex<Option<ChildStdin>>,
-        /// The requests sent and not answered yet, each with where its answer goes.
-        pending: Mutex<HashMap<u64, mpsc::Sender<Exchange>>>,
+        /// The requests not answered yet, each with where its answer goes; `None` once nobody reads the
+        /// worker's answers any more.
+        pending: Mutex<Option<HashMap<u64, mpsc::Sender<Exchange>>>>,
         in_flight: AtomicUsize,
         /// It retires or broke: no more requests.
         draining: AtomicBool,
@@ -554,24 +781,32 @@ mod muxed {
         lean: &str,
         args: &[String],
         env: &[(String, String)],
+        noted: Option<&slean_rt::runs::Run>,
         slots: usize,
         at_once: usize,
     ) -> Option<Ran> {
-        let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
-        let (tx, rx) = mpsc::channel();
-        lock(&w.pending).insert(id, tx);
+        // (a directory that is gone is no worker's to run in)
         let cwd = std::env::current_dir().ok()?;
-        let req = request(id, args, &cwd.to_string_lossy(), env);
-        let sent = lock(&w.stdin)
+        let place = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
+        let (w, id) = (&place.worker, place.id);
+        let (tx, rx) = mpsc::channel();
+        let read = lock(&w.pending)
             .as_mut()
-            .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok());
-        let exchange = if sent {
+            .map(|p| p.insert(id, tx))
+            .is_some();
+        let run = noted.map(|run| run.index());
+        let req = request(id, args, &cwd.to_string_lossy(), env, run);
+        let send = || {
+            let mut stdin = lock(&w.stdin);
+            let s = stdin.as_mut()?;
+            writeln!(s, "{req}").and_then(|()| s.flush()).ok()
+        };
+        let exchange = if read && send().is_some() {
             rx.recv().unwrap_or(Exchange::Broken)
         } else {
-            lock(&w.pending).remove(&id);
             Exchange::Broken
         };
-        let ran = match exchange {
+        match exchange {
             Exchange::Ran(ran, retire) => {
                 if retire {
                     w.draining.store(true, Ordering::Release);
@@ -583,31 +818,45 @@ mod muxed {
                 w.draining.store(true, Ordering::Release);
                 None
             }
-        };
-        checkin(&w);
-        ran
+        }
     }
 
-    /// The anonymous memory, resident or swapped out (MiB), the pool's live workers hold.
-    fn anon_of(pool: &Pool) -> u64 {
-        pool.workers
-            .iter()
-            .filter_map(|w| slean_base::mem::process_anon_mib(Some(w.pid)))
-            .sum()
+    /// One request's place in a worker, and the request's id. Dropped, it is free for another request,
+    /// however this one ended, and a retired worker with none left ends.
+    struct Place {
+        worker: Arc<Muxed>,
+        id: u64,
     }
 
-    /// [`anon_of`] the build's pool (spec 044 FR35).
-    pub(super) fn workers_anon_mib() -> u64 {
-        lock(&POOL).as_ref().map_or(0, anon_of)
+    impl Place {
+        fn take(worker: &Arc<Muxed>, id: u64) -> Place {
+            worker.in_flight.fetch_add(1, Ordering::AcqRel);
+            Place {
+                worker: worker.clone(),
+                id,
+            }
+        }
     }
 
-    /// A worker with room for one more request, and the request's id.
+    impl Drop for Place {
+        fn drop(&mut self) {
+            let w = &self.worker;
+            let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
+            if left == 0 && w.draining.load(Ordering::Acquire) {
+                end(w);
+            }
+            let _g = lock(&POOL);
+            ROOM.notify_all();
+        }
+    }
+
+    /// A place for one more request, in a worker with room.
     fn checkout(
         lean: &str,
         env: &[(String, String)],
         max_workers: usize,
         at_once: usize,
-    ) -> Option<(Arc<Muxed>, u64)> {
+    ) -> Option<Place> {
         if !WORKERS {
             return None;
         }
@@ -630,8 +879,7 @@ mod muxed {
             if let Some(w) = pool.workers.iter().find(|w| {
                 !w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) < at_once
             }) {
-                w.in_flight.fetch_add(1, Ordering::AcqRel);
-                return Some((w.clone(), id));
+                return Some(Place::take(w, id));
             }
             let live = pool
                 .workers
@@ -639,14 +887,16 @@ mod muxed {
                 .filter(|w| !w.draining.load(Ordering::Acquire))
                 .count();
             if live < max_workers {
-                let held = slean_base::mem::process_anon_mib(None).unwrap_or(0) + anon_of(pool);
-                let budget =
-                    super::worker_budget_mib(super::build_budget_mib(), held, max_workers - live);
+                let budget = super::worker_budget_mib(
+                    super::build_budget_mib(),
+                    super::build_anon_mib(),
+                    max_workers - live,
+                );
                 match start(lean, env, budget, at_once) {
                     Some(w) => {
-                        w.in_flight.fetch_add(1, Ordering::AcqRel);
-                        pool.workers.push(w.clone());
-                        return Some((w, id));
+                        let place = Place::take(&w, id);
+                        pool.workers.push(w);
+                        return Some(place);
                     }
                     None => {
                         pool.unavailable = true;
@@ -659,18 +909,6 @@ mod muxed {
         }
     }
 
-    /// A request of `w` answered: room for another, and a retired worker with none left ends.
-    fn checkin(w: &Arc<Muxed>) {
-        let left = w.in_flight.fetch_sub(1, Ordering::AcqRel) - 1;
-        if left == 0 && w.draining.load(Ordering::Acquire) {
-            // its input closed, it ends at the end of it
-            drop(lock(&w.stdin).take());
-            let _ = lock(&w.child).wait();
-        }
-        let _g = lock(&POOL);
-        ROOM.notify_all();
-    }
-
     /// The build's end: no more workers, each one's input closed and the worker waited for.
     pub(super) fn shutdown() {
         let workers = {
@@ -680,9 +918,15 @@ mod muxed {
             std::mem::take(&mut pool.workers)
         };
         for w in workers {
-            drop(lock(&w.stdin).take());
-            let _ = lock(&w.child).wait();
+            end(&w);
         }
+    }
+
+    /// Waits for the worker `w`, which ends at the end of its input, closed here.
+    fn end(w: &Muxed) {
+        drop(lock(&w.stdin).take());
+        let _ = lock(&w.child).wait();
+        lock(&w.running).take();
     }
 
     /// A new worker, once it said it is ready, with its reader thread.
@@ -697,6 +941,7 @@ mod muxed {
             .arg(rss_budget_mib.to_string())
             .arg(at_once.to_string())
             .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
+            .envs(slean_rt::runs::worker_variable())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -711,10 +956,10 @@ mod muxed {
             return None;
         }
         let w = Arc::new(Muxed {
-            pid: child.id(),
+            running: Mutex::new(Some(super::ModuleProcess::new(child.id()))),
             child: Mutex::new(child),
             stdin: Mutex::new(Some(stdin)),
-            pending: Mutex::new(HashMap::new()),
+            pending: Mutex::new(Some(HashMap::new())),
             in_flight: AtomicUsize::new(0),
             draining: AtomicBool::new(false),
         });
@@ -765,13 +1010,12 @@ mod muxed {
                 }
                 None => Exchange::Broken,
             };
-            if let Some(tx) = lock(&w.pending).remove(&id) {
+            if let Some(tx) = lock(&w.pending).as_mut().and_then(|p| p.remove(&id)) {
                 let _ = tx.send(exchange);
             }
         }
         w.draining.store(true, Ordering::Release);
-        for (_, tx) in lock(&w.pending).drain() {
-            let _ = tx.send(Exchange::Broken);
-        }
+        // (their senders dropped, the requests still waiting are broken, and so is one that comes now)
+        lock(&w.pending).take();
     }
 }

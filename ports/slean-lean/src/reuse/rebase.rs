@@ -60,6 +60,10 @@ const POSITION_FREE_CUSTOM_INFO: &[&str] = &[
 /// came from is kept (the code action applies the edit).
 const TRY_THIS_INFO: &str = "Lean.Meta.Tactic.TryThis.TryThisInfo";
 
+/// The custom info of a declaration's value (`Lean.Elab.Term.DeclValueInfo`): it holds the declaration's
+/// header, whose syntax moves ([`Rebase::decl_value`]).
+const DECL_VALUE_INFO: &str = "Lean.Elab.Term.DeclValueInfo";
+
 /// The move of an earlier version's commands onto the new text.
 pub struct Rebase<'a> {
     /// Byte positions at or after this one (of the old text) move by `delta`.
@@ -69,9 +73,13 @@ pub struct Rebase<'a> {
     dl: i64,
     /// The line of `from` in the old text, where the later commands start.
     from_line: u64,
-    /// An info context's environment as the patched states have it.
-    env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
-    envs: HashMap<usize, LeanEnvironment>,
+    /// An info context's environment as the patched states have it: all of it, or the declaration
+    /// ranges alone ([`Rebase::whole_envs`]).
+    env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
+    envs: HashMap<(usize, bool), LeanEnvironment>,
+    /// Whether the command being moved gets its info contexts' environments patched whole: its linters
+    /// run again (spec 043 FR21), and read the edited constants there. A request reads their ranges.
+    pub whole_envs: bool,
     /// The old text, whose `Substring`s are pointed into the new text.
     old_text: Obj,
     new_text: LString,
@@ -81,6 +89,20 @@ pub struct Rebase<'a> {
     syntax: HashMap<usize, Syntax>,
     trees: HashMap<usize, InfoTree>,
     keep: Vec<Obj>,
+}
+
+/// The text `stx` was parsed from, as its tokens keep it (their whitespace is `Substring`s of it);
+/// `None` when it has no token of its own.
+pub fn text_of(stx: &Syntax) -> Option<LString> {
+    let text = |i: &SourceInfo| match i.view() {
+        SourceInfoView::Original { leading, .. } => Some(leading.str().clone()),
+        _ => None,
+    };
+    match stx.view() {
+        SyntaxView::Node { info, args, .. } => text(info).or_else(|| args.iter().find_map(text_of)),
+        SyntaxView::Atom { info, .. } | SyntaxView::Ident { info, .. } => text(info),
+        _ => None,
+    }
 }
 
 impl<'a> Rebase<'a> {
@@ -94,7 +116,7 @@ impl<'a> Rebase<'a> {
         old_text: &LString,
         new_text: &LString,
         new_file_map: &FileMap,
-        env_patch: Box<dyn FnMut(&LeanEnvironment) -> Result<LeanEnvironment, String> + 'a>,
+        env_patch: Box<dyn FnMut(&LeanEnvironment, bool) -> Result<LeanEnvironment, String> + 'a>,
     ) -> Rebase<'a> {
         Rebase {
             from,
@@ -106,6 +128,7 @@ impl<'a> Rebase<'a> {
                 .count() as u64,
             env_patch,
             envs: HashMap::new(),
+            whole_envs: false,
             old_text: old_text.as_obj().clone(),
             new_text: new_text.clone(),
             new_file_map: new_file_map.clone(),
@@ -337,6 +360,9 @@ impl<'a> Rebase<'a> {
                 if ty == TRY_THIS_INFO {
                     let value = self.try_this(i.value(), ty_name)?;
                     Info::of_custom_info(i.clone().with_stx(stx).with_value(value))
+                } else if ty == DECL_VALUE_INFO {
+                    let value = self.decl_value(i.value(), ty_name)?;
+                    Info::of_custom_info(i.clone().with_stx(stx).with_value(value))
                 } else if POSITION_FREE_CUSTOM_INFO.contains(&ty.as_str()) {
                     Info::of_custom_info(i.clone().with_stx(stx))
                 } else {
@@ -350,6 +376,24 @@ impl<'a> Rebase<'a> {
             }
             _ => return Err("a later command's info tree holds an unknown node".into()),
         })
+    }
+
+    /// A `DeclValueInfo` dynamic value with its declaration's header moved.
+    fn decl_value(
+        &mut self,
+        value: &lean_obj::Obj,
+        ty_name: &lean_types::init::prelude::Name,
+    ) -> Result<lean_obj::Obj, String> {
+        use lean_types::lean::elab::term::term_elab_m::{DeclValueInfo, DeclValueInfoApi as _};
+        let Some(info) = crate::doc::elab::doc_string::dynamic_get(value, ty_name.as_obj()) else {
+            return Err("a later command's declaration info is not a DeclValueInfo".into());
+        };
+        let info = DeclValueInfo::cast_ref(info).clone();
+        let header = self.syntax(info.header_ref());
+        Ok(crate::doc::elab::doc_string::dynamic_mk(
+            ty_name.as_obj(),
+            info.with_header_ref(header).into_obj(),
+        ))
     }
 
     /// A `TryThisInfo` dynamic value with its edit's range moved by the edit's lines (the later
@@ -413,13 +457,13 @@ impl<'a> Rebase<'a> {
 
     /// An info context's environment patched, once per environment object.
     fn env(&mut self, e: &LeanEnvironment) -> Result<LeanEnvironment, String> {
-        let addr = e.as_obj().addr();
-        if let Some(r) = self.envs.get(&addr) {
+        let key = (e.as_obj().addr(), self.whole_envs);
+        if let Some(r) = self.envs.get(&key) {
             return Ok(r.clone());
         }
-        let r = (self.env_patch)(e)?;
+        let r = (self.env_patch)(e, self.whole_envs)?;
         self.keep.push(e.as_obj().clone());
-        self.envs.insert(addr, r.clone());
+        self.envs.insert(key, r.clone());
         Ok(r)
     }
 
@@ -609,14 +653,32 @@ impl<'a> Rebase<'a> {
         } else {
             s.clone()
         };
-        // The scopes' syntax (a `variable`'s binders, a section's attributes) holds positions, which
-        // the next version's commands elaborated after these take into their info trees and
-        // messages (a go-to-definition of a section variable).
+        Ok(self
+            .scopes(&s)
+            .with_info_state(info)
+            .with_snapshot_tasks(LArray::from_vec(tasks)))
+    }
+
+    /// A command state's scopes moved: their syntax (a `variable`'s binders, a section's attributes)
+    /// holds positions, which the commands elaborated after them take into their info trees and
+    /// messages (a go-to-definition of a section variable).
+    pub fn scopes(
+        &mut self,
+        s: &lean_types::lean::elab::command::State,
+    ) -> lean_types::lean::elab::command::State {
+        use lean_types::lean::elab::command::StateApi as _;
         let scopes: Vec<lean_types::lean::elab::command::scope::Scope> =
             s.scopes().iter().map(|sc| self.scope(sc)).collect();
-        Ok(s.with_info_state(info)
-            .with_snapshot_tasks(LArray::from_vec(tasks))
-            .with_scopes(lean_types::List::from_vec(scopes)))
+        s.clone().with_scopes(lean_types::List::from_vec(scopes))
+    }
+
+    /// A parser state's position moved.
+    pub fn parser_state(
+        &self,
+        s: &lean_types::lean::parser::module::ModuleParserState,
+    ) -> lean_types::lean::parser::module::ModuleParserState {
+        use lean_types::lean::parser::module::ModuleParserStateApi as _;
+        s.clone().with_pos(self.pos(s.pos()))
     }
 
     /// A scope with its `variable` binders and attributes moved.
@@ -670,11 +732,9 @@ impl<'a> Rebase<'a> {
     /// A command's snapshots moved onto the new text (its next command left as it is: the splice
     /// links the moved commands).
     pub fn command(&mut self, c: &CommandParsedSnapshot) -> Result<CommandParsedSnapshot, String> {
-        use lean_types::lean::parser::module::{ModuleParserState, ModuleParserStateApi as _};
         let s = self.snapshot(c.to_snapshot())?;
         let stx = self.syntax(c.stx());
-        let ps: &ModuleParserState = c.parser_state();
-        let ps = ps.clone().with_pos(self.pos(ps.pos()));
+        let ps = self.parser_state(c.parser_state());
         let elab = self.elaborating(c.elab_snap())?;
         Ok(c.clone()
             .with_to_snapshot(s)

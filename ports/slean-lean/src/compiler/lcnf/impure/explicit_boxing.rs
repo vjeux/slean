@@ -140,7 +140,6 @@ fn mk_decl(name: Name, t: Expr, params: LArray<Param>, value: Code) -> Decl {
 }
 
 /// `Lean.Compiler.LCNF.addBoxedVersions`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.addBoxedVersions", boxed)]
 pub fn add_boxed_versions(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
     let mut out: Vec<Decl> = decls.iter().cloned().collect();
     for d in decls.iter() {
@@ -781,12 +780,6 @@ pub fn run(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
 #[allow(dead_code)]
 fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
-}
-
-/// `Lean.Compiler.LCNF.requiresBoxedVersion` (private; owned signature).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
-pub fn requires_boxed_version_entry(m: &mut CompilerM<'_>, sig: Signature) -> Res<bool> {
-    Ok(requires_boxed_version(m, &sig))
 }
 
 /// `Lean.Compiler.LCNF.mkBoxedVersion` (private; owned signature).

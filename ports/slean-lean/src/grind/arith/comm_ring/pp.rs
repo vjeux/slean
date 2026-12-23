@@ -148,7 +148,6 @@ fn get_state_core(m: &mut MetaM<'_>, goal: &Goal) -> Res<State> {
 }
 
 /// `pp? goal rings`: the ring solver state of `goal`, one node per ring with something to show.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.pp?", boxed)]
 pub fn pp_q(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -206,21 +205,6 @@ pub fn ring_steps_reached(
     );
     Ok(s.steps() >= c.ring_steps())
 }
-
-/// The export of `push`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push"
-)]
-pub fn entry_push(
-    msgs: LArray<MessageData>,
-    msg: lean_types::Option<MessageData>,
-) -> LArray<MessageData> {
-    match msg.get().cloned() {
-        Some(m) => msgs.push(m),
-        None => msgs,
-    }
-}
-
 /// `toTraceElem e cls` (`Lean/Message.lean`): `.trace { cls } (toMessageData e) #[]`.
 fn to_trace_elem(e: lean_types::lean::expr::Expr, cls: &Name) -> MessageData {
     MessageData::trace(

@@ -128,7 +128,7 @@ pub fn compare_modules(
 /// spec 001 DEC-9: two modules' IR declarations, decoded from their `.olean` (`Lean.IR.declMapExt`,
 /// where a module without the module system keeps them), the same up to the renumbering
 /// (`crate::ir_equiv`).
-fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
+pub fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool {
     match (
         slean_ir::load::decode_module(a),
         slean_ir::load::decode_module(b),
@@ -138,11 +138,11 @@ fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool
     }
 }
 
-/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
 /// How two modules compare: the same (`Ok(None)`), the same but for explained differences
 /// (`Ok(Some(why))`, spec 028 DEC-9), or not (`Err`, the first difference).
 pub type ModuleVerdict = Result<Option<String>, String>;
 
+/// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
 pub fn equivalent_parts(reference: &[(&str, PathBuf)], slean: &[(&str, PathBuf)]) -> ModuleVerdict {
     let tmp = std::env::temp_dir().join(format!(
         "slean-oracle-equiv-{}-{:?}",
@@ -240,6 +240,18 @@ mod tests {
             d.iter().all(|l| l.ends_with(crate::corpus::NOT_COMPARED)),
             "{d:?}"
         );
+        // An `.ir` whose copy was not kept asks for another run too; its `.ir.sig` is bytes alone.
+        let ir = |h: &str| map(&[("lib/A.ir", h), ("lib/A.ir.sig", "aa01")]);
+        let d =
+            crate::corpus::artifact_differences_with(&ir("fffe"), &ir("aa02"), Some(&st), &same)
+                .differ;
+        assert_eq!(
+            d,
+            [format!(
+                "lib/A.ir: bytes differ {}",
+                crate::corpus::NOT_COMPARED
+            )]
+        );
         assert!(
             crate::corpus::artifact_differences_with(&reference, &reference, Some(&st), &other)
                 .differ
@@ -274,18 +286,16 @@ mod tests {
     /// against itself is equivalent).
     #[test]
     fn kept_parts_open_as_a_module() {
-        let Some(sysroot) = std::env::var_os("LEAN_SYSROOT") else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
-        let base = PathBuf::from(sysroot).join("lib/lean/Init/Prelude");
+        let base = sysroot.join("lib/lean/Init/Prelude");
         let parts: Vec<(&str, PathBuf)> = PARTS
             .iter()
             .map(|ext| (*ext, PathBuf::from(format!("{}{ext}", base.display()))))
             .filter(|(_, p)| p.is_file())
             .collect();
-        if parts.is_empty() {
-            return;
-        }
+        assert!(parts.len() > 1, "{parts:?}");
         assert_eq!(equivalent_parts(&parts, &parts), Ok(None));
     }
 }

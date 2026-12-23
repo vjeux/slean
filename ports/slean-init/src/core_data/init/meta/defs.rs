@@ -332,25 +332,6 @@ pub fn name_generator_mk_child(g: NameGenerator) -> Prod<NameGenerator, NameGene
 
 // ----- Syntax: equality and source information -----
 
-/// `Substring.Raw.Internal.beq`: the same bytes.
-fn substring_beq(a: &SubstringRaw, b: &SubstringRaw) -> bool {
-    let range = |s: &SubstringRaw| -> Option<(usize, usize)> {
-        Some((
-            s.start_pos().byte_idx().to_small()?,
-            s.stop_pos().byte_idx().to_small()?,
-        ))
-    };
-    let (Some((sa, ea)), Some((sb, eb))) = (range(a), range(b)) else {
-        return false;
-    };
-    let (la, lb) = (ea.saturating_sub(sa), eb.saturating_sub(sb));
-    if la != lb {
-        return false;
-    }
-    let (ba, bb) = (a.str().as_bytes(), b.str().as_bytes());
-    sa + la <= ba.len() && sb + lb <= bb.len() && ba[sa..sa + la] == bb[sb..sb + lb]
-}
-
 /// `Preresolved`'s derived `BEq`.
 fn preresolved_beq(a: &Preresolved, b: &Preresolved) -> bool {
     match (a.view(), b.view()) {
@@ -407,7 +388,7 @@ pub fn syntax_struct_eq(a: &Syntax, b: &Syntax) -> bool {
                 ..
             },
         ) => {
-            substring_beq(raw_val, raw_val2)
+            super::super::data::string::substring::same_text(raw_val, raw_val2)
                 && val == val2
                 && preresolved.len() == pre2.len()
                 && preresolved
@@ -1052,7 +1033,7 @@ pub fn syntax_is_id_or_atom_q(stx: Syntax) -> LOption<LString> {
 }
 
 /// `Substring.Raw.Internal.toString`: `str.extract startPos stopPos`.
-fn substring_to_string(s: &SubstringRaw) -> LString {
+pub(crate) fn substring_to_string(s: &SubstringRaw) -> LString {
     rt_string::utf8_extract(s.str(), s.start_pos().byte_idx(), s.stop_pos().byte_idx())
 }
 
@@ -1458,60 +1439,72 @@ pub fn get_escaped_name_parts_q(acc: List<LString>, n: Name) -> LOption<List<LSt
 // ----- Name literals -----
 
 /// A `Substring.Raw` as Lean's `Substring.Raw.Internal` functions see it: its string and its
-/// byte bounds (`front` and `get` read the string itself, past the bounds too).
+/// byte bounds, numbers of any size (`front` and `get` read the string itself, past the bounds
+/// too).
 #[derive(Clone)]
 struct Sub {
     s: LString,
-    b: usize,
-    e: usize,
+    b: Nat,
+    e: Nat,
 }
 
 impl Sub {
     fn of(ss: &SubstringRaw) -> Sub {
-        let pos = |p: &PosRaw| p.byte_idx().to_small().unwrap_or(usize::MAX);
         Sub {
             s: ss.str().clone(),
-            b: pos(ss.start_pos()),
-            e: pos(ss.stop_pos()),
+            b: ss.start_pos().byte_idx().clone(),
+            e: ss.stop_pos().byte_idx().clone(),
         }
+    }
+
+    /// `s.toRawSubstring`.
+    fn all(s: LString) -> Sub {
+        let e = Nat::small(s.as_bytes().len());
+        let b = Nat::small(0);
+        Sub { s, b, e }
     }
 
     fn raw(&self) -> SubstringRaw {
         SubstringRaw::mk(
             self.s.clone(),
-            PosRaw::mk(Nat::small(self.b)),
-            PosRaw::mk(Nat::small(self.e)),
+            PosRaw::mk(self.b.clone()),
+            PosRaw::mk(self.e.clone()),
         )
     }
 
-    fn bsize(&self) -> usize {
-        self.e.saturating_sub(self.b)
+    fn bsize(&self) -> Nat {
+        self.e.sub(&self.b)
     }
 
     fn is_empty(&self) -> bool {
-        self.bsize() == 0
+        self.bsize().is_zero()
     }
 
     /// `get ss p`: the character at `b + p` of the string.
-    fn get(&self, p: usize) -> char {
-        get(&self.s, self.b.saturating_add(p))
+    fn get(&self, p: &Nat) -> char {
+        char_at(&self.s, &self.b.add(p))
+    }
+
+    /// `front ss`.
+    fn front(&self) -> char {
+        char_at(&self.s, &self.b)
     }
 
     /// `drop ss 1`.
     fn drop1(&self) -> Sub {
         let b = if self.b == self.e {
-            self.b
+            self.b.clone()
         } else {
-            next(&self.s, self.b)
+            rt_string::utf8_next(&self.s, &self.b)
         };
         Sub { b, ..self.clone() }
     }
 
     /// `takeWhile ss p`.
     fn take_while(&self, p: impl Fn(char) -> bool) -> Sub {
-        let mut i = self.b;
-        while i < self.e && p(get(&self.s, i)) {
-            i = next(&self.s, i);
+        let mut i = self.b.clone();
+        while i < self.e && p(char_at(&self.s, &i)) {
+            i = rt_string::utf8_next(&self.s, &i);
         }
         Sub {
             e: i,
@@ -1520,37 +1513,36 @@ impl Sub {
     }
 
     /// `prev ss p` (relative positions).
-    fn prev(&self, p: usize) -> usize {
-        let abs = self.b + p;
+    fn prev(&self, p: Nat) -> Nat {
+        let abs = self.b.add(&p);
         if abs == self.b {
             p
         } else {
-            rt_string::utf8_prev(&self.s, &Nat::small(abs))
-                .to_small()
-                .unwrap_or(0)
-                .saturating_sub(self.b)
+            rt_string::utf8_prev(&self.s, &abs).sub(&self.b)
         }
     }
 
     /// `extract ss b' e'` (relative positions): the empty substring of `""` when `b' ≥ e'`.
-    fn extract(&self, b2: usize, e2: usize) -> Sub {
+    fn extract(&self, b2: &Nat, e2: &Nat) -> Sub {
         if b2 >= e2 {
-            return Sub {
-                s: S_EMPTY.get().clone(),
-                b: 0,
-                e: 0,
-            };
+            return Sub::all(S_EMPTY.get().clone());
         }
+        let at = |p: &Nat| self.b.add(p).min(self.e.clone());
         Sub {
             s: self.s.clone(),
-            b: self.e.min(self.b + b2),
-            e: self.e.min(self.b + e2),
+            b: at(b2),
+            e: at(e2),
         }
     }
 
     fn to_lstring(&self) -> LString {
-        extract(&self.s, self.b, self.e)
+        rt_string::utf8_extract(&self.s, &self.b, &self.e)
     }
+}
+
+/// [`get`] at a position of any size.
+fn char_at(s: &LString, i: &Nat) -> char {
+    char::from_u32(rt_string::utf8_get(s, i)).unwrap_or('A')
 }
 
 /// `splitNameLitAux ss acc`: the components of a name literal in order (Lean's list holds them
@@ -1562,11 +1554,11 @@ fn split_name_lit_aux(ss: Sub, acc: Vec<Sub>) -> Vec<Sub> {
         if ss.is_empty() {
             return Vec::new();
         }
-        let curr = ss.get(0);
+        let curr = ss.front();
         let part = if curr == '«' {
             let mut esc = ss.take_while(|c| c != '»');
-            esc.e = ss.e.min(next(&esc.s, esc.e));
-            if esc.get(esc.prev(esc.bsize())) != '»' {
+            esc.e = ss.e.clone().min(rt_string::utf8_next(&esc.s, &esc.e));
+            if esc.get(&esc.prev(esc.bsize())) != '»' {
                 return Vec::new();
             }
             esc
@@ -1577,10 +1569,10 @@ fn split_name_lit_aux(ss: Sub, acc: Vec<Sub>) -> Vec<Sub> {
         } else {
             return Vec::new();
         };
-        let rest = ss.extract(part.bsize(), ss.bsize());
+        let rest = ss.extract(&part.bsize(), &ss.bsize());
         acc.push(part);
         // `splitRest`
-        if rest.get(0) == '.' {
+        if rest.front() == '.' {
             ss = rest.drop1();
         } else if rest.is_empty() {
             return acc;
@@ -1627,8 +1619,7 @@ fn substring_to_name(ss: Sub) -> Name {
 /// `String.toName s`.
 #[lean_obj::lean_export("String.toName")]
 pub fn string_to_name(s: LString) -> Name {
-    let e = s.as_bytes().len();
-    substring_to_name(Sub { s, b: 0, e })
+    substring_to_name(Sub::all(s))
 }
 
 /// `Lean.Syntax.decodeNameLit s`: the name of a literal `` `n ``.
@@ -1641,14 +1632,7 @@ fn decode_name_lit(s: &LString) -> Option<Name> {
     if get(s, 0) != '`' {
         return None;
     }
-    let e = s.as_bytes().len();
-    let ss = Sub {
-        s: s.clone(),
-        b: 0,
-        e,
-    }
-    .drop1();
-    let n = substring_to_name(ss);
+    let n = substring_to_name(Sub::all(s.clone()).drop1());
     if matches!(n.view(), NameView::Anonymous) {
         None
     } else {
@@ -1664,25 +1648,10 @@ pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
 
 // ----- Versions, `Repr Name`, `Quote Name` -----
 
-/// `getGithash ()`: the commit of the Lean release the runtime is (`lean_get_githash`).
-static GITHASH: LeanLazy<LString> = LeanLazy::new(|| LString::new(slean_rt::init::LEAN_GITHASH));
-/// `versionString`: `versionStringCore`, then `-` and the special description when there is one,
-/// or `, commit` and the commit when the version is not a release.
-static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| {
-    let core = LString::from_obj(lean_consts::c_l_lean_versionstringcore());
-    let desc = LString::from_obj(lean_consts::c_l_lean_version_specialdesc());
-    if !desc.as_str().is_empty() {
-        LString::new(&format!("{}-{}", core.as_str(), desc.as_str()))
-    } else if lean_consts::c_l_lean_version_isrelease() != 0 {
-        core
-    } else {
-        LString::new(&format!(
-            "{}, commit {}",
-            core.as_str(),
-            GITHASH.get().as_str()
-        ))
-    }
-});
+static GITHASH: LeanLazy<LString> =
+    LeanLazy::new(|| LString::new(slean_base::lean_release::GITHASH));
+static VERSION_STRING: LeanLazy<LString> =
+    LeanLazy::new(|| LString::new(slean_base::lean_release::VERSION));
 
 /// `Lean.githash`: the commit of the Lean release.
 #[lean_obj::lean_export("Lean.githash", module = "Init.Meta.Defs")]
@@ -1991,11 +1960,7 @@ pub fn inst_quote_bool_lam(b: u8) -> lean_obj::Obj {
 /// `instQuoteRawMkStr1`'s `quote s` (`_lam_0`): `String.toRawSubstring' "<s>"`.
 #[lean_obj::lean_export("Lean.instQuoteRawMkStr1._lam_0")]
 pub fn inst_quote_raw_lam(ss: lean_obj::Obj) -> lean_obj::Obj {
-    let ss = SubstringRaw::from_obj(ss);
-    let bytes = ss.str().as_bytes();
-    let b = (ss.start_pos().byte_idx().to_small().unwrap_or(0)).min(bytes.len());
-    let e = (ss.stop_pos().byte_idx().to_small().unwrap_or(0)).clamp(b, bytes.len());
-    let s = LString::new(&String::from_utf8_lossy(&bytes[b..e]));
+    let s = substring_to_string(&SubstringRaw::from_obj(ss));
     let lit = syntax_mk_str_lit(s, SourceInfo::none());
     let args = LArray::from_vec(vec![lit.raw().clone()]);
     syntax_mk_c_app(TO_RAW_SUBSTRING.get().clone(), args.into_obj()).into_obj()
@@ -2034,9 +1999,17 @@ pub fn eval_opt_prio(p: LOption<TSyntax>, ctx: &MacroContext, s: MacroState) -> 
 
 // ----- Public forms of the literal decoders' and info setters' helpers -----
 
-/// A byte position of a `String.Pos.Raw` (positions past `usize` are past every string).
-fn pos_idx(p: &PosRaw) -> usize {
-    p.byte_idx().to_small().unwrap_or(usize::MAX)
+/// Where the decoders start for the position `p` of `s`: at `p`, or at the end of `s` for one past
+/// it, of any size. They read alike there (`'A'`, one byte on for the next), and [`moved`] gives the
+/// position they come to.
+fn place(s: &LString, p: &PosRaw) -> usize {
+    let end = s.as_bytes().len();
+    p.byte_idx().to_small().map_or(end, |i| i.min(end))
+}
+
+/// `p` moved on as a decoder moved from `at` to `to`.
+fn moved(p: &PosRaw, at: usize, to: usize) -> PosRaw {
+    PosRaw::mk(p.byte_idx().add(&Nat::small(to - at)))
 }
 
 /// `Lean.Syntax.decodeQuotedChar s i`: the escape sequence at `i` (after the backslash) and the
@@ -2046,10 +2019,11 @@ pub fn syntax_decode_quoted_char(
     s: &LString,
     i: &PosRaw,
 ) -> LOption<lean_types::Prod<lean_types::Boxed<u32>, PosRaw>> {
-    match decode_quoted_char(s, pos_idx(i)) {
+    let at = place(s, i);
+    match decode_quoted_char(s, at) {
         Some((c, j)) => LOption::some(lean_types::Prod::new(
             lean_types::Boxed::new(c as u32),
-            PosRaw::mk(Nat::small(j)),
+            moved(i, at, j),
         )),
         None => LOption::none(),
     }
@@ -2058,8 +2032,9 @@ pub fn syntax_decode_quoted_char(
 /// `Lean.Syntax.decodeStringGap s i`: the position after a string gap at `i`.
 #[lean_obj::lean_export("Lean.Syntax.decodeStringGap", boxed)]
 pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
-    match decode_string_gap(&s, pos_idx(i)) {
-        Some(j) => LOption::some(PosRaw::mk(Nat::small(j))),
+    let at = place(&s, i);
+    match decode_string_gap(&s, at) {
+        Some(j) => LOption::some(moved(i, at, j)),
         None => LOption::none(),
     }
 }
@@ -2067,7 +2042,7 @@ pub fn syntax_decode_string_gap(s: LString, i: &PosRaw) -> LOption<PosRaw> {
 /// `Lean.Syntax.decodeStrLitAux s i acc`: the rest of a string literal from `i`, after `acc`.
 #[lean_obj::lean_export("Lean.Syntax.decodeStrLitAux")]
 pub fn syntax_decode_str_lit_aux(s: LString, i: PosRaw, acc: LString) -> LOption<LString> {
-    match decode_str_lit_aux(&s, pos_idx(&i), acc) {
+    match decode_str_lit_aux(&s, place(&s, &i), acc) {
         Some(r) => LOption::some(r),
         None => LOption::none(),
     }
@@ -2100,30 +2075,25 @@ pub fn syntax_set_tail_info_aux(info: SourceInfo, stx: Syntax) -> LOption<Syntax
     }
 }
 
-/// A position's byte index (an unrepresentable one is past every string's end).
-fn byte_idx(p: &PosRaw) -> usize {
-    p.byte_idx().to_u64().map_or(usize::MAX, |i| i as usize)
-}
-
 /// `decodeHexDigit s i` (private): the digit's value and the position after it.
 #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeHexDigit", boxed)]
 pub fn syntax_decode_hex_digit(s: &LString, i: &PosRaw) -> LOption<Prod<Nat, PosRaw>> {
+    let at = place(s, i);
     LOption::from_option(
-        decode_hex_digit(s, byte_idx(i))
-            .map(|(d, j)| Prod::new(Nat::from_u64(d), PosRaw::mk(Nat::small(j)))),
+        decode_hex_digit(s, at).map(|(d, j)| Prod::new(Nat::from_u64(d), moved(i, at, j))),
     )
 }
 
 /// `decodeHexLitAux s i val` (private).
 #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeHexLitAux", boxed)]
 pub fn syntax_decode_hex_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
-    LOption::from_option(decode_hex_lit_aux(s, byte_idx(&i), val))
+    LOption::from_option(decode_hex_lit_aux(s, place(s, &i), val))
 }
 
 /// `decodeDecimalLitAux s i val` (private).
 #[lean_obj::lean_export("_private.Init.Meta.Defs.0.Lean.Syntax.decodeDecimalLitAux", boxed)]
 pub fn syntax_decode_decimal_lit_aux(s: &LString, i: PosRaw, val: Nat) -> LOption<Nat> {
-    LOption::from_option(decode_decimal_lit_aux(s, byte_idx(&i), val))
+    LOption::from_option(decode_decimal_lit_aux(s, place(s, &i), val))
 }
 
 /// `isNatLitAux litKind stx` (private).

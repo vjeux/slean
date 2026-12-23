@@ -125,9 +125,9 @@ pub fn get_rec_arg_info(
     i: &Nat,
 ) -> Res<RecArgInfo> {
     if fixed_param_perm.len() != xs.len() {
-        lean_panic(
+        return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
             "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:68:2: assertion violation: fixedParamPerm.size = xs.size\n  ",
-        );
+        ));
     }
     let Some(iu) = i.to_usize().filter(|&iu| iu < xs.len()) else {
         let msg = c(
@@ -280,10 +280,9 @@ pub fn get_rec_arg_info(
         Some(i) => i,
         None => {
             // A plain string literal: `panic!` does not interpolate it.
-            lean_panic(
+            return crate::core::rt::monad_env::panic_throw_default(lean_obj::LString::new(
                 "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:96:59: {indInfo.name} not in {indInfo.all}",
-            );
-            0
+            ));
         }
     };
     let mut indices_pos = Vec::with_capacity(ind_indices.len());

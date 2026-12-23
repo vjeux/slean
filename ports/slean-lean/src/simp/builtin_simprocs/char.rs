@@ -159,18 +159,6 @@ const DIGIT_CHARS: [u32; 17] = [
 pub mod exports {
     use super::*;
 
-    /// `Lean.Char.fromExpr? e`: `getCharValue? e`.
-    #[lean_obj::lean_export("Lean.Char.fromExpr?", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn from_expr_q(
-        m: &mut SimpM<'_>,
-        e: Expr,
-    ) -> R<lean_types::Option<lean_types::Boxed<u32>>> {
-        use lean_types::containers::OptionApi as _;
-        Ok(lean_types::Option::from_option(
-            super::from_expr(m, &e)?.map(lean_types::Boxed::new),
-        ))
-    }
-
     #[lean_obj::builtin_dsimproc(
         decl = "Char.reduceToLower",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:43",

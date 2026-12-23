@@ -24,27 +24,11 @@ const EQN1_THM_SUFFIX: &str = "eq_1";
 const UNFOLD_THM_SUFFIX: &str = "eq_def";
 const EQ_UNFOLD_THM_SUFFIX: &str = "eq_unfold";
 
-/// `String.isNat`: decimal digits, `_` only between digits.
-fn is_nat(s: &str) -> bool {
-    let mut last_was_digit = false;
-    for c in s.chars() {
-        if c == '_' {
-            if !last_was_digit {
-                return false;
-            }
-            last_was_digit = false;
-        } else if c.is_ascii_digit() {
-            last_was_digit = true;
-        } else {
-            return false;
-        }
-    }
-    last_was_digit
-}
-
 /// `isEqnReservedNameSuffix s`.
 pub fn is_eqn_reserved_name_suffix(s: &str) -> bool {
-    s.starts_with(EQN_THM_SUFFIX_BASE_PREFIX) && is_nat(&s.chars().skip(3).collect::<String>())
+    s.strip_prefix(EQN_THM_SUFFIX_BASE_PREFIX).is_some_and(|n| {
+        slean_init::core_data::init::data::string::slice::str_to_nat_q(n).is_some()
+    })
 }
 
 /// `isEqnLikeSuffix s`.
@@ -109,7 +93,7 @@ fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
 }
 
 /// `alreadyGenerated? declName`.
-fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
+pub(crate) fn already_generated_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<Vec<Name>>> {
     let env = m.env();
     let eq1 = mk_eq_like_name_for(&env, decl_name, EQN1_THM_SUFFIX);
     if !crate::env::environment::contains(env.clone(), eq1.clone(), true) {
@@ -659,7 +643,6 @@ pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> 
 pub mod exports {
 
     /// `withEqnOptions declName act` with `act` a Lean action.
-    #[lean_obj::lean_export("Lean.Meta.withEqnOptions", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn with_eqn_options_e(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -672,7 +655,6 @@ pub mod exports {
         })
     }
     /// `saveEqnAffectingOptions declName`.
-    #[lean_obj::lean_export("Lean.Meta.saveEqnAffectingOptions", boxed)]
     pub fn save_eqn_affecting_options(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
         super::save_eqn_affecting_options(m, &decl_name)
     }
@@ -689,7 +671,6 @@ pub mod exports {
         )
     }
     /// `registerGetUnfoldEqnFn f`: as `registerGetEqnsFn`, for the unfold-theorem getters.
-    #[lean_obj::lean_export("Lean.Meta.registerGetUnfoldEqnFn", io, boxed)]
     pub fn register_get_unfold_eqn_fn(
         f: lean_obj::Obj,
     ) -> Result<(), lean_types::init::system::io_error::Error> {
@@ -721,7 +702,6 @@ pub mod exports {
         Ok(())
     }
 
-    #[lean_obj::lean_export("Lean.Meta.isEqnThm?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_eqn_thm_q(
         m: &mut CoreM<'_>,
         thm_name: &Name,
@@ -731,11 +711,9 @@ pub mod exports {
             thm_name,
         )))
     }
-    #[lean_obj::lean_export("Lean.Meta.isEqnThm", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
     pub fn is_eqn_thm(m: &mut CoreM<'_>, thm_name: &Name) -> CoreResult<bool> {
         Ok(super::is_eqn_thm(&m.env(), thm_name))
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Eqns.0.Lean.Meta.registerEqnThms", boxed, red_arg(x0, x1, x3 borrowed, void), red_arg_boxed)]
     pub fn register_eqn_thms(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -745,7 +723,6 @@ pub mod exports {
         super::register_eqn_thms(m, &decl_name, &v);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.ensureEqnReservedNamesAvailable", boxed)]
     pub fn ensure_eqn_reserved_names_available(
         m: &mut CoreM<'_>,
         decl_name: Name,
@@ -753,43 +730,14 @@ pub mod exports {
         super::ensure_eqn_reserved_names_available(m, &decl_name)
     }
     use super::*;
-    use lean_types::Prod;
 
-    #[lean_obj::lean_export("Lean.Meta.isEqnReservedNameSuffix", boxed)]
-    pub fn is_eqn_reserved_name_suffix(s: LString) -> bool {
-        super::is_eqn_reserved_name_suffix(s.as_str())
-    }
     #[lean_obj::lean_export("Lean.Meta.isEqnLikeSuffix", boxed)]
     pub fn is_eqn_like_suffix(s: LString) -> bool {
         super::is_eqn_like_suffix(s.as_str())
     }
-    #[lean_obj::lean_export("Lean.Meta.declFromEqLikeName")]
-    pub fn decl_from_eq_like_name(
-        env: Environment,
-        name: Name,
-    ) -> lean_types::Option<Prod<Name, LString>> {
-        lean_types::Option::from_option(
-            super::decl_from_eq_like_name(&env, &name).map(|(p, s)| Prod::new(p, LString::new(&s))),
-        )
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkEqLikeNameFor")]
     pub fn mk_eq_like_name_for(env: Environment, decl_name: Name, suffix: LString) -> Name {
         super::mk_eq_like_name_for(&env, &decl_name, suffix.as_str())
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.Eqns.0.Lean.Meta.shouldGenerateEqnThms", boxed)]
-    pub fn should_generate_eqn_thms(m: &mut MetaM<'_>, decl_name: Name) -> R<bool> {
-        super::should_generate_eqn_thms(m, &decl_name)
-    }
-    #[lean_obj::lean_export("Lean.Meta.alreadyGenerated?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
-    pub fn already_generated_q(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-    ) -> R<lean_types::Option<LArray<Name>>> {
-        Ok(lean_types::Option::from_option(
-            super::already_generated_q(m, &decl_name)?.map(LArray::from_vec),
-        ))
-    }
-    #[lean_obj::lean_export("Lean.Meta.mkSimpleEqThm", boxed)]
     pub fn mk_simple_eq_thm(
         m: &mut MetaM<'_>,
         decl_name: Name,
@@ -798,15 +746,6 @@ pub mod exports {
         Ok(lean_types::Option::from_option(super::mk_simple_eq_thm(
             m, &decl_name, &name,
         )?))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.Eqns.0.Lean.Meta.getEqnsFor?Core", boxed)]
-    pub fn get_eqns_for_q_core(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-    ) -> R<lean_types::Option<LArray<Name>>> {
-        Ok(lean_types::Option::from_option(
-            super::get_eqns_for_core(m, &decl_name)?.map(LArray::from_vec),
-        ))
     }
     #[lean_obj::lean_export("Lean.Meta.getEqnsFor?", boxed)]
     pub fn get_eqns_for_q(

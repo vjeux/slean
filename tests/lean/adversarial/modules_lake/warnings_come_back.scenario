@@ -1,0 +1,35 @@
+Modules whose build says something, and the same text back after another: slean shares a module among
+checkouts only when its build said nothing, and a build that takes a module from anywhere must say again
+what the module's own build said, once.
+
+--! file Adv/Says.lean
+def Adv.says : Nat := 10
+#eval "says ten"
+theorem Adv.unfinished (n : Nat) : n < n + 1 := sorry
+--! file Adv/Silent.lean
+def Adv.silent : Nat := 10
+--! file Adv/Uses.lean
+import Adv.Says
+import Adv.Silent
+#eval Adv.says + Adv.silent
+#print axioms Adv.unfinished
+--! probe
+#eval Adv.says + Adv.silent
+--! step both 20
+--! edit Adv/Says.lean: : Nat := 10 ==> : Nat := 20
+--! edit Adv/Silent.lean: := 10 ==> := 20
+--! step both 10 again
+--! edit Adv/Says.lean: : Nat := 20 ==> : Nat := 10
+--! edit Adv/Silent.lean: := 20 ==> := 10
+--! step the one that spoke is silent
+--! edit Adv/Says.lean: #eval "says ten"\ntheorem Adv.unfinished (n : Nat) : n < n + 1 := sorry ==> theorem Adv.unfinished (n : Nat) : n < n + 1 := Nat.lt_succ_self n
+--! step the silent one speaks
+--! edit Adv/Silent.lean: := 10 ==> := 10\n#eval "silent ten"
+--! step both as they were
+--! edit Adv/Says.lean: theorem Adv.unfinished (n : Nat) : n < n + 1 := Nat.lt_succ_self n ==> #eval "says ten"\ntheorem Adv.unfinished (n : Nat) : n < n + 1 := sorry
+--! edit Adv/Silent.lean: := 10\n#eval "silent ten" ==> := 10
+--! step both 20 again
+--! edit Adv/Says.lean: : Nat := 10 ==> : Nat := 20
+--! edit Adv/Silent.lean: := 10 ==> := 20
+--! step from nothing
+--! clean

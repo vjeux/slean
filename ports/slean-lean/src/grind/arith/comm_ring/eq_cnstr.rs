@@ -192,7 +192,6 @@ fn diseq_denote(m: &mut RingM<'_>, c: &DiseqCnstr) -> Res<Expr> {
 }
 
 /// `inSameRing? a b` (private): the ring of both terms.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.inSameRing?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_ring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(id) = get_term_ring_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -207,7 +206,6 @@ pub fn in_same_ring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>
 }
 
 /// `inSameSemiring? a b` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.inSameSemiring?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(id) = get_term_semiring_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -222,7 +220,6 @@ pub fn in_same_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<
 }
 
 /// `inSameNonCommRing? a b` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.inSameNonCommRing?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_non_comm_ring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(id) = get_term_non_comm_ring_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -237,7 +234,6 @@ pub fn in_same_non_comm_ring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOp
 }
 
 /// `inSameNonCommSemiring? a b` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.inSameNonCommSemiring?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn in_same_non_comm_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<LOption<Nat>> {
     let Some(id) = get_term_non_comm_semiring_id_q(g, a)?.get().cloned() else {
         return Ok(LOption::none());
@@ -252,7 +248,6 @@ pub fn in_same_non_comm_semiring_q(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res
 }
 
 /// `mkEqCnstr p h`: a new equation with the next id, its sugar the polynomial's degree.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.mkEqCnstr", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn mk_eq_cnstr(m: &mut RingM<'_>, p: Poly, h: EqCnstrProof) -> Res<EqCnstr> {
     let id = get_comm_ring_state(m)?.next_id().clone();
     let sugar = poly_degree(&p);
@@ -313,7 +308,6 @@ fn to_semiring_expr_q(
 /// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient is at most `|k|` in
 /// absolute value). Among them, the first of those whose leading coefficient divides `k`, then
 /// of those with the fewest terms.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findSimp?", boxed)]
 pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
     let check_coeff = check_coeff_dvd(m)?;
     let no_zero_div = no_zero_divisors(m)?;
@@ -341,7 +335,6 @@ pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqC
 }
 
 /// `Poly.findSimp? p`: an equation of the basis whose leading monomial divides a monomial of `p`.
-#[lean_obj::lean_export("Lean.Grind.CommRing.Poly.findSimp?", boxed)]
 pub fn poly_find_simp_q(m: &mut RingM<'_>, p: Poly) -> Res<LOption<EqCnstr>> {
     let mut p = p;
     loop {
@@ -360,7 +353,6 @@ pub fn poly_find_simp_q(m: &mut RingM<'_>, p: Poly) -> Res<LOption<EqCnstr>> {
 }
 
 /// `PolyDerivation.simplifyWith d c`: `d.p` simplified by `c`, the derivation extended.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.simplifyWith", boxed)]
 pub fn poly_derivation_simplify_with(
     m: &mut RingM<'_>,
     d: PolyDerivation,
@@ -388,7 +380,6 @@ pub fn poly_derivation_simplify_with(
 }
 
 /// `PolyDerivation.simplifyNumEq0 d`: `d.p` normalized by the constant equation `numEq0?`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.simplifyNumEq0", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn poly_derivation_simplify_num_eq0(
     m: &mut RingM<'_>,
     d: PolyDerivation,
@@ -405,7 +396,6 @@ pub fn poly_derivation_simplify_num_eq0(
 }
 
 /// `PolyDerivation.simplify d`: `d.p` simplified by the basis until no equation applies.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.PolyDerivation.simplify", boxed)]
 pub fn poly_derivation_simplify(m: &mut RingM<'_>, d: PolyDerivation) -> Res<PolyDerivation> {
     let mut d = d;
     loop {
@@ -426,7 +416,6 @@ pub fn poly_derivation_simplify(m: &mut RingM<'_>, d: PolyDerivation) -> Res<Pol
 }
 
 /// `EqCnstr.simplifyWithCore c₁ c₂`: `c₁` simplified by `c₂`, if `c₂` applies.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyWithCore", boxed)]
 pub fn simplify_with_core(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<LOption<EqCnstr>> {
     let Some(r) = crate::grind::arith::comm_ring::safe_poly::entry_poly_simp_m_q(
         m,
@@ -451,7 +440,6 @@ pub fn simplify_with_core(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<LO
 }
 
 /// `EqCnstr.simplifyWith c₁ c₂`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyWith", boxed)]
 pub fn eq_cnstr_simplify_with(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<EqCnstr> {
     match simplify_with_core(m, c1.clone(), c2)?.get() {
         Some(c) => Ok(c.clone()),
@@ -460,10 +448,6 @@ pub fn eq_cnstr_simplify_with(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Re
 }
 
 /// `EqCnstr.simplifyWithExhaustively c₁ c₂`: `c₁` simplified by `c₂` while it applies.
-#[lean_obj::lean_export(
-    "Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyWithExhaustively",
-    boxed
-)]
 pub fn simplify_with_exhaustively(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -> Res<EqCnstr> {
     let mut c1 = c1;
     loop {
@@ -475,7 +459,6 @@ pub fn simplify_with_exhaustively(m: &mut RingM<'_>, c1: EqCnstr, c2: EqCnstr) -
 }
 
 /// `EqCnstr.simplifyUsingNumEq0 c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyUsingNumEq0", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn simplify_using_num_eq0(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
     let Some(c2) = get_comm_ring_state(m)?.num_eq0_q().get().cloned() else {
         return Ok(c);
@@ -491,7 +474,6 @@ pub fn simplify_using_num_eq0(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
 
 /// `EqCnstr.simplify c`: `c` simplified by the basis, with `checkCoeffDvd` set (see Lean's note:
 /// replacing an equation by a non-monic rewrite would lose information).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplify", boxed)]
 pub fn eq_cnstr_simplify(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
     with_check_coeff_dvd(m, |m| {
         let mut c = c;
@@ -572,7 +554,6 @@ pub fn eq_cnstr_check_constant(m: &mut RingM<'_>, c: EqCnstr) -> Res<bool> {
 }
 
 /// `EqCnstr.simplifyAndCheck c`: the simplified equation, or `none` when it is a constant.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyAndCheck", boxed)]
 pub fn simplify_and_check(m: &mut RingM<'_>, c: EqCnstr) -> Res<LOption<EqCnstr>> {
     let c = eq_cnstr_simplify(m, c)?;
     if eq_cnstr_check_constant(m, c.clone())? {
@@ -584,9 +565,6 @@ pub fn simplify_and_check(m: &mut RingM<'_>, c: EqCnstr) -> Res<LOption<EqCnstr>
 
 /// `addSorted c cs` (private): `c` inserted before the first equation whose leading monomial is
 /// not smaller (`grevlex`).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.addSorted"
-)]
 pub fn add_sorted(c: EqCnstr, cs: List<EqCnstr>) -> List<EqCnstr> {
     let lm = poly_lm(c.p());
     let mut prefix: Vec<EqCnstr> = Vec::new();
@@ -611,7 +589,6 @@ pub fn add_sorted(c: EqCnstr, cs: List<EqCnstr>) -> List<EqCnstr> {
 }
 
 /// `addToBasisCore c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addToBasisCore", boxed)]
 pub fn add_to_basis_core(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     trace_lazy!(goal(m), CLS_DEBUG_BASIS.get(), m!(eq_denote(m, &c)?));
     modify_comm_ring_state(m, move |s| {
@@ -622,7 +599,6 @@ pub fn add_to_basis_core(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `EqCnstr.addToQueue c`: queues a non-constant equation of acceptable degree.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.addToQueue", boxed)]
 pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_steps(goal(m))? {
         return Ok(());
@@ -651,7 +627,6 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 
 /// `EqCnstr.superposeWith c`: the S-polynomials of `c` with the equations of the basis whose
 /// leading monomials share a variable with `c`'s, queued.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.superposeWith", boxed)]
 pub fn superpose_with(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_steps(goal(m))? {
         return Ok(());
@@ -713,7 +688,6 @@ fn nonzero_char_q(m: &mut RingM<'_>) -> Res<Option<Nat>> {
 /// `EqCnstr.toMonic c`: the leading coefficient made `1` when invertible (modulo a nonzero
 /// characteristic), the coefficients divided by their gcd without zero divisors, or the sign
 /// made positive.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.toMonic", boxed)]
 pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
     let k = poly_lc(c.p());
     if k == int(1) {
@@ -755,7 +729,6 @@ pub fn to_monic(m: &mut RingM<'_>, c: EqCnstr) -> Res<EqCnstr> {
 
 /// `EqCnstr.simplifyBasis c`: every equation of the basis that `c` rewrites is removed and
 /// queued in its rewritten form (with `checkCoeffDvd` set).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyBasis", boxed)]
 pub fn simplify_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     with_check_coeff_dvd(m, |m| {
         trace_lazy!(
@@ -775,10 +748,6 @@ pub fn simplify_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `EqCnstr.simplifyBasis.go c m basis acc`: the equations `m` does not rewrite, in order.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.EqCnstr.simplifyBasis.go",
-    boxed
-)]
 pub fn simplify_basis_go(
     m: &mut RingM<'_>,
     c: EqCnstr,
@@ -830,7 +799,6 @@ fn list_reverse<T: Value>(l: List<T>) -> List<T> {
 }
 
 /// `EqCnstr.addToBasisAfterSimp c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.addToBasisAfterSimp", boxed)]
 pub fn add_to_basis_after_simp(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     let c = to_monic(m, c)?;
     simplify_basis(m, c.clone())?;
@@ -840,10 +808,6 @@ pub fn add_to_basis_after_simp(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `checkNumEq0Updated` (private): after `numEq0?` changed, the basis goes back to the queue.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.checkNumEq0Updated",
-    boxed
-)]
 pub fn check_num_eq0_updated(m: &mut RingM<'_>) -> Res<()> {
     if get_comm_ring_state(m)?.num_eq0_updated() {
         let basis = get_comm_ring_state(m)?.basis().clone();
@@ -861,7 +825,6 @@ fn with_checking_num_eq0(m: &mut RingM<'_>, k: impl FnOnce(&mut RingM<'_>) -> Re
 }
 
 /// `EqCnstr.addToBasis c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.addToBasis", boxed)]
 pub fn add_to_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_degree(goal(m), c.p())? {
         return Ok(());
@@ -875,7 +838,6 @@ pub fn add_to_basis(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `addNewEq c`: linear equations go to the basis at once, the others to the queue.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addNewEq", boxed)]
 pub fn add_new_eq(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     with_checking_num_eq0(m, |m| {
         let Some(c) = simplify_and_check(m, c)?.get().cloned() else {
@@ -890,7 +852,6 @@ pub fn add_new_eq(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
 }
 
 /// `DiseqCnstr.checkConstant c`: `true` when `c.d.p` is a constant (a contradiction when `0`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.DiseqCnstr.checkConstant", boxed)]
 pub fn diseq_cnstr_check_constant(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<bool> {
     let k = match poly_derivation_p(c.d()).view() {
         PolyView::Num { k } => k.clone(),
@@ -905,7 +866,6 @@ pub fn diseq_cnstr_check_constant(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<bool>
 }
 
 /// `DiseqCnstr.simplify c`: `lhs - rhs` simplified by the basis with `checkCoeffDvd` set.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.DiseqCnstr.simplify", boxed)]
 pub fn diseq_cnstr_simplify(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr> {
     with_check_coeff_dvd(m, |m| {
         let d = poly_derivation_simplify(m, c.d().clone())?;
@@ -914,7 +874,6 @@ pub fn diseq_cnstr_simplify(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<DiseqCnstr>
 }
 
 /// `saveDiseq c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.saveDiseq", boxed)]
 pub fn save_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
     trace_goal_lazy!(goal(m), CLS_STORE.get(), m!(diseq_denote(m, &c)?));
     modify_comm_ring_state(m, move |s| {
@@ -927,7 +886,6 @@ pub fn save_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
 }
 
 /// `addNewDiseq c`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addNewDiseq", boxed)]
 pub fn add_new_diseq(m: &mut RingM<'_>, c: DiseqCnstr) -> Res<()> {
     let c = diseq_cnstr_simplify(m, c)?;
     if diseq_cnstr_check_constant(m, c.clone())? {
@@ -1031,7 +989,6 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 
 /// `pre e` (private): `shareCommon (← canon e)`, since the terms built here may not use the
 /// instances the canonicalizer picks.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.pre", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn pre(g: &mut GoalM<'_>, e: Expr) -> Res<Expr> {
     let e = crate::sym::canon::sym_canon(sym(g), e)?;
     crate::sym::sym_m::share_common(sym(g), e)
@@ -1137,10 +1094,6 @@ fn mk_not_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Expr> {
 }
 
 /// `processNewDiseqCommRing a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqCommRing",
-    boxed
-)]
 pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
     trace_goal_lazy!(goal(m), CLS_ASSERT.get(), m!(mk_not_eq(goal(m), &a, &b)?));
     if let Some(char_inst) = char_one_inst_q(&mut RingArith(m))? {
@@ -1188,10 +1141,6 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
 
 /// `processNewDiseqCommSemiring a b` (private): through the envelope ring when the semiring
 /// cancels additions, otherwise only a check of the normal forms.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqCommSemiring",
-    boxed
-)]
 pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) -> Res<()> {
     let semiring = get_comm_semiring(s)?;
     let ring_id = semiring.ring_id().clone();
@@ -1308,10 +1257,6 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
 }
 
 /// `processNewDiseqNonCommRing a b` (private): a contradiction when both sides normalize alike.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqNonCommRing",
-    boxed
-)]
 pub fn process_new_diseq_non_comm_ring(n: &mut NonCommRingM<'_>, a: Expr, b: Expr) -> Res<()> {
     if let Some(char_inst) = char_one_inst_q(&mut super::arith_insts::NcRingArith(n))? {
         let ring = nc_get_ring(n)?;
@@ -1348,10 +1293,6 @@ pub fn process_new_diseq_non_comm_ring(n: &mut NonCommRingM<'_>, a: Expr, b: Exp
 }
 
 /// `processNewDiseqNonCommSemiring a b` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqNonCommSemiring",
-    boxed
-)]
 pub fn process_new_diseq_non_comm_semiring(
     n: &mut NonCommSemiringM<'_>,
     a: Expr,
@@ -1405,7 +1346,6 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
 }
 
 /// `needCheck` (private): the queue is not empty or the basis changed since the last check.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.needCheck", boxed, red_arg(x0 borrowed, x1 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
     if !is_queue_empty(m)? {
         return Ok(true);
@@ -1414,10 +1354,6 @@ pub fn need_check(m: &mut RingM<'_>) -> Res<bool> {
 }
 
 /// `checkDiseqs` (private): the stored disequalities simplified again by the new basis.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.checkDiseqs",
-    boxed
-)]
 pub fn check_diseqs(m: &mut RingM<'_>) -> Res<()> {
     let diseqs = PersistentArray::<DiseqCnstr>::cast_ref(get_comm_ring_state(m)?.diseqs()).clone();
     modify_comm_ring_state(m, |s| {
@@ -1613,7 +1549,6 @@ fn propagate_eqs_process(m: &mut RingM<'_>, st: &mut PropState, a: Expr, ra: Rin
 
 /// `checkRing`: the queue processed into the basis, then the disequalities and the implied
 /// equalities.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.checkRing", boxed, ret_repr = u8)]
 pub fn check_ring(m: &mut RingM<'_>) -> Res<CheckResult> {
     if !need_check(m)? {
         return Ok(CheckResult::None);

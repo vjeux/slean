@@ -29,7 +29,12 @@ def info : MetaM String := do
     pred {ctx.customCanUnfoldPredicate?.isSome} zeta {ctx.trackZetaDelta} \
     matcher {c.canUnfoldPredicateConfig.toBool} key {ctx.keyedConfig.key}"
 
-def cacheSize : MetaM Nat := return (← get).cache.inferType.toList.length
+/-- How many types the inference cache holds. It is a map without a way to ask for that (`BudgetedCache`, a
+structure of the map alone). -/
+unsafe def cacheSizeImpl : MetaM Nat := do
+  let cache : PersistentHashMap ExprConfigCacheKey Expr := unsafeCast (← get).cache.inferType
+  return cache.foldl (fun n _ _ => n + 1) 0
+@[implemented_by cacheSizeImpl] opaque cacheSize : MetaM Nat
 
 #eval show TermElabM Unit from do
   let withTransparency' ← getFn (G (TransparencyMode → T → T)) ``withTransparency

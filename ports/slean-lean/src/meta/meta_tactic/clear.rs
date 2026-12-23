@@ -1,5 +1,6 @@
 //! `Lean.Meta.Tactic.Clear` (`Lean/Meta/Tactic/Clear.lean`): erasing a free variable from a goal.
 
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
@@ -7,7 +8,7 @@ use crate::meta::meta_tactic::calls;
 use crate::meta::tactic_util::{check_not_assigned, get_tag, throw_tactic_ex};
 use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
-use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprApi, FVarId, MVarId};
 use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::prelude::*;
 
@@ -44,7 +45,7 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
             }
         }
         let mvar_decl = m.get_mvar_decl(mvar_id)?;
-        if crate::meta::expr_def_eq::expr_depends_on(m, mvar_decl.r#type(), fvar_id)? {
+        if crate::meta::depends_on::expr_depends_on(m, mvar_decl.r#type(), fvar_id)? {
             let msg = m!("target depends on '", x, "'");
             return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
         }
@@ -65,13 +66,6 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
         calls::assign(m, mvar_id, g.clone());
         Ok(mvar_id_of(&g))
     })
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a fresh metavariable"),
-    }
 }
 
 /// `mvarId.tryClear fvarId`: `clear`, or the goal unchanged when it fails (`<|>` in `MetaM`:

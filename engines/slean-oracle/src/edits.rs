@@ -463,7 +463,15 @@ fn artifacts(dir: &Path) -> Result<BTreeMap<PathBuf, crate::hash::H>, String> {
         if name.ends_with(".trace") || name.ends_with(".log.json") {
             continue;
         }
-        out.insert(f.clone(), crate::hash::file(&dir.join(&f))?);
+        let path = dir.join(&f);
+        // A module's `.slean` holds what Lake writes to a `.trace` beside stock's files.
+        let hash = if name.ends_with(".slean") {
+            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+            crate::hash::bytes(&slean_pack::lake_traces::without_lake_records(&bytes))
+        } else {
+            crate::hash::file(&path)?
+        };
+        out.insert(f.clone(), hash);
     }
     Ok(out)
 }
@@ -710,7 +718,7 @@ fn run_sequence(
             "lake update (writing the manifest)",
         )?;
     }
-    // `threads`: one thread for every Lean process (and for Lake's own jobs), or the default.
+    // `one_thread`: one module at a time (each one's `lean` runs on every processor all the same).
     let build_spec = |one_thread: bool| -> Spec {
         let spec = match (&ctx.slean, slean_side) {
             (Some(sl), true) => {

@@ -1,4 +1,4 @@
-//! `slean-fuzz-seeds <Lean v4.37.0 sysroot> <dir>`: writes the seeds of every target to
+//! `slean-fuzz-seeds <stock Lean's sysroot> <dir>`: writes the seeds of every target to
 //! `<dir>/<target>/<n>`, the corpus `fuzz/`'s cargo-fuzz targets start from (spec 003 FR18).
 
 #![forbid(unsafe_code)]
@@ -19,7 +19,7 @@ fn write(dir: &Path, target: &str, seeds: &[Vec<u8>]) -> Result<(), String> {
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [sysroot, dir] = args.as_slice() else {
-        return Err("usage: slean-fuzz-seeds <Lean v4.37.0 sysroot> <dir>".into());
+        return Err("usage: slean-fuzz-seeds <stock Lean's sysroot> <dir>".into());
     };
     let (sysroot, dir) = (PathBuf::from(sysroot), PathBuf::from(dir));
     let scratch = std::env::temp_dir().join(format!("slean-fuzz-seeds-{}", std::process::id()));
@@ -28,11 +28,6 @@ fn main() -> Result<(), String> {
     let oleans = seeds::oleans(&modules, &lib)?;
     write(&dir, "olean_region", &oleans)?;
     write(&dir, "olean_decode", &oleans)?;
-    write(
-        &dir,
-        "regions_archive",
-        &seeds::archives(&modules, &lib, &scratch)?,
-    )?;
     write(&dir, "json", &seeds::json())?;
     write(&dir, "repl", &seeds::repl())?;
     write(&dir, "lsp", &seeds::lsp())?;

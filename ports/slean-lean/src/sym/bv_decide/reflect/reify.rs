@@ -2362,8 +2362,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
             Nat::small(6),
             &lean_obj::LString::new("assertion violation: args.size == mask.size\n      "),
         );
-        let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(&none, msg);
+        return crate::sym::sym_m::panic_default(sym(m), msg.as_str());
     }
     let mut decls = Vec::new();
     for (arg, mk) in args.iter().zip(mask.iter()) {
@@ -2465,15 +2464,12 @@ fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>
     {
         let (e, mask, pattern) = (e.clone(), mask.clone(), fun_pattern.clone());
         super::basic::modify_theory_state(m.inner_mut(), move |ts| {
-            let fs = ts.fun_state().clone();
-            let atoms = fs.atoms().clone().push(FunAtom::mk(e, is_bool_atom));
-            let masks = fs.masks().clone().push(mask);
-            let patterns = fs.patterns().clone().push(pattern);
-            ts.with_fun_state(
-                fs.with_atoms(atoms)
-                    .with_masks(masks)
-                    .with_patterns(patterns),
-            )
+            // Each column of the function state pushed in place.
+            ts.update_fun_state(|fs| {
+                fs.update_atoms(|a| a.push(FunAtom::mk(e, is_bool_atom)))
+                    .update_masks(|a| a.push(mask))
+                    .update_patterns(|a| a.push(pattern))
+            })
         });
     }
     {

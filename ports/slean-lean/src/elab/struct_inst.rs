@@ -5,6 +5,7 @@
 //! parent instances stay compiled for now.
 
 use crate::elab::options::name_of;
+use crate::elab::port_util::text;
 use lean_obj::closure::Closure;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
@@ -22,10 +23,6 @@ use lean_types::{Option as LOption, OptionApi};
 type Result<T> = core::result::Result<T, Exception>;
 
 static ELAB_STRUCT_INST: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Elab", "structInst"]));
-
-fn text(s: &str) -> MessageData {
-    crate::data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(s))
-}
 
 /// `withRef ref x` in `StructInstM`.
 fn with_ref<R>(
@@ -135,19 +132,15 @@ pub fn add_struct_field_aux(m: &mut StructInstM<'_>, field_name: Name, e: Expr) 
             )),
         )
     })?;
-    let s = m.with_state(|s| s.clone());
-    let ty = crate::data::vocab::expr::binding_body_bang(s.r#type());
-    let fields = s.fields().clone().push(e.clone());
-    let field_map = crate::data::data::name_map::basic::name_map_insert_as(
-        s.field_map().clone(),
-        field_name,
-        e,
-    );
-    let s = s
-        .with_type(ty)
-        .with_fields(fields)
-        .with_field_map(field_map.into_obj());
-    m.state().set(s);
+    m.state().update(|s| {
+        let ty = crate::data::vocab::expr::binding_body_bang(s.r#type());
+        s.with_type(ty)
+            .update_fields(|fields| fields.push(e.clone()))
+            .update_field_map(|field_map| {
+                crate::data::data::name_map::basic::name_map_insert_as(field_map, field_name, e)
+                    .into_obj()
+            })
+    });
     Ok(())
 }
 
@@ -407,10 +400,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 text("` : "),
                 crate::data::vocab::message_format::of_expr_port(t2),
                 text("\ninferred value:"),
-                crate::data::vocab::message_inline::inline_expr_trailing(
-                    v2,
-                    lean_obj::Nat::from_u64(30),
-                ),
+                crate::data::vocab::message_inline::inline_expr_trailing(v2),
             ];
             parts
                 .into_iter()
@@ -443,8 +433,7 @@ fn loop_body(m: &mut StructInstM<'_>) -> Result<Expr> {
                 ),
                 has_type,
             );
-            return crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m.inner_mut(), msg);
         }
         add_struct_field_aux(m, field_name, field_value)?;
         return r#loop(m);
@@ -581,8 +570,7 @@ pub fn get_struct_name(
             text("invalid {...} notation, structure type expected"),
             crate::data::vocab::message_format::indent_expr_port(expected_type),
         );
-        return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-            .map(|_| unreachable!("throwError returns no value"));
+        return crate::core::rt::monad_env::throw_error(m, msg);
     }
     Ok(lean_types::Prod::new(
         const_name.clone(),
@@ -658,7 +646,7 @@ fn sarg(stx: &Syntax, i: u64) -> Syntax {
     slean_init::core_data::init::prelude::syntax_get_arg(stx, &lean_obj::Nat::from_u64(i))
 }
 
-fn kind_is(stx: &Syntax, k: &Name) -> bool {
+pub(crate) fn kind_is(stx: &Syntax, k: &Name) -> bool {
     lean_types::externs::init::prelude::name_beq(
         &slean_init::core_data::init::prelude::syntax_get_kind(stx.clone()),
         k,
@@ -710,10 +698,16 @@ pub fn get_struct_sources(
             ))
             .iter()
             {
-                let src = crate::elab::term::term_elab_m::is_local_ident_q(m, stx.clone())?
-                    .get()
-                    .cloned()
-                    .expect("getStructSources: explicit sources are local variables (expandNonAtomicExplicitSources)");
+                let src = crate::elab::term::term_elab_m::is_local_ident_q(m, stx.clone())?;
+                let Some(src) = src.get().cloned() else {
+                    return crate::meta::imports::unreachable_meta(
+                        m.inner_mut(),
+                        "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.getStructSources",
+                        "Lean.Elab.StructInst",
+                        177,
+                        43,
+                    );
+                };
                 crate::elab::term::term_elab_m::add_term_info_prime(
                     m,
                     stx.clone(),
@@ -762,7 +756,7 @@ pub fn is_modify_op_q(
     let array_ref = STRUCT_INST_ARRAY_REF.get();
     let throw_at =
         |m: &mut lean_types::monad::TermM<'_>, r: &Syntax, msg: &str| -> Result<LOption<Syntax>> {
-            crate::elab::log::term_throw_error_at::<lean_obj::Obj>(m, r, text(msg))?;
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, r, text(msg))?;
             unreachable!("throwErrorAt returns no value")
         };
     let mut s_q: Option<Syntax> = None;
@@ -826,7 +820,7 @@ pub fn mk_ctor_header(
     let cval = ctor_val.to_constant_val();
     let flat_ctor_name =
         crate::env::structure::mk_flat_ctor_of_struct_ctor_name(cval.name().clone());
-    let cinfo = crate::elab::log::term_get_const_info(m, &flat_ctor_name)?;
+    let cinfo = crate::core::rt::monad_env::get_const_info(m, flat_ctor_name.clone())?;
     let n_levels = cval.level_params().iter().count();
     let us = crate::meta::meta_basic::exports::mk_fresh_level_mvars(
         m.inner_mut(),
@@ -851,11 +845,7 @@ pub fn mk_ctor_header(
             ..
         } = ty.view()
         else {
-            return crate::elab::term::term_elab_m::throw_error_spec(
-                m,
-                text("unexpected constructor type"),
-            )
-            .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, text("unexpected constructor type"));
         };
         let (d, b) = (d.clone(), b.clone());
         let ps = lean_obj::LArray::from_vec(params.clone());
@@ -1050,7 +1040,7 @@ pub fn expand_fields(
                             matches!(field.val().view(), ExpandedFieldValView::Nested { .. });
                         if rest_empty || !nested {
                             let msg = field_msg("field `", name, "` has already been specified");
-                            crate::elab::log::meta_throw_error_at::<lean_obj::Obj>(m, &ident, msg)?;
+                            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &ident, msg)?;
                             unreachable!("throwErrorAt returns no value");
                         }
                         let ExpandedFieldValView::Nested {
@@ -1128,7 +1118,7 @@ pub fn expand_fields(
                                 ),
                                 text("` has already been specified"),
                             );
-                            crate::elab::log::meta_throw_error_at::<lean_obj::Obj>(m, &r, msg)?;
+                            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, &r, msg)?;
                             unreachable!("throwErrorAt returns no value");
                         }
                         let val = ExpandedFieldVal::proj(
@@ -1203,7 +1193,7 @@ pub fn normalize_field(
                         r: &Syntax,
                         msg: MessageData|
          -> Result<lean_types::lean::elab::struct_inst::FieldView> {
-            crate::elab::log::meta_throw_error_at::<lean_obj::Obj>(m, r, msg)?;
+            crate::elab::log::throw_error_at::<_, lean_obj::Obj>(m, r, msg)?;
             unreachable!("throwErrorAt returns no value")
         };
         match lhs.first().map(|h| h.view()) {
@@ -1344,7 +1334,15 @@ pub fn normalize_field(
                     );
                 }
             }
-            _ => panic!("normalizeField: a field name or index heads the left-hand side"),
+            _ => {
+                return crate::meta::imports::unreachable_meta(
+                    m,
+                    "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField",
+                    "Lean.Elab.StructInst",
+                    492,
+                    9,
+                );
+            }
         }
     }
 }
@@ -1418,9 +1416,15 @@ pub fn field_view_to_syntax(field: lean_types::lean::elab::struct_inst::FieldVie
     let stx = slean_init::core_data::init::syntax::syntax_set_arg(stx, &n(1), a1);
     let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
         field.lhs().iter().cloned().collect();
-    let (first, rest) = lhs
-        .split_first()
-        .expect("FieldView.toSyntax: the left-hand side is nonempty");
+    let Some((first, rest)) = lhs.split_first() else {
+        return crate::data::panic::unreachable_at(
+            lean_types::init::prelude::SyntaxApi::missing(),
+            "Lean.Elab.StructInst",
+            "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.FieldView.toSyntax",
+            349,
+            11,
+        );
+    };
     let rest: Vec<Syntax> = rest
         .iter()
         .map(|l| field_lhs_to_syntax(false, l.clone()))
@@ -1588,8 +1592,7 @@ pub fn elab_struct_inst_view(
                 ),
                 text("` is marked as private"),
             );
-            return crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-                .map(|_| unreachable!("throwError returns no value"));
+            return crate::core::rt::monad_env::throw_error(m, msg);
         }
         let hdr = mk_ctor_header(m, ctor_val, struct_type_q)?;
         // With sources or `..`, any field may be omitted. Patterns only read fields.
@@ -2478,7 +2481,7 @@ fn process_proj_aux(
 
 /// `throwError msg` in `StructInstM`, as the exception it throws.
 fn throw_struct_inst_error(m: &mut StructInstM<'_>, msg: MessageData) -> Exception {
-    match crate::elab::term::term_elab_m::throw_error_spec(m.inner_mut(), msg) {
+    match crate::elab::log::throw_error::<_, Obj>(m, msg) {
         Err(e) => e,
         Ok(_) => unreachable!("throwError returned"),
     }
@@ -3288,10 +3291,7 @@ fn synth_opt_param_fields_body(
                             "default value for `",
                             crate::data::vocab::message::message_of_name(n),
                             "`:",
-                            crate::data::vocab::message_inline::inline_expr(
-                                val,
-                                lean_obj::Nat::small(30)
-                            )
+                            crate::data::vocab::message_inline::inline_expr(val)
                         );
                         let deps_arr: Vec<Name> = slean_rt::containers::tree_map::raw::foldl(
                             deps.as_obj(),
@@ -3361,11 +3361,7 @@ fn synth_opt_param_fields_body(
                     field_type.clone(),
                     selected_type.clone(),
                 )? {
-                    if crate::meta::expr_def_eq::exports::checked_assign_impl(
-                        meta,
-                        mvar_id,
-                        selected_val.clone(),
-                    )? {
+                    if crate::meta::arena::checked_assign(meta, mvar_id, selected_val.clone())? {
                         to_remove.push(selected.field_name.clone());
                     } else {
                         assign_errors.push(crate::m!(
@@ -3699,8 +3695,7 @@ pub fn get_struct_name_throw_unknown_expected_type(
     m: &mut lean_types::monad::TermM<'_>,
 ) -> Result<lean_types::Prod<Name, LOption<Expr>>> {
     let msg = text("invalid {...} notation, expected type is not known");
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `getStructName.throwUnexpectedExpectedType type kind`.
@@ -3724,8 +3719,7 @@ pub fn get_struct_name_throw_unexpected_expected_type(
         " type is not of the form (C ...)",
         crate::data::vocab::message_format::indent_expr_port(ty)
     );
-    crate::elab::term::term_elab_m::throw_error_spec(m, msg)
-        .map(|_| unreachable!("throwError returns no value"))
+    crate::core::rt::monad_env::throw_error(m, msg)
 }
 
 /// `getStructName.useSource ()`: the first explicit source's structure, else the error for the
@@ -4778,7 +4772,7 @@ pub fn elab_modify_op(
     use lean_types::lean::elab::struct_inst::{ExplicitSourceViewApi as _, SourcesViewApi as _};
     let explicit = sources_view.explicit().clone();
     if explicit.len() != 1 {
-        return crate::elab::log::term_throw_error(
+        return crate::elab::log::throw_error(
             m,
             str_msg(
                 "invalid {...} notation, exactly one explicit source is required when using '[<index>] := <value>' update notation",
@@ -4786,7 +4780,7 @@ pub fn elab_modify_op(
         );
     }
     if let Some(implicit) = sources_view.implicit().get().cloned() {
-        return crate::elab::log::term_throw_error_at(
+        return crate::elab::log::throw_error_at(
             m,
             &implicit,
             str_msg(
@@ -5018,12 +5012,8 @@ fn instantiate_default_value_fn_q(
         .iter()
         .count();
     if levels.iter().count() != n_params {
-        let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
-            lean_obj::LString::new(
-                "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
-            ),
-        );
+        let _ = crate::meta::generic::default_value_levels_differ();
+        return Ok(None);
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         meta.inner_mut(),

@@ -607,6 +607,7 @@ pub fn lean_lib_rec_build_static(
                         };
                         crate::build::common::adopt_log(m, r)
                     });
+                    m.add_trace(crate::build::common::maker_trace());
                     let art = crate::build::common::build_artifact_in_pub(
                         m,
                         lf.get(),

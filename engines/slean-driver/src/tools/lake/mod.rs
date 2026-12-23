@@ -31,9 +31,6 @@ fn keep_entry_points() {
 #[cfg(slean_lake_linked)]
 fn run(args: Vec<CString>) -> i32 {
     keep_entry_points();
-    // spec 015 FR37: the workspace's ahead-of-time library update, which Lake's commands start in
-    // the background once its imports are built or fetched.
-    slean_lake::cli::main::set_aot_update(crate::aot::auto_update);
     // spec 044 DEC-8 / spec 017 DEC-13: run eligible module builds directly as in-process sessions
     // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
     #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
@@ -43,7 +40,10 @@ fn run(args: Vec<CString>) -> i32 {
             crate::lake_worker::init_in_process_lean,
             crate::lake_worker::freeze_in_process_sessions,
         );
-        slean_lake::build::lake_workers::set_in_process_runner(crate::lake_worker::run_in_process);
+        slean_lake::build::lake_workers::set_in_process_runner(
+            crate::lake_worker::run_in_process,
+            slean_rt::session::free_an_ended_session,
+        );
     }
     slean_lake::lake_main::run(args)
 }
@@ -68,20 +68,6 @@ pub fn main() -> ! {
             CString::new(a.to_string_lossy().as_bytes())
         }
     };
-    // The oracle's convention (as `slean`'s): with `SLEAN_INTERNAL_TRACE` naming a file, every invocation
-    // appends its arguments to it, so a test that ran slean's lake counts as exercising slean.
-    if let Some(trace) = std::env::var_os("SLEAN_INTERNAL_TRACE")
-        && let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(trace)
-    {
-        use std::io::Write;
-        let line: Vec<String> = std::env::args_os()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        let _ = writeln!(f, "{}", line.join(" "));
-    }
     // slean's own options (`--olean`, `--no-cdn`) are taken out; every command then enters
     // slean-lake's `cli` (spec 031 FR84).
     let utf8: Option<Vec<String>> = std::env::args_os()

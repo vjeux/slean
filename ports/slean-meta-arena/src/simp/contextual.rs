@@ -12,7 +12,7 @@ use crate::Checker;
 use crate::discr::{Key, LitKey};
 use crate::{Transparency, decline};
 use slean_kernel::R;
-use slean_term::{BigUint, ExprId, ExprView, Terms as _, TermsMut as _};
+use slean_term::{BigUint, ExprId, ExprView, NameId, Terms as _, TermsMut as _};
 
 /// `SimpTheoremsArray.addTheorem (.fvar x) x (config := ctx.indexConfig)`: the theorems of the
 /// proof `x` (`preprocessProof`, then `mkSimpTheoremCore` with `noIndexAtArgs`) inserted into the
@@ -22,9 +22,6 @@ pub(super) fn add_theorems<C: SimpHost>(
     s: &mut Simp,
     x: ExprId,
 ) -> R<()> {
-    if C::simp_tree_count(chk) == 0 {
-        return decline("simp: contextual without simp theorems");
-    }
     let origin = OriginRef(LOCAL_ORIGIN | s.local_origins.len() as u32);
     let ngen = match chk.st.expr_view(x) {
         ExprView::FVar(slean_term::FVarId(k)) => chk.ctx.mctx().fvar_ngen.get(&k).copied(),
@@ -45,8 +42,7 @@ pub(super) fn add_theorems<C: SimpHost>(
                 SimpThm {
                     thm: ThmRef(k),
                     level_params: Vec::new(),
-                    // `eval_prio default`
-                    priority: 1000,
+                    priority: crate::DEFAULT_PRIORITY,
                     perm,
                     // `isRflProof`/`isBackwardRflProof`: a proof built from a variable is neither.
                     rfl: false,
@@ -165,13 +161,9 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
     let mut todo = vec![(lhs, true, false)];
     let mut keys = Vec::new();
     while let Some((x, root, noindex)) = todo.pop() {
-        if noindex {
+        if noindex || has_noindex_annotation(chk, x) {
             keys.push(Key::Star);
             continue;
-        }
-        // `hasNoindexAnnotation e` reads the metadata.
-        if matches!(chk.st.expr_view(x), ExprView::MData(..)) {
-            return decline("simp: a contextual hypothesis with metadata");
         }
         let e = crate::discr::reduce_dt(chk, x, root)?;
         let (f, args) = spine(chk, e);
@@ -225,6 +217,14 @@ fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
     Ok(keys)
 }
 
+/// `hasNoindexAnnotation e`: metadata holding `noindex := true` alone (`annotation?`).
+fn has_noindex_annotation<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let ExprView::MData(m, _) = chk.st.expr_view(e) else {
+        return false;
+    };
+    C::is_annotation(chk, m, "noindex")
+}
+
 /// `isPerm lhs rhs`: the same shape, two metavariables `isDefEq` (which may assign them), binders
 /// entered (`withLocalDeclD`), other leaves equal.
 fn is_perm<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<bool> {
@@ -235,32 +235,46 @@ fn is_perm<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<boo
         (ExprView::MData(_, x), _) => is_perm(chk, x, b),
         (_, ExprView::MData(_, y)) => is_perm(chk, a, y),
         (ExprView::MVar(_), ExprView::MVar(_)) => crate::defeq::is_def_eq(chk, a, b),
-        (ExprView::Pi(n1, d1, b1, _), ExprView::Pi(_, d2, b2, _))
-        | (ExprView::Lam(n1, d1, b1, _), ExprView::Lam(_, d2, b2, _)) => {
-            if !is_perm(chk, d1, d2)? {
-                return Ok(false);
-            }
-            let open = chk.ctx.mctx().open_locals.len();
-            let insts = C::local_instances(chk).len();
-            let r = (|| {
-                let x = super::fresh_local(chk, n1, d1, slean_term::BinderInfo::Default, None);
-                let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
-                chk.ctx.mctx_mut().open_locals.push(c);
-                crate::synth::with_new_local_instances(chk, &[x], 0)?;
-                let t1 = chk.instantiate_body(b1, x);
-                let t2 = chk.instantiate_body(b2, x);
-                is_perm(chk, t1, t2)
-            })();
-            C::local_instances(chk).truncate(insts);
-            chk.ctx.mctx_mut().open_locals.truncate(open);
-            r
+        (ExprView::Pi(n, d1, b1, _), ExprView::Pi(_, d2, b2, _))
+        | (ExprView::Lam(n, d1, b1, _), ExprView::Lam(_, d2, b2, _)) => {
+            Ok(is_perm(chk, d1, d2)? && is_perm_under(chk, n, d1, None, b1, b2)?)
         }
-        (ExprView::Let(..), ExprView::Let(..)) => decline("simp: isPerm under a let"),
+        (ExprView::Let(n, t1, v1, b1, _), ExprView::Let(_, t2, v2, b2, _)) => {
+            Ok(is_perm(chk, t1, t2)?
+                && is_perm(chk, v1, v2)?
+                && is_perm_under(chk, n, t1, Some(v1), b1, b2)?)
+        }
         (ExprView::Proj(_, i1, x1), ExprView::Proj(_, i2, x2)) => {
             Ok(i1 == i2 && is_perm(chk, x1, x2)?)
         }
         _ => Ok(a == b),
     }
+}
+
+/// [`is_perm`] of the bodies `b1` and `b2` under a variable of type `ty` (`withLocalDeclD`), of
+/// value `value` for a `let`'s (`withLetDecl`).
+fn is_perm_under<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    n: NameId,
+    ty: ExprId,
+    value: Option<ExprId>,
+    b1: ExprId,
+    b2: ExprId,
+) -> R<bool> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let insts = chk.ctx.mctx().open_insts.len();
+    let r = (|| {
+        let x = super::fresh_local(chk, n, ty, slean_term::BinderInfo::Default, value);
+        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+        chk.ctx.mctx_mut().open_locals.push(c);
+        crate::synth::with_new_local_instances(chk, &[x])?;
+        let t1 = chk.instantiate_body(b1, x);
+        let t2 = chk.instantiate_body(b2, x);
+        is_perm(chk, t1, t2)
+    })();
+    chk.ctx.mctx_mut().open_insts.truncate(insts);
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
 }
 
 /// `e.containsFVar x`

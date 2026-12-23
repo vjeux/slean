@@ -196,6 +196,16 @@ pub enum DefEqTraceEvent {
     },
     /// Matching exit of [`DefEqTraceEvent::BindingEnter`].
     BindingExit,
+    /// `withTraceNode `Meta.check` ([`crate::check::check`]).
+    CheckEnter,
+    /// Matching exit of [`DefEqTraceEvent::CheckEnter`].
+    CheckExit {
+        /// The term checked, at its metavariables' values now.
+        e: ExprId,
+        /// Whether it is type correct. If not, Lean's node ends with the message of the exception,
+        /// which the host's own `check` finds.
+        ok: bool,
+    },
 }
 
 /// Unified chronological trace event stream for native `SynthInstance` + `isDefEq` + `isLevelDefEq`

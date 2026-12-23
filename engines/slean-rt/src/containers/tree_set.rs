@@ -2,7 +2,7 @@
 //! field), each key with the value `()` (the scalar 0). `NameSet` is `TreeSet Name Name.quickCmp`.
 
 use crate::containers::tree_map::{
-    empty_obj, erase_obj, foldl_obj, get_entry_obj, insert_obj, min_key_obj, size_obj,
+    empty_obj, erase_obj, foldl_obj, get_entry_obj, insert_obj, is_leaf, min_key_obj, size_obj,
 };
 use lean_obj::{Obj, Value};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -15,9 +15,7 @@ pub trait TreeSetExt<K: Value>: Sized {
     /// `s.size`.
     fn size(&self) -> usize;
     /// `s.isEmpty`.
-    fn is_empty(&self) -> bool {
-        self.size() == 0
-    }
+    fn is_empty(&self) -> bool;
     /// `s.contains k`.
     fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool;
     /// `s.get? k`: the stored key equal to `k`.
@@ -38,6 +36,9 @@ impl<K: Value> TreeSetExt<K> for TreeSet<K> {
     }
     fn size(&self) -> usize {
         size_obj(self.obj())
+    }
+    fn is_empty(&self) -> bool {
+        is_leaf(self.obj())
     }
     fn contains(&self, cmp: impl Fn(&K, &K) -> Ordering, k: &K) -> bool {
         get_entry_obj(&cmp, self.obj(), k).is_some()

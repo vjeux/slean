@@ -8,20 +8,7 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::lean::server::file_worker::signature_help::CandidateKind;
 use lean_types::prelude::*;
 
-/// `Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio k`.
-#[lean_obj::lean_export("Lean.Server.FileWorker.SignatureHelp.CandidateKind.prio", boxed, repr(x0 = u8))]
-pub fn candidate_kind_prio(k: CandidateKind) -> Nat {
-    Nat::small(match k {
-        CandidateKind::PipeArg => 0,
-        CandidateKind::TermArg => 1,
-        CandidateKind::AppArg => 2,
-    })
-}
-
 /// `lineCommentPosition? s`: where `--` first occurs.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.lineCommentPosition?"
-)]
 pub fn line_comment_position_q(s: LString) -> LOption<StringPos> {
     match s.as_str().find("--") {
         Some(i) => LOption::some(StringPos::mk(PosRaw::mk(Nat::small(i)))),
@@ -30,10 +17,6 @@ pub fn line_comment_position_q(s: LString) -> LOption<StringPos> {
 }
 
 /// `isPositionInLineComment text pos`: whether `pos` is after a `--` on its line.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.isPositionInLineComment",
-    boxed
-)]
 pub fn is_position_in_line_comment(text: FileMap, pos: &PosRaw) -> bool {
     let line = crate::data::data::position::to_position(text.clone(), pos)
         .line()
@@ -75,10 +58,6 @@ fn kc(kind: Option<CandidateKind>, control: SearchControl) -> KindControl {
 
 /// `findSignatureHelp?.determineCandidateKind stx parent`: whether `stx` (with parent `parent`)
 /// is a candidate for the signature help at `requestedPos`, and whether to keep searching.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.SignatureHelp.0.Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?.determineCandidateKind",
-    boxed
-)]
 pub fn determine_candidate_kind(
     text: FileMap,
     ctx_q: &LOption<SignatureHelpContext>,
@@ -178,11 +157,6 @@ pub mod search {
 
     /// `determineSignatureHelp tree appStx`: the signature of the application whose `TermInfo` has
     /// the same range (with trailing whitespace) as `appStx`.
-    #[lean_obj::lean_export(
-        "Lean.Server.FileWorker.SignatureHelp.determineSignatureHelp",
-        io,
-        boxed
-    )]
     pub fn determine_signature_help(
         tree: InfoTree,
         app_stx: Syntax,
@@ -273,7 +247,6 @@ pub mod search {
     }
 
     /// `findSignatureHelp? text ctx? cmdStx tree requestedPos`.
-    #[lean_obj::lean_export("Lean.Server.FileWorker.SignatureHelp.findSignatureHelp?", io, boxed)]
     pub fn find_signature_help_q(
         text: FileMap,
         ctx_q: &LOption<SignatureHelpContext>,

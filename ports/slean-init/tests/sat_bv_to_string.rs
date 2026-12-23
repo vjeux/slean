@@ -2,17 +2,16 @@
 //! BVExpr/Basic.lean, `BitVec`'s `toString` from Init/Data/BitVec/Basic.lean) print what stock Lean
 //! v4.37.0's compiled code prints: every `BVExpr`, `BVUnOp`, `BVBinOp`, `BVBinPred`, `BVPred`,
 //! `Gate` and `BVLogicalExpr` constructor, and `BitVec` constants padded to their width's
-//! hexadecimal digits (a value past 64 bits included). Stock Lean (`$LEAN_SYSROOT`, skipped without
-//! it) prints the same expressions in one `lean --run`. The objects are built here by their
-//! constructors' layouts, their cached `hashCode` 0 (not printed); `BVLogicalExpr`'s computed
-//! `hashCode` and `decEq`, by slean-init's `_override` constructors, have a test of their own.
+//! hexadecimal digits (a value past 64 bits included). Stock Lean (spec 004 FR71) prints the same
+//! expressions in one `lean --run`. The objects are built here by their constructors' layouts, their
+//! cached `hashCode` 0 (not printed); `BVLogicalExpr`'s computed `hashCode` and `decEq`, by
+//! slean-init's `_override` constructors, have a test of their own.
 
 use lean_obj::{Nat, Obj, Value};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
     BVLogicalExpr, BVLogicalExprApi as _,
 };
 use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_to_string;
-use std::path::PathBuf;
 
 const DRIVER: &str = r#"import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
 open Std.Tactic.BVDecide
@@ -44,22 +43,6 @@ def main : IO Unit := do
   for e in exprs do
     IO.println (toString e)
 "#;
-
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
-        return None;
-    }
-    Some(root)
-}
 
 fn n(v: u64) -> Obj {
     Nat::from_u64(v).into_obj()
@@ -208,7 +191,9 @@ fn exprs() -> Vec<Obj> {
 /// spec 002 FR29: the Rust `toString`s print every expression as stock Lean's compiled code does.
 #[test]
 fn bv_logical_exprs_print_as_lean_prints_them() {
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("slean-bv-to-string-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -270,7 +255,9 @@ fn bv_bit_and_packed_bit_vec_instances_answer_as_lean_s() {
     use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
         bv_bit_eq, bv_bit_hash, bv_bit_to_string, packed_bit_vec_eq, packed_bit_vec_hash,
     };
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("slean-bv-instances-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -392,7 +379,9 @@ fn efficient_evaluation_computes_what_lean_s_computes() {
     use slean_init::sat::lean_std::tactic::bv_decide::bitblast::efficient_eval::{
         bv_expr_eval_efficient, bv_logical_eval_efficient,
     };
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("slean-bv-eval-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -537,7 +526,9 @@ def main : IO Unit := do
 fn the_empty_aig_is_lean_s() {
     use lean_types::lean_std::sat::aig::basic::{AIGApi, DeclView};
     use slean_init::sat::lean_std::sat::aig::basic::aig_empty;
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("slean-aig-empty-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -656,7 +647,9 @@ fn logical_exprs() -> Vec<Obj> {
 #[test]
 fn bv_logical_exprs_hash_and_compare_as_lean() {
     use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::bv_logical_expr_eq;
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let dir = std::env::temp_dir().join(format!("slean-bv-logical-hash-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

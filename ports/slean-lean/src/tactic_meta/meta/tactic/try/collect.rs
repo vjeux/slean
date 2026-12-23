@@ -118,14 +118,14 @@ pub fn in_current_module(
 }
 
 /// `isEligible declName`.
-fn is_eligible(m: &mut MetaM<'_>, st: &St, decl_name: &Name) -> MetaResult<bool> {
+fn is_eligible(m: &mut MetaM<'_>, config: &Config, decl_name: &Name) -> MetaResult<bool> {
     if crate::tactic::calls::has_macro_scopes(decl_name) {
         return Ok(false);
     }
-    if get_config(st).main() {
+    if config.main() {
         return Ok(in_current_module(&m.env(), decl_name));
     }
-    if get_config(st).name() {
+    if config.name() {
         let ns = m.inner().ctx().to_cold().curr_namespace().clone();
         return Ok(crate::data::data::name::is_prefix_of(&ns, decl_name));
     }
@@ -135,28 +135,16 @@ fn is_eligible(m: &mut MetaM<'_>, st: &St, decl_name: &Name) -> MetaResult<bool>
 /// `Grind.grindExt.isEMatchTheorem declName`.
 fn is_e_match_theorem(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<bool> {
     let ext = crate::lean_globals::lean::meta::tactic::grind::attr::GRIND_EXT.get();
-    // spec 036 FR4: slean-grind's Rust is left out of <= v4.35 and >= v4.37 builds (held whole there).
-
-    v435::extension_is_e_match_theorem(m.inner_mut(), ext, decl_name.clone())
-}
-
-#[allow(dead_code)] // used on <= v4.35 and >= v4.37 where slean-grind is held whole
-/// slean-grind's functions that try? reads: their compiled originals on <= v4.35 and >= v4.37.
-mod v435 {
-    use lean_types::init::prelude::Name;
-    use lean_types::lean::exception::Exception;
-    use lean_types::monad::CoreM;
-    lean_obj::import! {
-        /// `Grind.Extension.isEMatchTheorem ext declName`.
-        pub fn extension_is_e_match_theorem(m: &mut CoreM<'_>, ext0: &lean_obj::Obj, n1: Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_Extension_isEMatchTheorem"(ext0, n1, m..2);
-        /// `Grind.isGlobalSplit declName`.
-        pub fn is_global_split(m: &mut CoreM<'_>, n0: &Name) -> core::result::Result<bool, Exception> = "l_Lean_Meta_Grind_isGlobalSplit"(n0, m..2);
-    }
+    crate::grind::e_match_theorem::extension_is_e_match_theorem(
+        m.inner_mut(),
+        ext,
+        decl_name.clone(),
+    )
 }
 
 /// `saveEqnCandidate declName`.
 fn save_eqn_candidate(m: &mut MetaM<'_>, st: &mut St, decl_name: &Name) -> MetaResult<()> {
-    if is_eligible(m, st, decl_name)? {
+    if is_eligible(m, &st.config, decl_name)? {
         let Some(eqns) = crate::meta::eqns::exports::get_eqns_for_q(m, decl_name.clone())?
             .get()
             .cloned()
@@ -200,7 +188,7 @@ pub fn get_eq_def_decl_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Opti
 
 /// `saveUnfoldCandidate declName`.
 fn save_unfold_candidate(m: &mut MetaM<'_>, st: &mut St, decl_name: &Name) -> MetaResult<()> {
-    if is_eligible(m, st, decl_name)? {
+    if is_eligible(m, &st.config, decl_name)? {
         let Some(eq_def_name) = get_eq_def_decl_q(m, decl_name)? else {
             return Ok(());
         };
@@ -224,7 +212,7 @@ fn save_fun_ind(
     decl_name: &Name,
     args: &[Expr],
 ) -> MetaResult<()> {
-    if is_eligible(m, st, decl_name)? {
+    if is_eligible(m, &st.config, decl_name)? {
         if let Some(fun_ind_info) =
             crate::tactic::meta::tactic::fun_ind_info::exports::get_fun_ind_info_q(
                 m.inner_mut(),
@@ -300,8 +288,8 @@ fn check_inductive(m: &mut MetaM<'_>, st: &mut St, local_decl: &LocalDecl) -> Me
         return Ok(());
     };
     let val = val.clone();
-    if is_eligible(m, st, &decl_name)? {
-        let global_split = v435::is_global_split(m.inner_mut(), &decl_name)?;
+    if is_eligible(m, &st.config, &decl_name)? {
+        let global_split = crate::grind::attr::is_global_split(m.inner_mut(), &decl_name)?;
         if !global_split {
             let c = InductionCandidate::mk(local_decl.fvar_id().clone(), val);
             let cs = st.result.ind_candidates().clone().push(c);
@@ -496,20 +484,24 @@ pub mod m_entries {
     /// `getConfig`.
     #[lean_obj::lean_export("Lean.Meta.Try.Collector.getConfig", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
     pub fn get_config(m: &mut TryCollectorM<'_>) -> MetaResult<Config> {
-        at_m(m, |_, st| Ok(super::get_config(st)))
+        Ok(m.ctx().config().clone())
     }
     /// `saveConst declName`.
     #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveConst", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn save_const(m: &mut TryCollectorM<'_>, decl_name: Name) -> MetaResult<()> {
-        at_m(m, |_, st| {
-            super::save_const(st, &decl_name);
-            Ok(())
-        })
+        // (`_redArg` has no context)
+        m.state().update(|r| {
+            let s = ord_set_insert_name(r.all_consts(), &decl_name);
+            r.with_all_consts(s)
+        });
+        Ok(())
     }
     /// `isEligible declName`.
     #[lean_obj::lean_export("Lean.Meta.Try.Collector.isEligible", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn is_eligible(m: &mut TryCollectorM<'_>, decl_name: &Name) -> MetaResult<bool> {
-        at_m(m, |m, st| super::is_eligible(m, st, decl_name))
+        // (`_redArg` has no state)
+        let config = m.ctx().config().clone();
+        super::is_eligible(m.inner_mut(), &config, decl_name)
     }
     /// `saveEqnCandidate declName`.
     #[lean_obj::lean_export("Lean.Meta.Try.Collector.saveEqnCandidate", boxed)]
@@ -582,14 +574,12 @@ pub mod ord_set_entries {
         ) {
             return s;
         }
-        let elems = s.elems().clone().push(a.clone());
-        let set = slean_init::core_data::lean_std::data::hash_set::basic::hash_set_insert(
-            inst_beq,
-            inst_hash,
-            s.set().clone(),
-            a,
-        );
-        OrdSet::mk(elems, set)
+        s.update_elems(|elems| elems.push(a.clone()))
+            .update_set(|set| {
+                slean_init::core_data::lean_std::data::hash_set::basic::hash_set_insert(
+                    inst_beq, inst_hash, set, a,
+                )
+            })
     }
 
     /// `OrdSet.isEmpty s`.

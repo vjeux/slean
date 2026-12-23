@@ -1,4 +1,4 @@
-//! `elab-fuzz` (spec 027 FR38): small Lean programs, generated from a fixed seed, that combine the
+//! `elab-fuzz` (spec 027 FR38): small Lean programs, generated from a seed, that combine the
 //! corners where Stage 4c's native elaborator and Lean's own elaborator part most easily: the
 //! module system's `private` and `public` declarations, universe `max`es and auto-bound implicits,
 //! `binop%`/`binrel%` trees with coercions, named instance arguments (`(inst := _)`), `OfNat`
@@ -18,7 +18,7 @@ use std::time::Duration;
 /// How many programs the corpus generates.
 const PROGRAMS: usize = 600;
 
-/// The seed of the generator: the programs are the same on every run.
+/// The seed when none is given (`--seed`; each post-merge cycle gives a new one, spec 004 FR82).
 const SEED: u64 = 0x5eed_0e1a_b0c4_2026;
 
 /// A small deterministic generator (xorshift64*).
@@ -433,9 +433,9 @@ impl Gen {
 }
 
 /// Program `i` of the corpus.
-fn program(i: usize) -> String {
+fn program(seed: u64, i: usize) -> String {
     let mut g = Gen {
-        rng: Rng(SEED ^ (i as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1),
+        rng: Rng((seed ^ (i as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)) << 1 | 1),
         next_name: 0,
         module: false,
         out: String::new(),
@@ -484,6 +484,7 @@ impl Corpus for ElabFuzz {
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
         let root = ctx.work.join("elab-fuzz");
+        let seed = opts.seed.unwrap_or(SEED);
         let mut items = vec![];
         for i in 0..PROGRAMS {
             let stem = format!("F{i:04}");
@@ -496,7 +497,7 @@ impl Corpus for ElabFuzz {
             std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
             let file = format!("{stem}.lean");
             let path = dir.join(&file);
-            let text = program(i);
+            let text = program(seed, i);
             if std::fs::read_to_string(&path).ok().as_deref() != Some(text.as_str()) {
                 std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
             }
@@ -524,7 +525,7 @@ impl Corpus for ElabFuzz {
             items,
             script_tree: None,
             notes: vec![format!(
-                "{PROGRAMS} programs from seed {SEED:#x} under {}: each run as `lean -o F.olean F.lean`, output and .olean bytes compared",
+                "{PROGRAMS} programs from seed {seed} under {}: each run as `lean -o F.olean F.lean`, output and .olean bytes compared",
                 root.display()
             )],
         })
@@ -535,11 +536,14 @@ impl Corpus for ElabFuzz {
 mod tests {
     use super::*;
 
-    /// spec 027 FR38: the corpus's programs are the same on every run, and differ from each other.
+    /// spec 027 FR38: a seed's programs are the same on every run, and differ from each other and from
+    /// another seed's.
     #[test]
     fn the_generated_programs_are_fixed_and_distinct() {
-        assert_eq!(program(7), program(7));
-        let all: std::collections::HashSet<String> = (0..PROGRAMS).map(program).collect();
+        assert_eq!(program(SEED, 7), program(SEED, 7));
+        assert_ne!(program(SEED, 7), program(SEED + 1, 7));
+        let all: std::collections::HashSet<String> =
+            (0..PROGRAMS).map(|i| program(SEED, i)).collect();
         assert!(all.len() > PROGRAMS * 9 / 10);
         assert!(all.iter().any(|p| p.starts_with("module")));
         assert!(

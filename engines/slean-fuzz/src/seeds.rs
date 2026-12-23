@@ -1,7 +1,7 @@
 //! Well-formed inputs for the targets, written by slean's own writers (and Lean's) so that a
 //! mutation starts from what a reader really meets: two small modules compiled by the toolchain's
 //! `lean` (one with no imports, so that its closure is itself; one with big numbers, strings,
-//! arrays, floats and derived instances), and from them region archives; and JSON and REPL
+//! arrays, floats and derived instances); and JSON and REPL
 //! texts.
 
 use std::path::{Path, PathBuf};
@@ -92,27 +92,8 @@ pub fn oleans(modules: &Path, lib: &Path) -> Result<Vec<Vec<u8>>, String> {
     ])
 }
 
-/// A region archive of a directory holding the compiled modules and a module of the toolchain
-/// (`slean_olean::archive::build`).
-pub fn archives(modules: &Path, lib: &Path, scratch: &Path) -> Result<Vec<Vec<u8>>, String> {
-    use slean_olean::archive;
-    let d = scratch.join("archive");
-    let _ = std::fs::remove_dir_all(&d);
-    std::fs::create_dir_all(d.join("Init/Data")).map_err(|e| e.to_string())?;
-    let files = [
-        (modules.join("FuzzTiny.olean"), "FuzzTiny.olean"),
-        (modules.join("FuzzBig.olean"), "FuzzBig.olean"),
-        (lib.join("Init/Data/Ord.olean"), "Init/Data/Ord.olean"),
-    ];
-    for (from, to) in &files {
-        std::fs::copy(from, d.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
-    }
-    archive::build(&d)?;
-    Ok(vec![read(&d.join(archive::FILE_NAME))?])
-}
-
 /// `.slean` module packs of the compiled modules, as slean's writer makes them
-/// (`slean_pack::adapter::module_pack`), each with its module's `.ilean` section.
+/// (`slean_pack::adapter::module_pack`), each with its module's `.ilean` section and a C one.
 pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
     use slean_olean::image::{Image, Part};
     ["FuzzTiny", "FuzzBig"]
@@ -123,7 +104,10 @@ pub fn packs(modules: &Path) -> Result<Vec<Vec<u8>>, String> {
             let part = Part::from_vec(format!("{m}.olean").into(), olean)
                 .map_err(|e| format!("{m}.olean: {e}"))?;
             let img = Image::from_parts(vec![part]).map_err(|e| format!("{m}.olean: {e}"))?;
-            let extra = vec![slean_pack::ilean::module_section(m, &ilean)];
+            let extra = vec![
+                slean_pack::ilean::module_section(m, &ilean),
+                slean_pack::c_text::section(b"#include <lean/lean.h>\n")?,
+            ];
             slean_pack::adapter::module_pack(m, &img, None, extra).map_err(|e| format!("{m}: {e}"))
         })
         .collect()

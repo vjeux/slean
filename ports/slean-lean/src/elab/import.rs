@@ -6,6 +6,7 @@
 //! kept for its later ones, spec 011).
 
 use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
+use crate::env::digest_of::{Digest, DigestOf};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -54,13 +55,22 @@ pub(crate) fn import_modules_kept(
     // spec 044 FR22: what earlier imports saw of the files is checked again
     crate::env::fs_view::begin_import();
     let session_opts = lean_obj::session::current().map(|_| opts.clone());
+    crate::env::session_base::begin_import();
+    let tasks_before = lean_obj::session::acts().0;
+    let asked = imports.clone();
     let env = import_modules_kept_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    check_is_of(&env, &asked)?;
     // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of
     // the modules whose initializers ran, `interpretedModInits`, is a global cell)
     if let Some(opts) = session_opts
         && crate::data::util::importing_flag::is_initializer_execution_enabled()
     {
         crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts)?;
+    }
+    // spec 044 FR5: stock Lean makes the environment persistent here, which waits for the tasks its extensions'
+    // states hold (a session keeps it for itself: it only waits). No task was made: none to wait for
+    if leak_env && lean_obj::session::acts().0 != tasks_before {
+        env.as_obj().wait_for_tasks();
     }
     Ok(env)
 }
@@ -81,7 +91,7 @@ fn import_modules_kept_core(
 ) -> Result<LeanEnvironment, IoError> {
     let kept = leak_env && crate::data::util::importing_flag::is_initializer_execution_enabled();
     if !kept {
-        return crate::env::module_data::import_modules(
+        return crate::env::module_data::import_modules_own(
             imports,
             opts,
             trust_level,
@@ -97,6 +107,8 @@ fn import_modules_kept_core(
         crate::data::data::options::get_bool(&opts, &n, false)
     };
     let prof_opts = opts.clone();
+    // spec 015 FR77: the precompiled libraries of the run, before anything is imported
+    crate::compiler_ir::compiler::init_attr::load_plugins(&plugins)?;
     // spec 011 FR32 Tier 1: an import this process made already, unless a file
     // changed since; every import it makes is kept for the later ones
     let key = import_key(
@@ -114,14 +126,14 @@ fn import_modules_kept_core(
     let in_session = lean_obj::session::bound();
     // (held while the import is made, so that the sessions making it meanwhile wait for it)
     let _making = if in_session {
-        match crate::env::session_base::take(key, &opts)? {
+        match crate::env::session_base::take(key, &opts, &arts)? {
             Ok(env) => return Ok(noted(env, &opts)),
             Err(making) => Some(making),
         }
     } else {
         None
     };
-    if !in_session && let Some(env) = frozen_get(key) {
+    if !in_session && let Some(env) = frozen_get(key, &arts) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
     }
@@ -146,10 +158,6 @@ fn import_modules_kept_core(
         let run_init = flag(crate::lean_globals::lean::importing_flag::RUN_INITIALIZERS_REF.get());
         importing.set(Obj::boxed(1));
         let r = (|| {
-            use lean_types::lean::setup::PluginApi as _;
-            for p in plugins.iter() {
-                crate::env::load_dynlib::load_plugin(p.path().clone(), p.init_fn_q().clone())?;
-            }
             // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`, or from
             // where a base's walk ended when the statements begin with its header's (spec 044
             // FR26: the modules after the base's, and a stubbed base's stubbed module, read now)
@@ -157,22 +165,11 @@ fn import_modules_kept_core(
                 .then(|| crate::env::session_base::start_for(&imports, level))
                 .flatten();
             let walk = |from: Option<&crate::env::session_base::Start>| {
-                let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(match from {
-                    Some(start) => lean_types::lean::environment::ImportState::from_obj(
-                        start.state.get().clone(),
-                    ),
-                    None => lean_types::lean::environment::ImportState::mk(
-                        slean_rt::containers::HashMapExt::empty(),
-                        LArray::new(),
-                    ),
-                });
-                crate::env::module_data::import_modules_core(
+                let st = crate::env::module_data::walk_imports(
                     &imports,
                     lean_types::lean::environment::OLeanLevel::from_repr(level),
-                    arts.clone(),
-                    level < 2,
-                    false,
-                    &st,
+                    &arts,
+                    from.map(|start| start.state.get()),
                 )?;
                 let s = lean_types::externs::init::system::st::r_ref_get_(&st);
                 Ok::<_, IoError>((st, s))
@@ -524,7 +521,7 @@ pub fn header_is_module(header: &TSyntax) -> bool {
 #[lean_obj::lean_export("Lean.Elab.HeaderSyntax.imports", boxed)]
 pub fn header_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
     let Some((module_tk, prelude_tk, imports_stx)) = match_header(stx.raw()) else {
-        return unreachable(42, 9, LArray::new());
+        return unreachable(41, 9, LArray::new());
     };
     let mut imports = if prelude_tk.is_none() && include_init {
         LArray::new()
@@ -543,7 +540,7 @@ pub fn header_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
                 public_tk.is_some() || module_tk.is_none(),
                 meta_tk.is_some(),
             ),
-            None => unreachable(41, 13, default_import()),
+            None => unreachable(40, 13, default_import()),
         };
         imports = imports.push(i);
     }
@@ -1007,7 +1004,7 @@ pub fn parse_imports(
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
-        let fname = crate::data::util::path::find_olean(dep.module().clone())?;
+        let fname = crate::data::util::path::find_olean_own(dep.module().clone())?;
         let fname = crate::env::native_slean::deps_file(dep.module(), &fname);
         crate::elab::parse_imports_fast::println(fname.to_string().clone())?;
     }
@@ -1029,16 +1026,16 @@ pub fn print_import_srcs(input: LString, file_name: LOption<LString>) -> Result<
 // ---------------------------------------------------------------------------------------------
 // spec 011 FR32 Tier 1: the imports a process made and kept.
 
-/// An import the process kept: its arguments' key, the environment, and its modules' files with
-/// their modification times then (a file changed since makes it stale).
+/// An import the process kept: its arguments' key, the environment, and what its modules' files were
+/// when it read them (one that is another now makes it stale).
 struct Frozen {
-    key: u64,
+    key: Digest,
     env: lean_obj::Shared<LeanEnvironment>,
-    files: Vec<Option<slean_olean::archive::FileId>>,
+    files: Vec<Option<ReadFrom>>,
 }
 
 /// The process's kept imports, newest last.
-static FROZEN: std::sync::Mutex<Vec<Frozen>> = std::sync::Mutex::new(Vec::new());
+static FROZEN: crate::sync::Mutex<Vec<Frozen>> = crate::sync::Mutex::new(Vec::new());
 
 /// How many imports a process keeps (the oldest goes first; spec 011 FR32 Tier 1).
 const FROZEN_MAX: usize = 8;
@@ -1069,7 +1066,9 @@ pub fn release_packs() {
     }
 }
 
-/// A key of an import's arguments: equal arguments give equal keys (a hash of their values).
+/// spec 011 FR32: what an import was asked for: its arguments, the run's native imports and the search path its
+/// modules are looked up on. Two requests have one key only when they are the same.
+#[allow(clippy::too_many_arguments)]
 pub fn import_key(
     imports: &LArray<Import>,
     opts: &Options,
@@ -1079,146 +1078,196 @@ pub fn import_key(
     level: u8,
     arts: &Obj,
     search_path: &[String],
-) -> u64 {
-    use std::hash::Hasher as _;
-    let mut h = std::collections::hash_map::DefaultHasher::new();
+) -> Digest {
+    let mut d = DigestOf::default();
     for o in [imports.as_obj(), opts.as_obj(), plugins.as_obj(), arts] {
-        hash_value(o, &mut h, 0);
+        d.value(o);
     }
-    h.write_u32(trust_level);
-    h.write_u8(leak_env as u8);
-    h.write_u8(level);
-    // The modules are looked up on the search path: another one is another import.
-    for d in search_path {
-        h.write(d.as_bytes());
-    }
-    h.finish()
+    d.number(trust_level.into());
+    d.number(leak_env.into());
+    d.number(level.into());
+    d.number(crate::compiler_ir::compiler::init_attr::libraries().into());
+    d.number(search_path.len() as u64);
+    search_path.iter().for_each(|t| d.text(t));
+    d.digest()
 }
 
-/// Hashes `o`'s value: scalars, constructors (their tag, fields and scalar bytes), strings,
-/// arrays and big numbers by what they hold; anything else (closures, references) by identity, so
-/// that two imports with them never look equal.
-fn hash_value(o: &Obj, h: &mut impl std::hash::Hasher, depth: usize) {
-    if let Some(n) = o.unbox() {
-        h.write_u8(0);
-        h.write_usize(n);
-        return;
-    }
-    if depth > 64 {
-        h.write_usize(o.addr());
-        return;
-    }
-    if let Some(c) = o.ctor() {
-        h.write_u8(1);
-        h.write_u8(c.tag());
-        h.write_usize(c.num_objs());
-        for i in 0..c.num_objs() {
-            hash_value(c.field(i), h, depth + 1);
-        }
-        for off in 0..c.scalar_size() {
-            h.write_u8(c.u8(off));
-        }
-    } else if o.is_string() {
-        h.write_u8(2);
-        h.write(LString::cast_ref(o).as_str().as_bytes());
-    } else if o.is_array() {
-        h.write_u8(3);
-        let a = LArray::<Obj>::cast_ref(o);
-        h.write_usize(a.len());
-        for x in a.iter() {
-            hash_value(x, h, depth + 1);
-        }
-    } else if o.tag() == Some(250) {
-        // A big natural number.
-        h.write_u8(4);
-        h.write(Nat::cast_ref(o).to_string().as_bytes());
-    } else {
-        h.write_u8(5);
-        h.write_usize(o.addr());
-    }
+/// Whether two lists of imports are one: the same modules in the same order, each imported in the same way. (By
+/// what each says, Lean's `==`: not by how its objects are laid out, which an import kept or read from a file may
+/// do otherwise.)
+pub fn same_imports(a: &LArray<Import>, b: &LArray<Import>) -> bool {
+    use lean_types::externs::init::prelude::name_beq;
+    use lean_types::lean::setup::ImportApi as _;
+    let same = |x: &Import, y: &Import| {
+        name_beq(x.module(), y.module())
+            && (x.import_all(), x.is_exported(), x.is_meta())
+                == (y.import_all(), y.is_exported(), y.is_meta())
+    };
+    a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| same(x, y))
 }
 
-/// The identity each region file of `env` had when this process read it, in the order of the
-/// header's regions, whose paths [`stale_file`] reads again (not a copy of each path per kept
-/// import: 55,625 paths of an `import Mathlib` from its loose files).
-pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<slean_olean::archive::FileId>> {
-    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+/// spec 011 FR32: an error unless `env` is an environment of the imports `asked`, as its header lists them,
+/// whichever way it came (kept, extended, a snapshot's): the module elaborated on it is written with that list
+/// as its own, and its importers read the modules it names.
+pub fn check_is_of(env: &LeanEnvironment, asked: &LArray<Import>) -> Result<(), IoError> {
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    // the identity each region's file had when this process read it (no `stat`: a one-shot
-    // process pays nothing for keeping its import)
-    let ids = slean_olean::archive::read_identities()
-        .read()
-        .unwrap_or_else(|e| e.into_inner());
-    crate::env::environment::header(env)
-        .regions()
-        .iter()
-        .map(|r| {
-            let p = r.file_path().to_string();
-            let p = p.as_str().as_bytes();
-            // A part built from a pack's rows (spec 017 FR54) has a region named after the pack,
-            // which no region read recorded: the pack's identity now, just after it was read.
-            ids.get(&slean_olean::archive::path_key(p))
-                .copied()
-                .or_else(|| file_identity(p))
-        })
-        .collect()
+    if same_imports(crate::env::environment::header(env).imports(), asked) {
+        return Ok(());
+    }
+    Err(slean_init::system::init::system::io_error::user_error(
+        LString::new("import failed: the environment found for the module is one of other imports"),
+    ))
 }
 
-/// The first region file of `env` that is not the file of the identity `ids` recorded for it
-/// ([`module_files`]; a changed file is another): its path, and whether an identity was
-/// recorded. `None` when every one is.
-pub(crate) fn stale_file(
+/// spec 044 FR22: what a module's part was read from: a pack, by which it is; any
+/// other file, by its identity when it was opened. Never by what its path leads to afterwards: a module's
+/// pack replaced while an import read it was kept for good, as the file that replaced it (Dec 22).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum ReadFrom {
+    Pack(slean_pack::raw::Key),
+    File(slean_olean::archive::FileId),
+}
+
+/// What an import made now would read at one path after another: the last one's answer is kept, a package
+/// pack holding thousands of modules.
+#[derive(Default)]
+struct ReadNow(Option<(String, Option<ReadFrom>)>);
+
+impl ReadNow {
+    /// What the file at `path` is: a pack's, by the pack it is.
+    fn at(&mut self, path: &str, pack: bool) -> Option<ReadFrom> {
+        if let Some((last, read)) = &self.0
+            && last == path
+        {
+            return *read;
+        }
+        let file = std::path::Path::new(path);
+        // spec 044 FR22: within an import, asked of the file system once an import; a recorded build's
+        // (spec 031 FR106) from the file system, each an event
+        let recorded = slean_base::observe::on().then(|| {
+            let bytes = path.as_bytes();
+            slean_olean::archive::FileId::of_path(bytes)
+        });
+        let read = if pack {
+            crate::env::pack_read::pack_id(file).map(ReadFrom::Pack)
+        } else {
+            let id = recorded.unwrap_or_else(|| crate::env::fs_view::file_id(file));
+            id.map(ReadFrom::File)
+        };
+        self.0 = Some((path.to_owned(), read));
+        read
+    }
+}
+
+/// What each region of `env` was read from, in the order of the header's regions, whose paths
+/// [`stale_file`] reads again (not a copy of each path per kept import: 55,625 paths of an `import
+/// Mathlib` from its loose files); `None` when that isn't known (a part file made in memory from a
+/// pack that holds it, spec 017 FR57; a file of which another import has read another version since).
+/// No `stat`: a one-shot process pays nothing for keeping its import.
+pub(crate) fn module_files(env: &LeanEnvironment) -> Vec<Option<ReadFrom>> {
+    let read = |(path, root, pack): (String, usize, _)| match pack {
+        Some(id) => Some(ReadFrom::Pack(id)),
+        None => Some(ReadFrom::File(
+            slean_olean_abi::reader::identity_of(&path, root)??.0,
+        )),
+    };
+    regions_of(env).into_iter().map(read).collect()
+}
+
+/// Of each region of `env`, in the order of its header's: the path, the root, and the pack
+/// whose rows it was built from, if it was (spec 017 FR54).
+pub(crate) fn regions_of(
     env: &LeanEnvironment,
-    ids: &[Option<slean_olean::archive::FileId>],
-) -> Option<(String, bool)> {
+) -> Vec<(String, usize, Option<slean_pack::raw::Key>)> {
     use lean_types::lean::compacted_region::CompactedRegionApi as _;
     use lean_types::lean::environment::EnvironmentHeaderApi as _;
     let header = crate::env::environment::header(env);
     let regions = header.regions();
-    if regions.len() != ids.len() {
-        return Some((String::new(), false));
-    }
-    regions.iter().zip(ids).find_map(|(r, id)| {
-        let p = r.file_path().to_string();
-        let p = p.as_str();
-        (id.is_none() || file_identity(p.as_bytes()) != *id).then(|| (p.to_string(), id.is_some()))
-    })
+    let roots: Vec<&Obj> = regions.iter().map(|r| r.root().as_obj()).collect();
+    let packs = crate::env::pack_read::packs_read(&roots);
+    let paths = regions
+        .iter()
+        .map(|r| r.file_path().to_string().as_str().to_owned());
+    (paths.zip(&roots).zip(packs))
+        .map(|((path, root), pack)| (path, root.addr(), pack))
+        .collect()
 }
 
-/// The identity of the file a region named `p` was read from: `p`'s, else, for a module's part
-/// that its own `.slean` holds (spec 017 FR45: native mode writes no `.olean`, `.ir` or `.ir.sig`
-/// file), that `.slean`'s.
-pub(crate) fn file_identity(p: &[u8]) -> Option<slean_olean::archive::FileId> {
-    // spec 044 FR17, FR22: within an import, asked of the file system once per directory (a base's
-    // files are thousands, each a `statx` at every take before); a recorded build's (spec 031
-    // FR106) from the file system, each an event
-    let one = |p: &[u8]| match std::str::from_utf8(p) {
-        Ok(path) if !slean_base::observe::on() => {
-            crate::env::fs_view::file_id(std::path::Path::new(path))
-        }
-        _ => slean_olean::archive::FileId::of_path(p),
-    };
-    one(p).or_else(|| {
-        let stem = [
-            &b".olean.private"[..],
-            b".olean.server",
-            b".olean",
-            b".ir.sig",
-            b".ir",
-        ]
+/// The first file of the kept import `env` that does not hold what the import read, and whether what that
+/// was is known ([`module_files`]'s, `files`). (Read before anything else of the import: what it holds of
+/// an `.olean` file is that file's bytes, which one rewritten in place no longer has.) The reader answers
+/// for the region files, as for a read (a file can change and keep its identity: spec 011 FR32).
+fn changed_file(env: &LeanEnvironment, files: &[Option<ReadFrom>]) -> Option<(String, bool)> {
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    let regions: Vec<(String, usize)> = crate::env::environment::header(env)
+        .regions()
         .iter()
-        .find_map(|ext| p.strip_suffix(*ext))?;
-        one(&[stem, b".slean"].concat())
+        .map(|r| {
+            let root = r.root().as_obj().addr();
+            (r.file_path().to_string().as_str().to_owned(), root)
+        })
+        .collect();
+    if regions.len() != files.len() {
+        return Some((String::new(), false));
+    }
+    let i = crate::env::fs_view::reading(|| {
+        let mut now = ReadNow::default();
+        let same = |i: usize| {
+            let pack = matches!(files[i], Some(ReadFrom::Pack(_)));
+            files[i].is_some() && now.at(&regions[i].0, pack) == files[i]
+        };
+        slean_olean_abi::reader::first_changed(&regions, same)
+    })?;
+    Some((regions[i].0.clone(), files[i].is_some()))
+}
+
+/// [`changed_file`] of the kept import `env`, or the first of its modules that an import made now would
+/// read from another file. `None` when the import stands.
+///
+/// A module can be another with every file as it was: one built since that a package pack held has a
+/// file of its own now (spec 017 DEC-12), and its package's pack does not change. (Asked of the files
+/// alone, an import kept the version before every edit for as long as the process lived, and what `lean`
+/// built with it proved `False`, with no axiom, Dec 21.) A module that `arts`, the import's, names the
+/// files of is read from those.
+pub(crate) fn stale_file(
+    env: &LeanEnvironment,
+    files: &[Option<ReadFrom>],
+    arts: &Obj,
+) -> Option<(String, bool)> {
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    if let Some(changed) = changed_file(env, files) {
+        return Some(changed);
+    }
+    let read: rustc_hash::FxHashSet<_> = files.iter().flatten().collect();
+    let mut at = ReadNow::default();
+    let header = crate::env::environment::header(env);
+    header.module_names().iter().find_map(|m| {
+        if crate::data::data::name_map::basic::name_map_find_q(arts, m)
+            .get()
+            .is_some()
+        {
+            return None;
+        }
+        let now = crate::data::util::path::find_olean_own(m.clone())
+            .ok()
+            .and_then(|olean| {
+                let file = crate::env::native_slean::deps_file(m, &olean);
+                let file = file.to_string();
+                at.at(file.as_str(), file.as_str().ends_with(".slean"))
+            });
+        let same = now.is_some_and(|now| read.contains(&now));
+        (!same).then(|| (crate::env::module_data::name_string(m), true))
     })
 }
 
 /// The frozen import of these arguments, unless a module's file changed since (then dropped):
 /// with a fresh map of realized constants, the one mutable part an import makes.
-pub fn frozen_get(key: u64) -> Option<LeanEnvironment> {
+pub fn frozen_get(key: Digest, arts: &Obj) -> Option<LeanEnvironment> {
     let mut frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
     let k = frozen.iter().position(|f| f.key == key)?;
     // every region's file is the one the import read (a changed file is another)
-    let fresh = stale_file(frozen[k].env.get(), &frozen[k].files).is_none();
+    let fresh = stale_file(frozen[k].env.get(), &frozen[k].files, arts).is_none();
     if !fresh {
         frozen.remove(k);
         return None;
@@ -1236,7 +1285,7 @@ fn modules_of(env: &LeanEnvironment) -> usize {
 /// later imports of the process: the same arguments (while no module's file changed) and the imports
 /// of more modules after its own ([`in_memory_base`]). Its objects are persistent (`leakEnv`): kept
 /// or not, they are never freed.
-fn frozen_put(key: u64, env: &LeanEnvironment) {
+fn frozen_put(key: Digest, env: &LeanEnvironment) {
     {
         let frozen = FROZEN.lock().unwrap_or_else(|e| e.into_inner());
         if frozen.iter().any(|f| f.key == key) {
@@ -1300,21 +1349,21 @@ fn in_memory_base(
         if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, n)| *n >= nb) {
             continue;
         }
-        if !bnames
-            .iter()
-            .zip(names.iter())
-            .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n))
-        {
-            continue;
-        }
+        // (the import under way has just read its modules' files: of the same regions, which costs less to
+        // see, a kept one's are not asked again)
         let regions = first_regions(s, nb);
         let bregions = header.regions();
         let same = regions.len() == bregions.len()
             && regions
                 .iter()
                 .zip(bregions.iter())
-                .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()));
-        if same {
+                .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()))
+            && changed_file(b, &f.files).is_none()
+            && bnames
+                .iter()
+                .zip(names.iter())
+                .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n));
+        if same && crate::compiler_ir::compiler::init_attr::same_libraries(b) {
             best = Some((b.clone(), nb));
         }
     }
@@ -1330,13 +1379,15 @@ pub fn fresh_realizations(env: LeanEnvironment) -> LeanEnvironment {
     let Some(ctx) = env.import_realization_ctx_q().get().cloned() else {
         return env;
     };
-    let map = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
-        <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as slean_rt::containers::TreeMapExt<
-            Name,
-            Obj,
-        >>::empty(),
+    // Realizations run in `env` itself, as `finalizeImport` makes the context (the environment it
+    // holds has none of its own): a taking session's, whose refreshed extension slots its
+    // realizations read, not the base maker's (spec 044 FR19).
+    let own = env.clone().with_import_realization_ctx_q(LOption::none());
+    let ctx = RealizationContext::mk(
+        lean_types::init::core::NonScalar::from_obj(own.into_obj()),
+        ctx.opts().clone(),
+        crate::env::environment::realize_map_ref(),
     );
-    let ctx = RealizationContext::mk(ctx.env().clone(), ctx.opts().clone(), map.into_obj());
     env.with_import_realization_ctx_q(LOption::some(ctx))
 }
 

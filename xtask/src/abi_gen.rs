@@ -26,23 +26,8 @@ pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
       every module of Init, Std, Lean and Lake.
 ";
 
-/// The sysroot abi-gen generates from: `LEAN_SYSROOT` if set, else elan's stock toolchain for
-/// this branch's Lean version (spec 036 DEC-4).
-pub(crate) fn resolve_sysroot() -> Result<PathBuf, String> {
-    if let Some(env) = std::env::var_os("LEAN_SYSROOT") {
-        return Ok(PathBuf::from(env));
-    }
-    if let Some(p) = crate::stdlib::official_toolchain()
-        && p.join("lib/lean").is_dir()
-    {
-        return Ok(p);
-    }
-    Err(format!(
-        "no Lean {} toolchain found in elan; install with `elan toolchain install leanprover/lean4:v{}` or set LEAN_SYSROOT",
-        crate::lean_src::DEFAULT_LEAN_VERSION,
-        crate::lean_src::DEFAULT_LEAN_VERSION
-    ))
-}
+/// The sysroot abi-gen generates from: the stock toolchain's.
+pub(crate) use crate::util::lean_sysroot as resolve_sysroot;
 
 /// The package of a module of Init's or Std's (spec 002 FR29), whose compiled original stays
 /// linked.
@@ -90,9 +75,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut i = 0;
     while i < raw.len() {
         if raw[i] == "--lean-version" {
-            let v = raw
-                .get(i + 1)
-                .ok_or("--lean-version requires a version (e.g. 4.35.0)")?;
+            let v = raw.get(i + 1).ok_or("--lean-version requires a version")?;
             lean_version_flag = Some(v.clone());
             i += 2;
             continue;
@@ -105,7 +88,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if raw[i] == "--library-dir" {
             let d = raw
                 .get(i + 1)
-                .ok_or("--library-dir requires a directory (e.g. target/slean-library/4.37)")?;
+                .ok_or("--library-dir requires a directory (a library built from source)")?;
             library_dir_flag = Some(PathBuf::from(d));
             i += 2;
             continue;
@@ -947,6 +930,16 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 undefined.join("\n  ")
             ))?;
         }
+        // spec 016 FR8: a `#[slot]` import's export has its slot entry.
+        let slots = crate::lean_export::check_slots(std::path::Path::new("."))?;
+        if !slots.is_empty() {
+            fail(format!(
+                "abi-verify: {} #[slot] import(s) of an export without a slot entry (spec 016 FR8):\n  {}",
+                slots.len(),
+                slots.join("\n  ")
+            ))?;
+        }
+        eprintln!("abi-verify: every #[slot] import's export has its slot entry");
     }
     for dir in crates {
         // `--keep-going`: a crate whose check fails is reported, and the next one checked.

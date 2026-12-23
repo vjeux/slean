@@ -56,12 +56,7 @@ fn norm_level(st: &mut NormState, u: &Level) -> Level {
                     st.next_idx.clone(),
                 ),
             );
-            st.next_idx = Nat::from_u64(
-                st.next_idx
-                    .to_u64()
-                    .and_then(|n| n.checked_add(1))
-                    .expect("nextIdx counts one expression's universe parameters"),
-            );
+            st.next_idx = st.next_idx.add(&Nat::small(1));
             let map = std::mem::replace(
                 &mut st.map,
                 lean_types::lean_std::data::hash_map::basic::HashMap::empty(),

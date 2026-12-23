@@ -1,0 +1,62 @@
+Builds that fail: a type error, a syntax error, a proof that no longer holds after a body changes two
+imports below it, a missing import, an import cycle and a deleted module, each repaired with a text
+that is not the one before the error. A failing build says the same when run again, and what the
+repaired one gives was made from the repaired text.
+
+--! file Adv/A.lean
+def Adv.a : Nat := 10
+theorem Adv.a_pos : 0 < Adv.a := by decide
+--! file Adv/B.lean
+import Adv.A
+def Adv.b : Nat := Adv.a * 2
+theorem Adv.b_eq : Adv.b = 20 := by decide
+--! file Adv/C.lean
+import Adv.B
+def Adv.c : String := s!"c {Adv.b}"
+#eval Adv.c
+--! file Main.lean
+import Adv.C
+def main : IO Unit := IO.println s!"{Adv.c} {Adv.a}"
+--! probe
+#eval (Adv.a, Adv.b, Adv.c)
+#check Adv.b_eq
+--! step a type error
+--! fails
+--! edit Adv/A.lean: : Nat := 10 ==> : Nat := "ten"
+--! step the same error again
+--! fails
+--! step repaired with another value, so a proof above fails
+--! fails
+--! edit Adv/A.lean: "ten" ==> 30
+--! step the proof repaired
+--! edit Adv/B.lean: = 20 ==> = 60
+--! step a syntax error in the middle, a new value below
+--! fails
+--! edit Adv/B.lean: def Adv.b : Nat := ==> def Adv.b : Nat ::
+--! edit Adv/A.lean: 30 ==> 40
+--! step repaired
+--! edit Adv/B.lean: Nat :: ==> Nat :=
+--! edit Adv/B.lean: = 60 ==> = 80
+--! step a warning and an unfinished proof
+--! edit Adv/B.lean: by decide ==> by sorry
+--! edit Adv/C.lean: #eval Adv.c ==> #eval Adv.c\n#print axioms Adv.b_eq\ntheorem Adv.unused (n : Nat) (h : n = n) : True := trivial
+--! step nothing changed, the warnings again
+--! step the unfinished proof finished
+--! edit Adv/B.lean: by sorry ==> by decide
+--! step an import that is not there
+--! fails
+--! edit Adv/C.lean: import Adv.B ==> import Adv.B\nimport Adv.Missing
+--! step it appears
+--! file Adv/Missing.lean
+def Adv.missing : Nat := 1
+--! step an import cycle
+--! fails
+--! edit Adv/A.lean: def Adv.a ==> import Adv.C\ndef Adv.a
+--! step no cycle, another value
+--! edit Adv/A.lean: import Adv.C\ndef Adv.a : Nat := 40 ==> def Adv.a : Nat := 50
+--! edit Adv/B.lean: = 80 ==> = 100
+--! step a module deleted that another imports
+--! fails
+--! delete Adv/Missing.lean
+--! step and its import with it
+--! edit Adv/C.lean: import Adv.B\nimport Adv.Missing ==> import Adv.B

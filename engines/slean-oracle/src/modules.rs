@@ -235,7 +235,9 @@ fn compile_with(
     let dir = ctx.work.join("tmp").join("modules").join(&key[..16]);
     crate::fetch::remove_tree(&dir)?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let (spec, outs) = compile_spec(ctx, t, slean_side, &dir)?;
+    let (mut spec, outs) = compile_spec(ctx, t, slean_side, &dir)?;
+    // spec 040 FR101: what it costs, whatever else the machine does.
+    spec.perf = process::perf_here();
     let out = dir.join("stdout.txt");
     let err = dir.join("stderr.txt");
     // spec 040 FR86: the slean side in a `lean --lake-worker` process, else in a `lean` of its own.
@@ -456,36 +458,49 @@ fn ir_differences(
 ) -> Option<Result<(), String>> {
     let hash =
         |v: &[(String, String)], n: &str| v.iter().find(|(m, _)| m == n).map(|x| x.1.clone());
-    let kept = |v: &[(String, String)], n: &str| crate::olean_store::get(store, &hash(v, n)?);
-    let read = |v: &[(String, String)]| -> Option<Result<slean_ir::load::ModuleIr, String>> {
-        let img = if hash(v, "ir").is_some() {
-            slean_olean::image::Image::open_chain(&[kept(v, "ir.sig")?, kept(v, "ir")?])
-        } else {
-            let mut parts = vec![];
-            for p in OLEAN_PARTS {
-                let n = format!("olean{p}");
-                if hash(v, &n).is_some() {
-                    parts.push(kept(v, &n)?);
-                }
-            }
-            if parts.is_empty() {
-                return None;
-            }
-            slean_olean::image::Image::open_chain(&parts)
-        };
-        Some(
-            img.map_err(|e| e.to_string())
-                .and_then(|img| slean_ir::load::decode_module(&img).map_err(|e| e.to_string())),
-        )
+    let read = |v: &[(String, String)]| {
+        module_ir(&|n| hash(v, n).is_some(), &|n| {
+            crate::olean_store::get(store, &hash(v, n)?)
+        })
     };
-    let (x, y) = (read(a)?, read(b)?);
-    Some(x.and_then(|x| {
-        let y = y?;
-        if x.decls == y.decls && x.init_decls == y.init_decls {
-            return Err("it is the reference's byte for byte".into());
-        }
-        crate::ir_equiv::equivalent(&x, &y)
-    }))
+    Some(ir_renumbered(read(a)?, read(b)?))
+}
+
+/// The IR of the module whose files, named by extension, `wrote` says a compilation wrote and
+/// `file` gives: its `.ir` (a module of the module system), else the IR declarations its `.olean`
+/// keeps; `None` when a file it is in is not there.
+pub fn module_ir(
+    wrote: &dyn Fn(&str) -> bool,
+    file: &dyn Fn(&str) -> Option<PathBuf>,
+) -> Option<Result<slean_ir::load::ModuleIr, String>> {
+    let names: Vec<String> = if wrote("ir") {
+        vec!["ir.sig".into(), "ir".into()]
+    } else {
+        let parts = OLEAN_PARTS.iter().map(|p| format!("olean{p}"));
+        parts.filter(|n| wrote(n)).collect()
+    };
+    if names.is_empty() {
+        return None;
+    }
+    let files: Vec<PathBuf> = names.iter().map(|n| file(n)).collect::<Option<_>>()?;
+    Some(
+        slean_olean::image::Image::open_chain(&files)
+            .map_err(|e| e.to_string())
+            .and_then(|img| slean_ir::load::decode_module(&img).map_err(|e| e.to_string())),
+    )
+}
+
+/// spec 001 DEC-9: `Ok` when the IR of two compilations of a module, whose C or `.ir` differs, is
+/// the same up to the renumbering; `Err` when it differs otherwise, or not at all.
+pub fn ir_renumbered(
+    reference: Result<slean_ir::load::ModuleIr, String>,
+    slean: Result<slean_ir::load::ModuleIr, String>,
+) -> Result<(), String> {
+    let (x, y) = (reference?, slean?);
+    if x.decls == y.decls && x.init_decls == y.init_decls {
+        return Err("it is the reference's byte for byte".into());
+    }
+    crate::ir_equiv::equivalent(&x, &y)
 }
 
 /// Compiles the module on both sides and compares.
@@ -653,15 +668,14 @@ mod tests {
     /// spec 001 DEC-9: a module's C (or `.ir`) whose bytes differ is no difference only when the
     /// module's IR differs from the reference's by the renumbering alone (tests/pkg/float, Mathlib's
     /// Algebra.Order.Field.Power under native SynthInstance): C differing from IR that is the
-    /// reference's byte for byte stays a difference (positive control: one Uniq.lean.txt module
-    /// on both sides, its C differing), and so does C whose module's IR was not kept.
+    /// reference's byte for byte stays a difference (positive control: stock Lean's own
+    /// `Init.Prelude` on both sides, its C differing), and so does C whose module's IR was not kept.
     #[test]
     fn c_differs_only_with_its_ir() {
-        let olean = std::fs::read(
-            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                .join("../slean-olean/tests/data/equiv/uniq.olean"),
-        )
-        .unwrap();
+        let Some(sysroot) = slean_test_env::stock_lean() else {
+            return;
+        };
+        let olean = std::fs::read(sysroot.join("lib/lean/Init/Prelude.olean")).unwrap();
         let store =
             std::env::temp_dir().join(format!("slean-oracle-modules-c-{}", std::process::id()));
         crate::olean_store::set_dir(store.clone());

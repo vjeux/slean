@@ -20,8 +20,8 @@ use std::thread::LocalKey;
 struct IdMemoWay<V> {
     map: Obj,
     generation: u64,
-    /// `crate::containers::regions::generation()` when the way was filled: a way filled before regions were
-    /// unmapped is forgotten, never released (spec 003 FR17).
+    /// `crate::containers::regions::generation()` when the way was filled: a way filled before a region
+    /// was freed is forgotten, never released (spec 003 FR17).
     regions: u64,
     entries: Vec<Option<(u64, Obj, V)>>,
 }
@@ -134,7 +134,7 @@ pub fn id_memoized_read<V: 'static, R>(
             .unwrap_or(1 - memo.last);
         let now = crate::containers::regions::generation();
         if memo.ways[w].as_ref().is_some_and(|way| way.regions != now) {
-            // filled before regions were unmapped: its objects may lie there (spec 003 FR17)
+            // filled before a region was freed: its objects may lie there (spec 003 FR17)
             std::mem::forget(memo.ways[w].take());
         }
         let mut released = None;
@@ -178,7 +178,7 @@ thread_local! {
 /// releases it. The release runs when a task manager worker goes idle (registered once per process)
 /// and when a thread ends its Lean code (registered once per thread).
 fn note_filled<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
-    static IDLE: std::sync::Once = std::sync::Once::new();
+    static IDLE: slean_base::sync::Once = slean_base::sync::Once::new();
     IDLE.call_once(|| slean_rt_core::task::on_worker_idle(release_thread_memos));
     let addr = std::ptr::from_ref(memo) as usize;
     let _ = FILLED.try_with(|f| {
@@ -206,7 +206,7 @@ extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
 }
 
 /// Releases what `memo` holds on this thread: its ways' maps and entries (forgotten instead if
-/// regions were unmapped since they were filled, spec 003 FR17).
+/// a region was freed since they were filled, spec 003 FR17).
 fn release_memo<V: 'static>(memo: &'static LocalKey<RefCell<IdMemo<V>>>) {
     let ways = memo
         .try_with(|m| {

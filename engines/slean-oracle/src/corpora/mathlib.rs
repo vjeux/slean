@@ -1,9 +1,8 @@
-//! Mathlib v4.37.0 (https://github.com/leanprover-community/mathlib4, tag `v4.37.0`, the branch's Lean
-//! release), with the
-//! oleans of Mathlib's cache (built by the reference toolchain):
+//! Mathlib at the branch's release (https://github.com/leanprover-community/mathlib4, tag
+//! `slean_base::lean_release::TAG`), with the oleans of Mathlib's cache (built by the reference toolchain):
 //! - kernel mode: `lake env leanexport Mathlib`, every constant of Mathlib and its dependencies
 //!   (the arena's `mathlib` test), for `leanchecker --from-export`;
-//! - decls mode: `slean export Mathlib` from the same `.olean` files, compared declaration by
+//! - decls mode: slean's `leanexport Mathlib` from the same `.olean` files, compared declaration by
 //!   declaration with that export.
 
 use super::{Corpus, Options, Prepared};
@@ -15,18 +14,18 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const URL: &str = "https://github.com/leanprover-community/mathlib4";
-/// Tag `v4.37.0` (its `lean-toolchain`: `leanprover/lean4:v4.37.0`).
-pub const REV: &str = "b19a33db3379b26e9dd8e640ee93c4f0548fca0a";
+pub use slean_base::lean_release::MATHLIB as REV;
 
 pub struct Mathlib;
 
-/// Makes `<work>/src/mathlib4` a checkout of Mathlib v4.37.0 with every `.olean` from Mathlib's
+/// Makes `<work>/src/mathlib4` a checkout of Mathlib at [`REV`] with every `.olean` from Mathlib's
 /// cache, and returns its directory and `LEAN_PATH`.
 pub fn prepare_mathlib(ctx: &Ctx) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let dir = ctx.work.join("src").join("mathlib4");
     let logs = ctx.logs.join("mathlib");
     std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
     fetch::git_checkout(URL, REV, &dir, &logs)?;
+    ctx.reference.check_project(&dir)?;
     let key = KeyBuilder::new("mathlib-oleans")
         .str(REV)
         .hash(ctx.reference_id)
@@ -116,7 +115,7 @@ impl Corpus for Mathlib {
     }
 
     fn description(&self) -> &'static str {
-        "Mathlib v4.37.0 from its cache: the whole export (kernel) and its declarations (decls)"
+        "Mathlib from its cache: the whole export (kernel) and its declarations (decls)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

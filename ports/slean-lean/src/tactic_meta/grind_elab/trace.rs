@@ -6,7 +6,7 @@
 
 use crate::m;
 use crate::tactic_meta::grind_elab::runtime::{Res, with_ctx};
-use lean_obj::{Obj, Value};
+use lean_obj::Value;
 use lean_types::init::grind::config::ConfigApi;
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::elab::tactic::grind::basic::ContextApi;
@@ -26,16 +26,6 @@ pub fn with_tracing<R>(
     with_ctx(t, &c, x)
 }
 
-/// The export of `withTracing`: `x` is the Lean closure.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.withTracing", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_with_tracing(t: &mut GrindTacticM<'_>, x: Obj) -> Res<Obj> {
-    let x = lean_obj::closure::Closure::from_obj(x);
-    with_tracing(t, |t| {
-        x.call(t, vec![])
-            .map_err(lean_types::lean::exception::Exception::from_obj)
-    })
-}
-
 crate::name! {
     TACTIC_HYGIENIC = "tactic.hygienic",
     K_SYM_INTROS = "Lean.Parser.Tactic.Grind.symIntros",
@@ -46,10 +36,6 @@ crate::name! {
 /// `symInit goal`: in `sym =>` mode, the introductions, proof by contradiction and
 /// internalization `grind =>` performs on entry, with the `intros`/`by_contra` steps they amount
 /// to (for the script `finish?` suggests).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.symInit",
-    boxed
-)]
 pub fn sym_init(
     g: &mut lean_types::monad::GrindM<'_>,
     goal: lean_types::lean::meta::tactic::grind::types::Goal,

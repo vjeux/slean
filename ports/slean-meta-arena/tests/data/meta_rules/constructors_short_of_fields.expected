@@ -1,0 +1,16 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+one field missing: false, false; the other way false, false
+one field missing, with a parameter: false, false; the other way false, false
+every field missing: false, false; the other way false, false
+two fields missing: false, false; the other way false, false
+the last field missing: false, false; the other way false, false
+none missing: true, true; the other way true, true
+another value: false, false; the other way false, false
+# Lean 4.37.0
+one field missing: true, true; the other way true, true
+one field missing, with a parameter: true, true; the other way true, true
+every field missing: false, false; the other way false, false
+two fields missing: true, true; the other way true, true
+the last field missing: true, true; the other way true, true
+none missing: true, true; the other way true, true
+another value: false, false; the other way false, false

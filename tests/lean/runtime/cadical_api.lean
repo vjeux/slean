@@ -1,3 +1,4 @@
+-- min-lean: 4.36.0 (the module is new there)
 import Lean.Cadical.Internal
 
 /-! Lean's in-process CaDiCaL bindings (`Lean.Cadical.Internal`, src/runtime/cadical.cpp) through

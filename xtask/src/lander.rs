@@ -13,7 +13,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
     if matches!(args.first(), Some(&"push") | Some(&"fetch")) {
         full.extend(crate::push::auth_options());
     }
-    full.extend(args.iter().map(|a| a.to_string()));
+    full.extend(crate::push::both_names(args).iter().map(|a| a.to_string()));
     let refs: Vec<&str> = full.iter().map(String::as_str).collect();
     if let Some(r) = crate::relay::intercept(dir, &refs) {
         let (ok, out, err) = r?;
@@ -23,7 +23,7 @@ fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
         .args(&full)
         .current_dir(dir)
         .output()
-        .map_err(|e| format!("git {args:?}: {e}"))?;
+        .map_err(|e| format!("git {}: {e}", crate::relay::shown(args)))?;
     let mut s = String::from_utf8_lossy(&o.stdout).to_string();
     s.push_str(&String::from_utf8_lossy(&o.stderr));
     Ok((o.status.success(), s))
@@ -113,6 +113,8 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         return Ok(());
     }
+    // (Whoever rebases here the next time has the driver .gitattributes names.)
+    crate::merge_lines::register(&dir)?;
     pre_submit_checks(&dir, !args.iter().any(|a| a == "--no-check"), &h)?;
     let (ok, out) = git(
         &dir,
@@ -168,55 +170,6 @@ pub fn submit(args: impl Iterator<Item = String>) -> Result<(), String> {
     println!("submit: landing gate: {gate}");
     println!("submit: HEAD is on land/{h}; the lander lands it (cargo xtask submit --status)");
     Ok(())
-}
-
-/// What the repository must never hold (AGENTS.md: no hostnames or internal links), checked in
-/// the lines a submission adds and in its commit messages, and over every tracked file
-/// (`the_repository_holds_nothing_internal`, all but the home-directory needle).
-/// (Spelled in pieces, so that this file's own lines don't hold them.)
-pub const INTERNAL_NEEDLES: &[&str] = &[
-    concat!("dev", "vm"),
-    concat!(".face", "book.com"),
-    concat!("/ho", "me/"),
-    concat!(".internal", "meta.com"),
-    concat!("fb", "source"),
-    concat!("fb", "code"),
-    concat!("fwd", "proxy"),
-    concat!("agent", "cloud"),
-    concat!("meta", "mate"),
-    concat!("sand", "castle"),
-    concat!("met", "armor"),
-];
-
-/// The internal hostnames and paths in a diff's added lines (`git diff -U0`) and in commit
-/// messages, one entry per hit (file, needle and the line).
-fn internal_hits(diff: &str, messages: &str) -> Vec<String> {
-    let mut hits = vec![];
-    let mut file = String::new();
-    for l in diff.lines() {
-        if let Some(f) = l.strip_prefix("+++ b/") {
-            file = f.to_string();
-            continue;
-        }
-        if l.starts_with("+++") || !l.starts_with('+') {
-            continue;
-        }
-        for n in INTERNAL_NEEDLES.iter().filter(|n| l.contains(*n)) {
-            hits.push(format!(
-                "{file}: {n:?} in {:?}",
-                slean_oracle::slean::truncate(l, 120)
-            ));
-        }
-    }
-    for l in messages.lines() {
-        for n in INTERNAL_NEEDLES.iter().filter(|n| l.contains(*n)) {
-            hits.push(format!(
-                "a commit message: {n:?} in {:?}",
-                slean_oracle::slean::truncate(l, 120)
-            ));
-        }
-    }
-    hits
 }
 
 /// Whole words (case-insensitive) that mark a commit as a bug fix requiring a `Sweep:` line
@@ -311,9 +264,38 @@ fn missing_soundness_commits(commits: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-/// spec 004 FR32: this machine's local deny rules, `~/.config/slean/deny-terms.txt`.
+/// spec 004 FR32, FR72: this machine's list of refused terms: the file `SLEAN_DENY_TERMS` names, else
+/// `~/.config/slean/deny-terms.txt`. It is private: what it refuses is itself no public matter.
 pub fn deny_terms_path() -> PathBuf {
-    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".config/slean/deny-terms.txt")
+    match std::env::var_os("SLEAN_DENY_TERMS") {
+        Some(file) => PathBuf::from(file),
+        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            .join(".config/slean/deny-terms.txt"),
+    }
+}
+
+/// The term a test build refuses, in place of the machine's list.
+pub(crate) const TEST_TERM: &str = "zorbled";
+
+/// spec 004 FR72: the terms the commits of a push are checked for. `Err` when this machine has no list
+/// of them: what goes straight to GitHub is not pushed unchecked.
+pub(crate) fn refused_terms() -> Result<Vec<String>, String> {
+    if cfg!(test) {
+        return Ok(vec![TEST_TERM.to_string()]);
+    }
+    terms_of(&deny_terms_path())
+}
+
+/// The terms of the list at `path`, which must have some.
+fn terms_of(path: &Path) -> Result<Vec<String>, String> {
+    let terms = deny_terms(path);
+    if terms.is_empty() {
+        return Err(format!(
+            "no list of refused names at {} (SLEAN_DENY_TERMS names another file, spec 004 FR72)",
+            path.display()
+        ));
+    }
+    Ok(terms)
 }
 
 /// spec 004 FR32: the terms of a deny-rules file: its non-empty lines not starting with `#`,
@@ -326,6 +308,15 @@ pub fn deny_terms(path: &Path) -> Vec<String> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(str::to_lowercase)
         .collect()
+}
+
+/// What git answers in `dir`: an error when it fails, not an empty answer. What a check asks of commits
+/// it goes through this: a range git cannot read holds what nobody looked at.
+fn asked(dir: &Path, args: &[&str]) -> Result<String, String> {
+    match git(dir, args)? {
+        (true, out) => Ok(out),
+        (false, out) => Err(format!("git {}: {}", args.join(" "), out.trim())),
+    }
 }
 
 /// spec 004 FR32: the places where a submission matches a local deny rule: an added line of
@@ -403,18 +394,19 @@ pub fn deny_hits(
 
 /// spec 004 FR32: where the commits `base..tip` match this machine's deny rules (none without
 /// rules).
-fn range_deny_hits(
+pub(crate) fn range_deny_hits(
     dir: &Path,
     base: &str,
     tip: &str,
     branches: &[&str],
+    terms: &[String],
 ) -> Result<Vec<String>, String> {
     range_deny_hits_with(
         dir,
         base,
         tip,
         branches,
-        &deny_terms(&deny_terms_path()),
+        terms,
         crate::lean_src::STDLIB_DIGEST,
     )
 }
@@ -434,18 +426,75 @@ fn range_deny_hits_with(
     if terms.is_empty() {
         return Ok(vec![]);
     }
+    let mut hits = range_hits(dir, base, tip, branches, terms, stdlib_digest)?;
+    if !hits.is_empty() {
+        return Ok(hits);
+    }
+    // What one commit adds and a later one takes out is not in the range's diff, but is pushed.
     let range = format!("{base}..{tip}");
-    let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
-    let (_, names) = git(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
-    let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
+    let commits = asked(dir, &["log", "--no-merges", "--format=%H", &range])?;
+    let commits: Vec<&str> = commits.lines().filter(|c| !c.is_empty()).collect();
+    if commits.len() > 1 {
+        for c in commits {
+            let of = range_hits(dir, &format!("{c}^"), c, &[], terms, stdlib_digest)?;
+            let of = of
+                .into_iter()
+                .map(|h| format!("{h} in {}", &c[..c.len().min(9)]));
+            hits.extend(of);
+        }
+    }
+    Ok(hits)
+}
+
+/// The places where `base..tip` matches a rule, by what it changes from the one to the other.
+fn range_hits(
+    dir: &Path,
+    base: &str,
+    tip: &str,
+    branches: &[&str],
+    terms: &[String],
+    stdlib_digest: &str,
+) -> Result<Vec<String>, String> {
+    let range = format!("{base}..{tip}");
+    let diff = asked(dir, &["diff", "-U0", "--no-color", &range])?;
+    let names = asked(dir, &["diff", "--name-only", "--diff-filter=AMRC", &range])?;
+    let messages = asked(dir, &["log", "--format=%B", &range])?;
     let prefix = format!("{}/", crate::lean_src::STDLIB);
-    let (diff, names) = if vendored_is_upstream(dir, tip, stdlib_digest) {
+    let vendored = names.lines().any(|n| n.starts_with(&prefix));
+    let (diff, names) = if vendored && vendored_is_upstream(dir, tip, stdlib_digest) {
         let names: Vec<&str> = names.lines().filter(|n| !n.starts_with(&prefix)).collect();
         (without_files_under(&diff, &prefix), names.join("\n"))
     } else {
         (diff, names)
     };
-    Ok(deny_hits(terms, &diff, &names, branches, &messages))
+    let mut hits = deny_hits(terms, &diff, &names, branches, &messages);
+    // A commit's people are as public as its text, and a new clone takes the machine's own address.
+    let people = asked(dir, &["log", "--format=%an <%ae> %cn <%ce>", &range])?.to_lowercase();
+    if terms.iter().any(|t| people.contains(t)) {
+        let how = "set `git config user.email`, then `git commit --amend --reset-author`";
+        hits.push(format!("a commit's author or committer ({how})"));
+    }
+    // A diff shows nothing of a binary file (an `.olean` holds the paths of the machine that made it).
+    let changes = asked(dir, &["diff", "--numstat", "--diff-filter=AMRC", &range])?;
+    for file in changes.lines().filter_map(|l| l.strip_prefix("-\t-\t")) {
+        let bytes = Command::new("git")
+            .args(["cat-file", "blob", &format!("{tip}:{file}")])
+            .current_dir(dir)
+            .output()
+            .map_err(|e| format!("git cat-file: {e}"))?;
+        if !bytes.status.success() {
+            return Err(format!(
+                "git cat-file: {}",
+                String::from_utf8_lossy(&bytes.stderr).trim()
+            ));
+        }
+        let text = String::from_utf8_lossy(&bytes.stdout).to_lowercase();
+        if terms.iter().any(|t| text.contains(t)) {
+            let n = names.lines().position(|f| f == file).map_or(0, |n| n + 1);
+            hits.push(format!("changed file #{n}, a binary one"));
+        }
+    }
+    Ok(hits)
 }
 
 /// Whether the commit `rev`'s `stdlib/` is the tree whose digest is `digest` (spec 036 FR7).
@@ -473,21 +522,41 @@ fn without_files_under(diff: &str, prefix: &str) -> String {
     out
 }
 
-/// spec 004 FR32: a branch matching a local deny rule leaves the queue without a record of its
-/// content (no `bounced/` copy, and the push log names only the rule's kind).
-fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
+/// Why the public repository must not have branch `b`'s commits: they hold a refused term (spec 004 FR32,
+/// FR72), named by its places only. A branch git cannot be asked about stays: push asks again.
+pub(crate) fn refused(dir: &Path, b: &Branch, terms: &[String]) -> Option<String> {
+    let base = git(dir, &["merge-base", "origin/main", &b.tip])
+        .map(|(_, s)| s.trim().to_string())
+        .unwrap_or_default();
+    if let Ok(Some(why)) = crate::internal_names::outputs(dir, &base, &b.tip) {
+        return Some(why);
+    }
+    let land = format!("land/{}", b.holder);
+    match range_deny_hits(dir, &base, &b.tip, &[&land], terms) {
+        Ok(h) if !h.is_empty() => Some(format!("it holds a refused name at {}", h.join(", "))),
+        Ok(_) => None,
+        Err(e) => {
+            eprintln!("lander: land/{}'s names: {e}", b.holder);
+            None
+        }
+    }
+}
+
+/// spec 004 FR32, FR72: a [`refused`] branch leaves the queue without a record of its content (no
+/// `bounced/` copy, and the push log names only the kinds of rule).
+fn drop_refused(dir: &Path, b: &Branch, why: &str) {
     delete_land(dir, &b.holder, &b.tip);
     println!(
-        "lander: bounced land/{}: it matches a local deny rule at {}",
+        "lander: bounced land/{}: {}",
         b.holder,
-        hits.join(", ")
+        why.replace("\n  ", " | ")
     );
     crate::push::append_push_log(
         dir,
         "origin",
         &crate::push::auth_options(),
         &format!(
-            "lander: bounced {} [{}] (a local deny rule)",
+            "lander: bounced {} [{}] (a local deny rule or an internal name)",
             b.holder,
             &b.tip[..12.min(b.tip.len())]
         ),
@@ -496,12 +565,12 @@ fn drop_denied(dir: &Path, b: &Branch, hits: &[String]) {
 
 /// spec 004 FR19: what `cargo xtask submit` checks before it pushes, so that what would bounce
 /// at the lander is refused here, in seconds to minutes, instead of 40 minutes later (vjeux, Dec
-/// 13): no internal hostname or path in the added lines or the commit messages, then (unless the
+/// 13): no internal name in the added lines, new files' names or commit messages (FR72), then (unless the
 /// commits change only documentation, the lander's fast lane) the lander's own pre-push checks
 /// against the commits' base on main: fmt, build, spec-check, unsafe-report,
 /// byname-check, env-check and abi-verify. `--no-check` skips those (not the hostname
 /// check).
-fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
+pub(crate) fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), String> {
     let _ = git(
         dir,
         &[
@@ -519,18 +588,12 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
     }
     let base = base.trim().to_string();
     let range = format!("{base}..HEAD");
-    let (_, diff) = git(dir, &["diff", "-U0", "--no-color", &range])?;
-    let (_, messages) = git(dir, &["log", "--format=%B", &range])?;
-    let hits = internal_hits(&diff, &messages);
-    if !hits.is_empty() {
-        return Err(format!(
-            "submit: refused, nothing pushed: the commits hold internal hostnames or paths (AGENTS.md):\n  {}",
-            hits.join("\n  ")
-        ));
+    if let Some(why) = unapproved(dir, &base, "HEAD") {
+        return Err(format!("submit: {why}"));
     }
     // spec 006 FR14: every non-documentation bug-fix commit must carry a `Sweep:` line naming
     // the sibling sites audited.
-    let (_, raw_commits) = git(
+    let raw_commits = asked(
         dir,
         &["log", "--no-merges", "--format=%h%x1f%B%x1e", &range],
     )?;
@@ -544,7 +607,7 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
         let Some((sha, msg)) = rec.split_once('\x1f') else {
             continue;
         };
-        let (_, files) = git(
+        let files = asked(
             dir,
             &["diff-tree", "--no-commit-id", "--name-only", "-r", sha],
         )?;
@@ -569,15 +632,26 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
             missing.join("\n  ")
         ));
     }
-    // spec 004 FR32: this machine's local deny rules, over the same commits and the branch names.
-    let (_, current) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
-    let land = format!("land/{holder}");
-    let hits = range_deny_hits(dir, &base, "HEAD", &[&land, current.trim()])?;
-    if !hits.is_empty() {
-        return Err(format!(
-            "submit: refused, nothing pushed: the commits match a local deny rule (~/.config/slean/deny-terms.txt) at:\n  {}",
-            hits.join("\n  ")
-        ));
+    if let Some(why) = crate::internal_names::outputs(dir, &base, "HEAD")? {
+        return Err(format!("submit: refused, nothing pushed: {why}"));
+    }
+    // spec 004 FR32, FR72: this machine's list of refused terms, over the same commits and the branch
+    // names. The lander has the list too: a machine without one says that it did not check.
+    match refused_terms() {
+        Err(why) => eprintln!(
+            "submit: NOT CHECKED for names the public repository must not have: {why}. The lander checks them, and drops the branch when it finds one."
+        ),
+        Ok(terms) => {
+            let (_, current) = git(dir, &["rev-parse", "--abbrev-ref", "HEAD"])?;
+            let land = format!("land/{holder}");
+            let hits = range_deny_hits(dir, &base, "HEAD", &[&land, current.trim()], &terms)?;
+            if !hits.is_empty() {
+                return Err(format!(
+                    "submit: refused, nothing pushed: the commits hold names the public repository must not (spec 004 FR72; edit the line, or the message) at:\n  {}",
+                    hits.join("\n  ")
+                ));
+            }
+        }
     }
     if !pre_push {
         eprintln!("submit: --no-check: no pre-push checks");
@@ -608,10 +682,21 @@ fn pre_submit_checks(dir: &Path, pre_push: bool, holder: &str) -> Result<(), Str
     Ok(())
 }
 
-struct Branch {
-    holder: String,
-    tip: String,
-    time: u64,
+/// `cargo xtask submit` and `cargo xtask lander`.
+pub const USAGE: &str = "  submit [--no-check] [--status]
+      Hands HEAD's commits to the lander (spec 004 FR19), as land/<SLEAN_PUSH_HOLDER>, after its own
+      checks on them: internal names, the commits' `Sweep:` and `Soundness-Fix:` lines, then the
+      lander's pre-push checks (--no-check skips those last). --status says what the lander does and
+      why it bounced the last submission, and submits nothing.
+  lander [--once]
+      Lands the land/* branches of origin on main, in unions, one attempt at a time, until
+      ~/.cache/slean/lander-stop appears (spec 004 FR19, FR20); --once: one round.
+";
+
+pub(crate) struct Branch {
+    pub(crate) holder: String,
+    pub(crate) tip: String,
+    pub(crate) time: u64,
 }
 
 fn ready(dir: &Path) -> Result<Vec<Branch>, String> {
@@ -1211,8 +1296,256 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             return attempt(dir, rest);
         }
     }
-    let (a, b) = (set[..half].to_vec(), set[half..].to_vec());
-    attempt(dir, a) + attempt(dir, b)
+    let halves = [set[..half].to_vec(), set[half..].to_vec()];
+    in_turn(halves, || waits_first(dir, &set), |part| attempt(dir, part))
+}
+
+/// Lands the parts of a failed union one after the other, `land` each, until `first` names a branch
+/// that lands before them (spec 004 FR20): the rest is tried again after it.
+fn in_turn<T>(
+    parts: impl IntoIterator<Item = T>,
+    first: impl Fn() -> Option<String>,
+    mut land: impl FnMut(T) -> usize,
+) -> usize {
+    let mut landed = 0;
+    for part in parts {
+        if let Some(h) = first() {
+            println!("lander: the split stops for {h} (lander-first.txt)");
+            break;
+        }
+        landed += land(part);
+    }
+    landed
+}
+
+const MAIN_FAILS: &str = "main fails the same check";
+
+/// The branches of `all` that wait, with what for: those `lander-hold.txt` names (spec 004 FR20), a
+/// change of the kernel where the machine cannot check it (`missing`, FR66), what adds to DIFFERENCES.md
+/// without approval (FR80), and a commit that has not passed its full checks or was read by nobody
+/// (FR79). A reason given in the hold list says more.
+fn waiting(dir: &Path, all: &[Branch], missing: Option<&str>) -> Vec<Listed> {
+    let mut held = read_list("lander-hold.txt");
+    let kernel = without_kernel_checks(all, missing, |b| {
+        let range = format!("origin/main...{}", b.tip);
+        git(dir, &["diff", "--name-only", &range]).map_or(String::new(), |r| r.1)
+    });
+    let why = "this machine cannot run the kernel's checks";
+    held.extend(kernel.iter().map(|h| listed(h, why)));
+    let more: Vec<Listed> = all
+        .iter()
+        .filter_map(|b| Some(listed(&b.holder, &unapproved(dir, "origin/main", &b.tip)?)))
+        .chain(unchecked(
+            all,
+            &read_list("lander-checked.txt"),
+            |b| docs_only(dir, b),
+            |b| to_read(dir, b),
+        ))
+        .collect();
+    for l in more {
+        if !held.iter().any(|h| h.holder == l.holder) {
+            held.push(l);
+        }
+    }
+    held
+}
+
+/// The branch out of `set` that is ready and lands first, asked of the origin now.
+fn waits_first(dir: &Path, set: &[&Branch]) -> Option<String> {
+    let all = ready(dir).ok()?;
+    let first = read_list("lander-first.txt");
+    let missing = crate::tcb::missing(dir);
+    let mut held = waiting(dir, &all, missing.as_deref());
+    held.extend(main_held(dir).iter().map(|h| listed(h, MAIN_FAILS)));
+    let b = first_of(&all, &first, &held)?;
+    (!set.iter().any(|s| s.holder == b.holder)).then(|| b.holder.clone())
+}
+
+/// spec 004 FR20: the branch of `all` that `first` names earliest and `held` does not.
+fn first_of<'a>(all: &'a [Branch], first: &[Listed], held: &[Listed]) -> Option<&'a Branch> {
+    all.iter()
+        .filter(|b| waits(held, b).is_none())
+        .filter_map(|b| Some((first.iter().position(|f| f.holder == b.holder)?, b)))
+        .min_by_key(|(at, _)| *at)
+        .map(|(_, b)| b)
+}
+
+/// A holder that one of the lander's lists names, and why: the rest of its line, after a `#`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Listed {
+    holder: String,
+    why: String,
+}
+
+/// What `b` waits for, when `held` names it.
+fn waits<'a>(held: &'a [Listed], b: &Branch) -> Option<&'a Listed> {
+    held.iter().find(|h| h.holder == b.holder)
+}
+
+/// The holders `~/.cache/slean/<name>` lists (spec 004 FR20).
+fn read_list(name: &str) -> Vec<Listed> {
+    let text = std::env::var_os("HOME").and_then(|h| {
+        std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name)).ok()
+    });
+    parse_list(&text.unwrap_or_default())
+}
+
+/// One holder a line, with why after a `#`; a line that starts with `#` is a comment.
+fn parse_list(text: &str) -> Vec<Listed> {
+    text.lines()
+        .map(|l| l.split_once('#').unwrap_or((l, "")))
+        .map(|(holder, why)| listed(holder.trim(), why.trim()))
+        .filter(|l| !l.holder.is_empty())
+        .collect()
+}
+
+fn listed(holder: &str, why: &str) -> Listed {
+    Listed {
+        holder: holder.to_string(),
+        why: why.to_string(),
+    }
+}
+
+/// spec 004 FR79: the branches of `all` whose head is not one that passed its full checks, by itself or
+/// in a union that holds it, or that nobody but its holder has read (`what` says what the reader looks
+/// at). `lander-checked.txt` names each as `<holder> <commit> <reader>`, so a later push of the branch
+/// waits for checks of its own. One that changes only documentation (`docs`) needs none.
+fn unchecked(
+    all: &[Branch],
+    checked: &[Listed],
+    docs: impl Fn(&Branch) -> bool,
+    what: impl Fn(&Branch) -> String,
+) -> Vec<Listed> {
+    let waits_for = |b: &Branch| {
+        let readers: Vec<Option<&str>> = checked
+            .iter()
+            .filter_map(|c| {
+                let mut words = c.holder.split_whitespace();
+                let (holder, commit) = (words.next()?, words.next()?);
+                (holder == b.holder && commit.len() >= 9 && b.tip.starts_with(commit))
+                    .then(|| words.next().filter(|reader| *reader != b.holder))
+            })
+            .collect();
+        if readers.is_empty() {
+            Some("is not listed as checked".to_string())
+        } else if readers.iter().all(Option::is_none) {
+            Some(format!("{}, and is listed without who read it", what(b)))
+        } else {
+            None
+        }
+    };
+    all.iter()
+        .filter(|b| !docs(b))
+        .filter_map(|b| {
+            let tip = &b.tip[..9.min(b.tip.len())];
+            Some(listed(&b.holder, &format!("{tip} {}", waits_for(b)?)))
+        })
+        .collect()
+}
+
+/// spec 004 FR79: what somebody other than its author looks at in `b` before it lands. Every change of code
+/// is read; the reader tries to break one that says it fixes a soundness bug (spec 035 FR35's
+/// `Soundness-Fix:` line), or that changes or takes out lines of a check there is, which could make a
+/// wrong answer pass.
+fn to_read(dir: &Path, b: &Branch) -> String {
+    let messages = git(
+        dir,
+        &["log", "--format=%B", &format!("origin/main..{}", b.tip)],
+    );
+    if !matches!(messages, Ok((true, m)) if !crate::release_gate::is_soundness_fix(&m)) {
+        return "fixes a soundness bug".to_string();
+    }
+    let since = format!("origin/main...{}", b.tip);
+    let checks = [
+        "diff",
+        "--numstat",
+        &since,
+        "--",
+        "tests",
+        "xtask",
+        "engines/slean-oracle",
+        "engines/slean-test-env",
+        ":(glob)engines/*/tests/**",
+        ":(glob)ports/*/tests/**",
+    ];
+    let changed = match git(dir, &checks) {
+        Ok((true, numstat)) => weakened(&numstat),
+        _ => vec!["checks that cannot be read".to_string()],
+    };
+    if changed.is_empty() {
+        "changes code".to_string()
+    } else {
+        format!("changes checks ({})", changed.join(", "))
+    }
+}
+
+/// The files of a `git diff --numstat` of checks that may ask for less than before: one that loses
+/// lines (or is not text), and a list of what the oracle lets differ that gains one.
+fn weakened(numstat: &str) -> Vec<String> {
+    let less = |l: &str| {
+        let mut words = l.splitn(3, '\t');
+        let (added, out, file) = (words.next()?, words.next()?, words.next()?);
+        let list = file.starts_with("engines/slean-oracle/data/") && added != "0";
+        (out != "0" || list).then(|| file.to_string())
+    };
+    numstat.lines().filter_map(less).collect()
+}
+
+/// The line of a commit message that says who approved what it adds to DIFFERENCES.md, and when.
+const APPROVED: &str = "Difference-Approved: ";
+
+/// spec 004 FR80: what is wrong when a commit of `base..tip` adds a line to DIFFERENCES.md and its
+/// message does not say that the difference is approved ([`APPROVED`]); taking lines out needs no word.
+pub(crate) fn unapproved(dir: &Path, base: &str, tip: &str) -> Option<String> {
+    let range = format!("{base}..{tip}");
+    let args = [
+        "log",
+        "--no-merges",
+        "--numstat",
+        "--format=%x1e%h%x1f%B%x1f",
+        &range,
+        "--",
+        "DIFFERENCES.md",
+    ];
+    let log = match git(dir, &args) {
+        Ok((true, log)) => log,
+        Ok((false, e)) | Err(e) => return Some(format!("DIFFERENCES.md cannot be checked: {e}")),
+    };
+    let without: Vec<&str> = log
+        .split('\x1e')
+        .filter_map(|record| {
+            let mut parts = record.splitn(3, '\x1f');
+            let (commit, message, counts) = (parts.next()?, parts.next()?, parts.next()?);
+            let adds = counts.trim().split('\t').next().is_some_and(|n| n != "0");
+            let word = |l: &str| {
+                l.strip_prefix(APPROVED)
+                    .is_some_and(|w| !w.trim().is_empty())
+            };
+            (adds && !message.lines().any(word)).then_some(commit)
+        })
+        .collect();
+    (!without.is_empty()).then(|| {
+        format!(
+            "{} adds to DIFFERENCES.md without a `{APPROVED}<who, when>` line in its message (spec 004 FR80)",
+            without.join(", ")
+        )
+    })
+}
+
+/// spec 004 FR66: the branches of `all` that wait because this machine lacks something the kernel's
+/// checks need (`missing`): those whose files, asked of `files`, touch the kernel.
+fn without_kernel_checks(
+    all: &[Branch],
+    missing: Option<&str>,
+    files: impl Fn(&Branch) -> String,
+) -> Vec<String> {
+    if missing.is_none() {
+        return vec![];
+    }
+    all.iter()
+        .filter(|b| touches_kernel(&files(b)))
+        .map(|b| b.holder.clone())
+        .collect()
 }
 
 /// `cargo xtask lander [--once]`: the loop, run in a warm persistent checkout (its target
@@ -1221,20 +1554,10 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let dir = std::env::current_dir().map_err(|e| e.to_string())?;
     commit_identity(&dir).map_err(|e| format!("lander: {e}"))?;
+    // spec 004 FR72: a machine without the list of refused names lands nothing.
+    let terms = refused_terms().map_err(|e| format!("lander: {e}"))?;
     // spec 004 FR19: target/lander-status.txt every 30 s, the lander-status branch on change.
     status_thread(dir.clone());
-    let read_list = |name: &str| -> Vec<String> {
-        std::env::var_os("HOME")
-            .and_then(|h| {
-                std::fs::read_to_string(std::path::PathBuf::from(h).join(".cache/slean").join(name))
-                    .ok()
-            })
-            .unwrap_or_default()
-            .lines()
-            .map(|l| l.split('#').next().unwrap_or("").trim().to_string())
-            .filter(|l| !l.is_empty())
-            .collect()
-    };
     loop {
         // One attempt per pass, then a fresh snapshot of the ready branches (spec 004 FR19: a
         // branch arriving during a long build no longer waits for a whole cycle).
@@ -1244,39 +1567,38 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                 // Holders in ~/.cache/slean/lander-hold.txt wait; holders in lander-first.txt
                 // land first, each alone (spec 004 FR20).
                 // Also the branches waiting because main itself failed them (spec 004 FR20).
-                let mut held = read_list("lander-hold.txt");
-                held.extend(main_held(&dir));
+                let missing = crate::tcb::missing(&dir);
+                let mut held = waiting(&dir, &all, missing.as_deref());
+                let red = main_held(&dir);
+                held.extend(red.iter().map(|h| listed(h, MAIN_FAILS)));
+                if let Some(why) = &missing {
+                    println!("lander: the kernel's checks cannot run here: {why}");
+                }
                 let first = read_list("lander-first.txt");
-                let held_now: Vec<String> = all
+                let held_now: Vec<Listed> = all
                     .iter()
-                    .filter(|b| held.contains(&b.holder))
-                    .map(|b| b.holder.clone())
+                    .filter_map(|b| waits(&held, b).cloned())
                     .collect();
                 let set: Vec<Branch> = all
                     .into_iter()
-                    .filter(|b| !held.contains(&b.holder))
+                    .filter(|b| waits(&held, b).is_none())
                     .collect();
-                // spec 004 FR32: a branch matching a local deny rule leaves the queue, unrecorded.
+                // spec 004 FR32, FR72: a branch the public repository must not have leaves the queue.
                 let set: Vec<Branch> = set
                     .into_iter()
                     .filter(|b| {
-                        let base = git(&dir, &["merge-base", "origin/main", &b.tip])
-                            .map(|(_, s)| s.trim().to_string())
-                            .unwrap_or_default();
-                        let land = format!("land/{}", b.holder);
-                        match range_deny_hits(&dir, &base, &b.tip, &[&land]) {
-                            Ok(h) if !h.is_empty() => {
-                                drop_denied(&dir, b, &h);
-                                false
-                            }
-                            _ => true,
+                        let why = refused(&dir, b, &terms);
+                        if let Some(why) = &why {
+                            drop_refused(&dir, b, why);
                         }
+                        why.is_none()
                     })
                     .collect();
                 if let Ok(mut s) = STATUS.lock() {
                     let s = s.get_or_insert_with(Status::default);
                     s.ready = set.iter().map(|b| b.holder.clone()).collect();
                     s.held = held_now.clone();
+                    s.kernel_checks = missing.clone();
                 }
                 println!(
                     "lander: {} ready branch(es): {}{}",
@@ -1288,14 +1610,12 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
                     if held_now.is_empty() {
                         String::new()
                     } else {
-                        format!(" (held: {})", held_now.join(", "))
+                        let names: Vec<&str> = held_now.iter().map(|h| h.holder.as_str()).collect();
+                        format!(" (held: {})", names.join(", "))
                     }
                 );
                 if !set.is_empty() {
-                    let n = if let Some(b) = first
-                        .iter()
-                        .find_map(|h| set.iter().find(|b| &b.holder == h))
-                    {
+                    let n = if let Some(b) = first_of(&set, &first, &held) {
                         println!("lander: {} first (lander-first.txt)", b.holder);
                         attempt(&dir, vec![b])
                     } else if let Some(b) = set.iter().find(|b| docs_only(&dir, b)) {
@@ -1511,7 +1831,7 @@ pub fn wait_with_budget(
 
 /// Runs `c` in its own process group capturing its output, killing the group when it outlives
 /// `budget`: the output and whether it finished in time.
-fn run_with_budget(
+pub(crate) fn run_with_budget(
     c: &mut Command,
     budget: std::time::Duration,
 ) -> std::io::Result<(std::process::Output, bool)> {
@@ -1567,36 +1887,35 @@ fn kill_group(pid: u32) {
         .status();
 }
 
-/// A path the documentation fast lane accepts (spec 004 FR19): specs, Markdown, porting/ and
-/// perf/ notes; never Rust, a Cargo file, calls*.txt, handles.txt, lean-patches/ or
-/// .cargo/.
+/// A path the documentation fast lane accepts (spec 004 FR19): a Markdown file, but for one that a test
+/// may read. A gate's numbers (`perf/startup-gate.txt`) and a check's lists (`specs/*/*.tsv`) are no
+/// documentation.
 pub fn is_doc_path(p: &str) -> bool {
     let p = p.trim();
-    let name = p.rsplit('/').next().unwrap_or(p);
-    let docs = p.starts_with("specs/")
-        || p.ends_with(".md")
-        || p.starts_with("porting/")
-        || p.starts_with("perf/");
-    let code = p.ends_with(".rs")
-        || name.starts_with("Cargo.")
-        || (name.starts_with("calls") && name.ends_with(".txt"))
-        || name == "handles.txt"
-        || name.ends_with("-handles.txt")
-        || p.starts_with(".cargo/")
-        || p.contains("/.cargo/");
-    !p.is_empty() && docs && !code
+    p.ends_with(".md") && !p.starts_with("tests/") && !p.contains("/tests/")
 }
 
 /// The lander's state for `target/lander-status.txt` and the `lander-status` branch.
 #[derive(Default)]
 struct Status {
     ready: Vec<String>,
-    held: Vec<String>,
+    held: Vec<Listed>,
+    /// What the kernel's checks lack on this machine (spec 004 FR66).
+    kernel_checks: Option<String>,
     set: Vec<String>,
     phase: String,
     since: u64,
     budget: u64,
     last: String,
+}
+
+/// spec 004 FR20: the branches that wait, a line each with what for.
+fn held_text(held: &[Listed]) -> String {
+    let line = |h: &Listed| match h.why.as_str() {
+        "" => format!("held: {}, for no reason given\n", h.holder),
+        why => format!("held: {}: {why}\n", h.holder),
+    };
+    held.iter().map(line).collect()
 }
 
 static STATUS: std::sync::Mutex<Option<Status>> = std::sync::Mutex::new(None);
@@ -1644,8 +1963,11 @@ fn status_text(dir: &Path) -> String {
         s.ready.len(),
         s.ready.join(", ")
     ));
-    if !s.held.is_empty() {
-        t.push_str(&format!("held: {}\n", s.held.join(", ")));
+    t.push_str(&held_text(&s.held));
+    if let Some(why) = &s.kernel_checks {
+        t.push_str(&format!(
+            "the kernel's checks cannot run here, so its branches wait: {why}\n"
+        ));
     }
     if s.set.is_empty() {
         t.push_str("attempting: nothing\n");
@@ -1758,31 +2080,78 @@ fn publish_status(dir: &Path, text: &str) -> bool {
     .is_ok_and(|r| r.0)
 }
 
-/// The branches touching the spec a spec-check failure names (`error: spec <id> FR<n>: …`).
+/// The branches a spec-check failure names (`error: spec <id> FR<n>: `<what>`: …`): the one that adds
+/// a line of that spec with that requirement and what is wrong in it; when no branch does, every
+/// branch that touches the spec (Dec 21: a branch was bounced for another's line of the same spec).
 fn spec_culprits<'a>(dir: &Path, set: &[&'a Branch], out: &str) -> Vec<&'a Branch> {
-    let ids: Vec<String> = out
-        .lines()
-        .filter_map(|l| l.trim().strip_prefix("error: spec "))
-        .filter_map(|r| r.split_whitespace().next().map(str::to_string))
-        .filter(|id| !id.ends_with(':'))
-        .collect();
-    if ids.is_empty() {
+    let failures = spec_failures(out);
+    if failures.is_empty() {
         return vec![];
     }
-    set.iter()
-        .copied()
-        .filter(|b| {
-            git(
-                dir,
-                &["diff", "--name-only", &format!("origin/main...{}", b.tip)],
-            )
-            .map(|r| {
-                r.1.lines()
-                    .any(|f| ids.iter().any(|id| f.starts_with(&format!("specs/{id}"))))
+    let diffs: Vec<(&'a Branch, String)> = set
+        .iter()
+        .map(|b| {
+            let range = format!("origin/main...{}", b.tip);
+            let d = git(dir, &["diff", "-U0", &range, "--", "specs"]);
+            (*b, d.map_or(String::new(), |r| r.1))
+        })
+        .collect();
+    let of = |by: &dyn Fn(&str, &SpecFailure) -> bool| -> Vec<&'a Branch> {
+        diffs
+            .iter()
+            .filter(|(_, d)| failures.iter().any(|f| by(d, f)))
+            .map(|(b, _)| *b)
+            .collect()
+    };
+    let wrote = of(&|d, f| adds_the_failing_line(d, f));
+    if wrote.is_empty() {
+        of(&|d, f| d.contains(&format!("+++ b/specs/{}", f.spec)))
+    } else {
+        wrote
+    }
+}
+
+/// What a spec-check error names: its spec, its requirement and the entry that is wrong.
+struct SpecFailure {
+    spec: String,
+    requirement: Option<String>,
+    entry: Option<String>,
+}
+
+fn spec_failures(out: &str) -> Vec<SpecFailure> {
+    out.lines()
+        .filter_map(|l| l.split_once("error: spec "))
+        .filter_map(|(_, r)| {
+            let (at, why) = r.split_once(": ")?;
+            let mut words = at.split_whitespace();
+            Some(SpecFailure {
+                spec: words.next()?.to_string(),
+                requirement: words.next().map(str::to_string),
+                entry: why
+                    .strip_prefix('`')
+                    .and_then(|w| w.split_once('`'))
+                    .map(|(e, _)| e.to_string()),
             })
-            .unwrap_or(false)
         })
         .collect()
+}
+
+/// Whether `diff` adds a line of `f`'s spec that names its requirement and holds its entry.
+fn adds_the_failing_line(diff: &str, f: &SpecFailure) -> bool {
+    let (Some(requirement), Some(entry)) = (&f.requirement, &f.entry) else {
+        return false;
+    };
+    let mut here = false;
+    diff.lines().any(|l| {
+        if let Some(file) = l.strip_prefix("+++ b/") {
+            here = file.starts_with(&format!("specs/{}", f.spec));
+            return false;
+        }
+        here && l.starts_with('+')
+            && l.split(|c: char| !c.is_ascii_alphanumeric())
+                .any(|w| w == requirement)
+            && l.contains(&format!("`{entry}`"))
+    })
 }
 
 /// spec 004 FR19's circuit breaker: how often a set (holders at their tips) failed one way that
@@ -1836,8 +2205,8 @@ mod fr19_tests {
         assert!(ok.is_ok_and(|s| s.success()));
     }
 
-    /// spec 004 FR19: the documentation fast lane takes specs, Markdown and porting/perf notes,
-    /// and no Rust, Cargo, calls, handles, lean-patches or .cargo file.
+    /// spec 004 FR19: the documentation fast lane takes Markdown, and no code, gate's numbers, check's
+    /// list or test's input.
     #[test]
     fn documentation_paths_are_told_apart() {
         for p in [
@@ -1857,9 +2226,52 @@ mod fr19_tests {
             "engines/lean-abi/import-handles.txt",
             ".cargo/config.toml",
             "perf/startup-gate.rs",
+            "perf/startup-gate.txt",
+            "specs/044-session-isolated-refs/send-sync.tsv",
+            "tests/lsp-edits/notes.md",
+            "engines/slean-oracle/tests/data/a.md",
         ] {
             assert!(!super::is_doc_path(p), "{p}");
         }
+    }
+
+    /// spec 004 FR19: a branch that only moves code to a documentation name is no documentation: it
+    /// takes the old file out (gruszka-verify, Dec 21: such a branch needed no check, no reader and no
+    /// build). One that only moves a Markdown file is (positive control).
+    #[test]
+    fn code_moved_to_a_documentation_name_is_code() {
+        let dir = std::env::temp_dir().join(format!("slean-doc-moves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("engines/k/src")).unwrap();
+        let git = |args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            let (ok, out) = super::git(&dir, &[&who[..], args].concat()).unwrap();
+            assert!(ok, "{args:?}: {out}");
+            out.trim().to_string()
+        };
+        let text = "pub fn check() -> bool {\n    true\n}\n".repeat(20);
+        std::fs::write(dir.join("engines/k/src/lib.rs"), &text).unwrap();
+        std::fs::write(dir.join("notes.md"), &text).unwrap();
+        git(&["init", "-q", "-b", "main", "."]);
+        git(&["add", "-A"]);
+        git(&["commit", "-q", "-m", "first"]);
+        git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+        let docs = |from: &str, to: &str| {
+            git(&["mv", from, to]);
+            git(&["commit", "-q", "-m", "moved"]);
+            let tip = git(&["rev-parse", "HEAD"]);
+            let b = super::Branch {
+                holder: "x".into(),
+                tip,
+                time: 0,
+            };
+            let docs = super::docs_only(&dir, &b);
+            git(&["reset", "-q", "--hard", "HEAD~1"]);
+            docs
+        };
+        assert!(!docs("engines/k/src/lib.rs", "engines/k/src/lib.md"));
+        assert!(docs("notes.md", "more-notes.md"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 004 FR19: the status file's clock (no date crate).
@@ -1941,9 +2353,183 @@ fn main_held(dir: &Path) -> Vec<String> {
 
 #[cfg(test)]
 mod main_fault_tests {
+    fn branch(holder: &str) -> super::Branch {
+        super::Branch {
+            holder: holder.to_string(),
+            tip: format!("tip-{holder}"),
+            time: 0,
+        }
+    }
 
-    /// spec 004 FR32, spec 036 FR7: the vendored Lean sources' lines and names are left out of the
-    /// deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:
+    /// spec 004 FR20: of the ready branches the one `lander-first.txt` names earliest goes first, but
+    /// for one that waits in `lander-hold.txt`; with none of them ready, none does.
+    #[test]
+    fn the_first_list_picks_the_earliest_ready_branch_that_is_not_held() {
+        let all = [branch("a"), branch("b"), branch("c")];
+        let list = |names: &[&str]| super::parse_list(&names.join("\n"));
+        let pick = |first: &[&str], held: &[&str]| {
+            super::first_of(&all, &list(first), &list(held)).map(|b| b.holder.clone())
+        };
+        assert_eq!(pick(&["x", "c", "a"], &[]).as_deref(), Some("c"));
+        assert_eq!(pick(&["x", "c", "a"], &["c"]).as_deref(), Some("a"));
+        assert_eq!(pick(&["x"], &[]), None);
+        assert_eq!(pick(&[], &[]), None);
+    }
+
+    /// spec 004 FR20: a held branch's line says what it waits for, which the status repeats; one
+    /// without says so, and a commented line names nobody.
+    #[test]
+    fn a_held_branch_says_what_it_waits_for() {
+        let held = super::parse_list("a  # the Mathlib check, about 18:25\n\nb\n# c\n");
+        assert_eq!(held.len(), 2);
+        assert!(super::waits(&held, &branch("a")).is_some());
+        assert!(super::waits(&held, &branch("c")).is_none());
+        assert_eq!(
+            super::held_text(&held),
+            "held: a: the Mathlib check, about 18:25\nheld: b, for no reason given\n"
+        );
+    }
+
+    /// spec 004 FR79: a branch lands only when its head is listed as checked: another holder's line, an
+    /// earlier head's and a commit cut too short are not its own; documentation needs no line. The line
+    /// says who read it, somebody other than its holder. What the reader tries to break is a line taken
+    /// out of a check there is, not a new check.
+    #[test]
+    fn only_a_checked_commit_lands() {
+        let mut all = [branch("a"), branch("b"), branch("docs")];
+        for b in &mut all {
+            b.tip = format!("{:0<40}", b.holder);
+        }
+        let tip = &all[0].tip;
+        let checks = |list: &str| {
+            let docs = |b: &super::Branch| b.holder == "docs";
+            let what = |_: &super::Branch| "changes code".to_string();
+            let waiting = super::unchecked(&all, &super::parse_list(list), docs, what);
+            waiting.into_iter().map(|l| l.holder).collect::<Vec<_>>()
+        };
+        assert_eq!(checks(""), ["a", "b"]);
+        let line = format!("a {}", &tip[..9]);
+        assert_eq!(
+            checks(&format!("{line} someone  # shared build C5\n")),
+            ["b"]
+        );
+        assert_eq!(checks(&format!("{line}  # read by nobody\n")), ["a", "b"]);
+        assert_eq!(checks(&format!("{line}\n{line} someone\n")), ["b"]);
+        assert_eq!(checks(&format!("b {}\n", all[1].tip)), ["a", "b"]);
+        assert_eq!(checks(&format!("b {} someone\n", all[1].tip)), ["a"]);
+        assert_eq!(checks(&format!("b {tip} x\nc {tip} x\n")), ["a", "b"]);
+        assert_eq!(checks(&format!("a {} x\na\n", &tip[..8])), ["a", "b"]);
+        assert_eq!(checks(&format!("{line} a\n")), ["a", "b"], "its own holder");
+        let list = "engines/slean-oracle/data/differences.txt";
+        let numstat = format!(
+            "12\t0\ttests/new.lean\n3\t1\txtask/src/lake.rs\n-\t-\ttests/pack.bin\n1\t0\t{list}\n"
+        );
+        assert_eq!(
+            super::weakened(&numstat),
+            ["xtask/src/lake.rs", "tests/pack.bin", list]
+        );
+    }
+
+    /// spec 004 FR80: a commit that adds a line to DIFFERENCES.md names who approved it and when, or
+    /// waits; one that only takes lines out, and one that leaves the file alone, need no word.
+    #[test]
+    fn a_new_difference_needs_approval() {
+        let dir = std::env::temp_dir().join(format!("slean-differences-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let git = |args: &[&str]| {
+            let who = ["-c", "user.name=t", "-c", "user.email=t@example.com"];
+            let args = [&who[..], args].concat();
+            let (ok, out) = super::git(&dir, &args).unwrap();
+            assert!(ok, "{args:?}: {out}");
+        };
+        let commit = |file: &str, text: &str, message: &str| {
+            std::fs::write(dir.join(file), text).unwrap();
+            git(&["add", "-A"]);
+            git(&["commit", "-q", "-m", message]);
+        };
+        let last = || super::unapproved(&dir, "HEAD~1", "HEAD");
+        git(&["init", "-q", "."]);
+        commit("DIFFERENCES.md", "one\n", "first");
+        commit("DIFFERENCES.md", "one\ntwo\n", "two differ");
+        assert!(last().is_some_and(|w| w.contains("Difference-Approved")));
+        commit(
+            "DIFFERENCES.md",
+            "one\ntwo\n3\n",
+            "3\n\nDifference-Approved: \n",
+        );
+        assert!(last().is_some());
+        commit(
+            "DIFFERENCES.md",
+            "one\ntwo\n3\n4\n",
+            "4\n\nDifference-Approved: coordinator, Dec 22\n",
+        );
+        assert_eq!(last(), None);
+        commit("DIFFERENCES.md", "one\n", "gone");
+        assert_eq!(last(), None);
+        commit("other.md", "x\n", "other");
+        assert_eq!(last(), None);
+        assert!(super::unapproved(&dir, "HEAD~5", "HEAD").is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 004 FR20: the halves of a failed union stop for a branch that lands first, and what has
+    /// landed counts; with none waiting, every half is tried (positive control).
+    #[test]
+    fn a_split_stops_for_a_branch_that_lands_first() {
+        let tried = std::cell::RefCell::new(vec![]);
+        let land = |n: usize| {
+            tried.borrow_mut().push(n);
+            n
+        };
+        assert_eq!(super::in_turn([1, 2], || None, land), 3);
+        assert_eq!(*tried.borrow(), [1, 2]);
+        tried.borrow_mut().clear();
+        let first = || (!tried.borrow().is_empty()).then(|| "fix".to_string());
+        assert_eq!(super::in_turn([1, 2], first, land), 1);
+        assert_eq!(*tried.borrow(), [1]);
+    }
+
+    /// spec 004 FR19: a spec-check failure is the branch's that wrote the failing entry of the failing
+    /// requirement, not another's that touches the same spec; a failure that names no entry leaves
+    /// the choice to the files (positive control).
+    #[test]
+    fn a_spec_failure_is_the_branchs_that_wrote_it() {
+        let out = "lander: \nerror: spec 027-meta-arena FR20: `let`: no #[test] function or doctest named \"let\"\nerror: spec-check: 1 error(s)\nerror: spec 031-lake: no Intent\n";
+        let f = super::spec_failures(out);
+        assert_eq!(f.len(), 2);
+        let diff =
+            |line: &str| format!("+++ b/specs/027-meta-arena/spec.md\n@@ -1 +1 @@\n{line}\n");
+        let wrote = |line: &str| super::adds_the_failing_line(&diff(line), &f[0]);
+        assert!(wrote("+| FR20 | `a_test` (`let`s stay `let`) | unit |"));
+        assert!(!wrote("+| FR20 | `another_test` | unit |"));
+        assert!(!wrote("+| FR201 | `let` | unit |"));
+        assert!(!wrote("-| FR20 | `let` | unit |"));
+        let other = diff("+| FR20 | `let` | unit |").replace("027-meta-arena", "031-lake");
+        assert!(!super::adds_the_failing_line(&other, &f[0]));
+        assert!(f[1].entry.is_none() && !super::adds_the_failing_line(&diff("+x"), &f[1]));
+    }
+
+    /// spec 004 FR66: on a machine that lacks what the kernel's checks need, the branches that touch
+    /// the kernel wait and no other does; on one that lacks nothing, none waits (positive control).
+    #[test]
+    fn a_kernel_change_waits_for_a_machine_that_can_check_it() {
+        let all = [branch("kernel"), branch("bridge"), branch("lake")];
+        let files = |b: &super::Branch| {
+            let f = match b.holder.as_str() {
+                "kernel" => "engines/slean-kernel/src/lib.rs",
+                "bridge" => "README.md\nports/slean-kernel-lean/src/nbe_bridge.rs",
+                _ => "ports/slean-lake/src/lib.rs",
+            };
+            f.to_string()
+        };
+        let waiting = super::without_kernel_checks(&all, Some("no Lean sources"), files);
+        assert_eq!(waiting, ["kernel", "bridge"]);
+        assert!(super::without_kernel_checks(&all, None, files).is_empty());
+    }
+
+    /// spec 004 FR32, spec 036 FR7: a commit's author is checked too, and the vendored Lean sources' lines
+    /// and names are left out of the deny check only while `stdlib/` is, at the submitted commit, the tree of the pinned digest:
     /// a hit in any other file is still refused, and one byte changed in `stdlib/` brings its
     /// lines back under the rules.
     #[test]
@@ -1988,6 +2574,17 @@ mod main_fault_tests {
             2,
             "an edited vendored tree is checked: {edited:?}"
         );
+        // Who wrote a commit is as public as what it says.
+        let mine = run(&["rev-parse", "HEAD"]);
+        let author = "--author=A <a@Zorbled.example>";
+        run(&["commit", "-q", "--allow-empty", "-m", "an address", author]);
+        let of = |tip: &str| super::range_deny_hits(&repo, &mine, tip, &[], &terms).unwrap();
+        assert!(
+            of("HEAD")[0].starts_with("a commit's author"),
+            "{:?}",
+            of("HEAD")
+        );
+        assert!(of(&mine).is_empty());
         let _ = std::fs::remove_dir_all(&repo);
     }
 
@@ -2001,12 +2598,17 @@ mod main_fault_tests {
         std::fs::create_dir_all(&dir).unwrap();
         let rules = dir.join("deny-terms.txt");
         assert!(super::deny_terms(&rules).is_empty());
+        // spec 004 FR72: no list, or an empty one, is an error for what pushes to GitHub.
+        assert!(super::terms_of(&rules).is_err());
+        std::fs::write(&rules, "# nothing yet\n").unwrap();
+        assert!(super::terms_of(&rules).is_err());
         std::fs::write(
             &rules,
             "# a comment\n\n  Secret_Codename_XYZ  \nother_dummy_term\n",
         )
         .unwrap();
         let terms = super::deny_terms(&rules);
+        assert_eq!(super::terms_of(&rules).as_ref(), Ok(&terms));
         assert_eq!(terms, ["secret_codename_xyz", "other_dummy_term"]);
         let diff = "diff --git a/src/a.rs b/src/a.rs\n--- a/src/a.rs\n+++ b/src/a.rs\n@@ -3,0 +4,2 @@\n+let ok = 1;\n+// SECRET_CODENAME_XYZ here\ndiff --git a/notes/other_dummy_term.md b/notes/other_dummy_term.md\n--- /dev/null\n+++ b/notes/other_dummy_term.md\n@@ -0,0 +1 @@\n+other_dummy_term\n";
         let names = "src/a.rs\nnotes/other_dummy_term.md\n";
@@ -2138,68 +2740,6 @@ mod main_fault_tests {
             ),
         ];
         assert!(super::missing_sweep_commits(&ok).is_empty());
-    }
-
-    /// spec 004 FR19: submit refuses internal hostnames and paths in added lines and commit
-    /// messages, not in removed lines or context (positive control: a clean diff passes).
-    #[test]
-    fn submissions_with_internal_hostnames_are_refused() {
-        let host = format!(
-            "{}1234{}",
-            super::INTERNAL_NEEDLES[0],
-            super::INTERNAL_NEEDLES[1]
-        );
-        let home = format!("{}someone/x", super::INTERNAL_NEEDLES[2]);
-        let diff = format!(
-            "diff --git a/perf/x.txt b/perf/x.txt\n--- a/perf/x.txt\n+++ b/perf/x.txt\n@@ -1 +1 @@\n-measured on {host}\n+measured on a quiet box\n"
-        );
-        assert!(super::internal_hits(&diff, "perf: a clean message").is_empty());
-        let added = format!("+++ b/perf/y.txt\n@@ -0,0 +1 @@\n+run at {home}\n");
-        let hits = super::internal_hits(&added, "");
-        assert_eq!(hits.len(), 1, "{hits:?}");
-        assert!(hits[0].starts_with("perf/y.txt: "), "{hits:?}");
-        let hits = super::internal_hits("", &format!("timings from {host}"));
-        assert_eq!(hits.len(), 2, "{hits:?}");
-        assert!(hits.iter().all(|h| h.starts_with("a commit message")));
-    }
-
-    /// spec 006 FR7: no tracked file holds an internal hostname or tool name: the needles of
-    /// [`super::INTERNAL_NEEDLES`] but the home-directory one, which public paths hold (GitHub's
-    /// runners, test fixtures). Positive control: the same search finds this test's own text. A
-    /// tree that isn't a git checkout skips.
-    #[test]
-    fn the_repository_holds_nothing_internal() {
-        let root = crate::util::repo_root();
-        let grep = |needles: &[&str]| {
-            let mut cmd = std::process::Command::new("git");
-            cmd.arg("-C").arg(&root).args(["grep", "-I", "-n", "-F"]);
-            for n in needles {
-                cmd.args(["-e", n]);
-            }
-            cmd.output().ok()
-        };
-        let Some(control) = grep(&["fn the_repository_holds_nothing_internal"]) else {
-            return;
-        };
-        if control.status.code() == Some(128) {
-            return;
-        }
-        assert!(
-            String::from_utf8_lossy(&control.stdout).contains("xtask/src/lander.rs"),
-            "the positive control found nothing: {}",
-            String::from_utf8_lossy(&control.stderr)
-        );
-        let needles: Vec<&str> = super::INTERNAL_NEEDLES
-            .iter()
-            .copied()
-            .filter(|n| !n.contains('/'))
-            .collect();
-        let o = grep(&needles).expect("git grep");
-        let out = String::from_utf8_lossy(&o.stdout);
-        assert!(
-            out.trim().is_empty(),
-            "internal names in tracked files (spec 006 FR7):\n{out}"
-        );
     }
 
     /// spec 004 FR19, spec 006 FR7: the commits the lander and push make themselves use the

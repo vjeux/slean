@@ -1,3 +1,4 @@
+-- min-lean: 4.36.0 (Lean has an HTML syntax since then)
 import Lean
 open Lean
 /-!

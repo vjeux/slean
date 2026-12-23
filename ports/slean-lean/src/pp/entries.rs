@@ -106,10 +106,6 @@ pub fn with_maybe_tag(
 pub fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj> {
     f::orelse_formatter(m, p1, p2)
 }
-/// `recover.formatter`, `recover'.formatter`, `withoutInfo.formatter`.
-pub fn id_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
-    f::id_formatter(m, p)
-}
 /// `getExprPos?`.
 #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.getExprPos?", boxed)]
 pub fn get_expr_pos(stx: &Syntax) -> lean_types::Option<PosRaw> {
@@ -403,10 +399,6 @@ pub fn skip_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
 #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.checkNoWsBefore.formatter", boxed, red_arg(x1 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn check_no_ws_before_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
     f::reset_lead_word(m)
-}
-/// `pushNone.formatter`, `hygieneInfoNoAntiquot.formatter`: `goLeft`.
-pub fn go_left_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    f::go_left_formatter(m)
 }
 /// `interpolatedStr.formatter`.
 #[lean_obj::lean_export(

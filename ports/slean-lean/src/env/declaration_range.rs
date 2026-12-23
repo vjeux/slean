@@ -5,7 +5,7 @@
 //! captures (`Dict::bind_with`, spec 003 FR13).
 
 use crate::data::monad::Dict;
-use crate::env::env_extension::{map_contains, map_find, map_insert};
+use crate::env::env_extension::map_find;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{Obj, Value};
@@ -13,9 +13,7 @@ use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Nam
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::env_extension::MapDeclarationExtension;
-use lean_types::lean::environment::{
-    AsyncMode, LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel,
-};
+use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel};
 use lean_types::prelude::*;
 use slean_rt::containers::name::quick_cmp;
 
@@ -44,7 +42,6 @@ fn inhabited() -> Inhabited<Obj> {
 
 /// `addBuiltinDeclarationRanges declName declRanges`:
 /// `builtinDeclRanges.modify (·.insert declName declRanges)`.
-#[lean_obj::lean_export("Lean.addBuiltinDeclarationRanges", io, boxed)]
 pub fn add_builtin_declaration_ranges(
     decl_name: Name,
     decl_ranges: DeclarationRanges,
@@ -64,53 +61,6 @@ pub fn add_builtin_declaration_ranges(
         )
     });
     Ok(())
-}
-
-/// `addDeclarationRanges declName declRanges`: nothing for an anonymous name (partial syntax) or
-/// a name with ranges already (on this branch, `asyncMode := .local`), otherwise
-/// `modifyEnv (declRangeExt.insert · declName declRanges)`.
-#[lean_obj::lean_export("Lean.addDeclarationRanges", erased = [0], red_arg(x1, x2, x3, x4))]
-pub fn add_declaration_ranges(
-    monad: Monad<Obj>,
-    menv: MonadEnv<Obj>,
-    decl_name: Name,
-    decl_ranges: DeclarationRanges,
-) -> Obj {
-    let d = Dict::new(&monad);
-    if crate::data::data::name::is_anonymous(&decl_name) {
-        return d.pure(unit());
-    }
-    let get_env = menv.get_env().clone();
-    let caps = vec![
-        monad.into_obj(),
-        menv.into_obj(),
-        decl_name.into_obj(),
-        decl_ranges.into_obj(),
-    ];
-    d.bind_with(get_env, caps, |c, env| {
-        let d = Dict::of(&c[0]);
-        // v4.36 ignores a second write; up to v4.35 the ranges are inserted again (Lean's
-        // `MapDeclarationExtension.insert` overwrote then).
-        {
-            let decl = Name::cast_ref(&c[2]).clone();
-            let env = LeanEnvironment::from_obj(env);
-            if map_contains(inhabited(), &ext(), env, decl, &AsyncMode::local()) {
-                return d.pure(unit());
-            }
-        };
-        let insert = Closure::from_fn_with(vec![c[2].clone(), c[3].clone()], 1, |c, mut args| {
-            let env = LeanEnvironment::from_obj(args.remove(0));
-            map_insert(
-                ext(),
-                env,
-                Name::cast_ref(&c[0]).clone(),
-                c[1].clone(),
-                false,
-            )
-            .into_obj()
-        });
-        Closure::cast_ref(MonadEnv::<Obj>::cast_ref(&c[1]).modify_env()).apply1(insert.into_obj())
-    })
 }
 
 /// `findDeclarationRangesCore? declName` on `env`: the exported level's entry, else the server
@@ -138,7 +88,6 @@ fn find_core(env: LeanEnvironment, decl: Name) -> lean_types::Option<Obj> {
 
 /// `findDeclarationRangesCore? declName`: `return find? (level := .exported) (← getEnv) declName
 /// <|> find? (level := .server) (← getEnv) declName`.
-#[lean_obj::lean_export("Lean.findDeclarationRangesCore?", erased = [0], red_arg(x1, x2, x3))]
 pub fn find_declaration_ranges_core_q(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,
@@ -162,7 +111,6 @@ pub fn find_declaration_ranges_core_q(
 /// `findDeclarationRanges? declName`: the ranges of the declaration, or of its parent for an
 /// auxiliary recursor, a `noConfusion` or a recursor (`isRec` runs first, as its `←` is lifted
 /// out of the condition), else the builtin table's.
-#[lean_obj::lean_export("Lean.findDeclarationRanges?", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn find_declaration_ranges_q(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,

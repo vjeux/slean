@@ -3,7 +3,7 @@
 //! module is held (as `lean` finds it, slean-pack's `held`). Their parts' hashes, Lake's, are
 //! slean-lake's (`build::native_slean`, spec 031 FR86).
 
-pub use slean_pack::held::Held;
+pub use slean_pack::held::{Held, hide};
 use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 017 FR45, DEC-6: the default): unless
@@ -17,14 +17,10 @@ pub fn from_env() -> bool {
     wanted(slean_base::olean_only())
 }
 
-/// Whether the toolchain at `sysroot` writes `.slean` files: a slean toolchain, which `cargo xtask
-/// slean` and releases mark with `slean-build.json`, or one whose `lean` is this slean's own (the
-/// file beside this binary: the oracle's composed toolchains). Lean's own `lean` would be asked for
-/// an output it cannot write, as with `LEAN_SYSROOT` naming Lean's toolchain.
-pub fn writes_slean(sysroot: &Path) -> bool {
-    if crate::plan::obs::is_file(sysroot.join("slean-build.json")) {
-        return true;
-    }
+/// Whether the `lean` of the toolchain at `sysroot` is this slean's own, the file beside this program.
+/// Another one (`LAKE_OVERRIDE_LEAN`), stock Lean's or another slean's, is asked for `.olean` files, and
+/// what it writes is of its own release: its modules are Lake's to judge, as in stock Lake.
+pub fn is_own(sysroot: &Path) -> bool {
     let lean_bin = if cfg!(windows) { "lean.exe" } else { "lean" };
     let own = std::env::current_exe()
         .ok()
@@ -52,37 +48,45 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 /// Whether a build with the toolchain at `sysroot` keeps modules as `.slean` files: [`from_env`],
-/// with a toolchain that [`writes_slean`].
+/// with this slean's own ([`is_own`]).
 pub fn from_env_for(sysroot: &Path) -> bool {
-    from_env() && writes_slean(sysroot)
+    from_env() && is_own(sysroot)
 }
 
 /// Where the module `name` (dotted, unescaped) of the library directory `lib_dir` is held
-/// natively: a package pack of the directory, or its own `.slean` when its `.olean` does not exist
-/// (as `lean` reads it), else a package pack of one of `dirs` holding it (a CDN install). `dirs` are
-/// the search path's directories.
+/// natively, as `lean` reads it (`slean_pack::held::own_by`'s order), a package pack one of the
+/// directory's, else of `dirs`' (a CDN install), the search path's directories.
 pub fn held(lib_dir: &Path, name: &str, dirs: &[PathBuf]) -> Option<Held> {
-    slean_pack::held::find(lib_dir, name).or_else(|| {
-        dirs.iter()
-            .find_map(|d| slean_pack::adapter::package_pack_holding(d, name).map(Held::Package))
-    })
+    slean_pack::held::find_among(lib_dir, name, dirs)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// spec 017 FR45: native mode needs a slean toolchain (`slean-build.json`, or this slean's own
-    /// `lean`): with Lean's, as `LEAN_SYSROOT` may name it, modules are `.olean` files.
+    /// spec 017 FR45, spec 031 FR130: native mode needs this slean's own `lean`, which is the one beside this
+    /// program by whatever path: another toolchain's modules are `.olean` files, another slean's too.
     #[test]
-    fn native_mode_needs_a_slean_toolchain() {
+    fn native_mode_needs_the_lean_beside_this_program() {
+        let own = std::env::current_exe().unwrap();
+        let own = own
+            .parent()
+            .unwrap()
+            .join(if cfg!(windows) { "lean.exe" } else { "lean" });
         let d = std::env::temp_dir().join(format!("slean-native-tc-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("bin")).unwrap();
+        std::fs::write(&own, "").unwrap();
         std::fs::write(d.join("bin").join("lean"), "").unwrap();
-        assert!(!writes_slean(&d));
         std::fs::write(d.join("slean-build.json"), "{}").unwrap();
-        assert!(writes_slean(&d));
+        assert!(!is_own(&d));
+        #[cfg(unix)]
+        {
+            std::fs::remove_file(d.join("bin").join("lean")).unwrap();
+            std::os::unix::fs::symlink(&own, d.join("bin").join("lean")).unwrap();
+            assert!(is_own(&d));
+        }
+        let _ = std::fs::remove_file(&own);
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -942,7 +942,7 @@ pub fn text_edit_batch_append(x: LArray<TextEdit>, y: &LArray<TextEdit>) -> LArr
 // ### The ilean instances (`Decls`, `RefInfo`, `ModuleRefs`): their instance constants are built
 // here whole, the compiler's lambdas they are split into are then unreachable.
 
-pub(crate) mod ilean_json {
+pub mod ilean_json {
     use super::*;
     use lean_obj::Obj;
     use lean_types::init::prelude::{Except, ExceptView};
@@ -1175,7 +1175,7 @@ pub(crate) mod ilean_json {
     /// as `Json.parse` then `fromJson? : Ilean` would build it from its text (the same objects, maps
     /// filled in the same order), without the text: none for any shape that path would refuse or
     /// read otherwise, which then reads the text.
-    pub(crate) fn ilean_of_tree(
+    pub fn ilean_of_tree(
         t: &slean_pack::ilean::Tree<'_>,
     ) -> Option<lean_types::lean::server::references::Ilean> {
         use slean_pack::ilean::{Tree, TreeKey};
@@ -1246,21 +1246,30 @@ pub(crate) mod ilean_json {
                 LString::new(parent),
             ))
         };
-        let Tree::Obj(refs) = get("references")? else {
+        // Identifiers (`[0, module, name]`, `[1, module, id]`), each followed by its info.
+        let Tree::Arr(refs) = get("references")? else {
             return None;
         };
+        if refs.len() % 2 != 0 {
+            return None;
+        }
         let mut references = slean_rt::containers::tree_map::raw::empty();
-        for (k, v) in refs {
-            let ident = match k {
-                TreeKey::Const { module, name } => {
-                    RefIdent::r#const(LString::new(module), LString::new(name))
-                }
-                TreeKey::Fvar { id, module } => {
-                    RefIdent::fvar(LString::new(module), LString::new(id))
-                }
-                TreeKey::Str(_) => return None,
+        for r in refs.chunks_exact(2) {
+            let Tree::Arr(ident) = &r[0] else {
+                return None;
             };
-            let Tree::Obj(info) = v else { return None };
+            let ident = match &ident[..] {
+                [Tree::Nat(0), Tree::Str(m), Tree::Str(n)] => {
+                    RefIdent::r#const(LString::new(m), LString::new(n))
+                }
+                [Tree::Nat(1), Tree::Str(m), Tree::Str(id)] => {
+                    RefIdent::fvar(LString::new(m), LString::new(id))
+                }
+                _ => return None,
+            };
+            let Tree::Obj(info) = &r[1] else {
+                return None;
+            };
             let field = |name: &str| {
                 info.iter().rev().find_map(|(k, v)| match k {
                     TreeKey::Str(n) if *n == name => Some(v),

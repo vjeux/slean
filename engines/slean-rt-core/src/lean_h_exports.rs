@@ -504,6 +504,7 @@ float_to_sint! {
 /// `lean.h`'s `lean_ptr_addr`: an object's address (no access).
 #[unsafe(no_mangle)]
 pub extern "C" fn lean_ptr_addr(a: *mut lean_object) -> usize {
+    crate::observe::address();
     a as usize
 }
 

@@ -144,7 +144,7 @@ impl Corpus for LeanTests {
     }
 
     fn description(&self) -> &'static str {
-        "Lean's own test suite at the branch's release, run by its own scripts (slean as `lean`)"
+        "Lean's own test suite, run by its own scripts (slean as `lean`)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {

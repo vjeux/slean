@@ -5,9 +5,9 @@
 //! (`[jit1]` quick, `[jit2]` thorough), so that a profile tells interpreted code (slean-ir's own
 //! frames) from compiled Lean code and attributes the latter to its declarations.
 
+use slean_base::sync::{Mutex, OnceLock};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
 
 /// Whether `SLEAN_DEBUG=perf-map` is set (read once per process).
 pub(crate) fn enabled() -> bool {

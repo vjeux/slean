@@ -285,12 +285,13 @@ type LeanEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<
     lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
 >;
 
-/// A bitblasted `BVLogicalExpr`: slean-sat's flat AIG and its output (spec 028 FR9), or Lean's
-/// entrypoint.
+/// A bitblasted `BVLogicalExpr`: slean-sat's flat AIG and its output (spec 028 FR9), with the reader
+/// that knows its variables' indices, or Lean's entrypoint.
 enum Blasted {
     Flat(
         slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
         slean_sat::aig::Fanin,
+        slean_sat_lean::bitblast::Reader,
     ),
     Lean(LeanEntry),
 }
@@ -340,7 +341,7 @@ fn flat_dimacs(
 }
 
 /// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's (spec 028 FR9), unless it declines the
-/// expression (a number beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
+/// expression (a vector beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
 /// slean-init's port of Std's bitblaster builds.
 fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     let flat = if !graphviz {
@@ -348,9 +349,9 @@ fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
     } else {
         None
     };
-    if let Some((p, root)) = flat {
-        let (aig, out) = slean_sat::bitblast::bitblast(&p, root);
-        return Blasted::Flat(aig, out);
+    if let Some((reader, root)) = flat {
+        let (aig, out) = slean_sat::bitblast::bitblast(reader.problem(), root);
+        return Blasted::Flat(aig, out, reader);
     }
     Blasted::Lean(std_bitblast(bv_expr))
 }
@@ -360,7 +361,7 @@ impl Blasted {
     fn size(&self) -> usize {
         use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
         match self {
-            Blasted::Flat(aig, _) => aig.len(),
+            Blasted::Flat(aig, ..) => aig.len(),
             Blasted::Lean(entry) => entry.aig().decls().len(),
         }
     }
@@ -368,7 +369,7 @@ impl Blasted {
     /// `AIG.toCNF entry`.
     fn cnf(&self) -> Cnf {
         match self {
-            Blasted::Flat(aig, out) => Cnf::Dimacs(flat_dimacs(aig, *out)),
+            Blasted::Flat(aig, out, _) => Cnf::Dimacs(flat_dimacs(aig, *out)),
             Blasted::Lean(entry) => Cnf::Lean(lean_to_cnf(entry)),
         }
     }
@@ -499,7 +500,7 @@ pub fn lrat_bitblaster(
                     let atoms =
                         crate::sym::bv_decide::reflect::basic::atoms_assignment_map(m.inner_mut());
                     let equations = match &blasted {
-                        Blasted::Flat(aig, _) => {
+                        Blasted::Flat(aig, _, reader) => {
                             crate::sym::bv_decide::counterexample::reconstruct_counter_example_of_bits(
                                 aig.decls
                                     .iter()
@@ -509,7 +510,7 @@ pub fn lrat_bitblaster(
                                             let b = aig.atoms[a as usize];
                                             Some((
                                                 idx,
-                                                lean_obj::Nat::from_u64(b.var),
+                                                reader.number_of(b.var),
                                                 lean_obj::Nat::from_u64(b.idx),
                                             ))
                                         }

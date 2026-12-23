@@ -10,9 +10,29 @@ use quote::{format_ident, quote};
 use syn::parse::{Parse, ParseStream};
 use syn::{Ident, LitStr, Token};
 
+/// A function's head: its signature, its body left as tokens. The attribute reads only the
+/// signature and writes the function out as it came (`item`), so parsing the body (27,000 bodies
+/// in slean-lean, every one parsed again by rustc from the expansion) is work for nothing.
+struct FnHead {
+    sig: syn::Signature,
+}
+
+impl Parse for FnHead {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        input.call(syn::Attribute::parse_outer)?;
+        input.parse::<syn::Visibility>()?;
+        let sig: syn::Signature = input.parse()?;
+        let body: proc_macro2::Group = input.parse()?;
+        if body.delimiter() != proc_macro2::Delimiter::Brace {
+            return Err(syn::Error::new(body.span(), "expected a function body"));
+        }
+        Ok(FnHead { sig })
+    }
+}
+
 pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let a: lean_abi::ExportArgs = syn::parse2(args)?;
-    let f: syn::ItemFn = syn::parse2(item.clone())?;
+    let f: FnHead = syn::parse2(item.clone())?;
     let ident = &f.sig.ident;
     let block = lean_abi::port_block(&a, &f.sig, &quote!(#ident))
         .map_err(|e| syn::Error::new_spanned(&f.sig, e))?;
@@ -50,7 +70,7 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
 /// persistent: Lean's initializers make their constants so), and its entry in the binary's link
 /// section, by which its module's initializer stores it and a Rust reader that comes first forces
 /// it (`lean_obj::lean_export::GlobalPort`).
-fn expand_constant(a: &lean_abi::ExportArgs, f: &syn::ItemFn, item: Tokens) -> syn::Result<Tokens> {
+fn expand_constant(a: &lean_abi::ExportArgs, f: &FnHead, item: Tokens) -> syn::Result<Tokens> {
     let ident = &f.sig.ident;
     let Some(module) = &a.module else {
         return Err(syn::Error::new_spanned(
@@ -327,8 +347,7 @@ mod tests {
     }
 
     /// spec 016 FR8: a port has a slot (its `__slot_` function, named by its entry in the link
-    /// section) only when marked `slot`; its C entry and an entry either way (the entry keeps the
-    /// object defining the C entries in the binary).
+    /// section) and an entry only when marked `slot`; its C entry either way.
     #[test]
     fn a_port_has_a_slot_only_when_marked() {
         let f = quote!(
@@ -341,7 +360,7 @@ mod tests {
             .to_string();
         assert!(plain.contains("l_Lean_f"), "{plain}");
         assert!(!plain.contains("__slot_"), "{plain}");
-        assert!(plain.contains("symbol : \"\""), "{plain}");
+        assert!(!plain.contains("lean_export_entry"), "{plain}");
         let slot = expand(quote!("Lean.f", slot), f)
             .expect("expands")
             .to_string();

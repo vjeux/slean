@@ -1,14 +1,14 @@
 import Lean
 
 /-!
-spec 036 FR5: Lean's kernel stores an inductive block's types as they are given, and each
-constructor's type as `elim_nested_inductive_fn` rebuilds it (src/kernel/inductive.cpp: its
-parameters instantiated with fresh locals one at a time, then abstracted back by `mk_pi`). It does
-not store a maximally shared copy. The sharing is observable in v4.37: `Meta.Cache.inferType` is a
-`BudgetedCache`, whose candidate check (`Expr.equalBudgeted`, budget 64) finishes or not depending
-on pointer sharing, and a miss mints fresh names. With the checker's maximally shared copies,
-`Mathlib.Tactic.Ring.Common`'s `RingCompute` structure took 6 fewer fresh names in its injectivity
-theorems, which reordered `Mathlib.Tactic.Ring.eval`'s join-point parameters in its .olean.
+spec 036 FR5: Lean's kernel stores an inductive block's types as they are given, and each constructor's
+type as `elim_nested_inductive_fn` rebuilds it (src/kernel/inductive.cpp: its parameters instantiated
+with fresh locals one at a time, then abstracted back by `mk_pi`), not a maximally shared copy. The sharing
+is observable in v4.37: `Meta.Cache.inferType` is a `BudgetedCache`, whose candidate check
+(`Expr.equalBudgeted`, budget 64) finishes or not depending on it.
+
+The terms are made here: those of a command share objects as the elaborator made them, slean's more than
+stock's (spec 001 DEC-8).
 -/
 
 open Lean Meta Elab Command
@@ -32,23 +32,31 @@ unsafe def distinct (e : Expr) : Nat := Id.run do
       | _ => pure ()
   return seen.size
 
-structure S (α : Type) (β : α → Type) where
-  f : (a : α) → β a → β a
-  g : ∀ {a : α}, β a → (β a → β a) → β a
-
-inductive T (α : Type) : Nat → Type where
-  | leaf : α → T α 0
-  | node {n : Nat} : (Fin n → α) → T α n → T α n → T α (n + 1)
-
-/-- The distinct nodes of the stored types of a structure's and an inductive family's type and
-constructors, and of the structure's projection. -/
-unsafe def sharing : MetaM String := do
+/-- `T (α : Type) : Nat → Type` with `leaf : α → T α 0` and `node : (Fin n → α) → T α n → T α n → T α (n + 1)`,
+declared under `c` from terms that share nothing but what is written once here, or as much as they can. -/
+unsafe def sharing (c : Name) (share : Bool) : MetaM String := do
+  let given (e : Expr) : Expr := if share then ShareCommon.shareCommon' e else e
+  let nat := mkConst ``Nat
+  let type := mkSort Level.one
+  let app (a n : Expr) := mkApp2 (mkConst c) a n
+  let succ (n : Expr) := mkApp6 (mkConst ``HAdd.hAdd [.zero, .zero, .zero]) nat nat nat
+    (mkApp2 (mkConst ``instHAdd [.zero]) nat (mkConst ``instAddNat)) n
+    (mkApp3 (mkConst ``OfNat.ofNat [.zero]) nat (mkRawNatLit 1) (mkApp (mkConst ``instOfNatNat) (mkRawNatLit 1)))
+  let leaf := given <| mkForall `α .implicit type <| mkForall `a .default (.bvar 0) <| app (.bvar 1) (mkRawNatLit 0)
+  let fin := mkForall `x .default (mkApp (mkConst ``Fin) (.bvar 0)) (.bvar 2)
+  let node := given <| mkForall `α .implicit type <| mkForall `n .implicit nat <| mkForall `f .default fin <|
+    mkForall `l .default (app (.bvar 2) (.bvar 1)) <| mkForall `r .default (app (.bvar 3) (.bvar 2)) <|
+    app (.bvar 4) (succ (.bvar 3))
+  let ctors := [{ name := c ++ `leaf, type := leaf }, { name := c ++ `node, type := node }]
+  let ty := given <| mkForall `α .default type <| mkForall `n .default nat type
+  addDecl <| .inductDecl [] 1 [{ name := c, type := ty, ctors }] false
   let mut out := #[]
-  for n in [``S, ``S.mk, ``S.g, ``T, ``T.leaf, ``T.node] do
-    out := out.push s!"{n}: {distinct (← getConstInfo n).type}"
+  for (n, t) in [(c, ty), (c ++ `leaf, leaf), (c ++ `node, node)] do
+    out := out.push s!"{n}: {distinct (← getConstInfo n).type} of {distinct t}"
   return ", ".intercalate out.toList
 
-#eval! show MetaM String from sharing
+#eval! show MetaM String from sharing `T false
+#eval! show MetaM String from sharing `U true
 
 /-- An inductive type's stored type is the given term itself. -/
 unsafe def storedAsGiven (k : Nat) : MetaM Bool := do
@@ -62,13 +70,3 @@ unsafe def storedAsGiven (k : Nat) : MetaM Bool := do
   return ptrEq (← getConstInfo `MyInd).type ty
 
 #eval! show MetaM Bool from storedAsGiven 0
-
-/-! The fresh names a structure's command takes (its injectivity theorems included). -/
-
-run_cmd do
-  let a ← liftCoreM do return (← getNGen).idx
-  elabCommand (← `(structure U (α : Type) (β : α → Type) where
-      f : ∀ {a b : α}, β a → β b → β a
-      g : (a : α) → (β a → β a) → β a))
-  let b ← liftCoreM do return (← getNGen).idx
-  logInfo m!"fresh names: {b - a}"

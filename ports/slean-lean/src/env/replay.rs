@@ -1,6 +1,6 @@
 //! Lean/Replay.lean: `Kernel.Environment.replay` (and the deprecated `Environment.replay`): the
-//! constants of a map sent to the kernel in dependency order, constructors and recursors checked
-//! against the ones the replayed inductives generate.
+//! constants of a map sent to the kernel in dependency order, with every generated constant
+//! checked against the one the kernel makes (spec 014 FR93).
 
 use crate::data::vocab::declaration::to_constant_val;
 use lean_obj::{LString, Nat};
@@ -11,7 +11,7 @@ use lean_types::lean::declaration::{
     DeclarationApi, InductiveType, InductiveTypeApi, InductiveValApi, RecursorValApi,
     TheoremValApi,
 };
-use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment};
+use lean_types::lean::environment::KernelEnvironment;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
@@ -22,7 +22,7 @@ type LOption<T> = lean_types::Option<T>;
 
 /// A `NameSet` element: ordered by `Name.quickCmp`, as the set iterates.
 #[derive(Clone)]
-struct QName(Name);
+pub(crate) struct QName(pub(crate) Name);
 impl PartialEq for QName {
     fn eq(&self, o: &Self) -> bool {
         self.cmp(o) == Ordering::Equal
@@ -39,7 +39,7 @@ impl Ord for QName {
         slean_rt::containers::name::quick_cmp(&self.0, &o.0)
     }
 }
-type NameSet = BTreeSet<QName>;
+pub(crate) type NameSet = BTreeSet<QName>;
 
 struct Replay<'a> {
     new_constants: &'a HashMap<Name, ConstantInfo>,
@@ -64,7 +64,7 @@ fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
 
 /// `ConstantInfo.getUsedConstantsAsSet c`: the constants of the type and value (or the
 /// constructors of an inductive, the constructor itself, a recursor's `all`).
-fn used_constants(c: &ConstantInfo) -> NameSet {
+pub(crate) fn used_constants(c: &ConstantInfo) -> NameSet {
     let cv = to_constant_val(c);
     let mut s: NameSet = crate::data::util::fold_consts::constants(cv.r#type())
         .into_iter()
@@ -198,7 +198,14 @@ impl Replay<'_> {
                 let nparams = val.num_params().clone();
                 let mut all = Vec::new();
                 for n in val.all().iter() {
-                    all.push(self.lookup(n).ok_or_else(|| missing(n))?);
+                    let c = self.lookup(n).ok_or_else(|| missing(n))?;
+                    if !matches!(c.view(), ConstantInfoView::InductInfo { .. }) {
+                        return Err(user_error(format!(
+                            "Invalid inductive type {}",
+                            name_string(n)
+                        )));
+                    }
+                    all.push(c);
                 }
                 for o in &all {
                     let q = QName(to_constant_val(o).name().clone());
@@ -210,13 +217,20 @@ impl Replay<'_> {
                     let iv = crate::data::vocab::declaration::inductive_val_bang(ci2);
                     let mut ctors = Vec::new();
                     for n in iv.ctors().iter() {
-                        ctors.push(self.lookup(n).ok_or_else(|| missing(n))?);
+                        let c = self.lookup(n).ok_or_else(|| missing(n))?;
+                        if !matches!(c.view(), ConstantInfoView::CtorInfo { .. }) {
+                            return Err(user_error(format!(
+                                "Invalid constructor {}",
+                                name_string(n)
+                            )));
+                        }
+                        ctors.push(c);
                     }
-                    ctor_info.push((ci2.clone(), ctors));
+                    ctor_info.push((ci2.clone(), iv.ctors().clone(), ctors));
                 }
                 // The other types of the block are finished too, before the constructors
                 // (src/Lean/Replay.lean).
-                for (ci2, ctors) in &ctor_info {
+                for (ci2, _names, ctors) in &ctor_info {
                     self.replay_constants(used_constants(ci2))?;
                     for ctor in ctors {
                         self.replay_constants(used_constants(ctor))?;
@@ -224,7 +238,7 @@ impl Replay<'_> {
                 }
                 let types: Vec<InductiveType> = ctor_info
                     .iter()
-                    .map(|(ci2, ctors)| {
+                    .map(|(ci2, _names, ctors)| {
                         let cv = to_constant_val(ci2);
                         InductiveType::mk(
                             cv.name().clone(),
@@ -246,7 +260,19 @@ impl Replay<'_> {
                     nparams,
                     lean_types::List::from_vec(types),
                     false,
-                ))?
+                ))?;
+                // spec 014 FR93: this type, which may be none of its own block's, every type of
+                // the block, and every constructor those types name. Constructors and recursors
+                // no type names are compared at the end, where the replay postpones them.
+                self.as_made(to_constant_val(ci).name())?;
+                for n in val.all().iter() {
+                    self.as_made(n)?;
+                }
+                for (_ci2, names, _ctors) in &ctor_info {
+                    for n in names.iter() {
+                        self.as_made(n)?;
+                    }
+                }
             }
             ConstantInfoView::CtorInfo { .. } => {
                 self.postponed_constructors
@@ -259,52 +285,51 @@ impl Replay<'_> {
             ConstantInfoView::QuotInfo { .. } => {
                 let eq = Name::str(Name::anonymous(), LString::new("Eq"));
                 self.replay_constant(&eq)?;
-                self.add_decl(Declaration::quot_decl())?
+                self.add_decl(Declaration::quot_decl())?;
+                self.as_made(to_constant_val(ci).name())?
             }
         }
         Ok(true)
     }
-    fn check_postponed(&self, recursors: bool) -> Result<(), IoError> {
-        let set = if recursors {
-            &self.postponed_recursors
-        } else {
-            &self.postponed_constructors
+    /// Whether the environment has the constant `n` as `newConstants` has it, every field of it: what the kernel made of
+    /// a block of inductive types, or of the quotient package, which it was told the types' names and types of. An
+    /// error where it isn't.
+    fn as_made(&self, n: &Name) -> Result<(), IoError> {
+        use ::lean_types::lean::declaration as d;
+        use ConstantInfoView::{CtorInfo, InductInfo, QuotInfo, RecInfo};
+        type Rt = crate::data::derive_rt::Rt;
+        let Some(given) = self.lookup(n) else {
+            return Err(missing(n));
         };
-        let what = if recursors { "recursor" } else { "constructor" };
-        for c in set {
-            let found = crate::env::environment::kernel_find_q(self.env.clone(), c.0.clone());
-            let ok = match (
-                found.get().map(|x| x.view()),
-                self.new_constants.get(&c.0).map(|x| x.view()),
-            ) {
-                (
-                    Some(ConstantInfoView::CtorInfo { val: a }),
-                    Some(ConstantInfoView::CtorInfo { val: b }),
-                ) if !recursors => Some(
-                    ::lean_types::lean::declaration::lean_inst_beq_constructor_val_beq::<
-                        crate::data::derive_rt::Rt,
-                    >(a, b),
-                ),
-                (
-                    Some(ConstantInfoView::RecInfo { val: a }),
-                    Some(ConstantInfoView::RecInfo { val: b }),
-                ) if recursors => Some(
-                    ::lean_types::lean::declaration::lean_inst_beq_recursor_val_beq::<
-                        crate::data::derive_rt::Rt,
-                    >(a, b),
-                ),
-                _ => None,
-            };
-            match ok {
-                Some(true) => {}
-                Some(false) => {
-                    let w = if recursors { "recursor" } else { "constructor" };
-                    return Err(user_error(format!("Invalid {w} {}", name_string(&c.0))));
-                }
-                None => return Err(user_error(format!("No such {what} {}", name_string(&c.0)))),
+        let made = crate::env::environment::kernel_find_q(self.env.clone(), n.clone());
+        let same = match (made.get().map(|x| x.view()), given.view()) {
+            (Some(InductInfo { val: a }), InductInfo { val: b }) => {
+                Some(d::lean_inst_beq_inductive_val_beq::<Rt>(a, b))
             }
-        }
-        Ok(())
+            (Some(CtorInfo { val: a }), CtorInfo { val: b }) => {
+                Some(d::lean_inst_beq_constructor_val_beq::<Rt>(a, b))
+            }
+            (Some(RecInfo { val: a }), RecInfo { val: b }) => {
+                Some(d::lean_inst_beq_recursor_val_beq::<Rt>(a, b))
+            }
+            (Some(QuotInfo { val: a }), QuotInfo { val: b }) => {
+                Some(d::lean_inst_beq_quot_val_beq::<Rt>(a, b))
+            }
+            _ => None,
+        };
+        let what = match given.view() {
+            InductInfo { .. } => "inductive type",
+            CtorInfo { .. } => "constructor",
+            RecInfo { .. } => "recursor",
+            QuotInfo { .. } => "quotient constant",
+            _ => "constant",
+        };
+        let why = match same {
+            Some(true) => return Ok(()),
+            Some(false) => "Invalid",
+            None => "No such",
+        };
+        Err(user_error(format!("{why} {what} {}", name_string(n))))
     }
 }
 fn missing(n: &Name) -> IoError {
@@ -346,19 +371,15 @@ pub fn kernel_replay(
     for n in remaining {
         r.replay_constant(&n.0)?;
     }
-    r.check_postponed(false)?;
-    r.check_postponed(true)?;
+    // `checkPostponedConstructors`, `checkPostponedRecursors`
+    for n in r
+        .postponed_constructors
+        .iter()
+        .chain(&r.postponed_recursors)
+    {
+        r.as_made(&n.0)?;
+    }
     Ok(r.env)
-}
-/// `Environment.replay newConstants env` (deprecated): through the kernel environment.
-#[lean_obj::lean_export("Lean.Environment.replay", io, boxed)]
-pub fn environment_replay(
-    new_constants: &HashMap<Name, ConstantInfo>,
-    env: LeanEnvironment,
-) -> Result<LeanEnvironment, IoError> {
-    let kenv = crate::env::environment::to_kernel_env(env);
-    let kenv = kernel_replay(new_constants, kenv)?;
-    Ok(crate::env::environment::of_kernel_env(kenv))
 }
 
 #[allow(dead_code)]

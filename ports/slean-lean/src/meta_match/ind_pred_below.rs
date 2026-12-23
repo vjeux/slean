@@ -3,6 +3,7 @@
 
 use crate::core::rt::message::of_name;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
+use crate::data::panic::elem;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta_match::constructions::{add_decl, get_const_info_induct, get_const_info_rec};
@@ -57,6 +58,19 @@ impl Ctx {
     }
 }
 
+impl Ctx {
+    /// `ctx.motiveToIdx.get! f`.
+    fn motive_idx(&self, f: &FVarId) -> usize {
+        let i = self.motive_to_idx.get(f).copied();
+        i.unwrap_or_else(|| crate::compiler_ir::tree_map_get_bang_missing(0))
+    }
+
+    /// `ctx.belowNames[i]!`.
+    fn below_name(&self, i: usize) -> Name {
+        elem(&self.below_names, i, Name::anonymous)
+    }
+}
+
 fn get_forall_body(e: &Expr) -> &Expr {
     let mut e = e;
     while let ExprView::ForallE { body, .. } = e.view() {
@@ -88,9 +102,7 @@ fn mk_below_app_of_idx(i: usize, cx: &Ctx) -> Expr {
 /// `ihTypeToBelowType e ctx`.
 fn ih_type_to_below_type(e: &Expr, cx: &Ctx) -> Expr {
     match e.view() {
-        ExprView::Fvar { fvar_id } => {
-            mk_below_app_of_idx(cx.motive_to_idx.get(fvar_id).copied().unwrap_or(0), cx)
-        }
+        ExprView::Fvar { fvar_id } => mk_below_app_of_idx(cx.motive_idx(fvar_id), cx),
         ExprView::App { r#fn, arg } => Expr::app(ih_type_to_below_type(r#fn, cx), arg.clone()),
         ExprView::ForallE {
             binder_name,
@@ -103,7 +115,13 @@ fn ih_type_to_below_type(e: &Expr, cx: &Ctx) -> Expr {
             ih_type_to_below_type(body, cx),
             binder_info.clone(),
         ),
-        _ => unreachable!(),
+        _ => crate::data::panic::unreachable_at(
+            default_expr(),
+            "Lean.Meta.IndPredBelow",
+            "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.ihTypeToBelowType",
+            75,
+            11,
+        ),
     }
 }
 
@@ -169,9 +187,9 @@ fn mk_below_inductive(
     minor_idx: usize,
     cx: &Ctx,
 ) -> R<(usize, InductiveType)> {
-    let motive = cx.motives[motive_idx].clone();
+    let motive = elem(&cx.motives, motive_idx, default_expr);
     let motive_type = infer_type(m, &motive)?;
-    let name = cx.below_names[motive_idx].clone();
+    let name = cx.below_name(motive_idx);
     let mut params_and_motives = cx.params.clone();
     params_and_motives.extend(cx.motives.iter().cloned());
     let ty = mk_forall_fvars(m, &params_and_motives, to_implicit(&motive_type))?;
@@ -234,7 +252,8 @@ fn with_b_rec_on_args_go2(
             let n = fresh_user_name(m, IH.get())?;
             return with_local_decl_d(m, n, ih_type_to_below_type(&ty, cx), |m, new_ih| {
                 let proof = m.forall_telescope(ty.clone(), false, |m, args, body| {
-                    let f = crate::data::vocab::expr3::update_fn(body.clone(), &new_minors[i2]);
+                    let minor = elem(new_minors, i2, default_expr);
+                    let f = crate::data::vocab::expr3::update_fn(body.clone(), &minor);
                     let proof = Expr::app(f, mk_app_n(new_ih.clone(), args));
                     mk_lambda_fvars(m, args, proof)
                 })?;
@@ -309,13 +328,9 @@ fn with_b_rec_on_args_go(
     let mut rec_minors = Vec::new();
     for minor in &cx.minors {
         let minor_type = infer_type(m, minor)?;
-        let i = cx
-            .motive_to_idx
-            .get(&fvar_id_of(get_app_fn(get_forall_body(&minor_type))))
-            .copied()
-            .unwrap_or(0);
+        let i = cx.motive_idx(&fvar_id_of(get_app_fn(get_forall_body(&minor_type))));
         let name = fvar_user_name(m, minor)?;
-        let below_ctor_name = name_append(&cx.below_names[i], &name);
+        let below_ctor_name = name_append(&cx.below_name(i), &name);
         let expr = m.forall_telescope(minor_type, false, |m, minor_args, _| {
             with_b_rec_on_args_go2(
                 m,
@@ -373,12 +388,15 @@ fn mk_b_rec_on(m: &mut MetaM<'_>, cx: &Ctx) -> R<()> {
                 m.with_meta_ctx(&ctx.with_lctx(lctx), |m| {
                     let rec_app = mk_app_n(
                         mk_app_n(
-                            Expr::r#const(cx.rec_names[i].clone(), lparams.clone()),
+                            Expr::r#const(elem(&cx.rec_names, i, Name::anonymous), lparams.clone()),
                             &proof_args,
                         ),
                         majors,
                     );
-                    let proof = Expr::app(mk_app_n(new_minors[i].clone(), majors), rec_app);
+                    let proof = Expr::app(
+                        mk_app_n(elem(&new_minors, i, default_expr), majors),
+                        rec_app,
+                    );
                     let ty = mk_app_n(motive.clone(), majors);
                     let mut vars = cx.params.clone();
                     vars.extend(cx.motives.iter().cloned());
@@ -386,7 +404,7 @@ fn mk_b_rec_on(m: &mut MetaM<'_>, cx: &Ctx) -> R<()> {
                     vars.extend(new_minors.iter().cloned());
                     let proof = mk_lambda_fvars(m, &vars, proof)?;
                     let ty = mk_forall_fvars(m, &vars, ty)?;
-                    let name = cx.brec_on_names[i].clone();
+                    let name = elem(&cx.brec_on_names, i, Name::anonymous);
                     add_decl(
                         m,
                         Declaration::thm_decl(TheoremVal::mk(
@@ -434,8 +452,8 @@ pub fn mk_below(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 let c = rec_val.to_constant_val();
                 crate::meta::level_params::exports::instantiate_level_params(
                     c.r#type(),
-                    c.level_params().clone(),
-                    List::cons(Level::zero(), List::nil()),
+                    c.level_params(),
+                    &List::cons(Level::zero(), List::nil()),
                 )
             } else {
                 rec_val.to_constant_val().r#type().clone()
@@ -645,8 +663,8 @@ fn convert_to_below(
                     let bc = below_ctor.to_constant_val().clone();
                     let ty = crate::meta::level_params::exports::instantiate_level_params(
                         bc.r#type(),
-                        bc.level_params().clone(),
-                        us.clone(),
+                        bc.level_params(),
+                        &us,
                     );
                     let mut field_exprs = Vec::new();
                     for f in &fields {
@@ -1138,12 +1156,10 @@ impl Ctx {
     /// The Rust context of a compiled `IndPredBelow.Context`.
     pub(crate) fn from_lean(c: &lean_types::lean::meta::ind_pred_below::Context) -> Ctx {
         use lean_types::lean::meta::ind_pred_below::ContextApi;
-        use slean_rt::containers::HashMapExt;
-        let idx =
-            lean_types::lean_std::data::hash_map::basic::HashMap::<FVarId, lean_obj::Nat>::cast_ref(
-                c.motive_to_idx(),
-            );
-        let motive_to_idx: HashMap<FVarId, usize> = idx.fold(HashMap::new(), |mut acc, k, v| {
+        use slean_rt::containers::TreeMapExt;
+        type Idx = lean_types::lean_std::data::tree_map::basic::TreeMap<FVarId, lean_obj::Nat>;
+        let idx = Idx::cast_ref(c.motive_to_idx());
+        let motive_to_idx: HashMap<FVarId, usize> = idx.foldl(HashMap::new(), |mut acc, k, v| {
             acc.insert(k.clone(), v.to_u64().map_or(usize::MAX, |v| v as usize));
             acc
         });

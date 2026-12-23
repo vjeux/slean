@@ -1,8 +1,6 @@
 //! The monad runtime every port builds on ([`rt`], spec 023), Lean's small core modules
 //! (`src/Lean/*.lean` outside Meta, Elab and the environment: `Lean.PrivateName`, `Lean.Runtime`,
-//! `Lean.HeadIndex`, ...), and the entry points of the differential tests that run Rust twins
-//! (lean-containers', `import!`'s and export!'s) next to Lean's compiled code ([`selftest`],
-//! [`abi_selftest`]).
+//! `Lean.HeadIndex`, ...).
 //!
 //! The core modules are ported to safe Rust over lean-types (SAFETY.md tier 3;
 //! owner: frontend): one Rust file per Lean file, one function per definition, same names and
@@ -12,9 +10,7 @@
 
 #![forbid(unsafe_code)]
 
-pub mod abi_selftest;
 pub mod config_elab;
-pub mod selftest;
 
 // The monad runtime every port builds on (elaborator core; SAFETY.md, spec 023): see [`rt`].
 pub mod rt;

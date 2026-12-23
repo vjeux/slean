@@ -11,6 +11,12 @@ fn set_ref(tk: &CancelToken) -> &Ref<Obj, Obj> {
     Ref::cast_ref(tk.set_ref())
 }
 
+/// `f`, which reads or sets a token's flag: whether its work is wanted any more is no state of the
+/// file's, which a command that asks would depend on (spec 043 FR19).
+fn flag(f: impl FnOnce() -> Obj) -> Obj {
+    slean_rt::task_reads::by_ports(f)
+}
+
 /// `IO.CancelToken.new` (BaseIO): a fresh promise and a reference holding `false`.
 #[lean_obj::lean_export("IO.CancelToken.new", world, boxed)]
 pub fn new() -> CancelToken {
@@ -27,16 +33,15 @@ pub fn set(tk: &CancelToken) {
         Obj::boxed(0),
         tk.promise(),
     ));
-    drop(lean_types::externs::init::system::st::r_ref_swap(
-        set_ref(tk),
-        Obj::boxed(1),
-    ));
+    drop(flag(|| {
+        lean_types::externs::init::system::st::r_ref_swap(set_ref(tk), Obj::boxed(1))
+    }));
 }
 
 /// `IO.CancelToken.isSet tk` (BaseIO).
 #[lean_obj::lean_export("IO.CancelToken.isSet", world, boxed)]
 pub fn is_set(tk: &CancelToken) -> bool {
-    lean_types::externs::init::system::st::r_ref_get_(set_ref(tk)).unbox() == Some(1)
+    flag(|| lean_types::externs::init::system::st::r_ref_get_(set_ref(tk))).unbox() == Some(1)
 }
 
 /// `IO.CancelToken.onSet tk action` (BaseIO): `action` chained synchronously on the promise's

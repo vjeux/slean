@@ -15,8 +15,6 @@ pub mod sym_simp_register_command;
 pub mod meta_startup;
 
 pub mod abstract_s;
-// spec 036 FR4: v4.37 declarations the ported code calls through their compiled originals.
-
 pub mod alpha_share_builder;
 pub mod alpha_share_common_safe;
 pub mod apply;
@@ -48,13 +46,13 @@ pub mod lit_values;
 pub mod loose_bvars_s;
 pub mod max_fvar;
 pub mod names;
+pub mod object_ptr;
 pub mod offset;
 pub mod options_startup;
 pub mod pattern;
 pub mod proof_inst_info;
 pub mod reduce;
 pub mod replace_s;
-pub mod selftest;
 pub mod simp;
 pub mod sym_m;
 pub mod sym_startup;

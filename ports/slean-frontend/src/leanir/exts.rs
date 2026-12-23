@@ -334,16 +334,14 @@ pub(crate) fn set_ir_phases_runtime(
         EffectiveImportApi as _, ImportStateApi as _, ImportedModuleApi as _,
     };
     use slean_rt::containers::hash_map::HashMapExt as _;
-    let map = s.module_name_map().clone();
-    let Some(m) = map.get(mod_name).cloned() else {
+    let Some(m) = s.module_name_map().get(mod_name).cloned() else {
         return s;
     };
     let eff = m
         .to_effective_import()
         .clone()
         .with_ir_phases(lean_types::lean::setup::IRPhases::Runtime);
-    let map = map.insert(mod_name.clone(), m.with_to_effective_import(eff));
-    s.with_module_name_map(map)
+    s.update_module_name_map(|map| map.insert(mod_name.clone(), m.with_to_effective_import(eff)))
 }
 
 fn mk_empty_entries_array() -> Obj {

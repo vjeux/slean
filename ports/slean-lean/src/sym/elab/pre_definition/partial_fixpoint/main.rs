@@ -172,7 +172,7 @@ pub fn un_replace_rec_apps(
     if !matches!(f.view(), ExprView::Lam { .. }) {
         return throw(m, c(of_str("Expected lambda:"), indent_expr(&f)));
     }
-    crate::sym::elab::pre_definition::util::without_modifying_env(m, |m| {
+    crate::env::monad_env::without_modifying_env(m, |m| {
         for p in pre_defs.iter() {
             crate::elab::pre_definition::basic::add_as_axiom(m, (*p).clone())?;
         }

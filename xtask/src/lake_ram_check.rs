@@ -104,7 +104,7 @@ fn write_package(pkg: &Path) -> Result<(), String> {
                  theorem t{i} (a b : Nat) : a + b + {i} = b + a + {i} := by omega\n\n\
                  example (xs : List Nat) : (xs ++ []).length = xs.length := by simp\n\n\
                  def names{i} : MetaM (List Name) := do\n  \
-                 return (← getEnv).constants.map₁.toList.take {i} |>.map (·.1)\n"
+                 return (← getEnv).constants.toList.take {i} |>.map (·.1)\n"
             ),
         )?;
     }
@@ -122,7 +122,7 @@ fn build(lake: &Path, pkg: &Path, scratch: &Path, jobs: usize) -> Result<u64, St
         std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()),
     ))
     .map_err(|e| format!("lake-ram-check: PATH: {e}"))?;
-    let mut spec = Spec::new(lake, pkg);
+    let mut spec = slean_oracle::toolchain::clean_env(Spec::new(lake, pkg));
     spec.args = vec!["build".into()];
     spec.tree = true;
     spec.timeout = Duration::from_secs(900);

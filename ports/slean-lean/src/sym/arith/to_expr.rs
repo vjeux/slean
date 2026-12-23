@@ -121,12 +121,6 @@ pub fn mk_int_lit_k(k: &Int) -> Expr {
     }
 }
 
-/// The export of `mkIntLitK k`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.mkIntLitK", boxed)]
-pub fn entry_mk_int_lit_k(k: &Int) -> Expr {
-    mk_int_lit_k(k)
-}
-
 /// A coefficient: `mkIntLitK k`.
 fn coeff_expr(k: &Int) -> Expr {
     mk_int_lit_k(k)

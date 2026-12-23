@@ -5,6 +5,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::core::rt::monad_env::throw_error;
 use crate::elab::macro_arg_util::command_quot;
 use crate::elab::quot::{arg, is_of_kind, name};
 use lean_obj::LString;
@@ -306,7 +307,7 @@ fn message_data_of_expr(
         // `guard`'s `failure` in MetaM.
         let msg =
             crate::data::vocab::message_format::string_to_message_data_port(LString::new("failed"));
-        return meta_throw_error(m, msg);
+        return throw_error(m, msg);
     }
     let te = proj_entries::mk_to_expr(m, e.clone(), lean_types::Option::none())?;
     let args = lean_obj::LArray::from_vec(vec![te]);
@@ -353,7 +354,7 @@ pub fn mk_message_data(
         )),
         crate::data::vocab::message_format::indent_expr_port(ty),
     );
-    meta_throw_error(m, msg)
+    throw_error(m, msg)
 }
 
 // ----- `mkFormat`
@@ -485,7 +486,7 @@ pub fn mk_format(
         msg_text("could not synthesize a `Repr` or `ToString` instance for type"),
         crate::data::vocab::message_format::indent_expr_port(ty),
     );
-    meta_throw_error(m, msg)
+    throw_error(m, msg)
 }
 
 // ----- `elabTermForEval`
@@ -616,7 +617,7 @@ pub fn elab_term_for_eval(
         return term_throw_abort(m);
     }
     if crate::meta::infer_type::exports::is_proof(m.inner_mut(), e.clone())? {
-        return term_throw_error(
+        return throw_error(
             m,
             msg_text("Cannot evaluate, proofs are not computationally relevant"),
         );
@@ -627,7 +628,7 @@ pub fn elab_term_for_eval(
         e
     };
     if crate::meta::infer_type::exports::is_type(m.inner_mut(), e.clone())? {
-        return term_throw_error(
+        return throw_error(
             m,
             msg_text("Cannot evaluate, types are not computationally relevant"),
         );
@@ -854,7 +855,7 @@ pub fn add_and_compile_expr_for_eval(
             .iter()
             .any(|a| lean_types::externs::init::prelude::name_beq(a, &sorry))
         {
-            return term_throw_error(
+            return throw_error(
                 m,
                 msg_text(
                     "Aborting evaluation since the expression depends on the 'sorry' axiom, which can lead to runtime instability and crashes.\n\nTo attempt to evaluate anyway despite the risks, use the '#eval!' command.",
@@ -1130,7 +1131,7 @@ fn term_eval_const(
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {
             let msg = crate::data::vocab::message_format::string_to_message_data_port(a0.clone());
-            term_throw_error(m, msg)
+            throw_error(m, msg)
         }
         _ => unreachable!("an Except"),
     }
@@ -1310,7 +1311,7 @@ fn mk_act(
                         .into_iter()
                         .reduce(lean_types::lean::message::MessageData::compose)
                         .expect("parts");
-                    return term_throw_error(m, msg);
+                    return throw_error(m, msg);
                 }
             }
         }
@@ -1458,7 +1459,7 @@ fn eval_term_body(
             ),
             fvar_msg,
         );
-        return term_throw_error(m, msg);
+        return throw_error(m, msg);
     }
     let env = m.inner().inner().with_state(|st| st.env().clone());
     let repr =
@@ -1491,20 +1492,6 @@ fn collect_f_vars_init() -> lean_types::lean::util::collect_f_vars::State {
         )
         .finish(),
     )
-}
-
-/// `withoutModifyingEnv x` in CommandElabM (`withEnv (← getEnv).unlockAsync x`).
-fn cmd_without_modifying_env<T>(
-    m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut CommandM<'_>) -> R<T>,
-) -> R<T> {
-    use lean_types::lean::elab::command::StateApi as _;
-    let saved = m.with_state(|s| s.env().clone());
-    let env = crate::env::environment::unlock_async(saved.clone());
-    m.state().update(|s| s.with_env(env));
-    let r = x(m);
-    m.state().update(|s| s.with_env(saved));
-    r
 }
 
 /// `#eval`'s action in CommandElabM (v4.37's two `try` blocks): the `EvalAction` made without
@@ -1547,7 +1534,7 @@ fn eval_try(
             .map_err(|e| e.into_obj())
         },
     );
-    let act = match cmd_without_modifying_env(m, |m| {
+    let act = match crate::env::monad_env::without_modifying_env(m, |m| {
         crate::elab::command::run_term_elab_m(m, elab_fn.into_obj())
     }) {
         Ok(act) => act,
@@ -1652,22 +1639,6 @@ fn elab_eval_core(
 }
 
 // ----- `throwError`/`throwAbortTerm`/`addTrace` in Rust (no compiled specializations)
-
-/// `throwError msg` in MetaM.
-fn meta_throw_error<T>(
-    m: &mut lean_types::monad::MetaM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> R<T> {
-    crate::elab::throw::throw_error(m, msg)
-}
-
-/// `throwError msg` in TermElabM.
-fn term_throw_error<T>(
-    m: &mut lean_types::monad::TermM<'_>,
-    msg: lean_types::lean::message::MessageData,
-) -> R<T> {
-    crate::elab::throw::throw_error(m, msg)
-}
 
 /// `throwAbortTerm`.
 fn term_throw_abort<T>(_m: &mut lean_types::monad::TermM<'_>) -> R<T> {

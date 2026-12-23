@@ -45,7 +45,11 @@ pub struct PreProcessContext {
     keep_caches: bool,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState")]
+#[lean_obj::lean_struct(
+    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState",
+    state = 5,
+    carries
+)]
 pub struct PreProcessState {
     caches: crate::lean::meta::tactic::grind::bv_decide::types::Caches,
     type_analysis: TypeAnalysis,
@@ -61,7 +65,7 @@ pub enum SimpCacheId {
     Ac,
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.Target")]
+#[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.Target", carries)]
 #[derive(LeanInhabited)]
 #[lean(skip(Elim))]
 #[lean(default = <Target as TargetApi>::hyp_target(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::meta::tactic::bv_decide::normalize::hyp::Hyp>>::new()))]

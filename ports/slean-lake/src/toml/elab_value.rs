@@ -15,7 +15,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::CoreM;
 use lean_types::{Boxed, Prod};
 use slean_lean::core::rt::core_m::CoreOps;
-use slean_lean::elab::throw::throw_error_at;
+use slean_lean::core::rt::monad_env::throw_error_at;
 
 type CoreResult<T> = Result<T, Exception>;
 
@@ -332,7 +332,7 @@ fn basic_string_core(m: &mut CoreM<'_>, lit: &str, i: usize, out: String) -> Cor
             let text = slean_lean::core::rt::message::of_text(&format!(
                 "invalid unicode escape `{escape}`"
             ));
-            slean_lean::elab::throw::throw_error(m, text)
+            slean_lean::core::rt::monad_env::throw_error(m, text)
         }
     }
 }

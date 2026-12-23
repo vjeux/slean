@@ -5,22 +5,28 @@ mod abi_gen;
 mod alloc_stress;
 mod aot_bench;
 mod batch_check;
+mod border_check;
 mod builtin_attr_check;
 mod builtin_attrs;
 mod byname;
+mod c_functions;
 mod c_math;
 mod c_scan;
 mod canary;
 mod catch_check;
 mod cdn;
+mod cdn_consumer_check;
+mod checks;
 mod ci_watch;
 mod compiler_diff;
+mod concurrency_check;
 mod const_check;
 mod const_emit;
 mod core_modules;
 mod core_selftest;
 mod corpus;
 mod coverage;
+mod damage_check;
 mod dead_code;
 mod dev_core;
 mod edit_replay;
@@ -28,7 +34,9 @@ mod elab_prof;
 mod elab_shadow;
 mod elab_smoke;
 mod env_check;
+mod errors_alone;
 mod export_diff;
+mod export_fuzz;
 mod externs;
 mod fast_gate;
 mod global_state;
@@ -39,39 +47,52 @@ mod grammar_gen_pp;
 mod ide_smoke;
 mod incr_check;
 mod incr_lake;
+mod internal_names;
 mod ir;
+mod ir_fuzz;
+mod ir_ownership;
 mod ir_skeleton;
 mod kbench;
+mod kernel_fuzz;
+mod kernel_rules;
 mod lake_archive_check;
 mod lake_catalog_check;
 mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_plan_check;
+mod lake_plan_fuzz;
 mod lake_precompile_check;
+mod lake_precompile_packages;
+mod lake_precompile_turns;
 mod lake_ram_check;
+mod lake_repeats;
 mod lake_slean_check;
 mod lake_smoke;
+mod lake_tests;
 mod lander;
 mod lean_export;
 mod lean_scan;
 mod lean_src;
 mod lean_types_check;
+mod lean_types_derives;
 mod library_src;
 mod lossy_check;
 mod lsp_replay;
+mod mathlib_edits;
 mod mbe;
 mod merge_lines;
 mod module_ab;
 mod module_init;
 mod nightly;
+mod op_bench;
 mod oracle;
+mod own_files;
 mod owners;
 mod pack;
 mod pack_package;
 mod pack_stats;
 mod pack_toolchain;
 mod panic_positions;
-
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
@@ -82,30 +103,40 @@ mod post_merge;
 mod prepush;
 mod proof_check;
 mod push;
+mod rebuilds;
 mod record_report;
 mod relay;
 mod release;
 mod release_cut;
 mod release_gate;
 mod release_src;
+mod release_user;
 mod repl_diff;
 mod repl_serve_mem;
 mod rt;
 mod scoreboard;
 mod send_sync_check;
+mod session_stress;
 mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;
 mod snapshot;
 mod soundness_corpus;
+mod soundness_packages;
 mod specs;
+mod stage5_ratchet;
+mod stale_code_check;
+mod stale_native;
 mod startup;
 mod stdlib;
 mod stock_exports;
 mod stock_lean;
+mod stock_names;
 mod symbols;
 mod sync_engines;
 mod tactic_prof;
+mod tcb;
+mod undone;
 mod unsafe_report;
 mod upstream_audit;
 mod util;
@@ -124,6 +155,8 @@ const EXTERNS_USAGE: &str =
 fn usage() -> String {
     let tasks = [
         lean_src::USAGE,
+        stock_names::USAGE,
+        c_functions::USAGE,
         compiler_diff::USAGE,
         export_diff::USAGE,
         stdlib::USAGE,
@@ -134,7 +167,11 @@ fn usage() -> String {
         perf::USAGE,
         lean_export::VERIFY_USAGE,
         prepush::USAGE,
+        stage5_ratchet::USAGE,
         push::USAGE,
+        internal_names::USAGE,
+        undone::USAGE,
+        lander::USAGE,
         merge_lines::USAGE,
         release::USAGE,
         release_cut::USAGE,
@@ -150,6 +187,8 @@ fn usage() -> String {
         port_drift::USAGE,
         const_check::USAGE,
         startup::USAGE,
+        border_check::USAGE,
+        damage_check::USAGE,
         byname::USAGE,
         core_modules::USAGE,
         fast_gate::USAGE,
@@ -169,12 +208,21 @@ fn usage() -> String {
         lsp_replay::OPEN_USAGE,
         record_report::USAGE,
         pantograph::USAGE,
+        cdn_consumer_check::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
+        stale_code_check::USAGE,
+        own_files::USAGE,
+        stale_native::USAGE,
+        mathlib_edits::USAGE,
+        lake_tests::USAGE,
+        errors_alone::USAGE,
         lake_smoke::USAGE,
+        session_stress::USAGE,
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        lake_repeats::USAGE,
         lake_ram_check::USAGE,
         coverage::USAGE,
         dead_code::USAGE,
@@ -191,22 +239,124 @@ fn usage() -> String {
         abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
-        core_selftest::USAGE,
-        core_selftest::ABI_USAGE,
-        core_selftest::TACTIC_USAGE,
-        core_selftest::ELAB_DECL_USAGE,
         ir::USAGE,
         elab_prof::USAGE,
         tactic_prof::USAGE,
         rt::USAGE,
         rt::BENCH_USAGE,
         aot_bench::USAGE,
-        rt::REGIONS_USAGE,
+        op_bench::USAGE,
     ];
     format!(
         "usage: cargo xtask <task> [args]\n\ntasks:\n{}",
-        tasks.concat()
+        tasks
+            .iter()
+            .map(|t| format!("{}\n", t.trim_end_matches('\n')))
+            .collect::<String>()
     )
+}
+
+/// spec 004 FR73: the tasks that push or run suites: a flag their usage does not
+/// name stops them before they do anything.
+const ACTING: &[&str] = &[
+    "aot-bench",
+    "op-bench",
+    "core-modules",
+    "coverage",
+    "fast-gate",
+    "incr-check",
+    "lake-smoke",
+    "lander",
+    "mathlib-edit-check",
+    "module-ab",
+    "nightly",
+    "post-merge",
+    "pre-push",
+    "push",
+    "push-branch",
+    "undone",
+    "session-stress",
+    "sessions-shuffled",
+    "stage5-ratchet",
+    "submit",
+];
+
+/// The tasks whose parser (clap's) answers `--help` and refuses an unknown flag itself.
+const CLAP: &[&str] = &["kbench", "oracle", "perf"];
+
+/// spec 004 FR73: what `task` answers before it does anything: its usage to `--help` or `-h`, and an
+/// error to a flag its usage does not name when it is one of [`ACTING`] (Dec 21: a task asked for
+/// `--help` ran every suite). What follows a lone `--` is not the task's.
+fn before(task: &str, args: &[String], usage: &str) -> Option<Result<String, String>> {
+    if CLAP.contains(&task) {
+        return None;
+    }
+    let own = || args.iter().take_while(|a| *a != "--");
+    let section = section(usage, task);
+    if own().any(|a| a == "--help" || a == "-h") {
+        return Some(Ok(section.unwrap_or_else(|| usage.to_string())));
+    }
+    if !ACTING.contains(&task) {
+        return None;
+    }
+    let section = section.unwrap_or_default();
+    let known = |flag: &str| {
+        section
+            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+            .any(|w| w == flag)
+    };
+    let unknown = own()
+        .filter(|a| a.starts_with("--"))
+        .map(|a| a.split('=').next().unwrap_or(a))
+        .find(|f| !known(f))?;
+    Some(Err(format!(
+        "{task}: unknown flag {unknown}; nothing was run\nusage: cargo xtask <task> [args]\n{section}"
+    )))
+}
+
+/// spec 004 FR71: an error where `task` compares slean with stock Lean and one of the ways to say where that
+/// is, `LEAN_SYSROOT`, `--reference` or `--stock`, names slean's toolchain or another version's: asked before
+/// the task does anything, so that none can forget it, or find it out after an hour. (Each task still asks for
+/// itself where it looks for stock Lean, `slean_test_env::stock_toolchain`.)
+fn wrong_stock(task: &str, args: &[String], sysroot: Option<std::path::PathBuf>) -> Option<String> {
+    if !checks::compares(task) || args.iter().any(|a| a == "--allow-other-reference") {
+        return None;
+    }
+    let mut given: Vec<std::path::PathBuf> = sysroot.into_iter().collect();
+    let mut args = args.iter();
+    while let Some(a) = args.next() {
+        let (flag, value) = a
+            .split_once('=')
+            .map_or((a.as_str(), None), |(f, v)| (f, Some(v)));
+        if matches!(flag, "--reference" | "--stock" | "--reference-toolchain") {
+            let value = value.map(str::to_string).or_else(|| args.next().cloned());
+            given.extend(value.map(std::path::PathBuf::from));
+        }
+    }
+    // (a toolchain, or a program in its `bin`, or a link to one)
+    let toolchain = |p: std::path::PathBuf| match p.canonicalize() {
+        Ok(f) if !f.is_dir() => f
+            .parent()
+            .and_then(std::path::Path::parent)
+            .map_or(p, std::path::Path::to_path_buf),
+        _ => p,
+    };
+    let wrong = |p: std::path::PathBuf| slean_test_env::is_stock(&toolchain(p)).err();
+    given.into_iter().find_map(wrong)
+}
+
+/// `task`'s part of [`usage`]: the line that starts with its name and the deeper ones after it.
+fn section(usage: &str, task: &str) -> Option<String> {
+    let heads = |l: &str| l.starts_with("  ") && !l[2..].starts_with(' ');
+    let mut lines = usage
+        .lines()
+        .skip_while(|l| !(heads(l) && l[2..].split([' ', '[']).next() == Some(task)));
+    let mut out = format!("{}\n", lines.next()?);
+    for l in lines.take_while(|l| !heads(l)) {
+        out.push_str(l);
+        out.push('\n');
+    }
+    Some(out)
 }
 
 fn main() {
@@ -221,6 +371,23 @@ fn main() {
     // spec 016: the generators read an attributed crate's port list from its attributes.
     let mut args = std::env::args().skip(1);
     let task = args.next();
+    let rest: Vec<String> = args.collect();
+    if let Some(answer) = task.as_deref().and_then(|t| before(t, &rest, &usage())) {
+        match answer {
+            Ok(text) => print!("{text}"),
+            Err(e) => {
+                eprintln!("error: {e}");
+                std::process::exit(2);
+            }
+        }
+        return;
+    }
+    let sysroot = std::env::var_os(slean_test_env::STOCK_AT).map(std::path::PathBuf::from);
+    if let Some(e) = task.as_deref().and_then(|t| wrong_stock(t, &rest, sysroot)) {
+        eprintln!("error: {e}; nothing was run");
+        std::process::exit(2);
+    }
+    let args = rest.into_iter();
     let result = match task.as_deref() {
         None | Some("help" | "--help" | "-h") => {
             print!("{}", usage());
@@ -237,16 +404,25 @@ fn main() {
         Some("canary") => canary::run(args),
         Some("pre-push") => prepush::run(args),
         Some("push") => push::run(args),
+        Some("push-branch") => internal_names::push_branch(args),
+        Some("undone") => undone::run(args),
         Some("merge-lines") => merge_lines::run(args),
         Some("upstream-audit") => upstream_audit::run(args),
+        Some("stage5-ratchet") => stage5_ratchet::run(args),
         Some("startup") => startup::run(args),
+        Some("border-check") => border_check::run(args),
+        Some("damage-check") => damage_check::run_cmd(args),
         Some("byname-check") => byname::run(args),
+        Some("stock-names") => stock_names::run(args),
+        Some("c-functions") => c_functions::run(args),
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
         Some("fast-gate") => fast_gate::run(args),
         Some("post-merge") => post_merge::run(args),
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
+        Some("errors-alone") => errors_alone::run(args),
+        Some("concurrency-check") => concurrency_check::run(args),
         Some("lossy-check") => lossy_check::run(args),
         Some("global-state") => global_state::run(args),
         Some("sessions-shuffled") => sessions_shuffled::run(args),
@@ -262,14 +438,22 @@ fn main() {
         Some("ide-smoke") => ide_smoke::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
         Some("pantograph") => pantograph::run_cmd(args),
+        Some("cdn-consumer-check") => cdn_consumer_check::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
+        Some("lake-repeats") => lake_repeats::run_cmd(args),
         Some("lake-ram-check") => lake_ram_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("stale-code-check") => stale_code_check::run_cmd(args),
+        Some("own-files-check") => own_files::run_cmd(args),
+        Some("stale-native-check") => stale_native::run_cmd(args),
+        Some("mathlib-edit-check") => mathlib_edits::run_cmd(args),
+        Some("lake-tests-check") => lake_tests::run_cmd(args),
         Some("lake-smoke") => lake_smoke::cli(args),
+        Some("session-stress") => session_stress::run_cmd(args),
         Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
@@ -290,10 +474,6 @@ fn main() {
         Some("port-drift") => port_drift::run(args),
         Some("const-check") => const_check::run(args),
         Some("stock-exports") => stock_exports::run(args),
-        Some("core-selftest") => core_selftest::run(args),
-        Some("abi-selftest") => core_selftest::run_abi(args),
-        Some("tactic-selftest") => core_selftest::run_tactic(args),
-        Some("elab-decl-selftest") => core_selftest::run_elab_decl(args),
         Some("elab-prof") => elab_prof::run(args),
         Some("tactic-prof") => tactic_prof::run(args),
         Some("kbench") => kbench::run(args),
@@ -303,7 +483,7 @@ fn main() {
         Some("rt-tests") => rt::run(args),
         Some("rt-bench") => rt::bench(args),
         Some("aot-bench") => aot_bench::run(args),
-        Some("regions-archive") => rt::regions_archive(args),
+        Some("op-bench") => op_bench::run(args),
         Some("release") => release::run(args),
         Some("cdn") => cdn::run(args),
         Some("pack-convert") => pack::convert(args),
@@ -317,5 +497,144 @@ fn main() {
     if let Err(e) = result {
         eprintln!("error: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ACTING, before, section, usage};
+
+    fn args(a: &[&str]) -> Vec<String> {
+        a.iter().map(|x| x.to_string()).collect()
+    }
+
+    /// spec 004 FR73: `--help` prints a task's own usage, whatever stands beside it, and a flag the
+    /// usage of a task that pushes or runs suites does not name (a known flag's prefix too) is
+    /// refused, both before the task runs; the flags the tools give each other pass, and so does what
+    /// follows a lone `--` (positive controls).
+    #[test]
+    fn asking_for_help_or_an_unknown_flag_runs_nothing() {
+        let usage = usage();
+        for task in ACTING {
+            for help in ["--help", "-h"] {
+                let text = before(task, &args(&["--no-such-flag", help]), &usage);
+                let text = text.unwrap().unwrap();
+                assert!(text.starts_with(&format!("  {task}")), "{task}: {text}");
+            }
+            let e = before(task, &args(&["--no-such-flag=1"]), &usage);
+            let e = e.unwrap().unwrap_err();
+            assert!(
+                e.contains("unknown flag --no-such-flag; nothing was run"),
+                "{task}: {e}"
+            );
+            assert_eq!(before(task, &[], &usage), None, "{task}");
+            assert_eq!(before(task, &args(&["--", "--x"]), &usage), None, "{task}");
+        }
+        assert!(
+            before("pre-push", &args(&["--no-fet"]), &usage)
+                .unwrap()
+                .is_err()
+        );
+        for (task, known) in [
+            (
+                "pre-push",
+                &["--no-fetch", "--base", "x", "--retry-incoming", "a..b"][..],
+            ),
+            ("push", &["--tries", "3"]),
+            ("submit", &["--no-check"]),
+            ("session-stress", &["--tsan"]),
+            (
+                "post-merge",
+                &[
+                    "-j",
+                    "64",
+                    "--mathlib-hours",
+                    "1",
+                    "--mathlib-jobs",
+                    "64",
+                    "--bisect-async",
+                ],
+            ),
+        ] {
+            assert_eq!(before(task, &args(known), &usage), None, "{task}");
+        }
+        let whole = before("env-check", &args(&["--help"]), &usage);
+        assert!(whole.unwrap().unwrap().starts_with("usage: cargo xtask"));
+        assert_eq!(before("oracle", &args(&["--help"]), &usage), None);
+    }
+
+    /// spec 004 FR71: every task that compares slean with stock Lean is refused another version's toolchain and
+    /// slean's, whichever way it is named, before it does anything; a tool and `spec-check`-like tasks with none
+    /// named go on (positive control: the stock toolchain is taken).
+    #[test]
+    #[cfg(unix)]
+    fn a_wrong_stock_lean_stops_every_check() {
+        let dir = std::env::temp_dir().join(format!("slean-wrong-stock-{}", std::process::id()));
+        let toolchain = |name: &str, version: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let commit = slean_base::lean_release::GITHASH;
+            let text = format!(
+                "#!/bin/sh\ncase $1 in --version) echo \"Lean (version {version}, x, commit {commit}, Release)\";; --print-prefix) dirname $(dirname $0);; *) echo 'Unknown command line option' >&2; exit 1;; esac\n"
+            );
+            slean_test_env::script(&bin.join("lean"), &text);
+            dir.join(name)
+        };
+        let (own, other) = (
+            toolchain("own", slean_base::lean_release::VERSION),
+            toolchain("other", "4.1.0"),
+        );
+        let program = |d: &std::path::Path| d.join("bin/lean").display().to_string();
+        let ways = |d: &std::path::Path| {
+            let of = |flag: &str, value: String| (vec![flag.to_string(), value], None);
+            [
+                (vec![], Some(d.to_path_buf())),
+                of("--reference", program(d)),
+                of("--stock", d.display().to_string()),
+                (vec![format!("--reference={}", program(d))], None),
+            ]
+        };
+        let mut asked = 0;
+        for (row, runs) in super::checks::TABLE {
+            let task = row.split(' ').next().unwrap();
+            if !super::checks::compares(task) {
+                assert!(
+                    matches!(runs, super::checks::Runs::Tool) || task == "slean",
+                    "{row}"
+                );
+                continue;
+            }
+            asked += 1;
+            for (args, sysroot) in ways(&other) {
+                let e = super::wrong_stock(task, &args, sysroot).unwrap_or_default();
+                assert!(e.contains("4.1.0"), "{task} {args:?}: {e}");
+            }
+            for (args, sysroot) in ways(&own) {
+                assert_eq!(
+                    super::wrong_stock(task, &args, sysroot),
+                    None,
+                    "{task} {args:?}"
+                );
+            }
+        }
+        assert!(asked > 60, "{asked} rows");
+        let any = ["--allow-other-reference".to_string()];
+        assert_eq!(
+            super::wrong_stock("oracle", &any, Some(other.clone())),
+            None
+        );
+        assert_eq!(super::wrong_stock("lander", &[], Some(other)), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 004 FR73: each task that pushes or runs suites has a usage saying what it does.
+    #[test]
+    fn every_acting_task_has_a_usage() {
+        let usage = usage();
+        for task in ACTING {
+            let lines = section(&usage, task).map_or(0, |s| s.lines().count());
+            assert!(lines > 1, "{task}: {lines} line(s) of usage");
+        }
+        assert_eq!(section(&usage, "no-such-task"), None);
     }
 }

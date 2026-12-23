@@ -26,11 +26,6 @@ pub fn any_expr() -> Expr {
     konst(&["lcAny"])
 }
 
-/// `Expr.isVoid`.
-pub fn is_void(e: &Expr) -> bool {
-    crate::data::vocab::expr::is_app_of(e, LC_VOID.get())
-}
-
 // The names `isErased`, `isAny` and `isVoid` test, built once (each test is on most types).
 crate::static_name! {
     LC_ERASED = "lcErased";
@@ -194,16 +189,6 @@ pub fn is_predicate_type(ty: &Expr) -> bool {
     }
 }
 
-/// `maybeTypeFormerType type`: a type former type, or `◾` under foralls.
-pub fn maybe_type_former_type(ty: &Expr) -> bool {
-    let t = head_beta(ty);
-    match t.view() {
-        ExprView::Sort { .. } => true,
-        ExprView::ForallE { body, .. } => maybe_type_former_type(body),
-        _ => is_erased(&t),
-    }
-}
-
 /// `isClass? type`: the class the LCNF type is an instance of.
 pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Option<Name> {
     use crate::core::rt::core_m::CoreOps;
@@ -248,11 +233,6 @@ pub fn is_inductive_with_no_ctors(m: &mut CoreM<'_>, ty: &Expr) -> bool {
     }
 }
 
-/// `mkBoxedName n`: `n._boxed`.
-pub fn mk_boxed_name(n: Name) -> Name {
-    Name::str(n, LString::new("_boxed"))
-}
-
 /// `isBoxedName name`.
 pub fn is_boxed_name(n: &Name) -> bool {
     matches!(n.view(), NameView::Str { str, .. } if str.as_str() == "_boxed")
@@ -261,32 +241,6 @@ pub fn is_boxed_name(n: &Name) -> bool {
 /// The constant `n` without universe levels, as `ImpureType`'s match patterns test.
 fn is_const0(e: &Expr, n: &[&str]) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, us } if us.is_nil() && *decl_name == name(n))
-}
-
-/// `Expr.isScalar` (ImpureType).
-pub fn is_scalar(e: &Expr) -> bool {
-    [
-        "Float", "Float32", "UInt8", "UInt16", "UInt32", "UInt64", "USize",
-    ]
-    .iter()
-    .any(|n| is_const0(e, &[n]))
-}
-
-/// `Expr.isObj` (ImpureType).
-pub fn is_obj(e: &Expr) -> bool {
-    ["obj", "tagged", "tobj", "lcVoid"]
-        .iter()
-        .any(|n| is_const0(e, &[n]))
-}
-
-/// `Expr.isPossibleRef` (ImpureType).
-pub fn is_possible_ref(e: &Expr) -> bool {
-    is_const0(e, &["obj"]) || is_const0(e, &["tobj"])
-}
-
-/// `Expr.isDefiniteRef` (ImpureType).
-pub fn is_definite_ref(e: &Expr) -> bool {
-    is_const0(e, &["obj"])
 }
 
 /// `Expr.boxed` (ImpureType): the boxed version of a type.
@@ -310,46 +264,19 @@ pub fn boxed(e: &Expr) -> Expr {
 pub mod entries {
     use super::*;
 
-    /// `Expr.isVoid`.
-    #[lean_obj::lean_export("Lean.Expr.isVoid", boxed)]
-    pub fn is_void(e: &Expr) -> bool {
-        super::is_void(e)
-    }
     /// `Expr.isErased`.
-    #[lean_obj::lean_export("Lean.Expr.isErased", boxed)]
     pub fn is_erased(e: &Expr) -> bool {
         super::is_erased(e)
     }
-    /// `Expr.isAny`.
-    #[lean_obj::lean_export("Lean.Expr.isAny", boxed)]
-    pub fn is_any(e: &Expr) -> bool {
-        super::is_any(e)
-    }
-    /// `isPropFormerTypeQuick`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPropFormerTypeQuick", boxed)]
-    pub fn is_prop_former_type_quick(e: &Expr) -> bool {
-        super::is_prop_former_type_quick(e)
-    }
     /// `joinTypes`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.joinTypes")]
     pub fn join_types(a: Expr, b: Expr) -> Expr {
         super::join_types(&a, &b)
     }
-    /// `joinTypes?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.joinTypes?")]
-    pub fn join_types_q(a: Expr, b: Expr) -> lean_types::Option<Expr> {
-        match super::join_types_q(&a, &b) {
-            Some(e) => lean_types::Option::some(e),
-            None => lean_types::Option::none(),
-        }
-    }
     /// `isTypeFormerType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isTypeFormerType", boxed)]
     pub fn is_type_former_type(e: Expr) -> bool {
         super::is_type_former_type(&e)
     }
     /// `instantiateForall`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateForall", boxed)]
     pub fn instantiate_forall(
         m: &mut CoreM<'_>,
         ty: Expr,
@@ -358,25 +285,10 @@ pub mod entries {
         super::instantiate_forall(m, &ty, &ps.iter().cloned().collect::<Vec<_>>())
     }
     /// `isPredicateType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPredicateType", boxed)]
     pub fn is_predicate_type(e: Expr) -> bool {
         super::is_predicate_type(&e)
     }
-    /// `maybeTypeFormerType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.maybeTypeFormerType", boxed)]
-    pub fn maybe_type_former_type(e: Expr) -> bool {
-        super::maybe_type_former_type(&e)
-    }
-    /// `isClass?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isClass?", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Result<lean_types::Option<Name>, Exception> {
-        Ok(match super::is_class_q(m, ty) {
-            Some(n) => lean_types::Option::some(n),
-            None => lean_types::Option::none(),
-        })
-    }
     /// `isArrowClass?`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isArrowClass?", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
     pub fn is_arrow_class_q(
         m: &mut CoreM<'_>,
         ty: Expr,
@@ -387,47 +299,14 @@ pub mod entries {
         })
     }
     /// `getArrowArity`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.getArrowArity")]
     pub fn get_arrow_arity(e: Expr) -> Nat {
         super::get_arrow_arity(&e)
     }
-    /// `isInductiveWithNoCtors`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isInductiveWithNoCtors", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn is_inductive_with_no_ctors(m: &mut CoreM<'_>, ty: &Expr) -> Result<bool, Exception> {
-        Ok(super::is_inductive_with_no_ctors(m, ty))
-    }
-    /// `mkBoxedName`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.mkBoxedName")]
-    pub fn mk_boxed_name(n: Name) -> Name {
-        super::mk_boxed_name(n)
-    }
     /// `isBoxedName`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isBoxedName", boxed)]
     pub fn is_boxed_name(n: &Name) -> bool {
         super::is_boxed_name(n)
     }
-    /// `Expr.isScalar` (ImpureType).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isScalar", boxed)]
-    pub fn is_scalar(e: &Expr) -> bool {
-        super::is_scalar(e)
-    }
-    /// `Expr.isObj` (ImpureType).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isObj", boxed)]
-    pub fn is_obj(e: &Expr) -> bool {
-        super::is_obj(e)
-    }
-    /// `Expr.isPossibleRef` (ImpureType).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isPossibleRef", boxed)]
-    pub fn is_possible_ref(e: &Expr) -> bool {
-        super::is_possible_ref(e)
-    }
-    /// `Expr.isDefiniteRef` (ImpureType).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.isDefiniteRef", boxed)]
-    pub fn is_definite_ref(e: &Expr) -> bool {
-        super::is_definite_ref(e)
-    }
     /// `Expr.boxed` (ImpureType).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ImpureType.Lean.Expr.boxed", boxed)]
     pub fn boxed(e: &Expr) -> Expr {
         super::boxed(e)
     }
@@ -861,14 +740,13 @@ fn with_options_meta<T>(
         m.inner_mut()
             .modify_env(|env| lean::kernel_enable_diag(env, diag));
     }
-    let (n, default) = lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &n, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().ctx().clone();
     let cold = ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let ctx =
         lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
@@ -886,18 +764,7 @@ pub(crate) fn caught(ex: &Exception) -> bool {
 pub mod meta_entries {
     use super::*;
 
-    /// `isPropFormerType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPropFormerType", boxed)]
-    pub fn is_prop_former_type(m: &mut MetaM<'_>, ty: Expr) -> R<bool> {
-        super::is_prop_former_type(m, &ty)
-    }
-    /// `isPropFormer`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.isPropFormer", boxed)]
-    pub fn is_prop_former(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
-        super::is_prop_former(m, &e)
-    }
     /// `toLCNFType`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.toLCNFType", boxed)]
     pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         super::to_lcnf_type(m, ty)
     }
@@ -920,14 +787,13 @@ pub(crate) fn with_options_compiler<T>(
         m.inner_mut()
             .modify_env(|env| lean::kernel_enable_diag(env, diag));
     }
-    let (n, default) = lean::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &n, default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let ctx = m.inner().ctx().clone();
     let cold = ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let ctx =
         lean_types::lean::core_m::ContextApi::with_option_flags(ctx.with_to_cold(cold), flags);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));

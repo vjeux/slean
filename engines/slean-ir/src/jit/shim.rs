@@ -3,11 +3,13 @@
 //! among them specializations (`_spec_`) that Lean's own modules created and the plugin's
 //! compilation reused (the specializer's cache), which the all-Rust binary does not define.
 //! Before the plugin is loaded, the functions it imports that this process lacks are compiled
-//! ahead of time from their IR (the toolchain's `.ir` files), closed over their callees the
+//! from their IR (the toolchain's `.ir` files), closed over their callees the
 //! process lacks too, into a shared library loaded globally first, so that the plugin's
-//! references resolve to it. The library is cached, by the symbols it defines and the compiler.
+//! references resolve to it. The library is cached, by the symbols it defines, the
+//! compiler and the IR it was compiled from.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use crate::code::{FxMap, FxSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -15,15 +17,17 @@ use crate::fileenv::{FileEnv, ModuleInfo};
 use crate::interp::Env;
 use crate::jit::JitEnv;
 use crate::name::{IrPhases, Name};
-use crate::types::Decl;
+use crate::types::{Callable, Decl};
 
 /// The symbols a shared object or executable `path` imports, by their C names: an ELF file's
 /// undefined dynamic symbols, a Mach-O file's undefined symbols without the leading underscore
-/// (spec 035 FR7, FR10).
+/// (spec 035 FR7, FR10). The file is mapped rather than read: its symbol tables are a small part
+/// of it.
 pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
     use cranelift_object::object::BinaryFormat;
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let data = slean_olean::archive::map_readonly(path)
+        .ok_or_else(|| format!("{}: cannot be mapped", path.display()))?;
     let file = cranelift_object::object::File::parse(&*data)
         .map_err(|e| format!("{}: {e}", path.display()))?;
     if file.format() == BinaryFormat::MachO {
@@ -41,21 +45,115 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// The modules a plugin imports, read from the module initializers it calls
+/// The modules a plugin's code comes from, read from the module initializers it calls
 /// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
-/// directory's package pack (a release's Lean core, spec 017 FR56).
+/// directory's package pack (a release's Lean core, spec 017 FR56). One that calls another
+/// library's gets any of Lean's modules through it, which nothing in it names: all of them then.
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
-    undefined
+    let has = |m: &Name| FileEnv::has_module(search_path, m);
+    let (mut lean, others): (Vec<Name>, Vec<Name>) = undefined
         .iter()
         .filter_map(|s| s.strip_prefix("initialize_"))
         .map(|m| Name::from_dotted(&m.replace('_', ".")))
-        .filter(|m| FileEnv::has_module(search_path, m))
-        .collect()
+        .partition(has);
+    if !others.is_empty() {
+        and_all_of_leans(&mut lean, search_path);
+    }
+    lean
+}
+
+fn and_all_of_leans(modules: &mut Vec<Name>, search_path: &[PathBuf]) {
+    let all = ["Init", "Std", "Lean", "Lake"].map(Name::from_dotted);
+    let there = all.into_iter();
+    modules.extend(there.filter(|m| FileEnv::has_module(search_path, m)));
+    modules.sort_by_cached_key(Name::to_string);
+    modules.dedup();
+}
+
+/// The modules that what a shim holds is looked for in: a plugin's [`imported_modules`], and all of Lean's when it
+/// needs functions (`wanted`) and not initializers alone: C code calls a function of Lean's by its symbol, as
+/// stock Lean's binary has them all, and says nowhere which module it is of.
+fn searched_modules(
+    undefined: &[String],
+    wanted: &BTreeSet<String>,
+    search_path: &[PathBuf],
+) -> Vec<Name> {
+    let mut modules = imported_modules(undefined, search_path);
+    if !wanted.is_empty() {
+        and_all_of_leans(&mut modules, search_path);
+    }
+    modules
 }
 
 /// The C symbol of declaration `f`: its `@[export]` name, else its mangled name.
 fn symbol(env: &FileEnv, f: &Name) -> String {
     env.export_name(f).unwrap_or_else(|| env.symbol_stem(f))
+}
+
+/// The declaration of `env` whose symbol is `s`. A function's symbol is its name mangled (`l_` and
+/// `Name.mangle`) unless an `@[export]` names it otherwise, so a symbol demangled is the declaration's name, looked
+/// up by its hash (spec 015 FR34): no other declaration is decoded.
+fn of_symbol(env: &FileEnv, s: &str) -> Option<Name> {
+    let n = s.strip_prefix("l_").and_then(Name::demangle)?;
+    (env.decl(&n).is_some() && symbol(env, &n) == s).then_some(n)
+}
+
+/// Those of the symbols `asked` that are functions and initializers of Lean's modules, found on `search_path`.
+pub fn of_leans(
+    asked: &BTreeSet<String>,
+    search_path: &[PathBuf],
+) -> Result<BTreeSet<String>, String> {
+    let is_module = |s: &str| {
+        let name = s.strip_prefix("initialize_").map(|m| m.replace('_', "."));
+        name.is_some_and(|m| FileEnv::has_module(search_path, &Name::from_dotted(&m)))
+    };
+    let (functions, others): (BTreeSet<&String>, BTreeSet<&String>) =
+        asked.iter().partition(|s| s.starts_with("l_"));
+    let mut leans: BTreeSet<String> = others
+        .into_iter()
+        .filter(|s| is_module(s))
+        .cloned()
+        .collect();
+    if !functions.is_empty() {
+        let mut modules = Vec::new();
+        and_all_of_leans(&mut modules, search_path);
+        let env = FileEnv::open_modules(&modules, search_path)?;
+        let functions = functions.into_iter();
+        leans.extend(functions.filter(|s| of_symbol(&env, s).is_some()).cloned());
+    }
+    Ok(leans)
+}
+
+/// spec 015 FR81: the functions of the toolchain's modules that a program imports (the modules whose
+/// initializers its objects need, `undefined`) and that its own objects define too, under the same
+/// symbol (one of `defined`): each symbol with the toolchain's module. A link with Lean's static
+/// libraries fails on them; one with the shared library would take the program's for both. (Not a closed
+/// term, which each object keeps to itself.)
+pub fn defined_twice<'a>(
+    undefined: &[String],
+    defined: impl Iterator<Item = &'a String>,
+    search_path: &[PathBuf],
+) -> Result<Vec<(String, Name)>, String> {
+    let own: BTreeSet<(&String, Name)> = defined
+        .filter_map(|s| Some((s, s.strip_prefix("l_").and_then(Name::demangle)?)))
+        .collect();
+    let roots = imported_modules(undefined, search_path);
+    if own.is_empty() || roots.is_empty() {
+        return Ok(Vec::new());
+    }
+    let env = FileEnv::open_modules(&roots, search_path)?;
+    let mut twice = Vec::new();
+    for (s, f) in own {
+        if let Some(d) = JitEnv::signature(&env, &f)
+            && d.ext().is_none()
+            && !crate::jit::aot::is_closed_term(&f)
+            && symbol(&env, &f) == *s
+            && let Some(m) = env.declared_by(&f)
+        {
+            twice.push((s.clone(), m.clone()));
+        }
+    }
+    Ok(twice)
 }
 
 /// The declarations of `env` defining the symbols `wanted` (but those of `whole`, the
@@ -68,18 +166,10 @@ pub fn shim_decls(
     whole: &BTreeSet<Name>,
     has: &dyn Fn(&str) -> bool,
 ) -> Result<Vec<Name>, String> {
-    let mut found: HashMap<String, Name> = HashMap::new();
-    // A function's symbol is its name mangled (`l_` and `Name.mangle`) unless an `@[export]`
-    // names it otherwise, so a wanted symbol demangled is the declaration's name, looked up by its
-    // hash (spec 015 FR34): no other declaration is decoded.
-    for s in wanted {
-        if let Some(n) = s.strip_prefix("l_").and_then(Name::demangle)
-            && env.decl(&n).is_some()
-            && symbol(env, &n) == *s
-        {
-            found.insert(s.clone(), n);
-        }
-    }
+    let mut found: FxMap<String, Name> = wanted
+        .iter()
+        .filter_map(|s| Some((s.clone(), of_symbol(env, s)?)))
+        .collect();
     // An `@[export]` name or a package's symbol: every declaration's symbol.
     if found.len() < wanted.len() {
         for f in env.decl_names()? {
@@ -89,10 +179,8 @@ pub fn shim_decls(
             }
         }
     }
-    let unknown: Vec<&String> = wanted.iter().filter(|s| !found.contains_key(*s)).collect();
-    if !unknown.is_empty() {
-        return Err(format!("no IR declaration defines {unknown:?}"));
-    }
+    // A symbol no declaration defines is not one of the toolchain's: it stays missing, and the load
+    // fails naming it, as in Lean's binary.
     // (declaration, whether the shim's own module compiles it); the whole modules' declarations
     // are only scanned for callees.
     let mut queue: Vec<(Name, bool)> = found
@@ -101,13 +189,13 @@ pub fn shim_decls(
         .map(|f| (f, true))
         .chain(whole.iter().map(|f| (f.clone(), false)))
         .collect();
-    let mut seen: HashSet<Name> = HashSet::new();
+    let mut seen: FxSet<Name> = FxSet::default();
     let mut set: BTreeSet<Name> = BTreeSet::new();
     while let Some((f, own)) = queue.pop() {
         if !seen.insert(f.clone()) {
             continue;
         }
-        let decl = JitEnv::decl(env, &f).ok_or_else(|| format!("{f}: no IR"))?;
+        let decl = JitEnv::body(env, &f).ok_or_else(|| format!("{f}: no IR"))?;
         let Decl::Fdecl { body, .. } = &*decl else {
             if own {
                 return Err(format!("{f}: an extern this process lacks"));
@@ -123,7 +211,7 @@ pub fn shim_decls(
                 let b = f.str("_boxed");
                 if !seen.contains(&b)
                     && !whole.contains(&b)
-                    && matches!(JitEnv::decl(env, &b).as_deref(), Some(Decl::Fdecl { .. }))
+                    && JitEnv::signature(env, &b).is_some_and(|d| d.ext().is_none())
                     && !has(&symbol(env, &b))
                 {
                     queue.push((b, true));
@@ -136,10 +224,12 @@ pub fn shim_decls(
             if seen.contains(&c) || whole.contains(&c) {
                 continue;
             }
-            match JitEnv::decl(env, &c).as_deref() {
-                Some(Decl::Fdecl { .. }) if !has(&symbol(env, &c)) => queue.push((c, true)),
-                Some(_) => {}
+            let has_body = match JitEnv::signature(env, &c) {
+                Some(d) => d.ext().is_none(),
                 None => return Err(format!("{c}, called by {f}: no IR")),
+            };
+            if has_body && !has(&symbol(env, &c)) {
+                queue.push((c, true));
             }
         }
     }
@@ -162,20 +252,21 @@ fn initialized_modules(
 ) -> Result<Vec<ModuleInfo>, String> {
     let init_of =
         |m: &Name, pkg: Option<&str>| crate::name::module_init_fn_name(m, pkg, IrPhases::All);
-    let headers: HashMap<&Name, (Option<&str>, &[(Name, bool)])> = env
+    let headers: FxMap<&Name, (Option<&str>, &[(Name, bool)])> = env
         .module_headers()
         .map(|(m, pkg, imports)| (m, (pkg, imports)))
         .collect();
     let mut work: Vec<&Name> = vec![];
     for s in inits {
-        let m = headers
-            .iter()
-            .find(|(m, (pkg, _))| init_of(m, *pkg) == *s)
-            .map(|(m, _)| *m)
-            .ok_or_else(|| format!("{s}: the initializer of no module the search path has"))?;
-        work.push(m);
+        // (one of no module of the toolchain's stays missing)
+        work.extend(
+            headers
+                .iter()
+                .find(|(m, (pkg, _))| init_of(m, *pkg) == *s)
+                .map(|(m, _)| *m),
+        );
     }
-    let mut names: HashSet<Name> = HashSet::new();
+    let mut names: FxSet<Name> = FxSet::default();
     while let Some(m) = work.pop() {
         if !names.insert(m.clone()) {
             continue;
@@ -220,6 +311,18 @@ pub fn build(
     let undefined = undefined_symbols(plugin)?;
     let what = plugin.display().to_string();
     build_for(&undefined, &what, search_path, cache, has, key, None)
+}
+
+/// What the name of an executable's shim starts with (its key follows, [`shim_name`]).
+pub const EXE_SHIM: &str = "SleanExeShim";
+
+/// What the name of a plugin's shim starts with.
+const PLUGIN_SHIM: &str = "SleanPluginShim";
+
+/// Whether the library `file` is a plugin's shim.
+pub fn is_a_plugins(file: &Path) -> bool {
+    let name = file.file_name().and_then(|n| n.to_str());
+    name.is_some_and(|n| n.starts_with(PLUGIN_SHIM))
 }
 
 /// The name an executable's shim gives its module initializer, which slean's `lean_initialize`
@@ -308,12 +411,8 @@ fn build_for(
     key: &crate::jit::seal::Key,
     exe: Option<&[String]>,
 ) -> Result<Option<(PathBuf, Name)>, String> {
-    let prefix = if exe.is_some() {
-        "SleanExeShim"
-    } else {
-        "SleanPluginShim"
-    };
-    let Some(name) = shim_name(undefined, has, prefix) else {
+    let prefix = if exe.is_some() { EXE_SHIM } else { PLUGIN_SHIM };
+    let Some(name) = shim_name(undefined, search_path, has, prefix)? else {
         return Ok(None);
     };
     let lib = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
@@ -354,24 +453,72 @@ fn build_for(
         &dir,
         exe.is_some(),
     )
-    .and_then(|objs| crate::jit::aot::link_shared_sealed_with(&objs, &lib, key, &extra));
+    .and_then(|objs| crate::jit::aot::link_shared_with(&objs, &lib, key, &extra));
     let _ = std::fs::remove_dir_all(&dir);
     built?;
     Ok(Some((lib, name)))
 }
 
+/// What tells a module's file `file` from any other: the BLAKE3 hash of its bytes, or, for one that is in
+/// a pack and no file, `pk` and what tells the pack from any other.
+fn file_identity(file: &Path) -> Result<String, String> {
+    let held = |e| {
+        let pack = slean_pack::adapter::held_part_identity(file);
+        pack.map(|id| format!("pk{id}"))
+            .ok_or_else(|| format!("{}: {e}", file.display()))
+    };
+    let bytes = std::fs::read(file);
+    bytes.map_or_else(held, |b| Ok(blake3::hash(&b).to_hex().to_string()))
+}
+
+/// What the IR a shim is compiled from is, for its name: the identity of the pack that holds the
+/// toolchain's modules (it changes with any of them), or, in a toolchain of loose files, the hash of
+/// the IR of every module `roots` import, directly or not. Without it, a shim compiled from one
+/// version of a module served the next.
+fn ir_identity(roots: &[Name], search_path: &[PathBuf]) -> Result<String, String> {
+    let of = |m: &Name, ext: &str| {
+        let files = search_path
+            .iter()
+            .map(|d| crate::load::module_file(d, m, ext));
+        files.map(|p| file_identity(&p)).find(Result::is_ok)
+    };
+    let ir = |m: &Name| {
+        of(m, "ir")
+            .or_else(|| of(m, "olean"))
+            .unwrap_or_else(|| Err(format!("{m}: no IR on {search_path:?}")))
+    };
+    let mut hashes = roots.iter().map(&ir).collect::<Result<Vec<_>, _>>()?;
+    if hashes.iter().any(|h| !h.starts_with("pk")) {
+        let env = FileEnv::open_modules(roots, search_path)?;
+        for (m, _, _) in env.module_headers() {
+            // (its signatures are a file of their own, read too)
+            let sig = of(m, "ir.sig").transpose()?.unwrap_or_default();
+            hashes.push(format!("{m} {} {sig}", ir(m)?));
+        }
+    }
+    Ok(hashes.join("\n"))
+}
+
 /// The module name of the shim of the imports `undefined` for a process that has the symbols
-/// `has` accepts (`<prefix>_<hash of the compiler and the symbols lacked>`); `None` when nothing
-/// is lacked.
-pub fn shim_name(undefined: &[String], has: &dyn Fn(&str) -> bool, prefix: &str) -> Option<Name> {
+/// `has` accepts, compiled from the IR on `search_path` (`<prefix>_<hash of the compiler, that IR
+/// and the symbols lacked>`); `None` when nothing is lacked.
+pub fn shim_name(
+    undefined: &[String],
+    search_path: &[PathBuf],
+    has: &dyn Fn(&str) -> bool,
+    prefix: &str,
+) -> Result<Option<Name>, String> {
     let (wanted, inits) = lacked(undefined, has);
     if wanted.is_empty() && inits.is_empty() {
-        return None;
+        return Ok(None);
     }
     let compiler = crate::jit::aot::compiler_key();
-    let mut parts = vec![compiler.as_str()];
+    let modules = searched_modules(undefined, &wanted, search_path);
+    let ir = ir_identity(&modules, search_path)?;
+    let mut parts = vec![compiler.as_str(), ir.as_str()];
     parts.extend(wanted.iter().chain(&inits).map(String::as_str));
-    Some(Name::from_dotted(&format!("{prefix}_{}", shim_key(&parts))))
+    let name = &format!("{prefix}_{}", shim_key(&parts));
+    Ok(Some(Name::from_dotted(name)))
 }
 
 /// The functions (`l_…`) and module initializers (`initialize_…`) of `undefined` that the
@@ -406,7 +553,7 @@ pub fn compile_objects(
     exe: bool,
 ) -> Result<Vec<PathBuf>, String> {
     let (wanted, inits) = lacked(undefined, has);
-    let roots = imported_modules(undefined, search_path);
+    let roots = searched_modules(undefined, &wanted, search_path);
     if roots.is_empty() {
         return Err(format!(
             "{what}: imports {wanted:?}, but no module the search path has"
@@ -424,6 +571,11 @@ pub fn compile_objects(
         .flat_map(|m| m.decls.iter().cloned())
         .collect();
     let decls = shim_decls(&env, &wanted, &whole_decls, has)?;
+    if decls.is_empty() && initialized.is_empty() {
+        return Err(format!(
+            "{what}: imports {wanted:?}, none of them the toolchain's"
+        ));
+    }
     let constants_of = if exe {
         constants_by_module(&env, &decls)?
     } else {
@@ -437,13 +589,13 @@ pub fn compile_objects(
         imports: vec![],
         decls,
         inits: vec![],
-        meta: HashSet::new(),
+        meta: FxSet::default(),
         uses_lean: false,
         constants_of,
     }));
     let env: Arc<dyn JitEnv> = Arc::new(env);
-    let jobs = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
-    crate::jit::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
+    let jobs = slean_base::concurrency::budget();
+    super::aot::compile_modules(env, &mods, dir, jobs).map(|(objs, _)| objs)
 }
 
 /// The constants among a shim's declarations `decls` (those without parameters, closed terms
@@ -457,7 +609,7 @@ fn constants_by_module(
     let mut groups: std::collections::BTreeMap<(String, bool), (Name, Vec<Name>)> =
         Default::default();
     for d in decls {
-        let is_constant = JitEnv::decl(env, d)
+        let is_constant = (env.body(d))
             .is_some_and(|decl| matches!(&*decl, Decl::Fdecl { .. }) && decl.params().is_empty());
         if !is_constant || crate::jit::aot::is_closed_term(d) {
             continue;
@@ -477,21 +629,39 @@ fn constants_by_module(
         .collect())
 }
 
-/// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
-/// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
-/// tests run outside one), whose modules are files or held in its package pack (a release, spec 035
-/// FR8), which [`FileEnv`] reads module by module.
-pub(crate) fn search_path() -> Vec<PathBuf> {
-    let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
-        .map(|p| std::env::split_paths(&p).collect())
-        .unwrap_or_default();
-    if let Some(root) = crate::abi::toolchain_dir_known() {
-        out.push(root.join("lib").join("lean"));
-    }
-    out
+/// Where the IR of a shim comes from: the `lib/lean` of the toolchain this process runs
+/// ([`crate::abi::toolchain_dir`]) alone, whose
+/// modules are files or held in its package pack (a release, spec 035 FR8), which [`FileEnv`] reads
+/// module by module. Never `$LEAN_PATH`: Lean's binary has the functions of its own modules, not of
+/// the user's, and a library that lacks those does not load there.
+pub fn search_path() -> Vec<PathBuf> {
+    let root = crate::abi::toolchain_dir_known();
+    root.map(|r| r.join("lib").join("lean"))
+        .into_iter()
+        .collect()
 }
 
-/// Where shims are cached: slean-config's cache `plugin-shims` (spec 007 FR1).
+/// What `make` finds or makes where shims are kept: in slean-base's cache `plugin-shims`, sealed under this user's
+/// key; or where that cannot be written (no home, or a read-only one: spec 007 FR11), in a directory of the
+/// user's own among the temporary files, under a key that is kept there. Stock Lean needs no home to load a
+/// plugin or to link a program.
+pub fn in_cache<T>(
+    make: impl Fn(&Path, &crate::jit::seal::Key) -> Result<T, String>,
+) -> Result<T, String> {
+    let why = match (cache_dir(), crate::jit::seal::key()) {
+        (Some(dir), Ok(key)) => match make(&dir, &key) {
+            Err(why) if !slean_olean::archive::writable_dir(&dir) => why,
+            made => return made,
+        },
+        (None, _) => "no cache directory for plugin shims".into(),
+        (_, Err(why)) => why,
+    };
+    let dir = slean_olean::archive::own_temp_dir("slean-plugin-shims").ok_or(why)?;
+    let key = slean_base::secret_key_in(&dir, slean_base::SEAL_KEY)?;
+    make(&dir, &key)
+}
+
+/// slean-base's cache `plugin-shims` (spec 007 FR1).
 pub fn cache_dir() -> Option<PathBuf> {
     slean_base::cache_dir("plugin-shims")
 }
@@ -573,101 +743,10 @@ pub fn soname_stub(dir: &Path, name: &str, key: &crate::jit::seal::Key) -> Resul
 fn load_soname_stubs(cache: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
     for name in LEAN_SONAMES {
         if !crate::abi::is_loaded(name) {
-            crate::jit::seal::open_with(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
+            crate::jit::seal::load_with(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
         }
     }
     Ok(())
-}
-
-/// The note next to the ahead-of-time library `lib` naming the shim it needs: `<lib>.shim`.
-pub fn library_note(lib: &Path) -> PathBuf {
-    let mut p = lib.as_os_str().to_owned();
-    p.push(".shim");
-    PathBuf::from(p)
-}
-
-/// Whether `s` is a shim's module name as [`build`] makes them (so that a note can only name a
-/// library of the cache).
-fn is_shim_name(s: &str) -> bool {
-    s.strip_prefix("SleanPluginShim_")
-        .is_some_and(|h| h.len() == 32 && h.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
-/// spec 015 FR13 with FR18: when the ahead-of-time library `lib`, just linked, calls functions or
-/// module initializers of Lean's own libraries that this process (`has`, the slean that will load
-/// it) lacks natively, as it does those slean has ported to Rust and dropped from its binary, the
-/// library would not load: their shim is built in `cache` (from their IR in `search_path`, sealed
-/// under `key`) and the library's note names it. Otherwise the note is removed. Returns the shim.
-pub fn note_library_shim(
-    lib: &Path,
-    search_path: &[PathBuf],
-    cache: &Path,
-    has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
-) -> Result<Option<PathBuf>, String> {
-    let note = library_note(lib);
-    let _ = std::fs::remove_file(&note);
-    let Some((shim, name)) = build(lib, search_path, cache, has, key)? else {
-        return Ok(None);
-    };
-    std::fs::write(&note, format!("{name}\n")).map_err(|e| format!("{}: {e}", note.display()))?;
-    Ok(Some(shim))
-}
-
-/// This process's search path for the toolchain's IR ([`note_library_shim`], [`load_library_shim`]).
-pub fn library_search_path() -> Vec<PathBuf> {
-    search_path()
-}
-
-/// [`note_library_shim`] for this process, with the plugin shims' cache and search path.
-pub fn note_shim_for_library(lib: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
-    let cache = cache_dir().ok_or("no cache directory for shims")?;
-    // What the library can bind: not the functions the JIT compiled and registered here, which
-    // no symbol table holds (the shim compiles them again for it).
-    let has = |s: &str| crate::abi::bindable(s);
-    note_library_shim(lib, &search_path(), &cache, &has, key).map(|_| ())
-}
-
-/// Before the ahead-of-time library `lib` is loaded: the shim its note names, if any, loaded from
-/// `cache` and initialized. A shim the cache lost, or whose seal fails (spec 003 FR14), is never
-/// loaded: it is built again for this process first (`has`, from the IR in `search_path`), and
-/// nothing is loaded when the process lacks nothing the library imports.
-pub fn load_library_shim(
-    lib: &Path,
-    search_path: &[PathBuf],
-    cache: &Path,
-    has: &dyn Fn(&str) -> bool,
-    key: &crate::jit::seal::Key,
-) -> Result<(), String> {
-    let note = library_note(lib);
-    let Ok(text) = std::fs::read_to_string(&note) else {
-        return Ok(());
-    };
-    let mut name = text.trim().to_string();
-    if !is_shim_name(&name) {
-        return Err(format!("{}: not a shim's name", note.display()));
-    }
-    // The runtime functions its initializer's run needs, bound to this process's (the first native
-    // code of a process may be this library's).
-    crate::abi::load_process()?;
-    let mut shim = cache.join(format!("{name}{}", std::env::consts::DLL_SUFFIX));
-    if crate::jit::seal::verify_with(key, &shim).is_err() {
-        let Some(rebuilt) = note_library_shim(lib, search_path, cache, has, key)? else {
-            return Ok(());
-        };
-        shim = rebuilt;
-        name = std::fs::read_to_string(&note)
-            .map_err(|e| format!("{}: {e}", note.display()))?
-            .trim()
-            .to_string();
-    }
-    crate::jit::seal::load_with(key, &shim)?;
-    let init = crate::name::module_init_fn_name(&Name::from_dotted(&name), None, IrPhases::All);
-    match crate::abi::run_initializer(&init, true) {
-        None => Err(format!("{}: no {init}", shim.display())),
-        Some(false) => Err(format!("{}: its initializer failed", shim.display())),
-        Some(true) => Ok(()),
-    }
 }
 
 /// Before `plugin` is loaded: the SONAME-only stubs of Lean's shared libraries loaded, so that the
@@ -684,22 +763,26 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
     // What the library can bind: not the functions the JIT compiled and registered here, which
     // no symbol table holds (the shim compiles them again for it).
     let has = |s: &str| crate::abi::bindable(s);
-    let cache = cache_dir().ok_or("no cache directory for plugin shims")?;
-    // spec 003 FR14: every library loaded from the cache is sealed under this user's key.
-    let key = crate::jit::seal::key()?;
-    load_soname_stubs(&cache, &key)?;
-    let Some((lib, name)) = build(plugin, &search_path(), &cache, &has, &key)? else {
+    // spec 003 FR14: every library loaded from there is sealed under the key.
+    let shim = in_cache(|cache, key| {
+        load_soname_stubs(cache, key)?;
+        let Some((lib, name)) = build(plugin, &search_path(), cache, &has, key)? else {
+            return Ok(None);
+        };
+        // spec 007 FR9: the shims kept under `SLEAN_TUNE=plugin-shims-max-bytes` (default 1 GiB),
+        // least recently used first; one that goes is built again when a plugin asks for it.
+        slean_base::evict_lru(
+            cache,
+            slean_base::tune("plugin-shims-max-bytes")
+                .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
+            &[&lib, &cache.join("key")],
+        );
+        crate::jit::seal::load_with(key, &lib)?;
+        Ok(Some((lib, name)))
+    })?;
+    let Some((lib, name)) = shim else {
         return Ok(None);
     };
-    // spec 007 FR9: the shims kept under `SLEAN_TUNE=plugin-shims-max-bytes` (default 1 GiB), least
-    // recently used first; one that goes is built again when a plugin asks for it.
-    slean_base::evict_lru(
-        &cache,
-        slean_base::tune("plugin-shims-max-bytes")
-            .unwrap_or_else(|| slean_base::lru::budget("plugin-shims")),
-        &[&lib],
-    );
-    crate::jit::seal::load_with(&key, &lib)?;
     let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {
         None => Err(format!("{}: no {init}", lib.display())),
@@ -734,29 +817,36 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// spec 015 FR18: a plugin's imported modules are read from the initializers it calls.
+    /// spec 015 FR18: a plugin's imported modules are read from the initializers it calls; one that
+    /// calls another library's may have any of Lean's modules through it.
     #[test]
     fn imported_modules_from_initializers() {
         let dir = std::env::temp_dir().join(format!("slean-shim-test-{}", std::process::id()));
         std::fs::create_dir_all(dir.join("Lake/Util")).unwrap();
-        std::fs::write(dir.join("Lean.ir"), b"").unwrap();
-        std::fs::write(dir.join("Lake/Util/NativeLib.ir"), b"").unwrap();
-        let undefined: Vec<String> = [
-            "initialize_Lean",
-            "initialize_Lake_Util_NativeLib",
-            "initialize_Missing",
-            "l_Lean_foo",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect();
+        for m in ["Init", "Std", "Lean", "Lake/Util/NativeLib"] {
+            std::fs::write(dir.join(format!("{m}.ir")), b"").unwrap();
+        }
+        let of = |undefined: &[&str]| -> Vec<String> {
+            let undefined: Vec<String> = undefined.iter().map(|s| s.to_string()).collect();
+            let of = imported_modules(&undefined, std::slice::from_ref(&dir));
+            of.iter().map(|m| m.to_string()).collect()
+        };
+        let lake = "initialize_Lake_Util_NativeLib";
         assert_eq!(
-            imported_modules(&undefined, std::slice::from_ref(&dir)),
-            vec![
-                Name::from_dotted("Lean"),
-                Name::from_dotted("Lake.Util.NativeLib")
-            ]
+            of(&["initialize_Init", lake, "l_Lean_foo"]),
+            ["Init", "Lake.Util.NativeLib"]
         );
+        let all = ["Init", "Lake.Util.NativeLib", "Lean", "Std"];
+        assert_eq!(of(&["initialize_Init", lake, "initialize_p_Other"]), all);
+        // (a function that is lacked is looked for in all of Lean's: C may call it by its symbol)
+        let searched = |wanted: &[&str]| -> Vec<String> {
+            let undefined = ["initialize_Init", lake].map(String::from);
+            let wanted = wanted.iter().map(|s| s.to_string()).collect();
+            let of = searched_modules(&undefined, &wanted, std::slice::from_ref(&dir));
+            of.iter().map(|m| m.to_string()).collect()
+        };
+        assert_eq!(searched(&[]), ["Init", "Lake.Util.NativeLib"]);
+        assert_eq!(searched(&["l_Lean_foo"]), all);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -775,7 +865,7 @@ mod tests {
     /// its `@[export]` ones.
     #[test]
     fn only_modules_with_initializers_are_compiled_whole() {
-        let Ok(sysroot) = crate::abi::toolchain_dir() else {
+        let Some(sysroot) = slean_test_env::stock_lean() else {
             return;
         };
         let search = vec![sysroot.join("lib").join("lean")];
@@ -876,7 +966,7 @@ mod soname_tests {
         for _ in 0..3 {
             assert!(!crate::abi::is_loaded(&name));
         }
-        crate::abi::open_library(&lib).expect("it loads");
+        crate::abi::load_library(&lib).expect("it loads");
         assert!(crate::abi::is_loaded(&name));
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -937,7 +1027,7 @@ mod soname_tests {
     fn concurrent_builds_in_one_process_share_no_temporary_file() {
         let dir = std::env::temp_dir().join(format!("slean-shim-race-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let results: Vec<Result<std::path::PathBuf, String>> = std::thread::scope(|s| {
+        let results: Vec<Result<std::path::PathBuf, String>> = slean_base::sync::scope(|s| {
             let hs: Vec<_> = (0..16)
                 .map(|_| s.spawn(|| soname_stub(&dir, "libslean_race_probe.so", &TEST_KEY)))
                 .collect();

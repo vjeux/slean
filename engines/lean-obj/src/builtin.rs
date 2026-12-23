@@ -10,7 +10,7 @@
 //! `rt::builtin::run`) is reached from the `init!` steps alone.
 
 use crate::Obj;
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 /// What an entry registers: the kind of the `_regBuiltin…` init entry it replaces.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -362,6 +362,7 @@ pub fn find_key(
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.module.is_empty())
+            // fits: an index of the binary's own table
             .map(|(i, e)| (key(e.module, e.decl, e.kind(), e.ordinal), i as u32))
             .collect();
         // Equal keys sort by entry index: a step registered twice finds its first entry, as before.
@@ -413,8 +414,7 @@ pub fn decl_pap(boxed: &str, arity: u32, fixed: Vec<Obj>) -> crate::closure::Clo
     let name = CString::new(boxed).expect("a C symbol");
     let f = crate::dynsym::dlsym_addr(&name) as *const c_void;
     if f.is_null() {
-        eprintln!("slean: {boxed} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {boxed} is not linked"));
     }
     // SAFETY: `dlsym_addr` searches the executable/loaded modules; a found boxed entry takes
     // `arity` boxed arguments, of which `fixed` (owned objects, fewer than `arity`, checked by
@@ -430,8 +430,7 @@ pub fn decl_global(global: &str) -> Obj {
         crate::dynsym::dlsym_addr(&std::ffi::CString::new(global).expect("a C symbol"))
     });
     if addr == 0 {
-        eprintln!("slean: {global} is not linked");
-        std::process::abort();
+        slean_base::panic::abort_with(&format!("slean: {global} is not linked"));
     }
     // SAFETY: `addr` is a `lean_object*` variable of the executable, a constant's global, which
     // its module's initializer set before the module's registrations run (Lean's order); the

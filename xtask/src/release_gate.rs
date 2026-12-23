@@ -3,12 +3,15 @@
 //!
 //! - FR34: the gate workflow (`release-gate.yml`) passed on the release's Linux archive, at the
 //!   release's commit: the kernel and pack crates' tests, Lean's tests with no unexplained failure,
-//!   the adversarial soundness corpus against stock Lean, and stock Lean's `leanchecker` on the
-//!   archive's library. `release gate` runs each check and writes its verdict; `--merge` joins the
+//!   the adversarial soundness corpus against stock Lean, stock Lean's `leanchecker` on the
+//!   archive's library, stock Lean's exports in it (FR10), and a `lake build` in which some modules end in the
+//!   middle ([`crate::errors_alone`]). `release gate` runs each check and writes its verdict; `--merge` joins the
 //!   gate jobs' verdicts into the one `release publish --finalize` reads.
 //! - FR35: every soundness fix on main is on the release's commit, or marked inapplicable there.
 //! - FR36: the release notes claim only issues the release's commit fixes.
-//! - FR37: post-merge CI (`ci.yml`) is green at the release's commit.
+//!
+//! FR37 is the other half: GitHub runs these release workflows and nothing else, so no general
+//! CI run is asked for here. The sweep and the whole runs are the behaviour evidence.
 
 use crate::release::{Tag, gh, git, parse_archive_name};
 use crate::util::{self, Args};
@@ -19,15 +22,18 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 pub const USAGE: &str = "  release gate --tests --tag TAG [--out DIR]
-  release gate ARCHIVE [--checks stock-leanchecker,soundness-corpus,lean-tests] [--shard I/N]
-               [--stock DIR] [--out DIR]
+  release gate ARCHIVE [--checks stock-leanchecker,stock-exports,soundness-corpus,errors-alone,own-files,lean-tests]
+               [--shard I/N] [--stock DIR] [--out DIR]
   release gate --merge DIR --tag TAG --commit SHA [--out DIR]
       spec 035 FR34: the release gate's checks, each verdict written as OUT/<name>.json (OUT:
       target/slean-gate). --tests runs `cargo test` of the kernel and pack crates
       (slean-kernel, slean-kernel-lean, slean-meta-arena, slean-olean, slean-pack). ARCHIVE (a
       Linux release archive) is unpacked and checked: stock Lean's leanchecker accepts every module
-      of its core.slean written as .olean files (stock-leanchecker), the adversarial soundness
-      corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), and Lean's tests
+      of its core.slean written as .olean files (stock-leanchecker), its libleanshared exports
+      what stock Lean's does (stock-exports: `xtask stock-exports`), the adversarial soundness
+      corpus matches stock Lean (soundness-corpus: `oracle soundness-corpus`), a module that ends in
+      the middle fails alone (errors-alone: `cargo xtask errors-alone`), no file that slean leaves holds
+      addresses (own-files: `cargo xtask own-files-check`), and Lean's tests
       pass or decline only for a standing or documented reason (lean-tests: `oracle lean-tests
       --landing-gate --full-corpus`, --shard I/N for one part). --stock DIR names stock Lean of the
       archive's version (default: elan's, installed if missing). --merge joins the verdicts in DIR
@@ -44,22 +50,32 @@ pub const GATE_CRATES: [&str; 5] = [
     "slean-pack",
 ];
 
+/// The one check that runs on the commit's sources and not on an archive.
+const CRATE_TESTS: &str = "crate-tests";
+
 /// spec 035 FR34: the checks a release's verdict must hold, each passed.
-pub const REQUIRED_CHECKS: [&str; 4] = [
-    "crate-tests",
+pub const REQUIRED_CHECKS: [&str; 7] = [
+    CRATE_TESTS,
     "stock-leanchecker",
+    "stock-exports",
     "soundness-corpus",
+    "errors-alone",
+    "own-files",
     "lean-tests",
 ];
 
 /// The checks of an archive (`release gate ARCHIVE`), in the order they run.
-const ARCHIVE_CHECKS: [&str; 3] = ["stock-leanchecker", "soundness-corpus", "lean-tests"];
+const ARCHIVE_CHECKS: [&str; 6] = [
+    "stock-leanchecker",
+    "stock-exports",
+    "soundness-corpus",
+    "errors-alone",
+    "own-files",
+    "lean-tests",
+];
 
 /// The gate workflow, which `release publish --finalize` finds by its runs' names.
 pub const WORKFLOW: &str = "release-gate.yml";
-
-/// Post-merge CI (spec 035 FR37).
-pub const CI_WORKFLOW: &str = "ci.yml";
 
 /// One check's outcome.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -75,6 +91,10 @@ pub struct Check {
 pub struct Verdict {
     pub tag: String,
     pub commit: String,
+    /// The SHA-256 of the archive the checks ran on. The crates' tests have none: they run on the
+    /// commit's sources.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archive: Option<String>,
     pub checks: Vec<Check>,
 }
 
@@ -89,7 +109,8 @@ pub fn run_name(tag: &str, commit: &str) -> String {
 }
 
 /// spec 035 FR34: whether `v` lets `tag` be published at `commit`: it names them, and each of
-/// `required` ran and passed.
+/// `required` ran and passed, every time that it ran: a check that failed and then passed has a
+/// failure that somebody has to explain, and to delete.
 pub fn verdict_holds(
     v: &Verdict,
     tag: &str,
@@ -106,29 +127,52 @@ pub fn verdict_holds(
         ));
     }
     for r in required {
-        match v.checks.iter().find(|c| c.name == *r) {
-            None => return Err(format!("the gate did not run {r} at {commit}")),
-            Some(c) if !c.ok => {
-                return Err(format!("the gate's {r} failed at {commit}: {}", c.detail));
-            }
-            Some(_) => {}
+        let mut runs = v.checks.iter().filter(|c| c.name == *r).peekable();
+        if runs.peek().is_none() {
+            return Err(format!("the gate did not run {r} at {commit}"));
         }
+        if let Some(c) = runs.find(|c| !c.ok) {
+            return Err(format!("the gate's {r} failed at {commit}: {}", c.detail));
+        }
+    }
+    if v.archive.is_none() {
+        return Err("the gate's verdict does not say which archive it checked".into());
     }
     Ok(())
 }
 
+/// spec 035 FR34: whether `v`'s checks ran on the release's own Linux archive, whose SHA-256 is
+/// `ships`, and not on another build of the same commit.
+pub fn checked_what_ships(v: &Verdict, ships: &str) -> Result<(), String> {
+    match v.archive.as_deref() {
+        Some(a) if a == ships => Ok(()),
+        a => Err(format!(
+            "the gate checked {}, and the release's Linux archive is sha256:{ships}",
+            a.map_or("no archive that it names".into(), |a| format!("sha256:{a}"))
+        )),
+    }
+}
+
 /// spec 035 FR34: the gate jobs' verdicts joined into one for `tag` at `commit`: every check of
-/// each (a verdict of another tag or commit fails it), and Lean's tests' parts (`lean-tests
-/// I/N`) as one `lean-tests` check, passed when every part of the split ran and passed.
+/// each (a verdict of another tag or commit fails it, and so do checks of two archives, or of one
+/// that isn't named), and Lean's tests' parts (`lean-tests I/N`) as one `lean-tests` check, passed
+/// when every part of the split ran and passed.
 pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
     let mut checks: Vec<Check> = Vec::new();
     let mut shards: BTreeMap<u32, Check> = BTreeMap::new();
     let mut total: Option<u32> = None;
     let mut problems = Vec::new();
+    let mut archives: BTreeSet<&str> = BTreeSet::new();
     for p in parts {
         if p.tag != tag || p.commit != commit {
             problems.push(format!("a verdict of {} at {}", p.tag, p.commit));
             continue;
+        }
+        archives.extend(p.archive.as_deref());
+        if p.archive.is_none()
+            && let Some(c) = p.checks.iter().find(|c| c.name != CRATE_TESTS)
+        {
+            problems.push(format!("{} does not say which archive it checked", c.name));
         }
         for c in &p.checks {
             match parse_shard(&c.name) {
@@ -137,7 +181,10 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
                         problems.push(format!("parts of {n} and of {} splits", total.unwrap()));
                     }
                     total = Some(n);
-                    shards.insert(i, c.clone());
+                    // (of a part that ran twice, the run that failed)
+                    if shards.get(&i).is_none_or(|before| before.ok) {
+                        shards.insert(i, c.clone());
+                    }
                 }
                 None => checks.push(c.clone()),
             }
@@ -170,6 +217,10 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
             detail: detail.trim_end_matches("; ").to_string(),
         });
     }
+    if archives.len() > 1 {
+        let all: Vec<&str> = archives.iter().copied().collect();
+        problems.push(format!("checks of different archives: {}", all.join(", ")));
+    }
     if !problems.is_empty() {
         for c in &mut checks {
             c.ok = false;
@@ -184,6 +235,10 @@ pub fn merge(tag: &str, commit: &str, parts: &[Verdict]) -> Verdict {
     Verdict {
         tag: tag.into(),
         commit: commit.into(),
+        archive: match archives.len() {
+            1 => archives.first().map(|a| a.to_string()),
+            _ => None,
+        },
         checks,
     }
 }
@@ -348,9 +403,18 @@ pub fn parse_log(text: &str) -> Vec<Commit> {
         .collect()
 }
 
+/// Whether a commit message says that its commit fixes a soundness bug.
+pub(crate) fn is_soundness_fix(message: &str) -> bool {
+    ids_in(message, TRAILER).any(|id| id != NO_FIX)
+}
+
 /// The ids of the commit's `key` trailers (`Soundness-Fix: #12` → `#12`).
 fn trailer_ids<'a>(c: &'a Commit, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
-    c.body
+    ids_in(&c.body, key)
+}
+
+fn ids_in<'a>(message: &'a str, key: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    message
         .lines()
         .filter_map(move |l| l.trim().strip_prefix(key))
         .filter_map(|rest| rest.split_whitespace().next())
@@ -495,9 +559,28 @@ pub fn notes_backed(
     ))
 }
 
-/// spec 035 FR34: refuses to publish `tag` at `commit` unless a run of the gate workflow for it
-/// passed and its merged verdict holds every required check.
-pub fn gated(repo: &str, tag: &str, commit: &str) -> Result<(), String> {
+/// spec 035 FR34: refuses to publish `tag` at `commit` with the Linux archive whose SHA-256 is
+/// `ships` unless the gate passed on that archive: the merged verdict holds every required check.
+/// It is the one in the file `here` when the gate ran on a machine of ours, else a passing run's
+/// of the gate workflow.
+pub fn gated(
+    repo: &str,
+    tag: &str,
+    commit: &str,
+    ships: &str,
+    here: Option<&Path>,
+) -> Result<(), String> {
+    let holds = |v: &Verdict| {
+        verdict_holds(v, tag, commit, &REQUIRED_CHECKS).and_then(|()| checked_what_ships(v, ships))
+    };
+    if let Some(file) = here {
+        return read_verdict(file).and_then(|v| holds(&v)).map_err(|e| {
+            format!(
+                "{tag} at {commit} has not passed the release gate (spec 035 FR34): {}: {e}",
+                file.display()
+            )
+        });
+    }
     let name = run_name(tag, commit);
     let runs: serde_json::Value = serde_json::from_str(&gh(&[
         "run",
@@ -541,14 +624,15 @@ pub fn gated(repo: &str, tag: &str, commit: &str) -> Result<(), String> {
         ])
         .and_then(|_| read_verdict(&dir.join(format!("{artifact}.json"))));
         let _ = std::fs::remove_dir_all(&dir);
-        match got.and_then(|v| verdict_holds(&v, tag, commit, &REQUIRED_CHECKS)) {
+        match got.and_then(|v| holds(&v)) {
             Ok(()) => return Ok(()),
             Err(e) => why.push(format!("run {id}: {e}")),
         }
     }
     Err(format!(
         "{tag} at {commit} has not passed the release gate (spec 035 FR34){}: the release \
-         workflow's linux job starts {WORKFLOW} when its archive is verified",
+         workflow's linux job starts {WORKFLOW} when its archive is verified, and --gate FILE \
+         names the verdict of a gate that ran here",
         if why.is_empty() {
             format!(": no {WORKFLOW} run named \"{name}\"")
         } else {
@@ -557,38 +641,20 @@ pub fn gated(repo: &str, tag: &str, commit: &str) -> Result<(), String> {
     ))
 }
 
-/// spec 035 FR37: refuses to publish at `commit` unless a run of post-merge CI there passed.
-pub fn post_merge_green(repo: &str, commit: &str) -> Result<(), String> {
-    let runs: serde_json::Value = serde_json::from_str(&gh(&[
-        "run",
-        "list",
-        "--repo",
-        repo,
-        "--workflow",
-        CI_WORKFLOW,
-        "--commit",
-        commit,
-        "--json",
-        "conclusion",
-    ])?)
-    .map_err(|e| format!("gh run list: {e}"))?;
-    if runs
-        .as_array()
-        .into_iter()
-        .flatten()
-        .any(|r| r["conclusion"].as_str() == Some("success"))
-    {
-        return Ok(());
-    }
-    Err(format!(
-        "{CI_WORKFLOW} has not passed at {commit} (spec 035 FR37): `release cut` starts it on each \
-         version's branch; `gh workflow run {CI_WORKFLOW} --ref <branch>` starts it again"
-    ))
-}
-
 fn read_verdict(path: &Path) -> Result<Verdict, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Whether `f` is a gate job's part of `tag`'s verdict: not the joined one, nor a JSON file of an
+/// archive that a gate unpacked beside its verdict.
+fn is_part(f: &Path, tag: &str) -> bool {
+    let whole = verdict_name(tag);
+    f.extension().is_some_and(|x| x == "json")
+        && f.file_stem()
+            .and_then(|s| s.to_str())
+            .and_then(|s| s.strip_prefix(&whole))
+            .is_some_and(|part| part.starts_with('-'))
 }
 
 fn write_verdict(out: &Path, name: &str, v: &Verdict) -> Result<PathBuf, String> {
@@ -600,7 +666,7 @@ fn write_verdict(out: &Path, name: &str, v: &Verdict) -> Result<PathBuf, String>
 }
 
 /// Runs `cmd`, its output passed through; `Err` with its exit status when it fails.
-fn run_check(mut cmd: Command) -> Result<(), String> {
+pub(crate) fn run_check(mut cmd: Command) -> Result<(), String> {
     let st = cmd.status().map_err(|e| format!("{cmd:?}: {e}"))?;
     if st.success() {
         Ok(())
@@ -628,10 +694,11 @@ fn timed(name: &str, f: impl FnOnce() -> Result<String, String>) -> Check {
     check
 }
 
-/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing.
+/// Stock Lean v`lean` for the archive checks: `--stock DIR`, else elan's, installed when missing. Either is
+/// asked whether it is (spec 004 FR71): slean's own `leanchecker` on its own core would say nothing.
 fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
-    if let Some(d) = args.value("stock") {
-        return Ok(PathBuf::from(d));
+    if let Some(dir) = crate::util::stock_option(args, lean)? {
+        return Ok(dir);
     }
     let elan_home = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
@@ -643,7 +710,7 @@ fn stock_lean(args: &Args, lean: &str) -> Result<PathBuf, String> {
         cmd.args(["toolchain", "install", &format!("leanprover/lean4:v{lean}")]);
         run_check(cmd)?;
     }
-    Ok(dir)
+    slean_test_env::is_stock_of(&dir, lean).map(|()| dir)
 }
 
 /// spec 035 FR34: stock Lean's `leanchecker` on the toolchain `tc`'s core: every module of its
@@ -803,7 +870,9 @@ pub fn stock_leanchecker(tc: &Path, stock: &Path, work: &Path) -> Result<String,
 /// `release gate` (spec 035 FR34).
 pub fn gate(args: &Args) -> Result<(), String> {
     let root = util::repo_root();
-    let out = PathBuf::from(args.value("out").unwrap_or("target/slean-gate"));
+    // (absolute, as the checks start the unpacked programs in directories of their own)
+    let absolute = |p: &Path| std::path::absolute(p).map_err(|e| format!("{}: {e}", p.display()));
+    let out = absolute(Path::new(args.value("out").unwrap_or("target/slean-gate")))?;
     if let Some(dir) = args.value("merge") {
         let tag = args.value("tag").ok_or("release gate --merge: --tag TAG")?;
         let commit = args
@@ -813,10 +882,7 @@ pub fn gate(args: &Args) -> Result<(), String> {
         let mut files = Vec::new();
         util::walk(Path::new(dir), &mut files);
         files.sort();
-        for f in files
-            .iter()
-            .filter(|f| f.extension().is_some_and(|x| x == "json"))
-        {
+        for f in files.iter().filter(|f| is_part(f, tag)) {
             parts.push(read_verdict(f)?);
         }
         let v = merge(tag, commit, &parts);
@@ -825,6 +891,14 @@ pub fn gate(args: &Args) -> Result<(), String> {
         return verdict_holds(&v, tag, commit, &REQUIRED_CHECKS);
     }
     let commit = git(&root, &["rev-parse", "HEAD"])?;
+    let changed = git(&root, &["status", "--porcelain", "--untracked-files=no"])?;
+    if !changed.is_empty() {
+        return Err(format!(
+            "release gate: {} differs from {commit}, which the verdict would name:\n{changed}",
+            root.display()
+        ));
+    }
+    let mut checked: Option<String> = None;
     let (tag, checks) = if args.has("tests") {
         let tag = Tag::parse(args.value("tag").ok_or("release gate --tests: --tag TAG")?)?;
         let check = timed("crate-tests", || {
@@ -868,6 +942,7 @@ pub fn gate(args: &Args) -> Result<(), String> {
         {
             return Err(format!("release gate: --shard {s}: I/N with 1 <= I <= N"));
         }
+        checked = Some(crate::release::sha256_file(&archive)?);
         let work = out.join(format!("work-{}", tag.name()));
         let _ = std::fs::remove_dir_all(&work);
         let dest = work.join("toolchain");
@@ -895,13 +970,18 @@ pub fn gate(args: &Args) -> Result<(), String> {
             &tag.name(),
             &commit,
         )?;
-        let stock = stock_lean(args, &tag.lean)?;
+        let stock = absolute(&stock_lean(args, &tag.lean)?)?;
         let xtask = std::env::current_exe().map_err(|e| e.to_string())?;
         let lean = dest.join("bin/lean");
         let mut checks = Vec::new();
         for c in &wanted {
             checks.push(match c.as_str() {
                 "stock-leanchecker" => timed(c, || stock_leanchecker(&dest, &stock, &work)),
+                "stock-exports" => timed(c, || {
+                    let lib = |d: &Path| d.join("lib/lean").join(crate::shared_lib::SONAME);
+                    crate::stock_exports::check(&lib(&stock), &lib(&dest))
+                        .map(|_| "libleanshared exports what stock Lean's does".into())
+                }),
                 "soundness-corpus" => timed(c, || {
                     let mut cmd = Command::new(&xtask);
                     cmd.args(["oracle", "soundness-corpus", "--slean"])
@@ -911,6 +991,18 @@ pub fn gate(args: &Args) -> Result<(), String> {
                         .current_dir(&root);
                     run_check(cmd).map(|_| "the soundness corpus matches stock Lean".into())
                 }),
+                "errors-alone" => timed(c, || {
+                    crate::errors_alone::check(&dest, &stock, &work.join("errors-alone"))
+                }),
+                "own-files" => timed(c, || {
+                    let mut cmd = Command::new(&xtask);
+                    cmd.args(["own-files-check", "--slean"])
+                        .arg(&lean)
+                        .env("LEAN_SYSROOT", &stock)
+                        .current_dir(&root);
+                    run_check(cmd)
+                        .map(|_| "no other file than the known ones holds addresses".into())
+                }),
                 _ => {
                     let name = match shard {
                         Some(s) => format!("lean-tests {s}"),
@@ -918,10 +1010,18 @@ pub fn gate(args: &Args) -> Result<(), String> {
                     };
                     timed(&name, || {
                         let mut cmd = Command::new(&xtask);
-                        cmd.args(["oracle", "lean-tests", "--landing-gate", "--full-corpus"])
-                            .arg("--slean")
-                            .arg(&lean)
-                            .current_dir(&root);
+                        cmd.args([
+                            "oracle",
+                            "lean-tests",
+                            "--landing-gate",
+                            "--full-corpus",
+                            "--corpus-only",
+                        ])
+                        .arg("--slean")
+                        .arg(&lean)
+                        .arg("--reference")
+                        .arg(&stock)
+                        .current_dir(&root);
                         if let Some(s) = shard {
                             cmd.args(["--shard", s]);
                         }
@@ -938,12 +1038,18 @@ pub fn gate(args: &Args) -> Result<(), String> {
     let v = Verdict {
         tag: tag.name(),
         commit,
+        archive: checked,
         checks,
     };
+    // (named by the checks it holds: the workflow runs them a job each, and the verdict job
+    // gathers every part into one directory, where one name for all of them would keep one)
     let part = match (args.has("tests"), args.value("shard")) {
         (true, _) => "crate-tests".to_string(),
         (false, Some(s)) => format!("archive-{}", s.replace('/', "-of-")),
-        (false, None) => "archive".to_string(),
+        (false, None) => {
+            let names: Vec<_> = v.checks.iter().map(|c| c.name.as_str()).collect();
+            format!("archive-{}", names.join("-").replace([' ', '/'], "-"))
+        }
     };
     let path = write_verdict(&out, &format!("{}-{part}", verdict_name(&v.tag)), &v)?;
     println!("release gate: {}", path.display());
@@ -1058,16 +1164,22 @@ mod tests {
     #[test]
     fn a_release_is_published_only_from_a_passing_gate_of_its_commit() {
         let (tag, sha) = ("v4.36.0-slean.1.10.0", "a".repeat(40));
+        // The SHA-256 of the archive that ships, and of another build of the same commit.
+        let (ships, another) = ("d".repeat(64), "e".repeat(64));
         let part = |checks: Vec<Check>| Verdict {
             tag: tag.into(),
             commit: sha.clone(),
+            archive: (checks[0].name != CRATE_TESTS).then(|| ships.clone()),
             checks,
         };
         let parts = vec![
             part(vec![check("crate-tests", true)]),
             part(vec![
                 check("stock-leanchecker", true),
+                check("stock-exports", true),
                 check("soundness-corpus", true),
+                check("errors-alone", true),
+                check("own-files", true),
             ]),
             part(vec![check("lean-tests 1/2", true)]),
             part(vec![check("lean-tests 2/2", true)]),
@@ -1086,10 +1198,74 @@ mod tests {
         let v = merge(tag, &sha, &parts[1..]);
         let e = verdict_holds(&v, tag, &sha, &REQUIRED_CHECKS).unwrap_err();
         assert!(e.contains("did not run crate-tests"), "{e}");
+        let mut unchecked = parts.clone();
+        unchecked[1].checks.retain(|c| c.name != "stock-exports");
+        let e = verdict_holds(&merge(tag, &sha, &unchecked), tag, &sha, &REQUIRED_CHECKS);
+        assert!(e.unwrap_err().contains("did not run stock-exports"));
         let mut other = parts.clone();
         other[0].commit = "c".repeat(40);
         assert!(verdict_holds(&merge(tag, &sha, &other), tag, &sha, &REQUIRED_CHECKS).is_err());
         assert_eq!(parse_shard("lean-tests 3/2"), None);
+        // A check that failed, and passed when it was repeated, has failed: whichever file is read
+        // first, and for a part of Lean's tests too.
+        for name in ["soundness-corpus", "lean-tests 1/2"] {
+            for (first, again) in [(true, false), (false, true)] {
+                let mut twice = parts.clone();
+                for p in &mut twice {
+                    p.checks.retain(|c| c.name != name);
+                }
+                twice.retain(|p| !p.checks.is_empty());
+                let run = |ok| Verdict {
+                    archive: Some(ships.clone()),
+                    ..part(vec![check(name, ok)])
+                };
+                twice.insert(0, run(first));
+                twice.push(run(again));
+                let e = verdict_holds(&merge(tag, &sha, &twice), tag, &sha, &REQUIRED_CHECKS);
+                assert!(e.is_err(), "{name}: {first}, then {again}");
+            }
+        }
+        // The checks ran on the archive that ships: not on another build of its commit, not each on
+        // its own, and none leaves open on which.
+        let v = merge(tag, &sha, &parts);
+        assert_eq!(checked_what_ships(&v, &ships), Ok(()));
+        let e = checked_what_ships(&v, &another).unwrap_err();
+        assert!(e.contains(&ships) && e.contains(&another), "{e}");
+        for archive in [Some(another.clone()), None] {
+            let mut mixed = parts.clone();
+            mixed[2].archive = archive;
+            let v = merge(tag, &sha, &mixed);
+            assert!(verdict_holds(&v, tag, &sha, &REQUIRED_CHECKS).is_err());
+        }
+        let mut unnamed = merge(tag, &sha, &parts);
+        unnamed.archive = None;
+        assert!(verdict_holds(&unnamed, tag, &sha, &REQUIRED_CHECKS).is_err());
+        assert!(checked_what_ships(&unnamed, &ships).is_err());
+        // A gate that ran here is read from its file, by the same rules; an older verdict, which
+        // names no archive, is refused.
+        let dir = std::env::temp_dir().join(format!("slean-gate-here-{}", std::process::id()));
+        let file = write_verdict(&dir, &verdict_name(tag), &merge(tag, &sha, &parts)).unwrap();
+        assert_eq!(gated("no/repo", tag, &sha, &ships, Some(&file)), Ok(()));
+        assert!(gated("no/repo", tag, &sha, &another, Some(&file)).is_err());
+        assert!(gated("no/repo", tag, &"b".repeat(40), &ships, Some(&file)).is_err());
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, text.replace("\"archive\"", "\"an_older_field\"")).unwrap();
+        assert!(gated("no/repo", tag, &sha, &ships, Some(&file)).is_err());
+        assert!(gated("no/repo", tag, &sha, &ships, Some(&dir.join("none.json"))).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+        // The parts of a verdict are told from the joined one and from an archive's own files.
+        for (name, part) in [
+            ("slean-gate-v4.36.0-slean.1.10.0-crate-tests.json", true),
+            ("slean-gate-v4.36.0-slean.1.10.0-archive-1-of-4.json", true),
+            ("slean-gate-v4.36.0-slean.1.10.0.json", false),
+            ("slean-gate-v4.35.0-slean.1.10.0-crate-tests.json", false),
+            (
+                "work-v4.36.0-slean.1.10.0/toolchain/slean-release.json",
+                false,
+            ),
+        ] {
+            assert_eq!(is_part(Path::new(name), tag), part, "{name}");
+        }
         // The archive the gate checks is the commit's own.
         let manifest = format!("{{\"tag\": \"{tag}\", \"commit\": \"{sha}\"}}");
         assert_eq!(archive_is(&manifest, tag, &sha), Ok(()));

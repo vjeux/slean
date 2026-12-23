@@ -2,13 +2,12 @@
 //! answers every input as stock Lean v4.37.0's does: the same value (printed with
 //! `Json.compress`) or the same error text, its offset included. The inputs are the JSON suite's
 //! seeds, their deterministic mutations (`slean_fuzz::run::input`), and nestings deep enough to
-//! have overflowed a recursive parser's stack; stock Lean (`$LEAN_SYSROOT`, skipped without it)
+//! have overflowed a recursive parser's stack; stock Lean (spec 004 FR71)
 //! reads them all in one `lean --run`. `SLEAN_FUZZ_CASES=N` compares N mutations instead of the
 //! default.
 
 use lean_types::init::prelude::ExceptView;
 use slean_fuzz::{run, seeds};
-use std::path::PathBuf;
 
 /// Reads `<file>`'s inputs (each its byte length, a newline, then its bytes) and writes, for
 /// each, `ok <Json.compress j>` or `err <message>` the same way to stdout.
@@ -31,30 +30,6 @@ def main (args : List String) : IO Unit := do
       | .error e => "err " ++ e
     out.putStr s!"{r.utf8ByteSize}\n{r}"
 "#;
-
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!(
-            "skipped: no LEAN_SYSROOT ({}'s toolchain)",
-            slean_base::lean_release::TOOLCHAIN
-        );
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout)
-        .contains(&format!("version {},", slean_base::lean_release::VERSION))
-    {
-        eprintln!(
-            "skipped: LEAN_SYSROOT is not Lean {}",
-            slean_base::lean_release::TAG
-        );
-        return None;
-    }
-    Some(root)
-}
 
 /// slean's answer to `s`, as the driver prints stock Lean's.
 fn slean(s: &str) -> String {
@@ -98,9 +73,23 @@ fn deep() -> Vec<String> {
     ]
 }
 
+/// Whether `s` has a number that ends the process before Lean v4.36.0, stock Lean's as slean's: `10 ^ n` for an exponent
+/// `n` past 32 bits (`lean_nat_pow`).
+fn ends_the_process(s: &str) -> bool {
+    let past_32_bits = |after: &str| {
+        let after = after.strip_prefix('+').unwrap_or(after);
+        let end = after.find(|c: char| !c.is_ascii_digit());
+        let digits = after[..end.unwrap_or(after.len())].trim_start_matches('0');
+        !digits.is_empty() && digits.parse::<u32>().is_err()
+    };
+    slean_test_env::MINOR < 36 && s.split(['e', 'E']).skip(1).any(past_32_bits)
+}
+
 #[test]
 fn json_parse_matches_lean() {
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     let seeds = seeds::json();
     let cases: usize = std::env::var("SLEAN_FUZZ_CASES")
         .ok()
@@ -110,6 +99,7 @@ fn json_parse_matches_lean() {
         .map(|i| String::from_utf8_lossy(&run::input("json", &seeds, i)).into_owned())
         .collect();
     inputs.extend(deep());
+    inputs.retain(|s| !ends_the_process(s));
     let dir = std::env::temp_dir().join(format!("slean-fuzz-json-lean-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut file = Vec::new();

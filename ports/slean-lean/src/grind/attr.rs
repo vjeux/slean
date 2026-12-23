@@ -226,19 +226,16 @@ pub fn get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> 
 }
 
 /// `getAttrKindCore`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getAttrKindCore", boxed)]
 pub fn entry_get_attr_kind_core(m: &mut CoreM<'_>, stx: Syntax) -> Res<AttrKind> {
     get_attr_kind_core(m, &stx)
 }
 
 /// `getAttrKindFromOpt`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.getAttrKindFromOpt", boxed)]
 pub fn entry_get_attr_kind_from_opt(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
     get_attr_kind_from_opt(m, stx)
 }
 
 /// `throwInvalidUsrModifier` (tactic-meta track).
-#[lean_obj::lean_export("Lean.Meta.Grind.throwInvalidUsrModifier", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn throw_invalid_usr_modifier(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
     throw(
         m,
@@ -256,7 +253,6 @@ fn state(
 }
 
 /// `ext.isExtTheorem declName` (tactic-meta track).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.isExtTheorem", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_is_ext_theorem(
     m: &mut CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -275,7 +271,6 @@ pub fn extension_is_ext_theorem(
 }
 
 /// `ext.isInjectiveTheorem declName` (tactic-meta track).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.isInjectiveTheorem", boxed, red_arg(x0 borrowed, x1, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_is_injective_theorem(
     m: &mut CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -292,7 +287,6 @@ pub fn extension_is_injective_theorem(
 }
 
 /// `ext.hasFunCCAttr declName` (tactic-meta track).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.hasFunCCAttr", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn extension_has_fun_cc_attr(
     m: &mut CoreM<'_>,
     ext: &lean_obj::Obj,
@@ -330,7 +324,6 @@ fn ext_add(
 }
 
 /// `ext.addCasesAttr declName eager attrKind` (tactic-meta track).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addCasesAttr", boxed, repr(x3 = u8))]
 pub fn extension_add_cases_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -344,7 +337,6 @@ pub fn extension_add_cases_attr(
 }
 
 /// `ext.addExtAttr declName attrKind` (tactic-meta track).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addExtAttr", boxed, repr(x2 = u8))]
 pub fn extension_add_ext_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -357,7 +349,6 @@ pub fn extension_add_ext_attr(
 }
 
 /// `ext.addFunCCAttr declName attrKind` (tactic-meta track).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.addFunCCAttr", boxed, repr(x2 = u8))]
 pub fn extension_add_fun_cc_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -402,10 +393,6 @@ fn modify_ext_state(
 }
 
 /// `ext.eraseExtAttr declName` (tactic-meta track).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseExtAttr",
-    boxed
-)]
 pub fn extension_erase_ext_attr(m: &mut CoreM<'_>, ext: lean_obj::Obj, decl_name: Name) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
     let s = state(m, &ext);
@@ -416,10 +403,6 @@ pub fn extension_erase_ext_attr(m: &mut CoreM<'_>, ext: lean_obj::Obj, decl_name
 }
 
 /// `ext.eraseCasesAttr declName` (tactic-meta track).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseCasesAttr",
-    boxed
-)]
 pub fn extension_erase_cases_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -437,10 +420,6 @@ pub fn extension_erase_cases_attr(
 }
 
 /// `ext.eraseFunCCAttr declName` (tactic-meta track).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseFunCCAttr",
-    boxed
-)]
 pub fn extension_erase_fun_cc_attr(
     m: &mut CoreM<'_>,
     ext: lean_obj::Obj,
@@ -488,10 +467,6 @@ fn modify_ext_state_meta(
 }
 
 /// `ext.eraseEMatchAttr declName` (tactic-meta track).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseEMatchAttr",
-    boxed
-)]
 pub fn extension_erase_e_match_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -512,10 +487,6 @@ pub fn extension_erase_e_match_attr(
 }
 
 /// `ext.eraseInjectiveAttr declName` (tactic-meta track).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.Extension.eraseInjectiveAttr",
-    boxed
-)]
 pub fn extension_erase_injective_attr(
     m: &mut lean_types::monad::MetaM<'_>,
     ext: lean_obj::Obj,
@@ -537,7 +508,6 @@ pub fn extension_erase_injective_attr(
 
 /// `getExtension? attrName` (tactic-meta track): the extension registered for a `grind`-like
 /// attribute, its declaration recorded as a meta use of this module.
-#[lean_obj::lean_export("Lean.Meta.Grind.getExtension?", boxed)]
 pub fn get_extension_q(
     m: &mut CoreM<'_>,
     attr_name: &Name,

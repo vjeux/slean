@@ -1,0 +1,77 @@
+A module is replaced while a process imports it, as by a `lake build` in another terminal: once the import
+has read every module, an `initialize` of one of them moves the last build's files into place. That import
+has the version before; the process's later ones, which slean keeps and gives again, have the new one: by
+the module's constants, by the kernel and by what its code evaluates to.
+
+--! file Adv/A.lean
+def Adv.a : Nat := 10
+theorem Adv.a_eq : Adv.a = 10 := rfl
+--! file Adv/B.lean
+import Adv.A
+def Adv.b : Nat := Adv.a + 1
+--! file Adv/Hook.lean
+import Adv.B
+/-- The files of a directory made for this process are moved into the build's place. -/
+initialize do
+  let lib : System.FilePath := ".lake/build/lib/lean"
+  let new : System.FilePath := s!"new.{← IO.Process.getPID}"
+  if ← new.pathExists then
+    let below (dir : System.FilePath) : IO (Array String) := do
+      let files ← (← dir.walkDir).filterM fun p => return !(← p.isDir)
+      return files.map (·.toString.drop (dir.toString.length + 1) |>.toString)
+    let files ← below new
+    for file in files do IO.FS.rename (new / file) (lib / file)
+    for file in ← below lib do
+      unless files.contains file do IO.FS.removeFile (lib / file)
+    IO.FS.removeDirAll new
+--! file again.txt
+import Lean
+open Lean System
+
+def copy (src dst : FilePath) : IO Unit := do
+  for p in ← src.walkDir do
+    let to := dst / (p.toString.drop (src.toString.length + 1)).toString
+    if ← p.isDir then IO.FS.createDirAll to else
+      if let some dir := to.parent then IO.FS.createDirAll dir
+      IO.FS.writeBinFile to (← IO.FS.readBinFile p)
+
+/-- Whether the kernel says that `Adv.a` is `n`. -/
+def accepted (env : Environment) (n : Nat) : Bool :=
+  let d := .thmDecl {
+    name := `t, levelParams := []
+    type := mkApp3 (mkConst ``Eq [1]) (mkConst ``Nat) (mkConst `Adv.a) (mkRawNatLit n)
+    value := mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Nat) (mkRawNatLit n) }
+  (env.addDeclCore 200000000 1000 d none).toOption.isSome
+
+unsafe def look (i : Nat) : IO Unit := do
+  enableInitializersExecution
+  let env ← importModules #[{ module := `Init }, { module := `Adv.B }, { module := `Adv.Hook }] {}
+    (leakEnv := true) (loadExts := true)
+  let value := ((env.find? `Adv.a).bind (·.value?)).map toString
+  let kernel := [10, 20, 30].filter (accepted env)
+  let b := match env.evalConst Nat {} `Adv.b with | .ok b => toString b | .error e => e
+  IO.println s!"import {i}: {value}, by the kernel {kernel}, Adv.b evaluates to {b}"
+
+/-- The build's files put aside and the last build's in their place, which the first import reads. -/
+unsafe def main : IO Unit := do
+  let (lib, old) : FilePath × FilePath := (".lake/build/lib/lean", "old")
+  if ← old.pathExists then
+    IO.FS.rename lib s!"new.{← IO.Process.getPID}"
+    copy old lib
+    initSearchPath (← findSysroot) [lib]
+    for i in [1, 2, 3, 4] do look i
+    IO.FS.removeDirAll old
+  copy lib old
+--! run lake env lean --run again.txt
+--! probe
+#eval (Adv.a, Adv.b)
+--! step 20
+--! edit Adv/A.lean: Nat := 10 ==> Nat := 20
+--! edit Adv/A.lean: a = 10 ==> a = 20
+--! step 30, and the module above
+--! edit Adv/A.lean: Nat := 20 ==> Nat := 30
+--! edit Adv/A.lean: a = 20 ==> a = 30
+--! edit Adv/B.lean: Adv.a + 1 ==> Adv.a + 2
+--! step 10 again
+--! edit Adv/A.lean: Nat := 30 ==> Nat := 10
+--! edit Adv/A.lean: a = 30 ==> a = 10

@@ -1,0 +1,101 @@
+Several files change at once, as when a branch is checked out: version one and version two of a
+package differ in a name, a type, an instance, a notation and a body, consistently over four files, and
+the package goes from one to the other and back, twice, once with one file left at the other version
+(which does not build) and once with a file only one version has.
+
+--! file Adv/Base.lean
+structure Adv.Point where
+  x : Nat
+  y : Nat
+  deriving Repr, BEq
+def Adv.origin : Adv.Point := ⟨0, 0⟩
+def Adv.shift (p : Adv.Point) (k : Nat) : Adv.Point := { p with x := p.x + k }
+infixl:65 " +ᵖ " => Adv.shift
+--! file Adv/Ops.lean
+import Adv.Base
+instance : Add Adv.Point := ⟨fun a b => ⟨a.x + b.x, a.y + b.y⟩⟩
+def Adv.path : List Adv.Point := (List.range 3).map (Adv.origin +ᵖ ·)
+theorem Adv.shift_y (p : Adv.Point) (k : Nat) : (p +ᵖ k).y = p.y := rfl
+--! file Adv/Top.lean
+import Adv.Ops
+def Adv.total : Adv.Point := Adv.path.foldl (· + ·) Adv.origin
+def Adv.shown : String := s!"one: {repr Adv.total}"
+example : Adv.total.x = 3 := by decide
+--! file Main.lean
+import Adv.Top
+def main : IO Unit := IO.println Adv.shown
+--! probe
+#eval (Adv.shown, repr Adv.total)
+#eval repr (Adv.origin +ᵖ 5)
+#print Adv.Point
+--! step version two
+--! file Adv/Base.lean
+structure Adv.Point where
+  x : Int
+  y : Int
+  z : Int := 7
+  deriving Repr, BEq
+def Adv.origin : Adv.Point := { x := 0, y := 0 }
+def Adv.move (p : Adv.Point) (k : Int) : Adv.Point := { p with y := p.y - k }
+infixl:65 " +ᵖ " => Adv.move
+--! file Adv/Ops.lean
+import Adv.Base
+import Adv.Extra
+instance : Add Adv.Point := ⟨fun a b => ⟨a.x + b.x, a.y + b.y, max a.z b.z⟩⟩
+def Adv.path : List Adv.Point := (List.range 3).map fun k => Adv.origin +ᵖ (Adv.scale k)
+theorem Adv.move_x (p : Adv.Point) (k : Int) : (p +ᵖ k).x = p.x := rfl
+--! file Adv/Extra.lean
+def Adv.scale (k : Nat) : Int := k * 10
+--! file Adv/Top.lean
+import Adv.Ops
+def Adv.total : Adv.Point := Adv.path.foldl (· + ·) Adv.origin
+def Adv.shown : String := s!"two: {repr Adv.total}"
+example : Adv.total.y = -30 := by decide
+--! step version one again
+--! file Adv/Base.lean
+structure Adv.Point where
+  x : Nat
+  y : Nat
+  deriving Repr, BEq
+def Adv.origin : Adv.Point := ⟨0, 0⟩
+def Adv.shift (p : Adv.Point) (k : Nat) : Adv.Point := { p with x := p.x + k }
+infixl:65 " +ᵖ " => Adv.shift
+--! file Adv/Ops.lean
+import Adv.Base
+instance : Add Adv.Point := ⟨fun a b => ⟨a.x + b.x, a.y + b.y⟩⟩
+def Adv.path : List Adv.Point := (List.range 3).map (Adv.origin +ᵖ ·)
+theorem Adv.shift_y (p : Adv.Point) (k : Nat) : (p +ᵖ k).y = p.y := rfl
+--! delete Adv/Extra.lean
+--! file Adv/Top.lean
+import Adv.Ops
+def Adv.total : Adv.Point := Adv.path.foldl (· + ·) Adv.origin
+def Adv.shown : String := s!"one: {repr Adv.total}"
+example : Adv.total.x = 3 := by decide
+--! step only the base at version two
+--! fails
+--! file Adv/Base.lean
+structure Adv.Point where
+  x : Int
+  y : Int
+  z : Int := 7
+  deriving Repr, BEq
+def Adv.origin : Adv.Point := { x := 0, y := 0 }
+def Adv.move (p : Adv.Point) (k : Int) : Adv.Point := { p with y := p.y - k }
+infixl:65 " +ᵖ " => Adv.move
+--! step the rest at version two
+--! file Adv/Ops.lean
+import Adv.Base
+import Adv.Extra
+instance : Add Adv.Point := ⟨fun a b => ⟨a.x + b.x, a.y + b.y, max a.z b.z⟩⟩
+def Adv.path : List Adv.Point := (List.range 3).map fun k => Adv.origin +ᵖ (Adv.scale k)
+theorem Adv.move_x (p : Adv.Point) (k : Int) : (p +ᵖ k).x = p.x := rfl
+--! file Adv/Extra.lean
+def Adv.scale (k : Nat) : Int := k * 10
+--! file Adv/Top.lean
+import Adv.Ops
+def Adv.total : Adv.Point := Adv.path.foldl (· + ·) Adv.origin
+def Adv.shown : String := s!"two: {repr Adv.total}"
+example : Adv.total.y = -30 := by decide
+--! step only the scale
+--! edit Adv/Extra.lean: k * 10 ==> k * 20
+--! edit Adv/Top.lean: -30 ==> -60

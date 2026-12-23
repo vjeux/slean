@@ -1,0 +1,10 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+f b in g (f a) (f a) (f a): compared 3 times, 0 abstracted
+f b in g (f a) (f b) (f a): compared 3 times, 0 abstracted
+f b in g (f b) (f b) (f b): compared 3 times, 1 abstracted
+f b in g (f a) (g (f a) 1 (f a)) (g (f a) 1 (f a)): compared 5 times, 0 abstracted
+# Lean 4.37.0
+f b in g (f a) (f a) (f a): compared 1 times, 0 abstracted
+f b in g (f a) (f b) (f a): compared 3 times, 0 abstracted
+f b in g (f b) (f b) (f b): compared 3 times, 1 abstracted
+f b in g (f a) (g (f a) 1 (f a)) (g (f a) 1 (f a)): compared 1 times, 0 abstracted

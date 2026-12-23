@@ -1,0 +1,50 @@
+a metavariable, whnf Nat.mul: 10000000000
+a metavariable, whnf Nat.pow: 12157665459056928801
+a metavariable, whnf Nat.sub: 97
+a metavariable, whnf Nat.beq: true
+a metavariable, whnf Nat.gcd: 6
+a metavariable, the product: true
+a metavariable, the product: true
+a metavariable, another number: false
+a metavariable, another number: false
+a metavariable, another product: true
+a metavariable, another product: true
+a metavariable, less: true
+a metavariable, less: true
+a metavariable, not less: false
+a metavariable, not less: false
+a metavariable, an unknown constant: kernel type checker does not support meta variables
+a metavariable, an unknown constant: unknown constant gone
+a metavariable, a binder's type, none read: no function under []
+a metavariable, a binder's type, none read: no function under []
+a metavariable, a binder's type, the first read: no function under [x, y]
+a metavariable, a binder's type, the first read: no function under [x, y]
+a metavariable, a binder's type, the second read: no function under [y]
+a metavariable, a binder's type, the second read: no function under [y]
+a metavariable, a binder's type: no function under []
+a metavariable, a binder's type: no function under []
+a variable of no binder, whnf Nat.mul: 10000000000
+a variable of no binder, whnf Nat.pow: 12157665459056928801
+a variable of no binder, whnf Nat.sub: 97
+a variable of no binder, whnf Nat.beq: true
+a variable of no binder, whnf Nat.gcd: 6
+a variable of no binder, the product: type checker does not support loose bound variables, replace them with free variables before invoking it
+a variable of no binder, the product: true
+a variable of no binder, another number: type checker does not support loose bound variables, replace them with free variables before invoking it
+a variable of no binder, another number: false
+a variable of no binder, another product: type checker does not support loose bound variables, replace them with free variables before invoking it
+a variable of no binder, another product: true
+a variable of no binder, less: true
+a variable of no binder, less: true
+a variable of no binder, not less: type checker does not support loose bound variables, replace them with free variables before invoking it
+a variable of no binder, not less: false
+a variable of no binder, an unknown constant: type checker does not support loose bound variables, replace them with free variables before invoking it
+a variable of no binder, an unknown constant: type checker does not support loose bound variables, replace them with free variables before invoking it
+a variable of no binder, a binder's type, none read: no function under []
+a variable of no binder, a binder's type, none read: no function under []
+a variable of no binder, a binder's type, the first read: no function under [x, y]
+a variable of no binder, a binder's type, the first read: no function under [x, y]
+a variable of no binder, a binder's type, the second read: no function under [y]
+a variable of no binder, a binder's type, the second read: no function under [y]
+a variable of no binder, a binder's type: no function under [x, y]
+a variable of no binder, a binder's type: no function under [x, y]

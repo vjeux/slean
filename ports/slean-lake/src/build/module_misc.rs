@@ -28,9 +28,7 @@ fn has_llvm() -> bool {
     lean_types::externs::init::meta::defs::has_llvm_backend(Obj::boxed(0))
 }
 
-fn exists(p: &FilePath) -> bool {
-    slean_init::system::init::system::io::path_exists(p)
-}
+use crate::util::io::on_disk as exists;
 
 /// `Lake.Module.checkArtifactsExist self isModule skipIR`: whether every artifact the build
 /// produces is on disk (the IR and C ones only unless `skipIR`).
@@ -73,8 +71,12 @@ pub fn check_artifacts_exist(m: Obj, is_module: bool, skip_ir: bool) -> bool {
 /// spec 017 FR22: whether the module's region files validate as `lean` will read them when it
 /// imports the module (its `.olean` parts, and its `.ir` parts when they are built). A module
 /// whose files do not (corrupted, or from an untrusted source) counts as unbuilt: Lake rebuilds
-/// it from its source instead of handing its files to an import that would refuse them.
+/// it from its source instead of handing its files to an import that would refuse them. (Another
+/// `lean`'s files, spec 031 FR130, are of its own release, and it reads them.)
 fn regions_validate(m: &Obj, is_module: bool, skip_ir: bool) -> bool {
+    if !crate::build::native_slean::own_lean() {
+        return true;
+    }
     use lean_types::init::system::file_path::FilePathApi;
     let s = |p: FilePath| p.to_string().as_str().to_string();
     let mut olean = vec![s(md::olean_file(m.clone()))];
@@ -207,7 +209,26 @@ pub fn clear_ir_output_artifacts(m: Obj) -> Result<(), IoError> {
 }
 
 fn clear_hashes(files: Vec<FilePath>) -> Result<(), IoError> {
+    clear_hashes_of(files, true)
+}
+
+/// As [`clear_hashes`], but for a module that was never built (`built_before` false) a `.hash`
+/// file whose name no filesystem takes is one that isn't there. Stock Lake clears those hashes
+/// before it makes the module's directories, so on a first build the missing directory answers
+/// first and a module with 237 characters in its name builds; here the job has made the
+/// directories before the module's turn (spec 031 FR66), a sibling module may have made the
+/// shared one in any case, and the same removal would fail on the name alone. Once the module
+/// has been built the error is stock Lake's own, which refuses to rebuild such a module, and it
+/// stays.
+fn clear_hashes_of(files: Vec<FilePath>, built_before: bool) -> Result<(), IoError> {
+    use lean_types::init::system::file_path::FilePathApi as _;
     for f in files {
+        let long = std::path::Path::new(f.to_string().as_str())
+            .file_name()
+            .is_some_and(|n| n.len() + ".hash".len() > 255);
+        if long && !built_before {
+            continue;
+        }
         crate::build::common::clear_file_hash(f)?;
     }
     Ok(())
@@ -247,11 +268,20 @@ pub fn clear_output_hashes_core(m: Obj) -> Result<(), IoError> {
 /// (v4.37: its own error, "failed to remove ltar hash"), then the rest (`clearOutputHashesCore`).
 #[lean_obj::lean_export("Lake.Module.clearOutputHashes", io, boxed)]
 pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
+    clear_output_hashes_of(m, true)
+}
+
+/// As [`clear_output_hashes`], for the build of a module that may never have been built (see
+/// [`clear_hashes_of`]).
+pub(crate) fn clear_output_hashes_of(m: Obj, built_before: bool) -> Result<(), IoError> {
     wrap(
-        crate::build::common::clear_file_hash(md::module_ltar_file(m.clone())),
+        clear_hashes_of(vec![md::module_ltar_file(m.clone())], built_before),
         "failed to remove ltar hash",
     )?;
-    clear_output_hashes_core(m)
+    wrap(
+        clear_hashes_of(core_outputs(&m), built_before),
+        "failed to remove output hashes",
+    )
 }
 
 /// `Lake.Module.clearIROutputHashes`: the IR outputs' `.hash` files removed.
@@ -506,16 +536,25 @@ pub fn add_import(
 /// process does not recreate them in between. Also the module's own `.slean`, which a native build
 /// writes in place of its `.olean` files (spec 017 FR45): a rebuild that fails leaves none, as
 /// Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's `.slean` of a module whose
-/// phase-2 rebuild failed).
+/// phase-2 rebuild failed); nor its version in its package's pack to be read again (spec 017
+/// DEC-12).
 #[lean_obj::lean_export("Lake.Module.clearOutputArtifacts", io, boxed)]
 pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
+    clear_output_artifacts_of(m, true)
+}
+
+/// As [`clear_output_artifacts`], for the build of a module that may never have been built (see
+/// [`clear_hashes_of`]).
+pub(crate) fn clear_output_artifacts_of(m: Obj, built_before: bool) -> Result<(), IoError> {
     let mut files = all_outputs(&m);
     files.push(crate::build::native_slean::output_file(&md::olean_file(
         m.clone(),
     )));
-    wrap_finally(
-        remove_all(&files),
-        "failed to remove output artifacts",
-        || clear_output_hashes(m),
-    )
+    let cleared = remove_all(&files).and_then(|()| {
+        crate::build::native_slean::hide(&m)
+            .map_err(|e| IoError::user_error(LString::new(&format!("{e}"))))
+    });
+    wrap_finally(cleared, "failed to remove output artifacts", || {
+        clear_output_hashes_of(m, built_before)
+    })
 }

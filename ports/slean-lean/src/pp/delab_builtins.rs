@@ -3237,7 +3237,7 @@ fn unresolve_name_global_avoiding_locals_q(
 /// `SLEAN_DEBUG=pp-unresolve-check`: each answer of [`crate::pp::unresolve`] is checked against the one
 /// `MetaM` computes (a panic on a difference).
 fn unresolve_check() -> bool {
-    static CHECK: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    static CHECK: crate::sync::OnceLock<bool> = crate::sync::OnceLock::new();
     *CHECK.get_or_init(|| slean_base::debug("pp-unresolve-check"))
 }
 
@@ -4118,25 +4118,7 @@ fn instantiate_struct_default_value_fn_q(
         .iter()
         .count();
     if us.iter().count() != n_params {
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Meta.Structure"),
-            &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
-            lean_obj::Nat::from_u64(202),
-            lean_obj::Nat::from_u64(2),
-            &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
-        );
-        // `assert!`'s `panic!` returns `DelabM`'s default: `throw default`
-        lean_types::externs::init::prelude::panic_core::<Obj>(
-            &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
-            msg,
-        );
-        // `Inhabited` is a one-field structure: its default
-        return Err(Exception::from_obj(
-            crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                .get()
-                .clone()
-                .into_obj(),
-        ));
+        return Ok(crate::meta::generic::default_value_levels_differ().into_obj());
     }
     let mut val = crate::env::core_m_ops::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
@@ -4624,14 +4606,13 @@ pub fn with_options<T>(
             .inner_mut()
             .modify_env(|env| crate::core::rt::imports::kernel_enable_diag(env, diag));
     }
-    let (rec_name, rec_default) = crate::core::rt::imports::max_rec_depth_option();
-    let max_rec_depth = crate::core::rt::options::get_nat(&options, &rec_name, rec_default);
+    let max_rec_depth = crate::core::rt::options::max_rec_depth(&options);
     let core_ctx = m.inner().inner().ctx();
     let cold = core_ctx
         .to_cold()
         .clone()
         .with_options(options)
-        .with_max_rec_depth(Nat::small(max_rec_depth));
+        .with_max_rec_depth(max_rec_depth);
     let core2 = lean_types::lean::core_m::ContextApi::with_option_flags(
         crate::core::rt::core_m::copy_of(core_ctx).with_to_cold(cold),
         flags,

@@ -3,8 +3,8 @@ spec 027 FR27: `dsimp` under a `let` or a `have` (`transformWithCache`'s `visitL
 value visited, the variable declared, the body visited, then `mkLetFVars (usedLetOnly := cfg.zeta
 || cfg.zetaUnused) (generalizeNondepLet := false)`) runs natively: a `let`, a `have`, an unused
 `let` dropped, a `let` under a `fun`. The goals are the reference's, and a file elaborated in a
-child process with `SLEAN_DEBUG=simp-shadow` reports no differing call and no call declined there.
-(The reference prints no shadow count.)
+child process with `SLEAN_DEBUG=simp-native-stats` reports no differing call and no call declined there.
+(The reference prints no stats.)
 -/
 
 example (n m : Nat) : (let x := n + 0; x + 0) = m := by
@@ -47,11 +47,11 @@ example (f g : Nat → Nat) : (fun m => let x := f (m + 0); x + 0) = g := by
   sorry
 "
 
-/-- The simp shadow's lines on standard error that report a differing or declined call. -/
+/-- The native simp's stats on standard error (none from the reference): the calls it
+declined. -/
 def reported (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 &&
-      (!((l.splitOn "differ 0,").length > 1) || !((l.splitOn "declined 0,").length > 1))
+    (l.splitOn "simp-shadow declined").length > 1 && (l.splitOn ": promoted").length == 1
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -60,9 +60,9 @@ def reported (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+    env := #[("SLEAN_DEBUG", some "simp-native-stats")]
   }
   IO.println s!"exit {out.exitCode}"
   match reported out.stderr with
-  | [] => IO.println "no differing or declined simp"
-  | ls => IO.println s!"reported:\n{String.intercalate "\n" ls}"
+  | [] => IO.println "no declined simp"
+  | ls => IO.println s!"declined:\n{String.intercalate "\n" ls}"

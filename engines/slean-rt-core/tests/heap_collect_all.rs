@@ -1,6 +1,8 @@
 //! `task::collect_all` gives every free page's memory back at once (spec 010 FR18): this binary
 //! allocates from slean-rt-core's heap explicitly (its global allocator is the C library's) and
 //! reads the process's resident set. A binary of its own: it measures the whole process.
+//! Not in a `memcheck` build, whose quarantine keeps freed blocks off their pages.
+#![cfg(not(feature = "memcheck"))]
 
 use slean_rt_core::alloc::{alloc_small, free_small, purge_delay_ms};
 use slean_rt_core::lean::lean_object;

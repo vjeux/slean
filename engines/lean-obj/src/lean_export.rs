@@ -1,17 +1,17 @@
 //! spec 016: the ports' Rust entries, for `import!` sites to call. An [`ExportEntry`]
 //! is a port's symbol and slot function, static data: `export!`'s generated modules hold theirs
-//! in one table per module (`lean_obj::slot::link`), and each `#[lean_export]` function (whose
-//! glue is expanded next to it: its C entries, boxed and `_redArg` forms and slot) adds its own to
-//! the `slean_exports` link section (Mach-O `__DATA,slean_exports`; PE/COFF pointers in
+//! in one table per module (`lean_obj::slot::link`), and each `#[lean_export]` function with a
+//! slot (whose glue is expanded next to it: its C entries, boxed and `_redArg` forms and slot) adds
+//! its own to the `slean_exports` link section (Mach-O `__DATA,slean_exports`; PE/COFF pointers in
 //! `.slexp$a`..`.slexp$z`, as spec 035 FR11's builtins). `lean_obj::slot` indexes both on an
-//! import's first lookup. The C entries themselves are kept by the module tables that list their
-//! symbols (`keep [..]`). A constant's `#[lean_export]` defines its C global next to it and
+//! import's first lookup. The C entries themselves need no entry to stay in a binary: rustc's
+//! link refers to every `#[no_mangle]` symbol of the crates it links (spec 016 FR8). A constant's `#[lean_export]` defines its C global next to it and
 //! registers it here ([`GlobalPort`], spec 002 FR5): its module's initializer stores the value
 //! ([`store_module_constants`]), and a Rust reader that comes first computes it
 //! ([`crate::ffi::Global::get`]).
 
 #[cfg(windows)]
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 /// One port's Rust entry.
 #[derive(Clone, Copy, Debug)]
@@ -62,8 +62,8 @@ pub struct ExportEntryPtr(pub *const ExportEntry);
 unsafe impl Sync for ExportEntryPtr {}
 
 /// `lean_export_entry!(NAME = ExportEntry { .. })`: adds the entry to the `slean_exports` link
-/// section (a static, kept by the linker). One definition per target (spec 016): each of the
-/// 27,000 uses expands to its own target's static alone, not every target's under `cfg`s.
+/// section (a static, kept by the linker). One definition per target (spec 016): each use expands
+/// to its own target's static alone, not every target's under `cfg`s.
 #[cfg(target_os = "linux")]
 #[macro_export]
 macro_rules! lean_export_entry {
@@ -179,8 +179,8 @@ type FxMap<K, V> =
 
 /// The binary's constants (spec 002 FR5) by Lean module, indexed once from the section.
 fn constants_by_module() -> &'static FxMap<&'static str, Vec<&'static GlobalPort>> {
-    static BY_MODULE: std::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
-        std::sync::OnceLock::new();
+    static BY_MODULE: slean_base::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
+        slean_base::sync::OnceLock::new();
     BY_MODULE.get_or_init(|| {
         let globals: Vec<&'static GlobalPort> = entries().iter().filter_map(|e| e.global).collect();
         let mut m: FxMap<&'static str, Vec<&'static GlobalPort>> =
@@ -205,7 +205,8 @@ pub fn store_module_constants(module: &str, scheduled: &[&str]) {
 
 /// The forcer of the constant whose C global is at `addr`, if a `#[lean_export]` defines it.
 pub(crate) fn forcer_at(addr: usize) -> Option<fn()> {
-    static BY_ADDR: std::sync::OnceLock<FxMap<usize, fn()>> = std::sync::OnceLock::new();
+    static BY_ADDR: slean_base::sync::OnceLock<FxMap<usize, fn()>> =
+        slean_base::sync::OnceLock::new();
     BY_ADDR
         .get_or_init(|| {
             let globals = entries().iter().filter_map(|e| e.global);

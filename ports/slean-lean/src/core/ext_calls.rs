@@ -24,15 +24,3 @@ pub fn find_q<T: Value>(
         lean_types::lean::environment::OLeanLevel::from_repr(level),
     )
 }
-
-/// `ext.contains (asyncMode := mode) env n`.
-pub fn contains<T: Value>(
-    inst: Inhabited<T>,
-    ext: &MapDeclarationExtension<T>,
-    env: LeanEnvironment,
-    n: Name,
-    mode: &AsyncMode,
-) -> bool {
-    drop(inst);
-    crate::env::env_extension::map_contains_ref(::lean_obj::retype_ref(ext), &env, &n, mode)
-}

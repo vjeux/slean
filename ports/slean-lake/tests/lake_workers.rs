@@ -1,10 +1,15 @@
 //! spec 031 FR66: the lake side of `lean --lake-worker`'s protocol, and the build's process slots.
 //! The module is included on its own (std, serde_json, slean-config and slean-rt's task manager,
-//! which is not started here), so this test needs no Lean runtime.
+//! which is not started here; and `local_pack`, whose handler ends a build at a signal), so this
+//! test needs no Lean runtime.
 
 #[allow(dead_code)]
 #[path = "../src/build/lake_workers.rs"]
 mod lake_workers;
+#[cfg(unix)]
+#[allow(dead_code)]
+#[path = "../src/build/local_pack.rs"]
+mod local_pack;
 
 use lake_workers::{Answer, Kind, answer, count, request, slots_asked, threads, with_slot};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -62,10 +67,10 @@ fn a_freed_slot_goes_to_the_highest_priority() {
     let running = Arc::new(AtomicUsize::new(0));
     let (release, released) = channel::<()>();
     let released = Arc::new(Mutex::new(released));
-    let mut threads = vec![];
+    let mut holders = vec![];
     for _ in 0..n {
         let (running, released) = (running.clone(), released.clone());
-        threads.push(std::thread::spawn(move || {
+        holders.push(std::thread::spawn(move || {
             with_slot(Kind::Lean, || {
                 running.fetch_add(1, Ordering::SeqCst);
                 released.lock().unwrap().recv().unwrap();
@@ -75,6 +80,7 @@ fn a_freed_slot_goes_to_the_highest_priority() {
     while running.load(Ordering::SeqCst) < n {
         std::thread::yield_now();
     }
+    let mut threads = vec![];
     let order = Arc::new(Mutex::new(vec![]));
     let asked = slots_asked(Kind::Lean);
     for (i, p) in [1u32, 3, 2, 3].into_iter().enumerate() {
@@ -88,11 +94,17 @@ fn a_freed_slot_goes_to_the_highest_priority() {
             std::thread::yield_now();
         }
     }
-    for _ in 0..n {
-        release.send(()).unwrap();
-    }
+    // One slot freed: the waiting modules run in it one after the other. (All freed at once, two of
+    // them ran at once, and either could note itself first.)
+    release.send(()).unwrap();
     for t in threads {
         t.join().unwrap();
+    }
+    for _ in 1..n {
+        release.send(()).unwrap();
+    }
+    for h in holders {
+        h.join().unwrap();
     }
     // The highest first, the first to ask among equals.
     assert_eq!(*order.lock().unwrap(), vec![(3, 1), (3, 3), (2, 2), (1, 0)]);
@@ -108,12 +120,14 @@ fn requests_and_answers_are_one_json_line_each() {
         &["-o".into(), "A.slean".into(), "A.lean".into()],
         "/w",
         &[("LEAN_PATH".into(), "/l".into())],
+        Some(3),
     );
     let v: serde_json::Value = serde_json::from_str(&r).unwrap();
     assert_eq!(v["id"], 7);
     assert_eq!(v["argv"][2], "A.lean");
     assert_eq!(v["cwd"], "/w");
     assert_eq!(v["env"][0][1], "/l");
+    assert_eq!(v["run"], 3);
     assert_eq!(
         answer(r#"{"id": 7, "exit": 1, "stdout": 3, "stderr": 0}"#, 7),
         Some(Answer::Ran {
@@ -297,32 +311,98 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
             done_tx.send(prio).unwrap();
         });
     }
-    // Release one runner at a time so the queued jobs drain strictly in priority order.
+    // One runner released: the queued jobs run in its slot one after the other.
+    let done = |k: usize| {
+        for _ in 0..k {
+            done_rx
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .expect("all enqueued lean jobs must complete");
+        }
+    };
     release.send(()).unwrap();
+    done(4);
     for _ in 1..n {
         release.send(()).unwrap();
     }
-    for _ in 0..(n + 3) {
-        done_rx
-            .recv_timeout(std::time::Duration::from_secs(10))
-            .expect("all enqueued lean jobs must complete");
-    }
-    let got = order.lock().unwrap().clone();
-    assert_eq!(got.len(), 3);
-    assert_eq!(got[0], 10, "highest-priority job runs first: {got:?}");
+    done(n - 1);
+    assert_eq!(*order.lock().unwrap(), [10, 5, 1], "by priority");
     lake_workers::shutdown();
+}
+
+/// spec 031 FR66: one limit for every module a build runs, whatever runs it: with every slot held by
+/// `lean`s that jobs run themselves, no runner starts a module; one freed, one does. Red first: the
+/// runners had as many slots again, and 2N modules ran at once.
+#[test]
+fn a_runner_and_a_job_share_the_builds_slots() {
+    let _g = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    let n = count().max(1);
+    let (release, released) = channel::<()>();
+    let released = Arc::new(Mutex::new(released));
+    let running = Arc::new(AtomicUsize::new(0));
+    let most = Arc::new(AtomicUsize::new(0));
+    let module = {
+        let (running, most) = (running.clone(), most.clone());
+        move || {
+            let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(now, Ordering::SeqCst);
+        }
+    };
+    let jobs: Vec<_> = (0..n)
+        .map(|_| {
+            let (module, running, released) = (module.clone(), running.clone(), released.clone());
+            std::thread::spawn(move || {
+                with_slot(Kind::Lean, || {
+                    module();
+                    released.lock().unwrap().recv().unwrap();
+                    running.fetch_sub(1, Ordering::SeqCst);
+                })
+            })
+        })
+        .collect();
+    while running.load(Ordering::SeqCst) < n {
+        std::thread::yield_now();
+    }
+    let (ran, did_run) = channel::<()>();
+    for _ in 0..n {
+        let (module, running, ran) = (module.clone(), running.clone(), ran.clone());
+        lake_workers::enqueue_lean_job(1, move || {
+            module();
+            running.fetch_sub(1, Ordering::SeqCst);
+            ran.send(()).unwrap();
+        });
+    }
+    let early = did_run.recv_timeout(std::time::Duration::from_millis(300));
+    for _ in 0..n {
+        release.send(()).unwrap();
+    }
+    for j in jobs {
+        j.join().unwrap();
+    }
+    for _ in 0..n {
+        did_run
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the runners' modules run once the jobs' ended");
+    }
+    lake_workers::shutdown();
+    assert!(early.is_err(), "a runner's module ran beside {n} `lean`s");
+    assert_eq!(most.load(Ordering::SeqCst), n);
 }
 
 /// The in-process runner's calls ([`a_c_only_run_is_never_a_session_of_this_process`]).
 static SESSIONS: AtomicUsize = AtomicUsize::new(0);
 
-fn session(_lean: &str, _args: &[String], _env: &[(String, String)]) -> Option<lake_workers::Ran> {
+fn session(
+    _lean: &str,
+    _args: &[String],
+    _env: &[(String, String)],
+    _run: Option<&slean_rt::runs::Run>,
+) -> Option<lake_workers::Here> {
     SESSIONS.fetch_add(1, Ordering::SeqCst);
-    Some(lake_workers::Ran {
+    Some(lake_workers::Here::Ran(lake_workers::Ran {
         exit: 0,
         stdout: vec![],
         stderr: vec![],
-    })
+    }))
 }
 
 /// spec 044 FR29: a `lean` run under `out_of_process` (a module's C, compiled by its `:c`, whose
@@ -332,7 +412,7 @@ fn session(_lean: &str, _args: &[String], _env: &[(String, String)]) -> Option<l
 #[test]
 fn a_c_only_run_is_never_a_session_of_this_process() {
     let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
-    lake_workers::set_in_process_runner(session);
+    lake_workers::set_in_process_runner(session, || false);
     let missing = "/nonexistent/slean-test/lean";
     let args = vec!["M.lean".to_string(), "-c".to_string(), "M.c".to_string()];
     let asked = slots_asked(Kind::Lean);
@@ -346,4 +426,92 @@ fn a_c_only_run_is_never_a_session_of_this_process() {
     // And the next run is a session again.
     assert!(lake_workers::run(missing, &args, &[]).is_some());
     assert_eq!(SESSIONS.load(Ordering::SeqCst), 2);
+}
+
+/// spec 031 FR125: once a signal ends the build nothing starts: neither a module waiting for a
+/// runner, nor one that a running module's end releases. The processes running its modules are
+/// killed, and the process ends of the signal, as stock Lake does.
+#[cfg(unix)]
+#[test]
+fn a_signal_ends_the_build_and_nothing_starts_after_it() {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::os::unix::process::ExitStatusExt as _;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+    const LOG: &str = "LAKE_SIGNAL_CHILD_LOG";
+    fn note(what: &str) {
+        let log = std::env::var_os(LOG).expect("the child's log");
+        let mut f = std::fs::OpenOptions::new().append(true).open(log).unwrap();
+        writeln!(f, "{what}").unwrap();
+    }
+    fn module() {
+        note("module");
+        std::thread::sleep(Duration::from_millis(20));
+        for _ in 0..2 {
+            lake_workers::enqueue_lean_job(1, module);
+        }
+    }
+    if std::env::var_os(LOG).is_some() {
+        let process = Command::new("sleep").arg("120").spawn().unwrap();
+        let _running = lake_workers::ModuleProcess::new(process.id());
+        local_pack::end_at_signals(|| {
+            lake_workers::abandon();
+            // A module that was starting then has noted it.
+            std::thread::sleep(Duration::from_millis(100));
+            note("ending");
+            std::thread::sleep(Duration::from_millis(300));
+        });
+        for _ in 0..4 * count() {
+            lake_workers::enqueue_lean_job(1, module);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        println!("RUNNING {}", process.id());
+        std::thread::sleep(Duration::from_secs(120));
+        panic!("the signal did not end this process");
+    }
+    let log = std::env::temp_dir().join(format!("slean-lake-signal-{}", std::process::id()));
+    std::fs::write(&log, "").unwrap();
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "a_signal_ends_the_build_and_nothing_starts_after_it",
+        ])
+        .arg("--nocapture")
+        .env(LOG, &log)
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let process = lines
+        .find_map(|l| Some(l.unwrap().strip_prefix("RUNNING ")?.to_string()))
+        .expect("the child runs its modules");
+    let sent = std::time::Instant::now();
+    let kill = Command::new("kill")
+        .args(["-INT", &child.id().to_string()])
+        .status();
+    assert!(kill.unwrap().success());
+    let exit = child.wait().unwrap();
+    assert_eq!(exit.signal(), Some(2), "SIGINT ends it: {exit:?}");
+    assert!(
+        sent.elapsed() < Duration::from_secs(20),
+        "{:?}",
+        sent.elapsed()
+    );
+    let text = std::fs::read_to_string(&log).unwrap();
+    let (before, after) = text.split_once("ending\n").expect("the signal was seen");
+    assert!(before.lines().count() >= count(), "modules ran before it");
+    assert!(
+        !after.contains("module"),
+        "a module started after it:\n{after}"
+    );
+    // Killed: gone, or a zombie nothing waits for.
+    let state = Command::new("ps")
+        .args(["-o", "stat=", "-p", &process])
+        .output();
+    let state = String::from_utf8(state.unwrap().stdout).unwrap();
+    assert!(
+        matches!(state.trim().chars().next(), None | Some('Z')),
+        "a module's process is left running: {state}"
+    );
+    let _ = std::fs::remove_file(&log);
 }

@@ -7,16 +7,25 @@
 
 use rayon::prelude::*;
 use serde::Deserialize;
+use slean_oracle::process::{self, Exit, Spec};
+use slean_oracle::toolchain::clean_env;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Resolved binary paths for one side (`slean` or stock Lean).
 #[derive(Clone, Debug)]
-struct ToolchainBins {
-    lean: PathBuf,
+pub(crate) struct ToolchainBins {
+    pub(crate) lean: PathBuf,
     leanchecker: PathBuf,
     lib_dir: Option<PathBuf>,
+}
+
+/// Whether the package `dir` cannot pass with the toolchain `slean`, whose library is a pack for each module
+/// (`xtask slean --library-from-source`), not the core pack that releases have.
+fn needs_core_pack(slean: &ToolchainBins, dir: &Path) -> bool {
+    let from_source = |lib: &PathBuf| lib.join(crate::library_src::FROM_SOURCE).exists();
+    dir.ends_with("library_helpers") && slean.lib_dir.as_ref().is_some_and(from_source)
 }
 
 /// Optional header directives parsed from leading `-- ...` comments of a `.lean` file.
@@ -24,7 +33,6 @@ struct ToolchainBins {
 struct LeanDirectives {
     min_lean: Option<(u32, u32, u32)>,
     repeat: usize,
-    check_output: bool,
     skip_leanchecker: bool,
 }
 
@@ -41,19 +49,20 @@ struct ConformanceEntry {
 }
 
 #[derive(Debug)]
-struct CaseFailure {
-    name: String,
-    reason: String,
+pub(crate) struct CaseFailure {
+    pub(crate) name: String,
+    pub(crate) reason: String,
 }
 
 /// Resolves a toolchain directory OR direct `lean` binary path into its `lean`, `leanchecker`,
-/// and `lib/lean` paths.
+/// and `lib/lean` paths, absolute ones, as each package's `lean` starts in the package.
 fn resolve_toolchain(
     arg: Option<&Path>,
     default_dir: PathBuf,
     label: &str,
 ) -> Result<ToolchainBins, String> {
     let p = arg.map(Path::to_path_buf).unwrap_or(default_dir);
+    let p = std::path::absolute(&p).map_err(|e| format!("{label}: {}: {e}", p.display()))?;
     let (lean, bin_dir, root_dir) = if p.is_dir() {
         let bin = p.join("bin");
         let lean = bin.join("lean");
@@ -91,15 +100,15 @@ fn resolve_toolchain(
 
 /// Parses `Lean (version 4.36.0, ...)` from `<lean> --version`.
 fn parse_lean_version_str(s: &str) -> Option<(u32, u32, u32)> {
-    let rest = s.split("version ").nth(1)?;
-    let ver = rest
-        .split(|c: char| !c.is_ascii_digit() && c != '.')
-        .next()?;
-    let mut parts = ver.split('.');
-    let major = parts.next()?.parse().ok()?;
-    let minor = parts.next()?.parse().ok()?;
-    let patch = parts.next().unwrap_or("0").parse().ok()?;
-    Some((major, minor, patch))
+    version(s.split("version ").nth(1)?)
+}
+
+/// The Lean version that `s` begins with, `4.37` and `4.37.0` alike.
+pub(crate) fn version(s: &str) -> Option<(u32, u32, u32)> {
+    let end = s.find(|c: char| !c.is_ascii_digit() && c != '.');
+    let mut parts = s[..end.unwrap_or(s.len())].split('.');
+    let mut part = || parts.next()?.parse().ok();
+    Some((part()?, part()?, part().unwrap_or(0)))
 }
 
 fn detect_lean_version(lean: &Path) -> Result<(u32, u32, u32), String> {
@@ -114,6 +123,7 @@ fn detect_lean_version(lean: &Path) -> Result<(u32, u32, u32), String> {
 fn parse_directives(src: &str) -> LeanDirectives {
     let mut d = LeanDirectives {
         repeat: 1,
+        min_lean: slean_oracle::corpora::derived::min_lean(src).map(|(v, _)| v),
         ..LeanDirectives::default()
     };
     for line in src.lines() {
@@ -125,24 +135,12 @@ fn parse_directives(src: &str) -> LeanDirectives {
             continue;
         };
         let body = body.trim();
-        if let Some(v) = body.strip_prefix("min-lean:") {
-            let v = v.trim();
-            let mut parts = v.split('.');
-            if let (Some(a), Some(b)) = (
-                parts.next().and_then(|x| x.parse().ok()),
-                parts.next().and_then(|x| x.parse().ok()),
-            ) {
-                let c = parts.next().and_then(|x| x.parse().ok()).unwrap_or(0);
-                d.min_lean = Some((a, b, c));
-            }
-        } else if let Some(n) = body.strip_prefix("repeat:") {
+        if let Some(n) = body.strip_prefix("repeat:") {
             if let Ok(k) = n.trim().parse::<usize>()
                 && k >= 1
             {
                 d.repeat = k;
             }
-        } else if body == "check-output" {
-            d.check_output = true;
         } else if body == "skip-leanchecker" {
             d.skip_leanchecker = true;
         }
@@ -151,7 +149,7 @@ fn parse_directives(src: &str) -> LeanDirectives {
 }
 
 /// Extracts `#print axioms` output lines for exact parity comparison against stock Lean.
-fn extract_axiom_lines(output: &str) -> Vec<String> {
+pub(crate) fn extract_axiom_lines(output: &str) -> Vec<String> {
     output
         .lines()
         .filter(|l| {
@@ -161,28 +159,74 @@ fn extract_axiom_lines(output: &str) -> Vec<String> {
         .collect()
 }
 
+/// How Lean reports a command past its heartbeat limit.
+const OUT_OF_HEARTBEATS: &str = "maximum number of heartbeats";
+
+/// How long one run may take: the longest, a package's build, takes a minute on a busy machine. (Dec 22: with Lean v4.37.0 a test printed panics without an end, by stock Lean too, and the whole
+/// corpus waited for it.)
+pub(crate) const RUN_TIMEOUT: Duration = Duration::from_secs(600);
+
+/// Runs a tool of a toolchain, its two outputs in files beside `log`: its exit code (128 and the signal's
+/// number for one that a signal ended), and what it wrote to its standard output and then to its standard
+/// error. One that does not end, or takes too much memory, says nothing: how it was stopped.
+pub(crate) fn run_ended(spec: Spec, log: &Path) -> Result<(i32, String), String> {
+    let [out, err] = ["out", "err"].map(|x| log.with_extension(x));
+    let ran = process::run_split(&spec, &out, &err)?;
+    let text = [&out, &err].map(|f| {
+        let bytes = std::fs::read(f).unwrap_or_default();
+        let _ = std::fs::remove_file(f);
+        String::from_utf8_lossy(&bytes).into_owned()
+    });
+    let said = text.concat();
+    match ran.exit {
+        Exit::Code(c) => Ok((c, said)),
+        Exit::Signal(s) => Ok((128 + s, said)),
+        stopped => Err(format!(
+            "{}: {stopped}, after {:.0} s and {} bytes of output, which begins\n{}",
+            spec.program.display(),
+            ran.usage.wall_s,
+            said.len(),
+            said.chars().take(600).collect::<String>()
+        )),
+    }
+}
+
+/// `program`, a tool of a toolchain, in the directory `cwd`, as a user starts it.
+fn tool(program: &Path, cwd: &Path) -> Spec {
+    let bin = program.parent().unwrap_or(Path::new("."));
+    let others = std::env::var("PATH").unwrap_or_default();
+    clean_env(Spec::new(program, cwd))
+        .env("PATH", format!("{}:{others}", bin.display()))
+        .timeout(RUN_TIMEOUT)
+}
+
 fn run_lean(
     lean: &Path,
     file: &Path,
     xdg_cache: &Path,
     extra_env: &[(&str, &str)],
 ) -> Result<(i32, String), String> {
-    let mut cmd = Command::new(lean);
-    cmd.arg(file)
-        .env("XDG_CACHE_HOME", xdg_cache)
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
+    let mut spec = tool(lean, Path::new("."))
+        .arg(file)
+        .env("XDG_CACHE_HOME", xdg_cache);
     for (k, v) in extra_env {
-        cmd.env(k, v);
+        spec = spec.env(k, v);
     }
-    let out = cmd
-        .output()
-        .map_err(|e| format!("failed to run {}: {e}", lean.display()))?;
-    let code = out.status.code().unwrap_or(-1);
-    let mut combined = String::from_utf8_lossy(&out.stdout).into_owned();
-    if !out.stderr.is_empty() {
-        combined.push_str(&String::from_utf8_lossy(&out.stderr));
+    let (code, said) = run_ended(spec, &xdg_cache.with_extension("log"))?;
+    match two_verdicts(&said) {
+        Some(l) => Err(l),
+        None => Ok((code, said)),
     }
-    Ok((code, combined))
+}
+
+/// slean's report that its kernel rejected a declaration, then accepted it when it checked it again for
+/// the exception (spec 014 FR31), if `output` holds one: one of the two is wrong, whichever verdict
+/// was expected.
+pub(crate) fn two_verdicts(output: &str) -> Option<String> {
+    output
+        .lines()
+        .find(|l| l.contains("then accepted when it was checked again"))
+        .map(|l| l.trim().to_string())
 }
 
 /// Compiles `file` with `slean -R <root> -o <olean>` and verifies the emitted `.olean` with
@@ -200,49 +244,27 @@ fn verify_olean_with_stock_leanchecker(
     let src_copy = copy_dir.join(format!("{mod_name}.lean"));
     std::fs::copy(file, &src_copy).map_err(|e| format!("copy {}: {e}", file.display()))?;
     let olean = copy_dir.join(format!("{mod_name}.olean"));
-    let xdg = copy_dir.join("xdg");
-    let build = Command::new(&slean.lean)
-        .arg("-R")
-        .arg(&copy_dir)
-        .arg("-o")
-        .arg(&olean)
-        .arg(&src_copy)
-        .env("XDG_CACHE_HOME", &xdg)
-        .env("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")
-        .output()
-        .map_err(|e| format!("slean -o failed: {e}"))?;
-    if !build.status.success() {
-        return Err(format!(
-            "slean -o exited {:?}: {}{}",
-            build.status.code(),
-            String::from_utf8_lossy(&build.stdout),
-            String::from_utf8_lossy(&build.stderr)
-        ));
+    let build = tool(&slean.lean, Path::new("."))
+        .args(["-R".as_ref(), copy_dir.as_os_str(), "-o".as_ref()])
+        .args([&olean, &src_copy])
+        .env("XDG_CACHE_HOME", copy_dir.join("xdg"));
+    let (code, said) = run_ended(build, &copy_dir.join("build"))?;
+    if code != 0 {
+        return Err(format!("slean -o exited {code}: {said}"));
     }
-    let stock_bin_dir = stock
-        .lean
-        .parent()
-        .ok_or_else(|| "stock lean has no parent dir".to_string())?;
-    let existing_path = std::env::var("PATH").unwrap_or_default();
-    let new_path = format!("{}:{existing_path}", stock_bin_dir.display());
     let mut lean_path = copy_dir.display().to_string();
     if let Some(lib) = &stock.lib_dir {
         lean_path.push(':');
         lean_path.push_str(&lib.display().to_string());
     }
-    let chk = Command::new(&stock.leanchecker)
+    let check = tool(&stock.leanchecker, Path::new("."))
         .arg(mod_name)
-        .env("PATH", new_path)
-        .env("LEAN_PATH", lean_path)
-        .output()
-        .map_err(|e| format!("stock leanchecker failed: {e}"))?;
+        .env("LEAN_PATH", lean_path);
+    let (code, said) = run_ended(check, &copy_dir.join("check"))?;
     let _ = std::fs::remove_dir_all(&copy_dir);
-    if !chk.status.success() {
+    if code != 0 {
         return Err(format!(
-            "official stock leanchecker rejected slean's .olean (exit {:?}): {}{}",
-            chk.status.code(),
-            String::from_utf8_lossy(&chk.stdout),
-            String::from_utf8_lossy(&chk.stderr)
+            "official stock leanchecker rejected slean's .olean (exit {code}): {said}"
         ));
     }
     Ok(())
@@ -257,10 +279,14 @@ fn verify_lean_case(
     extra_slean_env: &[(&str, &str)],
     force_repeat: Option<usize>,
 ) -> Result<bool, CaseFailure> {
+    // The file's path in the repository (unique across the suite's directories: spec 040 FR92),
+    // else its name.
     let name = file
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("unknown")
+        .strip_prefix(crate::util::repo_root())
+        .ok()
+        .or_else(|| file.file_name().map(Path::new))
+        .unwrap_or(file)
+        .display()
         .to_string();
     let src = std::fs::read_to_string(file).map_err(|e| CaseFailure {
         name: name.clone(),
@@ -273,15 +299,32 @@ fn verify_lean_case(
         return Ok(false);
     }
 
-    let case_tmp = tmp_root.join(format!("lean_{name}"));
+    let case_tmp = tmp_root.join(format!("lean_{}", name.replace(['/', '\\'], "_")));
     let _ = std::fs::remove_dir_all(&case_tmp);
     let _ = std::fs::create_dir_all(&case_tmp);
 
-    let (stock_code, stock_out) = run_lean(&stock.lean, file, &case_tmp.join("xdg_stock"), &[])
-        .map_err(|e| CaseFailure {
-            name: name.clone(),
-            reason: e,
-        })?;
+    // Stock Lean running into its own heartbeat limit is no verdict on slean (spec 040 FR92): work that
+    // depends on addresses, such as a loop until one is used again, passes it on one run and not on the
+    // next (Dec 21: 1 run of 24). A test that always ends so gives the same answer each time.
+    let mut ran = Err(String::new());
+    for run in 0..4 {
+        ran = run_lean(
+            &stock.lean,
+            file,
+            &case_tmp.join(format!("xdg_stock_{run}")),
+            &[],
+        );
+        if !ran
+            .as_ref()
+            .is_ok_and(|(_, out)| out.contains(OUT_OF_HEARTBEATS))
+        {
+            break;
+        }
+    }
+    let (stock_code, stock_out) = ran.map_err(|e| CaseFailure {
+        name: name.clone(),
+        reason: e,
+    })?;
     let stock_axioms = extract_axiom_lines(&stock_out);
 
     let repeats = force_repeat.unwrap_or(dir.repeat);
@@ -329,12 +372,13 @@ fn verify_lean_case(
                 ),
             });
         }
-        if dir.check_output && slean_out != stock_out {
+        // (a refusal for another reason than stock Lean's says nothing of what the case is for)
+        if !slean_oracle::normalize::same_output(&stock_out, &slean_out) {
             let _ = std::fs::remove_dir_all(&case_tmp);
             return Err(CaseFailure {
                 name,
                 reason: format!(
-                    "output mismatch (-- check-output)\n--- stock ---\n{}\n--- slean ---\n{}",
+                    "another output than stock Lean's\n--- stock ---\n{}\n--- slean ---\n{}",
                     &stock_out[..stock_out.len().min(800)],
                     &slean_out[..slean_out.len().min(800)],
                 ),
@@ -360,43 +404,142 @@ fn verify_lean_case(
     Ok(true)
 }
 
+/// The exports of the corpus that stock Lean's `leanchecker` judges otherwise than slean's, and the section of
+/// DIFFERENCES.md that says so. One that it no longer does fails.
+const EXPORTS_APART: &[(&str, &str)] = &[
+    // refused by slean, accepted by stock Lean
+    ("forward_ref_const_reject", "Checking exports"),
+    (
+        "nat_lit_forged_nat_reject",
+        "Literals and native `Nat` operations",
+    ),
+    (
+        "bad_prelude_str_empty_lit_reject",
+        "Literals and native `Nat` operations",
+    ),
+    (
+        "bad_prelude_str_wrong_ctor_lit_reject",
+        "Literals and native `Nat` operations",
+    ),
+    (
+        "bad_prelude_bool_swapped_beq_reject",
+        "Literals and native `Nat` operations",
+    ),
+    (
+        "bad_prelude_nat_add_axiom_reject",
+        "Literals and native `Nat` operations",
+    ),
+    // accepted by slean, where stock Lean comes to the theorem before the quotient package
+    ("quot_lift_reduction_ok", "Checking exports"),
+    ("quot_lift_overapplied_ok", "Checking exports"),
+    // refused by slean's kernel, by stock Lean's reader
+    ("dup_decl_name_reject", "Checking exports"),
+];
+
+/// What judges the corpus's exports.
+struct ExportCheckers {
+    /// slean's `leanchecker`, with what it takes before an export's path.
+    slean: (PathBuf, &'static [&'static str]),
+    /// Stock Lean's.
+    stock: Option<PathBuf>,
+}
+
+impl ExportCheckers {
+    /// The two `leanchecker`s. Before v4.35.0 stock Lean's reads no exports, and so neither does slean's:
+    /// there slean's kernel alone is asked, by `slean-kcheck`, which runs the same function.
+    fn new(slean: &ToolchainBins, stock: &ToolchainBins) -> Result<ExportCheckers, String> {
+        let root = crate::util::repo_root();
+        let source = root.join("stdlib/src/LeanChecker.lean");
+        let text =
+            std::fs::read_to_string(&source).map_err(|e| format!("{}: {e}", source.display()))?;
+        if text.contains("--from-export") {
+            return Ok(ExportCheckers {
+                slean: (slean.leanchecker.clone(), &["--from-export"]),
+                stock: Some(stock.leanchecker.clone()),
+            });
+        }
+        let mut build = Command::new("cargo");
+        build.current_dir(&root).args(["build", "--release"]);
+        build.args(["-p", "slean-kernel", "--bin", "slean-kcheck"]);
+        crate::release_gate::run_check(build)?;
+        Ok(ExportCheckers {
+            slean: (root.join("target/release/slean-kcheck"), &[]),
+            stock: None,
+        })
+    }
+}
+
+/// What refused an export, by what its checker says: its kernel, or its reader of the format. `None`: neither,
+/// whatever the exit code says, which is a refusal's too when memory ran out.
+fn refused_by(said: &str) -> Option<&'static str> {
+    if said.contains("INTERNAL PANIC") || said.contains("unsupported") {
+        return None;
+    }
+    let line = |start: &str| said.lines().any(|l| l.starts_with(start));
+    if line("uncaught exception: ") || line("rejected: malformed export: ") {
+        return Some("reader");
+    }
+    let kernel = said.lines().any(|l| l.contains(" rejects the solution"));
+    (kernel || line("rejected: ")).then_some("kernel")
+}
+
+/// spec 040 FR92: an export's verdict is what the corpus expects, a refusal says what refused it, and stock
+/// Lean's `leanchecker` gives the same one, by its kernel or by its reader, but for [`EXPORTS_APART`].
 fn verify_ndjson_case(
-    slean: &ToolchainBins,
+    checkers: &ExportCheckers,
     id: &str,
     path: &Path,
     expected_accept: bool,
+    tmp: &Path,
 ) -> Result<(), CaseFailure> {
-    let out = Command::new(&slean.leanchecker)
-        .arg("--from-export")
-        .arg(path)
-        .output()
-        .map_err(|e| CaseFailure {
-            name: id.to_string(),
-            reason: format!("failed to run leanchecker --from-export: {e}"),
-        })?;
-    let code = out.status.code().unwrap_or(-1);
-    let ok = if expected_accept {
-        code == 0
-    } else {
-        code == 1
+    let fail = |reason: String| CaseFailure {
+        name: id.to_string(),
+        reason,
     };
-    if !ok {
-        return Err(CaseFailure {
-            name: id.to_string(),
-            reason: format!(
-                "expected {} (exit {}), got exit {code}: {}{}",
-                if expected_accept { "accept" } else { "reject" },
-                if expected_accept { 0 } else { 1 },
-                String::from_utf8_lossy(&out.stdout),
-                String::from_utf8_lossy(&out.stderr)
-            ),
-        });
+    let check = |side: &str, program: &Path, args: &[&str]| {
+        let spec = tool(program, Path::new(".")).args(args).arg(path);
+        run_ended(spec, &tmp.join(format!("{id}-{side}"))).map_err(&fail)
+    };
+    let (code, said) = check("slean", &checkers.slean.0, checkers.slean.1)?;
+    if let Some(reason) = two_verdicts(&said) {
+        return Err(fail(reason));
     }
-    Ok(())
+    let (word, want) = if expected_accept {
+        ("accept", 0)
+    } else {
+        ("reject", 1)
+    };
+    let by = refused_by(&said);
+    if code != want || by.is_some() == expected_accept {
+        return Err(fail(format!(
+            "expected {word} (exit {want}), got exit {code}: {said}"
+        )));
+    }
+    let Some(stock) = &checkers.stock else {
+        return Ok(());
+    };
+    let (stock_code, stock_said) = check("stock", stock, &["--from-export"])?;
+    let same = (stock_code, refused_by(&stock_said)) == (code, by);
+    let apart = EXPORTS_APART.iter().any(|(i, _)| *i == id);
+    match (same, apart) {
+        (true, false) | (false, true) => Ok(()),
+        (true, true) => Err(fail(
+            "stock Lean's verdict is slean's: take it out of EXPORTS_APART".into(),
+        )),
+        (false, false) => Err(fail(format!(
+            "stock Lean judges it otherwise\n--- stock (exit {stock_code}) ---\n{stock_said}\n--- slean (exit {code}) ---\n{said}"
+        ))),
+    }
 }
 
-/// Resolves slean & stock toolchains for `soundness-corpus` and `soundness-fuzz`.
-fn resolve_pair(
+/// The toolchain's directory: the one `bin/lean` is in.
+fn root_of(t: &ToolchainBins) -> Option<&Path> {
+    t.lean.parent()?.parent()
+}
+
+/// Slean's and stock Lean's toolchains for the checks that compare the two (spec 004 FR71: slean is not
+/// taken for stock Lean).
+pub(crate) fn resolve_pair(
     slean_arg: Option<&Path>,
     stock_arg: Option<&Path>,
     allow_other_reference: bool,
@@ -407,20 +550,55 @@ fn resolve_pair(
         root.join("target").join("slean-toolchain"),
         "slean",
     )?;
-    let stock = match stock_arg {
-        Some(p) => resolve_toolchain(Some(p), p.to_path_buf(), "stock")?,
-        None => {
-            let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
-            let r = slean_oracle::toolchain::Reference::locate(None, allow_other_reference, &logs)?;
-            resolve_toolchain(Some(&r.dir), r.dir.clone(), "stock")?
-        }
+    // (given as the toolchain, or as its `bin/lean`)
+    let given = match stock_arg {
+        Some(p) if !p.is_dir() => p.parent().and_then(Path::parent),
+        p => p,
     };
+    let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
+    let r = slean_oracle::toolchain::Reference::locate(given, allow_other_reference, &logs)?;
+    let stock = resolve_toolchain(Some(&r.dir), r.dir.clone(), "stock")?;
     let ver = detect_lean_version(&stock.lean)?;
     Ok((slean, stock, ver))
 }
 
+/// `oracle ir-ownership` ([`crate::ir_ownership`]) with the reference toolchain, given or elan's, which
+/// must be this branch's release of Lean.
+pub fn run_ir_ownership(stock: Option<&Path>, allow_other: bool) -> Result<(), String> {
+    let logs = std::env::temp_dir().join("slean-soundness-ref-logs");
+    let dir = slean_oracle::toolchain::Reference::locate(stock, allow_other, &logs)?.dir;
+    let dir = dir
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    crate::ir_ownership::run(&dir)
+}
+
 fn matches_filters(name: &str, filters: &[String]) -> bool {
     filters.is_empty() || filters.iter().any(|f| name.contains(f.as_str()))
+}
+
+/// spec 040 FR92: the `.lean` files of slean-tests' adversarial suite, `tests/lean/adversarial/`
+/// and its subsystems' directories, sorted.
+fn adversarial_files(root: &Path) -> Result<Vec<PathBuf>, String> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+        let entries = std::fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))?;
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out)?;
+            } else if p.extension().is_some_and(|x| x == "lean") {
+                out.push(p);
+            }
+        }
+        Ok(())
+    }
+    let dir = root.join("tests").join("lean").join("adversarial");
+    let mut out = vec![];
+    if dir.is_dir() {
+        walk(&dir, &mut out)?;
+    }
+    out.sort();
+    Ok(out)
 }
 
 /// P1-1: Permanent fast adversarial soundness corpus (`cargo xtask oracle soundness-corpus`).
@@ -468,6 +646,14 @@ pub fn run_corpus(
             matches_filters(n, filters)
         })
         .collect();
+    // spec 040 FR92: and slean-tests' adversarial suite (tests/lean/adversarial/<subsystem>/),
+    // so official stock `leanchecker` replays slean's `.olean` of each file stock Lean accepts.
+    lean_files.extend(adversarial_files(&root)?.into_iter().filter(|p| {
+        matches_filters(
+            &p.strip_prefix(&root).unwrap_or(p).display().to_string(),
+            filters,
+        )
+    }));
     lean_files.sort();
 
     let lean_results: Vec<Result<bool, CaseFailure>> = pool.install(|| {
@@ -526,10 +712,43 @@ pub fn run_corpus(
         }
     }
 
+    // --- Phase 3: packages (spec 040 FR95) ---
+    let packages: Vec<PathBuf> = crate::soundness_packages::package_dirs(&corpus_dir)
+        .into_iter()
+        .filter(|p| {
+            matches_filters(
+                &p.strip_prefix(&corpus_dir)
+                    .unwrap_or(p)
+                    .display()
+                    .to_string(),
+                filters,
+            )
+        })
+        .collect();
+    let (packages, left_out): (Vec<PathBuf>, Vec<PathBuf>) = packages
+        .into_iter()
+        .partition(|p| !needs_core_pack(&slean, p));
+    for p in &left_out {
+        println!(
+            "soundness-corpus: SKIPPED {}: this toolchain's library was built from source and is no core pack, where \
+             the helpers of Lean's own functions are found (spec 015 FR74); a release has one",
+            p.display()
+        );
+    }
+    let package_results: Vec<Result<(), CaseFailure>> = pool.install(|| {
+        packages
+            .par_iter()
+            .map(|p| {
+                crate::soundness_packages::verify_package(&slean, &stock, stock_ver, p, &tmp_root)
+            })
+            .collect()
+    });
+
+    let checkers = ExportCheckers::new(&slean, &stock)?;
     let ndjson_results: Vec<Result<(), CaseFailure>> = pool.install(|| {
         ndjson_cases
             .par_iter()
-            .map(|(id, p, want)| verify_ndjson_case(&slean, id, p, *want))
+            .map(|(id, p, want)| verify_ndjson_case(&checkers, id, p, *want, &unpack_dir))
             .collect()
     });
 
@@ -552,17 +771,34 @@ pub fn run_corpus(
             Err(f) => failures.push(f),
         }
     }
+    let mut packages_ok = 0usize;
+    for r in package_results {
+        match r {
+            Ok(()) => packages_ok += 1,
+            Err(f) => failures.push(f),
+        }
+    }
+
+    // spec 003 FR25: no name of slean's own program runs for a user's function but where stock Lean's has it.
+    if let (Some(ours), Some(theirs)) = (root_of(&slean), root_of(&stock))
+        && let Err(reason) = crate::stock_names::own_names(ours, theirs)
+    {
+        failures.push(CaseFailure {
+            name: "names of slean's own program".into(),
+            reason,
+        });
+    }
 
     let elapsed = t0.elapsed().as_secs_f64();
     if failures.is_empty() {
         println!(
-            "soundness-corpus: OK — {lean_ran} .lean (skipped {lean_skipped} for version {}.{}.{}), {ndjson_ok} .ndjson passed in {elapsed:.1}s",
+            "soundness-corpus: OK — {lean_ran} .lean (skipped {lean_skipped} for version {}.{}.{}), {ndjson_ok} .ndjson, {packages_ok} packages passed in {elapsed:.1}s",
             stock_ver.0, stock_ver.1, stock_ver.2
         );
         Ok(())
     } else {
         eprintln!(
-            "soundness-corpus: FAILED — {} failure(s) ({lean_ran} .lean ok, {ndjson_ok} .ndjson ok) in {elapsed:.1}s",
+            "soundness-corpus: FAILED — {} failure(s) ({lean_ran} .lean ok, {ndjson_ok} .ndjson ok, {packages_ok} packages ok) in {elapsed:.1}s",
             failures.len()
         );
         for f in &failures {
@@ -572,26 +808,36 @@ pub fn run_corpus(
     }
 }
 
-/// Deterministic splitmix64 PRNG for seedable adversarial fuzz generation (P1-6).
-struct Rng(u64);
+/// Splitmix64: the random numbers of the generated tests, the same for the same seed.
+pub(crate) struct Rng(pub(crate) u64);
+
 impl Rng {
-    fn next_u64(&mut self) -> u64 {
+    pub(crate) fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
         let mut z = self.0;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ (z >> 31)
     }
-    fn range(&mut self, n: usize) -> usize {
+
+    /// Below `n`.
+    pub(crate) fn range(&mut self, n: usize) -> usize {
         (self.next_u64() as usize) % n
+    }
+
+    pub(crate) fn pick<'a, T>(&mut self, xs: &'a [T]) -> &'a T {
+        &xs[self.range(xs.len())]
+    }
+
+    pub(crate) fn coin(&mut self) -> bool {
+        self.next_u64() & 1 != 0
     }
 }
 
 /// P1-6: Continuous adversarial differential fuzz generators (`cargo xtask oracle soundness-fuzz`).
 ///
 /// Covers all four adversarial families:
-/// 1. Speculation rollback + same-name redefinition + heavy closed constant + `decide +kernel`
-///    across `par-kernel-workers=1, 2, 8`.
+/// 1. A heavy closed constant, a proof by `decide +kernel` over it and a wrong one after it.
 /// 2. Name & codec fuzzing (NUL bytes, `\0anonymous`, `dontcare`, multi-component prefixes).
 /// 3. Inductive / `MData` / `Proj` / `Quot.lift` / deep-delta / `Prop`-eta shapes verified by
 ///    official stock `leanchecker`.
@@ -614,9 +860,9 @@ pub fn run_fuzz(
 
     let active_seed = seed.unwrap_or(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
     let mut rng = Rng(active_seed);
-    let mut generated: Vec<(String, PathBuf, Vec<(String, String)>, usize)> = Vec::new();
+    let mut generated: Vec<(String, PathBuf, usize)> = Vec::new();
 
-    // 1. Speculation rollback stress across worker counts 1, 2, 8
+    // 1. A heavy closed constant, a right proof over it and a wrong one
     for r in 0..rounds {
         let spin = 2000 + rng.range(2500);
         let target = rng.range(17);
@@ -634,19 +880,9 @@ pub fn run_fuzz(
             spin + target,
             spin + target + 1
         );
-        let p = tmp_root.join(format!("fuzz_spec_{r}.lean"));
+        let p = tmp_root.join(format!("fuzz_heavy_{r}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        for workers in ["1", "2", "8"] {
-            generated.push((
-                format!("spec_r{r}_w{workers}"),
-                p.clone(),
-                vec![(
-                    "SLEAN_TUNE".to_string(),
-                    format!("par-kernel-workers={workers}"),
-                )],
-                3,
-            ));
-        }
+        generated.push((format!("heavy_{r}"), p, 3));
     }
 
     // 2. Codec & sentinel-shaped name fuzzing
@@ -669,7 +905,7 @@ pub fn run_fuzz(
         );
         let p = tmp_root.join(format!("fuzz_codec_{i}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        generated.push((format!("codec_{i}"), p, vec![], 1));
+        generated.push((format!("codec_{i}"), p, 1));
     }
 
     // 3. Inductive / MData / Proj / Quot.lift / deep-delta shapes (verified by stock leanchecker!)
@@ -706,7 +942,7 @@ pub fn run_fuzz(
         }
         let p = tmp_root.join(format!("fuzz_ind_{r}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        generated.push((format!("ind_d{depth}_k{kind}_r{r}"), p, vec![], 1));
+        generated.push((format!("ind_d{depth}_k{kind}_r{r}"), p, 1));
     }
 
     // 4. Universe-polymorphic cache-key fuzzing
@@ -731,7 +967,7 @@ pub fn run_fuzz(
         );
         let p = tmp_root.join(format!("fuzz_univ_{r}.lean"));
         std::fs::write(&p, src).map_err(|e| e.to_string())?;
-        generated.push((format!("univ_r{r}"), p, vec![], 1));
+        generated.push((format!("univ_r{r}"), p, 1));
     }
 
     let threads = jobs.unwrap_or_else(|| {
@@ -749,26 +985,14 @@ pub fn run_fuzz(
         generated
             .par_iter()
             .enumerate()
-            .map(|(idx, (label, path, env_owned, rep))| {
-                let env_refs: Vec<(&str, &str)> = env_owned
-                    .iter()
-                    .map(|(k, v)| (k.as_str(), v.as_str()))
-                    .collect();
+            .map(|(idx, (label, path, rep))| {
                 let sub_tmp = tmp_root.join(format!("run_{idx}_{label}"));
                 let _ = std::fs::create_dir_all(&sub_tmp);
-                verify_lean_case(
-                    &slean,
-                    &stock,
-                    stock_ver,
-                    path,
-                    &sub_tmp,
-                    &env_refs,
-                    Some(*rep),
-                )
-                .map_err(|mut f| {
-                    f.name = label.clone();
-                    f
-                })
+                verify_lean_case(&slean, &stock, stock_ver, path, &sub_tmp, &[], Some(*rep))
+                    .map_err(|mut f| {
+                        f.name = label.clone();
+                        f
+                    })
             })
             .collect()
     });
@@ -802,10 +1026,121 @@ pub fn run_fuzz(
 mod tests {
     use super::*;
 
+    /// spec 035 FR34: a toolchain given by a relative path, as the release gate gave the archive that it unpacked,
+    /// is started by an absolute one: a package's `lean` starts in the package.
+    #[test]
+    fn a_relative_toolchain_is_started_by_an_absolute_path() {
+        let dir = PathBuf::from(format!("../target/corpus-toolchain-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        for f in ["lean", "leanchecker"] {
+            std::fs::write(dir.join("bin").join(f), "").unwrap();
+        }
+        for given in [dir.clone(), dir.join("bin/lean")] {
+            let t = resolve_toolchain(Some(&given), dir.clone(), "slean").unwrap();
+            assert!(t.lean.is_absolute() && t.leanchecker.is_absolute());
+            assert!(t.lean.is_file(), "{}", t.lean.display());
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 040 FR96: the checks that compare two toolchains take no stock Lean of another commit than the
+    /// branch's, given as its directory or as its `lean`, unless told to; the branch's own is taken.
+    #[test]
+    #[cfg(unix)]
+    fn a_stock_lean_of_another_commit_is_refused() {
+        use slean_base::lean_release::{GITHASH, VERSION};
+        let dir = std::env::temp_dir().join(format!("slean-pair-{}", std::process::id()));
+        let toolchain = |name: &str, commit: &str| {
+            let bin = dir.join(name).join("bin");
+            std::fs::create_dir_all(&bin).unwrap();
+            let text = format!(
+                "#!/bin/sh\n[ \"$1\" = --version ] && echo 'Lean (version {VERSION}, x86_64, commit {commit}, Release)' && exit\necho 'Unknown command line option' >&2; exit 1\n"
+            );
+            for tool in ["lean", "leanchecker"] {
+                slean_test_env::script(&bin.join(tool), &text);
+            }
+            dir.join(name)
+        };
+        let (own, other) = (toolchain("own", GITHASH), toolchain("other", "abc"));
+        let pair = |stock: &Path, any: bool| resolve_pair(Some(&own), Some(stock), any).map(|_| ());
+        for given in [own.clone(), own.join("bin/lean")] {
+            assert_eq!(pair(&given, false), Ok(()));
+        }
+        for given in [other.clone(), other.join("bin/lean")] {
+            assert!(pair(&given, false).unwrap_err().contains("is not Lean"));
+            assert_eq!(pair(&given, true), Ok(()));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR92: a run that does not end is stopped and says nothing, though it goes on printing; one that
+    /// a signal ends has an exit code of its own (positive controls).
+    #[test]
+    fn a_run_without_an_end_is_stopped() {
+        let dir = std::env::temp_dir().join(format!("slean-run-ended-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |script: &str| {
+            let spec = Spec::new("/bin/sh", &dir).args(["-c", script]);
+            super::run_ended(spec.timeout(Duration::from_secs(2)), &dir.join("log"))
+        };
+        assert_eq!(
+            run("echo a; echo b >&2; exit 3").unwrap(),
+            (3, "a\nb\n".into())
+        );
+        assert_eq!(run("kill -9 $$").unwrap().0, 128 + 9);
+        let stopped = run("while :; do echo x; done").unwrap_err();
+        assert!(stopped.contains("timed out"), "{stopped}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 040 FR92: what ends without a verdict of the kernel or the reader refuses nothing, though it exits
+    /// with a refusal's code; what each checker prints when it refuses or accepts is told apart (positive
+    /// controls).
+    #[test]
+    fn an_end_without_a_verdict_is_no_refusal() {
+        let kernel = "Lean default kernel rejects the solution: while replaying declaration 'a':\n(kernel) declaration type mismatch, 'a' has type\n  False\n";
+        for (said, by) in [
+            (kernel, Some("kernel")),
+            (
+                "Lean default kernel rejects the solution: Invalid recursor A.rec\n",
+                Some("kernel"),
+            ),
+            ("uncaught exception: Name not found 17\n", Some("reader")),
+            (
+                "uncaught exception: line 30: reference to undefined name 17\n",
+                Some("reader"),
+            ),
+            (
+                "rejected: malformed export: line 1: the first line is not the export's metadata\n",
+                Some("reader"),
+            ),
+            (
+                "rejected: declaration #4 a: declaration type mismatch, 'a'\n",
+                Some("kernel"),
+            ),
+            ("Lean default kernel accepts the solution\n", None),
+            ("accepted 7 declarations\n", None),
+            ("INTERNAL PANIC: out of memory\n", None),
+            (
+                "slean: unsupported: a natural number literal holding a negative number\n",
+                None,
+            ),
+            ("", None),
+        ] {
+            assert_eq!(super::refused_by(said), by, "{said}");
+        }
+    }
+
     /// spec 014 FR20: header directive parsing, Lean version detection, and `#print axioms`
     /// extraction used by the adversarial soundness corpus gate.
     #[test]
     fn soundness_corpus_parsers_work() {
+        let twice = "slean-kernel: 'a' was rejected (m), then accepted when it was checked again";
+        assert_eq!(
+            two_verdicts(&format!("A.lean:1:0: x\n  {twice}\n")).as_deref(),
+            Some(twice)
+        );
+        assert_eq!(two_verdicts("A.lean:1:0: error: (kernel) rejected\n"), None);
         assert_eq!(
             parse_lean_version_str("Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit abc)"),
             Some((4, 36, 0))
@@ -815,14 +1150,13 @@ mod tests {
             Some((4, 37, 0))
         );
         let d = parse_directives(
-            "-- min-lean: 4.37.0\n-- repeat: 6\n-- check-output\n-- skip-leanchecker\ntheorem x : True := trivial\n",
+            "-- min-lean: 4.37.0\n-- repeat: 6\n-- skip-leanchecker\ntheorem x : True := trivial\n",
         );
         assert_eq!(
             d,
             LeanDirectives {
                 min_lean: Some((4, 37, 0)),
                 repeat: 6,
-                check_output: true,
                 skip_leanchecker: true,
             }
         );
@@ -836,5 +1170,44 @@ mod tests {
                 "'u' does not depend on any axioms".to_string()
             ]
         );
+    }
+
+    /// spec 040 FR92: the soundness corpus takes every `.lean` file under
+    /// `tests/lean/adversarial/`, each subsystem's directory included, and nothing else.
+    #[test]
+    fn the_adversarial_suite_is_walked_directory_by_directory() {
+        let root =
+            std::env::temp_dir().join(format!("slean-adversarial-walk-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("tests/lean/adversarial");
+        for d in ["kernel", "ir", "ir/deep"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        for f in [
+            "kernel/b.lean",
+            "kernel/a.lean",
+            "ir/c.lean",
+            "ir/deep/d.lean",
+            "kernel/a.olean",
+            "ir/README.md",
+        ] {
+            std::fs::write(dir.join(f), "").unwrap();
+        }
+        let files: Vec<String> = adversarial_files(&root)
+            .unwrap()
+            .iter()
+            .map(|p| p.strip_prefix(&dir).unwrap().display().to_string())
+            .collect();
+        assert_eq!(
+            files,
+            [
+                "ir/c.lean",
+                "ir/deep/d.lean",
+                "kernel/a.lean",
+                "kernel/b.lean"
+            ]
+        );
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(adversarial_files(&root).unwrap().is_empty());
     }
 }

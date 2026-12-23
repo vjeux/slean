@@ -1714,8 +1714,8 @@ pub fn init_fn_congr_theorems_reserved_name_action()
         if !crate::env::environment::contains(env, p.clone(), false) {
             return Ok(false);
         }
-        let hcongr = crate::meta::congr_theorems::is_hcongr_reserved_name_suffix(s);
-        if !hcongr && s != "congr_simp" {
+        let hcongr = crate::meta::congr_theorems::hcongr_arity_q(s);
+        if hcongr.is_none() && s != "congr_simp" {
             return Ok(false);
         }
         lean_obj::except::try_catch(
@@ -1732,9 +1732,7 @@ pub fn init_fn_congr_theorems_reserved_name_action()
                         .rev()
                         .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
                     let f = lean_types::lean::expr::Expr::r#const(p.clone(), us);
-                    let thm = if hcongr {
-                        // `(s.drop 7).toNat!`
-                        let num_args = s[7..].parse::<usize>().unwrap_or(0);
+                    let thm = if let Some(num_args) = &hcongr {
                         crate::meta::congr_theorems::mk_hcongr_with_arity(m, &f, num_args)?
                     } else {
                         let info = crate::meta::fun_info::get_fun_info(m, &f, None)?;

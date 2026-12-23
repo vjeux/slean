@@ -53,7 +53,6 @@ deriving instance Inhabited for Lean.Lsp.PlainGoal
 deriving instance Inhabited for Lean.Lsp.PlainTermGoal
 deriving instance Inhabited for Lean.Lsp.Position
 deriving instance Inhabited for Lean.Lsp.Range
-deriving instance Inhabited for Lean.Lsp.RefIdent.RefIdentJsonRepr
 deriving instance Inhabited for Lean.Lsp.Registration
 deriving instance Inhabited for Lean.Lsp.RenameFile
 deriving instance Inhabited for Lean.Lsp.RpcKeepAliveParams
@@ -134,7 +133,7 @@ deriving instance Inhabited for Lean.Widget.DiffTag
 #eval toJson (default : Lean.Lsp.PlainTermGoal)
 #eval toJson (default : Lean.Lsp.Position)
 #eval toJson (default : Lean.Lsp.Range)
-#eval toJson (default : Lean.Lsp.RefIdent.RefIdentJsonRepr)
+#eval toJson (default : Lean.Lsp.RefIdent)
 #eval toJson (default : Lean.Lsp.Registration)
 #eval toJson (default : Lean.Lsp.RenameFile)
 #eval toJson (default : Lean.Lsp.RpcKeepAliveParams)
@@ -394,11 +393,11 @@ deriving instance Inhabited for Lean.Widget.DiffTag
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.Range) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.Range) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.Range) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (toJson (default : Lean.Lsp.RefIdent.RefIdentJsonRepr)) : Except String Lean.Lsp.RefIdent.RefIdentJsonRepr) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? Json.null : Except String Lean.Lsp.RefIdent.RefIdentJsonRepr) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.RefIdent.RefIdentJsonRepr) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.RefIdent.RefIdentJsonRepr) with | .ok v => toString (toJson v) | .error e => e
-#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.RefIdent.RefIdentJsonRepr) with | .ok v => toString (toJson v) | .error e => e
+#eval match (fromJson? (toJson (default : Lean.Lsp.RefIdent)) : Except String Lean.Lsp.RefIdent) with | .ok v => toString (toJson v) | .error e => e
+#eval match (fromJson? Json.null : Except String Lean.Lsp.RefIdent) with | .ok v => toString (toJson v) | .error e => e
+#eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.RefIdent) with | .ok v => toString (toJson v) | .error e => e
+#eval match (fromJson? (Json.str "nope") : Except String Lean.Lsp.RefIdent) with | .ok v => toString (toJson v) | .error e => e
+#eval match (fromJson? (Json.mkObj [("nope", Json.null)]) : Except String Lean.Lsp.RefIdent) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (toJson (default : Lean.Lsp.Registration)) : Except String Lean.Lsp.Registration) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? Json.null : Except String Lean.Lsp.Registration) with | .ok v => toString (toJson v) | .error e => e
 #eval match (fromJson? (Json.mkObj []) : Except String Lean.Lsp.Registration) with | .ok v => toString (toJson v) | .error e => e

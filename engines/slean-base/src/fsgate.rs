@@ -7,9 +7,9 @@
 //! its absence, and Lake describes the build (its job graph, its modules' headers) while the
 //! install finishes. Until a gate is closed each check is one relaxed load.
 
+use crate::sync::{Condvar, Mutex};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Condvar, Mutex};
 
 static CLOSED: AtomicBool = AtomicBool::new(false);
 static DIRS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());

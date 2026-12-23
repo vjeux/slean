@@ -3,6 +3,7 @@
 //! reduction).
 
 use crate::core::rt::message::indent_expr;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -60,13 +61,6 @@ fn decl_parts(d: &LocalDecl) -> (FVarId, Name, Expr, Nat) {
             index.clone(),
         ),
         _ => unreachable!(),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
     }
 }
 
@@ -268,7 +262,6 @@ pub mod exports {
     use lean_obj::{Obj, Value};
     use lean_types::Option as LOption;
 
-    #[lean_obj::lean_export("Lean.Meta.unifyEq?", boxed)]
     pub fn unify_eq_q(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

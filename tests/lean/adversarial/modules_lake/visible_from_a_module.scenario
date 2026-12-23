@@ -1,0 +1,159 @@
+What a `module` file shows its importers and what it keeps: names, bodies, instances, notations,
+constructors and fields. Every step gives the upper module other uses of the lower one; most are
+refused, and the refusal is the test: the messages, in the build, are stock Lean's.
+
+--! file Adv/Low.lean
+module
+
+public section
+namespace Adv
+def shown (n : Nat) : Nat := n + 1
+@[expose] def exposed (n : Nat) : Nat := n + 2
+private def hidden : Nat := 3
+theorem shown_eq (n : Nat) : shown n = n + 1 := by rw [shown]
+private theorem usesHidden : hidden = 3 := rfl
+structure Box where
+  private mk ::
+  val : Nat
+  private secret : Nat := 5
+def Box.make (n : Nat) : Box := ⟨n, n⟩
+instance : ToString Box := ⟨fun b => s!"box {b.val}"⟩
+private instance : Inhabited Box := ⟨⟨9, 9⟩⟩
+local notation "secret%" => 7
+scoped notation "scoped%" => 8
+notation "public%" => (9 : Nat)
+inductive Kind where
+  | a | b (n : Nat)
+  deriving DecidableEq
+abbrev Num := Nat
+end Adv
+end
+def Adv.notPublic : Nat := 11
+@[expose] public def Adv.oneLine : Nat := 12
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+public section
+example : Adv.exposed 1 = 3 := rfl
+example : Adv.oneLine = 12 := by decide
+example : Adv.shown 1 = 2 := Adv.shown_eq 1
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! file Main.lean
+import Adv.High
+def main : IO Unit := IO.println Adv.high
+--! probe
+#eval Adv.high
+#print Adv.shown
+#print Adv.exposed
+#print Adv.Box
+--! step a body that is not exposed, by each way to look
+--! fails
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+public section
+example : Adv.shown 1 = 2 := rfl
+example : Adv.shown 1 = 2 := by unfold Adv.shown; rfl
+example : Adv.shown 1 = 2 := by simp [Adv.shown]
+example : Adv.shown 1 = 2 := by decide
+example : Adv.shown 1 = 2 := by rw [Adv.shown.eq_1]
+#print Adv.shown
+#reduce Adv.shown 1
+#eval Adv.shown 1
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step names that are not public
+--! fails
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+public section
+example : Adv.hidden = 3 := rfl
+#check Adv.usesHidden
+#check Adv.notPublic
+open Adv in
+#check hidden
+#print axioms Adv.usesHidden
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step a private constructor, field and instance
+--! fails
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+public section
+example : Adv.Box := ⟨1, 2⟩
+example : Adv.Box := { val := 1 }
+#check fun b : Adv.Box => b.secret
+#check fun b : Adv.Box => b.val
+#synth Inhabited Adv.Box
+#eval (default : Adv.Box)
+example (b : Adv.Box) : Nat := match b with | ⟨v, _⟩ => v
+example (b : Adv.Box) : b = b := by cases b; rfl
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step notations that stay below, and one that opens
+--! fails
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+public section
+#eval secret%
+#eval scoped%
+open Adv in
+#eval scoped%
+#eval public%
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step all of it, by importing everything
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+import all Adv.Low
+public section
+example : Adv.shown 1 = 2 := rfl
+example : Adv.hidden = 3 := Adv.usesHidden
+example : Adv.notPublic = 11 := by decide
+example : Adv.Box := ⟨1, 2⟩
+#check fun b : Adv.Box => b.secret
+open Adv in
+example : scoped% = 8 := rfl
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step public statements about what is private
+--! fails
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+import all Adv.Low
+public section
+theorem Adv.leak : Adv.hidden = 3 := Adv.usesHidden
+def Adv.leakType : Adv.Box := ⟨1, 2⟩
+@[expose] def Adv.leakBody : Nat := Adv.hidden
+abbrev Adv.leakAbbrev : Nat := Adv.notPublic
+instance : Inhabited Adv.Box := ⟨⟨1, 2⟩⟩
+private theorem Adv.kept : Adv.hidden = 3 := Adv.usesHidden
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step only a private import
+--! fails
+--! file Adv/High.lean
+module
+
+import Adv.Low
+public section
+example : Adv.exposed 1 = 3 := rfl
+theorem Adv.fromBelow : Adv.exposed 1 = 3 := rfl
+private theorem Adv.fromBelow' : Adv.exposed 1 = 3 := rfl
+def Adv.box : Adv.Box := Adv.Box.make 1
+def Adv.number : Nat := Adv.shown 1
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"
+--! step nothing but the public uses again
+--! file Adv/High.lean
+module
+
+public import Adv.Low
+public section
+example : Adv.exposed 1 = 3 := rfl
+def Adv.high : String := s!"{Adv.shown 1} {Adv.Box.make 2} {public%} {decide (Adv.Kind.a = Adv.Kind.b 1)} {(3 : Adv.Num)}"

@@ -56,6 +56,7 @@ mod local;
 mod mapped;
 mod mdata;
 mod node;
+mod renumber;
 pub mod rows;
 pub mod rows_v2;
 mod store;
@@ -70,19 +71,30 @@ pub use idtable::IdTable;
 pub use local::{Local, LocalParts};
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
-    ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
-    kvmap_hash, syntax_hash,
+    ContentHashes, DataValue, KVMap, Keeper, NatValue, Preresolved, SourceInfo, Substring,
+    SyntaxNode, kvmap_hash, syntax_hash,
 };
 pub use node::{
     Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
-    SUPPORT_MAX_RANGE, Shape,
+    RowCheck, SUPPORT_MAX_RANGE, Shape,
 };
 pub use num_bigint::BigUint;
+pub use renumber::Renumbering;
 pub use store::{Builder, ExprTable, FlatExprTable, Frozen, Store};
 pub use subst_memo::{Subst, SubstMemo};
-pub use terms::{Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs};
+pub use terms::{
+    Terms, TermsMut, big_nat_hash, levels_hash_flags_with, nat_from_limbs, nat_gcd, nat_mul,
+    nat_pow,
+};
 pub use zeroed::{ZeroAtomic, zeroed_atomics};
+
+/// The number of entry `at` of an array whose entries have 32-bit numbers below `most`: `None` from
+/// `most` on, where a cast would give it another entry's number (spec 014 FR82).
+#[inline(always)]
+pub fn number(at: usize, most: u32) -> Option<u32> {
+    u32::try_from(at).ok().filter(|&n| n < most)
+}
 
 #[cfg(test)]
 mod tests;

@@ -5,93 +5,14 @@
 
 use crate::tactic::syntax;
 use lean_obj::{LArray, Value as _};
-use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::tactic::config::{ConfigItemView, ConfigItemViewApi as _};
 use lean_types::lean::expr::Expr;
 #[allow(unused_imports)]
 use lean_types::prelude::*;
 
 crate::name! {
-    K_CONFIG_ITEM = "Lean.Parser.Tactic.configItem",
-    K_CONFIG = "Lean.Parser.Tactic.config",
-    K_VAL_CONFIG_ITEM = "Lean.Parser.Tactic.valConfigItem",
-    K_POS_CONFIG_ITEM = "Lean.Parser.Tactic.posConfigItem",
-    K_NEG_CONFIG_ITEM = "Lean.Parser.Tactic.negConfigItem",
-    K_IDENT = "ident",
     N_CONFIG = "config",
-    N_BOOL_TRUE = "Bool.true",
-    N_BOOL_FALSE = "Bool.false",
-}
-
-fn ts(s: Syntax) -> TSyntax {
-    TSyntax::from_obj(s.into_obj())
-}
-
-fn view(item: &Syntax, option: Syntax, value: Syntax, bool: bool) -> ConfigItemView {
-    ConfigItemView::mk(item.clone(), ts(option), ts(value), bool)
-}
-
-/// `mkConfigItemViews c`: each configuration item as its option, value and whether it was
-/// written `+opt`/`-opt` (unrecognized items get `missing` for both).
-pub fn mk_config_item_views(c: &LArray<TSyntax>) -> LArray<ConfigItemView> {
-    use lean_types::init::prelude::TSyntaxApi as _;
-    let missing = syntax::missing;
-    LArray::from_vec(
-        c.iter()
-            .map(|item| {
-                let item = item.raw();
-                if !syntax::is_of_kind(item, K_CONFIG_ITEM.get()) {
-                    if !syntax::is_of_kind(item, K_CONFIG.get()) {
-                        return view(item, missing(), missing(), false);
-                    }
-                    // `(config%$tk := $value)`
-                    let tk = syntax::arg(item, 1);
-                    let option = slean_init::core_data::init::meta::defs::mk_c_ident_from(
-                        &tk,
-                        N_CONFIG.get().clone(),
-                        false,
-                    );
-                    return view(item, option.raw().clone(), syntax::arg(item, 3), false);
-                }
-                let inner = syntax::arg(item, 0);
-                if syntax::is_of_kind(&inner, K_VAL_CONFIG_ITEM.get()) {
-                    // `($option:ident := $value)`
-                    let option = syntax::arg(&inner, 1);
-                    if !syntax::is_of_kind(&option, K_IDENT.get()) {
-                        return view(item, missing(), missing(), false);
-                    }
-                    return view(item, option, syntax::arg(&inner, 3), false);
-                }
-                let value = if syntax::is_of_kind(&inner, K_POS_CONFIG_ITEM.get()) {
-                    N_BOOL_TRUE.get()
-                } else if syntax::is_of_kind(&inner, K_NEG_CONFIG_ITEM.get()) {
-                    N_BOOL_FALSE.get()
-                } else {
-                    return view(item, missing(), missing(), false);
-                };
-                let value = slean_init::core_data::init::meta::defs::mk_c_ident_from(
-                    item,
-                    value.clone(),
-                    false,
-                );
-                view(item, syntax::arg(&inner, 1), value.raw().clone(), true)
-            })
-            .collect(),
-    )
-}
-
-/// Exported entry points (Lean's ABI shapes; generated exports call these).
-pub mod exports {
-    use super::*;
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.mkConfigItemViews")]
-    pub fn mk_config_item_views(c: lean_obj::Obj) -> LArray<ConfigItemView> {
-        use lean_obj::Value as _;
-        super::mk_config_item_views(&LArray::<TSyntax>::from_obj(c))
-    }
-
-    #[allow(dead_code)]
-    fn _unused(_: Name) {}
 }
 
 type Res<T> = Result<T, lean_types::lean::exception::Exception>;
@@ -109,10 +30,6 @@ fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
 
 /// `expandFieldName structName fieldName`: the field's access through the structure's parents
 /// (`toB.toA.x`) and the last projection function, for `x` itself.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandFieldName",
-    boxed
-)]
 pub fn expand_field_name(
     m: &mut lean_types::monad::MetaM<'_>,
     struct_name: Name,
@@ -176,10 +93,6 @@ pub fn expand_field_name(
 
 /// `expandField structName field`: a hierarchical field name (`a.b.c`) expanded one component
 /// at a time, each through the structure its predecessor's projection returns.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.expandField",
-    boxed
-)]
 pub fn expand_field(
     m: &mut lean_types::monad::MetaM<'_>,
     struct_name: Name,
@@ -449,13 +362,7 @@ fn elab_config_item(
     };
     let (path, proj_fn) = (p.fst().clone(), p.snd().clone());
     if item.bool() {
-        let ci = crate::core::rt::monad_env::get_const_info_with(
-            t,
-            proj_fn.clone(),
-            &mut |t, r, msg| {
-                crate::tactic::elab::tactic::basic::add_error_message_context_term(t, r, msg)
-            },
-        )?;
+        let ci = crate::core::rt::monad_env::get_const_info(t, proj_fn.clone())?;
         let body = crate::data::vocab::expr::binding_body_bang(
             &crate::data::vocab::declaration::ci_type(&ci),
         );
@@ -466,7 +373,7 @@ fn elab_config_item(
                 crate::data::vocab::message::message_of_name(option.clone()),
                 " := ...)` syntax must be used"
             );
-            return crate::tactic::elab::tactic::basic::throw_error_at_term(t, item.r#ref(), msg);
+            return crate::core::rt::monad_env::throw_error_at(t, item.r#ref(), msg);
         }
     }
     // `(opt := by tacs)` uses the `tacs` syntax itself: `Unhygienic.run `(tacticSeq| $seq)`.
@@ -620,7 +527,6 @@ pub fn check_command_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &
 pub mod config_exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.elabConfig", boxed)]
     pub fn elab_config(
         t: &mut lean_types::monad::TermM<'_>,
         recover: bool,

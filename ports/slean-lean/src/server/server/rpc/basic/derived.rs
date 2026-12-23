@@ -55,12 +55,11 @@ pub fn lean_server_inst_inhabited_with_rpc_ref<A2: lean_obj::Value>(x_2: A2) -> 
     let x_3: lean_obj::Obj = call_l_lean_server_instinhabitedwithrpcref_default_redarg(x_2.clone());
     x_3
 }
-/// `Lean.Server.instInhabitedWithRpcRef.default`: a derived instance of a parametric type (its IR, straight-line).
+/// `Lean.Server.instInhabitedWithRpcRef.default`: `{ val := default, id := default }`. Its `_redArg`
+/// is this function's own entry.
 #[lean_obj::lean_export("Lean.Server.instInhabitedWithRpcRef.default", erased = [0], red_arg(x1), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_server_inst_inhabited_with_rpc_ref_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
-    let x_3: lean_obj::Obj = call_l_lean_server_instinhabitedwithrpcref_default_redarg(x_2.clone());
-    x_3
+    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(x_2)], size_of::<usize>()).finish()
 }
 }
 lean_obj::import! {

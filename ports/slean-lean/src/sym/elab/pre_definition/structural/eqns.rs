@@ -270,10 +270,7 @@ fn go_unfold(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<()> {
                             c(
                                 c(
                                     of_str("abstracting"),
-                                    crate::data::vocab::message_inline::inline_expr(
-                                        ra.clone(),
-                                        Nat::small(8),
-                                    ),
+                                    crate::data::vocab::message_inline::inline_expr(ra.clone()),
                                 ),
                                 of_str(" from"),
                             ),

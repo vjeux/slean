@@ -12,20 +12,22 @@
 //!   the IR interpreter's own copies (slean-ir's `memcheck` feature) by [`slean_memcheck_bad`].
 //!   Lean's count 0 means persistent (never freed), so a freed object is told by its poison, not
 //!   its count.
-//! - Freeing a poisoned block (a double free) aborts with a report.
+//! - Freeing a poisoned block that is in the quarantine (a double free) aborts with a report. (A
+//!   live block can start with a freed object's header: bytes never set, copied with a value that
+//!   leaves some of its own unset, as an empty `SmallVec` does.)
 //! - `SLEAN_DEBUG=memcheck-sites` also records where each block was allocated and freed (12 return
 //!   addresses, named with `addr2line` when a report prints them). It costs a stack walk per
 //!   allocation.
 //!
-//! Not covered: code the JIT or the ahead-of-time compiler emits (its reference counting is
+//! Not covered: code slean-ir's compiler emits (its reference counting is
 //! inline), reads of a freed object's fields that do not go through a reference count operation,
 //! and uses after a block left the quarantine.
 
 use crate::lean::lean_object;
+use slean_base::sync::{Mutex, OnceLock};
 use std::cell::Cell;
 use std::collections::{HashMap, VecDeque};
 use std::ffi::{CStr, c_char};
-use std::sync::{Mutex, OnceLock};
 
 /// What a freed block is filled with.
 pub const POISON_BYTE: u8 = 0xDB;
@@ -188,7 +190,7 @@ pub unsafe fn on_free(
     // poisoned and quarantined; a block leaving the quarantine is a block `on_free` poisoned
     // earlier, whose size it recorded, given back to `free_now` once.
     let done = guarded(|| unsafe {
-        if is_poisoned(p as *const lean_object) {
+        if is_poisoned(p as *const lean_object) && is_quarantined(p as usize) {
             report_double_free(p, size);
         }
         let allocated_at = if config().sites {
@@ -224,6 +226,12 @@ pub unsafe fn on_free(
         }
     });
     done.is_some()
+}
+
+/// Whether the block at `p` was freed and is still kept from reuse.
+fn is_quarantined(p: usize) -> bool {
+    let q = QUARANTINE[shard(p)].lock().unwrap();
+    q.fifo.iter().any(|e| e.p == p)
 }
 
 /// Fills `p[..size]` with the poison: the pattern, and a header no live object has.
@@ -394,6 +402,7 @@ fn backtrace() -> Site {
     let n = unsafe {
         windows_sys::Win32::System::Diagnostics::Debug::RtlCaptureStackBackTrace(
             3,
+            // fits: an array of a few entries
             ips.len() as u32,
             ips.as_mut_ptr(),
             std::ptr::null_mut(),
@@ -460,8 +469,8 @@ fn describe_site(out: &mut String, site: &Site) {
 fn abort_with(mut out: String) -> ! {
     let _ = BUSY.try_with(|b| b.set(true));
     out.push_str("  this operation:\n");
-    out.push_str(&format!("{}", std::backtrace::Backtrace::force_capture()));
-    eprintln!("{out}");
+    out.push_str(&format!("{}", slean_base::panic::backtrace()));
+    slean_base::eprintln!("{out}");
     std::process::abort()
 }
 
@@ -543,6 +552,20 @@ mod tests {
         }
         let err = child("memcheck::tests::double_free_aborts_with_a_report", &[]);
         assert!(err.contains("slean memcheck: double free"), "{err}");
+    }
+
+    /// spec 010 FR9: freeing a live block whose bytes, never set, are a freed object's header is no
+    /// double free (a `Vec` of empty `SmallVec`s in `grind`'s e-graph: 250 of Mathlib's modules).
+    #[test]
+    fn a_live_block_that_looks_freed_is_no_double_free() {
+        let o = object();
+        // SAFETY: a live object with a count of one: its bytes are its owner's to write, and it is
+        // freed once, without its header being read.
+        unsafe {
+            super::poison(o.cast(), 16);
+            assert!(super::is_poisoned(o));
+            lean_free_object(o);
+        }
     }
 
     /// spec 010 FR8: a write after free is reported when the block leaves the quarantine.

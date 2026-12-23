@@ -14,7 +14,7 @@ pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
       ping/capture/branch/release through `lean --server`, parallel and sequential branches,
       child snapshots, circular proofs, heartbeat and wall-clock limits, eviction and release,
       malformed requests, and every candidate spliced back into the file and checked by the
-      reference Lean (REF, default elan's v4.37.0, the branch's release) agreeing with the snapshot's verdict. BIN
+      reference Lean (REF, default stock Lean's) agreeing with the snapshot's verdict. BIN
       defaults to target/slean-toolchain/bin/lean.
   snapshot bench --file F.lean --candidates C.txt [--slean BIN] [--lean REF] [--mathlib DIR]
       [--lean-path P] [--jobs N (default 8)] [--warmup W (default 2)] [--soak N] [--snapshot-only] [--json OUT]
@@ -57,10 +57,7 @@ pub(crate) fn lake_lean_path(root: &Path) -> Result<String, String> {
 }
 
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
-    match a.value("lean") {
-        Some(p) => Ok(PathBuf::from(p)),
-        None => Ok(crate::util::lean_sysroot()?.join("bin/lean")),
-    }
+    crate::util::stock_program(a.value("lean"), "lean")
 }
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {

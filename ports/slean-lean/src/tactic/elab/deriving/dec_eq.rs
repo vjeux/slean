@@ -561,7 +561,14 @@ pub fn mk_match_new(
 ) -> MetaResult<Syntax> {
     let targets: Vec<Name> = header.target_names().iter().cloned().collect();
     if targets.len() != 2 {
-        crate::tactic::calls::lean_panic("assertion violation: header.targetNames.size == 2");
+        return crate::meta::imports::panic_meta(
+            m,
+            "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkMatchNew",
+            "Lean.Elab.Deriving.DecEq",
+            109,
+            2,
+            "assertion violation: header.targetNames.size == 2\n\n  ",
+        );
     }
     let target = |i: usize| {
         targets
@@ -749,7 +756,7 @@ pub fn mk_match(
 ) -> MetaResult<Syntax> {
     let num_ctors = ind_val.ctors().iter().count();
     let threshold = crate::core::rt::options::get_nat(m.options(), OPT_LINEAR_THRESHOLD.get(), 10);
-    if num_ctors >= threshold {
+    if num_ctors >= threshold.saturating_usize() {
         mk_match_new(m, ctx, header, ind_val)
     } else {
         mk_match_old(m, ctx, header, ind_val)
@@ -895,7 +902,7 @@ fn mk_str(n: &Name, s: &str) -> Name {
 
 /// `mkEnumOfNat declName`: `T.ofNat : Nat → T`, a lookup table of the constructors.
 pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     let levels = level_params(&ind_val);
     let enum_type = cnst(decl_name, &levels);
     let ctors: Vec<Expr> = ind_val.ctors().iter().map(|c| cnst(c, &levels)).collect();
@@ -937,7 +944,7 @@ pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
 
 /// `mkEnumOfNatThm declName`: `T.ofNat_ctorIdx : ∀ x, T.ofNat x.ctorIdx = x`, by cases.
 pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<()> {
-    let ind_val = u::get_const_info_induct(m, decl_name)?;
+    let ind_val = u::get_const_info_induct(m, decl_name.clone())?;
     let levels = level_params(&ind_val);
     let ctor_idx = cnst(
         &crate::meta_match::constructions::ctor_idx::exports::mk_ctor_idx_name(decl_name.clone()),
@@ -1021,7 +1028,7 @@ fn with_enable_info_tree<R>(
 pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: &Name) -> MetaResult<bool> {
     let ind_val: InductiveVal =
         super::util::cmd::lift_term(c, vec![decl_name.clone().into_obj()], |t, caps| {
-            u::get_const_info_induct(t.inner_mut(), Name::cast_ref(&caps[0]))
+            u::get_const_info_induct(t, Name::cast_ref(&caps[0]).clone())
         })?;
     if crate::tactic::calls::nat_to_usize(ind_val.num_nested()) != 0 {
         return Ok(false);
@@ -1312,39 +1319,6 @@ pub mod exports {
     use super::*;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkDecEq",
-        boxed
-    )]
-    pub fn mk_dec_eq(c: &mut lean_types::monad::CommandM<'_>, decl_name: Name) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::mk_dec_eq(c, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkDecEqEnum",
-        boxed
-    )]
-    pub fn mk_dec_eq_enum(
-        c: &mut lean_types::monad::CommandM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_dec_eq_enum(c, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkDecEqInstance",
-        boxed
-    )]
-    pub fn mk_dec_eq_instance(
-        c: &mut lean_types::monad::CommandM<'_>,
-        decl_name: Name,
-    ) -> MetaResult<bool> {
-        crate::tactic::init_ports();
-        super::mk_dec_eq_instance(c, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkDecEqInstanceHandler",
         boxed
     )]
@@ -1355,122 +1329,5 @@ pub mod exports {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();
         super::mk_dec_eq_instance_handler(c, &names)
-    }
-
-    fn meta<'m, 'a>(t: &'m mut TermM<'a>) -> &'m mut MetaM<'a> {
-        t.inner_mut()
-    }
-
-    fn tstx(s: Syntax) -> lean_types::init::prelude::TSyntax {
-        lean_types::init::prelude::TSyntax::from_obj(s.into_obj())
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkDecEqHeader",
-        boxed
-    )]
-    pub fn mk_dec_eq_header(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<Header> {
-        crate::tactic::init_ports();
-        super::mk_dec_eq_header(meta(t), &ind_val)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkMatchOld",
-        boxed
-    )]
-    pub fn mk_match_old(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        header: Header,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_match_old(meta(t), &ctx, &header, &ind_val)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkMatchNew",
-        boxed
-    )]
-    pub fn mk_match_new(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        header: Header,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_match_new(meta(t), &ctx, &header, &ind_val)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkMatch",
-        boxed
-    )]
-    pub fn mk_match(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        header: Header,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_match(meta(t), &ctx, &header, &ind_val)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkAuxFunction",
-        boxed
-    )]
-    pub fn mk_aux_function(
-        t: &mut TermM<'_>,
-        ctx: Context,
-        aux_fun_name: Name,
-        ind_val: InductiveVal,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_function(
-            meta(t),
-            &ctx,
-            &aux_fun_name,
-            &ind_val,
-        )?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkAuxFunctions",
-        boxed
-    )]
-    pub fn mk_aux_functions(
-        t: &mut TermM<'_>,
-        ctx: Context,
-    ) -> MetaResult<lean_types::init::prelude::TSyntax> {
-        crate::tactic::init_ports();
-        Ok(tstx(super::mk_aux_functions(meta(t), &ctx)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkDecEqCmds",
-        boxed
-    )]
-    pub fn mk_dec_eq_cmds(t: &mut TermM<'_>, ind_val: InductiveVal) -> MetaResult<LArray<Syntax>> {
-        crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_dec_eq_cmds(t, &ind_val)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkEnumOfNat",
-        boxed
-    )]
-    pub fn mk_enum_of_nat(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_enum_of_nat(m, &decl_name)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Deriving.DecEq.0.Lean.Elab.Deriving.DecEq.mkEnumOfNatThm",
-        boxed
-    )]
-    pub fn mk_enum_of_nat_thm(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<()> {
-        crate::tactic::init_ports();
-        super::mk_enum_of_nat_thm(m, &decl_name)
     }
 }

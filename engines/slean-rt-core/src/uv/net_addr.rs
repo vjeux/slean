@@ -173,6 +173,7 @@ pub fn lean_uv_ntop_v6(a: Borrowed<'_>) -> Owned {
 /// `Std.Net.networkInterface : IO (Array InterfaceAddress)`
 #[abi(frame)]
 pub fn lean_uv_interface_addresses() -> Owned {
+    crate::observe::outside();
     let Ok(list) = sys::interface_addresses() else {
         return Owned::io_invalid_argument("failed to get interface addresses");
     };

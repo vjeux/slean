@@ -58,7 +58,7 @@ fn profileit_io<T: Value>(
     opts: &Options,
     act: impl FnOnce() -> IoResult<T> + Send + 'static,
 ) -> IoResult<T> {
-    let act = std::sync::Mutex::new(Some(act));
+    let act = slean_base::sync::Mutex::new(Some(act));
     let c = Closure::from_fn(1, move |_| {
         let f = act
             .lock()
@@ -85,7 +85,7 @@ lean_obj::import! {
 
 /// `withImporting act`.
 fn with_importing<T: Value>(act: impl FnOnce() -> IoResult<T> + Send + 'static) -> IoResult<T> {
-    let act = std::sync::Mutex::new(Some(act));
+    let act = slean_base::sync::Mutex::new(Some(act));
     let c = Closure::from_fn(1, move |_| {
         let f = act
             .lock()
@@ -102,9 +102,16 @@ fn with_importing<T: Value>(act: impl FnOnce() -> IoResult<T> + Send + 'static) 
 
 /// The module, all of its private data and every module's IR: `importModulesCore` (exported
 /// global level, IR signatures) with the module's IR phases set to `runtime`, then
-/// `finalizeImport` (the environment leaked, extensions not loaded).
-fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<Environment> {
+/// `finalizeImport` (the environment leaked, extensions not loaded). With whether the module's data was
+/// read from a pack (1, else 0).
+fn import_env(
+    setup: &ModuleSetup,
+    mod_name: &Name,
+    opts: &Options,
+) -> IoResult<Prod<Environment, Obj>> {
+    use lean_types::lean::environment::{ImportStateApi as _, ImportedModuleApi as _};
     use lean_types::lean::setup::ModuleSetupApi as _;
+    use slean_rt::containers::HashMapExt as _;
     let imports = LArray::from_vec(vec![Import::mk(mod_name.clone(), true, true, false)]);
     let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(
         slean_lean::lean_globals::lean::environment::INST_INHABITED_IMPORT_STATE_DEFAULT
@@ -122,9 +129,15 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
         &st,
     )?;
     let s = lean_types::externs::init::system::st::r_ref_get_(&st);
+    let own = s.module_name_map().get(mod_name);
+    let in_pack = own.is_some_and(|m| {
+        let data: Vec<&Obj> = m.parts().iter().map(|part| part.fst().as_obj()).collect();
+        let packs = slean_lean::env::pack_read::packs_read(&data);
+        packs.iter().any(Option::is_some)
+    });
     let s = crate::leanir::exts::set_ir_phases_runtime(s, mod_name);
     // `isModule := level != .private`, so true at the exported level.
-    slean_lean::env::module_data::finalize_import(
+    let env = slean_lean::env::module_data::finalize_import(
         &s,
         imports,
         opts.clone(),
@@ -134,7 +147,8 @@ fn import_env(setup: &ModuleSetup, mod_name: &Name, opts: &Options) -> IoResult<
         lean_types::lean::environment::OLeanLevel::Exported,
         true,
         true,
-    )
+    )?;
+    Ok(Prod::new(env, Obj::boxed(usize::from(in_pack))))
 }
 
 pub(crate) fn run(
@@ -169,7 +183,7 @@ pub(crate) fn run(
         0,
     );
     slean_lean::data::util::path::init_search_path_internal()?;
-    let env = {
+    let imported = {
         let (setup, mod_name, opts2) = (
             Shared::new(setup.clone()),
             Shared::new(mod_name.clone()),
@@ -179,6 +193,7 @@ pub(crate) fn run(
             with_importing(move || import_env(setup.get(), mod_name.get(), opts2.get()))
         })?
     };
+    let (env, in_pack) = (imported.fst().clone(), imported.snd().unbox() == Some(1));
     let env = slean_lean::env::environment::set_main_module(env, mod_name.clone());
     let env = slean_lean::compiler_ir::compiler::mod_pkg_ext::environment_set_module_package(
         setup.package_q().clone(),
@@ -210,15 +225,12 @@ pub(crate) fn run(
         FilePath::mk(LString::new(ir_file)),
         &LString::new("sig"),
     );
-    let main_ir = slean_init::core_data::init::prelude::name_append(
-        slean_lean::env::environment::main_module(&env),
-        Name::str(Name::anonymous(), LString::new("ir")),
-    );
     let parts = LArray::from_vec(vec![
         Prod::new(ir_sig_file, mk_ir_sig_data(&env)?),
         Prod::new(FilePath::mk(LString::new(ir_file)), mk_ir_data(&env)?),
     ]);
-    slean_lean::env::module_data::save_module_data_parts(&main_ir, &parts)?;
+    let main = slean_lean::env::environment::main_module(&env);
+    slean_lean::env::module_data::write_module_code(&main, &parts, in_pack)?;
     let out = match lean_types::externs::init::system::io::mk(
         &FilePath::mk(LString::new(c_file)),
         IO_MODE_WRITE,

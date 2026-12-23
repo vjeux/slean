@@ -7,6 +7,9 @@
 
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::env_extension::{
+    SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+};
 
 /// `toArrayFn es := es.toArray` (`initFn._lam_0` of `skipExt`'s `initFn`, the three extensions'
 /// shared closed term).
@@ -26,9 +29,7 @@ pub fn to_array_fn(es: Obj) -> Obj {
 /// defaults: `asyncMode := .mainOnly`, no export or replay functions).
 fn name_set_ext(name: &str) -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `NameSet.empty`: `Std.TreeSet`'s leaf.
@@ -122,9 +123,7 @@ pub fn annotated_imported(start: &Obj, entries: &Obj) -> Obj {
 )]
 pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(

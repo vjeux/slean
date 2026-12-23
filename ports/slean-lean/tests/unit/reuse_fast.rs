@@ -4,7 +4,7 @@
 #![allow(unused_imports)]
 
 use slean_lean::reuse::fast::*;
-use slean_record::{ConstPart, Fp, Read};
+use slean_record::{ConstPart, Fp, Read, Recording};
 use std::collections::{HashMap, HashSet};
 
 mod tests {
@@ -74,10 +74,15 @@ mod tests {
         assert_eq!(edited_commands(&spans, &at(56, 56)), None);
     }
 
-    /// spec 031 FR99: a later command conflicts with the edited command's changes exactly when it
-    /// read a changed part of a constant (or a later part), the set of constants after a
-    /// constant came or went, a changed extension (a changed key of a keyed one), or something
-    /// the recordings do not track.
+    /// The recording of a command of this process that read `r` alone.
+    fn read(r: Read) -> Recording {
+        Recording {
+            reads: vec![(r, 0)],
+            frame: 1,
+            ..Recording::default()
+        }
+    }
+
     /// spec 031 FR99: a later command mentions a declaration when its text holds the name's last
     /// component as a whole identifier.
     #[test]
@@ -97,18 +102,24 @@ mod tests {
         assert!(!mentions("", "foo"));
     }
 
+    /// spec 031 FR99: a later command conflicts with the edited command's changes exactly when it
+    /// read a changed part of a constant (or a later part), the set of constants after a
+    /// constant came or went, a changed extension (a changed key of a keyed one), or something
+    /// the recordings do not track.
     #[test]
     fn later_commands_conflict_only_on_what_changed() {
         let mut changed = Changed::default();
         changed.constant(1, ConstPart::Body);
         changed.extension(10, Some([100].into_iter().collect()));
         changed.extension(11, None);
-        let read = |r: Read| vec![(r, 0)];
         let c = |name, part| Read::Const { name, part };
         assert_eq!(conflict(&read(c(1, ConstPart::Interface)), &changed), None);
         assert!(conflict(&read(c(1, ConstPart::Body)), &changed).is_some());
         assert_eq!(conflict(&read(c(2, ConstPart::Body)), &changed), None);
-        assert_eq!(conflict(&read(Read::ConstSet { scope: 0 }), &changed), None);
+        // Every constant read: up to a part no constant's change reaches, or past it.
+        let all = |part| read(Read::Consts { part });
+        assert_eq!(conflict(&all(ConstPart::Interface), &changed), None);
+        assert!(conflict(&all(ConstPart::Body), &changed).is_some());
         assert_eq!(
             conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed),
             None
@@ -122,12 +133,31 @@ mod tests {
         // A constant that came or went: its existence, and every iteration over constants.
         changed.constant(2, ConstPart::Exists);
         assert!(conflict(&read(c(2, ConstPart::Exists)), &changed).is_some());
-        assert!(conflict(&read(Read::ConstSet { scope: 0 }), &changed).is_some());
+        assert!(conflict(&all(ConstPart::Exists), &changed).is_some());
         // The earliest changed part wins; a whole-extension change covers every key.
         changed.constant(1, ConstPart::Kind);
         assert!(conflict(&read(c(1, ConstPart::Interface)), &changed).is_some());
         changed.extension(10, None);
         assert!(conflict(&read(Read::ExtKey { ext: 10, key: 101 }), &changed).is_some());
+    }
+
+    /// spec 043 FR19: a command that wrote a global reference stands after no edit.
+    #[test]
+    fn a_command_that_wrote_a_global_reference_never_stands() {
+        let mut rec = read(Read::Option { name: 3 });
+        assert_eq!(conflict(&rec, &Changed::default()), None);
+        rec.writes.push(Read::Global { ref_id: 8 });
+        assert!(conflict(&rec, &Changed::default()).is_some());
+    }
+
+    /// spec 043 FR20: once a package's native code is loaded, no command stands.
+    #[test]
+    fn no_command_stands_beside_foreign_code() {
+        let changed = Changed {
+            foreign: true,
+            ..Changed::default()
+        };
+        assert!(conflict(&read(Read::Option { name: 3 }), &changed).is_some());
     }
 
     /// spec 031 FR99: a later command keeps its quotation context unless its text's hash is a
@@ -152,7 +182,6 @@ mod tests {
         let mut changed = Changed::default();
         changed.positional.insert(10);
         changed.extension(10, Some([100].into_iter().collect()));
-        let read = |r: Read| vec![(r, 0)];
         assert_eq!(conflict(&read(Read::Ext { ext: 10 }), &changed), None);
         assert!(conflict(&read(Read::ExtKey { ext: 10, key: 100 }), &changed).is_some());
         changed.extension(10, None);

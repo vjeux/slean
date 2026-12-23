@@ -1,5 +1,6 @@
 import Lean
 open Lean
+set_option linter.defProp false
 
 /-! spec 014 FR83: definitional equality on projections (Lean's `cheap_proj` compares two structures
 before it unfolds either), and what a comparison proved before answers under `eagerReduce`. Each line
@@ -8,6 +9,7 @@ is one declaration given to the kernel alone. -/
 noncomputable section
 def R (_ _ : Unit) : Prop := False
 theorem Q : Acc R () := Acc.intro () (fun _ h => False.elim h)
+def Qd : Acc R () := Acc.intro () (fun _ h => False.elim h)
 def g1 (p : Acc R ()) : Nat := Acc.rec (motive := fun _ _ => Nat) (fun _ _ _ => 0) p
 structure S where
   a : Nat
@@ -67,3 +69,13 @@ run_meta do
   both "eager_then_eager" (eager (eqTy t t) (refl t)) (eager (eqTy t t) (refl t))
   both "plain_then_eager" (refl t) (eager (eqTy t t) (refl t))
   both "eager_then_plain" (eager (eqTy t t) (refl t)) (refl t)
+  let c := (← getConstInfo ``Qd).value!
+  let u := mkApp2 (mkConst ``Nat.add) (app ``g1 c) (mkNatLit 0)
+  let bothC (label : String) (v1 v2 : Expr) :=
+    let e := eqTy t u
+    probe env label (mkForall `p .default pTy (mkApp2 (mkConst ``And) e e))
+      (mkLambda `p .default pTy (mkApp4 (mkConst ``And.intro) e e v1 v2))
+  bothC "plain_then_plain_ctor" (refl t) (refl t)
+  bothC "eager_then_eager_ctor" (eager (eqTy t t) (refl t)) (eager (eqTy t t) (refl t))
+  bothC "plain_then_eager_ctor" (refl t) (eager (eqTy t t) (refl t))
+  bothC "eager_then_plain_ctor" (eager (eqTy t t) (refl t)) (refl t)

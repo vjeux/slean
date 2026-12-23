@@ -6,6 +6,10 @@ open Lean Meta Elab Term
 forallBoundedTelescope, lambda(Bounded)Telescope, lambdaLetTelescope, let(Bounded)Telescope, and
 the rebuilding mapLetDecl, mapLetDeclZeta, mapLetTelescope and mapLambdaLetTelescope. -/
 
+/-- Apart from the application around it: up to v4.35.0 stock Lean's interpreter ends the process where it applies a
+closure to more than 16 arguments at once. -/
+@[noinline] def apart (x : α) : α := x
+
 def getFn (α : Type) (name : Name) : TermElabM α := do
   match unsafe (← getEnv).evalConst α (← getOptions) name with
   | .ok f => pure f
@@ -50,21 +54,21 @@ def show' (xs : Array Expr) (b : Expr) : T := do
   IO.println (← letTelescope' () ctl mon () lets show' false true false)
   IO.println (← letTelescope' () ctl mon () lets show' false true true)
   IO.println (← letTelescope' () ctl mon () lets show' false false false)
-  IO.println (← letBounded' () ctl mon () lets (some 1) show' false true false)
+  IO.println (← apart (letBounded' () ctl mon () lets (some 1) show' false true false))
   let mapLetDecl' ← getFn (GL (Name → Expr → Expr → (Expr → TermElabM Expr) → Bool → LocalDeclKind → Bool → TermElabM Expr)) ``mapLetDecl
   let mapLetDeclZeta' ← getFn (GL (Name → Expr → Expr → (Expr → TermElabM Expr) → Bool → LocalDeclKind → TermElabM Expr)) ``mapLetDeclZeta
   let mapLetTelescope' ← getFn (GL (Expr → (Array Expr → Expr → TermElabM Expr) → Bool → Bool → Bool → Bool → TermElabM Expr)) ``mapLetTelescope
   let mapLambdaLet' ← getFn (GL (Expr → (Array Expr → Expr → TermElabM Expr) → Bool → Bool → Bool → TermElabM Expr)) ``mapLambdaLetTelescope
   let nat := Lean.mkConst ``Nat
-  let e1 ← mapLetDecl' () ctl mon lift `v nat (mkNatLit 5) (fun x => mkAppM ``Nat.succ #[x]) false .default true
+  let e1 ← apart (mapLetDecl' () ctl mon lift `v nat (mkNatLit 5) (fun x => mkAppM ``Nat.succ #[x]) false .default true)
   IO.println s!"mapLetDecl: {← ppExpr e1}"
-  let e2 ← mapLetDecl' () ctl mon lift `v nat (mkNatLit 5) (fun _ => pure (mkNatLit 0)) true .default true
+  let e2 ← apart (mapLetDecl' () ctl mon lift `v nat (mkNatLit 5) (fun _ => pure (mkNatLit 0)) true .default true)
   IO.println s!"mapLetDecl unused: {← ppExpr e2}"
-  let e2' ← mapLetDecl' () ctl mon lift `v nat (mkNatLit 5) (fun _ => pure (mkNatLit 0)) true .default false
+  let e2' ← apart (mapLetDecl' () ctl mon lift `v nat (mkNatLit 5) (fun _ => pure (mkNatLit 0)) true .default false)
   IO.println s!"mapLetDecl unused kept: {← ppExpr e2'}"
-  let e3 ← mapLetDeclZeta' () ctl mon lift `w nat (mkNatLit 7) (fun x => mkAppM ``Nat.succ #[x]) false .default
+  let e3 ← apart (mapLetDeclZeta' () ctl mon lift `w nat (mkNatLit 7) (fun x => mkAppM ``Nat.succ #[x]) false .default)
   IO.println s!"mapLetDeclZeta: {← ppExpr e3}"
-  let e4 ← mapLetTelescope' () ctl mon lift lets (fun _ b => pure b) false true false true
+  let e4 ← apart (mapLetTelescope' () ctl mon lift lets (fun _ b => pure b) false true false true)
   IO.println s!"mapLetTelescope: {← ppExpr e4}"
   let e5 ← mapLambdaLet' () ctl mon lift lam (fun _ b => mkAppM ``Nat.succ #[b]) false true true
   IO.println s!"mapLambdaLetTelescope: {← ppExpr e5}"

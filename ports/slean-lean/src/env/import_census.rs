@@ -45,15 +45,16 @@ fn kind(path: &str) -> &'static str {
     }
 }
 
-/// `/proc/self/smaps` summed by [`kind`], and the address ranges mapped from files.
-/// The address ranges of the process's file mappings (module regions, code): objects in them are
-/// not the heap's (spec 044's shared import bases walk only the heap).
-pub(crate) fn mapped_file_ranges() -> Vec<(usize, usize)> {
-    mappings().1
+/// The address ranges of the process's file mappings (module regions, code), from its maps:
+/// objects in them are not the heap's (spec 044's shared import bases walk only the heap); smaps'
+/// page counts held the memory-map lock all `mmap`s and page faults wait on (659 s a build).
+pub fn mapped_file_ranges() -> Vec<(usize, usize)> {
+    mappings("/proc/self/maps").1
 }
 
-fn mappings() -> (Vec<(&'static str, Resident)>, Vec<(usize, usize)>) {
-    let text = std::fs::read_to_string("/proc/self/smaps").unwrap_or_default();
+/// `file` (`/proc/self/smaps`, or `maps`) summed by [`kind`], and the address ranges of files.
+fn mappings(file: &str) -> (Vec<(&'static str, Resident)>, Vec<(usize, usize)>) {
+    let text = std::fs::read_to_string(file).unwrap_or_default();
     let mut by_kind: Vec<(&'static str, Resident)> = Vec::new();
     let mut files = Vec::new();
     let mut current: Option<&'static str> = None;
@@ -224,7 +225,7 @@ pub fn census(env: &LeanEnvironment) -> String {
     use lean_types::lean::environment::{
         KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
-    let (by_kind, files) = mappings();
+    let (by_kind, files) = mappings("/proc/self/smaps");
     let mut out = String::new();
     let total: Resident = by_kind
         .iter()
@@ -263,7 +264,7 @@ pub fn census(env: &LeanEnvironment) -> String {
     for (name, bytes) in declaration_parts(&mut c, &header) {
         parts.push((name.into(), bytes));
     }
-    let consts = kenv.constants();
+    let consts = kenv.constants_unrecorded();
     parts.push(("constants (map\u{2081})".into(), c.walk(consts.as_obj())));
     // The imports' constant index is in the constants' map (`ConstMap.map₁`); the code generator's
     // extra constants are in their own merged trees.
@@ -346,11 +347,10 @@ pub fn census(env: &LeanEnvironment) -> String {
     let _ = writeln!(
         out,
         "  slean's maps: module summary logs {} and their maps {}, the validated record's maps {}, \
-         the files' identities {}, the IR regions {}",
+         the IR regions {}",
         mb(logs as u64),
         mb(maps as u64),
         mb(slean_olean::valid_cache::footprint() as u64),
-        mb(slean_olean::archive::identities_footprint() as u64),
         mb(slean_olean::archive::ir_regions_footprint() as u64)
     );
     for (n, b) in slean_base::mem::footprints() {
@@ -384,7 +384,7 @@ pub fn report_module(env: &LeanEnvironment, snapshots: &Obj) {
 
 /// [`report_module`]'s report.
 pub fn module_census(env: &LeanEnvironment, snapshots: &Obj) -> String {
-    let (by_kind, files) = mappings();
+    let (by_kind, files) = mappings("/proc/self/smaps");
     let mut out = String::new();
     let heap = by_kind
         .iter()
@@ -470,7 +470,7 @@ pub fn module_census(env: &LeanEnvironment, snapshots: &Obj) -> String {
     // Rust's allocations and large blocks; the object allocator's pages free long enough).
     slean_rt::alloc::trim_system_heap();
     slean_rt::alloc::collect();
-    let after = mappings()
+    let after = mappings("/proc/self/smaps")
         .0
         .iter()
         .find(|(k, _)| k.starts_with("heap"))

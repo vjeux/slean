@@ -1,0 +1,8 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a field whose type names no other: simplified, used #[h]
+a field whose type names another: left as it is, used #[]
+a structure that stays: left as it is, used #[]
+# Lean 4.37.0
+a field whose type names no other: simplified, used #[h]
+a field whose type names another: left as it is, used #[h]
+a structure that stays: left as it is, used #[]

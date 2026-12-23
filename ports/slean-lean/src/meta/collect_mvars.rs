@@ -93,7 +93,7 @@ fn mvar_dependencies_go(
     m.with_inc_rec_depth(|m| {
         let mdecl = m.get_mvar_decl(&mvar_id)?;
         add_mvars(m, mdecl.r#type(), include_delayed, s)?;
-        for ldecl in crate::meta::expr_def_eq::local_decls(mdecl.lctx()) {
+        for ldecl in crate::meta::depends_on::local_decls(mdecl.lctx()) {
             use crate::meta::basic::LocalDeclExt as _;
             add_mvars(m, ldecl.type_(), include_delayed, s)?;
             if let Some(val) = crate::data::vocab::local_context::value_q(&ldecl, false).get() {
@@ -207,7 +207,6 @@ pub mod exports {
     }
     /// `collectMVars e` in `StateRefT CollectMVars.State MetaM`: the state taken out of its cell (an
     /// empty one left meanwhile) so the collection updates it in place, then put back.
-    #[lean_obj::lean_export("Lean.Meta.collectMVars", boxed)]
     pub fn collect_mvars(m: &mut lean_types::monad::CollectMVarsM<'_>, e: Expr) -> R<()> {
         let mut taken = None;
         m.state().update(|s| {
@@ -219,7 +218,6 @@ pub mod exports {
         m.state().set(s);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.getMVarsAtDecl", boxed)]
     pub fn get_mvars_at_decl(
         m: &mut MetaM<'_>,
         d: lean_types::lean::declaration::Declaration,

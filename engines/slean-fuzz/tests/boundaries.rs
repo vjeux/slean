@@ -1,10 +1,10 @@
 //! spec 003 FR18: every untrusted-input boundary takes mutated inputs (bits, words set to
 //! boundary values, plausible pointers and offsets, truncations, chunks deleted, duplicated and
 //! swapped) and accepts or refuses each, never panicking: `.olean` regions as Lean's reader
-//! validates them and as slean-olean decodes them, `.slean-regions` archives, JSON texts, REPL
+//! validates them and as slean-olean decodes them, JSON texts, REPL
 //! sessions and language server input. The seeds are
 //! written by slean's own writers from two modules compiled by `$LEAN_SYSROOT`'s Lean v4.37.0
-//! (the binary-format suites are skipped without it); each case's input is the same on every run
+//! (spec 004 FR71); each case's input is the same on every run
 //! (`slean_fuzz::run::input` gives a failing case's back). `SLEAN_FUZZ_CASES=N` runs N mutations
 //! per suite instead of the defaults, which keep the whole file to a few seconds.
 
@@ -32,35 +32,19 @@ fn scratch(tag: &str) -> PathBuf {
 /// What the binary-format suites start from.
 struct Fixture {
     modules: PathBuf,
-    lib: PathBuf,
     oleans: Vec<Vec<u8>>,
 }
 
-/// The compiled modules and `.olean` seeds; `None`, the suite skipped, without a Lean v4.37.0 in
-/// `LEAN_SYSROOT`.
+/// The compiled modules and `.olean` seeds; `None` when the run may skip it without stock
+/// Lean.
 fn fixture() -> Option<&'static Fixture> {
     static F: OnceLock<Option<Fixture>> = OnceLock::new();
     F.get_or_init(|| {
-        let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-            eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
-            return None;
-        };
-        let out = std::process::Command::new(root.join("bin/lean"))
-            .arg("--version")
-            .output()
-            .ok()?;
-        if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-            eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
-            return None;
-        }
+        let root = slean_test_env::stock_lean()?;
         let modules = seeds::compile(&root, &scratch("modules")).unwrap();
         let lib = root.join("lib/lean");
         let oleans = seeds::oleans(&modules, &lib).unwrap();
-        Some(Fixture {
-            modules,
-            lib,
-            oleans,
-        })
+        Some(Fixture { modules, oleans })
     })
     .as_ref()
 }
@@ -100,21 +84,6 @@ fn olean_files_decode_or_refuse() {
     let start = std::time::Instant::now();
     let r = run("olean_decode", &f.oleans, cases(500), targets::olean_decode);
     report("olean_decode", &r, f.oleans.len(), start);
-}
-
-/// spec 003 FR18, spec 017 FR22: `.slean-regions` archives: their tables, and each entry's
-/// region read through them.
-#[test]
-fn region_archives_open_or_refuse() {
-    let Some(f) = fixture() else { return };
-    let dir = scratch("archives");
-    let seeds = seeds::archives(&f.modules, &f.lib, &dir).unwrap();
-    let run_dir = dir.join("run");
-    let start = std::time::Instant::now();
-    let r = run("regions_archive", &seeds, cases(1000), |b| {
-        targets::regions_archive(b, &run_dir)
-    });
-    report("regions_archive", &r, seeds.len(), start);
 }
 
 /// spec 003 FR18, spec 017 FR44, FR54: `.slean` module packs: the parts `lean` builds from one
@@ -181,7 +150,6 @@ fn replay() {
     let target: Box<dyn Fn(&[u8]) -> Outcome> = match suite {
         "olean_region" => Box::new(targets::olean_region),
         "olean_decode" => Box::new(targets::olean_decode),
-        "regions_archive" => Box::new(|b| targets::regions_archive(b, &scratch("replay-run"))),
         "json" => Box::new(targets::json),
         "repl" => Box::new(targets::repl),
         "lsp" => Box::new(targets::lsp),
@@ -192,10 +160,8 @@ fn replay() {
         Err(_) => std::fs::read(which).unwrap(),
         Ok(case) => {
             let f = fixture().expect("the binary-format suites need LEAN_SYSROOT");
-            let dir = scratch("replay");
             let seeds = match suite {
                 "olean_region" | "olean_decode" => f.oleans.clone(),
-                "regions_archive" => seeds::archives(&f.modules, &f.lib, &dir).unwrap(),
                 "json" => seeds::json(),
                 "lsp" => seeds::lsp(),
                 "slean_pack" => seeds::packs(&f.modules).unwrap(),
@@ -223,19 +189,21 @@ fn repl_inputs_parse_or_refuse() {
     report("repl", &r, seeds.len(), start);
 }
 
-/// spec 003 FR18: `Json.parse` reads arrays and objects nested a million levels deep (as stock
-/// Lean v4.37.0 does) on a thread of 2 MiB of stack (a million levels of arrays; objects, and both, 200,000), the nesting kept off the machine stack, and
-/// so does a value's printing and freeing.
+/// spec 003 FR18: `Json.parse` reads arrays and objects nested 10,000 levels deep, all that Lean v4.37.0's
+/// takes (`Json.Parser.maxDepth`), on a thread of 128 KiB of stack, the nesting kept off the machine stack, and
+/// so does a value's printing and freeing; it refuses one level more, and a million.
 #[test]
 fn json_nesting_stays_off_the_stack() {
-    let (n, m) = (1_000_000, 200_000);
-    let inputs = [
-        format!("{}{}", "[".repeat(n), "]".repeat(n)),
-        format!("{}1{}", "{\"a\":".repeat(m), "}".repeat(m)),
-        format!("{}0{}", "[{\"k\":".repeat(m / 2), "}]".repeat(m / 2)),
-    ];
+    let nested = |n: usize| {
+        [
+            format!("{}{}", "[".repeat(n), "]".repeat(n)),
+            format!("{}1{}", "{\"a\":".repeat(n), "}".repeat(n)),
+            format!("{}0{}", "[{\"k\":".repeat(n / 2), "}]".repeat(n / 2)),
+        ]
+    };
+    let inputs = [10_000, 10_002, 1_000_000].map(nested).concat();
     let outcomes = std::thread::Builder::new()
-        .stack_size(2 << 20)
+        .stack_size(128 << 10)
         .spawn(move || {
             inputs
                 .iter()
@@ -245,7 +213,9 @@ fn json_nesting_stays_off_the_stack() {
         .unwrap()
         .join()
         .unwrap();
-    assert_eq!(outcomes, [Outcome::Accepted; 3]);
+    let (read, deeper) = outcomes.split_at(3);
+    assert_eq!(read, [Outcome::Accepted; 3]);
+    assert_eq!(deeper, [Outcome::Refused; 6]);
 }
 
 /// spec 003 FR18: a language server's input: framed messages (header fields, `Content-Length`,

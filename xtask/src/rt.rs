@@ -17,7 +17,7 @@ use crate::util::{Args, par_map, repo_root};
 pub const USAGE: &str =
     "  rt-tests --lean-src <lean4 checkout> [--pile compile|compile_bench | --dir DIR] [--filter TEXT]
            [--runtime slean|lean] [--bench] [--jobs N] [--verbose] [--keep DIR] [--update-expected]
-      Compile each test of a Lean test pile with Lean v4.37.0 to C, link it with slean-rt
+      Compile each test of a Lean test pile with stock Lean to C, link it with slean-rt
       (or Lean's own runtime with --runtime lean) and Lean's prebuilt Init/Std, and check its
       output and exit code like Lean's suite. --bench uses the benchmark sizes. --dir runs the
       .lean files of another directory (slean-rt's own: engines/slean-rt/tests/lean).
@@ -376,21 +376,7 @@ fn run_test_core(ctx: &Ctx, file: &str, test: &Path) -> Result<Outcome, String> 
     Ok(Outcome::Pass)
 }
 
-pub(crate) fn toolchain_dir() -> Result<PathBuf, String> {
-    if let Ok(p) = std::env::var("LEAN_SYSROOT") {
-        return Ok(PathBuf::from(p));
-    }
-    let p = crate::stdlib::official_toolchain_path().ok_or("set LEAN_SYSROOT")?;
-    if p.join("bin/lean").exists() {
-        Ok(p)
-    } else {
-        Err(format!(
-            "Lean {} not found at {} (set LEAN_SYSROOT)",
-            slean_base::lean_release::TAG,
-            p.display()
-        ))
-    }
-}
+pub(crate) use crate::util::lean_sysroot as toolchain_dir;
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args = Args::parse(
@@ -546,7 +532,7 @@ fn run_hook(ctx: &Ctx, test: &Path, suffix: &str) -> Result<(), String> {
 pub const BENCH_USAGE: &str =
     "  rt-bench --lean-src <lean4 checkout> [--pile compile_bench] [--filter TEXT] [--runs N] [--keep DIR]
       Benchmark sizes of a Lean test pile, each program built twice from the same C (same
-      clang and flags): linked with Lean v4.37.0's runtime and with slean-rt. Runs both
+      clang and flags): linked with stock Lean's runtime and with slean-rt. Runs both
       interleaved N times (default 5) and reports median wall times and the ratio.
 ";
 
@@ -736,50 +722,6 @@ pub fn bench(args: impl Iterator<Item = String>) -> Result<(), String> {
             "geomean slean/lean over {} programs: {:.3}",
             ratios.len(),
             geo
-        );
-    }
-    Ok(())
-}
-
-pub const REGIONS_USAGE: &str = "  regions-archive [--when-cheap] DIR...
-      Write DIR/.slean-regions for each library directory DIR (e.g. each entry of LEAN_PATH):
-      the region files under it (.olean, .olean.server, .olean.private, .ir, .ir.sig), so that
-      importing maps each region from one file (slean_olean::archive). --when-cheap: only a
-      missing or stale archive, and only where the filesystem shares blocks or
-      SLEAN_TUNE=region-archives=build (what builds run).
-";
-
-/// `cargo xtask regions-archive DIR...`
-pub fn regions_archive(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let mut dirs: Vec<String> = args.collect();
-    let when_cheap = dirs.first().is_some_and(|a| a == "--when-cheap");
-    if when_cheap {
-        dirs.remove(0);
-    }
-    if dirs.is_empty() {
-        return Err(format!("usage:\n{REGIONS_USAGE}"));
-    }
-    for d in dirs {
-        let t = std::time::Instant::now();
-        let s = if when_cheap {
-            use slean_olean::archive::{Policy, refresh};
-            match refresh(std::path::Path::new(&d), Policy::WhenCheap)? {
-                Some(s) => s,
-                None => {
-                    println!("{d}: nothing to do (current, not cheap here, or being written)");
-                    continue;
-                }
-            }
-        } else {
-            slean_olean::archive::build(std::path::Path::new(&d))?
-        };
-        println!(
-            "{d}: {} regions ({} kept from the previous archive), {:.1} MB, {} skipped, in {:.2?}",
-            s.regions,
-            s.reused,
-            s.bytes as f64 / 1e6,
-            s.skipped,
-            t.elapsed()
         );
     }
     Ok(())

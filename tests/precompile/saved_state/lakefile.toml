@@ -1,0 +1,11 @@
+# For `cargo xtask lake-precompile-check`: `Snap.lean`, elaborated in steps (`--incr-save`, `--incr-load`), has
+# closures over functions of a precompiled library in its state, some that the library itself made.
+name = "saved_state"
+defaultTargets = ["Snap"]
+
+[[require]]
+name = "dep"
+path = "dep"
+
+[[lean_lib]]
+name = "Snap"

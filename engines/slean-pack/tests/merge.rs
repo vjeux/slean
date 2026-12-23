@@ -11,17 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 fn lib_lean() -> PathBuf {
-    let root = match std::env::var_os("LEAN_SYSROOT") {
-        Some(p) => PathBuf::from(p),
-        None => {
-            let out = std::process::Command::new("lean")
-                .arg("--print-prefix")
-                .output()
-                .expect("Lean toolchain not found: set LEAN_SYSROOT or put `lean` on PATH");
-            PathBuf::from(String::from_utf8(out.stdout).unwrap().trim())
-        }
-    };
-    root.join("lib").join("lean")
+    let stock = slean_test_env::stock_toolchain().unwrap_or_else(|e| panic!("{e}"));
+    stock.join("lib/lean")
 }
 
 /// The module pack of `name` from the toolchain's files.
@@ -40,6 +31,60 @@ fn module_pack(lib: &Path, name: &str) -> Pack {
     });
     let bytes = adapter::module_pack(name, &img, ir.as_ref(), Vec::new()).unwrap();
     Pack::open(Arc::new(bytes)).unwrap()
+}
+
+/// spec 017 FR68: a merge interns its packs on threads and writes the bytes one thread interning
+/// them in order writes (`package`, which interns them one after another): a term several modules
+/// share gets the ids of the first module holding it, whatever thread interned it first.
+#[test]
+fn a_merge_on_threads_writes_what_a_merge_in_order_writes() {
+    let lib = lib_lean();
+    let names = [
+        "Prelude",
+        "Coe",
+        "Notation",
+        "Core",
+        "SizeOf",
+        "Tactics",
+        "SimpLemmas",
+        "PropLemmas",
+        "Classical",
+        "ByCases",
+        "Control",
+        "Conv",
+        "Ext",
+        "GetElem",
+        "Guard",
+        "Hints",
+        "LetFun",
+        "Meta",
+        "NotationExtra",
+        "RCases",
+        "ShareCommon",
+        "SizeOfLemmas",
+        "Syntax",
+        "System",
+        "TacticsExtra",
+        "Dynamic",
+        "BinderPredicates",
+        "MacroTrace",
+        "MetaTypes",
+        "Omega",
+    ];
+    let packs: Vec<Pack> = names
+        .iter()
+        .map(|n| module_pack(&lib, &format!("Init.{n}")))
+        .collect();
+    let refs: Vec<&Pack> = packs.iter().collect();
+    let in_order = merge::package(&refs).unwrap();
+    for _ in 0..3 {
+        let on_threads =
+            merge::package_with_overrides(&packs, &merge::MergeOptions::default()).unwrap();
+        assert!(
+            on_threads == in_order,
+            "the merge on threads wrote other bytes"
+        );
+    }
 }
 
 /// spec 035 FR13: a pack's files are given one at a time, each once written: the files, in the

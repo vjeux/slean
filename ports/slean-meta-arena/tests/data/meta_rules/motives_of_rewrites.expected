@@ -1,0 +1,14 @@
+# Lean 4.33.1, 4.34.1, 4.35.0, 4.36.0
+a well typed term: f b b = 1
+an ill typed part without the variable: refused, motive is not type correct
+an ill typed part with the variable: refused, motive is not type correct
+a dependent argument with the variable: p b (v b) = 1
+a dependent argument for another number: f (p 2 (v 2)) b = 1
+under a binder that has the variable in its type: f b (List.map (fun x => b) []).length = 1
+# Lean 4.37.0
+a well typed term: f b b = 1
+an ill typed part without the variable: f b (g 3) = 1
+an ill typed part with the variable: refused, motive is not type correct
+a dependent argument with the variable: p b (v b) = 1
+a dependent argument for another number: f (p 2 (v 2)) b = 1
+under a binder that has the variable in its type: f b (List.map (fun x => b) []).length = 1

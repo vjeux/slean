@@ -1,0 +1,93 @@
+Proofs that run compiled code in a task of their own, which is the first to need another function, while a proof
+further down has the file's code run in an environment of its own, one that has the first proof before it. The
+function is looked up there when nothing else runs on the task's thread, and must not wait: what the file
+declares until there includes the proof that waits for the task. In one module the functions are the file's
+own; in another they are imported, and a third module, which nobody imports, has one of them compiled again.
+Then what they compute changes.
+
+--! file Adv/Helper.lean
+import Lean
+open Lean Meta Elab Tactic
+
+namespace Adv
+
+@[irreducible] def answer : Nat := 42
+theorem answer_eq : answer = 42 := by unfold answer; rfl
+
+simproc_decl answerProc (answer) := fun _ => do
+  return .done { expr := mkNatLit 42, proof? := some (mkConst ``answer_eq) }
+
+elab "wait_ms " n:num : tactic => IO.sleep n.getNat.toUInt32
+
+end Adv
+--! file Adv/Own.lean
+import Adv.Helper
+open Lean Meta Elab Tactic
+
+namespace Adv
+
+@[noinline] def other (n : Nat) : Nat := (List.range n).foldl (fun a b => a * 3 + b) 1
+@[noinline] def helper (which n : Nat) : Nat := if which == 1 then other n else n + 2
+
+elab "run_own " n:num : tactic => do
+  let which := n.getNat
+  let t := Task.spawn fun _ => helper which 5
+  if which == 1 then logInfo m!"{t.get}"
+  else if t.get == 0 then throwError "zero"
+
+-- `helper` is compiled then, and has not run `other`
+theorem warm : True := by
+  iterate 50 (iterate 50 run_own 0)
+  trivial
+
+theorem early : True := by
+  wait_ms 2000
+  run_own 1
+  trivial
+
+theorem later : answer = 42 := by
+  wait_ms 1000
+  simp only [answerProc]
+
+end Adv
+--! file Adv/Tool.lean
+import Adv.Helper
+open Lean Meta Elab Tactic
+
+namespace Adv.Tool
+
+@[noinline] def other (n : Nat) : Nat := (List.range n).foldl (fun a b => a * 7 + b) 1
+@[noinline] def helper (which n : Nat) : Nat := if which == 1 then other n else n + 2
+
+elab "run_tool " n:num : tactic => do
+  let which := n.getNat
+  let t := Task.spawn fun _ => helper which 5
+  if which == 1 then logInfo m!"{t.get}"
+  else if t.get == 0 then throwError "zero"
+
+end Adv.Tool
+--! file Adv/Again.lean
+import Adv.Tool
+run_cmd Lean.Elab.Command.liftCoreM <| Lean.Compiler.compile #[``Adv.Tool.other]
+--! file Adv/Use.lean
+import Adv.Tool
+
+namespace Adv.Use
+
+theorem warm : True := by
+  iterate 50 (iterate 50 run_tool 0)
+  trivial
+
+theorem early : True := by
+  wait_ms 2000
+  run_tool 1
+  trivial
+
+theorem later : answer = 42 := by
+  wait_ms 1000
+  simp only [answerProc]
+
+end Adv.Use
+--! step the functions compute something else
+--! edit Adv/Own.lean: a * 3 + b ==> a * 5 + b
+--! edit Adv/Tool.lean: a * 7 + b ==> a * 11 + b

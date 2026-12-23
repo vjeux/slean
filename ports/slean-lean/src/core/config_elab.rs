@@ -8,7 +8,7 @@ use lean_types::derive_config::ConfigTy;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
-use std::sync::OnceLock;
+use slean_base::sync::OnceLock;
 
 /// `elab cfg init log`: the configuration syntax `cfg` elaborated over `init`, a value of the
 /// structure the descriptor names, its exceptions logged when `log`.

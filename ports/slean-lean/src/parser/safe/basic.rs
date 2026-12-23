@@ -198,9 +198,11 @@ pub fn check_stack_top(p: Closure, msg: LString) -> Parser {
 }
 
 /// `andthenFn p q c s`.
-pub fn andthen_fn(p: &Closure, q: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let s = run(p, c, s);
-    if has_error(&s) { s } else { run(q, c, s) }
+/// spec 023 FR91: closures and context handed on as compiled Lean does (callers that keep clone).
+#[lean_obj::lean_export("Lean.Parser.andthenFn")]
+pub fn andthen_fn(p: Closure, q: Closure, c: ParserContext, s: ParserState) -> ParserState {
+    let s = run_owned(p, c.clone(), s);
+    if has_error(&s) { s } else { run_owned(q, c, s) }
 }
 
 /// `andthenInfo p q`: the collectors composed as compiled Lean's two lambdas (`q`'s first).
@@ -229,17 +231,19 @@ pub fn andthen(p: &Parser, q: &Parser) -> Parser {
 }
 
 /// `nodeFn n p c s`.
-pub fn node_fn(n: &Name, p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+#[lean_obj::lean_export("Lean.Parser.nodeFn")]
+pub fn node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
-    mk_node(s, n.clone(), ini_sz)
+    let s = run_owned(p, c, s);
+    mk_node(s, n, ini_sz)
 }
 
 /// `trailingNodeFn n p c s`.
-pub fn trailing_node_fn(n: &Name, p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+#[lean_obj::lean_export("Lean.Parser.trailingNodeFn")]
+pub fn trailing_node_fn(n: Name, p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
-    mk_trailing_node(s, n.clone(), ini_sz)
+    let s = run_owned(p, c, s);
+    mk_trailing_node(s, n, ini_sz)
 }
 
 /// `nodeInfo n p`.
@@ -419,24 +423,7 @@ pub fn merge_or_else_errors(
     set_error(s, e)
 }
 
-/// `OrElseOnAntiquotBehavior`.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-#[repr(u8)]
-pub enum OrElseOnAntiquotBehavior {
-    AcceptLhs = 0,
-    TakeLongest = 1,
-    Merge = 2,
-}
-
-impl OrElseOnAntiquotBehavior {
-    pub fn of(b: u8) -> Self {
-        match b {
-            0 => OrElseOnAntiquotBehavior::AcceptLhs,
-            1 => OrElseOnAntiquotBehavior::TakeLongest,
-            _ => OrElseOnAntiquotBehavior::Merge,
-        }
-    }
-}
+pub use lean_types::lean::parser::basic::OrElseOnAntiquotBehavior;
 
 /// `stx.isAntiquots`.
 pub fn is_antiquots(stx: &Syntax) -> bool {
@@ -459,19 +446,19 @@ pub fn node_args(stx: &Syntax) -> lean_obj::LArray<Syntax> {
 
 /// `orelseFnCore p q antiquotBehavior c s`.
 pub fn orelse_fn_core(
-    p: &Closure,
-    q: &Closure,
+    p: Closure,
+    q: Closure,
     behavior: OrElseOnAntiquotBehavior,
-    c: &ParserContext,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = state_pos(&s);
-    let s = run(p, c, s);
+    let s = run_owned(p, c.clone(), s);
     if let Some(error_msg) = s.error_msg().get() {
         if state_pos(&s) == ini_pos {
             let error_msg = error_msg.clone();
-            let s = run(q, c, restore(s, ini_sz, ini_pos));
+            let s = run_owned(q, c, restore(s, ini_sz, ini_pos));
             return merge_or_else_errors(s, &error_msg, ini_pos, true);
         }
         return s;
@@ -485,7 +472,7 @@ pub fn orelse_fn_core(
     }
     let p_pos = state_pos(&s);
     let s = restore(s, ini_sz, ini_pos);
-    let s = run(q, c, s);
+    let s = run_owned(q, c, s);
     if has_error(&s) {
         return push_syntax(restore(s, ini_sz, p_pos), p_back);
     }
@@ -521,7 +508,8 @@ pub fn orelse_fn_core(
 }
 
 /// `orelseFn p q c s`.
-pub fn orelse_fn(p: &Closure, q: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+#[lean_obj::lean_export("Lean.Parser.orelseFn")]
+pub fn orelse_fn(p: Closure, q: Closure, c: ParserContext, s: ParserState) -> ParserState {
     orelse_fn_core(p, q, OrElseOnAntiquotBehavior::Merge, c, s)
 }
 
@@ -621,10 +609,11 @@ pub fn recover(parser: &Parser, handler: Parser) -> Parser {
 }
 
 /// `optionalFn p c s`.
-pub fn optional_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
+#[lean_obj::lean_export("Lean.Parser.optionalFn")]
+pub fn optional_fn(p: Closure, c: ParserContext, s: ParserState) -> ParserState {
     let ini_sz = state_stack_size(&s);
     let ini_pos = state_pos(&s);
-    let s = run(p, c, s);
+    let s = run_owned(p, c, s);
     let s = if has_error(&s) && state_pos(&s) == ini_pos {
         restore(s, ini_sz, ini_pos)
     } else {
@@ -1973,19 +1962,6 @@ pub fn peek_token(c: &ParserContext, s: ParserState) -> (ParserState, Result<Syn
     }
 }
 
-/// `(s, r)` as Lean's `ParserState × Except ParserState Syntax`.
-pub fn peek_result(
-    r: (ParserState, Result<Syntax, ParserState>),
-) -> lean_types::Prod<ParserState, lean_types::init::prelude::Except<ParserState, Syntax>> {
-    use lean_types::init::prelude::{Except, ExceptApi};
-    // not a Lean exception: the parser's own result.
-    let e = match r.1 {
-        Ok(stx) => Except::ok(stx),
-        Err(s) => Except::error(s),
-    };
-    lean_types::Prod::new(r.0, e)
-}
-
 /// `rawIdentFn includeWhitespace c s`.
 pub fn raw_ident_fn(include_whitespace: bool, c: &ParserContext, s: ParserState) -> ParserState {
     let i = state_pos(&s);
@@ -2039,21 +2015,6 @@ pub fn satisfy_symbol_fn(
     }
     // this is a very hot `mkUnexpectedTokenErrors` call, so explicitly pass `iniPos`
     mk_unexpected_token_errors(s, expected.clone(), ini_pos)
-}
-
-/// `symbolFnAux sym errorMsg c s`.
-pub fn symbol_fn_aux(
-    sym: &LString,
-    error_msg: &LString,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    satisfy_symbol_fn(
-        SymPred::Eq(sym.as_str()),
-        &List::from_vec(vec![error_msg.clone()]),
-        c,
-        s,
-    )
 }
 
 /// `symbolFn sym c s`: `symbolFnAux sym ("'" ++ sym ++ "'")`.
@@ -2154,22 +2115,6 @@ pub fn trim_ascii(sym: &LString) -> LString {
 pub fn symbol_no_antiquot(sym: &LString) -> Parser {
     let sym = trim_ascii(sym);
     mk_parser(symbol_info(&sym), imp::symbol_fn_pap(sym.into_obj()))
-}
-
-/// `nonReservedSymbolFnAux sym errorMsg c s`.
-pub fn non_reserved_symbol_fn_aux(
-    sym: &LString,
-    error_msg: &LString,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    non_reserved_symbol_fn_with(
-        sym,
-        error_msg,
-        &List::from_vec(vec![error_msg.clone()]),
-        c,
-        s,
-    )
 }
 
 /// `nonReservedSymbolFnAux sym errorMsg c s`, `[errorMsg]` given.
@@ -2591,11 +2536,6 @@ pub fn merge_errors(s: ParserState, old_stack_size: usize, old_error: &Error) ->
     set_error(shrink_stack(s, old_stack_size), new_error)
 }
 
-/// `ParserState.keepLatest s startStackSize`.
-pub fn keep_latest(s: ParserState, start_stack_size: usize) -> ParserState {
-    keep_top(s, start_stack_size).with_error_msg(LOption::none())
-}
-
 /// `invalidLongestMatchParser s`.
 pub fn invalid_longest_match_parser(s: ParserState) -> ParserState {
     mk_error(
@@ -2635,10 +2575,6 @@ pub fn run_longest_match_parser(
     }
 }
 
-fn nat_usize(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
 /// `longestMatchStep left? startSize startLhsPrec startPos prevPrio prio p c s`.
 #[allow(clippy::too_many_arguments)]
 pub fn longest_match_step(
@@ -2652,13 +2588,7 @@ pub fn longest_match_step(
     c: &ParserContext,
     s: ParserState,
 ) -> (ParserState, Nat) {
-    let score = |s: &ParserState, prio: &Nat| {
-        (
-            state_pos(s),
-            if has_error(s) { 0 } else { 1 },
-            nat_usize(prio),
-        )
-    };
+    let score = |s: &ParserState, prio: &Nat| (state_pos(s), !has_error(s), prio.clone());
     let previous_score = score(&s, prev_prio);
     let prev_error_msg = s.error_msg().clone();
     let prev_stop_pos = s.pos().clone();
@@ -2769,7 +2699,7 @@ pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> Parser
             ListView::Nil => run(&pfn(head), c, s),
             ListView::Cons { .. } => {
                 let q = imp::any_of_fn_pap(tail.clone().into_obj());
-                orelse_fn(&pfn(head), &q, c, s)
+                orelse_fn(pfn(head), q, c.clone(), s)
             }
         },
     }
@@ -2777,6 +2707,10 @@ pub fn any_of_fn(ps: &List<Parser>, c: &ParserContext, s: ParserState) -> Parser
 
 // ---------------------------------------------------------------------------------------------
 // Positions and forbidden tokens
+
+fn nat_usize(n: &Nat) -> usize {
+    n.to_small().unwrap_or(usize::MAX)
+}
 
 /// `(line, column)` of `c.fileMap.toPosition p`.
 fn to_position(c: &ParserContext, p: &lean_types::init::prelude::PosRaw) -> (usize, usize) {
@@ -2990,22 +2924,16 @@ pub fn indexed(
 pub fn category_parser_fn(cat_name: &Name, c: &ParserContext, s: ParserState) -> ParserState {
     use lean_types::lean::environment::EnvExtensionApi;
     let ext = crate::lean_globals::lean::parser::basic::CATEGORY_PARSER_FN_EXTENSION.get();
-    let env = c
-        .to_parser_context_core()
-        .to_parser_module_context()
-        .env()
-        .clone();
-    let inhabited = lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0));
-    let f: Obj = crate::env::environment::get_state_unsafe(
-        &inhabited,
+    let core = c.to_parser_context_core();
+    let f = Closure::from_obj(crate::env::environment::get_state_unsafe(
+        &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
         ext,
-        env,
+        core.to_parser_module_context().env().clone(),
         ext.async_mode(),
         Name::anonymous(),
         false,
-    );
-    let f = Closure::from_obj(f);
-    ParserState::from_obj(f.apply3(
+    ));
+    ParserState::from_obj(f.into_apply3(
         cat_name.clone().into_obj(),
         c.clone().into_obj(),
         s.into_obj(),
@@ -3069,12 +2997,6 @@ pub fn set_expected(expected: List<LString>, p: Parser) -> Parser {
     )
 }
 
-/// `pushNone`'s function.
-pub fn push_none_fn(s: ParserState) -> ParserState {
-    let none = slean_init::core_data::init::prelude::mk_null_node(lean_obj::LArray::new());
-    push_syntax(s, none)
-}
-
 /// The `antiquotExpr` parser.
 fn antiquot_expr() -> Parser {
     crate::lean_globals::lean::parser::basic::ANTIQUOT_EXPR
@@ -3105,7 +3027,7 @@ pub fn token_antiquot_fn(c: &ParserContext, s: ParserState) -> ParserState {
     if has_error(&s) {
         return restore(s, ini_sz, ini_pos);
     }
-    mk_node(s, name(&["token_antiquot"]), ini_sz - 1)
+    mk_node(s, name(&["token_antiquot"]), ini_sz.saturating_sub(1))
 }
 
 /// `tokenWithAntiquot p`: compiled Lean's lambda over `p.fn`.
@@ -3178,20 +3100,21 @@ pub fn mk_antiquot(nm: &LString, kind: &Name, anonymous: bool, is_pseudo_kind: b
 }
 
 /// `withAntiquotFn antiquotP p antiquotBehavior c s`.
+#[lean_obj::lean_export("Lean.Parser.withAntiquotFn", boxed, repr(x2 = u8))]
 pub fn with_antiquot_fn(
-    antiquot_p: &Closure,
-    p: &Closure,
+    antiquot_p: Closure,
+    p: Closure,
     behavior: OrElseOnAntiquotBehavior,
-    c: &ParserContext,
+    c: ParserContext,
     s: ParserState,
 ) -> ParserState {
     // fast check that is false in most cases
-    if cx(c).get(state_pos(&s)) == b'$' as u32 {
+    if cx(&c).get(state_pos(&s)) == b'$' as u32 {
         // `antiquotBehavior` should not be `.merge`: antiquotation choice nodes are not useful here as
         // `antiquotP` is the strictly more general antiquotation than any in `p`.
         orelse_fn_core(antiquot_p, p, behavior, c, s)
     } else {
-        run(p, c, s)
+        run_owned(p, c, s)
     }
 }
 
@@ -3395,10 +3318,10 @@ pub fn leading_parser(
             Obj::boxed(behavior as usize),
         );
         orelse_fn_core(
-            antiquot_parser,
-            &aux,
+            antiquot_parser.clone(),
+            aux,
             OrElseOnAntiquotBehavior::AcceptLhs,
-            c,
+            c.clone(),
             s,
         )
     } else {
@@ -3443,7 +3366,7 @@ pub fn trailing_loop(
             // Discard non-consuming parse errors and break the trailing loop instead, restoring `left`.
             // This is necessary for fallback parsers like `app` that pretend to be always applicable.
             return if state_pos(&s3) == ini_pos {
-                push_syntax(restore(s3, ini_sz - 1, ini_pos), left)
+                push_syntax(restore(s3, ini_sz.saturating_sub(1), ini_pos), left)
             } else {
                 s3
             };
@@ -3528,7 +3451,7 @@ pub fn dbg_trace_state_fn(
             st.as_str().to_string()
         })
         .collect();
-    eprintln!(
+    slean_base::eprintln!(
         "{}\n  pos: {}\n  err: {}\n  out: #[{}]",
         label.as_str(),
         state_pos(&s2),

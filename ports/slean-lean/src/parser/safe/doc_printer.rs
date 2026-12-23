@@ -746,19 +746,11 @@ pub mod entries {
     use super::*;
     use lean_types::{Boxed, BoxedApi};
 
-    fn strs(v: Vec<String>) -> LArray<LString> {
-        LArray::from_vec(v.iter().map(|s| LString::new(s)).collect())
-    }
-
     fn opt_char(c: Option<char>) -> lean_types::Option<Boxed<u32>> {
         match c {
             Some(c) => lean_types::Option::some(Boxed::new(c as u32)),
             None => lean_types::Option::none(),
         }
-    }
-
-    fn next_of(next: &lean_types::Option<Syntax>) -> Option<Syntax> {
-        next.get().cloned()
     }
 
     /// `versoSyntaxToString`.
@@ -771,84 +763,6 @@ pub mod entries {
     pub fn verso_document_to_string(blocks: &Obj) -> LString {
         LString::new(&super::verso_document_to_string(&arr(blocks)))
     }
-    /// `separatedToString`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.separatedToString",
-        boxed
-    )]
-    pub fn separated_to_string(stx: Syntax, alternate: bool) -> LString {
-        LString::new(&super::separated_to_string(&stx, alternate))
-    }
-    /// `versoBlocksToString`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoBlocksToString",
-        boxed
-    )]
-    pub fn verso_blocks_to_string(
-        blocks: &Obj,
-    ) -> lean_types::init::data::vector::basic::Vector<LString> {
-        Value::from_obj(strs(super::verso_blocks_to_string(&arr(blocks))).into_obj())
-    }
-    /// `oneTrailingNewline`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.oneTrailingNewline"
-    )]
-    pub fn one_trailing_newline(s: LString) -> LString {
-        LString::new(&super::one_trailing_newline(s.as_str()))
-    }
-    /// `emphRun`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.emphRun", boxed)]
-    pub fn emph_run(ch: char, inls: &Obj) -> Nat {
-        Nat::small(super::emph_run(ch, &arr(inls)))
-    }
-    /// `directiveRun`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.directiveRun",
-        boxed
-    )]
-    pub fn directive_run(blks: &Obj) -> Nat {
-        Nat::small(super::directive_run(&arr(blks)))
-    }
-    /// `printsBlank`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.printsBlank",
-        boxed
-    )]
-    pub fn prints_blank(inl: TSyntax) -> bool {
-        super::prints_blank(inl.raw())
-    }
-    /// `needsLineStart`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.needsLineStart",
-        boxed
-    )]
-    pub fn needs_line_start(stx: TSyntax) -> bool {
-        super::needs_line_start(stx.raw())
-    }
-    /// `blankInline`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankInline",
-        boxed
-    )]
-    pub fn blank_inline(inl: TSyntax) -> bool {
-        super::blank_inline(inl.raw())
-    }
-    /// `blankParagraph`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.blankParagraph",
-        boxed
-    )]
-    pub fn blank_paragraph(stx: Syntax) -> bool {
-        super::blank_paragraph(&stx)
-    }
-    /// `isLinebreak`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.isLinebreak",
-        boxed
-    )]
-    pub fn is_linebreak(stx: Syntax) -> bool {
-        super::is_linebreak(&stx)
-    }
     /// `closerChar`.
     #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.closerChar")]
     pub fn closer_char(inl: TSyntax) -> lean_types::Option<Boxed<u32>> {
@@ -859,27 +773,6 @@ pub mod entries {
     pub fn opener_char(stx: Syntax) -> lean_types::Option<Boxed<u32>> {
         opt_char(super::opener_char(&stx))
     }
-    /// `runsInto`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.runsInto", boxed)]
-    pub fn runs_into(inl: TSyntax, next: lean_types::Option<Syntax>) -> bool {
-        super::runs_into(inl.raw(), next_of(&next).as_ref())
-    }
-    /// `mergesInto`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.mergesInto",
-        boxed
-    )]
-    pub fn merges_into(inl: TSyntax, next: lean_types::Option<Syntax>) -> bool {
-        super::merges_into(inl.raw(), next_of(&next).as_ref())
-    }
-    /// `leadingSpace`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.leadingSpace",
-        boxed
-    )]
-    pub fn leading_space(inls: &Obj) -> bool {
-        super::leading_space(&arr(inls))
-    }
 }
 
 /// Port entries of the rest of the printer (docstring track): the constant, the list markers and
@@ -887,144 +780,18 @@ pub mod entries {
 /// far, the output returned with the unit result).
 pub mod entries3 {
     use super::*;
-    use lean_types::lean::doc_string::formatter::{
-        ListKind as LListKind, MarkerChoice as LMarkerChoice,
-    };
 
     /// A `VersoStringM` result: the unit and the output.
     fn done(p: Printer) -> Obj {
         lean_types::Prod::<Obj, LString>::new(Obj::boxed(0), LString::new(&p.out)).into_obj()
     }
 
-    fn indent(i: &Nat) -> usize {
-        i.to_small().unwrap_or(usize::MAX)
-    }
-
-    /// `zwsp`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.zwsp",
-        module = "Lean.DocString.Formatter"
-    )]
-    pub fn zwsp() -> LString {
-        LString::new(ZWSP)
-    }
-
-    fn to_lean(k: ListKind) -> LListKind {
-        match k {
-            ListKind::Ordered => LListKind::Ordered,
-            ListKind::Unordered => LListKind::Unordered,
-        }
-    }
-
-    fn of_lean(k: LListKind) -> ListKind {
-        match k {
-            LListKind::Ordered => ListKind::Ordered,
-            LListKind::Unordered => ListKind::Unordered,
-        }
-    }
-
-    /// `listKind? stx`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.listKind?")]
-    pub fn list_kind_q(stx: Syntax) -> lean_types::Option<lean_types::Boxed<LListKind>> {
-        use lean_types::BoxedApi as _;
-        match list_kind(&stx) {
-            Some(k) => lean_types::Option::some(lean_types::Boxed::new(to_lean(k))),
-            None => lean_types::Option::none(),
-        }
-    }
-
-    /// `markerFor prev? stx`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.markerFor", boxed)]
-    pub fn marker_for(
-        prev_q: &lean_types::Option<LMarkerChoice>,
-        stx: Syntax,
-    ) -> lean_types::Option<LMarkerChoice> {
-        let prev = prev_q.get().map(|c| MarkerChoice {
-            kind: of_lean(c.kind()),
-            alternate: c.alternate(),
-        });
-        match super::marker_for(prev, &stx) {
-            Some(c) => lean_types::Option::some(LMarkerChoice::mk(to_lean(c.kind), c.alternate)),
-            None => lean_types::Option::none(),
-        }
-    }
-
-    /// `selfDelimiting? inls`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.selfDelimiting?",
-        boxed
-    )]
-    pub fn self_delimiting_q(inls: &Obj) -> lean_types::Option<TSyntax> {
-        match self_delimiting(&arr(inls)) {
-            Some(s) => lean_types::Option::some(TSyntax::from_obj(s.into_obj())),
-            None => lean_types::Option::none(),
-        }
-    }
-
     /// `out s`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.out", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
     pub fn out(s: &LString, _i: &Nat, st: LString) -> Obj {
         let mut p = Printer {
             out: st.as_str().to_owned(),
         };
         p.out(s.as_str());
-        done(p)
-    }
-
-    /// `startBlock`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.startBlock",
-        boxed
-    )]
-    pub fn start_block(i: &Nat, st: LString) -> Obj {
-        let mut p = Printer {
-            out: st.as_str().to_owned(),
-        };
-        p.start_block(indent(i));
-        done(p)
-    }
-
-    /// `endBlock`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.endBlock",
-        boxed,
-        red_arg(x1)
-    )]
-    pub fn end_block(_i: &Nat, st: LString) -> Obj {
-        let mut p = Printer {
-            out: st.as_str().to_owned(),
-        };
-        p.end_block();
-        done(p)
-    }
-
-    /// `linkTargetToString t`.
-    #[lean_obj::lean_export("_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.linkTargetToString", boxed, red_arg(x0 borrowed, x2), red_arg_boxed)]
-    pub fn link_target_to_string(t: &LinkTargetView, _i: &Nat, st: LString) -> Obj {
-        let mut p = Printer {
-            out: st.as_str().to_owned(),
-        };
-        p.link_target(t);
-        done(p)
-    }
-
-    /// `versoSyntaxToString' stx next? atLineStart alternate`.
-    #[lean_obj::lean_export(
-        "_private.Lean.DocString.Formatter.0.Lean.Doc.Parser.versoSyntaxToString'",
-        boxed
-    )]
-    pub fn verso_syntax_to_string_prime(
-        stx: Syntax,
-        next_q: lean_types::Option<Syntax>,
-        at_line_start: bool,
-        alternate: bool,
-        i: &Nat,
-        st: LString,
-    ) -> Obj {
-        let mut p = Printer {
-            out: st.as_str().to_owned(),
-        };
-        p.go(&stx, next_q.get(), at_line_start, alternate, indent(i));
         done(p)
     }
 }

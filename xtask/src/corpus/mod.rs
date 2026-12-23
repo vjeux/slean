@@ -19,6 +19,7 @@ pub mod compare;
 pub mod equiv;
 pub mod golden;
 pub mod manifest;
+pub mod modules;
 pub mod oleandiff;
 pub mod prepare;
 pub mod report;
@@ -35,11 +36,10 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const USAGE: &str =
-    "  corpus [run] [--tier smoke | --manifest FILE] [--slean DIR] [--filter S]...
-      Build real-world Lake packages end to end with the reference Lean (the branch's release)
-      and with slean's toolchain from the same prepared tree (spec 040); compare exit codes,
-      messages and every file each build writes, with wall time and peak RSS; write
-      <out>/report.{json,md}.
+    "  corpus [run] [--tier smoke|reservoir|mega | --manifest FILE] [--slean DIR] [--filter S]...
+      Build real-world Lake packages end to end with stock Lean and with slean's
+      toolchain from the same prepared tree (spec 040); compare exit codes, messages and every
+      file each build writes, with wall time and peak RSS; write <out>/report.{json,md}.
       `corpus list` prints a selection, `corpus report FILE` reprints a report's table, and
       `corpus import --harvest FILE --out FILE` makes a manifest from a harvested package list, and
       `corpus bench TREE --toolchain A --toolchain B --rounds N -- lake build …` times a command.
@@ -53,7 +53,7 @@ const RESULT_VERSION: u64 = 5;
 #[derive(Parser)]
 #[command(
     name = "cargo xtask corpus",
-    about = "Build real-world Lake packages with the reference Lean (the branch's release) and with slean, and compare (spec 040)"
+    about = "Build real-world Lake packages with stock Lean and with slean, and compare (spec 040)"
 )]
 struct CorpusArgs {
     /// `run` (the default), `list`, `report FILE`, `closure DIR...` or `import`.
@@ -150,8 +150,8 @@ struct CorpusArgs {
     /// to write.
     #[arg(long)]
     out: Option<PathBuf>,
-    /// Worker threads of each build (LEAN_NUM_THREADS: Lake's parallel jobs and each lean's
-    /// threads).
+    /// How many modules each build runs at once (`LEAN_NUM_THREADS`, which bounds Lake's jobs; each
+    /// module's `lean` uses every processor it may, which `--cpus` bounds).
     #[arg(long, default_value_t = 12)]
     jobs: usize,
     /// Pin every build to these CPUs (a taskset list such as 0-11).
@@ -189,6 +189,11 @@ struct CorpusArgs {
     /// results (exit status, failing targets, every module's messages), not output bytes.
     #[arg(long)]
     out_of_the_box: bool,
+    /// Fail on what takes too long, by name (FR104): a module or a package that takes slean more than twice
+    /// stock Lean's time, or a package that takes slean a quarter more instructions than ever before on this
+    /// machine (kept in the work directory). For a machine that does nothing else.
+    #[arg(long)]
+    times: bool,
     /// Accept a `--reference` toolchain of another Lean version (FR20): both sides build with that
     /// version (with `--slean` that version's slean).
     #[arg(long)]
@@ -246,14 +251,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
             let mut r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
             if a.recompare {
-                // The verdicts again from the recorded runs, with the current comparison rules.
-                for p in r.packages.iter_mut().filter(|p| !p.slean.is_empty()) {
-                    let (v, problems, notes) = judge(&p.reference, &p.slean, r.out_of_the_box);
-                    p.verdict = v;
-                    p.problems = problems;
-                    p.notes.retain(|n| !n.contains("heartbeat counts"));
-                    p.notes.extend(notes);
-                }
+                recompare(&mut r);
                 if let Some(dir) = f.parent() {
                     write_report(&r, dir)?;
                 }
@@ -582,33 +580,14 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         Some(f) => {
             let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
             let old: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-            if old.slean == rep.slean || a.resume_any {
-                let other = old.slean != rep.slean;
-                old.packages
-                    .into_iter()
-                    .filter(|p| !p.key.is_empty() && p.verdict != Verdict::NotPrepared)
-                    // From another slean only agreement is kept: the rest is built again.
-                    .filter(|p| {
-                        !other || matches!(p.verdict, Verdict::Identical | Verdict::LeanMatch)
-                    })
-                    .map(|mut p| {
-                        if other {
-                            p.notes.push(format!(
-                                "result of an earlier run with another slean ({})",
-                                old.slean.as_deref().unwrap_or("none")
-                            ));
-                        }
-                        p
-                    })
-                    .collect()
-            } else {
+            if old.slean != rep.slean && !a.resume_any {
                 eprintln!(
                     "corpus: --resume: {} was made with another slean ({}): nothing reused",
                     f.display(),
                     old.slean.as_deref().unwrap_or("none")
                 );
-                vec![]
             }
+            reusable(old, rep.slean.as_deref(), a.resume_any)
         }
         None => vec![],
     };
@@ -705,7 +684,11 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
             slean.as_deref(),
             &slean_env,
         );
-        eprintln!("corpus: {} {}", pkg.name, result.verdict.as_str());
+        let modules = result.modules.as_ref().map_or(String::new(), |m| {
+            format!(" (modules same/different/not built: {})", m.counts())
+        });
+        let verdict = result.verdict.as_str();
+        eprintln!("corpus: {} {verdict}{modules}", result.label());
         rep.packages.push(result);
         write_report(&rep, &out)?;
     }
@@ -715,7 +698,63 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         "corpus: report written to {}",
         out.join("report.md").display()
     );
-    Ok(())
+    let agree = verdicts(&rep.packages);
+    if !a.times {
+        return agree;
+    }
+    match (agree, in_time(&rep.packages, &cache.join("lowest.json"))) {
+        (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
+        (a, b) => a.and(b),
+    }
+}
+
+/// spec 040 FR104: an error for what takes slean too long, by name: against stock Lean's time
+/// ([`PackageResult::too_slow`]), and against the fewest instructions each package took so far, which
+/// `lowest` keeps.
+fn in_time(packages: &[PackageResult], lowest: &Path) -> Result<(), String> {
+    let kept = std::fs::read(lowest).ok();
+    let mut kept: slean_oracle::report::Lowest = kept
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
+    let count = |runs: &[SideRun]| report::best(runs).and_then(|r| r.usage.instructions);
+    let items = packages.iter().map(|p| {
+        (
+            p.key.clone(),
+            p.label(),
+            count(&p.slean),
+            count(&p.reference),
+        )
+    });
+    let mut slow = slean_oracle::report::too_many(&mut kept, items);
+    let text = serde_json::to_vec_pretty(&kept).map_err(|e| e.to_string())?;
+    slean_oracle::cache::write_atomic(lowest, &text)?;
+    for p in packages {
+        let of = |what: String| format!("{}: {what}", p.label());
+        slow.extend(p.too_slow().into_iter().map(of));
+    }
+    match slow.is_empty() {
+        true => Ok(()),
+        false => Err(format!("corpus: too slow:\n{}", slow.join("\n"))),
+    }
+}
+
+/// Whether every package was built on both sides and they agree; what a run ends with. (Until Dec 22 it
+/// ended with success whatever it found: one that could fetch no package did.)
+fn verdicts(packages: &[PackageResult]) -> Result<(), String> {
+    let wrong: Vec<String> = packages
+        .iter()
+        .filter(|p| !p.verdict.agrees() && p.verdict != Verdict::ReferenceOnly)
+        .map(|p| format!("{} {}", p.label(), p.verdict.as_str()))
+        .collect();
+    if wrong.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "corpus: {} of {} packages: {}",
+        wrong.len(),
+        packages.len(),
+        wrong.join("; ")
+    ))
 }
 
 fn write_report(rep: &Report, out: &Path) -> Result<(), String> {
@@ -796,6 +835,7 @@ fn run_package(
         category: pkg.category.clone(),
         targets: pkg.targets.clone(),
         verdict: Verdict::NotPrepared,
+        modules: None,
         problems: vec![],
         prepared: None,
         reference: vec![],
@@ -814,7 +854,7 @@ fn run_package(
         }
     };
     res.prepared = Some(prepared.clone());
-    let toolchain = prepare::reference_toolchain(reference);
+    let toolchain = reference.name();
     if !prepared.lean_toolchain.is_empty() && prepared.lean_toolchain != toolchain {
         res.notes.push(format!(
             "the workspace pins {} (both sides build with {})",
@@ -823,9 +863,10 @@ fn run_package(
     }
     if let Some(r) = &prepared.mathlib_retargeted_from {
         res.notes.push(format!(
-            "the workspace pins Mathlib {}; both sides build with the release's Mathlib ({}) and its cache",
+            "the workspace pins Mathlib {}; both sides build with Mathlib {} ({}) and its cache",
             &r[..12.min(r.len())],
-            &prepare::MATHLIB_RELEASE[..12]
+            slean_base::lean_release::TAG,
+            &prepare::MATHLIB_REV[..12]
         ));
     }
     if a.prepare_only {
@@ -875,12 +916,13 @@ fn run_package(
                 .and_then(|t| serde_json::from_str::<SideRun>(&t).ok())
                 // FR19, FR2: whether the cached result serves this run.
                 .filter(|c| {
-                    prepare::reference_reusable(
-                        c,
-                        a.out_of_the_box,
-                        a.instructions,
-                        prepare::resolved_work(cache, &pkg.key()).as_deref(),
-                    )
+                    (!a.times || !c.seconds.is_empty())
+                        && prepare::reference_reusable(
+                            c,
+                            a.out_of_the_box,
+                            a.instructions,
+                            prepare::resolved_work(cache, &pkg.key()).as_deref(),
+                        )
                 })
             {
                 res.reference.push(cached);
@@ -959,24 +1001,7 @@ fn run_package(
         }
         return res;
     };
-    let (verdict, problems, notes) = judge(&res.reference, &res.slean, a.out_of_the_box);
-    res.verdict = verdict;
-    res.problems = problems;
-    res.notes.extend(notes);
-    // FR23: the first A/B build's Lean results against the reference's.
-    if let Some(ab0) = res.slean_ab.first() {
-        fn side(x: &SideRun) -> compare::Side<'_> {
-            compare::Side {
-                exit: x.exit,
-                log: &x.log,
-                outputs: &x.outputs,
-            }
-        }
-        let (v, ab_problems) = compare::compare_lean_results(&side(&r0), &side(ab0), 8);
-        res.ab_verdict = Some(v);
-        res.problems
-            .extend(ab_problems.into_iter().map(|p| format!("A/B build: {p}")));
-    }
+    rejudge(&mut res, a.out_of_the_box);
     // FR23: the A/B builds' trees go unless asked to keep them.
     for r in &res.slean_ab {
         if let Some(t) = &r.tree
@@ -1104,6 +1129,110 @@ fn free_gb(dir: &Path) -> Option<u64> {
     Some(kb / (1024 * 1024))
 }
 
+/// FR94: the modules of a package's first builds. A build that was stopped says nothing of the
+/// modules it did not reach.
+fn counted_modules(p: &PackageResult) -> Option<modules::Modules> {
+    let (r, s) = (p.reference.first()?, p.slean.first()?);
+    (!r.exit.limit() && !s.exit.limit()).then(|| modules::compare(&r.compared(), &s.compared()))
+}
+
+/// Ends a note [`rejudge`] makes, so that judging again replaces it.
+const JUDGED: [&str; 2] = [
+    "differ only in heartbeat counts (not compared: spec 001 FR5, DEC-4)",
+    "this report does not say what slean's package packs hold (spec 040 FR94)",
+];
+
+/// FR94: how many modules the runs of slean's a verdict rests on (every round, the first A/B
+/// build) may be missing, their report not saying what their package packs hold.
+fn untold(p: &PackageResult) -> usize {
+    let Some(r0) = p.reference.first() else {
+        return 0;
+    };
+    let runs = p.slean.iter().chain(p.slean_ab.first());
+    runs.filter(|s| s.packs.is_none() && !s.exit.limit())
+        .map(|s| {
+            modules::compare(&r0.compared(), &s.compared())
+                .unknown
+                .len()
+        })
+        .max()
+        .unwrap_or(0)
+}
+
+/// A package's verdict, problems and module counts from its recorded runs, replacing any it had,
+/// and the A/B experiment's (FR23: the first A/B build's Lean results against the reference's).
+fn rejudge(p: &mut PackageResult, lean_results: bool) {
+    let (verdict, problems, notes) = judge(&p.reference, &p.slean, lean_results);
+    p.verdict = verdict;
+    p.problems = problems;
+    p.notes.retain(|n| !JUDGED.iter().any(|j| n.ends_with(j)));
+    p.notes.extend(notes);
+    p.modules = counted_modules(p);
+    let n = untold(p);
+    if n > 0 {
+        p.notes.push(format!(
+            "{n} module(s) the reference built may be missing on slean: {}",
+            JUDGED[1]
+        ));
+    }
+    if let (Some(r0), Some(ab0)) = (p.reference.first(), p.slean_ab.first()) {
+        let (v, ab) = compare::compare_lean_results(&r0.compared(), &ab0.compared());
+        p.ab_verdict = Some(v);
+        p.problems
+            .extend(ab.into_iter().map(|p| format!("A/B build: {p}")));
+    }
+}
+
+/// `corpus report --recompare`: the verdicts again from the recorded runs, with the current
+/// comparison rules. A package that was not prepared, or one of whose builds could not be made,
+/// stays that, with its reason.
+fn recompare(r: &mut Report) {
+    for p in r.packages.iter_mut() {
+        if !p.slean.is_empty() && p.verdict != Verdict::NotPrepared {
+            rejudge(p, r.out_of_the_box);
+        }
+    }
+}
+
+/// The results of an earlier report a run of `slean` reuses (`--resume`), with their modules
+/// counted (FR94). A verdict on Lean's results made before modules were counted is made again from
+/// the runs it recorded, and a package those cannot tell of is built again. A byte comparison's
+/// stands: it compared the outputs, and may have read build trees that are gone.
+fn reusable(old: Report, slean: Option<&str>, any: bool) -> Vec<PackageResult> {
+    let other = old.slean.as_deref() != slean;
+    if other && !any {
+        return vec![];
+    }
+    let from = old.slean.as_deref().unwrap_or("none");
+    let mut kept = vec![];
+    for mut p in old.packages {
+        if p.key.is_empty() || p.verdict == Verdict::NotPrepared {
+            continue;
+        }
+        if p.modules.is_none() && !p.slean.is_empty() {
+            if old.out_of_the_box {
+                rejudge(&mut p, true);
+                if untold(&p) > 0 {
+                    continue;
+                }
+            } else {
+                p.modules = counted_modules(&p);
+            }
+        }
+        if other {
+            // From another slean only agreement is kept: the rest is built again.
+            if !matches!(p.verdict, Verdict::Identical | Verdict::LeanMatch) {
+                continue;
+            }
+            p.notes.push(format!(
+                "result of an earlier run with another slean ({from})"
+            ));
+        }
+        kept.push(p);
+    }
+    kept
+}
+
 /// A package's verdict and problems from its runs (FR3–FR5, FR9): the first rounds compared, the
 /// no-op rebuilds compared, and every later round checked against its side's first; out of the
 /// box (FR18, `lean_results`) on Lean's results only, without comparing outputs.
@@ -1145,26 +1274,19 @@ pub fn judge(
             ));
         }
     }
-    let sides = (
-        compare::Side {
-            exit: r0.exit,
-            log: &r0.log,
-            outputs: &r0.outputs,
-        },
-        compare::Side {
-            exit: s0.exit,
-            log: &s0.log,
-            outputs: accepted.as_ref().map_or(&s0.outputs, |a| &a.outputs),
-        },
-    );
+    let accepted_side = compare::Side {
+        outputs: accepted.as_ref().map_or(&s0.outputs, |a| &a.outputs),
+        ..s0.compared()
+    };
+    let sides = (r0.compared(), accepted_side);
     let (verdict, mut problems) = if lean_results {
-        compare::compare_lean_results(&sides.0, &sides.1, 8)
+        compare::compare_lean_results(&sides.0, &sides.1)
     } else {
         compare::compare(&sides.0, &sides.1, 8)
     };
     let compared = problems.len();
     if let Some(a) = &accepted {
-        for (module, why) in a.not_equivalent.iter().take(8) {
+        for (module, why) in &a.not_equivalent {
             problems.push(format!("{module}.olean is not equivalent: {why}"));
         }
     }
@@ -1194,6 +1316,15 @@ pub fn judge(
             }
         }
     }
+    // FR94: slean's later rounds too, whose caches are warm: every module, on Lean's results (a
+    // byte comparison holds each round's outputs to the first's).
+    if lean_results {
+        for (i, s) in slean.iter().enumerate().skip(1) {
+            for l in modules::missing(&r0.compared(), &s.compared()) {
+                problems.push(format!("slean's round {}: {l}", i + 1));
+            }
+        }
+    }
     // A difference only in heartbeat timeouts or metavariable numbers stays one, unless the no-op
     // or later rounds add a problem of their own.
     let verdict = if problems.is_empty()
@@ -1208,6 +1339,27 @@ pub fn judge(
         Verdict::Differs
     };
     (verdict, problems, notes)
+}
+
+#[cfg(test)]
+mod verdict_tests {
+    use super::{PackageResult, verdicts};
+
+    /// spec 040 FR94, spec 004 FR82: a run ends with an error when a package's builds do not agree, and
+    /// when one could not be fetched or built, naming it; and with success when they all agree.
+    #[test]
+    fn a_run_whose_packages_do_not_agree_fails() {
+        let package = |verdict: &str| -> PackageResult {
+            let json = serde_json::json!({"name": "a/b", "rev": "0", "verdict": verdict});
+            serde_json::from_value(json).unwrap()
+        };
+        let good = ["identical", "same-failure", "lean-match", "reference-only"];
+        assert_eq!(verdicts(&good.map(package)), Ok(()));
+        for bad in ["differs", "lean-differs", "timeout", "not-prepared"] {
+            let e = verdicts(&[package("identical"), package(bad)]).unwrap_err();
+            assert!(e.starts_with("corpus: 1 of 2 packages: a/b "), "{e}");
+        }
+    }
 }
 
 #[cfg(test)]

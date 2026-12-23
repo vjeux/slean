@@ -1,19 +1,94 @@
 {
-  "description": "Smoke tier of Lean v4.37.0: the release's flagship packages (spec 036 FR5 item 4), pinned at commits that target Lean v4.37.0. leanprover/cslib at its v4.37.0 toolchain bump, on Mathlib's v4.37.0 tag.",
+  "description": "Smoke tier of Lean v4.37.0: public packages at the last commits their authors made for Lean v4.37 (December 2026), from a kernel checker and tactics to a C library, documentation, computer science and physics. Stock Lean v4.37.0 builds each; those on Mathlib with the release's tag of it. Light packages come first.",
   "toolchain": "leanprover/lean4:v4.37.0",
   "packages": [
+    {
+      "name": "leanprover-community/batteries",
+      "url": "https://github.com/leanprover-community/batteries",
+      "rev": "fc33805fd43cc4f0744b7c64644661b7ed786b41",
+      "category": "library",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0"
+    },
+    {
+      "name": "leanprover-community/repl",
+      "url": "https://github.com/leanprover-community/repl",
+      "rev": "a82fa1a9e4bbfb669e9d2c36dab876dd0aa68b68",
+      "category": "tooling",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0"
+    },
+    {
+      "name": "leanprover/leansqlite",
+      "url": "https://github.com/leanprover/leansqlite",
+      "rev": "fe21fb8a3baa933605fbf827719237b7ab8191dc",
+      "category": "ffi",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0"
+    },
+    {
+      "name": "leanprover-community/aesop",
+      "url": "https://github.com/leanprover-community/aesop",
+      "rev": "ca855b22e68cfea2e5c1c10cc7df40ed293e1cc2",
+      "category": "tactics",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0"
+    },
+    {
+      "name": "fgdorais/lean4-parser",
+      "url": "https://github.com/fgdorais/lean4-parser",
+      "rev": "58a91f1f8e4ddfa048f30708ea6f7f0c695a3ee3",
+      "category": "parsing",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0"
+    },
+    {
+      "name": "leanprover/verso",
+      "url": "https://github.com/leanprover/verso",
+      "rev": "d491ffb3aa9efb481055bac4397a05a518ffdcf4",
+      "category": "docs",
+      "targets": [
+        "Verso",
+        "MultiVerso",
+        "VersoSearch",
+        "VersoBlog",
+        "VersoManual",
+        "VersoTutorial",
+        "VersoLiterate"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.37.0",
+      "notes": "its libraries: the default targets build a sample site through elan"
+    },
+    {
+      "name": "leanprover/con-leche",
+      "url": "https://github.com/leanprover/con-leche",
+      "rev": "2605918cd2ebcb897eb357b29d3a3b7f8298a31e",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0"
+    },
     {
       "name": "leanprover/cslib",
       "url": "https://github.com/leanprover/cslib",
       "rev": "563b555c8d96cd552e9943adf7bf560801c12603",
-      "category": "verification",
+      "category": "cs",
       "targets": [
         "Cslib",
         "CslibTests"
       ],
       "pinned_toolchain": "leanprover/lean4:v4.37.0",
       "mathlib": "b19a33db3379b26e9dd8e640ee93c4f0548fca0a",
-      "notes": "chore: bump toolchain to v4.37.0 (#1353); its lake-manifest.json locks Mathlib's v4.37.0 tag, so it builds on that tag's cache. Stock Lean v4.37.0 builds both targets (`lake build`: 6951 jobs; `lake test`: CslibTests, 19225 jobs)"
+      "notes": "its toolchain bump to v4.37.0, on Mathlib's v4.37.0 tag; its later commits need a later Mathlib"
+    },
+    {
+      "name": "lean-dojo/FloatLib",
+      "url": "https://github.com/lean-dojo/FloatLib",
+      "rev": "a91ab1bcbf7a2abe4a400e5d53489d5179146c61",
+      "category": "numerics",
+      "pinned_toolchain": "leanprover/lean4:v4.37.0",
+      "mathlib": "b19a33db3379b26e9dd8e640ee93c4f0548fca0a"
+    },
+    {
+      "name": "leanprover-community/physlib",
+      "url": "https://github.com/leanprover-community/physlib",
+      "rev": "326d2d7e62ab0923b55bc39e9ccebe1d0cf3c767",
+      "category": "physics",
+      "pinned_toolchain": "leanprover/lean4:v4.37.1",
+      "mathlib": "58f6e1abecd1dd1ec62c854c5c1d0aa266502bcf"
     }
   ]
 }

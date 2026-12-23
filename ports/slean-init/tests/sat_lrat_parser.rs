@@ -2,7 +2,7 @@
 //! as stock Lean v4.37.0's compiled module does: `parseLRATProof` on text and binary proofs and on
 //! their mutations gives the same actions (every field, pivots included) or the same error text
 //! (offset included), and `lratProofToString` and `lratProofToBinary` print the actions it gives
-//! the same way. Stock Lean (`$LEAN_SYSROOT`, the test skipped without it) reads every input in one
+//! the same way. Stock Lean (spec 004 FR71) reads every input in one
 //! `lean --run`; `SLEAN_INIT_CASES=N` compares N generated inputs instead of the default.
 
 use lean_obj::{Int, LArray, LByteArray, Nat, Obj, Value};
@@ -12,7 +12,6 @@ use lean_types::{ByteArray, Prod, ProdApi};
 use slean_init::sat::lean_std::tactic::bv_decide::lrat::parser::{
     IntAction, lrat_proof_to_binary, lrat_proof_to_string, parse_lrat_proof,
 };
-use std::path::PathBuf;
 
 const DRIVER: &str = r#"import Std.Tactic.BVDecide.LRAT.Parser
 open Std.Tactic.BVDecide.LRAT
@@ -43,22 +42,6 @@ def main (args : List String) : IO Unit := do
       | .error e => "err " ++ e
     out.putStr s!"{r.utf8ByteSize}\n{r}"
 "#;
-
-fn sysroot() -> Option<PathBuf> {
-    let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.37.0's toolchain)");
-        return None;
-    };
-    let out = std::process::Command::new(root.join("bin/lean"))
-        .arg("--version")
-        .output()
-        .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.37.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.37.0");
-        return None;
-    }
-    Some(root)
-}
 
 /// SplitMix64.
 struct Rng(u64);
@@ -257,7 +240,9 @@ fn port(input: &[u8]) -> String {
 
 #[test]
 fn lrat_parser_port_matches_lean() {
-    let Some(root) = sysroot() else { return };
+    let Some(root) = slean_test_env::stock_lean() else {
+        return;
+    };
     // The generator makes literals past 64 bits, which `lratProofToBinary` panics on (both sides).
     slean_rt::lean::lean_set_panic_messages(false);
     let cases: u64 = std::env::var("SLEAN_INIT_CASES")

@@ -137,42 +137,6 @@ pub fn describe_char(ch: u32) -> LString {
     }
 }
 
-/// `expectFn p expected`.
-pub fn expect_fn(
-    p: &Closure,
-    expected: &LString,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let i = state_pos(&s);
-    if at_end(c, i) {
-        return mk_eoi_error(s, List::from_vec(vec![expected.clone()]));
-    }
-    let ch = get(c, i);
-    if p.apply1(lean_obj::Obj::boxed(ch as usize)).unbox() == Some(1) {
-        next(s, input(c), i)
-    } else {
-        let msg = format!("unexpected {}", describe_char(ch).as_str());
-        mk_unexpected_error(
-            s,
-            LString::new(&msg),
-            List::from_vec(vec![expected.clone()]),
-            true,
-        )
-    }
-}
-
-/// `expectedFn msg p`: an error at the start position becomes `expected msg`.
-pub fn expected_fn(msg: &LString, p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let ini_pos = state_pos(&s);
-    let s = run(p, c, s);
-    if has_error(&s) && state_pos(&s) == ini_pos {
-        set_error(s, error_expected(List::from_vec(vec![msg.clone()])))
-    } else {
-        s
-    }
-}
-
 /// `atMostAux n p msg`.
 pub fn at_most_aux(
     n: &Nat,
@@ -284,13 +248,6 @@ pub fn take_until_esc_fn(p: &Closure, c: &ParserContext, s: ParserState) -> Pars
             s = next(s, input(c), i);
         }
     }
-}
-
-/// `ignoreFn p`: parses as `p` and discards the result.
-pub fn ignore_fn(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
-    shrink_stack(s, ini_sz)
 }
 
 fn original(lead: SubstringRaw, p: PosRaw, trail: SubstringRaw, stop: PosRaw) -> SourceInfo {
@@ -509,45 +466,6 @@ pub fn doc_end_ws(c: &ParserContext, s: ParserState) -> ParserState {
     }
 }
 
-/// `asTokenAux trailing startPos`.
-pub fn as_token_aux(
-    trailing: &Closure,
-    start: usize,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let stop = state_pos(&s);
-    let leading = mk_empty_substring_at(input(c), start);
-    let val = input_extract(input(c), start, stop);
-    let s = run(trailing, c, s);
-    let trail = if has_error(&s) {
-        mk_empty_substring_at(input(c), stop)
-    } else {
-        input_substring(input(c), stop, state_pos(&s))
-    };
-    push_syntax(
-        s,
-        Syntax::atom(original(leading, pos(start), trail, pos(stop)), val),
-    )
-}
-
-/// `asTokenFn p trailing`: pushes the input `p` consumed as an atom.
-pub fn as_token_fn(
-    p: &Closure,
-    trailing: &Closure,
-    c: &ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let start = state_pos(&s);
-    let ini_sz = state_stack_size(&s);
-    let s = run(p, c, s);
-    if has_error(&s) {
-        s
-    } else {
-        as_token_aux(trailing, start, c, shrink_stack(s, ini_sz))
-    }
-}
-
 /// `ParserContext.currentColumn c s`.
 pub fn current_column(c: &ParserContext, s: &ParserState) -> usize {
     let p =
@@ -654,12 +572,6 @@ fn with_saved_pos(
     run(p, &with_cacheable(c, cc), s)
 }
 
-/// `withCurrentColumn p`: `p` applied to the current column.
-pub fn with_current_column(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let col = Nat::small(current_column(c, &s));
-    ParserState::from_obj(p.apply3(col.into_obj(), c.clone().into_obj(), s.into_obj()))
-}
-
 /// `withPositionAt pos p`.
 pub fn with_position_at(
     at: &PosRaw,
@@ -679,12 +591,6 @@ pub fn with_position_here(p: &Closure, c: &ParserContext, s: ParserState) -> Par
 /// `withNoPosition p`.
 pub fn with_no_position(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
     with_saved_pos(None, p, c, s)
-}
-
-/// `withStartPos p`: `p` applied to the starting position.
-pub fn with_start_pos(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let here = pos(state_pos(&s));
-    ParserState::from_obj(p.apply3(here.into_obj(), c.clone().into_obj(), s.into_obj()))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1017,7 +923,7 @@ fn atomic_alternatives(alts: Vec<Closure>, c: &ParserContext, s: ParserState) ->
             Closure::from_fn_local(2, move |args| {
                 let c = ParserContext::from_obj(args[0].clone());
                 let s = ParserState::from_obj(args[1].clone());
-                b::orelse_fn(&atomic_first, &rest, &c, s).into_obj()
+                b::orelse_fn(atomic_first.clone(), rest.clone(), c, s).into_obj()
             })
         }
     }
@@ -1144,7 +1050,7 @@ fn atomic(p: impl Fn(&ParserContext, ParserState) -> ParserState + 'static) -> C
 fn alternatives(mut alts: Vec<Closure>, c: &ParserContext, s: ParserState) -> ParserState {
     let last = alts.pop().expect("at least one alternative");
     let chain = alts.into_iter().rev().fold(last, |rest, p| {
-        rs(move |c, s| b::orelse_fn(&p, &rest, c, s))
+        rs(move |c, s| b::orelse_fn(p.clone(), rest.clone(), c.clone(), s))
     });
     run(&chain, c, s)
 }
@@ -1259,12 +1165,6 @@ pub fn val_fn(trailing: &Closure, c: &ParserContext, s: ParserState) -> ParserSt
     }
 }
 
-/// `withCurrentStackSize p`.
-pub fn with_current_stack_size(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    let n = Nat::small(state_stack_size(&s));
-    ParserState::from_obj(p.apply3(n.into_obj(), c.clone().into_obj(), s.into_obj()))
-}
-
 /// `skipChFn ch`: `expectFn (· == ch) s!"'{ch}'"` (v4.35 and earlier: `satisfyFn (· == ch) ch.toString`,
 /// which expects nothing and reports the character itself as unexpected).
 pub fn skip_ch_fn(ch: u32, c: &ParserContext, s: ParserState) -> ParserState {
@@ -1366,11 +1266,6 @@ pub fn recover_at_err_pos(
     recover_pending_error(recover, c, s)
 }
 
-/// `recoverBlockAtErrPos p`: recovers by skipping the block.
-pub fn recover_block_at_err_pos(p: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
-    recover_at_err_pos(p, &rs(|c, s| ignore_with(skip_block, c, s)), c, s)
-}
-
 fn ignore_with(
     p: impl FnOnce(&ParserContext, ParserState) -> ParserState,
     c: &ParserContext,
@@ -1453,11 +1348,6 @@ pub fn close_ref_name_with(closer: &LString, c: &ParserContext, s: ParserState) 
 /// `closeRefName`: `closeRefNameWith "]"`.
 pub fn close_ref_name(c: &ParserContext, s: ParserState) -> ParserState {
     close_ref_name_with(&ls("]"), c, s)
-}
-
-/// `valFn.onOneLine` (entry).
-pub fn on_one_line_entry(start: usize, c: &ParserContext, s: ParserState) -> ParserState {
-    on_one_line(start, c, s)
 }
 
 /// `skipBlock.nonEmptyLine` (entry).
@@ -1912,23 +1802,6 @@ pub mod arg_parts {
     pub fn flag(tail: &Closure, c: &ParserContext, s: ParserState) -> ParserState {
         super::flag(tail, c, s)
     }
-    /// `argFn.flagName`.
-    pub fn flag_name(c: &ParserContext, s: ParserState) -> ParserState {
-        super::flag_name(c, s)
-    }
-    /// `argFn.noSpace`.
-    pub fn no_space(c: &ParserContext, s: ParserState) -> ParserState {
-        super::no_space(c, s)
-    }
-    /// `argFn.potentiallyNamed tail iniSz`.
-    pub fn potentially_named(
-        tail: &Closure,
-        ini_sz: usize,
-        c: &ParserContext,
-        s: ParserState,
-    ) -> ParserState {
-        super::potentially_named(tail, ini_sz, c, s)
-    }
     /// `argFn.recovering closes iniSz p`.
     pub fn recovering(
         closes: &Closure,
@@ -1938,16 +1811,6 @@ pub mod arg_parts {
         s: ParserState,
     ) -> ParserState {
         super::recovering(closes, ini_sz, p, c, s)
-    }
-    /// `argFn.withParens tail closes iniSz`.
-    pub fn with_parens(
-        tail: &Closure,
-        closes: &Closure,
-        ini_sz: usize,
-        c: &ParserContext,
-        s: ParserState,
-    ) -> ParserState {
-        super::with_parens(tail, closes, ini_sz, c, s)
     }
 }
 
@@ -2455,7 +2318,7 @@ fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> Pars
             )
         }
     });
-    b::orelse_fn(&atomic_ticks, &other, c, s)
+    b::orelse_fn(atomic_ticks, other, c.clone(), s)
 }
 
 /// `codeFn.codeLine maxCount`.
@@ -3070,28 +2933,6 @@ pub fn text_line_fn(
         }
     }
     mk_node(s, null_kind(), ini_sz)
-}
-
-/// Entries for `codeFn`'s and `linkTargetFn`'s local definitions.
-pub mod inline_parts {
-    use super::*;
-    /// `codeFn.codeContentsFn maxCount`.
-    pub fn code_contents_fn(max_count: usize, c: &ParserContext, s: ParserState) -> ParserState {
-        super::code_contents_fn(max_count, c, s)
-    }
-    /// `codeFn.codeLine ctxt maxCount`.
-    pub fn code_line(
-        ctxt: &InlineCtxt,
-        max_count: usize,
-        c: &ParserContext,
-        s: ParserState,
-    ) -> ParserState {
-        super::code_line(ctxt, max_count, c, s)
-    }
-    /// `linkTargetFn.notUrlEnd`.
-    pub fn not_url_end(c: &ParserContext, s: ParserState) -> ParserState {
-        super::not_url_end(c, s)
-    }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3965,7 +3806,7 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                         });
                         name_and_args_fn(&tail, &rs_char_pred(|_| false), c, s)
                     });
-                    b::optional_fn(&opt, c, s)
+                    b::optional_fn(opt, c.clone(), s)
                 };
                 let s = ok_then(s, |s| {
                     let colv = colv.clone();
@@ -4019,7 +3860,8 @@ pub fn code_block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> Par
                         atomic_fn_prime(&line, c, s)
                     });
                     let from = rs(move |c, s| code_from(&ctxt2, &colv_b, width, c, s));
-                    let line = rs(move |c, s| b::orelse_fn(&blank, &from, c, s));
+                    let line =
+                        rs(move |c, s| b::orelse_fn(blank.clone(), from.clone(), c.clone(), s));
                     let s = b::many_fn(&line, c, s);
                     mk_node(s, super::doc_syntax::verso_code_block_kind().clone(), lsz)
                 });
@@ -4745,8 +4587,7 @@ fn no_tabs(c: &ParserContext, s: ParserState) -> ParserState {
         );
         let s2 = skip_blank(c, next(s1, input(c), p));
         let entry = Prod::new(pos(p), Prod::new(s2.stx_stack().clone(), err));
-        let errs = s2.recovered_errors().clone().push(entry);
-        s2.with_recovered_errors(errs)
+        s2.update_recovered_errors(|errs| errs.push(entry))
     } else {
         s
     }
@@ -4822,7 +4663,7 @@ pub fn block_fn(ctxt: &BlockCtxt, c: &ParserContext, s: ParserState) -> ParserSt
             }
         });
         let para = rs(move |c, s| para_fn(&l, c, s));
-        let s = b::orelse_fn(&openers, &para, c, s);
+        let s = b::orelse_fn(openers, para, c.clone(), s);
         if !block_record_trailing(ctxt) || has_error(&s) {
             s
         } else {
@@ -5003,7 +4844,6 @@ pub fn without_verso_syntax(p: &Parser) -> Parser {
 /// reported. A token the error names gives the range (the parser's own `unexpected` text kept,
 /// else one describing the token); else at the end or at a newline there is no range; else the
 /// character at `pos`, or the whole run of a growable delimiter character.
-#[lean_obj::lean_export("Lean.Doc.Parser.locateError", boxed)]
 pub fn locate_error(
     ictx: &lean_types::lean::parser::types::InputContext,
     p: lean_types::init::prelude::PosRaw,
@@ -5112,7 +4952,6 @@ fn parenthesizer_or_else(
 }
 
 /// `ifVerso.formatter f1 f2` (src/Lean/DocString/Parser.lean): `f1 <|> f2`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.formatter", boxed, types(ret = "()"))]
 pub fn if_verso_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -5122,7 +4961,6 @@ pub fn if_verso_formatter(
 }
 
 /// `ifVerso.parenthesizer p1 p2`: `p1 <|> p2`.
-#[lean_obj::lean_export("Lean.Doc.Parser.ifVerso.parenthesizer", boxed, types(ret = "()"))]
 pub fn if_verso_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -5132,11 +4970,6 @@ pub fn if_verso_parenthesizer(
 }
 
 /// `ifVersoModuleDocs.formatter f1 f2`: `f1 <|> f2`.
-#[lean_obj::lean_export(
-    "Lean.Doc.Parser.ifVersoModuleDocs.formatter",
-    boxed,
-    types(ret = "()")
-)]
 pub fn if_verso_module_docs_formatter(
     m: &mut lean_types::monad::FormatterM<'_>,
     f1: Obj,
@@ -5146,11 +4979,6 @@ pub fn if_verso_module_docs_formatter(
 }
 
 /// `ifVersoModuleDocs.parenthesizer p1 p2`: `p1 <|> p2`.
-#[lean_obj::lean_export(
-    "Lean.Doc.Parser.ifVersoModuleDocs.parenthesizer",
-    boxed,
-    types(ret = "()")
-)]
 pub fn if_verso_module_docs_parenthesizer(
     m: &mut lean_types::monad::ParenthesizerM<'_>,
     p1: Obj,
@@ -5174,49 +5002,4 @@ pub fn without_verso_syntax_lam_0(c: lean_obj::Obj) -> lean_obj::Obj {
         lean_types::lean::data::kv_map::DataValue::of_bool(false),
     );
     ParserContext::mk(core.with_to_parser_module_context(m.with_options(opts))).into_obj()
-}
-
-/// `afterMarker marker ws contents c s`, exported: the parser functions compiled code passes.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker")]
-pub fn after_marker_entry(
-    marker: Obj,
-    ws: Obj,
-    contents: Obj,
-    c: ParserContext,
-    s: ParserState,
-) -> ParserState {
-    let contents = Closure::from_obj(contents);
-    after_marker(
-        Closure::from_obj(marker),
-        Closure::from_obj(ws),
-        move |c, s| super::types::run(&contents, c, s),
-        &c,
-        s,
-    )
-}
-
-/// `afterMarker`'s `_lam_0 contents c s`: `contents c s`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_0")]
-pub fn after_marker_lam_0(contents: Obj, c: Obj, s: Obj) -> Obj {
-    Closure::from_obj(contents).apply2(c, s)
-}
-
-/// `afterMarker`'s `_lam_1 p q c s`: `andthenFn p q c s`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_1")]
-pub fn after_marker_lam_1(p: Obj, q: Obj, c: Obj, s: Obj) -> Obj {
-    let (p, q) = (Closure::from_obj(p), Closure::from_obj(q));
-    let c = ParserContext::from_obj(c);
-    b::andthen_fn(&p, &q, &c, ParserState::from_obj(s)).into_obj()
-}
-
-/// `afterMarker`'s `_lam_2 ws k c s`: `withPositionHere (withTrailing ws >> k) c s`.
-#[lean_obj::lean_export("_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_2")]
-pub fn after_marker_lam_2(ws: Obj, k: Obj, c: Obj, s: Obj) -> Obj {
-    let (ws, k) = (Closure::from_obj(ws), Closure::from_obj(k));
-    let body = rs(move |c, s| {
-        let s = with_trailing(&ws, c, s);
-        ok_then(s, |s| super::types::run(&k, c, s))
-    });
-    let c = ParserContext::from_obj(c);
-    with_position_here(&body, &c, ParserState::from_obj(s)).into_obj()
 }

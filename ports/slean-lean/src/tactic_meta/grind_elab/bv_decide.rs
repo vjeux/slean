@@ -306,17 +306,6 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-/// The export of `elabBVDecideConfig`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BVDecide.0.Lean.Elab.Tactic.Grind.elabBVDecideConfig", boxed, red_arg(x0, x1, x2, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_elab_bv_decide_config(
-    m: &mut lean_types::monad::TermM<'_>,
-    cfg: TSyntax,
-    goal: MVarId,
-    elaborator: Name,
-) -> Res<BVDecideConfig> {
-    elab_bv_decide_config(m, Syntax::from_obj(cfg.into_obj()), goal, elaborator)
-}
-
 crate::name! {
     CAT_GRIND = "grind",
 }

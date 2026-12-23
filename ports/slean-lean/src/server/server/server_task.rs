@@ -305,11 +305,6 @@ trait Pipe: Sized {
 }
 impl<T> Pipe for T {}
 
-/// `ts.mapCheap (·.push a)`-style helper: the list of the server tasks' tasks (same objects).
-pub fn tasks_of(ts: &List<ServerTask<Obj>>) -> List<Task<Obj>> {
-    List::from_obj(ts.as_obj().clone())
-}
-
 /// `Lean.Server.ServerTask.waitAny._auto_1`: the auto-parameter tactic `by exact Nat.zero_lt_succ
 /// _` as `waitAny`'s signature elaborates it (syntax without source information).
 #[lean_obj::lean_export(

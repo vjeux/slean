@@ -19,16 +19,19 @@ class K (n : Nat) : Prop
 
 instance instK {α : Type} [b : Bar α] : K (@Bar.val α b) := ⟨⟩
 
-/-- The names resolving `type` takes from the generator, and whether it found an instance. -/
-def names (type : Expr) : MetaM (Nat × Bool) := do
-  let before ← mkFreshId
-  let r ← synthInstance? type
-  let after ← mkFreshId
-  match before, after with
-  | .num _ a, .num _ b => return (b - a - 1, r.isSome)
-  | _, _ => throwError "unexpected names {before} {after}"
+/-- What the search for `type` found, the unfoldings it counted and its steps. How many names it took
+from the generator may differ (spec 001 DEC-9). -/
+def search (type : Expr) : MetaM Unit := do
+  let opts := diagnostics.set (← getOptions) true
+  let opts := opts.setBool `trace.Meta.synthInstance true |>.setBool `trace.Meta.synthInstance.unusedArgs true
+  let before := (← get).diag.unfoldCounter
+  let r ← withOptions (fun _ => opts) <| synthInstance? type
+  let counted := (← get).diag.unfoldCounter.foldl (init := #[]) fun out n c =>
+    let c := c - (before.find? n |>.getD 0)
+    if c == 0 then out else out.push s!"{n} {c}"
+  logInfo m!"found {r}, unfolded {counted.qsort (· < ·)}"
 
 #eval show MetaM Unit from do
   let barNat := mkApp (mkConst ``Bar) (mkConst ``Nat)
   let k := mkApp (mkConst ``K) (mkApp2 (mkConst ``Bar.val) (mkConst ``Nat) (mkConst ``instBarNat))
-  IO.println s!"∀ [h : Bar Nat], K (Bar.val Nat instBarNat): {← names (mkForall `h .instImplicit barNat k)}"
+  search (mkForall `h .instImplicit barNat k)

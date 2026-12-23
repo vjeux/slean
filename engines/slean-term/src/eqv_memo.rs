@@ -1,33 +1,23 @@
 //! [`EqvMemo`]: the `Expr.eqv` classes of a store's terms.
 
-use crate::ids::ExprId;
+use crate::ids::{ExprId, MDataId};
 use hashbrown::HashTable;
 use hashbrown::hash_table::Entry;
 
-/// The `Expr.eqv` class found for each term (the term with every binder anonymous and default:
-/// slean-meta-arena's `eqv_key`, the keys of the `isDefEq` caches and of type class resolution's
-/// tables), by term. A pure function of the store's terms, kept for their lifetime (a
-/// [`crate::Local`] overlay's, cleared with them): the same terms are keyed question after
+/// The `Expr.eqv` class found for each term (the term with every binder anonymous and default, and one
+/// metadata map for each content: slean-meta-arena's `eqv_key`, the keys of the `isDefEq` caches and of
+/// type class resolution's tables), by term. A pure function of the store's terms, kept for their
+/// lifetime (a [`crate::Local`] overlay's, cleared with them): the same terms are keyed question after
 /// question.
-const PAIR_SLOTS: usize = 4096;
-
-#[inline]
-fn pair_slot(x: u32, y: u32) -> usize {
-    let h = u64::from(x)
-        .wrapping_mul(0x9e37_79b9_7f4a_7c15)
-        .wrapping_add(u64::from(y).wrapping_mul(0xbf58_476d_1ce4_e5b9));
-    ((h ^ (h >> 32)) as usize) & (PAIR_SLOTS - 1)
-}
-
-/// The `Expr.eqv` classes recorded on one store or overlay ([`Local::eqv_memo`]).
 #[derive(Default)]
 pub struct EqvMemo {
     /// (term, class), raw ids.
     table: HashTable<(u32, u32)>,
-    /// Direct-mapped symmetric cache of structural `Expr.eqv(a, b)` results for multi-node DAGs:
-    /// `(min_id, max_id, tag)` where `tag == 0` is empty, `1` is `false`, `2` is `true`. Lazily
-    /// allocated on first `insert_pair` and cleared alongside `table` when local terms reset.
-    pairs: Vec<(u32, u32, u8)>,
+    /// (metadata map, the one of its content met first), raw ids: a store can number maps of one content
+    /// apart.
+    mdatas: HashTable<(u32, u32)>,
+    /// The metadata maps met first, after the hash of their content.
+    firsts: HashTable<(u64, u32)>,
 }
 
 #[inline]
@@ -36,6 +26,11 @@ fn hash(e: u32) -> u64 {
 }
 
 impl EqvMemo {
+    /// The heap bytes of its entries.
+    pub(crate) fn bytes(&self) -> usize {
+        (self.table.capacity() + self.mdatas.capacity()) * 9 + self.firsts.capacity() * 17
+    }
+
     /// The class found for `e`, if any.
     #[inline]
     pub fn get(&self, e: ExprId) -> Option<ExprId> {
@@ -58,6 +53,34 @@ impl EqvMemo {
         }
     }
 
+    /// The metadata map met first of all those of `m`'s content, if `m` was met.
+    pub fn mdata(&self, m: MDataId) -> Option<MDataId> {
+        self.mdatas
+            .find(hash(m.0), |&(k, _)| k == m.0)
+            .map(|&(_, first)| MDataId(first))
+    }
+
+    /// Records metadata map `m`, not met before, whose content has the hash `content`: the one met first
+    /// of those `same` finds equal to it, or itself.
+    pub fn insert_mdata(
+        &mut self,
+        m: MDataId,
+        content: u64,
+        same: impl Fn(MDataId) -> bool,
+    ) -> MDataId {
+        let met = self
+            .firsts
+            .find(content, |&(h, f)| h == content && same(MDataId(f)));
+        let first = met.map_or(m.0, |&(_, f)| f);
+        if first == m.0 {
+            self.firsts
+                .insert_unique(content, (content, m.0), |&(h, _)| h);
+        }
+        self.mdatas
+            .insert_unique(hash(m.0), (m.0, first), |&(k, _)| hash(k));
+        MDataId(first)
+    }
+
     /// The number of terms whose class is recorded.
     pub fn len(&self) -> usize {
         self.table.len()
@@ -68,33 +91,11 @@ impl EqvMemo {
         self.table.is_empty()
     }
 
-    /// Looks up a cached symmetric `Expr.eqv(a, b)` result.
-    #[inline]
-    pub fn get_pair(&self, a: ExprId, b: ExprId) -> Option<bool> {
-        if self.pairs.is_empty() {
-            return None;
-        }
-        let (x, y) = if a.0 < b.0 { (a.0, b.0) } else { (b.0, a.0) };
-        let (kx, ky, tag) = self.pairs[pair_slot(x, y)];
-        (tag != 0 && kx == x && ky == y).then_some(tag == 2)
-    }
-
-    /// Records the exact `Expr.eqv(a, b)` verdict in the direct-mapped symmetric cache.
-    #[inline]
-    pub fn insert_pair(&mut self, a: ExprId, b: ExprId, eq: bool) {
-        if self.pairs.is_empty() {
-            self.pairs = vec![(0, 0, 0); PAIR_SLOTS];
-        }
-        let (x, y) = if a.0 < b.0 { (a.0, b.0) } else { (b.0, a.0) };
-        self.pairs[pair_slot(x, y)] = (x, y, if eq { 2 } else { 1 });
-    }
-
     /// Forgets every class (the store's terms went).
     pub fn clear(&mut self) {
         self.table.clear();
-        if !self.pairs.is_empty() {
-            self.pairs.fill((0, 0, 0));
-        }
+        self.mdatas.clear();
+        self.firsts.clear();
     }
 }
 
@@ -102,21 +103,22 @@ impl EqvMemo {
 mod tests {
     use super::*;
 
-    /// spec 027 FR20: `EqvMemo` pair cache is symmetric, exact for both `true` and `false`, and
-    /// clears completely when local terms are reset.
+    /// spec 014 FR46: metadata maps of one content have the first one met for all of them, whatever
+    /// their hash, until the terms go.
     #[test]
-    fn eqv_pair_cache_is_symmetric_and_clears() {
-        let mut m = EqvMemo::default();
-        let (a, b, c) = (ExprId(10), ExprId(42), ExprId(99));
-        assert_eq!(m.get_pair(a, b), None);
-        m.insert_pair(a, b, true);
-        assert_eq!(m.get_pair(a, b), Some(true));
-        assert_eq!(m.get_pair(b, a), Some(true));
-        m.insert_pair(c, a, false);
-        assert_eq!(m.get_pair(a, c), Some(false));
-        assert_eq!(m.get_pair(c, a), Some(false));
-        m.clear();
-        assert_eq!(m.get_pair(a, b), None);
-        assert_eq!(m.get_pair(a, c), None);
+    fn metadata_of_one_content_is_the_first_met() {
+        let mut memo = EqvMemo::default();
+        // Maps 0 to 99: of the content 0 to 9 by their last digit, all with one hash or with two.
+        for hashes in [1, 2] {
+            for m in 0..100 {
+                assert_eq!(memo.mdata(MDataId(m)), None);
+                let first = memo.insert_mdata(MDataId(m), u64::from(m % 10 % hashes), |f| {
+                    f.0 % 10 == m % 10
+                });
+                assert_eq!(first, MDataId(m % 10));
+                assert_eq!(memo.mdata(MDataId(m)), Some(first));
+            }
+            memo.clear();
+        }
     }
 }

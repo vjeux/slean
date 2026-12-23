@@ -88,3 +88,25 @@ mod tests {
         );
     }
 }
+
+/// spec 011 FR32: the registries know a module by its name's number, the same for equal names and another for a
+/// name of the same `Name.hash`: a registration of the one module's initializers is not the other's.
+#[test]
+fn names_of_one_hash_have_numbers_of_their_own() {
+    use lean_obj::{LString, Obj, Value as _};
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use slean_lean::env::environment::name_number;
+    let name = |s: &str| Name::str(Name::anonymous(), LString::new(s));
+    let a = name("Pkg.A");
+    let hash = a.as_obj().ctor().map(|c| c.u64(0)).expect("a constructor");
+    // (`Name.str` of `anonymous` and "Pkg.B", with the hash of "Pkg.A" cached in it)
+    let fields = [
+        Name::anonymous().into_obj(),
+        LString::new("Pkg.B").into_obj(),
+    ];
+    let other = Name::from_obj(Obj::new_ctor(1, fields, 8).u64(0, hash).finish());
+    assert_eq!(other.as_obj().ctor().map(|c| c.u64(0)), Some(hash));
+    assert_eq!(name_number(&a), name_number(&name("Pkg.A")));
+    assert_ne!(name_number(&a), name_number(&other));
+    assert_eq!(name_number(&other), name_number(&other.clone()));
+}

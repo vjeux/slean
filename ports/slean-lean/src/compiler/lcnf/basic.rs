@@ -4,19 +4,13 @@
 use lean_obj::{LArray, Nat};
 use lean_types::lean::compiler::lcnf::basic::{
     Alt, AltView, Arg, ArgView, Cases, Code, CodeDecl, CodeDeclView, CodeView, CtorInfo, Decl,
-    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, LitValue, Param, Purity,
+    DeclValueView, FunDecl, LetDecl, LetValue, LetValueView, Param, Purity,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::hash_set::HashSetExt;
 use slean_rt::containers::key::Key;
-
-/// `Lean.Compiler.LCNF.instInhabitedLitValue.default`: `deriving Inhabited` takes the first
-/// constructor with default arguments, `.nat 0`.
-pub fn inst_inhabited_lit_value_default() -> LitValue {
-    LitValue::nat(Nat::from_u64(0))
-}
 
 /// `Alt.getCode`.
 pub(crate) fn alt_code(alt: &Alt) -> &Code {
@@ -63,7 +57,6 @@ pub(crate) fn map_mono_m<T: lean_obj::Value, E>(
 }
 
 /// `Lean.Compiler.LCNF.attachCodeDecls`: `code` under `decls`, the last one innermost.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.attachCodeDecls", boxed, red_arg(x1 borrowed, x2), red_arg_boxed, repr(x0 = u8))]
 pub fn attach_code_decls(_pu: Purity, decls: &LArray<CodeDecl>, code: Code) -> Code {
     let decls: Vec<CodeDecl> = decls.iter().cloned().collect();
     attach(&decls, code)
@@ -156,7 +149,6 @@ pub(crate) fn size_go(mut c: &Code, mut n: u64) -> u64 {
 }
 
 /// `Lean.Compiler.LCNF.Code.size`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.size", boxed, repr(x0 = u8))]
 pub fn code_size(_pu: Purity, c: &Code) -> Nat {
     Nat::from_u64(size_go(c, 0))
 }
@@ -200,7 +192,6 @@ pub(crate) fn size_le_go(mut c: &Code, count: &mut u64, limit: u64) -> Result<()
 }
 
 /// `Lean.Compiler.LCNF.Code.sizeLe`: whether `c.size ≤ n`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.sizeLe", boxed, repr(x0 = u8))]
 pub fn size_le(_pu: Purity, c: &Code, n: &Nat) -> bool {
     // A big `n` exceeds any count.
     let limit = n.to_u64().unwrap_or(u64::MAX);
@@ -604,7 +595,6 @@ pub(crate) fn code_update_alts(c: &Code, alts: LArray<Alt>) -> Code {
 }
 
 /// `Lean.Compiler.LCNF.Arg.toExpr`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Arg.toExpr", boxed, red_arg(x1), repr(x0 = u8))]
 pub fn arg_to_expr(_pu: Purity, arg: Arg) -> Expr {
     arg_expr(&arg)
 }
@@ -729,21 +719,11 @@ pub(crate) fn arg_fvars(arg: &Arg, k: &mut dyn UsedSink) {
     }
 }
 
-/// `collectArg arg s`.
-pub(crate) fn collect_arg(arg: &Arg, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| arg_fvars(arg, k))
-}
-
 /// `collectArgs` (private).
 pub(crate) fn args_fvars(args: &LArray<Arg>, k: &mut dyn UsedSink) {
     for a in args.iter() {
         arg_fvars(a, k);
     }
-}
-
-/// `collectArgs args s`.
-pub(crate) fn collect_args(args: &LArray<Arg>, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| args_fvars(args, k))
 }
 
 /// `collectLetValue` (private).
@@ -775,11 +755,6 @@ pub(crate) fn let_value_fvars(e: &LetValue, k: &mut dyn UsedSink) {
     }
 }
 
-/// `collectLetValue e s`.
-pub(crate) fn collect_let_value(e: &LetValue, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| let_value_fvars(e, k))
-}
-
 /// `collectParams` (private).
 pub(crate) fn params_fvars(ps: &LArray<Param>, k: &mut dyn UsedSink) {
     for p in ps.iter() {
@@ -787,20 +762,11 @@ pub(crate) fn params_fvars(ps: &LArray<Param>, k: &mut dyn UsedSink) {
     }
 }
 
-/// `collectParams ps s`.
-pub(crate) fn collect_params(ps: &LArray<Param>, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| params_fvars(ps, k))
-}
-
 /// `FunDecl.collectUsed`'s walk.
 pub(crate) fn fun_decl_fvars(decl: &FunDecl, k: &mut dyn UsedSink) {
     type_fvars(decl.r#type(), k);
     params_fvars(decl.params(), k);
     code_fvars(decl.value(), k);
-}
-
-pub(crate) fn fun_decl_used(decl: &FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| fun_decl_fvars(decl, k))
 }
 
 /// `Code.collectUsed`'s walk: each case's last call is a tail call, so the continuation spine is a
@@ -871,35 +837,6 @@ pub(crate) fn code_fvars(mut code: &Code, k: &mut dyn UsedSink) {
     }
 }
 
-/// `Code.collectUsed code s`.
-pub(crate) fn code_used(code: &Code, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| code_fvars(code, k))
-}
-
-/// `Lean.Compiler.LCNF.FunDecl.collectUsed`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.FunDecl.collectUsed", boxed, repr(x0 = u8))]
-pub fn fun_decl_collect_used(_pu: Purity, decl: FunDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    fun_decl_used(&decl, s)
-}
-
-/// `Lean.Compiler.LCNF.Code.collectUsed`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.Code.collectUsed", boxed, repr(x0 = u8))]
-pub fn code_collect_used(_pu: Purity, code: Code, s: FVarIdHashSet) -> FVarIdHashSet {
-    code_used(&code, s)
-}
-
-/// `Lean.Compiler.LCNF.collectUsedAtExpr`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.collectUsedAtExpr")]
-pub fn collect_used_at_expr(s: FVarIdHashSet, e: Expr) -> FVarIdHashSet {
-    collect_type(&e, s)
-}
-
-/// `Lean.Compiler.LCNF.CodeDecl.collectUsed`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.CodeDecl.collectUsed", boxed, repr(x0 = u8))]
-pub fn code_decl_collect_used(_pu: Purity, code_decl: CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    code_decl_used(&code_decl, s)
-}
-
 /// `CodeDecl.collectUsed`'s walk.
 pub(crate) fn code_decl_fvars(code_decl: &CodeDecl, k: &mut dyn UsedSink) {
     match code_decl.view() {
@@ -925,14 +862,9 @@ pub(crate) fn code_decl_fvars(code_decl: &CodeDecl, k: &mut dyn UsedSink) {
     }
 }
 
-pub(crate) fn code_decl_used(code_decl: &CodeDecl, s: FVarIdHashSet) -> FVarIdHashSet {
-    lean_used(s, |k| code_decl_fvars(code_decl, k))
-}
-
 /// `Lean.Compiler.LCNF.markRecDecls`: marks `recursive` the declarations of the block that an
 /// application in it names. Lean's `NameSet` is only queried for the block's own names, so it is
 /// one flag per declaration here (pass-internal state, spec 023 FR71).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.markRecDecls", boxed, repr(x0 = u8))]
 pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
     let mut is_rec = vec![false; decls.len()];
     // `visit`: the last call of each case is a tail call.
@@ -1003,25 +935,7 @@ pub fn mark_rec_decls(_pu: Purity, decls: LArray<Decl>) -> LArray<Decl> {
         .collect()
 }
 
-/// `Lean.Compiler.LCNF.instantiateRangeArgs`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateRangeArgs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
-pub fn instantiate_range_args(
-    _pu: Purity,
-    e: &Expr,
-    begin_idx: &Nat,
-    end_idx: &Nat,
-    args: LArray<Arg>,
-) -> Expr {
-    if e.loose_bvar_range() == 0 {
-        e.clone()
-    } else {
-        let subst: LArray<Expr> = args.iter().map(arg_expr).collect();
-        slean_leanobj::instantiate::instantiate_range(e, begin_idx, end_idx, &subst)
-    }
-}
-
 /// `Lean.Compiler.LCNF.instantiateRevRangeArgs`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instantiateRevRangeArgs", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
 pub fn instantiate_rev_range_args(
     _pu: Purity,
     e: &Expr,

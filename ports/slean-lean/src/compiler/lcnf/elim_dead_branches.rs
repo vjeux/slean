@@ -111,17 +111,27 @@ fn uncons(vs: &List<Value>) -> Option<(&Value, &List<Value>)> {
 }
 
 fn induct_val_of_ctor(ctor_name: &Name, env: &LeanEnvironment) -> Induct {
-    let Some(c) = find(env, ctor_name) else {
-        unreachable!("inductValOfCtor: not a constant")
+    // No constructor or no inductive type: Lean's report, and the default `InductiveVal`.
+    let none = |line: u32, col: u32| {
+        crate::compiler::unreachable_unit(
+            "Lean.Compiler.LCNF.UnreachableBranches.Value.inductValOfCtor",
+            "Lean.Compiler.LCNF.ElimDeadBranches",
+            line,
+            col,
+        );
+        Induct {
+            name: Name::anonymous(),
+            num_ctors: 0,
+            is_rec: false,
+        }
     };
-    let ConstantInfoView::CtorInfo { val } = c.view() else {
-        unreachable!("inductValOfCtor: not a constructor")
+    let c = find(env, ctor_name);
+    let Some(ConstantInfoView::CtorInfo { val }) = c.as_ref().map(|c| c.view()) else {
+        return none(72, 51);
     };
-    let Some(i) = find(env, val.induct()) else {
-        unreachable!("inductValOfCtor: no inductive")
-    };
-    let ConstantInfoView::InductInfo { val } = i.view() else {
-        unreachable!("inductValOfCtor: not an inductive")
+    let i = find(env, val.induct());
+    let Some(ConstantInfoView::InductInfo { val }) = i.as_ref().map(|i| i.view()) else {
+        return none(73, 56);
     };
     Induct {
         name: val.to_constant_val().name().clone(),
@@ -133,6 +143,26 @@ fn induct_val_of_ctor(ctor_name: &Name, env: &LeanEnvironment) -> Induct {
 
 fn nat(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |x| x as usize)
+}
+
+/// `merge.cleanup vs`: `top` for every constructor of a type, with nothing known of their fields.
+fn cleanup(env: &LeanEnvironment, vs: &List<Value>) -> Value {
+    if vs.iter().all(eligible) {
+        let head = crate::data::panic::head(vs, bot);
+        let ValueView::Ctor { i, .. } = head.view() else {
+            return crate::data::panic::unreachable_at(
+                bot(),
+                "Lean.Compiler.LCNF.ElimDeadBranches",
+                "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup",
+                122,
+                42,
+            );
+        };
+        if induct_val_of_ctor(i, env).num_ctors == vs.len() {
+            return top();
+        }
+    }
+    Value::choice(vs.clone())
 }
 
 /// `Array.zipWith (merge env) vs1 vs2`.
@@ -221,21 +251,7 @@ fn merge(env: &LeanEnvironment, v1: &Value, v2: &Value) -> Value {
     };
     match new_value.view() {
         ValueView::Top | ValueView::Bot => new_value,
-        ValueView::Choice { vs } => {
-            // `cleanup`.
-            if vs.iter().all(eligible) {
-                let Some((head, _)) = uncons(vs) else {
-                    unreachable!("merge.cleanup: an empty choice")
-                };
-                let ValueView::Ctor { i, .. } = head.view() else {
-                    unreachable!("merge.cleanup: not a constructor")
-                };
-                if induct_val_of_ctor(i, env).num_ctors == vs.len() {
-                    return top();
-                }
-            }
-            Value::choice(vs.clone())
-        }
+        ValueView::Choice { vs } => cleanup(env, vs),
         ValueView::Ctor { i, .. } => {
             if eligible(&new_value) && induct_val_of_ctor(i, env).num_ctors == 1 {
                 top()
@@ -429,10 +445,18 @@ fn lit_prefix() -> Name {
     crate::compiler::closed!(Name, Name::str(Name::anonymous(), LString::new("_x")))
 }
 
+const GET_LITERAL_GO: &str = "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.getLiteral.go";
+
 /// `getLiteral.go`.
 fn get_literal_go(m: &mut CompilerM<'_>, v: &Value) -> Res<(Vec<CodeDecl>, FVarId)> {
     let ValueView::Ctor { i, vs } = v.view() else {
-        unreachable!("getLiteral.go: not a literal")
+        crate::compiler::unreachable_unit(
+            GET_LITERAL_GO,
+            "Lean.Compiler.LCNF.ElimDeadBranches",
+            266,
+            9,
+        );
+        return Ok((Vec::new(), FVarId::mk(Name::anonymous())));
     };
     if is_nat(i, "zero") && vs.is_empty() {
         let zero =
@@ -459,11 +483,15 @@ fn get_literal_go(m: &mut CompilerM<'_>, v: &Value) -> Res<(Vec<CodeDecl>, FVarI
         return Ok((vec![CodeDecl::r#let(decl)], fvar));
     }
     let env = m.inner().env();
-    let Some(c) = find(&env, i) else {
-        unreachable!("getLiteral.go: not a constant")
-    };
-    let ConstantInfoView::CtorInfo { val: info } = c.view() else {
-        unreachable!("getLiteral.go: not a constructor")
+    let c = find(&env, i);
+    let Some(ConstantInfoView::CtorInfo { val: info }) = c.as_ref().map(|c| c.view()) else {
+        crate::compiler::unreachable_unit(
+            GET_LITERAL_GO,
+            "Lean.Compiler.LCNF.ElimDeadBranches",
+            258,
+            65,
+        );
+        return Ok((Vec::new(), FVarId::mk(Name::anonymous())));
     };
     let mut fields = Vec::new();
     for x in vs.iter() {
@@ -500,7 +528,10 @@ impl Interp<'_> {
     /// Borrowed lookup in the current declaration's assignment (`None` means `bot`).
     #[inline]
     fn find_var_value_ref(&self, var: &FVarId) -> Option<&Value> {
-        self.assignments[self.curr_fn_idx].get(var)
+        match self.assignments.get(self.curr_fn_idx) {
+            Some(a) => a.get(var),
+            None => crate::compiler_ir::array_get_bang_out_of_bounds(None),
+        }
     }
 
     #[inline]
@@ -526,7 +557,9 @@ impl Interp<'_> {
     /// `modifyAssignment (·.insert var v)`: in place, as Lean's `modify`.
     #[inline]
     fn insert(&mut self, var: &FVarId, v: Value) {
-        let slot = &mut self.assignments[self.curr_fn_idx];
+        let Some(slot) = self.assignments.get_mut(self.curr_fn_idx) else {
+            return;
+        };
         let a = std::mem::replace(slot, HashMapExt::empty());
         *slot = a.insert(var.clone(), v);
     }
@@ -542,7 +575,7 @@ impl Interp<'_> {
     /// `updateCurrFnSummary`.
     fn update_curr_fn_summary(&mut self, v: &Value) {
         let i = self.curr_fn_idx;
-        if is_top(&self.fun_vals[i]) || is_bot(v) {
+        if self.fun_vals.get(i).is_none_or(is_top) || is_bot(v) {
             return;
         }
         self.fun_vals[i] = widening(&self.env, v, &self.fun_vals[i]);
@@ -553,7 +586,7 @@ impl Interp<'_> {
         self.decls
             .iter()
             .position(|d| d.to_signature().name().key_eq(decl_name))
-            .map(|i| self.fun_vals[i].clone())
+            .map(|i| crate::data::panic::elem(&self.fun_vals, i, bot))
     }
 
     /// `updateFunDeclParamsAssignment`.
@@ -821,61 +854,6 @@ impl Interp<'_> {
             self.interp_code(m, fun_decl.value())?;
         }
         Ok(())
-    }
-
-    /// `inferStep`: whether a function's value changed.
-    fn infer_step(&mut self, m: &mut CompilerM<'_>) -> Res<bool> {
-        let decls = self.decls;
-        for (idx, decl) in decls.iter().enumerate() {
-            if !decl.to_signature().safe() {
-                continue;
-            }
-            let current = self.fun_vals[idx].clone();
-            let saved = self.curr_fn_idx;
-            self.curr_fn_idx = idx;
-            for p in decl.to_signature().params().iter() {
-                self.update_var_assignment(p.fvar_id(), &top());
-            }
-            let r = match decl.value().view() {
-                DeclValueView::Code { code } => {
-                    let name = decl.to_signature().name().clone();
-                    let code = code.clone();
-                    crate::core::rt::trace::with_trace_node(
-                        &mut CompilerTrace(m),
-                        &cls(),
-                        crate::core::rt::trace::default_trace_result,
-                        |_, _| Ok(crate::m!("Analyzing ", name)),
-                        |t| self.interp_code(t.0, &code),
-                        true,
-                        "",
-                    )
-                }
-                DeclValueView::Extern { .. } => {
-                    self.update_curr_fn_summary(&top());
-                    Ok(())
-                }
-            };
-            self.curr_fn_idx = saved;
-            r?;
-            if !beq(&current, &self.fun_vals[idx]) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    }
-
-    /// `inferMain n`.
-    fn infer_main_from(&mut self, m: &mut CompilerM<'_>, n0: Nat) -> Res<()> {
-        let mut n = n0;
-        loop {
-            self.assignments = self.decls.iter().map(|_| HashMapExt::empty()).collect();
-            if !self.infer_step(m)? {
-                return crate::core::rt::trace::trace(&mut CompilerTrace(m), &cls(), || {
-                    crate::m!("Termination after ", nat(&n), " steps")
-                });
-            }
-            n = Nat::add(&n, &Nat::from_u64(1));
-        }
     }
 }
 
@@ -1974,7 +1952,7 @@ pub mod entries {
     use lean_obj::Obj;
     use lean_obj::Value as _;
     use lean_types::init::data::format::basic::Format;
-    use lean_types::lean::declaration::InductiveVal;
+
     use lean_types::lean::environment::PersistentEnvExtension;
     use lean_types::{Option as LOption, Prod};
     use slean_rt::containers::phash_map::PersistentHashMapExt;
@@ -1994,12 +1972,6 @@ pub mod entries {
             pub pap fn value_repr() -> lean_obj::closure::Closure =
                 "l_Lean_Compiler_LCNF_UnreachableBranches_Value_instRepr___lam__0___boxed" / 2;
         }
-    }
-
-    /// `UnreachableBranches.elimDead assignment decl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.elimDead", boxed)]
-    pub fn elim_dead_entry(m: &mut CompilerM<'_>, assignment: Assignment, decl: Decl) -> Res<Decl> {
-        super::elim_dead(m, &super::AssignmentRef::Lean(&assignment), decl)
     }
 
     /// `elimDead.go assignment code`.
@@ -2046,7 +2018,6 @@ pub mod entries {
     }
 
     /// `Value.toFormat`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.toFormat")]
     pub fn value_to_format(v: Value) -> Format {
         match v.view() {
             ValueView::Bot => crate::compiler::closed!(Format, Format::text(LString::new("⊥"))),
@@ -2094,34 +2065,10 @@ pub mod entries {
         )
     }
 
-    /// `Value.inductValOfCtor ctorName env`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.inductValOfCtor")]
-    pub fn induct_val_of_ctor(ctor_name: Name, env: LeanEnvironment) -> InductiveVal {
-        let Some(c) = find(&env, &ctor_name) else {
-            unreachable!("inductValOfCtor: not a constant")
-        };
-        let ConstantInfoView::CtorInfo { val } = c.view() else {
-            unreachable!("inductValOfCtor: not a constructor")
-        };
-        let Some(i) = find(&env, val.induct()) else {
-            unreachable!("inductValOfCtor: no inductive")
-        };
-        let ConstantInfoView::InductInfo { val } = i.view() else {
-            unreachable!("inductValOfCtor: not an inductive")
-        };
-        val.clone()
-    }
-
     /// `Value.addChoice env vs v`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.addChoice")]
     pub fn add_choice(env: LeanEnvironment, vs: List<Value>, v: Value) -> List<Value> {
         super::add_choice(&env, &vs, &v)
-    }
-
-    /// `Value.merge env v1 v2`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.merge")]
-    pub fn merge(env: LeanEnvironment, v1: Value, v2: Value) -> Value {
-        super::merge(&env, &v1, &v2)
     }
 
     /// `Value.merge.cleanup env vs`.
@@ -2129,18 +2076,7 @@ pub mod entries {
         "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.merge.cleanup"
     )]
     pub fn merge_cleanup(env: LeanEnvironment, vs: List<Value>) -> Value {
-        if vs.iter().all(eligible) {
-            let Some((head, _)) = uncons(&vs) else {
-                unreachable!("merge.cleanup: an empty choice")
-            };
-            let ValueView::Ctor { i, .. } = head.view() else {
-                unreachable!("merge.cleanup: not a constructor")
-            };
-            if super::induct_val_of_ctor(i, &env).num_ctors == vs.len() {
-                return top();
-            }
-        }
-        Value::choice(vs)
+        super::cleanup(&env, &vs)
     }
 
     /// `Value.merge.eligible value`.
@@ -2161,12 +2097,6 @@ pub mod entries {
         n.to_u64() == Some(super::induct_val_of_ctor(&ctor_name, &env).num_ctors as u64)
     }
 
-    /// `Value.truncate env v`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.truncate")]
-    pub fn truncate(env: LeanEnvironment, v: Value) -> Value {
-        super::truncate(&env, &v)
-    }
-
     /// `Value.truncate.go env v forbiddenTypes remainingDepth`.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.truncate.go",
@@ -2185,30 +2115,6 @@ pub mod entries {
         super::truncate_go(&env, &v, &set, nat(remaining))
     }
 
-    /// `Value.widening env v1 v2`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.widening")]
-    pub fn widening(env: LeanEnvironment, v1: Value, v2: Value) -> Value {
-        super::widening(&env, &v1, &v2)
-    }
-
-    /// `Value.containsCtor v j`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.containsCtor", boxed)]
-    pub fn contains_ctor(v: &Value, j: &Name) -> bool {
-        super::contains_ctor(v, j)
-    }
-
-    /// `Value.getCtorArgs v j`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.getCtorArgs", boxed)]
-    pub fn get_ctor_args(v: &Value, j: &Name) -> LOption<LArray<Value>> {
-        LOption::from_option(super::get_ctor_args(v, j))
-    }
-
-    /// `Value.ofNat n`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.ofNat", boxed)]
-    pub fn of_nat(n: &Nat) -> Value {
-        super::of_nat(n)
-    }
-
     /// `Value.ofNat.goSmall n` (`Nat.zero` and `Nat.succ` as `ofNat`'s closed terms).
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.Value.ofNat.goSmall",
@@ -2223,37 +2129,6 @@ pub mod entries {
             k = Nat::sub(&k, &Nat::from_u64(1));
         }
         v
-    }
-
-    /// `Value.ofLCNFLit l`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.ofLCNFLit", boxed)]
-    pub fn of_lcnf_lit(l: &LitValue) -> Value {
-        super::of_lcnf_lit(l)
-    }
-
-    /// `Value.proj env v i`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.proj", boxed)]
-    pub fn proj(env: LeanEnvironment, v: &Value, i: &Nat) -> Value {
-        super::proj(&env, v, nat(i))
-    }
-
-    /// `Value.isLiteral v`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.isLiteral", boxed)]
-    pub fn is_literal(v: &Value) -> bool {
-        super::is_literal(v)
-    }
-
-    /// `Value.getLiteral v`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.Value.getLiteral", boxed)]
-    pub fn get_literal(
-        m: &mut CompilerM<'_>,
-        v: Value,
-    ) -> Res<LOption<Prod<LArray<CodeDecl>, FVarId>>> {
-        if !super::is_literal(&v) {
-            return Ok(LOption::none());
-        }
-        let (decls, f) = get_literal_go(m, &v)?;
-        Ok(LOption::some(Prod::new(LArray::from_vec(decls), f)))
     }
 
     /// `Value.getLiteral.getNatConstant v`.
@@ -2328,7 +2203,6 @@ pub mod entries {
     }
 
     /// `addFunctionSummary env fid v`: `functionSummariesExt.addEntry env (fid, v)`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.addFunctionSummary")]
     pub fn add_function_summary(env: LeanEnvironment, fid: Name, v: Value) -> LeanEnvironment {
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         let ext = summaries_ext();
@@ -2345,7 +2219,6 @@ pub mod entries {
 
     /// `getFunctionSummary? env fid`: `findExtEntry? env functionSummariesExt fid findAtSorted?
     /// (·.2.find?)`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.getFunctionSummary?")]
     pub fn get_function_summary_q(env: LeanEnvironment, fid: Name) -> LOption<Value> {
         let ext = summaries_ext();
         // `Inhabited (List (Name × Value) × FunctionSummaries)`: its default, `([], {})`.
@@ -2378,8 +2251,7 @@ pub mod entries {
 /// (also on errors, as `StateRefT` keeps what ran before a throw).
 pub mod interp_entries {
     use super::*;
-    use lean_obj::closure::Closure;
-    use lean_obj::{Obj, Value as _};
+
     use lean_types::lean::compiler::lcnf::basic::FunDecl;
     use lean_types::lean::compiler::lcnf::elim_dead_branches::{
         InterpContextApi, InterpState, InterpStateApi,
@@ -2410,83 +2282,6 @@ pub mod interp_entries {
         r
     }
 
-    /// `getAssignment`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.getAssignment", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-    pub fn get_assignment(i: &mut ElimDeadInterpM<'_>) -> Res<Assignment> {
-        with_interp(i, |it, _| Ok(it.assignments[it.curr_fn_idx].clone()))
-    }
-
-    /// `getFunVal funIdx`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.getFunVal", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn get_fun_val(i: &mut ElimDeadInterpM<'_>, fun_idx: &Nat) -> Res<Value> {
-        with_interp(i, |it, _| Ok(it.fun_vals[nat(fun_idx)].clone()))
-    }
-
-    /// `findFunVal? declName`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.findFunVal?", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn find_fun_val_q(
-        i: &mut ElimDeadInterpM<'_>,
-        decl_name: &Name,
-    ) -> Res<lean_types::Option<Value>> {
-        with_interp(i, |it, _| {
-            Ok(lean_types::Option::from_option(it.find_fun_val(decl_name)))
-        })
-    }
-
-    /// `modifyAssignment f`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.modifyAssignment", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn modify_assignment(i: &mut ElimDeadInterpM<'_>, f: Obj) -> Res<()> {
-        with_interp(i, |it, _| {
-            let k = it.curr_fn_idx;
-            let a = std::mem::replace(&mut it.assignments[k], HashMapExt::empty());
-            it.assignments[k] = Assignment::from_obj(Closure::cast_ref(&f).apply1(a.into_obj()));
-            Ok(())
-        })
-    }
-
-    /// `findVarValue var`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.findVarValue", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn find_var_value(i: &mut ElimDeadInterpM<'_>, var: &FVarId) -> Res<Value> {
-        with_interp(i, |it, _| Ok(it.find_var_value(var)))
-    }
-
-    /// `findArgValue arg`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.findArgValue", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn find_arg_value(i: &mut ElimDeadInterpM<'_>, arg: &Arg) -> Res<Value> {
-        with_interp(i, |it, _| Ok(it.find_arg_value(arg)))
-    }
-
-    /// `updateVarAssignment var newVal`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.updateVarAssignment", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn update_var_assignment(
-        i: &mut ElimDeadInterpM<'_>,
-        var: FVarId,
-        new_val: Value,
-    ) -> Res<()> {
-        with_interp(i, |it, _| {
-            it.update_var_assignment(&var, &new_val);
-            Ok(())
-        })
-    }
-
-    /// `resetVarAssignment var`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.resetVarAssignment", boxed, red_arg(x0, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-    pub fn reset_var_assignment(i: &mut ElimDeadInterpM<'_>, var: FVarId) -> Res<()> {
-        with_interp(i, |it, _| {
-            it.insert(&var, bot());
-            Ok(())
-        })
-    }
-
-    /// `updateCurrFnSummary v`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.updateCurrFnSummary", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, void), red_arg_boxed)]
-    pub fn update_curr_fn_summary(i: &mut ElimDeadInterpM<'_>, v: Value) -> Res<()> {
-        with_interp(i, |it, _| {
-            it.update_curr_fn_summary(&v);
-            Ok(())
-        })
-    }
-
     /// `updateFunDeclParamsAssignment params args`.
     #[lean_obj::lean_export(
         "Lean.Compiler.LCNF.UnreachableBranches.updateFunDeclParamsAssignment",
@@ -2502,15 +2297,6 @@ pub mod interp_entries {
         })
     }
 
-    /// `updateFunDeclParamsTop params`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.updateFunDeclParamsTop", boxed)]
-    pub fn update_fun_decl_params_top(
-        i: &mut ElimDeadInterpM<'_>,
-        params: &LArray<Param>,
-    ) -> Res<bool> {
-        with_interp(i, |it, _| Ok(it.update_fun_decl_params_top(params)))
-    }
-
     /// `resetNestedFunDeclParams code`.
     #[lean_obj::lean_export(
         "_private.Lean.Compiler.LCNF.ElimDeadBranches.0.Lean.Compiler.LCNF.UnreachableBranches.resetNestedFunDeclParams",
@@ -2521,12 +2307,6 @@ pub mod interp_entries {
             it.reset_nested_fun_decl_params(&code);
             Ok(())
         })
-    }
-
-    /// `interpCode code`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.interpCode", boxed)]
-    pub fn interp_code(i: &mut ElimDeadInterpM<'_>, code: Code) -> Res<()> {
-        with_interp(i, |it, m| it.interp_code(m, &code))
     }
 
     /// `interpCode.handleFunArg arg`.
@@ -2567,17 +2347,5 @@ pub mod interp_entries {
     )]
     pub fn interp_let_value(i: &mut ElimDeadInterpM<'_>, let_val: LetValue) -> Res<Value> {
         with_interp(i, |it, m| it.interp_let_value(m, &let_val))
-    }
-
-    /// `inferStep`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.inferStep", boxed)]
-    pub fn infer_step(i: &mut ElimDeadInterpM<'_>) -> Res<bool> {
-        with_interp(i, |it, m| it.infer_step(m))
-    }
-
-    /// `inferMain n`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.UnreachableBranches.inferMain", boxed)]
-    pub fn infer_main(i: &mut ElimDeadInterpM<'_>, n: Nat) -> Res<()> {
-        with_interp(i, |it, m| it.infer_main_from(m, n))
     }
 }

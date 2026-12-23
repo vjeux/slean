@@ -16,14 +16,14 @@
 use std::ffi::CString;
 use std::path::{Path, PathBuf};
 
-pub mod cdn_jobs;
 mod check;
+mod files;
 mod git;
-pub mod jobs;
 pub mod obs;
 mod record;
 
-pub use record::{saw_aot_update, saw_job, unobserved, unrecordable};
+pub(crate) use record::lakes_session;
+pub use record::{saw_job, unrecordable};
 pub use slean_base::observe::Stamp;
 pub(crate) use slean_base::plan_file::{FileObs, Plan};
 
@@ -47,6 +47,8 @@ pub(crate) fn watched_env(name: &[u8]) -> bool {
         b"NO_COLOR",
         b"CC",
         b"TMPDIR",
+        // (whose repositories git trusts when the superuser asks)
+        b"SUDO_UID",
     ];
     PREFIXES.iter().any(|p| name.starts_with(p)) || NAMES.contains(&name)
 }
@@ -87,17 +89,8 @@ pub fn try_replay(args: &[CString]) -> Option<i32> {
     let t0 = std::time::Instant::now();
     let plan = slean_base::plan_file::read(&plan_path(&cmd.root))?;
     let read = t0.elapsed();
-    // spec 031 FR106: a replay when every observation holds; FR112: else the plan's jobs reused
-    // when only root sources changed (their headers checked once Lean runs).
-    let checked = check::holds(&plan, &cmd).and_then(|changed| {
-        if changed.is_empty() && plan.replay {
-            Ok(None)
-        } else if plan.jobs.is_some() {
-            Ok(Some(changed))
-        } else {
-            Err("not a replay, and no jobs kept".to_string())
-        }
-    });
+    // spec 031 FR106: a replay when every observation holds; else every job runs (FR112).
+    let checked = check::holds(&plan, &cmd);
     if let Some(t) = slean_base::log("lake-plan") {
         let times = format!(
             "read {} ms, checked {} ms",
@@ -105,37 +98,16 @@ pub fn try_replay(args: &[CString]) -> Option<i32> {
             (t0.elapsed() - read).as_millis()
         );
         t.write(&match &checked {
-            Ok(None) => format!("slean: lake plan: taken ({times})\n"),
-            Ok(Some(changed)) => format!(
-                "slean: lake plan: jobs reusable ({times}; {} sources changed)\n",
-                changed.len()
-            ),
+            Ok(()) => format!("slean: lake plan: taken ({times})\n"),
             Err(why) => format!("slean: lake plan: not taken ({times}): {why}\n"),
         });
     }
-    match checked {
-        Ok(None) => {
-            replay(&plan);
-            Some(plan.code)
-        }
-        Ok(Some(changed)) => {
-            let path = plan_path(&cmd.root);
-            let bytes = plan
-                .jobs
-                .and_then(|want| slean_base::plan_file::read_jobs(&path, want));
-            match bytes {
-                Some(bytes) if jobs::install(&bytes, changed) => {
-                    *record::PREV.lock().unwrap_or_else(|e| e.into_inner()) = Some(plan);
-                }
-                _ => record::log("not reusing jobs: the jobs file is missing or damaged"),
-            }
-            None
-        }
-        Err(_) => None,
-    }
+    checked.ok()?;
+    replay(&plan);
+    Some(plan.code)
 }
 
-/// Prints what the plan's run printed and starts the ahead-of-time update it started.
+/// Prints what the plan's run printed.
 fn replay(plan: &Plan) {
     use std::io::Write;
     let (mut out, mut err) = (std::io::stdout().lock(), std::io::stderr().lock());
@@ -147,10 +119,6 @@ fn replay(plan: &Plan) {
             let _ = err.write_all(bytes);
             let _ = err.flush();
         }
-    }
-    drop((out, err));
-    if let Some(dir) = &plan.aot {
-        crate::cli::main::aot_update(Path::new(&*String::from_utf8_lossy(dir)));
     }
 }
 

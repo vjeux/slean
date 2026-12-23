@@ -10,7 +10,6 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean_export::basic::{Context, ContextApi, State, StateApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::prelude::*;
-use slean_rt::containers::smap::SMapExt;
 use slean_rt::containers::tree_map::TreeMapExt;
 use slean_rt::containers::tree_set::TreeSetExt;
 use slean_rt::containers::{HashMapExt, HashSetExt};

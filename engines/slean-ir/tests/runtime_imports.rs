@@ -1,4 +1,4 @@
-//! spec 015 FR15: the C functions just-in-time and ahead-of-time code imports by name exist where
+//! spec 015 FR15: the C functions just-in-time and object code imports by name exist where
 //! compiled code runs.
 
 use slean_ir::abi;
@@ -8,7 +8,7 @@ use slean_ir::abi;
 /// one an export of slean-ir's binary (its dynamic symbols), which object code reaches.
 #[test]
 fn runtime_imports_resolve() {
-    let dir = abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
+    let dir = abi::toolchain_dir().expect("stock Lean's toolchain");
     abi::load_toolchain(&dir).expect("load libleanshared");
     let bin = std::fs::read(env!("CARGO_BIN_EXE_slean-ir")).expect("the slean-ir binary");
     let exported: std::collections::HashSet<String> = {

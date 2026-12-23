@@ -2,7 +2,7 @@
 //! toolchain's tools), exported with its `leanexport`:
 //! - kernel mode: `leanchecker --from-export` on that export, and both leancheckers on closures
 //!   read from the toolchain's `.olean` files (`olean/…`, `--fresh`);
-//! - decls mode: `slean export` of the same modules from the same `.olean` files, compared
+//! - decls mode: slean's `leanexport` of the same modules from the same `.olean` files, compared
 //!   declaration by declaration with the reference export.
 
 use super::{Corpus, Options, Prepared};

@@ -588,11 +588,6 @@ pub fn pp_code(m: &mut CompilerM<'_>, pu: Purity, code: &Code) -> Res<Format> {
     run(m, |pp| pp.code(pu, code))
 }
 
-/// `ppLetValue e`.
-pub fn pp_let_value(m: &mut CompilerM<'_>, e: &LetValue) -> Res<Format> {
-    run(m, |pp| pp.let_value(e))
-}
-
 /// `ppDecl decl`.
 pub fn pp_decl(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<Format> {
     run(m, |pp| {
@@ -613,37 +608,13 @@ pub fn pp_decl(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<Format> {
     })
 }
 
-/// `ppFunDecl decl`.
-pub fn pp_fun_decl(m: &mut CompilerM<'_>, pu: Purity, decl: &FunDecl) -> Res<Format> {
-    run(m, |pp| {
-        let f = pp.fun_decl(pu, decl)?;
-        Ok(cat([text("fun "), f]))
-    })
-}
-
 /// Port entries of `Lean.Compiler.LCNF.PrettyPrinter`.
 pub mod entries {
     use super::*;
 
-    /// `ppCode`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ppCode", boxed, repr(x0 = u8))]
-    pub fn pp_code(m: &mut CompilerM<'_>, pu: Purity, code: Code) -> Res<Format> {
-        super::pp_code(m, pu, &code)
-    }
-    /// `ppLetValue`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ppLetValue", boxed, repr(x0 = u8))]
-    pub fn pp_let_value(m: &mut CompilerM<'_>, _pu: Purity, e: LetValue) -> Res<Format> {
-        super::pp_let_value(m, &e)
-    }
     /// `ppDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ppDecl", boxed, repr(x0 = u8))]
     pub fn pp_decl(m: &mut CompilerM<'_>, pu: Purity, decl: Decl) -> Res<Format> {
         super::pp_decl(m, pu, &decl)
-    }
-    /// `ppFunDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ppFunDecl", boxed, repr(x0 = u8))]
-    pub fn pp_fun_decl(m: &mut CompilerM<'_>, pu: Purity, decl: FunDecl) -> Res<Format> {
-        super::pp_fun_decl(m, pu, &decl)
     }
 }
 
@@ -667,7 +638,6 @@ fn compiler_state_default() -> lean_types::lean::compiler::lcnf::compiler_m::Sta
 
 /// `runCompilerWithoutModifyingState phase x`: `x` run (`CompilerM.run`) from an empty compiler
 /// state at `phase`, the core state restored afterwards (`finally set s`).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.runCompilerWithoutModifyingState", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed, repr(x1 = u8))]
 pub fn run_compiler_without_modifying_state(
     m: &mut lean_types::monad::CoreM<'_>,
     phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
@@ -739,7 +709,6 @@ fn pp_prime(
 }
 
 /// `ppDecl' decl phase`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ppDecl'", boxed, repr(x0 = u8, x2 = u8))]
 pub fn pp_decl_prime(
     m: &mut lean_types::monad::CoreM<'_>,
     pu: Purity,
@@ -749,166 +718,7 @@ pub fn pp_decl_prime(
     pp_prime(m, pu as u8, decl.into_obj(), phase, true)
 }
 
-/// `ppCode' code phase`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.ppCode'", boxed, repr(x0 = u8, x2 = u8))]
-pub fn pp_code_prime(
-    m: &mut lean_types::monad::CoreM<'_>,
-    pu: Purity,
-    code: Code,
-    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
-) -> Res<Format> {
-    pp_prime(m, pu as u8, code.into_obj(), phase, false)
-}
-
 // ----- `PP.M` (`ReaderT LocalContext CompilerM`, lean-types' `LcnfPPM`) entries
-
-/// The Rust printer over a `PP.M` handle: its reader's local context and its `CompilerM`.
-fn with_pp<T>(
-    h: &mut lean_types::monad::LcnfPPM<'_>,
-    f: impl FnOnce(&mut PP<'_, '_>) -> Res<T>,
-) -> Res<T> {
-    let lctx = h.ctx().clone();
-    let mut pp = PP {
-        m: h.inner_mut(),
-        lctx,
-    };
-    f(&mut pp)
-}
-
-/// Port entries of the `PP` namespace.
-pub mod pp_entries {
-    use super::*;
-    type H<'a> = lean_types::monad::LcnfPPM<'a>;
-
-    /// `PP.ppFVar fvarId`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppFVar", monad = LcnfPPM, boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn pp_fvar(h: &mut H<'_>, fvar_id: FVarId) -> Res<Format> {
-        with_pp(h, |pp| pp.fvar(&fvar_id))
-    }
-    /// `PP.ppExpr e`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppExpr", monad = LcnfPPM, boxed, red_arg(x0, x1 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn pp_expr(h: &mut H<'_>, e: Expr) -> Res<Format> {
-        with_pp(h, |pp| pp.expr(&e))
-    }
-    /// `PP.ppArg e`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppArg", monad = LcnfPPM, boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-    pub fn pp_arg(h: &mut H<'_>, _pu: Purity, e: Arg) -> Res<Format> {
-        with_pp(h, |pp| pp.arg(&e))
-    }
-    /// `PP.ppArgs args`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppArgs", monad = LcnfPPM, boxed, repr(x0 = u8))]
-    pub fn pp_args(h: &mut H<'_>, _pu: Purity, args: &LArray<Arg>) -> Res<Format> {
-        with_pp(h, |pp| pp.args(args))
-    }
-    /// `PP.ppLitValue lit`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppLitValue", monad = LcnfPPM, boxed, red_arg(x0, void), red_arg_boxed)]
-    pub fn pp_lit_value(_h: &mut H<'_>, lit: LitValue) -> Res<Format> {
-        Ok(lit_value(&lit))
-    }
-    /// `PP.ppLetValue e`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppLetValue", monad = LcnfPPM, boxed, repr(x0 = u8))]
-    pub fn pp_pp_let_value(h: &mut H<'_>, _pu: Purity, e: LetValue) -> Res<Format> {
-        with_pp(h, |pp| pp.let_value(&e))
-    }
-    /// `PP.ppParam param`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppParam", monad = LcnfPPM, boxed, red_arg(x1, x2 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, repr(x0 = u8))]
-    pub fn pp_param(h: &mut H<'_>, _pu: Purity, param: Param) -> Res<Format> {
-        with_pp(h, |pp| pp.param(&param))
-    }
-    /// `PP.ppParams params`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppParams", monad = LcnfPPM, boxed, repr(x0 = u8))]
-    pub fn pp_params(h: &mut H<'_>, _pu: Purity, params: &LArray<Param>) -> Res<Format> {
-        with_pp(h, |pp| pp.params(params))
-    }
-    /// `PP.ppLetDecl letDecl`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.ppLetDecl", monad = LcnfPPM, boxed, repr(x0 = u8))]
-    pub fn pp_let_decl(h: &mut H<'_>, _pu: Purity, decl: LetDecl) -> Res<Format> {
-        with_pp(h, |pp| pp.let_decl(&decl))
-    }
-    /// `PP.getFunType ps type` (`CoreM`).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.getFunType", boxed, repr(x0 = u8))]
-    pub fn get_fun_type(
-        m: &mut lean_types::monad::CoreM<'_>,
-        pu: Purity,
-        ps: LArray<Param>,
-        ty: Expr,
-    ) -> Res<Expr> {
-        if crate::compiler::lcnf::types::is_erased(&ty) || pu == Purity::Impure {
-            return Ok(ty);
-        }
-        let fvars: Vec<Expr> = ps.iter().map(|p| Expr::fvar(p.fvar_id().clone())).collect();
-        crate::compiler::lcnf::types::instantiate_forall(m, &ty, &fvars)
-    }
-}
-
-/// Port entries of the `PP` namespace's monad-generic definitions.
-pub mod pp_generic_entries {
-    use super::*;
-    use lean_obj::Value as _;
-
-    /// `PP.join as f`: the elements' printings separated by spaces (`f!"{result} {← f a}"`).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.join", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn pp_join(
-        h: &mut lean_types::monad::LcnfPPM<'_>,
-        xs: LArray<lean_obj::Obj>,
-        f: lean_obj::Obj,
-    ) -> Res<Format> {
-        use lean_types::init::data::format::basic::FormatApi as _;
-        let f = lean_obj::closure::Closure::from_obj(f);
-        let mut it = xs.iter();
-        let Some(first) = it.next() else {
-            return Ok(Format::nil());
-        };
-        let mut result = Format::from_obj(
-            f.call(h, vec![first.clone()])
-                .map_err(Exception::from_obj)?,
-        );
-        for a in it {
-            let x = Format::from_obj(f.call(h, vec![a.clone()]).map_err(Exception::from_obj)?);
-            result = Format::append(Format::append(result, text(" ")), x);
-        }
-        Ok(result)
-    }
-
-    /// `PP.run x`: `x` with sanitized names off, over the compiler state's local context.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.PP.run", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn pp_run(m: &mut CompilerM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-        use lean_obj::monad::MonadHandle as _;
-        let sanitize = name(&["pp", "sanitizeNames"]);
-        crate::compiler::lcnf::types::with_options_compiler(
-            m,
-            |opts| crate::data::data::options::set_bool(opts, sanitize.clone(), false),
-            |m| {
-                let pu = crate::compiler::lcnf::compiler_m::get_purity(m);
-                let lctx =
-                    lctx_to_local_context(&crate::compiler::lcnf::lctx_store::lctx(m), pu as u8);
-                let mut h = lean_obj::monad::ReaderLayer::new(&lctx, m.reborrow());
-                lean_obj::closure::Closure::from_obj(x)
-                    .call(&mut h, Vec::new())
-                    .map_err(Exception::from_obj)
-            },
-        )
-    }
-}
-
-/// `PP.prefixJoin pre as f`: each element's printing after `pre` (`f!"{result}{pre}{← f a}"`).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.prefixJoin", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn pp_prefix_join_entry(
-    h: &mut lean_types::monad::LcnfPPM<'_>,
-    pre: Format,
-    xs: &LArray<lean_obj::Obj>,
-    f: lean_obj::Obj,
-) -> Res<Format> {
-    use lean_obj::Value as _;
-    use lean_types::init::data::format::basic::FormatApi as _;
-    let f = lean_obj::closure::Closure::from_obj(f);
-    let mut result = Format::nil();
-    for a in xs.iter() {
-        let x = Format::from_obj(f.call(h, vec![a.clone()]).map_err(Exception::from_obj)?);
-        result = Format::append(Format::append(result, pre.clone()), x);
-    }
-    Ok(result)
-}
 
 /// `PP.formatCtorInfo info`.
 #[lean_obj::lean_export(
@@ -939,10 +749,4 @@ static INST_TO_FORMAT_CTOR_INFO: lean_obj::LeanLazy<lean_obj::Obj> =
 )]
 pub fn inst_to_format_ctor_info() -> lean_obj::Obj {
     INST_TO_FORMAT_CTOR_INFO.get().clone()
-}
-
-/// `indentD f` (the module's private abbreviation of `Std.Format.indentD`).
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.indentD")]
-pub fn indent_d_entry(f: Format) -> Format {
-    slean_init::core_data::init::data::format::basic::indent_d(f)
 }

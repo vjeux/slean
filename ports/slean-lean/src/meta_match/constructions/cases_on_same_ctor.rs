@@ -152,7 +152,13 @@ pub fn mk_cases_on_same_ctor_het(m: &mut MetaM<'_>, decl_name: &Name, ind_name: 
     use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkCasesOnSameCtorHet",
+            "Lean.Meta.Constructions.CasesOnSameCtor",
+            30,
+            60,
+        );
     };
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
@@ -469,7 +475,13 @@ pub fn mk_cases_on_same_ctor(m: &mut MetaM<'_>, decl_name: &Name, ind_name: &Nam
     use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkCasesOnSameCtor",
+            "Lean.Meta.Constructions.CasesOnSameCtor",
+            136,
+            60,
+        );
     };
     let het = name_append(decl_name, HET.get());
     mk_cases_on_same_ctor_het(m, &het, ind_name)?;

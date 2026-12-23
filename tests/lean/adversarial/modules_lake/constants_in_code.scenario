@@ -1,0 +1,61 @@
+Constants of a lower module as code above reads them: a big number and a string (built once, when first
+read), a small one, a structure of scalars, a function kept in a structure, a value computed when the
+program starts, one another module inlines, and a replaced implementation. Each changes by itself.
+
+--! file Adv/K.lean
+namespace Adv
+def small : Nat := 10
+def big : Nat := 2 ^ 100 + 10
+def text : String := "ten"
+def ratio : Float := 1.5
+def byte : UInt8 := 10
+structure Cfg where
+  a : UInt8
+  b : Float
+  c : UInt64
+  deriving Repr
+def cfg : Cfg := ⟨10, 0.5, 10⟩
+structure Ops where
+  f : Nat → Nat
+  name : String
+def ops : Ops := ⟨fun n => n + 10, "ops10"⟩
+def computed : Array Nat := (Array.range 5).map (· * small)
+@[inline] def inlined : Nat := small + 1
+@[noinline] def implFast (n : Nat) : Nat := n + 10
+@[implemented_by implFast] def spec (n : Nat) : Nat := n
+initialize started : IO.Ref Nat ← IO.mkRef small
+instance : Inhabited Cfg := ⟨cfg⟩
+end Adv
+--! file Adv/L.lean
+import Adv.K
+namespace Adv
+def viaL (n : Nat) : String :=
+  s!"{small + n} {big + n} {text}{n} {ratio * n.toFloat} {byte + n.toUInt8} {repr cfg} {ops.f n} {ops.name} {computed} {inlined} {spec n} {repr (default : Cfg)}"
+def closed : String := viaL 0
+def closedNumber : Nat := big * big + small
+@[noinline] def lookup (n : Nat) : Nat := computed.getD n (small + inlined)
+end Adv
+--! file Main.lean
+import Adv.L
+def main : IO Unit := do
+  Adv.started.modify (· + 1)
+  IO.println s!"{Adv.viaL 1}\n{Adv.closed}\n{Adv.closedNumber} {Adv.lookup 2} {Adv.lookup 99} {← Adv.started.get} {Adv.byte.toNat + Adv.cfg.c.toNat}"
+--! probe
+#eval IO.println (Adv.viaL 1)
+#eval (Adv.closed, Adv.closedNumber, Adv.lookup 2, Adv.lookup 99)
+--! step the small one
+--! edit Adv/K.lean: small : Nat := 10 ==> small : Nat := 20
+--! step the big one
+--! edit Adv/K.lean: 2 ^ 100 + 10 ==> 2 ^ 100 + 20
+--! step the string and the float
+--! edit Adv/K.lean: "ten" ==> "twenty"
+--! edit Adv/K.lean: := 1.5 ==> := 2.5
+--! step the structures
+--! edit Adv/K.lean: ⟨10, 0.5, 10⟩ ==> ⟨20, 0.25, 0xffffffffffffffff⟩
+--! edit Adv/K.lean: ⟨fun n => n + 10, "ops10"⟩ ==> ⟨fun n => n * 20, "ops20"⟩
+--! step the replaced implementation
+--! edit Adv/K.lean: implFast (n : Nat) : Nat := n + 10 ==> implFast (n : Nat) : Nat := n + 20
+--! step the byte
+--! edit Adv/K.lean: byte : UInt8 := 10 ==> byte : UInt8 := 255
+--! step the small one back
+--! edit Adv/K.lean: small : Nat := 20 ==> small : Nat := 10

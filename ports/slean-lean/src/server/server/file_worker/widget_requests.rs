@@ -1,7 +1,7 @@
 //! Port of `Lean/Server/FileWorker/WidgetRequests.lean` (string search and match highlighting).
 
 use lean_obj::closure::Closure;
-use lean_obj::{Int, LArray, LByteArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::server::file_worker::widget_requests::TaggedTextHighlightState;
 use lean_types::lean::widget::tagged_text::TaggedText;
@@ -18,7 +18,6 @@ fn idx(p: &PosRaw) -> usize {
 
 /// `Lean.Widget.kmpSearch query text`: the byte positions of every match of `query` in `text`
 /// (Knuth–Morris–Pratt over the UTF-8 bytes).
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch")]
 pub fn kmp_search(query: LString, text: LString) -> LArray<PosRaw> {
     if query.as_bytes().is_empty() {
         return LArray::new();
@@ -55,35 +54,12 @@ fn kmp_search_build_kmp_table_bytes(w: &[u8]) -> Vec<i64> {
     t
 }
 
-/// `kmpSearch.buildKMPTable w`: the failure table of the pattern.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.kmpSearch.buildKMPTable",
-    boxed
-)]
-pub fn kmp_search_build_kmp_table(w: &lean_types::ByteArray) -> LArray<Int> {
-    let bytes = LByteArray::from_obj(w.clone().into_obj());
-    LArray::from_vec(
-        kmp_search_build_kmp_table_bytes(bytes.as_slice())
-            .into_iter()
-            .map(Int::from_i64)
-            .collect(),
-    )
-}
-
 /// `Lean.Widget.contains query text`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.contains",
-    boxed
-)]
 pub fn widget_contains(query: LString, text: LString) -> bool {
     !kmp_search(query, text).is_empty()
 }
 
 /// `Lean.Widget.matchEndPos query startPos`: `startPos + query`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.matchEndPos",
-    boxed
-)]
 pub fn match_end_pos(query: &LString, start_pos: &PosRaw) -> PosRaw {
     PosRaw::mk(
         start_pos
@@ -95,7 +71,6 @@ pub fn match_end_pos(query: &LString, start_pos: &PosRaw) -> PosRaw {
 
 /// `Lean.Widget.highlightStringMatches? query text matchPositions highlight offset mapIdx`: the
 /// text with its matches tagged `highlight` (`none` without any).
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatches?", erased = [0], red_arg(x1, x2, x3, x4, x5, x6))]
 pub fn highlight_string_matches_q(
     query: LString,
     text: LString,
@@ -167,7 +142,6 @@ fn array_get_panic() -> PosRaw {
 }
 
 /// `highlightStringMatches?.nonMatch? p matchPosition`: the text between, if any.
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightStringMatches?.nonMatch?", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed), red_arg_boxed)]
 pub fn highlight_string_matches_q_non_match_q(
     text: &LString,
     p: &PosRaw,
@@ -186,10 +160,6 @@ pub fn highlight_string_matches_q_non_match_q(
 
 /// `advanceTaggedTextHighlightState.updateMatches query ms p`: the matches ending after `p`
 /// (the array holds them last-first).
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateMatches",
-    boxed
-)]
 pub fn advance_tagged_text_highlight_state_update_matches(
     query: &LString,
     ms: LArray<PosRaw>,
@@ -210,10 +180,6 @@ pub fn advance_tagged_text_highlight_state_update_matches(
 }
 
 /// `advanceTaggedTextHighlightState.updateState text isHighlighted` (StateM): past `text`.
-#[lean_obj::lean_export(
-    "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState.updateState",
-    boxed
-)]
 pub fn advance_tagged_text_highlight_state_update_state(
     text: &LString,
     is_highlighted: bool,
@@ -233,7 +199,6 @@ pub fn advance_tagged_text_highlight_state_update_state(
 
 /// `Lean.Widget.advanceTaggedTextHighlightState text highlighted` (StateM): the text with the
 /// matches in it highlighted.
-#[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.advanceTaggedTextHighlightState", erased = [0], red_arg(x1, x2, x3))]
 pub fn advance_tagged_text_highlight_state(
     text: LString,
     highlighted: Obj,
@@ -599,33 +564,6 @@ pub mod popups {
         )
     }
 
-    /// `highlightCodeWithInfos query c`.
-    pub(crate) fn highlight_code_with_infos(
-        query: &LString,
-        c: &CodeWithInfos,
-    ) -> (TT<HighlightedSubexprInfo>, bool) {
-        let (tt, b) = highlight_tagged_text(
-            query,
-            &Value::from_obj(c.clone().into_obj()),
-            &HighlightedSubexprInfo::highlighted().into_obj(),
-            &|_| LString::new(""),
-            &subexpr_tag,
-        );
-        (Value::from_obj(tt.into_obj()), b)
-    }
-
-    /// The `highlightCodeWithInfos` export (Lean itself does not call it).
-    #[lean_obj::lean_export(
-        "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightCodeWithInfos"
-    )]
-    pub fn highlight_code_with_infos_entry(
-        query: LString,
-        c: CodeWithInfos,
-    ) -> lean_types::Prod<TT<HighlightedSubexprInfo>, lean_types::Boxed<bool>> {
-        let (tt, b) = highlight_code_with_infos(&query, &c);
-        lean_types::Prod::new(tt, lean_types::Boxed::new(b))
-    }
-
     /// `HighlightedMsgEmbed.traceChildrenOfMsgEmbed children`.
     pub(crate) fn trace_children_of_msg_embed(
         c: &WStrictOrLazy<
@@ -961,15 +899,6 @@ pub mod popups {
                 (p.fst().clone(), p.snd().clone())
             }
         }
-        /// `findTaggedTextMatches query tt toText`.
-        #[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.findTaggedTextMatches", erased = [0], red_arg(x1, x2, x3))]
-        pub fn find_tagged_text_matches_e(
-            query: LString,
-            tt: TT<Obj>,
-            to_text: Obj,
-        ) -> LArray<PosRaw> {
-            super::find_tagged_text_matches(&query, &tt, &to_text_of(&to_text))
-        }
         /// `highlightTaggedText query tt highlighted toText highlightTag`.
         #[lean_obj::lean_export("_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightTaggedText", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
         pub fn highlight_tagged_text_e(
@@ -1003,149 +932,6 @@ pub mod popups {
                 s,
             );
             Prod::new(tt, s).into_obj()
-        }
-        /// `highlightInteractiveMessageWithExprs.go e _` (in `StateM`: the pair).
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.go",
-            boxed,
-            red_arg(x0, x2)
-        )]
-        pub fn highlight_interactive_message_with_exprs_go_e(
-            e: lean_types::lean::widget::interactive_diagnostic::MsgEmbed,
-            _go: &Obj,
-            s: TaggedTextHighlightState,
-        ) -> Obj {
-            let (r, s) = super::highlight_interactive_message_with_exprs_go(e.as_obj(), s);
-            Prod::new(r, s).into_obj()
-        }
-
-        /// `makePopup.maybeWithoutTopLevelHighlight explicit tt`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.maybeWithoutTopLevelHighlight",
-            boxed
-        )]
-        pub fn maybe_without_top_level_highlight_e(
-            explicit: bool,
-            tt: &CodeWithInfos,
-        ) -> CodeWithInfos {
-            super::maybe_without_top_level_highlight(explicit, tt.clone())
-        }
-        /// `makePopup.ppExprForPopup e explicit`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopup",
-            boxed
-        )]
-        pub fn pp_expr_for_popup_e(
-            m: &mut MetaM<'_>,
-            e: Expr,
-            explicit: bool,
-        ) -> Result<CodeWithInfos, Exception> {
-            super::pp_expr_for_popup(m, e, explicit)
-        }
-        /// `makePopup.ppExprForPopupAux e explicit`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.makePopup.ppExprForPopupAux",
-            boxed
-        )]
-        pub fn pp_expr_for_popup_aux_e(
-            m: &mut MetaM<'_>,
-            e: Expr,
-            explicit: bool,
-        ) -> Result<CodeWithInfos, Exception> {
-            super::pp_expr_for_popup_aux(m, e, explicit)
-        }
-        /// `HighlightedCodeWithInfos.ofCodeWithInfos c`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedCodeWithInfos.ofCodeWithInfos"
-        )]
-        pub fn of_code_with_infos_e(c: CodeWithInfos) -> TT<HighlightedSubexprInfo> {
-            super::highlighted_code_of_code(&c)
-        }
-        /// `HighlightedMsgEmbed.traceChildrenOfMsgEmbed c`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.traceChildrenOfMsgEmbed"
-        )]
-        pub fn trace_children_of_msg_embed_e(
-            c: WStrictOrLazy<
-                LArray<TT<WMsgEmbed>>,
-                lean_types::lean::server::rpc::basic::WithRpcRef<LazyTraceChildren>,
-            >,
-        ) -> HlChildren {
-            super::trace_children_of_msg_embed(&c)
-        }
-        /// `HighlightedMsgEmbed.ofMsgEmbed e`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedMsgEmbed.ofMsgEmbed"
-        )]
-        pub fn of_msg_embed_e(e: WMsgEmbed) -> HighlightedMsgEmbed {
-            super::highlighted_msg_embed_of(&e)
-        }
-        /// `HighlightedInteractiveMessage.ofInteractiveMessage msg`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.HighlightedInteractiveMessage.ofInteractiveMessage"
-        )]
-        pub fn of_interactive_message_e(msg: TT<WMsgEmbed>) -> TT<HighlightedMsgEmbed> {
-            super::highlighted_of_interactive_message(&msg)
-        }
-        /// `highlightInteractiveMessageWithExprs query msg`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs"
-        )]
-        pub fn highlight_interactive_message_with_exprs_e(
-            query: LString,
-            msg: TT<WMsgEmbed>,
-        ) -> Prod<TT<HighlightedMsgEmbed>, lean_types::Boxed<bool>> {
-            use lean_types::{BoxedApi as _, ProdApi as _};
-            let (tt, b) = super::highlight_interactive_message_with_exprs(&query, &msg);
-            Prod::new(tt, lean_types::Boxed::new(b))
-        }
-        /// `unfoldMessageDataTracesContaining query indent msg nctx ctx?` (`BaseIO`).
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.unfoldMessageDataTracesContaining",
-            world,
-            boxed
-        )]
-        pub fn unfold_message_data_traces_containing_e(
-            query: LString,
-            indent: Nat,
-            msg: MessageData,
-            nctx: NamingContext,
-            ctx: LOption<MessageDataContext>,
-        ) -> Prod<MessageData, lean_types::Boxed<bool>> {
-            use lean_types::{BoxedApi as _, ProdApi as _};
-            let (m, b) = super::unfold_message_data_traces_containing(
-                &query,
-                &indent,
-                &msg,
-                &nctx,
-                ctx.get(),
-            );
-            Prod::new(m, lean_types::Boxed::new(b))
-        }
-        /// `highlightInteractiveMessageWithExprs.toText e`: an expression's text, nothing for the other
-        /// embeddings.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightInteractiveMessageWithExprs.toText"
-        )]
-        pub fn to_text_e(e: WMsgEmbed) -> LString {
-            match e.view() {
-                WMsgEmbedView::Expr { a0 } => crate::server::widget::tagged_text::strip_tags(
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(a0.clone())),
-                ),
-                _ => LString::new(""),
-            }
-        }
-        /// `highlightMatchesAux query msg`.
-        #[lean_obj::lean_export(
-            "_private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.highlightMatchesAux",
-            io,
-            boxed
-        )]
-        pub fn highlight_matches_aux_e(
-            query: LString,
-            msg: TT<WMsgEmbed>,
-        ) -> Result<Highlighted, IoError> {
-            super::highlight_matches_aux(&query, &msg)
         }
     }
 

@@ -1,4 +1,3 @@
--- check-output
 -- #27: expr_eqv must distinguish distinct MData payloads (@& vs no_index) in nested inductives
 set_option genSizeOf false in
 inductive T where

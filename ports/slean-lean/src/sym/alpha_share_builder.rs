@@ -12,7 +12,7 @@ use crate::sym::expr_ptr::is_same_expr;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, Literal, MVarId};
+use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::alpha_share_common::{AlphaShareCommonState, Context as ShareCtx};
 use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
@@ -118,11 +118,6 @@ pub fn builder_assert_shared(
         "PANIC at Lean.Meta.Sym.Internal.Builder.assertShared Lean.Meta.Sym.AlphaShareBuilder:74:2: assertion violation: (← get).set.contains ⟨e⟩\n\n",
     );
     EResult::error(Cache::empty(), s)
-}
-
-/// `mkLitS l`.
-pub fn mk_lit_s<M: ShareCommon>(m: &mut M, l: Literal) -> Result<Expr, M::Error> {
-    m.share1(Expr::lit(l))
 }
 
 /// `mkConstS declName us`.

@@ -125,7 +125,6 @@ macro_rules! pp_strs {
 
 pp_fns! {
 /// `Lean.Parser.Level.num.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Level.num.parenthesizer", boxed)]
 pub fn level_num_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::num_lit_parenthesizer(m).map(drop)?;
         crate::pp::paren_entries::check_prec_parenthesizer(m,
@@ -140,7 +139,6 @@ pub fn level_max_formatter(m: &mut FormatterM<'_>) -> Result<(),
         PP_C4.get().clone()).map(drop) }
 
 /// `Lean.Parser.Level.num.formatter`
-#[lean_obj::lean_export("Lean.Parser.Level.num.formatter", boxed)]
 pub fn level_num_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::num_lit_formatter(m).map(drop)?;
         crate::pp::entries::check_prec_formatter(m).map(drop) } }
@@ -154,7 +152,6 @@ pub fn level_add_lit_formatter(m: &mut FormatterM<'_>) -> Result<(),
         PP_C5.get().clone()).map(drop) }
 
 /// `Lean.Parser.levelParser.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.levelParser.parenthesizer", boxed)]
 pub fn level_parser_parenthesizer(m: &mut ParenthesizerM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::parenthesizer::entries2::category_parser_parenthesizer(m, PP_N2.get().clone(),
         rbp.clone()).map(drop) }
@@ -164,7 +161,6 @@ pub fn level_parser_formatter(m: &mut FormatterM<'_>, rbp: Nat) -> Result<(),
         Exception> { crate::pp::entries::category_parser_formatter(m, PP_N2.get().clone()).map(drop) }
 
 /// `Lean.Parser.levelParser.formatter` with compiled Lean's borrowed parameters (its port entry).
-#[lean_obj::lean_export("Lean.Parser.levelParser.formatter", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn level_parser_formatter_entry(m: &mut FormatterM<'_>, rbp: &Nat) -> Result<(),
         Exception> { level_parser_formatter(m, rbp.clone()) }
 
@@ -185,7 +181,6 @@ pub fn level_hole_formatter(m: &mut FormatterM<'_>) -> Result<(),
         PP_C14.get().clone()).map(drop) }
 
 /// `Lean.Parser.Level.ident.parenthesizer`
-#[lean_obj::lean_export("Lean.Parser.Level.ident.parenthesizer", boxed)]
 pub fn level_ident_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::ident_parenthesizer(m).map(drop)?;
         crate::pp::paren_entries::check_prec_parenthesizer(m,
@@ -240,7 +235,6 @@ pub fn level_paren_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         PP_C37.get().clone()).map(drop) }
 
 /// `Lean.Parser.Level.ident.formatter`
-#[lean_obj::lean_export("Lean.Parser.Level.ident.formatter", boxed)]
 pub fn level_ident_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { { crate::grammar::gen_pp::extra::ident_formatter(m).map(drop)?;
         crate::pp::entries::check_prec_formatter(m).map(drop) } }

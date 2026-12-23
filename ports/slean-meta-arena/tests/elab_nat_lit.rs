@@ -59,7 +59,6 @@ const EXPORT: &str = concat!(
 struct Host {
     mctx: MCtx,
     cfg: Config,
-    local_insts: Vec<(NameId, ExprId)>,
 }
 
 impl ReduceCtx for Host {
@@ -91,9 +90,6 @@ impl ArenaCtx for Host {
     }
     fn mctx_mut(&mut self) -> &mut MCtx {
         &mut self.mctx
-    }
-    fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)> {
-        &mut chk.ctx.local_insts
     }
     fn config(&self) -> Config {
         self.cfg
@@ -136,9 +132,6 @@ impl ArenaCtx for Host {
     fn is_pattern_annotation(_chk: &mut Checker<'_, Self>, _m: slean_term::MDataId) -> bool {
         false
     }
-    fn is_nondep_let(_chk: &mut Checker<'_, Self>, _x: ExprId) -> bool {
-        false
-    }
     fn let_decls_between(_chk: &mut Checker<'_, Self>, _a: ExprId, _b: ExprId) -> bool {
         false
     }
@@ -159,9 +152,6 @@ impl ArenaCtx for Host {
     fn lval_target(_chk: &mut Checker<'_, Self>, _s: Option<NameId>, _key: LValKey) -> LValLookup {
         LValLookup::NotFound
     }
-    fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {
-        5_000_000_000
-    }
 }
 
 fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
@@ -173,7 +163,6 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
     mctx.ngen = NameGen { prefix, idx: 1 };
     let host = Host {
         mctx,
-        local_insts: Vec::new(),
         cfg: Config {
             transparency: Transparency::Default,
             beta: true,
@@ -194,6 +183,8 @@ fn with_host<T>(f: impl FnOnce(&mut Checker<'_, Host>) -> T) -> T {
             unification_hints: false,
             offset_cnstrs: true,
             config_univ_approx: true,
+            can_unfold_at_matcher: false,
+            string_lit_to_ctor: true,
             in_type_class_resolution: false,
             univ_approx: true,
             synth_pending_depth: 0,
@@ -240,44 +231,35 @@ fn a_literal_whose_type_lives_in_a_universe_max_declines() {
     });
 }
 
-/// spec 027 FR20: `reduce_nat` evaluates `Nat.shiftLeft 0 (2^32)` to `0` and `Nat.shiftLeft 1
-/// (1 << 25)` to `2^(2^25)` instead of falling back to recursive unfolding, and leaves
-/// `Nat.shiftLeft 1 (2^32)` and `Nat.pow 2 (2^32)` (even under a raised threshold) unreduced
-/// without hanging or OOMing.
+/// spec 027 FR20, spec 036 FR11: `reduce_nat` evaluates a shift that `checkShiftLeft` allows (since v4.37.0
+/// `shiftLeft.threshold` bounds it, and 0 shifted by any amount is 0) instead of unfolding it step by step, and
+/// a power whose exponent `checkExponent` allows.
 #[test]
-fn reduce_nat_shift_left_zero_and_pow_bounds() {
+fn reduce_nat_shifts_and_powers() {
     use slean_term::{ExprView, Terms as _};
 
     with_host(|chk| {
         let shl = konst(chk, "Nat.shiftLeft", &[]);
         let pow = konst(chk, "Nat.pow", &[]);
-        let z0 = chk.st.mk_nat_small(0);
         let one = chk.st.mk_nat_small(1);
         let two = chk.st.mk_nat_small(2);
-        let big_exp = chk.st.mk_nat_small(1u64 << 32);
-        let mid_exp = chk.st.mk_nat_small(1u64 << 25);
+        let zero = chk.st.mk_nat_small(0);
+        let mut shifted = |n, by| {
+            let by = chk.st.mk_nat_small(by);
+            let e = chk.st.mk_apps(shl, &[n, by]);
+            slean_meta_arena::offset::reduce_nat(chk, e).unwrap()
+        };
+        // `1 <<< 65536` reduces to a literal of 8 KiB, one more doesn't (`shiftLeft.threshold` is 65536).
+        let most = shifted(one, 65536).expect("1 <<< 65536 reduces");
+        assert_eq!(shifted(one, 65537), None);
+        assert_eq!(shifted(zero, 1 << 40), Some(zero));
+        assert!(matches!(chk.st.expr_view(most), ExprView::NatBig(_)));
 
-        // `0 <<< (2^32)` reduces to `0`.
-        let e_shl0 = chk.st.mk_apps(shl, &[z0, big_exp]);
+        // `checkExponent` refuses 257 (`exponentiation.threshold` is 256).
+        let past = chk.st.mk_nat_small(257);
+        let e_pow_past = chk.st.mk_apps(pow, &[two, past]);
         assert_eq!(
-            slean_meta_arena::offset::reduce_nat(chk, e_shl0).unwrap(),
-            Some(z0)
-        );
-
-        // `1 <<< (1 << 25)` reduces to a literal (4 MiB).
-        let e_shl_mid = chk.st.mk_apps(shl, &[one, mid_exp]);
-        let r_mid = slean_meta_arena::offset::reduce_nat(chk, e_shl_mid)
-            .unwrap()
-            .expect("1 <<< (1 << 25) reduces");
-        assert!(matches!(chk.st.expr_view(r_mid), ExprView::NatBig(_)));
-
-        // `1 <<< (2^32)` refuses immediately with an error (preventing recursive unfolding hang
-        // when `maxRecDepth` is raised), while `2 ^ (2^32)` leaves unreduced cleanly.
-        let e_shl_huge = chk.st.mk_apps(shl, &[one, big_exp]);
-        assert!(slean_meta_arena::offset::reduce_nat(chk, e_shl_huge).is_err());
-        let e_pow_huge = chk.st.mk_apps(pow, &[two, big_exp]);
-        assert_eq!(
-            slean_meta_arena::offset::reduce_nat(chk, e_pow_huge).unwrap(),
+            slean_meta_arena::offset::reduce_nat(chk, e_pow_past).unwrap(),
             None
         );
 

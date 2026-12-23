@@ -12,7 +12,6 @@
 //! `data` word. `Level.zero` is the boxed scalar 0, whose `data` is `mkData 2221 0 false false`.
 
 use crate::ListApi;
-use crate::expr_data::ExprDataApi;
 use crate::hash_eq::mix_hash;
 use crate::init::prelude::Name;
 use crate::lean::data::kv_map::KVMap;
@@ -214,22 +213,41 @@ pub fn expr_app(f: Expr, a: Expr) -> Expr {
     ctor_expr(5, [f.into_obj(), a.into_obj()], d)
 }
 
+/// An `Expr.Data`'s approximate depth.
+#[inline]
+fn depth(d: u64) -> u64 {
+    (d >> 32) & 255
+}
+
+/// An `Expr.Data`'s loose bound variable range.
+#[inline]
+fn range(d: u64) -> u64 {
+    d >> 44
+}
+
+/// [`expr_mk_data`] of a node whose flags are those of `flags`, an `Expr.Data` (its children's
+/// data or-ed): its children's data read once each, where each of their fields read by itself
+/// reads the word again.
+#[inline]
+fn node_data(h: u64, loose_bvar_range: u64, approx_depth: u64, flags: u64) -> u64 {
+    if loose_bvar_range > MAX_LOOSE_BVAR_RANGE {
+        slean_rt::object::internal_panic(b"too many bound variables");
+    }
+    (h as u32 as u64)
+        | (approx_depth.min(255) << 32)
+        | (flags & (15 << 40))
+        | (loose_bvar_range << 44)
+}
+
 /// The data of a binder over `t` and `b` (`mkDataForBinder`): depth one more than the deeper,
 /// `mixHash32 (mixHash32 seed t.hash) b.hash` (`seed` 29 for `lam`, 31 for `forallE`), the range of
 /// `t` or `b` under one more binder.
+#[inline]
 fn binder_data(seed: u32, t: &Expr, b: &Expr) -> u64 {
-    let d = (t.approx_depth() as u32).max(b.approx_depth() as u32) + 1;
-    let h = mix_hash32(mix_hash32(seed, t.hash() as u32), b.hash() as u32) as u64;
-    let range = (t.loose_bvar_range() as u64).max((b.loose_bvar_range() as u64).saturating_sub(1));
-    expr_mk_data(
-        h,
-        range,
-        d,
-        t.has_fvar() || b.has_fvar(),
-        t.has_expr_mvar() || b.has_expr_mvar(),
-        t.has_level_mvar() || b.has_level_mvar(),
-        t.has_level_param() || b.has_level_param(),
-    )
+    let (t, b) = (t.data(), b.data());
+    let d = depth(t).max(depth(b)) + 1;
+    let h = mix_hash32(mix_hash32(seed, t as u32), b as u32) as u64;
+    node_data(h, range(t).max(range(b).saturating_sub(1)), d, t | b)
 }
 
 /// `Expr.lam binderName binderType body binderInfo`.
@@ -247,27 +265,15 @@ pub fn expr_forall_e(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
 /// `Expr.letE declName type value body nondep` (`mkDataForLet`): `mixHash32 (mixHash32 (mixHash32
 /// seed type.hash) value.hash) body.hash`, `seed` 41 when `nondep`, else 37.
 pub fn expr_let_e(n: Name, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
-    let d = (t.approx_depth() as u32)
-        .max(v.approx_depth() as u32)
-        .max(b.approx_depth() as u32)
-        + 1;
+    let (dt, dv, db) = (t.data(), v.data(), b.data());
+    let d = depth(dt).max(depth(dv)).max(depth(db)) + 1;
     let seed = if nondep { 41 } else { 37 };
     let h = mix_hash32(
-        mix_hash32(mix_hash32(seed, t.hash() as u32), v.hash() as u32),
-        b.hash() as u32,
+        mix_hash32(mix_hash32(seed, dt as u32), dv as u32),
+        db as u32,
     ) as u64;
-    let range = (t.loose_bvar_range() as u64)
-        .max(v.loose_bvar_range() as u64)
-        .max((b.loose_bvar_range() as u64).saturating_sub(1));
-    let data = expr_mk_data(
-        h,
-        range,
-        d,
-        t.has_fvar() || v.has_fvar() || b.has_fvar(),
-        t.has_expr_mvar() || v.has_expr_mvar() || b.has_expr_mvar(),
-        t.has_level_mvar() || v.has_level_mvar() || b.has_level_mvar(),
-        t.has_level_param() || v.has_level_param() || b.has_level_param(),
-    );
+    let range = range(dt).max(range(dv)).max(range(db).saturating_sub(1));
+    let data = node_data(h, range, d, dt | dv | db);
     ctor_expr_byte(
         8,
         [n.into_obj(), t.into_obj(), v.into_obj(), b.into_obj()],
@@ -286,35 +292,20 @@ pub fn expr_lit(l: Literal) -> Expr {
 /// `Expr.mdata data expr`: depth one more than `expr`'s, `mixHash32 19 expr.hash`, its range and
 /// flags.
 pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
-    let d = e.approx_depth() as u32 + 1;
-    let h = mix_hash32(19, e.hash() as u32) as u64;
-    let data = expr_mk_data(
-        h,
-        e.loose_bvar_range() as u64,
-        d,
-        e.has_fvar(),
-        e.has_expr_mvar(),
-        e.has_level_mvar(),
-        e.has_level_param(),
-    );
+    let de = e.data();
+    let d = depth(de) + 1;
+    let data = node_data(mix_hash32(19, de as u32) as u64, range(de), d, de);
     ctor_expr(10, [m.into_obj(), e.into_obj()], data)
 }
 
 /// `Expr.proj typeName idx struct`: depth one more than `struct`'s, `mixHash32 (mixHash 23 (mixHash
 /// (hash typeName) (hash idx))).toUInt32 struct.hash`, its range and flags.
 pub fn expr_proj(s: Name, i: Nat, e: Expr) -> Expr {
-    let d = e.approx_depth() as u32 + 1;
+    let de = e.data();
+    let d = depth(de) + 1;
     let si = mix_hash(23, mix_hash(name_hash(&s), nat_low_u64(&i)));
-    let h = mix_hash32(si as u32, e.hash() as u32) as u64;
-    let data = expr_mk_data(
-        h,
-        e.loose_bvar_range() as u64,
-        d,
-        e.has_fvar(),
-        e.has_expr_mvar(),
-        e.has_level_mvar(),
-        e.has_level_param(),
-    );
+    let h = mix_hash32(si as u32, de as u32) as u64;
+    let data = node_data(h, range(de), d, de);
     ctor_expr(11, [s.into_obj(), i.into_obj(), e.into_obj()], data)
 }
 

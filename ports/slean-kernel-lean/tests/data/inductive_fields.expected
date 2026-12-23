@@ -1,0 +1,32 @@
+a_field_by_a_theorem: reject, (kernel) arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared
+a_field_by_an_axiom: reject, (kernel) arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared
+a_function_by_a_theorem: reject, (kernel) arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared
+a_field_dropped_by_a_theorem: reject, (kernel) arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared
+a_function_from_the_type: reject, (kernel) arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared
+a_nested_field_by_a_theorem: reject, (kernel) arg #1 of 'T.mk' contains a non valid occurrence of the datatypes being declared
+a_field_through_a_list: reject, (kernel) arg #1 of '_nested.L_1.cons' contains a non valid occurrence of the datatypes being declared
+a_field_by_a_theorem_unsafe: accept, 1 motives, hypotheses [0, 0], 10148023067584255752
+a_field_by_an_axiom_unsafe: accept, 1 motives, hypotheses [0, 0], 14582208377766605654
+a_function_by_a_theorem_unsafe: accept, 1 motives, hypotheses [0, 0], 8820534264188749666
+a_field_dropped_by_a_theorem_unsafe: accept, 1 motives, hypotheses [0], 5193065944189833609
+a_function_from_the_type_unsafe: accept, 1 motives, hypotheses [0], 96010331434757124
+a_nested_field_by_a_theorem_unsafe: accept, 2 motives, hypotheses [0], 8780528428500123499
+a_field_through_a_list_unsafe: accept, 2 motives, hypotheses [1, 0], 7380997164399211832
+a_type_by_a_theorem: reject, (kernel) type expected
+a_type_by_an_axiom: reject, (kernel) type expected
+nested_twice: accept, 2 motives, hypotheses [2], 17045942528276918838
+nested_twice_one_map: accept, 2 motives, hypotheses [2], 18406033346046461636
+nested_twice_two_maps: accept, 3 motives, hypotheses [2], 13977838784690559031
+nested_twice_one_without: accept, 3 motives, hypotheses [2], 10106689773253667500
+nested_twice_one_syntax_in_two_places: accept, 2 motives, hypotheses [2], 926726689090000952
+metadata_in_a_field: accept, 1 motives, hypotheses [1], 10410913542583608548
+nested_as_a_constant_writes_it: accept, 3 motives, hypotheses [2], 10212510103286652535
+nested_with_another_map_than_a_constant_s: accept, 4 motives, hypotheses [2], 18332662906861745138
+a_constructor_s_name_taken: reject, (kernel) constant has already been declared 'Nat.succ'
+a_constructor_s_name_taken_and_a_field_too_big: reject, (kernel) constant has already been declared 'Nat.succ'
+a_type_s_name_taken: reject, (kernel) constant has already been declared 'Nat'
+a_constructor_twice: reject, (kernel) duplicate constructor name 'T.mk'
+a_constructor_named_as_the_type: reject, (kernel) constant has already been declared 'T'
+a_constructor_named_as_the_recursor: reject, (kernel) constant has already been declared 'T.rec'
+a_constructor_without_a_name: reject, (kernel) universe level of type_of(arg #1) of '[anonymous]' is too big for the corresponding inductive datatype
+two_types_of_one_name: reject, (kernel) constant has already been declared 'T'

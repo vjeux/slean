@@ -371,7 +371,6 @@ fn param_minimizer_search(
 /// `Action.instantiate' goal kna kp`: one E-matching round; when it instantiated something, `kp`
 /// on the new goal (its script, when tracing, behind the minimized `instantiate` step), else
 /// `kna` on the goal.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.instantiate'", boxed)]
 pub fn instantiate_prime(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
     use lean_types::init::grind::config::ConfigApi;
     let saved = save_state_if_tracing(m)?;
@@ -445,58 +444,4 @@ fn throw_core<T>(m: &mut CoreM<'_>, msg: lean_types::lean::message::MessageData)
     let r = m.ref_();
     let msg = m.add_message_context(msg)?;
     Err(Exception::error(r, msg))
-}
-
-/// `collect`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.collect",
-    boxed
-)]
-pub fn entry_collect(e: Expr, map: &InstanceMap) -> LArray<EMatchTheorem> {
-    LArray::from_vec(collect(&e, map))
-}
-
-/// `maskToThms`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.maskToThms",
-    boxed
-)]
-pub fn entry_mask_to_thms(
-    thms: &LArray<EMatchTheorem>,
-    mask: &LArray<lean_types::Boxed<bool>>,
-) -> LArray<EMatchTheorem> {
-    let thms: Vec<EMatchTheorem> = thms.iter().cloned().collect();
-    let mask: Vec<bool> = mask.iter().map(|b| b.get()).collect();
-    LArray::from_vec(mask_to_thms(&thms, &mask))
-}
-
-/// `mkNewSeq`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.mkNewSeq",
-    boxed
-)]
-pub fn entry_mk_new_seq(
-    m: &mut GrindM<'_>,
-    goal: Goal,
-    thms: LArray<EMatchTheorem>,
-    seq: List<TSyntax>,
-    approx: bool,
-) -> Res<List<TSyntax>> {
-    let thms: Vec<EMatchTheorem> = thms.iter().cloned().collect();
-    mk_new_seq(m, &goal, &thms, &seq, approx)
-}
-
-/// `mkInstantiateTactic`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchAction.0.Lean.Meta.Grind.Action.mkInstantiateTactic",
-    boxed
-)]
-pub fn entry_mk_instantiate_tactic(
-    m: &mut GrindM<'_>,
-    goal: Goal,
-    used_thms: LArray<EMatchTheorem>,
-    approx: bool,
-) -> Res<TSyntax> {
-    let thms: Vec<EMatchTheorem> = used_thms.iter().cloned().collect();
-    mk_instantiate_tactic(m, &goal, &thms, approx)
 }

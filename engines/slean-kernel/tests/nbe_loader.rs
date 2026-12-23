@@ -439,7 +439,7 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
             w.set_stack_room(512 << 20);
             let mut calls = 0;
             let r = w
-                .check_decoded(|l| {
+                .check_decoded(false, |l| {
                     calls += 1;
                     let mut out = vec![copy_decl(l, &ex.decls[0])];
                     out.extend(ex.decls.iter().map(|d| copy_decl(l, d)));
@@ -696,7 +696,7 @@ fn and_block(
     let first = &ind_types[0];
     IndDecl {
         lparams: first.cval.level_params.clone(),
-        nparams: first.num_params,
+        nparams: u64::from(first.num_params),
         types,
         is_unsafe: false,
     }

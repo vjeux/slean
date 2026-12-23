@@ -55,7 +55,7 @@ fn goal(g: &MVarId) -> MessageData {
 }
 
 /// `withTraceNode trace (fun _ => return msg) k`.
-fn node<T>(
+fn node<T: 'static>(
     m: &mut MetaM<'_>,
     s: &Search,
     msg: MessageData,

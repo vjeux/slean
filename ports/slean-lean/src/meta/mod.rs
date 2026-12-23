@@ -30,6 +30,7 @@ pub mod binding;
 
 pub mod cache_keys;
 
+pub mod arena;
 pub mod canonicalizer;
 pub mod cases_info;
 pub mod check;
@@ -53,8 +54,6 @@ pub mod discr_tree_util;
 pub mod eqns;
 pub mod eqns_startup;
 pub mod eval;
-pub mod exact_index;
-pub mod expr_def_eq;
 pub mod expr_match;
 pub mod fixed_params;
 pub mod for_each_expr;
@@ -122,7 +121,6 @@ pub mod try_this;
 pub mod unification_hint;
 pub mod util_diff;
 pub mod whnf;
-pub mod whnf_shadow;
 
 pub mod options_startup;
 pub mod term;

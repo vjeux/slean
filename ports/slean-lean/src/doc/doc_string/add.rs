@@ -64,7 +64,6 @@ fn canonical_pos(stx: &Syntax) -> Option<PosRaw> {
 
 /// `mkVersoParseMessage ictx pos e`: the parse error as a message, its range located by the
 /// docstring parser.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.mkVersoParseMessage")]
 pub fn mk_verso_parse_message(
     ictx: InputContext,
     pos: PosRaw,
@@ -94,7 +93,6 @@ pub fn mk_verso_parse_message(
 }
 
 /// `VersoDocstringMarkup.stx m`: the syntax that covers the markup.
-#[lean_obj::lean_export("Lean.VersoDocstringMarkup.stx", boxed)]
 pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
     match m.view() {
         VersoDocstringMarkupView::Document { doc } => doc.raw().clone(),
@@ -104,7 +102,6 @@ pub fn verso_docstring_markup_stx(m: &VersoDocstringMarkup) -> Syntax {
 }
 
 /// `VersoDocstringView.of docComment`: the comment's delimiters and markup.
-#[lean_obj::lean_export("Lean.VersoDocstringView.of", boxed)]
 pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
     let body = ds::arg(doc_comment.raw(), 1);
     let first = ds::arg(&body, 0);
@@ -120,7 +117,6 @@ pub fn verso_docstring_view_of(doc_comment: &TSyntax) -> VersoDocstringView {
 }
 
 /// `noSourceLocation what`: the report for a part of a comment without a source position.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.noSourceLocation")]
 pub fn no_source_location(what: LString) -> MessageData {
     m!(
         "The ",
@@ -135,7 +131,6 @@ fn range3(a: PosRaw, b: PosRaw, c: PosRaw) -> Range3 {
 
 /// `docCommentRange view`: the opening delimiter's, the markup's and the closing delimiter's
 /// canonical positions.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.docCommentRange", boxed)]
 pub fn doc_comment_range(view: &VersoDocstringView) -> Except<MessageData, Range3> {
     let Some(open_pos) = canonical_pos(view.opener()) else {
         return Except::error(no_source_location(ls("opening delimiter")));
@@ -222,7 +217,6 @@ fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
 /// `parseVersoDocStringAt openPos startPos endPos`: the Verso docstring of the current file whose
 /// comment opens at `openPos` and whose content spans `startPos` to `endPos`, parsed; each parse
 /// error is logged when it does not parse.
-#[lean_obj::lean_export("Lean.parseVersoDocStringAt", boxed)]
 pub fn parse_verso_doc_string_at(
     core: &mut CoreM<'_>,
     open_pos: &PosRaw,
@@ -294,7 +288,6 @@ pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<
 
 /// `reportVersoParseFailure view`: the parse errors of a docstring the parser recorded as a
 /// failure, logged at their positions.
-#[lean_obj::lean_export("Lean.reportVersoParseFailure", boxed)]
 pub fn report_verso_parse_failure(core: &mut CoreM<'_>, view: &VersoDocstringView) -> R<()> {
     use lean_types::init::prelude::ExceptView;
     let range = match doc_comment_range(view).view() {
@@ -371,18 +364,6 @@ pub fn exec_verso_blocks(
     ))
 }
 
-/// `execVersoBlocks`'s entry.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.execVersoBlocks", boxed)]
-pub fn exec_verso_blocks_entry(
-    t: &mut TermM<'_>,
-    decl_name: lean_types::init::prelude::Name,
-    binders: Syntax,
-    blocks: Obj,
-    file_map_q: LOption<lean_types::lean::data::position::FileMap>,
-) -> R<VersoDocResult> {
-    exec_verso_blocks(t, decl_name, &binders, blocks, file_map_q)
-}
-
 /// `versoDocStringOfText declName binders docComment`: the text parsed as a Verso document and
 /// elaborated for the declaration, its messages at the current reference.
 #[lean_obj::lean_export("Lean.versoDocStringOfText", boxed)]
@@ -443,7 +424,6 @@ fn default_document_fn() -> Obj {
 
 /// `versoDocString declName binders docComment`: the docstring elaborated as Verso, re-parsed from
 /// its source when it has positions and from its text otherwise.
-#[lean_obj::lean_export("Lean.versoDocString", boxed)]
 pub fn verso_doc_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -501,7 +481,6 @@ pub fn verso_doc_string(
 
 /// `versoModDocString range doc`: a module docstring elaborated as a snippet nested after the
 /// module's last one.
-#[lean_obj::lean_export("Lean.versoModDocString", boxed)]
 pub fn verso_mod_doc_string(
     t: &mut TermM<'_>,
     range: lean_types::lean::data::declaration_range::DeclarationRange,
@@ -553,7 +532,6 @@ fn check_not_imported(t: &mut TermM<'_>, decl_name: &lean_types::init::prelude::
 }
 
 /// `addVersoDocString declName binders docComment`.
-#[lean_obj::lean_export("Lean.addVersoDocString", boxed)]
 pub fn add_verso_doc_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -571,7 +549,6 @@ pub fn add_verso_doc_string(
 }
 
 /// `addVersoDocStringFromString declName docComment`.
-#[lean_obj::lean_export("Lean.addVersoDocStringFromString", boxed)]
 pub fn add_verso_doc_string_from_string(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -588,7 +565,6 @@ pub fn add_verso_doc_string_from_string(
 }
 
 /// `addDocStringOf isVerso declName binders docComment`.
-#[lean_obj::lean_export("Lean.addDocStringOf", boxed)]
 pub fn add_doc_string_of(
     t: &mut TermM<'_>,
     is_verso: bool,
@@ -615,22 +591,7 @@ pub fn add_doc_string(
     add_doc_string_of(t, is_verso, decl_name, binders, doc_comment)
 }
 
-/// `addDocString' declName binders docString?`.
-#[lean_obj::lean_export("Lean.addDocString'", boxed)]
-pub fn add_doc_string_prime(
-    t: &mut TermM<'_>,
-    decl_name: lean_types::init::prelude::Name,
-    binders: Syntax,
-    doc_string_q: LOption<TSyntax>,
-) -> R<()> {
-    match doc_string_q.get() {
-        Some(d) => add_doc_string(t, decl_name, binders, d.clone()),
-        None => Ok(()),
-    }
-}
-
 /// `addVersoModDocString range doc`.
-#[lean_obj::lean_export("Lean.addVersoModDocString", boxed)]
 pub fn add_verso_mod_doc_string(
     t: &mut TermM<'_>,
     range: lean_types::lean::data::declaration_range::DeclarationRange,
@@ -657,7 +618,6 @@ fn lift_io<T>(t: &mut TermM<'_>, r: Result<T, lean_types::init::system::io_error
 
 /// `makeDocStringVerso declName`: the declaration's Markdown docstring (its own or builtin)
 /// replaced by its elaboration as Verso.
-#[lean_obj::lean_export("Lean.makeDocStringVerso", boxed)]
 pub fn make_doc_string_verso(
     t: &mut TermM<'_>,
     decl_name: lean_types::init::prelude::Name,
@@ -713,16 +673,6 @@ pub(crate) fn term_with_ref<T>(
     t.with_inner(|meta| meta.map_inner(|core| core.rebind(&core_ctx)), f)
 }
 
-/// `throwError msg` in `TermElabM`.
-fn term_throw_error<T>(t: &mut TermM<'_>, msg: MessageData) -> R<T> {
-    crate::doc::log::throw_error(t, msg)
-}
-
-/// `throwErrorAt ref msg` in `TermElabM`.
-fn term_throw_error_at<T>(t: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> R<T> {
-    term_with_ref(t, r, |t| term_throw_error(t, msg))
-}
-
 /// `modifyEnv f` in `TermElabM` (MetaM's: the Core and Meta caches reset).
 fn term_modify_env(
     t: &mut TermM<'_>,
@@ -747,7 +697,7 @@ pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> 
             stx.raw().clone(),
         )),
     );
-    term_throw_error_at(t, stx.raw(), msg)
+    crate::doc::log::throw_error_at(t, stx.raw(), msg)
 }
 
 /// `validateDocComment docstring` in `TermElabM`: each invalid manual link logged, at its own
@@ -820,7 +770,7 @@ pub fn add_markdown_doc_string_term(
             crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is in an imported module"
         );
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     validate_doc_comment_term(t, doc_comment)?;
     let doc_string = get_doc_string_text_term(t, doc_comment)?;
@@ -922,7 +872,7 @@ pub fn add_verso_mod_doc_string_core_term(
         let msg = crate::data::vocab::message_format::string_to_message_data_port(ls(
             "Can't add Verso-format module docs because there is already Markdown-format content present.",
         ));
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     let n = Nat::small(
         crate::parser::safe::doc_extension::rest::get_main_verso_module_docs(env.clone())
@@ -940,7 +890,7 @@ pub fn add_verso_mod_doc_string_core_term(
                     crate::data::vocab::message_format::string_to_message_data_port(e.clone()),
                 ),
             );
-            term_throw_error(t, msg)
+            crate::doc::log::throw_error(t, msg)
         }
         ExceptView::Ok { a0: env2 } => {
             let env2 = deferred.iter().fold(env2.clone(), |env, c| {
@@ -977,7 +927,7 @@ pub fn remove_doc_string_core_term(
             crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` is in an imported module"
         );
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     type NameMap = lean_types::lean_std::data::tree_map::basic::TreeMap<
         lean_types::init::prelude::Name,
@@ -1059,19 +1009,22 @@ pub fn add_inherited_doc_string_term(
         .get()
         .is_some()
     {
-        return term_throw_error(t, attr_msg("` is in an imported module"));
+        return crate::doc::log::throw_error(t, attr_msg("` is in an imported module"));
     }
     if find_inherited(t.inner().inner().env(), &decl_name)
         .get()
         .is_some()
     {
-        return term_throw_error(t, attr_msg("` already has an `[inherit_doc]` attribute"));
+        return crate::doc::log::throw_error(
+            t,
+            attr_msg("` already has an `[inherit_doc]` attribute"),
+        );
     }
     if find_inherited(t.inner().inner().env(), &target).get() == Some(&decl_name) {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(ls(
             "invalid `[inherit_doc]` attribute, cycle detected",
         ));
-        return term_throw_error(t, msg);
+        return crate::doc::log::throw_error(t, msg);
     }
     let is_private = |n: &Name| crate::core::private_name::is_private_name(n);
     let insert_inherit = |t: &mut TermM<'_>| {

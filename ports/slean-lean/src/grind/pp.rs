@@ -191,20 +191,10 @@ fn goal_pp_enode_decl(m: &mut MetaM<'_>, goal: &Goal, e: &Expr) -> Res<MessageDa
     Ok(r)
 }
 
-fn goal_exprs(goal: &Goal) -> Vec<Expr> {
-    if let Some(v) = crate::grind::egraph_store::goal_exprs_vec(goal) {
-        return v;
-    }
-    let a = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs());
-    (0..PersistentArrayExt::size(a))
-        .filter_map(|i| a.get(i).cloned())
-        .collect()
-}
-
 /// `Goal.ppState goal`: the E-nodes and the nontrivial equivalence classes.
 pub fn goal_pp_state(m: &mut MetaM<'_>, goal: &Goal) -> Res<MessageData> {
     let mut r = m!("Goal:");
-    for e in goal_exprs(goal) {
+    for e in crate::grind::egraph_store::goal_exprs(goal) {
         let node = goal_get_enode(m, goal, &e)?;
         let d = goal_pp_enode_decl(m, goal, node.self_())?;
         r = compose(compose(r, of_str("\n")), d);
@@ -578,7 +568,7 @@ pub fn get_thresholds_reached(
 ) -> Res<Vec<ThresholdReached>> {
     let gs = goal.to_goal_state();
     let mut max_gen = Nat::small(0);
-    for e in goal_exprs(goal) {
+    for e in crate::grind::egraph_store::goal_exprs(goal) {
         if let Some(n) = find_enode(goal, &e) {
             if n.generation() > &max_gen {
                 max_gen = n.generation().clone();

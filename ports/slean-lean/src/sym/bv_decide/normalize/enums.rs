@@ -760,7 +760,7 @@ fn le_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     add_decl(m, thm_decl(name, level_param_names, ty, value))
 }
 
-/// The matcher's type `∀ motive (x : discrType) ...` and levels for `getMatchEqCondForAux`'s
+/// The matcher's type `∀ (motive : discrType → Sort u) ...` and levels for `getMatchEqCondForAux`'s
 /// handlers: the level parameter names, the motive's universe (the last one), and `discrType`.
 fn matcher_shape(
     m: &mut MetaM<'_>,
@@ -779,7 +779,7 @@ fn matcher_shape(
     ));
     let ty = crate::data::vocab::declaration::ci_type(&match_const_info);
     let discr_type = match ty.view() {
-        ExprView::ForallE { body, .. } => match body.view() {
+        ExprView::ForallE { binder_type, .. } => match binder_type.view() {
             ExprView::ForallE { binder_type, .. } => Some(binder_type.clone()),
             _ => None,
         },
@@ -1190,10 +1190,8 @@ fn push_hyp(
     crate::core::rt::trace::trace(m, TRACE_BV.get(), || {
         MessageData::compose(of_str("Learned hypothesis: "), of_expr(&t))
     })?;
-    m.state().update(|s| {
-        let hyps = s.hypotheses().clone().push(hyp);
-        s.with_hypotheses(hyps)
-    });
+    m.state()
+        .update(|s| s.update_hypotheses(|hyps| hyps.push(hyp)));
     Ok(())
 }
 
@@ -1353,27 +1351,7 @@ fn get_const_info_induct(
     m: &mut MetaM<'_>,
     n: &Name,
 ) -> Res<lean_types::lean::declaration::InductiveVal> {
-    use crate::core::rt::message::{MessageData, of_str};
-    let found = crate::env::environment::find_q(env_of(m), n.clone(), false)
-        .get()
-        .cloned();
-    let info = found.and_then(|i| match i.view() {
-        ConstantInfoView::InductInfo { val } => Some(val.clone()),
-        _ => None,
-    });
-    match info {
-        Some(val) => Ok(val),
-        None => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    of_str("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                of_str("` is not an inductive type"),
-            );
-            crate::meta::imports::throw_error_meta(m, msg)
-        }
-    }
+    crate::core::rt::monad_env::get_const_info_induct(m, n.clone())
 }
 
 // ----- C entries (the compiled signatures' argument forms)

@@ -78,25 +78,7 @@ lean_obj::import! {
     pap fn code_action_get_file_source_bang_pap() -> lean_obj::closure::Closure = "l_Lean_Server_CodeAction_getFileSource_x21" / 1;
 }
 
-/// `Lean.Server.instCoeCodeActionLazyCodeAction`: `⟨fun c => { eager := c }⟩`.
-#[lean_obj::lean_export(
-    "Lean.Server.instCoeCodeActionLazyCodeAction",
-    module = "Lean.Server.CodeActions.Basic"
-)]
-pub fn inst_coe_code_action_lazy_code_action()
--> lean_types::init::coe::Coe<lean_types::lean::server::code_actions::basic::LazyCodeAction> {
-    let f = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, mut a| {
-        // `{ eager := c }`: `lazy?` none.
-        Obj::new_ctor(0, [a.remove(0), Obj::boxed(0)], 0).finish()
-    });
-    lean_types::init::coe::Coe::from_obj(f.into_obj())
-}
-
 /// `Lean.Server.instFileSourceCodeAction`: `CodeAction.getFileSource!`.
-#[lean_obj::lean_export(
-    "Lean.Server.instFileSourceCodeAction",
-    module = "Lean.Server.CodeActions.Basic"
-)]
 pub fn inst_file_source_code_action() -> lean_types::lean::server::file_source::FileSource<
     lean_types::lean::data::lsp::code_actions::CodeAction,
 > {
@@ -106,30 +88,6 @@ pub fn inst_file_source_code_action() -> lean_types::lean::server::file_source::
 }
 
 // ## Evaluating providers
-
-fn code_action_provider_name() -> Name {
-    crate::server::support::name(&["Lean", "Server", "CodeActionProvider"])
-}
-
-/// `Lean.Server.evalCodeActionProviderUnsafe declName` (monad-generic, over the caller's
-/// dictionaries): `evalConstCheck CodeActionProvider ``CodeActionProvider declName`.
-#[lean_obj::lean_export("_private.Lean.Server.CodeActions.Basic.0.Lean.Server.evalCodeActionProviderUnsafe", erased = [0], red_arg(x1, x2, x3, x4, x5))]
-pub fn eval_code_action_provider_unsafe(
-    inst_env: lean_types::lean::environment::MonadEnv<Obj>,
-    inst_opts: lean_types::lean::data::options::MonadOptions<Obj>,
-    inst_err: lean_types::lean::exception::MonadError<Obj>,
-    inst_monad: lean_types::init::prelude::Monad<Obj>,
-    decl_name: Name,
-) -> Obj {
-    crate::env::monad_env::eval_const_check_m(
-        inst_monad,
-        inst_env,
-        inst_err,
-        inst_opts,
-        code_action_provider_name(),
-        decl_name,
-    )
-}
 
 /// `private builtin_initialize builtinCodeActionProviders : IO.Ref (NameMap CodeActionProvider) ←
 /// IO.mkRef ∅`: its `initFn`.

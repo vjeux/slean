@@ -689,19 +689,6 @@ fn can_bottom_up(
     Ok(!val_unknown(m, &result_type)?)
 }
 
-/// `pos.toString`: the coordinates from the root, `/`-separated.
-fn pos_to_string(p: &Nat) -> String {
-    let mut coords = Vec::new();
-    let mut n = p.to_small().unwrap_or(1);
-    while n > 1 {
-        coords.push(n % 4);
-        n /= 4;
-    }
-    coords.reverse();
-    let parts: Vec<String> = coords.iter().map(|c| c.to_string()).collect();
-    format!("/{}", parts.join("/"))
-}
-
 /// `annotateBoolAt n pos`.
 fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R<()> {
     use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
@@ -718,7 +705,7 @@ fn annotate_bool_at(m: &mut MetaM<'_>, st: &mut AState, n: Name, pos: &Nat) -> R
     let cls = name(&["pp", "analyze", "annotate"]);
     let text = format!(
         "{} {}",
-        pos_to_string(pos),
+        crate::data::vocab::sub_expr::to_string(pos).as_str(),
         slean_init::core_data::init::data::to_string::name::name_to_string(n, true).as_str()
     );
     crate::core::rt::trace::trace(m, &cls, move || crate::core::rt::message::of_str(&text))?;
@@ -830,7 +817,13 @@ fn analyze_lam(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
 /// `analyze.analyzeConst`.
 fn analyze_const(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
     let ExprView::Const { us, .. } = cx.expr.view() else {
-        unreachable!("analyzeConst on a constant")
+        crate::compiler::unreachable_unit(
+            "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeConst",
+            "Lean.PrettyPrinter.Delaborator.TopDownAnalyze",
+            430,
+            41,
+        );
+        return Ok(());
     };
     if !cx.knows_level && us.iter().next().is_some() {
         let omit =
@@ -850,7 +843,13 @@ fn analyze_sort(_m: &mut MetaM<'_>, _cx: &ACtx, _st: &mut AState) -> R<()> {
 /// `analyze.analyzeProj`.
 fn analyze_proj(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
     let ExprView::Proj { r#struct, .. } = cx.expr.view() else {
-        unreachable!("analyzeProj on a projection")
+        crate::compiler::unreachable_unit(
+            "Lean.PrettyPrinter.Delaborator.SubExpr.withProj",
+            "Lean.PrettyPrinter.Delaborator.SubExpr",
+            110,
+            34,
+        );
+        return Ok(());
     };
     let s = r#struct.clone();
     analyze(m, &cx.descend(s, 0), st, false)
@@ -864,7 +863,13 @@ fn analyze_fvar(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
 /// `analyze.analyzeMData`.
 fn analyze_mdata(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
     let ExprView::Mdata { expr, .. } = cx.expr.view() else {
-        unreachable!("analyzeMData on metadata")
+        crate::compiler::unreachable_unit(
+            "Lean.PrettyPrinter.Delaborator.SubExpr.withMDataExpr",
+            "Lean.PrettyPrinter.Delaborator.SubExpr",
+            114,
+            33,
+        );
+        return Ok(());
     };
     let mut c = cx.clone();
     c.expr = expr.clone();
@@ -881,7 +886,13 @@ fn analyze_let(m: &mut MetaM<'_>, cx: &ACtx, st: &mut AState) -> R<()> {
         nondep,
     } = cx.expr.view()
     else {
-        unreachable!("analyzeLet on a let")
+        crate::compiler::unreachable_unit(
+            "_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.analyze.analyzeLet",
+            "Lean.PrettyPrinter.Delaborator.TopDownAnalyze",
+            447,
+            46,
+        );
+        return Ok(());
     };
     let (n, t, v, b, nondep) = (
         decl_name.clone(),
@@ -1780,8 +1791,9 @@ pub mod analyze_m_entries {
         red_arg(void),
         red_arg_boxed
     )]
-    pub fn analyze_sort(m: &mut AnalyzeM<'_>) -> R<()> {
-        at_analyze_m(m, |m, cx, st| super::analyze_sort(m, cx, st))
+    pub fn analyze_sort(_m: &mut AnalyzeM<'_>) -> R<()> {
+        // (the context isn't read: `_redArg` has none)
+        Ok(())
     }
     /// `analyze.maybeAddBlockImplicit`.
     #[lean_obj::lean_export(

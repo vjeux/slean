@@ -94,6 +94,7 @@ pub(super) struct Verified {
 impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, OVERLAY, FLAT, L> {
     /// `b` with only the native operations whose definitions are Lean's (spec 014 FR63), `found`
     /// the constants [`Vk::find_builtins`] read.
+    #[allow(clippy::indexing_slicing)] // `op` runs below the operations' count
     pub(super) fn verify_builtins(
         &mut self,
         mut b: Builtins,
@@ -162,6 +163,20 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         b
     }
 
+    /// Checks the native operations' definitions before the worker's first check, in a session of its
+    /// own (spec 014 FR63, FR85): what it asks, Lean's kernel never does, and asked in the middle of
+    /// a declaration's check it would leave its reductions for that declaration's comparisons.
+    pub(super) fn verify_builtins_first(&mut self) {
+        if L::LOADS || self.verified_first {
+            return;
+        }
+        self.builtins();
+        // Cut short (its run gave the declaration up, or put it off), it is made before the next one.
+        let put_off = self.heavy_put_off.take().is_some();
+        self.verified_first = !put_off && self.stopped().is_none();
+        self.reset_session();
+    }
+
     /// Tests: makes the operations of the built-ins' types native whatever their definitions.
     #[cfg(test)]
     pub(super) fn trust_builtins(&mut self) {
@@ -169,24 +184,40 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.builtins = None;
     }
 
-    /// The verdict of one check: `Some` when it settles the question (it holds, it fails, or it
-    /// rejects: the environment's terms say no), `None` when it ran out of steps or declined (no
-    /// verdict, which the next session may reach).
+    /// The verdict of one check: whether the operation is Lean's. One that rejects, declines or runs out
+    /// of its steps would again: the operation is not native. `None` when it was cancelled, stopped at
+    /// the process's memory limit or put off for its memory: no verdict, which the next session may
+    /// reach.
     fn verdict(&mut self, f: impl FnOnce(&mut Self) -> R<bool>) -> Option<bool> {
         let eager = self.eager;
         let r = self.probe(BUDGET, f);
         self.eager = eager;
         match r {
             Ok(Some(ok)) => Some(ok),
-            Ok(None) => None,
-            Err(e) if e.failure == crate::error::Failure::Reject => Some(false),
-            Err(_) => None,
+            Err(e) if [super::CANCELLED, super::OUT_OF_MEMORY].contains(&&*e.msg) => None,
+            Err(_) if self.stopped().is_some() || self.heavy_put_off.is_some() => None,
+            Ok(None) | Err(_) => Some(false),
         }
     }
 
-    /// The store ids of the types and values of `found`'s constants and their serials (what
-    /// [`super::closed`] keys a kept value by: the same constant means the same dependencies), in
-    /// name order; `None` when one is a session's own term or the declaration's own constant,
+    /// The serial of constant `c`: the loader's ([`crate::EnvLoader::serial`]), none for the
+    /// declaration's own constants; without a loader, 0 for one the environment holds (fixed
+    /// for the worker's life).
+    fn const_serial(&self, c: super::value::BaseNameId) -> Option<u64> {
+        let raw = c.get();
+        if L::LOADS {
+            // The loader answers for the environment's constants too: it may hold one of the
+            // file's own for a check.
+            if self.own_consts.contains_key(&raw) {
+                return None;
+            }
+            return self.loading.and_then(|l| l.loader().serial(raw));
+        }
+        self.env.get(raw).map(|_| 0)
+    }
+
+    /// The store ids of the types and values of `found`'s constants and their serials (the same
+    /// constant means the same dependencies), in name order; `None` when one is a session's own term or the declaration's own constant,
     /// which the next session does not hold.
     fn verified_key(&self, found: &FxHashMap<NameId, ConstantInfo>) -> Option<Vec<u64>> {
         let mut cs: Vec<(&NameId, &ConstantInfo)> = found.iter().collect();
@@ -201,7 +232,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 _ => ExprId::NONE,
             };
-            let serial = self.closed_serial(bn)?;
+            let serial = self.const_serial(bn)?;
             key.extend([
                 u64::from(bn.get().raw()),
                 u64::from(bty.get().raw()),
@@ -239,6 +270,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     }
 
     /// The constant of a `Nat` operation checked already, if it is native.
+    #[allow(clippy::indexing_slicing)] // `op` is one of the built-in operations
     fn native_op(&mut self, op: usize) -> Option<V> {
         let c = crate::builtins::nat_ops(&self.names)[op];
         self.builtins

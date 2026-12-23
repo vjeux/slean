@@ -3,6 +3,8 @@
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;
+use crate::data::vocab::expr::fvar_id_bang as fvar_id_of;
+use crate::data::vocab::expr::mvar_id_bang as mvar_id_of;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -130,20 +132,6 @@ fn get_type_body(m: &mut MetaM<'_>, mvar_id: &MVarId, ty: Expr, x: &Expr) -> Met
     match ty.view() {
         ExprView::ForallE { body, .. } => Ok(calls::instantiate1(body, x)),
         _ => throw_tactic_ex(m, NAME_INDUCTION.get(), mvar_id, Some(MSG_ILL_FORMED.get())),
-    }
-}
-
-fn fvar_id_of(e: &Expr) -> FVarId {
-    match e.view() {
-        ExprView::Fvar { fvar_id } => fvar_id.clone(),
-        _ => unreachable!("a free variable"),
-    }
-}
-
-fn mvar_id_of(e: &Expr) -> MVarId {
-    match e.view() {
-        ExprView::Mvar { mvar_id } => mvar_id.clone(),
-        _ => unreachable!("a metavariable"),
     }
 }
 
@@ -572,19 +560,6 @@ pub fn induction(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Meta.getMajorTypeIndices", boxed)]
-    pub fn get_major_type_indices(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        tactic_name: Name,
-        info: RecursorInfo,
-        major_type: Expr,
-    ) -> MetaResult<LArray<Expr>> {
-        let r = super::get_major_type_indices(m, &mvar_id, &tactic_name, &info, &major_type)?;
-        Ok(LArray::from_vec(r))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.mkRecursorAppPrefix", boxed)]
     pub fn mk_recursor_app_prefix(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,
@@ -597,7 +572,6 @@ pub mod exports {
         super::mk_recursor_app_prefix(m, &mvar_id, &tactic_name, &major_fvar_id, &info, &indices)
     }
 
-    #[lean_obj::lean_export("Lean.MVarId.induction", boxed)]
     pub fn induction(
         m: &mut MetaM<'_>,
         mvar_id: MVarId,

@@ -38,6 +38,10 @@ This Draft spec defines three independent parallelism avenues — **Avenue 1: in
 - **FR10 — Deterministic source-order merge.** Parallel subgoal results — assigned proof terms, auxiliary declarations, diagnostics, messages, and info trees — MUST be merged in source-text branch order so that diagnostics, `.ilean` references, and verified proof terms are deterministic and independent of thread scheduling.
 - **FR11 — Threshold and fallback.** Parallel subgoal dispatch MUST fall back cleanly to sequential elaboration whenever subgoals share metavariables, touch stateful custom tactics, or fall below a measured cost threshold (zero regression on small proofs).
 
+### The commands of a file
+
+- **FR12 — A command is parsed after the one before it has ended.** `lean` MUST parse each command of a file in its turn, when the command before it has elaborated, and never earlier: a parser that a program defines gets the whole environment (`ParserContext.env`: any constant, any extension's state), and one written in Lean can read any other state, so no set of things left unchanged tells that a parse made earlier is the one the command's turn would make.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -53,6 +57,7 @@ This Draft spec defines three independent parallelism avenues — **Avenue 1: in
 | FR9 | TODO | unit, integration |
 | FR10 | TODO | integration |
 | FR11 | TODO | unit, benchmark |
+| FR12 | `oracle slean-tests` (tests/lean/parser/parsers_read_the_state.lean: commands whose parsers read a constant, an extension's state, a reference and a file that the command before made; parse_follows_the_commands_before.lean: what a notation, a namespace, `open`, `syntax` and a category change) | integration |
 
 ## Decision log
 
@@ -84,6 +89,11 @@ Measured on main 9326ad5d2 with 79b6420cc (perf-meta lane, Dec 19, 2026), slean'
 ### DEC-5 — Avenue 2's first form reverted: its pre-imports cost a cold build of Lean's library 17% more instructions
 
 Measured by the perf-jit lane, Dec 19, 2026, on a 192-core host: a cold build of Lean's library from source (`cargo xtask slean --library-from-source`'s package, 5,192 jobs, modules as sessions of Lake's process) took 9,243 G instructions and 2,974 s of user time with FR6-FR8's first form (f3462f7c4), against 7,870 G and 2,468 s without it (+17.4% and +20.5%, instruction counts within ±0.2% from run to run), and its wall time grew too. Its pre-imports were asked for every module continuing its last import's longest chain once that import alone was left and had started (DEC-3), each a session importing the module's statements up to that import and keeping the import as a base: a base its module did not take (an extension declined, a pin evicted past a process's sixteen, a module importing cold) was an import paid for nothing, and the build keeps its host's load at 14-20 of 192, so a pre-import's cost is not hidden by idle processors alone. On Mathlib.Topology.Irreducible's cone of 420 modules it had saved 4-7% (254.5 s to 237.4 s on main bfb36c88e, 211.1 s to 202.3 s on 6b145969a, means of alternated runs). FR6-FR8's first form is reverted; a second form must count the pre-imports its builds use and waste, and win on both builds: the library's at most its parent's instructions and user time, the cone's faster.
+
+### DEC-6 — No command is parsed ahead of its turn
+
+From Dec 21, 2026 `lean FILE` parsed the next command on a worker while one elaborated (FR12's first form), and kept that parse when the scope's options, namespace and open declarations, the parser extension's state and the category parser function had stayed the same objects and no parser of Lean's own had read a constant. A program's own parser can read more: after `theorem Ready`, a parser that asks `c.env.contains `Ready` was answered no, one that takes as many arguments as an extension's state says took the number from before, and so with an `IO.Ref` or a file. Valid files were refused (a tactics-lane sweep of Lean 4.37.0's `tests/pkg/lazy_parser` found it, Dec 22). A list of things that must stay the same cannot be complete where parsers are programs. The gain, on 40 modules each, six interleaved runs, 8 processors a module: 0.7% of the wall time on Mathlib for 0.4% more CPU time, 3.3% on `Std` for 1.6% more. It comes back only the other way round: when what a parse read is known in full (every parser it ran is Lean's own, or its reads were recorded) and nothing of that changed. vjeux, Dec 22: "Feel free to delete optimizations that are wrong."
+
 ## Open questions
 
 - **OQ1 — Interface representation for Avenue 1:** should an early interface be handed to sibling sessions inside the same worker process via a frozen in-memory `Environment` / `slean-term` handle, or written as a fast partial `.slean` interface pack on disk so cross-worker Lake scheduling works identically?

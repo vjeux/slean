@@ -6,7 +6,7 @@ use crate::core::rt::message::of_name;
 use crate::core::rt::options::get_bool;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use crate::meta::basic::LocalDeclExt;
-use lean_obj::{LArray, LString, Nat};
+use lean_obj::{LArray, LString};
 use lean_types::lean::aux_recursor::{NoConfusionInfo, NoConfusionInfoApi};
 use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi, InductiveValApi};
 use lean_types::lean::expr::{BinderInfo, ExprView};
@@ -223,7 +223,13 @@ pub fn mk_no_confusion_type(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let decl_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkNoConfusionType",
+            "Lean.Meta.Constructions.NoConfusion",
+            74,
+            60,
+        );
     };
     let use_linear = info.ctors().len() > 2
         && linear_option(m)
@@ -456,6 +462,16 @@ pub fn mk_eq_nd_rec_telescope(
             expr_list(ys)
         )
     })?;
+    if xs.len() != ys.len() {
+        return crate::meta::imports::panic_meta(
+            m,
+            "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.mkEqNDRecTelescope",
+            "Lean.Meta.Constructions.NoConfusion",
+            192,
+            2,
+            "assertion violation: xs.size == ys.size\n  ",
+        );
+    }
     with_eq_telescope(m, xs, ys, |m, eqs| {
         let result = mk_fresh_expr_mvar(
             m,
@@ -499,7 +515,13 @@ pub fn mk_no_confusion_core_imp(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let no_confusion_type_name = mk_no_confusion_type_name(ind_name);
     let c = crate::core::rt::monad_env::get_const_info(m, (ind_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkNoConfusionCoreImp",
+            "Lean.Meta.Constructions.NoConfusion",
+            213,
+            60,
+        );
     };
     let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(ind_name.clone());
     let cases_on_info = get_const_val(m, &cases_on_name)?;
@@ -724,7 +746,7 @@ pub fn mk_no_confusion_ctors(m: &mut MetaM<'_>, decl_name: &Name) -> R<()> {
                                                         "mkNoConfusion: unexpected equality `",
                                                         eq,
                                                         "` as next argument to",
-                                                        crate::data::vocab::message_inline::inline_expr(et, Nat::small(30))
+                                                        crate::data::vocab::message_inline::inline_expr(et)
                                                     ),
                                                 );
                                             }
@@ -824,7 +846,13 @@ fn mk_no_confusion_enum_type(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkNoConfusionEnum.mkNoConfusionType",
+            "Lean.Meta.Constructions.NoConfusion",
+            375,
+            63,
+        );
     };
     let lps = info.to_constant_val().level_params().clone();
     let us = list(levels(&lps));
@@ -874,7 +902,13 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
     use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (enum_name).clone())?;
     let ConstantInfoOwned::Induct(info) = c.view_owned() else {
-        unreachable!()
+        return crate::meta::imports::unreachable_meta(
+            m,
+            "Lean.mkNoConfusionEnum.mkNoConfusion",
+            "Lean.Meta.Constructions.NoConfusion",
+            402,
+            63,
+        );
     };
     let lps = info.to_constant_val().level_params().clone();
     let us = list(levels(&lps));
