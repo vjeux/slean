@@ -21,7 +21,6 @@ use crate::tactic_do::util::{
     app_c1, app3_q, beta_rev, consume_mdata, mk_app_n, mk_const1, mk_const2, mk_synthetic_opaque,
     mvar_id_bang, with_local_decl_d,
 };
-use crate::tactic_do_name;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Obj, Value};
@@ -34,22 +33,22 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
 
-tactic_do_name! {
-    SPRED = "Std.Do.SPred",
-    SPRED_BIENTAILS_REFL = "Std.Do.SPred.bientails.refl",
-    SPRED_EXISTS = "Std.Do.SPred.exists",
-    SPRED_OR = "Std.Do.SPred.or",
-    SPRED_AND_OR_ELIM_R = "Std.Do.SPred.and_or_elim_r",
-    IS_AND = "Std.Do.SPred.Tactic.IsAnd",
-    IS_AND_TO_AND = "Std.Do.SPred.Tactic.IsAnd.to_and",
-    IS_PURE = "Std.Do.SPred.Tactic.IsPure",
-    CASES_ADD_GOAL = "Std.Do.SPred.Tactic.Cases.add_goal",
-    CASES_EXISTS = "Std.Do.SPred.Tactic.Cases.exists",
-    CASES_CLEAR = "Std.Do.SPred.Tactic.Cases.clear",
-    CASES_PURE = "Std.Do.SPred.Tactic.Cases.pure",
-    CASES_AND_1 = "Std.Do.SPred.Tactic.Cases.and_1",
-    CASES_AND_2 = "Std.Do.SPred.Tactic.Cases.and_2",
-    CASES_AND_3 = "Std.Do.SPred.Tactic.Cases.and_3",
+names! {
+    SPRED = "Std.Do.SPred";
+    SPRED_BIENTAILS_REFL = "Std.Do.SPred.bientails.refl";
+    SPRED_EXISTS = "Std.Do.SPred.exists";
+    SPRED_OR = "Std.Do.SPred.or";
+    SPRED_AND_OR_ELIM_R = "Std.Do.SPred.and_or_elim_r";
+    IS_AND = "Std.Do.SPred.Tactic.IsAnd";
+    IS_AND_TO_AND = "Std.Do.SPred.Tactic.IsAnd.to_and";
+    IS_PURE = "Std.Do.SPred.Tactic.IsPure";
+    CASES_ADD_GOAL = "Std.Do.SPred.Tactic.Cases.add_goal";
+    CASES_EXISTS = "Std.Do.SPred.Tactic.Cases.exists";
+    CASES_CLEAR = "Std.Do.SPred.Tactic.Cases.clear";
+    CASES_PURE = "Std.Do.SPred.Tactic.Cases.pure";
+    CASES_AND_1 = "Std.Do.SPred.Tactic.Cases.and_1";
+    CASES_AND_2 = "Std.Do.SPred.Tactic.Cases.and_2";
+    CASES_AND_3 = "Std.Do.SPred.Tactic.Cases.and_3";
 }
 
 /// What `mCasesCore`'s continuations return: the result (`α`, as an object), the goal and its
@@ -376,9 +375,9 @@ fn unpack_aq(aq: Obj) -> (Obj, Expr) {
     (p.fst().clone(), p.snd().clone())
 }
 
-crate::tactic_do_name! {
-    KIND_MCASES = "Lean.Parser.Tactic.mcases",
-    KIND_IDENT_C = "ident",
+names! {
+    KIND_MCASES = "Lean.Parser.Tactic.mcases";
+    KIND_IDENT_C = "ident";
 }
 
 /// `elabMCases`: `mcases h with pat` destructs the hypothesis `h` of the main proof-mode goal by

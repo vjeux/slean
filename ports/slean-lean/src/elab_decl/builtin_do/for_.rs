@@ -26,6 +26,7 @@ use lean_types::lean::level::Level;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use slean_base::names::NameLit;
 
 static K_DO_FOR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doFor"]));
 static K_DO_FOR_DECL: LeanLazy<Name> =
@@ -454,7 +455,11 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
 // ---- `expandDoFor` (a `Macro`; the quotations build their syntax through `crate::elab_decl::quote`). ----
 
 /// The current namespace and `open`s of `Lean/Elab/BuiltinDo/For.lean`, latest first.
-const FOR_NS: &[&str] = &["Lean.Elab.Do", "Lean.Meta", "Lean.Parser.Term"];
+const FOR_NS: &[NameLit] = &[
+    name!("Lean.Elab.Do"),
+    name!("Lean.Meta"),
+    name!("Lean.Parser.Term"),
+];
 
 type MacroResult = lean_types::init::prelude::Result<
     lean_types::init::prelude::Exception,
@@ -656,7 +661,7 @@ pub fn expand_do_for(
                     q2.ident(
                         "Std.toStream",
                         name_of(&["Std", "toStream"]),
-                        vec![pre_decl("Std.ToStream.toStream")],
+                        vec![pre_decl(name!("Std.ToStream.toStream"))],
                     ),
                 ],
             );
@@ -709,7 +714,7 @@ pub fn expand_do_for(
                         q.ident(
                             "Std.Stream.next?",
                             name_of(&["Std", "Stream", "next?"]),
-                            vec![pre_decl("Std.Stream.next?")],
+                            vec![pre_decl(name!("Std.Stream.next?"))],
                         ),
                     ],
                 ),
@@ -729,7 +734,11 @@ pub fn expand_do_for(
             )
         };
         let none_alt = alt(
-            q.ident("none", name_of(&["none"]), vec![pre_decl("Option.none")]),
+            q.ident(
+                "none",
+                name_of(&["none"]),
+                vec![pre_decl(name!("Option.none"))],
+            ),
             q.node(
                 K_SEQ_INDENT.get(),
                 vec![q.null(vec![q_item(
@@ -753,7 +762,11 @@ pub fn expand_do_for(
         let some_pat = q.node(
             K_APP.get(),
             vec![
-                q.ident("some", name_of(&["some"]), vec![pre_decl("Option.some")]),
+                q.ident(
+                    "some",
+                    name_of(&["some"]),
+                    vec![pre_decl(name!("Option.some"))],
+                ),
                 q.null(vec![tuple]),
             ],
         );

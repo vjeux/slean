@@ -5,7 +5,7 @@ use super::{AltN, Arena, ArgN, C, CodeN, Kind, Span, V, Val};
 use crate::compiler::lcnf::basic::FKey;
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::key::Key;
 
 /// The comparison's state: each binder of the second code mapped to the first's.

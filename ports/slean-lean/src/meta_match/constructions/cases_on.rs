@@ -5,17 +5,14 @@ use super::*;
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use lean_types::lean::declaration::{ConstantValApi, InductiveValApi};
 
-crate::meta_match_name! {
-    MK_CASES_ON = "Meta.mkCasesOn",
-}
+names! { MK_CASES_ON = "Meta.mkCasesOn"; }
 
 /// Whether the inductive type `decl_name` eliminates into any universe: its recursor has a level
 /// parameter more than the type (`recInfo.levelParams.length > indVal.levelParams.length`, the
 /// check `mkCtorElim` and `mkNoConfusionCtors`/`mkNoConfusionCore` make).
 pub fn is_large_eliminating(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    use super::ConstantInfoOwnedExt;
     let c = crate::core::rt::monad_env::get_const_info(m, (decl_name).clone())?;
-    let ConstantInfoOwned::Induct(ind_val) = c.view_owned() else {
+    let ConstantInfoView::InductInfo { val: ind_val } = c.view() else {
         return Ok(false);
     };
     let rec_info = crate::core::rt::monad_env::get_const_info(

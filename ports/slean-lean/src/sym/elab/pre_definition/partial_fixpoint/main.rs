@@ -13,9 +13,9 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-crate::name! {
-    MONOTONE = "Lean.Order.monotone",
-    PPROD_MONOTONE_MK = "Lean.Order.PProd.monotone_mk",
+names! {
+    MONOTONE = "Lean.Order.monotone";
+    PPROD_MONOTONE_MK = "Lean.Order.PProd.monotone_mk";
 }
 
 /// `mkMonoPProd (hmono₁Type, hmono₁Proof) (hmono₂Type, hmono₂Proof)`: the type and proof of

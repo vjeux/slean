@@ -9,6 +9,7 @@
 //! - Simple ground declarations (static objects in C) are such constants too.
 
 use crate::code::FxMap;
+use slean_base::name;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -1196,7 +1197,7 @@ fn compile_module(
     if info.is_module {
         legacy_init_fn(&mut jit, &info)?;
     }
-    if executable && info.decls.contains(&Name::from_dotted("main")) {
+    if executable && info.decls.contains(&Name::from(name!("main"))) {
         main_fn(&mut jit, &info)?;
     }
     let add_heartbeats = jit.define_heartbeats_helper()?;
@@ -1606,7 +1607,7 @@ pub(super) fn define_with(
 /// the runtime's `lean_run_main` once initialization succeeded, and exits with `main`'s `UInt32`,
 /// else 0, or 1 after reporting its error.
 fn main_fn(jit: &mut Jit, info: &ModuleInfo) -> Result<(), String> {
-    let main = Name::from_dotted("main");
+    let main = Name::from(name!("main"));
     let decl = jit
         .env
         .signature(&main)
@@ -1799,7 +1800,7 @@ fn init_fn(
         .collect();
     let lean_init = if phases == IrPhases::Comptime {
         None
-    } else if info.uses_lean && !Name::from_dotted("Lean").is_prefix_of(&info.name) {
+    } else if info.uses_lean && !Name::from(name!("Lean")).is_prefix_of(&info.name) {
         Some("lean_initialize")
     } else {
         Some("lean_initialize_runtime_module")
@@ -2379,11 +2380,7 @@ mod tests {
     /// function it is of.
     #[test]
     fn closed_terms_with_macro_scopes_are_known() {
-        use crate::name::{Comp, Name};
-        let name = |s: &str| {
-            let comp = |c: &str| c.parse().map_or_else(|_| Comp::Str(c.into()), Comp::Num);
-            Name::from_comps(s.split('.').map(comp).collect())
-        };
+        use crate::name::Name;
         for (n, closed) in [
             ("M.f._closed_0", true),
             ("_private.M.0.initFn._closed_0._@.M.12._hygCtx._hyg.2", true),
@@ -2394,7 +2391,7 @@ mod tests {
             ("_private.M.0.initFn._@.M.12._hygCtx._hyg.2", false),
             ("M._closed_0.f", false),
         ] {
-            assert_eq!(super::is_closed_term(&name(n)), closed, "{n}");
+            assert_eq!(super::is_closed_term(&Name::printed(n)), closed, "{n}");
         }
     }
 

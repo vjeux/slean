@@ -195,4 +195,21 @@ ports/slean-lean/src/parser/safe/doc.rs	lookahead_ordered_list_indicator	f67cbeb
 ports/slean-lean/src/sym/bv_decide/normalize/simproc.rs	nat_log2_exact	437d80c2b564	main's: the same logarithm, called by its method
 ports/slean-lean/src/tactic_meta/meta/tactic/cbv/control_flow.rs	with_cbv_opaque_guard	deffc159f98a	the branch's text with main's into_call, which hands the closure on
 ports/slean-meta-arena/src/simp/have_telescope.rs	-	19425557a974	an import: the branch's line is there, beside main's
-ports/slean-meta-arena/src/simp/simproc.rs	-	fca46bcdbbd6	imports: the branch's simprocs are there, with main's numbers
+ports/slean-kernel-lean/src/nbe_bridge.rs	lean_name	fa4778b08043	it is there still, `NativeValue::Nat` and all; `undone` pairs it with main's names, whose own encoding is gone
+ports/slean-lake/src/build/consts/facets_module.rs	fixed_fetch	3f43b63bf8a1	the same ending, asked of slean_base::part; the branch's message stays
+ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	arithmetic_folders	5b41ff975f51	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/compiler/lcnf/constant_fold_tables.rs	relation_folders	e2815b965e4d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/compiler/lcnf/main_decls.rs	library_start	89429e05a2e0	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/core/rt/compat.rs	file_uri_to_path_q	5efe16791801	a copy of the unit test in the library, where nothing ran it; it is in tests/unit/core_rt_compat.rs
+ports/slean-lean/src/grind/arith/comm_ring/denote_expr.rs	-	9f0de1621bfd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/denote_expr.rs	-	06653fe1b4de	it is there still, with its names as main writes them
+ports/slean-lean/src/grind/arith/comm_ring/ring_id.rs	-	f86479333ddd	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/comm_ring/semiring_m.rs	-	4a885f66a59d	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/arith/linear/struct_id.rs	-	ed2d6a9f23c3	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/grind/order/struct_id.rs	-	a83a4524e956	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-lean/src/meta/arena.rs	arena_elab_ready	0575dace5231	main deleted the second elaborator of terms, whose question this was
+ports/slean-lean/src/meta/discr_tree/basic.rs	trie_format	688a4ce7f553	the closure is given up to the call (spec 002 FR34)
+ports/slean-lean/src/sym/bv_decide/normalize/embedded_constraint.rs	-	0fa6f399f6f2	it is there still, its table written as main writes it (spec 002 FR44)
+ports/slean-lean/src/tactic_do/vc_gen/spec_db.rs	extend_with_simp_specs	ca2dd4387e1e	the names are written as main writes them (spec 002 FR44): the same names, checked when slean is compiled
+ports/slean-meta-arena/src/simp/simproc.rs	field_norm_num_applicable	4915927927bf	`wf_param_candidate` is there still, with its name as main writes it; `undone` pairs it with the function above
+ports/slean-meta-arena/src/simp/simproc.rs	dreduce_ite	ea2158ae5e32	the branch's rule stands above, with its names written as main writes them; `undone` pairs its last line with the text before it

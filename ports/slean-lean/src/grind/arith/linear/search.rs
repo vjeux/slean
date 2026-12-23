@@ -16,7 +16,6 @@ use super::var::{diseq_cnstr_denote_expr, eq_cnstr_denote_expr, ineq_cnstr_denot
 use crate::core::rt::message::of_text;
 use crate::grind::handles::{Res, panic_m, throw_error, trace};
 use crate::m;
-use crate::name;
 use lean_obj::{Int, LArray, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::grind::ordered::linarith::PolyView;
@@ -32,9 +31,9 @@ use slean_init::tactics::init::grind::ordered::linarith::{combine, mul};
 use slean_rt::containers::PersistentArrayExt;
 use slean_rt::containers::name::fvar_cmp;
 
-name! {
-    CLS_ASSIGN = "grind.debug.linarith.search.assign",
-    CLS_CONFLICT = "grind.debug.linarith.search.conflict",
+names! {
+    CLS_ASSIGN = "grind.debug.linarith.search.assign";
+    CLS_CONFLICT = "grind.debug.linarith.search.conflict";
 }
 
 fn zero() -> Rat {
@@ -352,10 +351,10 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::LinearSearchM;
 use slean_rt::containers::TreeSetExt;
 
-name! {
-    CLS_SEARCH = "grind.debug.linarith.search",
-    CLS_SPLIT = "grind.debug.linarith.search.split",
-    CLS_BACKTRACK = "grind.debug.linarith.search.backtrack",
+names! {
+    CLS_SEARCH = "grind.debug.linarith.search";
+    CLS_SPLIT = "grind.debug.linarith.search.split";
+    CLS_BACKTRACK = "grind.debug.linarith.search.backtrack";
 }
 
 fn fvar_set_to_vec(s: &TreeSet<FVarId>) -> Vec<FVarId> {

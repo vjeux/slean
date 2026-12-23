@@ -27,8 +27,8 @@ pub fn init_fn_add_docs_on_alt() -> Result<Obj, IoError> {
     let linter = Linter::mk(
         lean_obj::Shared::new(run.into_obj()).into_inner(),
         lean_obj::Shared::new(crate::data::data::options::private_name(
-            "Lean.Linter.DocsOnAlt",
-            "Lean.Linter.DocsOnAlt.docsOnAlt",
+            name!("Lean.Linter.DocsOnAlt"),
+            name!("Lean.Linter.DocsOnAlt.docsOnAlt"),
         ))
         .into_inner(),
     );

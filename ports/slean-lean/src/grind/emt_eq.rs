@@ -16,7 +16,6 @@ use crate::core::rt::message::indent_expr;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
@@ -30,15 +29,15 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    NOT = "Not",
-    AND = "And",
-    OR = "Or",
-    EQ = "Eq",
-    IFF = "Iff",
-    HEQ = "HEq",
-    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
-    CLS_PATTERN = "grind.debug.ematch.pattern",
+names! {
+    NOT = "Not";
+    AND = "And";
+    OR = "Or";
+    EQ = "Eq";
+    IFF = "Iff";
+    HEQ = "HEq";
+    EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern";
+    CLS_PATTERN = "grind.debug.ematch.pattern";
 }
 
 /// `mkEqBwdPattern u α lhs rhs`.
@@ -553,9 +552,7 @@ pub fn entry_infer_ematch_proof_type(m: &mut MetaM<'_>, proof: Expr, r#gen: bool
     infer_ematch_proof_type(m, &proof, r#gen)
 }
 
-crate::name! {
-    GEN_PATTERN = "Lean.Grind.genPattern",
-}
+names! { GEN_PATTERN = "Lean.Grind.genPattern"; }
 
 /// `detectGeneralizedPatterns? type` (private): the hypotheses `h : x = e` (or `HEq x e`) of
 /// `type` whose `x` is one of its own variables not in `e` become `Grind.genPattern`

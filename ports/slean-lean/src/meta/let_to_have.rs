@@ -14,9 +14,9 @@ use crate::meta::imports::MetaResult;
 use crate::meta::transform::ExprStructEq;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::TransparencyMode;
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 
-crate::static_name! {
+names! {
     C_LET_TO_HAVE = "Meta.letToHave";
     C_LET_TO_HAVE_DEBUG = "Meta.letToHave.debug";
 }

@@ -11,7 +11,7 @@
 //! `initFn` left out.
 
 use crate::grammar_gen::{Arena, Callee, Index, Node, callees, read_init_fns};
-use slean_olean::decode::BinderInfo;
+use slean_term::BinderInfo;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -63,7 +63,7 @@ enum Value {
     Lam(String, Vec<Value>),
 }
 
-/// A natural number literal (`Node::Nat`, or `OfNat.ofNat _ n _` of one).
+/// A natural number literal, or `OfNat.ofNat _ n _` of one.
 fn nat_lit(a: &Arena, e: u32) -> Option<u64> {
     match &a.exprs[e as usize] {
         Node::Nat(n) => n.parse().ok(),
@@ -297,7 +297,7 @@ fn closure_of(
         .module_of(f)
         .ok_or_else(|| format!("{f}: no module"))?
         .to_string();
-    closure_in(lib, irs, &module, &slean_ir::name::Name::from_dotted(f))
+    closure_in(lib, irs, &module, &slean_ir::name::Name::printed(f))
 }
 
 /// `closure_of` for a declaration of `module` (an auxiliary one the index does not know: a
@@ -417,11 +417,11 @@ fn compiled_lambda(
     let (head, tail) = n
         .split_once("._@.")
         .ok_or_else(|| format!("{n}: not a hygienic initFn name"))?;
-    let callee = format!("{:?}", slean_ir::name::Name::from_dotted(c));
+    let callee = format!("{:?}", slean_ir::name::Name::printed(c));
     let mut found = Vec::new();
     for k in 0..256 {
         let lam = format!("{head}._lam_{k}._@.{tail}");
-        let name = slean_ir::name::Name::parse_escaped(&lam);
+        let name = slean_ir::name::Name::printed(&lam);
         if let Some(d) = irs[&module].decls.iter().find(|d| d.name() == &name)
             && d.params().len() == 1
             && format!("{d:?}").contains(&callee)
@@ -555,7 +555,7 @@ pub fn emit_init_module(
                 lib,
                 &mut irs,
                 &index.module_of(n).unwrap_or_default().to_string(),
-                &slean_ir::name::Name::parse_escaped(&lam),
+                &slean_ir::name::Name::printed(&lam),
             )?;
             let rust_fn = format!("{rust}_lam_{k}");
             imports.push_str(&format!(
@@ -595,7 +595,7 @@ pub fn emit_init_module(
          use lean_types::containers::OptionApi;\n\
          use lean_types::init::prelude::{{Name, NameApi}};\n\
          use lean_types::lean::parser::extension::{{AliasValue, AliasValueApi, ParserAliasInfo, ParserAliasInfoApi}};\n\n\
-         use slean_lean::core::rt::names::{{Part as P, name_parts as name}};\n"
+         use slean_lean::core::rt::names::{{Component as P, name_parts as name}};\n"
     );
     if !imports.is_empty() {
         out.push_str(&format!("\nlean_obj::import! {{\n{imports}}}\n"));

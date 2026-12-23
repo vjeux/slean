@@ -4,20 +4,14 @@
 //! Corporation / Lean FRO, LLC, Apache 2.0), built from their definitions (spec 002 FR16) instead
 //! of copied from the compiled originals' globals.
 
-use crate::core::rt::names::name_dotted;
 use lean_obj::{LArray, LString};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 fn strings(xs: &[&str]) -> List<LString> {
     List::from_vec(xs.iter().map(|s| LString::new(s)).collect())
-}
-
-fn name(dotted: &str) -> Name {
-    dotted
-        .split('.')
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
 /// `List.allowedIndices`.
@@ -66,8 +60,8 @@ pub fn allowed_vector_names() -> List<LString> {
 #[lean_obj::lean_export("Lean.Linter.Coe.coercionsBannedInCore", module = "Lean.Linter.Coe")]
 pub fn coercions_banned_in_core() -> LArray<Name> {
     LArray::from_vec(vec![
-        name_dotted("optionCoe"),
-        name_dotted("instCoeSubarrayArray"),
+        lean_name!("optionCoe"),
+        lean_name!("instCoeSubarrayArray"),
     ])
 }
 
@@ -86,15 +80,18 @@ lean_obj::import! {
         "l_Lean_Linter_suspiciousUnexpanderPatterns___lam__0___boxed" / 4;
 }
 
-fn linter(run: lean_obj::closure::Closure, decl: &str) -> lean_types::lean::elab::command::Linter {
+fn linter(
+    run: lean_obj::closure::Closure,
+    decl: NameLit,
+) -> lean_types::lean::elab::command::Linter {
     use lean_types::lean::elab::command::{Linter, LinterApi};
-    Linter::mk(lean_obj::Value::into_obj(run), name(decl))
+    Linter::mk(lean_obj::Value::into_obj(run), crate::data::names::of(decl))
 }
 
 /// `Coe.coeLinter`.
 #[lean_obj::lean_export("Lean.Linter.Coe.coeLinter", module = "Lean.Linter.Coe")]
 pub fn coe_linter() -> lean_types::lean::elab::command::Linter {
-    linter(coe_linter_run(), "Lean.Linter.Coe.coeLinter")
+    linter(coe_linter_run(), name!("Lean.Linter.Coe.coeLinter"))
 }
 /// `MissingDocs.missingDocs`.
 #[lean_obj::lean_export(
@@ -102,12 +99,15 @@ pub fn coe_linter() -> lean_types::lean::elab::command::Linter {
     module = "Lean.Linter.MissingDocs"
 )]
 pub fn missing_docs() -> lean_types::lean::elab::command::Linter {
-    linter(missing_docs_run(), "Lean.Linter.MissingDocs.missingDocs")
+    linter(
+        missing_docs_run(),
+        name!("Lean.Linter.MissingDocs.missingDocs"),
+    )
 }
 /// `unusedSimpArgs`.
 #[lean_obj::lean_export("Lean.Linter.unusedSimpArgs", module = "Lean.Linter.UnusedSimpArgs")]
 pub fn unused_simp_args() -> lean_types::lean::elab::command::Linter {
-    linter(unused_simp_args_run(), "Lean.Linter.unusedSimpArgs")
+    linter(unused_simp_args_run(), name!("Lean.Linter.unusedSimpArgs"))
 }
 /// `constructorNameAsVariable`.
 #[lean_obj::lean_export(
@@ -117,7 +117,7 @@ pub fn unused_simp_args() -> lean_types::lean::elab::command::Linter {
 pub fn constructor_name_as_variable() -> lean_types::lean::elab::command::Linter {
     linter(
         constructor_name_as_variable_run(),
-        "Lean.Linter.constructorNameAsVariable",
+        name!("Lean.Linter.constructorNameAsVariable"),
     )
 }
 /// `suspiciousUnexpanderPatterns`.
@@ -128,7 +128,7 @@ pub fn constructor_name_as_variable() -> lean_types::lean::elab::command::Linter
 pub fn suspicious_unexpander_patterns() -> lean_types::lean::elab::command::Linter {
     linter(
         suspicious_unexpander_patterns_run(),
-        "Lean.Linter.suspiciousUnexpanderPatterns",
+        name!("Lean.Linter.suspiciousUnexpanderPatterns"),
     )
 }
 
@@ -165,7 +165,7 @@ fn with_set_option_in(cmd: lean_obj::closure::Closure) -> lean_obj::closure::Clo
 pub fn check_univs_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(check_univs_lam()),
-        "Lean.Linter.CheckUnivs.checkUnivsLinter",
+        name!("Lean.Linter.CheckUnivs.checkUnivsLinter"),
     )
 }
 /// `DefProp.defPropLinter`.
@@ -173,7 +173,7 @@ pub fn check_univs_linter() -> lean_types::lean::elab::command::Linter {
 pub fn def_prop_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(def_prop_lam()),
-        "Lean.Linter.DefProp.defPropLinter",
+        name!("Lean.Linter.DefProp.defPropLinter"),
     )
 }
 /// `List.indexLinter`.
@@ -181,7 +181,7 @@ pub fn def_prop_linter() -> lean_types::lean::elab::command::Linter {
 pub fn index_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(index_linter_lam()),
-        "Lean.Linter.List.indexLinter",
+        name!("Lean.Linter.List.indexLinter"),
     )
 }
 /// `List.listVariablesLinter`.
@@ -189,7 +189,7 @@ pub fn index_linter() -> lean_types::lean::elab::command::Linter {
 pub fn list_variables_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(list_variables_linter_lam()),
-        "Lean.Linter.List.listVariablesLinter",
+        name!("Lean.Linter.List.listVariablesLinter"),
     )
 }
 
@@ -211,7 +211,7 @@ pub fn dup_namespace_linter() -> lean_types::lean::elab::command::Linter {
         with_set_option_in(dup_namespace_lam_1(lean_obj::Value::into_obj(
             dup_namespace_lam_0(),
         ))),
-        "Lean.Linter.Extra.DupNamespaceLinter.dupNamespace",
+        name!("Lean.Linter.Extra.DupNamespaceLinter.dupNamespace"),
     )
 }
 
@@ -228,7 +228,7 @@ lean_obj::import! {
 pub fn unnecessary_seq_focus_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(unnecessary_seq_focus_lam()),
-        "Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter",
+        name!("Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter"),
     )
 }
 
@@ -272,7 +272,7 @@ pub fn global_attribute_in_linter() -> lean_types::lean::elab::command::Linter {
 pub fn unused_decidable_in_type_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(unused_decidable_in_type_lam()),
-        "Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter",
+        name!("Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter"),
     )
 }
 
@@ -299,7 +299,7 @@ lean_obj::global! {
 pub fn unused_variables() -> lean_types::lean::elab::command::Linter {
     linter(
         unused_variables_run(),
-        "Lean.Linter.UnusedVariables.unusedVariables",
+        name!("Lean.Linter.UnusedVariables.unusedVariables"),
     )
 }
 /// `«omit»`.
@@ -307,7 +307,7 @@ pub fn unused_variables() -> lean_types::lean::elab::command::Linter {
 pub fn omit() -> lean_types::lean::elab::command::Linter {
     linter(
         omit_run(lean_obj::Value::into_obj(omit_pred())),
-        "Lean.Linter.omit",
+        name!("Lean.Linter.omit"),
     )
 }
 
@@ -320,6 +320,6 @@ pub fn omit() -> lean_types::lean::elab::command::Linter {
 pub fn unreachable_tactic_linter() -> lean_types::lean::elab::command::Linter {
     linter(
         with_set_option_in(unreachable_tactic_lam()),
-        "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter",
+        name!("Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter"),
     )
 }

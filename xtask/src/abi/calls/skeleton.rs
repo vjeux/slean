@@ -6,7 +6,7 @@
 
 use super::sig::{Signature, signature};
 use crate::abi::types::{Abi, RustTy, TypeDb, rust_ident, snake};
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_ir::fileenv::FileEnv;
 use slean_ir::interp::Env;
 use slean_ir::name::{Comp, Name};
@@ -64,7 +64,7 @@ pub struct RedArg {
 /// ([`kept_by_use`]). A `_redArg` neither reading gives is left out.
 pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
     use slean_ir::types::{Arg, Expr, Instr};
-    let by_name: rustc_hash::FxHashMap<&Name, &Decl> =
+    let by_name: slean_base::hash::table::FxHashMap<&Name, &Decl> =
         decls.iter().map(|d| (d.name(), d)).collect();
     let mut out = Vec::new();
     for r in decls {
@@ -72,13 +72,7 @@ pub fn red_args(decls: &[Decl]) -> Vec<RedArg> {
         if !matches!(comps.last(), Some(Comp::Str(s)) if &**s == "_redArg") {
             continue;
         }
-        let mut full = Name::anonymous();
-        for c in &comps[..comps.len() - 1] {
-            full = match c {
-                Comp::Str(s) => full.str(s),
-                Comp::Num(k) => full.num(*k),
-            };
-        }
+        let full = r.name().prefix();
         let Some(Decl::Fdecl { params, body, .. }) = by_name.get(&full).copied() else {
             continue;
         };
@@ -253,7 +247,7 @@ fn strs_before_macro_scopes(n: &Name) -> Vec<String> {
         match c {
             Comp::Str(s) if &**s == "_@" => break,
             Comp::Str(s) => out.push(s.to_string()),
-            Comp::Num(_) => {}
+            Comp::Num(_) | Comp::Long(_) => {}
         }
     }
     out
@@ -400,7 +394,7 @@ pub fn module_skeleton(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Dec
 
 /// The functions lean.h defines `static inline` (`static inline lean_object * lean_ctor_get(`):
 /// compiled code inlines them, so no symbol exists to import.
-pub fn lean_h_inline_functions(lean_h: &str) -> rustc_hash::FxHashSet<String> {
+pub fn lean_h_inline_functions(lean_h: &str) -> slean_base::hash::table::FxHashSet<String> {
     lean_h
         .lines()
         .filter_map(|l| {
@@ -435,7 +429,8 @@ fn module_render(tdb: &TypeDb, env: &FileEnv, st: &mut Local, decls: &[Decl]) ->
             fns.push((d, rec));
         }
     }
-    let mut count: rustc_hash::FxHashMap<String, usize> = rustc_hash::FxHashMap::default();
+    let mut count: slean_base::hash::table::FxHashMap<String, usize> =
+        slean_base::hash::table::FxHashMap::default();
     for (d, _) in &fns {
         *count.entry(base_name(d.name())).or_insert(0) += 1;
     }

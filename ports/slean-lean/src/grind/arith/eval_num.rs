@@ -7,7 +7,6 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::grind::handles::Res;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat};
 use lean_types::Option as LOption;
@@ -15,23 +14,22 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::{GrindM, MetaM, SymM};
 use lean_types::prelude::*;
 
-name! {
-    NAT_ZERO = "Nat.zero",
-    NAT_SUCC = "Nat.succ",
-    INT_TO_NAT = "Int.toNat",
-    INT_NAT_ABS = "Int.natAbs",
-    HADD = "HAdd.hAdd",
-    HMUL = "HMul.hMul",
-    HSUB = "HSub.hSub",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
-    NAT_CAST = "NatCast.natCast",
-    NAT_CAST2 = "Nat.cast",
-    INST_NAT_CAST_INT = "instNatCastInt",
-}
+names! {
+NAT_ZERO = "Nat.zero";
+NAT_SUCC = "Nat.succ";
+INT_TO_NAT = "Int.toNat";
+INT_NAT_ABS = "Int.natAbs";
+HADD = "HAdd.hAdd";
+HMUL = "HMul.hMul";
+HSUB = "HSub.hSub";
+HDIV = "HDiv.hDiv";
+HMOD = "HMod.hMod";
+HPOW = "HPow.hPow";
+OF_NAT = "OfNat.ofNat";
+NEG = "Neg.neg";
+NAT_CAST = "NatCast.natCast";
+NAT_CAST2 = "Nat.cast";
+INST_NAT_CAST_INT = "instNatCastInt";}
 
 fn grind_sym<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut SymM<'a> {
     m.inner_mut().inner_mut()

@@ -8,7 +8,6 @@
 
 use crate::grind::handles::{Res, get_enode, meta, sym};
 use crate::grind::meta_calls::{mk_eq, mk_eq_refl};
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::LArray;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -17,77 +16,77 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    AND = "And",
-    OR = "Or",
-    NOT = "Not",
-    EQ = "Eq",
-    HEQ = "HEq",
-    BOOL = "Bool",
-    LIST = "List",
-    BEQ_BEQ = "BEq.beq",
-    LAWFUL_BEQ = "LawfulBEq",
-    EQ_MATCH = "Lean.Grind.EqMatch",
-    DECIDE = "Decidable.decide",
-    TRUE = "Bool.true",
-    FALSE = "Bool.false",
-    BOOL_AND = "Bool.and",
-    BOOL_OR = "Bool.or",
-    BOOL_NOT = "Bool.not",
-    EQ_FALSE = "eq_false",
-    ITE_COND_EQ_TRUE = "ite_cond_eq_true",
-    ITE_COND_EQ_FALSE = "ite_cond_eq_false",
-    AND_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.and_eq_of_eq_true_left",
-    AND_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.and_eq_of_eq_true_right",
-    AND_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.and_eq_of_eq_false_left",
-    AND_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.and_eq_of_eq_false_right",
-    EQ_TRUE_OF_AND_EQ_TRUE_LEFT = "Lean.Grind.eq_true_of_and_eq_true_left",
-    EQ_TRUE_OF_AND_EQ_TRUE_RIGHT = "Lean.Grind.eq_true_of_and_eq_true_right",
-    OR_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.or_eq_of_eq_false_left",
-    OR_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.or_eq_of_eq_false_right",
-    OR_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.or_eq_of_eq_true_left",
-    OR_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.or_eq_of_eq_true_right",
-    EQ_FALSE_OF_OR_EQ_FALSE_LEFT = "Lean.Grind.eq_false_of_or_eq_false_left",
-    EQ_FALSE_OF_OR_EQ_FALSE_RIGHT = "Lean.Grind.eq_false_of_or_eq_false_right",
-    NOT_EQ_OF_EQ_FALSE = "Lean.Grind.not_eq_of_eq_false",
-    NOT_EQ_OF_EQ_TRUE = "Lean.Grind.not_eq_of_eq_true",
-    FALSE_OF_NOT_EQ_SELF = "Lean.Grind.false_of_not_eq_self",
-    EQ_TRUE_OF_NOT_EQ_FALSE = "Lean.Grind.eq_true_of_not_eq_false",
-    EQ_FALSE_OF_NOT_EQ_TRUE = "Lean.Grind.eq_false_of_not_eq_true",
-    B_EQ_TRUE_OF_NOT_EQ_FALSE_P = "Lean.Grind.Bool.eq_true_of_not_eq_false'",
-    B_EQ_FALSE_OF_NOT_EQ_TRUE_P = "Lean.Grind.Bool.eq_false_of_not_eq_true'",
-    EQ_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.eq_eq_of_eq_true_left",
-    EQ_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.eq_eq_of_eq_true_right",
-    B_NE_OF_EQ_TRUE_OF_EQ_FALSE = "Lean.Grind.Bool.ne_of_eq_true_of_eq_false",
-    B_NE_OF_EQ_FALSE_OF_EQ_TRUE = "Lean.Grind.Bool.ne_of_eq_false_of_eq_true",
-    BEQ_EQ_TRUE_OF_EQ = "Lean.Grind.beq_eq_true_of_eq",
-    BEQ_EQ_FALSE_OF_DISEQ = "Lean.Grind.beq_eq_false_of_diseq",
-    EQ_OF_BEQ_EQ_TRUE = "Lean.Grind.eq_of_beq_eq_true",
-    NE_OF_BEQ_EQ_FALSE = "Lean.Grind.ne_of_beq_eq_false",
-    DITE_COND_EQ_TRUE = "Lean.Grind.dite_cond_eq_true'",
-    DITE_COND_EQ_FALSE = "Lean.Grind.dite_cond_eq_false'",
-    OF_DECIDE_EQ_TRUE = "Lean.Grind.of_decide_eq_true",
-    OF_DECIDE_EQ_FALSE = "Lean.Grind.of_decide_eq_false",
-    DECIDE_EQ_TRUE = "Lean.Grind.decide_eq_true",
-    DECIDE_EQ_FALSE = "Lean.Grind.decide_eq_false",
-    B_AND_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.Bool.and_eq_of_eq_true_left",
-    B_AND_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.Bool.and_eq_of_eq_true_right",
-    B_AND_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.Bool.and_eq_of_eq_false_left",
-    B_AND_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.Bool.and_eq_of_eq_false_right",
-    B_EQ_TRUE_OF_AND_EQ_TRUE_LEFT = "Lean.Grind.Bool.eq_true_of_and_eq_true_left",
-    B_EQ_TRUE_OF_AND_EQ_TRUE_RIGHT = "Lean.Grind.Bool.eq_true_of_and_eq_true_right",
-    B_OR_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.Bool.or_eq_of_eq_false_left",
-    B_OR_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.Bool.or_eq_of_eq_false_right",
-    B_OR_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.Bool.or_eq_of_eq_true_left",
-    B_OR_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.Bool.or_eq_of_eq_true_right",
-    B_EQ_FALSE_OF_OR_EQ_FALSE_LEFT = "Lean.Grind.Bool.eq_false_of_or_eq_false_left",
-    B_EQ_FALSE_OF_OR_EQ_FALSE_RIGHT = "Lean.Grind.Bool.eq_false_of_or_eq_false_right",
-    B_NOT_EQ_OF_EQ_FALSE = "Lean.Grind.Bool.not_eq_of_eq_false",
-    B_NOT_EQ_OF_EQ_TRUE = "Lean.Grind.Bool.not_eq_of_eq_true",
-    B_FALSE_OF_NOT_EQ_SELF = "Lean.Grind.Bool.false_of_not_eq_self",
-    B_EQ_TRUE_OF_NOT_EQ_FALSE = "Lean.Grind.Bool.eq_true_of_not_eq_false",
-    B_EQ_FALSE_OF_NOT_EQ_TRUE = "Lean.Grind.Bool.eq_false_of_not_eq_true",
-    H = "h",
+names! {
+    AND = "And";
+    OR = "Or";
+    NOT = "Not";
+    EQ = "Eq";
+    HEQ = "HEq";
+    BOOL = "Bool";
+    LIST = "List";
+    BEQ_BEQ = "BEq.beq";
+    LAWFUL_BEQ = "LawfulBEq";
+    EQ_MATCH = "Lean.Grind.EqMatch";
+    DECIDE = "Decidable.decide";
+    TRUE = "Bool.true";
+    FALSE = "Bool.false";
+    BOOL_AND = "Bool.and";
+    BOOL_OR = "Bool.or";
+    BOOL_NOT = "Bool.not";
+    EQ_FALSE = "eq_false";
+    ITE_COND_EQ_TRUE = "ite_cond_eq_true";
+    ITE_COND_EQ_FALSE = "ite_cond_eq_false";
+    AND_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.and_eq_of_eq_true_left";
+    AND_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.and_eq_of_eq_true_right";
+    AND_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.and_eq_of_eq_false_left";
+    AND_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.and_eq_of_eq_false_right";
+    EQ_TRUE_OF_AND_EQ_TRUE_LEFT = "Lean.Grind.eq_true_of_and_eq_true_left";
+    EQ_TRUE_OF_AND_EQ_TRUE_RIGHT = "Lean.Grind.eq_true_of_and_eq_true_right";
+    OR_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.or_eq_of_eq_false_left";
+    OR_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.or_eq_of_eq_false_right";
+    OR_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.or_eq_of_eq_true_left";
+    OR_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.or_eq_of_eq_true_right";
+    EQ_FALSE_OF_OR_EQ_FALSE_LEFT = "Lean.Grind.eq_false_of_or_eq_false_left";
+    EQ_FALSE_OF_OR_EQ_FALSE_RIGHT = "Lean.Grind.eq_false_of_or_eq_false_right";
+    NOT_EQ_OF_EQ_FALSE = "Lean.Grind.not_eq_of_eq_false";
+    NOT_EQ_OF_EQ_TRUE = "Lean.Grind.not_eq_of_eq_true";
+    FALSE_OF_NOT_EQ_SELF = "Lean.Grind.false_of_not_eq_self";
+    EQ_TRUE_OF_NOT_EQ_FALSE = "Lean.Grind.eq_true_of_not_eq_false";
+    EQ_FALSE_OF_NOT_EQ_TRUE = "Lean.Grind.eq_false_of_not_eq_true";
+    B_EQ_TRUE_OF_NOT_EQ_FALSE_P = "Lean.Grind.Bool.eq_true_of_not_eq_false'";
+    B_EQ_FALSE_OF_NOT_EQ_TRUE_P = "Lean.Grind.Bool.eq_false_of_not_eq_true'";
+    EQ_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.eq_eq_of_eq_true_left";
+    EQ_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.eq_eq_of_eq_true_right";
+    B_NE_OF_EQ_TRUE_OF_EQ_FALSE = "Lean.Grind.Bool.ne_of_eq_true_of_eq_false";
+    B_NE_OF_EQ_FALSE_OF_EQ_TRUE = "Lean.Grind.Bool.ne_of_eq_false_of_eq_true";
+    BEQ_EQ_TRUE_OF_EQ = "Lean.Grind.beq_eq_true_of_eq";
+    BEQ_EQ_FALSE_OF_DISEQ = "Lean.Grind.beq_eq_false_of_diseq";
+    EQ_OF_BEQ_EQ_TRUE = "Lean.Grind.eq_of_beq_eq_true";
+    NE_OF_BEQ_EQ_FALSE = "Lean.Grind.ne_of_beq_eq_false";
+    DITE_COND_EQ_TRUE = "Lean.Grind.dite_cond_eq_true'";
+    DITE_COND_EQ_FALSE = "Lean.Grind.dite_cond_eq_false'";
+    OF_DECIDE_EQ_TRUE = "Lean.Grind.of_decide_eq_true";
+    OF_DECIDE_EQ_FALSE = "Lean.Grind.of_decide_eq_false";
+    DECIDE_EQ_TRUE = "Lean.Grind.decide_eq_true";
+    DECIDE_EQ_FALSE = "Lean.Grind.decide_eq_false";
+    B_AND_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.Bool.and_eq_of_eq_true_left";
+    B_AND_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.Bool.and_eq_of_eq_true_right";
+    B_AND_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.Bool.and_eq_of_eq_false_left";
+    B_AND_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.Bool.and_eq_of_eq_false_right";
+    B_EQ_TRUE_OF_AND_EQ_TRUE_LEFT = "Lean.Grind.Bool.eq_true_of_and_eq_true_left";
+    B_EQ_TRUE_OF_AND_EQ_TRUE_RIGHT = "Lean.Grind.Bool.eq_true_of_and_eq_true_right";
+    B_OR_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.Bool.or_eq_of_eq_false_left";
+    B_OR_EQ_OF_EQ_FALSE_RIGHT = "Lean.Grind.Bool.or_eq_of_eq_false_right";
+    B_OR_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.Bool.or_eq_of_eq_true_left";
+    B_OR_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.Bool.or_eq_of_eq_true_right";
+    B_EQ_FALSE_OF_OR_EQ_FALSE_LEFT = "Lean.Grind.Bool.eq_false_of_or_eq_false_left";
+    B_EQ_FALSE_OF_OR_EQ_FALSE_RIGHT = "Lean.Grind.Bool.eq_false_of_or_eq_false_right";
+    B_NOT_EQ_OF_EQ_FALSE = "Lean.Grind.Bool.not_eq_of_eq_false";
+    B_NOT_EQ_OF_EQ_TRUE = "Lean.Grind.Bool.not_eq_of_eq_true";
+    B_FALSE_OF_NOT_EQ_SELF = "Lean.Grind.Bool.false_of_not_eq_self";
+    B_EQ_TRUE_OF_NOT_EQ_FALSE = "Lean.Grind.Bool.eq_true_of_not_eq_false";
+    B_EQ_FALSE_OF_NOT_EQ_TRUE = "Lean.Grind.Bool.eq_false_of_not_eq_true";
+    pub(crate) H = "h";
 }
 
 fn c(n: &lean_types::init::prelude::Name) -> Expr {

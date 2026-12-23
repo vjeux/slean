@@ -26,23 +26,23 @@ use lean_types::lean::meta::try_this::{
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
 
-crate::name! {
-    TERM = "term",
-    TACTIC = "tactic",
-    PP_MVARS = "pp.mvars",
-    PP_MVARS_ANONYMOUS = "pp.mvars.anonymous",
-    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames",
-    RW_RULE = "Lean.Parser.Tactic.rwRule",
-    RW_SEQ = "Lean.Parser.Tactic.rwSeq",
-    RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq",
-    OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-    LOCATION = "Lean.Parser.Tactic.location",
-    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp",
-    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    PAREN = "Lean.Parser.Tactic.paren",
-    EXACT = "Lean.Parser.Tactic.exact",
-    REFINE = "Lean.Parser.Tactic.refine",
+names! {
+    TERM = "term";
+    TACTIC = "tactic";
+    PP_MVARS = "pp.mvars";
+    pub(crate) PP_MVARS_ANONYMOUS = "pp.mvars.anonymous";
+    EXPOSE_NAMES = "Lean.Parser.Tactic.exposeNames";
+    RW_RULE = "Lean.Parser.Tactic.rwRule";
+    RW_SEQ = "Lean.Parser.Tactic.rwSeq";
+    RW_RULE_SEQ = "Lean.Parser.Tactic.rwRuleSeq";
+    OPT_CONFIG = "Lean.Parser.Tactic.optConfig";
+    LOCATION = "Lean.Parser.Tactic.location";
+    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp";
+    TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    PAREN = "Lean.Parser.Tactic.paren";
+    EXACT = "Lean.Parser.Tactic.exact";
+    REFINE = "Lean.Parser.Tactic.refine";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -426,25 +426,25 @@ fn add_exact_suggestion_core(
     })
 }
 
-crate::name! {
-    K_TACTIC_LET = "Lean.Parser.Tactic.tacticLet__",
-    K_TACTIC_HAVE = "Lean.Parser.Tactic.tacticHave__",
-    K_LET_CONFIG = "Lean.Parser.Term.letConfig",
-    K_LET_DECL = "Lean.Parser.Term.letDecl",
-    K_LET_ID_DECL = "Lean.Parser.Term.letIdDecl",
-    K_LET_ID = "Lean.Parser.Term.letId",
-    K_TYPE_SPEC = "Lean.Parser.Term.typeSpec",
-    K_HYGIENE_INFO = "hygieneInfo",
-    N_UNDERSCORE = "_",
-    NS_LEAN = "Lean",
-    NS_LEAN_META = "Lean.Meta",
-    NS_LEAN_META_TACTIC = "Lean.Meta.Tactic",
-    NS_LEAN_META_TACTIC_TRY_THIS = "Lean.Meta.Tactic.TryThis",
-    NS_LEAN_PRETTY_PRINTER = "Lean.PrettyPrinter",
-    NS_LEAN_ELAB = "Lean.Elab",
-    NS_LEAN_ELAB_TACTIC = "Lean.Elab.Tactic",
-    NS_LEAN_SERVER = "Lean.Server",
-    NS_LEAN_SERVER_REQUEST_M = "Lean.Server.RequestM",
+names! {
+    K_TACTIC_LET = "Lean.Parser.Tactic.tacticLet__";
+    K_TACTIC_HAVE = "Lean.Parser.Tactic.tacticHave__";
+    K_LET_CONFIG = "Lean.Parser.Term.letConfig";
+    K_LET_DECL = "Lean.Parser.Term.letDecl";
+    K_LET_ID_DECL = "Lean.Parser.Term.letIdDecl";
+    K_LET_ID = "Lean.Parser.Term.letId";
+    K_TYPE_SPEC = "Lean.Parser.Term.typeSpec";
+    K_HYGIENE_INFO = "hygieneInfo";
+    N_UNDERSCORE = "_";
+    NS_LEAN = "Lean";
+    NS_LEAN_META = "Lean.Meta";
+    NS_LEAN_META_TACTIC = "Lean.Meta.Tactic";
+    NS_LEAN_META_TACTIC_TRY_THIS = "Lean.Meta.Tactic.TryThis";
+    NS_LEAN_PRETTY_PRINTER = "Lean.PrettyPrinter";
+    NS_LEAN_ELAB = "Lean.Elab";
+    NS_LEAN_ELAB_TACTIC = "Lean.Elab.Tactic";
+    NS_LEAN_SERVER = "Lean.Server";
+    NS_LEAN_SERVER_REQUEST_M = "Lean.Server.RequestM";
 }
 
 /// The namespaces open where `addHaveSuggestion`'s quotations are written, as their
@@ -1017,9 +1017,7 @@ pub fn try_this_provider(
     ))
 }
 
-crate::name! {
-    N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo",
-}
+names! { N_TRY_THIS_INFO = "Lean.Meta.Tactic.TryThis.TryThisInfo"; }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {

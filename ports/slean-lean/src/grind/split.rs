@@ -14,7 +14,6 @@ use crate::grind::handles::{Res, config, grind, meta, report_issue, trace_goal};
 use crate::grind::meta_calls::infer_type;
 use crate::grind::util::{is_dite, is_ite};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Nat, Value};
 use lean_types::lean::declaration::ConstantInfoView;
@@ -27,17 +26,17 @@ use lean_types::prelude::*;
 use lean_types::{List, Prod};
 use slean_rt::containers::HashMapExt;
 
-name! {
-    OR = "Or",
-    AND = "And",
-    EQ = "Eq",
-    NOT = "Not",
-    EM = "Lean.Grind.em",
-    OR_OF_AND_EQ_FALSE = "Lean.Grind.or_of_and_eq_false",
-    OF_EQ_EQ_TRUE = "Lean.Grind.of_eq_eq_true",
-    OF_EQ_EQ_FALSE = "Lean.Grind.of_eq_eq_false",
-    CLS_DEBUG_SPLIT = "grind.debug.split",
-    CLS_SPLIT = "grind.split",
+names! {
+    OR = "Or";
+    AND = "And";
+    EQ = "Eq";
+    NOT = "Not";
+    EM = "Lean.Grind.em";
+    OR_OF_AND_EQ_FALSE = "Lean.Grind.or_of_and_eq_false";
+    OF_EQ_EQ_TRUE = "Lean.Grind.of_eq_eq_true";
+    OF_EQ_EQ_FALSE = "Lean.Grind.of_eq_eq_false";
+    CLS_DEBUG_SPLIT = "grind.debug.split";
+    CLS_SPLIT = "grind.split";
 }
 
 fn ready(n: usize) -> SplitStatus {

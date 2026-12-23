@@ -6,9 +6,9 @@
 
 mod common;
 
+use slean_base::random::Random;
 use slean_sat::lrat::model::{self, Case};
 use slean_sat::lrat::random::random_case;
-use slean_sat::rng::Rng;
 
 /// Lean's verdicts on `cases`, from `tests/LratDiff.lean` run by `lean`, and the number of
 /// `index out of bounds` panics it printed.
@@ -50,7 +50,7 @@ fn lean_verdicts(lean: &std::ffi::OsStr, cases: &[Case]) -> (Vec<bool>, usize) {
 fn lrat_random_cases_match_lean() {
     let Some(lean) = common::lean() else { return };
     let n = common::cases(1000);
-    let mut rng = Rng::new(0x1ea4_d1ff);
+    let mut rng = Random::new(0x1ea4_d1ff);
     let cases: Vec<Case> = (0..n).map(|_| random_case(&mut rng)).collect();
     let (lean_says, lean_panics) = lean_verdicts(&lean, &cases);
     let deletes: u64 = cases
@@ -94,7 +94,7 @@ fn lrat_parser_matches_lean() {
     use slean_sat::lrat::random::random_proof_bytes;
     let Some(lean) = common::lean() else { return };
     let n = common::cases(1000);
-    let mut rng = Rng::new(0x9a45_e5ed);
+    let mut rng = Random::new(0x9a45_e5ed);
     let inputs: Vec<Vec<u8>> = (0..n).map(|_| random_proof_bytes(&mut rng)).collect();
     let dir = std::env::temp_dir().join(format!("slean-sat-parse-diff-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -194,7 +194,7 @@ fn lrat_trim_matches_lean() {
     use slean_sat::lrat::{IdProof, parse};
     let Some(lean) = common::lean() else { return };
     let n = common::cases(60);
-    let mut rng = Rng::new(0x7417_d1ff);
+    let mut rng = Random::new(0x7417_d1ff);
     let mut inputs: Vec<Vec<u8>> = Vec::new();
     for _ in 0..n {
         let proof = dense(&random_case(&mut rng));

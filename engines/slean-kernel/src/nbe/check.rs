@@ -79,13 +79,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// The variable of the binder term `e` (a `Lam` or `Pi`, its domain `d`), open until the caller,
     /// which has the types of what stands under it by then, closes it ([`Vk::lambda_type`],
-    /// [`Vk::pi_type`]: on an error too, spec 014 FR20); or the placeholder (`w.dummy`), with nothing to
+    /// [`Vk::pi_type`]: on an error too, spec 014 FR20); or [`Tag::Unread`] (`w.unread`), with nothing to
     /// close, when the body does not read the binder.
     pub(super) fn open_binder_var(&mut self, e: ExprId, d: V) -> V {
         let b = self.ex(e).binder_body();
         let bn = self.ex(b);
         if !self.holes_off && !self.reads_binder(b, &bn) {
-            return self.w.dummy;
+            return self.w.unread;
         }
         let x = self.open_local(d, V::NONE);
         self.note_binder(x, e);
@@ -130,6 +130,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             // The types of a lambda and a `let` are made by the checker, never evaluated from a term.
             Tag::PiTyped | Tag::LetTyped => self.type_of(v),
             Tag::Expansion => self.expansion_type(v, false),
+            Tag::Unread => Self::no_term(),
         }
     }
 
@@ -193,7 +194,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let x = if self.reads_binder(body, &bn) {
                     a
                 } else {
-                    self.w.dummy
+                    self.w.unread
                 };
                 tenv = self.push(tenv, x)?;
                 i += 1;

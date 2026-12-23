@@ -13,11 +13,11 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EXPR_DEF = "_expr_def",
-    CERT_DEF = "_cert_def",
-    REFLECTION_DEF = "_reflection_def",
-    META_TACTIC_SAT = "Meta.Tactic.sat",
+names! {
+    EXPR_DEF = "_expr_def";
+    CERT_DEF = "_cert_def";
+    REFLECTION_DEF = "_reflection_def";
+    META_TACTIC_SAT = "Meta.Tactic.sat";
 }
 
 /// `opt.get opts` for a string option (`Options.get` at `String`).

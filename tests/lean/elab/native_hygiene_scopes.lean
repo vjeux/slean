@@ -1,6 +1,6 @@
 import Lean
 
-/-! spec 027 FR28: Stage 4c native elaboration (`arena_elab`) preserves stock Lean's exact
+/-! spec 023 FR114: a term's elaboration takes stock Lean's exact
 `nextMacroScope` / `_hyg.<N>` numbering across:
 1. type ascriptions `(e : T)` and `(· ...)` leaves inside `binop%` / `binrel%` / `unop%`,
 2. out-of-order named arguments containing macros or fresh `_` binders,

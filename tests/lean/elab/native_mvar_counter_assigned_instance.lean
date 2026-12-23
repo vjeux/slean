@@ -1,11 +1,11 @@
 import Lean
 open Lean Elab Term Meta
 
-/-! spec 027 FR28: `synthesizeInstMVarCore` on an instance metavariable already assigned (here by
+/-! spec 023 FR114: `synthesizeInstMVarCore` on an instance metavariable already assigned (here by
 `propagateExpectedType`: `mk h`'s `Foo.hom ?x ?y` against `k`'s `Foo.hom a b` assigns `[Bar ?α]`)
 synthesizes an instance for its type and unifies it with the value, making no metavariable of its
 own. Lean's `mvarCounter` counts every metavariable, and Mathlib's `TermCongr` holes record it in
-the term (`MonoidalCategory.whiskerLeft_eqToHom`): the native search made one for the answer. -/
+the term (`MonoidalCategory.whiskerLeft_eqToHom`). -/
 
 elab "ctr%" : term => do
   discard <| mkFreshTypeMVar

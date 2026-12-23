@@ -1,7 +1,7 @@
 import Lean
 
 /-!
-spec 027 FR28: the native elaborator's `TermInfo`s carry the `expectedType?` Lean's elaborators
+spec 023 FR114: `TermInfo`s carry the `expectedType?` Lean's elaborators
 give them, which the language server's `$/lean/plainTermGoal` shows. An arrow elaborates each side
 with `elabType` (against its own `Sort ?u`) and leaves the expected type alone; a type ascription's
 type, and a structure instance's `{ .. : T }`, is `elabType`'d; an operator tree's own node

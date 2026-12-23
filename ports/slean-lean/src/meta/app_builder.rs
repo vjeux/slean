@@ -15,7 +15,7 @@ use crate::meta::basic::{MetaM, MetaOps, TransparencyMode};
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_obj::{LArray, Nat};
 
-crate::static_name! {
+names! {
     N_ID = "id";
     N_MK_PROJECTION_OP = "mkProjection";
     N_NO_CONFUSION_OP = "noConfusion";
@@ -40,7 +40,6 @@ crate::static_name! {
     N_EQ_REC = "Eq.rec";
     N_EQ_MP = "Eq.mp";
     N_EQ_MPR = "Eq.mpr";
-    N_PURE = "Pure.pure";
     N_LIST_NIL = "List.nil";
     N_LIST_CONS = "List.cons";
     N_LIST_TO_ARRAY = "List.toArray";
@@ -55,19 +54,13 @@ crate::static_name! {
     N_OF_NONEMPTY = "Classical.ofNonempty";
     N_FUNEXT = "funext";
     N_PROPEXT = "propext";
-    N_LET_CONGR = "let_congr";
     N_LET_FUN = "letFun";
-    N_LET_VAL_CONGR = "let_val_congr";
-    N_LET_BODY_CONGR = "let_body_congr";
     N_EQ_FALSE = "eq_false";
     N_OF_EQ_FALSE = "of_eq_false";
     N_EQ_TRUE = "eq_true";
     N_OF_EQ_TRUE = "of_eq_true";
     N_EQ_FALSE_PRIME = "eq_false'";
     N_IMPLIES_CONGR = "implies_congr";
-    N_IMPLIES_CONGR_CTX = "implies_congr_ctx";
-    N_IMPLIES_DEP_CONGR_CTX = "implies_dep_congr_ctx";
-    N_FORALL_CONGR = "forall_congr";
     N_MONAD = "Monad";
     N_OF_NAT = "OfNat";
     N_OF_NAT_OF_NAT = "OfNat.ofNat";
@@ -79,7 +72,6 @@ crate::static_name! {
     N_HMUL_HMUL = "HMul.hMul";
     N_LE = "LE";
     N_LT = "LT";
-    N_IFF_OF_EQ = "Iff.of_eq";
     N_TRUE_INTRO = "True.intro";
     N_TRUE = "True";
     N_AND_INTRO = "And.intro";

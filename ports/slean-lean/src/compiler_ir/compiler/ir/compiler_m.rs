@@ -89,9 +89,7 @@ pub fn log_to_string(log: &LArray<LogEntry>) -> LString {
     pretty(log_format(log))
 }
 
-crate::static_name! {
-    COMPILER_IR = "Compiler.IR";
-}
+names! { COMPILER_IR = "Compiler.IR"; }
 
 /// `Lean.IR.log`: `addTrace `Compiler.IR m!"{entry}"`.
 #[lean_obj::lean_export("Lean.IR.log", boxed, types(ret = "()"))]
@@ -590,7 +588,7 @@ fn _unused(n: &Name) -> bool {
     matches!(n.view(), NameView::Anonymous)
 }
 
-crate::static_name! {
+names! {
     LEAN_IR_DECL_MAP_EXT = "Lean.IR.declMapExt";
     ALL = "all";
 }

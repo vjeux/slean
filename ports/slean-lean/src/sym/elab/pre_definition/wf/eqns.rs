@@ -89,9 +89,7 @@ lean_obj::import! {
         "l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_copyPrivateUnfoldTheorem___lam__0___boxed" / 7;
 }
 
-crate::name! {
-    RESERVED_NAME_ACTION = "ReservedNameAction",
-}
+names! { RESERVED_NAME_ACTION = "ReservedNameAction"; }
 
 /// `copyPrivateUnfoldTheorem declName` (a `GetUnfoldEqnFn`): when `declName` comes from another
 /// module whose private unfold theorem (`eq_def`) exists, that theorem aliased under this

@@ -16,9 +16,7 @@ use slean_rt::containers::TreeSetExt;
 use slean_rt::containers::name::fvar_cmp;
 use std::collections::HashMap;
 
-crate::meta_match_name! {
-    MATCH_EQS = "Meta.Match.matchEqs",
-}
+names! { MATCH_EQS = "Meta.Match.matchEqs"; }
 
 /// `mvarId.contradictionQuick`: closes the goal when hypotheses `h₁ : p` and `h₂ : ¬ p` with
 /// structurally equal `p`s are found (not quadratic, unlike `contradiction`).

@@ -4,7 +4,10 @@ use crate::form::{self, Form};
 use crate::ids::*;
 use crate::mdata::{KVMap, SyntaxNode};
 use crate::node::*;
+use slean_base::names::{self, NameLit, Part};
 use slean_base::number::Natural;
+use std::borrow::Cow;
+use std::cmp::Ordering;
 
 /// Read access to interned objects.
 ///
@@ -134,7 +137,7 @@ pub trait Terms {
                     cur = p;
                 }
                 NameView::Num(p, v) => {
-                    parts.push(v.to_string());
+                    parts.push(self.name_number_digits(v).into_owned());
                     cur = p;
                 }
             }
@@ -144,6 +147,33 @@ pub trait Terms {
         }
         parts.reverse();
         parts.join(".")
+    }
+
+    /// The number `n` of a name's component, in decimal.
+    fn name_number_digits(&self, n: NameNumber) -> Cow<'_, str> {
+        match n {
+            NameNumber::Small(n) => Cow::Owned(n.to_string()),
+            NameNumber::Big(digits) => Cow::Borrowed(self.str(digits)),
+        }
+    }
+
+    /// The number `n` of a name's component in 64-bit limbs, the lowest first, the last one not zero.
+    fn name_number_limbs(&self, n: NameNumber) -> Vec<u64> {
+        n.limbs(|digits| self.str(digits))
+    }
+
+    /// Which of the numbers of two names' components is the smaller.
+    fn name_number_cmp(&self, a: NameNumber, b: NameNumber) -> Ordering {
+        match (a, b) {
+            (NameNumber::Small(a), NameNumber::Small(b)) => a.cmp(&b),
+            (NameNumber::Small(_), NameNumber::Big(_)) => Ordering::Less,
+            (NameNumber::Big(_), NameNumber::Small(_)) => Ordering::Greater,
+            // Without a leading zero, the longer one is the greater one.
+            (NameNumber::Big(a), NameNumber::Big(b)) => {
+                let (a, b) = (self.str(a), self.str(b));
+                a.len().cmp(&b.len()).then_with(|| a.cmp(b))
+            }
+        }
     }
 
     /// The text of the name `n` of a constant of Lean's: its components joined with dots. `None` for a name
@@ -264,15 +294,47 @@ pub trait TermsMut: Terms {
 
     /// `Name.num prefix n`
     fn mk_name_num(&mut self, prefix: NameId, n: u64) -> NameId {
+        self.intern_name(NameView::Num(prefix, NameNumber::Small(n)))
+    }
+
+    /// The number `n` for a component of a name.
+    fn mk_name_number_of(&mut self, n: &Natural) -> NameNumber {
+        match n.to_u64() {
+            Some(n) => NameNumber::Small(n),
+            None => NameNumber::Big(self.intern_str(&n.to_string())),
+        }
+    }
+
+    /// `Name.num prefix n`, for the number of any size that `digits` writes in decimal.
+    fn mk_name_num_of_digits(&mut self, prefix: NameId, digits: &str) -> NameId {
+        let n = Natural::from_decimal(digits.as_bytes());
+        let n = n.unwrap_or_else(|| panic!("a number in decimal: {digits:?}"));
+        let n = self.mk_name_number_of(&n);
         self.intern_name(NameView::Num(prefix, n))
     }
 
-    /// [`name_from_dotted`]
-    fn mk_name_from_dotted(&mut self, dotted: &str) -> NameId
+    /// `Name.num prefix n`, for the number of any size with these 64-bit limbs, the lowest first.
+    fn mk_name_num_of_limbs(&mut self, prefix: NameId, limbs: &[u64]) -> NameId {
+        let n = self.mk_name_number_of(&Natural::from_limbs(limbs.to_vec()));
+        self.intern_name(NameView::Num(prefix, n))
+    }
+
+    /// The name `lit`.
+    fn mk_name_lit(&mut self, lit: NameLit) -> NameId
     where
         Self: Sized,
     {
-        name_from_dotted(self, dotted)
+        name_of_parts(self, lit.parts())
+    }
+
+    /// The name that Lean reads in `text`, which has to be one (a test's; [`TermsMut::mk_name_lit`] makes those of slean's
+    /// code).
+    fn mk_name_from_dotted(&mut self, text: &str) -> NameId
+    where
+        Self: Sized,
+    {
+        let parts = names::read(text).unwrap_or_else(|| panic!("Lean reads no name in {text:?}"));
+        name_of_parts(self, parts.into_iter())
     }
 
     /// `l + 1`
@@ -444,18 +506,17 @@ pub fn big_nat_hash(n: &Natural) -> u64 {
     nat_limbs_hash(n.limbs().iter().copied())
 }
 
-/// Parses a dotted name such as `Nat.add` (no escaping; all-digit components become numeric components).
-pub fn name_from_dotted<F: Form>(f: &mut F, dotted: &str) -> F::Name {
+/// The name of these parts.
+fn name_of_parts<'a, F: Form>(f: &mut F, parts: impl Iterator<Item = Part<'a>>) -> F::Name {
     let anonymous = f.mk_name(form::NameView::Anonymous);
-    if dotted.is_empty() {
-        return anonymous;
-    }
-    dotted.split('.').fold(anonymous, |prefix, part| {
-        let part = match part.parse::<u64>() {
-            Ok(v) if part.bytes().all(|b| b.is_ascii_digit()) => {
-                form::NameView::Num(prefix, f.mk_name_number(v))
+    parts.fold(anonymous, |prefix, part| {
+        let part = match part {
+            Part::Str(s) => form::NameView::Str(prefix, f.mk_str(s)),
+            Part::Num(n) => form::NameView::Num(prefix, f.mk_name_number(&n.into())),
+            Part::Big(digits) => {
+                let n = Natural::from_decimal(digits.as_bytes()).expect("the digits of a number");
+                form::NameView::Num(prefix, f.mk_name_number(&n))
             }
-            _ => form::NameView::Str(prefix, f.mk_str(part)),
         };
         f.mk_name(part)
     })

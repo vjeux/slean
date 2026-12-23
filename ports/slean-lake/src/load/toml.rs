@@ -15,6 +15,7 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use slean_base::chars::{is_id_first, is_id_rest};
+use slean_base::names::NameLit;
 
 lean_obj::import! {
     /// `Lean.Syntax.decodeNatLitVal?`
@@ -1367,13 +1368,14 @@ fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, 
     let mut services = lake_mk_name_map(Obj::boxed(0));
     for cfg in LArray::<Obj>::cast_ref(field(&config, 2)).iter() {
         let name = LString::cast_ref(field(cfg, 0)).clone();
-        let validate = |log: &mut Log, key: &str, url: &Obj| -> Result<LString, Failed> {
+        let validate = |log: &mut Log, key: NameLit, url: &Obj| -> Result<LString, Failed> {
             let url = LString::cast_ref(url);
             let s = url.as_str();
             if s.is_empty() {
                 return Err(log.error(&format!(
-                    "cache service `{}` is missing field `{key}`",
-                    name.as_str()
+                    "cache service `{}` is missing field `{}`",
+                    name.as_str(),
+                    key.text()
                 )));
             }
             Ok(match s.strip_suffix('/') {
@@ -1383,12 +1385,12 @@ fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, 
         };
         let service = match cfg.ctor().expect("a CacheServiceConfig").u8(0) {
             1 => {
-                let api = validate(log, "apiEndpoint", field(cfg, 1))?;
+                let api = validate(log, name!("apiEndpoint"), field(cfg, 1))?;
                 crate::config::cache::reservoir_service(api, LOption::some(name.clone().into_obj()))
             }
             2 => {
-                let art = validate(log, "artifactEndpoint", field(cfg, 2))?;
-                let rev = validate(log, "revisionEndpoint", field(cfg, 3))?;
+                let art = validate(log, name!("artifactEndpoint"), field(cfg, 2))?;
+                let rev = validate(log, name!("revisionEndpoint"), field(cfg, 3))?;
                 crate::config::cache::download_service(
                     art,
                     rev,
@@ -1799,7 +1801,7 @@ pub fn pattern_decode_toml_red_arg(
             let preset = crate::toml::decode::table_decode_q(
                 decode_name_pap().into_obj(),
                 t,
-                crate::util::insts::dotted("preset"),
+                lean_name!("preset"),
                 LArray::<Obj>::from_obj(es),
             )
             .into_obj();
@@ -1861,14 +1863,14 @@ pub fn pattern_descr_decode_toml_red_arg(is_pattern: Obj, decode: Obj, v: Obj, e
         let arrays = decode_array_pap(Obj::boxed(0), patterns.clone()).into_obj();
         // PatternDescr's constructors: not 0, all 1, any 2, coe 3.
         for (key, dec, tag) in [
-            ("not", patterns, 0u8),
-            ("any", arrays.clone(), 2),
-            ("all", arrays, 1),
+            (name!("not"), patterns, 0u8),
+            (name!("any"), arrays.clone(), 2),
+            (name!("all"), arrays, 1),
         ] {
             let r = crate::toml::decode::table_decode_q(
                 dec,
                 t.clone(),
-                crate::util::insts::dotted(key),
+                slean_lean::data::names::of(key),
                 LArray::<Obj>::from_obj(es),
             )
             .into_obj();

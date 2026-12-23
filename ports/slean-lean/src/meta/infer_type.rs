@@ -8,29 +8,7 @@ use crate::meta::imports::{self as lean, MetaResult};
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
 use crate::m;
-use std::collections::HashMap;
-use std::hash::BuildHasherDefault;
-
-/// A multiplicative hasher for `StructKey` (an expression hash and an offset).
-#[derive(Default)]
-struct KeyHasher(u64);
-
-impl std::hash::Hasher for KeyHasher {
-    fn finish(&self) -> u64 {
-        self.0
-    }
-    fn write(&mut self, bytes: &[u8]) {
-        for b in bytes {
-            self.write_u64(*b as u64);
-        }
-    }
-    fn write_u64(&mut self, x: u64) {
-        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x517c_c1b7_2722_0a95);
-    }
-    fn write_usize(&mut self, x: usize) {
-        self.write_u64(x as u64);
-    }
-}
+use slean_base::hash::table::FxHashMap;
 
 pub use lean_types::lean::data::l_bool::LBool;
 
@@ -81,7 +59,7 @@ pub fn instantiate_beta_rev_range(
             start,
             stop,
             args,
-            cache: HashMap::default(),
+            cache: FxHashMap::default(),
         };
         v.visit(e, 0)
     } else {
@@ -93,7 +71,7 @@ struct BetaRev<'a> {
     start: usize,
     stop: usize,
     args: &'a LArray<Expr>,
-    cache: HashMap<StructKey, Expr, BuildHasherDefault<KeyHasher>>,
+    cache: FxHashMap<StructKey, Expr>,
 }
 
 impl BetaRev<'_> {
@@ -416,9 +394,7 @@ impl ArrowProp {
     }
 }
 
-crate::static_name! {
-    N_OUT_PARAM = "outParam";
-}
+names! { N_OUT_PARAM = "outParam"; }
 
 /// `isArrowProposition'.checkProp e`: `.true` for `Prop`, `.false` for `Type _`.
 fn check_prop(e: &Expr) -> ArrowProp {

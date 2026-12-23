@@ -42,14 +42,6 @@ pub fn of_array(xs: LArray<Obj>) -> RArray<Obj> {
 
 // ----- `RArray.toExpr` -----
 
-fn rarray_name(s: &str) -> lean_types::init::prelude::Name {
-    use lean_types::init::prelude::NameApi;
-    s.split('.')
-        .fold(lean_types::init::prelude::Name::anonymous(), |n, p| {
-            lean_types::init::prelude::Name::str(n, lean_obj::LString::new(p))
-        })
-}
-
 /// `RArray.toExpr ty f a`: `RArray.leaf`/`RArray.branch` at `ty`'s decremented universe, with
 /// `f` applied to the leaves.
 #[lean_obj::lean_export("Lean.RArray.toExpr", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
@@ -64,9 +56,9 @@ pub fn to_expr(
     let u = crate::meta::dec_level::exports::get_dec_level(m, ty.clone())?;
     let us = || lean_types::List::from_vec(vec![u.clone()]);
     static N_LEAF: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-        lean_obj::LeanLazy::new(|| rarray_name("Lean.RArray.leaf"));
+        lean_obj::LeanLazy::new(|| lean_name!("Lean.RArray.leaf"));
     static N_BRANCH: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-        lean_obj::LeanLazy::new(|| rarray_name("Lean.RArray.branch"));
+        lean_obj::LeanLazy::new(|| lean_name!("Lean.RArray.branch"));
     let leaf = mk_const(N_LEAF.get().clone(), us());
     let branch = mk_const(N_BRANCH.get().clone(), us());
     let f = lean_obj::closure::Closure::cast_ref(&f);

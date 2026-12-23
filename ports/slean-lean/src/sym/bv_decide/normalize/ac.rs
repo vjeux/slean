@@ -40,7 +40,7 @@ type Res<T> = Result<T, Exception>;
 /// `CoefficientsMap := Std.HashMap VarIndex Nat`.
 type CoefficientsMap = HashMap<Nat, Nat>;
 
-crate::static_name! {
+names! {
     N_BITVEC = "BitVec";
     N_BITVEC_INST_MUL = "BitVec.instMul";
     N_INST_HMUL = "instHMul";

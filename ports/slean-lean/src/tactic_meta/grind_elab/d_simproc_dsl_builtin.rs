@@ -62,10 +62,10 @@ pub(crate) fn d_simproc_or_else(f: Obj, g: Obj) -> Obj {
     .into_obj()
 }
 
-crate::name! {
-    K_AND_THEN = "Lean.Parser.Sym.DSimp.andThen",
-    K_OR_ELSE = "Lean.Parser.Sym.DSimp.orElse",
-    K_PAREN = "Lean.Parser.Sym.DSimp.dsimprocParen",
+names! {
+    K_AND_THEN = "Lean.Parser.Sym.DSimp.andThen";
+    K_OR_ELSE = "Lean.Parser.Sym.DSimp.orElse";
+    K_PAREN = "Lean.Parser.Sym.DSimp.dsimprocParen";
 }
 
 fn unsupported<T>() -> Res<T> {

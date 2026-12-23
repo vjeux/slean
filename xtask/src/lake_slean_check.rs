@@ -32,6 +32,7 @@ mod own_process;
 #[cfg(target_os = "linux")]
 mod reads_of_the_world;
 mod traces;
+mod unsafe_code;
 mod which_lean;
 
 /// `cargo xtask lake-slean-check [--slean BIN] [--step N]`.
@@ -7446,6 +7447,20 @@ fn step_125(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
+/// Step 131 of [`run`].
+fn step_131(check: &Check) -> Result<(), String> {
+    // 131. A module that ends by its own `unsafe` code ends alone (spec 044 FR50): see [`unsafe_code`].
+    let dir = check.scratch.join("unsafe-code");
+    let wrong = unsafe_code::wrong(&dir, &check.lake, check.native_env()[0])?;
+    check.step(
+        131,
+        "a module that its own `unsafe` code ends is the only one that ends (spec 044 FR50)",
+        wrong.is_empty(),
+        wrong.join("\n"),
+    );
+    Ok(())
+}
+
 /// Step 126 of [`run`].
 fn step_126(check: &Check) -> Result<(), String> {
     // 126. What an import that extends a kept one gives an extension (spec 044 FR19): see [`imports_again`].
@@ -7965,6 +7980,7 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (125, step_125),
     (126, step_126),
     (129, step_129),
+    (131, step_131),
     (98, step_98),
     (101, step_101_too),
     (92, step_92),

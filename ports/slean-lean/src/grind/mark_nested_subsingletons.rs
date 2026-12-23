@@ -13,19 +13,18 @@ use crate::grind::handles::Res;
 use crate::grind::meta_calls::infer_type;
 use crate::grind::meta_calls::is_prop;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{GrindM, MetaM};
 use lean_types::prelude::*;
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 
-name! {
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    DECIDABLE = "Decidable",
+names! {
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    DECIDABLE = "Decidable";
 }
 
 /// Stack-local per-call memo storing `(kept_key, result)` by key address so key addresses stay

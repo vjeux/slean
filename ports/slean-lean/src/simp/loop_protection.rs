@@ -86,9 +86,7 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
     ))
 }
 
-crate::static_name! {
-    C_LOOP_PROTECTION = "Meta.Tactic.simp.loopProtection";
-}
+names! { C_LOOP_PROTECTION = "Meta.Tactic.simp.loopProtection"; }
 
 /// `checkLoops force ctxt methods thm`: unless loop checking is off (or the theorem's proof has
 /// free variables), the right-hand side of the theorem's instantiated statement is simplified in a

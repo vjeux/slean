@@ -2,14 +2,15 @@
 //! parts) is the same both times, as Lean writes it. Whoever reads a module's constants asks [`listed`];
 //! `leanchecker` asks [`check`] for all of it.
 
-use crate::decode::{ConstantInfo, Decoder, DefinitionSafety, tag};
-use crate::encode::{ExprOf, LevelOf, expr_data, level_data, nat_hash};
+use crate::decode::{ConstantInfo, Decoder, tag};
 use crate::error::{Result, corrupt};
 use crate::image::{Image, NameComponent, Obj, Ptr, check_child};
 use crate::module::ModuleData;
 use crate::term::TermsSink;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::number::Natural;
+use slean_base::term_data::{self, Levels};
+use slean_term::decl::DefinitionSafety;
 use slean_term::hash::{lean_mix_hash as mix_hash, lean_string_hash};
 
 /// `Name.hash .anonymous`.
@@ -139,14 +140,14 @@ pub fn shown<N: PartialEq, E: PartialEq>(
     part: &ConstantInfo<N, E>,
     whole: &ConstantInfo<N, E>,
 ) -> bool {
-    use ConstantInfo::{Axiom, Defn, Opaque, Thm};
+    use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let is_unsafe = match (part, whole) {
-        (Axiom { .. }, Thm { .. }) => false,
-        (Axiom { .. }, Defn { safety, .. }) => *safety != DefinitionSafety::Safe,
-        (Axiom { .. }, Opaque { is_unsafe, .. }) => *is_unsafe,
+        (Axiom(_), Thm(_)) => false,
+        (Axiom(_), Defn(d)) => d.safety != DefinitionSafety::Safe,
+        (Axiom(_), Opaque(o)) => o.is_unsafe,
         _ => return part == whole,
     };
-    part.is_unsafe() == is_unsafe && part.cv() == whole.cv()
+    part.is_unsafe() == is_unsafe && part.cval() == whole.cval()
 }
 
 /// v4.33: whether `part`, an axiom that isn't unsafe, may stand for `whole`, the `partial` definition that is the
@@ -157,18 +158,18 @@ pub fn code_of<N: PartialEq, E: PartialEq>(
     whole: &ConstantInfo<N, E>,
     of: &ConstantInfo<N, E>,
 ) -> bool {
-    use ConstantInfo::{Axiom, Defn, Opaque, Thm};
+    use slean_term::decl::ConstantInfo::{Axiom, Defn, Opaque, Thm};
     let (safe, partial) = (DefinitionSafety::Safe, DefinitionSafety::Partial);
-    let axiom = matches!(part, Axiom { is_unsafe, .. } if !is_unsafe);
-    let is_partial = matches!(whole, Defn { safety, .. } if *safety == partial);
+    let axiom = matches!(part, Axiom(a) if !a.is_unsafe);
+    let is_partial = matches!(whole, Defn(d) if d.safety == partial);
     let checked = match of {
-        Defn { safety, .. } => *safety == safe,
-        Opaque { is_unsafe, .. } => !is_unsafe,
-        _ => matches!(of, Thm { .. }),
+        Defn(d) => d.safety == safe,
+        Opaque(o) => !o.is_unsafe,
+        _ => matches!(of, Thm(_)),
     };
-    let (w, o) = (whole.cv(), of.cv());
+    let (w, o) = (whole.cval(), of.cval());
     let of_its_type = w.level_params == o.level_params && w.ty == o.ty;
-    axiom && is_partial && checked && part.cv() == w && of_its_type
+    axiom && is_partial && checked && part.cval() == w && of_its_type
 }
 
 type Name<'a> = Vec<NameComponent<'a>>;
@@ -206,7 +207,7 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
         return Ok(());
     }
     let mut left: FxHashMap<Name<'_>, Option<Ptr>> = FxHashMap::default();
-    for (n, c) in listed {
+    for &(n, c) in &listed {
         left.insert(img.name_components(n)?, c);
     }
     let bad = |key: Ptr| {
@@ -259,13 +260,17 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
             todo.push((c, Some(key)));
         }
     }
-    match left.keys().next() {
-        Some(n) => {
-            let what = "is missing from the tree of the module's names";
-            Err(corrupt(format!("{n:?} {what}")))
-        }
-        None => Ok(()),
+    if left.is_empty() {
+        return Ok(());
     }
+    // (the first as the module lists them: the table's order is nobody's to see, spec 010 FR81)
+    for (n, _) in listed {
+        if left.contains_key(&img.name_components(n)?) {
+            let what = "is missing from the tree of the module's names";
+            return Err(corrupt(format!("{} {what}", img.name_string(n)?)));
+        }
+    }
+    Ok(())
 }
 
 /// The computed fields of a chain's names, levels and expressions, each object looked at once as each of these: its
@@ -273,7 +278,6 @@ fn in_tree(img: &Image, p: Ptr, listed: Vec<(Ptr, Option<Ptr>)>) -> Result<()> {
 /// isn't.
 struct Fields<'a> {
     img: &'a Image,
-    v4_37: bool,
     seen_names: FxHashSet<u64>,
     seen_levels: FxHashSet<u64>,
     seen_exprs: FxHashSet<u64>,
@@ -283,8 +287,6 @@ impl<'a> Fields<'a> {
     fn new(img: &'a Image) -> Self {
         Fields {
             img,
-            // `.olean` format 4 is v4.37's, with its `Expr` hashes.
-            v4_37: img.parts().iter().any(|p| p.header().version == 4),
             seen_names: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
             seen_exprs: FxHashSet::default(),
@@ -351,7 +353,7 @@ impl<'a> Fields<'a> {
 
     fn level_data(&self, p: Ptr) -> Result<u64> {
         if p.is_scalar() {
-            return level_data(LevelOf::Zero);
+            return Ok(term_data::LEVEL_ZERO);
         }
         self.img.ctor(p, "a Level")?.scalar_u64(0)
     }
@@ -370,15 +372,15 @@ impl<'a> Fields<'a> {
                 todo.push(c);
                 s.level_data(c)
             };
-            let of = match o.tag() {
-                tag::LEVEL_ZERO => LevelOf::Zero,
-                tag::LEVEL_SUCC => LevelOf::Succ(kid(self, 0)?),
-                tag::LEVEL_MAX => LevelOf::Max(kid(self, 0)?, kid(self, 1)?),
-                tag::LEVEL_IMAX => LevelOf::IMax(kid(self, 0)?, kid(self, 1)?),
-                tag::LEVEL_PARAM => LevelOf::Param(self.name(o.field(0)?)?),
-                _ => LevelOf::MVar(self.name(o.field(0)?)?),
+            let is = match o.tag() {
+                tag::LEVEL_ZERO => term_data::LEVEL_ZERO,
+                tag::LEVEL_SUCC => term_data::level_succ(kid(self, 0)?)?,
+                tag::LEVEL_MAX => term_data::level_max(kid(self, 0)?, kid(self, 1)?)?,
+                tag::LEVEL_IMAX => term_data::level_imax(kid(self, 0)?, kid(self, 1)?)?,
+                tag::LEVEL_PARAM => term_data::level_param(self.name(o.field(0)?)?),
+                _ => term_data::level_mvar(self.name(o.field(0)?)?),
             };
-            self.found("level", q, o.scalar_u64(0)?, level_data(of)?)?;
+            self.found("level", q, o.scalar_u64(0)?, is)?;
         }
         self.level_data(p)
     }
@@ -445,58 +447,47 @@ impl<'a> Fields<'a> {
                 todo.push(c);
                 img.ctor(c, "an Expr")?.scalar_u64(0)
             };
-            let of = match o.tag() {
-                tag::EXPR_BVAR => ExprOf::BVar(small(self.nat(o.field(0)?)?)?),
-                tag::EXPR_FVAR => ExprOf::FVar(self.name(o.field(0)?)?),
-                tag::EXPR_MVAR => ExprOf::MVar(self.name(o.field(0)?)?),
-                tag::EXPR_SORT => ExprOf::Sort(self.level(o.field(0)?)?),
+            let is = match o.tag() {
+                tag::EXPR_BVAR => term_data::expr_bvar(small(self.nat(o.field(0)?)?)?)?,
+                tag::EXPR_FVAR => term_data::expr_fvar(self.name(o.field(0)?)?),
+                tag::EXPR_MVAR => term_data::expr_mvar(self.name(o.field(0)?)?),
+                tag::EXPR_SORT => term_data::expr_sort(self.level(o.field(0)?)?),
                 tag::EXPR_CONST => {
                     let n = self.name(o.field(0)?)?;
-                    let ls = img.list(o.field(1)?)?;
-                    let ls = ls
-                        .into_iter()
-                        .map(|l| self.level(l))
-                        .collect::<Result<_>>()?;
-                    ExprOf::Const(n, ls)
-                }
-                tag::EXPR_APP => ExprOf::App(kid(0)?, kid(1)?),
-                t @ (tag::EXPR_LAM | tag::EXPR_FORALL) => {
-                    self.name(o.field(0)?)?;
-                    ExprOf::Binder {
-                        lam: t == tag::EXPR_LAM,
-                        dt: kid(1)?,
-                        db: kid(2)?,
+                    let mut us = Levels::NONE;
+                    for l in img.list(o.field(1)?)? {
+                        us = us.and(self.level(l)?);
                     }
+                    term_data::expr_const(n, us)
+                }
+                tag::EXPR_APP => term_data::expr_app(kid(0)?, kid(1)?),
+                tag::EXPR_LAM => {
+                    self.name(o.field(0)?)?;
+                    term_data::expr_lam(kid(1)?, kid(2)?)
+                }
+                tag::EXPR_FORALL => {
+                    self.name(o.field(0)?)?;
+                    term_data::expr_forall(kid(1)?, kid(2)?)
                 }
                 tag::EXPR_LET => {
                     self.name(o.field(0)?)?;
-                    ExprOf::Let {
-                        nd: o.scalar_bool(8)?,
-                        dt: kid(1)?,
-                        dv: kid(2)?,
-                        db: kid(3)?,
-                    }
+                    term_data::expr_let(kid(1)?, kid(2)?, kid(3)?)
                 }
                 tag::EXPR_LIT => {
                     let l = img.ctor(o.field(0)?, "a Literal")?;
-                    ExprOf::Lit(match l.tag() {
-                        0 => nat_hash(self.nat(l.field(0)?)?.limbs(), self.v4_37),
+                    term_data::expr_lit(match l.tag() {
+                        0 => term_data::nat_literal(self.nat(l.field(0)?)?.limbs()),
                         _ => lean_string_hash(self.str(l.field(0)?)?),
                     })
                 }
-                tag::EXPR_MDATA => ExprOf::MData(kid(1)?),
+                tag::EXPR_MDATA => term_data::expr_mdata(kid(1)?),
                 tag::EXPR_PROJ => {
                     let s = self.name(o.field(0)?)?;
-                    ExprOf::Proj(s, small(self.nat(o.field(1)?)?)?, kid(2)?)
+                    term_data::expr_proj(s, small(self.nat(o.field(1)?)?)?, kid(2)?)
                 }
                 t => return Err(corrupt(format!("expected an Expr at {q:?}, found tag {t}"))),
             };
-            self.found(
-                "expression",
-                q,
-                o.scalar_u64(0)?,
-                expr_data(&of, self.v4_37)?,
-            )?;
+            self.found("expression", q, o.scalar_u64(0)?, is)?;
         }
         Ok(())
     }
@@ -510,10 +501,10 @@ fn small(n: Natural) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::decode::{ConstantVal, ReducibilityHints};
     use crate::encode::{Encoder, HybridGraph};
     use crate::image::Part;
     use crate::writer::{Child, Compactor};
+    use slean_term::decl::{AxiomVal, ConstantVal, DefinitionVal, ReducibilityHints, TheoremVal};
     use slean_term::{ExprId, NameId, Store, Terms as _, TermsMut as _};
 
     type Constant = ConstantInfo<NameId, ExprId>;
@@ -565,18 +556,20 @@ mod tests {
             ty: pi,
         };
         let (p, t, code) = (val("X.p"), val("X.t"), val("X.t._unsafe_rec"));
-        let partial = |cv: ConstantVal<_, _>| ConstantInfo::Defn {
-            all: vec![cv.name],
-            cv,
-            value: e,
-            hints: ReducibilityHints::Regular(2),
-            safety: DefinitionSafety::Partial,
+        let partial = |cv: ConstantVal<_, _>| {
+            ConstantInfo::Defn(DefinitionVal {
+                all: vec![cv.name],
+                cval: cv,
+                value: e,
+                hints: ReducibilityHints::Regular(2),
+                safety: DefinitionSafety::Partial,
+            })
         };
-        let t = ConstantInfo::Thm {
+        let t = ConstantInfo::Thm(TheoremVal {
             all: vec![t.name],
-            cv: t,
+            cval: t,
             value: e,
-        };
+        });
         [partial(p), t, partial(code)]
     }
 
@@ -674,16 +667,22 @@ mod tests {
 
     /// An axiom of `c`'s type that isn't unsafe.
     fn safe(c: &Constant) -> Constant {
-        let cv = c.cv().clone();
+        let cv = c.cval().clone();
         let is_unsafe = false;
-        ConstantInfo::Axiom { cv, is_unsafe }
+        ConstantInfo::Axiom(AxiomVal {
+            cval: cv,
+            is_unsafe,
+        })
     }
 
     /// The axiom that stands for `c` where its value isn't shown.
     fn hidden(c: &Constant) -> Constant {
-        let is_unsafe = matches!(c, ConstantInfo::Defn { .. });
-        let cv = c.cv().clone();
-        ConstantInfo::Axiom { cv, is_unsafe }
+        let is_unsafe = matches!(c, ConstantInfo::Defn(_));
+        let cv = c.cval().clone();
+        ConstantInfo::Axiom(AxiomVal {
+            cval: cv,
+            is_unsafe,
+        })
     }
 
     /// spec 014 FR90: a module whose exported part shows its theorem and its partial definition as axioms says
@@ -715,18 +714,27 @@ mod tests {
             (|p, t| (safe(p), hidden(t)), "X.p"),
             (
                 |p, t| {
-                    let ConstantInfo::Axiom { cv, .. } = hidden(t) else {
+                    let ConstantInfo::Axiom(AxiomVal { cval: cv, .. }) = hidden(t) else {
                         unreachable!()
                     };
                     let is_unsafe = true;
-                    (hidden(p), ConstantInfo::Axiom { cv, is_unsafe })
+                    (
+                        hidden(p),
+                        ConstantInfo::Axiom(AxiomVal {
+                            cval: cv,
+                            is_unsafe,
+                        }),
+                    )
                 },
                 "X.t",
             ),
             (
                 |p, t| {
                     let mut p = p.clone();
-                    if let ConstantInfo::Defn { cv, value, .. } = &mut p {
+                    if let ConstantInfo::Defn(DefinitionVal {
+                        cval: cv, value, ..
+                    }) = &mut p
+                    {
                         *value = cv.ty;
                     }
                     (p, hidden(t))
@@ -736,7 +744,7 @@ mod tests {
             (
                 |p, t| {
                     let (p, mut t) = (hidden(p), hidden(t));
-                    if let ConstantInfo::Axiom { cv, .. } = &mut t {
+                    if let ConstantInfo::Axiom(AxiomVal { cval: cv, .. }) = &mut t {
                         cv.level_params.clear();
                     }
                     (p, t)
@@ -900,5 +908,23 @@ mod tests {
         assert!(e.contains("is missing from the tree"), "{e}");
         let e = with(|leaves| leaves.push(leaves[1]));
         assert!(e.contains("is another in the tree"), "one name twice: {e}");
+        // spec 010 FR81: of several, the message says the first one listed, whatever a table's order is.
+        let none = |back: bool| {
+            said(written(move |p, t| {
+                let mut h = Holds {
+                    tree: Some(|leaves| leaves.clear()),
+                    ..both(p, t)
+                };
+                if back {
+                    h.names.reverse();
+                    h.constants.reverse();
+                }
+                vec![h]
+            }))
+        };
+        for (back, first) in [(false, "X.p is missing"), (true, "X.t is missing")] {
+            let e = none(back);
+            assert!(e.contains(first), "{first}: {e}");
+        }
     }
 }

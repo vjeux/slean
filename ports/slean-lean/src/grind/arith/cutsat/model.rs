@@ -12,7 +12,6 @@ use crate::grind::arith::model_util::is_interpreted_term;
 use crate::grind::handles::{Res, get_goal, meta};
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Value;
 use lean_types::init::data::rat::basic::Rat;
@@ -24,18 +23,18 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_init::arith::init::data::rat::basic as rat;
 
-name! {
-    NAT_CAST = "NatCast.natCast",
-    INST_NAT_CAST_INT = "instNatCastInt",
-    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt",
-    INT = "Int",
-    NAT = "Nat",
-    HMUL = "HMul.hMul",
-    HDIV = "HDiv.hDiv",
-    HMOD = "HMod.hMod",
-    LE = "LE.le",
-    DVD = "Dvd.dvd",
-    LT = "LT.lt",
+names! {
+    NAT_CAST = "NatCast.natCast";
+    INST_NAT_CAST_INT = "instNatCastInt";
+    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt";
+    INT = "Int";
+    NAT = "Nat";
+    HMUL = "HMul.hMul";
+    HDIV = "HDiv.hDiv";
+    HMOD = "HMod.hMod";
+    LE = "LE.le";
+    DVD = "Dvd.dvd";
+    LT = "LT.lt";
 }
 
 /// `natCastToInt? e` (private): `a` of `(↑a : Int)` or of `toInt a`.
@@ -265,9 +264,7 @@ pub fn entry_nat_cast_to_int_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(nat_cast_to_int(&e))
 }
 
-crate::name! {
-    CLS_LIA_MODEL = "grind.lia.model",
-}
+names! { CLS_LIA_MODEL = "grind.lia.model"; }
 
 /// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`
 /// type, then the `natCast` and `toInt` terms), finalized and traced.

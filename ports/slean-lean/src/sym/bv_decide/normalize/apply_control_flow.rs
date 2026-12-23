@@ -16,12 +16,11 @@ use crate::core::rt::trace::MetaStack;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    ITE = "ite",
-    APPLY_ITE = "apply_ite",
-    COND = "cond",
-    BOOL_APPLY_COND = "Bool.apply_cond",
-}
+names! {
+ITE = "ite";
+APPLY_ITE = "apply_ite";
+COND = "cond";
+BOOL_APPLY_COND = "Bool.apply_cond";}
 
 /// `.continue`.
 fn step_continue() -> Step {

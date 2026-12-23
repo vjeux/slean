@@ -221,14 +221,12 @@ pub fn without_tactic_incrementality<R>(
     with_term_ctx(t, &ctx, act)
 }
 
-crate::name! {
-    TRACE_ELAB_REUSE = "trace.Elab.reuse",
-}
+names! { TRACE_ELAB_REUSE = "trace.Elab.reuse"; }
 
-crate::name! {
-    MISSING_KIND = "missing",
-    IDENT_KIND = "ident",
-    NULL_KIND = "null",
+names! {
+    MISSING_KIND = "missing";
+    IDENT_KIND = "ident";
+    NULL_KIND = "null";
 }
 
 /// `stx.getKind`: a node's kind, or the pseudo-kinds `` `missing ``, the atom's text and `ident`

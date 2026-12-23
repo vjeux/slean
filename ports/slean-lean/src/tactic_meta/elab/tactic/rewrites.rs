@@ -21,16 +21,16 @@ use lean_types::{List, Prod};
 
 use crate::tactic_meta::quote::{atom, info, node, null_node};
 
-crate::name! {
-    K_REWRITES_Q = "Lean.Parser.Tactic.rewrites?",
-    K_REWRITES_FORBIDDEN = "Lean.Parser.Tactic.rewrites_forbidden",
-    K_GROUP = "group",
-    N_FIND_REWRITES = "findRewrites",
-    N_REWRITES = "rewrites",
-    K_TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_",
-    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq",
-    K_TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented",
-    K_TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl",
+names! {
+    K_REWRITES_Q = "Lean.Parser.Tactic.rewrites?";
+    K_REWRITES_FORBIDDEN = "Lean.Parser.Tactic.rewrites_forbidden";
+    K_GROUP = "group";
+    N_FIND_REWRITES = "findRewrites";
+    N_REWRITES = "rewrites";
+    K_TACTIC_TRY = "Lean.Parser.Tactic.tacticTry_";
+    K_TACTIC_SEQ = "Lean.Parser.Tactic.tacticSeq";
+    K_TACTIC_SEQ1_INDENTED = "Lean.Parser.Tactic.tacticSeq1Indented";
+    K_TACTIC_RFL = "Lean.Parser.Tactic.tacticRfl";
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {

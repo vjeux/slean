@@ -7,7 +7,6 @@
 
 use crate::grind::handles::{Res, get_goal, trace};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::Value;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -20,12 +19,12 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    NONEMPTY_INTRO = "Nonempty.intro",
-    LEFT_INV = "Lean.Grind.leftInv",
-    LEFT_INV_EQ = "Lean.Grind.leftInv_eq",
-    INJECTIVE = "Function.Injective",
-    CLS_INJ = "grind.inj.assert",
+names! {
+    NONEMPTY_INTRO = "Nonempty.intro";
+    LEFT_INV = "Lean.Grind.leftInv";
+    LEFT_INV_EQ = "Lean.Grind.leftInv_eq";
+    INJECTIVE = "Function.Injective";
+    CLS_INJ = "grind.inj.assert";
 }
 
 fn app_n(f: Expr, args: impl IntoIterator<Item = Expr>) -> Expr {

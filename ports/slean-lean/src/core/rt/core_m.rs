@@ -14,9 +14,7 @@ pub type CoreResult<T> = Result<T, Exception>;
 /// `OptionFlags.diag` (Lean/CoreM.lean).
 pub const OPTION_FLAG_DIAG: u16 = 0x200;
 
-crate::static_name! {
-    RUNTIME_MAX_REC_DEPTH = "runtime.maxRecDepth";
-}
+names! { RUNTIME_MAX_REC_DEPTH = "runtime.maxRecDepth"; }
 /// `CoreM`'s runtime operations.
 pub trait CoreOps<'a> {
     /// The context, borrowed for the handle's lifetime.

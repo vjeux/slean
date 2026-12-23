@@ -18,7 +18,7 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::static_name! {
+names! {
     N_MUL_BEQ_MUL_SHORT_CIRCUIT_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_left";
     N_MUL_BEQ_MUL_SHORT_CIRCUIT_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_right";
 }

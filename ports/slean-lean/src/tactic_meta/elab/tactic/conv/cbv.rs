@@ -7,9 +7,7 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::meta::sym::simp::simp_m::ResultView;
 use lean_types::monad::{MetaM, TacticM};
 
-crate::name! {
-    CBV_WARNING = "cbv.warning",
-}
+names! { CBV_WARNING = "cbv.warning"; }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
     t.inner_mut().inner_mut()

@@ -1,4 +1,4 @@
-/-! spec 027 FR28: a native `unop%` (`-x`) elaborates as `Op.elabOp` does: the operand first,
+/-! spec 023 FR114: `unop%` (`-x`) elaborates as `Op.elabOp` does: the operand first,
 without the expected type, then `mkUnOp f leaf` with no expected type, so `Neg.neg`'s type argument
 is the operand's type (`T Int`), not the expected type (`T' Int`), and only then
 `ensureHasType`. Mathlib's `HomotopyCofiber` hit it as universes in another order: `-𝟙 F` in

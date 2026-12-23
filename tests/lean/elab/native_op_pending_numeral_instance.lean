@@ -1,12 +1,11 @@
--- spec 027 FR28: `binop%` and `unop%` elaborate each leaf with no expected type (`processLeaf`),
+-- spec 023 FR114: `binop%` and `unop%` elaborate each leaf with no expected type (`processLeaf`),
 -- so a numeral there keeps its `OfNat ?α n` instance pending after `applyCoe` assigns `?α`;
 -- `binrel%` runs under `withSynthesizeLight`, which synthesizes it at the relation's end.
 -- `mkInstanceName` abstracts a still pending instance over the instance's binders, so a binder the
 -- conclusion does not otherwise mention counts as dependent and is left out of the name (Mathlib's
 -- `RingTheory/ZMod/Torsion.lean`: `instHasEnoughRootsOfUnityHSubNatOfNat`), and `dite`'s `fun h`
--- abstracts it so that the unused-variables linter counts `h` as used. The native operators
--- elaborate numeral operands the same way, so the names and messages are stock Lean's; the
--- `example`s refer to the names.
+-- abstracts it so that the unused-variables linter counts `h` as used. The `example`s refer to the
+-- names.
 module
 
 public def MyPrime (p : Nat) : Prop := 2 ≤ p

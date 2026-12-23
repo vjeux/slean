@@ -1,7 +1,7 @@
 /-!
-Native-arena elaboration (spec 027 FR29): dot notation inside a recursive declaration's body
-elaborates natively, except an access `resolveLValAux` resolves to a local recursive call
-(`localRec`), which Lean's elaborator elaborates.
+spec 023 FR114: dot notation inside a recursive declaration's body, an access that
+`resolveLValAux` resolves to a local recursive call
+(`localRec`) among them.
 -/
 
 structure S where

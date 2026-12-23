@@ -430,6 +430,7 @@ mod tests {
 
     /// spec 004 FR71: another version of stock Lean, and slean whatever it says its version is, are no reference: a
     /// check given one says which is wanted, and compares nothing.
+    #[cfg(unix)]
     #[test]
     fn what_is_not_stock_lean_is_refused() {
         let dir = scratch("stock").canonicalize().unwrap();

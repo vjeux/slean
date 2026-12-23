@@ -225,7 +225,7 @@ pub(crate) fn skeleton_parts_from_ir(
     env: &slean_ir::fileenv::FileEnv,
     skip: &BTreeSet<String>,
     import_order: &[(String, bool)],
-    lean_h_inline: &rustc_hash::FxHashSet<String>,
+    lean_h_inline: &slean_base::hash::table::FxHashSet<String>,
     schedule: &[crate::abi::calls::Step],
 ) -> SkeletonParts {
     use slean_ir::interp::Env as _;

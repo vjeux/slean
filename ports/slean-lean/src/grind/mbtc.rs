@@ -11,7 +11,6 @@
 // v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::grind::handles::{Res, config, meta};
 use crate::m;
-use crate::name;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
@@ -28,13 +27,13 @@ use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use slean_rt::containers::key::KeyOps;
 
-name! {
-    MAIN_MARK = "__grind_main_arg",
-    OTHER_MARK = "__grind_other_arg",
-    EQ = "Eq",
-    HEQ = "HEq",
-    CLS_DEBUG_MBTC = "grind.debug.mbtc",
-    CLS_MBTC = "grind.mbtc",
+names! {
+    MAIN_MARK = "__grind_main_arg";
+    OTHER_MARK = "__grind_other_arg";
+    EQ = "Eq";
+    HEQ = "HEq";
+    CLS_DEBUG_MBTC = "grind.debug.mbtc";
+    CLS_MBTC = "grind.mbtc";
 }
 
 /// The solver callbacks of `MBTC.Context`.

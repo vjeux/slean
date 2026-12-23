@@ -1700,11 +1700,11 @@ pub fn is_valid_syntax_node_kind(env: &LeanEnvironment, k: &Name) -> bool {
 /// constant that is no kind: `elabNamedPattern`'s, `namedPattern` (spec 036 FR3: `xtask oracle library` compares
 /// every constant of the library with stock Lean's).
 fn stage0_kind(env: &LeanEnvironment, k: &Name) -> bool {
-    let is = |n: &Name, s: &str| *n == crate::data::names::name_dotted(s);
-    is(k, "namedPattern")
+    let is = |n: &Name, s| *n == crate::data::names::of(s);
+    is(k, name!("namedPattern"))
         && is(
             crate::env::environment::header(env).main_module(),
-            "Lean.Elab.App",
+            name!("Lean.Elab.App"),
         )
 }
 

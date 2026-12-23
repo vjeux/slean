@@ -21,9 +21,7 @@ use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
-    C_MATCH_EQS = "Meta.Match.matchEqs";
-}
+names! { C_MATCH_EQS = "Meta.Match.matchEqs"; }
 
 fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
     crate::meta::imports::throw_error_meta(m, msg)

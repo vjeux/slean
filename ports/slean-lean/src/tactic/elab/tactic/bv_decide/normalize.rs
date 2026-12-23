@@ -2,7 +2,6 @@
 //! Lean FRO, LLC, Apache 2.0): the `bv_normalize` tactic.
 
 use super::{elab_config, meta, opt_config_arg};
-use crate::core::rt::names::name_dotted;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_types::List;
@@ -13,7 +12,7 @@ use lean_types::prelude::*;
 /// `evalBVNormalize`: `bv_normalize config`, the main goal replaced by its preprocessed form
 /// (closed when the preprocessing closes it).
 pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let Some(cfg) = syntax::is_node_of(stx, &name_dotted("Lean.Parser.Tactic.bvNormalize"), 2)
+    let Some(cfg) = syntax::is_node_of(stx, &lean_name!("Lean.Parser.Tactic.bvNormalize"), 2)
         .then(|| opt_config_arg(stx, 1))
         .flatten()
     else {

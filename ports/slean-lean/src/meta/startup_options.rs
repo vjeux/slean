@@ -4,21 +4,14 @@
 
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use slean_base::names::NameLit;
 
 /// A `builtin_initialize registerTraceClass …` block's `initFn`: each class, with `ref :=
 /// decl_name%`, the `initFn`'s own hygienic name.
-fn trace_classes(module: &[&str], ctx: u64, classes: &[(&str, bool)]) -> Result<Obj, IoError> {
+fn trace_classes(module: &[&str], ctx: u64, classes: &[(NameLit, bool)]) -> Result<Obj, IoError> {
     let r =
         crate::core::rt::names::hygienic_private_name(module, &["Lean", "Meta", "initFn"], ctx, 2);
-    for (class, inherited) in classes {
-        let parts: Vec<&str> = class.split('.').collect();
-        crate::data::util::trace::register_trace_class(
-            lean_obj::Shared::new(crate::core::rt::names::name(&parts)).into_inner(),
-            *inherited,
-            r.clone(),
-        )?;
-    }
-    Ok(Obj::boxed(0))
+    crate::core::rt::trace::register_trace_classes(classes, r)
 }
 
 // src/Lean/Meta/ExprDefEq.lean
@@ -78,26 +71,29 @@ pub fn init_fn_expr_def_eq_trace_classes() -> Result<Obj, IoError> {
         &["Lean", "Meta", "ExprDefEq"],
         2987699203,
         &[
-            ("Meta.isDefEq", false),
-            ("Meta.isDefEq.stuck", false),
-            ("Meta.isDefEq.stuckMVar", true),
-            ("Meta.isDefEq.cache", false),
-            ("Meta.isDefEq.foApprox", true),
-            ("Meta.isDefEq.onFailure", true),
-            ("Meta.isDefEq.constApprox", true),
-            ("Meta.isDefEq.delta", false),
-            ("Meta.isDefEq.delta.unfoldLeft", true),
-            ("Meta.isDefEq.delta.unfoldRight", true),
-            ("Meta.isDefEq.delta.unfoldLeftRight", true),
-            ("Meta.isDefEq.assign", false),
-            ("Meta.isDefEq.assign.checkTypes", true),
-            ("Meta.isDefEq.assign.outOfScopeFVar", true),
-            ("Meta.isDefEq.assign.beforeMkLambda", true),
-            ("Meta.isDefEq.assign.typeError", true),
-            ("Meta.isDefEq.assign.occursCheck", true),
-            ("Meta.isDefEq.assign.readOnlyMVarWithBiggerLCtx", true),
-            ("Meta.isDefEq.eta.struct", false),
-            ("Meta.isDefEq.transparency", true),
+            (name!("Meta.isDefEq"), false),
+            (name!("Meta.isDefEq.stuck"), false),
+            (name!("Meta.isDefEq.stuckMVar"), true),
+            (name!("Meta.isDefEq.cache"), false),
+            (name!("Meta.isDefEq.foApprox"), true),
+            (name!("Meta.isDefEq.onFailure"), true),
+            (name!("Meta.isDefEq.constApprox"), true),
+            (name!("Meta.isDefEq.delta"), false),
+            (name!("Meta.isDefEq.delta.unfoldLeft"), true),
+            (name!("Meta.isDefEq.delta.unfoldRight"), true),
+            (name!("Meta.isDefEq.delta.unfoldLeftRight"), true),
+            (name!("Meta.isDefEq.assign"), false),
+            (name!("Meta.isDefEq.assign.checkTypes"), true),
+            (name!("Meta.isDefEq.assign.outOfScopeFVar"), true),
+            (name!("Meta.isDefEq.assign.beforeMkLambda"), true),
+            (name!("Meta.isDefEq.assign.typeError"), true),
+            (name!("Meta.isDefEq.assign.occursCheck"), true),
+            (
+                name!("Meta.isDefEq.assign.readOnlyMVarWithBiggerLCtx"),
+                true,
+            ),
+            (name!("Meta.isDefEq.eta.struct"), false),
+            (name!("Meta.isDefEq.transparency"), true),
         ],
     )
 }
@@ -140,8 +136,8 @@ pub fn init_fn_whnf_trace_classes() -> Result<Obj, IoError> {
         &["Lean", "Meta", "WHNF"],
         4215588442,
         &[
-            ("Meta.whnf", false),
-            ("Meta.isDefEq.whnf.reduceBinOp", false),
+            (name!("Meta.whnf"), false),
+            (name!("Meta.isDefEq.whnf.reduceBinOp"), false),
         ],
     )
 }

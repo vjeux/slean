@@ -22,7 +22,7 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
 use lean_types::{Boxed, List};
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
 use slean_rt::containers::hash_map::HashMapExt;
 use slean_rt::containers::hash_set::HashSetExt;
 use slean_rt::containers::key::Key;

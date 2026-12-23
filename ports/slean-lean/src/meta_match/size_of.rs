@@ -24,31 +24,31 @@ use lean_types::lean::meta::basic::ContextApi;
 use lean_types::prelude::*;
 use std::collections::HashMap;
 
-crate::meta_match_name! {
-    SIZE_OF = "SizeOf",
-    SIZE_OF_SIZE_OF = "SizeOf.sizeOf",
-    SIZE_OF_MK = "SizeOf.mk",
-    NAT = "Nat",
-    NAT_ADD = "Nat.add",
-    UNIT = "Unit",
-    UNIT_UNIT = "Unit.unit",
-    INST = "inst",
-    X = "x",
-    MM = "m",
-    SIZE_OF_SPEC = "sizeOf_spec",
-    SIZE_OF_INST = "_sizeOf_inst",
-    NULL_KIND = "null",
-    ATTR_GRIND = "Lean.Parser.Attr.grind",
-    ATTR_GRIND_MOD = "Lean.Parser.Attr.grindMod",
-    ATTR_GRIND_EQ = "Lean.Parser.Attr.grindEq",
-    SIMP = "simp",
-    GRIND = "grind",
-    SIZE_OF_BASE = "_sizeOf",
-    TR = "Meta.sizeOf",
-    TR_MINOR = "Meta.sizeOf.minor",
-    TR_MINOR_STEP = "Meta.sizeOf.minor.step",
-    TR_AUX = "Meta.sizeOf.aux",
-    TR_LOOP = "Meta.sizeOf.loop",
+names! {
+    SIZE_OF = "SizeOf";
+    SIZE_OF_SIZE_OF = "SizeOf.sizeOf";
+    SIZE_OF_MK = "SizeOf.mk";
+    NAT = "Nat";
+    NAT_ADD = "Nat.add";
+    UNIT = "Unit";
+    UNIT_UNIT = "Unit.unit";
+    INST = "inst";
+    X = "x";
+    pub(crate) MM = "m";
+    SIZE_OF_SPEC = "sizeOf_spec";
+    SIZE_OF_INST = "_sizeOf_inst";
+    NULL_KIND = "null";
+    ATTR_GRIND = "Lean.Parser.Attr.grind";
+    ATTR_GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    ATTR_GRIND_EQ = "Lean.Parser.Attr.grindEq";
+    SIMP = "simp";
+    GRIND = "grind";
+    SIZE_OF_BASE = "_sizeOf";
+    TR = "Meta.sizeOf";
+    TR_MINOR = "Meta.sizeOf.minor";
+    TR_MINOR_STEP = "Meta.sizeOf.minor.step";
+    TR_AUX = "Meta.sizeOf.aux";
+    TR_LOOP = "Meta.sizeOf.loop";
 }
 
 fn infer(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {

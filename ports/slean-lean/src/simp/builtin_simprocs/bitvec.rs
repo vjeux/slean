@@ -8,7 +8,7 @@ use lean_obj::closure::Closure;
 use lean_types::init::prelude::BitVec;
 use slean_init::arith::init::data::bit_vec::{basic as bv, basic_aux as bva};
 
-crate::static_name! {
+names! {
     N_BITVEC = "BitVec";
     N_NEG = "Neg.neg";
     N_COMPLEMENT = "Complement.complement";
@@ -16,11 +16,11 @@ crate::static_name! {
     N_HAND = "HAnd.hAnd";
     N_HOR = "HOr.hOr";
     N_HXOR = "HXor.hXor";
-    N_HADD = "HAdd.hAdd";
-    N_HMUL = "HMul.hMul";
-    N_HSUB = "HSub.hSub";
-    N_HDIV = "HDiv.hDiv";
-    N_HMOD = "HMod.hMod";
+    pub(crate) N_HADD = "HAdd.hAdd";
+    pub(crate) N_HMUL = "HMul.hMul";
+    pub(crate) N_HSUB = "HSub.hSub";
+    pub(crate) N_HDIV = "HDiv.hDiv";
+    pub(crate) N_HMOD = "HMod.hMod";
     N_UMOD = "BitVec.umod";
     N_UDIV = "BitVec.udiv";
     N_SMT_UDIV = "BitVec.smtUDiv";
@@ -48,11 +48,11 @@ crate::static_name! {
     N_OF_NAT_BV = "BitVec.ofNat";
     N_EQ = "Eq";
     N_NE = "Ne";
-    N_BEQ = "BEq.beq";
-    N_BNE = "bne";
-    N_LT = "LT.lt";
+    pub(crate) N_BEQ = "BEq.beq";
+    pub(crate) N_BNE = "bne";
+    pub(crate) N_LT = "LT.lt";
     N_LE = "LE.le";
-    N_GT = "GT.gt";
+    pub(crate) N_GT = "GT.gt";
     N_GE = "GE.ge";
     N_ULT = "BitVec.ult";
     N_ULE = "BitVec.ule";

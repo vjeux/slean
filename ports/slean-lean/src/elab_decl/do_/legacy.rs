@@ -21,6 +21,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption, OptionApi};
+use slean_base::names::NameLit;
 use slean_rt::containers::TreeMapExt;
 
 type VarSet = TreeMap<Name, Syntax>;
@@ -1724,7 +1725,7 @@ fn do_elem_to_code(
                 q.null(vec![]),
                 q.node(QK_HOLE.get(), vec![q.atom("_")]),
                 q.atom("in"),
-                q_const(&q, "Loop.mk", "Lean.Loop.mk", true),
+                q_const(&q, "Loop.mk", name!("Lean.Loop.mk"), true),
             ],
         );
         let expanded = q.node(
@@ -1785,12 +1786,12 @@ fn do_elem_to_code(
             let pure = q.ident(
                 "pure",
                 name_of(&["pure"]),
-                vec![crate::elab_decl::quote::pre_decl("Pure.pure")],
+                vec![crate::elab_decl::quote::pre_decl(name!("Pure.pure"))],
             );
             q_app_n(
                 &q,
                 pure,
-                vec![q_const(&q, "PUnit.unit", "PUnit.unit", true)],
+                vec![q_const(&q, "PUnit.unit", name!("PUnit.unit"), true)],
             )
         });
         if do_elems.is_nil() {
@@ -1820,7 +1821,12 @@ type MRes<T> = lean_types::init::prelude::Result<lean_types::init::prelude::Exce
 /// The namespaces a quotation's `(` carries: the file's `open`s after the namespace it stands in.
 macro_rules! quotation_ns {
     ($($id:ident = $ns:literal;)*) => {
-        $(const $id: &[&str] = &[$ns, "Lean.TSyntax.Compat", "Lean.Meta", "Lean.Parser.Term"];)*
+        $(const $id: &[NameLit] = &[
+            name!($ns),
+            name!("Lean.TSyntax.Compat"),
+            name!("Lean.Meta"),
+            name!("Lean.Parser.Term"),
+        ];)*
     };
 }
 quotation_ns! {
@@ -1859,8 +1865,8 @@ pub fn mk_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
         "PUnit",
         name_of(&["PUnit"]),
         vec![
-            crate::elab_decl::quote::pre_decl("PUnit"),
-            crate::elab_decl::quote::pre_ns("PUnit"),
+            crate::elab_decl::quote::pre_decl(name!("PUnit")),
+            crate::elab_decl::quote::pre_ns(name!("PUnit")),
         ],
     );
     mres_ok(q.type_ascription(unit, ty, DO_NS), st)
@@ -1873,14 +1879,14 @@ pub fn mk_pure_unit(ctx: &MCtx, st: MSt) -> MRes<Syntax> {
     let pure = q.ident(
         "pure",
         name_of(&["pure"]),
-        vec![crate::elab_decl::quote::pre_decl("Pure.pure")],
+        vec![crate::elab_decl::quote::pre_decl(name!("Pure.pure"))],
     );
     let unit = q.ident(
         "PUnit.unit",
         name_of(&["PUnit", "unit"]),
         vec![
-            crate::elab_decl::quote::pre_decl("PUnit.unit"),
-            crate::elab_decl::quote::pre_ns("PUnit.unit"),
+            crate::elab_decl::quote::pre_decl(name!("PUnit.unit")),
+            crate::elab_decl::quote::pre_ns(name!("PUnit.unit")),
         ],
     );
     mres_ok(q.node(QK_APP.get(), vec![pure, q.null(vec![unit])]), st)
@@ -1936,8 +1942,8 @@ pub fn mk_tuple(elems: &LArray<Syntax>, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
                     "MProd.mk",
                     name_of(&["MProd", "mk"]),
                     vec![
-                        crate::elab_decl::quote::pre_decl("MProd.mk"),
-                        crate::elab_decl::quote::pre_ns("MProd.mk"),
+                        crate::elab_decl::quote::pre_decl(name!("MProd.mk")),
+                        crate::elab_decl::quote::pre_ns(name!("MProd.mk")),
                     ],
                 )
             };
@@ -2018,14 +2024,13 @@ lkinds! {
     QK_DO_DEBUG_ASSERT = ["Lean", "Parser", "Term", "doDebugAssert"];
 }
 
-/// An identifier for the constant `decl` written `raw` (`val` is `raw` without `«»`).
-fn q_const(q: &crate::elab_decl::quote::Q, raw: &str, decl: &str, with_ns: bool) -> Syntax {
+/// An identifier for the constant `decl` written `raw`.
+fn q_const(q: &crate::elab_decl::quote::Q, raw: &str, decl: NameLit, with_ns: bool) -> Syntax {
     let mut pre = vec![crate::elab_decl::quote::pre_decl(decl)];
     if with_ns {
         pre.push(crate::elab_decl::quote::pre_ns(decl));
     }
-    let val = raw.replace(['«', '»'], "");
-    q.ident(raw, crate::elab_decl::quote::name_of_dotted(&val), pre)
+    q.ident(raw, lean_types::names::printed(raw), pre)
 }
 
 /// `(e)` (`Term.paren`) in `ToTerm`.
@@ -2034,7 +2039,7 @@ fn q_paren(q: &crate::elab_decl::quote::Q, e: Syntax) -> Syntax {
 }
 
 /// `(e)` (`Term.paren`) in the namespace `ns`.
-fn q_paren_in(q: &crate::elab_decl::quote::Q, ns: &[&str], e: Syntax) -> Syntax {
+fn q_paren_in(q: &crate::elab_decl::quote::Q, ns: &[NameLit], e: Syntax) -> Syntax {
     let lp = q.node(QK_HYG_LPAREN.get(), vec![q.atom("("), q.hygiene_info(ns)]);
     q.node(QK_PAREN.get(), vec![lp, e, q.atom(")")])
 }
@@ -2048,17 +2053,21 @@ fn q_app_n(q: &crate::elab_decl::quote::Q, f: Syntax, args: Vec<Syntax>) -> Synt
 fn q_pure_of(
     q: &crate::elab_decl::quote::Q,
     ctor_raw: &str,
-    ctor: &str,
+    ctor: NameLit,
     args: Vec<Syntax>,
 ) -> Syntax {
-    let pure = q_const(q, "Pure.pure", "Pure.pure", false);
+    let pure = q_const(q, "Pure.pure", name!("Pure.pure"), false);
     let inner = q_app_n(q, q_const(q, ctor_raw, ctor, true), args);
     q_app_n(q, pure, vec![q_paren(q, inner)])
 }
 
 /// `MProd.mk a b`.
 fn q_mprod(q: &crate::elab_decl::quote::Q, a: Syntax, b: Syntax) -> Syntax {
-    q_app_n(q, q_const(q, "MProd.mk", "MProd.mk", true), vec![a, b])
+    q_app_n(
+        q,
+        q_const(q, "MProd.mk", name!("MProd.mk"), true),
+        vec![a, b],
+    )
 }
 
 /// `unreachable!` in `MacroM`: its report, then the result's default.
@@ -2094,34 +2103,54 @@ pub fn return_to_term(val: Syntax, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MR
         let r = match kind {
             TKind::Regular => {
                 if no_uvars {
-                    q_app_n(&q, q_const(&q, "Pure.pure", "Pure.pure", false), vec![val])
+                    q_app_n(
+                        &q,
+                        q_const(&q, "Pure.pure", name!("Pure.pure"), false),
+                        vec![val],
+                    )
                 } else {
                     let p = q_paren(&q, q_mprod(&q, val, u));
-                    q_app_n(&q, q_const(&q, "Pure.pure", "Pure.pure", false), vec![p])
+                    q_app_n(
+                        &q,
+                        q_const(&q, "Pure.pure", name!("Pure.pure"), false),
+                        vec![p],
+                    )
                 }
             }
-            TKind::ForIn => q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![u]),
+            TKind::ForIn => q_pure_of(&q, "ForInStep.done", name!("ForInStep.done"), vec![u]),
             TKind::ForInWithReturn => {
-                let some = q_app_n(&q, q_const(&q, "some", "Option.some", false), vec![val]);
+                let some = q_app_n(
+                    &q,
+                    q_const(&q, "some", name!("Option.some"), false),
+                    vec![val],
+                );
                 let m = q_mprod(&q, q_paren(&q, some), u);
-                q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
+                q_pure_of(
+                    &q,
+                    "ForInStep.done",
+                    name!("ForInStep.done"),
+                    vec![q_paren(&q, m)],
+                )
             }
             TKind::NestedBC => {
                 return macro_unreachable(Syntax::missing(), "ToTerm.returnToTerm", 1006, 24, st);
             }
-            TKind::NestedPR => {
-                q_pure_of(&q, "DoResultPR.«return»", "DoResultPR.return", vec![val, u])
-            }
+            TKind::NestedPR => q_pure_of(
+                &q,
+                "DoResultPR.«return»",
+                name!("DoResultPR.return"),
+                vec![val, u],
+            ),
             TKind::NestedSBC => q_pure_of(
                 &q,
                 "DoResultSBC.«pureReturn»",
-                "DoResultSBC.pureReturn",
+                name!("DoResultSBC.pureReturn"),
                 vec![val, u],
             ),
             TKind::NestedPRBC => q_pure_of(
                 &q,
                 "DoResultPRBC.«return»",
-                "DoResultPRBC.return",
+                name!("DoResultPRBC.return"),
                 vec![val, u],
             ),
         };
@@ -2142,29 +2171,32 @@ pub fn continue_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> 
             TKind::NestedPR => {
                 return macro_unreachable(Syntax::missing(), "ToTerm.continueToTerm", 1019, 24, st);
             }
-            TKind::ForIn => q_pure_of(&q, "ForInStep.yield", "ForInStep.yield", vec![u]),
+            TKind::ForIn => q_pure_of(&q, "ForInStep.yield", name!("ForInStep.yield"), vec![u]),
             TKind::ForInWithReturn => {
-                let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
+                let m = q_mprod(&q, q_const(&q, "none", name!("Option.none"), false), u);
                 q_pure_of(
                     &q,
                     "ForInStep.yield",
-                    "ForInStep.yield",
+                    name!("ForInStep.yield"),
                     vec![q_paren(&q, m)],
                 )
             }
-            TKind::NestedBC => {
-                q_pure_of(&q, "DoResultBC.«continue»", "DoResultBC.continue", vec![u])
-            }
+            TKind::NestedBC => q_pure_of(
+                &q,
+                "DoResultBC.«continue»",
+                name!("DoResultBC.continue"),
+                vec![u],
+            ),
             TKind::NestedSBC => q_pure_of(
                 &q,
                 "DoResultSBC.«continue»",
-                "DoResultSBC.continue",
+                name!("DoResultSBC.continue"),
                 vec![u],
             ),
             TKind::NestedPRBC => q_pure_of(
                 &q,
                 "DoResultPRBC.«continue»",
-                "DoResultPRBC.continue",
+                name!("DoResultPRBC.continue"),
                 vec![u],
             ),
         };
@@ -2185,16 +2217,31 @@ pub fn break_to_term(c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax> {
             TKind::NestedPR => {
                 return macro_unreachable(Syntax::missing(), "ToTerm.breakToTerm", 1031, 24, st);
             }
-            TKind::ForIn => q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![u]),
+            TKind::ForIn => q_pure_of(&q, "ForInStep.done", name!("ForInStep.done"), vec![u]),
             TKind::ForInWithReturn => {
-                let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u);
-                q_pure_of(&q, "ForInStep.done", "ForInStep.done", vec![q_paren(&q, m)])
+                let m = q_mprod(&q, q_const(&q, "none", name!("Option.none"), false), u);
+                q_pure_of(
+                    &q,
+                    "ForInStep.done",
+                    name!("ForInStep.done"),
+                    vec![q_paren(&q, m)],
+                )
             }
-            TKind::NestedBC => q_pure_of(&q, "DoResultBC.«break»", "DoResultBC.break", vec![u]),
-            TKind::NestedSBC => q_pure_of(&q, "DoResultSBC.«break»", "DoResultSBC.break", vec![u]),
-            TKind::NestedPRBC => {
-                q_pure_of(&q, "DoResultPRBC.«break»", "DoResultPRBC.break", vec![u])
+            TKind::NestedBC => {
+                q_pure_of(&q, "DoResultBC.«break»", name!("DoResultBC.break"), vec![u])
             }
+            TKind::NestedSBC => q_pure_of(
+                &q,
+                "DoResultSBC.«break»",
+                name!("DoResultSBC.break"),
+                vec![u],
+            ),
+            TKind::NestedPRBC => q_pure_of(
+                &q,
+                "DoResultPRBC.«break»",
+                name!("DoResultPRBC.break"),
+                vec![u],
+            ),
         };
         mres_ok(r, st)
     })
@@ -2232,7 +2279,7 @@ fn q_fun(q: &crate::elab_decl::quote::Q, binder: Syntax, body: Syntax) -> Syntax
 /// `(_ : PUnit)`.
 fn q_unit_binder(q: &crate::elab_decl::quote::Q) -> Syntax {
     let hole = q.node(QK_HOLE.get(), vec![q.atom("_")]);
-    q.type_ascription(hole, q_const(q, "PUnit", "PUnit", true), TO_TERM_NS)
+    q.type_ascription(hole, q_const(q, "PUnit", name!("PUnit"), true), TO_TERM_NS)
 }
 
 /// `ToTerm.actionTerminalToTerm action`.
@@ -2248,10 +2295,10 @@ pub fn action_terminal_to_term(
         let (kind, no_uvars) = (c.kind(), c.uvars().len() == 0);
         mbind(mk_u_var_tuple(c, ctx, st), |u, st| {
             let q = crate::elab_decl::quote::Q::of_macro(ctx);
-            let bind = || q_const(&q, "Bind.bind", "Bind.bind", false);
+            let bind = || q_const(&q, "Bind.bind", name!("Bind.bind"), false);
             let y = || q.ident("y", name_of(&["y"]), vec![]);
             // `Bind.bind $action fun y => (Pure.pure (C y $u))`
-            let bind_y = |ctor_raw: &str, ctor: &str| {
+            let bind_y = |ctor_raw: &str, ctor: NameLit| {
                 let p = q_paren(&q, q_pure_of(&q, ctor_raw, ctor, vec![y(), u.clone()]));
                 q_app_n(&q, bind(), vec![a2.clone(), q_fun(&q, y(), p)])
             };
@@ -2262,14 +2309,19 @@ pub fn action_terminal_to_term(
                     } else {
                         let body = q_app_n(
                             &q,
-                            q_const(&q, "Pure.pure", "Pure.pure", false),
+                            q_const(&q, "Pure.pure", name!("Pure.pure"), false),
                             vec![q_paren(&q, q_mprod(&q, y(), u.clone()))],
                         );
                         q_app_n(&q, bind(), vec![a2.clone(), q_fun(&q, y(), body)])
                     }
                 }
                 TKind::ForIn => {
-                    let body = q_pure_of(&q, "ForInStep.yield", "ForInStep.yield", vec![u.clone()]);
+                    let body = q_pure_of(
+                        &q,
+                        "ForInStep.yield",
+                        name!("ForInStep.yield"),
+                        vec![u.clone()],
+                    );
                     q_app_n(
                         &q,
                         bind(),
@@ -2277,11 +2329,15 @@ pub fn action_terminal_to_term(
                     )
                 }
                 TKind::ForInWithReturn => {
-                    let m = q_mprod(&q, q_const(&q, "none", "Option.none", false), u.clone());
+                    let m = q_mprod(
+                        &q,
+                        q_const(&q, "none", name!("Option.none"), false),
+                        u.clone(),
+                    );
                     let body = q_pure_of(
                         &q,
                         "ForInStep.yield",
-                        "ForInStep.yield",
+                        name!("ForInStep.yield"),
                         vec![q_paren(&q, m)],
                     );
                     q_app_n(
@@ -2299,9 +2355,11 @@ pub fn action_terminal_to_term(
                         st,
                     );
                 }
-                TKind::NestedPR => bind_y("DoResultPR.«pure»", "DoResultPR.pure"),
-                TKind::NestedSBC => bind_y("DoResultSBC.«pureReturn»", "DoResultSBC.pureReturn"),
-                TKind::NestedPRBC => bind_y("DoResultPRBC.«pure»", "DoResultPRBC.pure"),
+                TKind::NestedPR => bind_y("DoResultPR.«pure»", name!("DoResultPR.pure")),
+                TKind::NestedSBC => {
+                    bind_y("DoResultSBC.«pureReturn»", name!("DoResultSBC.pureReturn"))
+                }
+                TKind::NestedPRBC => bind_y("DoResultPRBC.«pure»", name!("DoResultPRBC.pure")),
             };
             mres_ok(r, st)
         })
@@ -2345,7 +2403,7 @@ pub fn seq_to_term(
             let ty = q_app_n(
                 &q2,
                 c.m().clone(),
-                vec![q_const(&q2, "PUnit", "PUnit", true)],
+                vec![q_const(&q2, "PUnit", name!("PUnit"), true)],
             );
             q2.type_ascription(a2.clone(), ty, TO_TERM_NS)
         };
@@ -2354,7 +2412,7 @@ pub fn seq_to_term(
         mres_ok(
             q_app_n(
                 &q,
-                q_const(&q, "Bind.bind", "Bind.bind", false),
+                q_const(&q, "Bind.bind", name!("Bind.bind"), false),
                 vec![action, f],
             ),
             st,
@@ -2494,7 +2552,7 @@ pub fn decl_to_term(
                         mres_ok(
                             q_app_n(
                                 &q,
-                                q_const(&q, "Bind.bind", "Bind.bind", false),
+                                q_const(&q, "Bind.bind", name!("Bind.bind"), false),
                                 vec![action, f],
                             ),
                             st,
@@ -2935,14 +2993,14 @@ fn to_term_go(code: Code, c: &ToTermContext, ctx: &MCtx, st: MSt) -> MRes<Syntax
                 let f = q.ident(
                     "instantiateMVarsIfMVarApp",
                     name_of(&["instantiateMVarsIfMVarApp"]),
-                    vec![crate::elab_decl::quote::pre_decl(
-                        "Lean.Meta.instantiateMVarsIfMVarApp",
-                    )],
+                    vec![crate::elab_decl::quote::pre_decl(name!(
+                        "Lean.Meta.instantiateMVarsIfMVarApp"
+                    ))],
                 );
                 let inst = q_paren(&q, q_app_n(&q, f, vec![discr.clone()]));
                 q_app_n(
                     &q,
-                    q_const(&q, "Bind.bind", "Bind.bind", false),
+                    q_const(&q, "Bind.bind", name!("Bind.bind"), false),
                     vec![inst, q_fun(&q, discr_id(), body)],
                 )
             } else {
@@ -3150,7 +3208,7 @@ impl NestedQ<'_> {
         let pure = q.ident(
             "pure",
             name_of(&["pure"]),
-            vec![crate::elab_decl::quote::pre_decl("Pure.pure")],
+            vec![crate::elab_decl::quote::pre_decl(name!("Pure.pure"))],
         );
         q.node(QK_DO_EXPR.get(), vec![q_app_n(q, pure, vec![e])])
     }
@@ -3590,7 +3648,7 @@ fn mk_simple_jmp(
     if xs.len() == 0 {
         // ``(Unit.unit)``
         let q = crate::elab_decl::quote::Q::of_core(m.inner().inner().ctx());
-        let unit = q_const(&q, "Unit.unit", "Unit.unit", false);
+        let unit = q_const(&q, "Unit.unit", name!("Unit.unit"), false);
         return Ok(Code::jmp(r, jp, LArray::from_vec(vec![unit])));
     }
     Ok(Code::jmp(r, jp, xs))
@@ -3708,7 +3766,7 @@ fn pull_exit_points_aux(m: &mut TermM<'_>, jps: &mut Vec<JPDecl>, rs: VarSet, c:
                     let q = crate::elab_decl::quote::Q::of_macro(ctx);
                     let a = q_app_n(
                         &q,
-                        q_const(&q, "Pure.pure", "Pure.pure", false),
+                        q_const(&q, "Pure.pure", name!("Pure.pure"), false),
                         vec![y_fresh],
                     );
                     mres_ok(Code::action(a), st)
@@ -4397,13 +4455,13 @@ fn q_ensure_for(q: &crate::elab_decl::quote::Q, e: Syntax) -> Syntax {
 
 /// `Pure.pure (ensure_expected_type% "type mismatch, `for`" PUnit.unit)` (`doExpr`).
 fn q_pure_unit_for(q: &crate::elab_decl::quote::Q) -> Syntax {
-    let unit = q_const(q, "PUnit.unit", "PUnit.unit", true);
+    let unit = q_const(q, "PUnit.unit", name!("PUnit.unit"), true);
     let e = q_paren_in(q, TO_CODE_BLOCK_NS, q_ensure_for(q, unit));
     q.node(
         QK_DO_EXPR.get(),
         vec![q_app_n(
             q,
-            q_const(q, "Pure.pure", "Pure.pure", false),
+            q_const(q, "Pure.pure", name!("Pure.pure"), false),
             vec![e],
         )],
     )
@@ -4455,7 +4513,7 @@ pub fn do_for_to_code(
                     QK_EXPLICIT.get(),
                     vec![
                         q.atom("@"),
-                        q_const(&q, "Std.toStream", "Std.ToStream.toStream", false),
+                        q_const(&q, "Std.toStream", name!("Std.ToStream.toStream"), false),
                     ],
                 );
                 let hole = || q.node(QK_HOLE.get(), vec![q.atom("_")]);
@@ -4491,7 +4549,7 @@ pub fn do_for_to_code(
                 QK_EXPLICIT.get(),
                 vec![
                     q.atom("@"),
-                    q_const(&q, "Std.Stream.next?", "Std.Stream.next?", false),
+                    q_const(&q, "Std.Stream.next?", name!("Std.Stream.next?"), false),
                 ],
             );
             let discr = q_app_n(&q, next, vec![hole(), hole(), hole(), id("s")]);
@@ -4522,7 +4580,11 @@ pub fn do_for_to_code(
                     q.atom(")"),
                 ],
             );
-            let some_pat = q_app_n(&q, q_const(&q, "some", "Option.some", false), vec![tuple]);
+            let some_pat = q_app_n(
+                &q,
+                q_const(&q, "some", name!("Option.some"), false),
+                vec![tuple],
+            );
             let reassign_s = q.node(
                 QK_DO_REASSIGN.get(),
                 vec![q.node(
@@ -4552,7 +4614,7 @@ pub fn do_for_to_code(
                     q.node(
                         QK_MATCH_ALTS.get(),
                         vec![q.null(vec![
-                            alt(q_const(&q, "none", "Option.none", false), brk),
+                            alt(q_const(&q, "none", name!("Option.none"), false), brk),
                             alt(some_pat, some_rhs),
                         ])],
                     ),
@@ -4658,7 +4720,7 @@ pub fn do_for_to_code(
             let opt_type = q_app_n(&q, q_option(&q), vec![tcb_ctx(m).return_type().clone()]);
             // `(MProd.mk (none : $optType) $uvarsTuple)`
             let none_t = q.type_ascription(
-                q_const(&q, "none", "Option.none", false),
+                q_const(&q, "none", name!("Option.none"), false),
                 opt_type.clone(),
                 TO_CODE_BLOCK_NS,
             );
@@ -4670,7 +4732,7 @@ pub fn do_for_to_code(
             // `(r : MProd $optType _)`
             let mprod_ty = q_app_n(
                 &q,
-                q_const(&q, "MProd", "MProd", true),
+                q_const(&q, "MProd", name!("MProd"), true),
                 vec![opt_type, q.node(QK_HOLE.get(), vec![q.atom("_")])],
             );
             let r_binder = q.type_ascription(id("r"), mprod_ty, TO_CODE_BLOCK_NS);
@@ -4697,7 +4759,11 @@ pub fn do_for_to_code(
                 vec![q.atom("return"), q.null(vec![q_ensure_for(&q, id("a"))])],
             );
             let some_rhs = q_seq_items(&q, vec![(ret, false)]);
-            let some_pat = q_app_n(&q, q_const(&q, "some", "Option.some", false), vec![id("a")]);
+            let some_pat = q_app_n(
+                &q,
+                q_const(&q, "some", name!("Option.some"), false),
+                vec![id("a")],
+            );
             let mtch = q.node(
                 QK_DO_MATCH.get(),
                 vec![
@@ -4713,7 +4779,7 @@ pub fn do_for_to_code(
                     q.node(
                         QK_MATCH_ALTS.get(),
                         vec![q.null(vec![
-                            alt(q_const(&q, "none", "Option.none", false), none_rhs),
+                            alt(q_const(&q, "none", name!("Option.none"), false), none_rhs),
                             alt(some_pat, some_rhs),
                         ])],
                     ),
@@ -4782,8 +4848,8 @@ fn q_option(q: &crate::elab_decl::quote::Q) -> Syntax {
         "Option",
         name_of(&["Option"]),
         vec![
-            crate::elab_decl::quote::pre_decl("Option"),
-            crate::elab_decl::quote::pre_ns("Lean.Option"),
+            crate::elab_decl::quote::pre_decl(name!("Option")),
+            crate::elab_decl::quote::pre_ns(name!("Lean.Option")),
         ],
     )
 }
@@ -4921,7 +4987,12 @@ pub fn do_try_to_code(
             // ``(MonadExcept.tryCatch $term (fun $(«catch».x):ident => $catchTerm))``
             q_app_n(
                 &q,
-                q_const(&q, "MonadExcept.tryCatch", "MonadExcept.tryCatch", false),
+                q_const(
+                    &q,
+                    "MonadExcept.tryCatch",
+                    name!("MonadExcept.tryCatch"),
+                    false,
+                ),
                 vec![term, f],
             )
         } else {
@@ -4929,7 +5000,7 @@ pub fn do_try_to_code(
             let ty = arg(c.opt_type(), 1);
             q_app_n(
                 &q,
-                q_const(&q, "tryCatchThe", "tryCatchThe", false),
+                q_const(&q, "tryCatchThe", name!("tryCatchThe"), false),
                 vec![ty, term, f],
             )
         };
@@ -4970,7 +5041,7 @@ pub fn do_try_to_code(
             let q = crate::elab_decl::quote::Q::of_core(m.inner().inner().inner().ctx());
             let t = q_app_n(
                 &q,
-                q_const(&q, "tryFinally", "tryFinally", false),
+                q_const(&q, "tryFinally", name!("tryFinally"), false),
                 vec![term0, finally_term],
             );
             Ok(tcb_annotate(m, &dt, t))
@@ -5231,12 +5302,12 @@ pub fn expand_do_if_q(stx: Syntax, ctx: &MCtx, st: MSt) -> MRes<LOption<Syntax>>
             let pure = q.ident(
                 "pure",
                 name_of(&["pure"]),
-                vec![crate::elab_decl::quote::pre_decl("Pure.pure")],
+                vec![crate::elab_decl::quote::pre_decl(name!("Pure.pure"))],
             );
             let a = q_app_n(
                 &q,
                 pure,
-                vec![q_const(&q, "PUnit.unit", "PUnit.unit", true)],
+                vec![q_const(&q, "PUnit.unit", name!("PUnit.unit"), true)],
             );
             seq_of_elem(&q, q.node(QK_DO_EXPR.get(), vec![a]))
         });

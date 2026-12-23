@@ -8,11 +8,11 @@
 //! the start.
 
 use crate::R;
-use crate::elab::{ElabErrInfo, ElabInfoRecord, ElabState, ElabTerm};
 use crate::synth::SynthHost;
 use crate::terms::{app_args, is_app_of, mk_const};
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
-use rustc_hash::FxHashSet;
+use slean_base::hash::table::FxHashSet;
+use slean_base::name;
 use slean_kernel::walk;
 use slean_term::{BinderInfo, ExprId, ExprView, NameId, NatValue, Terms as _, TermsMut as _};
 
@@ -308,29 +308,29 @@ pub struct RewriteConfig {
 pub(crate) fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
     let ty = crate::infer::infer_type(chk, a)?;
     let u = crate::infer::get_level(chk, ty)?;
-    let c = mk_const(chk, "Eq", &[u]);
+    let c = mk_const(chk, name!("Eq"), &[u]);
     Ok(chk.st.mk_apps(c, &[ty, a, b]))
 }
 
 /// `mkEqSymm h`.
 fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    if is_app_of(chk, h, "Eq.refl") {
+    if is_app_of(chk, h, name!("Eq.refl")) {
         return Ok(h);
     }
     // `infer h`: `whnfD (← inferType h)`.
     let ty = crate::infer::infer_type(chk, h)?;
     let ty = crate::funinfo::default_whnf(chk, ty)?;
-    let Some(args) = app_args(chk, ty, "Eq", 3) else {
+    let Some(args) = app_args(chk, ty, name!("Eq"), 3) else {
         return decline("mkEqSymm: equality proof expected");
     };
     let u = crate::infer::get_level(chk, args[0])?;
-    let c = mk_const(chk, "Eq.symm", &[u]);
+    let c = mk_const(chk, name!("Eq.symm"), &[u]);
     Ok(chk.st.mk_apps(c, &[args[0], args[1], args[2], h]))
 }
 
 /// Whether `binderNameHint` occurs in `e` (`hasBinderNameHint`).
 pub(crate) fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let hint = C::static_name(chk, "binderNameHint");
+    let hint = C::static_name(chk, name!("binderNameHint"));
     let is_hint = |x| matches!(chk.st.expr_view(x), ExprView::Const(c, _) if c == hint);
     walk::find(&chk.st, e, |_, _| true, is_hint)
 }
@@ -387,20 +387,20 @@ pub fn rewrite<C: SynthHost>(
     };
     let heq = chk.st.mk_apps(heq, &mvars);
     // An `↔` rule rewrites by `propext`.
-    let (heq, ty) = match app_args(chk, ty, "Iff", 2) {
+    let (heq, ty) = match app_args(chk, ty, name!("Iff"), 2) {
         Some(ab) => {
             let eq_ty = mk_eq(chk, ab[0], ab[1])?;
-            let c = mk_const(chk, "propext", &[]);
+            let c = mk_const(chk, name!("propext"), &[]);
             (chk.st.mk_apps(c, &[ab[0], ab[1], heq]), eq_ty)
         }
         None => (heq, ty),
     };
     // `matchEq? heqType`: the type, or its `whnf`.
-    let sides = match app_args(chk, ty, "Eq", 3) {
+    let sides = match app_args(chk, ty, name!("Eq"), 3) {
         Some(s) => s,
         None => {
             let w = chk.whnf(ty)?;
-            match app_args(chk, w, "Eq", 3) {
+            match app_args(chk, w, name!("Eq"), 3) {
                 Some(s) => s,
                 None => {
                     return Ok(Rewritten {
@@ -449,7 +449,7 @@ pub fn rewrite<C: SynthHost>(
     let e_new = crate::inst(chk, e_new);
     let binder_name_hint = has_binder_name_hint(chk, rhs);
     let e_type = crate::infer::infer_type(chk, e)?;
-    let a_name = C::static_name(chk, "_a");
+    let a_name = C::static_name(chk, name!("_a"));
     let motive = chk.st.mk_lam(a_name, alpha, e_abst, BinderInfo::Default);
     let failed = |outcome| Rewritten {
         mvars: mvars.clone(),
@@ -479,7 +479,7 @@ pub fn rewrite<C: SynthHost>(
     }
     let u1 = crate::infer::get_level(chk, alpha)?;
     let u2 = crate::infer::get_level(chk, e_type)?;
-    let congr_arg = C::static_name(chk, "congrArg");
+    let congr_arg = C::static_name(chk, name!("congrArg"));
     let ls = chk.st.intern_levels(&[u1, u2]);
     let c = chk.st.mk_const(congr_arg, ls);
     let eq_proof = chk.st.mk_apps(c, &[alpha, e_type, lhs, rhs, motive, heq]);
@@ -493,61 +493,5 @@ pub fn rewrite<C: SynthHost>(
             eq_proof,
             binder_name_hint,
         },
-    })
-}
-
-/// What [`rewrite_rule`] answers: the rule elaborated (`heq`, instantiated), the instance
-/// arguments its elaboration left pending (stuck searches, in the order they were made), its
-/// `TermInfo` records and its metavariables' error contexts, and the rewrite.
-pub struct RuleRewrite {
-    /// The rule's proof.
-    pub heq: ExprId,
-    /// The instance metavariables still pending.
-    pub pending: Vec<ExprId>,
-    /// The elaboration's `TermInfo` records.
-    pub infos: Vec<ElabInfoRecord>,
-    /// The metavariables' error contexts ([`ElabState::take_errs`]).
-    pub errs: Vec<ElabErrInfo>,
-    /// The `_` holes taken as instance arguments ([`ElabState::skipped_hole_scopes`]).
-    pub skipped_hole_scopes: u32,
-    /// The rewrite.
-    pub rewritten: Rewritten,
-}
-
-/// `elabRewrite mvarId e stx symm config` (`Lean/Elab/Tactic/Rewrite.lean`) with the rule `stx`
-/// lowered for the native elaborator (`rule`): `elabTerm stx none (mayPostpone := true)` — the
-/// elaboration (an application's `synthesizeAppInstMVars`, each instance argument tried once,
-/// `synthesizeInstMVarCore`, and its `universeConstraintsCheckpoint`: the native elaborator's),
-/// `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the pending ones tried again
-/// while one gets assigned) — then the goal's occurs check and
-/// [`rewrite`]. A search that fails, and anything outside the elaborator's subset, declines.
-#[allow(clippy::too_many_arguments)]
-pub fn rewrite_rule<C: SynthHost>(
-    chk: &mut Checker<'_, C>,
-    rule: &ElabTerm,
-    record_info: bool,
-    goal: ExprId,
-    e: ExprId,
-    symm: bool,
-    cfg: &RewriteConfig,
-) -> R<RuleRewrite> {
-    let mut es = ElabState::for_checker(chk, record_info);
-    let heq = crate::elab::elab_term_with_state(chk, &mut es, rule, None)?;
-    crate::elab::synthesize_pending_insts(chk, &mut es, 0, false)?;
-    let pending = es.pending_insts();
-    let heq = crate::inst(chk, heq);
-    if !crate::assign::occurs_check(chk, goal, heq) {
-        return decline("elabRewrite: the goal occurs in the rule");
-    }
-    let rewritten = rewrite(chk, heq, e, symm, cfg)?;
-    let infos = es.take_infos(chk);
-    let errs = es.take_errs();
-    Ok(RuleRewrite {
-        heq,
-        pending,
-        infos,
-        errs,
-        skipped_hole_scopes: es.skipped_hole_scopes(),
-        rewritten,
     })
 }

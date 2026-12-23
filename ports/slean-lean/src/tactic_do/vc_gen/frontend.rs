@@ -9,15 +9,14 @@ use super::wp_app::{is_wp_app_q, prog_ty};
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::{app_q4, get_app_args, get_app_fn, is_const_of};
-use crate::tactic_do_name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    WP_MONAD = "Std.Internal.Do.WPMonad",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TRIPLE = "Std.Internal.Do.Triple",
+names! {
+    WP_MONAD = "Std.Internal.Do.WPMonad";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    TRIPLE = "Std.Internal.Do.Triple";
 }
 
 /// `isWPMonad m` (v4.35.0): whether `m` carries a `WPMonad m _ _` instance: `WPMonad` applied to
@@ -99,15 +98,15 @@ pub fn warn_ignored_config(
 // ---------------------------------------------------------------------------------------------
 // The `invariants` clause of `vcgen`.
 
-crate::tactic_do_name! {
-    FE_INVARIANT_ALTS = "Lean.Parser.Tactic.invariantAlts",
-    FE_INVARIANTS_KW = "Lean.Parser.Tactic.invariantsKW",
-    FE_INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt",
-    FE_INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt",
-    FE_CDOT_TK = "Lean.cdotTk",
-    FE_CASE_ARG = "Lean.Parser.Tactic.caseArg",
-    FE_BINDER_IDENT = "Lean.binderIdent",
-    FE_IDENT = "ident",
+names! {
+    FE_INVARIANT_ALTS = "Lean.Parser.Tactic.invariantAlts";
+    FE_INVARIANTS_KW = "Lean.Parser.Tactic.invariantsKW";
+    FE_INVARIANT_DOT_ALT = "Lean.Parser.Tactic.invariantDotAlt";
+    FE_INVARIANT_CASE_ALT = "Lean.Parser.Tactic.invariantCaseAlt";
+    FE_CDOT_TK = "Lean.cdotTk";
+    FE_CASE_ARG = "Lean.Parser.Tactic.caseArg";
+    FE_BINDER_IDENT = "Lean.binderIdent";
+    FE_IDENT = "ident";
 }
 
 /// `` `token.«invariants? »` ``.
@@ -653,10 +652,10 @@ pub fn elab_until_pattern(
     Ok(<lean_types::lean::meta::sym::pattern::Pattern as lean_obj::Value>::from_obj(r))
 }
 
-crate::tactic_do_name! {
-    KIND_SIMP_ERASE_V = "Lean.Parser.Tactic.simpErase",
-    KIND_SIMP_LEMMA_V = "Lean.Parser.Tactic.simpLemma",
-    KIND_SIMP_STAR_V = "Lean.Parser.Tactic.simpStar",
+names! {
+    KIND_SIMP_ERASE_V = "Lean.Parser.Tactic.simpErase";
+    KIND_SIMP_LEMMA_V = "Lean.Parser.Tactic.simpLemma";
+    KIND_SIMP_STAR_V = "Lean.Parser.Tactic.simpStar";
 }
 
 /// `mkContext lemmas goal ignoreStarArg`: `vcgen`'s `[...]` arguments split into spec theorems
@@ -934,15 +933,15 @@ pub fn mk_context(
     Ok((ctx, scope))
 }
 
-crate::tactic_do_name! {
-    KIND_FRAME_ALT = "Lean.Parser.Tactic.frameAlt",
-    KIND_IDENT = "ident",
-    KIND_BINDER_IDENT = "Lean.binderIdent",
-    KIND_SYNTHETIC_HOLE = "Lean.Parser.Term.syntheticHole",
-    KIND_HOLE = "Lean.Parser.Term.hole",
-    KIND_APP = "Lean.Parser.Term.app",
-    KIND_NULL_NODE = "null",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
+names! {
+    KIND_FRAME_ALT = "Lean.Parser.Tactic.frameAlt";
+    KIND_IDENT = "ident";
+    KIND_BINDER_IDENT = "Lean.binderIdent";
+    pub(crate) KIND_SYNTHETIC_HOLE = "Lean.Parser.Term.syntheticHole";
+    pub(crate) KIND_HOLE = "Lean.Parser.Term.hole";
+    KIND_APP = "Lean.Parser.Term.app";
+    KIND_NULL_NODE = "null";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
 }
 
 /// `elabFrameDB progTy alts`: the `frames` database: each alternative's program pattern (its head
@@ -1070,9 +1069,9 @@ fn elab_frame_db_body(
     Ok(FrameDB::mk(tree, lean_obj::LArray::from_vec(entries)))
 }
 
-crate::tactic_do_name! {
-    MVCGEN_ELABORATOR = "mvcgen",
-    MVCGEN_WARNING = "mvcgen.warning",
+names! {
+    MVCGEN_ELABORATOR = "mvcgen";
+    MVCGEN_WARNING = "mvcgen.warning";
 }
 
 /// `runTacticM x goals`: `x` run from `TermElabM` in a fresh `TacticM` context (`elaborator :=
@@ -1297,9 +1296,7 @@ pub fn eval_sym_vcgen(
     crate::tactic_meta::grind_elab::basic::replace_main_goal(t, new_goals).map(drop)
 }
 
-crate::tactic_do_name! {
-    KIND_VCGEN_DISCHARGE_GRIND = "Lean.Parser.Tactic.vcgenDischargeGrind",
-}
+names! { KIND_VCGEN_DISCHARGE_GRIND = "Lean.Parser.Tactic.vcgenDischargeGrind"; }
 
 /// `elabVCGenDischarge w?`: the `grind`-mode step of `vcgen … with`; a general tactic is an
 /// error.
@@ -1326,15 +1323,15 @@ pub fn elab_vcgen_discharge(
     crate::core::rt::monad_env::throw_error_at::<_, lean_obj::Obj>(t, w, msg).map(|_| None)
 }
 
-crate::tactic_do_name! {
-    KIND_TACTIC_VCGEN = "Lean.Parser.Tactic.vcgen",
-    KIND_GRIND_VCGEN = "Lean.Parser.Tactic.Grind.vcgen",
-    KIND_GRIND_SEQ = "Lean.Parser.Tactic.Grind.grind_<;>_",
-    KIND_OPT_CONFIG_V = "Lean.Parser.Tactic.optConfig",
-    KIND_CONFIG_ITEM_V = "Lean.Parser.Tactic.configItem",
-    KIND_NEG_CONFIG_ITEM_V = "Lean.Parser.Tactic.negConfigItem",
-    KIND_NULL_V = "null",
-    NAME_INTERNALIZE = "internalize",
+names! {
+    KIND_TACTIC_VCGEN = "Lean.Parser.Tactic.vcgen";
+    KIND_GRIND_VCGEN = "Lean.Parser.Tactic.Grind.vcgen";
+    KIND_GRIND_SEQ = "Lean.Parser.Tactic.Grind.«grind_<;>_»";
+    KIND_OPT_CONFIG_V = "Lean.Parser.Tactic.optConfig";
+    KIND_CONFIG_ITEM_V = "Lean.Parser.Tactic.configItem";
+    KIND_NEG_CONFIG_ITEM_V = "Lean.Parser.Tactic.negConfigItem";
+    KIND_NULL_V = "null";
+    NAME_INTERNALIZE = "internalize";
 }
 
 /// `{ clean := false }` for `Grind.mkDefaultParams` (the other fields their declared defaults,

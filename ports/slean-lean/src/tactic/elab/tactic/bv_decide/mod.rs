@@ -22,8 +22,7 @@ use lean_types::lean_std::tactic::bv_decide::syntax::{
 };
 use lean_types::monad::{CoreM, MetaM, TacticM};
 use lean_types::prelude::*;
-
-use crate::core::rt::names::name_dotted;
+use slean_base::names::NameLit;
 
 /// `({} : BVDecideConfig)`.
 fn default_bv_decide_config() -> BVDecideConfig {
@@ -52,7 +51,7 @@ pub(crate) fn elab_config(t: &mut TacticM<'_>, cfg: Syntax) -> TacticResult<BVDe
 /// `stx[i]` when it is an `optConfig` node (the frontends' `$cfg:optConfig`).
 pub(crate) fn opt_config_arg(stx: &Syntax, i: usize) -> Option<Syntax> {
     let cfg = syntax::arg(stx, i);
-    syntax::is_of_kind(&cfg, &name_dotted("Lean.Parser.Tactic.optConfig")).then_some(cfg)
+    syntax::is_of_kind(&cfg, &lean_name!("Lean.Parser.Tactic.optConfig")).then_some(cfg)
 }
 
 pub(crate) fn core<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut CoreM<'b> {
@@ -98,13 +97,13 @@ pub(crate) fn with_temp_file<R>(
 /// `node info kind args`, the node a syntax quotation builds at `info`.
 pub(crate) fn stx_node(
     info: &lean_types::init::prelude::SourceInfo,
-    kind: &str,
+    kind: NameLit,
     args: Vec<Syntax>,
 ) -> Syntax {
     use lean_types::init::prelude::SyntaxApi;
     Syntax::node(
         info.clone(),
-        name_dotted(kind),
+        crate::data::names::of(kind),
         lean_obj::LArray::from_vec(args),
     )
 }
@@ -126,7 +125,7 @@ pub(crate) fn add_tactic_suggestion(
         Suggestion, SuggestionApi, SuggestionText, SuggestionTextApi,
     };
     let s = Suggestion::mk(
-        SuggestionText::tsyntax(name_dotted("tactic"), TSyntax::from_obj(stx.into_obj())),
+        SuggestionText::tsyntax(lean_name!("tactic"), TSyntax::from_obj(stx.into_obj())),
         lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::none(),

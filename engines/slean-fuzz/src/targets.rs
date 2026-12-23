@@ -93,9 +93,7 @@ pub fn slean_pack(bytes: &[u8], dir: &Path) -> Outcome {
     static CASE: AtomicU64 = AtomicU64::new(0);
     let mut b = bytes.to_vec();
     if b.len() >= 80 {
-        let h = b.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, &x| {
-            (h ^ u64::from(x)).wrapping_mul(0x100_0000_01b3)
-        });
+        let h = slean_base::hash::fnv1a(slean_base::hash::FNV1A_OFFSET, &b);
         let n = CASE.fetch_add(1, Ordering::Relaxed);
         b[48..56].copy_from_slice(&h.to_le_bytes());
         b[56..64].copy_from_slice(&n.to_le_bytes());

@@ -408,9 +408,7 @@ pub fn fvar_id_has_forward_deps(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResu
     Ok(false)
 }
 
-crate::static_name! {
-    C_INSTANTIATE_MVARS = "Meta.instantiateMVars";
-}
+names! { C_INSTANTIATE_MVARS = "Meta.instantiateMVars"; }
 
 /// `instantiateMVarsProfiling e`: `instantiateMVars e` in a `Meta.instantiateMVars` trace node
 /// (its message the expression), timed as `instantiate metavars` (options read unrestricted).

@@ -27,9 +27,7 @@ use lean_types::prelude::*;
 use crate::core::rt::message::{MessageData, of_str, of_text};
 use basic::{Res, fixpoint_pipeline, get_config, pass_run};
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-}
+names! { META_TACTIC_BV = "Meta.Tactic.bv"; }
 
 lean_obj::global! {
     /// `Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass`

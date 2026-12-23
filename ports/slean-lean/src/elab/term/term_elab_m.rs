@@ -21,6 +21,7 @@ use lean_types::lean::metavar_context::MetavarDecl;
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
 use lean_types::{List, ListApi, Option as LOption};
+use slean_base::names::NameLit;
 
 type TermResult<T> = Result<T, Exception>;
 
@@ -1439,15 +1440,16 @@ type TermElabEntry = lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj
 /// Direct Rust entry signature of a built-in `TermElab` registered via `#[builtin_term_elab]`.
 pub(crate) type DirectTermElab = fn(&mut TermM<'_>, Syntax, LOption<Expr>) -> TermResult<Expr>;
 
-static DIRECT_TERM_ELABS: crate::sync::RwLock<rustc_hash::FxHashMap<usize, DirectTermElab>> =
-    crate::sync::RwLock::new(rustc_hash::FxHashMap::with_hasher(
-        rustc_hash::FxBuildHasher,
-    ));
+static DIRECT_TERM_ELABS: crate::sync::RwLock<
+    slean_base::hash::table::FxHashMap<usize, DirectTermElab>,
+> = crate::sync::RwLock::new(slean_base::hash::table::FxHashMap::with_hasher(
+    slean_base::hash::table::FxBuildHasher,
+));
 static DIRECT_TERM_ELABS_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 std::thread_local! {
-    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, rustc_hash::FxHashMap<usize, DirectTermElab>)> =
-        std::cell::RefCell::new((0, rustc_hash::FxHashMap::default()));
+    static TLS_DIRECT_TERM_ELABS: std::cell::RefCell<(u64, slean_base::hash::table::FxHashMap<usize, DirectTermElab>)> =
+        std::cell::RefCell::new((0, slean_base::hash::table::FxHashMap::default()));
 }
 
 /// Records the exact `Shared` closure object address of a built-in Rust `TermElab` so
@@ -4157,21 +4159,21 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
     )
 }
 
-/// The identifier a syntax quotation builds for `` `(c) `` with `c` the dotted name `parts`: the
+/// The identifier a syntax quotation builds for `` `(c) `` with `c` the name `name`: the
 /// raw text, the name under the current macro scope, and (for a global) the declaration it
 /// resolved to when the quotation was elaborated.
 pub fn quoted_ident(
     m: &TermM<'_>,
     info: lean_types::init::prelude::SourceInfo,
-    parts: &[&str],
+    name: NameLit,
     preresolved_decl: bool,
 ) -> Syntax {
     use lean_types::init::prelude::{Preresolved, PreresolvedApi, SyntaxApi};
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let cold = m.inner().inner().ctx().to_cold().clone();
-    let n = crate::elab::options::name_of(parts);
+    let n = crate::data::names::of(name);
     let raw = slean_init::core_data::init::prelude::string_to_raw_substring_prime(LString::new(
-        &parts.join("."),
+        name.text(),
     ));
     let val = slean_init::core_data::init::prelude::add_macro_scope(
         cold.quot_context().clone(),
@@ -5041,33 +5043,13 @@ pub fn elab_term_aux(
                                         )?
                                     }
                                 }
-                                #[cfg(feature = "elab-shadow")]
-                                _ => crate::elab::elab_shadow::shadow_elab_term(
+                                _ => elab_using_elab_fns_with_kind(
                                     m,
-                                    &stx,
+                                    stx.clone(),
                                     &kind,
-                                    &expected_type_q,
+                                    expected_type_q.clone(),
                                     catch_ex_postpone,
                                 )?,
-                                #[cfg(not(feature = "elab-shadow"))]
-                                _ => {
-                                    if let Some(e) = crate::elab::arena_elab::try_elab_term(
-                                        m,
-                                        &stx,
-                                        &kind,
-                                        &expected_type_q,
-                                    )? {
-                                        e
-                                    } else {
-                                        elab_using_elab_fns_with_kind(
-                                            m,
-                                            stx.clone(),
-                                            &kind,
-                                            expected_type_q.clone(),
-                                            catch_ex_postpone,
-                                        )?
-                                    }
-                                }
                             }
                         }
                     };
@@ -5126,7 +5108,7 @@ pub fn elab_term_aux(
     }
 }
 
-crate::static_name! {
+names! {
     ELAB_STEP = "Elab.step";
     ELAB_STEP_RESULT = "Elab.step.result";
 }

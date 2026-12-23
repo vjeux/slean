@@ -25,7 +25,7 @@ use lean_types::{List, ListApi, OptionApi};
 
 type Res<T> = Result<T, Exception>;
 
-crate::static_name! {
+names! {
     TAGGED_N = "tagged";
     OBJ_N = "obj";
     TOBJ_N = "tobj";
@@ -546,7 +546,7 @@ lean_obj::global! {
 
 // `compileDecls`' caches for inductive types (`compileInductives` and the setters it runs).
 
-crate::static_name! {
+names! {
     SUBTYPE_N = "Subtype";
     VOID_NONEMPTY_TYPE_N = "Void.nonemptyType";
 }

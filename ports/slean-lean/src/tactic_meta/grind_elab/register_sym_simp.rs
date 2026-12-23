@@ -14,12 +14,12 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
-crate::name! {
-    F_MAX_STEPS = "Lean.Parser.Command.symSimpFieldMaxSteps",
-    F_MAX_DISCHARGE_DEPTH = "Lean.Parser.Command.symSimpFieldMaxDischargeDepth",
-    F_PRE = "Lean.Parser.Command.symSimpFieldPre",
-    F_POST = "Lean.Parser.Command.symSimpFieldPost",
-    K_NUM = "num",
+names! {
+    F_MAX_STEPS = "Lean.Parser.Command.symSimpFieldMaxSteps";
+    F_MAX_DISCHARGE_DEPTH = "Lean.Parser.Command.symSimpFieldMaxDischargeDepth";
+    F_PRE = "Lean.Parser.Command.symSimpFieldPre";
+    F_POST = "Lean.Parser.Command.symSimpFieldPost";
+    K_NUM = "num";
 }
 
 pub(crate) fn command_env(c: &mut CommandM<'_>) -> LeanEnvironment {

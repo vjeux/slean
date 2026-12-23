@@ -6,6 +6,7 @@ use crate::core::rt::names::hygienic_private_name;
 use crate::core::rt::trace::register_trace_classes;
 use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
+use slean_base::names::NameLit;
 
 /// `src/Lean/Elab/App.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
 #[lean_obj::lean_export(
@@ -17,11 +18,11 @@ use lean_types::init::system::io_error::Error as IoError;
 pub fn init_fn_trace_app_86049619() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.app", false),
-            ("Elab.app.args", true),
-            ("Elab.app.propagateExpectedType", true),
-            ("Elab.app.finalize", true),
-            ("Elab.app.elab_as_elim", true),
+            (name!("Elab.app"), false),
+            (name!("Elab.app.args"), true),
+            (name!("Elab.app.propagateExpectedType"), true),
+            (name!("Elab.app.finalize"), true),
+            (name!("Elab.app.elab_as_elim"), true),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "App"],
@@ -42,9 +43,9 @@ pub fn init_fn_trace_app_86049619() -> Result<Obj, IoError> {
 pub fn init_fn_trace_binders_415587511() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.let", false),
-            ("Elab.let.decl", false),
-            ("Elab.autoParam", false),
+            (name!("Elab.let"), false),
+            (name!("Elab.let.decl"), false),
+            (name!("Elab.autoParam"), false),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "Binders"],
@@ -64,7 +65,7 @@ pub fn init_fn_trace_binders_415587511() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_builtin_eval_command_1487900547() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.eval", false)],
+        &[(name!("Elab.eval"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "BuiltinEvalCommand"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -83,7 +84,7 @@ pub fn init_fn_trace_builtin_eval_command_1487900547() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_util_1975219684() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.ConfigEval", false)],
+        &[(name!("Elab.ConfigEval"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "ConfigEval", "Util"],
             &["Lean", "Elab", "ConfigEval", "initFn"],
@@ -102,7 +103,7 @@ pub fn init_fn_trace_util_1975219684() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_declaration_2472336260() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.axiom", false)],
+        &[(name!("Elab.axiom"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Declaration"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -121,7 +122,7 @@ pub fn init_fn_trace_declaration_2472336260() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_def_view_1745620379() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.definition", false)],
+        &[(name!("Elab.definition"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "DefView"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -140,7 +141,7 @@ pub fn init_fn_trace_def_view_1745620379() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_def_view_2390142386() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.instance.mkInstanceName", false)],
+        &[(name!("Elab.instance.mkInstanceName"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "DefView"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -159,7 +160,7 @@ pub fn init_fn_trace_def_view_2390142386() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_extra_2859506122() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.binop", false), ("Elab.binrel", false)],
+        &[(name!("Elab.binop"), false), (name!("Elab.binrel"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Extra"],
             &["Lean", "Elab", "Term", "Op", "initFn"],
@@ -178,7 +179,7 @@ pub fn init_fn_trace_extra_2859506122() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_match_2183939381() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.match", false)],
+        &[(name!("Elab.match"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Match"],
             &["Lean", "Elab", "Term", "initFn"],
@@ -198,8 +199,8 @@ pub fn init_fn_trace_match_2183939381() -> Result<Obj, IoError> {
 pub fn init_fn_trace_main_3839929778() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.definition.body", false),
-            ("Elab.definition.scc", false),
+            (name!("Elab.definition.body"), false),
+            (name!("Elab.definition.scc"), false),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "Main"],
@@ -219,7 +220,7 @@ pub fn init_fn_trace_main_3839929778() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_basic_2093547783() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.definition.structural", false)],
+        &[(name!("Elab.definition.structural"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "Structural", "Basic"],
             &["initFn"],
@@ -238,7 +239,7 @@ pub fn init_fn_trace_basic_2093547783() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_main_1197449596() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.definition.wf", false)],
+        &[(name!("Elab.definition.wf"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "PreDefinition", "WF", "Main"],
             &["Lean", "Elab", "initFn"],
@@ -258,10 +259,10 @@ pub fn init_fn_trace_main_1197449596() -> Result<Obj, IoError> {
 pub fn init_fn_trace_quotation_576365152() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.match_syntax", false),
-            ("Elab.match_syntax.alt", true),
-            ("Elab.match_syntax.result", true),
-            ("Elab.match_syntax.onMatch", false),
+            (name!("Elab.match_syntax"), false),
+            (name!("Elab.match_syntax.alt"), true),
+            (name!("Elab.match_syntax.result"), true),
+            (name!("Elab.match_syntax.onMatch"), false),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "Quotation"],
@@ -282,8 +283,8 @@ pub fn init_fn_trace_quotation_576365152() -> Result<Obj, IoError> {
 pub fn init_fn_trace_struct_inst_3342835160() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.structInst", false),
-            ("Elab.structInst.modifyOp", false),
+            (name!("Elab.structInst"), false),
+            (name!("Elab.structInst.modifyOp"), false),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "StructInst"],
@@ -303,7 +304,7 @@ pub fn init_fn_trace_struct_inst_3342835160() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_syntax_2578068214() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.defaultInstance", false)],
+        &[(name!("Elab.defaultInstance"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Syntax"],
             &["Lean", "Elab", "Command", "initFn"],
@@ -322,7 +323,7 @@ pub fn init_fn_trace_syntax_2578068214() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_synthetic_m_vars_1767111920() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.resume", false)],
+        &[(name!("Elab.resume"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "SyntheticMVars"],
             &["Lean", "Elab", "Term", "initFn"],
@@ -342,10 +343,10 @@ pub fn init_fn_trace_synthetic_m_vars_1767111920() -> Result<Obj, IoError> {
 pub fn init_fn_trace_term_2544510742() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab.postpone", false),
-            ("Elab.coe", false),
-            ("Elab.debug", false),
-            ("Elab.reuse", false),
+            (name!("Elab.postpone"), false),
+            (name!("Elab.coe"), false),
+            (name!("Elab.debug"), false),
+            (name!("Elab.reuse"), false),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "Term"],
@@ -365,7 +366,7 @@ pub fn init_fn_trace_term_2544510742() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_term_3314678858() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.implicitForall", false)],
+        &[(name!("Elab.implicitForall"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Term"],
             &["Lean", "Elab", "initFn"],
@@ -384,7 +385,7 @@ pub fn init_fn_trace_term_3314678858() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_term_elab_m_803622605() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.letrec", false)],
+        &[(name!("Elab.letrec"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Term", "TermElabM"],
             &["Lean", "Elab", "Term", "initFn"],
@@ -404,9 +405,9 @@ pub fn init_fn_trace_term_elab_m_803622605() -> Result<Obj, IoError> {
 pub fn init_fn_trace_util_2034298159() -> Result<Obj, IoError> {
     register_trace_classes(
         &[
-            ("Elab", false),
-            ("Elab.step", false),
-            ("Elab.step.result", true),
+            (name!("Elab"), false),
+            (name!("Elab.step"), false),
+            (name!("Elab.step.result"), true),
         ],
         hygienic_private_name(
             &["Lean", "Elab", "Util"],
@@ -426,14 +427,14 @@ fn validate_unit() -> Obj {
 /// compiled `_lam_0` as a closure), `applicationTime := .afterTypeChecking`, `asyncMode :=
 /// .mainOnly` and `ref := decl_name%`.
 pub fn register_tag_attribute(
-    name: &str,
+    name: NameLit,
     descr: &str,
     validate: lean_obj::closure::Closure,
-    r: &str,
+    r: NameLit,
 ) -> Result<Obj, IoError> {
     use lean_obj::Value as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let s = |v: &str| lean_obj::Shared::new(crate::data::data::options::name(v)).into_inner();
+    let s = |v: NameLit| lean_obj::Shared::new(crate::data::names::of(v)).into_inner();
     crate::env::attributes::register_tag_attribute(
         s(name),
         lean_obj::Shared::new(lean_obj::LString::new(descr)).into_inner(),
@@ -462,10 +463,10 @@ pub fn register_tag_attribute(
 )]
 pub fn init_fn_elab_without_expected_type_attr() -> Result<Obj, IoError> {
     register_tag_attribute(
-        "elab_without_expected_type",
+        name!("elab_without_expected_type"),
         "mark that applications of the given declaration should be elaborated without the expected type",
         elab_without_expected_type_validate(),
-        "Lean.Elab.Term.elabWithoutExpectedTypeAttr",
+        name!("Lean.Elab.Term.elabWithoutExpectedTypeAttr"),
     )
 }
 
@@ -498,10 +499,10 @@ pub fn init_fn_elab_without_expected_type_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s
 )]
 pub fn init_fn_incremental_attr() -> Result<Obj, IoError> {
     register_tag_attribute(
-        "incremental",
+        name!("incremental"),
         "Marks an elaborator (tactic or command, currently) as supporting incremental elaboration. For unmarked elaborators, the corresponding snapshot bundle field in the elaboration context is unset so as to prevent accidental, incorrect reuse.",
         incremental_validate(),
-        "Lean.Elab.incrementalAttr",
+        name!("Lean.Elab.incrementalAttr"),
     )
 }
 

@@ -16,7 +16,7 @@ use lean_types::lean::metavar_context::{MetavarDecl, MetavarKind};
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
+names! {
     O_AUX_DECLS = "pp.auxDecls";
     O_IMPL_DETAIL_HYPS = "pp.implementationDetailHyps";
     O_SHOW_LET_VALUES = "pp.showLetValues";

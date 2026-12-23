@@ -4,7 +4,6 @@
 
 use super::{add_tactic_suggestion, core, elab_config, lift_io, meta, opt_config_arg, stx_atom};
 use super::{bv_check, stx_node};
-use crate::core::rt::names::name_dotted;
 use crate::meta::basic::MetaOps;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
@@ -66,7 +65,7 @@ pub fn eval_bv_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
     use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
     let unsupported = crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
-    if !syntax::is_node_of(stx, &name_dotted("Lean.Parser.Tactic.bvTrace"), 2) {
+    if !syntax::is_node_of(stx, &lean_name!("Lean.Parser.Tactic.bvTrace"), 2) {
         return unsupported();
     }
     let tk = syntax::arg(stx, 0);
@@ -85,13 +84,13 @@ pub fn eval_bv_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         // `` `(tactic| bv_normalize) ``
         let normalize_stx = stx_node(
             &info,
-            "Lean.Parser.Tactic.bvNormalize",
+            name!("Lean.Parser.Tactic.bvNormalize"),
             vec![
                 stx_atom(&info, "bv_normalize"),
                 stx_node(
                     &info,
-                    "Lean.Parser.Tactic.optConfig",
-                    vec![stx_node(&info, "null", Vec::new())],
+                    name!("Lean.Parser.Tactic.optConfig"),
+                    vec![stx_node(&info, name!("null"), Vec::new())],
                 ),
             ],
         );
@@ -129,7 +128,7 @@ pub fn eval_bv_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     };
     let check_stx = stx_node(
         &info,
-        "Lean.Parser.Tactic.bvCheck",
+        name!("Lean.Parser.Tactic.bvCheck"),
         vec![
             stx_atom(&info, "bv_check"),
             cfg_stx,

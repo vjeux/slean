@@ -150,24 +150,18 @@ fn run_files(args: impl Iterator<Item = String>) -> Result<(), String> {
         names.retain(|n| n.starts_with(prefix));
     }
     if let Some(n) = args.value("sample") {
-        // A deterministic uniform sample (splitmix64, partial Fisher-Yates), in input order.
+        // A deterministic uniform sample (partial Fisher-Yates), in input order.
         let n: usize = n.parse().map_err(|e| format!("--sample: {e}"))?;
-        let mut state: u64 = args
+        let seed: u64 = args
             .value("seed")
             .unwrap_or("1")
             .parse()
             .map_err(|e| format!("--seed: {e}"))?;
-        let mut next = || {
-            state = state.wrapping_add(0x9e3779b97f4a7c15);
-            let mut z = state;
-            z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
-            z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
-            z ^ (z >> 31)
-        };
+        let mut random = slean_base::random::Random::new(seed);
         let mut idx: Vec<usize> = (0..names.len()).collect();
         let k = n.min(idx.len());
         for i in 0..k {
-            let j = i + (next() % (idx.len() - i) as u64) as usize;
+            let j = i + random.below(idx.len() - i);
             idx.swap(i, j);
         }
         let mut chosen = idx[..k].to_vec();

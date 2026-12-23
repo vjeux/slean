@@ -146,7 +146,7 @@ unsafe fn object_byte_size(o: Obj) -> usize {
 
 /// `Expr.eqv` (`expr_eq_fn<false>`): structural equality ignoring binder names and binder infos.
 struct Eqv {
-    seen: rustc_hash::FxHashSet<(usize, usize)>,
+    seen: slean_base::hash::table::FxHashSet<(usize, usize)>,
 }
 
 impl Eqv {
@@ -320,8 +320,9 @@ pub struct Taken {
 /// The names taken in the maps an import made ([`Taken`]), by the address of `const2ModIdx`: what
 /// the last map made there has, none when it has none. (An address is another map's once the first
 /// is freed, and every map an import makes is noted.)
-fn taken_in_maps() -> &'static RwLock<rustc_hash::FxHashMap<usize, Arc<[Taken]>>> {
-    static T: OnceLock<RwLock<rustc_hash::FxHashMap<usize, Arc<[Taken]>>>> = OnceLock::new();
+fn taken_in_maps() -> &'static RwLock<slean_base::hash::table::FxHashMap<usize, Arc<[Taken]>>> {
+    static T: OnceLock<RwLock<slean_base::hash::table::FxHashMap<usize, Arc<[Taken]>>>> =
+        OnceLock::new();
     T.get_or_init(Default::default)
 }
 
@@ -534,7 +535,7 @@ unsafe fn fill(
 /// The sources are live; `n` is a live `Name`.
 unsafe fn first_pos(
     sources: &[Source<'_>],
-    memo: &mut rustc_hash::FxHashMap<u64, Vec<(usize, Option<u64>)>>,
+    memo: &mut slean_base::hash::table::FxHashMap<u64, Vec<(usize, Option<u64>)>>,
     n: Obj,
     h: u64,
 ) -> Option<u64> {

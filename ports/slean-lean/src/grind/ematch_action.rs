@@ -31,10 +31,10 @@ use std::collections::HashMap;
 /// `EMatch.InstanceMap`: the instantiated theorems by their instances' unique ids.
 type InstanceMap = LeanHashMap<Name, EMatchTheorem>;
 
-crate::name! {
-    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate",
-    K_THM = "Lean.Parser.Tactic.Grind.thm",
-    K_NULL = "null",
+names! {
+    K_INSTANTIATE = "Lean.Parser.Tactic.Grind.instantiate";
+    K_THM = "Lean.Parser.Tactic.Grind.thm";
+    K_NULL = "null";
 }
 
 fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {

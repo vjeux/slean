@@ -13,11 +13,11 @@ use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
 
-crate::name! {
-    F_MAX_STEPS = "Lean.Parser.Command.symDSimpFieldMaxSteps",
-    F_PRE = "Lean.Parser.Command.symDSimpFieldPre",
-    F_POST = "Lean.Parser.Command.symDSimpFieldPost",
-    K_NUM = "num",
+names! {
+    F_MAX_STEPS = "Lean.Parser.Command.symDSimpFieldMaxSteps";
+    F_PRE = "Lean.Parser.Command.symDSimpFieldPre";
+    F_POST = "Lean.Parser.Command.symDSimpFieldPost";
+    K_NUM = "num";
 }
 
 fn throw_error_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> Res<T> {

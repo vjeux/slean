@@ -1,7 +1,7 @@
--- spec 027 FR28: Stage 4c Cycle 331 `.olean` parity — `ElabTerm::BinOp` declines on heterogeneous
--- operand types (`dir / "idx"` coerces `"idx"` to `System.FilePath` via `Div FilePath` + `Coe`),
--- and `arena_elab` declines `binop%`/`binrel%`/`unop%`/`let` while `pendingMVars` is non-empty so
--- postponed elaborations resume at stock Lean's exact macro scope.
+-- spec 023 FR114: `binop%` over operands of different types coerces one of them
+-- (`dir / "idx"` coerces `"idx"` to `System.FilePath` via `Div FilePath` + `Coe`), and what was
+-- postponed before an operator, a relation or a `let` is taken up again
+-- at stock Lean's exact macro scope.
 
 def testDir : System.FilePath := "dir"
 def testIdx : System.FilePath := testDir / "idx"

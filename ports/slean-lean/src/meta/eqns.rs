@@ -500,9 +500,7 @@ pub fn ensure_eqn_reserved_names_available(
     ensure_reserved_name_available(core, decl_name, "eq_1")
 }
 
-crate::static_name! {
-    C_ELAB_DEFINITION_EQNS = "Elab.definition.eqns";
-}
+names! { C_ELAB_DEFINITION_EQNS = "Elab.definition.eqns"; }
 
 /// `withOptions f x` in `MetaM` (the `CoreM` instance lifted).
 fn with_options_meta<T>(

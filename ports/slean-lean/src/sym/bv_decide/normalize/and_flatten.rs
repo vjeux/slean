@@ -27,7 +27,7 @@ use slean_rt::containers::HashSetExt as _;
 
 type Res<T> = Result<T, Exception>;
 
-crate::static_name! {
+names! {
     N_EQ = "Eq";
     N_BOOL = "Bool";
     N_BOOL_AND = "Bool.and";

@@ -2,7 +2,7 @@ import Lean
 open Lean Elab Command
 
 /-!
-spec 027 FR34 (same `.ilean` references as stock): an explicit universe instantiation `f.{u}`
+spec 023 FR114 (same `.ilean` references as stock): an explicit universe instantiation `f.{u}`
 gives the constant's `TermInfo` at its identifier, as Lean's `elabAppFnId` does. As an
 application's head (`F.{u} α`, `@F.{u} α`) that is its only `TermInfo`; as a term of its own
 (`(C := G.{u})`, a root `G.{u}`) `elabTermAux`'s `TermInfo` for `f.{u}` wraps it. `#const_infos`

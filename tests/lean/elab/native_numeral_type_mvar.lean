@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: a numeral makes its own synthetic type metavariable and unifies it with the
+spec 023 FR114: a numeral makes its own synthetic type metavariable and unifies it with the
 expected type (`elabNumLit`'s `mkFreshTypeMVarFor`), so an expected `?α` is assigned that
 metavariable, as Lean assigns it: the pairs of a list literal long enough that its macro leaves
 their element type unknown (entries 35 on) keep Lean's error contexts, metavariables and output.

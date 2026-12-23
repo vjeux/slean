@@ -11,9 +11,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::{ComputedFieldsM, CoreM, MetaM};
 use lean_types::{ListApi, OptionApi};
 
-static_names! {
-    UNSAFE_CAST = "unsafeCast";
-}
+names! { UNSAFE_CAST = "unsafeCast"; }
 
 /// `mkUnsafeCastTo expectedType e`: `unsafeCast (β := expectedType) e`.
 #[lean_obj::lean_export("Lean.Elab.ComputedFields.mkUnsafeCastTo", boxed)]
@@ -150,10 +148,7 @@ pub fn get_computed_field_value(
     throw_error(m, msg)
 }
 
-static_names! {
-    IMPL = "_impl";
-
-}
+names! { IMPL = "_impl"; }
 
 fn suffix(n: &Name, s: &Name) -> Name {
     slean_init::core_data::init::prelude::name_append(n.clone(), s.clone())
@@ -230,9 +225,7 @@ pub fn mk_impl_type(m: &mut ComputedFieldsM<'_>) -> R<Name> {
     Ok(name)
 }
 
-static_names! {
-    OVERRIDE_SUFFIX = "_override";
-}
+names! { OVERRIDE_SUFFIX = "_override"; }
 
 /// `setImplementedBy declName impName` in `MetaM`.
 fn set_implemented_by(m: &mut MetaM<'_>, decl_name: Name, imp_name: Name) -> R<()> {
@@ -385,7 +378,7 @@ pub fn override_constructors(m: &mut ComputedFieldsM<'_>) -> R<()> {
     Ok(())
 }
 
-static_names! {
+names! {
     A_NAME = "a";
     M_NAME = "m";
 }
@@ -555,9 +548,7 @@ pub fn override_cases_on(m: &mut ComputedFieldsM<'_>) -> R<()> {
     Ok(())
 }
 
-static_names! {
-    X_NAME = "x";
-}
+names! { X_NAME = "x"; }
 
 /// `overrideComputedFields`: each computed field implemented by `field._override`, which reads the
 /// stored value off the `_impl` constructor (or computes it for constructors without fields).

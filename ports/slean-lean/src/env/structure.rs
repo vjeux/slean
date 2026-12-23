@@ -18,7 +18,7 @@ use lean_types::lean::structure::{
 };
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
-use slean_leanobj::fx::FxHashSet as HashSet;
+use slean_base::hash::table::FxHashSet as HashSet;
 use slean_rt::containers::PersistentHashMapExt;
 use slean_rt::containers::name::quick_cmp;
 use std::cmp::Ordering;

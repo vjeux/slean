@@ -439,9 +439,7 @@ pub fn init_fn_ignore_foreign_def_binder() -> IoResult<()> {
 
 // ----- `unusedVariablesIgnoreFnsExt` -----
 
-crate::static_name! {
-    IGNORE_FNS_EXT = "Lean.Linter.unusedVariablesIgnoreFnsExt";
-}
+names! { IGNORE_FNS_EXT = "Lean.Linter.unusedVariablesIgnoreFnsExt"; }
 
 lean_obj::import! {
     /// The extension's `exportEntriesFn` (`initFn._lam_0`).

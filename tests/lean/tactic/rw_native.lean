@@ -1,6 +1,6 @@
 /-!
-spec 027 FR21: `rw`'s core (`MVarId.rewrite`) runs as one native question, with the rule's
-elaboration when Stage 4c's elaborator covers it: rewrites forward and backward, by an equation
+spec 027 FR21: `rw`'s core (`MVarId.rewrite`) runs as one native question:
+rewrites forward and backward, by an equation
 applied to arguments, by an iff, with instance arguments (one resolved after unification, one
 stuck at elaboration and resolved by the rewrite), by universe-polymorphic rules alone and applied
 to an argument (their proofs printed with universes), at chosen occurrences, at a hypothesis and

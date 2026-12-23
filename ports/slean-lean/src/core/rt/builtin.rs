@@ -7,24 +7,11 @@ use crate::env::keyed_decls_attribute::add_builtin;
 use crate::parser::safe::doc_extension::rest::add_builtin_doc_string;
 use lean_obj::builtin::{BuiltinData, BuiltinEntry, BuiltinPos, BuiltinTable};
 use lean_obj::{LString, Nat, Obj, Value};
-use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::data::declaration_range::{
     DeclarationRange, DeclarationRangeApi, DeclarationRanges, DeclarationRangesApi,
 };
 use lean_types::lean::data::position::{Position, PositionApi};
 use lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute;
-
-/// The `Name` of a printed name (a component of digits only is a number, as Lean prints one).
-fn name(s: &str) -> Name {
-    let mut n = Name::anonymous();
-    for p in s.split('.') {
-        n = match p.parse::<u64>() {
-            Ok(k) if !p.is_empty() => Name::num(n, Nat::from_u64(k)),
-            _ => Name::str(n, LString::new(p)),
-        };
-    }
-    n
-}
 
 /// The attribute's `KeyedDeclsAttribute`.
 fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
@@ -112,7 +99,7 @@ fn simproc_key(k: &str) -> lean_types::lean::meta::discr_tree::types::Key {
         _ => match k.split_once(':') {
             Some(("c", rest)) => {
                 let (n, a) = rest.rsplit_once(':').expect("`c:<name>:<arity>`");
-                Key::r#const(name(n), nat(a))
+                Key::r#const(lean_types::names::printed(n), nat(a))
             }
             Some(("n", v)) => Key::lit(Literal::nat_val(nat(v))),
             Some(("s", v)) => Key::lit(Literal::str_val(LString::new(v))),
@@ -121,7 +108,7 @@ fn simproc_key(k: &str) -> lean_types::lean::meta::discr_tree::types::Key {
                 let (Some(a), Some(i), Some(n)) = (it.next(), it.next(), it.next()) else {
                     panic!("`p:<structure>:<index>:<arity>`")
                 };
-                Key::proj(name(n), nat(i), nat(a))
+                Key::proj(lean_types::names::printed(n), nat(i), nat(a))
             }
             _ => panic!("simproc key `{k}`"),
         },
@@ -233,7 +220,7 @@ fn direct_term_elab_for(decl: &str) -> Option<crate::elab::term::term_elab_m::Di
 
 /// Performs the entry's registration (`Err`: the `IO.Error`).
 pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
-    let decl = shared(name(e.decl));
+    let decl = shared(lean_types::names::printed(e.decl));
     let r = match &e.data {
         BuiltinData::Keyed {
             table: t,
@@ -252,7 +239,13 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             {
                 crate::elab::term::term_elab_m::register_direct_term_elab(value.addr(), f);
             }
-            add_builtin(table(*t), shared(name(key)), decl, value).map(drop)
+            add_builtin(
+                table(*t),
+                shared(lean_types::names::printed(key)),
+                decl,
+                value,
+            )
+            .map(drop)
         }
         BuiltinData::DocString { doc } => {
             let doc = shared(LString::new(doc));
@@ -330,7 +323,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             arity,
         } => {
             // Lean's key is the function symbol the propagator handles, not its own name.
-            let key = shared(name(key));
+            let key = shared(lean_types::names::printed(key));
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
             if *up {
                 crate::grind::propagator_attr::register_builtin_upward_propagator(key, proc)
@@ -349,7 +342,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             use lean_types::lean::parser::types::Parser;
             // The parser constant: its global, which the module's initializer set.
             let p = Parser::from_obj(lean_obj::builtin::decl_global(global));
-            let cat = shared(name(category));
+            let cat = shared(lean_types::names::printed(category));
             let prio = lean_obj::Nat::from_u64(u64::from(*prio));
             if *leading {
                 crate::parser::safe::extension::builtin_entries::add_builtin_leading_parser(
@@ -372,7 +365,7 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             wrap_arity,
         } => {
             use lean_obj::Value as _;
-            let n = |i: usize| shared(name(names[i]));
+            let n = |i: usize| shared(lean_types::names::printed(names[i]));
             // The declaration's value: its constant (arity 0) or its closure, in its wrapper's
             // closure when it has one (`SimpleHandler.toHandler D`).
             let value = || {

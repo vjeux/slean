@@ -19,7 +19,7 @@ crate::builtin_options! {
         "When true, `dsimp` also uses theorems tagged `@[backward_defeq]`, i.e. theorems inferred to be rfl only at default (not instance) transparency. Set this locally (e.g. `set_option backward.defeqAttrib.useBackward true in ...`) to restore the pre-stricter-inference behavior for a specific proof.";
 }
 
-crate::static_name! {
+names! {
     BACKWARD_DEFEQ = "backward_defeq";
     DEFEQ = "defeq";
     LEAN_BACKWARD_DEFEQ_ATTR = "Lean.backwardDefeqAttr";

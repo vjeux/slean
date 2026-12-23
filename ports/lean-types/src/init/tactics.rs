@@ -64,10 +64,10 @@ impl lean_obj::Kind for kinds::ConstructorConfigCfg {
 impl crate::derive_config::LeanConfig for ConstructorConfigCfg {
     fn config_desc() -> &'static crate::derive_config::ConfigDesc {
         static DESC: crate::derive_config::ConfigDesc = crate::derive_config::ConfigDesc {
-            name: "Lean.Parser.Tactic.ConstructorConfig",
+            name: slean_base::name!("Lean.Parser.Tactic.ConstructorConfig"),
             fields: &[crate::derive_config::ConfigField {
                 name: "first",
-                proj: "Lean.Parser.Tactic.ConstructorConfig.first",
+                proj: slean_base::name!("Lean.Parser.Tactic.ConstructorConfig.first"),
                 ty: crate::derive_config::ConfigTy::Bool,
                 get: |o: &lean_obj::Obj| o.clone(),
                 set: |_: lean_obj::Obj, v: lean_obj::Obj| v,
@@ -81,9 +81,9 @@ impl crate::derive_config::LeanConfigTy for ConstructorConfigCfg {
     const TY: crate::derive_config::ConfigTy = crate::derive_config::ConfigTy::Ind({
         fn ind() -> &'static crate::derive_config::ConfigInd {
             static IND: crate::derive_config::ConfigInd = crate::derive_config::ConfigInd {
-                name: "Lean.Parser.Tactic.ConstructorConfig",
+                name: slean_base::name!("Lean.Parser.Tactic.ConstructorConfig"),
                 ctors: &[crate::derive_config::ConfigCtor {
-                    name: "Lean.Parser.Tactic.ConstructorConfig.mk",
+                    name: slean_base::name!("Lean.Parser.Tactic.ConstructorConfig.mk"),
                     fields: &[crate::derive_config::ConfigTy::Bool],
                     mk: |vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                         vs.into_iter().next().expect("one field")
@@ -116,10 +116,10 @@ impl lean_obj::Kind for kinds::ImpossibleConfigCfg {
 impl crate::derive_config::LeanConfig for ImpossibleConfigCfg {
     fn config_desc() -> &'static crate::derive_config::ConfigDesc {
         static DESC: crate::derive_config::ConfigDesc = crate::derive_config::ConfigDesc {
-            name: "Lean.Parser.Tactic.ImpossibleConfig",
+            name: slean_base::name!("Lean.Parser.Tactic.ImpossibleConfig"),
             fields: &[crate::derive_config::ConfigField {
                 name: "levels",
-                proj: "Lean.Parser.Tactic.ImpossibleConfig.levels",
+                proj: slean_base::name!("Lean.Parser.Tactic.ImpossibleConfig.levels"),
                 ty: crate::derive_config::ConfigTy::Bool,
                 get: |o: &lean_obj::Obj| o.clone(),
                 set: |_: lean_obj::Obj, v: lean_obj::Obj| v,
@@ -133,9 +133,9 @@ impl crate::derive_config::LeanConfigTy for ImpossibleConfigCfg {
     const TY: crate::derive_config::ConfigTy = crate::derive_config::ConfigTy::Ind({
         fn ind() -> &'static crate::derive_config::ConfigInd {
             static IND: crate::derive_config::ConfigInd = crate::derive_config::ConfigInd {
-                name: "Lean.Parser.Tactic.ImpossibleConfig",
+                name: slean_base::name!("Lean.Parser.Tactic.ImpossibleConfig"),
                 ctors: &[crate::derive_config::ConfigCtor {
-                    name: "Lean.Parser.Tactic.ImpossibleConfig.mk",
+                    name: slean_base::name!("Lean.Parser.Tactic.ImpossibleConfig.mk"),
                     fields: &[crate::derive_config::ConfigTy::Bool],
                     mk: |vs: Vec<lean_obj::Obj>| -> lean_obj::Obj {
                         vs.into_iter().next().expect("one field")

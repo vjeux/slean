@@ -265,6 +265,35 @@ impl<'a> Text<'a> {
         }
     }
 
+    /// The parts of the name that the text from `i` on is, each from where to where it is written (`splitNameLit`); `None`
+    /// where the text is no name.
+    pub fn name_lit(self, mut i: usize) -> Option<Vec<(usize, usize)>> {
+        let mut parts = Vec::new();
+        while !self.at_end(i) {
+            let stop = match self.get(i) {
+                '«' => {
+                    let close = self.until(i, |c| c == '»');
+                    if self.at_end(close) {
+                        break;
+                    }
+                    self.next(close).min(self.end)
+                }
+                c if is_id_first(c) => self.until(i, |c| !is_id_rest(c)),
+                c if c.is_ascii_digit() => self.until(i, |c| !c.is_ascii_digit()),
+                _ => break,
+            };
+            parts.push((i, stop));
+            if self.at_end(stop) {
+                return Some(parts);
+            }
+            if self.get(stop) != '.' {
+                break;
+            }
+            i = self.next(stop);
+        }
+        None
+    }
+
     /// Whether a `.` at `i` and what follows it belong to the name that ends there (`isIdCont`).
     pub fn name_goes_on(self, i: usize) -> bool {
         let next = self.get(i + 1);

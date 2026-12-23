@@ -1114,9 +1114,7 @@ fn struct_default_go(
     monad_bind(monad, fv, cont)
 }
 
-crate::static_name! {
-    N_ID = "id";
-}
+names! { N_ID = "id"; }
 
 /// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?`, through the caller's
 /// dictionaries: Lean's getConstInfo, the levels (fresh universe metavariables unless given),

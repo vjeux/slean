@@ -18,6 +18,7 @@
 //! initializers.
 
 use slean_base::file::FileId;
+use slean_base::number::Natural;
 use slean_base::part::Part;
 use slean_base::sync::{Arc, Mutex, OnceLock, RwLock, Weak};
 use std::collections::VecDeque;
@@ -317,6 +318,10 @@ impl Writer {
                     self.number(1);
                     self.bytes(s.as_bytes());
                 }
+                Comp::Long(n) => {
+                    self.number(2);
+                    self.bytes(&n.to_le_bytes());
+                }
             }
         }
     }
@@ -349,9 +354,11 @@ impl<'a> Reader<'a> {
     fn name(&mut self) -> Option<Name> {
         let mut comps = Vec::new();
         for _ in 0..self.number()? {
-            comps.push(match self.flag()? {
-                false => Comp::Num(self.number()?),
-                true => Comp::Str(std::str::from_utf8(self.bytes()?).ok()?.into()),
+            comps.push(match self.number()? {
+                0 => Comp::Num(self.number()?),
+                1 => Comp::Str(std::str::from_utf8(self.bytes()?).ok()?.into()),
+                2 => Comp::of(Natural::from_le_bytes(self.bytes()?)?),
+                _ => return None,
             });
         }
         Some(Name::from_comps(comps))
@@ -544,8 +551,10 @@ pub(crate) unsafe fn closure_of(o: Obj) -> Result<(u32, FnId), String> {
     let (of, f) = read().ok_or("(interpreter) a closure of no function")?;
     let of = of.as_ref().map(|(m, version)| (m, *version));
     let all = sessions().read().unwrap();
-    let mut its = all.iter().filter(|(k, _)| k.0 == session);
-    let found = its.find_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
+    let its = all.iter().filter(|(k, _)| k.0 == session);
+    // (of the first of them that has it, not of the one that a table gives first: spec 010 FR81)
+    let found = its.filter_map(|((_, n), l)| Some((*n, l.library.env.function(of, &f)?)));
+    let found = found.min();
     drop(all);
     let found = found.ok_or_else(|| {
         let m = of.map_or_else(|| f.to_string(), |(m, _)| m.to_string());
@@ -854,7 +863,9 @@ mod tests {
     /// spec 015 FR77: a list comes back from its file's bytes; what is cut short is no list.
     #[test]
     fn a_load_list_comes_back_from_its_bytes() {
-        let made = Name::from_comps(vec![Comp::Str("_private".into()), Comp::Num(7)]);
+        // (spec 014 FR78: a number of 2^64 or more among them)
+        let long = Comp::of(Natural::from_limbs(vec![7, 0, 1]));
+        let made = Name::from_comps(vec![Comp::Str("_private".into()), Comp::Num(7), long]);
         let steps = [
             vec![
                 Step::Run {

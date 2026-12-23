@@ -109,7 +109,11 @@ fn same_name(tt: &TermTables<'_>, mut a: u32, mut b: u32) -> Result<bool, Error>
             (NameView::Str(p, s), NameView::Str(q, t)) if tt.str(s.0)? == tt.str(t.0)? => {
                 (p.0, q.0)
             }
-            (NameView::Num(p, m), NameView::Num(q, n)) if m == n => (p.0, q.0),
+            (NameView::Num(p, m), NameView::Num(q, n))
+                if tt.name_number_digits(m)? == tt.name_number_digits(n)? =>
+            {
+                (p.0, q.0)
+            }
             (NameView::Anonymous, NameView::Anonymous) => return Ok(true),
             _ => return Ok(false),
         };

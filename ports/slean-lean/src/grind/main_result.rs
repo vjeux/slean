@@ -10,7 +10,6 @@
 use crate::core::rt::message::{of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::grind::config::ConfigApi;
 use lean_types::init::prelude::Name;
@@ -24,12 +23,12 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-name! {
-    CLS_THM = "thm",
-    CLS_SPLIT = "split",
-    CLS_CASES = "cases",
-    CLS_APP = "app",
-    CLS_GRIND = "grind",
+names! {
+    CLS_THM = "thm";
+    CLS_SPLIT = "split";
+    CLS_CASES = "cases";
+    CLS_APP = "app";
+    CLS_GRIND = "grind";
 }
 
 pub(crate) fn trace_node(cls: &Name, msg: MessageData, children: Vec<MessageData>) -> MessageData {

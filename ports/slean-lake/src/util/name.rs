@@ -4,9 +4,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LArray, LString, Obj, Value};
-use lean_types::List;
-use lean_types::containers::{ListApi, OptionApi};
-use lean_types::init::prelude::{Name, NameApi, NameView, SourceInfo, Syntax, TSyntax};
+use lean_types::init::prelude::{Name, NameApi, NameView, Syntax, TSyntax};
 
 /// `Lake.Name.eraseHead`: the name without its first component.
 #[lean_obj::lean_export("Lake.Name.eraseHead")]
@@ -75,28 +73,7 @@ pub fn string_to_legal_or_simple_name(s: LString) -> Name {
 pub fn quote_from(r: Syntax, n: Name, canonical: bool) -> TSyntax {
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&r, canonical);
     let r = slean_init::core_data::init::meta::defs::syntax_set_head_info(r, info);
-    let parts =
-        slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(List::nil(), n.clone());
-    let q: Syntax = match parts.get() {
-        None => {
-            Syntax::from_obj(slean_init::core_data::init::meta::defs::quote_name_mk(n).into_obj())
-        }
-        Some(ss) => {
-            let joined: Vec<&str> = ss.iter().map(|s| s.as_str()).collect();
-            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&format!("`{}", joined.join("."))),
-                SourceInfo::from_obj(Obj::boxed(2)),
-            );
-            let kind = ["Lean", "Parser", "Term", "quotedName"]
-                .iter()
-                .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)));
-            let args = LArray::<Obj>::new().push(lit.into_obj());
-            // `Syntax.node SourceInfo.none kind #[lit]`.
-            Syntax::from_obj(
-                Obj::new_ctor(1, [Obj::boxed(2), kind.into_obj(), args.into_obj()], 0).finish(),
-            )
-        }
-    };
+    let q = slean_init::core_data::init::meta::defs::quote_name(&n);
     TSyntax::from_obj(
         slean_init::core_data::init::meta::defs::syntax_copy_head_tail_info_from(q, &r).into_obj(),
     )

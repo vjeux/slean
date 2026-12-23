@@ -16,7 +16,6 @@ use crate::grind::arith::model_util::is_interpreted_term;
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::rat::basic::Rat;
@@ -34,20 +33,20 @@ use lean_types::{Option as LOption, Prod};
 use slean_init::arith::init::data::rat::basic as rat;
 use slean_rt::containers::{HashMapExt, PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    NEG = "Neg.neg",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HSMUL = "HSMul.hSMul",
-    HDIV = "HDiv.hDiv",
-    ZERO = "Zero.zero",
-    ONE = "One.one",
-    OF_NAT = "OfNat.ofNat",
-    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
-    LE = "LE.le",
-    LT = "LT.lt",
-    DVD = "Dvd.dvd",
+names! {
+    NEG = "Neg.neg";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HSMUL = "HSMul.hSMul";
+    HDIV = "HDiv.hDiv";
+    ZERO = "Zero.zero";
+    ONE = "One.one";
+    OF_NAT = "OfNat.ofNat";
+    TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ";
+    pub(crate) LE = "LE.le";
+    pub(crate) LT = "LT.lt";
+    DVD = "Dvd.dvd";
 }
 
 /// `getAssignment? s e`: the value of `e`'s variable in `s`'s assignment.
@@ -358,9 +357,7 @@ pub fn entry_eval_term_at_q(
     eval_term_at_q(m, &e, s, model)
 }
 
-crate::name! {
-    CLS_LINARITH_MODEL = "grind.linarith.model",
-}
+names! { CLS_LINARITH_MODEL = "grind.linarith.model"; }
 
 /// `mkModel goal structId`: a model of the structure's constraints (its variables' assignment over
 /// the roots of its type, the terms used only as markers, the `toQ a` terms), finalized over the

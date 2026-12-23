@@ -8,9 +8,7 @@ use lean_obj::{Obj, Shared, Value as _};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 
-crate::static_name! {
-    MONO_TYPE_EXT = "Lean.Compiler.LCNF.monoTypeExt";
-}
+names! { MONO_TYPE_EXT = "Lean.Compiler.LCNF.monoTypeExt"; }
 
 lean_obj::import! {
     /// `trivialStructureInfoExt`'s `exportEntriesFn` (`initFn._lam_0`, over a hoisted `0`).

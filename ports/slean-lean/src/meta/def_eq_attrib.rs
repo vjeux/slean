@@ -21,7 +21,7 @@ use lean_types::monad::MetaFamily;
 use lean_types::prelude::*;
 use lean_types::{List, ProdApi};
 
-crate::static_name! {
+names! {
     SMART_UNFOLDING = "smartUnfolding";
     EQ = "Eq";
     EQ_REFL = "Eq.refl";

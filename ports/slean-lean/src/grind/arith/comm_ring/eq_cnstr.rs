@@ -38,7 +38,6 @@ use crate::grind::check_result::join;
 use crate::grind::handles::{Res, core, meta, panic_m, report_issue, sym, trace, trace_goal};
 use crate::grind::meta_calls::mk_eq;
 use crate::m;
-use crate::name;
 use crate::sym::arith::poly::{
     mon_divides, mon_shares_var, poly_degree, poly_divides, poly_lc, poly_lm, poly_num_terms,
 };
@@ -91,23 +90,23 @@ macro_rules! trace_lazy {
     };
 }
 
-name! {
-    CLS_SIMP = "grind.ring.simp",
-    CLS_DEBUG_SIMP = "grind.debug.ring.simp",
-    CLS_TRIVIAL = "grind.ring.assert.trivial",
-    CLS_STORE = "grind.ring.assert.store",
-    CLS_QUEUE = "grind.ring.assert.queue",
-    CLS_SUPERPOSE = "grind.ring.superpose",
-    CLS_DEBUG_BASIS = "grind.debug.ring.basis",
-    CLS_DEBUG_SIMP_BASIS = "grind.debug.ring.simpBasis",
-    CLS_BASIS = "grind.ring.assert.basis",
-    CLS_ASSERT = "grind.ring.assert",
-    CLS_RABINOWITSCH = "grind.debug.ring.rabinowitsch",
-    CLS_DEBUG_IMP_EQ = "grind.debug.ring.impEq",
-    CLS_IMP_EQ = "grind.ring.impEq",
-    CLS_DEBUG_CHECK = "grind.debug.ring.check",
-    DISEQ_TO_EQ = "Lean.Grind.CommRing.diseq_to_eq",
-    DISEQ0_TO_EQ = "Lean.Grind.CommRing.diseq0_to_eq",
+names! {
+    CLS_SIMP = "grind.ring.simp";
+    CLS_DEBUG_SIMP = "grind.debug.ring.simp";
+    CLS_TRIVIAL = "grind.ring.assert.trivial";
+    CLS_STORE = "grind.ring.assert.store";
+    CLS_QUEUE = "grind.ring.assert.queue";
+    CLS_SUPERPOSE = "grind.ring.superpose";
+    CLS_DEBUG_BASIS = "grind.debug.ring.basis";
+    CLS_DEBUG_SIMP_BASIS = "grind.debug.ring.simpBasis";
+    CLS_BASIS = "grind.ring.assert.basis";
+    CLS_ASSERT = "grind.ring.assert";
+    CLS_RABINOWITSCH = "grind.debug.ring.rabinowitsch";
+    CLS_DEBUG_IMP_EQ = "grind.debug.ring.impEq";
+    CLS_IMP_EQ = "grind.ring.impEq";
+    CLS_DEBUG_CHECK = "grind.debug.ring.check";
+    DISEQ_TO_EQ = "Lean.Grind.CommRing.diseq_to_eq";
+    DISEQ0_TO_EQ = "Lean.Grind.CommRing.diseq0_to_eq";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr";

@@ -17,6 +17,7 @@ use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
 use lean_types::{Prod, ProdApi};
+use slean_base::names::NameLit;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{TreeMapExt, TreeSetExt};
 use std::cmp::Ordering;
@@ -376,14 +377,6 @@ pub fn attribute_erase(
 type LExcept<E, A> = lean_types::init::prelude::Except<E, A>;
 type CoreResult<T> = Result<T, lean_types::lean::exception::Exception>;
 
-fn name_of(s: &str) -> Name {
-    let mut n = Name::anonymous();
-    for part in s.split('.') {
-        n = Name::str(n, lean_obj::LString::new(part));
-    }
-    n
-}
-
 /// `Attribute.Builtin.ensureNoArgs stx`.
 pub fn ensure_no_args(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -391,7 +384,9 @@ pub fn ensure_no_args(
 ) -> CoreResult<()> {
     use lean_types::init::prelude::SyntaxView;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let eq = |a: &Name, s: &str| lean_types::externs::init::prelude::name_beq(a, &name_of(s));
+    let eq = |a: &Name, s: NameLit| {
+        lean_types::externs::init::prelude::name_beq(a, &crate::data::names::of(s))
+    };
     let none_at = |i: u64| {
         slean_init::core_data::init::meta::defs::syntax_is_none(
             &slean_init::core_data::init::prelude::syntax_get_arg(
@@ -400,10 +395,10 @@ pub fn ensure_no_args(
             ),
         )
     };
-    if eq(&k, "Lean.Parser.Attr.simple") && none_at(1) && none_at(2) {
+    if eq(&k, name!("Lean.Parser.Attr.simple")) && none_at(1) && none_at(2) {
         return Ok(());
     }
-    if eq(&k, "Lean.Parser.Attr.class") || matches!(stx.view(), SyntaxView::Missing) {
+    if eq(&k, name!("Lean.Parser.Attr.class")) || matches!(stx.view(), SyntaxView::Missing) {
         return Ok(());
     }
     crate::core::rt::monad_env::throw_error_at(
@@ -423,8 +418,10 @@ pub fn get_ident_q(
 ) -> CoreResult<lean_types::Option<lean_types::init::prelude::Syntax>> {
     use lean_types::OptionApi;
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    let eq = |a: &Name, s: &str| lean_types::externs::init::prelude::name_beq(a, &name_of(s));
-    if eq(&k, "Lean.Parser.Attr.simple") {
+    let eq = |a: &Name, s: NameLit| {
+        lean_types::externs::init::prelude::name_beq(a, &crate::data::names::of(s))
+    };
+    if eq(&k, name!("Lean.Parser.Attr.simple")) {
         let a1 =
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1));
         if !slean_init::core_data::init::meta::defs::syntax_is_none(&a1) {
@@ -436,7 +433,7 @@ pub fn get_ident_q(
         }
         return Ok(lean_types::Option::none());
     }
-    if eq(&k, "Lean.Parser.Attr.macro") || eq(&k, "Lean.Parser.Attr.export") {
+    if eq(&k, name!("Lean.Parser.Attr.macro")) || eq(&k, name!("Lean.Parser.Attr.export")) {
         return Ok(lean_types::Option::some(
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),
         ));
@@ -481,7 +478,7 @@ pub fn get_prio(
     stx: lean_types::init::prelude::Syntax,
 ) -> CoreResult<lean_obj::Nat> {
     let k = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
-    if lean_types::externs::init::prelude::name_beq(&k, &name_of("Lean.Parser.Attr.simple")) {
+    if lean_types::externs::init::prelude::name_beq(&k, &lean_name!("Lean.Parser.Attr.simple")) {
         return get_attr_param_opt_prio(
             m,
             slean_init::core_data::init::prelude::syntax_get_arg(&stx, &lean_obj::Nat::small(1)),

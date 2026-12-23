@@ -8,12 +8,12 @@ import Init.Data.Iterators.Lemmas.Consumers.Loop
 import Init.Data.Slice.Lemmas
 import Init.Data.Iterators.Lemmas.Consumers.Monadic.Loop
 
-/-! spec 027 FR37: the differential shadow (`cargo xtask slean --elab-shadow`) runs the ported
-elaborator from the caches the native run started from. A type class answer found in Meta's cache
+/-! spec 023 FR114: a term elaborated a second time, from the caches that the first time left, comes
+out as it did. A type class answer found in Meta's cache
 skips the `check result` that the resolution which made it ran, and that check assigned the outer
 universe metavariable the answer implies: `[IteratorLoop α Id Id]`'s `Id.{?u}` becomes `w` through
-the local instance the answer of `PureForIn`'s `[ForIn Id ρ α]` uses. With the native run's answer
-cached, the shadow build left it `Id.{u_1}` (Std/Internal/ForIn/Lemmas.lean: "failed to synthesize
+the local instance the answer of `PureForIn`'s `[ForIn Id ρ α]` uses. With only the first answer
+cached it stayed `Id.{u_1}` (Std/Internal/ForIn/Lemmas.lean: "failed to synthesize
 ForIn Id (Iter γ) γ", and a kernel type mismatch). -/
 
 universe w v

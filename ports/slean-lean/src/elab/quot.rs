@@ -19,6 +19,7 @@ use lean_types::init::prelude::{
     Name, NameApi, Preresolved, PreresolvedApi, SourceInfo, Syntax, SyntaxApi, SyntaxView,
 };
 use lean_types::prelude::*;
+pub use slean_init::core_data::init::meta::defs::quote_name;
 
 pub use crate::core::rt::names::name;
 
@@ -188,30 +189,6 @@ trait IntoSyntaxRaw {
 impl IntoSyntaxRaw for lean_types::init::prelude::TSyntax {
     fn into_syntax_raw(self) -> Syntax {
         Syntax::from_obj(self.into_obj())
-    }
-}
-
-/// `quote n` for a name: the escaped name literal `` `a.b `` when the name allows it, else its
-/// `Name.mkStr …` term (`quoteNameMk`); no source information.
-pub fn quote_name(n: &Name) -> Syntax {
-    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(List::nil(), n.clone())
-        .get()
-    {
-        Some(parts) => {
-            let ss: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&format!("`{}", ss.join("."))),
-                SourceInfo::none(),
-            );
-            let node = slean_init::core_data::init::prelude::mk_node(
-                name(&["Lean", "Parser", "Term", "quotedName"]),
-                LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
-            );
-            Syntax::from_obj(node.into_obj())
-        }
-        None => Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
-        ),
     }
 }
 

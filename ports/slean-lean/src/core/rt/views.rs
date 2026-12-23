@@ -27,6 +27,7 @@ pub use lean_types::lean::metavar_context::{
 pub use lean_types::lean::util::trace::{TraceElem, TraceState};
 pub use lean_types::prelude::*;
 pub use lean_types::{Boxed, List, Prod};
+use slean_base::term_data;
 
 /// `Expr.Data`'s fields (Lean/Expr.lean): the cached hash, depth and flags.
 pub trait ExprExt {
@@ -93,7 +94,7 @@ fn field0_if<T: Value>(e: &Expr, tag: u8) -> Option<&T> {
 
 impl ExprExt for Expr {
     fn has_mvar(&self) -> bool {
-        (self.data() >> 41) & 3 != 0
+        term_data::expr_has_mvar(self.data())
     }
     #[inline]
     fn get_app_fn(&self) -> &Expr {
@@ -169,15 +170,15 @@ pub trait LevelExt {
 }
 
 impl LevelExt for Level {
-    // `Level.Data.hasMVar`/`hasParam` (Lean/Level.lean): bits 32 and 33 of the cached data, read in
+    // `Level.Data.hasMVar`/`hasParam` (Lean/Level.lean): flags of the cached data, read in
     // place (lean-types' `data()` handles `Level.zero`'s boxed scalar).
     fn has_mvar(&self) -> bool {
         use lean_types::lean::level::LevelApi as _;
-        (self.data() >> 32) & 1 == 1
+        term_data::level_has_mvar(self.data())
     }
     fn has_param(&self) -> bool {
         use lean_types::lean::level::LevelApi as _;
-        (self.data() >> 33) & 1 == 1
+        term_data::level_has_param(self.data())
     }
 }
 

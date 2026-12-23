@@ -59,9 +59,7 @@ use lean_types::monad::MetaFamily;
 
 type R<T> = MetaResult<T>;
 
-crate::static_name! {
-    C_METHOD_SPECS = "Meta.MethodSpecs";
-}
+names! { C_METHOD_SPECS = "Meta.MethodSpecs"; }
 
 fn throw<T>(m: &mut MetaM<'_>, msg: MessageData) -> R<T> {
     crate::meta::imports::throw_error_meta(m, msg)

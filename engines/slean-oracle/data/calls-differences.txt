@@ -942,10 +942,6 @@ System.Platform.Internal.getHardwareConcurrency
 _private.Lean.Shell.0.Lean.defaultNumThreads
 _private.Lean.Shell.0.Lean.mkShellOptions
 
-= memory: an array built in a monad the compiler does not know is copied at each step, and the largest go past the limit
-Array.ofFnM
-Vector.ofFnM
-
 = slean ends the process where stock Lean prints a panic, or answers; slean has not made the call: it gave the function up after others that ended the process; slean throws the default exception, stock Lean answers or throws an error of its own
 Int.Internal.Linear.Poly.checkCnstrOf
 Lean.Meta.Grind.Arith.Cutsat.EqCnstr.assertImpl

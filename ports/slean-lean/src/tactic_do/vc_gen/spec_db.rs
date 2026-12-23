@@ -11,7 +11,6 @@ use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
 use crate::tactic_do::do_::attr::{Instantiated, spec_proof_instantiate, triple_to_wp_proof_q};
 use crate::tactic_do::util::match_expr;
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
@@ -24,7 +23,7 @@ use lean_types::lean::meta::sym::pattern::{Pattern, PatternApi};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
 
-tactic_do_name! { EQ = "Eq" }
+names! { EQ = "Eq"; }
 
 /// `Pattern.shareCommon p`: the pattern's expressions internalized into the `SymM` share table.
 pub fn pattern_share_common(s: &mut SymM<'_>, p: &Pattern) -> MetaResult<Pattern> {
@@ -284,9 +283,7 @@ pub fn extend_with_simp_specs(
     Ok(InternalSpecAttrSpecTheorems::mk(specs, erased.into_obj()))
 }
 
-tactic_do_name! {
-    TRACE_VCGEN_DB = "Elab.Tactic.Do.vcgen",
-}
+names! { TRACE_VCGEN_DB = "Elab.Tactic.Do.vcgen"; }
 
 pub mod exports {
     use super::*;

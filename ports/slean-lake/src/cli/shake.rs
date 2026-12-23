@@ -10,6 +10,7 @@
 //! `trace`, `fix`; an `Import` `module` and the bytes `importAll`, `isExported`, `isMeta`;
 //! `NeedsKind` `isExported`, `isMeta` (bytes); `Needs` its four bitsets.
 
+use slean_base::names::NameLit;
 use std::collections::HashMap;
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -849,13 +850,11 @@ fn arg(o: &Obj, i: u64) -> Obj {
     slean_init::core_data::init::prelude::syntax_get_arg(syntax(o), &Nat::from_u64(i)).into_obj()
 }
 
-fn kind_name(s: &str) -> Name {
-    s.split('.')
-        .fold(Name::anonymous(), |n, c| Name::str(n, LString::new(c)))
-}
-
-fn is_of_kind(o: &Obj, k: &str) -> bool {
-    slean_init::core_data::init::prelude::syntax_is_of_kind(syntax(o).clone(), &kind_name(k))
+fn is_of_kind(o: &Obj, k: NameLit) -> bool {
+    slean_init::core_data::init::prelude::syntax_is_of_kind(
+        syntax(o).clone(),
+        &slean_lean::data::names::of(k),
+    )
 }
 
 /// The optional `$[x]?` at a node: `None` for an empty one, the inner node for one argument.
@@ -876,13 +875,13 @@ fn optional(o: &Obj) -> Option<Option<Obj>> {
 /// imports of a header.
 pub fn decode_header(stx: &Obj) -> (Option<Obj>, Option<Obj>, Vec<Obj>) {
     let decoded = (|| {
-        if !is_of_kind(stx, "Lean.Parser.Module.header") {
+        if !is_of_kind(stx, name!("Lean.Parser.Module.header")) {
             return None;
         }
         let module = match optional(&arg(stx, 0))? {
             None => None,
             Some(n) => {
-                if !is_of_kind(&n, "Lean.Parser.Module.moduleTk") {
+                if !is_of_kind(&n, name!("Lean.Parser.Module.moduleTk")) {
                     return None;
                 }
                 Some(arg(&n, 0))
@@ -891,7 +890,7 @@ pub fn decode_header(stx: &Obj) -> (Option<Obj>, Option<Obj>, Vec<Obj>) {
         let prelude = match optional(&arg(stx, 1))? {
             None => None,
             Some(n) => {
-                if !is_of_kind(&n, "Lean.Parser.Module.prelude") {
+                if !is_of_kind(&n, name!("Lean.Parser.Module.prelude")) {
                     return None;
                 }
                 Some(arg(&n, 0))
@@ -947,27 +946,27 @@ fn panic_at(module: &str, decl: &str, line: u64, col: u64, msg: &str) {
 /// `Lake.Shake.decodeImport stx` (private): the import an import command denotes.
 pub fn decode_import(stx: &Obj) -> Import {
     let decoded = (|| {
-        if !is_of_kind(stx, "Lean.Parser.Module.import") {
+        if !is_of_kind(stx, name!("Lean.Parser.Module.import")) {
             return None;
         }
         let public = optional(&arg(stx, 0))?;
         if public
             .as_ref()
-            .is_some_and(|n| !is_of_kind(n, "Lean.Parser.Module.public"))
+            .is_some_and(|n| !is_of_kind(n, name!("Lean.Parser.Module.public")))
         {
             return None;
         }
         let meta = optional(&arg(stx, 1))?;
         if meta
             .as_ref()
-            .is_some_and(|n| !is_of_kind(n, "Lean.Parser.Module.meta"))
+            .is_some_and(|n| !is_of_kind(n, name!("Lean.Parser.Module.meta")))
         {
             return None;
         }
         let all = optional(&arg(stx, 3))?;
         if all
             .as_ref()
-            .is_some_and(|n| !is_of_kind(n, "Lean.Parser.Module.all"))
+            .is_some_and(|n| !is_of_kind(n, name!("Lean.Parser.Module.all")))
         {
             return None;
         }

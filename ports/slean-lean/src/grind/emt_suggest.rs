@@ -22,14 +22,14 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-crate::name! {
-    K_ATTR = "attr",
-    K_GRIND = "Lean.Parser.Attr.grind",
-    K_GRIND_BANG = "Lean.Parser.Attr.grind!",
-    K_GRIND_PARAM = "Lean.Parser.Tactic.grindParam",
-    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma",
-    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin",
-    K_NULL = "null",
+names! {
+    K_ATTR = "attr";
+    K_GRIND = "Lean.Parser.Attr.grind";
+    K_GRIND_BANG = "Lean.Parser.Attr.grind!";
+    K_GRIND_PARAM = "Lean.Parser.Tactic.grindParam";
+    K_GRIND_LEMMA = "Lean.Parser.Tactic.grindLemma";
+    K_GRIND_LEMMA_MIN = "Lean.Parser.Tactic.grindLemmaMin";
+    K_NULL = "null";
 }
 
 /// `SelectM`'s state.

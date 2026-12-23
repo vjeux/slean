@@ -1740,13 +1740,13 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// spec 017 FR62, spec 035 FR8: what [`core_pack`] writes into a core pack beyond its modules'
 /// parts: since 2, their `.ilean` files in its `Ilean` section. A toolchain's core cached under an
 /// older layout (`dev_core`'s key holds this) is built again: 3 since the native `binop%` gives a
-/// numeral operand the expected type (spec 027 FR28), which a core built before compiled otherwise
+/// numeral operand the expected type (spec 023 FR114), which a core built before compiled otherwise
 /// (`Lean.Core.State.nextMacroScope`'s default, `@OfNat.ofNat Nat 1 _` for Lean's `MacroScope`); 4
 /// since the native elaborator leaves a term to Lean's when universe constraints postponed before
 /// it would be solved inside it (`Std.WP.WPMonad.le_wp_monadLift_ExceptT_apply`'s universe
 /// `max (max u_1 u_3) u_4`, which a core built before held as `max u_4 u_1 u_3`); 5 since a
 /// numeral's instance is synthesized at once when its type has metavariables and a `fun` argument
-/// unfolds its expected type with them (spec 027 FR28); 6 since that holds after an argument the
+/// unfolds its expected type with them (spec 023 FR114); 6 since that holds after an argument the
 /// expected type was propagated at (Lake's `recFetchMemoize`); 7 since a `binop%` numeral operand's
 /// instance stays pending as Lean leaves it (the core's hygienic names, `FileMap.toPosition`'s
 /// matcher among them); 8 since the elaborator synthesizes an instance argument at the current
@@ -1757,8 +1757,9 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// `max` as Lean does (`max v u` where a core built before held `max u v`); 10 since an
 /// application's instance argument its end cannot synthesize stays pending for Lean, as Lean leaves
 /// it (`Std.Data.Internal.Cut`'s `instIsStrictCutCompare`, which a core built before named
-/// `instIsStrictCutCompareOfTransOrd`).
-pub(crate) const CORE_PACK_LAYOUT: u32 = 10;
+/// `instIsStrictCutCompareOfTransOrd`); 11 since one elaborator elaborates every term (spec 023
+/// FR114), which orders some modules' extra module uses as Lean does (`Init.Data.Array.DecidableEq`).
+pub(crate) const CORE_PACK_LAYOUT: u32 = 11;
 
 /// spec 017 FR62, spec 035 FR8: the `.ilean` files of the core in `lib` (a toolchain's `lib/lean`),
 /// keyed by their paths there (`Init/Prelude.ilean`): each one there as a file of its own (a stock

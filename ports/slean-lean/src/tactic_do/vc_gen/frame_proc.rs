@@ -7,7 +7,6 @@
 
 use super::wp_app::pred;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do_name;
 use lean_obj::{LArray, Value};
 use lean_types::Option as LOption;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
@@ -18,9 +17,7 @@ use lean_types::lean::expr::Expr;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    MEET = "Lean.Order.meet",
-}
+names! { MEET = "Lean.Order.meet"; }
 
 /// `FrameProcs.insert s fp`: `fp` registered for its program monad, its operator's split for the
 /// operator's head.

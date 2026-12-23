@@ -16,7 +16,6 @@ use crate::tactic_do::util::{
     consume_mdata, get_app_args, get_app_fn, is_app_of_arity, mk_app_n, mvar_id_bang,
     with_local_decl_d,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem;
@@ -29,36 +28,36 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-tactic_do_name! {
-    A = "a",
-    S = "s",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    PARTIAL_ORDER_REL_TRANS = "Lean.Order.PartialOrder.rel_trans",
-    EPOST_CONS = "Std.Internal.Do.EPost.Cons",
-    EPOST_CONS_MK = "Std.Internal.Do.EPost.Cons.mk",
-    EPOST_CONS_HEAD = "Std.Internal.Do.EPost.Cons.head",
-    EPOST_CONS_TAIL = "Std.Internal.Do.EPost.Cons.tail",
-    EPOST_CONS_MK_LE = "Std.Internal.Do.EPost.Cons.mk_le",
-    EPOST_CONS_MK_LE_TAIL = "Std.Internal.Do.EPost.Cons.mk_le_tail",
-    EPOST_NIL = "Std.Internal.Do.EPost.Nil",
-    EPOST_NIL_MK = "Std.Internal.Do.EPost.Nil.mk",
-    EPOST_NIL_LE = "Std.Internal.Do.EPost.Nil.le",
-    EPOST_IMPL = "epostImpl",
-    POST = "Post",
-    POST_IMPL = "postImpl",
-    EPOST = "EPost",
-    PRE = "Pre",
-    VC = "vc",
-    BOT = "Lean.Order.bot",
-    WP_CONSEQUENCE_LE = "Std.Internal.Do.WP.wp_consequence_le",
-    WP_ECONS_BOT_LE = "Std.Internal.Do.WP.wp_econs_bot_le",
-    WP_ECONS_LE = "Std.Internal.Do.WP.wp_econs_le",
-    EQ = "Eq",
-    Q = "Q",
-    E = "E",
-    WP_LE_WP_OF_EQ = "Std.Internal.Do.wp_le_wp_of_eq",
-    STD_WP_WP = "Std.Internal.Do.WP.wp",
-    FRAMES_OP_WP_UPPER_ADJOINT_LE_WP = "Std.Internal.Do.WP.Frames.op_wp_upperAdjoint_le_wp",
+names! {
+    A = "a";
+    S = "s";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    PARTIAL_ORDER_REL_TRANS = "Lean.Order.PartialOrder.rel_trans";
+    EPOST_CONS = "Std.Internal.Do.EPost.Cons";
+    EPOST_CONS_MK = "Std.Internal.Do.EPost.Cons.mk";
+    EPOST_CONS_HEAD = "Std.Internal.Do.EPost.Cons.head";
+    EPOST_CONS_TAIL = "Std.Internal.Do.EPost.Cons.tail";
+    EPOST_CONS_MK_LE = "Std.Internal.Do.EPost.Cons.mk_le";
+    EPOST_CONS_MK_LE_TAIL = "Std.Internal.Do.EPost.Cons.mk_le_tail";
+    EPOST_NIL = "Std.Internal.Do.EPost.Nil";
+    EPOST_NIL_MK = "Std.Internal.Do.EPost.Nil.mk";
+    EPOST_NIL_LE = "Std.Internal.Do.EPost.Nil.le";
+    EPOST_IMPL = "epostImpl";
+    POST = "Post";
+    POST_IMPL = "postImpl";
+    EPOST = "EPost";
+    PRE = "Pre";
+    pub(crate) VC = "vc";
+    BOT = "Lean.Order.bot";
+    WP_CONSEQUENCE_LE = "Std.Internal.Do.WP.wp_consequence_le";
+    WP_ECONS_BOT_LE = "Std.Internal.Do.WP.wp_econs_bot_le";
+    WP_ECONS_LE = "Std.Internal.Do.WP.wp_econs_le";
+    EQ = "Eq";
+    Q = "Q";
+    E = "E";
+    WP_LE_WP_OF_EQ = "Std.Internal.Do.wp_le_wp_of_eq";
+    STD_WP_WP = "Std.Internal.Do.WP.wp";
+    FRAMES_OP_WP_UPPER_ADJOINT_LE_WP = "Std.Internal.Do.WP.Frames.op_wp_upperAdjoint_le_wp";
 }
 
 /// `mkFreshExprMVar ty (userName := n)` (natural).
@@ -565,7 +564,7 @@ pub fn hoist_frame_var(m: &mut MetaM<'_>, rule: &BackwardRule) -> MetaResult<Bac
     use lean_types::lean::meta::sym::pattern::PatternApi as _;
     let p = rule.pattern();
     let var_types: Vec<Expr> = p.var_types().iter().cloned().collect();
-    let hoist = crate::tactic_do::util::make_name("_frame_hoist");
+    let hoist = lean_name!("_frame_hoist");
     let aux: Vec<Expr> = (0..var_types.len())
         .map(|i| Expr::fvar(FVarId::mk(Name::num(hoist.clone(), Nat::small(i)))))
         .collect();
@@ -650,14 +649,14 @@ pub fn mk_frame_backward_rule(
     hoist_frame_var(m, &rule)
 }
 
-tactic_do_name! {
-    S_SPLIT = "s",
-    POST_SPLIT = "Post",
-    EPOST_SPLIT = "EPost",
-    PRE_SPLIT = "Pre",
-    H_SPLIT = "h",
-    X_SPLIT = "x",
-    CONGR_ARG = "congrArg",
+names! {
+    S_SPLIT = "s";
+    POST_SPLIT = "Post";
+    EPOST_SPLIT = "EPost";
+    PRE_SPLIT = "Pre";
+    H_SPLIT = "h";
+    X_SPLIT = "x";
+    CONGR_ARG = "congrArg";
 }
 
 /// `mkBackwardRuleForSplit splitInfo info`: a reusable backward rule splitting an `ite`, `dite`

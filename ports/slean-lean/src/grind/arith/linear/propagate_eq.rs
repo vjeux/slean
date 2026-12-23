@@ -21,7 +21,6 @@ use super::var::{
 use crate::core::rt::message::of_text;
 use crate::grind::handles::{Res, panic_m, trace, with_inc_rec_depth};
 use crate::m;
-use crate::name;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ordered::linarith::{Expr as LinExpr, Poly, PolyView};
@@ -44,15 +43,15 @@ use slean_init::tactics::init::grind::ordered::linarith::{coeff, combine, expr_n
 use slean_init::tactics::init::grind::ring::comm_solver::to_poly;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    CLS_DEBUG_SUBST = "grind.debug.linarith.subst",
-    CLS_SUBST = "grind.linarith.subst",
-    CLS_ASSERT = "grind.linarith.assert",
-    CLS_UNSAT = "grind.linarith.unsat",
-    CLS_STORE = "grind.linarith.assert.store",
-    CLS_IGNORED = "grind.linarith.assert.ignored",
-    CLS_TRIVIAL = "grind.linarith.trivial",
-    CLS_META_DEBUG = "Meta.debug",
+names! {
+    CLS_DEBUG_SUBST = "grind.debug.linarith.subst";
+    CLS_SUBST = "grind.linarith.subst";
+    CLS_ASSERT = "grind.linarith.assert";
+    CLS_UNSAT = "grind.linarith.unsat";
+    CLS_STORE = "grind.linarith.assert.store";
+    CLS_IGNORED = "grind.linarith.assert.ignored";
+    CLS_TRIVIAL = "grind.linarith.trivial";
+    CLS_META_DEBUG = "Meta.debug";
 }
 
 fn int(n: i64) -> Int {

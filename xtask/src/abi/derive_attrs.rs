@@ -5,7 +5,7 @@
 use crate::abi::safe_views::fty;
 use crate::abi::types::{Field, Inductive, RustTy, TypeDb};
 use crate::abi::views::CtorView;
-use rustc_hash::{FxHashMap, FxHashSet};
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_term::{ExprId, ExprView, NatValue, Terms};
 use std::path::PathBuf;
 
@@ -2145,18 +2145,18 @@ impl TypeDb {
     /// parameters or indices, nested or reflexive recursion, or a constructor it uses (public,
     /// hygiene-free, of the type itself) with an implicit or dependent field.
     pub fn config_unsupported(&self, ind: &Inductive) -> bool {
-        use slean_olean::decode::ConstantInfo;
+        use slean_term::decl::{ConstantInfo, InductiveVal};
         let Some(i) = self.record(&ind.name) else {
             return true;
         };
-        let Ok(ConstantInfo::Induct {
-            cv,
+        let Ok(ConstantInfo::Induct(InductiveVal {
+            cval: cv,
             num_params,
             num_indices,
             num_nested,
             is_reflexive,
             ..
-        }) = self.db.constant(i)
+        })) = self.db.constant(i)
         else {
             return true;
         };
@@ -2282,8 +2282,8 @@ impl TypeDb {
                         }
                         let i = self.record(&n)?;
                         match self.db.constant(i).ok()? {
-                            slean_olean::decode::ConstantInfo::Defn { value, .. } => {
-                                self.config_default(value, depth + 1)
+                            slean_term::decl::ConstantInfo::Defn(d) => {
+                                self.config_default(d.value, depth + 1)
                             }
                             _ => None,
                         }
@@ -2329,7 +2329,7 @@ impl TypeDb {
     fn field_default(&self, s: &str, f: &str) -> Option<String> {
         let i = self.record(&format!("{s}.{f}._default"))?;
         match self.db.constant(i).ok()? {
-            slean_olean::decode::ConstantInfo::Defn { value, .. } => self.config_default(value, 0),
+            slean_term::decl::ConstantInfo::Defn(d) => self.config_default(d.value, 0),
             _ => None,
         }
     }
@@ -2391,7 +2391,10 @@ fn module_structures(
                 eprintln!("derive: ext {}", img.name_string(n)?);
             }
         }
-        if let Some(arr) = md.entries_of(&img, "_private.Lean.Structure.0.Lean.structureExt")? {
+        if let Some(arr) = md.entries_of(
+            &img,
+            slean_base::name!("_private.Lean.Structure.0.Lean.structureExt"),
+        )? {
             for p in img.array(arr)? {
                 // `StructureInfo`: `structName`, `fieldNames`, `fieldInfo`, `parentInfo`.
                 let info = img.obj(p)?;

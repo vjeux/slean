@@ -2,7 +2,6 @@
 //! Lean FRO, LLC, Apache 2.0): the `bv_decide` frontend itself.
 
 use super::{elab_config, opt_config_arg, with_temp_file};
-use crate::core::rt::names::name_dotted;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_types::init::prelude::Syntax;
@@ -11,7 +10,7 @@ use lean_types::monad::TacticM;
 /// `evalBvDecide`: `bv_decide config`, the main goal closed by bitblasting (the LRAT proof in a
 /// temporary file).
 pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let Some(cfg) = syntax::is_node_of(stx, &name_dotted("Lean.Parser.Tactic.bvDecide"), 2)
+    let Some(cfg) = syntax::is_node_of(stx, &lean_name!("Lean.Parser.Tactic.bvDecide"), 2)
         .then(|| opt_config_arg(stx, 1))
         .flatten()
     else {

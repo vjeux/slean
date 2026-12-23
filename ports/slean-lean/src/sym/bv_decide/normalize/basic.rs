@@ -27,9 +27,7 @@ use crate::core::rt::message::{MessageData, of_name, of_str};
 
 pub type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-}
+names! { META_TACTIC_BV = "Meta.Tactic.bv"; }
 
 // ----- PreProcessM
 

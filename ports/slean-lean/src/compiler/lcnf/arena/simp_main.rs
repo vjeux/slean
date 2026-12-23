@@ -49,7 +49,7 @@ enum Occ {
 struct Skip {
     fresh_ids: u64,
     name_idxs: u64,
-    binders: rustc_hash::FxHashMap<V, Skipped>,
+    binders: slean_base::hash::table::FxHashMap<V, Skipped>,
     occs: Vec<Occ>,
 }
 
@@ -457,7 +457,7 @@ impl ASimp {
                 _ => return Ok(None),
             }
         };
-        let index: rustc_hash::FxHashMap<V, usize> =
+        let index: slean_base::hash::table::FxHashMap<V, usize> =
             spine.iter().enumerate().map(|(k, &v)| (v, k)).collect();
         let mut subst = super::simp::fsubst();
         for (p, a) in self.a.params_of(params).iter().zip(args.iter()) {
@@ -518,7 +518,7 @@ impl ASimp {
         };
         // The declarations to internalize: what the exit reaches, closed under dependencies
         // (types included), which only point to earlier declarations.
-        let findex: rustc_hash::FxHashMap<FKey, usize> = spine
+        let findex: slean_base::hash::table::FxHashMap<FKey, usize> = spine
             .iter()
             .enumerate()
             .map(|(k, &v)| (FKey(self.a.var(v).fvar.clone()), k))
@@ -632,7 +632,7 @@ impl ASimp {
     fn expr_refs(
         &self,
         e: &Expr,
-        findex: &rustc_hash::FxHashMap<FKey, usize>,
+        findex: &slean_base::hash::table::FxHashMap<FKey, usize>,
         spine: &[V],
         out: &mut Vec<V>,
     ) {
@@ -679,7 +679,7 @@ impl ASimp {
     fn arg_refs(
         &self,
         a: &ArgN,
-        findex: &rustc_hash::FxHashMap<FKey, usize>,
+        findex: &slean_base::hash::table::FxHashMap<FKey, usize>,
         spine: &[V],
         out: &mut Vec<V>,
     ) {
@@ -693,7 +693,7 @@ impl ASimp {
     fn val_refs(
         &self,
         val: &Val,
-        findex: &rustc_hash::FxHashMap<FKey, usize>,
+        findex: &slean_base::hash::table::FxHashMap<FKey, usize>,
         spine: &[V],
         out: &mut Vec<V>,
     ) {
@@ -718,7 +718,7 @@ impl ASimp {
     fn decl_refs(
         &self,
         v: V,
-        findex: &rustc_hash::FxHashMap<FKey, usize>,
+        findex: &slean_base::hash::table::FxHashMap<FKey, usize>,
         spine: &[V],
         out: &mut Vec<V>,
     ) {
@@ -739,7 +739,7 @@ impl ASimp {
     fn code_refs(
         &self,
         c: C,
-        findex: &rustc_hash::FxHashMap<FKey, usize>,
+        findex: &slean_base::hash::table::FxHashMap<FKey, usize>,
         spine: &[V],
         out: &mut Vec<V>,
     ) {

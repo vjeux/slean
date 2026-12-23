@@ -11,9 +11,9 @@ use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::prelude::*;
 use slean_rt::containers::HashSetExt;
 
-/// `Level.hasParam`: bit 33 of the cached data.
+/// `Level.hasParam`.
 fn has_param(u: &Level) -> bool {
-    (u.data() >> 33) & 1 == 1
+    slean_base::term_data::level_has_param(u.data())
 }
 
 /// The state's fields, owned (in place when the state is exclusive).

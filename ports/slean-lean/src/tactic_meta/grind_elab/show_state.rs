@@ -6,7 +6,6 @@
 //! Safe code over lean-types handles; entries from export!.
 
 use crate::m;
-use crate::name;
 use crate::tactic::syntax::{arg, num_args};
 use crate::tactic_meta::grind_elab::basic::{
     eval_grind_tactic, get_main_goal, lift_goal_m, with_main_context,
@@ -27,14 +26,14 @@ use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    FACTS = "facts",
-    PROPS = "props",
-    EQC = "eqc",
-    GRIND = "grind",
-    UNDERSCORE = "_",
-    TRUE = "True",
-    FALSE = "False",
+names! {
+    FACTS = "facts";
+    PROPS = "props";
+    EQC = "eqc";
+    GRIND = "grind";
+    UNDERSCORE = "_";
+    TRUE = "True";
+    FALSE = "False";
 }
 
 /// `{ cls, collapsed }` as a `TraceData` (the other fields at their defaults).
@@ -397,11 +396,11 @@ pub fn eval_show_term(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-name! {
-    SPLIT = "split",
-    SPLITS = "splits",
-    THM = "thm",
-    THMS = "thms",
+names! {
+    SPLIT = "split";
+    SPLITS = "splits";
+    THM = "thm";
+    THMS = "thms";
 }
 
 /// `#<anchor> := e`, the anchor printed with `numDigits` digits.

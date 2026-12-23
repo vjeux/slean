@@ -301,20 +301,10 @@ fn numbered_after(a: &Name, b: &Name) -> bool {
 mod tests {
     use super::*;
 
-    /// A name as Lean prints it: digits between dots are numbers.
-    fn name(s: &str) -> Name {
-        Name::from_comps(
-            s.split('.')
-                .filter(|c| !c.is_empty())
-                .map(|c| c.parse().map_or_else(|_| Comp::Str(c.into()), Comp::Num))
-                .collect(),
-        )
-    }
-
     fn run(decl: &str, by: &str) -> Step {
         Step::Run {
-            decl: name(decl),
-            by: name(by),
+            decl: Name::printed(decl),
+            by: Name::printed(by),
         }
     }
 
@@ -361,7 +351,7 @@ return lean_io_result_mk_ok(lean_box(0));
 ";
 
     fn of_o(s: &str) -> Option<Name> {
-        s.strip_prefix("lp_o_").map(name)
+        s.strip_prefix("lp_o_").map(Name::printed)
     }
 
     fn steps(
@@ -379,9 +369,9 @@ return lean_io_result_mk_ok(lean_box(0));
             steps(C, "initialize_o_P", &of_o).unwrap(),
             [
                 run("r", "mk"),
-                Step::Compute(name("c")),
+                Step::Compute(Name::printed("c")),
                 run("act", ""),
-                Step::Compute(name("n")),
+                Step::Compute(Name::printed("n")),
                 run("flag", "flag_1"),
             ]
         );
@@ -395,7 +385,7 @@ return lean_io_result_mk_ok(lean_box(0));
         assert!(steps(&C[..C.len() - 60], "initialize_o_P", &of_o).is_err());
         assert!(
             steps(C, "initialize_o_P", &|s| of_o(s)
-                .filter(|n| *n != name("c")))
+                .filter(|n| *n != Name::printed("c")))
             .is_err()
         );
         let more = C.replace("lp_o_n = _init_lp_o_n();", "if (builtin) {");
@@ -425,12 +415,12 @@ return lean_io_result_mk_ok(lean_box(0));
     fn order(inits: &[(&str, &str, usize, bool)], consts: &[&str]) -> Result<String, String> {
         let at = (inits.iter())
             .filter(|i| i.2 > 0)
-            .map(|i| (name(i.0), (i.2, 0)))
+            .map(|i| (Name::printed(i.0), (i.2, 0)))
             .collect();
         let inits: Vec<Init> = (inits.iter())
-            .map(|i| (name(i.0), name(i.1), i.3))
+            .map(|i| (Name::printed(i.0), Name::printed(i.1), i.3))
             .collect();
-        let consts = consts.iter().map(|c| name(c)).collect();
+        let consts = consts.iter().map(|c| Name::printed(c)).collect();
         let impure = |c: &Name| c.to_string().starts_with("io");
         let steps = listed(&inits.iter().collect::<Vec<_>>(), consts, &at, &impure)?;
         let show = |s: &Step| match s {

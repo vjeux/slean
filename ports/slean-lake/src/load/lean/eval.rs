@@ -428,7 +428,7 @@ pub fn package_decl_load_from_env(
         1 => {
             // `TypeName PackageDecl`: the name `Lake.PackageDecl`.
             let ty = lean_types::init::dynamic::TypeName::from_obj(
-                crate::dsl::quote::name("Lake.PackageDecl").into_obj(),
+                lean_name!("Lake.PackageDecl").into_obj(),
             );
             let decl = entries.iter().next().expect("one entry").clone();
             unsafe_eval_const_check(env, opts, ty, decl)

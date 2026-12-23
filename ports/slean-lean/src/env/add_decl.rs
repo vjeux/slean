@@ -8,26 +8,27 @@ use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::declaration::Declaration;
 use lean_types::lean::environment::{Exception, LeanEnvironment};
+use slean_base::names::NameLit;
 
 type LOption<T> = lean_types::Option<T>;
 type Except<E, A> = lean_types::init::prelude::Except<E, A>;
 
-fn opt_name(s: &str) -> Name {
-    crate::data::data::options::name(s)
+fn opt_name(s: NameLit) -> Name {
+    crate::data::names::of(s)
 }
 /// `debug.skipKernelTC.get opts`.
 fn skip_kernel_tc(opts: &Options) -> bool {
-    crate::data::data::options::get_bool(opts, &opt_name("debug.skipKernelTC"), false)
+    crate::data::data::options::get_bool(opts, &opt_name(name!("debug.skipKernelTC")), false)
 }
 /// `(Core.getMaxHeartbeats opts).toUSize`: `maxHeartbeats` thousands.
 fn max_heartbeats(opts: &Options) -> usize {
-    let n = crate::data::data::options::get_nat(opts, &opt_name("maxHeartbeats"), 200000);
+    let n = crate::data::data::options::get_nat(opts, &opt_name(name!("maxHeartbeats")), 200000);
     n.mul(&Nat::small(1000)).low_u64() as usize
 }
 /// `(maxRecDepth.get opts).toUSize`; from v4.37 `kernelMaxRecDepth opts` (Lean/AddDecl.lean): 0,
 /// i.e. no limit, when the value does not fit a `USize`, instead of its low bits.
 fn max_rec_depth(opts: &Options) -> usize {
-    let n = crate::data::data::options::get_nat(opts, &opt_name("maxRecDepth"), 512);
+    let n = crate::data::data::options::get_nat(opts, &opt_name(name!("maxRecDepth")), 512);
     n.low_u64() as usize
 }
 
@@ -412,8 +413,8 @@ pub fn add_decl_core(
 fn of_the_library(env: &LeanEnvironment) -> bool {
     let module = crate::env::environment::header(env).main_module().clone();
     let root = slean_init::core_data::init::meta::defs::name_get_root(&module);
-    ["Init", "Std", "Lean", "Lake"]
-        .iter()
+    [name!("Init"), name!("Std"), name!("Lean"), name!("Lake")]
+        .into_iter()
         .any(|r| root == opt_name(r))
 }
 

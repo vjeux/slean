@@ -166,9 +166,7 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
     })
 }
 
-static_names! {
-    ELAB_INDUCTIVE = "Elab.inductive";
-}
+names! { ELAB_INDUCTIVE = "Elab.inductive"; }
 
 /// `elabCtors indFVars params r`: the constructors of one type of the block elaborated.
 #[lean_obj::lean_export("_private.Lean.Elab.Inductive.0.Lean.Elab.Command.elabCtors", boxed)]
@@ -416,7 +414,7 @@ fn elab_ctor_body(
     })
 }
 
-static_names! {
+names! {
     PARSER_COMMAND_CLASS_INDUCTIVE = "Lean.Parser.Command.classInductive";
     CLASS_ATTR_NAME = "class";
 }
@@ -740,7 +738,7 @@ fn private_ctor_hint(
     )
 }
 
-static_names! {
+names! {
     ERR_INDUCTIVE_PARAM_MISMATCH = "lean.inductiveParamMismatch";
     ERR_INDUCTIVE_PARAM_MISSING = "lean.inductiveParamMissing";
 }
@@ -845,9 +843,7 @@ pub fn check_param_occs(
     transform(m, &ctor_type, &mut pre, &mut post, false, false)
 }
 
-static_names! {
-    ERR_CTOR_RESULTING_TYPE_MISMATCH = "lean.ctorResultingTypeMismatch";
-}
+names! { ERR_CTOR_RESULTING_TYPE_MISMATCH = "lean.ctorResultingTypeMismatch"; }
 
 /// `throwNamedErrorAt ref name msg` in `TermElabM`.
 fn throw_named_error_at<T>(

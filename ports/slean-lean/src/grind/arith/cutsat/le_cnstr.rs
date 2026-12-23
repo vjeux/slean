@@ -18,7 +18,6 @@ use super::var::to_poly;
 use crate::core::rt::message::indent_expr;
 use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Int, Nat, Value};
 use lean_types::List;
@@ -35,19 +34,19 @@ use lean_types::prelude::*;
 use slean_init::arith::init::data::int::linear as poly_ops;
 use slean_rt::containers::PersistentArrayExt;
 
-name! {
-    CLS_SUBST = "grind.lia.subst",
-    CLS_EQ = "grind.debug.lia.eq",
-    CLS_ASSERT = "grind.lia.assert",
-    CLS_UNSAT = "grind.lia.assert.unsat",
-    CLS_TRIVIAL = "grind.lia.assert.trivial",
-    CLS_STORE = "grind.lia.assert.store",
-    LE = "LE.le",
-    LT = "LT.lt",
-    NAT = "Nat",
-    INT = "Int",
-    OF_LE = "Nat.ToInt.of_le",
-    OF_NOT_LE = "Nat.ToInt.of_not_le",
+names! {
+    CLS_SUBST = "grind.lia.subst";
+    CLS_EQ = "grind.debug.lia.eq";
+    CLS_ASSERT = "grind.lia.assert";
+    CLS_UNSAT = "grind.lia.assert.unsat";
+    CLS_TRIVIAL = "grind.lia.assert.trivial";
+    CLS_STORE = "grind.lia.assert.store";
+    LE = "LE.le";
+    LT = "LT.lt";
+    NAT = "Nat";
+    INT = "Int";
+    OF_LE = "Nat.ToInt.of_le";
+    OF_NOT_LE = "Nat.ToInt.of_not_le";
 }
 
 fn int(n: i64) -> Int {

@@ -12,7 +12,6 @@ use crate::grind::handles::{Res, config, core, meta, sym};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::expr_match::safe::{app_of, spine};
-use crate::name;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -25,10 +24,10 @@ use lean_types::monad::{EMatchM, GoalM, MetaM};
 use lean_types::prelude::*;
 use slean_rt::containers::hash_map::HashMapExt;
 
-name! {
-    EQ = "Eq",
-    EQ_MATCH = "Lean.Grind.EqMatch",
-    GRIND_INST = "_grind_inst",
+names! {
+    EQ = "Eq";
+    EQ_MATCH = "Lean.Grind.EqMatch";
+    GRIND_INST = "_grind_inst";
 }
 
 fn goal<'b, 'a>(m: &'b mut EMatchM<'a>) -> &'b mut GoalM<'a> {

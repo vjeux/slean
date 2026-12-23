@@ -172,19 +172,17 @@ pub fn entries() -> &'static [ExportEntry] {
     }
 }
 
-/// A map hashed as the slot index hashes (FxHash: a few instructions a key, where SipHash's
-/// rounds cost a startup tens of millions of instructions over the binary's constants).
-type FxMap<K, V> =
-    std::collections::HashMap<K, V, std::hash::BuildHasherDefault<crate::slot::FxHasher>>;
+use slean_base::hash::table::FxHashMap;
 
 /// The binary's constants (spec 002 FR5) by Lean module, indexed once from the section.
-fn constants_by_module() -> &'static FxMap<&'static str, Vec<&'static GlobalPort>> {
-    static BY_MODULE: slean_base::sync::OnceLock<FxMap<&'static str, Vec<&'static GlobalPort>>> =
-        slean_base::sync::OnceLock::new();
+fn constants_by_module() -> &'static FxHashMap<&'static str, Vec<&'static GlobalPort>> {
+    static BY_MODULE: slean_base::sync::OnceLock<
+        FxHashMap<&'static str, Vec<&'static GlobalPort>>,
+    > = slean_base::sync::OnceLock::new();
     BY_MODULE.get_or_init(|| {
         let globals: Vec<&'static GlobalPort> = entries().iter().filter_map(|e| e.global).collect();
-        let mut m: FxMap<&'static str, Vec<&'static GlobalPort>> =
-            FxMap::with_capacity_and_hasher(globals.len() / 4, Default::default());
+        let mut m: FxHashMap<&'static str, Vec<&'static GlobalPort>> =
+            FxHashMap::with_capacity_and_hasher(globals.len() / 4, Default::default());
         for g in globals {
             m.entry(g.module).or_default().push(g);
         }
@@ -205,13 +203,13 @@ pub fn store_module_constants(module: &str, scheduled: &[&str]) {
 
 /// The forcer of the constant whose C global is at `addr`, if a `#[lean_export]` defines it.
 pub(crate) fn forcer_at(addr: usize) -> Option<fn()> {
-    static BY_ADDR: slean_base::sync::OnceLock<FxMap<usize, fn()>> =
+    static BY_ADDR: slean_base::sync::OnceLock<FxHashMap<usize, fn()>> =
         slean_base::sync::OnceLock::new();
     BY_ADDR
         .get_or_init(|| {
             let globals = entries().iter().filter_map(|e| e.global);
             let mut m =
-                FxMap::with_capacity_and_hasher(globals.clone().count(), Default::default());
+                FxHashMap::with_capacity_and_hasher(globals.clone().count(), Default::default());
             m.extend(globals.map(|g| (g.slot.0 as usize, g.force)));
             m
         })

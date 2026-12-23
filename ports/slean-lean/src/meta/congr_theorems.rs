@@ -15,9 +15,7 @@ use lean_obj::{LArray, Nat};
 use lean_types::lean::meta::basic::FunInfo;
 use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem};
 
-crate::static_name! {
-    N_E = "e";
-}
+names! { N_E = "e"; }
 
 fn contains(xs: &LArray<Nat>, i: usize) -> bool {
     xs.iter().any(|n| *n == Nat::small(i))
@@ -377,7 +375,7 @@ pub fn is_hcongr_reserved_name_suffix(s: &str) -> bool {
     hcongr_arity_q(s).is_some()
 }
 
-crate::static_name! {
+names! {
     N_SUBSINGLETON_ELIM_CONGR = "Subsingleton.elim";
     N_H_CONGR = "h";
 }
@@ -768,9 +766,7 @@ pub fn mk_congr_simp_q(
     mk_congr_simp_core_q(m, &f, &info, &kinds, subsingleton_inst_implicit_rhs)
 }
 
-crate::static_name! {
-    C_CONGR_THM = "congr.thm";
-}
+names! { C_CONGR_THM = "congr.thm"; }
 
 /// `PANIC at <decl> Lean.Meta.CongrTheorems:<line>:<col>: unreachable code has been reached`,
 /// then `default` (a `MetaM` default throws the default exception).

@@ -29,7 +29,7 @@ use lean_types::lean::metavar_context::{
 };
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::prelude::*;
-use slean_leanobj::fx::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::{PersistentHashMapExt, TreeSetExt};
 
@@ -673,8 +673,10 @@ impl Mk<'_> {
         } else {
             Vec::new()
         };
-        let mut init_set: rustc_hash::FxHashSet<FVarId> = rustc_hash::FxHashSet::default();
-        let mut revert_set: rustc_hash::FxHashSet<FVarId> = rustc_hash::FxHashSet::default();
+        let mut init_set: slean_base::hash::table::FxHashSet<FVarId> =
+            slean_base::hash::table::FxHashSet::default();
+        let mut revert_set: slean_base::hash::table::FxHashSet<FVarId> =
+            slean_base::hash::table::FxHashSet::default();
         if self.ctx.preserve_order {
             init_set.reserve(to_revert.len());
             revert_set.reserve(to_revert.len());
@@ -684,8 +686,8 @@ impl Mk<'_> {
                 revert_set.insert(fid);
             }
         }
-        let orig_set: rustc_hash::FxHashSet<FVarId> = if self.ctx.preserve_order {
-            rustc_hash::FxHashSet::default()
+        let orig_set: slean_base::hash::table::FxHashSet<FVarId> = if self.ctx.preserve_order {
+            slean_base::hash::table::FxHashSet::default()
         } else {
             to_revert.iter().map(fvar_id_bang).collect()
         };

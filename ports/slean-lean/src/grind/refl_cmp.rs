@@ -8,7 +8,6 @@
 use crate::grind::handles::{Res, sym};
 use crate::grind::meta_calls::get_level;
 use crate::grind::meta_calls::{infer_type, is_def_eq, whnf};
-use crate::name;
 use lean_obj::Value;
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -20,12 +19,12 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 use slean_rt::containers::PersistentHashMapExt;
 
-name! {
-    REFL_CMP = "Std.ReflCmp",
-    REFL_CMP_THM = "Std.ReflCmp.cmp_eq_of_eq",
-    LAWFUL_EQ_CMP = "Std.LawfulEqCmp",
-    LAWFUL_EQ_CMP_THM = "Std.LawfulEqCmp.eq_of_compare",
-    ORDERING = "Ordering",
+names! {
+    REFL_CMP = "Std.ReflCmp";
+    REFL_CMP_THM = "Std.ReflCmp.cmp_eq_of_eq";
+    LAWFUL_EQ_CMP = "Std.LawfulEqCmp";
+    LAWFUL_EQ_CMP_THM = "Std.LawfulEqCmp.eq_of_compare";
+    ORDERING = "Ordering";
 }
 
 type ThmMap = PersistentHashMap<ExprPtr, LOption<Expr>>;

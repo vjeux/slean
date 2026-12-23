@@ -612,11 +612,11 @@ pub fn slots_to_refresh(
 /// over, and a second slot reaching the maker's cell through it was left sharing it (spec 044 FR19).
 #[derive(Default)]
 struct Walk {
-    seen: rustc_hash::FxHashSet<usize>,
+    seen: slean_base::hash::table::FxHashSet<usize>,
     /// The objects whose walk has not ended: one reached again before its walk ends closes a cycle
     /// (only through a cell or a lazy value, which a walk does not enter; counted as mutable).
-    open: rustc_hash::FxHashSet<usize>,
-    found: rustc_hash::FxHashMap<usize, &'static str>,
+    open: slean_base::hash::table::FxHashSet<usize>,
+    found: slean_base::hash::table::FxHashMap<usize, &'static str>,
 }
 
 /// Whether a closure's function is an interpreter stub's, whose first [`STUB_CONTEXT`] fixed

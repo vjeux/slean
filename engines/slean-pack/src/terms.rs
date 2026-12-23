@@ -17,9 +17,10 @@ use crate::tables::{Most, number};
 use crate::write::Section;
 use slean_term::{
     DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId, NameId,
-    NameNode, NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId, Substring,
-    SyntaxId, SyntaxNode, Terms, TermsMut,
+    NameNode, NameNumber, NameView, NatId, NatValue, Natural, Preresolved, SourceInfo, StrId,
+    Substring, SyntaxId, SyntaxNode, Terms, TermsMut, is_big_name_number,
 };
+use std::borrow::Cow;
 
 fn put_u32(b: &mut Vec<u8>, v: u32) {
     b.extend_from_slice(&v.to_le_bytes());
@@ -635,13 +636,36 @@ impl<'a> TermTables<'a> {
                 }
                 Self::check_row(SectionKind::Str, s.0, self.strs.len)?;
             }
-            NameView::Num(p, _) => {
+            NameView::Num(p, k) => {
                 if p.0 >= id {
                     return Err(Self::bad(t, id, p.0 as u64));
+                }
+                if let NameNumber::Big(digits) = k
+                    && !is_big_name_number(self.str(digits.0)?)
+                {
+                    return Err(Self::bad(t, id, u64::from(digits.0)));
                 }
             }
         }
         Ok(n)
+    }
+
+    /// The number `n` of a name's component, in decimal.
+    pub fn name_number_digits(&self, n: NameNumber) -> Result<Cow<'a, str>, Error> {
+        Ok(match n {
+            NameNumber::Small(n) => Cow::Owned(n.to_string()),
+            NameNumber::Big(digits) => Cow::Borrowed(self.str(digits.0)?),
+        })
+    }
+
+    /// The number `n` of a component of a name that [`TermTables::name`] gave, in 64-bit limbs, the lowest first,
+    /// the last one not zero.
+    pub fn name_number_limbs(&self, n: NameNumber) -> Result<Vec<u64>, Error> {
+        let digits = match n {
+            NameNumber::Small(_) => "",
+            NameNumber::Big(digits) => self.str(digits.0)?,
+        };
+        Ok(n.limbs(|_| digits))
     }
 
     /// Level `id`: its sublevels earlier levels, its names names of the table.
@@ -948,7 +972,15 @@ impl<'a> TermTables<'a> {
                     at(&m.names, SectionKind::Name, p.0)?,
                     at(&m.strs, SectionKind::Str, x.0)?,
                 ),
-                NameView::Num(p, k) => NameView::Num(at(&m.names, SectionKind::Name, p.0)?, k),
+                NameView::Num(p, k) => {
+                    let k = match k {
+                        NameNumber::Small(_) => k,
+                        NameNumber::Big(digits) => {
+                            NameNumber::Big(at(&m.strs, SectionKind::Str, digits.0)?)
+                        }
+                    };
+                    NameView::Num(at(&m.names, SectionKind::Name, p.0)?, k)
+                }
             };
             let n = b.intern_name(v);
             m.names.push(n);

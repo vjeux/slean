@@ -11,9 +11,7 @@ use lean_types::lean::compiler::lcnf::main::{
     PostponedCompileDecls, PostponedCompileDeclsApi as _,
 };
 
-crate::static_name! {
-    POSTPONED_COMPILE_DECLS_EXT = "Lean.Compiler.LCNF.postponedCompileDeclsExt";
-}
+names! { POSTPONED_COMPILE_DECLS_EXT = "Lean.Compiler.LCNF.postponedCompileDeclsExt"; }
 
 lean_obj::import! {
     /// `postponedCompileDeclsExt`'s `addEntryFn`, also its replay's `add` (`initFn._lam_0`).

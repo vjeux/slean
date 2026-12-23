@@ -405,7 +405,7 @@ impl Ord for Key {
 }
 
 fn trace_class() -> Name {
-    crate::data::vocab::closed::mk_name("sineQuaNon")
+    lean_name!("sineQuaNon")
 }
 
 /// `toMessageData (a, b)`: `.paren (a ++ "," ++ Format.line ++ b)`.

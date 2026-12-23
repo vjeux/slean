@@ -25,24 +25,24 @@ use slean_rt::containers::{HashMapExt, HashSetExt};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    UNIT = "Unit",
-    BITVEC = "BitVec",
-    BOOL = "Bool",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    USIZE = "USize",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    ISIZE = "ISize",
-    NE_EQ = "ne_eq",
-    DIF_EQ_IF = "dif_eq_if",
-    GET_ELEM_EQ_GET_LSBD = "Std.Tactic.BVDecide.Normalize.BitVec.getElem_eq_getLsbD",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    UNIT = "Unit";
+    BITVEC = "BitVec";
+    BOOL = "Bool";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    USIZE = "USize";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    ISIZE = "ISize";
+    NE_EQ = "ne_eq";
+    DIF_EQ_IF = "dif_eq_if";
+    GET_ELEM_EQ_GET_LSBD = "Std.Tactic.BVDecide.Normalize.BitVec.getElem_eq_getLsbD";
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis";

@@ -3943,7 +3943,7 @@ pub(crate) fn ir_name(n: &Name) -> slean_ir::name::Name {
                 cur = pre.clone();
             }
             NameView::Num { pre, i } => {
-                comps.push(slean_ir::name::Comp::Num(i.to_u64().unwrap_or(u64::MAX)));
+                comps.push(slean_ir::name::Comp::of(i.into()));
                 cur = pre.clone();
             }
             _ => break,

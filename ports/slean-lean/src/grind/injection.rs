@@ -7,16 +7,13 @@
 use crate::grind::handles::Res;
 use crate::grind::meta_calls::infer_type;
 use crate::meta::basic::MetaOps;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_types::Option as LOption;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
-name! {
-    EQ = "Eq",
-}
+names! { EQ = "Eq"; }
 
 /// `injection? mvarId fvarId`: the new goal after `noConfusion` on the hypothesis `fvarId : c a =
 /// c b`, `none` when it is not an equality of applications of one constructor.

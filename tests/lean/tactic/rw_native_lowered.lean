@@ -1,5 +1,5 @@
 /-!
-spec 027 FR40: `rw` rules the native elaborator lowers into the rewrite's question: a `have`
+spec 023 FR114: `rw` rules that name what the file or the proof has: a `have`
 hypothesis and `this` (non-dependent `let` locals), and a definition's equation lemma (a
 preresolved identifier) in a section with a variable.
 -/

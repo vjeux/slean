@@ -24,10 +24,10 @@ use slean_rt::containers::{HashMapExt, HashSetExt};
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    ITE = "ite",
-    ENUM_TO_BIT_VEC_CTOR = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor",
+names! {
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    ITE = "ite";
+    ENUM_TO_BIT_VEC_CTOR = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor";
 }
 
 const ENUM_TO_BIT_VEC_SUFFIX: &str = "enumToBitVec";
@@ -52,22 +52,22 @@ fn realized_name(decl_name: &Name, suffix: &str) -> Name {
 
 // ----- The realizers, `mkCondChain` and `enumCases` (Enums.lean:40-344)
 
-crate::name! {
-    BIT_VEC = "BitVec",
-    IFF = "Iff",
-    BEQ = "BEq",
-    BEQ_BEQ = "BEq.beq",
-    COND = "cond",
-    LE = "LE",
-    LE_LE = "LE.le",
-    UNIT = "Unit",
-    UNIT_UNIT = "Unit.unit",
-    BIT_VEC_EQ_IFF_EQ_OF_INV = "BitVec.eq_iff_eq_of_inv",
-    BINDER_X = "x",
-    BINDER_Y = "y",
-    BINDER_A = "a",
-    BINDER_H = "h",
-    BINDER_INVERSE = "inverse",
+names! {
+    BIT_VEC = "BitVec";
+    IFF = "Iff";
+    BEQ = "BEq";
+    BEQ_BEQ = "BEq.beq";
+    COND = "cond";
+    pub(crate) LE = "LE";
+    LE_LE = "LE.le";
+    UNIT = "Unit";
+    UNIT_UNIT = "Unit.unit";
+    BIT_VEC_EQ_IFF_EQ_OF_INV = "BitVec.eq_iff_eq_of_inv";
+    BINDER_X = "x";
+    BINDER_Y = "y";
+    BINDER_A = "a";
+    BINDER_H = "h";
+    BINDER_INVERSE = "inverse";
 }
 
 /// The module and private prefix of the panic messages.

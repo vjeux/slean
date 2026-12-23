@@ -15,10 +15,10 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    EQ = "Eq",
-    EQ_SYMM = "Eq.symm",
-    NUM_BITS = "System.Platform.numBits",
+names! {
+    EQ = "Eq";
+    EQ_SYMM = "Eq.symm";
+    NUM_BITS = "System.Platform.numBits";
 }
 
 /// `let_expr Eq α lhs rhs := e` (also a `do` block's `match_expr e with | Eq eqTyp lhs rhs`):

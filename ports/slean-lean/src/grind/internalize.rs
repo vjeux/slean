@@ -27,7 +27,6 @@ use crate::grind::split_info::{add_lookahead_candidate, add_split_candidate};
 use crate::grind::types_misc::propagate_up;
 use crate::grind::types_solvers::solvers_internalize;
 use crate::m;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -41,35 +40,35 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::key::KeyOps;
 
-name! {
-    CLS_INTERNALIZE = "grind.internalize",
-    CLS_DEBUG_INTERNALIZE = "grind.debug.internalize",
-    CLS_DEBUG_APP_MAP = "grind.debug.appMap",
-    CLS_DEBUG_EXT = "grind.debug.ext",
-    CLS_EXT_CANDIDATE = "grind.ext.candidate",
-    EQ = "Eq",
-    HEQ = "HEq",
-    TRUE = "True",
-    FALSE = "False",
-    DITE = "dite",
-    ITE = "ite",
-    EXISTS = "Exists",
-    SUBTYPE = "Subtype",
-    CAST = "cast",
-    CAST_HEQ = "cast_heq",
-    EQ_REC = "Eq.rec",
-    EQ_NDREC = "Eq.ndrec",
-    EQ_REC_ON = "Eq.recOn",
-    GRIND_EQ_REC_HEQ = "Lean.Grind.eqRec_heq",
-    GRIND_EQ_NDREC_HEQ = "Lean.Grind.eqNDRec_heq",
-    GRIND_EQ_REC_ON_HEQ = "Lean.Grind.eqRecOn_heq",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    BIT_VEC = "BitVec",
-    FIN = "Fin",
-    MATCH_COND = "Lean.Grind.MatchCond",
-    NESTED_PROOF = "Lean.Grind.nestedProof",
-    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
-    EQ_TRUE = "eq_true",
+names! {
+    CLS_INTERNALIZE = "grind.internalize";
+    CLS_DEBUG_INTERNALIZE = "grind.debug.internalize";
+    CLS_DEBUG_APP_MAP = "grind.debug.appMap";
+    CLS_DEBUG_EXT = "grind.debug.ext";
+    CLS_EXT_CANDIDATE = "grind.ext.candidate";
+    EQ = "Eq";
+    HEQ = "HEq";
+    TRUE = "True";
+    FALSE = "False";
+    DITE = "dite";
+    ITE = "ite";
+    EXISTS = "Exists";
+    SUBTYPE = "Subtype";
+    CAST = "cast";
+    CAST_HEQ = "cast_heq";
+    EQ_REC = "Eq.rec";
+    EQ_NDREC = "Eq.ndrec";
+    EQ_REC_ON = "Eq.recOn";
+    GRIND_EQ_REC_HEQ = "Lean.Grind.eqRec_heq";
+    GRIND_EQ_NDREC_HEQ = "Lean.Grind.eqNDRec_heq";
+    GRIND_EQ_REC_ON_HEQ = "Lean.Grind.eqRecOn_heq";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    BIT_VEC = "BitVec";
+    FIN = "Fin";
+    MATCH_COND = "Lean.Grind.MatchCond";
+    NESTED_PROOF = "Lean.Grind.nestedProof";
+    NESTED_DECIDABLE = "Lean.Grind.nestedDecidable";
+    EQ_TRUE = "eq_true";
 }
 
 /// `HeadIndex` keys, hashed and compared by Lean's compiled instances.
@@ -963,9 +962,7 @@ pub fn forbidden_split_types() -> List<Name> {
     V.get().clone()
 }
 
-name! {
-    CLS_MATCH_COND_LAMBDA = "grind.debug.matchCond.lambda",
-}
+names! { CLS_MATCH_COND_LAMBDA = "grind.debug.matchCond.lambda"; }
 
 /// `internalizeMatchCond matchCond generation` (private): the `MatchCond` gadget's E-node
 /// (no `funCC`), its closed left-hand sides internalized as its children, the condition as a
@@ -1141,9 +1138,7 @@ pub fn use_fun_congr_at_decl(m: &mut GrindM<'_>, decl_name: Name) -> Res<bool> {
     })
 }
 
-name! {
-    EQ_REFL_ETA = "Eq.refl",
-}
+names! { EQ_REFL_ETA = "Eq.refl"; }
 
 /// `matchConstNonRecStructure e` (`Lean/MonadEnv.lean`): the inductive type, its universe levels
 /// and its one constructor when `e` is the constant of a non-recursive structure-like type without

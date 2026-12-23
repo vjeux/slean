@@ -10,8 +10,8 @@ use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::quote::{Q, decl, mk_ident};
-use lean_obj::{LArray, LString, LeanStatic, Nat};
-use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi, SourceInfo, SourceInfoApi};
+use lean_obj::{LArray, LeanStatic, Nat};
+use lean_types::init::prelude::{Name, Preresolved, PreresolvedApi};
 use lean_types::init::prelude::{Syntax, SyntaxApi};
 use lean_types::lean::declaration::{
     ConstantInfoView, ConstantValApi, ConstructorValApi, InductiveVal, InductiveValApi,
@@ -20,6 +20,7 @@ use lean_types::lean::elab::deriving::util::{Context, ContextApi, Header, Header
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{MetaM, TermM};
 use lean_types::prelude::*;
+use slean_init::core_data::init::meta::defs::quote_name;
 
 macro_rules! names {
     ($($s:ident = [$($p:literal),*];)*) => {
@@ -160,33 +161,6 @@ fn to_level_univ(q: &Q, u: &Name) -> Syntax {
         &K_EXPLICIT_UNIV,
         vec![cls, q.atom(".{"), q.null(vec![mk_ident(u)]), q.atom("}")],
     )
-}
-
-/// `quote n` for a `Name` (Init/Meta/Defs.lean's `Quote Name` instance).
-fn quote_name(n: &Name) -> Syntax {
-    match slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(
-        lean_types::List::nil(),
-        n.clone(),
-    )
-    .get()
-    {
-        Some(ss) => {
-            let parts: Vec<String> = ss.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = format!("`{}", parts.join("."));
-            let name_lit = slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                LString::new(&lit),
-                SourceInfo::none(),
-            );
-            Syntax::node(
-                SourceInfo::none(),
-                K_QUOTED_NAME.get().clone(),
-                LArray::from_vec(vec![Syntax::from_obj(name_lit.into_obj())]),
-            )
-        }
-        None => Syntax::from_obj(
-            slean_init::core_data::init::meta::defs::quote_name_mk(n.clone()).into_obj(),
-        ),
-    }
 }
 
 fn hole(m: &MetaM<'_>) -> Syntax {

@@ -10,7 +10,7 @@ use lean_types::lean::compiler::ir::basic::Decl;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
 
-crate::static_name! {
+names! {
     INIT = "init";
     RESULT = "result";
 }
@@ -28,7 +28,7 @@ pub fn compile(m: &mut CoreM<'_>, decls: LArray<Decl>) -> Result<LArray<Decl>, E
     Ok(decls)
 }
 
-crate::static_name! {
+names! {
     COMPILER_IR = "compiler.ir";
     COMPILER_IR_INIT = "compiler.ir.init";
     COMPILER_IR_RESULT = "compiler.ir.result";

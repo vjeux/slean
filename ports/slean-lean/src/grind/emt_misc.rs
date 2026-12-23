@@ -10,7 +10,6 @@
 use crate::core::rt::message::{of_expr, of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;
-use crate::name;
 use lean_obj::{LArray, Value};
 use lean_types::List;
 use lean_types::init::prelude::Name;
@@ -23,9 +22,7 @@ use lean_types::lean::meta::tactic::grind::theorems::{Origin, Theorems};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
 
-name! {
-    OFFSET = "Lean.Grind.offset",
-}
+names! { OFFSET = "Lean.Grind.offset"; }
 
 /// `getProofWithFreshMVarLevels thm` (`Theorems.lean`) for an E-matching theorem: its proof,
 /// with its universe parameters (or, for a bare constant, the constant's) replaced by fresh
@@ -218,21 +215,21 @@ pub fn entry_is_match_congr_eq_decl_name(m: &mut CoreM<'_>, decl_name: Name) -> 
 // `EMatchTheoremKind.toSyntax`: the `grindMod` quotations, built as Lean elaborates them (kinds
 // and atoms from the compiled closed constants; atoms at `SourceInfo.fromRef ref false`).
 
-name! {
-    K_GRIND_MOD = "Lean.Parser.Attr.grindMod",
-    K_GRIND_EQ = "Lean.Parser.Attr.grindEq",
-    K_GRIND_GEN = "Lean.Parser.Attr.grindGen",
-    K_GRIND_EQ_RHS = "Lean.Parser.Attr.grindEqRhs",
-    K_GRIND_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth",
-    K_GRIND_EQ_BWD = "Lean.Parser.Attr.grindEqBwd",
-    K_GRIND_FWD = "Lean.Parser.Attr.grindFwd",
-    K_GRIND_BWD = "Lean.Parser.Attr.grindBwd",
-    K_GRIND_LR = "Lean.Parser.Attr.grindLR",
-    K_GRIND_RL = "Lean.Parser.Attr.grindRL",
-    K_GRIND_DEF = "Lean.Parser.Attr.grindDef",
-    K_NULL = "null",
-    K_PATTERN_IGNORE = "patternIgnore",
-    K_GROUP = "group",
+names! {
+    K_GRIND_MOD = "Lean.Parser.Attr.grindMod";
+    K_GRIND_EQ = "Lean.Parser.Attr.grindEq";
+    K_GRIND_GEN = "Lean.Parser.Attr.grindGen";
+    K_GRIND_EQ_RHS = "Lean.Parser.Attr.grindEqRhs";
+    K_GRIND_EQ_BOTH = "Lean.Parser.Attr.grindEqBoth";
+    K_GRIND_EQ_BWD = "Lean.Parser.Attr.grindEqBwd";
+    K_GRIND_FWD = "Lean.Parser.Attr.grindFwd";
+    K_GRIND_BWD = "Lean.Parser.Attr.grindBwd";
+    K_GRIND_LR = "Lean.Parser.Attr.grindLR";
+    K_GRIND_RL = "Lean.Parser.Attr.grindRL";
+    K_GRIND_DEF = "Lean.Parser.Attr.grindDef";
+    K_NULL = "null";
+    K_PATTERN_IGNORE = "patternIgnore";
+    K_GROUP = "group";
 }
 
 fn tok_kind(s: &str) -> Name {

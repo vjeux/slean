@@ -4,6 +4,7 @@
 //! `--relocate`, each module's base address is taken first, so every chain is read into heap
 //! buffers and relocated.
 
+use slean_base::names::{self, Part};
 use slean_olean_abi::externs::{
     lean_compacted_region_free, lean_compacted_region_read, lean_compacted_region_save,
 };
@@ -33,11 +34,14 @@ fn find(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-unsafe fn mk_name(dotted: &str) -> *mut lean_object {
+unsafe fn mk_name(text: &str) -> *mut lean_object {
     unsafe {
         let mut n = lean_box(0);
         let mut h = ANONYMOUS_NAME_HASH;
-        for part in dotted.split('.') {
+        for part in names::read(text).expect("Lean reads a name") {
+            let Part::Str(part) = part else {
+                panic!("a number in {text}");
+            };
             h = name_str_hash(h, lean_string_hash(part));
             let o = lean_alloc_ctor(1, 2, 8);
             lean_ctor_set(o, 0, n);

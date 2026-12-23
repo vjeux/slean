@@ -22,7 +22,6 @@ use crate::tactic_do::util::{
     app_c1, app3_q, beta_rev, binder_ident_ident, consume_mdata, get_app_args, get_app_fn,
     instantiate1, mk_app_n, mk_const1,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, SourceInfo, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
@@ -35,48 +34,48 @@ use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::{DoVCGenM, MetaM};
 use lean_types::prelude::*;
 
-tactic_do_name! {
-    SPRED_IMP = "Std.Do.SPred.imp",
-    INTRO_INTRO = "Std.Do.SPred.Tactic.Intro.intro",
-    LIST_CONS = "List.cons",
-    SPRED_ENTAILS_CONS_INTRO = "Std.Do.SPred.entails_cons_intro",
-    S = "s",
-    H = "h",
-    R = "r",
-    E = "e",
-    BINDER_IDENT = "Lean.binderIdent",
-    HOLE = "Lean.Parser.Term.hole",
-    SPRED = "Std.Do.SPred",
-    HAS_FRAME = "Std.Do.SPred.Tactic.HasFrame",
-    TRUE = "True",
-    FRAME_FRAME = "Std.Do.SPred.Tactic.Frame.frame",
-    REVERT_AND_PURE_INTRO_R = "Std.Do.SPred.Tactic.Revert.and_pure_intro_r",
-    PRED_TRANS_APPLY = "Std.Do.PredTrans.apply",
-    TRIPLE = "Std.Do.Triple",
-    WP_WP = "Std.Do.WP.wp",
-    TRACE_SPEC = "Elab.Tactic.Do.spec",
-    PRE = "pre",
-    POST = "post",
-    SPRED_ENTAILS_TRANS = "Std.Do.SPred.entails.trans",
-    PRED_TRANS_MONO = "Std.Do.PredTrans.mono",
-    POST_COND_ENTAILS = "Std.Do.PostCond.entails",
-    POST_COND_ENTAILS_REFL = "Std.Do.PostCond.entails.refl",
-    POST_SHAPE_ARGS = "Std.Do.PostShape.args",
-    POST_SHAPE_PURE = "Std.Do.PostShape.pure",
-    POST_SHAPE_ARG = "Std.Do.PostShape.arg",
-    POST_SHAPE_EXCEPT = "Std.Do.PostShape.except",
-    TRUE_INTRO = "True.intro",
-    EXCEPT_CONDS_ENTAILS = "Std.Do.ExceptConds.entails",
-    EXCEPT_CONDS_ENTAILS_REFL = "Std.Do.ExceptConds.entails.refl",
-    EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false",
-    EXCEPT_CONDS_ENTAILS_FALSE = "Std.Do.ExceptConds.entails_false",
-    EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true",
-    EXCEPT_CONDS_ENTAILS_TRUE = "Std.Do.ExceptConds.entails_true",
-    PROD = "Prod",
-    AND_INTRO = "And.intro",
-    SUCCESS = "success",
-    EXCEPT = "except",
-    HANDLE = "handle",
+names! {
+    SPRED_IMP = "Std.Do.SPred.imp";
+    INTRO_INTRO = "Std.Do.SPred.Tactic.Intro.intro";
+    LIST_CONS = "List.cons";
+    SPRED_ENTAILS_CONS_INTRO = "Std.Do.SPred.entails_cons_intro";
+    S = "s";
+    H = "h";
+    pub(crate) R = "r";
+    E = "e";
+    BINDER_IDENT = "Lean.binderIdent";
+    HOLE = "Lean.Parser.Term.hole";
+    SPRED = "Std.Do.SPred";
+    HAS_FRAME = "Std.Do.SPred.Tactic.HasFrame";
+    TRUE = "True";
+    FRAME_FRAME = "Std.Do.SPred.Tactic.Frame.frame";
+    REVERT_AND_PURE_INTRO_R = "Std.Do.SPred.Tactic.Revert.and_pure_intro_r";
+    PRED_TRANS_APPLY = "Std.Do.PredTrans.apply";
+    TRIPLE = "Std.Do.Triple";
+    WP_WP = "Std.Do.WP.wp";
+    TRACE_SPEC = "Elab.Tactic.Do.spec";
+    PRE = "pre";
+    POST = "post";
+    SPRED_ENTAILS_TRANS = "Std.Do.SPred.entails.trans";
+    PRED_TRANS_MONO = "Std.Do.PredTrans.mono";
+    POST_COND_ENTAILS = "Std.Do.PostCond.entails";
+    POST_COND_ENTAILS_REFL = "Std.Do.PostCond.entails.refl";
+    POST_SHAPE_ARGS = "Std.Do.PostShape.args";
+    POST_SHAPE_PURE = "Std.Do.PostShape.pure";
+    POST_SHAPE_ARG = "Std.Do.PostShape.arg";
+    POST_SHAPE_EXCEPT = "Std.Do.PostShape.except";
+    TRUE_INTRO = "True.intro";
+    EXCEPT_CONDS_ENTAILS = "Std.Do.ExceptConds.entails";
+    EXCEPT_CONDS_ENTAILS_REFL = "Std.Do.ExceptConds.entails.refl";
+    EXCEPT_CONDS_FALSE = "Std.Do.ExceptConds.false";
+    EXCEPT_CONDS_ENTAILS_FALSE = "Std.Do.ExceptConds.entails_false";
+    EXCEPT_CONDS_TRUE = "Std.Do.ExceptConds.true";
+    EXCEPT_CONDS_ENTAILS_TRUE = "Std.Do.ExceptConds.entails_true";
+    PROD = "Prod";
+    AND_INTRO = "And.intro";
+    SUCCESS = "success";
+    EXCEPT = "except";
+    HANDLE = "handle";
 }
 
 /// `(binderIdent| _)`, as a syntax quotation in `MetaM` builds it from the current reference.

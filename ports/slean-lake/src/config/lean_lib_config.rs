@@ -52,23 +52,23 @@ pub fn is_buildable_module(_n: &Name, m: &Name, cfg: &Obj) -> bool {
 pub fn lean_lib_config_fields() -> lean_obj::Obj {
     use crate::config::lean_config::{LEAN_CONFIG_FIELDS, canonical_fields, config_field_info};
     let own = [
-        "srcDir",
-        "roots",
-        "globs",
-        "libName",
-        "libPrefixOnWindows",
-        "needs",
-        "extraDepTargets",
-        "precompileModules",
-        "defaultFacets",
-        "nativeFacets",
-        "allowImportAll",
+        name!("srcDir"),
+        name!("roots"),
+        name!("globs"),
+        name!("libName"),
+        name!("libPrefixOnWindows"),
+        name!("needs"),
+        name!("extraDepTargets"),
+        name!("precompileModules"),
+        name!("defaultFacets"),
+        name!("nativeFacets"),
+        name!("allowImportAll"),
     ];
     let mut fields = canonical_fields(&own);
     fields.extend(canonical_fields(&LEAN_CONFIG_FIELDS));
     fields.push(config_field_info(
-        "toLeanConfig",
-        "toLeanConfig",
+        name!("toLeanConfig"),
+        name!("toLeanConfig"),
         false,
         true,
     ));

@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: the native elaborator unifies an application's expected and resulting types as they
+spec 023 FR114: an application's expected and resulting types are unified as they
 stand, metavariables in place, as `ElabAppArgs.finalize` does: comparing them synthesizes the
 instances pending in them (`isDefEqArgs`' `trySynthPending`), which their instantiated, then equal,
 forms would not. (Mathlib.NumberTheory.NumberField.Ideal.KummerDedekind.)

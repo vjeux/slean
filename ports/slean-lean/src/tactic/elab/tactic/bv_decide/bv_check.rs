@@ -3,7 +3,6 @@
 //! next to the source file.
 
 use super::{add_tactic_suggestion, elab_config, opt_config_arg, stx_atom, stx_node};
-use crate::core::rt::names::name_dotted;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::LString;
@@ -67,7 +66,7 @@ fn suggest_bv_normalize(m: &mut MetaM<'_>, tk: &Syntax, cfg_stx: &Syntax) -> Tac
     let info = slean_init::core_data::init::prelude::source_info_from_ref(&ref_, false);
     let stx = stx_node(
         &info,
-        "Lean.Parser.Tactic.bvNormalize",
+        name!("Lean.Parser.Tactic.bvNormalize"),
         vec![stx_atom(&info, "bv_normalize"), cfg_stx.clone()],
     );
     crate::core::rt::log::log_warning(
@@ -84,7 +83,7 @@ fn suggest_bv_normalize(m: &mut MetaM<'_>, tk: &Syntax, cfg_stx: &Syntax) -> Tac
 /// closes it.
 pub fn eval_bv_check(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let unsupported = crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax::<()>;
-    if !syntax::is_node_of(stx, &name_dotted("Lean.Parser.Tactic.bvCheck"), 3) {
+    if !syntax::is_node_of(stx, &lean_name!("Lean.Parser.Tactic.bvCheck"), 3) {
         return unsupported();
     }
     let tk = syntax::arg(stx, 0);
@@ -92,7 +91,7 @@ pub fn eval_bv_check(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         return unsupported();
     };
     let path = syntax::arg(stx, 2);
-    if !syntax::is_of_kind(&path, &name_dotted("str")) {
+    if !syntax::is_of_kind(&path, &lean_name!("str")) {
         return unsupported();
     }
     let cfg = elab_config(t, cfg_stx.clone())?;

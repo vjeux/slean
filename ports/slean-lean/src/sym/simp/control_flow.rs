@@ -7,7 +7,6 @@
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;
-use crate::name;
 use crate::sym::alpha_share_builder::mk_app_s;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
@@ -25,36 +24,36 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SimpM;
 use lean_types::prelude::*;
 
-name! {
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
-    ITE_TRUE = "ite_true",
-    ITE_FALSE = "ite_false",
-    ITE_COND_EQ_TRUE = "ite_cond_eq_true",
-    ITE_COND_EQ_FALSE = "ite_cond_eq_false",
-    DECIDABLE = "Decidable",
-    SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr",
-    DITE_TRUE = "dite_true",
-    DITE_FALSE = "dite_false",
-    TRUE_INTRO = "True.intro",
-    NOT_FALSE = "not_false",
-    DITE_COND_EQ_TRUE = "dite_cond_eq_true",
-    DITE_COND_EQ_FALSE = "dite_cond_eq_false",
-    EQ_MPR_PROP = "Eq.mpr_prop",
-    EQ_MPR_NOT = "Eq.mpr_not",
-    SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr",
-    SYM_COND_COND_EQ_TRUE = "Lean.Sym.cond_cond_eq_true",
-    SYM_COND_COND_EQ_FALSE = "Lean.Sym.cond_cond_eq_false",
-    SYM_COND_COND_CONGR = "Lean.Sym.cond_cond_congr",
-    N_H = "h",
+names! {
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
+    ITE_TRUE = "ite_true";
+    ITE_FALSE = "ite_false";
+    ITE_COND_EQ_TRUE = "ite_cond_eq_true";
+    ITE_COND_EQ_FALSE = "ite_cond_eq_false";
+    DECIDABLE = "Decidable";
+    SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr";
+    DITE_TRUE = "dite_true";
+    DITE_FALSE = "dite_false";
+    TRUE_INTRO = "True.intro";
+    NOT_FALSE = "not_false";
+    DITE_COND_EQ_TRUE = "dite_cond_eq_true";
+    DITE_COND_EQ_FALSE = "dite_cond_eq_false";
+    EQ_MPR_PROP = "Eq.mpr_prop";
+    EQ_MPR_NOT = "Eq.mpr_not";
+    SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr";
+    SYM_COND_COND_EQ_TRUE = "Lean.Sym.cond_cond_eq_true";
+    SYM_COND_COND_EQ_FALSE = "Lean.Sym.cond_cond_eq_false";
+    SYM_COND_COND_CONGR = "Lean.Sym.cond_cond_congr";
+    N_H = "h";
 }
 
 // `cond_true`/`cond_false` are `Bool.cond_true`/`Bool.cond_false` in v4.37 (spec 036 FR4).
 static COND_TRUE: lean_obj::statics::LeanLazy<Name> =
-    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("cond_true"));
+    lean_obj::statics::LeanLazy::new(|| lean_name!("cond_true"));
 static COND_FALSE: lean_obj::statics::LeanLazy<Name> =
-    lean_obj::statics::LeanLazy::new(|| crate::sym::names::make("cond_false"));
+    lean_obj::statics::LeanLazy::new(|| lean_name!("cond_false"));
 
 /// `f.constLevels!` as a vector.
 fn const_levels(f: &Expr) -> Vec<lean_types::lean::level::Level> {

@@ -38,7 +38,6 @@ slean-term = { path = "../../engines/slean-term" }
 slean-kernel = { path = "../../engines/slean-kernel" }
 # slean-leanchecker
 # slean-leanchecker
-rustc-hash = { workspace = true }
 
 [dev-dependencies]
 slean-test-env = { path = "../../engines/slean-test-env" }

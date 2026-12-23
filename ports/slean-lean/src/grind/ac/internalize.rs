@@ -10,7 +10,6 @@ use super::util::{
 };
 use crate::grind::handles::{Res, config, trace};
 use crate::m;
-use crate::name;
 use lean_obj::{Nat, Value};
 use lean_types::init::grind::ac::{Expr as AcExpr, ExprView as AcExprView};
 use lean_types::lean::data::persistent_array::PersistentArray;
@@ -23,9 +22,7 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
-name! {
-    CLS = "grind.ac.internalize",
-}
+names! { CLS = "grind.ac.internalize"; }
 
 /// `op` of `op a b`.
 fn op_of(e: &Expr) -> Option<&Expr> {

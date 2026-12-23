@@ -4,8 +4,6 @@
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::infer_type::{get_level, infer_type};
 use crate::sym::simp::simp_m::{Res, mk_app_n, mk_const};
 use lean_types::lean::expr::Expr;
@@ -13,9 +11,7 @@ use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
 
-name! {
-    EQ_TRANS = "Eq.trans",
-}
+names! { EQ_TRANS = "Eq.trans"; }
 
 /// `r.isRfl`: `rfl` and not final.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.Result.isRfl", boxed)]

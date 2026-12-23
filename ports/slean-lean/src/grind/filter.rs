@@ -5,7 +5,6 @@
 //! export!.
 
 use crate::grind::handles::Res;
-use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Value};
@@ -15,9 +14,7 @@ use lean_types::lean::meta::tactic::grind::filter::{Filter, FilterView};
 use lean_types::monad::GoalM;
 use std::collections::HashSet;
 
-name! {
-    EQ = "Eq",
-}
+names! { EQ = "Eq"; }
 
 /// `getGen e`: `e`'s generation, or the larger of an equality's sides' when `e` is not
 /// internalized.

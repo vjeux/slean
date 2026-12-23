@@ -218,7 +218,7 @@ pub fn port_items(
 ) -> Result<PortItems, String> {
     // Each declaration under its name as Lean prints it (`Lean.Compiler.«term◾»`) and unescaped
     // (`Lean.Compiler.term◾`, the form the constants' lookup takes, spec 016).
-    let by_name: rustc_hash::FxHashMap<String, &Decl> = decls
+    let by_name: slean_base::hash::table::FxHashMap<String, &Decl> = decls
         .iter()
         .flat_map(|d| {
             [
@@ -242,7 +242,7 @@ pub fn port_items(
             // module's `lean_consts`) is no IR declaration on some Lean versions (v4.37): its global
             // is its name's C symbol.
             if p.rust.contains("lean_consts::") && is_boxed_const(&p.lean) {
-                let sym = c_name(&Name::parse_escaped(&p.lean));
+                let sym = c_name(&Name::printed(&p.lean));
                 let _ = writeln!(code, "    global {sym} = {};", rust_path(&p.rust));
                 symbols.push(sym);
                 continue;

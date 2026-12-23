@@ -28,7 +28,6 @@ use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{
     consume_mdata, get_app_args, get_app_fn, is_app_of, mk_app_n, mk_const0, mvar_id_bang,
 };
-use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::attr::{
@@ -49,19 +48,19 @@ use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
 
-tactic_do_name! {
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint",
-    TRIPLE = "Std.Internal.Do.Triple",
-    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TOP = "Lean.Order.top",
-    OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop",
-    LE_OF_RIGHT = "Lean.Order.le_of_right",
-    MEET = "Lean.Order.meet",
-    OF_PROP = "Lean.Order.CompleteLattice.ofProp",
-    TRUE = "True",
-    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
-    TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
+names! {
+    OF_NAT_OF_NAT = "OfNat.ofNat";
+    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint";
+    TRIPLE = "Std.Internal.Do.Triple";
+    PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel";
+    TOP = "Lean.Order.top";
+    OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop";
+    LE_OF_RIGHT = "Lean.Order.le_of_right";
+    MEET = "Lean.Order.meet";
+    OF_PROP = "Lean.Order.CompleteLattice.ofProp";
+    TRUE = "True";
+    TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le";
+    TRACE_VCGEN = "Elab.Tactic.Do.vcgen";
 }
 
 /// `isDuplicable e` (`Solve`'s copy).
@@ -884,13 +883,13 @@ pub fn is_structural_combinator(prog: &Expr) -> bool {
     .any(|h| crate::tactic_do::util::name_eq(decl_name, h.get()))
 }
 
-tactic_do_name! {
-    BIND_BIND = "Bind.bind",
-    PURE_PURE = "Pure.pure",
-    FUNCTOR_MAP = "Functor.map",
-    SEQ_SEQ = "Seq.seq",
-    SEQ_RIGHT = "SeqRight.seqRight",
-    SEQ_LEFT = "SeqLeft.seqLeft",
+names! {
+    BIND_BIND = "Bind.bind";
+    PURE_PURE = "Pure.pure";
+    FUNCTOR_MAP = "Functor.map";
+    SEQ_SEQ = "Seq.seq";
+    SEQ_RIGHT = "SeqRight.seqRight";
+    SEQ_LEFT = "SeqLeft.seqLeft";
 }
 
 /// `applyFrameRule goal info fp F`: the upper-adjoint frame rule for `fp`'s operator (built here,
@@ -1104,9 +1103,7 @@ pub fn elab_frame(
     })
 }
 
-crate::tactic_do_name! {
-    TRACE_VCGEN_SOLVE = "Elab.Tactic.Do.vcgen",
-}
+names! { TRACE_VCGEN_SOLVE = "Elab.Tactic.Do.vcgen"; }
 
 /// `matchFrame? resourceTy info`: the earliest unretired `frames` alternative matching the
 /// program, its frame elaborated at `resourceTy`; the alternative is retired.

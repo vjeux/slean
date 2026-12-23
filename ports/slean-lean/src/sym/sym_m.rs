@@ -15,7 +15,6 @@ use crate::core::rt::names::{name as names, name_fresh};
 use crate::core::rt::trace::TraceM;
 use crate::core::rt::views::ExprExt;
 pub use crate::data::vocab::expr::fvar_id_bang;
-use crate::name;
 use crate::sym::alpha_share_common_safe::{
     is_unfold_reducible_candidate, share_common_alpha, share_common_alpha_inc,
 };
@@ -38,16 +37,16 @@ type Res<T> = Result<T, Exception>;
 /// `AlphaShareCommon.Cache`.
 pub(crate) type Cache = HashMap<ExprPtr, Expr>;
 
-name! {
-    FALSE = "False",
-    TRUE = "True",
-    BOOL_FALSE = "Bool.false",
-    BOOL_TRUE = "Bool.true",
-    ORDERING_EQ = "Ordering.eq",
-    INT = "Int",
-    CLS_SYM_ISSUES = "sym.issues",
-    CLS_ISSUE = "issue",
-    OPT_SYM_DEBUG = "sym.debug",
+names! {
+    FALSE = "False";
+    TRUE = "True";
+    BOOL_FALSE = "Bool.false";
+    BOOL_TRUE = "Bool.true";
+    ORDERING_EQ = "Ordering.eq";
+    INT = "Int";
+    CLS_SYM_ISSUES = "sym.issues";
+    CLS_ISSUE = "issue";
+    OPT_SYM_DEBUG = "sym.debug";
 }
 
 /// The `MetaM` layer of a `SymM` handle.
@@ -87,7 +86,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
 /// `e.find? p` (`Lean/Util/FindExpr.lean`) reduced to whether some subterm satisfies `p`:
 /// every subterm is visited once (by address), in any order.
 pub(crate) fn exists_subterm(e: &Expr, p: &mut impl FnMut(&Expr) -> bool) -> bool {
-    let mut seen = slean_leanobj::fx::FxHashSet::default();
+    let mut seen = slean_base::hash::table::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {

@@ -9,9 +9,10 @@
 
 #![forbid(unsafe_code)]
 
-use crate::dsl::quote::{self, name};
+use crate::dsl::quote;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax};
+use slean_base::names::NameLit;
 
 type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
 type LeanOptionValue = lean_types::lean::util::lean_options::LeanOptionValue;
@@ -26,8 +27,12 @@ fn none_info() -> lean_types::init::prelude::SourceInfo {
 }
 
 /// A node with no info.
-fn node(kind: &str, args: Vec<Syntax>) -> Syntax {
-    Syntax::node(none_info(), name(kind), LArray::from_vec(args))
+fn node(kind: NameLit, args: Vec<Syntax>) -> Syntax {
+    Syntax::node(
+        none_info(),
+        slean_lean::data::names::of(kind),
+        LArray::from_vec(args),
+    )
 }
 
 /// An atom with no info.
@@ -41,10 +46,14 @@ fn mk_ident(n: Name) -> Syntax {
 }
 
 /// `mkCIdent c`.
-fn mk_c_ident(c: &str) -> Syntax {
+fn mk_c_ident(c: NameLit) -> Syntax {
     Syntax::from_obj(
-        slean_init::core_data::init::meta::defs::mk_c_ident_from(&quote::missing(), name(c), false)
-            .into_obj(),
+        slean_init::core_data::init::meta::defs::mk_c_ident_from(
+            &quote::missing(),
+            slean_lean::data::names::of(c),
+            false,
+        )
+        .into_obj(),
     )
 }
 
@@ -58,7 +67,7 @@ fn str_lit(s: LString) -> Syntax {
 /// `quote n` of a name: `` `n `` when its parts need no escaping (`Init`'s
 /// `getEscapedNameParts?`), else the `Name.mkStr…` term.
 fn quote_name(n: Name) -> Syntax {
-    crate::dsl::config::quote_name(n)
+    slean_init::core_data::init::meta::defs::quote_name(&n)
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.addDeclFieldCore name val fs`: `fs` with
@@ -66,7 +75,7 @@ fn quote_name(n: Name) -> Syntax {
 #[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.addDeclFieldCore")]
 pub fn add_decl_field_core(n: Name, val: TSyntax, fs: LArray<TSyntax>) -> LArray<TSyntax> {
     let field = node(
-        "Lake.DSL.declField",
+        name!("Lake.DSL.declField"),
         vec![mk_ident(n), atom(":="), Syntax::from_obj(val.into_obj())],
     );
     fs.push(ts(field))
@@ -85,12 +94,12 @@ pub fn mk_decl_val_where_q(fields: &LArray<TSyntax>) -> lean_types::Option<TSynt
         .map(|f| Syntax::cast_ref(f.as_obj()).clone())
         .collect();
     let fields = node(
-        "Lean.Parser.Term.structInstFields",
-        vec![node("null", quote::sep_array("", &elems))],
+        name!("Lean.Parser.Term.structInstFields"),
+        vec![node(name!("null"), quote::sep_array("", &elems))],
     );
     lean_types::Option::some(ts(node(
-        "Lake.DSL.declValWhere",
-        vec![atom("where"), fields, node("null", vec![])],
+        name!("Lake.DSL.declValWhere"),
+        vec![atom("where"), fields, node(name!("null"), vec![])],
     )))
 }
 
@@ -98,10 +107,10 @@ pub fn mk_decl_val_where_q(fields: &LArray<TSyntax>) -> lean_types::Option<TSynt
 #[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.BuildType.toLean", boxed)]
 pub fn build_type_to_lean(t: u8) -> TSyntax {
     ts(mk_c_ident(match t {
-        0 => "Lake.BuildType.debug",
-        1 => "Lake.BuildType.relWithDebInfo",
-        2 => "Lake.BuildType.minSizeRel",
-        _ => "Lake.BuildType.release",
+        0 => name!("Lake.BuildType.debug"),
+        1 => name!("Lake.BuildType.relWithDebInfo"),
+        2 => name!("Lake.BuildType.minSizeRel"),
+        _ => name!("Lake.BuildType.release"),
     }))
 }
 
@@ -109,9 +118,9 @@ pub fn build_type_to_lean(t: u8) -> TSyntax {
 #[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.Backend.toLean", boxed)]
 pub fn backend_to_lean(b: u8) -> TSyntax {
     ts(mk_c_ident(match b {
-        0 => "Lake.Backend.c",
-        1 => "Lake.Backend.llvm",
-        _ => "Lake.Backend.default",
+        0 => name!("Lake.Backend.c"),
+        1 => name!("Lake.Backend.llvm"),
+        _ => name!("Lake.Backend.default"),
     }))
 }
 
@@ -123,7 +132,11 @@ pub fn quote_lean_option_value(v: LeanOptionValue) -> TSyntax {
     let c = v.ctor().expect("a LeanOptionValue");
     ts(match c.tag() {
         0 => str_lit(LString::cast_ref(c.field(0)).clone()),
-        1 => mk_ident(name(if c.u8(0) != 0 { "true" } else { "false" })),
+        1 => mk_ident(slean_lean::data::names::of(if c.u8(0) != 0 {
+            name!("true")
+        } else {
+            name!("false")
+        })),
         _ => Syntax::from_obj(
             slean_init::core_data::init::meta::defs::syntax_mk_num_lit(
                 LString::new(&Nat::cast_ref(c.field(0)).to_string()),
@@ -144,8 +157,12 @@ pub fn quote_lean_option(opt: LeanOption) -> TSyntax {
         quote_lean_option_value(LeanOptionValue::cast_ref(c.field(1)).clone()).into_obj(),
     );
     ts(node(
-        "Lean.Parser.Term.anonymousCtor",
-        vec![atom("⟨"), node("null", vec![n, atom(","), v]), atom("⟩")],
+        name!("Lean.Parser.Term.anonymousCtor"),
+        vec![
+            atom("⟨"),
+            node(name!("null"), vec![n, atom(","), v]),
+            atom("⟩"),
+        ],
     ))
 }
 
@@ -156,14 +173,14 @@ pub fn lean_ver_to_lean(v: Obj) -> TSyntax {
     let quoted = slean_init::core_data::init::data::repr::string_quote(s);
     let lit = Syntax::from_obj(
         slean_init::core_data::init::meta::defs::syntax_mk_lit(
-            name("interpolatedStrLitKind"),
+            lean_name!("interpolatedStrLitKind"),
             quoted,
             none_info(),
         )
         .into_obj(),
     );
-    let interp = quote::mk_node(&name("interpolatedStrKind"), vec![lit]);
-    ts(node("Lake.DSL.verLit", vec![atom("v!"), interp]))
+    let interp = quote::mk_node(&lean_name!("interpolatedStrKind"), vec![lit]);
+    ts(node(name!("Lake.DSL.verLit"), vec![atom("v!"), interp]))
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.getEscapedNameParts? acc n`: the escaped string
@@ -173,51 +190,15 @@ pub fn get_escaped_name_parts_q(
     acc: lean_types::List<LString>,
     n: Name,
 ) -> lean_types::Option<lean_types::List<LString>> {
-    use lean_types::ListApi;
-    use lean_types::containers::OptionApi;
-    use lean_types::init::prelude::NameView;
-    match n.view() {
-        NameView::Anonymous => {
-            if acc.is_nil() {
-                lean_types::Option::none()
-            } else {
-                lean_types::Option::some(acc)
-            }
-        }
-        NameView::Str { pre: p, str: s } => {
-            match slean_init::core_data::init::data::to_string::name::escape_part(s.clone(), false)
-                .get()
-            {
-                Some(s) => {
-                    get_escaped_name_parts_q(lean_types::List::cons(s.clone(), acc), p.clone())
-                }
-                None => lean_types::Option::none(),
-            }
-        }
-        NameView::Num { .. } => lean_types::Option::none(),
-    }
+    slean_init::core_data::init::meta::defs::get_escaped_name_parts_q(acc, n)
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.mkNameLit? n`: `` `n `` when its parts need no
 /// escaping beyond `«»`.
 #[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.mkNameLit?")]
 pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
-    use lean_types::ListApi;
     use lean_types::containers::OptionApi;
-    match get_escaped_name_parts_q(lean_types::List::nil(), n).get() {
-        Some(parts) => {
-            let parts: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
-            let lit = format!("`{}", parts.join("."));
-            lean_types::Option::some(ts(Syntax::from_obj(
-                slean_init::core_data::init::meta::defs::syntax_mk_name_lit(
-                    LString::new(&lit),
-                    none_info(),
-                )
-                .into_obj(),
-            )))
-        }
-        None => lean_types::Option::none(),
-    }
+    lean_types::Option::from_option(slean_init::core_data::init::meta::defs::name_literal(&n))
 }
 
 /// The syntax kind of Lake's glob notation `op` (`".+"` or `".*"`): Lake.Config.Glob's
@@ -225,13 +206,12 @@ pub fn mk_name_lit_q(n: Name) -> lean_types::Option<TSyntax> {
 /// `Lake` (a dotted string would split it into `Lake.term__.«+»`, a kind with no formatter).
 fn glob_kind(op: &str) -> Name {
     use lean_types::init::prelude::NameApi;
-    let [root, last] = glob_kind_parts(op);
-    Name::str(name(&root), LString::new(&last))
+    Name::str(lean_name!("Lake"), LString::new(&glob_notation(op)))
 }
 
-/// [`glob_kind`]'s components.
-fn glob_kind_parts(op: &str) -> [String; 2] {
-    ["Lake".to_string(), format!("term__{op}")]
+/// [`glob_kind`]'s last part.
+fn glob_notation(op: &str) -> String {
+    format!("term__{op}")
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.Glob.toLean`: `` `Mod ``, `` `Mod.+ ``,
@@ -243,8 +223,8 @@ pub fn glob_to_lean(g: Obj) -> TSyntax {
     let n = Name::cast_ref(c.field(0)).clone();
     let (op, ctor) = match c.tag() {
         0 => return ts(quote_name(n)),
-        1 => (".+", "Lake.Glob.submodules"),
-        _ => (".*", "Lake.Glob.andSubmodules"),
+        1 => (".+", name!("Lake.Glob.submodules")),
+        _ => (".*", name!("Lake.Glob.andSubmodules")),
     };
     let kind = glob_kind(op);
     match mk_name_lit_q(n.clone()).get() {
@@ -253,7 +233,7 @@ pub fn glob_to_lean(g: Obj) -> TSyntax {
             kind,
             LArray::from_vec(vec![
                 Syntax::cast_ref(lit.as_obj()).clone(),
-                node("group", vec![]),
+                node(name!("group"), vec![]),
                 atom(op),
             ]),
         )),
@@ -262,21 +242,24 @@ pub fn glob_to_lean(g: Obj) -> TSyntax {
 }
 
 /// `.$(mkIdent n) $a`: the dot-identifier `n` applied to `a`.
-fn dot_app(n: &str, a: Syntax) -> Syntax {
+fn dot_app(n: NameLit, a: Syntax) -> Syntax {
     let dot = node(
-        "Lean.Parser.Term.dotIdent",
-        vec![atom("."), mk_ident(name(n))],
+        name!("Lean.Parser.Term.dotIdent"),
+        vec![atom("."), mk_ident(slean_lean::data::names::of(n))],
     );
-    node("Lean.Parser.Term.app", vec![dot, node("null", vec![a])])
+    node(
+        name!("Lean.Parser.Term.app"),
+        vec![dot, node(name!("null"), vec![a])],
+    )
 }
 
 /// `#[$xs,*]`.
 fn array_lit(xs: Vec<Syntax>) -> Syntax {
     node(
-        "term#[_,]",
+        name!("«term#[_,]»"),
         vec![
             atom("#["),
-            node("null", quote::sep_array(",", &xs)),
+            node(name!("null"), quote::sep_array(",", &xs)),
             atom("]"),
         ],
     )
@@ -291,17 +274,17 @@ pub fn str_pat_descr_to_lean(p: Obj) -> TSyntax {
         0 => {
             let xs = LArray::<LString>::cast_ref(c.field(0));
             if xs.is_empty() {
-                ts(node("term∅", vec![atom("∅")]))
+                ts(node(name!("«term∅»"), vec![atom("∅")]))
             } else {
                 ts(array_lit(xs.iter().map(|s| str_lit(s.clone())).collect()))
             }
         }
         1 => ts(dot_app(
-            "startsWith",
+            name!("startsWith"),
             str_lit(LString::cast_ref(c.field(0)).clone()),
         )),
         _ => ts(dot_app(
-            "endsWith",
+            name!("endsWith"),
             str_lit(LString::cast_ref(c.field(0)).clone()),
         )),
     }
@@ -319,7 +302,7 @@ pub fn partial_build_key_to_lean_mk_suffixes(facets: lean_types::List<Name>) -> 
             .iter()
             .map(|f| {
                 ts(node(
-                    "Lake.DSL.facetSuffix",
+                    name!("Lake.DSL.facetSuffix"),
                     vec![atom(":"), mk_ident(f.clone())],
                 ))
             })
@@ -336,7 +319,7 @@ pub fn partial_build_key_to_lean_go(k: Obj, fs: lean_types::List<Name>) -> TSynt
     let nm = |i: usize| Name::cast_ref(c.field(i)).clone();
     let suffixes = |fs: lean_types::List<Name>| {
         node(
-            "null",
+            name!("null"),
             partial_build_key_to_lean_mk_suffixes(fs)
                 .iter()
                 .map(|s| Syntax::cast_ref(s.as_obj()).clone())
@@ -347,19 +330,19 @@ pub fn partial_build_key_to_lean_go(k: Obj, fs: lean_types::List<Name>) -> TSynt
     // `` `+$mod$suffixes* ``
     let module_lit = |m: Name, fs| {
         node(
-            "Lake.DSL.moduleTargetKeyLit",
+            name!("Lake.DSL.moduleTargetKeyLit"),
             vec![atom("`+"), mk_ident(m), suffixes(fs)],
         )
     };
     let package_lit = |p: Name, tgt: Vec<Syntax>, fs| {
         let pkg = if is_anon(&p) {
-            node("null", vec![])
+            node(name!("null"), vec![])
         } else {
-            node("null", vec![mk_ident(p)])
+            node(name!("null"), vec![mk_ident(p)])
         };
         node(
-            "Lake.DSL.packageTargetKeyLit",
-            vec![atom("`@"), pkg, node("null", tgt), suffixes(fs)],
+            name!("Lake.DSL.packageTargetKeyLit"),
+            vec![atom("`@"), pkg, node(name!("null"), tgt), suffixes(fs)],
         )
     };
     let stx = match c.tag() {
@@ -374,8 +357,8 @@ pub fn partial_build_key_to_lean_go(k: Obj, fs: lean_types::List<Name>) -> TSynt
                 module_lit(m, fs)
             } else {
                 let tgt = node(
-                    "Lake.DSL.packageTargetLit",
-                    vec![node("null", vec![atom("+")]), mk_ident(m)],
+                    name!("Lake.DSL.packageTargetLit"),
+                    vec![node(name!("null"), vec![atom("+")]), mk_ident(m)],
                 );
                 package_lit(p, vec![atom("/"), tgt], fs)
             }
@@ -384,8 +367,8 @@ pub fn partial_build_key_to_lean_go(k: Obj, fs: lean_types::List<Name>) -> TSynt
         3 => {
             let (p, t) = (nm(0), nm(1));
             let tgt = node(
-                "Lake.DSL.packageTargetLit",
-                vec![node("null", vec![]), mk_ident(t)],
+                name!("Lake.DSL.packageTargetLit"),
+                vec![node(name!("null"), vec![]), mk_ident(t)],
             );
             package_lit(p, vec![atom("/"), tgt], fs)
         }
@@ -406,7 +389,7 @@ pub fn partial_build_key_to_lean(k: Obj) -> TSyntax {
 }
 
 /// `quoteSingleton? name a` with `a` already encoded: `.$(mkIdent name) $a`.
-fn quote_singleton(n: &str, a: Option<Syntax>) -> Option<Syntax> {
+fn quote_singleton(n: NameLit, a: Option<Syntax>) -> Option<Syntax> {
     a.map(|a| dot_app(n, a))
 }
 
@@ -414,9 +397,9 @@ fn quote_singleton(n: &str, a: Option<Syntax>) -> Option<Syntax> {
 fn str_pattern_descr_to_lean(p: &Obj) -> Option<Syntax> {
     let c = p.ctor().expect("a PatternDescr");
     match c.tag() {
-        0 => quote_singleton("not", str_pattern_to_lean(c.field(0))),
-        1 => quote_singleton("all", str_pattern_array_to_lean(c.field(0))),
-        2 => quote_singleton("any", str_pattern_array_to_lean(c.field(0))),
+        0 => quote_singleton(name!("not"), str_pattern_to_lean(c.field(0))),
+        1 => quote_singleton(name!("all"), str_pattern_array_to_lean(c.field(0))),
+        2 => quote_singleton(name!("any"), str_pattern_array_to_lean(c.field(0))),
         _ => Some(Syntax::from_obj(
             str_pat_descr_to_lean(c.field(0).clone()).into_obj(),
         )),
@@ -441,11 +424,11 @@ fn str_pattern_to_lean(p: &Obj) -> Option<Syntax> {
             .get()
             .and_then(str_pattern_descr_to_lean);
     }
-    if *n == name("default") {
+    if *n == lean_name!("default") {
         return None;
     }
     Some(node(
-        "Lean.Parser.Term.dotIdent",
+        name!("Lean.Parser.Term.dotIdent"),
         vec![atom("."), mk_ident(n.clone())],
     ))
 }
@@ -457,9 +440,9 @@ pub fn path_pat_descr_to_lean_q(p: Obj) -> lean_types::Option<TSyntax> {
     use lean_types::containers::OptionApi;
     let c = p.ctor().expect("a PathPatDescr");
     let n = match c.tag() {
-        0 => "path",
-        1 => "extension",
-        _ => "fileName",
+        0 => name!("path"),
+        1 => name!("extension"),
+        _ => name!("fileName"),
     };
     match quote_singleton(n, str_pattern_to_lean(c.field(0))) {
         Some(s) => lean_types::Option::some(ts(s)),
@@ -475,21 +458,21 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
     let c = cfg.ctor().expect("a Dependency");
     let s = |o: &Obj| str_lit(LString::cast_ref(o).clone());
     let opt = |o: &Obj| lean_types::Option::<Obj>::cast_ref(o).get().cloned();
-    let empty = || node("null", vec![]);
+    let empty = || node(name!("null"), vec![]);
     // `src?`: the source as `fromSource` syntax.
     let src = opt(c.field(3)).map(|src| {
         let sc = src.ctor().expect("a DependencySrc");
         let inner = if sc.tag() == 0 {
             // `.path dir`
-            node("Lake.DSL.fromPath", vec![s(sc.field(0))])
+            node(name!("Lake.DSL.fromPath"), vec![s(sc.field(0))])
         } else {
             // `.git url rev? subDir?`
             let part = |sep: &str, o: &Obj| match opt(o) {
-                Some(v) => node("null", vec![atom(sep), s(&v)]),
+                Some(v) => node(name!("null"), vec![atom(sep), s(&v)]),
                 None => empty(),
             };
             node(
-                "Lake.DSL.fromGit",
+                name!("Lake.DSL.fromGit"),
                 vec![
                     atom("git"),
                     s(sc.field(0)),
@@ -498,13 +481,13 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
                 ],
             )
         };
-        node("Lake.DSL.fromSource", vec![inner])
+        node(name!("Lake.DSL.fromSource"), vec![inner])
     });
     // `ver?`
     let git_ver = |rev: &Obj| {
         node(
-            "Lake.DSL.verSpec",
-            vec![node("null", vec![atom("git")]), s(rev)],
+            name!("Lake.DSL.verSpec"),
+            vec![node(name!("null"), vec![atom("git")]), s(rev)],
         )
     };
     let version = c.field(2);
@@ -526,7 +509,7 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
             // `.ver ver`: `ver.toString`, the range's string.
             let range = v.field(0);
             let text = range.ctor().expect("a VerRange").field(0);
-            Some(node("Lake.DSL.verSpec", vec![empty(), s(text)]))
+            Some(node(name!("Lake.DSL.verSpec"), vec![empty(), s(text)]))
         }
     };
     let scope = LString::cast_ref(c.field(1));
@@ -535,51 +518,58 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
     let opts_map = c.field(4);
     let opts = (!crate::cli::translate_lean::name_map_is_empty(opts_map)).then(|| {
         let q = crate::dsl::quote::Quot::unhygienic();
-        let insert = q.ident("insert", &name("insert"), quote::decl("Insert.insert"));
-        let mut stx = mk_c_ident("Lake.NameMap.empty");
+        let insert = q.ident(
+            "insert",
+            &lean_name!("insert"),
+            quote::decl(name!("Insert.insert")),
+        );
+        let mut stx = mk_c_ident(name!("Lake.NameMap.empty"));
         for (k, v) in name_map_entries(opts_map) {
             stx = node(
-                "Lean.Parser.Term.pipeProj",
+                name!("Lean.Parser.Term.pipeProj"),
                 vec![
                     stx,
                     atom("|>."),
                     insert.clone(),
-                    node("null", vec![]),
-                    node("null", vec![quote_name(Name::cast_ref(&k).clone()), s(&v)]),
+                    node(name!("null"), vec![]),
+                    node(
+                        name!("null"),
+                        vec![quote_name(Name::cast_ref(&k).clone()), s(&v)],
+                    ),
                 ],
             );
         }
         stx
     });
-    let clause = |kind: &str, kw: &str, x: Option<Syntax>| match x {
-        Some(x) => node("null", vec![node(kind, vec![atom(kw), x])]),
+    let clause = |kind: NameLit, kw: &str, x: Option<Syntax>| match x {
+        Some(x) => node(name!("null"), vec![node(kind, vec![atom(kw), x])]),
         None => empty(),
     };
     let scope_part = match scope {
-        Some(sc) => node("null", vec![sc, atom("/")]),
+        Some(sc) => node(name!("null"), vec![sc, atom("/")]),
         None => empty(),
     };
     let dep_name = node(
-        "Lake.DSL.depName",
+        name!("Lake.DSL.depName"),
         vec![
             scope_part,
             node(
-                "Lake.DSL.identOrStr",
+                name!("Lake.DSL.identOrStr"),
                 vec![mk_ident(Name::cast_ref(c.field(0)).clone())],
             ),
         ],
     );
     let spec = node(
-        "Lake.DSL.depSpec",
+        name!("Lake.DSL.depSpec"),
         vec![
             dep_name,
-            clause("Lake.DSL.verClause", "@", ver),
-            clause("Lake.DSL.fromClause", "from", src),
-            clause("Lake.DSL.withClause", "with", opts),
+            clause(name!("Lake.DSL.verClause"), "@", ver),
+            clause(name!("Lake.DSL.fromClause"), "from", src),
+            clause(name!("Lake.DSL.withClause"), "with", opts),
         ],
     );
     ts(node(
-        "Lake.DSL.requireDecl",
+        name!("Lake.DSL.requireDecl"),
         vec![empty(), atom("require"), spec],
     ))
 }
@@ -618,7 +608,7 @@ fn opt_config(decl_val: lean_types::Option<TSyntax>) -> Syntax {
         .map(|d| Syntax::cast_ref(d.as_obj()).clone())
         .into_iter()
         .collect();
-    node("Lake.DSL.optConfig", vec![node("null", v)])
+    node(name!("Lake.DSL.optConfig"), vec![node(name!("null"), v)])
 }
 
 /// `_private.Lake.CLI.Translate.Lean.0.Lake.PackageConfig.mkCommand n cfg`:
@@ -630,12 +620,15 @@ fn opt_config(decl_val: lean_types::Option<TSyntax>) -> Syntax {
 pub fn package_config_mk_command(_p: &Name, n: Name, cfg: Obj) -> TSyntax {
     let decl_val = mk_decl_val_where_q(&package_config_mk_decl_fields(cfg, LArray::new()));
     ts(node(
-        "Lake.DSL.packageCommand",
+        name!("Lake.DSL.packageCommand"),
         vec![
-            node("null", vec![]),
-            node("null", vec![]),
+            node(name!("null"), vec![]),
+            node(name!("null"), vec![]),
             atom("package"),
-            node("null", vec![node("Lake.DSL.identOrStr", vec![mk_ident(n)])]),
+            node(
+                name!("null"),
+                vec![node(name!("Lake.DSL.identOrStr"), vec![mk_ident(n)])],
+            ),
             opt_config(decl_val),
         ],
     ))
@@ -644,26 +637,32 @@ pub fn package_config_mk_command(_p: &Name, n: Name, cfg: Obj) -> TSyntax {
 /// `@[default_target]`.
 fn default_target_attrs() -> Syntax {
     let q = crate::dsl::quote::Quot::unhygienic();
-    let id = q.ident("default_target", &name("default_target"), {
+    let id = q.ident("default_target", &lean_name!("default_target"), {
         use lean_types::ListApi;
         lean_types::List::nil()
     });
     let inst = node(
-        "Lean.Parser.Term.attrInstance",
+        name!("Lean.Parser.Term.attrInstance"),
         vec![
-            node("Lean.Parser.Term.attrKind", vec![node("null", vec![])]),
-            node("Lean.Parser.Attr.simple", vec![id, node("null", vec![])]),
+            node(
+                name!("Lean.Parser.Term.attrKind"),
+                vec![node(name!("null"), vec![])],
+            ),
+            node(
+                name!("Lean.Parser.Attr.simple"),
+                vec![id, node(name!("null"), vec![])],
+            ),
         ],
     );
     node(
-        "Lean.Parser.Term.attributes",
-        vec![atom("@["), node("null", vec![inst]), atom("]")],
+        name!("Lean.Parser.Term.attributes"),
+        vec![atom("@["), node(name!("null"), vec![inst]), atom("]")],
     )
 }
 
 /// A target command: `$[$attrs?:attributes]? $kw $n $[$declVal?]?`.
 fn target_command(
-    kind: &str,
+    kind: NameLit,
     kw: &str,
     n: Name,
     fields: LArray<TSyntax>,
@@ -678,10 +677,13 @@ fn target_command(
     ts(node(
         kind,
         vec![
-            node("null", vec![]),
-            node("null", attrs),
+            node(name!("null"), vec![]),
+            node(name!("null"), attrs),
             atom(kw),
-            node("null", vec![node("Lake.DSL.identOrStr", vec![mk_ident(n)])]),
+            node(
+                name!("null"),
+                vec![node(name!("Lake.DSL.identOrStr"), vec![mk_ident(n)])],
+            ),
             opt_config(decl_val),
         ],
     ))
@@ -695,7 +697,7 @@ fn target_command(
 pub fn lean_lib_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = lean_lib_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
-        "Lake.DSL.leanLibCommand",
+        name!("Lake.DSL.leanLibCommand"),
         "lean_lib",
         n,
         fields,
@@ -711,7 +713,7 @@ pub fn lean_lib_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TS
 pub fn lean_exe_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = lean_exe_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
-        "Lake.DSL.leanExeCommand",
+        name!("Lake.DSL.leanExeCommand"),
         "lean_exe",
         n,
         fields,
@@ -727,7 +729,7 @@ pub fn lean_exe_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TS
 pub fn input_file_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = input_file_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
-        "Lake.DSL.inputFileCommand",
+        name!("Lake.DSL.inputFileCommand"),
         "input_file",
         n,
         fields,
@@ -743,7 +745,7 @@ pub fn input_file_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> 
 pub fn input_dir_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> TSyntax {
     let fields = input_dir_config_mk_decl_fields(n.clone(), cfg, LArray::new());
     target_command(
-        "Lake.DSL.inputDirCommand",
+        name!("Lake.DSL.inputDirCommand"),
         "input_dir",
         n,
         fields,
@@ -755,11 +757,11 @@ pub fn input_dir_config_mk_command(n: Name, cfg: Obj, default_target: bool) -> T
 fn target_commands(
     pkg: &Obj,
     default_targets: &Obj,
-    kind: &str,
+    kind: NameLit,
     mk: impl Fn(Name, Obj, bool) -> TSyntax,
 ) -> Vec<Syntax> {
     let decls = LArray::<Obj>::cast_ref(pkg.ctor().expect("a Package").field(15));
-    let kind = name(kind);
+    let kind = slean_lean::data::names::of(kind);
     decls
         .iter()
         .filter_map(|t| {
@@ -829,36 +831,36 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
     }
     let default_targets = default_targets.into_obj();
     let import = node(
-        "Lean.Parser.Module.import",
+        name!("Lean.Parser.Module.import"),
         vec![
-            node("null", vec![]),
-            node("null", vec![]),
+            node(name!("null"), vec![]),
+            node(name!("null"), vec![]),
             atom("import"),
-            node("null", vec![]),
-            mk_ident(name("Lake")),
-            node("null", vec![]),
+            node(name!("null"), vec![]),
+            mk_ident(lean_name!("Lake")),
+            node(name!("null"), vec![]),
         ],
     );
     let header = node(
-        "Lean.Parser.Module.header",
+        name!("Lean.Parser.Module.header"),
         vec![
-            node("null", vec![]),
-            node("null", vec![]),
-            node("null", vec![import]),
+            node(name!("null"), vec![]),
+            node(name!("null"), vec![]),
+            node(name!("null"), vec![import]),
         ],
     );
     let open = node(
-        "Lean.Parser.Command.open",
+        name!("Lean.Parser.Command.open"),
         vec![
             atom("open"),
             node(
-                "Lean.Parser.Command.openSimple",
+                name!("Lean.Parser.Command.openSimple"),
                 vec![node(
-                    "null",
+                    name!("null"),
                     vec![
-                        mk_ident(name("System")),
-                        mk_ident(name("Lake")),
-                        mk_ident(name("DSL")),
+                        mk_ident(lean_name!("System")),
+                        mk_ident(lean_name!("Lake")),
+                        mk_ident(lean_name!("DSL")),
                     ],
                 )],
             ),
@@ -883,30 +885,30 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
     cmds.extend(target_commands(
         &pkg,
         &default_targets,
-        "lean_lib",
+        name!("lean_lib"),
         lean_lib_config_mk_command,
     ));
     cmds.extend(target_commands(
         &pkg,
         &default_targets,
-        "lean_exe",
+        name!("lean_exe"),
         lean_exe_config_mk_command,
     ));
     cmds.extend(target_commands(
         &pkg,
         &default_targets,
-        "input_file",
+        name!("input_file"),
         input_file_config_mk_command,
     ));
     cmds.extend(target_commands(
         &pkg,
         &default_targets,
-        "input_dir",
+        name!("input_dir"),
         input_dir_config_mk_command,
     ));
     ts(node(
-        "Lean.Parser.Module.module",
-        vec![header, node("null", cmds)],
+        name!("Lean.Parser.Module.module"),
+        vec![header, node(name!("null"), cmds)],
     ))
 }
 
@@ -1099,11 +1101,11 @@ pub fn pattern_to_lean_q(inst: Obj, p: Obj) -> lean_types::Option<TSyntax> {
             None => lean_types::Option::none(),
         };
     }
-    if *n == name("default") {
+    if *n == lean_name!("default") {
         return lean_types::Option::none();
     }
     lean_types::Option::some(ts(node(
-        "Lean.Parser.Term.dotIdent",
+        name!("Lean.Parser.Term.dotIdent"),
         vec![atom("."), mk_ident(n.clone())],
     )))
 }
@@ -1167,7 +1169,12 @@ pub fn to_lean_array(f: Obj, xs: Obj) -> Obj {
     boxed
 )]
 pub fn to_lean_bool(b: u8) -> Obj {
-    mk_ident(name(if b != 0 { "true" } else { "false" })).into_obj()
+    mk_ident(slean_lean::data::names::of(if b != 0 {
+        name!("true")
+    } else {
+        name!("false")
+    }))
+    .into_obj()
 }
 
 /// `instToLeanFilePathMkStr1`'s `toLean path`: its string literal.
@@ -1203,9 +1210,9 @@ pub fn pattern_descr_to_lean_q(inst: Obj, p: Obj) -> Obj {
     };
     let c = p.ctor().expect("a PatternDescr");
     let r = match c.tag() {
-        0 => quote_singleton("not", pattern(c.field(0))),
-        1 => quote_singleton("all", patterns(c.field(0))),
-        2 => quote_singleton("any", patterns(c.field(0))),
+        0 => quote_singleton(name!("not"), pattern(c.field(0))),
+        1 => quote_singleton(name!("all"), patterns(c.field(0))),
+        2 => quote_singleton(name!("any"), patterns(c.field(0))),
         _ => return lean_obj::closure::Closure::from_obj(inst).into_apply1(c.field(0).clone()),
     };
     match r {
@@ -1225,7 +1232,7 @@ mod tests {
     /// `Lake.term__.«*»`" (Lake's compiled code names it with the one string `"term__.*"`).
     #[test]
     fn glob_notations_carry_their_macros_kinds() {
-        assert_eq!(glob_kind_parts(".+"), ["Lake", "term__.+"]);
-        assert_eq!(glob_kind_parts(".*"), ["Lake", "term__.*"]);
+        assert_eq!(glob_notation(".+"), "term__.+");
+        assert_eq!(glob_notation(".*"), "term__.*");
     }
 }

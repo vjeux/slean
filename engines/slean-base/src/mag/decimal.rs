@@ -127,16 +127,10 @@ mod tests {
     /// front of digits change nothing.
     #[test]
     fn decimals_are_exact_at_every_size() {
-        let mut x = 0x9e37_79b9_7f4a_7c15u64;
-        let mut next = move || {
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            x
-        };
+        let mut rng = crate::random::Random::new(0x9e37_79b9_7f4a_7c15);
         let mut numbers: Vec<Vec<u64>> = [1, 2, 31, 32, 33, 64, 65, 100, 257, 1000, 2500]
             .iter()
-            .map(|&n| (0..n).map(|_| next()).collect())
+            .map(|&n| (0..n).map(|_| rng.bits()).collect())
             .collect();
         // powers of ten and their neighbours, and long runs of zeros
         for e in [

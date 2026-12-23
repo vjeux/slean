@@ -1,6 +1,6 @@
 import Lean
 /-!
-spec 027 FR60: `⟨x, a, b⟩` for a constructor with two explicit fields is `⟨x, ⟨a, b⟩⟩`, before anything is asked. The native
+spec 023 FR114: `⟨x, a, b⟩` for a constructor with two explicit fields is `⟨x, ⟨a, b⟩⟩`, before anything is asked. The native
 elaborator gave all three to the constructor, asked `?p x =?= Q ?x ?y ?z` for `mk h` below, and compared
 `slow (b.1, b.2)` with `slow (?y, x)` until the heartbeats were gone (`perf-kernel`, in 42 of 403 proofs of a collection;
 positive control: `three`, `four` and `in_a_fun` failed).

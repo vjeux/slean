@@ -11,7 +11,7 @@ use crate::core::rt::views::*;
 use lean_obj::{Int, Nat};
 use lean_types::lean::expr::LiteralView;
 
-crate::static_name! {
+names! {
     N_FLOAT = "Float";
     N_FLOAT32 = "Float32";
     N_OF_SCIENTIFIC = "OfScientific.ofScientific";
@@ -365,7 +365,7 @@ fn get_float_lit_q<F>(
     Ok(get_of_nat_value_q(m, e, ty)?.map(|(n, _)| of_nat(n)))
 }
 
-crate::static_name! {
+names! {
     N_RAT = "Rat";
     N_HDIV_HDIV = "HDiv.hDiv";
 }

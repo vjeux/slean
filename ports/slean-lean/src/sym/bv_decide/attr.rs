@@ -15,11 +15,11 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym",
-    META_INT_TO_BIT_VEC = "int_toBitVec_meta",
-    SIMPROC = "Lean.Meta.Simp.Simproc",
-    SUM_INL = "Sum.inl",
+names! {
+    SYM_INT_TO_BIT_VEC = "int_toBitVec_sym";
+    META_INT_TO_BIT_VEC = "int_toBitVec_meta";
+    SIMPROC = "Lean.Meta.Simp.Simproc";
+    SUM_INL = "Sum.inl";
 }
 
 /// `getConstInfo declName` at `CoreM`.

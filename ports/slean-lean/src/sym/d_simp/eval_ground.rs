@@ -9,8 +9,6 @@
 //! `BitVec.sdiv`, ...); results are built as Lean's `ToExpr` instances build them. The
 //! value layer is shared with `Simp/EvalGround.lean`'s port. Safe code over lean-types
 //! handles; its C entries are generated (by its `#[lean_export]` attributes).
-
-use crate::name;
 use crate::sym::d_simp::d_simp_m::{Res, sym};
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
@@ -30,70 +28,70 @@ use slean_init::arith::init::data::bit_vec::basic_aux as bva;
 use slean_init::arith::init::data::fin::basic as fin;
 use slean_init::arith::init::data::rat::basic as rat;
 
-name! {
-    NAT = "Nat",
-    INT = "Int",
-    RAT = "Rat",
-    FIN = "Fin",
-    BITVEC = "BitVec",
-    BOOL = "Bool",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    OF_NAT = "OfNat.ofNat",
-    NEG_NEG = "Neg.neg",
-    INT_INST_NEG_INT = "Int.instNegInt",
-    INST_OF_NAT = "instOfNat",
-    HDIV = "HDiv.hDiv",
-    INST_HDIV = "instHDiv",
-    RAT_INST_DIV = "Rat.instDiv",
-    RAT_INST_NEG = "Rat.instNeg",
-    RAT_INST_OF_NAT = "Rat.instOfNat",
-    FIN_INST_OF_NAT = "Fin.instOfNat",
-    NAT_INST_NE_ZERO_SUCC = "Nat.instNeZeroSucc",
-    BITVEC_OF_NAT = "BitVec.ofNat",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    UINT8_INST_OF_NAT = "UInt8.instOfNat",
-    UINT16_INST_OF_NAT = "UInt16.instOfNat",
-    UINT32_INST_OF_NAT = "UInt32.instOfNat",
-    UINT64_INST_OF_NAT = "UInt64.instOfNat",
-    INT8_INST_OF_NAT = "Int8.instOfNat",
-    INT16_INST_OF_NAT = "Int16.instOfNat",
-    INT32_INST_OF_NAT = "Int32.instOfNat",
-    INT64_INST_OF_NAT = "Int64.instOfNat",
-    INT8_INST_NEG = "Int8.instNeg",
-    INT16_INST_NEG = "Int16.instNeg",
-    INT32_INST_NEG = "Int32.instNeg",
-    INT64_INST_NEG = "Int64.instNeg",
-    HADD = "HAdd.hAdd",
-    HSUB = "HSub.hSub",
-    HMUL = "HMul.hMul",
-    HMOD = "HMod.hMod",
-    HPOW = "HPow.hPow",
-    HAND = "HAnd.hAnd",
-    HXOR = "HXor.hXor",
-    HOR = "HOr.hOr",
-    HSHIFT_LEFT = "HShiftLeft.hShiftLeft",
-    HSHIFT_RIGHT = "HShiftRight.hShiftRight",
-    INV_INV = "Inv.inv",
-    COMPLEMENT = "Complement.complement",
-    NAT_GCD = "Nat.gcd",
-    NAT_SUCC = "Nat.succ",
-    INT_GCD = "Int.gcd",
-    INT_TDIV = "Int.tdiv",
-    INT_FDIV = "Int.fdiv",
-    INT_BDIV = "Int.bdiv",
-    INT_TMOD = "Int.tmod",
-    INT_FMOD = "Int.fmod",
-    INT_BMOD = "Int.bmod",
-    BEQ = "BEq.beq",
-    BNE = "bne",
+names! {
+    NAT = "Nat";
+    INT = "Int";
+    RAT = "Rat";
+    FIN = "Fin";
+    BITVEC = "BitVec";
+    BOOL = "Bool";
+    UINT8 = "UInt8";
+    UINT16 = "UInt16";
+    UINT32 = "UInt32";
+    UINT64 = "UInt64";
+    INT8 = "Int8";
+    INT16 = "Int16";
+    INT32 = "Int32";
+    INT64 = "Int64";
+    OF_NAT = "OfNat.ofNat";
+    NEG_NEG = "Neg.neg";
+    INT_INST_NEG_INT = "Int.instNegInt";
+    INST_OF_NAT = "instOfNat";
+    HDIV = "HDiv.hDiv";
+    INST_HDIV = "instHDiv";
+    RAT_INST_DIV = "Rat.instDiv";
+    RAT_INST_NEG = "Rat.instNeg";
+    RAT_INST_OF_NAT = "Rat.instOfNat";
+    FIN_INST_OF_NAT = "Fin.instOfNat";
+    NAT_INST_NE_ZERO_SUCC = "Nat.instNeZeroSucc";
+    BITVEC_OF_NAT = "BitVec.ofNat";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    UINT8_INST_OF_NAT = "UInt8.instOfNat";
+    UINT16_INST_OF_NAT = "UInt16.instOfNat";
+    UINT32_INST_OF_NAT = "UInt32.instOfNat";
+    UINT64_INST_OF_NAT = "UInt64.instOfNat";
+    INT8_INST_OF_NAT = "Int8.instOfNat";
+    INT16_INST_OF_NAT = "Int16.instOfNat";
+    INT32_INST_OF_NAT = "Int32.instOfNat";
+    INT64_INST_OF_NAT = "Int64.instOfNat";
+    INT8_INST_NEG = "Int8.instNeg";
+    INT16_INST_NEG = "Int16.instNeg";
+    INT32_INST_NEG = "Int32.instNeg";
+    INT64_INST_NEG = "Int64.instNeg";
+    HADD = "HAdd.hAdd";
+    HSUB = "HSub.hSub";
+    HMUL = "HMul.hMul";
+    HMOD = "HMod.hMod";
+    HPOW = "HPow.hPow";
+    HAND = "HAnd.hAnd";
+    HXOR = "HXor.hXor";
+    HOR = "HOr.hOr";
+    HSHIFT_LEFT = "HShiftLeft.hShiftLeft";
+    HSHIFT_RIGHT = "HShiftRight.hShiftRight";
+    INV_INV = "Inv.inv";
+    COMPLEMENT = "Complement.complement";
+    NAT_GCD = "Nat.gcd";
+    NAT_SUCC = "Nat.succ";
+    INT_GCD = "Int.gcd";
+    INT_TDIV = "Int.tdiv";
+    INT_FDIV = "Int.fdiv";
+    INT_BDIV = "Int.bdiv";
+    INT_TMOD = "Int.tmod";
+    INT_FMOD = "Int.fmod";
+    INT_BMOD = "Int.bmod";
+    BEQ = "BEq.beq";
+    BNE = "bne";
 }
 
 // ----- Values of the builtin types (`get…Value?`, their operations, `ToExpr`)

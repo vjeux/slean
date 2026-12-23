@@ -18,7 +18,7 @@ use crate::core::rt::trace::{default_trace_result, with_trace_node};
 
 use crate::core::rt::views::*;
 
-crate::static_name! {
+names! {
     N_NAT_ZERO = "Nat.zero";
     N_NAT_SUCC = "Nat.succ";
     N_SUNFOLD_MATCH = "sunfoldMatch";
@@ -541,9 +541,8 @@ fn is_native_reduction(n: &Name) -> bool {
     static H: crate::sync::OnceLock<Vec<u64>> = crate::sync::OnceLock::new();
     H.get_or_init(|| {
         slean_meta_arena::rules::NATIVE_REDUCTIONS
-            .iter()
-            .map(|s| crate::elab_decl::util::name_of(s).hash())
-            .collect()
+            .map(|s| crate::data::names::of(s).hash())
+            .into()
     })
     .contains(&n.hash())
 }

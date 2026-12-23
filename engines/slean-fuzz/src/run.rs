@@ -5,8 +5,9 @@
 //! running is kept in `<temp>/slean-fuzz/<name>.case` beforehand, and [`input`] gives its input
 //! back.
 
-use crate::mutate::{Rng, cuts, hash, mutate};
+use crate::mutate::{cuts, hash, mutate};
 use crate::targets::Outcome;
+use slean_base::random::Random;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
@@ -42,7 +43,7 @@ pub fn input(name: &str, seeds: &[Vec<u8>], case: usize) -> Vec<u8> {
         }
         k -= c.len();
     }
-    let mut rng = Rng::new(hash(name) ^ (case as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    let mut rng = Random::of_case(hash(name), case as u64);
     let s = &seeds[rng.below(seeds.len())];
     mutate(&mut rng, s)
 }

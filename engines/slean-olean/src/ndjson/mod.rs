@@ -27,60 +27,7 @@ mod read;
 pub mod write;
 
 pub use json::JsonError;
-pub use parse::{
-    Arenas, CVal, Comp, CtorRec, DRec, ERec, FastRec, IndRec, LRec, MetaRec, NumSpan, Rec, RecRec,
-    RuleRec, Span,
-};
+pub use parse::{Arenas, Comp, DRec, ERec, FastRec, LRec, MetaRec, NumSpan, Rec, Span};
 pub use read::{
     Export, ExportDecl, ExportError, Meta, ReadOptions, read_bytes, read_file, read_file_with,
 };
-
-/// A binder's annotation (`Lean.BinderInfo`), numbered as in Lean.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
-#[repr(u8)]
-pub enum BinderInfo {
-    /// `(x : α)`
-    #[default]
-    Default = 0,
-    /// `{x : α}`
-    Implicit = 1,
-    /// `⦃x : α⦄`
-    StrictImplicit = 2,
-    /// `[x : α]`
-    InstImplicit = 3,
-}
-
-/// A definition's `ReducibilityHints`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ReducibilityHints {
-    /// `opaque`
-    Opaque,
-    /// `abbrev`
-    Abbrev,
-    /// `regular h`: the definitional height.
-    Regular(u32),
-}
-
-/// A definition's `DefinitionSafety`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum DefinitionSafety {
-    /// `unsafe`
-    Unsafe,
-    /// `safe`
-    Safe,
-    /// `partial`
-    Partial,
-}
-
-/// A quotient declaration's `QuotKind`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum QuotKind {
-    /// `Quot`
-    Type,
-    /// `Quot.mk`
-    Ctor,
-    /// `Quot.lift`
-    Lift,
-    /// `Quot.ind`
-    Ind,
-}

@@ -21,7 +21,7 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, Step, StepApi as _};
 use lean_types::prelude::*;
 
-crate::static_name! {
+names! {
     N_BITVEC = "BitVec";
     N_BOOL = "Bool";
     N_NAT = "Nat";

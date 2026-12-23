@@ -7,6 +7,8 @@ use crate::R;
 use crate::defeq::{LB, is_expr_def_eq_aux};
 use crate::infer::{ArrowProp, infer_type, is_never_zero};
 use crate::{ArenaCtx, Checker, Config, Transparency};
+use slean_base::name;
+use slean_base::names::NameLit;
 use slean_kernel::NativeValue;
 use slean_term::decl::RecursorVal;
 use slean_term::{
@@ -43,7 +45,9 @@ pub(crate) fn check_prop<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, _: us
         ExprView::Sort(u) if is_never_zero(chk, u) => ArrowProp::No,
         ExprView::Sort(u) if matches!(chk.st.level_view(u), LevelView::Zero) => ArrowProp::Yes,
         ExprView::App(f, a) => match chk.st.expr_view(f) {
-            ExprView::Const(c, _) if c == C::static_name(chk, "outParam") => check_prop(chk, a, 0),
+            ExprView::Const(c, _) if c == C::static_name(chk, name!("outParam")) => {
+                check_prop(chk, a, 0)
+            }
             _ => ArrowProp::Unknown,
         },
         _ => ArrowProp::Unknown,
@@ -75,7 +79,7 @@ pub(crate) fn is_def_eq_i<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
 
 /// The constants whose applications `whnf` reduces though nothing unfolds them: `reduceNative?`'s,
 /// at `Bool` and at `Nat`.
-pub const NATIVE_REDUCTIONS: [&str; 2] = ["Lean.reduceBool", "Lean.reduceNat"];
+pub const NATIVE_REDUCTIONS: [NameLit; 2] = [name!("Lean.reduceBool"), name!("Lean.reduceNat")];
 
 /// `reduceNative? e` (v4.33.1's `src/Lean/Meta/WHNF.lean`): what the compiled code of `c` computes,
 /// for `Lean.reduceBool c` and `Lean.reduceNat c`.
@@ -93,7 +97,14 @@ pub fn reduce_native<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opti
     }
     Ok(Some(match C::eval_native(chk, c, f == nat_fn)? {
         NativeValue::Bool(b) => {
-            let n = C::static_name(chk, if b { "Bool.true" } else { "Bool.false" });
+            let n = C::static_name(
+                chk,
+                if b {
+                    name!("Bool.true")
+                } else {
+                    name!("Bool.false")
+                },
+            );
             chk.st.mk_const(n, LevelsId::EMPTY)
         }
         NativeValue::Nat(n) => crate::offset::mk_nat_lit(chk, &n),

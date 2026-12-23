@@ -1,4 +1,4 @@
--- spec 027 FR28: `elab_app_args` uses `instantiate_beta_rev_range` (`State.getFType`,
+-- spec 023 FR114: `elabAppArgs` uses `instantiateBetaRevRange` (`State.getFType`,
 -- `src/Lean/Elab/App.lean`) so `congrArg (fun x => k * x) h` beta-reduces `(fun x => k * x) a` in
 -- the resulting equality type (regression on `Init.Grind.Ring.CommSolver:2059:8`).
 

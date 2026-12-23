@@ -21,9 +21,10 @@ pub const USAGE: &str = "  elab-smoke [--lean BIN]
       Init/Data/List/Basic.lean, Init/Grind/Ring/CommSolver.lean and Std/Http/Internal/Char.lean
       elaborated from their sources (`--root=stdlib/src`), Lake/CLI/Main.lean from Lake's,
       and Lean's tests/elab grind_11545, grind_t1, hmul2, newfrontend5, bool_simp and conv_arg
-      (from target/lean4, those present) succeed, and tests/elab_fail/tcloop ends, each within
-      15 s, all at once. The modules' questions to the native engine, by kind, are at most a
-      quarter more than its table says (spec 027 FR42).
+      (from target/lean4, linked to the oracle's checkout where it isn't there) succeed, and
+      tests/elab_fail/tcloop ends, each within 15 s, all at once; a file that isn't there fails.
+      The modules' questions to the native engine, by kind, are at most a quarter more than its
+      table says (spec 027 FR42).
       pre-push runs it when the commits touch ports/slean-meta-arena or slean-lean's elab,
       elab_decl, meta, simp, tactic, tactic_meta or grind sources and the toolchain was built
       from the tree; the lander (--check-only) runs it after the Lake smoke check built the
@@ -41,22 +42,23 @@ const LIMIT: Duration = Duration::from_secs(15);
 /// alone, before the engine, as Lean's own quick cases do. Without one, every answer stays
 /// right and only the time shows it: `unfoldDefinition?` asks 87,491 questions here without its
 /// quick case and `isType` 47,399, and `exact?` over all of Mathlib takes nearly twice as long.
-const QUESTIONS: [(&str, u64); 17] = [
-    ("inferType", 195_116),
-    ("isDefEq(mvars)", 94_222),
-    ("whnf", 75_248),
-    ("getLevel", 48_649),
-    ("isDefEq", 27_332),
-    ("synthInstance?", 17_526),
-    ("typeFormerTypeLevel", 9_677),
-    ("isProp", 6_341),
-    ("unfoldDefinition?", 5_206),
-    ("getFunInfo", 1_738),
-    ("isType", 1_534),
-    ("reduceRecMatcher?", 1_228),
-    ("isProof", 998),
-    ("checkedAssign", 815),
-    ("whnfCore", 340),
+const QUESTIONS: [(&str, u64); 18] = [
+    ("inferType", 225_414),
+    ("isDefEq(mvars)", 131_679),
+    ("whnf", 74_882),
+    ("getLevel", 66_402),
+    ("synthInstance?", 29_993),
+    ("isDefEq", 27_073),
+    ("typeFormerTypeLevel", 10_540),
+    ("isProp", 6_547),
+    ("unfoldDefinition?", 5_201),
+    ("isProof", 4_406),
+    ("isType", 2_165),
+    ("getFunInfo", 1_746),
+    ("reduceRecMatcher?", 1_504),
+    ("checkedAssign", 756),
+    ("whnfCore", 348),
+    ("abstractMVars", 323),
     ("reduceMatcher?", 20),
     ("reduceProj?", 1),
 ];
@@ -128,9 +130,35 @@ struct Check {
     counted: bool,
 }
 
-/// The checks, those whose files exist under `root`; the stdlib ones run in `scratch` (where a
-/// timed-out run's stacks are written, never the checkout).
-fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
+impl Check {
+    /// The file it elaborates, the last argument.
+    fn file(&self) -> PathBuf {
+        self.cwd.join(self.args.last().expect("a file"))
+    }
+}
+
+/// The checks, all of them: one whose file isn't there is an error that names it (spec 004 FR71).
+fn checks(root: &Path, scratch: &Path) -> Result<Vec<Check>, String> {
+    let all = every_check(root, scratch);
+    let gone: Vec<&str> = all
+        .iter()
+        .filter(|c| !c.file().is_file())
+        .map(|c| c.name.as_str())
+        .collect();
+    match gone.is_empty() {
+        true => Ok(all),
+        false => Err(format!(
+            "elab-smoke (spec 004 DEC-12): {} of {} checks have no file: {}",
+            gone.len(),
+            all.len(),
+            gone.join(", ")
+        )),
+    }
+}
+
+/// The checks under `root`; the stdlib ones run in `scratch` (where a timed-out run's stacks are
+/// written, never the checkout).
+fn every_check(root: &Path, scratch: &Path) -> Vec<Check> {
     let mut out = Vec::new();
     let src = root.join("stdlib/src");
     for m in [
@@ -144,36 +172,30 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
         "Init/Grind/Ring/CommSolver.lean",
         "Std/Http/Internal/Char.lean",
     ] {
-        let file = src.join(m);
-        if file.is_file() {
-            out.push(Check {
-                name: format!("stdlib/src/{m}"),
-                cwd: scratch.to_path_buf(),
-                args: vec![
-                    format!("--root={}", src.display()),
-                    file.display().to_string(),
-                ],
-                must_succeed: true,
-                counted: true,
-            });
-        }
-    }
-    // Lake's command line (Lake/CLI/Main.lean, with Lake's own root): the elaborator on Lake's
-    // largest module.
-    let lake = root.join("stdlib/src/lake");
-    let cli = lake.join("Lake/CLI/Main.lean");
-    if cli.is_file() {
         out.push(Check {
-            name: "stdlib/src/lake/Lake/CLI/Main.lean".into(),
+            name: format!("stdlib/src/{m}"),
             cwd: scratch.to_path_buf(),
             args: vec![
-                format!("--root={}", lake.display()),
-                cli.display().to_string(),
+                format!("--root={}", src.display()),
+                src.join(m).display().to_string(),
             ],
             must_succeed: true,
             counted: true,
         });
     }
+    // Lake's command line (Lake/CLI/Main.lean, with Lake's own root): the elaborator on Lake's
+    // largest module.
+    let lake = root.join("stdlib/src/lake");
+    out.push(Check {
+        name: "stdlib/src/lake/Lake/CLI/Main.lean".into(),
+        cwd: scratch.to_path_buf(),
+        args: vec![
+            format!("--root={}", lake.display()),
+            lake.join("Lake/CLI/Main.lean").display().to_string(),
+        ],
+        must_succeed: true,
+        counted: true,
+    });
     // Lean's tests as tests/elab's run_test.sh runs them (tests/elab_fail's without the
     // compiler option), from their directory.
     let tests = root.join("target/lean4/tests");
@@ -201,18 +223,15 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
         ("elab", "conv_arg.lean", true),
         ("elab_fail", "tcloop.lean", false),
     ] {
-        let d = tests.join(dir);
-        if d.join(file).is_file() {
-            let mut args = lean_args(dir);
-            args.push(file.into());
-            out.push(Check {
-                name: format!("tests/{dir}/{file}"),
-                cwd: d,
-                args,
-                must_succeed,
-                counted: false,
-            });
-        }
+        let mut args = lean_args(dir);
+        args.push(file.into());
+        out.push(Check {
+            name: format!("tests/{dir}/{file}"),
+            cwd: tests.join(dir),
+            args,
+            must_succeed,
+            counted: false,
+        });
     }
     out
 }
@@ -221,7 +240,8 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
 pub fn smoke(root: &Path, lean: &Path) -> Result<(), String> {
     let logs = root.join("target/elab-smoke");
     std::fs::create_dir_all(&logs).map_err(|e| format!("{}: {e}", logs.display()))?;
-    let checks = checks(root, &logs);
+    crate::tcb::lean_sources(root)?;
+    let checks = checks(root, &logs)?;
     let results: Vec<(String, Result<String, String>)> = std::thread::scope(|s| {
         let handles: Vec<_> = checks
             .iter()
@@ -388,6 +408,27 @@ mod tests {
         let left = pre_push(&bare, &["ports/slean-meta-arena/src/defeq.rs"]).unwrap();
         assert!(left.is_some_and(|l| l.starts_with("elab-smoke, ")));
         assert_eq!(pre_push(&bare, &["xtask/src/main.rs"]), Ok(None));
+    }
+
+    /// spec 004 FR71, DEC-12: a check whose file isn't there fails the whole, each of the fifteen. (Where a checkout had no
+    /// `target/lean4`, Lean's seven tests were left out, and "8 checks passed" was all that it said.)
+    #[test]
+    fn a_smoke_check_without_its_file_fails() {
+        let root = std::env::temp_dir().join(format!("slean-elab-smoke-{}", std::process::id()));
+        let all = every_check(&root, &root);
+        assert_eq!(all.len(), 15);
+        for c in &all {
+            std::fs::create_dir_all(c.file().parent().unwrap()).unwrap();
+            std::fs::write(c.file(), "").unwrap();
+        }
+        assert_eq!(checks(&root, &root).map(|c| c.len()), Ok(15));
+        for c in &all {
+            std::fs::remove_file(c.file()).unwrap();
+            let e = checks(&root, &root).map(|c| c.len()).unwrap_err();
+            assert!(e.contains(&c.name) && e.contains("1 of 15"), "{e}");
+            std::fs::write(c.file(), "").unwrap();
+        }
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     /// spec 027 FR42: a question that lost its quick case is named: the counts the modules had

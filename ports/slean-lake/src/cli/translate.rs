@@ -81,12 +81,7 @@ fn lean_config_string(
     use lean_obj::{LString, Nat, Value};
     use lean_types::lean::setup::{Import, ImportApi as _};
     // `importModulesUsingCache #[`Lake] {} 1024`
-    let imports = LArray::from_vec(vec![Import::mk(
-        crate::dsl::quote::name("Lake"),
-        false,
-        true,
-        false,
-    )]);
+    let imports = LArray::from_vec(vec![Import::mk(lean_name!("Lake"), false, true, false)]);
     let env = log.io(crate::load::lean::elab::import_modules_using_cache(
         imports,
         slean_lean::lean_globals::lean::data::options::EMPTY

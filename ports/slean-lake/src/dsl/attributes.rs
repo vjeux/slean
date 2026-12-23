@@ -54,7 +54,7 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
         4284851756,
         2,
     );
-    let name = crate::dsl::quote::name("test_runner");
+    let name = lean_name!("test_runner");
     let core = Obj::new_ctor(0, [r.into_obj(), name.into_obj(), descr], 1)
         .u8(0, application_time)
         .finish();

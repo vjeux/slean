@@ -11,16 +11,10 @@ use crate::simp::types::{self as st, R};
 use lean_obj::{LArray, Nat, Value};
 use lean_types::lean::data::s_map::SMap;
 
-crate::static_name! {
-    C_DEBUG_SIMP = "Debug.Meta.Tactic.simp";
+names! {
     N_OF_NAT = "OfNat.ofNat";
     N_OF_SCIENTIFIC = "OfScientific.ofScientific";
     N_CHAR_OF_NAT = "Char.ofNat";
-    C_SIMP_CONGR = "Meta.Tactic.simp.congr";
-    N_S = "s";
-    N_X = "x";
-    N_IFF = "Iff";
-    N_PROPEXT = "propext";
 }
 
 /// `Simp.State` field indices.
@@ -175,9 +169,7 @@ pub fn simp_impl(m: &mut SimpM<'_>, e: Expr) -> R<SimpResult> {
 // -------------------------------------------------------------------------------------------------
 // Applying a result to a goal (Main.lean's `applySimpResult*`, Types.lean's `applySimpResultToTarget`)
 
-crate::static_name! {
-    N_EQ_MP_APPLY = "Eq.mp";
-}
+names! { N_EQ_MP_APPLY = "Eq.mp"; }
 
 fn mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> R<Expr> {
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
@@ -360,9 +352,7 @@ pub fn apply_simp_result_to_local_decl(
     }
 }
 
-crate::static_name! {
-    N_SIMP_TACTIC = "simp";
-}
+names! { N_SIMP_TACTIC = "simp"; }
 
 /// `withCatchingRuntimeEx x`: with `catchRuntime` on, a runtime exception reports the
 /// diagnostics and is rethrown as a nested `simp` failure (other exceptions after the report too).
@@ -522,9 +512,7 @@ pub fn dsimp_main(
     Ok((r, stats_of_state(&s)))
 }
 
-crate::static_name! {
-    N_TRUE_INTRO = "True.intro";
-}
+names! { N_TRUE_INTRO = "True.intro"; }
 
 /// `e.isTrue`: the constant `True`.
 /// `e.isTrue`: `True` up to annotations (`cleanupAnnotations`), as a simplified target wrapped in

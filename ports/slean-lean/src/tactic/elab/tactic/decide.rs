@@ -33,6 +33,7 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::lean::message::MessageData;
 use lean_types::monad::{MetaFamily, MetaM, TacticM, TermM};
 use lean_types::prelude::*;
+use slean_base::names::NameLit;
 
 static NAME_DECIDE: LeanStatic<Name> = LeanStatic::new();
 static NAME_NATIVE_DECIDE: LeanStatic<Name> = LeanStatic::new();
@@ -93,7 +94,7 @@ fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticRe
     let pf = crate::meta::app_builder::mk_decide_proof(m, expected.clone())?;
     let s = app_arg(&app_fn(&pf));
     let r = calls::with_at_least_transparency(m, TransparencyMode::Default, |m| m.whnf(s.clone()))?;
-    if is_app_of(&r, "Decidable.isTrue") {
+    if is_app_of(&r, name!("Decidable.isTrue")) {
         return Ok(pf);
     }
     // The failure is diagnosed lazily, so that `decide` costs nothing more when it succeeds.
@@ -298,11 +299,11 @@ pub mod exports {
     }
 }
 
-fn dname(s: &str) -> Name {
-    crate::data::data::options::name(s)
+fn dname(s: NameLit) -> Name {
+    crate::data::names::of(s)
 }
 
-fn is_app_of(e: &Expr, n: &str) -> bool {
+fn is_app_of(e: &Expr, n: NameLit) -> bool {
     e.get_app_fn()
         .const_name()
         .is_some_and(|c| calls::name_beq(c, &dname(n)))
@@ -314,7 +315,7 @@ fn is_app_of(e: &Expr, n: &str) -> bool {
 fn blame_decide_reduction_failure(m: &mut MetaM<'_>, inst: Expr) -> MetaResult<Expr> {
     m.with_inc_rec_depth(|m| {
         let inst = m.whnf(inst)?;
-        if is_app_of(&inst, "Decidable.rec") && inst.get_app_num_args() == 5 {
+        if is_app_of(&inst, name!("Decidable.rec")) && inst.get_app_num_args() == 5 {
             return blame_decide_reduction_failure(m, app_arg(&inst));
         }
         if let ExprView::Const { decl_name: c, .. } = inst.get_app_fn().view() {
@@ -337,11 +338,11 @@ fn blame_decide_reduction_failure(m: &mut MetaM<'_>, inst: Expr) -> MetaResult<E
                         let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
                         if class
                             .get()
-                            .is_some_and(|c| calls::name_beq(c, &dname("Decidable")))
+                            .is_some_and(|c| calls::name_beq(c, &dname(name!("Decidable"))))
                         {
                             let inst2 = m.whnf(inst1)?;
-                            if !(is_app_of(&inst2, "Decidable.isTrue")
-                                || is_app_of(&inst2, "Decidable.isFalse"))
+                            if !(is_app_of(&inst2, name!("Decidable.isTrue"))
+                                || is_app_of(&inst2, name!("Decidable.isFalse")))
                             {
                                 return blame_decide_reduction_failure(m, inst2);
                             }
@@ -370,7 +371,7 @@ fn diagnose(
     r: &Expr,
 ) -> MetaResult<MessageData> {
     use calls::of_const_name;
-    if is_app_of(r, "Decidable.isFalse") {
+    if is_app_of(r, name!("Decidable.isFalse")) {
         return Ok(m!(
             "Tactic `",
             tactic_name.clone(),
@@ -382,7 +383,7 @@ fn diagnose(
     let (reason, unfolded_insts) = calls::without_modifying_state(m, |m| {
         crate::tactic::elab::tactic::basic::with_options_meta(
             m,
-            |opts| crate::data::data::options::set_bool(opts, dname("diagnostics"), true),
+            |opts| crate::data::data::options::set_bool(opts, dname(name!("diagnostics")), true),
             |m| {
                 crate::meta::basic_state::modify_diag(m, |_| {
                     crate::lean_globals::lean::meta::basic::INST_INHABITED_DIAGNOSTICS_DEFAULT
@@ -423,7 +424,7 @@ fn diagnose(
                     let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
                     if class
                         .get()
-                        .is_some_and(|c| calls::name_beq(c, &dname("Decidable")))
+                        .is_some_and(|c| calls::name_beq(c, &dname(name!("Decidable"))))
                     {
                         insts.push(m!(
                             "`",
@@ -439,7 +440,7 @@ fn diagnose(
     let stuck = if unfolded_insts.is_empty() {
         m!(
             "Reduction got stuck at the `",
-            of_const_name(&dname("Decidable")),
+            of_const_name(&dname(name!("Decidable"))),
             "` instance",
             indent_expr(&reason)
         )
@@ -455,33 +456,33 @@ fn diagnose(
             " ",
             crate::data::vocab::message::message_and_list(List::from_vec(unfolded_insts)),
             ", reduction got stuck at the `",
-            of_const_name(&dname("Decidable")),
+            of_const_name(&dname(name!("Decidable"))),
             "` instance",
             indent_expr(&reason)
         )
     };
-    let hint = if is_app_of(&reason, "Eq.rec") {
+    let hint = if is_app_of(&reason, name!("Eq.rec")) {
         crate::data::vocab::message::message_hint_prime(m!(
             "Reduction got stuck on `▸` (",
-            of_const_name(&dname("Eq.rec")),
+            of_const_name(&dname(name!("Eq.rec"))),
             "), which suggests that one of the `",
-            of_const_name(&dname("Decidable")),
+            of_const_name(&dname(name!("Decidable"))),
             "` instances is defined using tactics such as `rw` or `simp`. To avoid tactics, make use of functions such as `",
-            of_const_name(&dname("inferInstanceAs")),
+            of_const_name(&dname(name!("inferInstanceAs"))),
             "` or `",
-            of_const_name(&dname("decidable_of_decidable_of_iff")),
+            of_const_name(&dname(name!("decidable_of_decidable_of_iff"))),
             "` to alter a proposition."
         ))
-    } else if is_app_of(&reason, "Classical.choice") {
+    } else if is_app_of(&reason, name!("Classical.choice")) {
         crate::data::vocab::message::message_hint_prime(m!(
             "Reduction got stuck on `",
-            of_const_name(&dname("Classical.choice")),
+            of_const_name(&dname(name!("Classical.choice"))),
             "`, which indicates that a `",
-            of_const_name(&dname("Decidable")),
+            of_const_name(&dname(name!("Decidable"))),
             "` instance is defined using classical reasoning, proving an instance exists rather than giving a concrete construction. The `",
             tactic_name.clone(),
             "` tactic works by evaluating a decision procedure via reduction, and it cannot make progress with such instances. This can occur due to the `open scoped Classical` command, which enables the instance `",
-            of_const_name(&dname("Classical.propDecidable")),
+            of_const_name(&dname(name!("Classical.propDecidable"))),
             "`."
         ))
     } else {
@@ -493,13 +494,13 @@ fn diagnose(
         "` failed for proposition",
         indent_expr(expected),
         "\nbecause its `",
-        of_const_name(&dname("Decidable")),
+        of_const_name(&dname(name!("Decidable"))),
         "` instance",
         indent_expr(s),
         "\ndid not reduce to `",
-        of_const_name(&dname("Decidable.isTrue")),
+        of_const_name(&dname(name!("Decidable.isTrue"))),
         "` or `",
-        of_const_name(&dname("Decidable.isFalse")),
+        of_const_name(&dname(name!("Decidable.isFalse"))),
         "`.\n\n",
         stuck,
         hint
@@ -540,7 +541,9 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
         move |t| {
             crate::tactic::elab::tactic::basic::with_options(
                 t,
-                |opts| crate::data::data::options::set_bool(opts, dname("Elab.async"), false),
+                |opts| {
+                    crate::data::data::options::set_bool(opts, dname(name!("Elab.async")), false)
+                },
                 |t| {
                     crate::tactic_meta::meta::tactic::aux_lemma::exports::mk_aux_lemma(
                         meta(t),
@@ -586,12 +589,12 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
                 let r = calls::with_at_least_transparency(m, TransparencyMode::Default, |m| {
                     m.whnf(s.clone())
                 })?;
-                if is_app_of(&r, "Decidable.isTrue") {
+                if is_app_of(&r, name!("Decidable.isTrue")) {
                     return Ok(m!(
                         "Tactic `",
                         tn.clone(),
                         "` failed. The elaborator is able to reduce the `",
-                        calls::of_const_name(&dname("Decidable")),
+                        calls::of_const_name(&dname(name!("Decidable"))),
                         "` instance, but the kernel fails with:\n",
                         crate::core::rt::message::indent_d(calls::exception_to_message_data(&ex))
                     ));

@@ -334,7 +334,7 @@ pub fn part_hashes_bytes(hashes: &[(Part, u64)]) -> Vec<u8> {
 /// file once; `None` when the file there is another pack or none by now, a package's pack, or one
 /// without the record.
 pub fn content(path: &Path, id: crate::raw::Key) -> Option<Content> {
-    type Memo = rustc_hash::FxHashMap<crate::raw::Key, Option<Content>>;
+    type Memo = slean_base::hash::table::FxHashMap<crate::raw::Key, Option<Content>>;
     static MEMO: slean_base::sync::OnceLock<slean_base::sync::Mutex<Memo>> =
         slean_base::sync::OnceLock::new();
     let memo = MEMO.get_or_init(Default::default);

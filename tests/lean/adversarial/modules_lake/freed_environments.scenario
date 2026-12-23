@@ -31,17 +31,18 @@ import Lean
 open Lean
 
 /-- What `use` makes of the value of `name` in an environment of its own, freed after. -/
-unsafe def Adv.evalIn (α : Type) (name : Name) (use : α → β) : IO β :=
+unsafe def Adv.evalInUnsafe (α : Type) (name : Name) (use : α → β) : IO β :=
   withImportModules #[{ module := `Adv.Read }] {} fun env => do
     match env.evalConst α {} name with
     | .ok v => return use v
     | .error e => throw <| IO.userError e
+@[implemented_by Adv.evalInUnsafe] opaque Adv.evalIn (α : Type) (name : Name) (use : α → β) : IO β
 
 /-- How many of the theorems `Adv.eight i = i + 8`, `i < n`, the kernel accepts in an environment of
 their own, freed after: checked on a task, which has ended before the environment goes. (With `Elab.async`
 each has a task of its own, which is still letting go of the environment when what waits for it goes on:
 stock Lean then ends with a segmentation fault, one time in 80 when the machine is busy.) -/
-unsafe def Adv.adds (n : Nat) : IO Nat :=
+unsafe def Adv.addsUnsafe (n : Nat) : IO Nat :=
   withImportModules #[{ module := `Adv.Read }] {} fun env => do
     let act : CoreM Nat := do
       for i in [0:n] do
@@ -59,9 +60,11 @@ unsafe def Adv.adds (n : Nat) : IO Nat :=
     let checks ← IO.asTask do
       return (← act.toIO { fileName := "", fileMap := default, options } { env }).1
     IO.ofExcept checks.get
+@[implemented_by Adv.addsUnsafe] opaque Adv.adds (n : Nat) : IO Nat
+--! alone Adv/Eval.lean
 --! file Uses/Values.lean
 import Adv.Eval
-unsafe def Uses.values : IO (List Nat) := do
+def Uses.values : IO (List Nat) := do
   return [← Adv.evalIn (Nat → Nat) `Adv.eight fun f => f 1,
     ← Adv.evalIn Nat `Adv.nine id,
     ← Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f 0 200000,
@@ -77,14 +80,14 @@ theorem Uses.text (n : Nat) : 0 + n = n := by simp
 import Adv.Eval
 /-- (One after another: two at once end stock Lean with a segmentation fault, one time in four when the
 machine is busy.) -/
-unsafe def Uses.onTasks : IO (List Nat) := do
+def Uses.onTasks : IO (List Nat) := do
   (List.range 8).mapM fun i => do
     let task ← IO.asTask (Adv.evalIn (Nat → Nat → Nat) `Adv.countFrom fun f => f i 200000)
     IO.ofExcept task.get
 #eval Uses.onTasks
 --! file Uses/Checked.lean
 import Adv.Eval
-unsafe def Uses.accepted : IO (List Nat) := do
+def Uses.accepted : IO (List Nat) := do
   return [← Adv.adds 20, ← Adv.adds 30, ← Adv.adds 40]
 #eval Uses.accepted
 theorem Uses.checked (n : Nat) : n + 0 = n := by simp

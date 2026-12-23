@@ -16,30 +16,30 @@ use crate::meta::basic::MetaOps;
 
 use crate::meta::expr_match::safe::{app_of, spine};
 
-crate::meta_match_name! {
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
-    NOT = "Not",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_COND_POS = "Bool.cond_pos",
-    BOOL_COND_NEG = "Bool.cond_neg",
+names! {
+    ITE = "ite";
+    DITE = "dite";
+    COND = "cond";
+    NOT = "Not";
+    BOOL_TRUE = "Bool.true";
+    BOOL_FALSE = "Bool.false";
+    BOOL_COND_POS = "Bool.cond_pos";
+    BOOL_COND_NEG = "Bool.cond_neg";
 }
 
 // Read by rwMatcher's v4.36 body only (v4.37 forwards it).
 
-crate::meta_match_name! {
-    PSUM_CASES_ON = "PSum.casesOn",
-    PSIGMA_CASES_ON = "PSigma.casesOn",
-    MATCH_DEBUG = "Meta.Match.debug",
+names! {
+    PSUM_CASES_ON = "PSum.casesOn";
+    PSIGMA_CASES_ON = "PSigma.casesOn";
+    MATCH_DEBUG = "Meta.Match.debug";
 }
 
-crate::meta_match_name! {
-    ITE_EQ_LEFT = "if_pos",
-    ITE_EQ_RIGHT = "if_neg",
-    DITE_EQ_LEFT = "dif_pos",
-    DITE_EQ_RIGHT = "dif_neg",
+names! {
+    ITE_EQ_LEFT = "if_pos";
+    ITE_EQ_RIGHT = "if_neg";
+    DITE_EQ_LEFT = "dif_pos";
+    DITE_EQ_RIGHT = "dif_neg";
 }
 
 fn result(expr: Expr, proof: Option<Expr>) -> SimpResult {

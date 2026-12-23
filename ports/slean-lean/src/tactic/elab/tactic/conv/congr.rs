@@ -44,9 +44,7 @@ static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
 static KIND_EXT: LeanStatic<Name> = LeanStatic::new();
 static KIND_ENTER_ARG: LeanStatic<Name> = LeanStatic::new();
 
-crate::name! {
-    K_NUM = "num",
-}
+names! { K_NUM = "num"; }
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {

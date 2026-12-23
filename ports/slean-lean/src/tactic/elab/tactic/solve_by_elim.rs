@@ -32,9 +32,7 @@ static KIND_SOLVE_BY_ELIM: LeanStatic<Name> = LeanStatic::new();
 static KIND_APPLY_ASSUMPTION: LeanStatic<Name> = LeanStatic::new();
 static KIND_APPLY_RULES: LeanStatic<Name> = LeanStatic::new();
 
-crate::name! {
-    KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig",
-}
+names! { KIND_OPT_CONFIG = "Lean.Parser.Tactic.optConfig"; }
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -161,7 +159,7 @@ fn config_elab(
     let log = log && t.recover();
     // `where omit proc, suspend, discharge`.
     let view = crate::elab::config_eval::engine::View {
-        omit: vec!["proc", "suspend", "discharge"],
+        omit: vec![name!("proc"), name!("suspend"), name!("discharge")],
         handlers: Vec::new(),
     };
     let c = t.inner_mut().inner_mut().inner_mut();

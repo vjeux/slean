@@ -18,9 +18,9 @@ use slean_rt::containers::HashSetExt;
 
 use super::basic::{Res, get_config, meta, mk_pass, with_mvar_context};
 
-crate::name! {
-    EQ = "Eq",
-    BOOL_TRUE = "Bool.true",
+names! {
+    EQ = "Eq";
+    BOOL_TRUE = "Bool.true";
 }
 
 lean_obj::import! {

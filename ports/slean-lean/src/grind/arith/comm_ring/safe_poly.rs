@@ -10,7 +10,6 @@
 use crate::grind::arith::comm_ring::arith_insts::{RingArith, vars_get_bang};
 use crate::grind::arith::comm_ring::ring_m::{check_coeff_dvd, no_zero_divisors, nonzero_char};
 use crate::grind::handles::{Res, core, with_inc_rec_depth};
-use crate::name;
 use lean_obj::monad::{MonadHandle, ReaderLayer};
 use lean_obj::{Int, LString, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{
@@ -30,9 +29,9 @@ use lean_types::prelude::*;
 use lean_types::{Option as LOption, Prod};
 use slean_init::tactics::init::grind::ring::comm_solver as cs;
 
-name! {
-    INV_INV = "Inv.inv",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
+names! {
+    INV_INV = "Inv.inv";
+    OF_NAT_OF_NAT = "OfNat.ofNat";
 }
 
 /// `withIncRecDepth x` at `RingM`.

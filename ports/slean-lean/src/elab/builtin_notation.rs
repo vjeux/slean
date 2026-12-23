@@ -818,7 +818,7 @@ pub fn elab_panic(
             let f = crate::elab::term::term_elab_m::quoted_ident(
                 m,
                 info.clone(),
-                &["panicWithPos"],
+                name!("panicWithPos"),
                 true,
             );
             slean_init::core_data::init::prelude::syntax_node2(
@@ -839,7 +839,7 @@ pub fn elab_panic(
             let f = crate::elab::term::term_elab_m::quoted_ident(
                 m,
                 info.clone(),
-                &["panicWithPosWithDecl"],
+                name!("panicWithPosWithDecl"),
                 true,
             );
             let d = tsx(slean_init::core_data::init::meta::defs::syntax_mk_str_lit(
@@ -1622,7 +1622,7 @@ pub fn elab_t_parser_macro_aux(
     let f = crate::elab::term::term_elab_m::quoted_ident(
         m,
         info.clone(),
-        &["Lean", "Parser", "trailingNode"],
+        name!("Lean.Parser.trailingNode"),
         true,
     );
     let args = slean_init::core_data::init::prelude::syntax_node4(

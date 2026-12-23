@@ -2,9 +2,13 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::BinderInfo;
 use crate::ndjson::json::{JResult, P};
-use crate::ndjson::{DefinitionSafety, QuotKind, ReducibilityHints};
+use slean_term::BinderInfo;
+use slean_term::decl::{
+    AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
+    ExportDecl, InductiveVal, OpaqueVal, QuotKind, QuotVal, RecursorRule, RecursorVal,
+    ReducibilityHints, TheoremVal,
+};
 
 /// A range of bytes in a chunk's text arena.
 #[derive(Clone, Copy, Debug)]
@@ -53,90 +57,9 @@ pub enum ERec {
     MData(u64),
 }
 
-#[derive(Clone, Debug)]
-pub struct CVal {
-    pub name: u64,
-    pub lps: Vec<u64>,
-    pub ty: u64,
-}
-
-#[derive(Clone, Debug)]
-pub struct IndRec {
-    pub cval: CVal,
-    pub num_params: u64,
-    pub num_indices: u64,
-    pub all: Vec<u64>,
-    pub ctors: Vec<u64>,
-    pub num_nested: u64,
-    pub is_rec: bool,
-    pub is_unsafe: bool,
-    pub is_reflexive: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct CtorRec {
-    pub cval: CVal,
-    pub induct: u64,
-    pub cidx: u64,
-    pub num_params: u64,
-    pub num_fields: u64,
-    pub is_unsafe: bool,
-}
-
-#[derive(Clone, Debug)]
-pub struct RuleRec {
-    pub ctor: u64,
-    pub nfields: u64,
-    pub rhs: u64,
-}
-
-#[derive(Clone, Debug)]
-pub struct RecRec {
-    pub cval: CVal,
-    pub all: Vec<u64>,
-    pub num_params: u64,
-    pub num_indices: u64,
-    pub num_motives: u64,
-    pub num_minors: u64,
-    pub rules: Vec<RuleRec>,
-    pub k: bool,
-    pub is_unsafe: bool,
-}
-
-#[derive(Clone, Debug)]
-pub enum DRec {
-    Axiom {
-        cval: CVal,
-        is_unsafe: bool,
-    },
-    Def {
-        cval: CVal,
-        value: u64,
-        hints: ReducibilityHints,
-        safety: DefinitionSafety,
-        all: Vec<u64>,
-    },
-    Thm {
-        cval: CVal,
-        value: u64,
-        all: Vec<u64>,
-    },
-    Opaque {
-        cval: CVal,
-        value: u64,
-        is_unsafe: bool,
-        all: Vec<u64>,
-    },
-    Quot {
-        cval: CVal,
-        kind: QuotKind,
-    },
-    Inductive {
-        types: Vec<IndRec>,
-        ctors: Vec<CtorRec>,
-        recs: Vec<RecRec>,
-    },
-}
+/// A declaration as its line has it: its names and terms are the numbers that the file gives them, its counts are of
+/// 64 bits.
+pub type DRec = ExportDecl<u64, u64, u64>;
 
 #[derive(Clone, Debug, Default)]
 pub struct MetaRec {
@@ -185,26 +108,22 @@ pub struct FastDecl {
 impl FastDecl {
     /// The record the general parser gives for the same line.
     pub fn drec(&self, ar: &Arenas) -> DRec {
-        let cval = CVal {
+        let cval = ConstantVal {
             name: self.name,
-            lps: ar.nums(self.lps).to_vec(),
+            level_params: ar.nums(self.lps).to_vec(),
             ty: self.ty,
         };
-        let all = ar.nums(self.all).to_vec();
-        match self.def {
-            Some((hints, safety)) => DRec::Def {
+        let (value, all) = (self.value, ar.nums(self.all).to_vec());
+        DRec::Constant(match self.def {
+            Some((hints, safety)) => ConstantInfo::Defn(DefinitionVal {
                 cval,
-                value: self.value,
+                value,
                 hints,
                 safety,
                 all,
-            },
-            None => DRec::Thm {
-                cval,
-                value: self.value,
-                all,
-            },
-        }
+            }),
+            None => ConstantInfo::Thm(TheoremVal { cval, value, all }),
+        })
     }
 }
 
@@ -361,7 +280,7 @@ struct DeclFields {
     num_minors: Option<u64>,
     num_nested: Option<u64>,
     ctors: Option<Vec<u64>>,
-    rules: Option<Vec<RuleRec>>,
+    rules: Option<Vec<RecursorRule<u64, u64, u64>>>,
     k: Option<bool>,
     is_rec: Option<bool>,
     is_reflexive: Option<bool>,
@@ -370,10 +289,10 @@ struct DeclFields {
 }
 
 impl DeclFields {
-    fn cval(&mut self, p: &P<'_>) -> JResult<CVal> {
-        Ok(CVal {
+    fn cval(&mut self, p: &P<'_>) -> JResult<ConstantVal<u64, u64>> {
+        Ok(ConstantVal {
             name: need(p, self.name, "name")?,
-            lps: need(p, self.lps.take(), "levelParams")?,
+            level_params: need(p, self.lps.take(), "levelParams")?,
             ty: need(p, self.ty, "type")?,
         })
     }
@@ -406,7 +325,7 @@ fn hints(p: &mut P<'_>) -> JResult<ReducibilityHints> {
     need(p, h, "regular")
 }
 
-fn rules(p: &mut P<'_>) -> JResult<Vec<RuleRec>> {
+fn rules(p: &mut P<'_>) -> JResult<Vec<RecursorRule<u64, u64, u64>>> {
     let mut out = Vec::new();
     let mut a = p.arr()?;
     while a.next(p)? {
@@ -420,7 +339,7 @@ fn rules(p: &mut P<'_>) -> JResult<Vec<RuleRec>> {
                 _ => return p.err(format!("unknown rule field {k:?}")),
             }
         }
-        out.push(RuleRec {
+        out.push(RecursorRule {
             ctor: need(p, ctor, "ctor")?,
             nfields: need(p, nfields, "nfields")?,
             rhs: need(p, rhs, "rhs")?,
@@ -496,7 +415,7 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
                         no_ind_flags(p, &f)?;
-                        v.push(IndRec {
+                        v.push(InductiveVal {
                             cval: f.cval(p)?,
                             num_params: need(p, f.num_params, "numParams")?,
                             num_indices: need(p, f.num_indices, "numIndices")?,
@@ -515,7 +434,7 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
-                        v.push(CtorRec {
+                        v.push(ConstructorVal {
                             cval: f.cval(p)?,
                             induct: need(p, f.induct, "induct")?,
                             cidx: need(p, f.cidx, "cidx")?,
@@ -531,7 +450,7 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
                     let mut a = p.arr()?;
                     while a.next(p)? {
                         let mut f = decl_fields(p)?;
-                        v.push(RecRec {
+                        v.push(RecursorVal {
                             cval: f.cval(p)?,
                             all: need(p, f.all.take(), "all")?,
                             num_params: need(p, f.num_params, "numParams")?,
@@ -556,37 +475,37 @@ fn decl(p: &mut P<'_>, kind: &str) -> JResult<DRec> {
     }
     let mut f = decl_fields(p)?;
     let cval = f.cval(p)?;
-    Ok(match kind {
-        "axiom" => DRec::Axiom {
+    Ok(DRec::Constant(match kind {
+        "axiom" => ConstantInfo::Axiom(AxiomVal {
             cval,
             is_unsafe: need(p, f.is_unsafe, "isUnsafe")?,
-        },
-        "def" => DRec::Def {
+        }),
+        "def" => ConstantInfo::Defn(DefinitionVal {
             cval,
             value: need(p, f.value, "value")?,
             hints: need(p, f.hints, "hints")?,
             safety: need(p, f.safety, "safety")?,
             all: need(p, f.all.take(), "all")?,
-        },
-        "thm" => DRec::Thm {
+        }),
+        "thm" => ConstantInfo::Thm(TheoremVal {
             cval,
             value: need(p, f.value, "value")?,
             all: need(p, f.all.take(), "all")?,
-        },
-        "opaque" => DRec::Opaque {
+        }),
+        "opaque" => ConstantInfo::Opaque(OpaqueVal {
             cval,
             value: need(p, f.value, "value")?,
             // Safe when left out, as Lean's reader takes it (`LeanExport/Parse.lean`'s
             // `parseOpaqueInfo`: "until the exporter always includes isUnsafe").
             is_unsafe: f.is_unsafe.unwrap_or(false),
             all: need(p, f.all.take(), "all")?,
-        },
-        "quot" => DRec::Quot {
+        }),
+        "quot" => ConstantInfo::Quot(QuotVal {
             cval,
             kind: need(p, f.kind, "kind")?,
-        },
+        }),
         _ => return p.err(format!("unknown declaration kind {kind:?}")),
-    })
+    }))
 }
 
 fn meta(p: &mut P<'_>) -> JResult<MetaRec> {

@@ -114,9 +114,7 @@ pub fn entry_reflect_bv(m: &mut ReifyM<'_>, g: MVarId) -> Res<ReflectionResult> 
 
 // ----- `closeWithBVReflection`.
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-}
+names! { META_TACTIC_BV = "Meta.Tactic.bv"; }
 
 /// `toString` of a `BVLogicalExpr` (`BoolExpr.toString` at `BVPred`'s `ToString`), as
 /// `closeWithBVReflection`'s trace interpolates it: slean-init's Rust (spec 002 FR29).

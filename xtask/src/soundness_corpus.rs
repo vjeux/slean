@@ -7,6 +7,7 @@
 
 use rayon::prelude::*;
 use serde::Deserialize;
+use slean_base::random::Random;
 use slean_oracle::process::{self, Exit, Spec};
 use slean_oracle::toolchain::clean_env;
 use std::path::{Path, PathBuf};
@@ -903,32 +904,6 @@ pub fn run_corpus(
     }
 }
 
-/// Splitmix64: the random numbers of the generated tests, the same for the same seed.
-pub(crate) struct Rng(pub(crate) u64);
-
-impl Rng {
-    pub(crate) fn next_u64(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-
-    /// Below `n`.
-    pub(crate) fn range(&mut self, n: usize) -> usize {
-        (self.next_u64() as usize) % n
-    }
-
-    pub(crate) fn pick<'a, T>(&mut self, xs: &'a [T]) -> &'a T {
-        &xs[self.range(xs.len())]
-    }
-
-    pub(crate) fn coin(&mut self) -> bool {
-        self.next_u64() & 1 != 0
-    }
-}
-
 /// P1-6: Continuous adversarial differential fuzz generators (`cargo xtask oracle soundness-fuzz`).
 ///
 /// Covers all four adversarial families:
@@ -954,13 +929,13 @@ pub fn run_fuzz(
     std::fs::create_dir_all(&tmp_root).map_err(|e| e.to_string())?;
 
     let active_seed = seed.unwrap_or(0x51ea_a500_2026_1221u64 ^ (rounds as u64));
-    let mut rng = Rng(active_seed);
+    let mut rng = Random::new(active_seed);
     let mut generated: Vec<(String, PathBuf, usize)> = Vec::new();
 
     // 1. A heavy closed constant, a right proof over it and a wrong one
     for r in 0..rounds {
-        let spin = 2000 + rng.range(2500);
-        let target = rng.range(17);
+        let spin = 2000 + rng.below(2500);
+        let target = rng.below(17);
         let src = format!(
             "def heavy_{r} (k : Nat) : Nat :=\n\
              \x20 let rec go : Nat → Nat → Nat\n\
@@ -1005,7 +980,7 @@ pub fn run_fuzz(
 
     // 3. Inductive / MData / Proj / Quot.lift / deep-delta shapes (verified by stock leanchecker!)
     for r in 0..rounds {
-        let depth = 5 + rng.range(85);
+        let depth = 5 + rng.below(85);
         let mut src = String::new();
         src.push_str(&format!("def F{r}_0 : Type → Type := fun α => α → Prop\n"));
         for k in 1..=depth {
@@ -1042,8 +1017,8 @@ pub fn run_fuzz(
 
     // 4. Universe-polymorphic cache-key fuzzing
     for r in 0..rounds {
-        let u1 = rng.range(3);
-        let v1 = rng.range(3);
+        let u1 = rng.below(3);
+        let v1 = rng.below(3);
         let u2 = (u1 + 1) % 3;
         let v2 = (v1 + 2) % 3;
         let src = format!(

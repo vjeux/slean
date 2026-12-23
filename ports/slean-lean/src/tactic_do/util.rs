@@ -3,7 +3,7 @@
 //! the `mkConst`/`mkApp` shapes the proof-mode code writes, and the `binderIdent` patterns.
 
 pub use crate::data::vocab::expr::mvar_id_bang;
-use lean_obj::{LArray, LString, Nat, Obj};
+use lean_obj::{LArray, LString, Nat};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameApi, Syntax, SyntaxView};
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
@@ -29,33 +29,6 @@ pub fn match_expr(e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
     }
     args.reverse();
     Some(args)
-}
-
-/// The name with these dot-separated string components (`Name.mkStr` of each).
-pub fn make_name(s: &str) -> Name {
-    // `Name.anonymous` is the scalar 0.
-    let anonymous = Name::from_obj(Obj::boxed(0));
-    s.split('.')
-        .fold(anonymous, |n, c| Name::str(n, LString::new(c)))
-}
-
-/// `tactic_do_name!(SPRED = "Std.Do.SPred")`: a `LeanLazy<Name>` built on first use (a closed term).
-#[macro_export]
-macro_rules! tactic_do_name {
-    ($($id:ident = $s:literal),* $(,)?) => {$(
-        static $id: lean_obj::statics::LeanLazy<lean_types::init::prelude::Name> =
-            lean_obj::statics::LeanLazy::new(|| $crate::tactic_do::util::make_name($s));
-    )*};
-}
-
-/// `expr!(TRUE = "True")`: `mkConst c []` as a `LeanLazy<Expr>` built on first use (a closed
-/// term).
-#[macro_export]
-macro_rules! cexpr {
-    ($($id:ident = $s:literal),* $(,)?) => {$(
-        static $id: lean_obj::statics::LeanLazy<lean_types::lean::expr::Expr> =
-            lean_obj::statics::LeanLazy::new(|| $crate::tactic_do::util::mk_const0(&$crate::tactic_do::util::make_name($s)));
-    )*};
 }
 
 /// The `MetaM` handle under a `TacticM` one.
@@ -220,7 +193,7 @@ pub fn nat(n: usize) -> Nat {
     Nat::small(n)
 }
 
-tactic_do_name!(BINDER_IDENT_KIND = "Lean.binderIdent");
+names! { BINDER_IDENT_KIND = "Lean.binderIdent"; }
 
 /// `(binderIdent| $name:ident)`: the identifier of a `binderIdent` node that holds one.
 pub fn binder_ident_ident(stx: &Syntax) -> Option<Syntax> {

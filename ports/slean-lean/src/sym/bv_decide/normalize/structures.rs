@@ -23,13 +23,13 @@ use slean_rt::containers::HashSetExt;
 
 type Res<T> = Result<T, Exception>;
 
-crate::name! {
-    META_TACTIC_BV = "Meta.Tactic.bv",
-    H = "h",
-    ITE = "ite",
-    COND = "cond",
-    APPLY_ITE_SIMPROC = "Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc",
-    APPLY_COND_SIMPROC = "Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc",
+names! {
+    META_TACTIC_BV = "Meta.Tactic.bv";
+    H = "h";
+    ITE = "ite";
+    COND = "cond";
+    APPLY_ITE_SIMPROC = "Lean.Meta.Tactic.BVDecide.Normalize.applyIteSimproc";
+    APPLY_COND_SIMPROC = "Lean.Meta.Tactic.BVDecide.Normalize.applyCondSimproc";
 }
 
 lean_obj::import! {

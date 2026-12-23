@@ -517,9 +517,7 @@ pub fn kda_builtin_add_lam(
     }
 }
 
-crate::static_name! {
-    N_ADD_BUILTIN = "Lean.KeyedDeclsAttribute.addBuiltin";
-}
+names! { N_ADD_BUILTIN = "Lean.KeyedDeclsAttribute.addBuiltin"; }
 
 /// `init`'s builtin attribute `erase` (`_lam_8`, given its name): the default, ``Attribute
 /// `[name]` cannot be erased``.

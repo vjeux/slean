@@ -23,8 +23,8 @@
 //! a program running in the file, or in its import (`initialize`), that asks the search path for a
 //! module gets what is there then ([`now`]), as Lean's does, a module it has just built included.
 
-use rustc_hash::{FxHashMap, FxHashSet};
 use slean_base::file::FileId;
+use slean_base::hash::table::{FxHashMap, FxHashSet};
 use slean_base::sync::{Arc, Mutex, RwLock, Weak};
 use slean_olean_abi::reader::IMPORT_CLOCK;
 use slean_pack::held::Is;

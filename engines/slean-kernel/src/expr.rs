@@ -6,7 +6,7 @@
 //! changes.
 
 use crate::walk::{Memo, Seen};
-use rustc_hash::FxHashMap;
+use slean_base::hash::table::FxHashMap;
 use slean_term::*;
 
 use crate::level::LevelOps;

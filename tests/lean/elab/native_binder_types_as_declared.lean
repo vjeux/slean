@@ -1,5 +1,5 @@
 /-!
-spec 027 FR28: the local context of a term's info has each binder's type, and its value, as they were
+spec 023 FR114: the local context of a term's info has each binder's type, and its value, as they were
 elaborated: with the metavariables that a later part of the term assigns. The universe of `α → m β` is
 that of `α : Type ?u` and `β : Type ?u` (`max v ?u`), instantiated when it is printed.
 -/

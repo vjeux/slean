@@ -14,12 +14,12 @@ use lean_types::prelude::*;
 
 use super::super::util::get_list_lit_elems;
 
-crate::name! {
-    ARRAY_MK = "Array.mk",
-    GET_ELEM = "GetElem.getElem",
-    GET_ELEM_Q = "GetElem?.getElem?",
-    OPTION_SOME = "Option.some",
-    OPTION_NONE = "Option.none",
+names! {
+    ARRAY_MK = "Array.mk";
+    GET_ELEM = "GetElem.getElem";
+    GET_ELEM_Q = "GetElem?.getElem?";
+    OPTION_SOME = "Option.some";
+    OPTION_NONE = "Option.none";
 }
 
 fn rfl() -> SResult {

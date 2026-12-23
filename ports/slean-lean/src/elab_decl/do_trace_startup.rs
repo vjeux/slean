@@ -16,7 +16,7 @@ use lean_types::init::system::io_error::Error as IoError;
 )]
 pub fn init_fn_trace_basic_1048975768() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.do.match", false)],
+        &[(name!("Elab.do.match"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Do", "Basic"],
             &["Lean", "Elab", "Do", "initFn"],
@@ -35,7 +35,7 @@ pub fn init_fn_trace_basic_1048975768() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_basic_14640500() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.do", false)],
+        &[(name!("Elab.do"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Do", "Basic"],
             &["Lean", "Elab", "Do", "initFn"],
@@ -54,7 +54,7 @@ pub fn init_fn_trace_basic_14640500() -> Result<Obj, IoError> {
 )]
 pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
     register_trace_classes(
-        &[("Elab.do.step", false)],
+        &[(name!("Elab.do.step"), false)],
         hygienic_private_name(
             &["Lean", "Elab", "Do", "Basic"],
             &["Lean", "Elab", "Do", "initFn"],
