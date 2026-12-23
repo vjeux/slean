@@ -329,7 +329,13 @@ pub fn name_str(pre: Name, s: lean_obj::LString) -> Name {
 /// `Name.num pre i`: `hash := mixHash pre.hash (if i < UInt64.size then i.toUInt64 else 17)`.
 #[inline]
 pub fn name_num(pre: Name, i: Nat) -> Name {
-    let h = mix_hash(name_hash(&pre), i.to_u64().unwrap_or(17));
+    // (an `Int` that unsafe code cast to a number below 0 is below `UInt64.size` too)
+    let number = match i.to_u64() {
+        Some(n) => n,
+        None if i.is_below_zero() => i.low_u64(),
+        None => 17,
+    };
+    let h = mix_hash(name_hash(&pre), number);
     Name::from_obj(
         Obj::new_ctor(2, [pre.into_obj(), i.into_obj()], 8)
             .u64(0, h)

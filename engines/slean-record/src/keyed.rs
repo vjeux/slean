@@ -80,9 +80,7 @@ fn same_name(a: &Name, b: &Name) -> bool {
         (NameView::Str { pre: p, str: s }, NameView::Str { pre: q, str: t }) => {
             s.as_bytes() == t.as_bytes() && same_name(p, q)
         }
-        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => {
-            i.to_u64() == j.to_u64() && i.limbs() == j.limbs() && same_name(p, q)
-        }
+        (NameView::Num { pre: p, i }, NameView::Num { pre: q, i: j }) => i == j && same_name(p, q),
         _ => false,
     }
 }
