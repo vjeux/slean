@@ -63,7 +63,7 @@ enum Value {
     Lam(String, Vec<Value>),
 }
 
-/// A natural number literal, or `OfNat.ofNat _ n _` of one.
+/// A natural number literal (`Node::Nat`, or `OfNat.ofNat _ n _` of one).
 fn nat_lit(a: &Arena, e: u32) -> Option<u64> {
     match &a.exprs[e as usize] {
         Node::Nat(n) => n.parse().ok(),
@@ -334,7 +334,7 @@ fn closure_in(
         || params.len() > 16;
     let sym = name.mangle("l_");
     let sym = if boxed {
-        slean_ir::name::mangled_boxed_name(&sym)
+        slean_base::symbol::boxed(&sym)
     } else {
         sym
     };

@@ -214,6 +214,10 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    pub(crate) fn note { states: stack(STATES_BEFORE) }
+}
+
 /// A write of extension `ext`'s state, with its index among the environment's extension states
 /// and its state before the write: at the end of the frame's command a state structurally equal
 /// to the one before the command's first write makes the command's writes of it a net no-op (a

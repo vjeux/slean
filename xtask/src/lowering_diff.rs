@@ -1,9 +1,9 @@
 //! `cargo xtask lowering-diff`: whether two builds of slean-ir make the same code of Lean's library
 //! (spec 046 FR8), for a change of a pass that is meant to change none.
 //!
-//! Both lower every module on the three paths there are (`slean-ir lower`): a library, an executable, just in
-//! time. The objects have to be equal byte for byte, and so does each function's IR as the code generator gets it
-//! (spec 048 FR1), which is all that the third path leaves behind.
+//! Both lower every module on the four paths there are (`slean-ir lower`): a library, an executable, and just in time
+//! on both tiers. The objects have to be equal byte for byte, and so does each function's IR before it is lowered (spec
+//! 048 FR1) and its code as the code generator gets it, which is all that the last two paths leave behind.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -16,8 +16,8 @@ use crate::util::{Args, repo_root};
 pub const USAGE: &str = "  lowering-diff --before <slean-ir> [--after <slean-ir>] [ROOT...]
       For a change of slean's compiler that is meant to change no code (spec 046 FR8): lowers the modules of
       Lean's library under each ROOT (default Init, Std, Lean, Lake) with two builds of slean-ir, as a library,
-      as an executable and just in time, and fails on any object that is not the same byte for byte and any
-      function whose IR is not, as the code generator gets it. --after is target/gate/slean-ir by default
+      as an executable and just in time on both tiers, and fails on any object that is not the same byte for
+      byte and any function whose IR or code isn't. --after is target/gate/slean-ir by default
       (`cargo build --profile gate -p slean-ir`).
 ";
 
@@ -29,7 +29,7 @@ const LIMIT: Duration = Duration::from_secs(1800);
 struct Made {
     /// Each module's object, by its file name.
     objects: BTreeMap<String, Vec<u8>>,
-    /// The lines of each function's IR, sorted: threads write them in any order.
+    /// The lines of each function's IR and of its code, sorted: threads write them in any order.
     ir: Vec<String>,
     /// What it says of the modules that it can't lower, sorted: a few of `Lean`'s need a file that the toolchain
     /// doesn't have. All others are lowered.
@@ -45,7 +45,7 @@ fn lower(slean_ir: &Path, path: &str, root: &str, dir: &Path) -> Result<Made, St
     cmd.args(["lower", path, root])
         .arg(&objects)
         .env("LEAN_SYSROOT", toolchain_dir()?)
-        .env("SLEAN_LOG", format!("ir-dump={}", dump.display()));
+        .env("SLEAN_LOG", format!("ir-dump={0},code={0}", dump.display()));
     let (code, out) = run_capture(cmd, &dir.join("log"), LIMIT, false)?;
     let mut made = Made::default();
     match code {
@@ -106,7 +106,7 @@ fn differences(before: &Made, after: &Made, objects: bool) -> Result<Vec<String>
         if n != 0 {
             let whose = if n > 0 { "before" } else { "after" };
             let start: String = l.chars().take(120).collect();
-            out.push(format!("a function's IR, only {whose}: {start}"));
+            out.push(format!("a function's IR or code, only {whose}: {start}"));
         }
     }
     Ok(out)
@@ -127,10 +127,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("slean-lowering-diff-{}", std::process::id()));
     let mut all = Vec::new();
     for root in roots {
-        for path in ["lib", "exe", "jit"] {
+        for path in ["lib", "exe", "jit", "quick"] {
             let a = lower(&before, path, root, &dir.join("before"))?;
             let b = lower(&after, path, root, &dir.join("after"))?;
-            let found = differences(&a, &b, path != "jit")
+            let found = differences(&a, &b, matches!(path, "lib" | "exe"))
                 .map_err(|e| format!("lowering-diff: {root}, {path}: {e}"))?;
             println!(
                 "lowering-diff: {root}, {path}: {} objects and {} functions, {} refused by both, {} different",
@@ -178,9 +178,9 @@ mod tests {
         let expected = [
             "the object B.o",
             "the object C.o",
-            "a function's IR, only before: f x",
-            "a function's IR, only after: f z",
-            "a function's IR, only before: g y",
+            "a function's IR or code, only before: f x",
+            "a function's IR or code, only after: f z",
+            "a function's IR or code, only before: g y",
         ];
         assert_eq!(found, expected);
         assert_eq!(

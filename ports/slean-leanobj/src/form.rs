@@ -103,6 +103,11 @@ impl<'a> Objects<'a> {
     pub fn term(&mut self, e: Expr) -> Term<'a> {
         Term(self.keep(e))
     }
+
+    /// The level `l`, kept, as [`Objects::term`]'s.
+    pub fn level(&mut self, l: Level) -> &'a Level {
+        self.keep(l)
+    }
 }
 
 /// `Name.cmp a b`

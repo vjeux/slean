@@ -38,6 +38,7 @@ pub(super) fn connect_repl(sock: &std::path::Path) -> std::io::Result<ReplStream
         ReplStream::connect(addr.trim())
     }
 }
+use slean_base::json::Tree;
 use slean_base::sync::{Arc, Mutex, mpsc};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -356,7 +357,7 @@ fn how(status: &ExitStatus) -> String {
 fn crash_response(status: &ExitStatus) -> String {
     format!(
         "{{\"slean\": {{\"crash\": true}},\n \"message\":\n {}}}\n\n",
-        serde_json::Value::from(format!(
+        slean_base::json::quoted(&format!(
             "slean: the request crashed its checker ({}); the session goes on without it",
             how(status)
         ))
@@ -367,7 +368,7 @@ fn crash_response(status: &ExitStatus) -> String {
 fn memory_response(limit_mb: u64) -> String {
     format!(
         "{{\"slean\": {{\"memoryLimit\": true}},\n \"message\":\n {}}}\n\n",
-        serde_json::Value::from(format!(
+        slean_base::json::quoted(&format!(
             "slean: the request went over its memory limit of {limit_mb} MB; the session goes on \
              without it"
         ))
@@ -376,8 +377,11 @@ fn memory_response(limit_mb: u64) -> String {
 
 /// A request's isolation (`"slean": {"isolate": true}`, or a memory limit, `"slean":
 /// {"memoryLimitMb": m}`, which implies it): whether it is isolated, and its limit in MiB.
+///
+/// The worker reads the request with Lean's parser, and so does this: with another one's rules, a request that only
+/// Lean's takes (half of a surrogate pair, 200 levels of nesting) ran without the isolation that it asked for.
 fn isolation(text: &str) -> (bool, Option<u64>) {
-    let v = serde_json::from_str::<serde_json::Value>(text).ok();
+    let v = Tree::of(text).ok();
     let s = v.as_ref().and_then(|v| v.get("slean"));
     let limit = s.and_then(|s| s.get("memoryLimitMb")?.as_u64());
     let isolate = s.and_then(|s| s.get("isolate")?.as_bool()) == Some(true);
@@ -387,7 +391,7 @@ fn isolation(text: &str) -> (bool, Option<u64>) {
 /// Whether a request recorded nothing, so that a replay must skip it: one stopped at its time
 /// limit (a replay could finish it and record what the session never had).
 fn recorded_nothing(response: &str) -> bool {
-    serde_json::from_str::<serde_json::Value>(response.trim())
+    Tree::of(response)
         .ok()
         .and_then(|v| v.get("slean")?.get("timeout")?.as_bool())
         == Some(true)
@@ -579,7 +583,7 @@ impl<'a> Front<'a> {
             // (this process cannot watch the memory of the server's worker)
             print(&format!(
                 "{{\"message\":\n {}}}\n\n",
-                serde_json::Value::from(
+                slean_base::json::quoted(
                     "slean: `isolate` and `memoryLimitMb` need a worker process of the session's \
                      own, not a shared server (SLEAN_REPL_SERVER)"
                 )
@@ -672,5 +676,35 @@ impl<'a> Front<'a> {
                 other => self.note(other),
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::isolation;
+
+    /// spec 002 FR41: a request asks for isolation by the rules of the worker that reads it, Lean's: it may have half of a
+    /// surrogate pair and any number of arrays inside of each other, and no name twice.
+    #[test]
+    fn a_request_asks_for_isolation_as_lean_reads_it() {
+        let deep = ["[".repeat(200), "]".repeat(200)].concat();
+        for (cmd, says) in [
+            (r#""def x := 1""#, r#"{"isolate": true}"#),
+            (r#""-- \ud800""#, r#"{"isolate": true}"#),
+            (deep.as_str(), r#"{"isolate": true}"#),
+        ] {
+            let request = format!(r#"{{"cmd": {cmd}, "slean": {says}}}"#);
+            assert_eq!(isolation(&request), (true, None), "{request}");
+        }
+        assert_eq!(
+            isolation(r#"{"slean": {"memoryLimitMb": 1e3}}"#),
+            (true, Some(1000))
+        );
+        assert_eq!(isolation(r#"{"slean": {"isolate": false}}"#), (false, None));
+        // (no request: the worker says so)
+        assert_eq!(
+            isolation(r#"{"slean": {"isolate": true}, "slean": {}}"#),
+            (false, None)
+        );
     }
 }

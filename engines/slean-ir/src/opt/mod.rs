@@ -93,6 +93,10 @@ impl Env for OverlayEnv {
 }
 
 impl JitEnv for OverlayEnv {
+    fn is_closed_term(&self, f: &Name) -> bool {
+        self.base.is_closed_term(f)
+    }
+
     fn body(&self, f: &Name) -> Option<Arc<Decl>> {
         if let Some(d) = self.extra.get(f) {
             return Some(d.clone());
@@ -102,16 +106,9 @@ impl JitEnv for OverlayEnv {
 
     fn signature(&self, f: &Name) -> Option<Signature> {
         if let Some(d) = self.extra.get(f) {
-            return Some(Signature::new(d.clone()));
+            return Some(Signature::new(d.clone(), |_| false));
         }
         self.base.signature(f)
-    }
-
-    fn jitted(&self, f: &Name) -> Option<usize> {
-        if self.extra.contains_key(f) {
-            return None;
-        }
-        self.base.jitted(f)
     }
 }
 

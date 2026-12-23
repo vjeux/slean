@@ -49,7 +49,7 @@ pub fn fill_root(ws: Workspace, release: &Release) -> Filling {
     // one (Lake fetches no other build cache for it). Those still empty afterwards (a failed install)
     // are removed before the gate opens.
     let (mut made, mut dirs) = (Vec::new(), Vec::new());
-    for p in others(&ws).filter(|p| p.is_default() && names.contains(&p.name)) {
+    for p in others(&ws).filter(|p| p.takes_an_install() && names.contains(&p.name)) {
         if never_built(&p.build) && std::fs::create_dir_all(&p.build).is_ok() {
             made.push(p.build.clone());
         }
@@ -85,7 +85,7 @@ fn others(ws: &Workspace) -> impl Iterator<Item = &Layout> {
 
 /// The packages of `ws` that the channel could bring and that were never built here.
 fn unbuilt(ws: &Workspace) -> impl Iterator<Item = &Layout> {
-    others(ws).filter(|p| p.is_default() && never_built(&p.build))
+    others(ws).filter(|p| never_built(&p.build) && p.takes_an_install())
 }
 
 /// The packages that an earlier build began to compile without having heard from the channel, so that they
@@ -111,8 +111,7 @@ fn note_begun(ws: &Workspace, release: &Release) {
     }
     let pinned = |p: &&Layout| pins.iter().any(|pin| pin.name == p.name);
     let begun: Vec<String> = others(ws)
-        .filter(|p| p.is_default() && !never_built(&p.build))
-        .filter(pinned)
+        .filter(|p| pinned(p) && !never_built(&p.build) && p.takes_an_install())
         .map(|p| p.name.clone())
         .collect();
     ANY_BEGUN.store(!begun.is_empty(), std::sync::atomic::Ordering::Relaxed);
@@ -171,7 +170,7 @@ enum Decision {
 }
 
 static DECIDED: slean_base::sync::Mutex<Decision> = slean_base::sync::Mutex::new(Decision::None);
-static DECIDED_CV: std::sync::Condvar = std::sync::Condvar::new();
+static DECIDED_CV: slean_base::sync::Condvar = slean_base::sync::Condvar::new();
 
 /// The prefetch's decision given ([`prefetch_installs`]).
 fn decide(d: Decision) {
@@ -249,10 +248,10 @@ fn checked_already(ws: &Workspace, toolchain: &str) -> bool {
 }
 
 /// The dependency packages of `ws` that a check of the channel leaves as they are, by name: those never built, and those
-/// with directories of their own, which it can't bring. (To [`expected`], which can't know of these directories, such
+/// that it can't bring ([`Layout::takes_an_install`]). (To [`expected`], which can't know of these directories, such
 /// a package is one that was never built.)
 fn left(ws: &Workspace) -> std::collections::BTreeSet<&str> {
-    let left = others(ws).filter(|p| !p.is_default() || never_built(&p.build));
+    let left = others(ws).filter(|p| !p.takes_an_install() || never_built(&p.build));
     left.map(|p| p.name.as_str()).collect()
 }
 

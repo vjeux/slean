@@ -70,6 +70,10 @@ thread_local! {
     static OWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+slean_base::noted! {
+    pub(crate) fn note { own: cell(OWN) }
+}
+
 /// spec 031 FR106: `f`, one call that slean's own code makes of a function of the runtime, which runs no
 /// Lean code. What the function says it saw is an input of a build as ever; what it does not say is
 /// none, for the code that calls it knows what it is: a lock Lake holds for itself, the time a file was

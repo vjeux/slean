@@ -1923,8 +1923,12 @@ pub fn without_command_incrementality(
     }
     let snap = snap.filter(|s| {
         if let Some(old) = s.old_q().get() {
-            let reuse = crate::elab::quot::name(&["trace", "Elab", "reuse"]);
-            if cond && crate::data::data::options::get_bool(&opts, &reuse, false) {
+            if cond
+                && crate::data::data::options::is_on(
+                    &opts,
+                    &crate::data::data::options::marks::TRACE_ELAB_REUSE,
+                )
+            {
                 let f = slean_init::core_data::init::data::format::syntax::syntax_format_stx(
                     old.stx().clone(),
                     lean_types::Option::none(),
@@ -2152,16 +2156,10 @@ pub fn mk_state(
         lean_types::List::nil(),
     );
     // `maxRecDepth.get opts`
-    let max_rec_depth = {
-        use lean_types::lean::data::kv_map::DataValueView;
-        use lean_types::lean::data::options::OptionApi as _;
-        let o = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-        let found = crate::data::data::options::find_q(&opts, o.name());
-        match found.get().map(|v| v.view()) {
-            Some(DataValueView::OfNat { v }) => v.clone(),
-            _ => o.def_value().clone(),
-        }
-    };
+    let max_rec_depth = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get(),
+    );
     let aux_decl_n_gen = crate::env::core_m::decl_name_gen_of_prefix(
         crate::core::modifiers::mk_private_name(&env, Name::anonymous()),
     );
@@ -2271,10 +2269,9 @@ pub fn with_trace_node_cmd<T>(
         return k(m);
     }
     let cls_enabled = crate::elab::command_linters::is_tracing_enabled_for(&opts, cls);
-    let profiler = crate::core::rt::options::get_bool(
+    let profiler = crate::data::data::options::get(
         &opts,
-        &crate::core::rt::names::name(&["trace", "profiler"]),
-        false,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
     );
     if !(cls_enabled || profiler) {
         return k(m);
@@ -2356,7 +2353,7 @@ pub fn wrap_async_as_snapshot_wrapped(
     use lean_types::prelude::*;
     let opts = get_scope(m)?.opts().clone();
     let o = crate::lean_globals::lean::core_m::STDERR_AS_MESSAGES.get();
-    let isolate = crate::core::rt::options::get_bool(&opts, o.name(), o.def_value().get());
+    let isolate = crate::data::data::options::get(&opts, o);
     let (out, st) = crate::elab::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
         let tid = slean_rt::io::thread_id();
         m.state().update(|s| {
@@ -2590,8 +2587,6 @@ pub fn lift_term_elab_m_with<A>(
     ea
 }
 
-static SHOW_PARTIAL_SYNTAX_ERRORS: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["showPartialSyntaxErrors"]));
 static GUARD_MSGS_CMD: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["Lean", "guardMsgsCmd"]));
 
@@ -2690,7 +2685,10 @@ fn elab_command_top_level_profiled(
     use lean_types::monad::CommandFamily;
     let opts = get_scope(m)?.opts().clone();
     let suppress = crate::data::vocab::syntax::has_missing(stx)
-        && !crate::core::rt::options::get_bool(&opts, SHOW_PARTIAL_SYNTAX_ERRORS.get(), false);
+        && !crate::data::data::options::get(
+            &opts,
+            crate::lean_globals::lean::elab::command::SHOW_PARTIAL_SYNTAX_ERRORS.get(),
+        );
     let ctx = m.ctx().clone().with_suppress_elab_errors(suppress);
     m.with_ctx(&ctx, |m| {
         let hint = top_level_quot_hint(stx);

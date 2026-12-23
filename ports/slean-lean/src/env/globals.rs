@@ -764,11 +764,7 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
         });
     }
     let rec_decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
-    let max_rec = crate::data::data::options::get_nat(
-        &options,
-        rec_decl.name(),
-        rec_decl.def_value().to_u64().unwrap_or(512),
-    );
+    let max_rec = crate::data::data::options::get(&options, rec_decl);
     let cold = ctx
         .to_cold()
         .clone()

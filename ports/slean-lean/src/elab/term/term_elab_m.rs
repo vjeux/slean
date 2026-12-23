@@ -1102,9 +1102,6 @@ pub fn throw_mvar_error(m: &mut TermM<'_>, msg: MessageData) -> TermResult<Obj> 
     crate::elab::term::term_elab_m::throw_error_spec(m, msg)
 }
 
-static DEBUG_BY_AS_SORRY: LeanLazy<Name> =
-    LeanLazy::new(|| crate::elab::options::name_of(&["debug", "byAsSorry"]));
-
 /// `mkTacticMVar type tacticCode kind delayOnMVars`: a synthetic opaque metavariable a tactic
 /// block fills later (or a `sorry` for a proposition under `debug.byAsSorry`).
 #[lean_obj::lean_export("Lean.Elab.Term.mkTacticMVar", boxed)]
@@ -1118,8 +1115,10 @@ pub fn mk_tactic_mvar(
     use lean_types::lean::elab::term::term_elab_m::{SyntheticMVarKind, SyntheticMVarKindApi};
     use lean_types::lean::metavar_context::MetavarKind;
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    if crate::elab::options::get_bool_option(&opts, DEBUG_BY_AS_SORRY.get(), false)
-        && crate::meta::infer_type::exports::is_prop(m.inner_mut(), r#type.clone())?
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::term::term_elab_m::DEBUG_BY_AS_SORRY.get(),
+    ) && crate::meta::infer_type::exports::is_prop(m.inner_mut(), r#type.clone())?
     {
         return with_ref(m, &tactic_code, |m| {
             crate::meta::sorry::exports::mk_labeled_sorry(m.inner_mut(), r#type, false, true)
@@ -3616,9 +3615,6 @@ pub fn adapt_expander(
     Ok(Expr::from_obj(r))
 }
 
-static AUTO_IMPLICIT: LeanLazy<Name> =
-    LeanLazy::new(|| crate::elab::options::name_of(&["autoImplicit"]));
-
 /// `withAutoBoundImplicit k`: `k` with auto-bound implicits enabled (when the option allows):
 /// an unbound identifier makes `k` start over with a new implicit local for it.
 #[lean_obj::lean_export("Lean.Elab.Term.withAutoBoundImplicit", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
@@ -3627,7 +3623,10 @@ pub fn with_auto_bound_implicit(m: &mut TermM<'_>, k: Obj) -> TermResult<Obj> {
         AutoBoundImplicitContext, AutoBoundImplicitContextApi,
     };
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
-    let enabled = crate::elab::options::get_bool_option(&opts, AUTO_IMPLICIT.get(), true);
+    let enabled = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::auto_bound::AUTO_IMPLICIT.get(),
+    );
     let empty = crate::data::data::persistent_array::empty().into_obj();
     let init_ctx = AutoBoundImplicitContext::mk(enabled, empty);
     if enabled {
@@ -4119,6 +4118,11 @@ thread_local! {
     /// their traversal's cache here.
     static EXPOSED_LEVEL_MVARS_CACHES: std::cell::RefCell<Vec<std::rc::Rc<std::cell::RefCell<ExposedLevelMVarsCache>>>> =
         const { std::cell::RefCell::new(Vec::new()) };
+}
+
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { caches: stack(EXPOSED_LEVEL_MVARS_CACHES) }
 }
 
 /// The cache of the innermost `forEachExprWithExposedLevelMVars` traversal on this thread.
@@ -6470,20 +6474,18 @@ pub fn is_inaccessible_private_name(m: &mut TermM<'_>, n: &Name) -> TermResult<b
     let env = m.inner().inner().with_state(|s| s.env().clone());
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let exporting = env.is_exporting();
-    let private_in_public = crate::core::rt::options::get_bool(
+    let private_in_public = crate::data::data::options::get(
         &opts,
-        &crate::elab::options::name_of(&["backward", "privateInPublic"]),
-        false,
+        crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get(),
     );
     if exporting && !private_in_public {
         return Ok(true);
     }
     // checkPrivateInPublic n
     if exporting
-        && crate::core::rt::options::get_bool(
+        && crate::data::data::options::get(
             &opts,
-            &crate::elab::options::name_of(&["backward", "privateInPublic", "warn"]),
-            true,
+            crate::lean_globals::lean::resolve_name::WARN.get(),
         )
     {
         let s = |t: &str| {
@@ -6782,8 +6784,8 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     use lean_types::lean::data::pp_context::PPContextApi as _;
     let ctx = lean_types::lean::data::pp_context::PPContext::cast_ref(ctx);
-    let name = crate::elab::options::name_of(&["trace", "Meta", "synthInstance"]);
-    if crate::core::rt::options::get_bool(ctx.opts(), &name, false) {
+    let trace = crate::lean_globals::lean::meta::synth_instance::TRACE_META_SYNTH_INSTANCE.get();
+    if crate::data::data::options::get(ctx.opts(), trace) {
         return crate::lean_globals::lean::message::NIL
             .get()
             .clone()
@@ -6791,7 +6793,11 @@ pub fn use_trace_synth_msg_lam_2(ctx: &Obj) -> Obj {
     }
     let s = format!(
         "Type class instance resolution failures can be inspected with the `set_option {} true` command.",
-        slean_init::core_data::init::data::to_string::name::name_to_string(name, true).as_str()
+        slean_init::core_data::init::data::to_string::name::name_to_string(
+            trace.name().clone(),
+            true
+        )
+        .as_str()
     );
     let msg = crate::data::vocab::message::message_of_format(Format::text(LString::new(&s)));
     crate::data::vocab::message::message_hint_prime(msg).into_obj()

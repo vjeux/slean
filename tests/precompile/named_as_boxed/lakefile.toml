@@ -1,0 +1,16 @@
+# For `cargo xtask lake-precompile-check`: stock Lean crashes on it.
+name = "named_as_boxed"
+defaultTargets = ["Check"]
+
+[[lean_lib]]
+name = "Kept"
+precompileModules = true
+
+# `moreLinkArgs`: a shared library is made of it.
+[[lean_lib]]
+name = "Shared"
+precompileModules = true
+moreLinkArgs = ["-lm"]
+
+[[lean_lib]]
+name = "Check"

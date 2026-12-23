@@ -1971,8 +1971,6 @@ fn run_on_vcs(
     Ok(out)
 }
 
-names! { MVCGEN_WARNING = "mvcgen.warning"; }
-
 /// `elabMVCGen`: the `mvcgen` tactic.
 pub fn elab_mvcgen(
     t: &mut lean_types::monad::TacticM<'_>,
@@ -1984,7 +1982,8 @@ pub fn elab_mvcgen(
     crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
         let opts =
             crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().inner().ctx());
-        if crate::data::data::options::option_get_bool(opts, MVCGEN_WARNING.get().clone(), true) {
+        let warning = crate::lean_globals::lean::elab::tactic::r#do::MVCGEN_WARNING.get();
+        if crate::data::data::options::get(&opts, warning) {
             crate::core::rt::log::log_warning_at(
                 t,
                 stx,

@@ -61,6 +61,7 @@ pub mod generic;
 pub mod get_unfoldable_const;
 pub mod has_assignable_mvar;
 pub mod have_telescope;
+pub(crate) mod heads;
 pub mod hint;
 pub mod imports;
 pub mod infer_type;

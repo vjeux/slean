@@ -1071,7 +1071,6 @@ fn elab_frame_db_body(
 
 names! {
     MVCGEN_ELABORATOR = "mvcgen";
-    MVCGEN_WARNING = "mvcgen.warning";
 }
 
 /// `runTacticM x goals`: `x` run from `TermElabM` in a fresh `TacticM` context (`elaborator :=
@@ -1121,7 +1120,8 @@ pub fn parse_args(
         |meta| meta.rebind(&mctx),
         |m| {
             let opts = crate::core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
-            if crate::data::data::options::option_get_bool(opts, MVCGEN_WARNING.get().clone(), true) {
+            let warning = crate::lean_globals::lean::elab::tactic::r#do::MVCGEN_WARNING.get();
+            if crate::data::data::options::get(&opts, warning) {
                 crate::core::rt::log::log_warning_at(
                     m,
                     stx,

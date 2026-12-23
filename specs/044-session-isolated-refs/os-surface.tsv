@@ -106,6 +106,8 @@ engines/slean-rt-core/src/object.rs	lean_notify_assert	std::process::abort	proce
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace	process	a panic's backtrace: the calling thread's frames
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::backtrace_symbols	process	a panic's backtrace: the calling thread's frames
 engines/slean-rt-core/src/object.rs	print_backtrace	libc::free	process	a panic's backtrace: the calling thread's frames
+engines/slean-rt-core/src/object.rs	symbol_line	libc::backtrace_symbols	process	a panic's backtrace: what an address is in
+engines/slean-rt-core/src/object.rs	symbol_line	libc::free	process	a panic's backtrace: what an address is in
 engines/slean-rt-core/src/object.rs	raw_stderr	std::io::stderr	session	stderr: the process's, written when no session is bound or it captured none (a session's own otherwise: `session::write_stderr`, FR7)
 engines/slean-rt-core/src/os.rs	-	extern "C" fn _errno	process	threads are the process's: the calling thread's own
 engines/slean-rt-core/src/os.rs	-	extern "C" fn mkostemp	process	a new file or directory in the temporary directory, by absolute path
@@ -150,6 +152,14 @@ engines/slean-rt-core/src/rc_census.rs	mappings	std::fs::read_to_string	process	
 engines/slean-rt-core/src/shell_args.rs	-	extern "C" static optarg	process	the shell's options: the C library's parser, the process's, which shells take one at a time (`run_shell`)
 engines/slean-rt-core/src/shell_args.rs	-	extern "C" static optind	process	the shell's options: the C library's parser, the process's, which shells take one at a time (`run_shell`)
 engines/slean-rt-core/src/shell_args.rs	each_option	libc::getopt_long	process	the shell's options: the C library's parser, the process's, which shells take one at a time (`run_shell`)
+engines/slean-rt-core/src/second_stack.rs	switching::Stack::drop	libc::munmap	process	the second stacks of the process's threads (spec 015 FR90): memory
+engines/slean-rt-core/src/second_stack.rs	switching::Stack::keep_above	libc::munmap	process	the second stacks of the process's threads (spec 015 FR90): memory
+engines/slean-rt-core/src/second_stack.rs	switching::Stack::new	libc::mmap	process	the second stacks of the process's threads (spec 015 FR90): memory
+engines/slean-rt-core/src/second_stack.rs	switching::Stack::new	libc::mprotect	process	the second stacks of the process's threads (spec 015 FR90): memory
+engines/slean-rt-core/src/second_stack.rs	switching::Stack::new	libc::munmap	process	the second stacks of the process's threads (spec 015 FR90): memory
+engines/slean-rt-core/src/second_stack.rs	switching::page	libc::sysconf	process	the size of a page: a constant
+engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	libc::getrlimit	process	whether address space is limited: the process's
+engines/slean-rt-core/src/second_stack.rs	switching::reservations_count	std::fs::read	process	whether the system promises more memory than it has: the system's
 engines/slean-rt-core/src/stack_overflow.rs	StackGuard::drop	libc::free	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	StackGuard::drop	libc::sigaltstack	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)
 engines/slean-rt-core/src/stack_overflow.rs	StackGuard::new	libc::malloc	process	the stack overflow guard: signal handlers and each thread's alternate stack, the process's (spec 010)

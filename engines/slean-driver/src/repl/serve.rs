@@ -11,6 +11,7 @@
 //! client's commands changed another client's answers (Dec 22, 2026).
 
 use super::Uncaught;
+use slean_base::json::P;
 use std::io::{BufRead as _, BufReader, Read, Write};
 #[cfg(windows)]
 use std::net::{TcpListener as ReplListener, TcpStream as ReplStream};
@@ -185,10 +186,7 @@ impl End {
         match self {
             End::Exit(code, None) => format!("{END_MARK}exit {code}\n"),
             End::Exit(code, Some(m)) => {
-                format!(
-                    "{END_MARK}exit {code} {}\n",
-                    serde_json::Value::from(m.as_str())
-                )
+                format!("{END_MARK}exit {code} {}\n", slean_base::json::quoted(m))
             }
             End::Signal(n) => format!("{END_MARK}signal {n}\n"),
         }
@@ -204,7 +202,7 @@ pub fn parse_end(line: &str) -> Option<End> {
     }
     let rest = rest.strip_prefix("exit ")?;
     let (code, msg) = match rest.split_once(' ') {
-        Some((c, m)) => (c, serde_json::from_str::<String>(m).ok()),
+        Some((c, m)) => (c, P::of_text(m, 0).string().ok().map(Into::into)),
         None => (rest, None),
     };
     Some(End::Exit(code.parse().ok()?, msg))

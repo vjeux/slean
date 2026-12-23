@@ -347,13 +347,13 @@ fn copy(from: &Path, to: &Path) -> Result<(), String> {
 fn give_back(ws: &Path) -> Result<usize, String> {
     let mut n = 0;
     for lib in libraries(ws) {
-        for (name, stem) in modules(&lib) {
+        for (_, stem) in modules(&lib) {
             let pack = part(&stem, ".slean");
             if !pack.is_file() {
                 continue;
             }
             let held = slean_pack::held::Held::Own(pack.clone());
-            for (of, bytes) in slean_pack::held::module_files(&held, &name)? {
+            for (of, bytes) in slean_pack::held::module_files(&held)? {
                 let to = of.at(&stem);
                 std::fs::write(&to, bytes).map_err(|e| format!("{}: {e}", to.display()))?;
             }

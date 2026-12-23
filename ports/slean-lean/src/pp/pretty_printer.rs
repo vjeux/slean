@@ -258,7 +258,8 @@ pub fn pp_signature(
             .collect();
     let e = Expr::r#const(c, lean_types::List::from_vec(levels));
     let opts = checked_options_meta(m);
-    if crate::pp::delab_options::get_bool(&opts, &cat(&["pp", "raw"]), false) {
+    if crate::data::data::options::get(&opts, crate::lean_globals::lean::util::pp_ext::PP_RAW.get())
+    {
         let ty = crate::data::vocab::declaration::ci_type(&decl);
         let s = format!(
             "{} : {}",
@@ -415,7 +416,10 @@ pub fn maybe_prepend_expr_sizes_native(
 ) -> Result<Format, Exception> {
     use lean_types::init::data::format::basic::FormatApi;
     let opts = checked_options_meta(m);
-    if !crate::data::data::options::get_bool(&opts, &cat(&["pp", "exprSizes"]), false) {
+    if !crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::pretty_printer::PP_EXPR_SIZES.get(),
+    ) {
         return Ok(f);
     }
     let io_err = |m: &lean_types::monad::MetaM<'_>,

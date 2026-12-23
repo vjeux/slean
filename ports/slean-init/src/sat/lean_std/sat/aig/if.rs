@@ -1,24 +1,15 @@
 //! Std/Sat/AIG/If.lean (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002 FR29, spec
-//! 028): if-then-else as `(discr ∧ lhs) ∨ (¬discr ∧ rhs)` over the cached gates, and its
-//! bitwise extension to reference vectors.
+//! 028): if-then-else over the cached gates, and its bitwise extension to reference vectors, by
+//! slean-sat's [`AigOps`].
 
-use super::cached::{Builder, R, entry};
-use super::cached_gates::or;
+use super::cached::{Builder, build, of_fanin, of_ref, to_fanin};
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
     AIG, Entrypoint, Fanin, Ref, RefVec, RefVecEntry, RefVecEntryApi, TernaryInput, TernaryInputApi,
 };
 use lean_types::lean_std::sat::aig::r#if::{IfInput, IfInputApi};
-
-/// `mkIfCached`'s gates.
-pub(crate) fn if_gates(b: &mut Builder<'_>, discr: R, lhs: R, rhs: R) -> R {
-    let lhs_ref = b.gate(discr, lhs);
-    // `mkNotCached` adds nothing.
-    let not_discr = discr.not();
-    let rhs_ref = b.gate(not_discr, rhs);
-    or(b, lhs_ref, rhs_ref)
-}
+use slean_sat::aig::AigOps;
 
 /// `mkIfCached aig input`.
 #[lean_obj::lean_export("Std.Sat.AIG.mkIfCached", erased = [0], red_arg(x1, x2, x3, x4))]
@@ -28,29 +19,18 @@ pub fn mk_if_cached(
     aig: AIG<Obj>,
     input: TernaryInput<Obj>,
 ) -> Entrypoint<Obj> {
-    let (d, l, r) = (R::of(input.discr()), R::of(input.lhs()), R::of(input.rhs()));
-    let mut b = Builder::new(&inst1, &inst2, aig);
-    let g = if_gates(&mut b, d, l, r);
-    entry(b, g)
+    let (d, l, r) = (
+        of_ref(input.discr()),
+        of_ref(input.lhs()),
+        of_ref(input.rhs()),
+    );
+    build(&inst1, &inst2, aig, |b| b.mk_if(d, l, r))
 }
 
 /// A `RefVec`'s references (a `Vector Fanin w`, which is its array at run time).
-fn refs(v: &RefVec<Obj>) -> &LArray<Fanin> {
-    LArray::cast_ref(v.as_obj())
-}
-
-/// `RefVec.get v i` as a [`R`]: the packed fanin's node and polarity.
-fn get(v: &RefVec<Obj>, i: usize) -> R {
-    let f = refs(v)
-        .get(i)
-        .expect("a reference vector holds its width's references")
-        .view()
-        .to_u64()
-        .expect("an AIG fanin is an array index");
-    R {
-        gate: f >> 1,
-        invert: f & 1 != 0,
-    }
+fn refs(v: &RefVec<Obj>) -> Vec<slean_sat::aig::Fanin> {
+    let refs = LArray::<Fanin>::cast_ref(v.as_obj());
+    refs.iter().map(of_fanin).collect()
 }
 
 /// `RefVec.ite.go aig curr hcurr discr lhs rhs s`: `s` extended with `mkIfCached`'s gate of each
@@ -69,18 +49,13 @@ pub fn ref_vec_ite_go(
     s: RefVec<Obj>,
 ) -> RefVecEntry<Obj> {
     let w = w.to_u64().expect("a vector's width is its array's size") as usize;
-    let curr = curr.to_u64().map_or(usize::MAX, |c| c as usize);
-    let d = R::of(&discr);
+    let bits = curr.to_u64().map_or(w, |c| w.min(c as usize))..w;
     let mut b = Builder::new(&inst1, &inst2, aig);
-    let mut s = LArray::<Fanin>::from_obj(s.into_obj());
-    for i in curr..w.max(curr) {
-        let g = if_gates(&mut b, d, get(lhs, i), get(rhs, i));
-        // `RefVec.push`: `refs.push (.mk ref.gate ref.invert)`.
-        let packed = Nat::from_u64(g.gate)
-            .mul(&Nat::from_u64(2))
-            .lor(&Nat::from_u64(u64::from(g.invert)));
-        s = s.push(Fanin::from_obj(packed.into_obj()));
-    }
+    let (lhs, rhs) = (refs(lhs), refs(rhs));
+    let new = b.ite_vec(of_ref(&discr), &lhs[bits.clone()], &rhs[bits]);
+    // `RefVec.push` of each: `refs.push (.mk ref.gate ref.invert)`.
+    let s = LArray::<Fanin>::from_obj(s.into_obj());
+    let s = new.into_iter().fold(s, |s, f| s.push(to_fanin(f)));
     RefVecEntry::mk(b.finish(), RefVec::from_obj(s.into_obj()))
 }
 

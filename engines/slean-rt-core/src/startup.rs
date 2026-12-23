@@ -136,7 +136,11 @@ unsafe fn register_interpreter_prefer_native() {
         lean_inc(n);
         lean_ctor_set(decl, 0, n);
         lean_ctor_set(decl, 1, lean_box(0));
-        lean_ctor_set(decl, 2, lean_mk_bool_data_value(1));
+        lean_ctor_set(
+            decl,
+            2,
+            lean_mk_bool_data_value(slean_base::INTERPRETER_PREFERS_NATIVE.into()),
+        );
         lean_ctor_set(
             decl,
             3,

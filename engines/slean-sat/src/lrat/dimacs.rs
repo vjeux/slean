@@ -1,14 +1,15 @@
 //! `Std.Sat.CNF.dimacs`'s text written into bytes (spec 028 FR7): the problem `runExternal` gives
 //! the solver.
 
-use slean_base::mag::{add_mag, cmp_mag, to_decimal};
+use super::numbers::{self, Nat, push_u64};
+use slean_base::mag::cmp_mag;
 use std::cmp::Ordering;
 
 /// `Std.Sat.CNF.dimacs cnf` (src/Std/Sat/CNF/Dimacs.lean, Copyright (c) 2024 Lean FRO, LLC,
 /// Apache 2.0), written into bytes (spec 028 FR7): each clause's literals as `atom + 1`, negated
 /// for a negative literal, each followed by a space, then `0` and a newline; the header `p cnf
 /// <largest atom + 1> <clauses>` (`1` for no literal) before them. Atoms of any size: a number past
-/// 64 bits comes as its limbs ([`Atom::Big`]), so no compiled `dimacs` is needed (spec 002 FR29).
+/// 64 bits comes as its limbs ([`Nat::Big`]), so no compiled `dimacs` is needed (spec 002 FR29).
 #[derive(Default)]
 pub struct DimacsWriter {
     body: Vec<u8>,
@@ -16,14 +17,6 @@ pub struct DimacsWriter {
     /// The largest atom when it is `u64::MAX` or beyond, by its limbs (then above `max_atom`).
     max_big: Option<Vec<u64>>,
     clauses: u64,
-}
-
-/// A clause's atom: a 64-bit number, or a bigger one by its little-endian limbs (no leading zero
-/// limb), as a Lean `Nat` holds it.
-#[derive(Clone, Copy, Debug)]
-pub enum Atom<'a> {
-    Small(u64),
-    Big(&'a [u64]),
 }
 
 impl DimacsWriter {
@@ -35,24 +28,24 @@ impl DimacsWriter {
     /// `u64::MAX`, whose `atom + 1` does not fit 64 bits, is written as a big number.
     #[must_use]
     pub fn clause(&mut self, lits: impl IntoIterator<Item = (u64, bool)>) -> bool {
-        self.clause_atoms(lits.into_iter().map(|(a, p)| (Atom::Small(a), p)));
+        self.clause_atoms(lits.into_iter().map(|(a, p)| (Nat::Small(a), p)));
         true
     }
 
     /// The next clause, its atoms of any size, in `CNF.Clause`'s order.
-    pub fn clause_atoms<'a>(&mut self, lits: impl IntoIterator<Item = (Atom<'a>, bool)>) {
+    pub fn clause_atoms<'a>(&mut self, lits: impl IntoIterator<Item = (Nat<'a>, bool)>) {
         self.clauses += 1;
         for (atom, positive) in lits {
             if !positive {
                 self.body.push(b'-');
             }
             match atom {
-                Atom::Small(a) if a < u64::MAX => {
+                Nat::Small(a) if a < u64::MAX => {
                     self.max_atom = self.max_atom.max(a);
                     push_u64(&mut self.body, a + 1);
                 }
-                Atom::Small(a) => self.big(&[a]),
-                Atom::Big(limbs) => self.big(limbs),
+                Nat::Small(a) => self.big(&[a]),
+                Nat::Big(limbs) => self.big(limbs),
             }
             self.body.push(b' ');
         }
@@ -69,7 +62,7 @@ impl DimacsWriter {
         {
             self.max_big = Some(limbs.to_vec());
         }
-        push_succ_limbs(&mut self.body, limbs);
+        numbers::push(&mut self.body, Nat::Big(&numbers::succ(limbs)));
     }
 
     /// The text: the header, then the clauses.
@@ -77,7 +70,7 @@ impl DimacsWriter {
         let mut out = Vec::with_capacity(self.body.len() + 32);
         out.extend_from_slice(b"p cnf ");
         match &self.max_big {
-            Some(limbs) => push_succ_limbs(&mut out, limbs),
+            Some(limbs) => numbers::push(&mut out, Nat::Big(&numbers::succ(limbs))),
             None => push_u64(&mut out, self.max_atom + 1),
         }
         out.push(b' ');
@@ -86,24 +79,4 @@ impl DimacsWriter {
         out.extend_from_slice(&self.body);
         out
     }
-}
-
-/// Appends `x` in decimal.
-fn push_u64(s: &mut Vec<u8>, mut x: u64) {
-    let mut buf = [0u8; 20];
-    let mut i = buf.len();
-    loop {
-        i -= 1;
-        buf[i] = b'0' + (x % 10) as u8;
-        x /= 10;
-        if x == 0 {
-            break;
-        }
-    }
-    s.extend_from_slice(&buf[i..]);
-}
-
-/// Appends the number with little-endian limbs `limbs`, plus one, in decimal.
-fn push_succ_limbs(s: &mut Vec<u8>, limbs: &[u64]) {
-    s.extend_from_slice(to_decimal(&add_mag(limbs, &[1])).as_bytes());
 }

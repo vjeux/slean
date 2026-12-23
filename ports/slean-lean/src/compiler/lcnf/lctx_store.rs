@@ -396,6 +396,11 @@ thread_local! {
     static STORES: RefCell<Vec<Store>> = const { RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { stores: stack(STORES) }
+}
+
 /// `f` on the maps of `m`'s run, read-only, when it has an active store.
 #[inline]
 fn with_maps_ref<R>(m: &CompilerM<'_>, f: impl FnOnce(&Maps) -> R) -> Option<R> {

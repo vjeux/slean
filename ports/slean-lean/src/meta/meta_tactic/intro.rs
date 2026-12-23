@@ -11,10 +11,10 @@ use crate::meta::tactic_util::{
     throw_error, throw_tactic_ex,
 };
 use crate::tactic::calls;
-use lean_obj::{LString, LeanStatic};
+use lean_obj::LeanStatic;
 use lean_types::List;
 use lean_types::containers::ListView;
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::message::{MessageData, MessageDataApi};
@@ -23,7 +23,6 @@ use lean_types::prelude::*;
 static NAME_INTRO_N: LeanStatic<Name> = LeanStatic::new();
 static NAME_A: LeanStatic<Name> = LeanStatic::new();
 static NAME_UNDERSCORE: LeanStatic<Name> = LeanStatic::new();
-static NAME_TACTIC_HYGIENIC: LeanStatic<Name> = LeanStatic::new();
 static MSG_NO_BINDERS: LeanStatic<MessageData> = LeanStatic::new();
 
 fn simple_name(s: &str) -> Name {
@@ -36,7 +35,6 @@ pub fn init() {
     NAME_INTRO_N.set(simple_name("introN"));
     NAME_A.set(simple_name("a"));
     NAME_UNDERSCORE.set(simple_name("_"));
-    NAME_TACTIC_HYGIENIC.set(Name::str(simple_name("tactic"), LString::new("hygienic")));
     MSG_NO_BINDERS.set(m!(
         "There are no additional binders or `let` bindings in the goal to introduce"
     ));
@@ -52,7 +50,10 @@ fn is_explicit(bi: BinderInfo) -> bool {
 
 /// `tactic.hygienic.get (← getOptions)` (default `true`).
 fn hygienic(m: &MetaM<'_>) -> bool {
-    calls::options_get_bool(m.options(), NAME_TACTIC_HYGIENIC.get(), true)
+    crate::data::data::options::get(
+        m.options(),
+        crate::lean_globals::lean::meta::tactic::intro::TACTIC_HYGIENIC.get(),
+    )
 }
 
 /// `introNImp mvarId n mkName s`: introduces `n` binders, `mkName` naming each from the local

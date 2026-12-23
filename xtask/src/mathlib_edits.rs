@@ -457,7 +457,7 @@ impl Check {
         let held = slean_pack::held::find(&lib, module)
             .ok_or_else(|| format!("{}: slean built no such module", lib.display()))?;
         let mut out = Vec::new();
-        for (part, bytes) in slean_pack::held::module_files(&held, module)? {
+        for (part, bytes) in slean_pack::held::module_files(&held)? {
             if !Part::DATA.contains(&part) {
                 continue;
             }

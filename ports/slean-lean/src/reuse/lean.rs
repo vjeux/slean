@@ -11,7 +11,6 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::command::State as CmdState;
@@ -948,11 +947,7 @@ pub fn printed(t: &SnapshotTree, opts: &Options) -> Result<(String, Recording), 
 impl<'a> Report<'a> {
     pub fn new(opts: &'a Options, json: bool, severity_overrides: &'a Obj) -> Report<'a> {
         let end_pos_opt = crate::lean_globals::lean::language::basic::PRINT_MESSAGE_END_POS.get();
-        let include_end_pos = crate::data::data::options::get_bool(
-            opts,
-            end_pos_opt.name(),
-            end_pos_opt.def_value().view(),
-        );
+        let include_end_pos = crate::data::data::options::get(opts, end_pos_opt);
         Report {
             opts,
             json,
@@ -965,14 +960,10 @@ impl<'a> Report<'a> {
     }
 
     fn max_errors(&self) -> Nat {
-        let opt = crate::lean_globals::lean::language::basic::MAX_ERRORS.get();
-        match crate::data::data::options::find_q(self.opts, opt.name()).get() {
-            Some(v) => match v.view() {
-                DataValueView::OfNat { v } => v.clone(),
-                _ => opt.def_value().clone(),
-            },
-            None => opt.def_value().clone(),
-        }
+        crate::data::data::options::get(
+            self.opts,
+            crate::lean_globals::lean::language::basic::MAX_ERRORS.get(),
+        )
     }
 
     fn messages(&mut self, log: &MessageLog) {

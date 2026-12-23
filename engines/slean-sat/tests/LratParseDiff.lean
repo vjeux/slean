@@ -1,31 +1,25 @@
 /-
 The Lean side of slean-sat's parser differential test (`tests/lean_diff.rs`): reads inputs framed
 as a 4-byte little-endian length then the bytes, runs Lean's own `LRAT.parseLRATProof` on each and
-prints its actions one per line in the form of `slean_sat::lrat::format::Recorder` (numbers beyond
-64 bits as `B`), or `E` when it fails, then `=`.
+prints its actions one per line in the form of `slean_sat::lrat::format::Recorder`, or `E` and the
+error when it fails, then `=`.
 -/
 import Std.Tactic.BVDecide.LRAT.Parser
 
 open Std.Tactic.BVDecide
 
-def natStr (n : Nat) : String :=
-  if n ≥ 2 ^ 64 then "B" else toString n
-
-def intStr (i : Int) : String :=
-  if i.natAbs ≥ 2 ^ 63 then "B" else toString i
-
 def nats (xs : Array Nat) : String :=
-  String.join (xs.toList.map (" " ++ natStr ·))
+  String.join (xs.toList.map (s!" {·}"))
 
 def ints (xs : Array Int) : String :=
-  String.join (xs.toList.map (" " ++ intStr ·))
+  String.join (xs.toList.map (s!" {·}"))
 
 def line : LRAT.IntAction → String
-  | .addEmpty id hints => s!"e {natStr id} ;" ++ nats hints
-  | .addRup id c hints => s!"r {natStr id} ;" ++ ints c ++ " ;" ++ nats hints
+  | .addEmpty id hints => s!"e {id} ;" ++ nats hints
+  | .addRup id c hints => s!"r {id} ;" ++ ints c ++ " ;" ++ nats hints
   | .addRat id c p hints rat =>
-    s!"t {natStr id} ;" ++ ints c ++ s!" ; {natStr p.1} {if p.2 then 1 else 0} ;" ++ nats hints ++
-      String.join (rat.toList.map fun (r, hs) => " ; " ++ natStr r ++ nats hs)
+    s!"t {id} ;" ++ ints c ++ s!" ; {p.1} {if p.2 then 1 else 0} ;" ++ nats hints ++
+      String.join (rat.toList.map fun (r, hs) => s!" ; {r}" ++ nats hs)
   | .del ids => "d" ++ nats ids
 
 def u32At (b : ByteArray) (i : Nat) : Nat :=
@@ -43,5 +37,5 @@ def main (args : List String) : IO Unit := do
     | .ok actions =>
       for a in actions do
         out.putStrLn (line a)
-    | .error _ => out.putStrLn "E"
+    | .error e => out.putStrLn s!"E {e}"
     out.putStrLn "="

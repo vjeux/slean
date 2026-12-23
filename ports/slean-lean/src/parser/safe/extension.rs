@@ -375,6 +375,11 @@ std::thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { caches: stack(PARSER_ENV_CACHE) }
+}
+
 /// Runs `f` with `env`'s `parserExtension` state and resolved parser categories cached in a
 /// scoped thread-local slot for the duration of `parse_command`.
 pub(crate) fn with_cached_env<R>(env: &LeanEnvironment, f: impl FnOnce() -> R) -> R {
@@ -918,11 +923,7 @@ pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) ->
             ParserResolutionView::Parser { decl, .. } => {
                 let decl = decl.clone();
                 let opts = module_ctx(ctx.to_parser_context_core()).options().clone();
-                let prefer = !opt_bool(
-                    &opts,
-                    &b::name(&["internal", "parseQuotWithCurrentStage"]),
-                    false,
-                );
+                let prefer = !crate::data::data::options::get(&opts, crate::lean_globals::lean::parser::extension::INTERNAL_PARSE_QUOT_WITH_CURRENT_STAGE.get());
                 super::types::with_reset_cache_fn(
                     |c, s| {
                         let core = c.to_parser_context_core().clone();
@@ -958,18 +959,6 @@ pub fn parser_of_stack_fn(offset: usize, ctx: &ParserContext, s: ParserState) ->
         return unexpected(s, "expected parser to return exactly one syntax object");
     }
     s
-}
-
-/// `opt.get opts` at `Bool`: the option's Boolean value, else `def`.
-fn opt_bool(opts: &lean_types::lean::data::options::Options, n: &Name, def: bool) -> bool {
-    use lean_types::lean::data::kv_map::DataValueView;
-    match crate::data::data::options::find_q(opts, n).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfBool { v } => v,
-            _ => def,
-        },
-        None => def,
-    }
 }
 
 /// Port entries of part 2, with abi-gen's signatures.
@@ -2785,10 +2774,6 @@ pub mod attr_lams {
     }
 }
 
-/// `internal.parseQuotWithCurrentStage` and `interpreter.prefer_native`, the option names
-/// `evalInsideQuot`'s function reads and sets (persistent statics).
-static PARSE_QUOT_WITH_CURRENT_STAGE: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| b::name(&["internal", "parseQuotWithCurrentStage"]));
 static INTERPRETER_PREFER_NATIVE: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| b::name(&["interpreter", "prefer_native"]));
 
@@ -2807,10 +2792,10 @@ pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, _adapt: Obj, c: Obj, s: Ob
     let mctx = core.to_parser_module_context();
     let go = !cc.quot_depth().is_zero()
         && !cc.suppress_inside_quot()
-        && crate::data::data::options::get_bool(
+        && crate::data::data::options::get(
             mctx.options(),
-            PARSE_QUOT_WITH_CURRENT_STAGE.get(),
-            false,
+            crate::lean_globals::lean::parser::extension::INTERNAL_PARSE_QUOT_WITH_CURRENT_STAGE
+                .get(),
         )
         && crate::env::environment::contains(mctx.env().clone(), decl_name.clone(), true);
     if !go {

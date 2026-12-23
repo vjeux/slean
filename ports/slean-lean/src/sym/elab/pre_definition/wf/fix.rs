@@ -26,7 +26,6 @@ names! {
     INV_IMAGE = "invImage";
     NAT = "Nat";
     NAT_LT_WF_REL = "Nat.lt_wfRel";
-    DEBUG_REPLACE_REC_APPS = "debug.definition.wf.replaceRecApps";
 }
 
 fn cls() -> &'static Name {
@@ -448,7 +447,7 @@ pub fn replace_rec_apps(
         )
     })?;
     let debug =
-        crate::core::rt::options::get_bool(m.options(), DEBUG_REPLACE_REC_APPS.get(), false);
+        crate::data::data::options::get(m.options(), crate::lean_globals::lean::elab::pre_definition::wf::fix::DEBUG_DEFINITION_WF_REPLACE_REC_APPS.get());
     let mut st = Rec {
         rec_fn_name,
         fixed_prefix_size,

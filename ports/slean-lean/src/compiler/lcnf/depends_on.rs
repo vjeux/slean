@@ -1,10 +1,12 @@
 //! Port of `Lean.Compiler.LCNF.DependsOn` (`src/Lean/Compiler/LCNF/DependsOn.lean`): whether code
-//! uses a variable of a set. The answer is a `Bool`, so the set is a Rust set inside the compiler
-//! and Lean's `FVarIdSet` at the exported entries ([`FVarMembership`] reads both).
+//! uses a variable of a set, for either form of code ([`CodeForm`]). The answer is a `Bool`, so the set is a Rust set inside
+//! the compiler and Lean's `FVarIdSet` at the exported entries ([`FVarMembership`] reads both).
 
-use crate::compiler::lcnf::basic::{FKey, alt_code};
+use crate::compiler::lcnf::arena::{Arena, C, V};
+use crate::compiler::lcnf::basic::FKey;
+use crate::compiler::lcnf::code_form::{ArgNode, CodeForm, LeanCode, Node, Value};
 use lean_types::lean::compiler::lcnf::basic::{
-    Arg, ArgView, Code, CodeDecl, CodeDeclView, CodeView, LetValue, LetValueView,
+    Arg, Code, CodeDecl, CodeDeclView, CodeView, LetValue, LetValueView,
 };
 use lean_types::lean::expr::{Expr, ExprView, FVarId};
 use lean_types::prelude::*;
@@ -99,33 +101,51 @@ fn type_dep_on<S: FVarMembership + ?Sized>(s: &S, mut e: &Expr) -> bool {
 
 /// `argDepOn a`.
 pub(crate) fn arg_dep_on<S: FVarMembership + ?Sized>(s: &S, a: &Arg) -> bool {
-    match a.view() {
-        ArgView::Erased => false,
-        ArgView::Fvar { fvar_id } => fvar_dep_on(s, fvar_id),
-        ArgView::Type { expr } => type_dep_on(s, expr),
-    }
+    args_dep_on(s, [ArgNode::from(a)])
+}
+
+/// `args.anyM argDepOn`.
+fn args_dep_on<'a, S: FVarMembership + ?Sized>(
+    s: &S,
+    args: impl IntoIterator<Item = ArgNode<'a>>,
+) -> bool {
+    args.into_iter().any(|a| match a {
+        ArgNode::Erased => false,
+        ArgNode::Var(x) => fvar_dep_on(s, x),
+        ArgNode::Type(e) => type_dep_on(s, e),
+    })
 }
 
 /// `letValueDepOn e`.
-fn let_value_dep_on<S: FVarMembership + ?Sized>(s: &S, e: &LetValue) -> bool {
+fn value_dep_on<'a, S: FVarMembership + ?Sized, F: CodeForm<'a>>(
+    s: &S,
+    form: F,
+    v: &Value<'a, F>,
+) -> bool {
     use LetValueView as V;
-    match e.view() {
-        V::Erased | V::Lit { .. } => false,
-        V::Proj { r#struct: f, .. }
-        | V::Oproj { var: f, .. }
-        | V::Uproj { var: f, .. }
-        | V::Sproj { var: f, .. }
-        | V::Reset { var: f, .. }
-        | V::Box { fvar_id: f, .. }
-        | V::Unbox { fvar_id: f }
-        | V::IsShared { fvar_id: f } => fvar_dep_on(s, f),
-        V::Fvar { fvar_id: f, args } | V::Reuse { var: f, args, .. } => {
-            fvar_dep_on(s, f) || args.iter().any(|a| arg_dep_on(s, a))
-        }
-        V::Const { args, .. }
-        | V::Ctor { args, .. }
-        | V::Fap { args, .. }
-        | V::Pap { args, .. } => args.iter().any(|a| arg_dep_on(s, a)),
+    match v {
+        Value::Erased | Value::Lit(_) => false,
+        Value::Proj(_, _, x) => fvar_dep_on(s, x),
+        Value::Var(f, args) => fvar_dep_on(s, f) || args_dep_on(s, form.args(*args)),
+        Value::Const(_, _, args) => args_dep_on(s, form.args(*args)),
+        Value::Impure(v) => match v.view() {
+            V::Oproj { var: f, .. }
+            | V::Uproj { var: f, .. }
+            | V::Sproj { var: f, .. }
+            | V::Reset { var: f, .. }
+            | V::Box { fvar_id: f, .. }
+            | V::Unbox { fvar_id: f }
+            | V::IsShared { fvar_id: f } => fvar_dep_on(s, f),
+            V::Reuse { var: f, args, .. } => {
+                fvar_dep_on(s, f) || args_dep_on(s, LeanCode.args(args))
+            }
+            V::Ctor { args, .. } | V::Fap { args, .. } | V::Pap { args, .. } => {
+                args_dep_on(s, LeanCode.args(args))
+            }
+            V::Erased | V::Lit { .. } | V::Proj { .. } | V::Fvar { .. } | V::Const { .. } => {
+                value_dep_on(s, LeanCode, &LeanCode.value(v))
+            }
+        },
     }
 }
 
@@ -134,22 +154,16 @@ pub(crate) fn let_decl_dep_on<S: FVarMembership + ?Sized>(
     s: &S,
     decl: &lean_types::lean::compiler::lcnf::basic::LetDecl,
 ) -> bool {
-    type_dep_on(s, decl.r#type()) || let_value_dep_on(s, decl.value())
-}
-
-/// `FunDecl.dependsOn decl`.
-fn fun_decl_depends_on<S: FVarMembership + ?Sized>(
-    s: &S,
-    decl: &lean_types::lean::compiler::lcnf::basic::FunDecl,
-) -> bool {
-    type_dep_on(s, decl.r#type()) || code_depends_on(s, decl.value())
+    type_dep_on(s, decl.r#type()) || value_dep_on(s, LeanCode, &LeanCode.value(decl.value()))
 }
 
 /// `CodeDecl.dependsOn`.
 pub(crate) fn code_decl_depends_on<S: FVarMembership + ?Sized>(s: &S, d: &CodeDecl) -> bool {
     match d.view() {
         CodeDeclView::Let { decl } => let_decl_dep_on(s, decl),
-        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => fun_decl_depends_on(s, decl),
+        CodeDeclView::Fun { decl } | CodeDeclView::Jp { decl } => {
+            type_dep_on(s, decl.r#type()) || code_depends_on(s, decl.value())
+        }
         CodeDeclView::Oset { fvar_id, y, .. } => fvar_dep_on(s, fvar_id) || arg_dep_on(s, y),
         CodeDeclView::Uset { fvar_id, y, .. } | CodeDeclView::Sset { fvar_id, y, .. } => {
             fvar_dep_on(s, fvar_id) || fvar_dep_on(s, y)
@@ -162,56 +176,66 @@ pub(crate) fn code_decl_depends_on<S: FVarMembership + ?Sized>(s: &S, d: &CodeDe
 }
 
 /// `Code.dependsOn` (`depOn`).
-pub(crate) fn code_depends_on<S: FVarMembership + ?Sized>(s: &S, mut c: &Code) -> bool {
-    loop {
-        match c.view() {
-            CodeView::Let { decl, k } => {
-                if let_decl_dep_on(s, decl) {
-                    return true;
-                }
-                c = k;
+pub(crate) fn code_depends_on<S: FVarMembership + ?Sized>(s: &S, c: &Code) -> bool {
+    dep_on(s, LeanCode, c)
+}
+
+impl Arena {
+    /// `c.dependsOn {x}`.
+    pub fn depends_on(&self, x: V, c: C) -> bool {
+        dep_on(&OneVar(&self.var(x).fvar), self, c)
+    }
+
+    /// Whether a `let` that `c` starts with depends on `x`.
+    pub fn lets_depend_on(&self, x: V, mut c: C) -> bool {
+        let x = OneVar(&self.var(x).fvar);
+        while let Node::Let { ty, value, k, .. } = self.node(c) {
+            if type_dep_on(&x, ty) || value_dep_on(&x, self, &value) {
+                return true;
             }
-            CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
-                if type_dep_on(s, decl.r#type()) || code_depends_on(s, decl.value()) {
-                    return true;
-                }
-                c = k;
-            }
-            CodeView::Cases { cases } => {
-                return type_dep_on(s, cases.result_type())
-                    || fvar_dep_on(s, cases.discr())
-                    || cases
-                        .alts()
-                        .iter()
-                        .any(|alt| code_depends_on(s, alt_code(alt)));
-            }
-            CodeView::Jmp { fvar_id, args } => {
-                return fvar_dep_on(s, fvar_id) || args.iter().any(|a| arg_dep_on(s, a));
-            }
-            CodeView::Return { fvar_id } => return fvar_dep_on(s, fvar_id),
-            CodeView::Unreach { .. } => return false,
-            CodeView::Oset { fvar_id, y, k, .. } => {
-                if fvar_dep_on(s, fvar_id) || arg_dep_on(s, y) {
-                    return true;
-                }
-                c = k;
-            }
-            CodeView::Sset { fvar_id, y, k, .. } | CodeView::Uset { fvar_id, y, k, .. } => {
-                if fvar_dep_on(s, fvar_id) || fvar_dep_on(s, y) {
-                    return true;
-                }
-                c = k;
-            }
-            CodeView::Inc { fvar_id, k, .. }
-            | CodeView::Dec { fvar_id, k, .. }
-            | CodeView::Del { fvar_id, k, .. }
-            | CodeView::SetTag { fvar_id, k, .. } => {
-                if fvar_dep_on(s, fvar_id) {
-                    return true;
-                }
-                c = k;
-            }
+            c = k;
         }
+        false
+    }
+}
+
+/// `depOn`.
+fn dep_on<'a, S: FVarMembership + ?Sized, F: CodeForm<'a>>(s: &S, form: F, mut c: F::Code) -> bool {
+    loop {
+        let (uses, k) = match form.node(c) {
+            Node::Let { ty, value, k, .. } => {
+                (type_dep_on(s, ty) || value_dep_on(s, form, &value), k)
+            }
+            Node::Fun { ty, body, k, .. } => (type_dep_on(s, ty) || dep_on(s, form, body), k),
+            Node::Cases { x, ty, alts } => {
+                return type_dep_on(s, ty)
+                    || fvar_dep_on(s, x)
+                    || form.alts(alts).any(|a| dep_on(s, form, a.code()));
+            }
+            Node::Jmp(j, args) => return fvar_dep_on(s, j) || args_dep_on(s, form.args(args)),
+            Node::Return(x) => return fvar_dep_on(s, x),
+            Node::Unreach(_) => return false,
+            Node::Do(i, k) => (instruction_dep_on(s, i), k),
+        };
+        if uses {
+            return true;
+        }
+        c = k;
+    }
+}
+
+/// `depOn` of an instruction that only impure code has, without what follows it.
+fn instruction_dep_on<S: FVarMembership + ?Sized>(s: &S, c: &Code) -> bool {
+    match c.view() {
+        CodeView::Oset { fvar_id, y, .. } => fvar_dep_on(s, fvar_id) || arg_dep_on(s, y),
+        CodeView::Sset { fvar_id, y, .. } | CodeView::Uset { fvar_id, y, .. } => {
+            fvar_dep_on(s, fvar_id) || fvar_dep_on(s, y)
+        }
+        CodeView::Inc { fvar_id, .. }
+        | CodeView::Dec { fvar_id, .. }
+        | CodeView::Del { fvar_id, .. }
+        | CodeView::SetTag { fvar_id, .. } => fvar_dep_on(s, fvar_id),
+        _ => false,
     }
 }
 
@@ -251,7 +275,7 @@ pub mod entries {
         e: &LetValue,
         s: &TreeSet<FVarId>,
     ) -> bool {
-        super::let_value_dep_on(&LeanFVarIdSet(s), e)
+        super::value_dep_on(&LeanFVarIdSet(s), LeanCode, &LeanCode.value(e))
     }
 
     pub fn let_decl_depends_on(

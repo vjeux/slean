@@ -11,7 +11,7 @@ use crate::core::rt::message::{MessageData, indent_expr, of_str, of_text};
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use crate::sym::bv_decide::counterexample::{AtomsAssignment, BVBitOps};
 use crate::sym::bv_decide::prover::basic::unsat_result;
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView, Name};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
@@ -250,86 +250,12 @@ fn to_graphviz(entry: &LeanEntry) -> LString {
     )
 }
 
-type BVLogicalExpr = lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
-    lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
->;
 type LeanEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<
     lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit,
 >;
-type NatEntry = lean_types::lean_std::sat::aig::basic::Entrypoint<Nat>;
 
-/// A bitblasted `BVLogicalExpr`: slean-sat's flat AIG and its output (spec 028 FR9), with the reader
-/// that knows its variables' indices, or Lean's entrypoint.
-enum Blasted {
-    Flat(
-        slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
-        slean_sat::aig::Fanin,
-        slean_sat_lean::bitblast::Reader,
-    ),
-    Lean(LeanEntry),
-}
-
-/// Its CNF: Lean's `CNF Nat`, or the flat AIG's as DIMACS text.
-enum Cnf {
-    Lean(lean_types::lean_std::sat::cnf::basic::CNF<Nat>),
-    Dimacs(Vec<u8>),
-}
-
-/// `BVLogicalExpr.bitblast bvExpr` by slean-init's port of Std's bitblaster.
-fn std_bitblast(bv_expr: &BVLogicalExpr) -> LeanEntry {
-    slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
-            bv_expr.clone(),
-        )
-}
-
-/// `Entrypoint.relabelNat' entry` at `BVBit` (`relabelNat'._at_.lratBitblaster.spec_0`): the atoms
-/// numbered `0, 1, …` in the order of their first declaration (`RelabelNat.State.ofAIG`), the AIG
-/// relabeled by that map (`AIG.relabel`: its cache emptied), and the map, a
-/// `Std.HashMap BVBit Nat`.
-fn relabel_nat_prime(entry: &LeanEntry) -> (NatEntry, Obj) {
-    use lean_types::lean_std::sat::aig::basic::{
-        AIG, AIGApi, Decl, DeclApi, DeclView, Entrypoint, EntrypointApi,
-    };
-    let decls = entry.aig().decls();
-    let mut map = hraw::empty(8);
-    let mut max = 0u64;
-    for d in decls.iter() {
-        if let DeclView::Atom { idx } = d.view()
-            && hraw::find_entry(&BVBitOps, &map, idx.as_obj()).is_none()
-        {
-            map = hraw::insert(
-                &BVBitOps,
-                map,
-                idx.clone().into_obj(),
-                Nat::from_u64(max).into_obj(),
-                true,
-            );
-            max += 1;
-        }
-    }
-    let relabeled: Vec<Decl<Nat>> = decls
-        .iter()
-        .map(|d| match d.view() {
-            DeclView::False => Decl::r#false(),
-            DeclView::Atom { idx } => {
-                // `map[x]?`'s `none` (never reached) is `0`.
-                let n = hraw::find_entry(&BVBitOps, &map, idx.as_obj())
-                    .map_or(Nat::small(0), |(_, v)| Nat::cast_ref(v).clone());
-                Decl::atom(n)
-            }
-            DeclView::Gate { l, r } => Decl::gate(l.clone(), r.clone()),
-            DeclView::_Phantom(..) => unreachable!(),
-        })
-        .collect();
-    let aig = AIG::mk(LArray::from_vec(relabeled), hraw::empty(8));
-    (
-        Entrypoint::mk(aig, lean_obj::retype(entry.r#ref().clone())),
-        map,
-    )
-}
-
-/// The flat AIG's `relabelNat'` map: its atoms are numbered in the order of their first
-/// declaration already (`Aig::atoms`).
+/// `Entrypoint.relabelNat' entry`'s map at `BVBit`, a `Std.HashMap BVBit Nat`: the atoms numbered in the order of their first
+/// declaration, as `Aig::atoms` has them.
 fn flat_var2cnf(
     aig: &slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
     reader: &slean_sat_lean::bitblast::Reader,
@@ -337,7 +263,7 @@ fn flat_var2cnf(
     use lean_types::init::prelude::{Fin, FinApi};
     use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, BVBitApi};
     let mut map = hraw::empty(8);
-    for (n, b) in aig.atoms.iter().enumerate() {
+    for (n, (_, b)) in aig.atoms().iter().enumerate() {
         let bit = BVBit::mk(
             reader.number_of(b.var),
             Nat::from_u64(b.w),
@@ -356,10 +282,7 @@ fn flat_var2cnf(
 
 /// The flat AIG's CNF as `Std.Sat.CNF.dimacs` writes it, charging a heartbeat per node and per
 /// clause (spec 001 FR5).
-fn flat_dimacs(
-    aig: &slean_sat::aig::Aig<slean_sat::bitblast::BvBit>,
-    out: slean_sat::aig::Fanin,
-) -> Vec<u8> {
+fn flat_dimacs(aig: &impl slean_sat::aig::Nodes, out: slean_sat::aig::Fanin) -> Vec<u8> {
     let mut w = slean_sat::lrat::DimacsWriter::new();
     let mut clauses = 0u64;
     aig.to_cnf(out, |c| {
@@ -368,61 +291,16 @@ fn flat_dimacs(
         let ok = w.clause(c.iter().copied());
         debug_assert!(ok);
     });
-    lean_obj::charge(aig.len() as u64 + clauses);
+    lean_obj::charge(aig.size() as u64 + clauses);
     w.finish()
-}
-
-/// `BVLogicalExpr.bitblast bvExpr`: the flat bitblaster's (spec 028 FR9), unless it declines the
-/// expression (a vector beyond its arenas) or Lean's AIG is to be drawn (`graphviz`), which
-/// slean-init's port of Std's bitblaster builds.
-fn blast(bv_expr: &BVLogicalExpr, graphviz: bool) -> Blasted {
-    let flat = if !graphviz {
-        slean_sat_lean::bitblast::read(bv_expr)
-    } else {
-        None
-    };
-    if let Some((reader, root)) = flat {
-        let (aig, out) = slean_sat::bitblast::bitblast(reader.problem(), root);
-        return Blasted::Flat(aig, out, reader);
-    }
-    Blasted::Lean(std_bitblast(bv_expr))
-}
-
-impl Blasted {
-    /// `entry.aig.decls.size`.
-    fn size(&self) -> usize {
-        use lean_types::lean_std::sat::aig::basic::{AIGApi, EntrypointApi};
-        match self {
-            Blasted::Flat(aig, ..) => aig.len(),
-            Blasted::Lean(entry) => entry.aig().decls().len(),
-        }
-    }
-
-    /// `let (entry, map) := entry.relabelNat'; (AIG.toCNF entry, map)`.
-    fn cnf(&self) -> (Cnf, Obj) {
-        match self {
-            Blasted::Flat(aig, out, reader) => (
-                Cnf::Dimacs(flat_dimacs(aig, *out)),
-                flat_var2cnf(aig, reader),
-            ),
-            Blasted::Lean(entry) => {
-                let (entry, map) = relabel_nat_prime(entry);
-                (
-                    Cnf::Lean(slean_init::sat::lean_std::sat::aig::cnf::to_cnf(entry)),
-                    map,
-                )
-            }
-        }
-    }
 }
 
 /// `lratBitblaster ctx goal reflectionResult atomsAssignment`: the reflected expression
 /// bitblasted to an AIG, relabeled and converted to CNF, and handed to the external solver; an
 /// LRAT certificate gives the reflection proof, a satisfying assignment the counterexample.
 ///
-/// perf-sat (spec 028 FR9, agreed with tactics): the AIG and the CNF come from slean-sat's flat
-/// bitblaster, node for node and clause for clause Std's, unless the expression has a number
-/// beyond it or the AIG is to be drawn (`graphviz`).
+/// The AIG and the CNF are slean-sat's (spec 028 FR9), node for node and clause for clause Std's. Lean's
+/// own AIG is built only to be drawn (`graphviz`).
 pub fn lrat_bitblaster(
     m: &mut MetaM<'_>,
     ctx: &TacticContext,
@@ -430,6 +308,7 @@ pub fn lrat_bitblaster(
     rr: &ReflectionResult,
     atoms: &AtomsAssignment,
 ) -> Res<Except<CounterExample, Obj>> {
+    use slean_sat::aig::Nodes;
     with_trace_node(
         m,
         META_TACTIC_BV.get(),
@@ -438,28 +317,33 @@ pub fn lrat_bitblaster(
         |m| {
             let bv_expr = rr.bv_expr().clone();
             let config = ctx.config().view();
-            let blasted = with_trace_node(
+            let (reader, aig, out) = with_trace_node(
                 m,
                 META_TACTIC_BV.get(),
                 default_trace_result,
                 |_, _| Ok(of_text("Bitblasting BVLogicalExpr to AIG")),
-                |_m| Ok(blast(&bv_expr, config.graphviz)),
+                |_m| {
+                    let read = slean_sat_lean::bitblast::read(&bv_expr);
+                    let (reader, root) =
+                        read.unwrap_or_else(|| slean_sat_lean::bitblast::too_long());
+                    let (aig, out) = slean_sat::bitblast::bitblast(reader.problem(), root);
+                    Ok((reader, aig, out))
+                },
                 true,
                 "",
             )?;
-            let aig_size = blasted.size();
             crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
-                of_str(&format!("AIG has {aig_size} nodes."))
+                of_str(&format!("AIG has {} nodes.", aig.size()))
             })?;
             if config.graphviz {
-                let Blasted::Lean(entry) = &blasted else {
-                    unreachable!("graphviz takes Lean's AIG")
-                };
+                let entry = slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::substructure::bitblast(
+                    bv_expr.clone(),
+                );
                 let path = slean_init::system::init::system::file_path::join(
                     lean_types::init::system::file_path::FilePath::mk(LString::new(".")),
                     lean_types::init::system::file_path::FilePath::mk(LString::new("aig.gv")),
                 );
-                let gv = to_graphviz(entry);
+                let gv = to_graphviz(&entry);
                 let r = slean_init::system::init::system::io::write_file(&path, &gv);
                 lift_io(m, r)?;
             }
@@ -468,7 +352,7 @@ pub fn lrat_bitblaster(
                 META_TACTIC_SAT.get(),
                 default_trace_result,
                 |_, _| Ok(of_text("Converting AIG to CNF")),
-                |_m| Ok(blasted.cnf()),
+                |_m| Ok((flat_dimacs(&aig, out), flat_var2cnf(&aig, &reader))),
                 true,
                 "",
             )?;
@@ -478,20 +362,9 @@ pub fn lrat_bitblaster(
                 default_trace_result,
                 |_, _| Ok(of_text("Obtaining external proof certificate")),
                 |m| {
-                    // The buffer moves into the call: no copy of the DIMACS text.
-                    let lean_cnf;
-                    let input = match cnf {
-                        Cnf::Lean(c) => {
-                            lean_cnf = c;
-                            crate::sym::bv_decide::lrat::cert::CnfInput::Lean(lean_cnf.as_obj())
-                        }
-                        Cnf::Dimacs(bytes) => {
-                            crate::sym::bv_decide::lrat::cert::CnfInput::Dimacs(bytes)
-                        }
-                    };
                     crate::sym::bv_decide::lrat::cert::run_external(
                         m.inner_mut(),
-                        input,
+                        crate::sym::bv_decide::lrat::cert::CnfInput::Dimacs(cnf),
                         ctx.solver(),
                         ctx.lrat_path(),
                         config.trim_proofs,
@@ -519,7 +392,7 @@ pub fn lrat_bitblaster(
                         crate::sym::bv_decide::counterexample::reconstruct_counter_example(
                             &map,
                             assignment,
-                            &Nat::from_u64(aig_size as u64),
+                            &Nat::from_u64(aig.size() as u64),
                             atoms,
                         );
                     Ok(Except::error(CounterExample::mk(

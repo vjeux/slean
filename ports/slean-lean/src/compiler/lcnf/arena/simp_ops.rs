@@ -360,7 +360,7 @@ impl ASimp {
         }
     }
 
-    fn int_args(&mut self, s: &FSubst, args: Span) -> Span {
+    pub(super) fn int_args(&mut self, s: &FSubst, args: Span) -> Span {
         if args.is_empty() {
             return args;
         }
@@ -389,7 +389,7 @@ impl ASimp {
         fresh
     }
 
-    fn int_param(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, p: V) -> V {
+    pub(super) fn int_param(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, p: V) -> V {
         let var = self.a.var(p).clone();
         let name = refresh_binder_name(m, &var.name);
         let ty = self.int_expr(s, &var.ty);
@@ -429,19 +429,7 @@ impl ASimp {
         }
     }
 
-    pub(super) fn int_let_pub(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, v: V) -> V {
-        self.int_let(m, s, v)
-    }
-
-    pub(super) fn int_fun_pub(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, v: V) -> Res<V> {
-        self.int_fun(m, s, v)
-    }
-
-    pub(super) fn int_args_pub(&mut self, s: &FSubst, args: Span) -> Span {
-        self.int_args(s, args)
-    }
-
-    fn int_let(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, v: V) -> V {
+    pub(super) fn int_let(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, v: V) -> V {
         let var = self.a.var(v).clone();
         let name = refresh_binder_name(m, &var.name);
         let ty = self.int_expr(s, &var.ty);
@@ -461,7 +449,7 @@ impl ASimp {
         })
     }
 
-    fn int_fun(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, v: V) -> Res<V> {
+    pub(super) fn int_fun(&mut self, m: &mut CompilerM<'_>, s: &mut FSubst, v: V) -> Res<V> {
         let var = self.a.var(v).clone();
         let ty = self.int_expr(s, &var.ty);
         let name = refresh_binder_name(m, &var.name);

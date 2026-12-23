@@ -156,6 +156,5 @@ fn cbv_warning_get(
     opts: &Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
 ) -> bool {
-    use lean_types::lean::data::options::OptionApi as _;
-    crate::core::rt::options::get_bool(opts, opt.name(), opt.def_value().get())
+    crate::data::data::options::get(opts, opt)
 }

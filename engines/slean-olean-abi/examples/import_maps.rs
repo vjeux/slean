@@ -1,9 +1,9 @@
 //! Time `import::build_maps` (finalizeImport's constant maps) on a real closure:
-//! `import_maps <root module> <search dir>...`. Every module chain is read through
+//! `import_maps <root module> <library directory>`. Every module chain is read through
 //! `lean_compacted_region_read`, then the maps are built (Lean objects), with the minor page faults
 //! and system time that took.
 
-use slean_olean::closure::{SearchPath, mod_name, open_closure};
+use slean_olean::closure::{in_library, mod_name, open_closure};
 use slean_olean_abi::externs::lean_compacted_region_read;
 use slean_olean_abi::import::build_maps;
 // Lean's Init ports: what the runtime takes from Init.
@@ -69,7 +69,7 @@ fn usage() -> (i64, std::time::Duration) {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = &args[0];
-    let search = SearchPath::new(args[1..].iter().map(PathBuf::from).collect());
+    let search = in_library(Path::new(&args[1]));
     // SAFETY: initializes slean-rt for this process.
     unsafe { lean_initialize_runtime_module() };
     let closure = open_closure(&search, &[mod_name(root)]).unwrap();

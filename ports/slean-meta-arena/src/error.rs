@@ -28,6 +28,8 @@ pub enum Throw<E, N> {
     UnknownMVar(E),
     /// `MVarId.getDecl`'s "unknown metavariable": the metavariable.
     UndeclaredMVar(E),
+    /// `LMVarId.getLevel`'s "unknown universe metavariable": the metavariable's name.
+    UndeclaredLevel(N),
     /// `throwAppBuilderException op "invalid motive"` (`mkEqNDRec`, `mkEqRec`): the constant to
     /// apply and the motive.
     InvalidMotive(&'static str, E),
@@ -47,6 +49,8 @@ pub enum Throw<E, N> {
     NoCode,
     /// `throwError` with the text that `Environment.evalConstCheck` ended with (`reduceNative?`).
     Evaluation(String),
+    /// The one with which Lean's code goes on after a `panic!`, which is reported already.
+    Panicked,
 }
 
 impl<E, N> Throw<E, N> {
@@ -70,6 +74,7 @@ impl<E, N> Throw<E, N> {
             Throw::UnknownFVar(x) => Throw::UnknownFVar(term(x)?),
             Throw::UnknownMVar(m) => Throw::UnknownMVar(term(m)?),
             Throw::UndeclaredMVar(m) => Throw::UndeclaredMVar(term(m)?),
+            Throw::UndeclaredLevel(n) => Throw::UndeclaredLevel(name(cx, n)),
             Throw::InvalidMotive(op, e) => Throw::InvalidMotive(op, term(e)?),
             Throw::AppTypeMismatch(f, a) => Throw::AppTypeMismatch(term(f)?, term(a)?),
             Throw::LetTypeMismatch(v, t, have) => Throw::LetTypeMismatch(term(v)?, term(t)?, have),
@@ -78,6 +83,7 @@ impl<E, N> Throw<E, N> {
             Throw::Text(text) => Throw::Text(text),
             Throw::NoCode => Throw::NoCode,
             Throw::Evaluation(text) => Throw::Evaluation(text),
+            Throw::Panicked => Throw::Panicked,
         })
     }
 }

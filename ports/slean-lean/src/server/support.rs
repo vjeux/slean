@@ -4,22 +4,9 @@
 use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::kv_map::DataValueView;
-use lean_types::lean::data::options::Options;
 use lean_types::prelude::*;
 
 pub use crate::core::rt::names::name;
-
-/// `opts.get name defValue` at `Bool` (`Lean.Option.get` of a `Bool` option).
-pub fn get_bool(opts: &Options, n: &Name, def: bool) -> bool {
-    match crate::data::data::options::find_q(opts, n).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfBool { v } => v,
-            _ => def,
-        },
-        None => def,
-    }
-}
 
 /// The world token an `IO` action is applied to.
 pub fn world() -> Obj {

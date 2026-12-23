@@ -13,7 +13,6 @@ use lean_types::init::data::format::basic::{Format, FormatApi};
 use lean_types::init::prelude::{Name, NameApi, NameView};
 use lean_types::lean::compiler::ir::basic::{Decl, DeclInfoApi, DeclView};
 use lean_types::lean::compiler::ir::compiler_m::{LogEntry, LogEntryView};
-use lean_types::lean::data::kv_map::DataValueView;
 use lean_types::lean::data::options::Options;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::environment::{
@@ -103,21 +102,9 @@ pub fn log(m: &mut CoreM<'_>, entry: LogEntry) -> Res<Obj> {
 /// `trace.compiler.ir`.
 #[lean_obj::lean_export("_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor", boxed)]
 pub fn is_log_enabled_for(opts: &Options, opt_name: &Name) -> bool {
-    match crate::core::rt::imports::options_find(opts, opt_name).get() {
-        Some(v) => match v.view() {
-            DataValueView::OfBool { v } => v,
-            _ => crate::core::rt::imports::options_get_bool(
-                opts,
-                crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get(),
-                false,
-            ),
-        },
-        None => crate::core::rt::imports::options_get_bool(
-            opts,
-            crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get(),
-            false,
-        ),
-    }
+    use crate::data::data::options::get_bool_q;
+    let all = crate::lean_globals::lean::compiler::ir::compiler_m::TRACE_PREFIX_OPTION_NAME.get();
+    get_bool_q(opts, opt_name).or_else(|| get_bool_q(opts, all)) == Some(true)
 }
 
 /// `Lean.IR.logDeclsAux` (private).
@@ -627,38 +614,6 @@ pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     .map(lean_obj::Value::into_obj)
 }
 
-/// spec 015 FR75: whether the bound session's file has given one of its names a second declaration in one
-/// environment ([`declares_again`]).
-static NAMES_AGAIN: lean_obj::session::SessionLocal<std::sync::atomic::AtomicBool> =
-    lean_obj::session::SessionLocal::new();
-
-/// Whether some environment of the bound session has another declaration under one of the file's names than one
-/// that it came from. True before anybody can ask such an environment for a function.
-pub fn names_a_function_again() -> bool {
-    NAMES_AGAIN.with(|b| b.load(std::sync::atomic::Ordering::Acquire))
-}
-
-/// `d` is declared where the file has `s`: remembers it where another declaration has its name there. (What each
-/// `#eval` declares is in no environment of the next one's.)
-fn declares_again(s: &PersistentHashMap<Name, Decl>, d: &Decl) {
-    let name = decl_name_ref(d);
-    let other = |known: &Decl| known.as_obj().addr() != d.as_obj().addr();
-    if s.find(name).is_some_and(other) {
-        let known = NAMES_AGAIN.with(|b| b.swap(true, std::sync::atomic::Ordering::AcqRel));
-        if !known {
-            slean_base::logln!(
-                "jit",
-                "slean-ir jit: {} is declared again: the file's functions are interpreted",
-                slean_init::core_data::init::data::to_string::name::name_to_string(
-                    name.clone(),
-                    true
-                )
-                .as_str()
-            );
-        }
-    }
-}
-
 /// `initFn`'s `addImportedFn := fun _ => {}`.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_3._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
@@ -675,7 +630,6 @@ pub fn init_fn_lam_3(_imported: &Obj) -> Obj {
 pub fn init_fn_lam_4(s: Obj, d: Obj) -> Obj {
     let d = Decl::from_obj(d);
     let s = PersistentHashMap::<Name, Decl>::from_obj(s);
-    declares_again(&s, &d);
     s.insert(decl_name_ref(&d).clone(), d).into_obj()
 }
 
@@ -688,19 +642,14 @@ pub fn init_fn_lam_1(es: Obj) -> Obj {
     LArray::from_iter(es.iter().map(|d| d.clone().into_obj())).into_obj()
 }
 
-/// `initFn`'s `replay?` filter `(!·.contains ·.name)`: whether the replayed declaration is new. (One that is not
-/// was made beside the one there, on another branch.)
+/// `initFn`'s `replay?` filter `(!·.contains ·.name)`: whether the replayed declaration is new.
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_2._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_lam_2(s: &Obj, d: &Obj) -> u8 {
-    let (s, d) = (
-        PersistentHashMap::<Name, Decl>::cast_ref(s),
-        Decl::cast_ref(d),
-    );
-    declares_again(s, d);
-    u8::from(!s.contains(decl_name_ref(d)))
+    let s = PersistentHashMap::<Name, Decl>::cast_ref(s);
+    u8::from(!s.contains(decl_name_ref(Decl::cast_ref(d))))
 }
 
 /// `initFn`'s `exportEntriesFnEx?`: the declarations sorted by name (`sortDecls`), the same at

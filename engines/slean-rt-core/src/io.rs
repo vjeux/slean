@@ -172,6 +172,10 @@ thread_local! {
     static INITIALIZING_HERE: Cell<bool> = const { Cell::new(false) };
 }
 
+slean_base::noted! {
+    pub(crate) fn note { initializing: cell(INITIALIZING_HERE) }
+}
+
 #[abi]
 pub extern "C-unwind" fn lean_io_initializing() -> u8 {
     (INITIALIZING.load(Ordering::Relaxed) || INITIALIZING_HERE.with(Cell::get)) as u8

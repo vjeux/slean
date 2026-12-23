@@ -1317,14 +1317,6 @@ fn from_json_string(j: Obj, k: impl FnOnce(LString) -> Obj) -> Obj {
     }
 }
 
-/// `toJson s` of a string (`Json.str`).
-fn json_str(s: LString) -> Obj {
-    lean_types::lean::data::json::basic::Json::from_obj(
-        Obj::new_ctor(3, [s.into_obj()], 0).finish(),
-    )
-    .into_obj()
-}
-
 /// `Lake.SemVerCore.instMax._lam_0`: `maxOfLe`.
 #[lean_obj::lean_export("Lake.SemVerCore.instMax._lam_0", boxed)]
 pub fn sem_ver_core_inst_max_lam_0(a: &Obj, b: &Obj) -> Obj {
@@ -1374,7 +1366,7 @@ pub fn sem_ver_core_inst_from_json_lam_0(j: Obj) -> Obj {
 /// `Lake.SemVerCore.instToJson._lam_0`: `toJson v.toString`.
 #[lean_obj::lean_export("Lake.SemVerCore.instToJson._lam_0")]
 pub fn sem_ver_core_inst_to_json_lam_0(v: Obj) -> Obj {
-    json_str(sem_ver_core_to_string(v))
+    slean_lean::data::data::json::jstr(sem_ver_core_to_string(v).as_str()).into_obj()
 }
 
 /// `Lake.StdVer.instFromJson._lam_0`: `do StdVer.parse <| ← fromJson? j`.
@@ -1386,7 +1378,7 @@ pub fn std_ver_inst_from_json_lam_0(j: Obj) -> Obj {
 /// `Lake.StdVer.instToJson._lam_0`: `toJson v.toString`.
 #[lean_obj::lean_export("Lake.StdVer.instToJson._lam_0")]
 pub fn std_ver_inst_to_json_lam_0(v: Obj) -> Obj {
-    json_str(std_ver_to_string(v))
+    slean_lean::data::data::json::jstr(std_ver_to_string(v).as_str()).into_obj()
 }
 
 /// `Lake.StdVer.instCoeSemVerCore._lam_0`: `StdVer.toSemVerCore` (the parent field).
@@ -1404,7 +1396,7 @@ pub fn toolchain_ver_inst_from_json_lam_0(j: Obj) -> Obj {
 /// `Lake.ToolchainVer.instToJson._lam_0`: `toJson v.toString` (the computed field).
 #[lean_obj::lean_export("Lake.ToolchainVer.instToJson._lam_0", boxed)]
 pub fn toolchain_ver_inst_to_json_lam_0(v: &Obj) -> Obj {
-    json_str(toolchain_string(v).clone())
+    slean_lean::data::data::json::jstr(toolchain_string(v).as_str()).into_obj()
 }
 
 /// `Lake.VerRange.instToString._lam_0`: `VerRange.toString` (the stored string).

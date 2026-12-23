@@ -233,25 +233,78 @@ pub fn backtrace_line(line: &[u8], raw: bool) -> std::borrow::Cow<'_, [u8]> {
     std::borrow::Cow::Borrowed(line)
 }
 
+/// What `backtrace_symbols` says of `address`: the file it's in, its symbol and itself. The C library looks through all
+/// the file's symbols, 1 ms in slean's own, and holds the dynamic linker's lock meanwhile.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn symbol_line(address: *mut c_void) -> Option<Vec<u8>> {
+    // SAFETY: one address; null or one malloc'd block with one NUL-terminated string, read then freed once.
+    unsafe {
+        let symbols = libc::backtrace_symbols(&address, 1);
+        if symbols.is_null() {
+            return None;
+        }
+        let line = core::ffi::CStr::from_ptr(*symbols).to_bytes().to_vec();
+        libc::free(symbols.cast());
+        Some(line)
+    }
+}
+
+/// spec 010 FR82: [`symbol_line`], asked once for each address in slean's own file, which is never unloaded. A
+/// module of a `lake build` that panicked again and again kept every other thread waiting that looked a symbol up.
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn frame_line(address: *mut c_void) -> Option<std::sync::Arc<[u8]>> {
+    type Lines = std::collections::BTreeMap<usize, std::sync::Arc<[u8]>>;
+    static OWN: slean_base::sync::Mutex<Lines> = slean_base::sync::Mutex::new(Lines::new());
+    static OWN_FILE: slean_base::sync::OnceLock<Option<Vec<u8>>> =
+        slean_base::sync::OnceLock::new();
+    let own = || OWN.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(line) = own().get(&address.addr()) {
+        return Some(line.clone());
+    }
+    // `file(symbol+0x12) [0x3456]`
+    let file = |line: Vec<u8>| Some(line[..line.iter().rposition(|b| *b == b'(')?].to_vec());
+    let line = symbol_line(address)?;
+    let own_file = OWN_FILE.get_or_init(|| file(symbol_line(frame_line as *mut c_void)?));
+    let is_own = own_file.is_some() && file(line.clone()) == *own_file;
+    let line = std::sync::Arc::from(line);
+    if is_own {
+        own().insert(address.addr(), std::sync::Arc::clone(&line));
+    }
+    Some(line)
+}
+
 /// object.cpp's `print_backtrace`, where it has one (`__GLIBC__ || __APPLE__`): the native stack's
 /// frames, each through [`backtrace_line`], at most 100. (Lean's `...` after a cut stack never
 /// prints: it compares the number of frames with its buffer's size in bytes.)
 fn print_backtrace(force_stderr: bool) {
     #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
-    // SAFETY: `backtrace` fills at most `buf.len()` frames; `backtrace_symbols` returns null or
-    // one malloc'd block of `n` NUL-terminated strings, read then freed once.
-    unsafe {
+    let frames = {
         let mut buf = [core::ptr::null_mut::<c_void>(); 100];
+        // SAFETY: `backtrace` fills at most `buf.len()` frames.
         // fits: an array of 100 entries
-        let n = libc::backtrace(buf.as_mut_ptr(), buf.len() as i32);
-        let symbols = libc::backtrace_symbols(buf.as_ptr(), n);
+        let n = unsafe { libc::backtrace(buf.as_mut_ptr(), buf.len() as i32) };
+        buf.into_iter().take(n as usize)
+    };
+    #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
+    let raw = slean_base::env::LEAN_BACKTRACE_RAW.is_set();
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    for line in frames.filter_map(frame_line) {
+        panic_eprintln(&backtrace_line(&line, raw), force_stderr);
+    }
+    // (there each line begins with the frame's number)
+    #[cfg(target_os = "macos")]
+    // SAFETY: `backtrace_symbols` returns null or one malloc'd block with a NUL-terminated string for each
+    // address, read then freed once.
+    unsafe {
+        let frames: Vec<_> = frames.collect();
+        // fits: at most 100
+        let symbols = libc::backtrace_symbols(frames.as_ptr(), frames.len() as i32);
         if !symbols.is_null() {
-            let raw = slean_base::env::LEAN_BACKTRACE_RAW.is_set();
-            for i in 0..n as usize {
+            for i in 0..frames.len() {
                 let line = core::ffi::CStr::from_ptr(*symbols.add(i)).to_bytes();
                 panic_eprintln(&backtrace_line(line, raw), force_stderr);
             }
-            libc::free(symbols as *mut c_void);
+            libc::free(symbols.cast());
         }
     }
     #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
@@ -1322,6 +1375,13 @@ thread_local! {
     static TAKEN: core::cell::RefCell<Vec<usize>> = const { core::cell::RefCell::new(Vec::new()) };
 }
 
+/// How many shared references this thread has the value of: noted before an evaluation, which isn't left
+/// while it has another's too (whoever reads that one would wait for it).
+pub(crate) fn note_taken() -> slean_base::scoped::PutBack {
+    let taken = TAKEN.with_borrow(Vec::len);
+    slean_base::scoped::PutBack::only_if(move || TAKEN.with_borrow(Vec::len) == taken)
+}
+
 /// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
 /// another thread has it out. The waiting threads only read the slot until it is filled again
 /// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between
@@ -1361,7 +1421,6 @@ unsafe fn st_ref_put_raw(r: b_lean_obj_arg, a: lean_obj_arg) -> lean_obj_res {
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
         let r = crate::session::cell_of(r);
-        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let slot = mt_ref_val(r);
@@ -1895,7 +1954,6 @@ impl Borrowed<'_> {
         unsafe {
             Owned::from_raw({
                 let r = crate::session::cell_of(r);
-                crate::refs::note_write(r);
                 if ref_maybe_mt(r) {
                     let v = mt_take(mt_ref_val(r));
                     // spec 010 FR61: this thread fills the slot again (`modify`'s put)
@@ -1933,7 +1991,6 @@ impl Borrowed<'_> {
         unsafe {
             Owned::from_raw('raw: {
                 let r = crate::session::cell_of(r);
-                crate::refs::note_write(r);
                 if ref_maybe_mt(r) {
                     lean_mark_mt(a);
                     let v = mt_ref_val(r);

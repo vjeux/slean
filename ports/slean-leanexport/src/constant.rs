@@ -4,11 +4,12 @@
 //! one block.
 
 use crate::basic::{
-    IoError, M, NumField, dump_expr_go, dump_name_go, dump_names_go, idx_u64, lean_panic, mk_obj,
-    nat_json, print_json, print_with,
+    IoError, M, NumField, dump_expr_go, dump_name_go, dump_names_go, idx_u64, lean_panic,
+    print_json, print_with,
 };
 use lean_types::names;
 use slean_base::name;
+use slean_lean::data::data::json::{jnat, jobj};
 use slean_leanobj::decl;
 use slean_olean::ndjson::write as w;
 use slean_rt::containers::HashSetExt;
@@ -149,10 +150,10 @@ fn dump_rec_rule_ids(rule: &RecursorRule, ctx: &Context, s: State) -> R<(u64, u6
 fn dump_rec_rule(rule: &RecursorRule, ctx: &Context, s: State) -> R<Json> {
     let ((c, rhs), s) = dump_rec_rule_ids(rule, ctx, s)?;
     Ok((
-        mk_obj(vec![
-            ("ctor", nat_json(lean_obj::Nat::from_u64(c))),
-            ("nfields", nat_json(rule.nfields().clone())),
-            ("rhs", nat_json(lean_obj::Nat::from_u64(rhs))),
+        jobj(vec![
+            ("ctor", jnat(lean_obj::Nat::from_u64(c))),
+            ("nfields", jnat(rule.nfields().clone())),
+            ("rhs", jnat(lean_obj::Nat::from_u64(rhs))),
         ]),
         s,
     ))

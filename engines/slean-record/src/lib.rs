@@ -1031,6 +1031,19 @@ thread_local! {
     static SUPPRESSED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+/// What this thread records, noted before an evaluation (`slean_base::scoped`).
+pub fn note() -> slean_base::scoped::PutBack {
+    slean_base::noted! {
+        fn frames { commands: stack(COMMANDS), current: stack(CURRENT), suppressed: cell(SUPPRESSED) }
+    }
+    #[cfg(feature = "keyed")]
+    {
+        slean_base::scoped::PutBack::all([frames(), keyed::note()])
+    }
+    #[cfg(not(feature = "keyed"))]
+    frames()
+}
+
 /// Runs `f` with recording off on this thread: no read or write it makes is recorded. A keyed
 /// accessor records its key itself and runs the whole-state read or write it is built on this way
 /// (the state write that implements a keyed write is not recorded again).

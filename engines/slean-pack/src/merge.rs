@@ -184,8 +184,8 @@ pub fn package_of<P: std::borrow::Borrow<Pack>>(
     merge_in_order(modules.into_iter().map(|p| (None, p)), &Most::PACK)
 }
 
-/// [`package_of`] of the modules of several packages, each with the name of its package's directory: what an install puts
-/// into the directory of each (spec 035 FR22), where the pack stands for that one's modules ([`crate::held::Here`]).
+/// [`package_of`] of the modules of several packages, each with its package, by Lake's name of it: what an install puts
+/// into the directory of each (spec 035 FR22), where the pack stands for that one's modules ([`crate::held`]).
 pub fn packages_of<'a, P: std::borrow::Borrow<Pack>>(
     modules: impl IntoIterator<Item = (&'a str, P)>,
 ) -> Result<Vec<u8>> {
@@ -435,7 +435,8 @@ mod tests {
             ("refs", |refs| Most { refs, ..Most::PACK }),
         ];
         for (name, most) in limits {
-            let enough = |n: u32| match merge_in_order(refs.iter().map(|p| (None, *p)), &most(n)) {
+            let modules = || refs.iter().map(|p| (None, *p));
+            let enough = |n: u32| match merge_in_order(modules(), &most(n)) {
                 Ok(b) => {
                     assert!(b == want, "{name} below {n}: another pack");
                     true

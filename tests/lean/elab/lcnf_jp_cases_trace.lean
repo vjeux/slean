@@ -1,5 +1,5 @@
 /-!
-spec 002 FR16: LCNF's `simpJpCases?` runs in Rust (slean-compiler `lcnf::simp::jp_cases`), its
+spec 002 FR16, spec 023 FR116: LCNF's `simpJpCases?` runs in Rust (`compiler/lcnf/arena/jp_cases.rs`), its
 `trace.Compiler.simp.jpCases` included: the candidates and their constructors print as Lean's do,
 which the oracle's comparison with Lean checks.
 -/

@@ -11,7 +11,7 @@ mod gcd;
 mod mul;
 mod ntt;
 
-pub use decimal::{from_decimal, to_decimal};
+pub use decimal::{from_decimal, to_decimal, word_from_decimal};
 pub use gcd::{gcd_mag, gcd_words};
 
 /// Takes the leading zero limbs off.

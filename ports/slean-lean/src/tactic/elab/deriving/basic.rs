@@ -87,7 +87,7 @@ type HandlerTags = slean_base::hash::table::FxHashMap<u64, Vec<Option<u64>>>;
 
 static HANDLER_TAGS: crate::sync::Mutex<Option<HandlerTags>> = crate::sync::Mutex::new(None);
 
-fn handler_tags() -> std::sync::MutexGuard<'static, Option<HandlerTags>> {
+fn handler_tags() -> slean_base::sync::MutexGuard<'static, Option<HandlerTags>> {
     HANDLER_TAGS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -1109,8 +1109,7 @@ mod process {
     ) -> bool {
         use lean_obj::Value as _;
         let o = lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
-        let (name, default) = crate::core::rt::imports::bool_option(o);
-        crate::core::rt::options::get_bool(opts, &name, default)
+        crate::data::data::options::get(opts, o)
     }
 
     lean_obj::global! {

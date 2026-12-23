@@ -158,11 +158,11 @@ fn pre(
         return Ok(Step::r#continue(lean_types::Option::none()));
     };
     if !state.borrow().is_ready() {
-        modify(state, State::skip);
+        state.borrow_mut().skip();
         return Ok(Step::r#continue(lean_types::Option::none()));
     }
     let (rhs, new_goal) = mk_conv_goal_for(m, &e, names::anonymous())?;
-    modify(state, |s| s.accept(new_goal.mvar_id().clone()));
+    state.borrow_mut().accept(new_goal.mvar_id().clone());
     let mut proof = new_goal;
     for arg in &extra_args {
         proof = crate::meta::app_builder::exports::mk_congr_fun(m, proof, arg.clone())?;
@@ -171,15 +171,6 @@ fn pre(
         crate::tactic::expr_util::mk_app_n(rhs, extra_args),
         Some(proof),
     )))
-}
-
-/// `state.modify f`. The source's state is an `IO.Ref`, which a native `simp` run that declines
-/// puts back (spec 027 FR27), and its shadow puts forward again: this one's value goes back and
-/// forth with it (a swap with the value saved).
-fn modify(state: &Rc<RefCell<State>>, f: impl FnOnce(&mut State)) {
-    let (mut saved, cell) = (state.borrow().clone(), state.clone());
-    slean_rt::refs::on_rollback(move || std::mem::swap(&mut *cell.borrow_mut(), &mut saved));
-    f(&mut state.borrow_mut());
 }
 
 /// `evalPattern`: `pattern (occs := …)? p`.

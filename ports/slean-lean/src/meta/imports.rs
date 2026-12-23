@@ -3,7 +3,6 @@
 //! (SAFETY.md tier 2), with the conversions ported code wants. A call whose glue
 //! has not landed yet stops with `todo!` naming the Lean declaration.
 
-use crate::core::rt::imports as core_lean;
 use crate::core::rt::views::*;
 use lean_types::monad::{CoreM, MetaM, TermM};
 
@@ -379,6 +378,11 @@ thread_local! {
     > = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(PROFILE_ACTIONS_META) }
+}
+
 /// `profileitM Exception category opts x decl` in `MetaM`: `x` timed under `category` when the
 /// profiler is on (Lean's `profileitIOUnsafe` over the action applied to the handle's context).
 /// With the profiler off, `lean_profileit` only applies the action, so `x` runs directly.
@@ -436,11 +440,6 @@ pub fn synth_instance_max_size_option() -> &'static NatOption {
 /// `synthInstance.maxHeartbeats`.
 pub fn synth_instance_max_heartbeats_option() -> &'static NatOption {
     crate::lean_globals::lean::meta::synth_instance::MAX_HEARTBEATS.get()
-}
-
-/// `backward.synthInstance.canonInstances`'s name and default.
-pub fn canon_instances_option() -> (Name, bool) {
-    core_lean::bool_option(crate::lean_globals::lean::meta::synth_instance::CANON_INSTANCES.get())
 }
 
 /// `Lean.useDiagnosticMsg`.

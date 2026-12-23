@@ -354,8 +354,10 @@ pub fn profile_export(
         .to_u64()
         .map_or(0.0, |n| n as f64)
         / 1000000000.0;
-    let pp =
-        crate::data::data::options::get_bool(opts, &lean_name!("trace.profiler.output.pp"), false);
+    let pp = crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER_OUTPUT_PP.get(),
+    );
     let mut threads = Vec::new();
     for (tid, states) in tids {
         let mut b = Builder::new(if tid == 0 {

@@ -19,11 +19,11 @@ pub mod proof_state;
 pub mod protocol;
 pub mod store;
 
-use lean_obj::{LString, Nat, Obj, Shared, Value};
+use crate::data::data::json::{self, jarr, jnat, jobj, jstr};
+use lean_obj::{Int, LString, Nat, Obj, Shared, Value};
 use lean_types::Option as LOption;
-use lean_types::init::prelude::ExceptView;
 use lean_types::init::system::cancel_token::CancelToken;
-use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::json::basic::{Json, JsonApi as _, JsonView};
 use lean_types::lean::data::json_rpc::ErrorCode;
 use lean_types::lean::server::requests::{
     RequestContext, RequestContextApi as _, RequestError, RequestErrorApi as _,
@@ -31,8 +31,7 @@ use lean_types::lean::server::requests::{
 };
 use lean_types::prelude::*;
 use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};
-use protocol::{BranchParams, ReleaseParams, ms};
-use serde_json::{Value as JsonValue, json};
+use protocol::{BranchParams, ReleaseParams, jstrs, ms};
 use slean_base::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
@@ -84,7 +83,7 @@ pub fn id_prefix() -> String {
     )
 }
 
-fn store(s: &Snapshots) -> std::sync::MutexGuard<'_, SnapshotStore<Arc<ProofState>>> {
+fn store(s: &Snapshots) -> slean_base::sync::MutexGuard<'_, SnapshotStore<Arc<ProofState>>> {
     s.store.lock().unwrap_or_else(|e| e.into_inner())
 }
 
@@ -92,26 +91,8 @@ fn available_threads() -> usize {
     slean_base::concurrency::budget()
 }
 
-// ---------------------------------------------------------------------------------------------
-// JSON between Lean's `Json` and `serde_json`.
-
-/// `params` as a `serde_json` value (through its compact text).
-fn to_serde(j: Json) -> Result<JsonValue, String> {
-    let s = crate::data::data::json::compress(j);
-    serde_json::from_str(s.as_str()).map_err(|e| format!("malformed parameters: {e}"))
-}
-
-/// A `serde_json` value as Lean's `Json`.
-fn to_lean_json(v: &JsonValue) -> Json {
-    match crate::data::data::json_parse::parse(LString::new(&v.to_string())).view() {
-        ExceptView::Ok { a0 } => a0.clone(),
-        _ => unreachable!("serde_json writes valid JSON"),
-    }
-}
-
-/// A complete response carrying `v`.
-fn response(v: &JsonValue) -> SerializedLspResponse {
-    let j = to_lean_json(v);
+/// A complete response carrying `j`.
+fn response(j: Json) -> SerializedLspResponse {
     let s = crate::data::data::json::compress(j.clone());
     SerializedLspResponse::mk(LOption::some(j), s, true)
 }
@@ -140,13 +121,9 @@ pub enum Route {
 /// The route of a snapshot request (spec 032 FR6): every method names its document, except a
 /// capability `snapshotPing`, which the watchdog answers.
 pub fn route(method: &str, params: &Json) -> Route {
-    let v = match to_serde(params.clone()) {
-        Ok(v) => v,
-        Err(e) => return Route::Invalid(e),
-    };
-    match protocol::uri_of(&v) {
+    match protocol::uri_of(params) {
         Some(uri) => Route::Worker(LString::new(&uri)),
-        None if method == protocol::PING => Route::Answer(to_lean_json(&ping_json(None))),
+        None if method == protocol::PING => Route::Answer(ping_json(None)),
         None => Route::Invalid(format!(
             "`{method}` needs the document: `textDocument.uri` (or `uri`)"
         )),
@@ -154,20 +131,19 @@ pub fn route(method: &str, params: &Json) -> Route {
 }
 
 /// `snapshotPing`'s result: the protocol and, from a worker, its table.
-fn ping_json(table: Option<&SnapshotStore<Arc<ProofState>>>) -> JsonValue {
-    let mut v = json!({
-        "protocol": protocol::PROTOCOL_VERSION,
-        "server": "slean",
-        "methods": protocol::METHODS,
-        "workerThreads": available_threads(),
-    });
-    health(&mut v);
+fn ping_json(table: Option<&SnapshotStore<Arc<ProofState>>>) -> Json {
+    let mut fields = vec![
+        ("protocol", jnat(Nat::from_u64(protocol::PROTOCOL_VERSION))),
+        ("server", jstr("slean")),
+        ("methods", jstrs(&protocol::METHODS)),
+        ("workerThreads", jnat(Nat::small(available_threads()))),
+    ];
     if let Some(t) = table {
-        v["snapshots"] = json!(t.len());
-        v["capacity"] = json!(t.capacity());
-        v["evicted"] = json!(t.evicted());
+        fields.push(("snapshots", jnat(Nat::small(t.len()))));
+        fields.push(("capacity", jnat(Nat::small(t.capacity()))));
+        fields.push(("evicted", jnat(Nat::from_u64(t.evicted()))));
     }
-    v
+    with_health(fields)
 }
 
 /// The watchdog's `initialize` result as JSON, the snapshot methods advertised beside Lean's
@@ -180,18 +156,20 @@ pub fn initialize_result_json(
     let j = Json::from_obj(
         lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(result.into_obj()),
     );
-    let Ok(mut v) = to_serde(j.clone()) else {
-        return j;
+    use crate::data::data::json::{get_obj_val_d, is_null, mk_obj, set_obj_val_bang};
+    let (caps, exp) = (LString::new("capabilities"), LString::new("experimental"));
+    let capabilities = get_obj_val_d(j.clone(), &caps);
+    let experimental = match get_obj_val_d(capabilities.clone(), &exp) {
+        none if is_null(&none) => mk_obj(&lean_types::List::nil()),
+        some => some,
     };
-    let Some(caps) = v.get_mut("capabilities").and_then(JsonValue::as_object_mut) else {
+    let is_object = |j: &Json| matches!(j.view(), JsonView::Obj { .. });
+    if !is_object(&capabilities) || !is_object(&experimental) {
         return j;
-    };
-    let exp = caps.entry("experimental").or_insert_with(|| json!({}));
-    let Some(exp) = exp.as_object_mut() else {
-        return j;
-    };
-    exp.insert("sleanSnapshotRpc".into(), json!(true));
-    to_lean_json(&v)
+    }
+    let ours = LString::new("sleanSnapshotRpc");
+    let experimental = set_obj_val_bang(experimental, ours, Json::bool(true));
+    set_obj_val_bang(j, caps, set_obj_val_bang(capabilities, exp, experimental))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -204,31 +182,33 @@ pub fn handle_request(
     params: Json,
     rc: &RequestContext,
 ) -> Result<Obj, RequestError> {
-    let v = to_serde(params).map_err(invalid_params)?;
     match method {
         protocol::PING => Ok(crate::server::server::requests::request_task_pure(
-            response(&ping_json(Some(&store(&snapshots())))).into_obj(),
+            response(ping_json(Some(&store(&snapshots())))).into_obj(),
         )),
         protocol::RELEASE => {
-            let p = protocol::parse_release(&v).map_err(invalid_params)?;
+            let p = protocol::parse_release(&params).map_err(invalid_params)?;
             let s = snapshots();
             let mut t = store(&s);
             let released = match p {
                 ReleaseParams::Ids(ids) => t.release(ids.iter().map(String::as_str)),
                 ReleaseParams::All => t.clear(),
             };
-            let r = json!({"released": released, "remaining": t.len()});
+            let r = jobj(vec![
+                ("released", jnat(Nat::small(released))),
+                ("remaining", jnat(Nat::small(t.len()))),
+            ]);
             drop(t);
             Ok(crate::server::server::requests::request_task_pure(
-                response(&r).into_obj(),
+                response(r).into_obj(),
             ))
         }
         protocol::CAPTURE => {
-            let p = protocol::parse_capture(&v).map_err(invalid_params)?;
+            let p = protocol::parse_capture(&params).map_err(invalid_params)?;
             spawn(rc, move |rc| capture(rc, &p))
         }
         protocol::BRANCH => {
-            let p = protocol::parse_branch(&v).map_err(invalid_params)?;
+            let p = protocol::parse_branch(&params).map_err(invalid_params)?;
             spawn(rc, move |rc| branch(rc, &p))
         }
         _ => Err(
@@ -241,7 +221,7 @@ pub fn handle_request(
 /// panic becomes an internal error instead of unwinding into Lean's task).
 fn spawn(
     rc: &RequestContext,
-    f: impl Fn(&RequestContext) -> Result<JsonValue, RequestError> + Send + Sync + 'static,
+    f: impl Fn(&RequestContext) -> Result<Json, RequestError> + Send + Sync + 'static,
 ) -> Result<Obj, RequestError> {
     let act = crate::server::support::closure_fn(2, move |args| {
         let rc = RequestContext::from_obj(crate::server::support::arg2(args).0);
@@ -254,7 +234,7 @@ fn spawn(
                     .unwrap_or_default();
                 Err(internal_error(format!("internal error: {what}")))
             })
-            .map(|v| response(&v));
+            .map(response);
         lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
     });
     crate::server::server::requests::request_m_as_task(act.into_obj(), rc)
@@ -265,7 +245,7 @@ fn cancelled(rc: &RequestContext) -> bool {
 }
 
 /// `snapshotCapture` (spec 032 FR2).
-fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue, RequestError> {
+fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<Json, RequestError> {
     let started = Instant::now();
     let deadline = p.timeout_ms.map(|t| started + Duration::from_millis(t));
     let doc = rc.doc().clone();
@@ -288,21 +268,20 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
                 CaptureError::Internal(m) => internal_error(m),
             }
         })?;
-    let (goals, version, guarded) = (state.goals_pp.clone(), state.version, state.guard.is_some());
+    let (goals, guarded) = (state.goals_pp.clone(), state.guard.is_some());
+    let version = Json::num(json::from_int(Int::from_i64(state.version)));
     let hole_kind = state.hole_kind;
     let id = store(&snapshots()).insert(Arc::new(state));
-    let mut v = json!({
-        "snapshotId": id,
-        "goals": goals,
-        "holeKind": hole_kind,
-        "version": version,
-        "line": p.line,
-        "character": p.character,
-        "envBeforeDeclaration": !guarded,
-        "elapsedMs": ms(started.elapsed()),
-    });
-    health(&mut v);
-    Ok(v)
+    Ok(with_health(vec![
+        ("snapshotId", jstr(&id)),
+        ("goals", jstrs(&goals)),
+        ("holeKind", jstr(hole_kind)),
+        ("version", version),
+        ("line", jnat(Nat::from_u64(p.line))),
+        ("character", jnat(Nat::from_u64(p.character))),
+        ("envBeforeDeclaration", Json::bool(!guarded)),
+        ("elapsedMs", ms(started.elapsed())),
+    ]))
 }
 
 /// `Task.Priority.max`, the highest priority of Lean's thread pool: candidates run on the pool's
@@ -331,10 +310,12 @@ fn degraded() -> bool {
     snapshots().stuck.load(Ordering::SeqCst) >= max_stuck()
 }
 
-/// The worker's health, in every snapshot response (spec 032 FR10).
-fn health(v: &mut JsonValue) {
-    v["stuckCandidates"] = json!(snapshots().stuck.load(Ordering::SeqCst));
-    v["degraded"] = json!(degraded());
+/// The answer of these fields, with the worker's health, as every one (spec 032 FR10).
+fn with_health(mut fields: Vec<(&str, Json)>) -> Json {
+    let stuck = snapshots().stuck.load(Ordering::SeqCst);
+    fields.push(("stuckCandidates", jnat(Nat::small(stuck))));
+    fields.push(("degraded", Json::bool(degraded())));
+    jobj(fields)
 }
 
 fn degraded_error() -> RequestError {
@@ -403,7 +384,7 @@ impl Work {
 
 /// `snapshotBranch` (spec 032 FR3): the candidates evaluated on worker tasks sharing the parent
 /// state, child snapshots stored in candidate order.
-fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestError> {
+fn branch(rc: &RequestContext, p: &BranchParams) -> Result<Json, RequestError> {
     if degraded() {
         return Err(degraded_error());
     }
@@ -544,7 +525,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
                 r[i].take().unwrap_or_else(|| BranchOutcome {
                     out: protocol::CandidateOut {
                         candidate: p.candidates[i].clone(),
-                        elapsed_ms: starts[i].map_or(0.0, |s| ms(s.elapsed())),
+                        elapsed: starts[i].map_or(Duration::ZERO, |s| s.elapsed()),
                         error: Some(match fired[i] {
                             _ if skipped[i] => "not run: the snapshot server is degraded (too \
                                                 many candidates never stopped)"
@@ -578,14 +559,12 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             results.push(out.to_json());
         }
     }
-    let mut v = json!({
-        "snapshotId": p.snapshot_id,
-        "depth": parent.depth,
-        "parallel": threads > 1,
-        "threads": threads,
-        "elapsedMs": ms(started.elapsed()),
-        "results": results,
-    });
-    health(&mut v);
-    Ok(v)
+    Ok(with_health(vec![
+        ("snapshotId", jstr(&p.snapshot_id)),
+        ("depth", jnat(Nat::small(parent.depth as usize))),
+        ("parallel", Json::bool(threads > 1)),
+        ("threads", jnat(Nat::small(threads))),
+        ("elapsedMs", ms(started.elapsed())),
+        ("results", jarr(results)),
+    ]))
 }

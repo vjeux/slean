@@ -13,6 +13,8 @@ hashbrown = { workspace = true }
 slean-olean = { path = "../slean-olean" }
 # spec 017 FR54, FR56: the IR and attributes of the modules a pack holds, read from its rows.
 slean-pack = { path = "../slean-pack" }
+# spec 010 FR60: how a closure's code is called (`curry`), without the runtime.
+slean-rt-core = { path = "../slean-rt-core", default-features = false }
 slean-term = { path = "../slean-term" }
 cranelift-codegen = { workspace = true }
 cranelift-frontend = { workspace = true }

@@ -106,6 +106,11 @@ thread_local! {
     static NO_IMPORT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { no_import: cell(NO_IMPORT) }
+}
+
 /// `ask` answered from the files as they are now, whatever an import saw of them: a program's
 /// question.
 pub fn now<R>(ask: impl FnOnce() -> R) -> R {
@@ -208,13 +213,17 @@ struct Dir {
     checked_at: u64,
     there: bool,
     names: Option<FxHashSet<u128>>,
+    /// Whether it had been left alone for a while when it was listed, and was the same after. A listing can leave out a
+    /// file that is always there, while others are written beside it or it is itself: on btrfs a file renamed over the one
+    /// before gets another place in the directory, past which the listing may be (1 in 100, while a build went on).
+    quiet: bool,
 }
 
 impl Dir {
     /// Whether the directory holds `path`, named `name` in it.
     fn holds(&self, name: &OsStr, path: &Path) -> bool {
         match &self.names {
-            Some(names) => names.contains(&name_key(name)),
+            Some(names) => names.contains(&name_key(name)) || !self.quiet && path.exists(),
             None => self.there && path.exists(),
         }
     }
@@ -246,6 +255,8 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
             absent = true;
         }
     }
+    let now = std::time::SystemTime::now();
+    let before = (!absent).then(|| FileId::at(d, true)).flatten();
     let names: Option<FxHashSet<u128>> = if absent {
         None
     } else {
@@ -258,10 +269,12 @@ fn dir(d: &Path, e: Epoch) -> Arc<Dir> {
             names.map(|e| name_key(&e.file_name())).collect()
         })
     };
+    let quiet = before.is_some_and(|id| id.settled(now)) && before == FileId::at(d, true);
     let seen = Arc::new(Dir {
         checked_at,
         there: names.is_some() || !absent && d.is_dir(),
         names,
+        quiet,
     });
     DIRS.put(d, seen.clone());
     seen
@@ -318,6 +331,16 @@ fn known<T: Clone>(
     if !dir(d, e).holds(name, path) {
         return None;
     }
+    asked(facts, path, e, ask)
+}
+
+/// What `ask` says of `path`, kept in `facts` with the import clock then: asked once an import.
+fn asked<T: Clone>(
+    facts: &Facts<(u64, T)>,
+    path: &Path,
+    e: Epoch,
+    ask: impl Fn(&Path) -> Option<T>,
+) -> Option<T> {
     if let Some((at, v)) = facts.get(path)
         && at >= e.since
     {
@@ -354,6 +377,41 @@ pub fn pack(path: &Path) -> Result<Arc<Pack>, Arc<slean_pack::install::Error>> {
     Ok(pack)
 }
 
+/// The real path of the directory at `path`: asked of the file system once an import.
+pub fn real(path: &Path) -> Option<PathBuf> {
+    let ask = |path: &Path| path.canonicalize().ok();
+    let path = resolve_path(path);
+    match epoch() {
+        Some(e) => asked(&REAL_PATHS, &path, e, ask),
+        None => ask(&path),
+    }
+}
+
+/// The directories' real paths for [`real`].
+static REAL_PATHS: Facts<(u64, PathBuf)> = Facts::new();
+
+/// The files as the import that the calling thread works for sees them, for whoever looks for a module
+/// (`slean_pack::held`).
+pub struct Import;
+
+impl slean_pack::held::View for Import {
+    fn exists(&self, path: &Path) -> bool {
+        exists(path)
+    }
+    fn is_dir(&self, path: &Path) -> bool {
+        is_dir(path)
+    }
+    fn is(&self, path: &Path) -> Is {
+        is(path)
+    }
+    fn pack(&self, path: &Path) -> Result<Arc<Pack>, slean_pack::held::Unread> {
+        pack(path)
+    }
+    fn real(&self, path: &Path) -> Option<PathBuf> {
+        real(path)
+    }
+}
+
 /// What the file at `path` is (`slean_pack::held::is`), as that import sees it.
 pub fn is(path: &Path) -> Is {
     match pack(path) {
@@ -361,30 +419,4 @@ pub fn is(path: &Path) -> Is {
         // (no pack, another slean's or a damaged one: its header says which)
         Err(_) => slean_pack::held::is(&resolve_path(path)),
     }
-}
-
-/// What `make` computes for `path` from what the calling thread's import sees of the file system
-/// (and whether to keep it: a passing failure is computed again next time): once an import, and
-/// every time for a thread outside any.
-pub(crate) fn once_an_import<V: Clone>(
-    facts: &Facts<(u64, V)>,
-    path: &Path,
-    make: impl FnOnce() -> (V, bool),
-) -> V {
-    let path = resolve_path(path);
-    let path = path.as_ref();
-    let Some(e) = epoch() else {
-        return make().0;
-    };
-    if let Some((at, v)) = facts.get(path)
-        && at >= e.since
-    {
-        return v;
-    }
-    let (v, keep) = make();
-    if keep {
-        // (as old as this import: what it was made from may be)
-        facts.put(path, (e.since, v.clone()));
-    }
-    v
 }

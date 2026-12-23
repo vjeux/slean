@@ -465,16 +465,12 @@ names! { ELAB_STRUCTURE_RESOLUTION_ORDER = "Elab.structure.resolutionOrder"; }
 pub fn check_resolution_order(m: &mut TermM<'_>, struct_name: Name) -> R<()> {
     use crate::core::rt::CoreOps;
     use lean_types::BoxedApi;
-    use lean_types::lean::data::options::OptionApi;
+
     use lean_types::lean::structure::{
         StructureResolutionOrderConflictApi, StructureResolutionOrderResultApi,
     };
     let opt = crate::lean_globals::lean::elab::structure::STRICT_RESOLUTION_ORDER.get();
-    let strict = crate::core::rt::options::get_bool(
-        m.inner().inner().options(),
-        opt.name(),
-        opt.def_value().get(),
-    );
+    let strict = crate::data::data::options::get(m.inner().inner().options(), opt);
     let result = crate::env::structure::direct::compute_structure_resolution_order(
         m.inner_mut(),
         &struct_name,
@@ -3301,7 +3297,6 @@ fn with_struct_field_k(
     s: StructState,
 ) -> StructR<Obj> {
     use crate::core::rt::CoreOps;
-    use lean_types::lean::data::options::OptionApi as LeanOptionApi;
     use lean_types::lean::elab::mutual_inductive::InductiveViewApi;
     use lean_types::lean::elab::structure::{
         StructFieldInfo as Sfi, StructFieldInfoApi, StructFieldKind, StructFieldKindApi,
@@ -3361,11 +3356,7 @@ fn with_struct_field_k(
     if let Some(existing) = existing {
         let opts = m.inner().inner().options();
         let opt = crate::lean_globals::lean::elab::structure::STRUCTURE_DIAMOND_WARNING.get();
-        if crate::data::data::options::option_get_bool(
-            opts.clone(),
-            opt.name().clone(),
-            opt.def_value().get(),
-        ) {
+        if crate::data::data::options::get(opts, opt) {
             let msg = crate::m!(
                 "Field `",
                 field_name.clone(),

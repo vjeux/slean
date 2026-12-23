@@ -900,8 +900,6 @@ pub fn entry_mk_eqn_types(
 
 use lean_obj::Value as _;
 
-names! { BACKWARD_EQNS_NONRECURSIVE = "backward.eqns.nonrecursive"; }
-
 /// `withEqnOptions declName x` (Lean's compiled wrapper) around the Rust action `x` over the Lean
 /// values `caps` (the closure's captures, spec 003 FR13).
 fn with_eqn_options<T: lean_obj::Value>(
@@ -1100,7 +1098,10 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         return Ok(lean_types::Option::none());
     }
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    if crate::core::rt::options::get_bool(&opts, BACKWARD_EQNS_NONRECURSIVE.get(), true) {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::meta::eqns::NONRECURSIVE.get(),
+    ) {
         return Ok(lean_types::Option::some(mk_eqns(
             m,
             decl_name,
@@ -1120,8 +1121,6 @@ pub fn get_eqns_for_q(m: &mut MetaM<'_>, decl_name: Name) -> Res<lean_types::Opt
         None => lean_types::Option::none(),
     })
 }
-
-names! { BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT = "backward.eqns.deepRecursiveSplit"; }
 
 /// `splitMatch? mvarId declNames`: the goal split at the first matcher application
 /// `findMatchToSplit?` picks that `Split.splitMatch` can split (the ones it cannot are skipped),
@@ -1145,10 +1144,9 @@ pub fn split_match_q(
         let mut bad: Vec<Expr> = Vec::new();
         loop {
             let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-            let deep = crate::core::rt::options::get_bool(
+            let deep = crate::data::data::options::get(
                 &opts,
-                BACKWARD_EQNS_DEEP_RECURSIVE_SPLIT.get(),
-                true,
+                crate::lean_globals::lean::meta::eqns::DEEP_RECURSIVE_SPLIT.get(),
             );
             let env = m.env().clone();
             let found = find_match_to_split_q(deep, &env, &target, &names, &|x| {

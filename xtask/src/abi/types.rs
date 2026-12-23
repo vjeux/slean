@@ -620,16 +620,16 @@ impl TypeDb {
         }
         modules.sort();
         modules.dedup();
-        let search = slean_olean::closure::SearchPath::new(vec![lib.to_path_buf()]);
+        let find = slean_olean::closure::in_library(lib);
         let mut resolved: Vec<(String, PathBuf)> = Vec::with_capacity(modules.len());
         for m in modules {
-            if let Some(p) = search.find_module(&mod_name(&m)).map_err(err)? {
+            if let Some(p) = find(&mod_name(&m)) {
                 resolved.push((m, p));
             }
         }
         let modules: Vec<String> = resolved.iter().map(|(m, _)| m.clone()).collect();
         let roots: Vec<_> = modules.iter().map(|m| mod_name(m)).collect();
-        let closure = slean_olean::closure::open_closure(&search, &roots).map_err(err)?;
+        let closure = slean_olean::closure::open_closure(&find, &roots).map_err(err)?;
         let db = Decls::decode(&closure)?;
         let per_module: Vec<Result<ModuleLayouts, String>> = resolved
             .par_iter()

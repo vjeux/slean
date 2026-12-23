@@ -2,8 +2,8 @@
 The Lean side of slean-sat's trim differential test (`tests/lean_diff.rs`): reads LRAT proofs framed
 as a 4-byte little-endian length then the bytes, and prints for each what `bv_decide`'s
 `LratCert.ofFile` computes from it, `LRAT.lratProofToString proof` then `~` then (trimming on)
-`LRAT.lratProofToString (LRAT.trim proof)`,
-or `P` (Lean's parser fails) or `T` (`trim` fails), then `=`.
+`LRAT.lratProofToString (LRAT.trim proof)`, or `T` and the error when `trim` fails, then `~` and
+the bytes of `LRAT.lratProofToBinary proof`; or `P` (Lean's parser fails); then `=`.
 -/
 import Std.Tactic.BVDecide.LRAT.Parser
 import Lean.Meta.Tactic.BVDecide.LRAT.Trim
@@ -27,6 +27,7 @@ def main (args : List String) : IO Unit := do
       out.putStr (LRAT.lratProofToString proof)
       out.putStrLn "~"
       match Lean.Meta.Tactic.BVDecide.LRAT.trim proof with
-      | .error _ => out.putStrLn "T"
+      | .error e => out.putStrLn s!"T {e}"
       | .ok trimmed => out.putStr (LRAT.lratProofToString trimmed)
+      out.putStrLn s!"~\n{(LRAT.lratProofToBinary proof).toList}"
     out.putStrLn "="

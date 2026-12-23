@@ -2,10 +2,9 @@
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    // Object code (`slean-ir aot`, then `run --dynlib`) calls `slean_ir_throw`,
-    // `slean_ir_rt_stack_escape` and `slean_ir_add_heartbeats`, which the `slean-ir` binary
-    // references and exports; so does a shim the tests load (spec 015 FR18); and the interpreter's
-    // stub closures' code is exported as in `lean` (spec 003 FR14 test).
+    // Object code (`slean-ir aot`) calls `slean_ir_throw`, `slean_ir_rt_stack_escape` and
+    // `slean_ir_add_heartbeats`: the shims and libraries that the tests load (spec 015 FR18) find them here;
+    // and the interpreter's stub closures' code is exported as in `lean` (spec 003 FR14 test).
     let exports = [
         ("bins", "slean_ir_throw"),
         ("bins", "slean_ir_rt_stack_escape"),

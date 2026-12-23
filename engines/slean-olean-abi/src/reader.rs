@@ -232,6 +232,11 @@ impl Later {
     }
 }
 
+slean_base::noted! {
+    /// The import whose files this thread reads, noted before an evaluation (`slean_base::scoped`).
+    pub fn note { import: cell(IMPORT) }
+}
+
 /// This thread reads files for the import that began at a value of the [`IMPORT_CLOCK`], while this lives.
 struct ReadsFor(u64);
 
@@ -253,15 +258,9 @@ impl Drop for ReadsFor {
 /// uses nothing read of a file before the file was asked. What any import's thread asked of one from `since`
 /// on answers for this import too ([`SharedRegion::found_the_same`], [`same_digest`]).
 pub fn reading_for<R>(since: u64, mut walk: impl FnMut() -> R) -> R {
-    /// What a walk around this one left, put back when this one ends.
-    struct Outer(Option<Left>);
-    impl Drop for Outer {
-        fn drop(&mut self) {
-            LATER.set(self.0.take());
-        }
-    }
     let _import = ReadsFor::new(since);
-    let _outer = Outer(LATER.replace((since != 0).then(Left::default)));
+    // (what a walk around this one left is put back when this one ends)
+    let _outer = slean_base::scoped::replace(&LATER, (since != 0).then(Left::default));
     let found = walk();
     let left = LATER.take().unwrap_or_default();
     if left.files.is_empty() && !left.again {

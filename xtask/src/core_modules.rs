@@ -99,18 +99,18 @@ fn unpacked(core: &Path, to: &Path) -> Result<std::collections::BTreeMap<String,
 }
 
 /// Every stock module's verdict, with `compare` judging a pair (the stock `.olean`, the
-/// toolchain's `.slean`, the module's name), and the toolchain's modules the release lacks.
+/// toolchain's `.slean`), and the toolchain's modules the release lacks.
 pub fn check_with(
     stock: &[(String, PathBuf)],
     slean: &std::collections::BTreeMap<String, PathBuf>,
-    compare: &(dyn Fn(&Path, &Path, &str) -> Result<usize, String> + Sync),
+    compare: &(dyn Fn(&Path, &Path) -> Result<usize, String> + Sync),
 ) -> (Vec<(String, Verdict)>, Vec<String>) {
     let verdicts: Vec<(String, Verdict)> = stock
         .par_iter()
         .map(|(name, olean)| {
             let v = match slean.get(name) {
                 None => Verdict::Missing,
-                Some(s) => match compare(olean, s, name) {
+                Some(s) => match compare(olean, s) {
                     Ok(proofs) => Verdict::Equivalent { proofs },
                     Err(e) => Verdict::Differs(e),
                 },
@@ -129,13 +129,13 @@ pub fn check_with(
 
 /// The stock module at `olean` and the toolchain's `.slean`, as modules: the number of theorem
 /// proofs that differ, or the first difference.
-fn compare_modules(olean: &Path, slean: &Path, name: &str) -> Result<usize, String> {
+fn compare_modules(olean: &Path, slean: &Path) -> Result<usize, String> {
     use slean_olean::image::Image;
     use slean_oracle::olean_store::ir_same;
     let x = Image::open_module(olean).map_err(|e| e.to_string())?;
     let y = match slean.extension() {
         Some(e) if e == "olean" => Image::open_module(slean).map_err(|e| e.to_string())?,
-        _ => slean_image(slean, name)?,
+        _ => slean_image(slean)?,
     };
     // (its compiled code, where both have it in files of their own)
     let code = |olean: &Path| -> Option<Image> {
@@ -168,9 +168,9 @@ fn compare_modules(olean: &Path, slean: &Path, name: &str) -> Result<usize, Stri
 
 /// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and
 /// `.olean.private` parts when it has them (spec 017's part files, a module pack's).
-fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
+fn slean_image(path: &Path) -> Result<slean_olean::image::Image, String> {
     let held = slean_pack::held::Held::Own(path.to_path_buf());
-    let files = slean_pack::held::module_files(&held, module)?;
+    let files = slean_pack::held::module_files(&held)?;
     let mut parts = Vec::new();
     for part in Part::DATA {
         if let Some((_, bytes)) = files.iter().find(|(p, _)| *p == part) {
@@ -396,9 +396,9 @@ mod tests {
             slean.keys().map(String::as_str).collect::<Vec<_>>(),
             ["Extra", "Init", "Init.Core"]
         );
-        let same = |_: &Path, _: &Path, _: &str| Ok(2);
-        let core_differs = |_: &Path, _: &Path, n: &str| {
-            if n == "Init.Core" {
+        let same = |_: &Path, _: &Path| Ok(2);
+        let core_differs = |_: &Path, slean: &Path| {
+            if slean.ends_with("Init/Core.slean") {
                 Err("declaration x".to_string())
             } else {
                 Ok(0)

@@ -4,8 +4,8 @@
 //! Adding and compiling declarations (`addAsAxiom`, `addNonRec`, `addAndCompile*`),
 //! `fixLevelParams`, `checkCodomainsLevel` and `shareCommonPreDefs` stay compiled for now.
 
-use crate::elab::options::{get_bool_option, name_of};
-use lean_obj::{HashEq, LArray, LString, LeanLazy, Obj, Value};
+use crate::elab::options::name_of;
+use lean_obj::{HashEq, LArray, LString, Obj, Value};
 use lean_types::init::prelude::{InhabitedApi, Name};
 use lean_types::lean::elab::decl_modifiers::ModifiersApi;
 use lean_types::lean::elab::def_view::DefKind;
@@ -18,8 +18,6 @@ use lean_types::prelude::*;
 use lean_types::{List, OptionApi};
 
 type Result<T> = core::result::Result<T, Exception>;
-
-static CLEANUP_LET_TO_HAVE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["cleanup", "letToHave"]));
 
 fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(a.as_obj(), b.as_obj())
@@ -137,7 +135,10 @@ pub fn apply_attributes_of(
 
 fn let_to_have_enabled(m: &MetaM<'_>) -> bool {
     let opts = crate::env::core_m_ops::checked_options(m.inner().ctx());
-    get_bool_option(&opts, CLEANUP_LET_TO_HAVE.get(), true)
+    crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::elab::pre_definition::basic::LET_TO_HAVE.get(),
+    )
 }
 
 /// `letToHaveValue preDef`: `Meta.letToHave` on the value of a definition, instance or
@@ -438,17 +439,7 @@ pub fn report_theorem_diag(m: &mut TermM<'_>, d: TheoremVal) -> Result<()> {
     }
     let proof_size = num_objs(d.value().clone()).map_err(|e| io_err(m, e))?;
     let opts = m.inner().inner().options().clone();
-    let threshold = |o: &lean_types::lean::data::options::Option<Nat>| {
-        use lean_types::lean::data::kv_map::DataValueView;
-        use lean_types::lean::data::options::OptionApi as _;
-        match crate::data::data::options::generic::options_find(&opts, o.name())
-            .get()
-            .map(|v| v.view())
-        {
-            Some(DataValueView::OfNat { v }) => v.clone(),
-            _ => o.def_value().clone(),
-        }
-    };
+    let threshold = |o| crate::data::data::options::get(&opts, o);
     if proof_size
         <= threshold(crate::lean_globals::lean::elab::pre_definition::basic::PROOF_SIZE.get())
     {

@@ -8,7 +8,8 @@
 //! and fuzzing) and to describe test cases: [`Case`] encodes into a [`Problem`] and prints as the
 //! input of the Lean differential driver.
 
-use super::problem::{Int, Nat, Problem, Unsupported};
+use super::numbers::{Int, Nat};
+use super::problem::{Problem, Unsupported};
 use std::collections::HashMap;
 
 /// `Std.Sat.Literal Nat`.
@@ -48,45 +49,73 @@ pub struct Case {
     pub proof: Vec<Action>,
 }
 
-fn nat(n: u128) -> Nat {
-    u64::try_from(n).map_or(Nat::Big, Nat::Small)
+pub(super) fn limbs(n: u128) -> Vec<u64> {
+    let mut limbs = vec![n as u64, (n >> 64) as u64];
+    while limbs.last() == Some(&0) {
+        limbs.pop();
+    }
+    limbs
 }
 
-fn int(i: i128) -> Int {
-    i64::try_from(i).map_or(Int::Big { positive: i > 0 }, Int::Small)
+/// Numbers and literals as the checker is given them, which borrows the big ones.
+struct Held(Vec<Vec<u64>>);
+
+impl Held {
+    fn of(ns: impl IntoIterator<Item = u128>) -> Held {
+        Held(ns.into_iter().map(limbs).collect())
+    }
+
+    fn nats(&self) -> impl Iterator<Item = Nat<'_>> {
+        self.0.iter().map(|n| Nat::Big(n).normal())
+    }
+
+    fn ints<'a>(&'a self, of: &'a [i128]) -> impl Iterator<Item = Int<'a>> {
+        self.0
+            .iter()
+            .zip(of)
+            .map(|(limbs, &i)| match i64::try_from(i) {
+                Ok(i) => Int::Small(i),
+                Err(_) => Int::Big {
+                    positive: i > 0,
+                    limbs,
+                },
+            })
+    }
 }
 
 impl Case {
-    /// The case as a flat [`Problem`] (numbers beyond 64 bits become Lean's big numbers).
+    /// The case as a flat [`Problem`].
     pub fn encode(&self) -> Result<Problem, Unsupported> {
+        let of = |ns: &[u128]| Held::of(ns.iter().copied());
+        let literals = |clause: &[i128]| Held::of(clause.iter().map(|i| i.unsigned_abs()));
         let mut p = Problem::new();
         for c in &self.cnf {
-            p.push_formula_clause(c.iter().map(|&(a, b)| (nat(a), b)))?;
+            let atoms = Held::of(c.iter().map(|&(a, _)| a));
+            p.push_formula_clause(atoms.nats().zip(c).map(|(a, &(_, b))| (a, b)))?;
         }
         for a in &self.proof {
             match a {
-                Action::AddEmpty { hints, .. } => {
-                    p.push_add_empty(hints.iter().map(|&h| nat(h)))?
+                Action::AddEmpty { hints, .. } => p.push_add_empty(of(hints).nats())?,
+                Action::AddRup { clause, hints, .. } => {
+                    p.push_add_rup(literals(clause).ints(clause), of(hints).nats())?
                 }
-                Action::AddRup { clause, hints, .. } => p.push_add_rup(
-                    clause.iter().map(|&i| int(i)),
-                    hints.iter().map(|&h| nat(h)),
-                )?,
                 Action::AddRat {
                     clause,
                     pivot,
                     hints,
                     rat_hints,
                     ..
-                } => p.push_add_rat(
-                    clause.iter().map(|&i| int(i)),
-                    (nat(pivot.0), pivot.1),
-                    hints.iter().map(|&h| nat(h)),
-                    rat_hints
-                        .iter()
-                        .map(|(id, hs)| (nat(*id), hs.iter().map(|&h| nat(h)))),
-                )?,
-                Action::Del { ids } => p.push_del(ids.iter().map(|&h| nat(h)))?,
+                } => {
+                    let ids = Held::of(rat_hints.iter().map(|(id, _)| *id));
+                    let lists: Vec<Held> = rat_hints.iter().map(|(_, hs)| of(hs)).collect();
+                    p.push_add_rat(
+                        literals(clause).ints(clause),
+                        (Nat::Big(&limbs(pivot.0)), pivot.1),
+                        of(hints).nats(),
+                        ids.nats().zip(&lists).map(|(id, list)| (id, list.nats())),
+                    )?
+                }
+                Action::Del { ids } => p.push_del(of(ids).nats())?,
             }
         }
         Ok(p)

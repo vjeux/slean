@@ -5,7 +5,6 @@
 
 #![forbid(unsafe_code)]
 
-use crate::core::rt::names::name;
 use crate::elab::linter::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
@@ -181,7 +180,10 @@ fn s(text: &str) -> MessageData {
 pub fn run(m: &mut CommandM<'_>) -> R<()> {
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
     let lo = get_linter_options(m)?;
-    if !crate::elab::linter::init::get_linter_value(&name(&["linter", "checkUnivs"]), true, &lo) {
+    if !crate::elab::linter::init::get_linter_value(
+        crate::lean_globals::lean::linter::check_univs::LINTER_CHECK_UNIVS.get(),
+        &lo,
+    ) {
         return Ok(());
     }
     let has_errors = m.with_state(|st| crate::data::vocab::message::has_errors(st.messages()));

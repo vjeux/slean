@@ -1,12 +1,12 @@
-//! Step 15 of `lake-cdn-check` (spec 035 FR22, spec 017 FR80): an object that holds the modules of several packages lies in
+//! Step 16 of `lake-cdn-check` (spec 035 FR22, spec 017 FR79): an object that holds the modules of several packages lies in
 //! the directory of each, as Mathlib's does in those of Aesop, Batteries and the others that it requires. Whoever looks for a
 //! module along the search path, as `lake env` sets it, finds what stock Lean finds, whatever was built there since.
 
 use super::{Outcome, git, run_in, same, write};
 use std::path::{Path, PathBuf};
 
-/// The package that the other one requires.
-const BASE: &str = "base";
+/// A package that a manifest names with quotes, `«base-kit»`, and whose directory has none (as Mathlib's `«doc-gen4»` was).
+const BASE: &str = "base-kit";
 
 /// What the package `upper` is made of: the second module of it, which states `n`, and has more declarations.
 fn upper_more(n: u32, more: &str) -> String {
@@ -63,9 +63,11 @@ fn package(name: &str, root: &str, more: &str) -> String {
     )
 }
 
-fn require(name: &str, repository: &Path, rev: &str) -> String {
+/// A dependency on the package `name`, which is in the directory `below` of its repository, if in one.
+fn require(name: &str, repository: &Path, rev: &str, below: Option<&str>) -> String {
     let git = repository.display();
-    format!("[[require]]\nname = \"{name}\"\ngit = \"{git}\"\nrev = \"{rev}\"\n\n")
+    let below = below.map_or(String::new(), |d| format!("subDir = \"{d}\"\n"));
+    format!("[[require]]\nname = \"{name}\"\ngit = \"{git}\"\nrev = \"{rev}\"\n{below}\n")
 }
 
 /// A package's repository in `dir`, of `files`; its revision.
@@ -80,22 +82,41 @@ fn repository(dir: &Path, files: &[(&str, String)]) -> Result<String, String> {
     git(dir, &["rev-parse", "HEAD"])
 }
 
-/// What differs between `lake` with the packages installed and `reference`, stock Lake that builds them.
+/// What differs between `lake` with the packages installed and `reference`, stock Lake that builds them: with each package
+/// in a repository of its own, then with [`BASE`] in a directory of its repository that's called as the other package.
 pub(super) fn wrong(
     lake: &Path,
     reference: &Path,
     toolchain: &Path,
     scratch: &Path,
 ) -> Result<Vec<String>, String> {
-    let scratch = scratch.join("several");
+    let mut wrong = Vec::new();
+    for (name, below, installs) in [("several", None, 2), ("several-below", Some("upper"), 1)] {
+        let scratch = scratch.join(name);
+        let found = wrong_with(lake, reference, toolchain, &scratch, below, installs)?;
+        wrong.extend(found.into_iter().map(|w| format!("{name}: {w}")));
+    }
+    Ok(wrong)
+}
+
+/// See [`wrong`]: [`BASE`] is in the directory `below` of its repository, if in one, and `installs` builds install.
+fn wrong_with(
+    lake: &Path,
+    reference: &Path,
+    toolchain: &Path,
+    scratch: &Path,
+    below: Option<&str>,
+    installs: usize,
+) -> Result<Vec<String>, String> {
     let (base, upper) = (scratch.join("base"), scratch.join("upper"));
+    let in_base = |file: &str| below.map_or(file.to_string(), |d| format!("{d}/{file}"));
     let data = |n: u32| format!("def Base.n : Nat := {n}\n");
     repository(
         &base,
         &[
-            ("lakefile.toml", package(BASE, "Base", "")),
-            ("Base.lean", "import Base.Data\n".into()),
-            ("Base/Data.lean", data(10)),
+            (&in_base("lakefile.toml"), package(BASE, "Base", "")),
+            (&in_base("Base.lean"), "import Base.Data\n".into()),
+            (&in_base("Base/Data.lean"), data(10)),
         ],
     )?;
     let rev = repository(
@@ -103,7 +124,7 @@ pub(super) fn wrong(
         &[
             (
                 "lakefile.toml",
-                package("upper", "Upper", &require(BASE, &base, "main")),
+                package("upper", "Upper", &require(BASE, &base, "main", below)),
             ),
             ("Upper.lean", "import Upper.More\n".into()),
             ("Upper/More.lean", upper_more(1, "")),
@@ -113,7 +134,7 @@ pub(super) fn wrong(
     // One object of both packages, on a mirror of its own.
     let of = scratch.join("published");
     git(
-        &scratch,
+        scratch,
         &["clone", "-q", &upper.to_string_lossy(), "published"],
     )?;
     let up = run_in(&of, reference, &["update"], &[])?;
@@ -155,7 +176,7 @@ pub(super) fn wrong(
             "name = \"consumer\"\ndefaultTargets = [\"Consumer\", \"Extra\", \"show\"]\n\n{}\
              [[lean_lib]]\nname = \"Consumer\"\n\n[[lean_lib]]\nname = \"Extra\"\nglobs = [\"Upper.Extra\"]\n\n\
              [[lean_exe]]\nname = \"show\"\nroot = \"Show\"\n",
-            require("upper", &upper, &rev)
+            require("upper", &upper, &rev, None)
         ),
     )?;
     for (file, text) in [
@@ -169,6 +190,7 @@ pub(super) fn wrong(
         ),
         ("Show.lean", SHOW),
         ("List.lean", LIST),
+        ("Alone.lean", "import Upper.Alone\n#eval Upper.alone\n"),
         (
             "Probe.lean",
             "import Upper\nimport Upper.Alone\n#eval (Base.n, Upper.n, Upper.alone)\n#check Upper.added\n\
@@ -242,7 +264,7 @@ pub(super) fn wrong(
             build = vec!["build"];
         }
         if what == "a package updated" {
-            write(&base.join("Base/Data.lean"), &data(20))?;
+            write(&base.join(in_base("Base/Data.lean")), &data(20))?;
             git(&base, &["commit", "-q", "-am", "second"])?;
         }
         let mut seen = Vec::new();
@@ -272,12 +294,12 @@ pub(super) fn wrong(
             ];
             for args in commands.into_iter().filter(|args| !args.is_empty()) {
                 let mut ran = run_in(ws, exe, args, env)?;
-                // (stock Lean's `leanchecker` crashes now and then on modules of which one imports the other, as
-                // `Upper` stands for, leanprover/lean4#17082: it is asked again. slean's never is.)
-                for _ in 0..5 {
-                    if !own && args.contains(&"leanchecker") && ran.code == 128 + 11 {
-                        ran = run_in(ws, exe, args, env)?;
-                    }
+                // (stock Lean's `leanchecker` crashes on modules of which one imports the other, as `Upper` stands for,
+                // leanprover/lean4#17082; half the times where one has a forged proof. It is asked again, slean's never.)
+                let mut again = 40;
+                while !own && args.contains(&"leanchecker") && ran.code == 128 + 11 && again > 0 {
+                    ran = run_in(ws, exe, args, env)?;
+                    again -= 1;
                 }
                 said.push((args.join(" "), ran));
             }
@@ -304,10 +326,64 @@ pub(super) fn wrong(
                 ));
             }
         }
+        if what == "as installed" {
+            let lean = |lake: &Path| lake.with_file_name("lean");
+            let sysroot = ("LEAN_SYSROOT", sysroot.as_str());
+            let sides = [
+                (&ours, lean(lake), sysroot),
+                (&theirs, lean(reference), ("", "")),
+            ];
+            wrong.extend(spelled(&sides)?);
+        }
     }
     let installed = std::fs::read_to_string(&log).unwrap_or_default();
-    if installed.matches("; installed ").count() != 2 {
-        wrong.push(format!("not installed twice:\n{installed}"));
+    if installed.matches("; installed ").count() != installs {
+        wrong.push(format!("not installed {installs} times:\n{installed}"));
+    }
+    Ok(wrong)
+}
+
+/// What differs where somebody writes the directory of a package into `LEAN_PATH` in another way than Lake: of the module that's
+/// read, all that is there on our side is what was installed.
+fn spelled(sides: &[(&PathBuf, PathBuf, (&str, &str)); 2]) -> Result<Vec<String>, String> {
+    let lib = ".lake/build/lib/lean";
+    let mut wrong = Vec::new();
+    for (dir, path, file) in [
+        ("", format!(".lake/packages/upper//{lib}"), "Alone.lean"),
+        ("", format!(".lake/packages/upper/./{lib}"), "Alone.lean"),
+        (
+            "",
+            format!(".lake/packages/upper/.lake/../{lib}"),
+            "Alone.lean",
+        ),
+        (
+            ".lake/packages/upper",
+            format!("./{lib}"),
+            "../../../Alone.lean",
+        ),
+        (
+            ".lake/packages/upper",
+            lib.to_string(),
+            "../../../Alone.lean",
+        ),
+    ] {
+        let search = ("LEAN_PATH", path.as_str());
+        let run = |(ws, lean, sysroot): &(&PathBuf, PathBuf, (&str, &str))| {
+            let set = [search, *sysroot];
+            let set = if sysroot.0.is_empty() {
+                &set[..1]
+            } else {
+                &set[..]
+            };
+            run_in(&ws.join(dir), lean, &[file], set)
+        };
+        let (a, b) = (run(&sides[0])?, run(&sides[1])?);
+        if b.out != "5\n" || !same(&a, sides[0].0, &b, sides[1].0) {
+            wrong.push(format!(
+                "with {path} in `LEAN_PATH`: exit {}\n{}{}stock Lean: exit {}\n{}{}",
+                a.code, a.out, a.err, b.code, b.out, b.err
+            ));
+        }
     }
     Ok(wrong)
 }

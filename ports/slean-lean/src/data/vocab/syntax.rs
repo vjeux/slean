@@ -1194,7 +1194,8 @@ pub fn eq_with_info_and_trace_reuse(
     if eq_with_info_u(&a, &b) {
         return true;
     }
-    if crate::data::data::options::get_bool(opts, &TRACE_ELAB_REUSE.get().clone(), false) {
+    if crate::data::data::options::is_on(opts, &crate::data::data::options::marks::TRACE_ELAB_REUSE)
+    {
         trace_reuse_stopped(&a, &b);
     }
     false
@@ -1209,12 +1210,13 @@ pub fn struct_range_eq_with_trace_reuse(
     if struct_range_eq_u(&a, &b) {
         return true;
     }
-    if crate::data::data::options::get_bool(opts, &TRACE_ELAB_REUSE.get().clone(), false) {
+    if crate::data::data::options::is_on(opts, &crate::data::data::options::marks::TRACE_ELAB_REUSE)
+    {
         trace_reuse_stopped(&a, &b);
     }
     false
 }
-names! { TRACE_ELAB_REUSE = "trace.Elab.reuse"; }
+names! {}
 
 /// `identComponents.nameComps n nFields?`: the components, the leading ones joined when only the
 /// last `nFields` are wanted.

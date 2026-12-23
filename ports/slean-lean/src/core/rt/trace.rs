@@ -5,7 +5,6 @@
 use super::core_m::{CoreM, CoreOps, CoreResult};
 use super::imports as lean;
 use super::message::{self, MessageData};
-use super::options::get_bool;
 use super::views::*;
 use lean_obj::except::LeanException;
 use slean_base::names::NameLit;
@@ -190,7 +189,10 @@ pub fn option_trace_result<T>(r: &Result<Option<T>, Exception>) -> TraceResultKi
 }
 
 pub fn now(opts: &Options) -> f64 {
-    if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
+    if crate::data::data::options::get(
+        opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER_USE_HEARTBEATS.get(),
+    ) {
         lean::get_num_heartbeats().to_small().unwrap_or(usize::MAX) as f64
     } else {
         lean::mono_nanos_now() as f64 / 1_000_000_000.0
@@ -215,7 +217,10 @@ struct TraceNodeStart {
 fn trace_node_start(c: &mut CoreM<'_>, cls: &Name) -> Option<TraceNodeStart> {
     let opts = c.options().clone();
     let cls_enabled = is_tracing_enabled_for(c, cls);
-    let profiler = get_bool(&opts, TRACE_PROFILER.get(), false);
+    let profiler = crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::util::trace::TRACE_PROFILER.get(),
+    );
     if !(cls_enabled || profiler) {
         return None;
     }

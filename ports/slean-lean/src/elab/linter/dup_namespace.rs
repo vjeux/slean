@@ -163,8 +163,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     let lo = get_linter_options(m)?;
     if !crate::elab::linter::init::get_linter_value(
-        &name(&["linter", "extra", "dupNamespace"]),
-        false,
+        crate::lean_globals::lean::linter::extra::dup_namespace::LINTER_EXTRA_DUP_NAMESPACE.get(),
         &lo,
     ) {
         return Ok(());
@@ -196,11 +195,7 @@ pub fn run(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
         }
         let nm = components(&decl_name);
         let opts = scope(m).opts().clone();
-        let consecutive = crate::elab::linter::init::get_bool(
-            &opts,
-            &name(&["linter", "extra", "dupNamespace", "consecutiveOnly"]),
-            true,
-        );
+        let consecutive = crate::data::data::options::get(&opts, crate::lean_globals::lean::linter::extra::dup_namespace::LINTER_EXTRA_DUP_NAMESPACE_CONSECUTIVE_ONLY.get());
         let duplicated: Vec<Name> = if consecutive {
             nm.iter()
                 .zip(nm.iter().skip(1))

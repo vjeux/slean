@@ -1,13 +1,17 @@
-//! spec 003 FR18, spec 004: `Json.parse` (slean-data's port of Lean/Data/Json/Parser.lean)
+//! spec 003 FR18, spec 002 FR41: `Json.parse` (slean-lean's port of Lean/Data/Json/Parser.lean)
 //! answers every input as stock Lean v4.36.0's does: the same value (printed with
-//! `Json.compress`) or the same error text, its offset included. The inputs are the JSON suite's
+//! `Json.compress`) or the same error text, its offset included. So do the two other readers of
+//! `slean_base::json`, which make no Lean object: `P::skip` and `Tree::of`. The inputs are the JSON suite's
 //! seeds, their deterministic mutations (`slean_fuzz::run::input`), and nestings deep enough to
 //! have overflowed a recursive parser's stack; stock Lean (spec 004 FR71)
 //! reads them all in one `lean --run`. `SLEAN_FUZZ_CASES=N` compares N mutations instead of the
 //! default.
 
 use lean_types::init::prelude::ExceptView;
+use lean_types::lean::data::json::basic::{Json, JsonApi as _};
+use slean_base::json::{P, Tree};
 use slean_fuzz::{run, seeds};
+use slean_lean::data::data::json::{compress, jarr, jobj, jstr};
 
 /// Reads `<file>`'s inputs (each its byte length, a newline, then its bytes) and writes, for
 /// each, `ok <Json.compress j>` or `err <message>` the same way to stdout.
@@ -36,23 +40,38 @@ fn slean(s: &str) -> String {
     let r = slean_lean::data::data::json_parse::parse(lean_obj::LString::new(s));
     match r.view() {
         ExceptView::Ok { a0 } => {
-            format!(
-                "ok {}",
-                slean_lean::data::data::json::compress(a0.clone()).as_str()
-            )
+            format!("ok {}", compress(a0.clone()).as_str())
         }
         ExceptView::Error { a0 } => format!("err {}", a0.as_str()),
     }
 }
 
-/// The two answers agree: equal, or the same duplicate-key error (its key quoted by stock Lean,
-/// left as it is here).
-fn same(stock: &str, ours: &str) -> bool {
-    let dup = |s: &str| {
-        s.find("duplicate object key ")
-            .map(|i| s[..i + "duplicate object key ".len()].to_owned())
+/// Lean's `Json` of `t`.
+fn json_of(t: &Tree<'_>) -> Json {
+    match t {
+        Tree::Null => Json::null(),
+        Tree::Bool(b) => Json::bool(*b),
+        Tree::Number(n) => Json::num(slean_lean::data::data::json_parse::number(*n)),
+        Tree::Text(s) => jstr(s),
+        Tree::Array(v) => jarr(v.iter().map(json_of).collect()),
+        Tree::Object(v) => jobj(v.iter().map(|(k, v)| (&**k, json_of(v))).collect()),
+    }
+}
+
+/// The answers of `P::skip` and `Tree::of` to `s`, as the driver prints stock Lean's; of what's deep, only the errors.
+fn without_lean(s: &str, deep: bool) -> [Option<String>; 2] {
+    let mut p = P::of_text(s, 0);
+    let error = |e| format!("err {e}");
+    let skipped = p.skip().and_then(|()| p.end()).err().map(error);
+    let tree = match Tree::of(s) {
+        Ok(t) if deep => {
+            drop(t);
+            None
+        }
+        Ok(t) => Some(format!("ok {}", compress(json_of(&t)).as_str())),
+        Err(e) => Some(error(e)),
     };
-    stock == ours || (dup(stock).is_some() && dup(stock) == dup(ours))
+    [skipped, tree]
 }
 
 /// Inputs nested deeper than a recursive parser's stack holds, balanced and not.
@@ -133,7 +152,17 @@ fn json_parse_matches_lean() {
     let mut differ = 0;
     for (i, (s, stock)) in inputs.iter().zip(&answers).enumerate() {
         let ours = slean(s);
-        if !same(stock, &ours) {
+        let deep = s.len() >= 200_000;
+        for (reader, answer) in ["skip", "Tree"].iter().zip(without_lean(s, deep)) {
+            let ok = stock.starts_with("ok ") && (deep || *reader == "skip");
+            let is = answer.as_deref();
+            assert_eq!(
+                is,
+                (!ok).then_some(stock.as_str()),
+                "{reader} of input {i}: {s:.300?}"
+            );
+        }
+        if *stock != ours {
             differ += 1;
             if differ <= 10 {
                 let show = |t: &str| t.chars().take(300).collect::<String>();

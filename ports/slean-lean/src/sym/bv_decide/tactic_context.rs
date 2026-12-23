@@ -20,24 +20,6 @@ names! {
     META_TACTIC_SAT = "Meta.Tactic.sat";
 }
 
-/// `opt.get opts` for a string option (`Options.get` at `String`).
-fn sat_solver_option(
-    opts: &lean_types::lean::data::options::Options,
-    opt: &lean_types::lean::data::options::Option<LString>,
-) -> LString {
-    use lean_types::lean::data::options::OptionApi as _;
-    ::lean_obj::retype(crate::data::data::options::options_get(
-        ::lean_obj::retype(
-            crate::lean_globals::lean::data::kv_map::INST_VALUE_STRING
-                .get()
-                .clone(),
-        ),
-        opts,
-        opt.name(),
-        ::lean_obj::retype_ref(opt.def_value()),
-    ))
-}
-
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
 /// running binary when it exists, else `cadical` from the `PATH`.
 fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
@@ -45,10 +27,8 @@ fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         c.ctx().to_cold().options().clone()
     };
-    let option = sat_solver_option(
-        &opts,
-        crate::lean_globals::lean::meta::tactic::bv_decide::attr::SOLVER.get(),
-    );
+    let solver = crate::lean_globals::lean::meta::tactic::bv_decide::attr::SOLVER.get();
+    let option = crate::data::data::options::get(&opts, solver);
     if !option.as_str().is_empty() {
         return Ok(FilePath::mk(option));
     }

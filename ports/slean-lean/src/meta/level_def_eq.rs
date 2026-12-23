@@ -7,12 +7,15 @@ use crate::core::rt::trace::{
     TraceM as _, add_trace, bool_trace_result, is_tracing_enabled_for, with_trace_node_before,
 };
 use crate::core::rt::views::*;
+use crate::data::vocab::level;
+use crate::data::vocab::metavar_context::{find_level_depth_q, get_level_depth};
 use crate::m;
+use crate::meta::arena::throw_meta;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::{self as lean, MetaResult};
 use lean_types::lean::level::LevelMVarId;
 use slean_meta_arena::level::{LevelTraceEvent, is_level_def_eq_traced, new_level_checker};
-use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen};
+use slean_meta_arena::{FxHashMap, LMVarDecl, MCtx, NameGen, Stop, Throw};
 use slean_term::{
     Frozen, LevelId, LevelView as TLevelView, Local, Store, Terms as _, TermsMut as _,
 };
@@ -81,13 +84,10 @@ impl LevelBridge {
                 let lid = st.intern_level(TLevelView::MVar(n));
                 if !self.seen.contains_key(&lid) {
                     self.seen.insert(lid, a0.clone());
-                    let decl = mctx
-                        .l_decls()
-                        .find(a0)
-                        .expect("getLevelDecl: unknown level metavariable");
+                    let depth = find_level_depth_q(mctx, a0);
                     self.ldecls.push(LMVarDecl {
                         level: lid,
-                        depth: decl.depth().to_u64().unwrap_or(0) as u32,
+                        depth: depth.get().map(|d| d.to_u64().unwrap_or(0) as u32),
                     });
                     if let Some(val) = mctx.l_assignment().find(a0) {
                         let v_id = self.dec_level(st, mctx, val)?;
@@ -202,13 +202,8 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
                 || is_tracing_enabled_for(m.inner(), C_STEP.get())
                 || is_tracing_enabled_for(m.inner(), C_STUCK.get()))
     };
-    if !tracing && !lhs.has_mvar() && !rhs.has_mvar() {
-        if crate::data::vocab::level::get_level_offset(&lhs)
-            == crate::data::vocab::level::get_level_offset(&rhs)
-        {
-            return Ok(crate::data::vocab::level::get_offset(&lhs)
-                == crate::data::vocab::level::get_offset(&rhs));
-        }
+    if !tracing && level::get_level_offset(&lhs) == level::get_level_offset(&rhs) {
+        return Ok(level::get_offset(&lhs) == level::get_offset(&rhs));
     }
     let (store, env) = (&EMPTY_STORE.0, &EMPTY_STORE.1);
     let univ_approx = m.context().univ_approx();
@@ -321,14 +316,27 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
             s.with_postponed(ps)
         });
     }
+    for l in &chk.ctx.undeclared {
+        // It reports the panic of Lean's.
+        get_level_depth(&mctx_obj, bridge.seen[l].clone());
+    }
+    let thrown = |what: Throw<_, _>, st: &Local<'_>| {
+        // A level question's exceptions show no term.
+        what.map(&mut (), |_, _| None, |_, n| name_obj(st, n, &mut ()))
+    };
+    let res = res.map_err(|stop| match *stop {
+        Stop::Throws(t) => Ok(thrown(t.what, &chk.st)),
+        stop => Err(stop),
+    });
     let kept = chk.into_local();
     LEVEL_OVERLAY.with(|k| *k.borrow_mut() = Some(kept));
     match res {
         Ok(b) => Ok(b),
-        Err(e) if slean_meta_arena::is_stuck(&e) => {
+        Err(Ok(Some(what))) => throw_meta(m, what),
+        Err(Err(Stop::Stuck)) => {
             crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false)
         }
-        Err(_) => Ok(false),
+        Err(why) => unreachable!("a level question that ends with {why:?}"),
     }
 }
 

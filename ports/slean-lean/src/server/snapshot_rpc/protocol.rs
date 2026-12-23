@@ -1,7 +1,24 @@
-//! The snapshot protocol's method names, parameters and results as JSON (spec 032 FR1-FR4):
-//! plain Rust over `serde_json`, so parsing and encoding are tested without a Lean runtime.
+//! The snapshot protocol's method names, parameters and results as JSON (spec 032 FR1-FR4). The parameters are Lean's
+//! `Json`, as its parser read them.
 
-use serde_json::{Map, Value, json};
+use crate::data::data::json::{self as j, field, jarr, jnat, jobj, jstr};
+use lean_obj::{Int, Nat};
+use lean_types::init::prelude::ExceptView;
+use lean_types::lean::data::json::basic::{
+    Json, JsonApi as _, JsonNumber, JsonNumberApi as _, JsonView,
+};
+
+fn text(v: &Json) -> Option<String> {
+    j::as_text(v).map(str::to_string)
+}
+
+/// An array of strings.
+fn texts(v: Option<Json>) -> Option<Vec<String>> {
+    match v?.view() {
+        JsonView::Arr { elems } => elems.iter().map(text).collect(),
+        _ => None,
+    }
+}
 
 /// The protocol version `snapshotPing` reports; bumped on incompatible changes.
 pub const PROTOCOL_VERSION: u64 = 1;
@@ -20,39 +37,34 @@ pub fn is_snapshot_method(method: &str) -> bool {
 }
 
 /// The document a request is about: `textDocument.uri` (the LSP convention) or `uri`.
-pub fn uri_of(params: &Value) -> Option<String> {
-    params
-        .get("textDocument")
-        .and_then(|d| d.get("uri"))
-        .or_else(|| params.get("uri"))
-        .and_then(Value::as_str)
-        .map(str::to_string)
+pub fn uri_of(params: &Json) -> Option<String> {
+    let uri = field(params, "textDocument").and_then(|d| field(&d, "uri"));
+    text(&uri.or_else(|| field(params, "uri"))?)
 }
 
-fn nat_field(params: &Value, key: &str) -> Result<Option<u64>, String> {
-    match params.get(key) {
-        None | Some(Value::Null) => Ok(None),
-        Some(v) => v
-            .as_u64()
-            .map(Some)
-            .ok_or_else(|| format!("`{key}` must be a non-negative integer")),
-    }
+fn nat_field(params: &Json, key: &str) -> Result<Option<u64>, String> {
+    let Some(v) = field(params, key) else {
+        return Ok(None);
+    };
+    let n = match j::get_nat_q(v).view() {
+        ExceptView::Ok { a0 } => a0.to_u64(),
+        ExceptView::Error { .. } => None,
+    };
+    n.map(Some)
+        .ok_or_else(|| format!("`{key}` must be a non-negative integer"))
 }
 
-fn bool_field(params: &Value, key: &str, default: bool) -> Result<bool, String> {
-    match params.get(key) {
-        None | Some(Value::Null) => Ok(default),
-        Some(Value::Bool(b)) => Ok(*b),
+fn bool_field(params: &Json, key: &str, default: bool) -> Result<bool, String> {
+    match field(params, key).as_ref().map(|v| v.view()) {
+        None => Ok(default),
+        Some(JsonView::Bool { b }) => Ok(b),
         Some(_) => Err(format!("`{key}` must be a boolean")),
     }
 }
 
-fn str_field(params: &Value, key: &str) -> Result<String, String> {
-    params
-        .get(key)
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .ok_or_else(|| format!("`{key}` must be a string"))
+fn str_field(params: &Json, key: &str) -> Result<String, String> {
+    let v = field(params, key).and_then(|v| text(&v));
+    v.ok_or_else(|| format!("`{key}` must be a string"))
 }
 
 /// `snapshotCapture`'s parameters.
@@ -66,13 +78,13 @@ pub struct CaptureParams {
 }
 
 /// Parses `{line, character}` or `{position: {line, character}}`, plus `timeoutMs`.
-pub fn parse_capture(params: &Value) -> Result<CaptureParams, String> {
-    let at = match params.get("position") {
-        Some(p) if p.is_object() => p,
-        _ => params,
+pub fn parse_capture(params: &Json) -> Result<CaptureParams, String> {
+    let at = match field(params, "position") {
+        Some(p) if matches!(p.view(), JsonView::Obj { .. }) => p,
+        _ => params.clone(),
     };
-    let line = nat_field(at, "line")?.ok_or("`line` is required")?;
-    let character = nat_field(at, "character")?.ok_or("`character` is required")?;
+    let line = nat_field(&at, "line")?.ok_or("`line` is required")?;
+    let character = nat_field(&at, "character")?.ok_or("`character` is required")?;
     Ok(CaptureParams {
         line,
         character,
@@ -103,18 +115,9 @@ pub struct BranchParams {
 }
 
 /// Parses `snapshotBranch`'s parameters.
-pub fn parse_branch(params: &Value) -> Result<BranchParams, String> {
-    let candidates = match params.get("candidates") {
-        Some(Value::Array(cs)) => cs
-            .iter()
-            .map(|c| {
-                c.as_str()
-                    .map(str::to_string)
-                    .ok_or_else(|| "`candidates` must be an array of strings".to_string())
-            })
-            .collect::<Result<Vec<_>, _>>()?,
-        _ => return Err("`candidates` must be an array of strings".into()),
-    };
+pub fn parse_branch(params: &Json) -> Result<BranchParams, String> {
+    let candidates =
+        texts(field(params, "candidates")).ok_or("`candidates` must be an array of strings")?;
     Ok(BranchParams {
         snapshot_id: str_field(params, "snapshotId")?,
         candidates,
@@ -136,20 +139,15 @@ pub enum ReleaseParams {
 }
 
 /// Parses `{snapshotIds: [...]}` or `{all: true}`.
-pub fn parse_release(params: &Value) -> Result<ReleaseParams, String> {
+pub fn parse_release(params: &Json) -> Result<ReleaseParams, String> {
     if bool_field(params, "all", false)? {
         return Ok(ReleaseParams::All);
     }
-    match params.get("snapshotIds") {
-        Some(Value::Array(ids)) => ids
-            .iter()
-            .map(|i| {
-                i.as_str()
-                    .map(str::to_string)
-                    .ok_or_else(|| "`snapshotIds` must be an array of strings".to_string())
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map(ReleaseParams::Ids),
+    let ids = field(params, "snapshotIds");
+    match ids.as_ref().map(|v| v.view()) {
+        Some(JsonView::Arr { .. }) => texts(ids)
+            .map(ReleaseParams::Ids)
+            .ok_or_else(|| "`snapshotIds` must be an array of strings".to_string()),
         _ => Err("`snapshotIds` (an array of strings) or `all: true` is required".into()),
     }
 }
@@ -192,50 +190,51 @@ pub struct CandidateOut {
     pub kernel_checked: Option<bool>,
     /// A closed candidate's axioms beyond `propext`, `Classical.choice` and `Quot.sound`.
     pub axioms: Option<Vec<String>>,
-    pub elapsed_ms: f64,
+    pub elapsed: std::time::Duration,
 }
 
-/// A duration in milliseconds, rounded to microseconds.
-pub fn ms(d: std::time::Duration) -> f64 {
-    (d.as_secs_f64() * 1e6).round() / 1e3
+/// A duration in milliseconds, to the microsecond.
+pub fn ms(d: std::time::Duration) -> Json {
+    let micros = Nat::from_u64(u64::try_from(d.as_micros()).unwrap_or(u64::MAX));
+    Json::num(JsonNumber::mk(Int::of_nat(&micros), Nat::small(3)))
+}
+
+/// These strings, as an array.
+pub fn jstrs(texts: &[impl AsRef<str>]) -> Json {
+    jarr(texts.iter().map(|t| jstr(t.as_ref())).collect())
 }
 
 impl CandidateOut {
-    pub fn to_json(&self) -> Value {
-        let mut m = Map::new();
-        m.insert("candidate".into(), json!(self.candidate));
-        m.insert("ok".into(), json!(self.ok));
-        m.insert("closed".into(), json!(self.closed));
-        m.insert("remainingGoals".into(), json!(self.remaining_goals));
-        if let Some(id) = &self.child_snapshot_id {
-            m.insert("childSnapshotId".into(), json!(id));
-        }
-        m.insert(
-            "messages".into(),
-            Value::Array(
-                self.messages
-                    .iter()
-                    .map(|msg| {
-                        json!({
-                            "severity": msg.severity,
-                            "line": msg.line,
-                            "column": msg.column,
-                            "text": msg.text,
-                        })
-                    })
-                    .collect(),
+    pub fn to_json(&self) -> Json {
+        let message = |m: &MessageOut| {
+            jobj(vec![
+                ("severity", jstr(m.severity)),
+                ("line", jnat(Nat::from_u64(m.line))),
+                ("column", jnat(Nat::from_u64(m.column))),
+                ("text", jstr(&m.text)),
+            ])
+        };
+        let mut fields = vec![
+            ("candidate", jstr(&self.candidate)),
+            ("ok", Json::bool(self.ok)),
+            ("closed", Json::bool(self.closed)),
+            ("remainingGoals", jstrs(&self.remaining_goals)),
+            (
+                "messages",
+                jarr(self.messages.iter().map(message).collect()),
             ),
-        );
-        if let Some(e) = &self.error {
-            m.insert("error".into(), json!(e));
-        }
-        if let Some(k) = self.kernel_checked {
-            m.insert("kernelChecked".into(), json!(k));
-        }
-        if let Some(a) = &self.axioms {
-            m.insert("axioms".into(), json!(a));
-        }
-        m.insert("elapsedMs".into(), json!(self.elapsed_ms));
-        Value::Object(m)
+            ("elapsedMs", ms(self.elapsed)),
+        ];
+        let more = [
+            (
+                "childSnapshotId",
+                self.child_snapshot_id.as_deref().map(jstr),
+            ),
+            ("error", self.error.as_deref().map(jstr)),
+            ("kernelChecked", self.kernel_checked.map(Json::bool)),
+            ("axioms", self.axioms.as_deref().map(jstrs)),
+        ];
+        fields.extend(more.into_iter().filter_map(|(k, v)| Some((k, v?))));
+        jobj(fields)
     }
 }

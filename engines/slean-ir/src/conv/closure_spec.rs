@@ -12,7 +12,7 @@
 use crate::code::FxMap;
 use std::sync::Arc;
 
-use crate::jit::aot::is_closed_term;
+use crate::jit::aot::named_as_closed_term;
 use crate::name::{Comp, Name};
 use crate::rename::{Given, Numbers, Rename};
 use crate::types::*;
@@ -260,7 +260,7 @@ fn constant_closure(d: &Decl) -> Option<Name> {
 /// The name of the copy of `g` specialized on its parameter `i` being a closure of `h`: `g`, a
 /// `_slean_spec_<i>` component, then `h`'s components ([`CopyNames`] keeps two from being one). The copy is
 /// called as `g` is, so its name ends in `_boxed` exactly when `g`'s does: that says how a function takes more
-/// than 16 parameters ([`crate::jit::takes_array`]).
+/// than 16 parameters (spec 046 FR17, jit/convention.rs).
 fn copy_name(g: &Name, i: usize, h: &Name) -> Name {
     let boxed = |n: &Name| n.last_str() == Some("_boxed");
     let of = if boxed(g) { g.prefix() } else { g.clone() };
@@ -317,7 +317,7 @@ fn copy_for(
         body.callees(&mut callees);
         if callees
             .iter()
-            .any(|c| decl(c).is_none() || !local.contains(&f) && is_closed_term(c))
+            .any(|c| decl(c).is_none() || !local.contains(&f) && named_as_closed_term(c))
         {
             return None;
         }
@@ -535,7 +535,7 @@ fn inlinable(hd: &Decl, decl: &dyn Fn(&Name) -> Option<Arc<Decl>>) -> Option<(Ve
         b.callees(&mut callees);
         callees
             .iter()
-            .all(|c| decl(c).is_some() && !is_closed_term(c))
+            .all(|c| decl(c).is_some() && !named_as_closed_term(c))
     })
 }
 

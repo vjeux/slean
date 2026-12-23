@@ -1,50 +1,19 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Check.lean` (Copyright Microsoft Corporation,
-//! Apache 2.0) on SAFETY.md's safe API, its checker: `check` (`checkAux` with its
-//! `ExprStructEq` cache), `checkApp`, `checkProj` and `isTypeCorrect` (`rw` checks every motive
-//! with it). The error-message builders (`throwAppTypeMismatch`, `throwLetTypeMismatchMessage`,
-//! `mkHasTypeButIsExpectedMsg`, `addPPExplicitToExposeDiff`) stay compiled.
+//! `src/Lean/Meta/Check.lean` (Lean v4.36.0) on Lean's terms: `check`, `checkApp` and `checkProj`, which compiled code
+//! calls by name and whose one source is `slean_meta_arena::check`, and what their messages say
+//! (`throwAppTypeMismatch`, `throwLetTypeMismatchMessage`, `mkHasTypeButIsExpectedMsg`, `addPPExplicitToExposeDiff`).
 
 #![forbid(unsafe_code)]
 
 use crate::core::rt::views::*;
 use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
+use crate::meta::form::MetaObjects;
 use crate::meta::imports::MetaResult;
-use crate::meta::transform::ExprStructEq;
 use lean_obj::Nat;
 use lean_types::init::meta_types::TransparencyMode;
-use slean_base::hash::table::FxHashSet;
+use slean_leanobj::form::{Kept, Term};
 
 names! { C_CHECK = "Meta.check"; }
-
-fn thrown<T>(r: MetaResult<lean_obj::Obj>) -> MetaResult<T> {
-    match r {
-        Err(e) => Err(e),
-        Ok(_) => unreachable!("a throw returned"),
-    }
-}
-
-/// `ensureType e`: `discard <| getLevel e`.
-fn ensure_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<()> {
-    crate::meta::infer_type::get_level(m, e)?;
-    Ok(())
-}
-
-/// `checkConstant constName us`.
-fn check_constant(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<()> {
-    let cinfo = crate::meta::imports::get_const_val_ref(m, &c)?;
-    use lean_types::lean::declaration::ConstantValApi as _;
-    if us.len() != cinfo.level_params().len() {
-        return thrown(
-            crate::meta::infer_type::exports::throw_incorrect_number_of_levels_obj(
-                m,
-                c.clone(),
-                us.clone(),
-            ),
-        );
-    }
-    Ok(())
-}
 
 /// `getFunctionDomain f`: the domain and binder info of `f`'s type, reduced in default
 /// transparency.
@@ -67,129 +36,18 @@ fn get_function_domain(
 
 /// `checkApp f a`.
 pub fn check_app(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> MetaResult<()> {
-    let f_type = m.infer_type(f.clone())?;
-    let f_type = m.whnf(f_type)?;
-    match f_type.view() {
-        ExprView::ForallE { binder_type, .. } => {
-            let a_type = m.infer_type(a.clone())?;
-            if !m.is_def_eq(binder_type.clone(), a_type)? {
-                return thrown(crate::meta::check::exports::throw_app_type_mismatch(
-                    m,
-                    f.clone(),
-                    a.clone(),
-                ));
-            }
-            Ok(())
-        }
-        _ => thrown(
-            crate::meta::infer_type::exports::throw_function_expected_obj(
-                m,
-                Expr::app(f.clone(), a.clone()),
-            ),
-        ),
-    }
+    let e = Expr::app(f.clone(), a.clone());
+    let mut kept = Kept::default();
+    let mut m = MetaObjects::new(&mut kept, m);
+    slean_meta_arena::check::check_app(&mut m, Term(&e), Term(f), Term(a))
 }
 
 /// `checkProj structName idx e`.
 pub fn check_proj(m: &mut MetaM<'_>, struct_name: &Name, idx: &Nat, e: &Expr) -> MetaResult<()> {
-    let ty = m.infer_type(e.clone())?;
-    let struct_type = m.whnf(ty)?;
     let p = Expr::proj(struct_name.clone(), idx.clone(), e.clone());
-    let proj_type = m.infer_type(p.clone())?;
-    // `if (← isProp structType) && !(← isProp projType)`: both actions run first.
-    let a = crate::meta::infer_type::is_prop(m, &struct_type)?;
-    let b = crate::meta::infer_type::is_prop(m, &proj_type)?;
-    if a && !b {
-        return crate::meta::imports::throw_error_meta(
-            m,
-            m!(
-                "invalid projection",
-                crate::core::rt::message::indent_expr(&p),
-                "\nfrom type",
-                crate::core::rt::message::indent_expr(&struct_type)
-            ),
-        );
-    }
-    Ok(())
-}
-
-struct Checker {
-    cache: FxHashSet<ExprStructEq>,
-}
-
-impl Checker {
-    fn check(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<()> {
-        let key = ExprStructEq(e.clone());
-        if self.cache.contains(&key) {
-            return Ok(());
-        }
-        match e.view() {
-            ExprView::ForallE { .. } => self.check_forall(m, e)?,
-            ExprView::Lam { .. } | ExprView::LetE { .. } => self.check_lambda_let(m, e)?,
-            ExprView::Const { decl_name, us } => check_constant(m, decl_name, us)?,
-            ExprView::App { r#fn, arg } => {
-                self.check(m, r#fn)?;
-                self.check(m, arg)?;
-                check_app(m, r#fn, arg)?;
-            }
-            ExprView::Mdata { expr, .. } => self.check(m, expr)?,
-            ExprView::Proj {
-                type_name,
-                idx,
-                r#struct,
-            } => {
-                self.check(m, r#struct)?;
-                check_proj(m, type_name, idx, r#struct)?;
-            }
-            _ => {}
-        }
-        self.cache.insert(key);
-        Ok(())
-    }
-
-    fn check_lambda_let(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<()> {
-        crate::meta::abstract_nested_proofs::lambda_let_telescope(m, e, |m, xs, b| {
-            for x in xs {
-                let decl = m.get_fvar_local_decl(x)?;
-                match decl.view() {
-                    LocalDeclView::Cdecl { r#type, .. } => {
-                        let t = r#type.clone();
-                        ensure_type(m, &t)?;
-                        self.check(m, &t)?;
-                    }
-                    LocalDeclView::Ldecl { r#type, value, .. } => {
-                        let (t, v) = (r#type.clone(), value.clone());
-                        ensure_type(m, &t)?;
-                        self.check(m, &t)?;
-                        let v_type = m.infer_type(v.clone())?;
-                        if !m.is_def_eq(t, v_type)? {
-                            return thrown(exports::throw_let_type_mismatch_message(
-                                m,
-                                x.fvar_id().clone(),
-                            ));
-                        }
-                        self.check(m, &v)?;
-                    }
-                    _ => unreachable!("LocalDecl: a constructor"),
-                }
-            }
-            self.check(m, &b)
-        })
-    }
-
-    fn check_forall(&mut self, m: &mut MetaM<'_>, e: &Expr) -> MetaResult<()> {
-        m.forall_telescope(e.clone(), false, |m, xs, b| {
-            for x in xs {
-                let decl = m.get_fvar_local_decl(x)?;
-                use crate::meta::basic::LocalDeclExt as _;
-                let t = decl.type_().clone();
-                ensure_type(m, &t)?;
-                self.check(m, &t)?;
-            }
-            ensure_type(m, &b)?;
-            self.check(m, &b)
-        })
-    }
+    let mut kept = Kept::default();
+    let mut m = MetaObjects::new(&mut kept, m);
+    slean_meta_arena::check::check_proj(&mut m, Term(&p), Term(e))
 }
 
 /// `check e transparency`.
@@ -202,12 +60,12 @@ pub fn check(m: &mut MetaM<'_>, e: &Expr, transparency: TransparencyMode) -> Met
         crate::core::rt::trace::default_trace_result,
         move |_, _| Ok(m!(e2.clone())),
         |m| {
-            let r = m.with_transparency(transparency, |m| {
-                let mut c = Checker {
-                    cache: FxHashSet::default(),
-                };
-                c.check(m, e)
-            });
+            let r = {
+                let mut kept = Kept::default();
+                let mut m = MetaObjects::new(&mut kept, m);
+                let transparency = crate::meta::arena::to_arena_transparency(transparency);
+                slean_meta_arena::check::check(&mut m, Term(e), transparency)
+            };
             match r {
                 Ok(()) => Ok(()),
                 Err(ex) => {
@@ -306,8 +164,6 @@ pub fn throw_app_type_mismatch<T>(m: &mut MetaM<'_>, f: &Expr, a: &Expr) -> Meta
 }
 
 names! {
-    N_PP_ALL = "pp.all";
-    N_PP_EXPLICIT = "pp.explicit";
     N_PP_SORRY_SOURCE = "pp.sorrySource";
     N_OF_NAT_OF_NAT_DIFF = "OfNat.ofNat";
     N_SORRY_AX_DIFF = "sorryAx";
@@ -561,9 +417,13 @@ pub fn add_pp_explicit_to_expose_diff(
 ) -> MetaResult<(Expr, Expr)> {
     use crate::core::rt::core_m::CoreOps as _;
     let opts = m.inner().options().clone();
-    if crate::data::data::options::get_bool(&opts, N_PP_ALL.get(), false)
-        || crate::data::data::options::get_bool(&opts, N_PP_EXPLICIT.get(), false)
-    {
+    if crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::pretty_printer::delaborator::options::PP_ALL.get(),
+    ) || crate::data::data::options::get(
+        &opts,
+        crate::lean_globals::lean::pretty_printer::delaborator::options::EXPLICIT.get(),
+    ) {
         return Ok((a, b));
     }
     let saved = crate::meta::basic_state::save_state(m)?;
@@ -921,41 +781,6 @@ pub fn throw_let_type_mismatch<T>(
 /// The compiled entries.
 pub mod exports {
 
-    /// `throwLetTypeMismatchMessage fvarId`: the `let` (or `have`, when nondependent) value's type
-    /// against the declared type, with `addPPExplicitToExposeDiff`; Lean's `unreachable!` when the
-    /// free variable is not a local definition.
-    pub fn throw_let_type_mismatch_message(
-        m: &mut MetaM<'_>,
-        fvar_id: lean_types::lean::expr::FVarId,
-    ) -> MetaResult<lean_obj::Obj> {
-        use lean_types::lean::local_context::LocalDeclView;
-        let decl = crate::meta::meta_basic::lctx_find(m.lctx(), &fvar_id).cloned();
-        if let Some(decl) = decl
-            && let LocalDeclView::Ldecl {
-                r#type,
-                value,
-                nondep,
-                ..
-            } = decl.view()
-        {
-            let (t, v, nondep) = (r#type.clone(), value.clone(), nondep);
-            return super::throw_let_type_mismatch(m, v, t, nondep);
-        }
-        use lean_types::init::prelude::InhabitedApi as _;
-        let _: Nat = lean_types::externs::init::prelude::panic_core(
-            &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
-            lean_obj::LString::new(
-                "PANIC at Lean.Meta.throwLetTypeMismatchMessage Lean.Meta.Check:196:9: unreachable code has been reached",
-            ),
-        );
-        Err(
-            crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                .get()
-                .default()
-                .clone(),
-        )
-    }
-
     /// `checkWithKernel e`.
     #[lean_obj::lean_export("Lean.Meta.checkWithKernel", boxed)]
     pub fn check_with_kernel(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
@@ -999,12 +824,6 @@ pub mod exports {
         super::throw_app_type_mismatch(m, &f, &a)
     }
 
-    pub fn ensure_type(m: &mut MetaM<'_>, e: Expr) -> MetaResult<()> {
-        super::ensure_type(m, &e)
-    }
-    pub fn check_constant(m: &mut MetaM<'_>, c: Name, us: List<Level>) -> MetaResult<()> {
-        super::check_constant(m, &c, &us)
-    }
     use super::*;
 
     /// `Lean.Meta.check`.

@@ -173,6 +173,18 @@ pub(crate) enum CtorInfo {
     NatVal(Nat),
 }
 
+impl CtorInfo {
+    /// `CtorInfo.getName`.
+    pub fn name(&self) -> Name {
+        use crate::data::names::name;
+        match self {
+            CtorInfo::Ctor { val, .. } => val.to_constant_val().name().clone(),
+            CtorInfo::NatVal(n) if n.is_zero() => name(&["Nat", "zero"]),
+            CtorInfo::NatVal(_) => name(&["Nat", "succ"]),
+        }
+    }
+}
+
 /// A declaration of code spine (`CodeDecl .pure`).
 #[derive(Clone, Copy)]
 pub(crate) enum Decl {
@@ -607,25 +619,7 @@ impl ASimp {
                 }
             }
         };
-        Ok(self.rebuild(spine, tail))
-    }
-
-    /// The spine nodes `spine` (outermost first) over `tail`.
-    pub fn rebuild(&mut self, spine: Vec<C>, tail: C) -> C {
-        let mut k = tail;
-        for c in spine.into_iter().rev() {
-            let n = match self.a.code(c).clone() {
-                CodeN::Let(v, old) => (old != k).then_some(CodeN::Let(v, k)),
-                CodeN::Fun(v, old) => (old != k).then_some(CodeN::Fun(v, k)),
-                CodeN::Jp(v, old) => (old != k).then_some(CodeN::Jp(v, k)),
-                _ => unreachable!("a spine node"),
-            };
-            k = match n {
-                Some(n) => self.a.mk_code(n),
-                None => c,
-            };
-        }
-        k
+        Ok(self.a.rebuild(spine, tail))
     }
 
     // --- new declarations

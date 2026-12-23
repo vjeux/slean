@@ -52,6 +52,18 @@ pub fn since(mark: usize, printed: bool) {
     }
 }
 
+/// The isolated actions this thread is in, noted before an evaluation ([`crate::scoped::note`]).
+pub(crate) fn note_actions() -> crate::scoped::PutBack {
+    let (keys, actions) = NOTED.with(|n| (n.borrow().0.len(), n.borrow().1));
+    crate::scoped::PutBack::always(move || {
+        NOTED.with(|n| {
+            let mut n = n.borrow_mut();
+            n.0.truncate(keys);
+            n.1 = actions;
+        });
+    })
+}
+
 /// Whether the body stored under `key` was stored inside an action that printed (asked once).
 pub fn printed(key: &[u8; 32]) -> bool {
     let mut p = PRINTED.lock().unwrap_or_else(|e| e.into_inner());

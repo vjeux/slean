@@ -20,6 +20,7 @@ pub mod layout;
 use proc_macro2::{Span, TokenStream};
 use quote::{format_ident, quote};
 use slean_base::names::{self, Part};
+use slean_base::symbol::{Phases, Symbol, initializer_prefix};
 use std::fmt::Write as _;
 use syn::parse::{Parse, ParseStream};
 use syn::punctuated::Punctuated;
@@ -403,103 +404,38 @@ pub fn last_part(lean: &str) -> &str {
     }
 }
 
-// ---- Lean's name mangling (a port of Lean's `Name.mangle`, as slean-ir's `Name::mangle`)
+// ---- The symbols of Lean's names, as attributes write them
 
-/// `String.Internal.mangle`.
-fn mangle_str(s: &str) -> String {
-    let mut r = String::with_capacity(s.len());
-    for c in s.chars() {
-        let v = c as u32;
-        if c.is_ascii_alphanumeric() {
-            r.push(c);
-        } else if c == '_' {
-            r.push_str("__");
-        } else if v < 0x100 {
-            let _ = write!(r, "_x{v:02x}");
-        } else if v < 0x10000 {
-            let _ = write!(r, "_u{v:04x}");
-        } else {
-            let _ = write!(r, "_U{v:08x}");
-        }
-    }
-    r
-}
-
-fn check_lower_hex(k: usize, s: &[u8]) -> bool {
-    s.len() >= k
-        && s[..k]
-            .iter()
-            .all(|&c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
-}
-
-/// `checkDisambiguation`: whether a mangled component could be confused with an escape.
-fn check_disambiguation(s: &[u8]) -> bool {
-    let mut i = 0;
-    loop {
-        match s.get(i) {
-            None => return true,
-            Some(b'_') => i += 1,
-            Some(b'x') => return check_lower_hex(2, &s[i + 1..]),
-            Some(b'u') => return check_lower_hex(4, &s[i + 1..]),
-            Some(b'U') => return check_lower_hex(8, &s[i + 1..]),
-            Some(c) if c.is_ascii_digit() => return true,
-            Some(_) => return false,
-        }
-    }
-}
-
-fn need_disambiguation(prev: &[Part<'_>], next: &str) -> bool {
-    matches!(prev.last(), Some(Part::Str(s)) if s.ends_with('_'))
-        || check_disambiguation(next.as_bytes())
-}
-
-/// `Name.mangleAux`.
-fn mangle_aux(n: &[Part<'_>], r: &mut String) {
-    let Some((last, init)) = n.split_last() else {
-        return;
-    };
-    match last {
-        Part::Str(s) => {
-            let m = mangle_str(s);
-            if init.is_empty() {
-                if check_disambiguation(m.as_bytes()) {
-                    r.push_str("00");
-                }
-                r.push_str(&m);
-            } else {
-                mangle_aux(init, r);
-                r.push_str(if need_disambiguation(init, &m) {
-                    "_00"
-                } else {
-                    "_"
-                });
-                r.push_str(&m);
-            }
-        }
-        Part::Num(_) | Part::Big(_) => {
-            if !init.is_empty() {
-                mangle_aux(init, r);
-                r.push('_');
-            }
-            let _ = write!(r, "{last}_");
-        }
-    }
+/// The symbol of the name that Lean prints as `lean`, behind `prefix`.
+fn symbol(prefix: &str, lean: &str) -> String {
+    let mut out = prefix.to_string();
+    let mut symbol = Symbol::new(&mut out);
+    names::printed(lean).for_each(|part| symbol.part(part));
+    out
 }
 
 /// `Name.mangle "l_"`: the C symbol of the declaration Lean prints as `lean`.
 pub fn mangle(lean: &str) -> String {
-    let mut r = String::from("l_");
-    mangle_aux(&names::printed(lean).collect::<Vec<_>>(), &mut r);
-    r
+    symbol("l_", lean)
+}
+
+/// `mkMangledBoxedName`: the C symbol of the declaration's boxed entry, which the export of its port defines.
+pub fn mangle_boxed(lean: &str) -> String {
+    slean_base::symbol::boxed(&mangle(lean))
+}
+
+/// The names of module `module`'s initializers: for its run time, for its elaboration and for both
+/// (`mkModuleInitializationFunctionName`).
+pub fn module_initializers(module: &str) -> [String; 3] {
+    [Phases::Runtime, Phases::Comptime, Phases::All]
+        .map(|phases| symbol(&initializer_prefix(None, phases), module))
 }
 
 /// spec 016: the stem of module `module`'s initializers (`initialize_<stem>`,
 /// `runtime_initialize_<stem>`, `meta_initialize_<stem>`): its name mangled as Lean's
 /// `Name.mangle ""` (`mkModuleInitializationFunctionName`).
 pub fn module_initializer(module: &str) -> String {
-    let mut r = String::new();
-    mangle_aux(&names::printed(module).collect::<Vec<_>>(), &mut r);
-    r
+    symbol("", module)
 }
 
 // ---- Monad handles
@@ -799,7 +735,7 @@ pub fn port_block(
             })
             .collect();
         let rb = args.red_arg_boxed.then(|| {
-            let b = format_ident!("{}___boxed", r);
+            let b = format_ident!("{}", slean_base::symbol::boxed(&r.to_string()));
             quote!(boxed #b)
         });
         quote!(red_arg #r(#(#items),*) #rb;)

@@ -480,6 +480,8 @@ pub struct StateGuard<'h, S: Value> {
 impl<S: Value> StateGuard<'_, S> {
     /// `s ← f s`, keeping the state exclusive so that functional updates reuse it in place.
     pub fn update(&mut self, f: impl FnOnce(S) -> S) {
+        // (a function of a user's in `f` that ends with an error would leave the placeholder)
+        let _held = slean_base::sync::holding();
         self.taken = true;
         // SAFETY: `val` holds a value (`taken` was false); it is replaced below before anything
         // reads it, and a panic in `f` is caught by `Drop` through `taken`.

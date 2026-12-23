@@ -27,8 +27,30 @@ fn pow10(k: &Nat) -> Nat {
 fn cmp(a: &LString, b: &LString) -> Ordering {
     a.as_str().cmp(b.as_str())
 }
-fn map(kvs: &Obj_) -> &Map {
+pub fn map(kvs: &Obj_) -> &Map {
     Map::cast_ref(kvs.as_obj())
+}
+/// What the object `j` has under `key`, if there is something.
+pub fn field(j: &Json, key: &str) -> Option<Json> {
+    let v = get_obj_val_d(j.clone(), &LString::new(key));
+    (!is_null(&v)).then_some(v)
+}
+/// The text that `j` is, if it is one.
+pub fn as_text(j: &Json) -> Option<&str> {
+    match j.view() {
+        JsonView::Str { s } => Some(s.as_str()),
+        _ => None,
+    }
+}
+/// The entries of the object `j`, by their names.
+pub fn entries(j: &Json) -> Vec<(String, Json)> {
+    let JsonView::Obj { kv_pairs } = j.view() else {
+        return Vec::new();
+    };
+    map(kv_pairs).foldl(Vec::new(), |mut out, k, v| {
+        out.push((k.as_str().to_string(), v.clone()));
+        out
+    })
 }
 fn err<T: Value>(msg: &str) -> Except<LString, T> {
     Except::error(LString::new(msg))
@@ -290,6 +312,29 @@ pub fn mk_obj(o: &List<Prod<LString, Json>>) -> Json {
         m.insert(cmp, p.fst().clone(), p.snd().clone())
     });
     Json::obj_(Obj_::from_obj(m.into_obj()))
+}
+
+// Lean's `Json` of Rust's values.
+
+/// `Json.str s`.
+pub fn jstr(s: &str) -> Json {
+    Json::str(LString::new(s))
+}
+
+/// `Json.num n`.
+pub fn jnat(n: Nat) -> Json {
+    Json::num(from_nat(n))
+}
+
+/// `Json.arr values`.
+pub fn jarr(values: Vec<Json>) -> Json {
+    Json::arr(LArray::from_vec(values))
+}
+
+/// `Json.mkObj fields`.
+pub fn jobj(fields: Vec<(&str, Json)>) -> Json {
+    let field = |(name, value)| Prod::new(LString::new(name), value);
+    mk_obj(&List::from_vec(fields.into_iter().map(field).collect()))
 }
 
 /// A `Std.TreeMap String α compare` with `pairs` inserted in order into `∅` (the derived
@@ -690,50 +735,18 @@ closed_inst!(
 
 // Lean/Data/Json/Printer.lean.
 
-/// `escape s acc` into `out`: when a byte needs it (a control byte, `"`, `\`, any non-ASCII byte),
-/// `escapeAux` on each character (non-ASCII characters are kept as they are).
-fn escape_into(out: &mut String, s: &str) {
-    let need = s
-        .bytes()
-        .any(|b| b < 0x20 || b == b'"' || b == b'\\' || b >= 0x80);
-    if !need {
-        out.push_str(s);
-        return;
-    }
-    for c in s.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            c if (c as u32) >= 0x20 => out.push(c),
-            c => {
-                let n = c as u32;
-                out.push_str("\\u");
-                for d in [n / 4096, (n % 4096) / 256, (n % 256) / 16, n % 16] {
-                    out.push(std::char::from_digit(d, 16).unwrap());
-                }
-            }
-        }
-    }
-}
 /// `Json.escape s acc`.
 #[lean_obj::lean_export("Lean.Json.escape")]
 pub fn escape(s: LString, acc: LString) -> LString {
-    if !need_escape(&s) {
-        return acc.append(s.as_str());
-    }
     let mut piece = String::with_capacity(s.as_str().len() + 8);
-    escape_into(&mut piece, s.as_str());
+    slean_base::json::escape(s.as_str(), &mut piece);
     acc.append(&piece)
 }
 /// `Json.renderString s acc`: `acc`, then `s` quoted and escaped.
 #[lean_obj::lean_export("Lean.Json.renderString")]
 pub fn render_string(s: LString, acc: LString) -> LString {
     let mut piece = String::with_capacity(s.as_str().len() + 10);
-    piece.push('"');
-    escape_into(&mut piece, s.as_str());
-    piece.push('"');
+    slean_base::json::string(s.as_str(), &mut piece);
     acc.append(&piece)
 }
 /// `Json.compress j`: compact JSON, objects' fields in key order (an explicit stack, as Lean's
@@ -751,19 +764,14 @@ pub fn compress(j: Json) -> LString {
         match item {
             Item::Str(s) => out.push_str(s),
             Item::Key(k) => {
-                out.push('"');
-                escape_into(&mut out, k.as_str());
-                out.push_str("\":");
+                slean_base::json::string(k.as_str(), &mut out);
+                out.push(':');
             }
             Item::Json(j) => match j.view() {
                 JsonView::Null => out.push_str("null"),
                 JsonView::Bool { b } => out.push_str(if b { "true" } else { "false" }),
                 JsonView::Num { n } => out.push_str(to_string(n.clone()).as_str()),
-                JsonView::Str { s } => {
-                    out.push('"');
-                    escape_into(&mut out, s.as_str());
-                    out.push('"');
-                }
+                JsonView::Str { s } => slean_base::json::string(s.as_str(), &mut out),
                 JsonView::Arr { elems } => {
                     out.push('[');
                     stack.push(Item::Str("]"));
@@ -828,19 +836,13 @@ fn bracket(l: &str, f: Format, r: &str) -> Format {
 fn comma_line() -> Format {
     app(text(","), Format::line())
 }
-fn quoted(s: &LString) -> String {
-    let mut out = String::from("\"");
-    escape_into(&mut out, s.as_str());
-    out.push('"');
-    out
-}
 fn render_u(j: &Json) -> Format {
     match j.view() {
         JsonView::Null => text("null"),
         JsonView::Bool { b: true } => text("true"),
         JsonView::Bool { b: false } => text("false"),
         JsonView::Num { n } => Format::text(to_string(n.clone())),
-        JsonView::Str { s } => text(&quoted(s)),
+        JsonView::Str { s } => text(&slean_base::json::quoted(s.as_str())),
         JsonView::Arr { elems } => {
             let fs: Vec<Format> = elems.iter().map(render_u).collect();
             bracket("[", join_sep(fs, &comma_line()), "]")
@@ -850,7 +852,10 @@ fn render_u(j: &Json) -> Format {
             let mut fs = map(kv_pairs).foldl(Vec::new(), |mut acc, k, v| {
                 // `renderString k ++ ":" ++ Format.line ++ render v`, all `Format` appends
                 let kv = app(
-                    app(app(text(&quoted(k)), text(":")), Format::line()),
+                    app(
+                        app(text(&slean_base::json::quoted(k.as_str())), text(":")),
+                        Format::line(),
+                    ),
                     render_u(v),
                 );
                 acc.push(Format::group(kv, FlattenBehavior::AllOrNone));
@@ -932,11 +937,7 @@ impl Doc {
     }
     /// `renderString s`.
     fn quoted(&mut self, s: &LString) {
-        self.append(|b| {
-            b.push('"');
-            escape_into(b, s.as_str());
-            b.push('"');
-        });
+        self.append(|b| slean_base::json::string(s.as_str(), b));
     }
     fn open(&mut self) -> usize {
         self.toks.push(Tok::Open { close: 0 });
@@ -1285,11 +1286,7 @@ pub fn compress_go(acc: LString, q: CompressWorkItemQueue) -> LString {
                     JsonView::Null => acc.push_str("null"),
                     JsonView::Bool { b } => acc.push_str(if b { "true" } else { "false" }),
                     JsonView::Num { n } => acc.push_str(to_string(n.clone()).as_str()),
-                    JsonView::Str { s } => {
-                        acc.push('"');
-                        escape_into(&mut acc, s.as_str());
-                        acc.push('"');
-                    }
+                    JsonView::Str { s } => slean_base::json::string(s.as_str(), &mut acc),
                     JsonView::Arr { elems } => {
                         q = queue_push_kind(q, K::ArrayEnd);
                         let elems: Vec<Json> = elems.iter().cloned().collect();
@@ -1334,9 +1331,8 @@ pub fn compress_go(acc: LString, q: CompressWorkItemQueue) -> LString {
                 let (k, rest) = (p.fst().clone(), p.snd().clone());
                 let p = queue_pop_value_bang(rest);
                 let (j, rest) = (p.fst().clone(), p.snd().clone());
-                acc.push('"');
-                escape_into(&mut acc, k.as_str());
-                acc.push_str("\":");
+                slean_base::json::string(k.as_str(), &mut acc);
+                acc.push(':');
                 q = match last_kind(&rest) {
                     None => fresh(j),
                     Some(K::ObjectEnd) => queue_push_value(queue_push_kind(rest, K::Json), j),

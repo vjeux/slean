@@ -183,10 +183,10 @@ pub fn checkpoint(
                     step_name.clone(),
                 );
                 if is_tracing_enabled_for(m.inner(), &cls) {
-                    let unnormalized = crate::core::rt::options::get_bool(
+                    let unnormalized = crate::data::data::options::get(
                         m.inner().options(),
-                        &name(&["compiler", "traceUnnormalized"]),
-                        false,
+                        crate::lean_globals::lean::compiler::options::COMPILER_TRACE_UNNORMALIZED
+                            .get(),
                     );
                     let body = if unnormalized {
                         crate::compiler::lcnf::pretty_printer::pp_decl(m, pu, decl)?
@@ -594,6 +594,11 @@ thread_local! {
     > = const { std::cell::RefCell::new(Vec::new()) };
 }
 
+slean_base::noted! {
+    /// Noted before an evaluation (`slean_base::scoped`).
+    pub(crate) fn note { actions: stack(PROFILE_ACTIONS_COMPILER) }
+}
+
 /// `profileitM Exception category (← getOptions) x` in `CompilerM`: `x` timed under `category`
 /// when the profiler is on; with it off, `lean_profileit` only applies the action, so `x` runs
 /// directly.
@@ -801,10 +806,9 @@ fn run_body(
         });
     };
     let postpone_compile = |m: &CompilerM<'_>| {
-        crate::core::rt::options::get_bool(
+        crate::data::data::options::get(
             m.inner().options(),
-            &name(&["compiler", "postponeCompile"]),
-            false,
+            crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
         )
     };
     let is_module = |m: &CompilerM<'_>| {
@@ -982,10 +986,9 @@ fn run_body(
     );
     let manager = crate::compiler::lcnf::passes::get_pass_manager(m.inner_mut())?;
     let installed = crate::compiler::lcnf::passes::installers_applied(m.inner());
-    let check = crate::core::rt::options::get_bool(
+    let check = crate::data::data::options::get(
         m.inner().options(),
-        &name(&["compiler", "check"]),
-        false,
+        crate::lean_globals::lean::compiler::options::COMPILER_CHECK.get(),
     );
     let decls = run_pass_manager_part(
         m,

@@ -9,4 +9,4 @@ moreLinkArgs = ["-lm"]
 
 [[lean_lib]]
 name = "Checks"
-roots = ["CheckChanged", "CheckHeld"]
+roots = ["CheckChanged", "CheckHeld", "CheckInterpreted"]
