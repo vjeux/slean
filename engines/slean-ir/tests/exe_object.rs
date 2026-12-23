@@ -78,6 +78,28 @@ fn a_module_whose_imports_share_a_name_is_compiled_from_its_c() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// spec 015 FR81: nor from the IR of a module that declares a name twice: a function of its own under the name that Lean's
+/// compiler gives to one that it makes. Red first: the object called the module's own for the compiler's.
+#[test]
+fn a_module_that_declares_a_name_twice_is_compiled_from_its_c() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("stock Lean's toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-twice-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let text = "@[noinline] def f (n : UInt8) : UInt8 := n + 1\n@[noinline] def f._boxed (n : UInt8) : UInt8 := n + 9\n";
+    std::fs::write(dir.join("Twice.lean"), text).unwrap();
+    run(Command::new(sysroot.join("bin").join("lean"))
+        .args(["-o", "Twice.olean", "Twice.lean"])
+        .current_dir(&dir));
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let name = slean_ir::name::Name::from_dotted("Twice");
+    let search = vec![dir.clone(), sysroot.join("lib").join("lean")];
+    let made = slean_ir::exe_object::module_object(&name, &search, &dir.join("Twice.o"), None);
+    let refused = made.map(|_| ()).expect_err("Twice declares f._boxed twice");
+    assert_eq!(refused, "f._boxed is declared by Twice and Twice");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// spec 015 FR80: a module's object is not written, so that its C file is compiled, where it exports a
 /// function under a name that any code calls, or one symbol means a function of Lean's in it and one of its
 /// own. One exported under another name has it, the C library's (`getpagesize`) or a function's of Lean's

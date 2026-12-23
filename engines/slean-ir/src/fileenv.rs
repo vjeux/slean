@@ -1101,15 +1101,14 @@ impl FileEnv {
         })
     }
 
-    /// The names that more than one module declares, each with the modules (spec 015 FR81). Each module
-    /// means one of them by such a name, and this environment knows one declaration of a name.
+    /// The names that have more than one declaration, each with the module of every one (spec 015 FR81): several modules
+    /// declare one, of which each means one by such a name, or a module declares one twice. This environment knows one
+    /// declaration of a name.
     pub fn declared_twice(&self) -> Result<Vec<(Name, Vec<Name>)>, String> {
         let mut dec = Decoder::new();
         let mut out = Vec::new();
-        for same_hash in self.by_hash.chunk_by(|a, b| a.0 == b.0) {
-            if same_hash.iter().all(|e| e.1 == same_hash[0].1) {
-                continue;
-            }
+        let same_hash = self.by_hash.chunk_by(|a, b| a.0 == b.0);
+        for same_hash in same_hash.filter(|s| s.len() > 1) {
             let mut names: Vec<(Name, Vec<Name>)> = Vec::new();
             for &(_, m, k) in same_hash {
                 let md = &self.mods[m as usize];
@@ -1120,7 +1119,6 @@ impl FileEnv {
                     })?
                     .map_err(|e| format!("{}: {e}", md.name))?;
                 match names.iter_mut().find(|(f, _)| *f == n) {
-                    Some((_, by)) if by.last() == Some(&md.name) => {}
                     Some((_, by)) => by.push(md.name.clone()),
                     None => names.push((n, vec![md.name.clone()])),
                 }

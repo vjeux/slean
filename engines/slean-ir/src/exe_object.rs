@@ -14,8 +14,9 @@ use crate::name::Name;
 /// Compiles the IR of `module` (read with its imports', each where `dirs` says: their `.ir`/`.olean`
 /// files, or the packs holding them) to the object file `out` of an executable. A declaration
 /// this compiler emits no code for (an `@[extern]` with no C implementation it knows) is an
-/// error: the module's C file is compiled instead. So is a name that two modules of these declare
-/// (spec 015 FR81): the C file has the symbols Lean's compiler gave each when the module was built. So is
+/// error: the module's C file is compiled instead. So is a name that two modules of these declare, or one of them twice
+/// (spec 015 FR81): the C file has the symbols Lean's compiler gave each when the module was built, and defines a function
+/// twice in the second case, which the C compiler refuses. So is
 /// one that is exported as a C function which any code calls (`lean.h`'s, the mathematical ones, those a
 /// compiler calls), and a symbol that means one of Lean's functions here and a declaration of the user's
 /// too (FR80): what C has then, the C compiler says. `c`: the module's C, for the order of its
