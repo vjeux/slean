@@ -3172,9 +3172,8 @@ fn json_value(j: &lean_types::lean::data::json::basic::Json) -> Option<serde_jso
 /// cache's), whose parts' hashes name the cached `.slean`; the log replayed or the fetch trace
 /// written, as Lake restores; then the `.slean` and the other recorded files copied into the
 /// build directory (a native module is read where its library directory holds it, so restored in
-/// full) and the artifacts computed. What the build directory has for this input already is left as it is, as
-/// Lake's `restoreArtifact` writes no file that is there. `None` when the entry holds no `.slean` (stock Lake's
-/// `.olean` files, which Lake's own restore copies and native mode reads) or a recorded file is missing.
+/// full) and the artifacts computed. `None` when the entry holds no `.slean` (stock Lake's `.olean`
+/// files, which Lake's own restore copies and native mode reads) or a recorded file is missing.
 fn restore_native_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -3262,22 +3261,13 @@ fn restore_native_in(
         jm.log
             .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
     }
-    let is_there = !need_fetch_trace && crate::build::native_slean::own_file(m).is_some();
-    if is_there {
-        copies.retain(|(_, dst)| {
-            *dst != copies_pack
-                && !crate::plan::obs::is_file(dst)
-                && !(dst.extension().is_some_and(|x| x == "ilean") && slean_pack::ilean::held(dst))
-        });
-    } else {
-        for f in crate::build::native_slean::olean_files(&olean) {
-            // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
-            if slean_pack::lake_traces::clear(&f) {
-                continue;
-            }
-            crate::plan::obs::mutate("remove", std::path::Path::new(&f));
-            let _ = std::fs::remove_file(f);
+    for f in crate::build::native_slean::olean_files(&olean) {
+        // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
+        if slean_pack::lake_traces::clear(&f) {
+            continue;
         }
+        crate::plan::obs::mutate("remove", std::path::Path::new(&f));
+        let _ = std::fs::remove_file(f);
     }
     let restored: Vec<std::path::PathBuf> = copies.iter().map(|(_, dst)| dst.clone()).collect();
     for (src, dst) in copies {
@@ -3341,18 +3331,15 @@ fn restore_native_in(
             let _ = std::fs::remove_file(dst);
         }
     }
-    // spec 031 FR117: write the trace after restoring the `.slean` so it lands inside
+    // spec 031 FR117: write the fetch trace after restoring the `.slean` so it lands inside
     // the restored pack's `LakeTraces` slot (overwriting the saving checkout's trace and leaving no
     // loose `.trace` file on disk).
-    let trace = md::trace_file(m.clone());
     if need_fetch_trace {
         jm.log.io(crate::build::common::write_fetch_trace(
-            trace, input_hash, out,
+            md::trace_file(m.clone()),
+            input_hash,
+            out,
         ))?;
-    } else if !is_there {
-        let its = field(saved, 0).clone();
-        jm.log
-            .io(crate::build::common::write_metadata(trace, its))?;
     }
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
     let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;

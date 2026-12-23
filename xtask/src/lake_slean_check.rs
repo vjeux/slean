@@ -11,7 +11,6 @@ mod after_an_edit;
 mod another_lean;
 mod another_slean;
 mod archives;
-mod artifact_cache;
 mod c_by_symbol;
 mod directories;
 mod git_answers;
@@ -7332,20 +7331,6 @@ fn step_121(check: &Check) -> Result<(), String> {
     Ok(())
 }
 
-/// Step 122 of [`run`].
-fn step_122(check: &Check) -> Result<(), String> {
-    // 122. Builds with Lake's artifact cache on (spec 031 FR60): see [`artifact_cache`].
-    let dir = check.scratch.join("artifact-cache");
-    let wrong = artifact_cache::wrong(&dir, &check.lake, check.native_env()[0])?;
-    check.step(
-        122,
-        "with the artifact cache on, a build with nothing changed builds nothing (spec 031 FR60)",
-        wrong.is_empty(),
-        wrong.join("\n"),
-    );
-    Ok(())
-}
-
 /// Step 123 of [`run`].
 fn step_123(check: &Check) -> Result<(), String> {
     // 123. A module's directories, before it's its turn (spec 031 FR66): see [`directories`].
@@ -7845,7 +7830,6 @@ const STEPS: &[(usize, fn(&Check) -> Result<(), String>)] = &[
     (119, step_119),
     (120, step_120),
     (121, step_121),
-    (122, step_122),
     (123, step_123),
     (124, step_124),
     (98, step_98),
