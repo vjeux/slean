@@ -81,7 +81,7 @@ pub(crate) const TABLE: Table = &[
     ("compiler-diff --slean {lean} --sample 3000", Every(1, 2)),
     (
         "corpus run --tier papers",
-        No("the papers are proofs for Lean v4.36.0: `main` builds them"),
+        No("the papers are proofs for `main`'s Lean, which builds them"),
     ),
     ("export-diff", Every(1, 3)),
     ("grammar-gen --check", Every(1, 1)),
