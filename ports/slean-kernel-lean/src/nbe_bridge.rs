@@ -27,6 +27,7 @@
 
 use crate::environment::Environment;
 use crate::exception::R;
+use crate::stack::room_to_check;
 use lean_obj::{LString, Obj, Value as _};
 use lean_types::List;
 use lean_types::init::prelude::{Name, NameView as LNameView};
@@ -242,6 +243,7 @@ pub(crate) fn add_checked(env: &Environment, d: &LDecl) -> R<Environment> {
         Err(e) => match **e {
             crate::exception::KernelError::DeterministicTimeout
             | crate::exception::KernelError::DeepRecursion
+            | crate::exception::KernelError::OutOfStack
             | crate::exception::KernelError::ExcessiveMemory
             | crate::exception::KernelError::Interrupted => "stop",
             _ => "reject",
@@ -320,11 +322,7 @@ fn decide_cached(env: &Environment, d: &LDecl) -> (R<Environment>, Decided) {
             IndOutcome::Declined(why) => (declined(env, d, &why), Decided::Undecided),
         };
     }
-    let (mut v, mut counts) = counted_check(env, d, diag);
-    // spec 014 FR31: out of this thread's stack, the check runs again on a thread with a large one.
-    if matches!(&v, Verdict::Decline(why) if why == slean_kernel::nbe::OUT_OF_STACK) {
-        (v, counts) = counted_check_on_big_stack(env, d, diag);
-    }
+    let (v, counts) = counted_check(env, d, diag);
     match v {
         Verdict::Accept => (
             match counts {
@@ -473,59 +471,6 @@ fn counted_check(env: &Environment, d: &LDecl, diag: bool) -> (Verdict, Option<V
     let v = check_caught::<cache_access::VerifiedCache>(env, d);
     let counts = UNFOLDS.with(|u| u.borrow_mut().take());
     (v, counts)
-}
-
-/// The stack of the thread a check runs on again when its own thread's stack is too small for it
-/// (spec 014 FR31): Lean's tests/elab_bench/simp_congr checks a large inductive's auxiliary
-/// definitions on a thread with less than the evaluation-based kernel's margin left.
-const BIG_STACK: usize = 1 << 30;
-
-/// [`counted_check`] on a thread of its own with a [`BIG_STACK`] stack, in this thread's session (whose
-/// stores it takes, [`KNOWNS`]) and kernel scope, whose tick count it leaves where the check ends.
-fn counted_check_on_big_stack(
-    env: &Environment,
-    d: &LDecl,
-    diag: bool,
-) -> (Verdict, Option<Vec<(Name, u64)>>) {
-    let (shared_env, shared_d) = (
-        SharedObj::new(env.obj().clone()),
-        SharedObj::new(d.obj().clone()),
-    );
-    let scope = crate::interrupt::Scope::current();
-    let run = || {
-        let _scopes = scope.enter();
-        let env = Environment::from_obj(shared_env.get().clone());
-        let (v, counts) = counted_check(&env, LDecl::cast_ref(shared_d.get()), diag);
-        let counts: Option<Vec<(SharedObj, u64)>> = counts.map(|c| {
-            c.into_iter()
-                .map(|(n, k)| (SharedObj::new(n.into_obj()), k))
-                .collect()
-        });
-        (v, counts, crate::interrupt::ticks())
-    };
-    let joined = slean_base::sync::scope(|s| {
-        std::thread::Builder::new()
-            .name("slean-kernel-deep".into())
-            .stack_size(BIG_STACK)
-            .spawn_scoped(s, lean_obj::session::carry(run))
-            .map(|h| h.join())
-    });
-    match joined {
-        Ok(Ok((v, counts, ticks))) => {
-            crate::interrupt::set_ticks(ticks);
-            let counts = counts.map(|c| {
-                c.into_iter()
-                    .map(|(n, k)| (Name::from_obj(n.into_inner()), k))
-                    .collect()
-            });
-            (v, counts)
-        }
-        // No such thread, or its check panicked (which `check_caught` catches): out of stack.
-        _ => (
-            Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into()),
-            None,
-        ),
-    }
 }
 
 /// Whether this thread's heartbeats are at the current scope's limit or past it: a check of Lean's
@@ -2289,6 +2234,9 @@ fn check_with<P: cache_access::CachePolicy>(
     d: &LDecl,
     kind: DeclKind,
 ) -> Verdict {
+    let Some(room) = room_to_check() else {
+        return Verdict::Decline(slean_kernel::nbe::OUT_OF_STACK.into());
+    };
     let t0 = Instant::now();
     let decoded = prepare(known, env, d);
     let t_decode = t0.elapsed();
@@ -2321,19 +2269,7 @@ fn check_with<P: cache_access::CachePolicy>(
     let too_deep = std::cell::Cell::new(false);
     UNSUPPORTED.with(|c| c.set(None));
     REJECTION.with(|r| *r.borrow_mut() = None);
-    // On this thread: Lean's threads have 1 GB stacks, and a thread per declaration cost more than
-    // most checks (its start, its runtime heap, its scheduling on a loaded machine). A check that
-    // needs more stack than is left declines.
-    let room =
-        crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
     let run = || -> (slean_kernel::R<()>, Option<slean_kernel::nbe::Buffers>, Option<String>) {
-                    if room < slean_kernel::limits::STACK_MARGIN {
-                        return (
-                            slean_kernel::error::decline(slean_kernel::nbe::OUT_OF_STACK),
-                            Some(buffers),
-                            None,
-                        );
-                    }
                     if kind == DeclKind::Inductive || quot {
                         // spec 014 FR9: the worker's block checker builds what the block
                         // generates, on the evaluation-based kernel.
@@ -3370,6 +3306,9 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
     d: &LDecl,
     unfolds: bool,
 ) -> IndOutcome {
+    let Some(room) = room_to_check() else {
+        return IndOutcome::Stopped(Box::new(crate::exception::KernelError::OutOfStack));
+    };
     let kind = decl_kind(d);
     {
         let decoded = prepare(known, env, d);
@@ -3410,9 +3349,6 @@ fn nbe_inductive_in<P: cache_access::CachePolicy>(
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
-            // This thread's own stack, but a small buffer for the loader's calls into Lean (spec
-            // 014 FR31): a check that needs more declines.
-            let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
             w.set_stack_room(room);
             w.set_limits(crate::interrupt::limits());
             // Under diagnostics, the worker counts the definitions it unfolds (spec 014 FR15).
@@ -3574,6 +3510,9 @@ pub(crate) fn kernel_query(
     q: Query,
     args: &[&Expr],
 ) -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
+    let Some(room) = room_to_check() else {
+        return Ok(Err(Box::new(crate::exception::KernelError::OutOfStack)));
+    };
     let decls = query_decls(lctx, args).ok_or("a context index past 2^64")?;
     with_known_for(env, |known| {
         let store = thaw_for(known, env);
@@ -3608,13 +3547,8 @@ pub(crate) fn kernel_query(
         let loading = slean_kernel::Loading::new(loader);
         let theorems = known.theorems;
         let kvt = &known.kvt;
-        let room =
-            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         let env_ref = &known.env;
         let run = || -> (Result<Result<Obj, Box<crate::exception::KernelError>>, String>, Option<slean_kernel::nbe::Buffers>) {
-            if room < slean_kernel::limits::STACK_MARGIN {
-                return (Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion))), Some(buffers));
-            }
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, env_ref, buffers, &loading,
             );
@@ -3807,8 +3741,9 @@ fn decode_query(
 /// with `why` (spec 014 FR31, spec 001 DEC-6): past the scope's heartbeats (their step budgets,
 /// [`slean_kernel::nbe::Worker::set_limits`]), a deterministic timeout, the thread's count left past
 /// the limit as Lean's kernel leaves it, where the next check (the declaration `addDecl` then adds
-/// as an axiom) stops at its first step; cancelled, an interruption; out of stack, or a
-/// declaration's own term nested past the scope's recursion depth, `deepRecursion`.
+/// as an axiom) stops at its first step; cancelled, an interruption; a declaration's own term nested
+/// past the scope's recursion depth, `deepRecursion`; out of stack, that too, once a large one has run
+/// out ([`crate::exception::KernelError::OutOfStack`]).
 fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
     use slean_kernel::nbe::{
@@ -3823,7 +3758,9 @@ fn limit_exception(why: &str) -> Option<Box<crate::exception::KernelError>> {
         Some(Box::new(K::Interrupted))
     } else if why == OUT_OF_MEMORY {
         Some(Box::new(K::ExcessiveMemory))
-    } else if why == OUT_OF_STACK || why == PAST_REC_DEPTH {
+    } else if why == OUT_OF_STACK {
+        Some(Box::new(K::OutOfStack))
+    } else if why == PAST_REC_DEPTH {
         Some(Box::new(K::DeepRecursion))
     } else if why == OUT_OF_NUMBERS {
         Some(Box::new(K::ExcessiveMemory))
@@ -3840,12 +3777,6 @@ fn stopped_at_limit(
         .then(|| limit_exception(&e.msg))
         .flatten()
 }
-
-/// Stack slean-kernel's port leaves below its recursion, for the calls into Lean its loader makes:
-/// like Lean's kernel, which checks its stack against a small buffer, it uses the rest of what the
-/// thread has, and past it reports `deepRecursion` ([`limit_exception`]; spec 014 FR31). The
-/// evaluation-based kernel keeps `STACK_MARGIN` (32 MiB) and declines below it, for the port.
-const PORT_STACK_MARGIN: usize = 1 << 20;
 
 /// Lean's exception for slean-kernel's rejection `rej` of `d` (its terms in `t`, the objects they
 /// were decoded from in `by_id`, its metadata in `kvs`): the local context's variables named as the
@@ -4195,9 +4126,8 @@ mod tests {
     }
 
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
-    /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep
-    /// `deepRecursion`), no other decline or rejection is, and the port keeps only a small buffer
-    /// below its stack room.
+    /// steps a deterministic timeout, cancelled an interruption, too deep `deepRecursion`, out of stack
+    /// a check to make again), and no other decline or rejection is.
     #[test]
     fn the_checkers_limits_are_lean_s_exceptions() {
         use crate::exception::KernelError as K;
@@ -4216,7 +4146,7 @@ mod tests {
         ));
         assert!(matches!(
             stop(slean_kernel::error::decline(OUT_OF_STACK)),
-            Some(K::DeepRecursion)
+            Some(K::OutOfStack)
         ));
         assert!(matches!(
             stop(slean_kernel::error::decline(PAST_REC_DEPTH)),
@@ -4228,7 +4158,6 @@ mod tests {
         ));
         assert!(stop(slean_kernel::error::decline("unsupported")).is_none());
         assert!(stop(slean_kernel::error::reject(OUT_OF_STACK)).is_none());
-        assert!(PORT_STACK_MARGIN < slean_kernel::limits::STACK_MARGIN);
     }
 
     /// spec 014 FR78: Lean's numbers are decoded without loss. A name whose number is past 2^64 is

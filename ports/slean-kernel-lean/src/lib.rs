@@ -20,6 +20,7 @@ pub mod interrupt;
 pub mod local_ctx;
 pub mod name;
 pub mod nbe_bridge;
+mod stack;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
 /// the binary runs keeps them in the link.
